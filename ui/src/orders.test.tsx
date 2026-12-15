@@ -50,7 +50,7 @@ function device(orders: OrderDoc[], requests: DeliveryDoc[] = []) {
     Promise.resolve({
       changed: true,
       version: A,
-      data: { records: on(requests, day), closed: [] },
+      data: { records: on(requests, day) },
     }),
   );
   const checkCopies = vi.fn((_held: HeldCopies) =>

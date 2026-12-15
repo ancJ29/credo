@@ -2,7 +2,7 @@ import { dayCopy, daySchema, driverDay } from '@credo/shared';
 import { Group, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
-import { useCopy } from '../../copies';
+import { together, useCopy } from '../../copies';
 import { DayBox } from '../../parts/DayBox';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
@@ -31,8 +31,9 @@ export function DeliveriesPage(page: PageProps) {
   const navigate = useNavigate();
   const phone = usePhone();
   const copy = useCopy(dayCopy('deliveries', day), page, { every: true });
+  const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true });
   const rows = copy.data?.records.map(({ record }) => record) ?? [];
-  const closedDays = copy.data?.closed.map(({ record }) => record) ?? [];
+  const closedDays = closedCopy.data?.records.map(({ record }) => record) ?? [];
   const quick = useDeliveryQuick(rows);
   const rowOf = useDeliveryRow();
   const drivers = [...new Map(rows.map((row) => [row.driver.id, row.driver])).values()];
@@ -53,8 +54,14 @@ export function DeliveriesPage(page: PageProps) {
         // A box that cannot be cleared gives a day, never null.
         onChange={(next) => setParams({ day: next as string }, { replace: true })}
       />
-      <CopyFailed failed={copy.checkFailed} />
-      <Loaded status={copy.status} onRetry={copy.reload}>
+      <CopyFailed failed={copy.checkFailed || closedCopy.checkFailed} />
+      <Loaded
+        status={together(copy.status, closedCopy.status)}
+        onRetry={() => {
+          copy.reload();
+          closedCopy.reload();
+        }}
+      >
         {rows.length === 0 ? (
           <Text c="dimmed">{t('orders.noRequests')}</Text>
         ) : phone ? (

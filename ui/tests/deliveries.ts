@@ -18,8 +18,11 @@ export const requestsOn = async (api: Days, day: string) =>
 export const deliveryAt = async (api: Days, day: string, id: string) =>
   (await dayOf(api, day)).records.find(({ record }) => record.id === id)!;
 /** The drivers' days closed on the day. */
-export const closedOn = async (api: Days, day: string) =>
-  (await dayOf(api, day)).closed.map(({ record }) => record);
+export const closedOn = async (api: Pick<Api, 'closedDaysCopy'>, day: string) => {
+  const copy = await api.closedDaysCopy(day, '');
+  if (!copy.changed) throw new Error('a copy asked with no version is sent whole');
+  return copy.data.records.map(({ record }) => record);
+};
 /** The day's requests the signed-in person carries, none cancelled. */
 export async function mineOn(api: Api, day: string) {
   const { user } = await api.me();
@@ -38,7 +41,7 @@ export function holdRequests(spied: Spied, requests: readonly DeliveryRequest[])
     Promise.resolve({
       changed: true,
       version: demoId(9999),
-      data: { records: docs.filter(({ record }) => record.day === day), closed: [] },
+      data: { records: docs.filter(({ record }) => record.day === day) },
     }),
   );
 }

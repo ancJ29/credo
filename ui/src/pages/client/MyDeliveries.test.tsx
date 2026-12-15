@@ -1,5 +1,6 @@
 import {
   addDays,
+  DAY_CLOSED,
   photoAddressRequestOf,
   normalisePhone,
   phoneShown,
@@ -492,6 +493,21 @@ describe('Delivered, when it goes wrong', () => {
       version,
     });
     expect((await screen.findByRole('status')).textContent).toBe(words.myDeliveries.done);
+  });
+
+  it('A request whose delivery day was closed meanwhile is refused with the words that send the driver to the office, and the photo stays on the phone', async () => {
+    openApp(at(waiting), {
+      as: TUNG,
+      override: (spied) =>
+        spied.deliver.mockRejectedValueOnce(new ApiError(400, true, null, DAY_CLOSED)),
+    });
+    await take();
+
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(words.myDeliveries.dayClosed);
+    expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
+    expect(screen.getByText(words.orders.state.waiting)).toBeTruthy();
   });
 
   it('A photo that cannot be sent (no answer, or the store refused it) stays on the phone, says it was not sent, leaves the request waiting and marks nothing delivered, and Send again asks for a new address', async () => {

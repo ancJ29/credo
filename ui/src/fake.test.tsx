@@ -18,6 +18,7 @@ import {
   savedDeliverySchema,
   savedOrderSchema,
   ordersCopySchema,
+  closedDaysCopySchema,
   deliveriesCopySchema,
   reconciliationSchema,
   TOTAL_MAX,
@@ -435,6 +436,7 @@ describe('the fake Api', () => {
     parses('confirmOrder', savedOrderSchema, confirmed0.kind === 'done' ? confirmed0.doc : null);
     const todays = await requestsOn(shop, DEMO_TODAY);
     parses('deliveriesCopy', deliveriesCopySchema, await shop.deliveriesCopy(DEMO_TODAY, ''));
+    parses('closedDaysCopy', closedDaysCopySchema, await shop.closedDaysCopy(DEMO_TODAY, ''));
     const waiting = todays.find((one) => one.state === 'waiting')!;
     const request0 = await deliveryAt(shop, DEMO_TODAY, waiting.id);
     const cancelled0 = await shop.cancelDelivery(DEMO_TODAY, waiting.id, {
@@ -758,6 +760,7 @@ describe('the fake Api', () => {
         'sendOrder',
         'cancelOrder',
         'deliveriesCopy',
+        'closedDaysCopy',
         'cancelDelivery',
         'closeDay',
         'deliver',
@@ -4438,6 +4441,7 @@ describe('the fake Api’s orders and delivery requests', () => {
         api.sendOrder(sent.day, sent.id, { version: OLD, driverId: driver.id, day: DEMO_TODAY }),
       cancelOrder: (api) => api.cancelOrder(order.day, order.id, { version: OLD }),
       deliveriesCopy: (api) => api.deliveriesCopy(DEMO_TODAY, ''),
+      closedDaysCopy: (api) => api.closedDaysCopy(DEMO_TODAY, ''),
       cancelDelivery: async (api) =>
         await api.cancelDelivery(sent.request!.day, sent.request!.id, {
           version: await versionAt(api, sent.request!.day, sent.request!.id),
@@ -4533,7 +4537,7 @@ describe('the fake Api’s deliveries', () => {
       expect(day.records.map(({ record }) => record)).toEqual(
         DEMO_DELIVERIES.filter((one) => one.day === yesterday),
       );
-      expect(day.closed.map(({ record }) => record)).toEqual(
+      expect(await closedOn(fake('', held), yesterday)).toEqual(
         DEMO_RECONCILIATIONS.filter((one) => one.day === yesterday),
       );
     }
@@ -4541,9 +4545,10 @@ describe('the fake Api’s deliveries', () => {
     expect(await api.deliveriesCopy('2026-01-01', '')).toEqual({
       changed: true,
       version: '',
-      data: { records: [], closed: [] },
+      data: { records: [] },
     });
     expect(await status(api.deliveriesCopy('2026-02-30', ''))).toBe(404);
+    expect(await status(api.closedDaysCopy('2026-02-30', ''))).toBe(404);
 
     const { version } = await api.deliveriesCopy(DEMO_TODAY, '');
     expect(await api.deliveriesCopy(DEMO_TODAY, version)).toEqual({ changed: false, version });
@@ -4892,7 +4897,7 @@ describe('the fake Api’s days settled', () => {
     for (const wrong of [
       { ...ask, delivered: [] },
       { ...ask, waiting: [] },
-      { ...ask, waiting: [...ask.waiting, ask.delivered[0]] },
+      { ...ask, delivered: [...ask.delivered, ask.waiting[0]] },
     ]) {
       expect(await api.closeDay(DEMO_TODAY, tung.id, wrong)).toEqual({ kind: 'moved' });
     }

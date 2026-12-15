@@ -1079,7 +1079,7 @@ describe('the days of a list kept by day', () => {
       Promise.resolve(
         version === A
           ? { changed: false, version: A }
-          : { changed: true, version: A, data: { records: [request(1, { day })], closed: [] } },
+          : { changed: true, version: A, data: { records: [request(1, { day })] } },
       ),
     );
     const checkCopies = vi.fn((_held: HeldCopies) => Promise.resolve(told()));
@@ -1107,7 +1107,7 @@ describe('the days of a list kept by day', () => {
     deliveriesCopy.mockResolvedValueOnce({
       changed: true,
       version: A,
-      data: { records: [two, one, three], closed: [] },
+      data: { records: [two, one, three] },
     });
     const { result } = renderHook(
       () => [useCopy(named(TODAY), page), useCopy(named(back(1)), page)],
@@ -1171,7 +1171,7 @@ describe('the days of a list kept by day', () => {
 
     await pass(CHECK_EVERY_MS);
     expect(checkCopies).toHaveBeenLastCalledWith({ [named(back(6))]: A, [named(back(40))]: A });
-    const data = { records: [], closed: [] };
+    const data = { records: [] };
     checkCopies.mockResolvedValueOnce(told({ [named(back(40))]: { version: B, data } }));
     await pass(CHECK_EVERY_MS);
     expect(drawn.result.current.data).toEqual({ version: B, ...data });

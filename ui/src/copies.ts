@@ -32,7 +32,9 @@ import {
   staffCopyDataSchema,
   type StoredCustomers,
   storedCustomersSchema,
+  type StoredClosedDays,
   type StoredDeliveries,
+  storedClosedDaysSchema,
   storedDeliveriesSchema,
   type StoredProducts,
   storedProductsSchema,
@@ -58,15 +60,19 @@ export type CopyData = {
   products: { version: string } & StoredProducts;
   orders: { version: string } & StoredOrders;
   deliveries: { version: string } & StoredDeliveries;
+  'closed-days': { version: string } & StoredClosedDays;
   /** The own fields of the lists: a copy that is no list, so no record of it is ever written. */
   'list-fields': { version: string } & ListFieldsData;
 };
+/** A closed day as its day's list keeps it. */
+type ClosedDoc = StoredClosedDays['records'][number];
 type Doc = {
   staff: EmployeeDoc;
   customers: CustomerDoc;
   products: ProductDoc;
   orders: OrderDoc;
   deliveries: DeliveryDoc;
+  'closed-days': ClosedDoc;
   'list-fields': never;
 };
 /** The kind of a copy of this name. */
@@ -132,6 +138,16 @@ export const COPIES = {
     /** By the driver's code, then by number. */
     order: ({ record: a }: DeliveryDoc, { record: b }: DeliveryDoc) =>
       a.driver.code.localeCompare(b.driver.code) || a.number.localeCompare(b.number),
+  },
+  'closed-days': {
+    key: ['closed-days'] as const,
+    call: (api: Api, version: string, day: string): Promise<Reply> =>
+      api.closedDaysCopy(day, version),
+    schema: storedClosedDaysSchema,
+    list: 'records',
+    /** By the driver's code. */
+    order: ({ record: a }: ClosedDoc, { record: b }: ClosedDoc) =>
+      a.driver.code.localeCompare(b.driver.code),
   },
 } as const;
 
@@ -368,6 +384,15 @@ export function useCopy<N extends CopyName>(
     reload: () => void client.resetQueries({ queryKey: keyOf(name), exact: true }),
   };
 }
+
+/** The state of a page that draws several copies: ready once each is, failed once one is, else loading. A
+ * page that says a day is closed or open is not drawn on the deliveries alone. */
+export const together = (...states: ('loading' | 'failed' | 'ready')[]) =>
+  states.every((state) => state === 'ready')
+    ? ('ready' as const)
+    : states.includes('failed')
+      ? ('failed' as const)
+      : ('loading' as const);
 
 /** Several days of one list read side by side, as `useCopy` reads one. `held` has each day's copy in its
  * place, none for one not read yet or that could not be, for a page that draws what it has; `missed` says

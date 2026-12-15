@@ -101,6 +101,26 @@ describe('the day’s end in Delivery requests', () => {
   });
 });
 
+describe('the closed days are their own copy', () => {
+  it('A driver’s day says it could not load when the closed days could not be read, and tries again; the day is not drawn open meanwhile', async () => {
+    openApp(dayOf(TUNG), {
+      as: LAN,
+      override: (spied) => spied.closedDaysCopy.mockRejectedValueOnce(new ApiError(503)),
+    });
+
+    expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
+    expect(screen.queryByRole('button', { name: words.reconcile.close })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
+    expect(await closeButton()).toBeTruthy();
+  });
+
+  it('A day with two drivers’ days closed reads both, in the drivers’ code order', async () => {
+    openApp(`/deliveries?day=${addDays(DEMO_TODAY, -6)}`, { as: LAN });
+
+    expect(await screen.findAllByText(/^Reconciled · /)).toHaveLength(2);
+  });
+});
+
 describe('a driver’s day opened', () => {
   it('A driver’s day opened lists the requests they delivered that day, each with its number, customer, order number and total to collect, and the sum to collect; those still waiting are listed apart, with nothing to collect; a cancelled one is left out', async () => {
     openApp(dayOf(TUNG), { as: LAN });
@@ -425,6 +445,33 @@ describe('who may do what', () => {
 
     expect(
       await screen.findByRole('heading', { level: 2, name: words.forbidden.title }),
+    ).toBeTruthy();
+  });
+
+  it('A delivery made beside a closed day is said on the driver’s day page, with its number and sum, and never left out', async () => {
+    const delivered = DEMO_DELIVERIES.find(
+      (one) => one.day === YESTERDAY && one.driver.id === NAM.id && one.state === 'delivered',
+    )!;
+    const beside = { ...delivered, id: demoId(9100), number: 'GH-99001', total: 1_234_000 };
+    openApp(dayOf(NAM, YESTERDAY), {
+      as: LAN,
+      override: (spied, original) =>
+        spied.deliveriesCopy.mockImplementation(async (day, version) => {
+          const read = await original.deliveriesCopy(day, version);
+          if (!read.changed) return read;
+          const records = [...read.data.records, { v: demoId(9101), record: beside }];
+          return { ...read, data: { ...read.data, records } };
+        }),
+    });
+
+    const closed = await screen.findByRole('table', { name: words.reconcile.closedTitle });
+    expect(within(closed).getByText(short(20_000))).toBeTruthy();
+    expect(
+      screen.getByText(
+        words.reconcile.outside
+          .replace('{{number}}', 'GH-99001')
+          .replace('{{total}}', money(1_234_000)),
+      ),
     ).toBeTruthy();
   });
 

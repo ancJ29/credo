@@ -5,7 +5,9 @@ import {
   type CStorageClient,
   dayCopy,
   type Reconciliation,
+  type StoredClosedDays,
   type StoredDeliveries,
+  storedClosedDaysSchema,
   storedDeliveriesSchema,
   storedOrdersSchema,
   employeeRoutes,
@@ -54,7 +56,11 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
       .parse((await root('GET', copyRoute(dayCopy('orders', day)))).json<{ data: unknown }>().data)
       .records.map(({ record }) => record);
   const closedOf = async (root: Awaited<ReturnType<typeof asRoot>>, day: string) =>
-    (await deliveriesOn(root, day)).closed.map(({ record }) => record);
+    storedClosedDaysSchema
+      .parse(
+        (await root('GET', copyRoute(dayCopy('closed-days', day)))).json<{ data: unknown }>().data,
+      )
+      .records.map(({ record }) => record);
 
   let storage: CStorageClient;
   let root: Awaited<ReturnType<typeof asRoot>>;
@@ -308,7 +314,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
       beforePut: async (key, data, ifTag) => {
         if (key.includes('.deliveries.')) {
           const held = (await other.getRecord(key))?.data as StoredDeliveries | undefined;
-          const { records, closed } = data as StoredDeliveries;
+          const { records } = data as StoredDeliveries;
           const moved = records.find(
             ({ record }, at) =>
               record.state === 'delivered' && held?.records[at]?.record.state === 'waiting',
@@ -319,19 +325,21 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
               record: { ...moved.record, state: 'cancelled', deliveredAt: undefined },
             };
             const others = records.map((one) => (one === moved ? theirs : one));
-            await other.putRecord(key, { records: others, closed }, ifTag);
+            await other.putRecord(key, { records: others }, ifTag);
           }
-          if (closed.length > (held?.closed.length ?? 0) && closes++ === 0) {
-            const { record } = closed.at(-1)!;
+          return;
+        }
+        if (key.includes('.closed-days.')) {
+          // The users close the same driver's day first, with other cash.
+          const { records } = data as StoredClosedDays;
+          const held = (await other.getRecord(key))?.data as StoredClosedDays | undefined;
+          if (records.length > (held?.records.length ?? 0) && closes++ === 0) {
+            const { record } = records.at(-1)!;
             const theirs = {
               v: newVersion(),
               record: { ...record, handedIn: record.handedIn + 1 },
             };
-            await other.putRecord(
-              key,
-              { records, closed: [...closed.slice(0, -1), theirs] },
-              ifTag,
-            );
+            await other.putRecord(key, { records: [...records.slice(0, -1), theirs] }, ifTag);
           }
           return;
         }
@@ -412,9 +420,10 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     const eligible = drivers.filter((one) => !leaving.has(one.code));
     const drawn = eligible[Math.floor(first.driverDraw * eligible.length)];
     // The office closed the drawn driver's day for the day the order is sent for.
-    const key = recordKeys.tenant(await tenantOf(other, A1.code)).deliveries(first.sendFor);
+    const key = recordKeys.tenant(await tenantOf(other, A1.code)).closedDays(first.sendFor);
     const held = await other.getRecord(key);
     const closed: Reconciliation = {
+      id: drawn.id,
       day: first.sendFor,
       driver: drawn,
       requests: [],
@@ -426,7 +435,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     };
     await other.putRecord(
       key,
-      { records: [], ...(held?.data as object), closed: [{ v: newVersion(), record: closed }] },
+      { records: [{ v: newVersion(), record: closed }] },
       held?.tag ?? null,
     );
     const lines: string[] = [];
