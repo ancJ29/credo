@@ -4,6 +4,7 @@ import { Stage } from '@credo/ui/mock';
 import { computeAccessibleName, getRole } from 'dom-accessibility-api';
 import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { actNow, actSettled } from './act';
 import { SceneView } from './scene';
 import { LIMITS, type Limits, sceneBudget } from './steps';
 import { viewport } from './dom';
@@ -90,7 +91,7 @@ export function drawnWords(
     lastDrawn.markup = container.innerHTML;
     return wordsOf(container, options);
   } finally {
-    act(() => root.unmount());
+    actNow(() => root.unmount());
     container.remove();
   }
 }
@@ -133,7 +134,7 @@ export async function drawnSceneWords(
         // The page's own second pass (React draws what a closed fold keeps hidden after the first
         // commit, at its lowest priority) changes no element until it commits, so a page that has
         // stood still for `stillFor` ms may still be drawing: it is let finish before it is read.
-        await act(async () => {});
+        await actSettled(() => {});
         lastDrawn.markup = container.innerHTML;
         return wordsOf(container, options);
       }
@@ -153,7 +154,7 @@ export async function drawnSceneWords(
   } finally {
     viewport.width = null;
     env.IS_REACT_ACT_ENVIRONMENT = before;
-    act(() => root.unmount());
+    actNow(() => root.unmount());
     container.remove();
   }
 }

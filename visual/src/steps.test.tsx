@@ -1,6 +1,7 @@
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { actNow } from './act';
 import { LIMITS, runSteps, sceneBudget, StepError, stepLabel } from './steps';
 
 /** Short waits, so a step that finds nothing fails in a moment. */
@@ -517,7 +518,7 @@ describe('a scene’s steps', () => {
 
     expect(Date.now() - began).toBeGreaterThanOrEqual(60);
     expect(Date.now() - began).toBeLessThan(5000);
-    act(() => root.unmount());
+    actNow(() => root.unmount());
   });
 
   it('count a change of the page as not still: a button that shows late is met by a page that moved', async () => {
@@ -548,7 +549,7 @@ describe('a scene’s steps', () => {
 
     // the settle ended after the change, not at the first look past the block
     expect(changedAt).toBeGreaterThan(0);
-    act(() => root.unmount());
+    actNow(() => root.unmount());
   });
 
   it('settle only before the words are read and where the next step could meet a changed page', async () => {
@@ -584,7 +585,7 @@ describe('a scene’s steps', () => {
     );
     expect(settles()).toBe(3);
     watches.mockRestore();
-    act(() => root.unmount());
+    actNow(() => root.unmount());
   });
 
   it('report each step it is at, so a scene that sticks can say which', async () => {
