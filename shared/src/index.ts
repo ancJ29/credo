@@ -6,6 +6,7 @@ export * from './devices';
 export * from './env';
 export * from './extra';
 export * from './fields';
+export * from './first-setup';
 export * from './numberText';
 export * from './hash';
 export * from './icons';
