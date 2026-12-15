@@ -16,7 +16,7 @@ http:
   body:
     type: json
     data: |-
-      { "version": "{{version}}", "name": "Bruno product", "unit": "kg", "price": 1000, "stocked": true, "extra": {} }
+      { "version": "{{version}}", "code": "BRUNO-1", "name": "Bruno product", "unit": "kg", "price": 1000, "stocked": true, "extra": {} }
 
 settings:
   encodeUrl: true

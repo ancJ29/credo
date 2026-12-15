@@ -170,13 +170,15 @@ describe('a list stored whole', () => {
 });
 
 describe('the customer’s save', () => {
-  it('A customer is read with its version, and saved over one: the name and `extra` only, the code and any other field refused', () => {
+  it('A customer is read with its version, and saved over one: the name and `extra`, a code that may be left out or typed in any case, any other field and a code that is no code refused', () => {
     expect(customerDocSchema.safeParse({ v: tag, record: DEMO_CUSTOMERS[0] }).success).toBe(true);
     expect(customerDocSchema.safeParse({ record: DEMO_CUSTOMERS[0] }).success).toBe(false);
     const save = { version: tag, name: ' Một ', extra: { phone: '0900' } };
     expect(saveCustomerRequestSchema.safeParse(save).data).toEqual({ ...save, name: 'Một' });
+    expect(saveCustomerRequestSchema.safeParse({ ...save, code: 'kh-2' }).data?.code).toBe('kh-2');
     for (const bad of [
-      { ...save, code: 'KH-2' },
+      { ...save, code: 'a b' },
+      { ...save, id },
       { ...save, name: ' ' },
       { version: tag, name: 'Một' },
       { name: 'Một', extra: {} },
@@ -188,7 +190,7 @@ describe('the customer’s save', () => {
 });
 
 describe('the product’s save', () => {
-  it('A product is read with its version, and saved over one: the name, unit, price, stock and `extra`, the code and any other field refused, and a price that is not whole and above zero', () => {
+  it('A product is read with its version, and saved over one: the name, unit, price, stock and `extra`, a code that may be left out or typed in any case, any other field and a code that is no code refused, and a price that is not whole and above zero', () => {
     expect(productDocSchema.safeParse({ v: tag, record: DEMO_PRODUCTS[0] }).success).toBe(true);
     expect(productDocSchema.safeParse({ record: DEMO_PRODUCTS[0] }).success).toBe(false);
     const save = {
@@ -204,8 +206,9 @@ describe('the product’s save', () => {
       name: 'Xi măng',
       unit: 'bao',
     });
+    expect(saveProductRequestSchema.safeParse({ ...save, code: 'vt-2' }).data?.code).toBe('vt-2');
     for (const bad of [
-      { ...save, code: 'VT-2' },
+      { ...save, code: 'a b' },
       { ...save, id },
       { ...save, name: ' ' },
       { ...save, unit: ' ' },

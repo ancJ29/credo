@@ -35,6 +35,7 @@ import { entered, pressedAgain } from '../audit';
 import { HttpError, parse } from '../errors';
 import { entryOf, guarded, right, rootOnly } from '../guard';
 import { newId } from '../ids';
+import { counting, mustHoldCode } from '../records/codes';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { change, type Doc, mustHold, type Whole, type WholeList, saveOver } from '../records/whole';
 import { registerListCopy } from './copies';
@@ -68,7 +69,7 @@ type ListKind<
   /** How a code is made when an add leaves it out. */
   numbering: Numbering;
   /** A save's body: the version read and every value a person may correct, never an id or a
-   * code. The route parses with this, so the rule on a value lives in the schema and nowhere else. */
+   * code that is not typed. The route parses with this, so the rule on a value lives in the schema and nowhere else. */
   save: z.ZodType<Save>;
   /** The record a save asks for, built on the one read: the body's values over it. */
   apply: (found: Record, body: Save) => Record;
@@ -97,7 +98,12 @@ const CUSTOMERS: ListKind<Customer, SaveCustomerRequest, AddCustomerRequest> = {
   importRow: importCustomerRowSchema,
   numbering: CUSTOMER_NUMBERING,
   save: saveCustomerRequestSchema,
-  apply: (found, body) => ({ ...found, name: body.name, extra: body.extra }),
+  apply: (found, body) => ({
+    ...found,
+    code: body.code === undefined ? found.code : normaliseEmployeeCode(body.code),
+    name: body.name,
+    extra: body.extra,
+  }),
 };
 
 const PRODUCTS: ListKind<Product, SaveProductRequest, AddProductRequest> = {
@@ -125,6 +131,7 @@ const PRODUCTS: ListKind<Product, SaveProductRequest, AddProductRequest> = {
   save: saveProductRequestSchema,
   apply: (found, body) => ({
     ...found,
+    code: body.code === undefined ? found.code : normaliseEmployeeCode(body.code),
     name: body.name,
     unit: body.unit,
     price: body.price,
@@ -243,9 +250,20 @@ export function registerListRoutes(app: FastifyInstance) {
         const entry = entryOf(request);
         const id = idOf(request);
         const body = parse(kind.save, request.body);
-        const saved = await change(request, kind.list, (list) =>
-          saveOver(list, id, body.version, (found) => kind.apply(found, body)),
-        );
+        const saved = await change(request, kind.list, (list) => {
+          const step = saveOver(list, id, body.version, (found) => kind.apply(found, body));
+          if (!step.put) return step;
+          // The version has held: the code is judged over the whole list, and the number it frees is counted.
+          const was = step.answer.record;
+          const [now] = step.put;
+          mustHoldCode(
+            list.records.map(({ record }) => record),
+            was,
+            now.code,
+          );
+          if (now.code === was.code) return step;
+          return { ...step, numbering: counting(list.numbering, kind.numbering, was.code) };
+        });
         return entered(request, entry, saved);
       },
     );
@@ -260,10 +278,15 @@ export function registerListRoutes(app: FastifyInstance) {
         const entry = entryOf(request);
         const id = idOf(request);
         const body = parse(deleteRecordRequestSchema, request.body);
-        const done = await change(request, kind.list, (list) => ({
-          out: id,
-          answer: mustHold(list, id, body.version),
-        }));
+        const done = await change(request, kind.list, (list) => {
+          const answer = mustHold(list, id, body.version);
+          // The number it held is counted, so that it is never given again.
+          return {
+            out: id,
+            numbering: counting(list.numbering, kind.numbering, answer.code),
+            answer,
+          };
+        });
         entry.saved(done.answer, null);
         return { copy: done.copy };
       },

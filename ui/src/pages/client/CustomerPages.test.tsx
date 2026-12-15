@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readable } from '../../../tests/address';
 import { openApp, type Spied } from '../../../tests/open';
 import { atWidth, hideByWidthNow, type Width } from '../../../tests/width';
-import { phoneShown } from '@credo/shared';
+import { CODE_TAKEN, phoneShown } from '@credo/shared';
 import { type Api, ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import { inOrder } from '../../order';
@@ -72,6 +72,14 @@ const section = (title: string) =>
   within(screen.getByRole('heading', { level: 3, name: title }).closest('section')!);
 const edit = () => user.click(screen.getByRole('button', { name: words.person.edit }));
 const textboxes = () => screen.queryAllByRole('textbox');
+const nameBox = () =>
+  screen.getByRole<HTMLInputElement>('textbox', {
+    name: new RegExp(`^${words.lists.columns.name}`),
+  });
+const codeBox = () =>
+  screen.getByRole<HTMLInputElement>('textbox', {
+    name: new RegExp(`^${words.lists.columns.code}( \\*)?$`),
+  });
 
 beforeEach(hideByWidthNow);
 
@@ -533,6 +541,84 @@ describe('a customer’s page, read first', () => {
 
     expect(await screen.findByText(words.phone.invalid)).toBeTruthy();
     expect(drawn.api.saveCustomer).not.toHaveBeenCalled();
+  });
+
+  it('changes the code beside the name: small letters of the same code are no change, another is one change, and the save sends it in capitals and the page shows it', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/customers/${first.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    await edit();
+    expect(codeBox().required).toBe(true);
+
+    await user.clear(codeBox());
+    await user.type(codeBox(), first.code.toLowerCase());
+    expect(screen.queryByTestId('save-bar')).toBeNull();
+    await user.clear(codeBox());
+    await user.type(codeBox(), 'moi-77');
+    const bar = within(screen.getByTestId('save-bar'));
+    expect(bar.getByText(words.settings.dirty.replace('{{count}}', '1'))).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+
+    expect((await screen.findByRole('status')).textContent).toBe(words.lists.customers.saved);
+    expect(drawn.api.saveCustomer).toHaveBeenCalledWith(
+      first.id,
+      expect.objectContaining({ code: 'MOI-77' }),
+    );
+    expect(await screen.findAllByText(/MOI-77/)).not.toHaveLength(0);
+  });
+
+  it('refuses a code emptied or that is no code under its box, and sends nothing', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/customers/${first.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    await edit();
+    for (const typed of ['', 'a b!']) {
+      await user.clear(codeBox());
+      if (typed) await user.type(codeBox(), typed);
+      await user.click(screen.getByRole('button', { name: words.settings.save }));
+      expect(await screen.findByText(words.lists.customers.codeInvalid)).toBeTruthy();
+    }
+    expect(drawn.api.saveCustomer).not.toHaveBeenCalled();
+  });
+
+  it('says a code another customer holds at its box with whose it is, takes the focus, keeps what was typed and draws no second message; another code then saves', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/customers/${first.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    await edit();
+    await user.type(nameBox(), ' mới');
+    await user.clear(codeBox());
+    await user.type(codeBox(), second.code.toLowerCase());
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+
+    const said = words.person.codeTakenBy
+      .replace('{{code}}', second.code)
+      .replace('{{name}}', second.name);
+    expect(await screen.findByText(said)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(codeBox()));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(nameBox().value).toBe(`${first.name} mới`);
+    expect(codeBox().value).toBe(second.code.toLowerCase());
+    expect(drawn.api.saveCustomer).toHaveBeenCalledTimes(1);
+
+    await user.clear(codeBox());
+    await user.type(codeBox(), 'moi-78');
+    expect(screen.queryByText(said)).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+    expect((await screen.findByRole('status')).textContent).toBe(words.lists.customers.saved);
+  });
+
+  it('says a taken code plainly where the copy does not hold whose it is', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/customers/${first.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    await edit();
+    await user.type(codeBox(), '9');
+    drawn.api.saveCustomer.mockRejectedValueOnce(new ApiError(409, false, null, CODE_TAKEN));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+
+    expect(await screen.findByText(words.lists.customers.codeTaken)).toBeTruthy();
   });
 
   it('a save reads the page again with the saved line, the bar gone and the zone back', async () => {
