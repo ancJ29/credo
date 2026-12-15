@@ -909,7 +909,7 @@ export const GUIDELINE: {
         'The heading: drawn by `PageHeader` on every page, the title first, what acts on the page beside it; the shell writes no title of its own.',
         'Where the way back sits: above the title, drawn by `BackLink`; the record’s status: beside the title, and the subtitle: under it, close, both drawn by `PageHeader`.',
         'Where a failed or loading state sits: in the place of the body, under the header row.',
-        'Given no `back` and no `recordStatus`, it draws neither; thirteen pages pass a `back` (the person, the record, the new record, the driver’s day and the driver’s delivery, and the operator’s eight: the staff record items, the sign-in methods, the root password, the client’s move and delete, the new client and its made page, the colleague’s delete), and the rest of the operator’s and the import’s ways back stay `ActionButton`s until open item 651 moves them.',
+        'Given no `back` and no `recordStatus`, it draws neither; twelve pages pass a `back` (the person, the record, the driver’s day and the driver’s delivery, and the operator’s eight: the staff record items, the sign-in methods, the root password, the client’s move and delete, the new client and its made page, the colleague’s delete), and the rest of the operator’s and the import’s ways back stay `ActionButton`s until open item 651 moves them.',
       ],
       states: [
         { name: 'Ready', line: 'The data is here: the heading row, then the body.' },
@@ -1475,47 +1475,13 @@ export const GUIDELINE: {
         'Its arrow, before the words, and the small gap between them.',
         'Its text size: Mantine’s small.',
         'Its press: 44 px high below 1200 (a phone and a tablet), its own height from 1200.',
-        'Drawn by `PageShell` for each page’s way back (thirteen pages) and by the record page’s not-found line; not yet: the operator’s and the import’s nine ways back are `ActionButton`s, which open item 651 moves to this one.',
+        'Drawn by `PageShell` for each page’s way back (twelve pages) and by the record page’s not-found line; not yet: the operator’s and the import’s nine ways back are `ActionButton`s, which open item 651 moves to this one.',
       ],
       states: [{ name: 'Default', line: 'An arrow, then its words.' }],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
       followed: { item: 651 },
       used: true,
-    },
-    {
-      part: 'ListTable',
-      takes: [
-        { prop: 'kind', is: 'meaning', line: 'Which list it draws: customers or products.' },
-        { prop: 'shown', is: 'content', line: 'The columns to draw, by key.' },
-        { prop: 'rows', is: 'content', line: 'The records, one row each.' },
-        { prop: 'language', is: 'content', line: 'The language its headings are written in.' },
-        {
-          prop: 'onOpen',
-          is: 'meaning',
-          line: 'What a plain press on a name does, given the record’s id: opens the quick view; a press with Ctrl, Cmd, Shift or Alt follows the link to the page.',
-        },
-        {
-          prop: 'fields',
-          is: 'content',
-          line: 'The company’s own fields marked for the list: a column each after the fixed ones, a choice as a badge and a dash where a record has no value.',
-        },
-      ],
-      decides: [
-        {
-          what: 'Its least width, below which it scrolls sideways.',
-          from: [{ table: 'WIDTHS', key: 'table' }],
-        },
-      ],
-      fixes: [
-        'The price column’s side: its figures at the right.',
-        'Its rows under the pointer: the brand’s palest shade.',
-        'Its table sits in `TableScroll`, which writes the least width; no screen writes one.',
-      ],
-      states: [{ name: 'Default', line: 'The headings, then a row for each record.' }],
-      serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
-      followed: 'yes',
     },
     {
       part: 'DataTable',
@@ -3183,7 +3149,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Where it scrolls: the table alone, sideways, and never the page.',
-        'Drawn by the 12 tables, `ListTable` among them; no screen writes a least width.',
+        'Drawn by the tables of the app; no screen writes a least width.',
       ],
       states: [
         { name: 'Default', line: 'A table at its least width, scrolling sideways below it.' },

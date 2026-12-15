@@ -83,7 +83,7 @@ import { PageState } from '../components/organisms/PageState';
 import { Panel } from '../components/organisms/Panel';
 import { shownDay } from '../day';
 import { LANGUAGE_NAMES } from '../i18n';
-import { textIn } from '../listSheet';
+import { cellsOf, textIn } from '../listSheet';
 import { priceOf, useMoney } from '../number';
 import { RecordLines } from '../components/organisms/RecordLines';
 import { useEditingLines, useSampleLines } from './LinesStates';
@@ -376,6 +376,32 @@ function customersOf(language: 'vi' | 'en') {
   }));
 }
 
+/** The products the list page's samples hold, as the list's cells show them in the picked language: a code, a name, a unit, a price and the stock. */
+function productsOf(language: 'vi' | 'en') {
+  const sample = (
+    id: string,
+    name: string,
+    unit: string,
+    price: number,
+    stocked: boolean,
+    brand?: string,
+  ) => ({
+    v: 'sample',
+    record: { id, code: `VT-00${id}`, name, unit, price, stocked, extra: brand ? { brand } : {} },
+  });
+  return cellsOf(
+    'products',
+    {
+      records: [
+        sample('1', 'Xi măng PCB40', 'bao', 95000, true, 'Hà Tiên'),
+        sample('2', 'Sơn nước ngoại thất 18 L', 'thùng', 1890000, true),
+        sample('3', 'Gạch ốp lát 60×60', 'hộp', 320000, false, 'Dulux'),
+      ],
+    },
+    language,
+  );
+}
+
 /** The acts beside a list's title: the import the other, the add the main, unless the page's empty state holds the add. */
 function ListActs({ kind, add }: { kind: 'customers' | 'products'; add: boolean }) {
   const { t } = useTranslation();
@@ -394,35 +420,47 @@ function ListActs({ kind, add }: { kind: 'customers' | 'products'; add: boolean 
 }
 
 /** The list page as the customers' list draws it, in the state the load is in: the records in `KindRecords` (`own`: with the company's own fields marked for the list as columns after the address), none said by PageState with its add, or the load's loading and failed. */
-function ListState({ state }: { state: 'list' | 'own' | 'empty' | 'loading' | 'failed' }) {
+function ListState({
+  state,
+  kind = 'customers',
+}: {
+  state: 'list' | 'own' | 'empty' | 'loading' | 'failed';
+  kind?: 'customers' | 'products';
+}) {
   const { t } = useTranslation();
   const language = useLanguage();
   return (
     <Stack p="md">
       <PageShell
-        title={t('nav.customers')}
-        actions={<ListActs kind="customers" add={state !== 'empty'} />}
+        title={t(`nav.${kind}`)}
+        actions={<ListActs kind={kind} add={state !== 'empty'} />}
         status={state === 'loading' || state === 'failed' ? state : 'ready'}
       >
         {state === 'empty' ? (
           <PageState
             state="empty"
             add={
-              <ActionButton meaning="main" to="/customers/new">
-                {t('lists.customers.newButton')}
+              <ActionButton meaning="main" to={`/${kind}/new`}>
+                {t(`lists.${kind}.newButton`)}
               </ActionButton>
             }
           >
-            {t('lists.customers.empty')}
+            {t(`lists.${kind}.empty`)}
           </PageState>
         ) : (
           <KindRecords
-            kind="customers"
-            rows={customersOf(language)}
+            kind={kind}
+            rows={kind === 'products' ? productsOf(language) : customersOf(language)}
             mayEdit
             sort={null}
             onSort={NOTHING}
-            fields={state === 'own' ? SAMPLE_OWN_FIELDS.filter((field) => field.inList) : []}
+            fields={
+              state === 'own'
+                ? (kind === 'products' ? SAMPLE_PRODUCT_FIELDS : SAMPLE_OWN_FIELDS).filter(
+                    (field) => field.inList,
+                  )
+                : []
+            }
           />
         )}
       </PageShell>
@@ -510,7 +548,7 @@ function StaffList({ quickView }: { quickView?: boolean }) {
   );
 }
 
-/** The list page's thirteen states: a list, filtered with a status, empty, loading, failed, the staff list as a table with its quick acts, as rows, with its quick view open and, on a phone, from the phone's parts (the title row, the status switch with its counts, the chips and the grouped rows), then the console's list of companies waiting for approval and a refusal asked. */
+/** The list page's sixteen states: a list, filtered with a status, empty, loading, failed, the staff list as a table with its quick acts, as rows, with its quick view open and, on a phone, from the phone's parts (the title row, the status switch with its counts, the chips and the grouped rows), then the console's list of companies waiting for approval and a refusal asked. */
 export const ListPageStates = [
   { name: 'A list', node: <ListState state="list" />, pc: true as const },
   { name: 'Filtered, with a status', node: <Filtered />, pc: true as const },
@@ -525,6 +563,17 @@ export const ListPageStates = [
   { name: 'A refusal asked', node: <WaitingRows asked />, pc: true as const },
   { name: 'Customers, rows', node: <ListState state="list" />, tablet: true as const },
   { name: 'Customers, own columns', node: <ListState state="own" />, pc: true as const },
+  { name: 'Products', node: <ListState state="list" kind="products" />, pc: true as const },
+  {
+    name: 'Products, rows',
+    node: <ListState state="list" kind="products" />,
+    tablet: true as const,
+  },
+  {
+    name: 'Products, own columns',
+    node: <ListState state="own" kind="products" />,
+    pc: true as const,
+  },
 ];
 
 /** The customer a record page's sample reads, its own values: a code, a name, a number, an address and a note. */
@@ -603,7 +652,7 @@ const SAMPLE_PRODUCT_OWN: ProductDoc = {
   record: { ...SAMPLE_PRODUCT.record, extra: { ...SAMPLE_PRODUCT.record.extra, brand: 'Dulux' } },
 };
 
-/** A customer's or a product's page as the app draws it, from the forms themselves. A customer's is the staff's page: read first at every width, "Sửa" beside the name (the pencil on a phone, with the call under the card), the note and the danger zone at the side, boxes only after "Sửa" and its undo "Hủy". A product's is on a phone the card (the way back, the pencil or its cancel, the name and the code) over the register, read first as folded rows with their grey lines, every box open while edited; from 768 its boxes stand. The pencil and "Hủy" work. */
+/** A customer's or a product's page as the app draws it, from the forms themselves: the staff's page, read first at every width, "Sửa" beside the name (the pencil on a phone, with a customer's call under the card), the note and the danger zone at the side, boxes only after "Sửa" and its undo "Hủy"; one who may not change the record reads it with no "Sửa". The pencil and "Hủy" work. */
 function RecordListSample({
   kind,
   editing: start,
@@ -615,7 +664,7 @@ function RecordListSample({
   /** A product with the company's own fields after its note. */
   own?: boolean;
   editing: boolean;
-  /** The page of someone who may not change the record: from 768 its boxes are drawn greyed, with no hint under them. */
+  /** The page of someone who may not change the record: it reads, with no "Sửa". */
   reader?: boolean;
   /** The page of someone who holds the delete right: the danger zone at its end, with the one red act. */
   danger?: boolean;
@@ -624,7 +673,7 @@ function RecordListSample({
   const phone = usePhone();
   const [editing, setEditing] = useState(start);
   const head = kind === 'customers' ? SAMPLE_CUSTOMER.record : SAMPLE_PRODUCT.record;
-  const asStaff = kind === 'customers';
+  const customer = kind === 'customers';
   const edit: EditAct = {
     editing,
     edit: t('person.edit'),
@@ -644,7 +693,6 @@ function RecordListSample({
     href: 'tel:0908220003',
     only: 'phone',
   };
-  const reading = phone && !editing;
   const zone = danger ? (
     <DangerZone
       collapsible
@@ -663,20 +711,20 @@ function RecordListSample({
       <PageShell
         title={head.name}
         subtitle={
-          asStaff
+          customer
             ? `${head.code} · ${phoneShown(textIn(SAMPLE_CUSTOMER.record.extra['phone']))}`
             : head.code
         }
-        actions={asStaff && !reader ? <RecordActs acts={[call]} edit={edit} /> : undefined}
+        actions={reader ? undefined : <RecordActs acts={customer ? [call] : []} edit={edit} />}
         back={{ href: '#', children: t(`lists.${kind}.back`) }}
         card={card}
         status="ready"
       >
-        {phone && asStaff && !editing && (
+        {phone && customer && !editing && (
           <QuickActs label={t('lists.customers.acts')} acts={[call]} />
         )}
         <RecordSections editing={editing} nothing={t('person.nothingYet')}>
-          {asStaff ? (
+          {customer ? (
             <CustomerForm
               key={String(editing)}
               doc={SAMPLE_CUSTOMER}
@@ -692,24 +740,29 @@ function RecordListSample({
               key={String(editing)}
               doc={own ? SAMPLE_PRODUCT_OWN : SAMPLE_PRODUCT}
               fields={own ? SAMPLE_PRODUCT_FIELDS : []}
-              editable={!reader}
+              editing={editing && !reader}
               saving={false}
-              reading={reading}
+              danger={editing ? undefined : zone}
+              onUndo={() => setEditing(false)}
               onSave={NOTHING}
             />
           )}
         </RecordSections>
-        {!asStaff && zone}
       </PageShell>
     </Stack>
   );
 }
 
-/** The customer's and the product's pages: a customer read first on a phone and, with its boxes open, on a computer; a product with its boxes open on a phone; from 768 a product read by someone who may not change it, its boxes greyed. */
+/** The customer's and the product's pages: each read first, then with its boxes open after "Sửa"; a product with the company's own fields; a product read by someone who may not change it. */
 const RecordListStates = [
   {
     name: 'A customer on a phone',
     node: <RecordListSample kind="customers" editing={false} />,
+    phone: true as const,
+  },
+  {
+    name: 'A product on a phone',
+    node: <RecordListSample kind="products" editing={false} />,
     phone: true as const,
   },
   {
@@ -728,8 +781,13 @@ const RecordListStates = [
     pc: true as const,
   },
   {
+    name: 'A product being edited',
+    node: <RecordListSample kind="products" editing />,
+    pc: true as const,
+  },
+  {
     name: 'A product with the company’s own fields after its note',
-    node: <RecordListSample kind="products" editing own />,
+    node: <RecordListSample kind="products" editing={false} own />,
     pc: true as const,
   },
   {
@@ -1817,11 +1875,16 @@ function RecordPage({ state }: { state: RecordState }) {
   );
 }
 
-/** The customer's page, and a product's on a phone, for whoever holds the delete right: the danger zone at the page's end, the one act "Xóa khách hàng" or "Xóa sản phẩm" as the person page's zone draws a delete (the red button from 768, red words in a folded row on a phone). */
+/** The customer's page and the product's, for whoever holds the delete right: the danger zone at the page's end, the one act "Xóa khách hàng" or "Xóa sản phẩm" as the person page's zone draws a delete (the red button from 768, red words in a folded row on a phone). */
 const RecordDeleteStates = [
   {
     name: 'A customer who may delete',
     node: <RecordListSample kind="customers" editing={false} danger />,
+    pc: true as const,
+  },
+  {
+    name: 'A product who may delete',
+    node: <RecordListSample kind="products" editing={false} danger />,
     pc: true as const,
   },
   {

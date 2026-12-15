@@ -428,7 +428,7 @@ describe('Gallery', () => {
       ['Text', vi.addPerson.code, vi.addPerson.codeHint, vi.addPerson.codeInvalid],
       ['Password', vi.auth.password, SAMPLES.vi.passwordHint, vi.auth.refused],
       ['Number', vi.lists.columns.price, vi.lists.write.price, vi.lists.products.priceInvalid],
-      ['Long text', vi.lists.columns.note, vi.import.writeNote, vi.lists.products.noteTooLong],
+      ['Long text', vi.lists.columns.note, vi.import.writeNote, vi.lists.tooLong],
       ['Drop-down', vi.addPerson.department, SAMPLES.vi.departmentHint, SAMPLES.vi.departmentError],
       ['File', vi.import.file, vi.import.fileHint, vi.import.unreadable],
       ['Colour', vi.settings.colourBrand, SAMPLES.vi.colourHint, SAMPLES.vi.colourError],
@@ -956,6 +956,9 @@ describe('Gallery', () => {
       'A refusal asked',
       'Customers, rows',
       'Customers, own columns',
+      'Products',
+      'Products, rows',
+      'Products, own columns',
     ]);
     drawn(list);
     const rows = barIn('Waiting for approval');
@@ -971,6 +974,12 @@ describe('Gallery', () => {
     );
     expect(ownColumns.getByText('Dealer')).toBeDefined();
     expect(ownColumns.getByText('—')).toBeDefined();
+    // the products' list, its price column at the right and its own field marked for the list after the stock
+    const products = barIn('Products, own columns');
+    expect(products.getAllByRole('columnheader').map((cell) => cell.textContent)).toContain(
+      'Brand',
+    );
+    expect(products.getByText('Hà Tiên')).toBeDefined();
     expect(
       rows.getByRole('button', { name: dict.operator.approve }).getAttribute('data-variant'),
     ).toBe('filled');
