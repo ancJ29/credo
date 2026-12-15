@@ -507,21 +507,17 @@ async function walk(page: Page, language: Language, width: number) {
   // 17. The products list: its rows, no "add product" (a link from 768, the title row's "+" on a phone).
   await open(page, language, { path: '/products', as: WAREHOUSE });
   await expect(title(words.nav.products)).toBeVisible();
-  await expect(
-    page
-      .getByRole('cell', { name: 'VT-001', exact: true })
-      .or(page.locator('section').getByText(/^VT-001 · /)),
-  ).toBeVisible();
+  await expect(page.getByRole('main').getByText(/^VT-001( · |$)/)).toBeVisible();
   await absent(page.getByRole('link', { name: words.lists.products.newButton, exact: true }));
   await absent(page.getByRole('button', { name: words.lists.products.newButton, exact: true }));
   await at('orders-17-products-read');
 
-  // 18. A product's page opened from the list: read, with no pencil on a phone, no Save and no danger zone.
+  // 18. A product's page opened from the list: read, with no "Sửa", no Save and no danger zone.
   await open(page, language, { path: '/products', as: WAREHOUSE });
   await openRecord(page, readProduct.name, words.parts.openPage);
   await expect(title(readProduct.name)).toBeVisible();
   await absent(page.getByRole('button', { name: words.person.edit, exact: true }));
-  await absent(page.getByRole('button', { name: words.lists.products.save, exact: true }));
+  await absent(page.getByRole('button', { name: words.settings.save, exact: true }));
   await absent(page.getByRole('button', { name: words.lists.products.delete, exact: true }));
   await absent(page.getByText(words.parts.dangerZone, { exact: true }));
   await at('orders-18-product-read');

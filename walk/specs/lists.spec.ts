@@ -159,7 +159,7 @@ async function walk(page: Page, language: Language, width: number) {
   const words = DICTIONARIES[language];
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
-  /** A phone reads a record first, folded: its pencil opens every box. From 768 a product's boxes are always open; a customer is read first at every width and its "Sửa" opens them. */
+  /** A record is read first at every width and its "Sửa" opens the boxes; a phone reads it folded. */
   const phone = width < WIDTHS.tablet;
   /** An import is a PC's act (since 11-30): below 1200 its address shows a note and the way back, and only the PC reads, previews and saves a file. */
   const pc = width >= WIDTHS.pc;
@@ -169,9 +169,6 @@ async function walk(page: Page, language: Language, width: number) {
       .then(() =>
         expect(page.getByRole('link', { name: words.lists[kind].back, exact: true })).toBeVisible(),
       );
-  const pencil = async () => {
-    if (phone) await press(words.person.edit);
-  };
   /** By the keyboard: the pointer stays parked, so the hover scrollbar of the table never shows. */
   const read = () =>
     page.getByRole('button', { name: words.import.read, exact: true }).press('Enter');
@@ -225,11 +222,8 @@ async function walk(page: Page, language: Language, width: number) {
   // 6. The product list.
   await open(page, language, '/products');
   await expect(title(words.nav.products)).toBeVisible();
-  await expect(
-    page
-      .getByRole('cell', { name: 'VT-001', exact: true })
-      .or(page.locator('section').getByText(/^VT-001 · /)),
-  ).toBeVisible();
+  // the code stands under the name from 1200, and in the row's line below
+  await expect(page.getByRole('main').getByText(/^VT-001( · |$)/)).toBeVisible();
   await at('lists-6-products');
 
   // 7. Before saving: a price that is no price, refused. Below a PC: the note, and the way back.
@@ -295,7 +289,7 @@ async function walk(page: Page, language: Language, width: number) {
     await openRecord(page, name, words.parts.openPage);
   };
 
-  // 12. A product's page, one with a note: two columns from 992.
+  // 12. A product's page, one with a note: read first, two columns from 992.
   await openProduct(NOTED_PRODUCT.name);
   await expect(title(NOTED_PRODUCT.name)).toBeVisible();
   await expect(
@@ -303,19 +297,14 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('lists-12-product');
 
-  // 13. A product with no note: the Note card is there, empty, to write one into.
+  // 13. A product with no note, being edited: the page is read first at every width, so "Sửa" is pressed and the Note card's box is there, empty, to write one into.
   await openProduct(PLAIN_PRODUCT.name);
   await expect(title(PLAIN_PRODUCT.name)).toBeVisible();
   await expect(
     page.getByRole('heading', { level: 3, name: words.lists.products.note }),
   ).toBeVisible();
-  if (phone) {
-    await expect(
-      page.getByRole('button', { name: words.lists.products.note, exact: true }),
-    ).toHaveAccessibleDescription(words.person.nothingYet);
-  } else {
-    await expect(page.getByRole('textbox', { name: words.lists.products.note })).toHaveValue('');
-  }
+  await press(words.person.edit);
+  await expect(page.getByRole('textbox', { name: words.lists.products.note })).toHaveValue('');
   await at('lists-13-product-no-note');
 
   // 14. A note written into the empty card and saved: the green notice.
@@ -341,19 +330,19 @@ async function walk(page: Page, language: Language, width: number) {
   // 16. A new price typed into the product with no note and saved: the green notice.
   await openProduct(PLAIN_PRODUCT.name);
   await expect(title(PLAIN_PRODUCT.name)).toBeVisible();
-  await pencil();
+  await press(words.person.edit);
   await page.getByRole('textbox', { name: priceLabel }).fill(NEW_PRICE);
-  await press(words.lists.products.save);
+  await press(words.settings.save);
   await expect(page.getByRole('status')).toHaveText(words.lists.products.saved);
   await at('lists-16-product-saved');
 
   // 17. Someone else saved the product first, as on screen 15.
   await openProduct(NOTED_PRODUCT.name, 'saveProduct:409');
   await expect(title(NOTED_PRODUCT.name)).toBeVisible();
-  await pencil();
+  await press(words.person.edit);
   await page.getByRole('textbox', { name: priceLabel }).fill(NEW_PRICE);
   if (FULL()) await someoneSavesFirst(page, 'products', NOTED_PRODUCT.code);
-  await press(words.lists.products.save);
+  await press(words.settings.save);
   await expect(page.getByRole('alert')).toContainText(words.lists.products.conflict);
   await at('lists-17-product-conflict');
 
@@ -398,11 +387,21 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('lists-19-code-taken');
 
-  // 20. Adding a product: the code, name, unit and price to type in, the stock switch on, as an import's
-  // blank stock cell reads, so a product nobody says anything about is the same either way in.
+  // 20. Adding a product: a window over the list, the name, price and unit to type in, the code, the stock switch (on, as an
+  // import's blank stock cell reads) and the note folded away.
   await open(page, language, '/products/new');
-  await expect(title(words.lists.products.newTitle)).toBeVisible();
-  await expect(page.getByRole('switch')).toBeChecked();
+  const productWindow = page.getByRole('dialog', {
+    name: new RegExp(words.lists.products.newTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+  });
+  await expect(productWindow).toBeVisible();
+  await expect(
+    page.getByRole('textbox', { name: exactly(words.lists.columns.name) }),
+  ).toBeEditable();
+  await expect(
+    productWindow.getByRole('button', { name: words.lists.more, exact: true }),
+  ).toBeVisible();
+  // the list behind the window is in the picture from 768: it is waited for too
+  await expect(page.getByText(/^VT-001( · |$)/)).toBeVisible();
   await at('lists-20-product-new');
 
   // 21. A customer added: it opens on its own page.
