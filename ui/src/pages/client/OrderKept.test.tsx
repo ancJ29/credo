@@ -5,10 +5,11 @@ import { useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
-import { openApp } from '../../../tests/open';
+import { changeCodes } from '../../../tests/codes';
+import { openApp, type Spied } from '../../../tests/open';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
-import { ApiError } from '../../api';
+import { type Api, ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -244,5 +245,82 @@ describe('an order’s page starts fresh when the address goes straight to anoth
       ).toBe(other.customer.name),
     );
     expect(screen.queryByText(words.orders.done.saved)).toBeNull();
+  });
+});
+
+describe('an old order shows the codes of today, and the kept ones where today’s cannot be read', () => {
+  const sent = DEMO_ORDERS.find((one) => one.state === 'fulfilled' && one.lines.length > 0)!;
+  const product = sent.lines[0];
+  const now = { customer: 'KH-7001', product: 'SP-7001' };
+  const moved = {
+    override: (spied: Spied, original: Api) =>
+      changeCodes(spied, original, {
+        customers: { [sent.customer.id]: now.customer },
+        products: { [product.productId]: now.product },
+      }),
+  };
+
+  it('reads the customer’s and the goods’ code as they are now, never the ones written', async () => {
+    atWidth('wide');
+    openApp(at(sent), { as: LAN, language: 'vi', ...moved });
+
+    expect(await screen.findByText(now.customer)).toBeTruthy();
+    expect(await screen.findByText(`${now.product} · ${product.name}`)).toBeTruthy();
+    expect(screen.queryByText(sent.customer.code)).toBeNull();
+    expect(screen.queryByText(`${product.code} · ${product.name}`)).toBeNull();
+  });
+
+  it('draws the kept codes at once, while the lists are not held, and the names as written', async () => {
+    atWidth('wide');
+    openApp(at(sent), {
+      as: LAN,
+      language: 'vi',
+      override: (spied) => {
+        spied.customersCopy.mockImplementation(() => new Promise(() => undefined));
+        spied.productsCopy.mockImplementation(() => new Promise(() => undefined));
+      },
+    });
+
+    expect(await screen.findByText(sent.customer.code)).toBeTruthy();
+    expect(await screen.findByText(`${product.code} · ${product.name}`)).toBeTruthy();
+  });
+
+  it('keeps the written codes where a list cannot be read', async () => {
+    atWidth('wide');
+    openApp(at(sent), {
+      as: LAN,
+      language: 'vi',
+      override: (spied) => {
+        spied.customersCopy.mockRejectedValue(new ApiError(500));
+        spied.productsCopy.mockRejectedValue(new ApiError(500));
+      },
+    });
+
+    expect(await screen.findByText(sent.customer.code)).toBeTruthy();
+    expect(await screen.findByText(`${product.code} · ${product.name}`)).toBeTruthy();
+  });
+
+  it('does not take the code of whoever holds a deleted customer’s old code now, but shows the one written', async () => {
+    atWidth('wide');
+    openApp(at(sent), {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) =>
+        spied.customersCopy.mockImplementation(async (version) => {
+          const read = await original.customersCopy(version);
+          if (!read.changed) return read;
+          // The order's customer is deleted; another customer now holds their code.
+          const records = read.data.records
+            .filter(({ record }) => record.id !== sent.customer.id)
+            .map((doc, at) =>
+              at === 0 ? { ...doc, record: { ...doc.record, code: sent.customer.code } } : doc,
+            );
+          return { ...read, data: { ...read.data, records } };
+        }),
+    });
+
+    const shown = await screen.findAllByText(sent.customer.code);
+    expect(shown).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByText(sent.customer.name).length).toBeGreaterThan(0));
   });
 });

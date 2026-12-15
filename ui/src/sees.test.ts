@@ -1,4 +1,5 @@
 import {
+  type DeliveryRequest,
   type Employee,
   type EmployeeDoc,
   NO_FIELDS,
@@ -12,8 +13,10 @@ import { demoId } from '@credo/shared/demo';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { CodesNow } from './codeNow';
 import { shownDay } from './day';
 import {
+  byDriverThenNumber,
   mineOf,
   NO_PERSONAL,
   PERSONAL_BOXES,
@@ -180,5 +183,31 @@ describe('what a person is drawn is decided in one file', () => {
     // which requests are a driver's own is asked by `carries` alone; the menu asks only whether there is a person
     expect(naming(/\buser\??\.person\b/)).toEqual(['nav.ts']);
     expect(naming(/canSeePersonal/)).toEqual(['i18n/en.ts', 'i18n/vi.ts', 'permissionLabels.ts']);
+  });
+});
+
+describe('the deliveries of a day by their driver’s code as it is shown', () => {
+  const request = (number: string, driver: string) =>
+    ({ number, driver: { id: driver, code: `OLD-${driver}`, name: driver } }) as DeliveryRequest;
+  // The code of `b` was `OLD-b` when the delivery was written and is `AAA` now, before `a`'s `MMM`.
+  const today: Record<string, string> = { a: 'MMM', b: 'AAA' };
+  const codes: CodesNow = (_kind, { id, code }) => today[id] ?? code;
+  const deliveries = [request('GH-2', 'a'), request('GH-1', 'a'), request('GH-3', 'b')];
+
+  it('puts the driver whose code is first today first, and their numbers in order', () => {
+    expect([...deliveries].sort(byDriverThenNumber(codes)).map(({ number }) => number)).toEqual([
+      'GH-3',
+      'GH-1',
+      'GH-2',
+    ]);
+  });
+
+  it('puts them by the code written where no code of today is known', () => {
+    const kept: CodesNow = (_kind, { code }) => code;
+    expect([...deliveries].sort(byDriverThenNumber(kept)).map(({ number }) => number)).toEqual([
+      'GH-1',
+      'GH-2',
+      'GH-3',
+    ]);
   });
 });

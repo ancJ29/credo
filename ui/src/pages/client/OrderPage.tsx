@@ -54,15 +54,19 @@ import { MenuRow } from '../../components/atoms/MenuRow';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import { ICON_SIZES } from '../../design-system/tokens';
+import { type CodesNow, useCodesNow } from '../../codeNow';
 
 /** The phone's goods row of an order read, open where a price moved so a confirm is never made blind. */
 function GoodsRow({
   doc,
   products,
+  codes,
   keptOpen,
 }: {
   doc: OrderDoc;
   products: readonly Product[] | null;
+  /** Each product's code as it is today. */
+  codes: CodesNow;
   keptOpen: readonly string[];
 }) {
   const { t } = useTranslation();
@@ -87,7 +91,12 @@ function GoodsRow({
       >
         <RecordLines
           headings={headings}
-          lines={order.lines.map((line) => lineRow(line, { moved: moved.get(line.productId) }))}
+          lines={order.lines.map((line) =>
+            lineRow(line, {
+              moved: moved.get(line.productId),
+              code: codes('products', { id: line.productId, code: line.code }),
+            }),
+          )}
           total={{ label: t('orders.total'), amount: money(order.total) }}
         />
       </SectionCard>
@@ -99,16 +108,19 @@ function GoodsRow({
 function DraftGoodsRow({
   page,
   doc,
+  codes,
   keptOpen,
 }: {
   page: PageProps;
   doc: OrderDoc;
+  codes: CodesNow;
   keptOpen: readonly string[];
 }) {
   const products = useCopy('products', page, { every: true });
   return (
     <GoodsRow
       doc={doc}
+      codes={codes}
       keptOpen={keptOpen}
       products={products.data ? products.data.records.map(({ record }) => record) : null}
     />
@@ -144,6 +156,7 @@ function OrderView({
   const phone = usePhone();
   const { record: order } = doc;
   const { request } = order;
+  const codes = useCodesNow(viewer, ['products']);
   const none = t(order.state === 'confirmed' ? 'orders.notSent' : 'orders.noRequest');
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
   const customer = <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} />;
@@ -207,9 +220,9 @@ function OrderView({
               {customer}
             </SectionCard>
             {page ? (
-              <DraftGoodsRow page={page} doc={doc} keptOpen={keptOpen} />
+              <DraftGoodsRow page={page} doc={doc} codes={codes} keptOpen={keptOpen} />
             ) : (
-              <GoodsRow doc={doc} products={null} keptOpen={keptOpen} />
+              <GoodsRow doc={doc} products={null} codes={codes} keptOpen={keptOpen} />
             )}
             <SectionCard
               fold="request"
@@ -238,7 +251,7 @@ function OrderView({
         {customer}
       </SectionCard>
       <SectionCard icon={<IconPackage size={ICON_SIZES.inline} />} title={t('orders.lines')}>
-        <LinesTable lines={order.lines} total={order.total} />
+        <LinesTable lines={order.lines} total={order.total} codes={codes} />
       </SectionCard>
       <SectionCard icon={<IconTruck size={ICON_SIZES.inline} />} title={t('orders.sentTitle')}>
         {delivered ? <DeliveredBody page={viewer} order={order} fallback={sentWide} /> : sentWide}

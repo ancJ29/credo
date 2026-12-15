@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { DataTable } from '../components/molecules/DataTable';
+import type { CodesNow } from '../codeNow';
 import { useMoney } from '../number';
 import { plainPress, useQuick } from '../quick';
 import { DeliverySheet } from './DeliverySheet';
@@ -19,6 +20,7 @@ export const deliveryPath = ({ id }: { id: string }, own = false) =>
  * request's page. */
 export function useDeliveryQuick(
   requests: readonly DeliveryRequest[],
+  codes: CodesNow,
   { own = false }: { own?: boolean } = {},
 ): { open: (id: string) => void; sheet: ReactNode } {
   const navigate = useNavigate();
@@ -26,6 +28,7 @@ export function useDeliveryQuick(
   const sheet = shown && (
     <DeliverySheet
       own={own}
+      codes={codes}
       request={shown}
       onClose={close}
       onOpen={() => {

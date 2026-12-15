@@ -29,6 +29,7 @@ import { SectionCard } from '../../components/organisms/SectionCard';
 import { textIn } from '../../listSheet';
 import { useDelivery } from '../../sees';
 import { callHref } from '../../staffNames';
+import { useCodesNow } from '../../codeNow';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 
@@ -65,6 +66,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const [cancelled, setCancelled] = useState(false);
   const { doc } = copy;
   const request = doc?.record;
+  const codes = useCodesNow(page, ['products']);
   // The way to the order is a link only for whoever may open orders; others read its number as words.
   const mayOpenOrder = can(page.user, 'orders.canView');
 
@@ -181,7 +183,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   title={t('orders.lines')}
                   line={t('orders.collect', { total: money(request.total) })}
                 >
-                  <LinesTable lines={request.lines} total={request.total} />
+                  <LinesTable lines={request.lines} total={request.total} codes={codes} />
                 </SectionCard>
                 {proof}
               </Stack>
@@ -209,7 +211,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   />
                 </Stack>
               </Panel>
-              <LinesTable lines={request.lines} total={request.total} />
+              <LinesTable lines={request.lines} total={request.total} codes={codes} />
               <Text {...TYPE.bodyStrong}>
                 {t('orders.collect', { total: money(request.total) })}
               </Text>

@@ -403,16 +403,17 @@ function useDrawn(client: QueryClient, names: readonly CopyName[]) {
 /**
  * One copy as one load of a page: the last data at once, a check beside it where the last is a minute
  * old; the app's own ask (`useCopiesAsk`) keeps it current from then on. "No change" still renews the
- * time of the last check. A page that shows no age asks `every` to check at each open.
+ * time of the last check. A page that shows no age asks `every` to check at each open. With `enabled` false
+ * (a copy the person may not see) nothing is asked and nothing is drawn.
  */
 export function useCopy<N extends CopyName>(
   name: N,
   page: PageProps,
-  { every = false }: { every?: boolean } = {},
+  { every = false, enabled = true }: { every?: boolean; enabled?: boolean } = {},
 ) {
   const client = useQueryClient();
-  useDrawn(client, [name]);
-  const query = useQuery(copyQuery(client, name, page, every));
+  useDrawn(client, enabled ? [name] : []);
+  const query = useQuery({ ...copyQuery(client, name, page, every), enabled });
   const failed = query.isError;
   const data = query.data ?? null;
   return {

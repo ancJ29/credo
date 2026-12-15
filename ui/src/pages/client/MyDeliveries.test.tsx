@@ -18,6 +18,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { daysRead, holdRequests, versionAt, wholeLine, windowFor } from '../../../tests/deliveries';
 import { DAYS_A_BATCH } from '../../copies';
+import { changeCodes } from '../../../tests/codes';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
@@ -633,5 +634,43 @@ describe('Delivered, when it goes wrong', () => {
 
     expect(await screen.findByText(words.orders.state.delivered)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();
+  });
+});
+
+describe('a driver without the right to see the lists', () => {
+  const item = waiting.lines[0];
+  const moved = {
+    override: (
+      spied: Parameters<typeof changeCodes>[0],
+      original: Parameters<typeof changeCodes>[1],
+    ) =>
+      changeCodes(spied, original, {
+        customers: { [waiting.customer.id]: 'KH-7001' },
+        products: { [item.productId]: 'SP-7001' },
+      }),
+  };
+
+  it('reads the codes the delivery kept on its page and asks for no list', async () => {
+    const drawn = openApp(at(waiting), { as: TUNG, ...moved });
+
+    expect(await screen.findByText(waiting.customer.code)).toBeTruthy();
+    expect(screen.getByText(`${item.code} · ${item.name}`)).toBeTruthy();
+    expect(screen.queryByText('KH-7001')).toBeNull();
+    expect(drawn.api.customersCopy).not.toHaveBeenCalled();
+    expect(drawn.api.productsCopy).not.toHaveBeenCalled();
+    expect(drawn.api.staffCopy).not.toHaveBeenCalled();
+  });
+
+  it('reads the kept codes in the list’s quick view too, and asks for no list', async () => {
+    atWidth('wide');
+    const drawn = openApp('/my-deliveries', { as: TUNG, ...moved });
+    await userEvent.click(await screen.findByRole('link', { name: new RegExp(waiting.number) }));
+
+    const sheet = within(await screen.findByRole('dialog'));
+    expect(sheet.getByText(waiting.customer.code)).toBeTruthy();
+    expect(sheet.getByText(`${item.code} · ${item.name}`)).toBeTruthy();
+    expect(drawn.api.customersCopy).not.toHaveBeenCalled();
+    expect(drawn.api.productsCopy).not.toHaveBeenCalled();
+    expect(drawn.api.staffCopy).not.toHaveBeenCalled();
   });
 });

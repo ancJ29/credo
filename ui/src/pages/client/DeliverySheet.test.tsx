@@ -4,6 +4,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { daysRead, holdRequests, wholeLine, windowFor } from '../../../tests/deliveries';
+import { changeCodes } from '../../../tests/codes';
 import { openApp, person } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { dayOf, minuteOf } from '../../day';
@@ -175,5 +176,28 @@ describe('the deliveries’ quick view, from “Giao hàng của tôi”', () =>
 
     expect(await screen.findByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('the deliveries’ quick view, codes of today', () => {
+  it('says the customer’s and the goods’ code as they are now', async () => {
+    const item = waiting.lines[0];
+    openApp('/deliveries', {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) => {
+        holdRequests(spied, [waiting]);
+        changeCodes(spied, original, {
+          customers: { [waiting.customer.id]: 'KH-7001' },
+          products: { [item.productId]: 'SP-7001' },
+        });
+      },
+    });
+    await user.click(await numberOf(waiting));
+
+    const sheet = await sheetOf(waiting);
+    expect(await sheet.findByText('KH-7001')).toBeTruthy();
+    expect(sheet.getByText(`SP-7001 · ${item.name}`)).toBeTruthy();
+    expect(sheet.queryByText(waiting.customer.code)).toBeNull();
   });
 });

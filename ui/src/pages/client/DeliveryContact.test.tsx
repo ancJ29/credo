@@ -195,7 +195,9 @@ describe('a phone and an address added from the delivery', () => {
     const drawn = openApp(at(delivered), { as: TUNG, language: 'vi' });
     expect(await screen.findByText(delivered.customer.name)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Thêm/ })).toBeNull();
-    expect(drawn.api.customersCopy).not.toHaveBeenCalled();
+    // the list is read for the customer's code alone, and nothing of it fills a place
+    expect(drawn.api.saveCustomer).not.toHaveBeenCalled();
+    expect(screen.queryByText(ADDRESS, { exact: false })).toBeNull();
   });
 
   it('the copy’s own phone is drawn even where the list has a newer one; an empty place is filled from the list', async () => {
