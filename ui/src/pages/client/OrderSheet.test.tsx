@@ -53,7 +53,8 @@ describe('the orders’ quick view', () => {
       sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([words.orders.customer, words.orders.lines, words.orders.sentTitle]);
     expect(sheet.getByText(words.orders.noRequest)).toBeTruthy();
-    expect(api.ordersCopy).toHaveBeenCalledTimes(ORDER_LIST_DAYS);
+    // the list's own reads alone (the first week reads tomorrow's too), none added by the quick view
+    expect(api.ordersCopy).toHaveBeenCalledTimes(ORDER_LIST_DAYS + 1);
     expect(screen.getByRole('table')).toBeTruthy();
   });
 
