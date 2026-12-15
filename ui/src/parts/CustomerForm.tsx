@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { textIn } from '../listSheet';
 import { usePhone } from '../usePhone';
+import { useCodeBox } from './useCodeBox';
 import { DetailColumns, FieldPair } from './DetailCards';
 import { NothingYet } from './NothingYet';
 
@@ -29,7 +30,7 @@ import { SectionCard } from '../components/organisms/SectionCard';
 
 /**
  * The customer's page body, drawn as the staff's profile is: read first, boxes only while `editing`.
- * The sections are the basic facts (the name, then the code, which a save never changes), the contact, the
+ * The sections are the basic facts (the name, then the code, a box beside the name), the contact, the
  * address and the note; the page's cards put the basic facts, the contact and the address in the main column and the
  * note and `danger` (the danger zone, not drawn while editing) at the side, below 992 in one column in that
  * order, and a phone's are one ruled list, its basic section left out while reading (the page's card says both). Read, the
@@ -45,6 +46,8 @@ export function CustomerForm({
   danger,
   onUndo,
   onSave,
+  taken = false,
+  holderOf = () => null,
 }: {
   doc: CustomerDoc;
   /** The company's own fields of its customers, as they stood when the form was drawn. */
@@ -56,7 +59,11 @@ export function CustomerForm({
   danger?: ReactNode;
   /** The save bar's undo: the page reads again, what was typed is dropped. */
   onUndo: () => void;
-  onSave: (name: string, extra: Record<string, unknown>) => void;
+  onSave: (values: { code: string; name: string; extra: Record<string, unknown> }) => void;
+  /** The save just made was refused as a code another customer holds. */
+  taken?: boolean;
+  /** The name of whoever holds a code, from the list's copy, or null where it lacks them. */
+  holderOf?: (code: string) => string | null;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -78,17 +85,21 @@ export function CustomerForm({
   const [firstOwn] = useState(() => ownTextsOf(i18n.language, fields, customer.extra));
   const [own, setOwn] = useState(firstOwn);
   const [tried, setTried] = useState(false);
+  const codeBox = useCodeBox({ first: customer.code, kind: 'customers', tried, taken, holderOf });
   /** The bag the save would send is past the most `extra` may hold. */
   const [tooLong, setTooLong] = useState(false);
   // A value refused after a try is said at its field until it fits.
   const refusedOwn = tried ? refusedFields(i18n.language, fields, own, firstOwn) : [];
-  const changed = [
-    [name, t('lists.columns.name')],
-    [phone, t('lists.columns.phone')],
-    [address, t('lists.columns.address')],
-    [note, t('lists.customers.note')],
-  ]
-    .flatMap(([value, label], at) => (value !== first[at] ? [label] : []))
+  const changed = (
+    [
+      [name !== first[0], t('lists.columns.name')],
+      [codeBox.differs, t('lists.columns.code')],
+      [phone !== first[1], t('lists.columns.phone')],
+      [address !== first[2], t('lists.columns.address')],
+      [note !== first[3], t('lists.customers.note')],
+    ] as const
+  )
+    .flatMap(([differs, label]) => (differs ? [label] : []))
     .concat(
       fields
         .filter((field) => own[field.key] !== firstOwn[field.key])
@@ -101,6 +112,7 @@ export function CustomerForm({
     setTooLong(false);
     if (
       !name.trim() ||
+      !codeBox.valid ||
       (phone !== '' && !phoneIsValid(phone)) ||
       refusedFields(i18n.language, fields, own, firstOwn).length > 0
     ) {
@@ -116,7 +128,8 @@ export function CustomerForm({
     });
     // Thirty long texts pass the bag's bound: said here, where a save would only say it failed.
     if (!extraIsValid(extra)) return setTooLong(true);
-    onSave(name.trim(), extra);
+    codeBox.send();
+    onSave({ code: codeBox.normal, name: name.trim(), extra });
   };
 
   const [noteFirst = '', ...noteRest] = note.trim().split('\n');
@@ -152,7 +165,20 @@ export function CustomerForm({
         ) : (
           <DetailField label={t('lists.columns.name')} value={customer.name} />
         )}
-        <DetailField label={t('lists.columns.code')} value={customer.code} />
+        {editing ? (
+          <TextInput
+            ref={(node) => codeBox.setBox(node)}
+            label={t('lists.columns.code')}
+            required
+            autoCapitalize="characters"
+            autoComplete="off"
+            value={codeBox.code}
+            error={codeBox.error}
+            onChange={(event) => codeBox.setCode(event.currentTarget.value)}
+          />
+        ) : (
+          <DetailField label={t('lists.columns.code')} value={customer.code} />
+        )}
       </FieldPair>
     </SectionCard>
   );

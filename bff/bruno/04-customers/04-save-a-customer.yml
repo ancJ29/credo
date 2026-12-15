@@ -16,7 +16,7 @@ http:
   body:
     type: json
     data: |-
-      { "version": "{{version}}", "name": "Bruno customer", "extra": {} }
+      { "version": "{{version}}", "code": "BRUNO-1", "name": "Bruno customer", "extra": {} }
 
 settings:
   encodeUrl: true

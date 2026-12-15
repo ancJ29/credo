@@ -78,10 +78,15 @@ export type SavedProduct = z.infer<typeof savedProductSchema>;
 export const deletedRecordSchema = z.strictObject({ copy: copyMovedSchema });
 export type DeletedRecord = z.infer<typeof deletedRecordSchema>;
 
+/** A code as typed, in any case. */
+const typedCode = z.string().refine(employeeCodeIsValid, 'a code');
+
 /** Saving a customer over the version read: the name and `extra`, each required since a save
- * replaces `extra` whole. The code is not here: a new code is its own act. */
+ * replaces `extra` whole. The code may be left out, and then it stays; typed, in any case, it is the
+ * record's new one. */
 export const saveCustomerRequestSchema = z.strictObject({
   version: tagSchema,
+  code: typedCode.optional(),
   name: nameSchema,
   extra: extraInputSchema,
 });
@@ -94,9 +99,10 @@ export const productsCopySchema = copyReplyOf(storedProductsSchema);
 export type ProductsCopy = z.infer<typeof productsCopySchema>;
 
 /** Saving a product over the version read: every value a person may correct, each required since
- * a save replaces `extra` whole. The code is not here: a new code is its own act. */
+ * a save replaces `extra` whole. The code may be left out, and then it stays. */
 export const saveProductRequestSchema = z.strictObject({
   version: tagSchema,
+  code: typedCode.optional(),
   name: nameSchema,
   unit: unitSchema,
   price: priceSchema,
@@ -109,8 +115,6 @@ export type SaveProductRequest = z.infer<typeof saveProductRequestSchema>;
 export const CUSTOMER_NUMBERING: Numbering = { prefix: 'KH-', digits: 3 };
 export const PRODUCT_NUMBERING: Numbering = { prefix: 'SP-', digits: 3 };
 
-/** A code as typed, in any case. */
-const typedCode = z.string().refine(employeeCodeIsValid, 'a code');
 const customerRow = { name: nameSchema, extra: extraInputSchema };
 const productRow = {
   name: nameSchema,

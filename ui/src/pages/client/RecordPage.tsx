@@ -3,6 +3,7 @@ import {
   type CustomerDoc,
   type CustomField,
   can,
+  CODE_TAKEN,
   normalisePhone,
   phoneShown,
   type ProductDoc,
@@ -52,6 +53,8 @@ type Spec<D, V> = {
   save: (api: Api, id: string, read: D, values: V) => Promise<SaveRecordResult<D>>;
   /** The delete for good over the version read: deleted (already deleted is the same end) or a newer record. */
   remove: (api: Api, id: string, read: D) => Promise<DeleteRecordResult<D>>;
+  /** The name of whoever holds a code in the list's copy, other than this record: null where none does. */
+  holderOf: (data: CopyData[ListKind], id: string, code: string) => string | null;
   /** The name and the code the page is headed by, and the line under the title from 768 (a customer's code and phone, a product's code). */
   head: (doc: D) => { name: string; code: string; line: string };
   /** The number a phone's quick act calls and the words naming the row of acts; null for a kind with no call. */
@@ -69,6 +72,9 @@ type Spec<D, V> = {
     /** Whether the details are boxes: a record is read until "Sửa". */
     editing: boolean;
     saving: boolean;
+    /** The save just made was refused as a code another record holds, and whose it is. */
+    taken: boolean;
+    holderOf: (code: string) => string | null;
     /** The danger zone: the form places it, and it is none while editing. */
     danger: ReactNode;
     /** The save bar's undo: the edit ends, what was typed is dropped. */
@@ -86,7 +92,7 @@ const ownChanged = (
   [...new Set([...Object.keys(was), ...Object.keys({ ...now })])].some(
     (key) => !built.includes(key) && JSON.stringify(was[key]) !== JSON.stringify(now?.[key]),
   );
-type CustomerValues = { name: string; extra: Record<string, unknown> };
+type CustomerValues = { code: string; name: string; extra: Record<string, unknown> };
 type ProductValues = Omit<SaveProductRequest, 'version'>;
 
 const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
@@ -95,6 +101,10 @@ const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
   put: (client, doc, copy) => putDoc(client, 'customers', doc, copy),
   save: (api, id, read, values) => api.saveCustomer(id, { version: read.v, ...values }),
   remove: (api, id, read) => api.deleteCustomer(id, read.v),
+  holderOf: (data, id, code) =>
+    (data as CopyData['customers']).records.find(
+      ({ record }) => record.id !== id && record.code === code,
+    )?.record.name ?? null,
   head: ({ record: customer }) => ({
     name: customer.name,
     code: customer.code,
@@ -119,7 +129,7 @@ const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
   ],
   refusedOn400: false,
   refusedWords: 'lists.customers.saveFailed', // never shown: a customer has no refused outcome
-  form: ({ formKey, doc, fields, editing, saving, danger, onUndo, onSave }) => (
+  form: ({ formKey, doc, fields, editing, saving, taken, holderOf, danger, onUndo, onSave }) => (
     <CustomerForm
       key={formKey}
       doc={doc}
@@ -128,7 +138,9 @@ const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
       saving={saving}
       danger={danger}
       onUndo={onUndo}
-      onSave={(name, extra) => onSave({ name, extra })}
+      onSave={onSave}
+      taken={taken}
+      holderOf={holderOf}
     />
   ),
 };
@@ -139,6 +151,10 @@ const PRODUCT: Spec<ProductDoc, ProductValues> = {
   put: (client, doc, copy) => putDoc(client, 'products', doc, copy),
   save: (api, id, read, values) => api.saveProduct(id, { version: read.v, ...values }),
   remove: (api, id, read) => api.deleteProduct(id, read.v),
+  holderOf: (data, id, code) =>
+    (data as CopyData['products']).records.find(
+      ({ record }) => record.id !== id && record.code === code,
+    )?.record.name ?? null,
   head: ({ record }) => ({ name: record.name, code: record.code, line: record.code }),
   call: null,
   changed: (read, values) => [
@@ -151,7 +167,7 @@ const PRODUCT: Spec<ProductDoc, ProductValues> = {
   ],
   refusedOn400: true,
   refusedWords: 'lists.products.saveRefused',
-  form: ({ formKey, doc, fields, editing, saving, danger, onUndo, onSave }) => (
+  form: ({ formKey, doc, fields, editing, saving, taken, holderOf, danger, onUndo, onSave }) => (
     <ProductForm
       key={formKey}
       doc={doc}
@@ -161,6 +177,8 @@ const PRODUCT: Spec<ProductDoc, ProductValues> = {
       danger={danger}
       onUndo={onUndo}
       onSave={onSave}
+      taken={taken}
+      holderOf={holderOf}
     />
   ),
 };
@@ -245,6 +263,8 @@ function Record<D extends { v: string }, V>({
     t('common.copyRefresh'),
   );
 
+  // A code another record holds is said at the form's box, with whose it is, and no second message is drawn.
+  const taken = record.detail === CODE_TAKEN;
   const back = { href: `/${kind}`, children: t(`lists.${kind}.back`) };
 
   // Without the record (loading, failed or not found) the way back is drawn here, above the state; with it, the shell draws it.
@@ -318,7 +338,7 @@ function Record<D extends { v: string }, V>({
           <QuickActs label={t(spec.call.words)} acts={quick} />
         )}
         <SaveMessage
-          outcome={record.outcome}
+          outcome={taken ? null : record.outcome}
           words={{
             saved: t(`lists.${kind}.saved`),
             failed: t(`lists.${kind}.saveFailed`),
@@ -346,6 +366,8 @@ function Record<D extends { v: string }, V>({
             fields: own.fields,
             editing,
             saving: record.saving,
+            taken,
+            holderOf: (code) => (copy.data ? spec.holderOf(copy.data, id, code) : null),
             danger: !editing ? danger : undefined,
             onUndo: () => record.edit(false),
             onSave: (values) =>

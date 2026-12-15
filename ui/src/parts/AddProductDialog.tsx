@@ -173,6 +173,7 @@ export function AddProductDialog({
           label={t('lists.columns.price')}
           withAsterisk
           aria-required
+          hideControls
           inputMode="numeric"
           // Nothing is cut or clamped by the box: what is typed or pasted stays as it is,
           // and the shared schema refuses a minus, a decimal or a size out of range.
