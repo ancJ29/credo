@@ -18,6 +18,7 @@ places, with nothing failing when a copy is missed.
 | a name, a bound, a width, a status's meaning; a time worked out from another bound | one exported declaration, imported; the worked-out time written as its sum (C25) | `shared/`, `shared/src/calls.ts`'s `CALL_WAIT_MS` | next copy · reader |
 | a new route | its own module: resolve, authorise, parse, then storage | `bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)` | next copy · reader |
 | a second kind of record; what else differs by a kind | a parameter on the one body; what differs by the kind, a record keyed by the kind (C26) | `ui/src/pages/client/ListPage.tsx`'s `ListPage`, `ui/src/listSheet.ts`'s `ROWS` | next copy · reader |
+| pointing at a record | its hidden id, never its code, which a person may change at any time (C30) | `shared/src/orders.ts`'s `customerId` | next copy · reader |
 | a refused save | the message on the field | `ui/src/parts/ProductForm.tsx`'s `ProductForm` | next copy · reader |
 | a client's own difference | config; else that client's own page, on the human's call | `shared/src/fields.ts` | next copy · reader |
 | reading server data | a list the browser keeps a copy of, `useCopy`; several days of a list kept by day (the orders' weeks), `useCopies`; every other read, `useLoad` and `<Loaded>`; no other way, no store | `ui/src/copies.ts`'s `useCopy` and `useCopies`, `ui/src/page.ts`'s `useLoad` | holds · reader |
@@ -42,8 +43,8 @@ places, with nothing failing when a copy is missed.
 | `check` | following the rule makes a check: a command in [the gate](../../CLAUDE.md#the-gate) goes red on a breach |
 | `reader` | nothing goes red. A reviewer reading the diff is the guard, and for C1, C4, C5, C6 and C7 `pnpm counts` also shows the drift without stopping it |
 
-Twenty-nine rules stand in the sections below, and the glance table above is a view of them, marked the
-same way. **Each carries an id, `C1` to `C29`, in the order the sections hold them, minted once and
+Thirty rules stand in the sections below, and the glance table above is a view of them, marked the
+same way. **Each carries an id, `C1` to `C30`, in the order the sections hold them, minted once and
 never renumbered or reused**, the discipline [`open-items.md`](../open-items.md) keeps for its items.
 A table that reports on the rules is read against the ids, and a rule that is retired leaves its id
 unused.
@@ -54,12 +55,12 @@ unused.
 typed into this file.** It prints each count with its blind spot beside it, never reds, and ends with
 the table of the living documents' citations.
 
-**Three of the twenty-nine carry the mark `check`, and two mechanisms hold them**: the registration function that appends a
+**Three of the thirty carry the mark `check`, and two mechanisms hold them**: the registration function that appends a
 route's pattern to the list a test reads (`Server.handle` in `services/c-storage/internal/server/server.go`, held by
 `TestEveryRegisteredRouteIsListed`), written before the review. C15 names it as a shape to copy. C2
 makes it a rule, `next copy`, so nothing fails anywhere but that one place. The second is a lint: C18's `no-restricted-syntax` rules in `eslint.config.js` (`WIDTH_RULES`), in the gate's first row, go red on a `useMediaQuery` or a bare `matchMedia`.
 
-**The other twenty-six carry the
+**The other twenty-seven carry the
 mark `reader`; five of them are also counted**. Making them checks is what the structure review's own open item exists to do, one check at a time
 ([open item 160](../open-items.md)).
 
@@ -330,11 +331,15 @@ Each is `reader`: nothing goes red when one is broken. C25 and C27 hold. The res
 
 **C29 · Who may do an act on a record, with the act's words and icon, is one list beside the record; a screen picks from it.** `[next copy · reader]` *Why:* the staff list, the quick view and the person's page each decided again which acts a person was offered, so a change to one was an edit in each. Copy: `ui/src/staffActs.ts`'s `actsOf`. Marks: only the rights stand in that one place today; the words and icons of the acts are still drawn by each screen, and the one list that holds them is still to be made.
 
+## Rules the human gave
+
+**C30 · A record's code is words for people: whoever may edit the record may change it at any time, and nothing points at the record by it.** `[next copy · reader]` *Why:* a code (a person's `EMP-0001`, a customer's `KH-001`, a product's `SP-001`) is what a company writes on its labels and papers, and it changes as they do; whatever hangs on it breaks on the day it changes. So another record, an address, a key, a session, a copy kept by the browser and an entry of the log hold the record's `id`, made once and never shown; a change of code is a save like a change of name, refused only where another record of that list holds the code; and it signs nobody out, closes no link and asks for nothing to be done again. A code is looked up only where a person typed it: a search, the sign-in's box, a row of an Excel file. A document already written (an order) may keep the code it was written with, as words beside the id. Copy: `shared/src/orders.ts`'s `customerId`. Marks: three places do not follow it yet, and the next piece on codes mends them: a customer's and a product's code has no way to be changed (`bff/src/routes/lists.ts`); a person's sign-in record is kept under their code, so a new code signs them out (`bff/src/records/sign-ins.ts`); an own field's option is held by a code that Settings lets a person type over (`shared/src/fields.ts`). A company's own code is not one of these: it is the company's address.
+
 ## History of this file
 
 Decided 2026-11-09, from the whole-code-base structure review of 2026-11-08.
 
-Last amended 2026-12-13, from the simple-code review of that day (C22 to C29); before it 2026-12-10, from the week's review's revisions below (2026-12-03 and 2026-12-10) and the dev-memo campaign's read of the guidelines against the code; and 2026-11-09, from the directory structure the human approved: C17 minted for how a package decides its own directories.
+Last amended 2026-12-15, at the human's word (C30); before it 2026-12-13, from the simple-code review of that day (C22 to C29); 2026-12-10, from the week's review's revisions below (2026-12-03 and 2026-12-10) and the dev-memo campaign's read of the guidelines against the code; and 2026-11-09, from the directory structure the human approved: C17 minted for how a package decides its own directories.
 
 Revised 2026-12-03, the human's words "all yes" to the week's review: the glance row of server data is `useCopy` and `useLoad` (R20); C18 minted for how a
 part asks its width (R21), C19 for a screen's size bound (R23), C20 for a gallery sample (R24) and C21 for an option
@@ -345,3 +350,5 @@ OP7's revision (R27) is in `ops/CLAUDE.md`, where OP7 is.
 Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: C11 names the one `fetch` in `bff/src` (R15); C18 is marked `check`, a lint holding it, and three rules carry that mark (R16); no guideline states a count or a size that no check holds (R17); the read rule names `useLoads` beside `useCopy` and `useLoad` (R19); C19 says a piece that grows a screen past the bound moves its state beside it, and leaves it no longer than it found it (R22).
 
 Revised 2026-12-13, the human's words "yes to both, as recommended" to the eight rules at the end of that day's review of whether the code is simple and boring: C22 to C29 minted, for the one rewrite of a record changed in place, a company's client alone, the operator's settings as rows, a time written as its sum, what differs by a kind keyed by the kind, a formatter made once a language, an option that goes with its last caller, and who may do an act; C7's row no longer names the settings' save (it throws now) and counts three spellings of the conflict reply.
+
+Revised 2026-12-15, the human's words "all code (staff, product, employee) is for human readabily, right? / plz check and make suer that / - user can update anytime without any trouble / - make this a rule for the whole app": C30 minted, with its row in the glance table and the three places that do not follow it yet.
