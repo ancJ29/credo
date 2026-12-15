@@ -901,7 +901,7 @@ export const vi: Dictionary = {
     later: 'Để sau',
     failed: 'Chưa tạo xong.',
     failedBody: 'Những gì đã nhập vẫn còn. Kiểm tra mạng rồi thử lại.',
-    finishFailed: 'Chưa tạo xong. Kiểm tra mạng rồi thử lại.',
+    finishFailed: 'Kiểm tra mạng rồi thử lại.',
     made: 'Đã tạo {{departments}} và {{staff}}.',
     madeDepartments: 'Đã tạo {{departments}}.',
     madeNext: 'Đặt tên cho từng người, rồi gửi lời mời.',

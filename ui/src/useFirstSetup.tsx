@@ -17,8 +17,8 @@ export type FirstSetupHeld = {
   draft: Draft | null;
   /** What an opening or a sign-in was told, or none: the draft goes with the person. */
   take: (view?: FirstSetupView) => void;
-  /** The setup stands as she left it: asked no more, and what she put off kept. */
-  settle: (state: FirstSetupView['state'], quiet?: boolean) => void;
+  /** The setup stands as she left it: asked no more, and what she put off kept; `null` keeps the state it has (a setup begun stays begun). */
+  settle: (state: FirstSetupView['state'] | null, quiet?: boolean) => void;
   keep: (draft: Draft | null) => void;
 };
 
@@ -29,11 +29,11 @@ export function useFirstSetup(): FirstSetupHeld {
     setView(told ?? null);
     keep(null);
   }, []);
-  const settle = useCallback((state: FirstSetupView['state'], quiet = false) => {
+  const settle = useCallback((state: FirstSetupView['state'] | null, quiet = false) => {
     setView(
       (held) =>
         held && {
-          state,
+          state: state ?? held.state,
           ask: false,
           quiet: quiet && !held.quiet.includes('ask') ? [...held.quiet, 'ask'] : held.quiet,
         },

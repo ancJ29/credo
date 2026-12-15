@@ -901,7 +901,7 @@ export const en = {
     later: 'Later',
     failed: 'Not finished.',
     failedBody: 'What you typed is still here. Check your network, then try again.',
-    finishFailed: 'Not finished. Check your network, then try again.',
+    finishFailed: 'Check your network, then try again.',
     made: '{{departments}} and {{staff}} were created.',
     madeDepartments: '{{departments}} were created.',
     madeNext: 'Name each person, then send the invitation.',

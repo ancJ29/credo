@@ -1,8 +1,8 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { openApp } from '../../../tests/open';
+import { changeSetup, openApp } from '../../../tests/open';
 import { atWidth, type Width } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -446,5 +446,191 @@ describe('what she meets in the first minute', () => {
 
     expect(await said('Đã lưu tên 6 người.')).toBeTruthy();
     expect((await screen.findAllByText('Trần Văn Hùng')).length).toBeGreaterThan(0);
+  });
+});
+
+/** A press the test lets end when it chooses. */
+const held = () => {
+  let end: (made: { departments: number; people: number } | null) => void = () => undefined;
+  const answer = new Promise<{ made: { departments: number; people: number } | null }>(
+    (resolve) => {
+      end = (made) => resolve({ made });
+    },
+  );
+  return { answer, end };
+};
+
+const Moves = () => {
+  const navigate = useNavigate();
+  return (
+    <>
+      <button onClick={() => void navigate('/orders')}>go-orders</button>
+      <button onClick={() => void navigate('/first-setup')}>go-setup</button>
+    </>
+  );
+};
+const ordersShown = async () =>
+  expect(
+    await screen.findAllByRole('heading', { name: DICTIONARIES.vi.nav.orders }),
+  ).not.toHaveLength(0);
+
+describe('the first setup, mended', () => {
+  it('at 768 the foot’s two acts stand in one row, "Để sau" first and the main act last, each as wide as its words; in the 1280 card both fill it', async () => {
+    await opened('rows');
+    const [later, main] = [button(words.later), button(words.createDepartments)];
+
+    expect(later.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(later.hasAttribute('data-block')).toBe(false);
+    expect(main.hasAttribute('data-block')).toBe(false);
+  });
+
+  it('in the 1280 card both acts fill its width', async () => {
+    await opened('wide');
+
+    expect(button(words.later).hasAttribute('data-block')).toBe(true);
+    expect(button(words.createDepartments).hasAttribute('data-block')).toBe(true);
+  });
+
+  it('an answer that lands after she left by the menu settles the app and takes her nowhere', async () => {
+    const press = held();
+    await opened('wide', {
+      beside: <Moves />,
+      override: (spied) => spied.firstSetup.mockImplementation(() => press.answer),
+    });
+    await user.click(button(words.createDepartments));
+    expect(await said(words.creating)).toBeTruthy();
+
+    await user.click(screen.getByText('go-orders'));
+    await ordersShown();
+    act(() => press.end({ departments: 3, people: 0 }));
+
+    await ordersShown();
+    expect(screen.queryByText('Đã tạo 3 phòng ban.')).toBeNull();
+    await user.click(screen.getByText('go-setup'));
+    await ordersShown();
+    expect(screen.queryByRole('heading', { name: words.title })).toBeNull();
+  });
+
+  it('a setup begun and left by the menu while it finishes is not pulled to the list when it ends', async () => {
+    const press = held();
+    atWidth('wide');
+    openApp('/orders', {
+      language: 'vi',
+      firstSetup: 'begun',
+      beside: <Moves />,
+      override: (spied) => spied.firstSetup.mockImplementation(() => press.answer),
+    });
+    expect(await said(words.creating)).toBeTruthy();
+
+    await user.click(screen.getByText('go-orders'));
+    act(() => press.end({ departments: 3, people: 10 }));
+
+    await ordersShown();
+    expect(screen.queryByText(words.madeNext)).toBeNull();
+  });
+
+  it('"Để sau" on a setup begun keeps it begun: opened again, it finishes by itself and does not draw the form', async () => {
+    atWidth('phone');
+    const { api } = openApp('/orders', {
+      language: 'vi',
+      firstSetup: 'begun',
+      cue: 'firstSetup:503',
+      beside: <Moves />,
+    });
+    await said(words.failed);
+    await user.click(button(words.later));
+    await ordersShown();
+
+    await user.click(screen.getByText('go-setup'));
+
+    expect(await said('Đã tạo 3 phòng ban và 10 nhân viên.')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: words.departmentName })).toBeNull();
+    expect(api.firstSetup).toHaveBeenLastCalledWith({});
+  });
+
+  it('a setup being finished says "Đang tạo..." and nothing else: no retry, no "Để sau", while the call is in the air', async () => {
+    const press = held();
+    atWidth('rows');
+    openApp('/orders', {
+      language: 'vi',
+      firstSetup: 'begun',
+      override: (spied) => spied.firstSetup.mockImplementation(() => press.answer),
+    });
+
+    expect(await said(words.creating)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: DICTIONARIES.vi.common.retry })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.later })).toBeNull();
+    act(() => press.end(null));
+  });
+
+  it('the failure of a setup being finished says its title once, then "Kiểm tra mạng rồi thử lại.", with both acts', async () => {
+    atWidth('rows');
+    openApp('/orders', { language: 'vi', firstSetup: 'begun', cue: 'firstSetup:503' });
+
+    expect(await said(words.finishFailed)).toBeTruthy();
+    expect(screen.getAllByText(words.failed)).toHaveLength(1);
+    expect(button(DICTIONARIES.vi.common.retry)).toBeTruthy();
+    expect(button(words.later)).toBeTruthy();
+  });
+
+  it('the code starts from the company’s own format: an operator’s NV- with three digits is what its boxes hold when opened, and her press sends it untouched', async () => {
+    const { api } = await opened('phone', {
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          numbering: { prefix: 'NV-', digits: 3 },
+        })),
+    });
+
+    expect(screen.queryByRole('textbox', { name: words.letters })).toBeNull();
+    await user.click(button(words.change));
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: words.letters }).value).toBe(
+      'NV-',
+    );
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', {
+        name: DICTIONARIES.vi.setup.numberingDigits,
+      }).value,
+    ).toBe('3');
+    await user.click(button(words.createDepartments));
+
+    expect(await said('Đã tạo 3 phòng ban.')).toBeTruthy();
+    expect(api.firstSetup).toHaveBeenCalledWith({
+      plan: expect.objectContaining({ numbering: { prefix: 'NV-', digits: 3 } }) as object,
+    });
+  });
+
+  it('at 1280 the line of a department taken away is a row of the table, in its place and at the end where the last was', async () => {
+    await opened('wide');
+
+    await user.click(screen.getAllByRole('button', { name: words.remove })[1]);
+    const row = (await said(words.removed.replace('{{name}}', words.warehouse))).closest('tr')!;
+
+    expect(row.previousElementSibling!.querySelector('textarea')!.value).toBe(words.office);
+    expect(row.nextElementSibling!.querySelector('textarea')!.value).toBe(words.delivery);
+    expect(within(row).getByRole('button', { name: DICTIONARIES.vi.settings.undo })).toBeTruthy();
+    await user.click(within(row).getByRole('button', { name: DICTIONARIES.vi.settings.undo }));
+    await user.click(screen.getAllByRole('button', { name: words.remove })[2]);
+    const last = (await said(words.removed.replace('{{name}}', words.delivery))).closest('tr')!;
+    expect(last.nextElementSibling).toBeNull();
+  });
+
+  it('a department’s dot is centred on its name box’s first line, as high as a press on a phone, and her circle is the list’s: no department', async () => {
+    await opened('phone');
+
+    expect(
+      document.querySelector('div[aria-hidden][style*="align-items"]')!.getAttribute('style'),
+    ).toContain('height: var(--credo-press)');
+    expect(document.querySelector('.mantine-Avatar-root')!.getAttribute('style')).toContain(
+      'dashed',
+    );
+  });
+
+  it('at 1280 the dot is as high as a small input', async () => {
+    await opened('wide');
+
+    expect(
+      document.querySelector('div[aria-hidden][style*="align-items"]')!.getAttribute('style'),
+    ).toContain('height: var(--input-height-sm)');
   });
 });

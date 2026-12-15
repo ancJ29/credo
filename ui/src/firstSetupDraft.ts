@@ -1,7 +1,6 @@
 import {
   alike,
   codesFor,
-  DEFAULT_NUMBERING,
   FIRST_SETUP_MAX,
   type FirstSetupPlan,
   type Numbering,
@@ -39,14 +38,14 @@ const DIGITS = { most: 8, fewest: 1 } as const;
 const BOX_MAX = 999;
 const LETTERS = /^[A-Z0-9-]{0,10}$/;
 
-/** The draft she is first given: the suggested departments, each with no number, and the code as every
- * company starts. */
-export function startDraft(names: readonly string[]): Draft {
+/** The draft she is first given: the suggested departments, each with no number, and the code as the
+ * company has it now (credo's operator may have set another before she opened the app). */
+export function startDraft(names: readonly string[], numbering: Numbering): Draft {
   const rows = names.map((name, at) => ({ key: `row${at}`, name, count: null }));
   return {
     rows,
-    letters: DEFAULT_NUMBERING.prefix,
-    digits: DEFAULT_NUMBERING.digits,
+    letters: numbering.prefix,
+    digits: numbering.digits,
     settled: Object.fromEntries(rows.map(({ key, name }) => [key, name])),
     removed: null,
     left: [],

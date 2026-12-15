@@ -29,6 +29,14 @@ export function FirstSetupPage(page: PageProps) {
   const [read, setRead] = useState<Held | null>(null);
   const [outcome, setOutcome] = useState<Outcome>('idle');
   const finishing = useRef(false);
+  /** Whether the page is still the one on screen: an answer that lands after she left settles what the app holds and goes nowhere. */
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const [landed, setLanded] = useState(false);
   const begun = view?.state === 'begun';
 
@@ -41,11 +49,12 @@ export function FirstSetupPage(page: PageProps) {
     });
   }
 
-  /** Lands where the press ended: the list with what was made, or the orders where nothing was asked to make. */
+  /** Lands where the press ended: the list with what was made, or the orders where nothing was asked to make. Where she has left the page by then, it only settles what the app holds. */
   function land(made: { departments: number; people: number } | null) {
-    setLanded(true);
     held.settle('done');
     held.keep(null);
+    if (!here.current) return;
+    setLanded(true);
     if (made === null) return void navigate('/staff', { state: { made: 'none' } });
     if (made.departments === 0 && made.people === 0) return void navigate('/');
     void navigate('/staff', { state: { made } });
@@ -70,7 +79,7 @@ export function FirstSetupPage(page: PageProps) {
   }, [begun]);
 
   function later() {
-    held.settle('open', true);
+    held.settle(null, true);
     void navigate('/');
     void page.api.quietFirstSetup().catch(() => undefined);
   }
@@ -79,9 +88,14 @@ export function FirstSetupPage(page: PageProps) {
   if (landed) return null;
   if (view === null || view.state === 'done') return <Navigate to="/" replace />;
 
-  const draft =
-    held.draft ??
-    startDraft([t('firstSetup.office'), t('firstSetup.warehouse'), t('firstSetup.delivery')]);
+  // The code starts as the company has it now: credo's operator may have set another before she opened the app.
+  const draft = read
+    ? (held.draft ??
+      startDraft(
+        [t('firstSetup.office'), t('firstSetup.warehouse'), t('firstSetup.delivery')],
+        read.was,
+      ))
+    : null;
 
   return (
     <PageShell
@@ -93,32 +107,30 @@ export function FirstSetupPage(page: PageProps) {
       {begun ? (
         <Stack gap="md">
           {outcome === 'failed' ? (
-            <FormMessage kind="error" title={t('firstSetup.failed')}>
-              {t('firstSetup.finishFailed')}
-            </FormMessage>
+            <>
+              <FormMessage kind="error" title={t('firstSetup.failed')}>
+                {t('firstSetup.finishFailed')}
+              </FormMessage>
+              <PageFoot
+                main={
+                  <ActionButton meaning="main" onClick={() => void send({})}>
+                    {t('common.retry')}
+                  </ActionButton>
+                }
+                quiet={
+                  <ActionButton meaning="quiet" onClick={later}>
+                    {t('firstSetup.later')}
+                  </ActionButton>
+                }
+              />
+            </>
           ) : (
             <Text>{t('firstSetup.creating')}</Text>
           )}
-          <PageFoot
-            main={
-              <ActionButton
-                meaning="main"
-                wide
-                busy={outcome === 'busy'}
-                onClick={() => void send({})}
-              >
-                {t('common.retry')}
-              </ActionButton>
-            }
-            quiet={
-              <ActionButton meaning="quiet" wide onClick={later}>
-                {t('firstSetup.later')}
-              </ActionButton>
-            }
-          />
         </Stack>
       ) : (
-        read && (
+        read &&
+        draft && (
           <FirstSetupForm
             draft={draft}
             onDraft={held.keep}

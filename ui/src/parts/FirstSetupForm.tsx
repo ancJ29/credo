@@ -11,7 +11,7 @@ import { DataTable } from '../components/molecules/DataTable';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { PageFoot } from '../components/organisms/PageFoot';
 import { SectionCard } from '../components/organisms/SectionCard';
-import { WEIGHTS, WIDTHS } from '../design-system/tokens';
+import { PRESS, PRESS_QUERY, WEIGHTS, WIDTHS } from '../design-system/tokens';
 import {
   addRow,
   check,
@@ -27,27 +27,32 @@ import {
   undo,
 } from '../firstSetupDraft';
 import { useIconSizes } from '../iconSizes';
+import { useMatches } from '../useMatches';
 import { useWide } from '../useWide';
 import { usePhone } from '../usePhone';
 
 /** How the press stands: nothing yet, in the air, or failed (what she typed is still there). */
 export type Outcome = 'idle' | 'busy' | 'failed';
 
-/** A department's colour as a dot ahead of its name; a grey ring until its name is settled. */
+/** A department's colour as a dot ahead of its name; a grey ring until its name is settled. It stands centred on the name box's first line, which is as high as a press below 1200 and as a small input from it. */
 function Dot({ slot }: { slot: number | null }) {
+  const press = useMatches(null, PRESS_QUERY);
   return (
     <Box
       aria-hidden
-      w={10}
-      h={10}
-      mt={19}
-      style={{
-        flex: 'none',
-        borderRadius: '50%',
-        background: slot === null ? 'transparent' : `var(--credo-dept-${slot})`,
-        border: slot === null ? '1.5px dashed var(--credo-border-strong)' : undefined,
-      }}
-    />
+      h={press ? PRESS : 'var(--input-height-sm)'}
+      style={{ flex: 'none', display: 'flex', alignItems: 'center' }}
+    >
+      <Box
+        w="var(--mantine-spacing-xs)"
+        h="var(--mantine-spacing-xs)"
+        style={{
+          borderRadius: '50%',
+          background: slot === null ? 'transparent' : `var(--credo-dept-${slot})`,
+          border: slot === null ? '1.5px dashed var(--credo-border-strong)' : undefined,
+        }}
+      />
+    </Box>
   );
 }
 
@@ -77,7 +82,7 @@ export function FirstSetupForm({
   /** The row added last, whose name box takes the focus once it is drawn. */
   const focusKey = useRef<string | null>(null);
   const [typedDigits, setTypedDigits] = useState<string | null>(null);
-  const [open, setOpen] = useState(draft.letters !== 'USR-' || draft.digits !== 4);
+  const [open, setOpen] = useState(draft.letters !== was.prefix || draft.digits !== was.digits);
   const read = check(draft, was, owner.code);
   const dots = dotsOf(draft);
   const locked = outcome === 'busy';
@@ -146,6 +151,18 @@ export function FirstSetupForm({
     />
   );
 
+  const removedWords = draft.removed && (
+    <Text size="sm" c="dimmed">
+      {draft.removed.row.name.trim() === ''
+        ? t('firstSetup.removedNoName')
+        : t('firstSetup.removed', { name: draft.removed.row.name.trim() })}
+    </Text>
+  );
+  const undoAct = (
+    <ActionButton meaning="quiet" disabled={locked} onClick={() => onDraft(undo(draft))}>
+      {t('settings.undo')}
+    </ActionButton>
+  );
   /** The line that stands where a department was taken away, with the way to put it back. */
   const undone = draft.removed && (
     <Group
@@ -156,14 +173,8 @@ export function FirstSetupForm({
       py="xs"
       style={{ borderBottom: 'var(--credo-bar-line)' }}
     >
-      <Text size="sm" c="dimmed">
-        {draft.removed.row.name.trim() === ''
-          ? t('firstSetup.removedNoName')
-          : t('firstSetup.removed', { name: draft.removed.row.name.trim() })}
-      </Text>
-      <ActionButton meaning="quiet" disabled={locked} onClick={() => onDraft(undo(draft))}>
-        {t('settings.undo')}
-      </ActionButton>
+      {removedWords}
+      {undoAct}
     </Group>
   );
   const at = draft.removed?.at ?? -1;
@@ -220,31 +231,45 @@ export function FirstSetupForm({
     (row) => row.key,
   );
 
-  const table = draft.rows.length > 0 && (
+  const tableRows = draft.rows.map((row) => ({
+    key: row.key,
+    cells: [
+      <Group key="name" wrap="nowrap" align="flex-start" gap="xs">
+        <Dot slot={dots[row.key]} />
+        {nameBox(row.key, row.name)}
+      </Group>,
+      countBox(row.key, row.count),
+      remove(row.key),
+    ],
+  }));
+  // The line of the department taken away is a row of the table, at the place it was in.
+  const shownRows = draft.removed
+    ? [
+        ...tableRows.slice(0, at),
+        { key: 'undo', cells: [removedWords, undoAct, ''] },
+        ...tableRows.slice(at),
+      ]
+    : tableRows;
+  const table = shownRows.length > 0 && (
     <DataTable
       columns={[
         { heading: t('firstSetup.departmentName'), id: 'name' },
         { heading: t('firstSetup.numberWide'), id: 'count' },
         { heading: t('firstSetup.remove'), id: 'remove' },
       ]}
-      rows={draft.rows.map((row) => ({
-        key: row.key,
-        cells: [
-          <Group key="name" wrap="nowrap" align="flex-start" gap="xs">
-            <Dot slot={dots[row.key]} />
-            {nameBox(row.key, row.name)}
-          </Group>,
-          countBox(row.key, row.count),
-          remove(row.key),
-        ],
-      }))}
+      rows={shownRows}
     />
   );
 
   const youLine = t('firstSetup.you', { code: read.codes?.owner ?? owner.code });
   const youRow = (
     <Group wrap="nowrap" py="sm" gap="sm" style={{ borderBlock: 'var(--credo-bar-line)' }}>
-      <PersonAvatar name={owner.name} letters={avatarLetters(owner.name)} place="list" />
+      <PersonAvatar
+        name={owner.name}
+        letters={avatarLetters(owner.name)}
+        slot={null}
+        place="list"
+      />
       <Stack gap={0}>
         <Text fw={WEIGHTS.emphasis}>{owner.name}</Text>
         <Text size="sm" c="dimmed">
@@ -333,12 +358,12 @@ export function FirstSetupForm({
           ? t('firstSetup.createDepartments')
           : t('firstSetup.start');
   const main = (
-    <ActionButton meaning="main" wide busy={locked} disabled={read.said} onClick={press}>
+    <ActionButton meaning="main" wide={wide} busy={locked} disabled={read.said} onClick={press}>
       {label}
     </ActionButton>
   );
   const later = (
-    <ActionButton meaning="quiet" wide disabled={locked} onClick={onLater}>
+    <ActionButton meaning="quiet" wide={wide} disabled={locked} onClick={onLater}>
       {t('firstSetup.later')}
     </ActionButton>
   );
@@ -408,7 +433,6 @@ export function FirstSetupForm({
                 {t('firstSetup.notCounting')}
               </Text>
               {none}
-              {undone}
               {table}
               <Box>{add}</Box>
               {sum}

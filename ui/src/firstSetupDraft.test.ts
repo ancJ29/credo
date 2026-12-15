@@ -18,7 +18,7 @@ import {
 } from './firstSetupDraft';
 
 const NAMES = ['Văn phòng', 'Kho', 'Giao nhận'];
-const fresh = () => startDraft(NAMES);
+const fresh = () => startDraft(NAMES, DEFAULT_NUMBERING);
 const keys = (draft: Draft) => draft.rows.map(({ key }) => key);
 const asked = (draft: Draft, ownerCode = 'USR-0001') => check(draft, DEFAULT_NUMBERING, ownerCode);
 /** The draft with each row given its number, in order. */
@@ -26,6 +26,13 @@ const counted = (draft: Draft, ...counts: (number | null)[]) =>
   counts.reduce((held, count, at) => setCount(held, keys(held)[at], count), draft);
 
 describe('the first look', () => {
+  it('starts from the format the company has now, an operator’s NV- with three digits as it is', () => {
+    const draft = startDraft(NAMES, { prefix: 'NV-', digits: 3 });
+
+    expect([draft.letters, draft.digits]).toEqual(['NV-', 3]);
+    expect(planOf(draft).numbering).toEqual({ prefix: 'NV-', digits: 3 });
+  });
+
   it('holds the three suggestions with no number, the code as every company starts, and nothing removed or left', () => {
     const draft = fresh();
 
