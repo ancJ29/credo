@@ -368,7 +368,7 @@ can, so the keyed hash protects a copy of the store, not the box itself. A right
 `shared/src/c-storage.ts`'s `ATTEMPTS` is **3**: the one bound every retry loop in
 this package reads. The loop is always the same shape — read the record for its tag, write over
 that version, and on `moved` read again — and after three tries the save fails, mostly as a **503**
-(a sign-in name's or an email's claim too, `bff/src/records/sign-ins.ts`'s `claimSignIn`); a session's renewal in `bff/src/calling/sessions.ts`'s `createSessions` gives up
+(an email's claim too, `bff/src/records/sign-ins.ts`'s `claimEmail`); a session's renewal in `bff/src/calling/sessions.ts`'s `createSessions` gives up
 silently and answers the session as it was. The loops are found by `attempt < ATTEMPTS` across
 `bff/src`; one loop has a bound of its own, `bff/src/records/config.ts`'s `readConfig`, which reads the settings
 `MOVE_READS` (3) times.
