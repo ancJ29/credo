@@ -59,9 +59,14 @@ export function minuteOf(time: number, language: Language) {
 /** The office's calendar day at this browser: today as `YYYY-MM-DD`, the day a new order is filed
  * under. The walk fixes the browser's clock, and the fake build takes the data set's. */
 export function localToday() {
-  const now = new Date();
+  return localDayOf(Date.now());
+}
+
+/** The calendar day a time falls on in the browser's time zone, as `YYYY-MM-DD`. */
+export function localDayOf(time: number) {
+  const at = new Date(time);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 }
 
 /** A `YYYY-MM-DD` day as the language writes it, the same everywhere: `04/11/2026` in Vietnamese,

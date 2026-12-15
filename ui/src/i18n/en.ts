@@ -1590,6 +1590,8 @@ export const en = {
     },
     growing: 'Loading more: so far only {{noun}} made from {{day}}, the list is not complete yet.',
     stopped: 'Not all loaded: so far only {{noun}} made from {{day}}.',
+    growingNone: 'Loading more: the list is not complete yet.',
+    stoppedNone: 'Not all loaded: the list is not complete.',
     whole: 'Covers {{noun}} made from {{from}} to {{to}}.',
   },
   myDeliveries: {
