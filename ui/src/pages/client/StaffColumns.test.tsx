@@ -52,6 +52,7 @@ function drawn(who: UserView, store = memory(), path = '/staff') {
         onForbidden={() => {}}
         today={() => ''}
         shrink={shrink}
+        columnWidths={device.columnWidths}
         shownColumns={(table) => device.shownColumns(table, who.person!)}
       />,
       'vi',
@@ -117,6 +118,34 @@ describe('the staff list’s columns are each person’s to choose', () => {
     // the value is written as the person’s page writes it
     const lan = (await screen.findByText('Nguyễn Thị Lan')).closest('tr')!;
     expect(within(lan).getByText(shownDay('1988-06-09', 'vi'))).toBeTruthy();
+  });
+
+  it('with the default view the columns start and give way as today; with one more shown none goes under what it needs, a day and an ID card are whole, and the table scrolls', async () => {
+    drawn(root);
+    await headings();
+    const head = (word: string) =>
+      screen.getAllByRole('columnheader').find((one) => one.textContent?.startsWith(word))!;
+    expect(head(CONTRACT).style.width).toBe('100px');
+    expect(head(CONTRACT).style.minWidth).toBe('80px');
+
+    await user.click(choose());
+    await tick(words.fields.idCard);
+    await tick(words.fields.address);
+    for (const [name, wide] of [
+      [words.fields.idCard, 150],
+      [words.fields.address, 140],
+      [CONTRACT, 100],
+      [words.staff.colDepartmentPosition, 130],
+    ] as const) {
+      expect(head(name).style.width, name).toBe(`${wide}px`);
+      expect(head(name).style.minWidth, name).toBe(`${wide}px`);
+    }
+    // the contract date is a day: whole, starting at 110
+    expect(head('Ngày ký').style.minWidth).toBe('110px');
+    // the room the table asks for: 200 the name + 130 + 115 + 100 + 110 + 150 + 140 + the status 140 + the acts 135
+    expect(document.querySelector('[style*="--table-min-width"]')!.getAttribute('style')).toContain(
+      `${1220 / 16}rem`,
+    );
   });
 
   it('the choice is found again after a reload on the same computer, and “Về mặc định” brings the company’s table back and clears what was kept', async () => {

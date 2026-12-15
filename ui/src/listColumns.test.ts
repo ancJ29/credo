@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { choiceAfter, choiceDiffers, drawnColumns, type ListColumn, ticksOf } from './listColumns';
+import {
+  choiceAfter,
+  choiceDiffers,
+  drawnColumns,
+  type ListColumn,
+  sizedColumns,
+  ticksOf,
+} from './listColumns';
 
 type Row = { name: string };
 const column = (key: string, group: string, byDefault: boolean): ListColumn<Row> => ({
@@ -8,6 +15,7 @@ const column = (key: string, group: string, byDefault: boolean): ListColumn<Row>
   group,
   byDefault,
   width: 100,
+  fit: 140,
   words: () => [],
   cell: ({ name }) => name,
 });
@@ -60,6 +68,41 @@ describe('a list’s columns as data', () => {
           { key: 'a', label: 'A', ticked: true },
           { key: 'b', label: 'B', ticked: false },
         ],
+      },
+    ]);
+  });
+
+  it('with only the default columns drawn each is as declared, and with one beyond it every column starts at what it needs and is firm', () => {
+    const mixed: ListColumn<Row>[] = [
+      { ...column('a', 'one', true), least: 80, give: true, whole: true, fit: 110 },
+      { ...column('b', 'one', true), oneLine: true, fit: 90 },
+      { ...column('c', 'two', false), give: true, fit: 140 },
+    ];
+    expect(sizedColumns(mixed.slice(0, 2))).toEqual([
+      { key: 'a', label: 'A', width: 100, least: 80, give: true, oneLine: undefined },
+      { key: 'b', label: 'B', width: 100, least: undefined, give: undefined, oneLine: true },
+    ]);
+    expect(sizedColumns(mixed)).toEqual([
+      // a fixed form is whole on one line, never cut
+      { key: 'a', label: 'A', width: 110, least: 80, give: undefined, oneLine: true, firm: true },
+      {
+        key: 'b',
+        label: 'B',
+        width: 90,
+        least: undefined,
+        give: undefined,
+        oneLine: true,
+        firm: true,
+      },
+      // a text may still be cut
+      {
+        key: 'c',
+        label: 'C',
+        width: 140,
+        least: undefined,
+        give: true,
+        oneLine: undefined,
+        firm: true,
       },
     ]);
   });

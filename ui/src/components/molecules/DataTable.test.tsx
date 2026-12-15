@@ -58,6 +58,19 @@ describe('DataTable', () => {
     expect(table.closest('[style*="--table-min-width"]')).not.toBeNull();
   });
 
+  it('a silent heading is said to a reader alone: the column is named, and no word is drawn', () => {
+    draw(
+      <DataTable
+        columns={[{ heading: 'Product' }, { heading: 'Take away', silent: true }]}
+        rows={[{ key: 'rice', cells: ['Sticky rice', 'x'] }]}
+      />,
+    );
+
+    const head = screen.getByRole('columnheader', { name: 'Take away' });
+    expect(within(head).getByText('Take away').className).toMatch(/visually-?hidden/i);
+    expect(screen.getByRole('columnheader', { name: 'Product' })).toBeTruthy();
+  });
+
   it('with no total it draws no total line', () => {
     draw(<DataTable columns={columns} rows={rows} />);
 
@@ -349,6 +362,23 @@ describe('DataTable', () => {
         />,
       );
       expect(widthOf('Back')).toBe('300px');
+    });
+
+    it('a firm column is never drawn under its start width until it is dragged, and the drag may take it down to its least', () => {
+      const given = [
+        { heading: 'Product', width: 210, least: 80, firm: true },
+        { heading: 'Phone number', id: 'phone', width: 120, least: 80 },
+      ];
+      draw(<Kept columns={given} rows={body} />);
+      const head = (name: string) => screen.getByRole('columnheader', { name: new RegExp(name) });
+      expect(head('Product').style.minWidth).toBe('210px');
+      expect(head('Phone number').style.minWidth).toBe('80px');
+      const edge = grip('Product');
+      fireEvent.pointerDown(edge, { clientX: 300, pointerId: 1 });
+      fireEvent.pointerMove(edge, { clientX: 0, pointerId: 1 });
+      fireEvent.pointerUp(edge, { pointerId: 1 });
+      expect(head('Product').style.width).toBe('80px');
+      expect(head('Product').style.minWidth).toBe('80px');
     });
 
     it('widths are read on load by the column’s id, one for a column that is gone is ignored, and a broken or full storage gives the defaults', () => {

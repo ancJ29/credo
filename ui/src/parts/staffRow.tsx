@@ -16,7 +16,7 @@ import { UnitWords } from '../components/atoms/UnitWords';
 import type { Column } from '../components/molecules/DataTable';
 import type { RecordItem } from '../components/organisms/RecordList';
 import { ICON_SIZES } from '../design-system/tokens';
-import type { ListColumn } from '../listColumns';
+import { type ListColumn, sizedColumns } from '../listColumns';
 import { actsOf, type PersonAct, personActs } from '../staffActs';
 import type { Criteria } from '../staffFilter';
 import {
@@ -45,7 +45,7 @@ export function staffColumns({
   narrow: (next: ListPatch<Criteria>) => void;
 }): Column[] {
   const filterOf = (key: string) => filters.find((filter) => filter.own && filter.key === key);
-  return drawn.map(({ key, label, width, least, give, oneLine }) => {
+  return sizedColumns(drawn).map(({ key, label, width, least, give, oneLine, firm }) => {
     const filter = filterOf(key);
     return {
       id: key,
@@ -54,6 +54,7 @@ export function staffColumns({
       least,
       give,
       oneLine,
+      firm,
       control:
         key === 'unit' ? (
           <SortHeading by="unit" sort={sort} narrow={narrow} />

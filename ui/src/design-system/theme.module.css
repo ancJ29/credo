@@ -63,6 +63,14 @@
     min-height: var(--credo-press);
   }
 
+  /* A one-line box that grows with its text (a Textarea marked `data-one-line`) stands its line in the middle of the press, as a one-line box does: each padding is half of what the press leaves beside one line (the press, less the two 1 px borders and the line, Mantine's `--input-line-height` times the box's own font size). The box grows from there by one line a line; a note box of several rows is not marked and keeps its text at the top. */
+  .pressInput[data-one-line] {
+    padding-block: max(
+      0px,
+      calc((var(--credo-press) - 2px - var(--input-line-height, 1.55) * 1em) / 2)
+    );
+  }
+
   /* A drop-down's option (Select, MultiSelect): a press of 44 px, its word centred in it. */
   .pressOption {
     min-height: var(--credo-press);
@@ -117,6 +125,13 @@
   .pressInput,
   .press[data-block] {
     min-height: var(--credo-field);
+  }
+
+  .pressInput[data-one-line] {
+    padding-block: max(
+      0px,
+      calc((var(--credo-field) - 2px - var(--input-line-height, 1.55) * 1em) / 2)
+    );
   }
 
   /* A list's search box stays the press, beside the filter button of 44: the prototype draws both 44. */

@@ -603,12 +603,13 @@ function ClientAppBody({
   };
   // A language the company stopped offering gives way to its default.
   const language = languageShown(config, chosen);
-  const signedOut = () => {
+  /** Every sign-out is of a person drawn in the signed-in view, whose lists are forgotten with the copies. */
+  const signedOut = (who: UserView) => {
     // No copy of the staff stays in the browser past a sign-out, or comes before a sign-in.
     endCopies(queries);
     void clearCopies(copyStore);
     queries.clear();
-    device.forgetLists(user ? keptBy(user) : undefined);
+    device.forgetLists(keptBy(who));
     device.clearAuthId();
     setUser(null);
     take();
@@ -657,11 +658,11 @@ function ClientAppBody({
 
   /** A 403 says what this person may do changed: who they are is read again, and the menu and
    * the page are drawn from it. */
-  async function readAgain() {
+  async function readAgain(who: UserView) {
     try {
       setUser((await api.me()).user);
     } catch (error) {
-      if (error instanceof ApiError && error.status === SIGNED_OUT) signedOut();
+      if (error instanceof ApiError && error.status === SIGNED_OUT) signedOut(who);
     }
   }
 
@@ -670,11 +671,11 @@ function ClientAppBody({
   const told = (asked: UserView) => (now: UserView) =>
     setUser((held) => (held === asked ? replaceEqualDeep(held, now) : held));
 
-  function signOut() {
+  function signOut(who: UserView) {
     // The device is signed out whether or not the service hears, so it is signed out first and the call
     // goes after (it already holds the handle): a dead network never holds the person at the door.
     void api.signOut().catch(() => undefined);
-    signedOut();
+    signedOut(who);
   }
 
   /** The session that replaces the one held, when one's own password changed: the copies the ended one kept go. */
@@ -688,8 +689,8 @@ function ClientAppBody({
   const pageFor = (who: UserView): PageProps => ({
     api: pageApi,
     user: who,
-    onSignedOut: signedOut,
-    onForbidden: () => void readAgain(),
+    onSignedOut: () => signedOut(who),
+    onForbidden: () => void readAgain(who),
     onBehind: () => setBehind(true),
     staffSetupShown,
     company: config.name,
@@ -725,8 +726,8 @@ function ClientAppBody({
           code={String(code)}
           doc={doc}
           onDoc={setDoc}
-          onSignedOut={signedOut}
-          onForbidden={() => void readAgain()}
+          onSignedOut={props.onSignedOut}
+          onForbidden={props.onForbidden}
           apart={props}
         />
       ),
@@ -807,7 +808,7 @@ function ClientAppBody({
             onShown={device.setMenuShown}
             languages={config.languages}
             onLanguage={chooseLanguage}
-            onSignOut={signOut}
+            onSignOut={() => signOut(user)}
             build={build}
           >
             {offered && !behind && <Offer />}

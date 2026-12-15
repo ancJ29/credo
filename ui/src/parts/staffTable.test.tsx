@@ -192,6 +192,29 @@ describe('the staff table’s columns, declared once', () => {
     expect(DICTIONARIES.vi.staff.colDepartmentPosition).toBeTruthy();
   });
 
+  it('every column says what it needs once more than the default is shown: a day whole, an ID card whole, a text never under 140, an own number or choice its start width', () => {
+    const { columns } = tableOf();
+    const fit = (key: string) => {
+      const column = columns.find((one) => one.key === key)!;
+      return [column.fit, column.whole === true];
+    };
+    for (const key of ['birthDate', 'startDate', 'licenceExpires', 'field-started'])
+      expect(fit(key), key).toEqual([110, true]);
+    expect(fit('idCard')).toEqual([150, true]);
+    expect(fit('personalPhone')).toEqual([115, true]);
+    for (const key of ['email', 'note', 'address', 'licence', 'field-plate'])
+      expect(fit(key), key).toEqual([140, false]);
+    expect(fit('field-contract')).toEqual([ownColumnWidth(2), false]);
+    expect(fit('field-dependants')).toEqual([ownColumnWidth(2), false]);
+  });
+
+  it('an ID card is found as it is shown and as it is typed, with no space', () => {
+    const words = tableOf()
+      .columns.find(({ key }) => key === 'idCard')!
+      .words(person('EMP-0005'));
+    expect(words).toEqual(['000 100 000 005', '000100000005']);
+  });
+
   it('the search reads what a column says besides what it always reads: the second phone as shown and as digits, the email, the note, the personal items and each own field; the department and the phone say nothing more', () => {
     const { columns } = tableOf();
     const wordsOf = (key: string, who: Employee) =>
@@ -202,7 +225,7 @@ describe('the staff table’s columns, declared once', () => {
     expect(wordsOf('personalPhone', bao)).toEqual(['0903-222-004', '0903222004']);
     expect(wordsOf('email', { ...bao, email: 'bao@example.vn' })).toEqual(['bao@example.vn']);
     expect(wordsOf('note', person('EMP-0001'))).toEqual(['Phụ trách nhân sự.']);
-    expect(wordsOf('idCard', person('EMP-0005'))).toEqual(['000 100 000 005']);
+    expect(wordsOf('idCard', person('EMP-0005'))).toEqual(['000 100 000 005', '000100000005']);
     expect(wordsOf('field-contract', person('EMP-0005'))).toEqual(['Permanent']);
   });
 });

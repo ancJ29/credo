@@ -439,8 +439,20 @@ export function createFakeApi({
   firstSetup: firstSetupAsked,
   noQr = false,
   photoLost = false,
-  storage = memoryStore(),
+  storage: tabStorage = memoryStore(),
 }: Options): Api {
+  // A company opened as new is made now: what the tab kept of the demo company (its switches, sign-in
+  // methods and shown groups) is not read, and its own saves live for this visit alone.
+  const visit = memoryStore();
+  const ofDemo = (key: string) =>
+    key.endsWith(`.${DEMO_CODE}`) &&
+    [SWITCHES_KEY, METHODS_KEY, SHOWN_KEY].some((one) => key.startsWith(one));
+  const storage: typeof tabStorage = {
+    getItem: (key) =>
+      (firstSetupAsked !== undefined && ofDemo(key) ? visit : tabStorage).getItem(key),
+    setItem: (key, value) =>
+      (firstSetupAsked !== undefined && ofDemo(key) ? visit : tabStorage).setItem(key, value),
+  };
   // A company as it is made is a new company's first day, its owner alone in it.
   const fresh = firstSetupAsked !== undefined;
   const noStaff = noStaffAsked || fresh;
@@ -524,7 +536,10 @@ export function createFakeApi({
     const kept = clientSignInMethodsReplySchema.safeParse(
       jsonOf(storage.getItem(`${METHODS_KEY}.${code}`)),
     );
-    return kept.success ? kept.data : { methods: EVERY_SIGN_IN_METHOD, version: DEMO_MADE_TAG };
+    if (kept.success) return kept.data;
+    // As the stack: a company made by the operator starts with the code and the QR.
+    const made = fresh && code === DEMO_CODE ? STARTING_SIGN_IN_METHODS : EVERY_SIGN_IN_METHOD;
+    return { methods: made, version: DEMO_MADE_TAG };
   };
   /** Keeps a company's methods under a new tag, as the BFF's record is written. */
   const keepMethods = (code: string, methods: SignInMethods) => {

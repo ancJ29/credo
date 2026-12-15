@@ -412,6 +412,8 @@ export const GUIDELINE: {
       date: 'A field that holds a day and stands alone, outside a form of several: the deliveries’ day, a day shown on its own. 240 px at most.',
       table:
         'A table’s least width, in the list table part: below it the table scrolls sideways and its columns keep their room. 640 px at least.',
+      cardTable:
+        'A table’s least width where its card shares the row with another: the first setup’s departments, whose card inside is 546 px at 1200 with the side menu open. 480 px at least.',
       sheet:
         'A record’s quick view drawn from the right over its list: the drawer’s width from 768, whatever it holds: 480 px or 30% of the screen’s width, the larger (`TOKENS.sheetShare`), never wider than the screen; a phone’s takes 90% of the height from the bottom instead.',
       reason:
@@ -1505,7 +1507,7 @@ export const GUIDELINE: {
         {
           prop: 'columns',
           is: 'meaning',
-          line: 'Each column: its heading, whether it holds a number, whether its cells stay on one line, and the control that follows its heading (a column menu).',
+          line: 'Each column: its heading, whether it holds a number, whether its cells stay on one line, the control that follows its heading (a column menu), and whether the heading is said to a reader alone (a column of one icon).',
         },
         {
           prop: 'rows',
@@ -1536,6 +1538,11 @@ export const GUIDELINE: {
           prop: 'label',
           is: 'content',
           line: 'The table’s name for a reader (a screen reader, a test); none leaves it unnamed.',
+        },
+        {
+          prop: 'least',
+          is: 'meaning',
+          line: 'The table’s least width where a card shares the row (a width of `WIDTHS`); none keeps the table’s own.',
         },
       ],
       decides: [
@@ -3308,6 +3315,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The table, whose columns keep their room inside the part.',
         },
+        {
+          prop: 'least',
+          is: 'meaning',
+          line: 'The table’s least width where its card shares the row (a width of `WIDTHS`); none keeps the table’s own.',
+        },
       ],
       decides: [
         {
@@ -3317,7 +3329,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Where it scrolls: the table alone, sideways, and never the page.',
-        'Drawn by the tables of the app; no screen writes a least width.',
+        'Drawn by the tables of the app; no screen writes a least width but the first setup’s departments, from `WIDTHS`.',
       ],
       states: [
         { name: 'Default', line: 'A table at its least width, scrolling sideways below it.' },

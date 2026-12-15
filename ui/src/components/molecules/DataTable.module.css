@@ -34,6 +34,7 @@
   background-color: var(--credo-surface);
 }
 
-tr:hover > .first {
-  background-color: var(--credo-brand-tint);
+/* Only a body row lights, and it lights the name with the same colour the theme gives the row (`TOKENS.rowHover`, set on the table as Mantine's own variable). */
+tbody tr:hover > .first {
+  background-color: var(--table-highlight-on-hover-color);
 }

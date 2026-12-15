@@ -8,6 +8,8 @@ import {
   MantineProvider,
   MultiSelect,
   Select,
+  Textarea,
+  TextInput,
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { render, screen } from '@testing-library/react';
@@ -19,6 +21,7 @@ import { buildPalette, contrast, tenOf } from './brandPalette';
 import { credoVariables } from './cssVariables';
 import { PALETTES, paletteOfColour } from './palettes';
 import { BRAND_GRADIENT, HEADER_GROUND, themeOf } from './appTheme';
+import classes from './theme.module.css';
 import { FRAME_VALUES, RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
 
 const user = userEvent.setup({ delay: null });
@@ -431,6 +434,32 @@ describe('12: the badge’s corners and the card’s padding are written once, r
     const text = readFileSync(`${import.meta.dirname}/tokens.ts`, 'utf8');
     const values = text.slice(text.indexOf('export const TOKENS'));
     expect(values).not.toMatch(/badgeRadius: '|cardPadding: \d/);
+  });
+});
+
+describe('a box that stands one line, grown with its text, in the middle of the press', () => {
+  // The theme's rule `.pressInput[data-one-line]` (theme.module.css) is on the textarea itself: the class
+  // is the theme's for every Input, and the mark is the box's own, never a note box's of several rows.
+  const rule = `.${classes.pressInput}[data-one-line]`;
+  const drawn = () => {
+    render(
+      <MantineProvider theme={themeOf('#2f7d6d')} env="test">
+        <Textarea aria-label="Name" autosize minRows={1} data-one-line />
+        <Textarea aria-label="Note" autosize minRows={3} />
+        <TextInput aria-label="Code" />
+      </MantineProvider>,
+    );
+    return (name: string) => screen.getByRole('textbox', { name });
+  };
+
+  it('is selected on the textarea itself, and on no note box or one-line input', () => {
+    const box = drawn();
+
+    expect(box('Name').tagName).toBe('TEXTAREA');
+    expect(box('Name').matches(rule)).toBe(true);
+    expect(box('Note').matches(rule)).toBe(false);
+    expect(box('Code').matches(rule)).toBe(false);
+    expect(box('Note').matches(`.${classes.pressInput}`)).toBe(true);
   });
 });
 

@@ -13,6 +13,9 @@ export type ListColumn<Row> = {
   give?: boolean;
   /** The column's cells stay on one line. */
   oneLine?: boolean;
+  /** The width (px) the column needs once the person shows more than the default, and whether its value is of a fixed form (a day, an ID card, a phone) that is then never cut. */
+  fit: number;
+  whole?: boolean;
   words: (row: Row) => string[];
   cell: (row: Row) => string | ReactElement;
 };
@@ -62,4 +65,33 @@ export function ticksOf(
       }));
     return items.length > 0 ? [{ key, label, items }] : [];
   });
+}
+
+/** A column as a table draws it: the start width, the least a drag may take it to, whether it gives way and cuts a long value, whether its cells stay on one line, and `firm`: it is never drawn narrower than its start width until the person drags it. */
+type Sized = {
+  key: string;
+  label: string;
+  width: number;
+  least?: number;
+  give?: boolean;
+  oneLine?: boolean;
+  firm?: boolean;
+};
+
+/** The columns drawn, sized. With the default view (every column drawn is one the list draws by default) each is as declared: its start width, its least, the room the table gives. As soon as one beyond the default is drawn, no column goes under the width it needs and the table scrolls inside its frame: each starts at its `fit` and is firm, a value of a fixed form whole on one line and never cut, any other still cut with an ellipsis; a width the person dragged is theirs, down to the least it had. */
+export function sizedColumns<Row>(drawn: readonly ListColumn<Row>[]): Sized[] {
+  const more = drawn.some(({ byDefault }) => !byDefault);
+  return drawn.map(({ key, label, width, least, give, oneLine, fit, whole }) =>
+    more
+      ? {
+          key,
+          label,
+          width: fit,
+          least,
+          give: whole ? undefined : give,
+          oneLine: whole ? true : oneLine,
+          firm: true,
+        }
+      : { key, label, width, least, give, oneLine },
+  );
 }

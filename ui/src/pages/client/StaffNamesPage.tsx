@@ -51,6 +51,7 @@ function NameRow({
       <Textarea
         autosize
         minRows={1}
+        data-one-line
         w="60%"
         aria-label={t('staffNames.boxOf', { code: person.code })}
         placeholder={t('staffNames.box')}

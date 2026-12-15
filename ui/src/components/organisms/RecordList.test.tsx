@@ -465,6 +465,27 @@ describe('RecordList', () => {
     expect(sticky()).toHaveLength(0);
   });
 
+  it('a table with a firm column is at least as wide as every start width, and one with none keeps the table’s own least', () => {
+    atWidth('wide');
+    const least = () =>
+      /--table-min-width: ([^;]+);/.exec(
+        document.querySelector('[style*="--table-min-width"]')!.getAttribute('style')!,
+      )![1];
+    const drawn = draw(<RecordList words={words} columns={columns} items={itemsOf('a')} />);
+    const own = least();
+    drawn.unmount();
+    draw(
+      <RecordList
+        words={words}
+        columns={columns.map((one) => ({ ...one, width: 500, firm: true }))}
+        items={itemsOf('a')}
+      />,
+    );
+    // 200 the name, 900 the column, then the status and the acts (140 and 135) where the records have them
+    expect(least()).not.toBe(own);
+    expect(parseFloat(/([\d.]+)rem/.exec(least())![1])).toBeGreaterThanOrEqual(1100 / 16);
+  });
+
   it('the name column starts at the width it is given, 200 where none is', () => {
     atWidth('wide');
     const onWidths = vi.fn();

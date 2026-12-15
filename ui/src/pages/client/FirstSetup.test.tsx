@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { changePeople, changeSetup, openApp } from '../../../tests/open';
 import { atWidth, type Width } from '../../../tests/width';
 import { ApiError } from '../../api';
+import classes from '../../design-system/theme.module.css';
+import { WIDTHS as WIDTH_TOKENS } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi.firstSetup;
@@ -638,6 +640,21 @@ describe('the first setup, mended', () => {
     expect(api.firstSetup).toHaveBeenCalledWith({
       plan: expect.objectContaining({ numbering: { prefix: 'NV-', digits: 3 } }) as object,
     });
+  });
+
+  it('at 1280 the departments table keeps the card’s own least width, so it never scrolls in its card, and its name boxes are the theme’s one-line boxes', async () => {
+    await opened('wide');
+
+    const table = screen.getByRole('table');
+    expect(table.closest('[style*="--table-min-width"]')!.getAttribute('style')).toContain(
+      `--table-min-width: calc(${WIDTH_TOKENS.cardTable / 16}rem`,
+    );
+    // the cross column is named for a reader and draws no word
+    expect(screen.getByRole('columnheader', { name: words.remove })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: words.numberWide })).toBeTruthy();
+    for (const box of names()) {
+      expect(box.matches(`.${classes.pressInput}[data-one-line]`)).toBe(true);
+    }
   });
 
   it('at 1280 the line of a department taken away is a row of the table, in its place and at the end where the last was', async () => {
