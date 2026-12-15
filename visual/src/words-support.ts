@@ -71,8 +71,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'admin-staff:staff-13-photo': (w) => `button: ${w.person.photoSave}`,
   'admin-staff:staff-14-search': (w) =>
     `textbox "${w.staff.search}" = "phong" placeholder "${w.staff.searchPlaceholder}"`,
-  'admin-staff:staff-15-code-changed': (w) =>
-    `status: ${w.person.codeChanged.replace('{{code}}', 'NV-12')}`,
+  'admin-staff:staff-15-code-changed': (w) => `status: ${w.person.saved}`,
   'admin-staff:staff-16-field-refused': (w) => `region: ${w.fields.invalidNumber}`,
   'admin-staff:staff-19-import': () => 'button: import.xlsx',
   'admin-staff:staff-20-preview': (w) => `heading: ${w.import.previewTitle}`,
@@ -94,7 +93,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
     `status: ${w.person.passkeysRemoved.replace('{{name}}', 'Lan')}`,
   'admin-staff:staff-34-history': (w) => `heading: ${w.history.did.save}`,
   'admin-staff:staff-35-no-personal': () => 'heading: Võ Thanh Tùng',
-  'admin-staff:staff-36-code-taken': (w) => `textbox "${w.person.codeNew}" = "EMP-0003"`,
+  'admin-staff:staff-36-code-taken': (w) => `textbox "${w.person.code}" = "EMP-0003"`,
   'admin-staff:staff-37-editing': (w) => `form: ${w.settings.dirtyMany.replace('{{count}}', '2')}`,
   'admin-staff:staff-38-quick-view': (w) => `button: ${w.staff.openFull}`,
   'admin-staff:staff-39-row-menu': (w) => `menuitem: ${w.staff.viewQuick}`,
