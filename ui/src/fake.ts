@@ -8,6 +8,7 @@ import {
   storedDeflate,
   isIconKind,
   addCustomerRequestSchema,
+  CODE_TAKEN,
   CUSTOMER_NUMBERING,
   importCustomerRowSchema,
   importProductRowSchema,
@@ -1248,6 +1249,7 @@ export function createFakeApi({
     id: string,
     version: string,
     next: (found: Held) => Held,
+    { prefix }: Numbering,
   ) => {
     const { found, theirs } = heldAt(list, id, version);
     if (!found) {
@@ -1256,7 +1258,19 @@ export function createFakeApi({
         ? { kind: 'saved' as const, doc: current, copy: list.unmoved() }
         : theirs;
     }
-    const { docs, copy } = list.put([next(found.record)]);
+    const now = next(found.record);
+    if (now.code !== found.record.code) {
+      // Judged once the version has held, as the BFF does: a code another record holds carries no record.
+      if (list.records().some((other) => other.id !== id && other.code === now.code)) {
+        throw new ApiError(409, false, null, CODE_TAKEN);
+      }
+      // The number it frees is counted as given.
+      list.numbering[prefix] = Math.max(
+        list.numbering[prefix] ?? 0,
+        numberIn(found.record.code, prefix),
+      );
+    }
+    const { docs, copy } = list.put([now]);
     enter(action, id, null, { code: found.record.code });
     return { kind: 'saved' as const, doc: docs[0], copy };
   };
@@ -1268,10 +1282,15 @@ export function createFakeApi({
     list: WholeList<Held>,
     id: string,
     version: string,
+    { prefix }: Numbering,
   ) => {
     if (!list.at(id)) return { kind: 'deleted' as const, copy: null };
     const { found, theirs } = heldAt(list, id, version);
     if (!found) return theirs;
+    list.numbering[prefix] = Math.max(
+      list.numbering[prefix] ?? 0,
+      numberIn(found.record.code, prefix),
+    );
     const copy = list.remove(id);
     enter(action, id, { code: found.record.code }, null);
     return { kind: 'deleted' as const, copy };
@@ -2271,13 +2290,24 @@ export function createFakeApi({
         () => ({ kind: 'taken' as const }),
       ),
 
-    saveCustomer: (id, { version, name, extra }) =>
+    saveCustomer: (id, { version, code, name, extra }) =>
       call(
         'saveCustomer',
         () => {
           mayOnly('customers.canEdit');
-          return saveIn('customer.save', customers, id, version, (found) =>
-            structuredClone({ ...found, name, extra }),
+          return saveIn(
+            'customer.save',
+            customers,
+            id,
+            version,
+            (found) =>
+              structuredClone({
+                ...found,
+                code: code === undefined ? found.code : normaliseEmployeeCode(code),
+                name,
+                extra,
+              }),
+            CUSTOMER_NUMBERING,
           );
         },
         () => metIn(customers, id),
@@ -2288,7 +2318,7 @@ export function createFakeApi({
         'deleteCustomer',
         () => {
           mayOnly('customers.canDelete');
-          return deleteFrom('customer.delete', customers, id, version);
+          return deleteFrom('customer.delete', customers, id, version, CUSTOMER_NUMBERING);
         },
         () => metIn(customers, id),
       ),
@@ -2320,13 +2350,23 @@ export function createFakeApi({
         () => ({ kind: 'taken' as const }),
       ),
 
-    saveProduct: (id, { version, ...values }) =>
+    saveProduct: (id, { version, code, ...values }) =>
       call(
         'saveProduct',
         () => {
           mayOnly('products.canEdit');
-          return saveIn('product.save', products, id, version, (found) =>
-            structuredClone({ ...found, ...values }),
+          return saveIn(
+            'product.save',
+            products,
+            id,
+            version,
+            (found) =>
+              structuredClone({
+                ...found,
+                ...values,
+                code: code === undefined ? found.code : normaliseEmployeeCode(code),
+              }),
+            PRODUCT_NUMBERING,
           );
         },
         () => metIn(products, id),
@@ -2337,7 +2377,7 @@ export function createFakeApi({
         'deleteProduct',
         () => {
           mayOnly('products.canDelete');
-          return deleteFrom('product.delete', products, id, version);
+          return deleteFrom('product.delete', products, id, version, PRODUCT_NUMBERING);
         },
         () => metIn(products, id),
       ),

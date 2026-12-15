@@ -624,7 +624,12 @@ export async function seedDemo(
   );
   // The operator's list shows three clients: the other two are only made, with their fixed times.
   for (const { code, name, madeAt } of DEMO_CLIENTS.filter((client) => client !== demo)) {
-    if ((await createClient(storage, { code, name, madeAt })) === 'taken') {
+    // Said here, not inherited: a new company starts in Vietnamese alone, and the demo's are in both.
+    const settings = {
+      languages: DEMO_CONFIG.languages,
+      defaultLanguage: DEMO_CONFIG.defaultLanguage,
+    };
+    if ((await createClient(storage, { code, name, madeAt, settings })) === 'taken') {
       throw new Error('the service already holds data: not seeded over');
     }
   }

@@ -9,6 +9,7 @@ import { choose } from '../../../tests/choose';
 import { pagerWords } from '../../../tests/pager';
 import { draw } from '../../../tests/render';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
+import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import { createListKeep, forgetLists, type ListKeep } from '../../listKeep';
 import { sceneParts } from '../../scene';
@@ -58,11 +59,30 @@ type Fixture = {
   as?: typeof root;
   /** The weeks before today are read once this is resolved. */
   gate?: Promise<void>;
+  /** The code the customers' copy gives `draft`'s customer today, the orders keeping the one they were written with; `null` is no copy of the customers. */
+  codeNow?: string | null;
 };
 
 /** The orders page as the app routes it at `path`, over the week `fixture` says. */
-function drawn(path: string, { clones, none, older, lists, as = root, gate }: Fixture = {}) {
+function drawn(
+  path: string,
+  { clones, none, older, lists, as = root, gate, codeNow }: Fixture = {},
+) {
   const { api, shrink } = sceneParts({ language: 'en' });
+  if (codeNow !== undefined) {
+    const original = api.customersCopy.bind(api);
+    vi.spyOn(api, 'customersCopy').mockImplementation(async (version) => {
+      if (codeNow === null) throw new ApiError(500);
+      const copy = await original(version);
+      if (!copy.changed) return copy;
+      const records = copy.data.records.map((one) =>
+        one.record.id === draft.customer.id
+          ? { ...one, record: { ...one.record, code: codeNow } }
+          : one,
+      );
+      return { ...copy, data: { ...copy.data, records } };
+    });
+  }
   const original = api.ordersCopy.bind(api);
   const holding = (orders: Order[]) => ({
     changed: true as const,
@@ -174,6 +194,31 @@ describe('the orders’ search and pages', () => {
     expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     expect(phoneRows()).toHaveLength(DEMO_ORDERS.length);
     expect(address()).toBe('');
+  });
+
+  it('finds an order by the customer’s code of today as well as by the code it was written with, and by the one kept alone where the customers’ copy is not there', async () => {
+    atWidth('rows');
+    drawn('/orders', { codeNow: 'MOI-77' });
+    await screen.findByText('DH-00016', {}, SLOW);
+    const ofCustomer = DEMO_ORDERS.filter((order) => order.customer.id === draft.customer.id).map(
+      (order) => order.number,
+    );
+    expect(ofCustomer.length).toBeGreaterThan(0);
+
+    await search('moi-77');
+    await waitFor(() => expect(numbers().sort()).toEqual(ofCustomer.sort()));
+    await search(draft.customer.code);
+    await waitFor(() => expect(numbers().sort()).toEqual(ofCustomer.sort()));
+  });
+
+  it('finds by the code kept in the order where the customers’ copy cannot be read', async () => {
+    atWidth('rows');
+    drawn('/orders', { codeNow: null });
+    await screen.findByText('DH-00016', {}, SLOW);
+    await search(draft.customer.code);
+    await waitFor(() => expect(numbers().length).toBeGreaterThan(0));
+    await search('moi-77');
+    expect(await screen.findByText(words.orders.noMatch)).toBeTruthy();
   });
 
   it('on a phone a press on an order’s row opens it', async () => {

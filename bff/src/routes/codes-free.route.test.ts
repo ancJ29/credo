@@ -1,7 +1,10 @@
 import {
   type CStorageClient,
   DEVICE_HEADER,
+  customerRoutes,
   employeeRoutes,
+  orderRoutes,
+  productRoutes,
   parseQr,
   sha256Hex,
   type StoredSession,
@@ -9,6 +12,8 @@ import {
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
+import { docIn } from '../../tests/lists';
+import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
 import { DEVICE, seedEmployee, signIn } from '../../tests/tenant';
 import { hashPassword } from '../calling/password';
 
@@ -287,5 +292,46 @@ describe('The code ROOT, in any case, can never be taken by a person', () => {
     expect((await personCalls.codes(t.rootCall)).sort()).toEqual(['EMP-1']);
     // and the root, signed in, is still the root
     expect((await signIn(t.app)).response.statusCode).toBe(200);
+  });
+});
+
+describe('A customer’s and a product’s code changed breaks no order: they are found by id', () => {
+  it('keeps the order written before, takes the new code in the draft saved after, and the first is confirmed and delivered', async () => {
+    const w = await ordersTenant(cs);
+    const before = await w.made();
+    const draft = await w.made();
+    const customer = await docIn(w.t.rootCall, 'customers', w.ids.anh);
+    const product = await docIn(w.t.rootCall, 'products', w.ids.cement);
+
+    const renamed = await w.t.rootCall.send('PUT', customerRoutes.one(w.ids.anh), {
+      version: customer.v,
+      code: 'khach-1',
+      name: 'Anh Hùng',
+      extra: { phone: '0901 111 222', address: '12 Lê Lợi' },
+    });
+    const recoded = await w.t.rootCall.send('PUT', productRoutes.one(w.ids.cement), {
+      version: product.v,
+      code: 'xm-1',
+      name: 'Xi măng',
+      unit: 'bao',
+      price: 95000,
+      stocked: true,
+      extra: {},
+    });
+    expect([renamed.statusCode, recoded.statusCode]).toEqual([200, 200]);
+
+    expect((await w.storedOrder(before.record.id)).customer.code).toBe('KH-1');
+    const saved = await w.office.call.send('PUT', orderRoutes.one(DAY, draft.record.id), {
+      ...w.body(),
+      version: draft.v,
+    });
+    expect(saved.statusCode).toBe(200);
+    expect((await w.storedOrder(draft.record.id)).customer.code).toBe('KHACH-1');
+
+    const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
+    const sent = await w.confirmed(before, driver);
+    const request = await w.requestDoc(DAY, sent.record.request!.id, driver.call);
+    const delivered = await deliverWithPhoto(driver.call, request.record.id, request.v);
+    expect(delivered.statusCode).toBe(200);
   });
 });

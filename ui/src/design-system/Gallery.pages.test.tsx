@@ -1032,11 +1032,13 @@ describe('Gallery', () => {
       expect(page.getByRole('button', { name: en.person.edit })).toBeDefined();
     });
 
-    it('a product being edited has every box open, its code read, a bar at the first change, and Cancel reads its unit and price', () => {
+    it('a product being edited has every box open, its code a box beside the name, a bar at the first change, and Cancel reads its unit and price', () => {
       open();
       const page = phoneFrame('A product being edited on a phone');
       expect(page.queryAllByRole('button', { expanded: false })).toHaveLength(0);
-      expect(page.queryByRole('textbox', { name: en.lists.columns.code })).toBeNull();
+      expect(
+        page.getByRole('textbox', { name: new RegExp(`^${en.lists.columns.code}`) }),
+      ).toBeDefined();
       expect(page.getByRole('textbox', { name: en.lists.columns.unit })).toBeDefined();
       expect(page.getByRole('switch', { name: en.lists.columns.stocked })).toBeDefined();
       fireEvent.change(page.getByRole('textbox', { name: en.lists.columns.unit }), {
