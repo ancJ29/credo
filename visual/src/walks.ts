@@ -269,10 +269,11 @@ const TAKEN_CUSTOMER_STEPS: Step[] = [
 const NOTED_PRODUCT = DEMO_PRODUCTS.find(hasNote)!;
 const PLAIN_PRODUCT = DEMO_PRODUCTS.find((one) => !hasNote(one))!;
 /** A new price typed and saved: on the product with no note for the saved notice, and on the one
- * with a note for a save that someone else's came before. */
+ * with a note for a save that someone else's came before. A product is read first at every width: "Sửa" opens the boxes. */
 const PRICE_TYPED: Step[] = [
+  { press: 'person.edit' },
   { fill: 'lists.columns.price', text: '175000' },
-  { press: 'lists.products.save' },
+  { press: 'settings.save' },
 ];
 /** A customer or a product as the order form lists it in its choice: by its name, a grey line (phone and code, price and unit and code) following it. */
 const customerChoice = (code: string) =>
@@ -2459,8 +2460,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/products' },
         sentence: {
-          en: 'The product list: code, name, unit, price',
-          vi: 'Danh sách sản phẩm: mã, tên, đơn vị tính, giá',
+          en: 'The product list: name with its code, unit, price, stock',
+          vi: 'Danh sách sản phẩm: tên kèm mã, đơn vị tính, giá, tồn kho',
         },
         question: 'Is this what the office needs to see about its products at a glance?',
       },
@@ -2537,8 +2538,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: `/products/${NOTED_PRODUCT.id}` },
         sentence: {
-          en: 'A product’s page: code, name, unit, price and stock on the left, the note on the right, each to type in, with a Save',
-          vi: 'Trang sản phẩm: mã, tên, đơn vị, giá, tồn kho bên trái, ghi chú bên phải, mỗi mục gõ được, có nút Lưu',
+          en: 'A product’s page, read first: code, name, unit, price and stock on the left, the note and the danger zone on the right, Edit beside the name',
+          vi: 'Trang sản phẩm, mở ra để đọc: mã, tên, đơn vị, giá, tồn kho bên trái, ghi chú và khu vực nguy hiểm bên phải, nút Sửa cạnh tên',
         },
         question: 'Does this show the office what the old app showed about a product?',
       },
@@ -2546,10 +2547,10 @@ export const WALKS: Walk[] = [
         id: 'lists-13-product-no-note',
         number: 13,
         path: 'main',
-        scene: { path: `/products/${PLAIN_PRODUCT.id}` },
+        scene: { path: `/products/${PLAIN_PRODUCT.id}`, steps: [{ press: 'person.edit' }] },
         sentence: {
-          en: 'A product with no note: an empty note card to write one into',
-          vi: 'Sản phẩm chưa có ghi chú: thẻ ghi chú còn trống để viết vào',
+          en: 'A product with no note, being edited: an empty note box to write one into',
+          vi: 'Sản phẩm chưa có ghi chú, đang sửa: ô ghi chú còn trống để viết vào',
         },
         question: 'Does a product with no note offer an empty note to write one into?',
       },
@@ -2633,8 +2634,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/products/new' },
         sentence: {
-          en: 'Adding a product: the code, name, unit and price to type in, the stock switch on',
-          vi: 'Thêm sản phẩm: mã, tên, đơn vị tính và giá để gõ vào, công tắc tồn kho đang bật',
+          en: 'Adding a product: a window over the list, the name, price and unit to type in, the code, the stock switch and the note folded away',
+          vi: 'Thêm sản phẩm: cửa sổ mở trên danh sách, tên, giá và đơn vị tính để gõ vào, mã, công tắc tồn kho và ghi chú gấp lại',
         },
         question: 'Would the office know what a new product needs before it can be added?',
       },
@@ -2930,8 +2931,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: `/products/${NOTED_PRODUCT.id}`, as: 'EMP-0004' },
         sentence: {
-          en: 'A product’s page for the same person: read, with no pencil, no Save and no danger zone',
-          vi: 'Trang sản phẩm của chính người đó: chỉ đọc, không có nút sửa, nút lưu hay khu vực nguy hiểm',
+          en: 'A product’s page for the same person: read, with no Edit, no Save and no danger zone',
+          vi: 'Trang sản phẩm của chính người đó: chỉ đọc, không có nút Sửa, nút lưu hay khu vực nguy hiểm',
         },
         question: 'Is it clear this person reads the product and cannot change it?',
       },

@@ -195,8 +195,9 @@ describe('the customers’ and the products’ search and pages', () => {
   it('from 768 the search box sits above the table and narrows it, and while it holds words the filter-off icon clears it', async () => {
     atWidth('rows');
     drawn('/products');
-    await screen.findByText('VT-006');
-    const table = screen.getByRole('table');
+    await screen.findByText(/VT-006/);
+    // from 768 each product is a framed row
+    const table = screen.getAllByTestId('record')[0];
     expect(box().compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(box().placeholder).toBe(words.lists.products.searchPlaceholder);
     expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();

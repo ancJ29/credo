@@ -86,8 +86,10 @@ describe('a customer pressed twice', () => {
 
 describe('a product pressed twice', () => {
   const fill = async (name: string) => {
-    await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
-    const nameBox = await screen.findByRole('textbox', { name: words.lists.columns.name });
+    await screen.findByRole('dialog', { name: new RegExp(words.lists.products.newTitle) });
+    const nameBox = await screen.findByRole('textbox', {
+      name: starting(words.lists.columns.name),
+    });
     await user.clear(nameBox);
     await user.type(nameBox, name);
   };
@@ -96,7 +98,9 @@ describe('a product pressed twice', () => {
   it('is one product, and the page opens it with the message when the second press changed something', async () => {
     const drawn = openApp('/products/new', { language: 'vi', override: lost('addProduct') });
     await fill('Gạch');
-    await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'viên');
+    const unitBox = screen.getByRole('textbox', { name: starting(words.lists.columns.unit) });
+    await user.clear(unitBox);
+    await user.type(unitBox, 'viên');
     await user.type(
       screen.getByRole('textbox', { name: starting(words.lists.columns.price) }),
       '1200',

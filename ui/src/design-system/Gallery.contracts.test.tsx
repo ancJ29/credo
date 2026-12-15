@@ -252,9 +252,8 @@ describe('Gallery', () => {
       'DetailColumns',
       'FieldPair',
       'BackLink',
-      'ListTable',
     ];
-    // The Pages group holds the base and four of the slots; the other three sit in their levels.
+    // The Pages group holds the base and three of the slots; the other three sit in their levels.
     const inPages = ENTRIES.filter((entry) => entry.group === 'Pages').map((entry) => entry.name);
     expect(inPages).toEqual([
       'The page base',
@@ -262,7 +261,6 @@ describe('Gallery', () => {
       'DetailColumns',
       'FieldPair',
       'CopyAge',
-      'ListTable',
       'The list page',
       'The form page',
       'The phone page',
@@ -291,7 +289,7 @@ describe('Gallery', () => {
       cleanup();
     }
     // The table's least width is a key of `WIDTHS`, with its use line (item 653).
-    const table = GUIDELINE.contracts.find((contract) => contract.part === 'ListTable')!;
+    const table = GUIDELINE.contracts.find((contract) => contract.part === 'DataTable')!;
     expect(table.decides.flatMap((decision) => decision.from)).toContainEqual({
       table: 'WIDTHS',
       key: 'table',
@@ -425,8 +423,8 @@ describe('Gallery', () => {
     expect(words('DetailField')).toContain('FieldPair');
     expect(words('FieldPair')).toContain('DetailField');
     // The table of ours and the kind's list each name the other.
-    expect(words('DataTable')).toContain('ListTable');
-    expect(words('ListTable')).toContain('DataTable');
+    expect(words('DataTable')).toContain('RecordList');
+    expect(words('RecordList')).toContain('DataTable');
     // The panel of ours and the card with a section title each name the other.
     expect(words('Panel')).toContain('SectionCard');
     expect(words('SectionCard')).toContain('Panel');
@@ -1725,22 +1723,23 @@ describe('the draft on a phone and the goods being edited', () => {
 
   it('join the record page’s states at its end, after the request’s, each at the phone’s width', () => {
     const entry = ENTRIES.find((one) => one.name === 'The record page')!;
-    expect(entry.states.slice(-4, -2).map((state) => state.name)).toEqual([
+    expect(entry.states.slice(-5, -3).map((state) => state.name)).toEqual([
       'A draft on a phone',
       'A draft being edited on a phone',
     ]);
-    expect(entry.states.slice(-4, -2).every((state) => 'phone' in state && state.phone)).toBe(true);
+    expect(entry.states.slice(-5, -3).every((state) => 'phone' in state && state.phone)).toBe(true);
   });
 
-  it('end with the customer’s and the product’s page for whoever may delete, the first from 768 and the second on a phone', () => {
+  it('end with the customer’s and the product’s page for whoever may delete, the first two from 768 and the third on a phone', () => {
     const entry = ENTRIES.find((one) => one.name === 'The record page')!;
-    const last = entry.states.slice(-2);
+    const last = entry.states.slice(-3);
     expect(last.map((state) => state.name)).toEqual([
       'A customer who may delete',
+      'A product who may delete',
       'A product who may delete, on a phone',
     ]);
-    expect(last.map((state) => 'pc' in state && state.pc)).toEqual([true, false]);
-    expect(last.map((state) => 'phone' in state && state.phone)).toEqual([false, true]);
+    expect(last.map((state) => 'pc' in state && state.pc)).toEqual([true, true, false]);
+    expect(last.map((state) => 'phone' in state && state.phone)).toEqual([false, false, true]);
   });
 
   it('draws a customer being edited on a computer: boxes, the save bar at a change and its Undo reading the customer again', () => {
@@ -1775,7 +1774,37 @@ describe('the draft on a phone and the goods being edited', () => {
     expect(page.queryAllByRole('textbox')).toHaveLength(0);
   });
 
-  it('draws a product read by someone who may not change it with every box greyed, no hint and no pencil or save', () => {
+  it('draws a product being edited on a computer: boxes, the code read, the save bar at a change and its Undo reading the product again', () => {
+    const entry = ENTRIES.find((one) => one.name === 'The record page')!;
+    const state = entry.states.find((one) => one.name === 'A product being edited')!;
+    expect('pc' in state && state.pc).toBe(true);
+    render(
+      <MemoryRouter>
+        <CredoMantine colour={CREDO_COLOUR} test>
+          <Part entry={{ ...entry, states: [state] }} language="en" colour={CREDO_COLOUR} test />
+        </CredoMantine>
+      </MemoryRouter>,
+    );
+    const frame = screen.getByTitle<HTMLIFrameElement>('A product being edited, at the PC’s width');
+    atWidth('wide');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const page = within(frame.contentDocument!.body);
+    expect(page.queryByRole('textbox', { name: DICTIONARIES.en.lists.columns.code })).toBeNull();
+    expect(page.queryByTestId('save-bar')).toBeNull();
+    fireEvent.change(page.getByRole('textbox', { name: DICTIONARIES.en.lists.columns.unit }), {
+      target: { value: 'bao' },
+    });
+    fireEvent.click(
+      within(page.getByTestId('save-bar')).getByRole('button', {
+        name: DICTIONARIES.en.settings.undo,
+      }),
+    );
+    expect(page.queryAllByRole('textbox')).toHaveLength(0);
+  });
+
+  it('draws a product read by someone who may not change it as text, with no box, no hint and no pencil or save', () => {
     const entry = ENTRIES.find((one) => one.name === 'The record page')!;
     const state = entry.states.find(
       (one) => one.name === 'A product read by someone who may not change it',
@@ -1795,13 +1824,11 @@ describe('the draft on a phone and the goods being edited', () => {
       fireEvent.load(frame);
     });
     const page = within(frame.contentDocument!.body);
-    for (const box of page.getAllByRole('textbox')) expect(box.hasAttribute('disabled')).toBe(true);
-    expect(page.getByRole('switch', { name: words.lists.columns.stocked })).toHaveProperty(
-      'disabled',
-      true,
-    );
+    expect(page.queryByRole('textbox')).toBeNull();
+    expect(page.queryByRole('switch')).toBeNull();
+    expect(page.getAllByText(words.lists.columns.stocked).length).toBeGreaterThan(0);
     expect(page.queryByText(words.lists.write.price)).toBeNull();
-    expect(page.queryByRole('button', { name: words.lists.products.save })).toBeNull();
+    expect(page.queryByRole('button', { name: words.settings.save })).toBeNull();
     expect(page.queryByRole('button', { name: words.person.edit })).toBeNull();
   });
 

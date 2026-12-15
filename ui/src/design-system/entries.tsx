@@ -156,7 +156,6 @@ import {
   DetailColumnsStates,
   FieldPairStates,
   CopyAgeStates,
-  ListTableStates,
   PageFrame,
   PageSample,
   PageShellStates,
@@ -862,7 +861,7 @@ export const ENTRIES: Entry[] = [
       'DetailColumns',
       'SectionCard',
       'FieldPair',
-      'ListTable',
+      'DataTable',
       'DetailField',
       'StatusBadge',
       'PageHeader',
@@ -945,26 +944,10 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Pages',
-    name: 'ListTable',
-    kind: 'Lists',
-    description:
-      'The products’ records as a table: its headings (then one for each of the company’s own fields marked for the list), a row each, the name linking to the record (given `onOpen`, a plain press on it opens the record’s quick view, a press with Ctrl, Cmd, Shift or Alt following the link), the price at the right; until the products take the customers’ step onto RecordList.',
-    props:
-      'kind: customers | products · shown: ColumnKey[] · rows: Shown[] · language: Language · onOpen?: (id: string) => void · fields?: CustomField[]',
-    useWhen: ['A page lists the products, one row each, until their step onto RecordList.'],
-    dontUseWhen: [
-      'A few facts about one record: that is DetailField’s.',
-      'Any other table, with a total line or a column of numbers: that is DataTable’s.',
-    ],
-    instead: 'DetailField',
-    states: ListTableStates,
-  },
-  {
-    group: 'Pages',
     kind: KIND_OF_PAGE,
     name: 'The list page',
     description:
-      'A list of records, drawn from parts only: the title with its acts beside it, the customers’ records in a table (and, from 768, a framed row each), the staff list filtered by a status chip, the staff list acting from its rows (a table with quick acts, rows, its quick view open), empty with its add, loading, failed, and at a phone’s width the staff list drawn from the phone’s parts.',
+      'A list of records, drawn from parts only: the title with its acts beside it, the customers’ or the products’ records in a table (and, from 768, a framed row each), the staff list filtered by a status chip, the staff list acting from its rows (a table with quick acts, rows, its quick view open), empty with its add, loading, failed, and at a phone’s width the staff list drawn from the phone’s parts.',
     drawnFrom: [
       'PageShell',
       'TitleRow',
@@ -1067,7 +1050,7 @@ export const ENTRIES: Entry[] = [
     ],
     dontUseWhen: [
       'A page the office reads at a desk: that is the page base’s.',
-      'A list of records with columns: that is ListTable’s.',
+      'A list of records with columns: that is RecordList’s.',
     ],
     instead: 'The page base',
     mustHave: [
@@ -2006,9 +1989,9 @@ export const ENTRIES: Entry[] = [
     props: 'children: ReactNode',
     useWhen: ['A page draws a table of its own: wrap it, so it has the one least width.'],
     dontUseWhen: [
-      'A kind’s list of products: that is ListTable’s, which scrolls itself (the customers’ is RecordList’s).',
+      'A kind’s list of customers or products: that is RecordList’s, which scrolls itself.',
     ],
-    instead: 'ListTable',
+    instead: 'RecordList',
     states: TableScrollStates,
   },
   {
@@ -2023,10 +2006,10 @@ export const ENTRIES: Entry[] = [
       'A page draws a table of its own: an order’s lines with their total, or a list whose name opens its quick view or its page.',
     ],
     dontUseWhen: [
-      'A kind’s list of products: that is ListTable’s, which picks its own columns (the customers’ is RecordList’s).',
+      'A kind’s list of customers or products: that is RecordList’s, through `KindRecords`.',
       'A few facts about one record: that is DetailField’s.',
     ],
-    instead: 'ListTable',
+    instead: 'RecordList',
     states: DataTableStates,
   },
   {
@@ -2780,10 +2763,7 @@ export const ENTRIES: Entry[] = [
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view, links to the record’s page, or both: a link whose plain press opens the quick view.',
     ],
-    dontUseWhen: [
-      'A kind’s list of products, whose name opens its quick view in a table: that is ListTable’s, until their step.',
-      'A table of figures with a total: that is DataTable’s.',
-    ],
+    dontUseWhen: ['A table of figures with a total: that is DataTable’s.'],
     instead: 'DataTable',
     states: RecordListStates,
   },

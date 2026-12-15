@@ -67,22 +67,29 @@ export const withProductFields =
 const section = (title: string) =>
   within(screen.getByRole('heading', { level: 3, name: title }).closest('section')!);
 const heading = () => screen.findByRole('heading', { level: 2, name: product.name });
-const save = () => screen.getByRole('button', { name: words.lists.products.save });
+const edit = () => user.click(screen.getByRole('button', { name: words.person.edit }));
+const save = () => screen.getByRole('button', { name: words.settings.save });
 
 describe('a product’s own fields, on its page', () => {
   it('the products’ list shows the own columns from a PC’s width only: a tablet’s table stays as it was', async () => {
     atWidth('wide');
     const drawn = openApp('/products', { language: 'vi' });
     await screen.findByText(product.name);
-    expect(screen.getByRole('columnheader', { name: BRAND.label.vi })).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toContain(
+        BRAND.label.vi,
+      ),
+    );
     drawn.unmount();
 
     atWidth('rows');
     openApp('/products', { language: 'vi' });
     await screen.findByText(product.name);
 
-    expect(screen.queryByRole('columnheader', { name: BRAND.label.vi })).toBeNull();
-    expect(screen.getAllByRole('columnheader').length).toBeGreaterThan(1);
+    // a tablet's framed rows say the code and the price per unit: no table, no own column
+    expect(screen.queryByRole('columnheader')).toBeNull();
+    expect(screen.queryByText(BRAND.label.vi)).toBeNull();
+    expect(screen.getAllByTestId('record').length).toBeGreaterThan(1);
   });
 
   it('draws no section where the company has set no field', async () => {
@@ -94,7 +101,7 @@ describe('a product’s own fields, on its page', () => {
     expect(screen.queryByRole('heading', { level: 3, name: ownTitle })).toBeNull();
   });
 
-  it('draws each as a box after the note at the side, the page as it stands: boxes at once, a value as saved', async () => {
+  it('draws each after the note at the side, read first as text and, after “Sửa”, as a box holding the value as saved', async () => {
     atWidth('wide');
     openApp(`/products/${product.id}`, {
       language: 'vi',
@@ -103,6 +110,9 @@ describe('a product’s own fields, on its page', () => {
 
     await heading();
 
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(await section(ownTitle).findByText('Hà Tiên')).toBeTruthy();
+    await edit();
     const own = section(ownTitle);
     expect(
       (await own.findByRole<HTMLInputElement>('textbox', { name: BRAND.label.vi })).value,
@@ -123,12 +133,15 @@ describe('a product’s own fields, on its page', () => {
       }),
     });
     await heading();
-    const weight = await screen.findByRole<HTMLInputElement>('textbox', { name: WEIGHT.label.vi });
-    await user.type(weight, '50');
-    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
-    expect(weight.value).toBe('');
+    await edit();
+    const weightBox = () =>
+      screen.findByRole<HTMLInputElement>('textbox', { name: WEIGHT.label.vi });
+    await user.type(await weightBox(), '50');
+    await user.click(screen.getByRole('button', { name: words.settings.undo }));
+    await edit();
+    expect((await weightBox()).value).toBe('');
 
-    await user.type(weight, '50');
+    await user.type(await weightBox(), '50');
     await user.click(save());
 
     expect(await screen.findByText(words.lists.products.saved)).toBeTruthy();
@@ -180,6 +193,7 @@ describe('a product’s own fields, on its page', () => {
       override: withProductFields([WEIGHT]),
     });
     await heading();
+    await edit();
     await user.type(await screen.findByRole('textbox', { name: WEIGHT.label.vi }), 'abc');
 
     await user.click(save());
@@ -195,6 +209,7 @@ describe('a product’s own fields, on its page', () => {
       override: withProductFields([BRAND]),
     });
     await heading();
+    await edit();
     await screen.findByRole('textbox', { name: BRAND.label.vi });
     fireEvent.change(screen.getByRole('textbox', { name: words.lists.products.note }), {
       target: { value: 'x'.repeat(9000) },
@@ -203,28 +218,27 @@ describe('a product’s own fields, on its page', () => {
     await user.click(save());
 
     expect(await screen.findByText(words.lists.tooLong)).toBeTruthy();
-    expect(screen.queryByText(words.lists.products.noteTooLong)).toBeNull();
     expect(drawn.api.saveProduct).not.toHaveBeenCalled();
   });
 
-  it('keeps the note’s own word for a note too long where the company has no field', async () => {
+  it('says the same words for a note too long where the company has no field', async () => {
     atWidth('wide');
     const drawn = openApp(`/products/${product.id}`, {
       language: 'vi',
       override: withProductFields([]),
     });
     await heading();
+    await edit();
     await user.click(await screen.findByRole('textbox', { name: words.lists.products.note }));
     await user.paste('x'.repeat(9000));
 
     await user.click(save());
 
-    expect(await screen.findByText(words.lists.products.noteTooLong)).toBeTruthy();
-    expect(screen.queryByText(words.lists.tooLong)).toBeNull();
+    expect(await screen.findByText(words.lists.tooLong)).toBeTruthy();
     expect(drawn.api.saveProduct).not.toHaveBeenCalled();
   });
 
-  it('greys the boxes for one who may only read, a choice too', async () => {
+  it('reads every field as text for one who may only read, a choice and a date too, with no box', async () => {
     atWidth('wide');
     const TIER = {
       key: 'tier',
@@ -255,16 +269,13 @@ describe('a product’s own fields, on its page', () => {
     await heading();
 
     const own = section(ownTitle);
-    expect(
-      (await own.findByRole<HTMLInputElement>('textbox', { name: BRAND.label.vi })).disabled,
-    ).toBe(true);
-    expect(own.getByRole<HTMLInputElement>('combobox', { name: TIER.label.vi }).disabled).toBe(
-      true,
-    );
-    expect(own.getByRole<HTMLInputElement>('textbox', { name: SINCE.label.vi }).disabled).toBe(
-      true,
-    );
-    expect(screen.queryByRole('button', { name: words.lists.products.save })).toBeNull();
+    expect(await own.findByText('Hạng A')).toBeTruthy();
+    expect(own.getByText(BRAND.label.vi)).toBeTruthy();
+    expect(own.getByText(SINCE.label.vi)).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
   });
 
   it('opens without the fields where their copy cannot be read, and a save keeps the values it did not show', async () => {
@@ -278,6 +289,7 @@ describe('a product’s own fields, on its page', () => {
     });
     await heading();
     expect(screen.queryByRole('heading', { level: 3, name: ownTitle })).toBeNull();
+    await edit();
     await user.type(screen.getByRole('textbox', { name: words.lists.products.note }), '!');
 
     await user.click(save());
@@ -305,6 +317,7 @@ describe('a product’s own fields, on its page', () => {
       override: withProductFields(keyed, { price: 'giá riêng', unit: 'đv riêng' }),
     });
     await heading();
+    await edit();
     const own = section(ownTitle);
     expect((await own.findByRole<HTMLInputElement>('textbox', { name: 'Riêng price' })).value).toBe(
       'giá riêng',
@@ -335,22 +348,24 @@ describe('a product’s own fields, on its page', () => {
   });
 });
 
-describe('a product’s own fields, on its add page', () => {
+describe('a product’s own fields, in its add window', () => {
   it('waits for the fields, draws them after the note and adds them with the product', async () => {
     atWidth('wide');
     const drawn = openApp('/products/new', {
       language: 'vi',
       override: withProductFields([BRAND, WEIGHT]),
     });
-    await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
-    const brand = await screen.findByRole('textbox', { name: BRAND.label.vi });
-    await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), 'Sơn lót');
-    await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'thùng');
+    await screen.findByRole('dialog', { name: new RegExp(words.lists.products.newTitle) });
+    await user.type(
+      screen.getByRole('textbox', { name: starting(words.lists.columns.name) }),
+      'Sơn lót',
+    );
     await user.type(
       screen.getByRole('textbox', { name: starting(words.lists.columns.price) }),
       '1000',
     );
-    await user.type(brand, 'Dulux');
+    await user.click(screen.getByRole('button', { name: words.lists.more }));
+    await user.type(await screen.findByRole('textbox', { name: BRAND.label.vi }), 'Dulux');
     await user.click(screen.getByRole('button', { name: words.lists.products.create }));
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Sơn lót' })).toBeTruthy();
@@ -365,13 +380,17 @@ describe('a product’s own fields, on its add page', () => {
       language: 'vi',
       override: withProductFields([WEIGHT]),
     });
-    await user.type(await screen.findByRole('textbox', { name: WEIGHT.label.vi }), 'abc');
-    await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), 'Sơn lót');
-    await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'thùng');
+    await screen.findByRole('dialog', { name: new RegExp(words.lists.products.newTitle) });
+    await user.type(
+      screen.getByRole('textbox', { name: starting(words.lists.columns.name) }),
+      'Sơn lót',
+    );
     await user.type(
       screen.getByRole('textbox', { name: starting(words.lists.columns.price) }),
       '1000',
     );
+    await user.click(screen.getByRole('button', { name: words.lists.more }));
+    await user.type(await screen.findByRole('textbox', { name: WEIGHT.label.vi }), 'abc');
 
     await user.click(screen.getByRole('button', { name: words.lists.products.create }));
 
@@ -440,9 +459,13 @@ describe('a product’s own fields, in the window of an order that adds one', ()
 });
 
 describe('a product’s own fields, in the list and its quick view', () => {
-  const heads = () => screen.getAllByRole('columnheader').map((cell) => cell.textContent);
+  const heads = () =>
+    screen
+      .getAllByRole('columnheader')
+      .map((cell) => cell.textContent)
+      .slice(0, -1);
+  // the name's column holds the code under the name; the acts column ends the row
   const fixed = [
-    words.lists.columns.code,
     words.lists.columns.name,
     words.lists.columns.unit,
     words.lists.columns.price,
