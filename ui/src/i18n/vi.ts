@@ -854,6 +854,11 @@ export const vi: Dictionary = {
     next: 'Trang sau',
     goTo: 'Trang {{page}}',
   },
+  firstSetup: {
+    number: 'Số nhân viên',
+    less: 'Bớt một người',
+    more: 'Thêm một người',
+  },
   parts: {
     close: 'Đóng',
     openPage: 'Mở trang đầy đủ',

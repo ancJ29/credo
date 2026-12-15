@@ -853,6 +853,11 @@ export const en = {
     next: 'Next page',
     goTo: 'Page {{page}}',
   },
+  firstSetup: {
+    number: 'Number of staff',
+    less: 'One fewer',
+    more: 'One more',
+  },
   parts: {
     close: 'Close',
     openPage: 'Open full page',

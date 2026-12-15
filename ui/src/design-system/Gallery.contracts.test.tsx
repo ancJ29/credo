@@ -73,6 +73,7 @@ describe('Gallery', () => {
       'Saved',
       'Standing',
       'With an act',
+      'With a cross',
     ]);
     expect(states('PageState').map((state) => state.name)).toEqual([
       'Loading',
@@ -111,11 +112,11 @@ describe('Gallery', () => {
       backToWide();
       cleanup();
     }
-    expect(toned).toBe(8);
+    expect(toned).toBe(9);
     // The spoken roles split as the contract says: an error and a warning alert, the rest are status.
     open(`${BASE}/molecules/form-message`);
     expect(part().getAllByRole('alert')).toHaveLength(3);
-    expect(part().getAllByRole('status')).toHaveLength(3);
+    expect(part().getAllByRole('status')).toHaveLength(4);
     expect(part().getAllByRole('note')).toHaveLength(1);
     cleanup();
     open(`${BASE}/organisms/page-state`);
