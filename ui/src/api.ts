@@ -79,6 +79,7 @@ import {
   type ImportEmployeesReply,
   importEmployeesReplySchema,
   firstSetupQuietRoute,
+  type FirstSetupQuiet,
   type FirstSetupReply,
   type FirstSetupRequest,
   firstSetupReplySchema,
@@ -1387,9 +1388,9 @@ export function createApi({
       return await read(response, firstSetupReplySchema);
     },
 
-    /** The owner puts the first question off for good ("Để sau"). */
-    async quietFirstSetup(): Promise<void> {
-      const response = await send('POST', firstSetupQuietRoute, { quiet: 'ask' });
+    /** The owner puts a word off for good: the first question ("Để sau") or one of the two reminders on the staff list ("Không hiện lại"). */
+    async quietFirstSetup(word: FirstSetupQuiet): Promise<void> {
+      const response = await send('POST', firstSetupQuietRoute, { quiet: word });
       if (!response.ok) throw new ApiError(response.status);
     },
 

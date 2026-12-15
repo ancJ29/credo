@@ -1,7 +1,7 @@
 import { Group, Paper, Stack, Text, ThemeIcon } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { ROLES, SPACING } from '../../design-system/tokens';
-import { usePhone } from '../../usePhone';
+import { PHONE_QUERY, ROLES, SPACING } from '../../design-system/tokens';
+import { useMatches } from '../../useMatches';
 import { ActionButton } from '../atoms/ActionButton';
 import { ActionRow } from '../atoms/ActionRow';
 
@@ -22,7 +22,7 @@ export function NoteBlock({
   act?: NoteAct;
   quiet?: NoteQuiet;
 }) {
-  const phone = usePhone();
+  const phone = useMatches(null, PHONE_QUERY);
   if (quiet) {
     const acts = (
       <ActionRow>

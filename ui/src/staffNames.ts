@@ -53,6 +53,11 @@ export const noteOf = (person: Pick<Employee, 'extra'>) =>
 export const personalPhoneOf = (person: Pick<Employee, 'extra'>) =>
   typeof person.extra.personalPhone === 'string' ? person.extra.personalPhone : '';
 
+/** The people still to be named: not the owner, not locked and not named yet. The one rule the quick naming page and the staff list's reminder both read. */
+export const stillToName = <T extends Pick<Employee, 'archived' | 'name' | 'code' | 'owner'>>(
+  people: readonly T[],
+): T[] => people.filter((person) => !person.archived && person.owner !== true && notNamed(person));
+
 /** What a line says in a person's code's place: the code, or the words for a person not named yet, whose name is their code and so says it already. The one function the list, the quick view, the page and the driver's choice read. */
 export const codeOrNotNamed = (person: Pick<Employee, 'name' | 'code'>, unnamed: string) =>
   notNamed(person) ? unnamed : person.code;

@@ -1,4 +1,4 @@
-import { byCode, type Employee, notNamed, STAFF_NAMES_MAX, type StaffSetup } from '@credo/shared';
+import { byCode, type Employee, STAFF_NAMES_MAX, type StaffSetup } from '@credo/shared';
 import { Group, Stack, Text, Textarea } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,16 +12,13 @@ import { WEIGHTS } from '../../design-system/tokens';
 import { type PageProps, refusal } from '../../page';
 import { PageShell } from '../../parts/PageShell';
 import { useStaff } from '../../sees';
-import { unitOf } from '../../staffNames';
+import { stillToName, unitOf } from '../../staffNames';
 import { usePhone } from '../../usePhone';
 
 /** The people the page offers: not left (locked), not named and not the owner, in code order, the first
  * `STAFF_NAMES_MAX`; the rest come back on the page once these are named. */
 export const toName = (people: readonly Employee[]) =>
-  people
-    .filter((person) => !person.archived && person.owner !== true && notNamed(person))
-    .sort(byCode)
-    .slice(0, STAFF_NAMES_MAX);
+  stillToName(people).sort(byCode).slice(0, STAFF_NAMES_MAX);
 
 /** One person's row: their code and department at the left, the box for their name at the right, which
  * grows with what is typed so a long name wraps. */

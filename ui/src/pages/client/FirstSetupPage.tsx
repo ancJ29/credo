@@ -81,7 +81,7 @@ export function FirstSetupPage(page: PageProps) {
   function later() {
     held.settle(null, true);
     void navigate('/');
-    void page.api.quietFirstSetup().catch(() => undefined);
+    void page.api.quietFirstSetup('ask').catch(() => undefined);
   }
 
   // Once finished, or for who is not asked, the address leads nowhere.

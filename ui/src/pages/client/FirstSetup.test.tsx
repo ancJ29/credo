@@ -245,6 +245,7 @@ describe('what she meets in the first minute', () => {
     await user.click(button(words.later));
 
     expect(api.quietFirstSetup).toHaveBeenCalledTimes(1);
+    expect(api.quietFirstSetup).toHaveBeenCalledWith('ask');
     await waitFor(() => expect(screen.queryByRole('heading', { name: words.title })).toBeNull());
   });
 

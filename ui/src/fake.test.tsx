@@ -2771,9 +2771,12 @@ describe('the fake Api’s first setup', () => {
     const open = fresh('open');
     expect((await open.me()).firstSetup).toEqual({ state: 'open', ask: true, quiet: [] });
     expect((await open.signIn(DEMO_ROOT_NAME, 'pw')).firstSetup?.ask).toBe(true);
-    await open.quietFirstSetup();
-    await open.quietFirstSetup();
+    await open.quietFirstSetup('ask');
+    await open.quietFirstSetup('ask');
     expect((await open.me()).firstSetup).toEqual({ state: 'open', ask: false, quiet: ['ask'] });
+    await open.quietFirstSetup('names');
+    await open.quietFirstSetup('setup');
+    expect((await open.me()).firstSetup?.quiet).toEqual(['ask', 'names', 'setup']);
     expect((await fresh('off').me()).firstSetup?.ask).toBe(false);
     expect((await fresh('begun').me()).firstSetup).toEqual({
       state: 'begun',
@@ -2841,7 +2844,7 @@ describe('the fake Api’s first setup', () => {
     await api.addEmployee({ name: 'Một', extra: {} });
     expect(await api.firstSetup(plan(1))).toEqual({ made: null });
     expect(await status(fake('', { client: 'fake.session' }).firstSetup({}))).toBe(403);
-    expect(await status(fake('', { client: 'fake.session' }).quietFirstSetup())).toBe(403);
+    expect(await status(fake('', { client: 'fake.session' }).quietFirstSetup('ask'))).toBe(403);
     const colleague = createFakeApi({
       device: { authId: () => `fake.session.${DEMO_EMPLOYEES[3]?.id}`, operatorAuthId: () => null },
       cue: null,
