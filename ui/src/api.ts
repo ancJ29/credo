@@ -559,7 +559,13 @@ export function createApi({
     current: Schema<{ v: string; record: R }>,
   ): Promise<SaveRecordResult<{ v: string; record: R }>> {
     const response = await send('PUT', path, request);
-    if (response.status === 409) return await movedOf(response, current);
+    if (response.status === 409) {
+      // A 409 that carries no record is a code another holds: its detail goes with the error.
+      const refusal = response.clone();
+      const moved = await currentOf(response, current);
+      if (!moved) throw await marked(refusal);
+      return { kind: 'conflict', current: moved };
+    }
     if (!response.ok) throw new ApiError(response.status);
     const { copy, ...doc } = await read(response, saved);
     return { kind: 'saved', doc, copy };

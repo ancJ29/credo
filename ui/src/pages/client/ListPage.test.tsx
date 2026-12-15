@@ -323,9 +323,8 @@ describe('the customers and the products', () => {
     expect(valueOf(screen.getByRole('textbox', { name: starting(words.lists.columns.name) }))).toBe(
       first.name,
     );
-    // the code is never a box: a save never changes it
-    expect(screen.queryByRole('textbox', { name: words.lists.columns.code })).toBeNull();
-    expect(card(words.lists.customers.basic).getByText(first.code)).toBeTruthy();
+    // the code is a box beside the name, as the name is
+    expect(valueOf(screen.getByRole('textbox', { name: starting(words.lists.columns.code) }))).toBe(first.code);
     expect(
       valueOf(
         card(words.lists.customers.contacts).getByRole('textbox', {
@@ -495,6 +494,7 @@ describe('the customers and the products', () => {
     kept['note'] = `${textOf(one.extra['note'])} Gọi trước.`;
     expect(drawn.api.saveCustomer).toHaveBeenCalledExactlyOnceWith(one.id, {
       version: v,
+      code: one.code,
       name: 'Tên mới',
       extra: kept,
     });
@@ -514,8 +514,8 @@ describe('the customers and the products', () => {
       screen.getByRole<HTMLInputElement>('textbox', { name: starting(words.lists.columns.name) });
     const stock = () =>
       screen.getByRole<HTMLInputElement>('switch', { name: words.lists.columns.stocked });
-    // the code is text, never a box
-    expect(screen.queryByRole('textbox', { name: words.lists.columns.code })).toBeNull();
+    // the code is a box beside the name
+    expect(screen.getByRole('textbox', { name: starting(words.lists.columns.code) })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
 
     await user.type(name(), ' x');
@@ -559,6 +559,7 @@ describe('the customers and the products', () => {
     const { address: _address, note: _note, ...kept } = one.extra;
     expect(drawn.api.saveCustomer).toHaveBeenCalledExactlyOnceWith(one.id, {
       version: v,
+      code: one.code,
       name: one.name,
       extra: kept,
     });
@@ -723,8 +724,20 @@ describe('the customers and the products', () => {
     expect(drawn.api.productsCopy).toHaveBeenCalledOnce();
 
     await edit();
-    expect(valueOf(card(words.lists.products.basic).getByRole('textbox'))).toBe(noted.name);
-    expect(screen.queryByRole('textbox', { name: words.lists.columns.code })).toBeNull();
+    expect(
+      valueOf(
+        card(words.lists.products.basic).getByRole('textbox', {
+          name: starting(words.lists.columns.name),
+        }),
+      ),
+    ).toBe(noted.name);
+    expect(
+      valueOf(
+        card(words.lists.products.basic).getByRole('textbox', {
+          name: starting(words.lists.columns.code),
+        }),
+      ),
+    ).toBe(noted.code);
     expect(
       valueOf(
         card(words.lists.products.unitPrice).getByRole('textbox', {
@@ -1842,8 +1855,8 @@ describe('the customers and the products on a phone', () => {
         words.lists.customers.address,
         words.lists.customers.note,
       ]);
-      // the code is text, never a box
-      expect(screen.queryByRole('textbox', { name: words.lists.columns.code })).toBeNull();
+      // the code is a box, as the name is
+      expect(screen.getByRole('textbox', { name: starting(words.lists.columns.code) })).toBeTruthy();
       expect(screen.getByRole('textbox', { name: words.lists.columns.phone })).toBeTruthy();
       expect(screen.getByRole('textbox', { name: words.lists.customers.note })).toBeTruthy();
       expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
@@ -1923,7 +1936,8 @@ describe('the customers and the products on a phone', () => {
       expect(rowOf(words.lists.products.stock).getAttribute('aria-describedby')).toBeNull();
       const stock = within(rowOf(words.lists.products.stock).closest('section')!);
       expect(stock.getAllByText(one.stocked ? words.lists.no : words.lists.yes)).toHaveLength(1);
-      expect(stock.getByText(words.lists.columns.stocked)).toBeTruthy();
+      // the section's title names the fact: the value stands under it with no label of its own
+      expect(stock.queryByText(words.lists.columns.stocked)).toBeNull();
       expect(rowOf(words.lists.products.unitPrice).getAttribute('aria-expanded')).toBe('false');
     });
 

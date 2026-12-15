@@ -23,6 +23,7 @@ import { textIn } from '../listSheet';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { marksOf, useMoney } from '../number';
 import { usePhone } from '../usePhone';
+import { useCodeBox } from './useCodeBox';
 import { DetailColumns, FieldPair } from './DetailCards';
 import { NothingYet } from './NothingYet';
 
@@ -34,7 +35,7 @@ import { SectionCard } from '../components/organisms/SectionCard';
 
 /**
  * The product's page body, drawn as the customer's is (`CustomerForm`): read first, boxes only while `editing`.
- * The sections are the basic facts (the name, then the code, which a save never changes), the unit and the price, the
+ * The sections are the basic facts (the name, then the code, a box beside the name), the unit and the price, the
  * stock and the note; the page's cards put the basic facts, the unit and price and the stock in the main column and the
  * note, the company's own fields and `danger` (the danger zone, not drawn while editing) at the side, below 992 in one
  * column in that order, and a phone's are one ruled list, its basic section left out while reading. Read, the note is the
@@ -50,6 +51,8 @@ export function ProductForm({
   danger,
   onUndo,
   onSave,
+  taken = false,
+  holderOf = () => null,
 }: {
   doc: ProductDoc;
   /** The company's own fields of its products, as they stood when the form was drawn. */
@@ -61,7 +64,11 @@ export function ProductForm({
   danger?: ReactNode;
   /** The save bar's undo: the page reads again, what was typed is dropped. */
   onUndo: () => void;
-  onSave: (values: Omit<SaveProductRequest, 'version'>) => void;
+  onSave: (values: Omit<SaveProductRequest, 'version'> & { code: string }) => void;
+  /** The save just made was refused as a code another product holds. */
+  taken?: boolean;
+  /** The name of whoever holds a code, from the list's copy, or null where it lacks them. */
+  holderOf?: (code: string) => string | null;
 }) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
@@ -85,6 +92,7 @@ export function ProductForm({
   const [firstOwn] = useState(() => ownTextsOf(i18n.language, fields, product.extra));
   const [own, setOwn] = useState(firstOwn);
   const [tried, setTried] = useState(false);
+  const codeBox = useCodeBox({ first: product.code, kind: 'products', tried, taken, holderOf });
   const { group, decimal } = marksOf(i18n.language);
 
   // The rule lives in the shared schemas, the BFF's authority too: the form only asks them.
@@ -103,6 +111,7 @@ export function ProductForm({
   const changed = (
     [
       [name !== first.name, t('lists.columns.name')],
+      [codeBox.differs, t('lists.columns.code')],
       [unit !== first.unit, t('lists.columns.unit')],
       [price !== first.price, t('lists.columns.price')],
       [stocked !== first.stocked, t('lists.columns.stocked')],
@@ -121,6 +130,7 @@ export function ProductForm({
     setTried(true);
     if (
       !nameValue.success ||
+      !codeBox.valid ||
       !unitValue.success ||
       !priceValue.success ||
       !extraValue.success ||
@@ -128,7 +138,9 @@ export function ProductForm({
     ) {
       return;
     }
+    codeBox.send();
     onSave({
+      code: codeBox.normal,
       name: nameValue.data,
       unit: unitValue.data,
       price: priceValue.data,
@@ -160,7 +172,20 @@ export function ProductForm({
         ) : (
           <DetailField label={t('lists.columns.name')} value={product.name} />
         )}
-        <DetailField label={t('lists.columns.code')} value={product.code} />
+        {editing ? (
+          <TextInput
+            ref={codeBox.box}
+            label={t('lists.columns.code')}
+            required
+            autoCapitalize="characters"
+            autoComplete="off"
+            value={codeBox.code}
+            error={codeBox.error}
+            onChange={(event) => codeBox.setCode(event.currentTarget.value)}
+          />
+        ) : (
+          <DetailField label={t('lists.columns.code')} value={product.code} />
+        )}
       </FieldPair>
     </SectionCard>
   );
@@ -187,6 +212,7 @@ export function ProductForm({
             description={t('lists.write.price')}
             // Nothing is cut or clamped by the box: what is typed or pasted stays as it is,
             // and the shared schema refuses a minus, a decimal or a size out of range.
+            hideControls
             allowDecimal
             allowNegative
             clampBehavior="none"
@@ -217,16 +243,17 @@ export function ProductForm({
       line={t(product.stocked ? 'lists.yes' : 'lists.no')}
     >
       {editing ? (
+        // The card's title names the fact: the switch is named for a screen reader and shows no second label.
         <Switch
-          label={t('lists.columns.stocked')}
+          aria-label={t('lists.columns.stocked')}
           checked={stocked}
           onChange={(event) => setStocked(event.currentTarget.checked)}
         />
       ) : (
-        <DetailField
-          label={t('lists.columns.stocked')}
-          value={t(product.stocked ? 'lists.yes' : 'lists.no')}
-        />
+        // Read, the value alone stands under the title, as the address does.
+        <Text {...(phoneWidth ? TYPE.fieldValuePhone : { size: 'sm' })}>
+          {t(product.stocked ? 'lists.yes' : 'lists.no')}
+        </Text>
       )}
     </SectionCard>
   );

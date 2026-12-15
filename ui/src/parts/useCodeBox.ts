@@ -1,0 +1,60 @@
+import { employeeCodeIsValid, normaliseEmployeeCode } from '@credo/shared';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+/**
+ * The code of a customer or a product as a box of its form, changed as the name is: what was typed, whether it differs
+ * from the one the form was drawn with (by its capital form, so "kh-001" is no change), the words under the box and its
+ * focus. A code that is no code is said after a try; one the server said another record holds is said at the box with
+ * whose it is (`holderOf`, from the list's copy, else the plain refusal) for as long as the code typed is the one that was
+ * refused, and the box takes the focus each time it is said, so that a screen reader says it. What was typed stays.
+ */
+export function useCodeBox({
+  first,
+  kind,
+  tried,
+  taken,
+  holderOf,
+}: {
+  /** The code the form was drawn with. */
+  first: string;
+  kind: 'customers' | 'products';
+  /** The form was submitted once: a code that is no code is said from then on. */
+  tried: boolean;
+  /** The save just made was refused as a code another record holds. */
+  taken: boolean;
+  /** The name of whoever holds a code, from the list's copy, or null where it lacks them. */
+  holderOf: (code: string) => string | null;
+}) {
+  const { t } = useTranslation();
+  const [code, setCode] = useState(first);
+  const [sent, setSent] = useState<string | null>(null);
+  const box = useRef<HTMLInputElement>(null);
+  const normal = normaliseEmployeeCode(code);
+  const valid = employeeCodeIsValid(code);
+  useEffect(() => {
+    if (taken) box.current?.focus();
+  }, [taken]);
+  const holder = holderOf(normal);
+  const error =
+    taken && sent === normal
+      ? holder === null
+        ? t(`lists.${kind}.codeTaken`)
+        : t('person.codeTakenBy', { code: normal, name: holder })
+      : tried && !valid
+        ? t(`lists.${kind}.codeInvalid`)
+        : undefined;
+  return {
+    box,
+    code,
+    setCode,
+    valid,
+    /** The code as the record keeps it, in capitals, to send. */
+    normal,
+    /** Whether the box differs from the code the form was drawn with. */
+    differs: normal !== first,
+    error,
+    /** The code is being sent: a refusal that comes back is about this one. */
+    send: () => setSent(normal),
+  };
+}

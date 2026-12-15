@@ -22,7 +22,7 @@ import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import type { PageProps } from '../../page';
-import { DAYS_KEPT } from '../../copies';
+import { DAYS_KEPT, useCopy } from '../../copies';
 import { useOrders } from '../../orders';
 import { CopyFailed } from '../../parts/CopyAge';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -77,7 +77,13 @@ export function OrdersPage(page: PageProps) {
     },
     phone,
   });
-  // Every typed word among an order's number, its customer's code, name and phone, its driver and its state's word, over the weeks shown (a phone also by its digits).
+  // The customers' codes of today, by id: an order keeps the code it was written with, and is found by the customer's
+  // code now as well; with no copy of the customers the kept code alone is read.
+  const customers = useCopy('customers', page);
+  const codeNow = new Map(
+    (customers.data?.records ?? []).map(({ record }) => [record.id, record.code]),
+  );
+  // Every typed word among an order's number, its customer's code (the kept one and today's), name and phone, its driver and its state's word, over the weeks shown (a phone also by its digits).
   const found = rows.filter((order) => {
     const phoneText = phoneShown(textIn(order.customer.extra['phone']));
     return holdsTyped(
@@ -85,6 +91,7 @@ export function OrdersPage(page: PageProps) {
       [
         order.number,
         order.customer.code,
+        codeNow.get(order.customer.id) ?? '',
         order.customer.name,
         phoneText,
         order.request?.driver.name ?? '',

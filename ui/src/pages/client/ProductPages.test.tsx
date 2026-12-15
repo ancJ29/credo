@@ -3,6 +3,7 @@ import { DEMO_PRODUCTS } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
+import { CODE_TAKEN } from '@credo/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readable } from '../../../tests/address';
 import { openApp, type Spied } from '../../../tests/open';
@@ -14,7 +15,7 @@ import { inOrder } from '../../order';
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
 const WIDTHS: Width[] = ['phone', 'rows', 'wide'];
-const [first] = DEMO_PRODUCTS;
+const [first, second] = DEMO_PRODUCTS;
 /** A person who may see the products and nothing more. */
 const READER = { 'products.canView': true };
 
@@ -75,6 +76,10 @@ const section = (title: string) =>
   within(screen.getByRole('heading', { level: 3, name: title }).closest('section')!);
 const edit = () => user.click(screen.getByRole('button', { name: words.person.edit }));
 const textboxes = () => screen.queryAllByRole('textbox');
+const codeBox = () =>
+  screen.getByRole<HTMLInputElement>('textbox', {
+    name: new RegExp(`^${words.lists.columns.code}( \\*)?$`),
+  });
 const nameBox = () =>
   screen.getByRole<HTMLInputElement>('textbox', { name: starting(words.lists.columns.name) });
 
@@ -300,8 +305,7 @@ describe('a product’s page, read first', () => {
 
       expect(screen.queryByTestId('save-bar')).toBeNull();
       expect(screen.queryByRole('heading', { level: 3, name: words.parts.dangerZone })).toBeNull();
-      // the code is text, never a box
-      expect(screen.queryByRole('textbox', { name: words.lists.columns.code })).toBeNull();
+      expect(codeBox().value).toBe(first.code);
       await user.type(
         screen.getByRole('textbox', { name: starting(words.lists.columns.unit) }),
         '2',
@@ -356,6 +360,99 @@ describe('a product’s page, read first', () => {
     expect(drawn.api.saveProduct).not.toHaveBeenCalled();
   });
 
+  it('changes the code beside the name: small letters of the same code are no change, another is one change, and the save sends it in capitals and the page shows it', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/products/${first.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    await edit();
+    expect(codeBox().required).toBe(true);
+
+    await user.clear(codeBox());
+    await user.type(codeBox(), first.code.toLowerCase());
+    expect(screen.queryByTestId('save-bar')).toBeNull();
+    await user.clear(codeBox());
+    await user.type(codeBox(), 'moi-77');
+    const bar = within(screen.getByTestId('save-bar'));
+    expect(bar.getByText(words.settings.dirty.replace('{{count}}', '1'))).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+
+    expect((await screen.findByRole('status')).textContent).toBe(words.lists.products.saved);
+    expect(drawn.api.saveProduct).toHaveBeenCalledWith(
+      first.id,
+      expect.objectContaining({ code: 'MOI-77' }),
+    );
+    expect(await screen.findAllByText(/MOI-77/)).not.toHaveLength(0);
+  });
+
+  it('refuses a code emptied or that is no code under its box, and sends nothing', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/products/${first.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    await edit();
+    for (const typed of ['', 'a b!']) {
+      await user.clear(codeBox());
+      if (typed) await user.type(codeBox(), typed);
+      await user.click(screen.getByRole('button', { name: words.settings.save }));
+      expect(await screen.findByText(words.lists.products.codeInvalid)).toBeTruthy();
+    }
+    expect(drawn.api.saveProduct).not.toHaveBeenCalled();
+  });
+
+  it('says a code another product holds at its box with whose it is, takes the focus, keeps what was typed and draws no second message; another code then saves', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/products/${first.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    await edit();
+    await user.type(nameBox(), ' mới');
+    await user.clear(codeBox());
+    await user.type(codeBox(), second.code.toLowerCase());
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+
+    const said = words.person.codeTakenBy
+      .replace('{{code}}', second.code)
+      .replace('{{name}}', second.name);
+    expect(await screen.findByText(said)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(codeBox()));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(nameBox().value).toBe(`${first.name} mới`);
+    expect(codeBox().value).toBe(second.code.toLowerCase());
+    expect(drawn.api.saveProduct).toHaveBeenCalledTimes(1);
+
+    await user.clear(codeBox());
+    await user.type(codeBox(), 'moi-78');
+    expect(screen.queryByText(said)).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+    expect((await screen.findByRole('status')).textContent).toBe(words.lists.products.saved);
+  });
+
+  it('says a taken code plainly where the copy does not hold whose it is', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/products/${first.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    await edit();
+    await user.type(codeBox(), '9');
+    drawn.api.saveProduct.mockRejectedValueOnce(new ApiError(409, false, null, CODE_TAKEN));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+
+    expect(await screen.findByText(words.lists.products.codeTaken)).toBeTruthy();
+  });
+
+  it('says “Quản lý tồn kho” once in its card, read or edited, and the price box has no up and down arrows', async () => {
+    atWidth('wide');
+    openApp(`/products/${first.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    // read: the card's title, and the value alone under it
+    expect(section(words.lists.products.stock).getAllByText(words.lists.columns.stocked)).toHaveLength(1);
+
+    await edit();
+    // edited: the title, and a switch named for a screen reader with no label of its own in sight
+    const card = section(words.lists.products.stock);
+    expect(card.getAllByText(words.lists.columns.stocked)).toHaveLength(1);
+    expect(card.getByRole('switch', { name: words.lists.columns.stocked })).toBeTruthy();
+    expect(document.querySelector('.mantine-NumberInput-controls')).toBeNull();
+  });
+
   it('a save reads the page again with the saved line, the bar gone and the zone back', async () => {
     atWidth('wide');
     const drawn = openApp(`/products/${first.id}`, { language: 'vi' });
@@ -394,6 +491,14 @@ describe('adding a product, in a window over the list', () => {
     await user.click(screen.getByRole('button', { name: words.lists.more }));
     await screen.findByRole('textbox', { name: words.lists.columns.code });
   };
+
+  it('draws the price box with no up and down arrows', async () => {
+    atWidth('wide');
+    openApp('/products/new', { language: 'vi' });
+    await windowOf();
+    expect(box(words.lists.columns.price)).toBeTruthy();
+    expect(document.querySelector('.mantine-NumberInput-controls')).toBeNull();
+  });
 
   it('opens over the list from the add link, Tên focused, and closes on “Hủy” back to the list as it was narrowed', async () => {
     atWidth('wide');
