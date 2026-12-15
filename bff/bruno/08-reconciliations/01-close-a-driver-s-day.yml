@@ -27,3 +27,6 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
+
+docs: |-
+  Closes the driver's day for a delivery day: the server reads the lists of the days the deliveries may have been made on, cancels the waiting ones named, counts again and writes the closed day last.

@@ -70,7 +70,7 @@ export function DeliveredBody({
           day: dayOf(at, language),
         })}
       </Text>
-      <ProofPhoto page={page} day={delivery.day} id={delivery.id} bare />
+      <ProofPhoto page={page} id={delivery.id} bare />
       {phone ? (
         <MenuRow inset to={to} line={delivery.number}>
           {t('orders.sentTitle')}

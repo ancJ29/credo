@@ -635,9 +635,9 @@ describe('the demo generator', () => {
       // sent, with the drawn picture's bytes
       for (const request of requests.filter((one) => one.state === 'delivered')) {
         const mine = DEMO_DELIVERIES.find((one) => one.number === request.number)!;
-        const { url } = (
-          await call('GET', `/api/deliveries/${request.day}/${request.id}/photo`, root)
-        ).json<{ url: string }>();
+        const { url } = (await call('GET', `/api/deliveries/${request.id}/photo`, root)).json<{
+          url: string;
+        }>();
         const drawn = Buffer.from(DEMO_DELIVERY_PHOTOS[mine.id].split(',')[1], 'base64');
         expect(kept.get(new URL(url).pathname)?.equals(drawn), request.number).toBe(true);
       }
@@ -795,7 +795,7 @@ describe('the demo generator', () => {
         .find((id) => id !== undefined)!;
       /** The field a pointer at each filed kind is named by, in a record that points at one: a kind added to
        * `FILED` is named here, or this does not compile. */
-      const POINTER: Record<FiledKind, string> = { orders: 'order' };
+      const POINTER: Record<FiledKind, string> = { orders: 'order', deliveries: 'request' };
       const kinds = Object.keys(FILED) as FiledKind[];
       const readsAs: string[] = [];
       const lost: string[] = [];
@@ -834,6 +834,7 @@ describe('the demo generator', () => {
       }
       // the data set has orders, so the walk met some: it is no empty pass
       expect(readsAs).toContain('orders');
+      expect(readsAs).toContain('deliveries');
       expect([...new Set(lost.map((where) => where.replace(/\[\d+\]/g, '[]')))]).toEqual([]);
       expect([...new Set(wrong.map((where) => where.replace(/\[\d+\]/g, '[]')))]).toEqual([]);
     });

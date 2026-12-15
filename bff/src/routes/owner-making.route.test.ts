@@ -2,6 +2,7 @@ import {
   clientLinkPath,
   createClientReplySchema,
   deliveryRoutes,
+  newFiledId,
   idSchema,
   recordKeys,
   signUpRoutes,
@@ -203,7 +204,7 @@ describe('The operator’s create makes her the first person', () => {
     // a driver is told there is no such request; anyone else is refused before it is looked for
     const none = await door.inject({
       method: 'POST',
-      url: deliveryRoutes.deliver('2026-12-01', newId()),
+      url: deliveryRoutes.deliver(newFiledId('deliveries', '2026-12-01', newId())),
       headers: withAuth(her),
       payload: { version: newVersion() },
     });

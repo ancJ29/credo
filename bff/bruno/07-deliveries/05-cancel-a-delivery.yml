@@ -5,14 +5,11 @@ info:
 
 http:
   method: POST
-  url: "{{baseUrl}}/api/deliveries/:day/:id/cancel"
+  url: "{{baseUrl}}/api/deliveries/:id/cancel"
   headers:
     - name: Content-Type
       value: application/json
   params:
-    - name: day
-      value: "{{day}}"
-      type: path
     - name: id
       value: "{{deliveryId}}"
       type: path

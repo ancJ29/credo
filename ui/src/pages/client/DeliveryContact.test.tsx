@@ -18,7 +18,7 @@ const OFFICE = 'EMP-0001';
 const todays = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY && one.driver.code === TUNG);
 const waiting = todays.find((one) => one.state === 'waiting')!;
 const delivered = todays.find((one) => one.state === 'delivered')!;
-const at = (request: { day: string; id: string }) => `/my-deliveries/${request.day}/${request.id}`;
+const at = (request: { day: string; id: string }) => `/my-deliveries/${request.id}`;
 const record = DEMO_CUSTOMERS.find((one) => one.id === waiting.customer.id)!;
 const PHONE = '0903111001';
 const ADDRESS = '12 Nguyễn Trãi, Quận 5';
@@ -367,7 +367,7 @@ describe('the office’s page of a waiting delivery', () => {
     rights();
     record.extra = { phone: PHONE, address: ADDRESS };
     driver.permissions = { ...driver.permissions, 'deliveries.canView': true };
-    openApp(`/deliveries/${waiting.day}/${waiting.id}`, {
+    openApp(`/deliveries/${waiting.id}`, {
       as: TUNG,
       language: 'vi',
       override: copyOf({}),
@@ -388,7 +388,7 @@ describe('the office’s page of a waiting delivery', () => {
     const day = addDays(DEMO_TODAY, -1);
     const old = { ...waiting, day };
     driver.permissions = { 'deliveries.canView': true };
-    const drawn = openApp(`/deliveries/${day}/${waiting.id}`, {
+    const drawn = openApp(`/deliveries/${waiting.id}`, {
       as: TUNG,
       language: 'vi',
       override: (spied) => holdRequests(spied, [old]),
@@ -401,12 +401,12 @@ describe('the office’s page of a waiting delivery', () => {
   });
 
   it('offers no such press to the root, to the office, to a driver it was not given to, or on a delivered one', async () => {
-    const root = openApp(`/deliveries/${waiting.day}/${waiting.id}`, { language: 'vi' });
+    const root = openApp(`/deliveries/${waiting.id}`, { language: 'vi' });
     expect(await screen.findByText(waiting.number, { exact: false })).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.myDeliveries.open })).toBeNull();
     root.unmount();
 
-    const office = openApp(`/deliveries/${waiting.day}/${waiting.id}`, {
+    const office = openApp(`/deliveries/${waiting.id}`, {
       as: OFFICE,
       language: 'vi',
     });
@@ -419,11 +419,11 @@ describe('the office’s page of a waiting delivery', () => {
     const target = DEMO_DELIVERIES.find(
       (one) => one.state === 'waiting' && one.driver.code !== TUNG && one.day === DEMO_TODAY,
     )!;
-    const other = openApp(`/deliveries/${target.day}/${target.id}`, { as: TUNG, language: 'vi' });
+    const other = openApp(`/deliveries/${target.id}`, { as: TUNG, language: 'vi' });
     expect(await screen.findByText(target.number, { exact: false })).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.myDeliveries.open })).toBeNull();
     other.unmount();
-    openApp(`/deliveries/${delivered.day}/${delivered.id}`, {
+    openApp(`/deliveries/${delivered.id}`, {
       as: TUNG,
       language: 'vi',
     });

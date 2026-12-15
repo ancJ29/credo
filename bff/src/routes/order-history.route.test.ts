@@ -47,14 +47,10 @@ async function story(w: World) {
   const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
   const draft = await w.made();
   const given = await w.confirmed(draft);
-  const request = await w.requestDoc(DAY, given.record.request!.id);
-  const cancelled = await w.office.call.send(
-    'POST',
-    deliveryRoutes.cancel(DAY, request.record.id),
-    {
-      version: request.v,
-    },
-  );
+  const request = await w.requestDoc(given.record.request!.id);
+  const cancelled = await w.office.call.send('POST', deliveryRoutes.cancel(request.record.id), {
+    version: request.v,
+  });
   expect(cancelled.statusCode).toBe(200);
   const freed = await w.read(DAY, draft.record.id);
   const again = await w.office.call.send(
@@ -64,7 +60,7 @@ async function story(w: World) {
   );
   expect(again.statusCode).toBe(200);
   const sent = w.orderDoc(again);
-  const second = await w.requestDoc(DAY, sent.record.request!.id);
+  const second = await w.requestDoc(sent.record.request!.id);
   expect((await deliverWithPhoto(driver.call, second.record.id, second.v)).statusCode).toBe(200);
   return { order: draft.record, driver };
 }
@@ -126,8 +122,8 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       version: draft.v,
     });
     expect(stale.statusCode).toBe(409);
-    const request = await w.requestDoc(DAY, given.record.request!.id);
-    await w.driverOne.call.send('POST', deliveryRoutes.photoAddress(DAY, request.record.id), {
+    const request = await w.requestDoc(given.record.request!.id);
+    await w.driverOne.call.send('POST', deliveryRoutes.photoAddress(request.record.id), {
       type: 'image/jpeg',
       bytes: 10,
     });

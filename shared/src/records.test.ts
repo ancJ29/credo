@@ -62,23 +62,19 @@ describe('the record keys', () => {
     expect(tenant.documentNumbering).toBe(`tenant.${id}.document-numbering`);
   });
 
-  it('A delivery’s photo is tenant.<id>.delivery-photo.<day>.<request id>, a record of its own', () => {
+  it('A delivery’s photo is tenant.<id>.delivery-photo.<request id>, a record of its own, under the delivery’s id alone', () => {
     const id = demoId(1);
     const tenant = recordKeys.tenant(id);
 
-    expect(tenant.deliveryPhoto('2026-11-04', 'r1')).toBe(
-      `tenant.${id}.delivery-photo.2026-11-04.r1`,
-    );
+    expect(tenant.deliveryPhoto('r1')).toBe(`tenant.${id}.delivery-photo.r1`);
   });
 
-  it('A delivery photo’s object is <tenant id>/<day>/<request id>.jpg, built from the company’s id and the request’s, never from anything the phone sends', () => {
+  it('A delivery photo’s object is <tenant id>/<request id>.jpg, built from the company’s id and the request’s, never from anything the phone sends', () => {
     const id = demoId(1);
 
-    expect(recordKeys.tenant(id).deliveryPhotoObject('2026-11-04', 'r1')).toBe(
-      `${id}/2026-11-04/r1.jpg`,
-    );
-    expect(recordKeys.tenant('other').deliveryPhotoObject('2026-11-04', 'r1')).not.toBe(
-      recordKeys.tenant(id).deliveryPhotoObject('2026-11-04', 'r1'),
+    expect(recordKeys.tenant(id).deliveryPhotoObject('r1')).toBe(`${id}/r1.jpg`);
+    expect(recordKeys.tenant('other').deliveryPhotoObject('r1')).not.toBe(
+      recordKeys.tenant(id).deliveryPhotoObject('r1'),
     );
   });
 

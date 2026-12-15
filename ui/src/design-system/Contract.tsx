@@ -51,6 +51,7 @@ import { PageState } from '../components/organisms/PageState';
 import { StaffNobody, StaffNoMatch } from '../parts/StaffStates';
 import { PageTabs } from '../components/organisms/PageTabs';
 import { PageFoot } from '../components/organisms/PageFoot';
+import { MadeDays } from '../parts/MadeDays';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { AddAct } from '../components/molecules/AddAct';
 import { Panel } from '../components/organisms/Panel';
@@ -1117,3 +1118,22 @@ function PageFootSample() {
 }
 
 export const PageFootStates = platesOf('PageFoot', () => <PageFootSample />);
+
+/** The line over a list read in days, growing, stopped at a day it could not read, and whole. */
+function MadeDaysSample({ name }: { name: string }) {
+  return (
+    <Stack w={394} maw="100%">
+      <MadeDays
+        kind="deliveries"
+        readFrom={name === 'Whole' ? '2026-09-17' : '2026-11-03'}
+        from="2026-09-17"
+        to="2026-12-15"
+        whole={name === 'Whole'}
+        stopped={name === 'Stopped'}
+        onRetry={NOTHING}
+      />
+    </Stack>
+  );
+}
+
+export const MadeDaysStates = platesOf('MadeDays', ({ name }) => <MadeDaysSample name={name} />);

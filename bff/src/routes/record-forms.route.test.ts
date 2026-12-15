@@ -7,6 +7,7 @@ import {
   deliveryRoutes,
   employeeRoutes,
   employeeSchema,
+  newFiledId,
   orderRoutes,
   orderSchema,
   productRoutes,
@@ -16,6 +17,7 @@ import {
   ROUTES,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, ordersTenant } from '../../tests/orders';
 import { personCalls } from '../../tests/staff';
@@ -266,6 +268,7 @@ describe('The orders and the deliveries, written with what this version does not
     const first = expectKept(await rawOf(w.t.client, key), id);
 
     const sent = await w.t.rootCall.send('POST', orderRoutes.confirm(id), {
+      id: newFiledId('deliveries', DAY, newId()),
       version: first.v,
       driverId: w.driverOne.employee.id,
       day: DAY,
@@ -303,7 +306,7 @@ describe('The orders and the deliveries, written with what this version does not
     const first = expectKept(await rawOf(w.t.client, key), requestId);
     expect((await rawOf(w.t.client, key)).records).toHaveLength(2);
 
-    const cancelled = await w.office.call.send('POST', deliveryRoutes.cancel(DAY, requestId), {
+    const cancelled = await w.office.call.send('POST', deliveryRoutes.cancel(requestId), {
       version: first.v,
     });
     expect(cancelled.statusCode).toBe(200);

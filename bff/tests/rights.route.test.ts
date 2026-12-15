@@ -127,8 +127,8 @@ describe('Who may call each route, by the table of routes', () => {
       // The root names no person: the driver's own routes and the first setup are a person's alone.
       else if (
         [
-          'POST /api/deliveries/:day/:id/deliver',
-          'POST /api/deliveries/:day/:id/photo-address',
+          'POST /api/deliveries/:id/deliver',
+          'POST /api/deliveries/:id/photo-address',
           'POST /api/first-setup',
           'POST /api/first-setup/quiet',
         ].includes(name)

@@ -9,7 +9,7 @@ import type { PageProps } from './page';
  * any other says all there is to say; while that day is not read, the order is drawn as its own day holds it. */
 function useShown(page: PageProps, docs: readonly OrderDoc[], { every = false } = {}) {
   const named = docs.flatMap(({ record: { state, request } }) =>
-    state === 'confirmed' && request ? [request.day] : [],
+    state === 'confirmed' && request ? [madeOn(request.id) as string] : [],
   );
   const days = [...new Set(named)].sort();
   const requests = useCopies(
@@ -25,7 +25,7 @@ function useShown(page: PageProps, docs: readonly OrderDoc[], { every = false } 
     refresh: requests.refresh,
     docs: docs.map((doc): OrderDoc => {
       const { request } = doc.record;
-      const held = request && read.get(request.day);
+      const held = request && read.get(madeOn(request.id) as string);
       if (!held) return doc;
       const live = held.find(({ id }) => id === request.id);
       return { ...doc, record: asShown(doc.record, live) };

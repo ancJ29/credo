@@ -1,6 +1,12 @@
 import {
   type ActivityClient,
   type ActivityEntry,
+  addDays,
+  COPIES_ROUTE,
+  type CopiesReply,
+  type DeliveryDoc,
+  madeDaysFor,
+  madeOn,
   asShown,
   closedDaysCopySchema,
   copyRoute,
@@ -15,6 +21,7 @@ import {
   orderRoutes,
   ROUTES,
   savedOrderSchema,
+  storedDeliveriesSchema,
   storedOrdersSchema,
 } from '@credo/shared';
 import { expect } from 'vitest';
@@ -136,7 +143,13 @@ export async function ordersTenant(
     doc: { v: string; record: { day: string } },
     driver: { employee: { id: string } } = driverOne,
     over: object = {},
-  ) => ({ version: doc.v, driverId: driver.employee.id, day: doc.record.day, ...over });
+  ) => ({
+    id: newFiledId('deliveries', DAY, newId()),
+    version: doc.v,
+    driverId: driver.employee.id,
+    day: doc.record.day,
+    ...over,
+  });
   /** A draft confirmed to a driver. */
   const confirmed = async (doc: Awaited<ReturnType<typeof made>>, driver = driverOne, over = {}) =>
     orderDoc(
@@ -159,6 +172,23 @@ export async function ordersTenant(
     const copy = deliveriesCopySchema.parse(reply.json());
     return copy.changed ? copy.data : expect.unreachable('no version was sent');
   };
+  /** The requests for a delivery day, from every list they may be filed in (`madeDaysFor`), as the copies
+   * everybody of the company is sent hold them, in the order of their numbers. */
+  const dueOn = async (day: string, call: Pick<Call, 'send'> = office.call) => {
+    const names = madeDaysFor(day, addDays(DAY, 1)).map((made) => dayCopy('deliveries', made));
+    const found: DeliveryDoc[] = [];
+    for (let at = 0; at < names.length; at += 45) {
+      const held = Object.fromEntries(names.slice(at, at + 45).map((name) => [name, '']));
+      const reply = await call.send('POST', COPIES_ROUTE, { held });
+      expect(reply.statusCode).toBe(200);
+      for (const moved of Object.values(reply.json<CopiesReply>().moved)) {
+        found.push(...storedDeliveriesSchema.parse(moved?.data).records);
+      }
+    }
+    return found
+      .filter(({ record }) => record.day === day)
+      .sort((a, b) => a.record.number.localeCompare(b.record.number));
+  };
   /** A delivery day's closed days, as the copy everybody of the company is sent holds them. */
   const closedOn = async (day: string, call: Pick<Call, 'get'> = office.call) => {
     const reply = await call.get(copyRoute(dayCopy('closed-days', day)));
@@ -166,8 +196,11 @@ export async function ordersTenant(
     const copy = closedDaysCopySchema.parse(reply.json());
     return copy.changed ? copy.data : expect.unreachable('no version was sent');
   };
-  const requestDoc = async (day: string, id: string, call: Pick<Call, 'get'> = office.call) =>
-    (await deliveriesOn(day, call)).records.find(({ record }) => record.id === id)!;
+  /** A delivery with its version, in the list of the day its id says it was made. */
+  const requestDoc = async (id: string, call: Pick<Call, 'get'> = office.call) =>
+    (await deliveriesOn(madeOn(id) as string, call)).records.find(
+      ({ record }) => record.id === id,
+    )!;
   /** A day's orders, as the copy everybody of the company is sent holds them. */
   const ordersOn = async (day: string, call: Pick<Call, 'get'> = office.call) => {
     const reply = await call.get(copyRoute(dayCopy('orders', day)));
@@ -178,9 +211,7 @@ export async function ordersTenant(
   /** An order with its version, as a screen shows it from the day's copy and its request's. */
   const read = async (day: string, id: string, call: Pick<Call, 'get'> = office.call) => {
     const { v, record } = (await ordersOn(day, call)).records.find((one) => one.record.id === id)!;
-    const live = record.request
-      ? await requestDoc(record.request.day, record.request.id, call)
-      : undefined;
+    const live = record.request ? await requestDoc(record.request.id, call) : undefined;
     return { v, record: asShown(record, live?.record) };
   };
   /** A day's orders as the orders' page shows them, the later number first. */
@@ -227,6 +258,7 @@ export async function ordersTenant(
     storedOrder,
     alterOrder,
     deliveriesOn,
+    dueOn,
     closedOn,
     requestDoc,
     orderDoc,
@@ -243,8 +275,8 @@ export async function deliverWithPhoto(
   id: string,
   version: string,
 ) {
-  await call.send('POST', deliveryRoutes.photoAddress(DAY, id), PHOTO_ASK);
-  return await call.send('POST', deliveryRoutes.deliver(DAY, id), { version });
+  await call.send('POST', deliveryRoutes.photoAddress(id), PHOTO_ASK);
+  return await call.send('POST', deliveryRoutes.deliver(id), { version });
 }
 
 /** The ask a phone makes for a photo of 10 bytes. */

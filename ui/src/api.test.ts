@@ -13,6 +13,8 @@ import {
   NO_PICTURES,
   photoAddressRequestOf,
   type TenantConfig,
+  filedKindOf,
+  newFiledId,
 } from '@credo/shared';
 import {
   DEMO_DELIVERIES,
@@ -1994,7 +1996,12 @@ describe('the API client', () => {
       lines: [{ productId: order.lines[0].productId, quantity: 1 }],
       extra: {},
     };
-    const send = { version, driverId: request.driver.id, day: request.day };
+    const send = {
+      id: request.id,
+      version,
+      driverId: request.driver.id,
+      day: request.day,
+    };
     /** The first save as the page sends it: the same, with its own id. */
     const first = { ...save, id: order.id };
 
@@ -2074,6 +2081,18 @@ describe('the API client', () => {
         ['POST', `${path}/cancel`],
       ]);
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ ...save, version });
+      // the delivery's id is the page's own, sent as it made it
+      expect(JSON.parse(calls[2]?.init.body as string)).toEqual(send);
+    });
+
+    it('sends the delivery’s id the page made, as it made it', async () => {
+      const { calls, api } = fake(json(sent));
+      const id = newFiledId('deliveries', '2026-11-04', demoId(7));
+
+      await api.confirmOrder(order.id, { ...send, id });
+
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ ...send, id });
+      expect(filedKindOf(id)).toBe('deliveries');
     });
 
     it('a 400 on a draft’s write keeps what the BFF marked as gone, and a 400 that marks nothing keeps none, and any other refusal of a first save is an error', async () => {
@@ -2157,22 +2176,22 @@ describe('the API client', () => {
         version,
       });
       expect(await api.closedDaysCopy(request.day, version)).toEqual({ changed: false, version });
-      expect(await api.cancelDelivery(request.day, request.id, { version })).toEqual({
+      expect(await api.cancelDelivery(request.id, { version })).toEqual({
         kind: 'done',
         doc: cancelled,
       });
-      expect(await api.cancelDelivery(request.day, request.id, { version })).toEqual({
+      expect(await api.cancelDelivery(request.id, { version })).toEqual({
         kind: 'conflict',
         current: requestDoc,
       });
-      await expect(api.cancelDelivery(request.day, request.id, { version })).rejects.toMatchObject({
+      await expect(api.cancelDelivery(request.id, { version })).rejects.toMatchObject({
         status: 500,
       });
       expect(calls.slice(0, 4).map((call) => [call.init.method, call.path])).toEqual([
         ['POST', '/api/copies'],
         ['POST', '/api/copies'],
         ['POST', '/api/copies'],
-        ['POST', `/api/deliveries/${request.day}/${request.id}/cancel`],
+        ['POST', `/api/deliveries/${request.id}/cancel`],
       ]);
     });
 
@@ -2224,31 +2243,31 @@ describe('the API client', () => {
         json({}, 404),
       );
 
-      expect(await api.deliver(request.day, request.id, { version })).toEqual({
+      expect(await api.deliver(request.id, { version })).toEqual({
         kind: 'done',
         doc: cancelled,
       });
-      expect(await api.deliver(request.day, request.id, { version })).toEqual({
+      expect(await api.deliver(request.id, { version })).toEqual({
         kind: 'conflict',
         current: requestDoc,
       });
-      await expect(api.deliver(request.day, request.id, { version })).rejects.toMatchObject({
+      await expect(api.deliver(request.id, { version })).rejects.toMatchObject({
         status: 409,
       });
-      await expect(api.deliver(request.day, request.id, { version })).rejects.toMatchObject({
+      await expect(api.deliver(request.id, { version })).rejects.toMatchObject({
         status: 403,
       });
-      expect(await api.getDeliveryPhoto(request.day, request.id)).toEqual({ url });
-      await expect(api.getDeliveryPhoto(request.day, request.id)).rejects.toMatchObject({
+      expect(await api.getDeliveryPhoto(request.id)).toEqual({ url });
+      await expect(api.getDeliveryPhoto(request.id)).rejects.toMatchObject({
         status: 404,
       });
       expect(calls.map((call) => [call.init.method, call.path])).toEqual([
-        ['POST', `/api/deliveries/${request.day}/${request.id}/deliver`],
-        ['POST', `/api/deliveries/${request.day}/${request.id}/deliver`],
-        ['POST', `/api/deliveries/${request.day}/${request.id}/deliver`],
-        ['POST', `/api/deliveries/${request.day}/${request.id}/deliver`],
-        ['GET', `/api/deliveries/${request.day}/${request.id}/photo`],
-        ['GET', `/api/deliveries/${request.day}/${request.id}/photo`],
+        ['POST', `/api/deliveries/${request.id}/deliver`],
+        ['POST', `/api/deliveries/${request.id}/deliver`],
+        ['POST', `/api/deliveries/${request.id}/deliver`],
+        ['POST', `/api/deliveries/${request.id}/deliver`],
+        ['GET', `/api/deliveries/${request.id}/photo`],
+        ['GET', `/api/deliveries/${request.id}/photo`],
       ]);
       expect(calls[0]?.init.body).toBe(JSON.stringify({ version }));
     });
@@ -2268,18 +2287,18 @@ describe('the API client', () => {
         new Error('no answer'),
       );
 
-      expect(await api.askPhotoAddress(request.day, request.id, ask)).toEqual({
+      expect(await api.askPhotoAddress(request.id, ask)).toEqual({
         kind: 'address',
         url,
       });
-      expect(await api.askPhotoAddress(request.day, request.id, ask)).toEqual({
+      expect(await api.askPhotoAddress(request.id, ask)).toEqual({
         kind: 'conflict',
         current: requestDoc,
       });
-      await expect(api.askPhotoAddress(request.day, request.id, ask)).rejects.toMatchObject({
+      await expect(api.askPhotoAddress(request.id, ask)).rejects.toMatchObject({
         status: 409,
       });
-      await expect(api.askPhotoAddress(request.day, request.id, ask)).rejects.toMatchObject({
+      await expect(api.askPhotoAddress(request.id, ask)).rejects.toMatchObject({
         status: 403,
       });
       await api.putPhoto(url, photo);
@@ -2287,10 +2306,10 @@ describe('the API client', () => {
       await expect(api.putPhoto(url, photo)).rejects.toMatchObject({ status: null });
 
       expect(calls.map((call) => [call.init.method, call.path])).toEqual([
-        ['POST', `/api/deliveries/${request.day}/${request.id}/photo-address`],
-        ['POST', `/api/deliveries/${request.day}/${request.id}/photo-address`],
-        ['POST', `/api/deliveries/${request.day}/${request.id}/photo-address`],
-        ['POST', `/api/deliveries/${request.day}/${request.id}/photo-address`],
+        ['POST', `/api/deliveries/${request.id}/photo-address`],
+        ['POST', `/api/deliveries/${request.id}/photo-address`],
+        ['POST', `/api/deliveries/${request.id}/photo-address`],
+        ['POST', `/api/deliveries/${request.id}/photo-address`],
         ['PUT', url],
         ['PUT', url],
         ['PUT', url],

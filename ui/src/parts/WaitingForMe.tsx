@@ -8,6 +8,7 @@ import { GroupedList } from '../components/molecules/GroupedList';
 import { useMoney } from '../number';
 import type { PageProps } from '../page';
 import { useCarried } from '../sees';
+import { MadeDays } from './MadeDays';
 import { deliveryPath } from './DayDeliveries';
 import { mayDrive } from '../nav';
 
@@ -27,13 +28,13 @@ function Waiting({ page }: { page: PageProps }) {
   const money = useMoney();
   const navigate = useNavigate();
   const day = page.today();
-  const { earlier, today, ...copies } = useCarried(page);
+  const { earlier, today, made, ...copies } = useCarried(page);
   const waiting = [...earlier, ...today.filter((one) => one.state === 'waiting')];
-  const failure = copies.failed && (
+  const failure = (made.stopped || copies.checkFailed) && (
     <FormMessage
       kind="error"
       act={
-        <ActionButton meaning="other" onClick={copies.refresh}>
+        <ActionButton meaning="other" onClick={() => void made.check()}>
           {t('common.retry')}
         </ActionButton>
       }
@@ -45,11 +46,15 @@ function Waiting({ page }: { page: PageProps }) {
   return (
     <>
       {failure}
+      {!made.whole && !made.stopped && <MadeDays {...made.line} />}
       <GroupedList
         groups={[
           {
             key: 'to-deliver',
-            title: `${t('myDeliveries.toDo')} · ${waiting.length}`,
+            // The count is of every day's waiting requests: not drawn before every day is read.
+            title: made.whole
+              ? `${t('myDeliveries.toDo')} · ${waiting.length}`
+              : t('myDeliveries.toDo'),
             rows: waiting.map((one) => ({
               key: one.id,
               name: one.customer.name,

@@ -183,6 +183,7 @@ describe('the fake keeps what it did to an order and its deliveries', () => {
     );
     const [driver] = await driversIn(api);
     const given = await api.confirmOrder(made.record.id, {
+      id: newFiledId('deliveries', made.record.day, newId()),
       version: made.v,
       driverId: driver.id,
       day: made.record.day,

@@ -168,7 +168,7 @@ describe('the order reads delivered', () => {
         (await screen.findByRole('img', { name: words.orders.proofAlt })).getAttribute('src'),
       ).toBeTruthy();
       const link = screen.getByRole('link', { name: new RegExp(delivered.number) });
-      expect(link.getAttribute('href')).toBe(`/deliveries/${delivered.day}/${delivered.id}`);
+      expect(link.getAttribute('href')).toBe(`/deliveries/${delivered.id}`);
       expect(daysRead(drawn.api)).toEqual([delivered.day]);
       if (width === 'wide') {
         expect(screen.getByRole('img', { name: words.orders.proofAlt }).style.maxWidth).toContain(

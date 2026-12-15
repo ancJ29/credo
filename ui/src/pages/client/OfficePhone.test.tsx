@@ -9,7 +9,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { addDays, driverDay } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { changeRequests } from '../../../tests/deliveries';
+import { changeRequests, wholeLine } from '../../../tests/deliveries';
 import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -36,6 +36,8 @@ describe('the office’s tables on a phone', () => {
     atWidth('phone');
     openApp('/deliveries', { as: LAN });
 
+    // the count, like a sum, waits for every day to be read
+    await wholeLine();
     const groups = await screen.findAllByRole('heading', { level: 3 });
     expect(groups.map((one) => one.textContent)).toEqual([
       `${TUNG.name} · ${countOf(TUNG)}`,

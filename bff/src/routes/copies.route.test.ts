@@ -182,7 +182,7 @@ describe('A device reads in one call which of the copies it holds moved', () => 
     expect(await moved(w.office.call, held)).toEqual([]);
 
     const sent = await w.confirmed(await w.made(), driver);
-    const request = await w.requestDoc(DAY, sent.record.request!.id, driver.call);
+    const request = await w.requestDoc(sent.record.request!.id, driver.call);
     expect((await deliverWithPhoto(driver.call, request.record.id, request.v)).statusCode).toBe(
       200,
     );

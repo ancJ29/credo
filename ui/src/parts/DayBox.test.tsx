@@ -37,6 +37,17 @@ describe('the date box', () => {
     expect(screen.queryByText(/10\/10\/2026/)).toBeNull();
   });
 
+  it('says a day after its last was refused, and takes one before it', () => {
+    draw(<DayBox label="Ngày" maxDate="2026-10-20" />, 'vi');
+    const box = screen.getByLabelText('Ngày');
+    typeDay(box, '2026-10-21');
+    expect(
+      screen.getByText(words.fields.afterDay.replaceAll('{{day}}', '20/10/2026')),
+    ).toBeTruthy();
+    typeDay(box, '2026-10-15');
+    expect(screen.queryByText(/20\/10\/2026/)).toBeNull();
+  });
+
   it('drops the refusal when the day changes without typing: a pick from the calendar', () => {
     const changes: unknown[] = [];
     draw(<DayBox label="Ngày" onChange={(value) => changes.push(value)} />, 'vi');

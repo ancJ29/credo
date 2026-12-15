@@ -1343,7 +1343,7 @@ export function createApi({
       return await copyOf(dayCopy('orders', day), version, ordersCopySchema);
     },
 
-    /** One day's deliveries, as the customers' copy is. */
+    /** The deliveries made on one day (the day their id says, not the day they are for), as the customers' copy is. */
     async deliveriesCopy(day: string, version: string): Promise<DeliveriesCopy> {
       return await copyOf(dayCopy('deliveries', day), version, deliveriesCopySchema);
     },
@@ -1479,23 +1479,19 @@ export function createApi({
       return await orderWrite('POST', orderRoutes.cancel(id), request);
     },
 
-    async cancelDelivery(day: string, id: string, request: CancelRequest): Promise<DeliveryResult> {
-      return await deliveryWrite(deliveryRoutes.cancel(day, id), request);
+    async cancelDelivery(id: string, request: CancelRequest): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.cancel(id), request);
     },
 
     /** A request marked delivered once its photo was sent, by its own driver; a 409 carries it as
      * it is now. */
-    async deliver(day: string, id: string, request: DeliverSentRequest): Promise<DeliveryResult> {
-      return await deliveryWrite(deliveryRoutes.deliver(day, id), request);
+    async deliver(id: string, request: DeliverSentRequest): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.deliver(id), request);
     },
 
     /** Where the photo of a waiting request may be sent; a 409 carries the request as it is now. */
-    async askPhotoAddress(
-      day: string,
-      id: string,
-      request: PhotoAddressRequest,
-    ): Promise<PhotoAddressResult> {
-      const response = await send('POST', deliveryRoutes.photoAddress(day, id), request);
+    async askPhotoAddress(id: string, request: PhotoAddressRequest): Promise<PhotoAddressResult> {
+      const response = await send('POST', deliveryRoutes.photoAddress(id), request);
       if (response.status === 409) return await movedOf(response, deliveryDocSchema);
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'address', url: (await read(response, photoAddressReplySchema)).url };
@@ -1522,8 +1518,8 @@ export function createApi({
     },
 
     /** The address a delivered request's photo is read from. */
-    async getDeliveryPhoto(day: string, id: string): Promise<PhotoAddressReply> {
-      const response = await send('GET', deliveryRoutes.photo(day, id));
+    async getDeliveryPhoto(id: string): Promise<PhotoAddressReply> {
+      const response = await send('GET', deliveryRoutes.photo(id));
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, photoAddressReplySchema);
     },

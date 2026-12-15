@@ -1083,8 +1083,14 @@ describe('the days of a list kept by day', () => {
       ),
     );
     const checkCopies = vi.fn((_held: HeldCopies) => Promise.resolve(told()));
+    const ordersCopy = vi.fn((_day: string, _version: string) =>
+      Promise.resolve({ changed: true, version: A, data: { records: [] } }),
+    );
+    const closedDaysCopy = vi.fn((_day: string, _version: string) =>
+      Promise.resolve({ changed: true, version: A, data: { records: [] } }),
+    );
     const page = {
-      api: { deliveriesCopy, checkCopies },
+      api: { deliveriesCopy, checkCopies, ordersCopy, closedDaysCopy },
       onSignedOut: vi.fn(),
       onForbidden: vi.fn(),
       today: () => TODAY,
@@ -1099,7 +1105,7 @@ describe('the days of a list kept by day', () => {
   const daysIn = (kv: ReturnType<typeof memory>) =>
     [...kv.held.keys()].flatMap((key) => key.split('/deliveries/')[1] ?? []).sort();
 
-  it('Each day is a copy of its own: its version, its requests by the driver’s code and then by number, and a write put into it alone', async () => {
+  it('Each day is a copy of its own: its version, its requests by number, and a write put into it alone', async () => {
     const { client, deliveriesCopy, page, wrapper } = device();
     const [one, two, three] = [1, 2, 3].map((n) => request(n));
     const first = { ...three.record.driver, code: 'EMP-0000' };
@@ -1120,12 +1126,12 @@ describe('the days of a list kept by day', () => {
       [TODAY, ''],
       [back(1), ''],
     ]);
-    expect(result.current[0].data?.records).toEqual([three, one, two]);
+    expect(result.current[0].data?.records).toEqual([one, two, three]);
 
     const done = request(1, { state: 'delivered', deliveredAt: 1 });
     act(() => putDoc(client, named(TODAY), done, { before: A, after: B }));
     await waitFor(() => expect(result.current[0].data?.version).toBe(B));
-    expect(result.current[0].data?.records).toEqual([three, done, two]);
+    expect(result.current[0].data?.records).toEqual([done, two, three]);
     expect(result.current[1].data?.version).toBe(A);
   });
 
@@ -1157,15 +1163,24 @@ describe('the days of a list kept by day', () => {
     expect([day(0), day(1)]).toEqual(days);
   });
 
-  it('The app asks about the days of the last week it holds and any a page draws; an older one no page draws is asked about when one opens it', async () => {
+  it('The app asks about the days of the last week it holds, and of the older ones only those that hold a request still waiting, or a read that failed; any other is asked about when one opens it', async () => {
     vi.useFakeTimers();
     const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms + 10));
-    const { checkCopies, page, wrapper } = device();
+    const { checkCopies, deliveriesCopy, page, wrapper } = device();
+    // every day's one request is settled, but the day 40 back's, which still waits
+    deliveriesCopy.mockImplementation((day: string, version: string): Promise<DeliveriesCopy> => {
+      const state = day === back(40) ? 'waiting' : 'delivered';
+      return Promise.resolve(
+        version === A
+          ? { changed: false, version: A }
+          : { changed: true, version: A, data: { records: [request(1, { day, state })] } },
+      );
+    });
     renderHook(() => useCopiesAsk(page, vi.fn()), { wrapper });
     const visited = renderHook(() => useCopies([back(6), back(7), back(8)].map(named), page), {
       wrapper,
     });
-    const drawn = renderHook(() => useCopy(named(back(40)), page), { wrapper });
+    const drawn = renderHook(() => useCopies([back(40), back(41)].map(named), page), { wrapper });
     await pass(0);
     visited.unmount();
 
@@ -1174,10 +1189,70 @@ describe('the days of a list kept by day', () => {
     const data = { records: [] };
     checkCopies.mockResolvedValueOnce(told({ [named(back(40))]: { version: B, data } }));
     await pass(CHECK_EVERY_MS);
-    expect(drawn.result.current.data).toEqual({ version: B, ...data });
+    expect(drawn.result.current.held[0]).toEqual({ version: B, ...data });
   });
 
-  it('The browser keeps the 35 days drawn last: the one drawn longest ago leaves first, and one drawn again stays', async () => {
+  it('The ask names the older days of orders and of closed days only while a page draws them', async () => {
+    vi.useFakeTimers();
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms + 10));
+    const { checkCopies, page, wrapper } = device();
+    renderHook(() => useCopiesAsk(page, vi.fn()), { wrapper });
+    const orders = (day: string) => dayCopy('orders', day);
+    const closed = (day: string) => dayCopy('closed-days', day);
+    const drawn = renderHook(
+      () => [
+        useCopy(orders(back(40)), page),
+        useCopy(closed(back(40)), page),
+        useCopy(orders(back(41)), page),
+        useCopy(closed(back(2)), page),
+      ],
+      { wrapper },
+    );
+    await pass(0);
+    const away = renderHook(() => useCopy(orders(back(42)), page), { wrapper });
+    await pass(0);
+    away.unmount();
+    drawn.unmount();
+    const again = renderHook(
+      () => [useCopy(orders(back(40)), page), useCopy(closed(back(40)), page)],
+      { wrapper },
+    );
+    await pass(0);
+
+    await pass(CHECK_EVERY_MS);
+
+    // the last week's closed day, and the older days a page draws now; the ones drawn before and left are not named
+    expect(Object.keys(checkCopies.mock.calls.at(-1)![0]).sort()).toEqual(
+      [closed(back(2)), orders(back(40)), closed(back(40))].sort(),
+    );
+    again.unmount();
+  });
+
+  it('The ask never names more copies than a call may name: the last week’s first, then the older days that still wait, the newest first', async () => {
+    vi.useFakeTimers();
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms + 10));
+    const { checkCopies, deliveriesCopy, page, wrapper } = device();
+    // a request still waits in each of 70 days
+    deliveriesCopy.mockImplementation((day: string): Promise<DeliveriesCopy> =>
+      Promise.resolve({
+        changed: true,
+        version: A,
+        data: { records: [request(1, { day, state: 'waiting' })] },
+      }),
+    );
+    const days = Array.from({ length: HELD_COPIES_MAX + 10 }, (_, count) => named(back(count)));
+    renderHook(() => useCopies(days, page), { wrapper });
+    renderHook(() => useCopiesAsk(page, vi.fn()), { wrapper });
+    await pass(0);
+
+    await pass(CHECK_EVERY_MS);
+    const asked = Object.keys(checkCopies.mock.calls.at(-1)![0]);
+    expect(asked).toHaveLength(HELD_COPIES_MAX);
+    // the week and the older days after it, the newest first, and none of the oldest
+    expect(asked.sort()).toEqual(days.slice(0, HELD_COPIES_MAX).sort());
+  });
+
+  it('The browser keeps the 100 days of deliveries drawn last: the one drawn longest ago leaves first, and one drawn again stays', async () => {
     const kv = memory();
     const { page, wrapper } = device(kv);
     const open = async (day: string) => {
@@ -1186,37 +1261,32 @@ describe('the days of a list kept by day', () => {
       await waitFor(() => expect(daysIn(kv)).toContain(day));
       unmount();
     };
-    expect(DAYS_KEPT).toBe(35);
-    for (let count = DAYS_KEPT - 1; count >= 0; count -= 1) await open(back(count));
-    expect(daysIn(kv)).toHaveLength(DAYS_KEPT);
+    expect(DAYS_KEPT.deliveries).toBe(100);
+    for (let count = DAYS_KEPT.deliveries - 1; count >= 0; count -= 1) await open(back(count));
+    expect(daysIn(kv)).toHaveLength(DAYS_KEPT.deliveries);
 
     // the oldest is drawn again, so the one after it is now the one drawn longest ago
-    await open(back(DAYS_KEPT - 1));
+    await open(back(DAYS_KEPT.deliveries - 1));
     await open(addDays(TODAY, 1));
-    await waitFor(() => expect(daysIn(kv)).not.toContain(back(DAYS_KEPT - 2)));
-    expect(daysIn(kv)).toHaveLength(DAYS_KEPT);
-    expect(daysIn(kv)).toContain(back(DAYS_KEPT - 1));
+    await waitFor(() => expect(daysIn(kv)).not.toContain(back(DAYS_KEPT.deliveries - 2)));
+    expect(daysIn(kv)).toHaveLength(DAYS_KEPT.deliveries);
+    expect(daysIn(kv)).toContain(back(DAYS_KEPT.deliveries - 1));
     expect([...kv.held.keys()].every((key) => key.startsWith('copy/acme/'))).toBe(true);
 
     await clearCopies(kv);
     expect(kv.held.size).toBe(0);
   }, 30_000);
 
-  it('A page that draws more days than one call names asks about all of them, and the browser keeps the 35 it names first', async () => {
+  it('A page that draws more days than the browser keeps leaves the oldest of them out of it, 100 of the deliveries’ days staying', async () => {
     const kv = memory();
-    const { client, checkCopies, page, wrapper } = device(kv);
-    const days = Array.from({ length: HELD_COPIES_MAX + 3 }, (_, count) => back(count));
+    const { page, wrapper } = device(kv);
+    const days = Array.from({ length: DAYS_KEPT.deliveries + 3 }, (_, count) => back(count));
     const { result } = renderHook(() => useCopies(days.map(named), page), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    await waitFor(() => expect(daysIn(kv)).toHaveLength(DAYS_KEPT));
+    await waitFor(() => expect(daysIn(kv)).toHaveLength(DAYS_KEPT.deliveries));
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(daysIn(kv).sort()).toEqual(days.slice(0, DAYS_KEPT).sort());
-
-    renderHook(() => useCopiesAsk(page, vi.fn()), { wrapper });
-    await waitFor(() => expect(client.isFetching()).toBe(0));
-    expect(checkCopies).toHaveBeenCalledOnce();
-    expect(new Set(Object.keys(checkCopies.mock.calls[0][0]))).toEqual(new Set(days.map(named)));
-  });
+    expect(daysIn(kv).sort()).toEqual(days.slice(0, DAYS_KEPT.deliveries).sort());
+  }, 30_000);
 
   it('The ask hands on the back end’s build when the answer says it, and says nothing when it does not', async () => {
     const kv = memory();

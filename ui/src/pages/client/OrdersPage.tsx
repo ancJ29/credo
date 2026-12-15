@@ -40,7 +40,7 @@ import { plainPress, useQuick } from '../../quick';
 
 /** The most weeks the page opens with: those whose days the browser keeps, so that however far back it was last
  * read, opening it asks for no more days than that at once. */
-const MOST_WEEKS = DAYS_KEPT / ORDER_LIST_DAYS;
+const MOST_WEEKS = DAYS_KEPT.orders / ORDER_LIST_DAYS;
 
 /** The weeks this device kept for the orders, 1 where none (or an unreadable value) is kept. */
 function keptWeeks(lists: PageProps['lists']) {

@@ -421,7 +421,7 @@ export function buildApp({
   registerOrderHistory(app, { activity });
   registerDeliveryRoutes(app, { now });
   registerDeliveryPhotoRoutes(app, { now, photoStore });
-  registerReconciliationRoutes(app, { now });
+  registerReconciliationRoutes(app, { now, dateNow: signUpNow });
   registerTunnelRoutes(app, tunnel);
 
   return app;
