@@ -12,6 +12,7 @@ import {
   isMoving,
   newestFirst,
   NO_SWITCHES,
+  STARTING_SWITCHES,
   nextCode,
   PERSON_KIND,
   stamped,
@@ -118,7 +119,7 @@ async function writeClient(
     logo,
     box,
     methods = EVERY_SIGN_IN_METHOD,
-    switches = NO_SWITCHES,
+    switches,
     base,
     ownerPhone,
     signUpKey,
@@ -161,7 +162,7 @@ async function writeClient(
     newSettings({
       config,
       'signin-methods': methods,
-      'staff-switches': switches,
+      'staff-switches': switches ?? (base ? STARTING_SWITCHES : NO_SWITCHES),
       ...(base
         ? {
             'staff-setup': baseSetup(),

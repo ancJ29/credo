@@ -95,6 +95,8 @@ export const staffSwitchesSchema = z.strictObject(
 export type StaffSwitches = z.output<typeof staffSwitchesSchema>;
 /** What a new company starts with: every item off. */
 export const NO_SWITCHES = Object.fromEntries(SWITCHES.map((key) => [key, false])) as StaffSwitches;
+/** What a company made by its sign-up or by credo's operator starts with: the person's picture ("Ảnh đại diện") on, the rest off. The data set, the demo and the terminal's companies keep `NO_SWITCHES`. */
+export const STARTING_SWITCHES: StaffSwitches = { ...NO_SWITCHES, avatar: true };
 
 /** What a company keeps of a person and how they may sign in besides a password, as its setup is served:
  * the operator's switches, and the email, the QR code and the passkey of the operator's methods. */

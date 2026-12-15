@@ -10,6 +10,7 @@ import {
   type FirstSetupView,
   maySetUp,
   startingConfig,
+  STARTING_SWITCHES,
   drawIcon,
   type PictureKind,
   pngOf,
@@ -504,7 +505,14 @@ export function createFakeApi({
       jsonOf(storage.getItem(`${SWITCHES_KEY}.${code}`)),
     );
     if (kept.success) return kept.data;
-    const made = code === DEMO_CODE && !(empty && noStaff) ? DEMO_STAFF_SWITCHES : NO_SWITCHES;
+    const made =
+      code !== DEMO_CODE
+        ? NO_SWITCHES
+        : fresh
+          ? STARTING_SWITCHES
+          : empty && noStaff
+            ? NO_SWITCHES
+            : DEMO_STAFF_SWITCHES;
     return { switches: made, version: DEMO_MADE_TAG };
   };
   /** A company's sign-in methods and tag: the operator's save as the tab keeps it (a value that does

@@ -9,6 +9,7 @@ import {
   staffCopySchema,
   newestOf,
   PERSON_KIND,
+  STARTING_SWITCHES,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { z } from 'zod';
@@ -90,6 +91,14 @@ describe('The operator’s create makes her the first person', () => {
     ]);
     expect(root.root).toBe(true);
     expect(await t.client.getRecord(c.keys.ownerPhone)).toBeNull();
+  });
+
+  it('starts the company with the person’s picture on and the other switches off', async () => {
+    const t = await operatorStack();
+    const c = await t.made();
+
+    expect((await partOf(t.client, c.id, 'staff-switches'))?.record).toEqual(STARTING_SWITCHES);
+    expect(STARTING_SWITCHES).toMatchObject({ avatar: true, address: false });
   });
 
   it('the next person added is USR-0002, and the root signs in as her with every right', async () => {
