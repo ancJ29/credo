@@ -78,6 +78,9 @@ import {
   importCustomersReplySchema,
   type ImportEmployeesReply,
   importEmployeesReplySchema,
+  nameStaffReplySchema,
+  type NameStaffReply,
+  STAFF_NAMES_ROUTE,
   type ImportProductsReply,
   importProductsReplySchema,
   listImportRoute,
@@ -1362,6 +1365,14 @@ export function createApi({
       const response = await send('POST', IMPORT_ROUTE, { rows });
       if (!response.ok) throw await marked(response);
       return await read(response, importEmployeesReplySchema);
+    },
+
+    /** The names of up to a call's people who have none, in one write; whoever may edit a person. The
+     * answer counts those who hold the name sent and those left as they are. */
+    async nameStaff(names: { id: string; name: string }[]): Promise<NameStaffReply> {
+      const response = await send('PUT', STAFF_NAMES_ROUTE, { names });
+      if (!response.ok) throw await marked(response);
+      return await read(response, nameStaffReplySchema);
     },
 
     async addCustomer(request: AddCustomerRequest): Promise<AddRecordResult<CustomerDoc>> {

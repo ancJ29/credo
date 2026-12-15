@@ -2183,6 +2183,31 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'PageFoot',
+      takes: [
+        {
+          prop: 'children',
+          is: 'content',
+          line: 'The foot’s lines: a message, the one main act and the quiet act after it.',
+        },
+      ],
+      decides: [{ what: 'The gap between its lines.', from: [{ table: 'SPACING', key: 'xs' }] }],
+      fixes: [
+        'Its place: the page’s last block from a tablet’s width; on a phone pinned to the foot of the screen, over the keyboard while one is open, with the page padded by its height.',
+        'Its use: only on a page that has no bar of its own under it, since a bar and a pinned foot would stack.',
+      ],
+      states: [
+        { name: 'In the page', line: 'The lines in a column at the end of the page, not pinned.' },
+        {
+          name: 'On a phone',
+          line: 'The same lines pinned to the foot of the phone, over a line.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/PageFoot.test.tsx' },
+      followed: 'yes',
+    },
+    {
       part: 'Dialog',
       takes: [
         { prop: 'opened', is: 'meaning', line: 'Whether it is open over its page.' },

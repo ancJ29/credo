@@ -1,0 +1,139 @@
+import { byCode, type Employee, notNamed, STAFF_NAMES_MAX, type StaffSetup } from '@credo/shared';
+import { Group, Stack, Text, Textarea } from '@mantine/core';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import { ActionButton } from '../../components/atoms/ActionButton';
+import { UnitWords } from '../../components/atoms/UnitWords';
+import { FormMessage } from '../../components/molecules/FormMessage';
+import { PageFoot } from '../../components/organisms/PageFoot';
+import { SectionCard } from '../../components/organisms/SectionCard';
+import { WEIGHTS } from '../../design-system/tokens';
+import { type PageProps, refusal } from '../../page';
+import { PageShell } from '../../parts/PageShell';
+import { useStaff } from '../../sees';
+import { unitOf } from '../../staffNames';
+import { usePhone } from '../../usePhone';
+
+/** The people the page offers: not left (locked), not named and not the owner, in code order, the first
+ * `STAFF_NAMES_MAX`; the rest come back on the page once these are named. */
+export const toName = (people: readonly Employee[]) =>
+  people
+    .filter((person) => !person.archived && person.owner !== true && notNamed(person))
+    .sort(byCode)
+    .slice(0, STAFF_NAMES_MAX);
+
+/** One person's row: their code and department at the left, the box for their name at the right, which
+ * grows with what is typed so a long name wraps. */
+function NameRow({
+  person,
+  setup,
+  value,
+  onChange,
+}: {
+  person: Employee;
+  setup: StaffSetup;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  const unit = unitOf(person, setup);
+  return (
+    <Group align="flex-start" wrap="nowrap" gap="md">
+      <Stack gap={0} w="40%">
+        <Text fw={WEIGHTS.emphasis}>{person.code}</Text>
+        <Text size="sm" component="div">
+          <UnitWords department={unit.department} slot={unit.slot} noneHidden={unit.noneHidden} />
+        </Text>
+      </Stack>
+      <Textarea
+        autosize
+        minRows={1}
+        w="60%"
+        aria-label={t('staffNames.boxOf', { code: person.code })}
+        placeholder={t('staffNames.box')}
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value.replace(/\s*\n\s*/g, ' '))}
+      />
+    </Group>
+  );
+}
+
+/** The quick naming, at `/staff/names`: the people who have only a code, a box each, one save for those typed, and the list after it says what was saved. What is typed stays while the app is open. Whoever may edit a person may open it, and the server checks the same. */
+export function StaffNamesPage(page: PageProps) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const phone = usePhone();
+  const loaded = useStaff(page);
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const [outcome, setOutcome] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const setup = loaded.data?.setup;
+  const people = toName(loaded.data?.people.map(({ employee }) => employee) ?? []);
+  const names = people.flatMap(({ id }) => {
+    const name = (typed[id] ?? '').trim();
+    return name === '' ? [] : [{ id, name }];
+  });
+  const count = names.length;
+
+  async function save() {
+    setOutcome('busy');
+    try {
+      const saved = await page.api.nameStaff(names);
+      void navigate('/staff', { state: { saved } });
+    } catch (error) {
+      refusal(error, page);
+      setOutcome('failed');
+    }
+  }
+
+  const rows = setup && (
+    <Stack gap="md">
+      {people.map((person) => (
+        <NameRow
+          key={person.id}
+          person={person}
+          setup={setup}
+          value={typed[person.id] ?? ''}
+          onChange={(value) => setTyped((held) => ({ ...held, [person.id]: value }))}
+        />
+      ))}
+    </Stack>
+  );
+
+  return (
+    <PageShell
+      title={t('staffNames.title')}
+      subtitle={t('staffNames.hint')}
+      back={{ href: '/staff', children: t('staff.back') }}
+      status={loaded.status}
+      onRetry={loaded.reload}
+    >
+      {people.length === 0 ? (
+        <FormMessage kind="info">{t('staffNames.nobody')}</FormMessage>
+      ) : (
+        <Stack gap="md">
+          {phone ? rows : <SectionCard title={t('staff.title')}>{rows}</SectionCard>}
+          <PageFoot>
+            {outcome === 'failed' && (
+              <FormMessage kind="error">{t('person.saveFailed')}</FormMessage>
+            )}
+            <ActionButton
+              meaning="main"
+              wide
+              busy={outcome === 'busy'}
+              disabled={count === 0}
+              onClick={() => void save()}
+            >
+              {count === 0
+                ? t('staffNames.saveNone')
+                : t(count === 1 ? 'staffNames.saveOne' : 'staffNames.save', { count })}
+            </ActionButton>
+            <ActionButton meaning="quiet" wide to="/staff">
+              {t('parts.cancel')}
+            </ActionButton>
+          </PageFoot>
+        </Stack>
+      )}
+    </PageShell>
+  );
+}

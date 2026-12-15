@@ -148,6 +148,8 @@ import {
   madeOn,
   WRONG_DATE,
   withCodeName,
+  nameStaffRequestSchema,
+  notNamed,
 } from '@credo/shared';
 import {
   DEMO_BOXES,
@@ -2264,6 +2266,27 @@ export function createFakeApi({
           results.push({ kind: 'added', employee });
         }
         return { results };
+      }),
+
+    // Each person who has none and is named gets one entry, as the BFF writes them.
+    nameStaff: (names) =>
+      call('nameStaff', () => {
+        const sent = nameStaffRequestSchema.safeParse({ names });
+        if (!sent.success) throw new ApiError(400);
+        let named = 0;
+        for (const { id, name } of sent.data.names) {
+          const found = staff.records().find((one) => one.id === id && !isDeleted(one));
+          if (!found) continue;
+          if (found.name === name) named += 1;
+          else if (notNamed(found)) {
+            named += 1;
+            changePerson('saved', 'employee.save', id, staff.at(id)!.v, (one) => ({
+              ...one,
+              name,
+            }));
+          }
+        }
+        return { named, skipped: names.length - named };
       }),
 
     customersCopy: (held) => call('customersCopy', () => customers.copy(held)),

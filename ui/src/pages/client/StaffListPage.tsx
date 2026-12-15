@@ -43,7 +43,7 @@ import {
 } from '../../staffFilter';
 import { holdsUnits } from '../../staffNames';
 import { saveStaffTemplate } from '../../staffTemplate';
-import { useDeletedName } from '../../useDeletedName';
+import { useCarried } from '../../useDeletedName';
 import { useListState } from '../../useListState';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
@@ -64,8 +64,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const language = i18n.language as Language;
   const loaded = useStaff(page);
   const { search } = useLocation();
-  // A person just deleted from their page: said once above the list.
-  const deleted = useDeletedName();
+  // A person just deleted from their page, or the quick naming just saved: said once above the list.
+  const { deleted, saved } = useCarried();
   const { setup, people: docs } = loaded.data ?? NOTHING_YET;
   const everyone = docs.map((doc) => doc.employee);
   const columns = staffConfig(setup).customFields.filter((field) => field.inList);
@@ -274,6 +274,20 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     >
       {deleted !== undefined && (
         <FormMessage kind="saved">{t('staff.deleted', { name: deleted })}</FormMessage>
+      )}
+      {saved !== undefined && saved.named > 0 && (
+        <FormMessage kind="saved">
+          {t(saved.named === 1 ? 'staffNames.savedOne' : 'staffNames.saved', {
+            count: saved.named,
+          })}
+        </FormMessage>
+      )}
+      {saved !== undefined && saved.skipped > 0 && (
+        <FormMessage kind="info">
+          {t(saved.skipped === 1 ? 'staffNames.skippedOne' : 'staffNames.skipped', {
+            count: saved.skipped,
+          })}
+        </FormMessage>
       )}
       {nobody ? nobodyYet : onPhone ? phoneBody : wideBody}
       {shown && (

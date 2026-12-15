@@ -21,6 +21,7 @@ export const staffCalls = {
   closedDaysCopy: down,
   addEmployee: down,
   importEmployees: down,
+  nameStaff: down,
   addCustomer: down,
   saveCustomer: down,
   deleteCustomer: down,

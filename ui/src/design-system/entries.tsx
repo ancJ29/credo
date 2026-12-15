@@ -141,6 +141,7 @@ import {
   ActionMenuStates,
   PageTabsStates,
   SaveBarStates,
+  PageFootStates,
 } from './Contract';
 import {
   IconActionStates,
@@ -2802,6 +2803,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'SideSwitch',
     states: PageTabsStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'PageFoot',
+    kind: 'Overlays',
+    description:
+      "The foot of a page that has no bar of its own under it: the message, the one main act and the quiet one after it, in a column. From a tablet's width it is the page's last block; on a phone it is pinned to the foot of the screen, over the keyboard when one is open, and the page is padded by its height so no box is covered.",
+    props: 'children: ReactNode',
+    useWhen: ['A full-screen form with its own foot: the quick naming, the first setup.'],
+    dontUseWhen: [
+      'A form edited in place whose changes are counted: that is SaveBar’s.',
+      'A page under the phone’s menu bar: its act is its own ActionButton in the page.',
+    ],
+    instead: 'SaveBar',
+    states: PageFootStates,
   },
   {
     group: 'Organisms',

@@ -49,6 +49,7 @@ import { TableScroll } from '../components/atoms/TableScroll';
 import { PageState } from '../components/organisms/PageState';
 import { StaffNobody, StaffNoMatch } from '../parts/StaffStates';
 import { PageTabs } from '../components/organisms/PageTabs';
+import { PageFoot } from '../components/organisms/PageFoot';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { AddAct } from '../components/molecules/AddAct';
 import { Panel } from '../components/organisms/Panel';
@@ -1063,3 +1064,22 @@ function SaveBarSample({ name }: { name: string }) {
 export const SaveBarStates = platesOf('SaveBar', ({ name }) => <SaveBarSample name={name} />).map(
   (plate) => ({ ...plate, pc: true as const }),
 );
+
+/** The foot of a page with no bar under it, in the page and pinned on a phone. */
+function PageFootSample() {
+  const { t } = useTranslation();
+  return (
+    <Stack w={394} maw="100%" mih={160} justify="flex-end">
+      <PageFoot>
+        <ActionButton meaning="main" onClick={NOTHING}>
+          {t('settings.save')}
+        </ActionButton>
+        <ActionButton meaning="quiet" onClick={NOTHING}>
+          {t('parts.cancel')}
+        </ActionButton>
+      </PageFoot>
+    </Stack>
+  );
+}
+
+export const PageFootStates = platesOf('PageFoot', () => <PageFootSample />);
