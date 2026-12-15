@@ -140,10 +140,11 @@ describe('the lists of the days they were made, read five days at a time', () =>
     const { result } = held.open();
 
     await waitFor(() => expect(result.current.stopped).toBe(true));
-    // read from the newest without a gap, up to the day before the one that failed
+    // read from the newest without a gap, up to the day before the one that failed; the days of its batch that
+    // were read are drawn too, whatever is missing before them
     expect(result.current.line.readFrom).toBe(WINDOW[DAYS_A_BATCH]);
     expect(result.current.whole).toBe(false);
-    expect(result.current.docs).toHaveLength(DAYS_A_BATCH + 1);
+    expect(result.current.docs).toHaveLength(2 * DAYS_A_BATCH - 1);
     expect(held.asked().length).toBeLessThan(MADE_DAYS);
     const stopped = held.asked().length;
 
@@ -155,7 +156,42 @@ describe('the lists of the days they were made, read five days at a time', () =>
     expect(held.asked().length).toBeGreaterThan(stopped);
   });
 
-  it('is failed where the newest day could not be read, and ready once it is held', async () => {
+  it('is failed where not one day could be read, and ready as soon as one is held, the newest day missing or not', async () => {
+    let failing = true;
+    const held = device(undefined, (day) =>
+      failing && WINDOW.indexOf(day) < DAYS_A_BATCH
+        ? Promise.reject(new ApiError(503))
+        : Promise.resolve({ changed: true, version: A, data: { records: [request(1, day)] } }),
+    );
+    const { result } = held.open();
+
+    await waitFor(() => expect(result.current.status).toBe('failed'));
+    expect(result.current.docs).toEqual([]);
+    expect(result.current.line.readFrom).toBeNull();
+    failing = false;
+    act(() => result.current.retry());
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+  });
+
+  it('checks the days held at once and tries the day that could not be read again, in the same press', async () => {
+    let failing = true;
+    const held = device(undefined, (day) =>
+      failing && day === WINDOW[1]
+        ? Promise.reject(new ApiError(503))
+        : Promise.resolve({ changed: true, version: A, data: { records: [request(1, day)] } }),
+    );
+    const { result } = held.open();
+    await waitFor(() => expect(result.current.stopped).toBe(true));
+    failing = false;
+
+    await act(() => result.current.check());
+
+    await waitFor(() => expect(result.current.whole).toBe(true), { timeout: 5000 });
+    expect(result.current.stopped).toBe(false);
+  });
+
+  it('draws the days held when the newest is the one missing: ready, no gap claimed, and not whole', async () => {
     let failing = true;
     const held = device(undefined, (day) =>
       failing && day === WINDOW[0]
@@ -164,12 +200,15 @@ describe('the lists of the days they were made, read five days at a time', () =>
     );
     const { result } = held.open();
 
-    await waitFor(() => expect(result.current.status).toBe('failed'));
-    expect(result.current.docs).toEqual([]);
+    await waitFor(() => expect(result.current.stopped).toBe(true));
+    expect(result.current.status).toBe('ready');
+    expect(result.current.docs).toHaveLength(DAYS_A_BATCH - 1);
+    expect(result.current.line.readFrom).toBeNull();
+    expect(result.current.whole).toBe(false);
     failing = false;
     act(() => result.current.retry());
 
-    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await waitFor(() => expect(result.current.whole).toBe(true), { timeout: 5000 });
   });
 
   it('waits where the device is off the network and goes on when the line is back', async () => {
@@ -197,6 +236,9 @@ describe('the lists of the days they were made, read five days at a time', () =>
     );
     renderHook(() => useCopiesAsk(held.page, vi.fn()), { wrapper: held.wrapper });
     const { result } = held.open();
+    // (one turn for what the device keeps, one a batch)
+    await pass(0);
+    await pass(0);
     await pass(0);
     expect(result.current.stopped).toBe(true);
     failing = false;
@@ -250,6 +292,68 @@ describe('the lists of the days they were made, read five days at a time', () =>
     expect(new Set(again.asked()).size).toBe(again.asked().length);
   });
 
+  it('keeps every day held drawn when midnight passes with the page open and the new newest day cannot be read: ready, a gap not claimed, nothing whole', async () => {
+    const held = device(undefined, (day) =>
+      day === addDays(TODAY, 2)
+        ? Promise.reject(new ApiError(503))
+        : Promise.resolve({ changed: true, version: A, data: { records: [request(1, day)] } }),
+    );
+    let now = TODAY;
+    held.page.today = () => now;
+    const { result, rerender } = held.open();
+    await waitFor(() => expect(result.current.whole).toBe(true), { timeout: 5000 });
+
+    now = addDays(TODAY, 1);
+    rerender();
+
+    await waitFor(() => expect(result.current.stopped).toBe(true));
+    expect(result.current.status).toBe('ready');
+    expect(result.current.docs).toHaveLength(MADE_DAYS - 1);
+    expect(result.current.line.readFrom).toBeNull();
+    expect(result.current.whole).toBe(false);
+  });
+
+  it('puts the copies the device keeps into memory together, with the time each was last checked, and reads nothing for them; a copy of another format or that no longer reads is dropped, and a session that has ended restores nothing', async () => {
+    const kv = memory();
+    const first = device(kv);
+    const opening = first.open();
+    await waitFor(() => expect(opening.result.current.whole).toBe(true), { timeout: 5000 });
+    await waitFor(() => expect(kv.held.size).toBeGreaterThan(MADE_DAYS));
+    opening.unmount();
+    const keys = [...kv.held.keys()].filter((key) => key.includes('/deliveries/'));
+    const [otherFormat, broken] = keys;
+    kv.held.set(otherFormat, kv.held.get(otherFormat)!.replace('"buster":"4"', '"buster":"3"'));
+    kv.held.set(broken, '{ no json');
+    const dayOf = (key: string) => key.split('/deliveries/')[1];
+
+    const second = device(kv);
+    const drawings: number[] = [];
+    const { result } = renderHook(
+      () => {
+        const made = useMadeDays('deliveries', TODAY, second.page);
+        drawings.push(made.docs.length);
+        return made;
+      },
+      { wrapper: second.wrapper },
+    );
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    // every day that reads is drawn at once, none read one by one: only the two that were dropped are read after
+    expect(drawings.find((length) => length > 0)).toBe(MADE_DAYS - 2);
+    await waitFor(() => expect(result.current.whole).toBe(true), { timeout: 5000 });
+    expect([...second.asked()].sort()).toEqual([dayOf(otherFormat), dayOf(broken)].sort());
+
+    // a session that has ended restores nothing
+    const over = copyPersisters(kv, 'acme', 'handle.secret');
+    over.end();
+    const client = makeQueryClient();
+    await over.restore('deliveries', WINDOW, client);
+    expect(client.getQueryData(['deliveries', WINDOW[0]])).toBeUndefined();
+    const alive = copyPersisters(kv, 'acme', 'handle.secret');
+    await alive.restore('deliveries', WINDOW, client);
+    expect(client.getQueryData(['deliveries', WINDOW[0]])).toBeDefined();
+  });
+
   it('checks the days held and not checked in the last minute together, two asks for the 90 days, when the page opens again', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const held = device();
@@ -272,6 +376,49 @@ describe('the lists of the days they were made, read five days at a time', () =>
     // and "check now" asks them all again at once, whatever their age
     await act(() => second.result.current.check());
     expect(held.checkCopies).toHaveBeenCalledTimes(4);
+  });
+
+  it('asks again at the opening for a day last checked before it was over, though the check was seconds ago, and for no other', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 13, 23, 59, 50));
+    const held = device();
+    let now = addDays(TODAY, -1);
+    held.page.today = () => now;
+    const first = held.open();
+    await waitFor(() => expect(first.result.current.whole).toBe(true), { timeout: 5000 });
+    first.unmount();
+    expect(held.checkCopies).not.toHaveBeenCalled();
+
+    // midnight has passed: the 13th is over and was last checked before it was
+    vi.setSystemTime(new Date(2026, 11, 14, 0, 0, 5));
+    now = TODAY;
+    const second = held.open();
+
+    await waitFor(() => expect(held.checkCopies).toHaveBeenCalledTimes(1));
+    expect(Object.keys(held.checkCopies.mock.calls[0][0])).toEqual([
+      `deliveries/${addDays(TODAY, -1)}`,
+    ]);
+    await waitFor(() => expect(second.result.current.whole).toBe(true));
+  });
+
+  it('the minute’s ask names an old day with nothing waiting that was last checked before it was over, and no other old day', async () => {
+    vi.useFakeTimers();
+    const held = device();
+    const checked = (day: string, at: Date) =>
+      held.client.setQueryData(
+        ['deliveries', day],
+        { version: A, records: [request(1, day)] },
+        { updatedAt: at.getTime() },
+      );
+    // a tab that slept a week: the first day was read the day itself, the second the day after
+    checked('2026-12-01', new Date(2026, 11, 1, 12));
+    checked('2026-12-02', new Date(2026, 11, 3, 8));
+    vi.setSystemTime(new Date(2026, 11, 14, 9));
+
+    renderHook(() => useCopiesAsk(held.page, vi.fn()), { wrapper: held.wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(10));
+
+    expect(Object.keys(held.checkCopies.mock.calls[0][0])).toEqual(['deliveries/2026-12-01']);
   });
 
   it('says the newest day it covers is the day of the window’s end where the delivery day is an old one, and leaves the device’s own list alone once the page is gone', async () => {

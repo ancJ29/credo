@@ -1,5 +1,5 @@
 import { DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
-import { addDays } from '@credo/shared';
+import { addDays, DAY_CLOSED } from '@credo/shared';
 import { act, screen, waitFor } from '@testing-library/react';
 import { useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { changeCodes } from '../../../tests/codes';
 import { openApp, type Spied } from '../../../tests/open';
+import { refusedWith } from '../../../tests/refused';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
@@ -87,6 +88,23 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.stepFailed);
     expect(shown()).toEqual(KEPT);
+  });
+
+  it('says a closed day in its words for a confirm and for a send, the real api keeping the refusal’s mark', async () => {
+    const closed = refusedWith(DAY_CLOSED);
+    await chosen(at(draft), {
+      override: (spied) =>
+        spied.confirmOrder.mockImplementation((...ask) => closed.confirmOrder(...ask)),
+    });
+    await user.click(confirm());
+    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.moveClosed);
+    document.body.innerHTML = '';
+
+    await chosen(at(unsent), {
+      override: (spied) => spied.sendOrder.mockImplementation((...ask) => closed.sendOrder(...ask)),
+    });
+    await user.click(screen.getByRole('button', { name: words.orders.sendAgainSubmit }));
+    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.moveClosed);
   });
 
   it('keeps a send again’s driver on a confirmed order whose request is gone', async () => {

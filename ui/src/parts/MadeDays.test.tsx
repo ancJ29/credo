@@ -31,7 +31,7 @@ describe('the line over a list read in days', () => {
     );
   });
 
-  it('says the day the list stands at before any day is read as the newest, in English', () => {
+  it('names no day where no day is read from the newest without a gap, in English: the line says only that the list is not complete', () => {
     draw(
       <MadeDays
         kind="deliveries"
@@ -44,9 +44,25 @@ describe('the line over a list read in days', () => {
       'en',
     );
 
-    expect(screen.getByRole('status').textContent).toBe(
-      en.growing.replace('{{noun}}', en.noun.deliveries).replace('{{day}}', '15 Dec 2026'),
+    expect(screen.getByRole('status').textContent).toBe(en.growingNone);
+    expect(screen.getByRole('status').textContent).not.toContain('2026');
+  });
+
+  it('stopped with no day read from the newest says only that not all is loaded, with the press', () => {
+    draw(
+      <MadeDays
+        kind="deliveries"
+        readFrom={null}
+        {...days}
+        whole={false}
+        stopped
+        onRetry={vi.fn()}
+      />,
+      'vi',
     );
+
+    expect(screen.getByText(vi_.stoppedNone)).toBeTruthy();
+    expect(screen.getByRole('button', { name: DICTIONARIES.vi.common.retry })).toBeTruthy();
   });
 
   it('stops at a day that could not be read, with the press to try it again', () => {

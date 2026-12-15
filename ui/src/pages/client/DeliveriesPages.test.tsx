@@ -26,7 +26,9 @@ import {
   windowFor,
 } from '../../../tests/deliveries';
 import { choose, named } from '../../../tests/choose';
+import { DAYS_A_BATCH } from '../../copies';
 import { openApp } from '../../../tests/open';
+import { refusedWith } from '../../../tests/refused';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { openRecordPage } from '../../../tests/record';
 import { atWidth } from '../../../tests/width';
@@ -159,6 +161,23 @@ describe('the delivery requests', () => {
     openApp('/deliveries', {
       as: LAN,
       override: (spied) => spied.deliveriesCopy.mockRejectedValueOnce(new ApiError(503)),
+    });
+
+    // the newest day could not be read, the days that were are drawn, and the line says the list is not complete
+    expect(await screen.findByText(words.madeDays.stoppedNone)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
+    expect(await screen.findByRole('table', { name: 'Võ Thanh Tùng' })).toBeTruthy();
+    await wholeLine();
+  });
+
+  it('says it could not load where not one day could be read, and tries again', async () => {
+    openApp('/deliveries', {
+      as: LAN,
+      override: (spied) => {
+        for (let day = 0; day < DAYS_A_BATCH; day += 1) {
+          spied.deliveriesCopy.mockRejectedValueOnce(new ApiError(503));
+        }
+      },
     });
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
@@ -752,10 +771,11 @@ describe('a waiting delivery’s day changed on its own page', () => {
       document.body.innerHTML = '';
     }
 
+    const closed = refusedWith(DAY_CLOSED);
     openApp(at(waiting), {
       as: LAN,
       override: (spied) =>
-        spied.moveDelivery.mockRejectedValueOnce(new ApiError(400, true, null, DAY_CLOSED)),
+        spied.moveDelivery.mockImplementation((...ask) => closed.moveDelivery(...ask)),
     });
     await heading(requestTitle(waiting.number));
     typeDay(await moveBox(), later);

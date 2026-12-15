@@ -54,6 +54,7 @@ import {
 import { type QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { type Api, ApiError, type CopiesChecked } from './api';
+import { localDayOf } from './day';
 import { type PageProps, refusal } from './page';
 
 /** What each copy holds, in the order its kind is drawn in, with the version it was read at, which the
@@ -241,23 +242,29 @@ type AskedDay = {
   drawn: boolean;
   failed: boolean;
   held: CopyData[DayCopy] | undefined;
+  /** The day is over by the device's date and its last check was made before it was over. */
+  unfinished: boolean;
 };
 
 /** Which days of each list kept by day the minute's ask names, besides the last week's (`ORDER_LIST_DAYS`),
  * which are always named: a day that may still change. A day of orders or of closed days that a page draws; a
- * day of deliveries that a read failed, and an older made-day that still holds a waiting delivery (once all
- * are delivered or cancelled it can no longer change: nothing is added to a past made-day). Any other is
+ * day of deliveries that a read failed, an older made-day that still holds a waiting delivery (once all
+ * are delivered or cancelled it can no longer change: nothing is added to a past made-day), and one last checked
+ * before it was over (a tab asleep for a week has read the day before it ended). Any other is
  * checked when a page opens it. One entry a kind, so that a kind to come names its own, or it does not
  * compile. */
 const MAY_CHANGE: Record<DayCopy, (one: AskedDay) => boolean> = {
   orders: ({ drawn }) => drawn,
   'closed-days': ({ drawn }) => drawn,
-  deliveries: ({ failed, held }) =>
+  deliveries: ({ failed, held, unfinished }) =>
     failed ||
-    ((held as CopyData['deliveries'] | undefined)?.records ?? []).some(
-      ({ record }) => record.state === 'waiting',
-    ),
+    unfinished || // (a day with no data was never checked, and is one)
+    (held as CopyData['deliveries']).records.some(({ record }) => record.state === 'waiting'),
 };
+
+/** Whether a day is over by the device's date and the check at `checkedAt` was made while it was not. */
+const endedSince = (day: string, checkedAt: number, today: string) =>
+  day < today && localDayOf(checkedAt) <= day;
 
 /** The copies the app asks about, the ones that matter most first: every list, then the days of the last week
  * of each list kept by day, then the others that may change (`MAY_CHANGE`), the newest first. */
@@ -274,6 +281,7 @@ function askedAbout(client: QueryClient, today: string): CopyName[] {
           drawn: query.isActive(),
           failed: query.state.status === 'error' && query.isActive(),
           held: (query.state.data as CopyData[DayCopy] | undefined) ?? undefined,
+          unfinished: endedSince(day, query.state.dataUpdatedAt, today),
         };
         return { kind, one, recent: day >= week };
       })
@@ -475,10 +483,6 @@ export function useCopies<N extends CopyName>(
     /** A day could not be read and none is held for it: nothing of it is drawn. */
     dayMissed: missed.includes(true),
     refresh: () => queries.forEach((query) => void query.refetch()),
-    /** Checks each now and ends when every check does. */
-    check: async () => {
-      await Promise.all(queries.map((query) => query.refetch()));
-    },
     reload: () => {
       for (const name of names) void client.resetQueries({ queryKey: keyOf(name), exact: true });
     },
@@ -502,79 +506,114 @@ export const DAYS_A_BATCH = 5;
 /** The lists of one kind filed by the day they were made, read for a day a page draws: the window of
  * `MADE_WINDOW`, the 90 days that end today (and one day more, as the server's date may be a day on) or 29
  * days after the day, five days at a time, the newest first, each batch once every day of the one before is
- * held. The days the device already holds open together, its own list of them read first, so that only
- * missing days are waited for; the days held and not checked in the last minute are checked at the opening in
- * one ask, never one call each. A day that cannot be read stops the reading there, and the minute's ask tries
- * it by itself.
- * It gives the records of the days read from the newest without a gap (`docs`, each with its version), and
- * says how far: `readFrom` is the oldest of those days and `whole` that every day of the window is held. A
- * page draws no sum, no count and no "there is none" until it is whole, and says how far it has read. */
+ * held. What the device keeps of those days is read first, all together, and put into the app's memory in one
+ * go with the time each was last checked (`restore`); only then do the reads start, for the days not held, five
+ * missing days a batch. The days held and not checked in the last minute, or checked before they were over, are
+ * checked at the opening in one ask, never one call each. A day that cannot be read stops the reading there, and
+ * the minute's ask tries it by itself.
+ * It gives the records of every day held, whatever is missing between (`docs`, each with its version), and says
+ * how far: `readFrom` is the oldest day read from the newest without a gap, none where the newest is missing, and
+ * `whole` that every day of the window is held. A page draws no sum, no count and no "there is none" until it is
+ * whole, and says how far it has read. */
 export function useMadeDays<K extends MadeKind>(kind: K, day: string, page: PageProps) {
   const client = useQueryClient();
   const days = MADE_WINDOW[kind](day, addDays(page.today(), 1));
   const names = days.map((made) => dayCopy(kind, made));
-  const [known, setKnown] = useState<ReadonlySet<string> | null>(null);
+  const windowKey = days.join(' ');
+  // What the device keeps of these days is read all together and put into the app's memory in one go, with the
+  // time each was last checked, before any day is read: so the days come back at once, none by itself.
+  const [restored, setRestored] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    void (persisters.get(client)?.kept(kind) ?? Promise.resolve([])).then((kept) => {
-      if (live) setKnown(new Set(kept));
-    });
+    const go = () => {
+      if (live) setRestored(windowKey);
+    };
+    // (the reading goes on whatever the device's store did)
+    void (
+      persisters.get(client)?.restore(kind, windowKey.split(' '), client) ?? Promise.resolve()
+    ).then(go, go);
     return () => {
       live = false;
     };
-  }, [client, kind]);
-  // The days held, from the newest, are read with the first batch; the batch after them is the next asked.
-  let reach = 0;
-  while (
-    reach < days.length &&
-    (client.getQueryData(keyOf(names[reach])) !== undefined || known?.has(days[reach]))
-  ) {
-    reach += 1;
+  }, [client, kind, windowKey]);
+  const isHeld = (at: number) => client.getQueryData(keyOf(names[at])) !== undefined;
+  // The days asked, from the newest: the next batch is the next five days not held, asked once every day before is.
+  const batch = useRef({ window: windowKey, end: 0 });
+  if (batch.current.window !== windowKey) batch.current = { window: windowKey, end: 0 };
+  if (restored === windowKey) {
+    while (
+      batch.current.end < days.length &&
+      days.slice(0, batch.current.end).every((_, at) => isHeld(at))
+    ) {
+      let missing = 0;
+      let to = batch.current.end;
+      for (; to < days.length && missing < DAYS_A_BATCH; to += 1) if (!isHeld(to)) missing += 1;
+      batch.current.end = to;
+    }
   }
-  const asked = Math.min(days.length, reach + DAYS_A_BATCH);
-  useDrawn(client, names.slice(0, asked));
+  /** The days a page draws or reads: those asked, and any other that is held. */
+  const asking = restored === windowKey;
+  const seen = days.flatMap((_, at) =>
+    (asking && at < batch.current.end) || isHeld(at) ? [at] : [],
+  );
+  useDrawn(
+    client,
+    seen.map((at) => names[at]),
+  );
   const queries = useQueries({
-    queries: names
-      .slice(0, asked)
-      .map((name) => ({ ...copyQuery(client, name, page, false), refetchOnMount: false })),
+    queries: seen.map((at) => ({
+      ...copyQuery(client, names[at], page, false),
+      refetchOnMount: false,
+    })),
   });
-  const held = queries.map((query) => query.data);
+  /** What each day of the window holds, none for a day not held. */
+  const held = days.map((_, at) => queries[seen.indexOf(at)]?.data);
   const gap = held.findIndex((data) => data === undefined);
   /** How many days from the newest are held with none missing between. */
-  const read = gap === -1 ? asked : gap;
+  const read = gap === -1 ? days.length : gap;
   const whole = read === days.length;
+  const drawn = held.some((data) => data !== undefined);
 
-  // Held days not checked in the last minute are checked together once, as the page opens (each day once, when it
-  // is first seen held).
+  // Held days not checked in the last minute, or checked before they were over, are checked together once, as the
+  // page opens (each day once, when it is first seen held).
   const opened = useRef(new Set<string>());
   useEffect(() => {
     const late: CopyName[] = [];
-    for (const [at, name] of names.slice(0, asked).entries()) {
+    for (const [at, name] of seen.map((one) => [one, names[one]] as const)) {
+      const query = queries[seen.indexOf(at)];
       if (held[at] === undefined || opened.current.has(name)) continue;
       opened.current.add(name);
-      if (checkedBefore(queries[at].dataUpdatedAt)) late.push(name);
+      if (
+        checkedBefore(query.dataUpdatedAt) ||
+        endedSince(days[at], query.dataUpdatedAt, page.today())
+      ) {
+        late.push(name);
+      }
     }
     if (late.length > 0) void askSome(client, page, late);
   });
 
-  const failedAt = (at: number) => queries[at]?.isError === true && held[at] === undefined;
+  const failedAt = (at: number) =>
+    queries[seen.indexOf(at)]?.isError === true && held[at] === undefined;
+  const failedDays = seen.filter(failedAt);
   const retry = () => {
-    queries.forEach((query, at) => {
-      if (failedAt(at)) void query.refetch();
-    });
+    for (const at of failedDays) void queries[seen.indexOf(at)].refetch();
   };
-  const stopped = !whole && gap !== -1 && failedAt(gap);
+  const stopped = !whole && failedDays.length > 0;
   const readFrom = read > 0 ? days[read - 1] : null;
   return {
-    /** Ready once the newest day is held, failed where it could not be read, else loading. */
-    status:
-      read > 0 ? ('ready' as const) : failedAt(0) ? ('failed' as const) : ('loading' as const),
+    /** Ready once a day is held, failed where none is and one could not be read, else loading. */
+    status: drawn
+      ? ('ready' as const)
+      : failedDays.length > 0
+        ? ('failed' as const)
+        : ('loading' as const),
     /** Every day of the window is held. */
     whole,
     /** The reading stopped at a day it could not read. */
     stopped,
-    /** What the line over the list says (`MadeDays`): how far the list is read, the days it covers, and the press that
-     * tries again. */
+    /** What the line over the list says (`MadeDays`): how far the list is read without a gap (none before the newest
+     * day is), the days it covers, and the press that tries again. */
     line: {
       kind,
       readFrom,
@@ -584,10 +623,8 @@ export function useMadeDays<K extends MadeKind>(kind: K, day: string, page: Page
       stopped,
       onRetry: retry,
     },
-    /** The days read, each with its version. */
-    docs: held
-      .slice(0, read)
-      .flatMap((data) => (data as CopyData[K]).records) as CopyData[K]['records'],
+    /** The days held, each with its version, whatever is missing between them. */
+    docs: held.flatMap((data) => data?.records ?? []) as CopyData[K]['records'],
     /** A check of a day held failed: the copy drawn for it is the one before. */
     checkFailed: queries.some((query) => query.isError && query.data !== undefined),
     /** Tries the days that could not be read again. */
@@ -595,10 +632,10 @@ export function useMadeDays<K extends MadeKind>(kind: K, day: string, page: Page
     /** Checks the days held now, whatever their age, in one ask, and tries again those that failed; ends when
      * both do. */
     check: async () => {
-      const there = names.slice(0, asked).filter((_, at) => held[at] !== undefined);
+      const there = seen.filter((at) => held[at] !== undefined).map((at) => names[at]);
       await Promise.all([
         askSome(client, page, there),
-        ...queries.map((query, at) => (failedAt(at) ? query.refetch() : undefined)),
+        ...failedDays.map((at) => queries[seen.indexOf(at)].refetch()),
       ]);
     },
     reload: () => {
@@ -751,6 +788,18 @@ export function scrambledStore(kv: KeyValue): KeyValue {
   };
 }
 
+/** A store whose failures are nothing: a read that fails finds nothing kept, a write or a removal that fails keeps
+ * nothing, and the keys of one that cannot say are none. The copies are a help and never the data, so a device whose
+ * storage refuses (private mode, a full disk, a store that will not open) costs the person no word. */
+function tolerant(kv: KeyValue): KeyValue {
+  return {
+    get: async (key) => await Promise.resolve(kv.get(key)).catch(() => undefined),
+    set: async (key, value) => await Promise.resolve(kv.set(key, value)).catch(() => undefined),
+    del: async (key) => await Promise.resolve(kv.del(key)).catch(() => undefined),
+    keys: async () => await Promise.resolve(kv.keys()).catch(() => []),
+  };
+}
+
 /** Raised when the envelope round a copy changes, never for a record: a record's own form is its
  * `schemaVersion`, and a copy kept in an older one is migrated as it is read (`deserialize`). A copy of
  * another format is no copy. */
@@ -765,6 +814,17 @@ export const DAYS_KEPT: Record<DayCopy, number> = {
   deliveries: MADE_DAYS + 10,
   'closed-days': 35,
 };
+
+/** How a copy kept as text is read back: by the shared schema of its kind, one that does not read is an error, which
+ * the persister takes for no copy. */
+function deserializerOf(schema: (typeof COPIES)[CopyKind]['schema']) {
+  return (stored: string) => {
+    const held = JSON.parse(stored) as PersistedQuery;
+    const { version, ...data } = held.state.data as { version: string };
+    if (typeof version !== 'string') throw new Error('a copy has a version');
+    return { ...held, state: { ...held.state, data: { version, ...schema.parse(data) } } };
+  };
+}
 
 /** One copy kept for one company and one session, under its name in their `home`, the one place the
  * query's own key lands. */
@@ -793,12 +853,7 @@ function copyPersister(
     // A copy whose data the shared schema refuses is no copy: the persister drops it. What the schema
     // gives is what is drawn: a copy kept in an older form is migrated here, and one a newer release
     // kept keeps its unknown fields.
-    deserialize: (stored) => {
-      const held = JSON.parse(stored) as PersistedQuery;
-      const { version, ...data } = held.state.data as { version: string };
-      if (typeof version !== 'string') throw new Error('a copy has a version');
-      return { ...held, state: { ...held.state, data: { version, ...schema.parse(data) } } };
-    },
+    deserialize: deserializerOf(schema),
   });
   return {
     persisterFn: persister.persisterFn,
@@ -812,7 +867,8 @@ function copyPersister(
 
 /** The copies one company and one session keep in the browser: under the company's code and a short hash
  * of the session's handle (never the handle), a persister a copy, made as it is asked for. */
-export function copyPersisters(kv: KeyValue, code: string, handle: string) {
+export function copyPersisters(store: KeyValue, code: string, handle: string) {
+  const kv = tolerant(store);
   const session = { ended: false };
   /** The last of the days drawn being written down. */
   let last = Promise.resolve();
@@ -848,10 +904,39 @@ export function copyPersisters(kv: KeyValue, code: string, handle: string) {
   }
   return {
     of,
-    /** The days of a list this device keeps, the last drawn first: its own list of them, read first, so that a page
-     * knows which days it holds before it reads any. */
-    kept: async (kind: DayCopy) =>
-      ((await kv.get(`${await home()}${kind}`)) ?? '').split(' ').filter((day) => day !== ''),
+    /** The copies of these days of a list, as the device keeps them, put into the app's memory in one go, each with
+     * the time it was last checked: all are read together first, and put in with no wait between, so that no
+     * page draws them one by one and none is checked by the library on the way back (its own check at a copy's
+     * restoring is a call a copy). A day the app already holds is left as it is; a copy of another `FORMAT`, or
+     * one that no longer reads, is dropped as the library drops it. A session that has ended restores nothing. */
+    restore: async (kind: DayCopy, days: readonly string[], client: QueryClient) => {
+      const read = deserializerOf(COPIES[kind].schema);
+      const place = await home();
+      const stored = await Promise.all(
+        days.map(async (day) => ({ day, text: await kv.get(`${place}${dayCopy(kind, day)}`) })),
+      );
+      const dropped: string[] = [];
+      for (const { day, text } of stored) {
+        const name = dayCopy(kind, day);
+        if (text === undefined || session.ended || client.getQueryData(keyOf(name)) !== undefined) {
+          continue;
+        }
+        let copy: PersistedQuery | null = null;
+        try {
+          const found = read(text);
+          if (found.buster === FORMAT && Number.isFinite(found.state.dataUpdatedAt)) copy = found;
+        } catch {
+          // a copy that no longer reads is no copy
+        }
+        if (copy === null) dropped.push(`${place}${name}`);
+        else {
+          client.setQueryData(keyOf(name), copy.state.data, {
+            updatedAt: copy.state.dataUpdatedAt,
+          });
+        }
+      }
+      for (const key of dropped) await kv.del(key);
+    },
     /** The session these were made for is over: nothing is kept from now on. */
     end: () => {
       session.ended = true;
@@ -865,7 +950,7 @@ export function copyPersisters(kv: KeyValue, code: string, handle: string) {
           const at = copyPartsOf(name);
           return at.kind === kind ? [at.day] : [];
         });
-        if (days.length > 0) last = last.then(() => drawnOf(kind, days)).catch(() => undefined);
+        if (days.length > 0) last = last.then(() => drawnOf(kind, days));
       }
       return last;
     },
@@ -876,8 +961,9 @@ export type CopyPersisters = ReturnType<typeof copyPersisters>;
 /** Every copy this browser holds, any company's, any session's: signing in or out leaves none. */
 export async function clearCopies(kv: KeyValue | undefined) {
   if (!kv) return;
-  for (const key of await kv.keys()) {
-    if (key.startsWith(STORED)) await kv.del(key);
+  const store = tolerant(kv);
+  for (const key of await store.keys()) {
+    if (key.startsWith(STORED)) await store.del(key);
   }
 }
 

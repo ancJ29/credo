@@ -2212,7 +2212,7 @@ describe('the API client', () => {
       });
       await expect(
         api.moveDelivery(request.id, { version, day: request.day }),
-      ).rejects.toMatchObject({ status: 400 });
+      ).rejects.toMatchObject({ status: 400, detail: 'day-closed' });
       expect(calls[0]).toMatchObject({ path: `/api/deliveries/${request.id}/day` });
       expect(calls[0].init.method).toBe('POST');
       expect(calls[0]?.init.body).toBe(JSON.stringify({ version, day: request.day }));
@@ -2293,6 +2293,27 @@ describe('the API client', () => {
         ['GET', `/api/deliveries/${request.id}/photo`],
       ]);
       expect(calls[0]?.init.body).toBe(JSON.stringify({ version }));
+    });
+
+    it('keeps the mark of a refusal to deliver, to cancel and to move a request, so a page can say that the day is closed', async () => {
+      const { api } = fake(
+        json({ details: 'day-closed' }, 400),
+        json({ details: 'day-closed' }, 400),
+        json({}, 400),
+      );
+
+      await expect(api.deliver(request.id, { version })).rejects.toMatchObject({
+        status: 400,
+        detail: 'day-closed',
+      });
+      await expect(api.cancelDelivery(request.id, { version })).rejects.toMatchObject({
+        status: 400,
+        detail: 'day-closed',
+      });
+      await expect(api.deliver(request.id, { version })).rejects.toMatchObject({
+        status: 400,
+        detail: null,
+      });
     });
 
     it('asks where a delivery’s photo may be sent (a 409 being a conflict, a refusal an error) and sends the picture to that address in one try of 20 seconds, with its type and no handle', async () => {

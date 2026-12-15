@@ -45,6 +45,7 @@ export function MadeDays({
       </Text>
     );
   }
+  // The oldest day read from the newest without a gap: said only where there is one.
   const day = shown(readFrom ?? to);
   if (stopped) {
     return (
@@ -56,13 +57,13 @@ export function MadeDays({
           </ActionButton>
         }
       >
-        {t('madeDays.stopped', { noun, day })}
+        {readFrom === null ? t('madeDays.stoppedNone') : t('madeDays.stopped', { noun, day })}
       </FormMessage>
     );
   }
   return (
     <Text {...TYPE.caption} c="dimmed" role="status">
-      {t('madeDays.growing', { noun, day })}
+      {readFrom === null ? t('madeDays.growingNone') : t('madeDays.growing', { noun, day })}
     </Text>
   );
 }

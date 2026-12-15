@@ -130,7 +130,8 @@ function drawn(
   };
   return {
     /** The weeks read, a call a day. */
-    weeksRead: () => ordersCopy.mock.calls.length / ORDER_LIST_DAYS,
+    // (the first week reads tomorrow's list too)
+    weeksRead: () => (ordersCopy.mock.calls.length - 1) / ORDER_LIST_DAYS,
     ...draw(
       <>
         <Routes>

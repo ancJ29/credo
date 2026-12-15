@@ -36,6 +36,8 @@ const words = DICTIONARIES.en;
 /** The seven days that end `back` days before today, newest first. */
 const daysBack = (back: number) =>
   Array.from({ length: ORDER_LIST_DAYS }, (_, n) => addDays(DEMO_TODAY, -back - n));
+/** The first week's days: tomorrow's too, which a device a day ahead files orders under. */
+const TOMORROW = addDays(DEMO_TODAY, 1);
 /** A word at the start of a label, the star of a required field allowed after it. */
 /** The words a customer's and a product's option carries in its drop-down. */
 const customerName = (customer: { name: string }) => named(customer.name);
@@ -120,7 +122,7 @@ describe('the orders list', () => {
         .map((row) => row.querySelector('[data-status]')?.getAttribute('data-status')),
     ).toEqual(newest.map((one) => one.state));
     // a copy of each of the seven days that end today
-    expect(orderDaysRead(drawn.api)).toEqual(daysBack(0));
+    expect(orderDaysRead(drawn.api)).toEqual([TOMORROW, ...daysBack(0)]);
     expect(
       screen.getByText(words.orders.since.replace('{{day}}', day(addDays(DEMO_TODAY, -6)))),
     ).toBeTruthy();
@@ -133,7 +135,9 @@ describe('the orders list', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.earlier }));
 
-    await waitFor(() => expect(orderDaysRead(drawn.api)).toEqual([...daysBack(0), ...daysBack(7)]));
+    await waitFor(() =>
+      expect(orderDaysRead(drawn.api)).toEqual([TOMORROW, ...daysBack(0), ...daysBack(7)]),
+    );
     expect(
       await screen.findByText(words.orders.since.replace('{{day}}', day(addDays(DEMO_TODAY, -13)))),
     ).toBeTruthy();
@@ -185,6 +189,23 @@ describe('the orders list', () => {
     expect(screen.queryByRole('link', { name: wordsVi.orders.new })).toBeNull();
   });
 
+  it('also draws an order a device a day ahead filed under tomorrow, in the first week, and asks for tomorrow’s list once', async () => {
+    const ahead = {
+      ...draftToday,
+      day: addDays(DEMO_TODAY, 1),
+      id: anOrderIdOn(addDays(DEMO_TODAY, 1)),
+      number: 'DH-99001',
+    };
+    const drawn = openApp('/orders', {
+      as: LAN,
+      override: (spied) => holdOrders(spied, [draftToday, ahead]),
+    });
+
+    expect(await screen.findByText('DH-99001')).toBeTruthy();
+    expect(screen.getByText(draftToday.number)).toBeTruthy();
+    expect(orderDaysRead(drawn.api).filter((one) => one === ahead.day)).toHaveLength(1);
+  });
+
   it('draws the days it holds where one could not be read, and says so', async () => {
     openApp('/orders', {
       as: LAN,
@@ -215,7 +236,7 @@ describe('the orders list', () => {
         holdOrders(spied, []);
         const held = spied.ordersCopy.getMockImplementation()!;
         spied.ordersCopy.mockImplementation(async (day, version) => {
-          if (!daysBack(0).includes(day)) await slow;
+          if (![TOMORROW, ...daysBack(0)].includes(day)) await slow;
           return held(day, version);
         });
       },
@@ -238,7 +259,8 @@ describe('the orders list', () => {
     const drawn = openApp('/orders', {
       as: LAN,
       override: (spied) => {
-        for (let day = 0; day < ORDER_LIST_DAYS; day += 1) {
+        // (the seven days, and tomorrow)
+        for (let day = 0; day <= ORDER_LIST_DAYS; day += 1) {
           spied.ordersCopy.mockRejectedValueOnce(new ApiError(503));
         }
       },
@@ -249,7 +271,7 @@ describe('the orders list', () => {
     expect(screen.queryByTestId('day-missed')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
     expect(await screen.findByText(draftToday.number)).toBeTruthy();
-    expect(orderDaysRead(drawn.api)).toHaveLength(2 * ORDER_LIST_DAYS);
+    expect(orderDaysRead(drawn.api)).toHaveLength(2 * ORDER_LIST_DAYS + 2);
   });
 
   it('a refusal reads who the person is again', async () => {
@@ -344,7 +366,7 @@ describe('the orders list on a phone', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.earlier }));
 
-    await waitFor(() => expect(orderDaysRead(drawn.api)).toHaveLength(2 * ORDER_LIST_DAYS));
+    await waitFor(() => expect(orderDaysRead(drawn.api)).toHaveLength(2 * ORDER_LIST_DAYS + 1));
     await waitFor(() =>
       expect(screen.getAllByRole('heading', { level: 3 }).length).toBe(before + 1),
     );

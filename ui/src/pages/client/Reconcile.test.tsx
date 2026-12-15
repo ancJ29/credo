@@ -5,8 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { daysRead, holdRequests, wholeLine, windowFor } from '../../../tests/deliveries';
 import { changeCodes } from '../../../tests/codes';
-import { openApp, person } from '../../../tests/open';
-import { ApiError } from '../../api';
+import { openApp, person, type Spied } from '../../../tests/open';
+import { type Api, ApiError } from '../../api';
 import { shownDay } from '../../day';
 import { atWidth } from '../../../tests/width';
 
@@ -96,9 +96,11 @@ describe('the day’s end in Delivery requests', () => {
       override: (spied) => spied.deliveriesCopy.mockRejectedValueOnce(new ApiError(503)),
     });
 
-    expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
+    // the newest day could not be read, the days that were are drawn, and the line says the list is not complete
+    expect(await screen.findByText(words.madeDays.stoppedNone)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
     expect(await screen.findByRole('table', { name: 'Võ Thanh Tùng' })).toBeTruthy();
+    await wholeLine();
   });
 });
 
@@ -484,6 +486,32 @@ describe('who may do what', () => {
           .replace('{{total}}', money(1_234_000)),
       ),
     ).toBeTruthy();
+  });
+
+  it('The day’s list shows a closed driver’s closed sum, not the sum of everything delivered', async () => {
+    const delivered = DEMO_DELIVERIES.find(
+      (one) => one.day === YESTERDAY && one.driver.id === NAM.id && one.state === 'delivered',
+    )!;
+    const beside = {
+      ...delivered,
+      id: newFiledId('deliveries', YESTERDAY, demoId(9100)),
+      number: 'GH-99001',
+      total: 1_234_000,
+    };
+    const addBeside = (spied: Spied, original: Api) =>
+      spied.deliveriesCopy.mockImplementation(async (day, version) => {
+        const read = await original.deliveriesCopy(day, version);
+        if (!read.changed || day !== YESTERDAY) return read;
+        const records = [...read.data.records, { v: demoId(9101), record: beside }];
+        return { ...read, data: { ...read.data, records } };
+      });
+    const allSum = words.reconcile.bringBack.replace('{{total}}', money(2_560_000 + 1_234_000));
+
+    atWidth('wide');
+    openApp(`/deliveries?day=${YESTERDAY}`, { as: LAN, override: addBeside });
+    await wholeLine();
+    expect(await screen.findByText(figures(money(2_560_000), 2, 2))).toBeTruthy();
+    expect(screen.queryByText(new RegExp(allSum))).toBeNull();
   });
 
   it('A closed day is final: it offers no cash and no close, and a second close from a stale page closes nothing', async () => {

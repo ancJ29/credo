@@ -160,8 +160,8 @@ export function useDelivery(
   { id }: { id: string },
   { own = false }: { own?: boolean } = {},
 ) {
-  const made = madeOn(id);
-  const copy = useCopy(dayCopy('deliveries', made ?? ''), page, { every: true });
+  // Both pages answer an address that is no delivery's id before they call this, and an order's link is a filed id.
+  const copy = useCopy(dayCopy('deliveries', madeOn(id) as string), page, { every: true });
   const doc =
     copy.data?.records.find(
       ({ record }) => record.id === id && (!own || carries(page.user, record)),
