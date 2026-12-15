@@ -16,11 +16,8 @@ import { describe, expect, it } from 'vitest';
 import type { CodesNow } from './codeNow';
 import { shownDay } from './day';
 import {
-<<<<<<< HEAD
   byDriverThenNumber,
-=======
   mineOf,
->>>>>>> pre-merge
   NO_PERSONAL,
   PERSONAL_BOXES,
   PERSONAL_WORDS,
