@@ -59,7 +59,13 @@ export type Entry = {
   saved: (before: unknown, after: unknown) => void;
   /** An import landed: one entry for each record it created, in place of the call's own. */
   created: (records: { id: string }[]) => void;
+  /** A change to many records landed: one entry for each, in place of the call's own, each with the
+   * record before it and after, and its own action where it is not the route's. */
+  many: (changes: Change[]) => void;
 };
+
+/** One record's part in a change to many: the entry it is given. */
+export type Change = { id: string; before: unknown; after: unknown; action?: ActionId };
 
 /** Declares the route's entry at its top, once the person is known, in its refused form: the
  * outcome and no `after`. The route marks it as standing at its write, so the hook sends the
@@ -79,6 +85,14 @@ export function declare(
     memo: { by: actor.by, before: null, outcome: 'refused' },
   };
   request.audit = [entry];
+  const many = (changes: Change[]) => {
+    request.audit = changes.map(({ id, before, after, action: own = action }) => ({
+      ...entry,
+      action: own,
+      targetId: id,
+      memo: { by: actor.by, before, after, outcome: 'saved' },
+    }));
+  };
   return {
     target: (id) => {
       entry.targetId = id;
@@ -86,13 +100,9 @@ export function declare(
     saved: (before, after) => {
       entry.memo = { by: actor.by, before, after, outcome: 'saved' };
     },
-    created: (records) => {
-      request.audit = records.map((record) => ({
-        ...entry,
-        targetId: record.id,
-        memo: { by: actor.by, before: null, after: record, outcome: 'saved' },
-      }));
-    },
+    created: (records) =>
+      many(records.map((record) => ({ id: record.id, before: null, after: record }))),
+    many,
   };
 }
 
