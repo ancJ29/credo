@@ -1,14 +1,13 @@
 import { AN_ID } from '../../../tests/made';
 import { personOf } from '../../../tests/staff';
-import { NO_FIELDS } from '@credo/shared';
+import { CODE_TAKEN, NO_FIELDS } from '@credo/shared';
 import { DEMO_PHOTOS, DEMO_STAFF_SETUP } from '@credo/shared/demo';
-import type { Api } from '../../api';
+import { type Api, ApiError } from '../../api';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  type Spied,
   changeCopy,
   changePeople,
   changeSetup,
@@ -560,132 +559,162 @@ describe('the numbering', () => {
   });
 });
 
-/** The code dialog, opened from the header's ⋯ menu. */
-const openCode = async () => {
-  await user.click(await screen.findByRole('button', { name: words.person.moreActs }));
-  await user.click(screen.getByRole('menuitem', { name: words.person.openCode }));
-  return within(screen.getByRole('dialog'));
-};
-const codeBox = () => screen.getByLabelText<HTMLInputElement>(words.person.codeNew);
-const changeCode = () => user.click(screen.getByRole('button', { name: words.person.codeSet }));
-
-/** The version the page's code change left the person at. */
-const changedTo = async (api: Spied) => {
-  const done = await (api.changeCode.mock.results.at(-1)!.value as ReturnType<Api['changeCode']>);
-  return done.kind === 'changed' ? done.doc.version : done.kind;
-};
+/** The code's box of the person's page, drawn while the details are boxes. */
+const codeBox = () => screen.findByLabelText<HTMLInputElement>(starting(words.person.code));
+const saveDetails = () => user.click(screen.getByRole('button', { name: words.person.save }));
+/** What a refusal of the save as a code another holds is, as the service marks it. */
+const taken = () => new ApiError(409, false, null, CODE_TAKEN);
 
 describe('a code changed', () => {
-  it('The root changes a person’s code in a dialog: from the next sign-in they use the new one, nobody is signed out, the dialog closes and the page says so, and nothing that names the person changes', async () => {
-    const { api } = openApp(readAt('EMP-0004'));
-    await openCode();
-    await user.type(codeBox(), 'nv-12');
-
-    await changeCode();
-
-    expect(
-      await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12')),
-    ).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(api.changeCode).toHaveBeenCalledWith(person('EMP-0004').id, {
-      version: expect.any(String) as string,
-      code: 'nv-12',
-    });
-    expect(screen.getByText('NV-12')).toBeTruthy();
-    // the same person, by id: their department is still theirs
-    expect(screen.getAllByText('Kho').length).toBeGreaterThan(0);
-    await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
-    expect(screen.queryByText(words.person.signInNotYet)).toBeNull();
-  });
-
-  it('Details typed before a code change are saved after it, over the version the change made, with no conflict', async () => {
+  it('The code is a box beside the name, saved with it: the person signs in with the new one from the next sign-in, the page says it saved, and nothing that names the person changes', async () => {
     const { api } = openApp(at('EMP-0004'));
-    const name = await screen.findByLabelText(starting(words.person.name));
-    await user.clear(name);
-    await user.type(name, 'Tên mới');
-    // while editing, the code's dialog opens from the button beside the code
-    await user.click(screen.getByRole('button', { name: words.person.openCode }));
-    await user.type(codeBox(), 'nv-12');
-    await changeCode();
-    await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12'));
+    const box = await codeBox();
+    expect(box.value).toBe('EMP-0004');
+    expect(screen.queryByText(words.person.codeSignIn)).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.clear(box);
+    await user.type(box, 'nv-12');
+    // under the box, only while it differs, what the new code is
+    expect(screen.getByText(words.person.codeSignIn)).toBeTruthy();
+    await saveDetails();
 
     expect(await screen.findByText(words.person.saved)).toBeTruthy();
     expect(api.saveEmployee).toHaveBeenCalledWith(
       person('EMP-0004').id,
-      expect.objectContaining({ version: await changedTo(api), name: 'Tên mới' }),
+      expect.objectContaining({ code: 'NV-12', name: person('EMP-0004').name }),
+    );
+    expect(screen.getAllByText('NV-12').length).toBeGreaterThan(0);
+    // the same person, by id: their department is still theirs
+    expect(screen.getAllByText('Kho').length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
+    expect(screen.queryByText(words.person.signInNotYet)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Change staff code/ })).toBeNull();
+  });
+
+  it('The code in capitals is no change: typed in small letters it adds nothing to the bar, and back to the one held the line under the box goes', async () => {
+    const { api } = openApp(at('EMP-0004'));
+    const box = await codeBox();
+
+    await user.clear(box);
+    await user.type(box, 'emp-0004');
+
+    expect(screen.queryByText(words.person.codeSignIn)).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.save })).toBeNull();
+    await user.clear(box);
+    await user.type(box, 'nv-12');
+    expect(screen.getByText(words.person.codeSignIn)).toBeTruthy();
+    await user.clear(box);
+    await user.type(box, 'EMP-0004');
+    expect(screen.queryByText(words.person.codeSignIn)).toBeNull();
+    expect(api.saveEmployee).not.toHaveBeenCalled();
+  });
+
+  it('The bar counts the code beside the name: both changed make two, and the save sends both', async () => {
+    const { api } = openApp(at('EMP-0004'));
+    const box = await codeBox();
+    await user.clear(box);
+    await user.type(box, 'nv-12');
+    expect(screen.getByText(words.settings.dirty.replace('{{count}}', '1'))).toBeTruthy();
+
+    const name = await screen.findByLabelText(starting(words.person.name));
+    await user.clear(name);
+    await user.type(name, 'Tên mới');
+    expect(screen.getByText(words.settings.dirtyMany.replace('{{count}}', '2'))).toBeTruthy();
+    await saveDetails();
+
+    expect(await screen.findByText(words.person.saved)).toBeTruthy();
+    expect(api.saveEmployee).toHaveBeenCalledWith(
+      person('EMP-0004').id,
+      expect.objectContaining({ code: 'NV-12', name: 'Tên mới' }),
     );
   });
 
-  it('A code not a code is said at its field and nothing is sent; one already taken names its holder from the staff copy, and the person’s code is as it was', async () => {
-    const { api } = openApp(readAt('EMP-0004'));
-    await openCode();
+  it('A code not a code is said at its box and nothing is sent; one already taken names its holder from the staff copy, takes the focus, and the next try with another goes through', async () => {
+    const { api } = openApp(at('EMP-0004'));
+    const box = await codeBox();
 
-    await user.type(codeBox(), 'x');
-    await changeCode();
+    await user.clear(box);
+    await user.type(box, 'x');
+    await saveDetails();
     expect(await screen.findByText(words.person.codeInvalid)).toBeTruthy();
-    expect(api.changeCode).not.toHaveBeenCalled();
+    expect(api.saveEmployee).not.toHaveBeenCalled();
 
-    await user.clear(codeBox());
-    await user.type(codeBox(), 'emp-0008');
-    await changeCode();
-    expect(
-      await screen.findByText(
-        words.person.codeTakenBy
-          .replace('{{code}}', 'EMP-0008')
-          .replace('{{name}}', person('EMP-0008').name),
-      ),
-    ).toBeTruthy();
-    expect(within(screen.getByRole('dialog')).getByText('EMP-0004')).toBeTruthy();
+    await user.clear(box);
+    await user.type(box, 'emp-0008');
+    await saveDetails();
+    const holder = words.person.codeTakenBy
+      .replace('{{code}}', 'EMP-0008')
+      .replace('{{name}}', person('EMP-0008').name);
+    expect(await screen.findByText(holder)).toBeTruthy();
+    // said once, at the box: no second message over the page
+    expect(screen.queryByText(words.person.saveFailed)).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    expect(api.saveEmployee).toHaveBeenCalledOnce();
+
+    await user.clear(box);
+    await user.type(box, 'nv-12');
+    await saveDetails();
+
+    expect(await screen.findByText(words.person.saved)).toBeTruthy();
+    expect(screen.queryByText(holder)).toBeNull();
+    expect(api.saveEmployee).toHaveBeenCalledTimes(2);
   });
 
   it('A code the service says is taken whose holder the staff copy does not hold is refused in today’s words', async () => {
-    openApp(readAt('EMP-0004'), {
-      override: (spied) => spied.changeCode.mockResolvedValueOnce({ kind: 'taken' }),
+    openApp(at('EMP-0004'), {
+      override: (spied) => spied.saveEmployee.mockRejectedValueOnce(taken()),
     });
-    await openCode();
+    const box = await codeBox();
 
-    await user.type(codeBox(), 'zz-99');
-    await changeCode();
+    await user.clear(box);
+    await user.type(box, 'zz-99');
+    await saveDetails();
 
     expect(await screen.findByText(words.person.codeTaken)).toBeTruthy();
   });
 
-  it('A code change that fails says so in the dialog, and one over someone else’s newer save says another change came first and takes the newer person its refusal carried', async () => {
-    const failing = openApp(readAt('EMP-0004'), { cue: 'changeCode:503' });
-    await openCode();
-    await user.type(codeBox(), 'nv-12');
-    await changeCode();
-    expect((await within(screen.getByRole('dialog')).findByRole('alert')).textContent).toBe(
-      words.person.codeFailed,
-    );
-    failing.unmount();
+  it('A refusal of the code met from the permissions tab opens the profile, with the code’s box in focus and the refusal under it', async () => {
+    const { api } = openApp(at('EMP-0004'));
+    const box = await codeBox();
+    await user.clear(box);
+    await user.type(box, 'emp-0008');
+    await user.click(await screen.findByRole('tab', { name: words.person.tab.permissions }));
 
-    const stale = openApp(readAt('EMP-0004'), { cue: 'changeCode:409' });
-    await openCode();
-    await user.type(codeBox(), 'nv-12');
-    await changeCode();
-    expect((await within(screen.getByRole('dialog')).findByRole('alert')).textContent).toBe(
-      words.person.dialogConflict,
+    await saveDetails();
+
+    const holder = words.person.codeTakenBy
+      .replace('{{code}}', 'EMP-0008')
+      .replace('{{name}}', person('EMP-0008').name);
+    expect(await screen.findByText(holder)).toBeTruthy();
+    expect(
+      screen.getByRole('tab', { name: words.person.tab.profile }).getAttribute('aria-selected'),
+    ).toBe('true');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText(starting(words.person.code))),
     );
-    expect(stale.api.staffCopy).toHaveBeenCalledTimes(1);
-    // what was typed stays for the next press, which goes over the newer version
-    expect(codeBox().value).toBe('nv-12');
-    await changeCode();
-    await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12'));
+    expect(api.saveEmployee).toHaveBeenCalledOnce();
   });
 
-  it('Only the root changes a code: no one else is offered it, nor is a person who left', async () => {
-    const office = openApp(readAt('EMP-0002'), { as: 'EMP-0001' });
-    await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
-    // no menu at all: the lock is the danger zone's, and the code is the root's
-    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+  it('A save sent over someone else’s newer one is the usual conflict, and what was typed in the code’s box stays', async () => {
+    openApp(at('EMP-0004'), { cue: 'saveEmployee:409' });
+    const box = await codeBox();
+    await user.clear(box);
+    await user.type(box, 'nv-12');
+
+    await saveDetails();
+
+    expect((await screen.findByRole('alert')).textContent).toContain(words.person.conflict);
+    expect((await codeBox()).value).toBe('nv-12');
+  });
+
+  it('Whoever may edit a person has the code’s box, not the root alone; a person who left has none', async () => {
+    const office = openApp(at('EMP-0002'), { as: 'EMP-0001' });
+    expect((await codeBox()).value).toBe('EMP-0002');
     office.unmount();
 
     openApp(readAt('EMP-0008'));
     await screen.findByText(words.person.archived);
-    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+    expect(screen.queryByLabelText(starting(words.person.code))).toBeNull();
   });
 });
 
@@ -1071,87 +1100,29 @@ describe('the person’s page keeps what the person did', () => {
     expect(screen.queryByRole('button', { name: words.person.photoChange })).toBeNull();
   });
 
-  it('What was typed in the details survives a code change, and a problem said about one try is gone at the next', async () => {
+  it('What was typed in the details survives a refusal of the code, and the problem said about one try is gone at the next', async () => {
     const { api } = openApp(at('EMP-0004'));
     await typePhone('0903 999 000');
-    await user.click(screen.getByRole('button', { name: words.person.openCode }));
-    await user.type(codeBox(), 'emp-0008');
-    await changeCode();
-    const taken = words.person.codeTakenBy
+    const box = await codeBox();
+    await user.clear(box);
+    await user.type(box, 'emp-0008');
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    const refused = words.person.codeTakenBy
       .replace('{{code}}', 'EMP-0008')
       .replace('{{name}}', person('EMP-0008').name);
-    expect(await screen.findByText(taken)).toBeTruthy();
+    expect(await screen.findByText(refused)).toBeTruthy();
 
-    await user.clear(codeBox());
-    await user.type(codeBox(), 'nv-12');
-    await changeCode();
-
-    expect(
-      await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12')),
-    ).toBeTruthy();
-    expect(screen.queryByText(taken)).toBeNull();
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: words.person.phone }).value).toBe(
-      '0903999000',
-    );
-    // the code change alone made the newer version, so the save goes over it with no false conflict
+    await user.clear(box);
+    await user.type(box, 'nv-12');
     await user.click(screen.getByRole('button', { name: words.person.save }));
-    await screen.findByText(words.person.saved);
-    expect(api.saveEmployee).toHaveBeenCalledWith(
+
+    expect(await screen.findByText(words.person.saved)).toBeTruthy();
+    expect(screen.queryByText(refused)).toBeNull();
+    expect(api.saveEmployee).toHaveBeenLastCalledWith(
       person('EMP-0004').id,
-      expect.objectContaining({ version: await changedTo(api) }),
+      expect.objectContaining({ code: 'NV-12' }),
     );
-  });
-
-  it('A code change whose reply also carries someone else’s newer save keeps the version the form was drawn at, so the next save meets its conflict', async () => {
-    const { api } = openApp(at('EMP-0004'), {
-      override: (spied, original) =>
-        spied.changeCode.mockImplementation(async (id, request) => {
-          const result = await original.changeCode(id, request);
-          return result.kind === 'changed'
-            ? {
-                kind: 'changed',
-                doc: {
-                  ...result.doc,
-                  version: 'e9',
-                  employee: {
-                    ...result.doc.employee,
-                    extra: { ...result.doc.employee.extra, phone: '0911 000 111' },
-                  },
-                },
-              }
-            : result;
-        }),
-    });
-    await typePhone('0903 999 000');
-    await user.click(screen.getByRole('button', { name: words.person.openCode }));
-    await user.type(codeBox(), 'nv-12');
-    await changeCode();
-    await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12'));
-
-    await user.click(screen.getByRole('button', { name: words.person.save }));
-
-    await waitFor(() => expect(api.saveEmployee).toHaveBeenCalled());
-    expect(api.saveEmployee).toHaveBeenCalledWith(
-      person('EMP-0004').id,
-      expect.objectContaining({ version: api.changeCode.mock.calls[0][1].version }),
-    );
-  });
-
-  it('The words about a new code go when the newer details are read', async () => {
-    const { api } = openApp(at('EMP-0004'));
-    await typePhone('0903 999 000');
-    await user.click(screen.getByRole('button', { name: words.person.openCode }));
-    await user.type(codeBox(), 'nv-12');
-    await changeCode();
-    await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12'));
-    const current = await personOf(api, person('EMP-0004').id);
-    api.saveEmployee.mockResolvedValueOnce({ kind: 'conflict', current });
-
-    await user.click(screen.getByRole('button', { name: words.person.save }));
-    await user.click(await screen.findByRole('button', { name: words.person.conflictReload }));
-
-    await screen.findByLabelText(starting(words.person.name));
-    expect(screen.queryByText(words.person.codeChanged.replace('{{code}}', 'NV-12'))).toBeNull();
+    expect(screen.getAllByText('NV-12').length).toBeGreaterThan(0);
   });
 
   it('A value kept on a person that no longer fits its field is theirs until another is typed: a removed choice is listed as itself, and only a changed value is refused', async () => {

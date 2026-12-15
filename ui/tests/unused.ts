@@ -30,7 +30,6 @@ export const staffCalls = {
   importProducts: down,
   saveEmployee: down,
   setPassword: down,
-  changeCode: down,
   setEmail: down,
   issueQr: down,
   issueInvite: down,

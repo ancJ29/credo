@@ -296,7 +296,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           act={asked.act}
           doc={asked.doc}
           page={page}
-          holderOf={(code) => everyone.find((one) => one.code === code)?.name ?? null}
           onClose={() => setDialog(null)}
           onChanged={(_, next) => putPerson(client, next)}
           onConflict={(theirs) => putDoc(client, 'staff', theirs)}

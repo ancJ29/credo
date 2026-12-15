@@ -1,7 +1,6 @@
 import { can, type Employee, type StaffFields, type UserView } from '@credo/shared';
 import {
   IconFingerprint,
-  IconId,
   IconKey,
   IconLock,
   IconLockOpen,
@@ -16,7 +15,7 @@ import type { ParseKeys } from 'i18next';
 import { emailActKey } from './emailAct';
 import { callHref, phoneOf } from './staffNames';
 
-/** The acts on one person that the user may do, as the server lets them: edit the details (the right, a person working), set a password or change the code (the root, a person working), the QR code and the invitation, which carries one (the root, QR sign-in on, a person working), none of the password, the QR code, the passkeys, the lock or the delete on the company's owner, the login email (the root, email sign-in on, a person working), taking every passkey away (the root, passkeys on, a person working), switching off or back on (the right) and the delete (the root). Every screen shows an act only to whom may. */
+/** The acts on one person that the user may do, as the server lets them: edit the details (the right, a person working), set a password (the root, a person working), the QR code and the invitation, which carries one (the root, QR sign-in on, a person working), none of the password, the QR code, the passkeys, the lock or the delete on the company's owner, the login email (the root, email sign-in on, a person working), taking every passkey away (the root, passkeys on, a person working), switching off or back on (the right) and the delete (the root). Every screen shows an act only to whom may. */
 export function actsOf(
   user: UserView,
   person: Pick<Employee, 'archived' | 'owner'>,
@@ -29,7 +28,6 @@ export function actsOf(
   return {
     edit: can(user, 'staff.canEdit') && working,
     password: signsIn,
-    code: user.root && working,
     qr: signsIn && fields.qr,
     invite: signsIn && fields.qr,
     email: user.root && working && fields.email,
@@ -60,7 +58,6 @@ const DRAWN: Record<ActKey, (person: Pick<Employee, 'archived' | 'email' | 'extr
   invite: () => ({ label: 'invite.act', icon: IconSend }),
   qr: () => ({ label: 'person.openQr', icon: IconQrcode }),
   password: () => ({ label: 'person.openPassword', short: 'staff.password', icon: IconKey }),
-  code: () => ({ label: 'person.openCode', icon: IconId }),
   email: ({ email }) => ({ label: emailActKey(email), icon: IconMail }),
   call: (person) => ({ label: 'staff.call', icon: IconPhone, href: callHref(phoneOf(person)) }),
   passkeys: () => ({ label: 'person.passkeysRemoveAll', icon: IconFingerprint }),
@@ -86,7 +83,7 @@ export function personActs<Key extends ActKey>(
 }
 
 /** The acts on a person that open a dialog over a page, the one list of them: the staff list and the person's page both draw their dialog from it. */
-const PERSON_ACTS = ['password', 'qr', 'invite', 'code', 'email', 'switch'] as const;
+const PERSON_ACTS = ['password', 'qr', 'invite', 'email', 'switch'] as const;
 export type PersonAct = (typeof PERSON_ACTS)[number];
 
 /** Whether an act the person's page holds is one of those that `PersonActDialog` draws. */

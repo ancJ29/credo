@@ -191,10 +191,12 @@ describe('Gallery', () => {
 
     it('a form opens on a press and closes on its main act', async () => {
       const form = await press('A form');
-      expect(form.getByRole('heading', { name: new RegExp(words.person.codeTitle) })).toBeDefined();
-      expect(form.getByLabelText(words.person.codeNew)).toBeDefined();
+      expect(
+        form.getByRole('heading', { name: new RegExp(words.person.emailTitle) }),
+      ).toBeDefined();
+      expect(form.getByLabelText(words.person.emailNew)).toBeDefined();
       expect(form.getByRole('button', { name: words.parts.cancel })).toBeDefined();
-      await user.click(form.getByRole('button', { name: words.person.codeSet }));
+      await user.click(form.getByRole('button', { name: words.parts.save }));
       await waitFor(() => expect(state('A form').queryByRole('dialog')).toBeNull());
     });
 
@@ -231,7 +233,7 @@ describe('Gallery', () => {
 
     it('a refusal says its sentence as an alert and closes on Escape', async () => {
       const refused = await press('A refusal');
-      expect(refused.getByRole('alert').textContent).toBe(words.person.codeFailed);
+      expect(refused.getByRole('alert').textContent).toBe(words.person.emailFailed);
       await user.keyboard('{Escape}');
       await waitFor(() => expect(state('A refusal').queryByRole('dialog')).toBeNull());
     });
@@ -258,13 +260,13 @@ describe('Gallery', () => {
     const plain = within(part().getByRole('figure', { name: 'Plain acts' }));
     await user.click(plain.getByRole('button', { name: words.person.moreActs }));
     expect(plain.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      words.person.openCode,
+      words.person.emailChange,
       words.person.openPassword,
     ]);
     const danger = within(part().getByRole('figure', { name: 'With a danger' }));
     await user.click(danger.getByRole('button', { name: words.person.moreActs }));
     expect(danger.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      words.person.openCode,
+      words.person.emailChange,
       words.person.switchOff,
     ]);
     await user.click(danger.getByRole('menuitem', { name: words.person.switchOff }));
@@ -798,15 +800,14 @@ describe('Gallery', () => {
       openRecordPage();
       const read = barIn('Read first');
       await user.click(read.getByRole('button', { name: en.person.moreActs }));
-      await user.click(read.getByRole('menuitem', { name: en.person.openCode }));
+      await user.click(read.getByRole('menuitem', { name: en.person.emailChange }));
       expect(read.queryByRole('menuitem')).toBeNull();
     });
 
-    it('on a phone draws each tab from its part: the sign-in’s act at its row’s end, a permission’s source, a day’s heading', async () => {
+    it('on a phone draws each tab from its part: the email’s act at its row’s end, a permission’s source, a day’s heading', async () => {
       openRecordPage();
       const onPhone = phoneFrame('On a phone');
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.signIn }));
-      expect(onPhone.getByRole('button', { name: en.person.openCode })).toBeDefined();
       expect(onPhone.getByRole('button', { name: en.person.emailChange })).toBeDefined();
       expect(onPhone.getByText(en.person.passkeysTitle)).toBeDefined();
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.permissions }));
@@ -821,11 +822,10 @@ describe('Gallery', () => {
       ).toBeGreaterThan(0);
     });
 
-    it('on a PC draws the tabs’ panels from the same parts: no act on the code, a day’s heading', async () => {
+    it('on a PC draws the tabs’ panels from the same parts: a day’s heading', async () => {
       openRecordPage();
       const read = barIn('Read first');
       fireEvent.click(read.getByRole('tab', { name: en.person.tab.signIn }));
-      expect(read.queryByRole('button', { name: en.person.openCode })).toBeNull();
       fireEvent.click(read.getByRole('tab', { name: en.person.tab.history }));
       expect(
         (await read.findAllByRole('heading', { name: en.history.today })).length,

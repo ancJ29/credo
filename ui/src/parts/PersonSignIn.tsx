@@ -17,7 +17,6 @@ export function PersonSignIn({
   ready,
   passkeys,
   emailAct,
-  codeAct,
 }: {
   doc: EmployeeDoc;
   setup: StaffSetup;
@@ -25,14 +24,12 @@ export function PersonSignIn({
   passkeys: number | null;
   /** The way to the email's dialog, beside the email: given to whom may change it. */
   emailAct?: FieldAct;
-  /** The way to the code's dialog, under the name they sign in with: given to whom may change it, where the page has no menu for it (a phone). */
-  codeAct?: FieldAct;
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
   const { employee } = doc;
   const { fields } = staffConfig(setup);
-  const codeField = <DetailField label={t('person.code')} value={employee.code} act={codeAct} />;
+  const codeField = <DetailField label={t('person.code')} value={employee.code} />;
   const emailField = fields.email && (
     <DetailField label={t('person.emailTitle')} value={employee.email ?? undefined} act={emailAct}>
       {employee.email ? undefined : <Placeholder inline>{t('person.emailNone')}</Placeholder>}

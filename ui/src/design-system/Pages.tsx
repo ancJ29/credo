@@ -61,6 +61,7 @@ import { PersonPermissions } from '../parts/PersonPermissions';
 import { HistoryView } from '../parts/PersonHistory';
 import { PersonProfile } from '../parts/PersonProfile';
 import { PersonSignIn } from '../parts/PersonSignIn';
+import { useCodeBox } from '../parts/useCodeBox';
 import type { PageProps } from '../page';
 import { type Draft, draftOf } from '../profileDraft';
 import { makeQueryClient } from '../queries';
@@ -1684,6 +1685,13 @@ function RecordPage({ state }: { state: RecordState }) {
       onAct: NOTHING,
     },
   ];
+  const codeBox = useCodeBox({
+    first: doc.employee.code,
+    kind: 'person',
+    tried: false,
+    taken: false,
+    holderOf: () => null,
+  });
   const profile = (
     <Stack gap="lg">
       {lost && (
@@ -1711,6 +1719,7 @@ function RecordPage({ state }: { state: RecordState }) {
         refusedPersonal={[]}
         newer={lost ? { phone: '0903 111 999' } : {}}
         today={SAMPLE_TODAY}
+        codeBox={codeBox}
         withoutBasic={phone && !editing}
         danger={!editing ? <DangerZone rows={dangerRows} collapsible /> : undefined}
       />
@@ -1727,7 +1736,6 @@ function RecordPage({ state }: { state: RecordState }) {
       )}
     </Stack>
   );
-  const code = !locked && phone && !editing;
   const signIn = (
     <PersonSignIn
       doc={doc}
@@ -1735,7 +1743,6 @@ function RecordPage({ state }: { state: RecordState }) {
       ready
       passkeys={2}
       emailAct={locked ? undefined : { words: t('person.emailChange'), onPress: NOTHING }}
-      codeAct={code ? { words: t('person.openCode'), onPress: NOTHING } : undefined}
     />
   );
   const permissions = (
@@ -1846,7 +1853,7 @@ function RecordPage({ state }: { state: RecordState }) {
             edit={edit}
             menu={{
               label: t('person.moreActs'),
-              acts: [{ label: t('person.openCode'), onClick: NOTHING }],
+              acts: [{ label: t('person.emailChange'), onClick: NOTHING }],
             }}
           />
         }

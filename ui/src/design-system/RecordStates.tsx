@@ -57,7 +57,7 @@ function RecordActsSample({ state }: { state: 'A person’s acts' | 'Editing' | 
           edit={edit(false)}
           menu={{
             label: t('person.moreActs'),
-            acts: [{ label: t('person.openCode'), onClick: NOTHING }],
+            acts: [{ label: t('person.emailChange'), onClick: NOTHING }],
           }}
         />
       ) : state === 'Editing' ? (
@@ -168,13 +168,12 @@ export const RegisterStates: State[] = [
 /** A value's own act, on a PC and on a phone. */
 function FieldActSample() {
   const { t } = useTranslation();
-  const words = SAMPLES[useLanguage()];
   return (
     <Stack gap="xs" w={394} maw="100%">
       <DetailField
-        label={t('person.code')}
-        value={words.codeValue}
-        act={{ words: t('person.openCode'), onPress: NOTHING }}
+        label={t('person.emailTitle')}
+        value="lan@example.com"
+        act={{ words: t('person.emailChange'), onPress: NOTHING }}
       />
     </Stack>
   );

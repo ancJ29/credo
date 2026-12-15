@@ -474,7 +474,7 @@ describe('the staff list', () => {
     await waitFor(() => expect(screen.queryByText('Đặng Hoài Nam')).toBeNull());
   });
 
-  it('The ⋯ menu opens each act over the list: the QR code, the password and the code, whose answer reaches the copy, and “Open profile” and “Edit details” open the page', async () => {
+  it('The ⋯ menu opens each act over the list: the QR code, the password and the email, and “Open profile” and “Edit details” open the page', async () => {
     const { api } = openApp('/staff');
     const lan = await rowOf('Nguyễn Thị Lan');
 
@@ -492,14 +492,16 @@ describe('the staff list', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await user.click(within(lan).getByRole('button', { name: words.person.moreActs }));
-    await user.click(screen.getByRole('menuitem', { name: words.person.openCode }));
-    const code = within(await screen.findByRole('dialog'));
-    await user.clear(code.getByLabelText(words.person.codeNew));
-    await user.type(code.getByLabelText(words.person.codeNew), 'EMP-0200');
-    await user.click(code.getByRole('button', { name: words.person.codeSet }));
-    // the new code is in the copy: the row shows it
-    await waitFor(() => expect(within(lan).getByText('EMP-0200')).toBeTruthy());
-    expect(api.changeCode).toHaveBeenCalledOnce();
+    await user.click(
+      screen.getByRole('menuitem', {
+        name: new RegExp(`^(${words.person.emailAdd}|${words.person.emailChange})$`),
+      }),
+    );
+    const email = within(await screen.findByRole('dialog'));
+    await user.clear(email.getByLabelText(words.person.emailNew));
+    await user.type(email.getByLabelText(words.person.emailNew), 'lan.moi@example.test');
+    await user.click(email.getByRole('button', { name: words.parts.save }));
+    await waitFor(() => expect(api.setEmail).toHaveBeenCalledOnce());
   });
 
   it('“Edit details” opens the person’s page already editing, and the quick view’s Edit does the same', async () => {
@@ -602,15 +604,8 @@ describe('the staff list', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('A password given in the list’s dialog is shown once, and a code already taken is refused at its field, naming its holder from the copy or, where the copy lacks them, without a name', async () => {
-    const { api } = openApp('/staff', {
-      override: (spied, original) => {
-        let asked = 0;
-        spied.changeCode.mockImplementation(async (id, request) =>
-          ++asked === 2 ? { kind: 'taken' as const } : original.changeCode(id, request),
-        );
-      },
-    });
+  it('A password given in the list’s dialog is shown once', async () => {
+    openApp('/staff');
     const lan = await rowOf('Nguyễn Thị Lan');
     await user.click(within(lan).getByRole('button', { name: words.person.openPassword }));
     await user.click(
@@ -621,31 +616,13 @@ describe('the staff list', () => {
     expect(await screen.findByLabelText(words.person.passwordShown)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.parts.done }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-    await user.click(within(lan).getByRole('button', { name: words.person.moreActs }));
-    await user.click(screen.getByRole('menuitem', { name: words.person.openCode }));
-    const code = within(await screen.findByRole('dialog'));
-    await user.type(code.getByLabelText(words.person.codeNew), 'EMP-0003');
-    await user.click(code.getByRole('button', { name: words.person.codeSet }));
-    expect(
-      await screen.findByText(
-        words.person.codeTakenBy
-          .replace('{{code}}', 'EMP-0003')
-          .replace('{{name}}', 'Lê Minh Châu'),
-      ),
-    ).toBeTruthy();
-    await user.clear(code.getByLabelText(words.person.codeNew));
-    await user.type(code.getByLabelText(words.person.codeNew), 'EMP-0999');
-    await user.click(code.getByRole('button', { name: words.person.codeSet }));
-    expect(await screen.findByText(words.person.codeTaken)).toBeTruthy();
-    expect(api.changeCode).toHaveBeenCalledTimes(2);
   });
 
-  it('A dialog over a newer record says so and takes the newer one its refusal carried: switching off and a new code each', async () => {
+  it('A dialog over a newer record says so and takes the newer one its refusal carried: switching off and an email each', async () => {
     const { api } = openApp('/staff', {
       cue: 'archiveEmployee:409',
       override: (spied, original) =>
-        spied.changeCode.mockImplementation(async (id) => {
+        spied.setEmail.mockImplementation(async (id) => {
           const current = await personOf(original, id);
           current.employee.name = 'Nam Anh';
           return { kind: 'conflict', current };
@@ -664,10 +641,10 @@ describe('the staff list', () => {
     const checks = api.staffCopy.mock.calls.length;
 
     await user.click(within(nam).getByRole('button', { name: words.person.moreActs }));
-    await user.click(screen.getByRole('menuitem', { name: words.person.openCode }));
-    const code = within(await screen.findByRole('dialog'));
-    await user.type(code.getByLabelText(words.person.codeNew), 'EMP-0300');
-    await user.click(code.getByRole('button', { name: words.person.codeSet }));
+    await user.click(screen.getByRole('menuitem', { name: words.person.emailAdd }));
+    const email = within(await screen.findByRole('dialog'));
+    await user.type(email.getByLabelText(words.person.emailNew), 'nam@example.test');
+    await user.click(email.getByRole('button', { name: words.parts.save }));
 
     expect(await screen.findByText(words.person.dialogConflict)).toBeTruthy();
     expect((await screen.findAllByText('Nam Anh')).length).toBeGreaterThan(0);
@@ -1298,6 +1275,7 @@ describe('a person’s page', () => {
     expect(api.saveEmployee).toHaveBeenCalledWith(person('EMP-0002').id, {
       version: expect.any(String) as string,
       name: 'Trần Hùng',
+      code: 'EMP-0002',
       extra: { note: person('EMP-0002').extra.note },
       shortName: 'Hùng T.',
       personal: { idCard: '000100000002' },
@@ -1579,7 +1557,7 @@ describe('a person’s page', () => {
     expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.passwordFailed);
   });
 
-  it('The root’s header offers the QR code and the password, and the code and the email in the ⋯ menu, under the working status, and the lock in the danger zone', async () => {
+  it('The root’s header offers the QR code and the password, and the email in the ⋯ menu, under the working status, and the lock in the danger zone', async () => {
     open('EMP-0006');
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
 
@@ -1588,7 +1566,6 @@ describe('a person’s page', () => {
     expect(screen.getByText(words.staff.chipActive)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.person.moreActs }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      words.person.openCode,
       words.person.emailAdd,
     ]);
     // the lock is the danger zone's, on the profile tab, never the menu's

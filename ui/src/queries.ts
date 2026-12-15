@@ -49,7 +49,6 @@ const STALE_AFTER = {
   // These answer with the person's doc, which the page puts into the copy.
   addEmployee: PEOPLE_READS,
   saveEmployee: PEOPLE_READS,
-  changeCode: PEOPLE_READS,
   setEmail: PEOPLE_READS,
   archiveEmployee: PEOPLE_READS,
   restoreEmployee: PEOPLE_READS,
