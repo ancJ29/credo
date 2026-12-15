@@ -9,7 +9,6 @@ import {
   IconUsers,
 } from '@tabler/icons-react';
 import type { ParseKeys } from 'i18next';
-import { matchPath } from 'react-router';
 import { LISTS, type ListKind } from './listSheet';
 
 /** What the shell's menu draws of a page: where it is, its words and its icon. */
@@ -131,16 +130,15 @@ const TABLE = [
   },
   // Only the root imports staff (case-table row 4): no permission allows it.
   { id: 'staff-import', path: '/staff/import', guard: root, pcOnly: true },
-  // Whoever may edit a person names many at once, as today's save is for one; its foot is its own, so a phone's bar is not drawn under it. Before `person`, which would read "names" as an id.
+  // Whoever may edit a person names many at once, as today's save is for one; its page's own foot takes a phone's bar away while it is drawn. Before `person`, which would read "names" as an id.
   {
     id: 'staff-names',
     path: '/staff/names',
     guard: { kind: 'areaAndPermission', area: 'staff', permission: 'staff.canEdit' },
-    ownFoot: true,
   },
   { id: 'person', path: '/staff/:id', guard: area('staff') },
-  // The owner's first setup: only the root, and its foot is its own.
-  { id: 'first-setup', path: '/first-setup', guard: root, ownFoot: true },
+  // The owner's first setup: only the root.
+  { id: 'first-setup', path: '/first-setup', guard: root },
 ] as const;
 
 type Kinded<Verb extends string> = {
@@ -172,8 +170,6 @@ export type ClientRoute = {
   path: string;
   guard: Guard;
   pcOnly?: true;
-  /** The page draws its own foot (`PageFoot`), so a phone's bar is left out under it. */
-  ownFoot?: true;
 };
 
 /** Every route's id: `ClientApp` binds a page to each, in one record tsc holds whole. */
@@ -183,10 +179,6 @@ export const CLIENT_ROUTES: readonly ClientRoute[] = [...TABLE, ...KIND_ROWS].ma
   ...row,
   path: 'pattern' in row ? row.pattern : row.path,
 }));
-
-/** Whether the page at an address draws its own foot, so the shell leaves a phone's bar out under it. */
-export const ownFootAt = (pathname: string): boolean =>
-  CLIENT_ROUTES.some((route) => route.ownFoot && matchPath(route.path, pathname) !== null);
 
 /** The menu's rows, as the shell draws them. */
 export type Page = Extract<(typeof TABLE)[number], { label: ParseKeys }>;

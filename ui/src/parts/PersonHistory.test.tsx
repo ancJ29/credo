@@ -3,7 +3,7 @@ import { DEMO_ROOT_NAME, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { openApp, person, startEditing } from '../../tests/open';
+import { changePeople, openApp, person, startEditing } from '../../tests/open';
 import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
@@ -439,6 +439,24 @@ describe('the history tab of a person’s page', () => {
       for (const stamp of screen.getAllByTestId('history-when'))
         expect(stamp.textContent).toMatch(/^\d\d:\d\d$/);
       expect(screen.getByRole('heading', { name: '28 Nov 2026' })).toBeTruthy();
+    });
+
+    it('draws the person icon, not a letter, beside a person not named yet', async () => {
+      openApp(at, {
+        override: (spied, original) => {
+          changePeople(spied, original, (employee) =>
+            employee.id === lan.id ? { ...employee, name: employee.code } : employee,
+          );
+          spied.personHistoryBy.mockResolvedValue({
+            lines: [own({ id: 'o1', action: 'employee.save', target: lan.id })],
+            next: null,
+          });
+        },
+      });
+      await open();
+
+      const link = await screen.findByRole('link', { name: lan.code });
+      expect(link.parentElement?.querySelector('svg.tabler-icon-user')).not.toBeNull();
     });
 
     it('opens, on a phone, the person a row names with a press anywhere on the row, the name no link of its own, and a row naming nobody is no press', async () => {

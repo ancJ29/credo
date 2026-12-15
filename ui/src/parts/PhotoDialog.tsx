@@ -1,4 +1,4 @@
-import { avatarLetters, type Employee, type PhotoReply } from '@credo/shared';
+import { avatarLetters, type Employee, notNamed, type PhotoReply } from '@credo/shared';
 import { FileButton, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -92,6 +92,7 @@ export function PhotoDialog({
           letters={avatarLetters(person.name)}
           photo={picked ?? held.photo}
           slot={slot}
+          nameless={notNamed(person)}
           chosen={picked !== null}
         />
         <FileButton accept="image/*" onChange={(file) => void choose(file)}>

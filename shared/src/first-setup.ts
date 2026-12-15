@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type Numbering, nextCode, numberIn, numberingSchema } from './fields';
+import { DEFAULT_NUMBERING, type Numbering, nextCode, numberIn, numberingSchema } from './fields';
 import { idSchema } from './ids';
 import { isDeleted, nameSchema, namesHeldTwice, type StaffSetup } from './staff';
 import { FIRST_SETUP_QUIET } from './wire';
@@ -18,7 +18,7 @@ const coded = ({ prefix, digits }: Numbering, number: number) =>
   `${prefix}${String(number).padStart(digits, '0')}`;
 
 /** What a plan's numbering makes of the codes. `owner` is her code once the press is made: a number of
- * the format she was made under follows the new format, a word of her own stays. `first` and `last` are
+ * the company's format now, else of the one every company is made with (`USR-`), follows the new format, a word of her own stays. `first` and `last` are
  * the codes of the people, none where there are none; `fits` is whether the digits hold the last number. */
 export type PlannedCodes = {
   owner: string;
@@ -35,7 +35,7 @@ export function codesFor(
   ownerCode: string,
   people: number,
 ): PlannedCodes {
-  const heldAs = numberIn(ownerCode, was.prefix);
+  const heldAs = numberIn(ownerCode, was.prefix) || numberIn(ownerCode, DEFAULT_NUMBERING.prefix);
   const owner = heldAs > 0 ? coded(numbering, heldAs) : ownerCode;
   const base = numberIn(owner, numbering.prefix);
   return {

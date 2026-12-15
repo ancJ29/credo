@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { changeSetup, openApp } from '../../../tests/open';
+import { changePeople, changeSetup, openApp } from '../../../tests/open';
 import { atWidth, type Width } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -564,6 +564,18 @@ describe('the first setup, mended', () => {
     act(() => press.end(null));
   });
 
+  it('keeps the phone’s bar while the staff list cannot be read, and takes it away only where the form’s own foot is drawn', async () => {
+    atWidth('phone');
+    openApp('/orders', {
+      language: 'vi',
+      firstSetup: 'open',
+      override: (spied) => spied.staffCopy.mockRejectedValue(new ApiError(null)),
+    });
+
+    expect(await screen.findByRole('button', { name: DICTIONARIES.vi.common.retry })).toBeTruthy();
+    expect(screen.getAllByRole('navigation', { name: DICTIONARIES.vi.nav.menu })).toHaveLength(2);
+  });
+
   it('the failure of a setup being finished says its title once, then "Kiểm tra mạng rồi thử lại.", with both acts', async () => {
     atWidth('rows');
     openApp('/orders', { language: 'vi', firstSetup: 'begun', cue: 'firstSetup:503' });
@@ -572,6 +584,33 @@ describe('the first setup, mended', () => {
     expect(screen.getAllByText(words.failed)).toHaveLength(1);
     expect(button(DICTIONARIES.vi.common.retry)).toBeTruthy();
     expect(button(words.later)).toBeTruthy();
+  });
+
+  it('the line on the code says her number as the company’s format will give it, the format the operator set before she opened the app included', async () => {
+    await opened('phone', {
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          numbering: { prefix: 'NV-', digits: 3 },
+        })),
+    });
+
+    expect(screen.getByText(words.codeLine.replace('{{code}}', 'NV-001'))).toBeTruthy();
+    expect(screen.queryByText(words.codeLine.replace('{{code}}', 'USR-0001'))).toBeNull();
+  });
+
+  it('the line on the code says the first person’s code where hers is a word of her own, and the first code the format gives where nobody is made', async () => {
+    await opened('phone', {
+      override: (spied, original) =>
+        changePeople(spied, original, (employee) =>
+          employee.code === 'USR-0001' ? { ...employee, code: 'HOA' } : employee,
+        ),
+    });
+
+    expect(screen.getByText(words.codeLine.replace('{{code}}', 'USR-0001'))).toBeTruthy();
+    expect(screen.queryByText(words.codeLine.replace('{{code}}', 'HOA'))).toBeNull();
+    await typeCount('phone', 0, '3');
+    expect(screen.getByText(words.codeLine.replace('{{code}}', 'USR-0001'))).toBeTruthy();
   });
 
   it('the code starts from the company’s own format: an operator’s NV- with three digits is what its boxes hold when opened, and her press sends it untouched', async () => {

@@ -11,7 +11,7 @@ import { DataTable } from '../components/molecules/DataTable';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { PageFoot } from '../components/organisms/PageFoot';
 import { SectionCard } from '../components/organisms/SectionCard';
-import { PRESS, PRESS_QUERY, WEIGHTS, WIDTHS } from '../design-system/tokens';
+import { PRESS, PRESS_QUERY, TONES, WEIGHTS, WIDTHS } from '../design-system/tokens';
 import {
   addRow,
   check,
@@ -286,14 +286,14 @@ export function FirstSetupForm({
     </Text>
   );
   const overSaid = read.over && (
-    <Text size="sm" c="red" role="alert">
+    <Text size="sm" c={TONES.danger} role="alert">
       {t('firstSetup.over')}
     </Text>
   );
 
   const codeLine = (
     <Group justify="space-between" wrap="nowrap">
-      <Text>{t('firstSetup.codeLine', { code: read.codes?.owner ?? owner.code })}</Text>
+      <Text>{t('firstSetup.codeLine', { code: read.line ?? owner.code })}</Text>
       {!open && (
         <ActionButton meaning="quiet" disabled={locked} onClick={() => setOpen(true)}>
           {t('firstSetup.change')}
@@ -380,7 +380,7 @@ export function FirstSetupForm({
 
   if (!wide) {
     const said = read.said && !locked && (
-      <Text size="sm" c="red" role="alert">
+      <Text size="sm" c={TONES.danger} role="alert">
         {t('firstSetup.fix')}
       </Text>
     );
