@@ -1774,7 +1774,7 @@ describe('the draft on a phone and the goods being edited', () => {
     expect(page.queryAllByRole('textbox')).toHaveLength(0);
   });
 
-  it('draws a product being edited on a computer: boxes, the code read, the save bar at a change and its Undo reading the product again', () => {
+  it('draws a product being edited on a computer: boxes, the code a box of the form, the save bar at a change and its Undo reading the product again', () => {
     const entry = ENTRIES.find((one) => one.name === 'The record page')!;
     const state = entry.states.find((one) => one.name === 'A product being edited')!;
     expect('pc' in state && state.pc).toBe(true);
@@ -1791,7 +1791,11 @@ describe('the draft on a phone and the goods being edited', () => {
       fireEvent.load(frame);
     });
     const page = within(frame.contentDocument!.body);
-    expect(page.queryByRole('textbox', { name: DICTIONARIES.en.lists.columns.code })).toBeNull();
+    expect(
+      page.getByRole<HTMLInputElement>('textbox', {
+        name: new RegExp(`^${DICTIONARIES.en.lists.columns.code}`),
+      }).value,
+    ).not.toBe('');
     expect(page.queryByTestId('save-bar')).toBeNull();
     fireEvent.change(page.getByRole('textbox', { name: DICTIONARIES.en.lists.columns.unit }), {
       target: { value: 'bao' },
