@@ -94,11 +94,12 @@ describe('a save from a page that is behind', () => {
       },
     });
     await screen.findByRole('heading', { level: 2, name: product.name });
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
     const name = screen.getByRole<HTMLInputElement>('textbox', {
-      name: words.lists.columns.name,
+      name: new RegExp(`^${words.lists.columns.name}`),
     });
     await user.type(name, ' mới');
-    await user.click(screen.getByRole('button', { name: words.lists.products.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect(await screen.findByText(words.newVersion.refused)).toBeTruthy();
     expect(name.value).toBe(`${product.name} mới`);

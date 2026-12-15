@@ -27,21 +27,11 @@ type Props = {
   readOnly: boolean;
   /** What a newer save holds, said under the box. */
   newer?: string;
-  /** Greyed too, as a page's boxes are for one who may not change them. */
-  greyed?: boolean;
   onChange: (value: string) => void;
 };
 
 /** One of the company's own fields, drawn by its kind and named in the language shown. */
-export function OwnFieldInput({
-  field,
-  value: given,
-  refused,
-  readOnly,
-  newer,
-  greyed,
-  onChange,
-}: Props) {
+export function OwnFieldInput({ field, value: given, refused, readOnly, newer, onChange }: Props) {
   const value = given ?? '';
   const { t, i18n } = useTranslation();
   const label = field.label[i18n.language as Language];
@@ -76,7 +66,6 @@ export function OwnFieldInput({
       <DayBox
         label={label}
         readOnly={readOnly}
-        disabled={greyed}
         error={error}
         description={newer}
         value={value || null}
@@ -89,7 +78,6 @@ export function OwnFieldInput({
       label={label}
       inputMode={field.kind === 'number' ? 'decimal' : undefined}
       readOnly={readOnly}
-      disabled={greyed}
       error={error}
       description={newer}
       value={value}
@@ -111,7 +99,6 @@ export function OwnFieldsCard({
   lean,
   refused,
   newer,
-  readOnly = false,
   onChange,
 }: {
   title: string;
@@ -123,8 +110,6 @@ export function OwnFieldsCard({
   lean: boolean;
   refused: readonly string[];
   newer: (key: string) => string | undefined;
-  /** In boxes that may not be changed (a page read by one who may not edit it, its boxes greyed). */
-  readOnly?: boolean;
   onChange: (values: Record<string, string>) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -149,8 +134,7 @@ export function OwnFieldsCard({
             field={field}
             value={values[field.key]}
             refused={refused.includes(field.key)}
-            readOnly={readOnly}
-            greyed={readOnly}
+            readOnly={false}
             newer={newer(field.key)}
             onChange={(value) => onChange({ ...values, [field.key]: value })}
           />

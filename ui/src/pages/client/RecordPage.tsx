@@ -27,7 +27,8 @@ import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import { type CopyData, dropDoc, putDoc, useCopy, useSought } from '../../copies';
 import { useListFields } from '../../listFields';
-import { LISTS, type ListKind, textIn } from '../../listSheet';
+import type { ListKind } from '../../listSheet';
+import { textIn } from '../../listSheet';
 import { Loaded } from '../../frame/Loaded';
 import type { PageProps } from '../../page';
 import { useBefore } from '../../useBefore';
@@ -65,14 +66,11 @@ type Spec<D, V> = {
     doc: D;
     /** The company's own fields of this kind of record, as the form is drawn. */
     fields: readonly CustomField[];
-    /** Whether the details are boxes (a record drawn as staff's is read until "Sửa"). */
+    /** Whether the details are boxes: a record is read until "Sửa". */
     editing: boolean;
-    editable: boolean;
     saving: boolean;
-    reading: boolean;
-    /** The danger zone for a record drawn as staff's: the form places it, and it is none while editing. */
+    /** The danger zone: the form places it, and it is none while editing. */
     danger: ReactNode;
-    onDirty: (dirty: boolean) => void;
     /** The save bar's undo: the edit ends, what was typed is dropped. */
     onUndo: () => void;
     onSave: (values: V) => void;
@@ -153,15 +151,15 @@ const PRODUCT: Spec<ProductDoc, ProductValues> = {
   ],
   refusedOn400: true,
   refusedWords: 'lists.products.saveRefused',
-  form: ({ formKey, doc, fields, editable, saving, reading, onDirty, onSave }) => (
+  form: ({ formKey, doc, fields, editing, saving, danger, onUndo, onSave }) => (
     <ProductForm
       key={formKey}
       doc={doc}
       fields={fields}
-      editable={editable}
+      editing={editing}
       saving={saving}
-      reading={reading}
-      onDirty={onDirty}
+      danger={danger}
+      onUndo={onUndo}
       onSave={onSave}
     />
   ),
@@ -170,13 +168,11 @@ const PRODUCT: Spec<ProductDoc, ProductValues> = {
 /**
  * One customer or product: the name and code over its form. Whoever may
  * edit orders changes the fields and saves them over the version read: a conflict, a failure or a
- * refusal keeps what was typed. A kind drawn as staff's (`LISTS[kind].asStaff`, the customers) is read first at
- * every width: "Sửa" in the head (the pencil on a phone) turns the details into boxes, the save bar counts the
- * changes with an undo, the danger zone is not drawn while the boxes are open, and the address's state can say
- * `edit: true` to open the page editing. Any other kind keeps its form, always boxes from 768. On a phone the
- * page is read first: the head is the card (the pencil for whoever may edit, a customer's call under it), the
- * sections are folded rows with their grey lines, a pull from the top checks the copy, and the pencil opens every
- * box, a save opening the rows it changed. The code is not here: a new code is its own act.
+ * refusal keeps what was typed. A record is read first at every width: "Sửa" in the head (the pencil on a phone) turns
+ * the details into boxes, the save bar counts the changes with an undo, the danger zone is not drawn while the boxes are
+ * open, and the address's state can say `edit: true` to open the page editing. On a phone the head is the card (the
+ * pencil for whoever may edit, a customer's call under it), the sections are folded rows with their grey lines, a pull
+ * from the top checks the copy, and a save opens the rows it changed. The code is not here: a new code is its own act.
  */
 export function RecordPage({ kind, ...page }: PageProps & { kind: ListKind }) {
   return PAGES[kind](kind, page);
@@ -238,13 +234,10 @@ function Record<D extends { v: string }, V>({
   // An add pressed again that met its earlier press opened this page: said until the record is saved here.
   const { before, drop } = useBefore();
   const onPhone = usePhone();
-  const asStaff = LISTS[kind].asStaff;
-  // A kind not drawn as staff's holds typed changes not saved yet: its form stays drawn, as a phone's edit, if the window narrows. A staff's edit asks no width.
-  const [typed, setTyped] = useState(false);
   const editable = can(user, `${kind}.canEdit`);
   const deletable = can(user, `${kind}.canDelete`);
-  const editing = editable && (record.editing || (!asStaff && onPhone && typed));
-  const reading = !editing && (asStaff || onPhone);
+  // The edit asks no width: a record is read until "Sửa", at every width.
+  const editing = editable && record.editing;
   // A pull from the page's top checks the list's copy while the record is read, never over typed boxes.
   const pulling = usePullMark(
     () => copy.check(),
@@ -293,7 +286,7 @@ function Record<D extends { v: string }, V>({
         ]
       : [];
 
-  // The danger zone: the form places it for a kind drawn as staff's (and draws none while the boxes are open), else it follows the form.
+  // The danger zone: the form places it, and draws none while the boxes are open.
   const danger = deletable ? (
     <DangerZone
       collapsible
@@ -313,7 +306,7 @@ function Record<D extends { v: string }, V>({
       <PageShell
         title={head.name}
         subtitle={head.line}
-        actions={asStaff && edit ? <RecordActs acts={quick} edit={edit} /> : undefined}
+        actions={edit ? <RecordActs acts={quick} edit={edit} /> : undefined}
         back={back}
         card={card}
         status="ready"
@@ -348,24 +341,19 @@ function Record<D extends { v: string }, V>({
         >
           {spec.form({
             // Read, a newer record (a pull, the copy's own check) draws the form afresh; an open form keeps its boxes and meets the conflict on save.
-            formKey: reading ? `${record.formKey}:${doc.v}:${own.version}` : record.formKey,
+            formKey: !editing ? `${record.formKey}:${doc.v}:${own.version}` : record.formKey,
             doc,
             fields: own.fields,
             editing,
-            editable,
             saving: record.saving,
-            reading,
             danger: !editing ? danger : undefined,
-            onDirty: setTyped,
             onUndo: () => record.edit(false),
             onSave: (values) =>
               void record.save<RecordSaved<D>>(
                 // `drawn` is set in the render that first has the record, before the form can be pressed.
                 () => spec.save(api, id, record.drawn!, values),
                 {
-                  // `typed` goes false with the record the save took, so a phone draws the read at once, not one more form
                   put: (written, { copy: moved }) => {
-                    setTyped(false);
                     spec.put(client, written, moved);
                     drop();
                   },
@@ -374,7 +362,6 @@ function Record<D extends { v: string }, V>({
               ),
           })}
         </RecordSections>
-        {!asStaff && danger}
         {asking && (
           <DeleteRecordDialog
             page={page}
