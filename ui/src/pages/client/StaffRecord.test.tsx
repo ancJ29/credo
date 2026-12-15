@@ -629,6 +629,19 @@ describe('a code changed', () => {
     );
   });
 
+  it('The bar counts the code beside the name and a third box beside them: name, code and phone changed make three', async () => {
+    openApp(at('EMP-0004'));
+    const box = await codeBox();
+    await user.clear(box);
+    await user.type(box, 'nv-12');
+    await user.type(await screen.findByLabelText(starting(words.person.name)), ' x');
+    await user.type(screen.getByLabelText(words.person.phone), '9');
+
+    expect(screen.getByTestId('save-bar').textContent).toContain(
+      words.settings.dirtyMany.replace('{{count}}', '3'),
+    );
+  });
+
   it('A code not a code is said at its box and nothing is sent; one already taken names its holder from the staff copy, takes the focus, and the next try with another goes through', async () => {
     const { api } = openApp(at('EMP-0004'));
     const box = await codeBox();
