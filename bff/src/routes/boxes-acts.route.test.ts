@@ -146,6 +146,29 @@ describe('Case 6: a delete whose box holds nothing of the company stops and remo
   });
 });
 
+describe('Case 6, a box that holds the company’s settings but not its root', () => {
+  it('answers 409: the root’s sign-in decides, so settings alone do not make the line right; nothing is written', async () => {
+    const t = await setup();
+    const id = await seedTenant(t.client, 'settingsonly');
+    await seedSettings(t.client, id);
+    const line = await t.client.getRecord(recordKeys.client('settingsonly'));
+    await t.client.putRecord(
+      recordKeys.client('settingsonly'),
+      { id, name: 'Acme', box: 'b2' },
+      line!.tag,
+    );
+    const settings = await t.client.getRecord(recordKeys.tenant(id).settings);
+    await t.second.putRecord(recordKeys.tenant(id).settings, settings!.data, null);
+    const home = await recordsOf(t.client, id);
+    t.writes.length = 0;
+    expect((await t.press('settingsonly')).statusCode).toBe(409);
+    expect(await t.client.getRecord(recordKeys.client('settingsonly'))).not.toBeNull();
+    expect(await t.client.getRecord(recordKeys.clientDeletion('settingsonly'))).toBeNull();
+    expect(await recordsOf(t.client, id)).toEqual(home);
+    expect(t.writes).toEqual([]);
+  });
+});
+
 describe('Case 6, after the groups shown were saved on the wrong box', () => {
   it('answers 409 to the save, writes nothing on b2, and the delete is still a 409 with every record left at home', async () => {
     const t = await setup();
