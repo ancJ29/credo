@@ -267,6 +267,25 @@ describe('the staff list’s columns are each person’s to choose', () => {
     ).toBeTruthy();
   });
 
+  it('unticking the department leaves any other sort, and a column with no filter has none to take', async () => {
+    drawn(root, memory(), staffAt({ sort: { by: 'name', down: true } }));
+    await headings();
+
+    await user.click(choose());
+    await tick(words.staff.colDepartmentPosition);
+    expect(await has(words.staff.colDepartmentPosition)).toBe(false);
+    await tick(words.staff.colPhone);
+    expect(await has(words.staff.colPhone)).toBe(false);
+    const person = screen
+      .getAllByRole('columnheader')
+      .find((head) => head.textContent?.startsWith(words.staff.colPerson))!;
+    expect(
+      within(person).getByRole('button', {
+        name: words.column.sortByDown.replace('{{column}}', words.staff.colPerson),
+      }),
+    ).toBeTruthy();
+  });
+
   it('the search reads what the table shows: a note ticked is found by its words, and unticked it is not', async () => {
     drawn(root, memory(), `/staff?${new URLSearchParams({ f: '' })}`);
     await headings();
