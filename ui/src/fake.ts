@@ -147,6 +147,7 @@ import {
   isWrongDate,
   madeOn,
   WRONG_DATE,
+  withCodeName,
 } from '@credo/shared';
 import {
   DEMO_BOXES,
@@ -1345,7 +1346,7 @@ export function createFakeApi({
     next: (found: Employee) => Employee,
   ) => {
     const was = person(id);
-    const now = next(was);
+    const now = withCodeName(was, next(was));
     if (staff.at(id)!.v !== version) {
       return sameWhateverTheKeyOrder(now, was)
         ? { kind, doc: { ...docOf(was), copy: staff.unmoved() } }
