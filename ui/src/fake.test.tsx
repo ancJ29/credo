@@ -78,6 +78,8 @@ import {
   CREDO_COLOUR,
   NO_FIELDS,
   STARTING_SIGN_IN_METHODS,
+  STARTING_SWITCHES,
+  NO_SWITCHES,
   idSchema,
   ULID,
   newFiledId,
@@ -3224,6 +3226,58 @@ describe('the sign-in methods in the fake', () => {
       cue: parseCue(cue || null),
       storage,
     }),
+  });
+
+  it('a company opened as new takes none of what the tab kept of the demo company, and its own saves stay within the visit', async () => {
+    const storage = memory({
+      [`credo.fake.staffSwitches.${DEMO_CODE}`]: JSON.stringify({
+        switches: NO_SWITCHES,
+        version: 'old',
+      }),
+      [`credo.fake.signInMethods.${DEMO_CODE}`]: JSON.stringify({
+        methods: { code: true, email: true, qr: false, passkey: false },
+        version: 'old',
+      }),
+      [`credo.fake.settingsShown.${DEMO_CODE}`]: JSON.stringify({
+        shown: ['orders'],
+        version: 'old',
+      }),
+    });
+    const open = () =>
+      createFakeApi({
+        device: { authId: () => 'fake.session', operatorAuthId: () => 'fake.operator' },
+        cue: null,
+        firstSetup: 'open',
+        storage,
+      });
+    const api = open();
+    expect(await api.getStaffSwitches(DEMO_CODE)).toEqual({
+      switches: STARTING_SWITCHES,
+      version: DEMO_MADE_TAG,
+    });
+    expect(await api.getClientSignInMethods(DEMO_CODE)).toEqual({
+      methods: STARTING_SIGN_IN_METHODS,
+      version: DEMO_MADE_TAG,
+    });
+    // its own save is read back within the visit, and the tab's keep is left as it was
+    const saved = await api.setClientSignInMethods(DEMO_CODE, {
+      methods: { code: true, email: true, qr: true, passkey: false },
+      version: DEMO_MADE_TAG,
+    });
+    expect(saved.kind).toBe('saved');
+    expect((await api.getClientSignInMethods(DEMO_CODE)).methods.email).toBe(true);
+    expect(
+      clientSignInMethodsReplySchema.parse(
+        JSON.parse(storage.getItem(`credo.fake.signInMethods.${DEMO_CODE}`)!),
+      ).version,
+    ).toBe('old');
+    // a fake not opened as new still reads the tab's keep
+    const demo = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => 'fake.operator' },
+      cue: null,
+      storage,
+    });
+    expect((await demo.getClientSignInMethods(DEMO_CODE)).version).toBe('old');
   });
 
   it('reads the demo company as it was made, a company made since as code and password alone, and saves over the tag read', async () => {
