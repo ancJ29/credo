@@ -907,6 +907,12 @@ export const en = {
     madeNext: 'Name each person, then send the invitation.',
     nameThem: 'Name them quickly',
     nothingMade: 'The company already has departments or staff, so nothing was added.',
+    reminderSetup: 'Departments and staff are not set up yet.',
+    reminderSetupAct: 'Set up',
+    reminderNames: '{{count}} staff have no name yet.',
+    reminderNamesOne: '{{count}} staff member has no name yet.',
+    reminderNamesAct: 'Name them quickly',
+    reminderQuiet: 'Don’t show again',
   },
   parts: {
     close: 'Close',

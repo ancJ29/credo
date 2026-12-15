@@ -907,6 +907,12 @@ export const vi: Dictionary = {
     madeNext: 'Đặt tên cho từng người, rồi gửi lời mời.',
     nameThem: 'Đặt tên nhanh',
     nothingMade: 'Công ty đã có phòng ban hoặc nhân viên nên chưa tạo thêm.',
+    reminderSetup: 'Chưa thiết lập phòng ban và nhân viên.',
+    reminderSetupAct: 'Thiết lập',
+    reminderNames: 'Còn {{count}} nhân viên chưa đặt tên.',
+    reminderNamesOne: 'Còn {{count}} nhân viên chưa đặt tên.',
+    reminderNamesAct: 'Đặt tên nhanh',
+    reminderQuiet: 'Không hiện lại',
   },
   parts: {
     close: 'Đóng',

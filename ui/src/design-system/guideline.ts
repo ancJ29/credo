@@ -3766,6 +3766,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The label and address of the one way on, drawn as a button under the words; none draws none.',
         },
+        {
+          prop: 'quiet',
+          is: 'content',
+          line: 'The label and the press of a quiet act beside the way on, never an address; none draws none.',
+        },
       ],
       decides: [
         { what: 'Its ground.', from: [{ table: 'ROLES', key: 'surface-sunken' }] },
@@ -3786,6 +3791,10 @@ export const GUIDELINE: {
           line: 'The icon and the words in a muted panel, a button under them.',
         },
         { name: 'On a phone', line: 'The same panel across the phone’s width.' },
+        {
+          name: 'With a quiet act',
+          line: 'The words, then the two acts under them on a phone, 44 high; from a tablet’s width one line, the words at the left and the acts at the right.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },

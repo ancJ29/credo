@@ -1247,13 +1247,14 @@ describe('the API client', () => {
       expect(await api.firstSetup({})).toEqual({ made: null });
       await expect(api.firstSetup({})).rejects.toMatchObject({ status: 503 });
       await expect(api.firstSetup({})).rejects.toMatchObject({ status: null });
-      await api.quietFirstSetup();
-      await expect(api.quietFirstSetup()).rejects.toMatchObject({ status: 403 });
+      await api.quietFirstSetup('ask');
+      await expect(api.quietFirstSetup('names')).rejects.toMatchObject({ status: 403 });
       expect(calls[0]?.init.method).toBe('POST');
       expect(calls[0]?.path).toBe('/api/first-setup');
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ plan });
       expect(calls[4]?.path).toBe('/api/first-setup/quiet');
       expect(JSON.parse(calls[4]?.init.body as string)).toEqual({ quiet: 'ask' });
+      expect(JSON.parse(calls[5]?.init.body as string)).toEqual({ quiet: 'names' });
     });
 
     it('sends the names to the naming route and reads how many were named and skipped; a refused call is an error', async () => {

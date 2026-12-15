@@ -19,6 +19,7 @@ import { useListNarrowing } from '../../parts/ListNarrowing';
 import { PageShell } from '../../parts/PageShell';
 import { PersonActDialog } from '../../parts/PersonActDialog';
 import { QuickView } from '../../parts/QuickView';
+import { SetupReminder } from '../../parts/SetupReminder';
 import {
   anySet,
   barFilters,
@@ -65,7 +66,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const loaded = useStaff(page);
   const { search } = useLocation();
   // A person just deleted from their page, or the quick naming just saved: said once above the list.
-  const { deleted, saved, made } = useCarried();
+  const carried = useCarried();
+  const { deleted, saved, made } = carried;
   const [noticeShut, setNoticeShut] = useState(false);
   const { setup, people: docs } = loaded.data ?? NOTHING_YET;
   const everyone = docs.map((doc) => doc.employee);
@@ -294,6 +296,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           })}
         </FormMessage>
       )}
+      <SetupReminder
+        page={page}
+        setup={setup}
+        people={everyone}
+        hidden={!loaded.data || Object.keys(carried).length > 0}
+      />
       {nobody ? nobodyYet : onPhone ? phoneBody : wideBody}
       {shown && (
         <QuickView

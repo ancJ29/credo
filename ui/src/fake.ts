@@ -2440,10 +2440,10 @@ export function createFakeApi({
         return { made: result };
       }),
 
-    quietFirstSetup: () =>
+    quietFirstSetup: (word) =>
       call('quietFirstSetup', () => {
         if (!first || !isRoot()) throw new ApiError(403);
-        if (!first.quiet.includes('ask')) first = { ...first, quiet: [...first.quiet, 'ask'] };
+        if (!first.quiet.includes(word)) first = { ...first, quiet: [...first.quiet, word] };
       }),
 
     customersCopy: (held) => call('customersCopy', () => customers.copy(held)),

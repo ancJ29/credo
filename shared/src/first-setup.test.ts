@@ -164,9 +164,12 @@ describe('what is answered and what is kept', () => {
     expect(firstSetupReplySchema.safeParse({}).success).toBe(false);
   });
 
-  it('puts off the first question and no more yet', () => {
-    expect(firstSetupQuietRequestSchema.safeParse({ quiet: 'ask' }).success).toBe(true);
-    expect(firstSetupQuietRequestSchema.safeParse({ quiet: 'setup' }).success).toBe(false);
+  it('puts off the question and each of the two reminders, and no other word', () => {
+    for (const quiet of ['ask', 'setup', 'names']) {
+      expect(firstSetupQuietRequestSchema.safeParse({ quiet }).success).toBe(true);
+    }
+    expect(firstSetupQuietRequestSchema.safeParse({ quiet: 'other' }).success).toBe(false);
+    expect(firstSetupQuietRequestSchema.safeParse({}).success).toBe(false);
   });
 
   it('keeps each state of the setup, begun with the people chosen', () => {
