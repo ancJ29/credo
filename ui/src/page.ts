@@ -2,7 +2,7 @@ import { type ClientListItem, PAGE_BEHIND, type UserView } from '@credo/shared';
 import { hashKey, type QueryKey, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { type Api, ApiError } from './api';
-import type { ColumnWidths } from './device';
+import type { ColumnWidths, ShownColumns } from './device';
 import type { ListKeep } from './listKeep';
 
 /** What every page of the staff area is given. */
@@ -26,6 +26,8 @@ export type PageProps = {
   lists?: ListKeep;
   /** A table's column widths on this device, by the table's name; none where the page is shown without a device. */
   columnWidths?: (table: string) => ColumnWidths;
+  /** The columns this person chose for a table, by the table's name, kept on this device; none where the page is shown without a device. */
+  shownColumns?: (table: string) => ShownColumns;
 };
 
 /** What every page of the operator's console is given. */
