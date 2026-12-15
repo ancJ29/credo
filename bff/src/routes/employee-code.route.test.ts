@@ -197,6 +197,8 @@ describe('Numbering counts past every code ever given', () => {
     const t = await staffTenant(cs);
     await added(t.rootCall, { code: 'USR-0901234567' });
     await added(t.rootCall, { code: 'USR-9999999999999999' });
+    // nine nines, as for a walk-in, counts as none either: the adds go on
+    await added(t.rootCall, { code: 'USR-999999999' });
 
     const next = await added(t.rootCall, { code: undefined, name: 'Next' });
 

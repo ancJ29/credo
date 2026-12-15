@@ -34,6 +34,9 @@ export function useCodeBox({
   holderOf: (code: string) => string | null;
 }) {
   const { t } = useTranslation();
+  // The code the form was drawn with, kept as every other box of a form keeps what it was drawn from:
+  // a record that moves under the open form changes none of what the form counts as changed.
+  const [kept] = useState(first);
   const [code, setCode] = useState(first);
   const [sent, setSent] = useState<string | null>(null);
   const [box, setBox] = useState<HTMLInputElement | null>(null);
@@ -60,7 +63,7 @@ export function useCodeBox({
     /** The code as the record keeps it, in capitals, to send. */
     normal,
     /** Whether the box differs from the code the form was drawn with. */
-    differs: normal !== first,
+    differs: normal !== kept,
     error,
     /** The code is being sent: a refusal that comes back is about this one. */
     send: () => setSent(normal),

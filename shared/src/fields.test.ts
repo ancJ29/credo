@@ -169,7 +169,10 @@ describe('numbering', () => {
 
   it('A number of ten figures or more, a phone or an identity card typed as a code, counts for nothing and never moves the numbering', () => {
     expect(numberIn('USR-0042', 'USR-')).toBe(42);
-    expect(numberIn('USR-999999999', 'USR-')).toBe(999999999);
+    expect(numberIn('USR-999999998', 'USR-')).toBe(999999998);
+    // nine nines, the code of a walk-in customer, counts as none: the largest counted number goes on
+    expect(numberIn('USR-999999999', 'USR-')).toBe(0);
+    expect(nextCode(DEFAULT_NUMBERING, ['USR-0003', 'USR-999999999'])).toBe('USR-0004');
     expect(numberIn('USR-0901234567', 'USR-')).toBe(0);
     expect(numberIn('USR-9999999999999999', 'USR-')).toBe(0);
     expect(numberIn('NV-1', 'USR-')).toBe(0);

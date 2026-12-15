@@ -124,11 +124,13 @@ export const DEFAULT_NUMBERING: Numbering = { prefix: 'USR-', digits: 4 };
 const NUMBER_FIGURES = 9;
 
 /** The number a code counts as under a prefix: `USR-0042` is 42 under `USR-`; a code of another
- * prefix, a code with more than nine figures after it, or none, counts for nothing. The one reading
+ * prefix, a code with more than nine figures after it, a code of nine nines, or none, counts for nothing. The one reading
  * of a code's number, for the next code, for the numbers given and for the fake. */
 export function numberIn(code: string, prefix: string) {
   const figures = new RegExp(`^${prefix}(\\d{1,${NUMBER_FIGURES}})$`).exec(code)?.[1];
-  return figures === undefined ? 0 : Number(figures);
+  // Nine nines is the largest a code could hold: the next would be of ten figures, which no number is, so it
+  // counts as none (walk-in customers are typed as `KH-999999999`) and the automatic codes go on.
+  return figures === undefined || figures === '9'.repeat(NUMBER_FIGURES) ? 0 : Number(figures);
 }
 
 /** The code after every code given: the highest number under the prefix, plus one. Codes of
