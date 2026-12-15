@@ -148,7 +148,6 @@ import {
   madeOn,
   madeDaysFor,
   addDays,
-  newFiledId,
   WRONG_DATE,
   withCodeName,
   nameStaffRequestSchema,
@@ -205,7 +204,6 @@ import {
   type SaveClientStaffSetupResult,
   type SaveListSetupResult,
   type SaveStaffSwitchesResult,
-  type SendOrderInput,
 } from './api';
 import { createDeviceStore } from './device';
 import { newId, newVersion } from './ids';
@@ -1047,11 +1045,6 @@ export function createFakeApi({
     enter('order.cancel', id, null, { number: record.number, day });
     return { kind: 'done', doc: { ...saved, request: dropped } };
   };
-  /** A send's request with the delivery's id: the page's own, or one made on the data set's today. */
-  const withId = (request: SendOrderInput): SendOrderRequest => ({
-    ...request,
-    id: request.id ?? newFiledId('deliveries', DEMO_TODAY, newId()),
-  });
   /** Confirming a draft and sending a confirmed order again make a request the same way. An order that
    * moved and is already sent to that driver for that day is answered as it stands, nothing written. */
   const issue = (
@@ -1121,7 +1114,6 @@ export function createFakeApi({
    * order is written after it (`then`). */
   const settle = (
     action: ActionId,
-    day: string,
     id: string,
     version: string,
     next: (found: DeliveryRequest) => DeliveryRequest,
@@ -1136,7 +1128,7 @@ export function createFakeApi({
     }
     if (record.state !== 'waiting') return metIn(list, id);
     const saved = putIn(list, next(record));
-    enter(action, id, null, { number: record.number, day });
+    enter(action, id, null, { number: record.number, day: record.day });
     return { kind: 'done', doc: { ...saved, order: then(saved.record) } };
   };
   /** The requests for a delivery day, from every list they may have been made in (`madeDaysFor`). */
@@ -2581,14 +2573,14 @@ export function createFakeApi({
     confirmOrder: (id, request) =>
       call(
         'confirmOrder',
-        () => issue(dayOfOrder(id), id, withId(request), true),
+        () => issue(dayOfOrder(id), id, request, true),
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
     sendOrder: (id, request) =>
       call(
         'sendOrder',
-        () => issue(dayOfOrder(id), id, withId(request), false),
+        () => issue(dayOfOrder(id), id, request, false),
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
@@ -2602,7 +2594,7 @@ export function createFakeApi({
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
-    deliver: (day, id, request) =>
+    deliver: (id, request) =>
       call<DeliveryResult>(
         'deliver',
         () => {
@@ -2621,7 +2613,7 @@ export function createFakeApi({
             customer: filledFrom(one.customer, record),
           });
           const { version } = request;
-          const done = settle('delivery.deliver', day, id, version, deliver, fulfilOrder);
+          const done = settle('delivery.deliver', id, version, deliver, fulfilOrder);
           const photo = sent.get(id);
           if (done.kind === 'done' && photo) proofs.set(id, photo);
           return done;
@@ -2634,7 +2626,7 @@ export function createFakeApi({
         },
       ),
 
-    askPhotoAddress: (day, id, request) =>
+    askPhotoAddress: (id, request) =>
       call<PhotoAddressResult>('askPhotoAddress', () => {
         const driver = mayDeliver();
         if (!photoAddressRequestSchema.safeParse(request).success) throw new ApiError(400);
@@ -2654,7 +2646,7 @@ export function createFakeApi({
         sent.set(id, photo);
       }),
 
-    getDeliveryPhoto: (day, id) =>
+    getDeliveryPhoto: (id) =>
       call('getDeliveryPhoto', () => {
         const found = readable(id);
         if (found.state !== 'delivered') throw notFound();
@@ -2662,12 +2654,12 @@ export function createFakeApi({
         return { url: proofs.get(found.id) ?? `${PHOTO_STORE}/never-arrived/${found.id}` };
       }),
 
-    cancelDelivery: (day, id, request: CancelRequest) =>
+    cancelDelivery: (id, request: CancelRequest) =>
       call<DeliveryResult>(
         'cancelDelivery',
         () => {
           mayOnly('deliveries.canDelete');
-          return settle('delivery.cancel', day, id, request.version, cancelled, freeOrder);
+          return settle('delivery.cancel', id, request.version, cancelled, freeOrder);
         },
         () => metIn(dayAt(madeOn(id)!), id),
       ),

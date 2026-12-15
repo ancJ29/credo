@@ -142,6 +142,7 @@ import {
   PageTabsStates,
   SaveBarStates,
   PageFootStates,
+  MadeDaysStates,
 } from './Contract';
 import {
   IconActionStates,
@@ -942,6 +943,24 @@ export const ENTRIES: Entry[] = [
       'A page that draws no age but needs the failure line: that is `CopyFailed`, no age.',
     ],
     states: CopyAgeStates,
+  },
+  {
+    group: 'Pages',
+    name: 'MadeDays',
+    kind: 'Text',
+    description:
+      'The line over a list read in days, five days at a time, newest first: how far back it is read and that it is not complete yet, the stop at a day that could not be read with a press to try again, and, once every day is held, the days it covers. Until it says whole, the page draws no count, no sum and no “there is none”.',
+    props:
+      'kind: MadeKind · readFrom: string | null · from: string · to: string · whole: boolean · stopped: boolean · onRetry: () => void',
+    useWhen: [
+      'A page draws a list that is read in days (the deliveries of a day, made in the last 90) and may still be missing days.',
+    ],
+    dontUseWhen: [
+      'A list that is one copy: its age is CopyAge’s.',
+      'A list that is whole at once: it needs no line.',
+    ],
+    instead: 'CopyAge',
+    states: MadeDaysStates,
   },
   {
     group: 'Pages',

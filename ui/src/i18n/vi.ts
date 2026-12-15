@@ -1156,6 +1156,7 @@ export const vi: Dictionary = {
     invalidNumber: 'Phải là số hợp lệ (ví dụ: 3 hoặc 3,5).',
     invalidDate: 'Ngày không hợp lệ: nhập ngày/tháng/năm, ví dụ 29/10/2026.',
     beforeDay: 'Ngày này trước {{day}}: nhập ngày/tháng/năm từ {{day}} trở đi.',
+    afterDay: 'Ngày này sau {{day}}: nhập ngày/tháng/năm đến hết {{day}}.',
     dayOrder: 'ngày/tháng/năm',
     startDate: 'Ngày bắt đầu làm việc',
     birthDate: 'Ngày sinh',
@@ -1505,6 +1506,14 @@ export const vi: Dictionary = {
     proofAlt: 'Ảnh xác nhận đã giao hàng',
     proofMissing: 'Chưa nhận được ảnh chụp giao hàng.',
     deliveredBy: '{{name}} đã giao lúc {{time}}, {{day}}',
+  },
+  madeDays: {
+    noun: {
+      deliveries: 'đơn giao',
+    },
+    growing: 'Đang tải tiếp: mới có {{noun}} lập từ {{day}}, danh sách chưa đủ.',
+    stopped: 'Chưa tải hết: mới có {{noun}} lập từ {{day}}.',
+    whole: 'Gồm {{noun}} lập từ {{from}} đến {{to}}.',
   },
   myDeliveries: {
     forDay: 'Đơn hàng cần giao ngày {{day}}',

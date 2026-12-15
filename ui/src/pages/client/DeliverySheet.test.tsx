@@ -1,9 +1,9 @@
-import { addDays, ORDER_LIST_DAYS } from '@credo/shared';
+import { addDays, MADE_DAYS } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { daysRead, holdRequests, weekEnding } from '../../../tests/deliveries';
+import { daysRead, holdRequests, wholeLine, windowFor } from '../../../tests/deliveries';
 import { openApp, person } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { dayOf, minuteOf } from '../../day';
@@ -50,7 +50,7 @@ describe('the deliveries’ quick view, from the day’s list', () => {
     expect(rows.at(-1)!.textContent).toContain(words.orders.collectTotal);
     expect(sheet.queryByText(words.orders.total)).toBeNull();
     expect(sheet.queryByRole('button', { name: words.person.edit })).toBeNull();
-    expect(daysRead(api).sort()).toEqual(weekEnding(DEMO_TODAY));
+    expect(daysRead(api).sort()).toEqual(windowFor(DEMO_TODAY));
   });
 
   it('says a delivered one with its time, and the foot leads to the page', async () => {
@@ -74,7 +74,7 @@ describe('the deliveries’ quick view, from the day’s list', () => {
     openApp('/deliveries', { as: LAN, language: 'vi', ...listing(waiting) });
     const link = await numberOf(waiting);
 
-    expect(link.getAttribute('href')).toBe(`/deliveries/${waiting.day}/${waiting.id}`);
+    expect(link.getAttribute('href')).toBe(`/deliveries/${waiting.id}`);
     fireEvent.click(link, { ctrlKey: true });
     fireEvent.click(link, { button: 1 });
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -138,7 +138,8 @@ describe('the deliveries’ quick view, from “Giao hàng của tôi”', () =>
 
     const sheet = await sheetOf(waiting);
     expect(sheet.queryByRole('button', { name: words.parts.openPage })).toBeNull();
-    expect(api.deliveriesCopy).toHaveBeenCalledTimes(ORDER_LIST_DAYS);
+    await wholeLine('vi');
+    expect(api.deliveriesCopy).toHaveBeenCalledTimes(MADE_DAYS);
     await user.click(sheet.getByRole('button', { name: words.myDeliveries.open }));
     expect(await screen.findByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();

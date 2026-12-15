@@ -16,6 +16,7 @@ import { TitleRow } from '../../components/molecules/TitleRow';
 import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
 import { CopyFailed } from '../../parts/CopyAge';
+import { MadeDays } from '../../parts/MadeDays';
 import { DeliveryTable, useDeliveryQuick, useDeliveryRow } from '../../parts/DayDeliveries';
 
 /** The delivery requests of one day, today unless another is picked, one group for each driver,
@@ -32,6 +33,7 @@ export function DeliveriesPage(page: PageProps) {
   const navigate = useNavigate();
   const phone = usePhone();
   const copy = useDeliveriesFor(page, day);
+  const { made } = copy;
   const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true });
   const rows = copy.data?.records.map(({ record }) => record) ?? [];
   const closedDays = closedCopy.data?.records.map(({ record }) => record) ?? [];
@@ -63,8 +65,10 @@ export function DeliveriesPage(page: PageProps) {
           closedCopy.reload();
         }}
       >
+        <MadeDays {...made.line} />
         {rows.length === 0 ? (
-          <Text c="dimmed">{t('orders.noRequests')}</Text>
+          // Until every day is read the day may hold requests made earlier: no "there is none" before.
+          made.whole && <Text c="dimmed">{t('orders.noRequests')}</Text>
         ) : phone ? (
           <GroupedList
             groups={drivers.map((driver) => {
@@ -72,16 +76,19 @@ export function DeliveriesPage(page: PageProps) {
               const closed = closedDays.find((one) => one.driver.id === driver.id);
               return {
                 key: driver.id,
-                title: `${driver.name} · ${mine.length}`,
+                // A count, like a sum, is of every day's requests: drawn only once all are read.
+                title: made.whole ? `${driver.name} · ${mine.length}` : driver.name,
                 rows: [
                   {
                     key: `day-${driver.id}`,
                     name: t('reconcile.open'),
                     line: closed
                       ? t('reconcile.dayClosedGap', { gap: gapText(closed.difference) })
-                      : t('reconcile.bringBack', {
-                          total: money(driverDay(rows, driver.id).toCollect),
-                        }),
+                      : made.whole
+                        ? t('reconcile.bringBack', {
+                            total: money(driverDay(rows, driver.id).toCollect),
+                          })
+                        : undefined,
                     onOpen: () => void navigate(`/deliveries/${day}/drivers/${driver.id}`),
                   },
                   ...mine.map((one) => rowOf(one, money(one.total), { state: true })),
@@ -99,14 +106,16 @@ export function DeliveriesPage(page: PageProps) {
                 <Stack gap="sm">
                   <Group justify="space-between" align="flex-end">
                     <Stack gap={2}>
-                      <Text>
-                        {t('reconcile.bringBack', { total: money(figures.toCollect) })}
-                        {' · '}
-                        {t('reconcile.deliveredOf', {
-                          n: figures.delivered.length,
-                          m: figures.delivered.length + figures.waiting.length,
-                        })}
-                      </Text>
+                      {made.whole && (
+                        <Text>
+                          {t('reconcile.bringBack', { total: money(figures.toCollect) })}
+                          {' · '}
+                          {t('reconcile.deliveredOf', {
+                            n: figures.delivered.length,
+                            m: figures.delivered.length + figures.waiting.length,
+                          })}
+                        </Text>
+                      )}
                       <Text c="dimmed">
                         {closed
                           ? t('reconcile.dayClosedGap', { gap: gapText(closed.difference) })

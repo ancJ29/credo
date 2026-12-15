@@ -261,6 +261,7 @@ describe('Gallery', () => {
       'DetailColumns',
       'FieldPair',
       'CopyAge',
+      'MadeDays',
       'The list page',
       'The form page',
       'The phone page',
@@ -517,8 +518,8 @@ describe('Gallery', () => {
     // 1. The day's requests: a card each, a link opening its request, no press.
     const cards = at(0).getAllByRole('link');
     expect(cards.map((card) => card.getAttribute('href'))).toEqual([
-      '/my-deliveries/2026-11-23/r1',
-      '/my-deliveries/2026-11-23/r2',
+      '/my-deliveries/r1',
+      '/my-deliveries/r2',
     ]);
     expect(cards[0].textContent).toContain('GH-0001');
     expect(pressesOf(0)).toHaveLength(0);

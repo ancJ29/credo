@@ -190,7 +190,7 @@ const pageOf = ({ kind, id, day }: Ref) => {
     case 'order':
       return `/orders/${id}`;
     case 'delivery':
-      return `/deliveries/${day}/${id}`;
+      return `/deliveries/${id}`;
     case 'driverDay':
       return `/deliveries/${day}/drivers/${id}`;
     case 'customer':

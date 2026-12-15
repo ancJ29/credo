@@ -110,6 +110,7 @@ async function tuanGivesHerAnOrder(api: Spied, device: { setAuthId: (id: string)
     }),
   );
   const sent = await api.confirmOrder(order.record.id, {
+    id: newFiledId('deliveries', DEMO_TODAY, newId()),
     version: order.v,
     driverId: her.id,
     day: DEMO_TODAY,

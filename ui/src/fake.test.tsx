@@ -125,6 +125,9 @@ import { orderAt, orderDocsOn, weekOf } from '../tests/orders';
 import { drawApp } from '../tests/render';
 import { ApiError } from './api';
 import { newId } from './ids';
+
+/** A delivery's id as a page makes it at the press, from its own date. */
+const deliveryId = () => newFiledId('deliveries', DEMO_TODAY, newId());
 import { App } from './App';
 import { DICTIONARIES } from './i18n';
 import { createFakeApi, createFakePasskeys, fakeParts, parseCue } from './fake';
@@ -440,6 +443,7 @@ describe('the fake Api', () => {
     parses('saveOrder', savedOrderSchema, saved0.kind === 'done' ? saved0.doc : null);
     const drivers = await driversIn(shop);
     const confirmed0 = await shop.confirmOrder(made0.record.id, {
+      id: deliveryId(),
       version: saved0.kind === 'done' ? saved0.doc.v : '',
       driverId: drivers[0].id,
       day: DEMO_TODAY,
@@ -450,7 +454,7 @@ describe('the fake Api', () => {
     parses('closedDaysCopy', closedDaysCopySchema, await shop.closedDaysCopy(DEMO_TODAY, ''));
     const waiting = todays.find((one) => one.state === 'waiting')!;
     const request0 = await deliveryAt(shop, DEMO_TODAY, waiting.id);
-    const cancelled0 = await shop.cancelDelivery(DEMO_TODAY, waiting.id, {
+    const cancelled0 = await shop.cancelDelivery(waiting.id, {
       version: request0.v,
     });
     parses(
@@ -459,6 +463,7 @@ describe('the fake Api', () => {
       cancelled0.kind === 'done' ? cancelled0.doc : null,
     );
     const sent0 = await shop.sendOrder(waiting.order.id, {
+      id: deliveryId(),
       version: (await orderAt(shop, waiting.order.day, waiting.order.id)).v,
       driverId: drivers[0].id,
       day: DEMO_TODAY,
@@ -471,7 +476,6 @@ describe('the fake Api', () => {
     const listedMine = await mineOn(mine, DEMO_TODAY);
     const toDeliver = listedMine.find((one) => one.state === 'waiting')!;
     const address0 = await mine.askPhotoAddress(
-      DEMO_TODAY,
       toDeliver.id,
       photoAddressRequestOf(DEMO_WALK_PROOF),
     );
@@ -481,15 +485,11 @@ describe('the fake Api', () => {
       address0.kind === 'address' ? { url: address0.url } : null,
     );
     await mine.putPhoto(address0.kind === 'address' ? address0.url : '', DEMO_WALK_PROOF);
-    const delivered0 = await mine.deliver(DEMO_TODAY, toDeliver.id, {
+    const delivered0 = await mine.deliver(toDeliver.id, {
       version: await versionAt(mine, DEMO_TODAY, toDeliver.id),
     });
     parses('deliver', savedDeliverySchema, delivered0.kind === 'done' ? delivered0.doc : null);
-    parses(
-      'getDeliveryPhoto',
-      photoAddressReplySchema,
-      await mine.getDeliveryPhoto(DEMO_TODAY, toDeliver.id),
-    );
+    parses('getDeliveryPhoto', photoAddressReplySchema, await mine.getDeliveryPhoto(toDeliver.id));
     const settling = fake('', { client: 'fake.session' });
     const tungId = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id;
     const closing = await settling.closeDay(
@@ -1409,15 +1409,17 @@ describe('the fake Api', () => {
     });
     const drivers = await driversIn(api);
     await api.confirmOrder(made.record.id, {
+      id: deliveryId(),
       version: saved.kind === 'done' ? saved.doc.v : '',
       driverId: drivers[0].id,
       day: DEMO_TODAY,
     });
     const waiting = (await requestsOn(api, DEMO_TODAY)).find((one) => one.state === 'waiting')!;
-    await api.cancelDelivery(DEMO_TODAY, waiting.id, {
+    await api.cancelDelivery(waiting.id, {
       version: (await deliveryAt(api, DEMO_TODAY, waiting.id)).v,
     });
     await api.sendOrder(waiting.order.id, {
+      id: deliveryId(),
       version: (await orderAt(api, waiting.order.day, waiting.order.id)).v,
       driverId: drivers[0].id,
       day: DEMO_TODAY,
@@ -1487,12 +1489,11 @@ describe('the fake Api', () => {
     const driving = fake('', drove);
     const toDeliver = (await mineOn(driving, DEMO_TODAY)).find((one) => one.state === 'waiting')!;
     const address = await driving.askPhotoAddress(
-      DEMO_TODAY,
       toDeliver.id,
       photoAddressRequestOf(DEMO_WALK_PROOF),
     );
     await driving.putPhoto(address.kind === 'address' ? address.url : '', DEMO_WALK_PROOF);
-    await driving.deliver(DEMO_TODAY, toDeliver.id, {
+    await driving.deliver(toDeliver.id, {
       version: await versionAt(driving, DEMO_TODAY, toDeliver.id),
     });
     drove.client = 'fake.session';
@@ -2336,6 +2337,7 @@ describe('the fake Api’s staff', () => {
       );
     const confirm = (doc: typeof made) =>
       api.confirmOrder(doc.record.id, {
+        id: deliveryId(),
         version: doc.v,
         driverId: drivers[0].id,
         day: DEMO_TODAY,
@@ -4204,13 +4206,19 @@ describe('the fake Api’s orders and delivery requests', () => {
       seeing.createOrder(adding()),
       seeing.saveOrder(order.id, { ...save, version: OLD }),
       seeing.confirmOrder(order.id, {
+        id: deliveryId(),
         version: OLD,
         driverId: driver.id,
         day: order.day,
       }),
-      seeing.sendOrder(order.id, { version: OLD, driverId: driver.id, day: order.day }),
+      seeing.sendOrder(order.id, {
+        id: deliveryId(),
+        version: OLD,
+        driverId: driver.id,
+        day: order.day,
+      }),
       seeing.cancelOrder(order.id, { version: OLD }),
-      seeing.cancelDelivery(DEMO_DELIVERIES[0].day, DEMO_DELIVERIES[0].id, {
+      seeing.cancelDelivery(DEMO_DELIVERIES[0].id, {
         version: await versionAt(seeing, DEMO_DELIVERIES[0].day, DEMO_DELIVERIES[0].id),
       }),
     ]) {
@@ -4239,7 +4247,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       change: () => api.saveOrder(order.id, { ...save, version: OLD }),
       cancel: () => api.cancelOrder(order.id, { version: OLD }),
       cancelRequest: async () =>
-        await api.cancelDelivery(DEMO_DELIVERIES[0].day, DEMO_DELIVERIES[0].id, {
+        await api.cancelDelivery(DEMO_DELIVERIES[0].id, {
           version: await versionAt(api, DEMO_DELIVERIES[0].day, DEMO_DELIVERIES[0].id),
         }),
       close: () => api.closeDay(DEMO_TODAY, driver.id, { delivered: [], waiting: [], handedIn: 0 }),
@@ -4308,7 +4316,7 @@ describe('the fake Api’s orders and delivery requests', () => {
 
   it('A write over a moved version, or a step the state does not allow, is a conflict that carries the order as it is', async () => {
     const api = fake('', office);
-    const confirmAs = { driverId: driver.id, day: DEMO_TODAY };
+    const confirmAs = { id: deliveryId(), driverId: driver.id, day: DEMO_TODAY };
 
     const stale = await api.saveOrder(order.id, { ...save, version: OLD });
     expect(stale).toMatchObject({
@@ -4342,7 +4350,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     // a request is cancelled once
     const gone = DEMO_DELIVERIES.find((one) => one.state === 'cancelled')!;
     expect(
-      await api.cancelDelivery(gone.day, gone.id, {
+      await api.cancelDelivery(gone.id, {
         version: await versionAt(api, gone.day, gone.id),
       }),
     ).toMatchObject({
@@ -4359,9 +4367,12 @@ describe('the fake Api’s orders and delivery requests', () => {
       { driverId: 'nobody', day: DEMO_TODAY },
       { driverId: driver.id, day: addDays(order.day, -1) },
     ]) {
-      expect(await status(api.confirmOrder(order.id, { version: read.v, ...bad }))).toBe(400);
+      expect(
+        await status(api.confirmOrder(order.id, { id: deliveryId(), version: read.v, ...bad })),
+      ).toBe(400);
     }
     const done = await api.confirmOrder(order.id, {
+      id: deliveryId(),
       version: read.v,
       driverId: driver.id,
       day: addDays(DEMO_TODAY, 1),
@@ -4426,7 +4437,7 @@ describe('the fake Api’s orders and delivery requests', () => {
         kind: 'conflict',
       });
     }
-    await api.cancelDelivery(DEMO_TODAY, request!.record.id, { version: request!.v });
+    await api.cancelDelivery(request!.record.id, { version: request!.v });
     expect(await api.confirmOrder(order.id, send)).toMatchObject({ kind: 'conflict' });
     const freed = (await orderAt(api, order.day, order.id)).v;
     // sent again it is a new delivery: a new press, its own id
@@ -4434,10 +4445,10 @@ describe('the fake Api’s orders and delivery requests', () => {
     await twice(() => api.sendOrder(order.id, { ...second, version: freed }));
   });
 
-  it('A send names its delivery by an id the page made: one made without is made on the data set’s today, the date is held against it one day either way and judged after the search for a press made before, and an id the list holds for another request is a conflict', async () => {
+  it('A send names its delivery by an id the page made: the date is held against it one day either way and judged after the search for a press made before, and an id the list holds for another request is a conflict', async () => {
     const api = fake('', office);
     const { v: version } = await orderAt(api, order.day, order.id);
-    const send = { version, driverId: driver.id, day: DEMO_TODAY };
+    const send = { id: deliveryId(), version, driverId: driver.id, day: DEMO_TODAY };
     const wrong = newFiledId('deliveries', addDays(DEMO_TODAY, -2), demoId(7003));
 
     const refused = await api
@@ -4449,15 +4460,6 @@ describe('the fake Api’s orders and delivery requests', () => {
       kind: 'done',
       doc: { record: { request: { id: next } } },
     });
-    // a delivery made without an id by the page is made on the data set's today
-    const other = DEMO_ORDERS.find((one) => one.state === 'confirmed' && !one.request)!;
-    const made = await api.sendOrder(other.id, {
-      ...send,
-      version: (await orderAt(api, other.day, other.id)).v,
-    });
-    expect(made).toMatchObject({ kind: 'done' });
-    const sent = (made as Extract<typeof made, { kind: 'done' }>).doc.record.request!;
-    expect(madeOn(sent.id)).toBe(DEMO_TODAY);
     // an id the list holds for another request
     const again = DEMO_ORDERS.find((one) => one.state === 'draft')!;
     expect(
@@ -4476,11 +4478,12 @@ describe('the fake Api’s orders and delivery requests', () => {
     const live = sent.request!;
     const request = await deliveryAt(api, live.day, live.id);
 
-    const cancelled = await api.cancelDelivery(live.day, live.id, { version: request.v });
+    const cancelled = await api.cancelDelivery(live.id, { version: request.v });
     expect(cancelled).toMatchObject({ kind: 'done', doc: { record: { state: 'cancelled' } } });
     const orderNow = await orderAt(api, sent.day, sent.id);
     expect(orderNow.record).toMatchObject({ state: 'confirmed', request: null });
     const again = await api.sendOrder(sent.id, {
+      id: deliveryId(),
       version: orderNow.v,
       driverId: driver.id,
       day: DEMO_TODAY,
@@ -4522,17 +4525,23 @@ describe('the fake Api’s orders and delivery requests', () => {
       saveOrder: (api) => api.saveOrder(order.id, { ...save, version: OLD }),
       confirmOrder: (api) =>
         api.confirmOrder(order.id, {
+          id: deliveryId(),
           version: OLD,
           driverId: driver.id,
           day: DEMO_TODAY,
         }),
       sendOrder: (api) =>
-        api.sendOrder(sent.id, { version: OLD, driverId: driver.id, day: DEMO_TODAY }),
+        api.sendOrder(sent.id, {
+          id: deliveryId(),
+          version: OLD,
+          driverId: driver.id,
+          day: DEMO_TODAY,
+        }),
       cancelOrder: (api) => api.cancelOrder(order.id, { version: OLD }),
       deliveriesCopy: (api) => api.deliveriesCopy(DEMO_TODAY, ''),
       closedDaysCopy: (api) => api.closedDaysCopy(DEMO_TODAY, ''),
       cancelDelivery: async (api) =>
-        await api.cancelDelivery(sent.request!.day, sent.request!.id, {
+        await api.cancelDelivery(sent.request!.id, {
           version: await versionAt(api, sent.request!.day, sent.request!.id),
         }),
     };
@@ -4570,7 +4579,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     )!;
 
     expect((await deliveryAt(parts!.api, lost.day, lost.id)).record.state).toBe('delivered');
-    expect(await parts!.api.getDeliveryPhoto(lost.day, lost.id)).toEqual({
+    expect(await parts!.api.getDeliveryPhoto(lost.id)).toEqual({
       url: `https://photos.invalid/never-arrived/${lost.id}`,
     });
     expect((await deliveryAt(plain!.api, lost.day, lost.id)).record.state).toBe('waiting');
@@ -4615,7 +4624,7 @@ describe('the fake Api’s deliveries', () => {
   const ask = photoAddressRequestOf(photo);
   /** What the driver's phone does before the delivery is marked: ask for the address, send the picture. */
   const sendPhoto = async (api: ReturnType<typeof fake>, id: string) => {
-    const asked = await api.askPhotoAddress(DEMO_TODAY, id, ask);
+    const asked = await api.askPhotoAddress(id, ask);
     await api.putPhoto(asked.kind === 'address' ? asked.url : '', photo);
   };
 
@@ -4647,7 +4656,7 @@ describe('the fake Api’s deliveries', () => {
     const held = { [name]: version, [dayCopy('deliveries', '2026-01-01')]: '' };
     expect(await api.checkCopies(held)).toEqual({ moved: {}, ...(await api.me()) });
     await sendPhoto(api, waiting.id);
-    const done = await api.deliver(DEMO_TODAY, waiting.id, {
+    const done = await api.deliver(waiting.id, {
       version: await versionAt(api, DEMO_TODAY, waiting.id),
     });
     expect(Object.keys((await api.checkCopies(held)).moved)).toEqual([name]);
@@ -4663,9 +4672,9 @@ describe('the fake Api’s deliveries', () => {
     });
     const version = await versionAt(api, DEMO_TODAY, waiting.id);
     await sendPhoto(api, waiting.id);
-    await api.deliver(DEMO_TODAY, waiting.id, { version });
+    await api.deliver(waiting.id, { version });
     const delivered = await dayOf(api, DEMO_TODAY);
-    expect(await api.deliver(DEMO_TODAY, waiting.id, { version })).toMatchObject({
+    expect(await api.deliver(waiting.id, { version })).toMatchObject({
       kind: 'done',
       doc: { record: { state: 'delivered' } },
     });
@@ -4674,9 +4683,9 @@ describe('the fake Api’s deliveries', () => {
     held = as('EMP-0001').client;
     const other = todays('EMP-0006').find((one) => one.state === 'waiting')!;
     const read = await versionAt(api, DEMO_TODAY, other.id);
-    await api.cancelDelivery(DEMO_TODAY, other.id, { version: read });
+    await api.cancelDelivery(other.id, { version: read });
     const cancelled = await dayOf(api, DEMO_TODAY);
-    expect(await api.cancelDelivery(DEMO_TODAY, other.id, { version: read })).toMatchObject({
+    expect(await api.cancelDelivery(other.id, { version: read })).toMatchObject({
       kind: 'done',
       doc: { record: { state: 'cancelled' } },
     });
@@ -4689,10 +4698,10 @@ describe('the fake Api’s deliveries', () => {
     for (const held of [root, office]) {
       const api = fake('', held);
       for (const answer of [
-        api.deliver(DEMO_TODAY, waiting.id, {
+        api.deliver(waiting.id, {
           version: await versionAt(api, DEMO_TODAY, waiting.id),
         }),
-        api.askPhotoAddress(DEMO_TODAY, waiting.id, ask),
+        api.askPhotoAddress(waiting.id, ask),
       ]) {
         expect(await status(answer)).toBe(403);
       }
@@ -4704,23 +4713,21 @@ describe('the fake Api’s deliveries', () => {
 
     expect(
       await status(
-        fake('', nam).deliver(DEMO_TODAY, waiting.id, {
+        fake('', nam).deliver(waiting.id, {
           version: await versionAt(fake('', nam), DEMO_TODAY, waiting.id),
         }),
       ),
     ).toBe(403);
-    expect(await status(fake('', nam).askPhotoAddress(DEMO_TODAY, waiting.id, ask))).toBe(403);
-    expect(await status(api.deliver(DEMO_TODAY, 'nope', { version: 'none' }))).toBe(404);
-    expect(await status(api.askPhotoAddress(DEMO_TODAY, 'nope', ask))).toBe(404);
+    expect(await status(fake('', nam).askPhotoAddress(waiting.id, ask))).toBe(403);
+    expect(await status(api.deliver('nope', { version: 'none' }))).toBe(404);
+    expect(await status(api.askPhotoAddress('nope', ask))).toBe(404);
     expect(
-      await status(
-        api.askPhotoAddress(DEMO_TODAY, waiting.id, { type: 'image/gif', bytes: 5 } as never),
-      ),
+      await status(api.askPhotoAddress(waiting.id, { type: 'image/gif', bytes: 5 } as never)),
     ).toBe(400);
     // no address asked for: nothing is delivered
     expect(
       await status(
-        api.deliver(DEMO_TODAY, waiting.id, {
+        api.deliver(waiting.id, {
           version: await versionAt(api, DEMO_TODAY, waiting.id),
         }),
       ),
@@ -4729,7 +4736,7 @@ describe('the fake Api’s deliveries', () => {
       403,
     );
     expect(await status(api.putPhoto('https://elsewhere.invalid/upload/x', photo))).toBe(403);
-    const asked = await api.askPhotoAddress(DEMO_TODAY, waiting.id, ask);
+    const asked = await api.askPhotoAddress(waiting.id, ask);
     expect(asked).toEqual({
       kind: 'address',
       url: `https://photos.invalid/upload/${waiting.id}`,
@@ -4738,19 +4745,19 @@ describe('the fake Api’s deliveries', () => {
     expect((await deliveryAt(api, DEMO_TODAY, waiting.id)).record.state).toBe('waiting');
 
     await api.putPhoto((asked as { url: string }).url, photo);
-    const done = await api.deliver(DEMO_TODAY, waiting.id, {
+    const done = await api.deliver(waiting.id, {
       version: await versionAt(api, DEMO_TODAY, waiting.id),
     });
     expect(done).toMatchObject({ kind: 'done', doc: { record: { state: 'delivered' } } });
     expect(done.kind === 'done' && typeof done.doc.record.deliveredAt).toBe('number');
     // a second send finds it delivered: a conflict carrying it as it is, nothing written over
     const { v: version } = await deliveryAt(api, DEMO_TODAY, waiting.id);
-    expect(await api.deliver(DEMO_TODAY, waiting.id, { version })).toMatchObject({
+    expect(await api.deliver(waiting.id, { version })).toMatchObject({
       kind: 'conflict',
       current: { record: { state: 'delivered' } },
     });
     // and no address is given for it
-    expect(await api.askPhotoAddress(DEMO_TODAY, waiting.id, ask)).toMatchObject({
+    expect(await api.askPhotoAddress(waiting.id, ask)).toMatchObject({
       kind: 'conflict',
       current: { record: { state: 'delivered' } },
     });
@@ -4759,7 +4766,7 @@ describe('the fake Api’s deliveries', () => {
   it('A send over a version that moved is a conflict that carries the request as it is, and nothing is delivered', async () => {
     const api = fake('', tung);
 
-    expect(await api.deliver(DEMO_TODAY, waiting.id, { version: 'none' })).toMatchObject({
+    expect(await api.deliver(waiting.id, { version: 'none' })).toMatchObject({
       kind: 'conflict',
       current: { record: { id: waiting.id, state: 'waiting' } },
     });
@@ -4777,7 +4784,7 @@ describe('the fake Api’s deliveries', () => {
     const read = await deliveryAt(api, DEMO_TODAY, waiting.id);
 
     await sendPhoto(api, waiting.id);
-    await api.deliver(DEMO_TODAY, waiting.id, { version: read.v });
+    await api.deliver(waiting.id, { version: read.v });
 
     held = as('EMP-0001').client;
     const fulfilled = await orderAt(api, order.day, order.id);
@@ -4787,12 +4794,13 @@ describe('the fake Api’s deliveries', () => {
       current: { record: { state: 'fulfilled' } },
     });
     expect(
-      await api.cancelDelivery(DEMO_TODAY, waiting.id, {
+      await api.cancelDelivery(waiting.id, {
         version: (await deliveryAt(api, DEMO_TODAY, waiting.id)).v,
       }),
     ).toMatchObject({ kind: 'conflict', current: { record: { state: 'delivered' } } });
     expect(
       await api.sendOrder(order.id, {
+        id: deliveryId(),
         version: fulfilled.v,
         driverId: waiting.driver.id,
         day: DEMO_TODAY,
@@ -4801,7 +4809,7 @@ describe('the fake Api’s deliveries', () => {
     // the office cannot mark it, whatever it sends
     expect(
       await status(
-        api.deliver(DEMO_TODAY, waiting.id, {
+        api.deliver(waiting.id, {
           version: await versionAt(api, DEMO_TODAY, waiting.id),
         }),
       ),
@@ -4818,43 +4826,42 @@ describe('the fake Api’s deliveries', () => {
     ).at(-1)!;
 
     for (const held of [as('EMP-0001'), tung, { client: 'fake.session' }]) {
-      expect(await fake('', held).getDeliveryPhoto(delivered.day, delivered.id)).toEqual({
+      expect(await fake('', held).getDeliveryPhoto(delivered.id)).toEqual({
         url: DEMO_DELIVERY_PHOTOS[delivered.id],
       });
     }
     // a driver who is not its own and a person with no right to see delivery requests
     for (const held of [nam, as('EMP-0007')]) {
-      expect(await status(fake('', held).getDeliveryPhoto(delivered.day, delivered.id))).toBe(403);
+      expect(await status(fake('', held).getDeliveryPhoto(delivered.id))).toBe(403);
     }
-    expect(await status(fake('', tung).getDeliveryPhoto(DEMO_TODAY, waiting.id))).toBe(404);
+    expect(await status(fake('', tung).getDeliveryPhoto(waiting.id))).toBe(404);
     // a photo sent is read back as sent
     const api = fake('', tung);
     await sendPhoto(api, waiting.id);
-    await api.deliver(DEMO_TODAY, waiting.id, {
+    await api.deliver(waiting.id, {
       version: await versionAt(api, DEMO_TODAY, waiting.id),
     });
-    expect(await api.getDeliveryPhoto(DEMO_TODAY, waiting.id)).toEqual({ url: photo });
+    expect(await api.getDeliveryPhoto(waiting.id)).toEqual({ url: photo });
     // the data set’s lost one, and a delivery whose picture was asked for but never sent, lead nowhere
-    expect(await fake('', as('EMP-0001')).getDeliveryPhoto(lost.day, lost.id)).toEqual({
+    expect(await fake('', as('EMP-0001')).getDeliveryPhoto(lost.id)).toEqual({
       url: `https://photos.invalid/never-arrived/${lost.id}`,
     });
     const again = fake('', tung);
-    await again.askPhotoAddress(DEMO_TODAY, waiting.id, ask);
-    await again.deliver(DEMO_TODAY, waiting.id, {
+    await again.askPhotoAddress(waiting.id, ask);
+    await again.deliver(waiting.id, {
       version: await versionAt(again, DEMO_TODAY, waiting.id),
     });
-    expect(await again.getDeliveryPhoto(DEMO_TODAY, waiting.id)).toEqual({
+    expect(await again.getDeliveryPhoto(waiting.id)).toEqual({
       url: `https://photos.invalid/never-arrived/${waiting.id}`,
     });
   });
 
   it('answer a cue’s 403, 409 or 503 once; `deliver:409` has the office cancel the request first, so the driver meets it cancelled', async () => {
     const calls: Record<string, (api: ReturnType<typeof fake>) => Promise<unknown>> = {
-      askPhotoAddress: (api) => api.askPhotoAddress(DEMO_TODAY, waiting.id, ask),
+      askPhotoAddress: (api) => api.askPhotoAddress(waiting.id, ask),
       putPhoto: (api) => sendPhoto(api, waiting.id),
       getDeliveryPhoto: (api) =>
         api.getDeliveryPhoto(
-          DEMO_TODAY,
           DEMO_DELIVERIES.find((one) => one.day === DEMO_TODAY && one.state === 'delivered')!.id,
         ),
     };
@@ -4867,21 +4874,21 @@ describe('the fake Api’s deliveries', () => {
     }
     expect(
       await status(
-        fake('deliver:503', tung).deliver(DEMO_TODAY, waiting.id, {
+        fake('deliver:503', tung).deliver(waiting.id, {
           version: await versionAt(fake('deliver:503', tung), DEMO_TODAY, waiting.id),
         }),
       ),
     ).toBe(503);
     expect(
       await status(
-        fake('deliver:403', tung).deliver(DEMO_TODAY, waiting.id, {
+        fake('deliver:403', tung).deliver(waiting.id, {
           version: await versionAt(fake('deliver:403', tung), DEMO_TODAY, waiting.id),
         }),
       ),
     ).toBe(403);
 
     const api = fake('deliver:409', tung);
-    const answer = await api.deliver(DEMO_TODAY, waiting.id, {
+    const answer = await api.deliver(waiting.id, {
       version: await versionAt(api, DEMO_TODAY, waiting.id),
     });
     expect(answer).toMatchObject({
@@ -5021,14 +5028,15 @@ describe('the fake Api’s days settled', () => {
         }),
       );
       const sent = await api.confirmOrder(made.record.id, {
+        id: deliveryId(),
         version: made.v,
         driverId: nam.id,
         day: DEMO_TODAY,
       });
       const request = sent.kind === 'done' ? sent.doc.record.request! : null;
       who = as('EMP-0006').client;
-      await api.askPhotoAddress(DEMO_TODAY, request!.id, photoAddressRequestOf(DEMO_WALK_PROOF));
-      await api.deliver(DEMO_TODAY, request!.id, {
+      await api.askPhotoAddress(request!.id, photoAddressRequestOf(DEMO_WALK_PROOF));
+      await api.deliver(request!.id, {
         version: await versionAt(api, DEMO_TODAY, request!.id),
       });
     }
@@ -5047,7 +5055,7 @@ describe('the fake Api’s days settled', () => {
     });
     const draft = DEMO_ORDERS.find((one) => one.state === 'draft' && one.day === DEMO_TODAY)!;
     const { v: version } = await orderAt(api, draft.day, draft.id);
-    const send = { version, driverId: tung.id, day: DEMO_TODAY };
+    const send = { id: deliveryId(), version, driverId: tung.id, day: DEMO_TODAY };
     who = as('EMP-0005').client;
     expect((await mineOn(api, DEMO_TODAY)).map((one) => one.state)).toEqual([
       'waiting',
@@ -5082,7 +5090,7 @@ describe('the fake Api’s days settled', () => {
     const now = driverDay(await requestsOn(api, DEMO_TODAY), tung.id);
     expect(now.waiting).toEqual([]);
     expect(now.delivered).toHaveLength(2);
-    expect((await api.getDeliveryPhoto(DEMO_TODAY, ask.waiting[0])).url).toBe(DEMO_WALK_PROOF);
+    expect((await api.getDeliveryPhoto(ask.waiting[0])).url).toBe(DEMO_WALK_PROOF);
     const freed = now.delivered.find((one) => one.id === ask.waiting[0])!;
     expect((await orderAt(api, freed.order.day, freed.order.id)).record.state).toBe('fulfilled');
     // the cue came once: the same close, over the new set, goes through

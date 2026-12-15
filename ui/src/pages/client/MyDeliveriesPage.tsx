@@ -10,6 +10,7 @@ import type { PageProps } from '../../page';
 import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { CopyFailed } from '../../parts/CopyAge';
+import { MadeDays } from '../../parts/MadeDays';
 import { deliveryPath, useDeliveryQuick } from '../../parts/DayDeliveries';
 import { addressOf } from '../../parts/OrderParts';
 import { plainPress } from '../../quick';
@@ -23,7 +24,7 @@ export function MyDeliveriesPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const day = page.today();
-  const { earlier, today: rows, ...copies } = useCarried(page);
+  const { earlier, today: rows, made, ...copies } = useCarried(page);
   // A phone's press goes to the page at once.
   const quick = useDeliveryQuick([...earlier, ...rows], { own: true });
   const phone = usePhone();
@@ -58,7 +59,7 @@ export function MyDeliveriesPage(page: PageProps) {
   return (
     <Stack gap="md">
       <PageHeader title={t('nav.myDeliveries')} />
-      <CopyFailed failed={copies.checkFailed} missed={copies.dayMissed} />
+      <CopyFailed failed={copies.checkFailed} />
       <Loaded status={copies.status} onRetry={copies.reload}>
         {earlier.length > 0 && (
           <>
@@ -70,9 +71,9 @@ export function MyDeliveriesPage(page: PageProps) {
         )}
         <Text c="dimmed">{t('myDeliveries.forDay', { day: shown(day) })}</Text>
         {rows.map(card)}
-        {rows.length === 0 && !copies.todayMissed && (
-          <Text c="dimmed">{t('myDeliveries.none')}</Text>
-        )}
+        {/* Until every day is read the list may be missing a request made long ago: no "none" before. */}
+        {rows.length === 0 && made.whole && <Text c="dimmed">{t('myDeliveries.none')}</Text>}
+        <MadeDays {...made.line} />
       </Loaded>
       {quick.sheet}
     </Stack>

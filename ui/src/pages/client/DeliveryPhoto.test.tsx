@@ -23,7 +23,7 @@ afterEach(() => {
 describe('the photo and its buttons on one screen', () => {
   it('draws the picture whole, at most 280 px high and centred, under a heading the size of the page’s others', async () => {
     atWidth('phone');
-    openApp(`/my-deliveries/${waiting.day}/${waiting.id}`, { as: 'EMP-0005' });
+    openApp(`/my-deliveries/${waiting.id}`, { as: 'EMP-0005' });
     await userEvent.upload(await screen.findByLabelText(words.myDeliveries.photoField), picture());
 
     const image = await screen.findByRole('img', { name: words.myDeliveries.photoAlt });
@@ -39,7 +39,7 @@ describe('the photo and its buttons on one screen', () => {
   it('brings Send and Take again into view once the picture has loaded, again for a second one, and never before one', async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
-    openApp(`/my-deliveries/${waiting.day}/${waiting.id}`, { as: 'EMP-0005' });
+    openApp(`/my-deliveries/${waiting.id}`, { as: 'EMP-0005' });
     const camera = await screen.findByLabelText(words.myDeliveries.photoField);
     await screen.findByRole('button', { name: words.myDeliveries.deliver });
     expect(scroll).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ describe('the photo and its buttons on one screen', () => {
   });
 
   it('does nothing where the browser has no scrollIntoView', async () => {
-    openApp(`/my-deliveries/${waiting.day}/${waiting.id}`, { as: 'EMP-0005' });
+    openApp(`/my-deliveries/${waiting.id}`, { as: 'EMP-0005' });
     await userEvent.upload(await screen.findByLabelText(words.myDeliveries.photoField), picture());
     fireEvent.load(await screen.findByRole('img', { name: words.myDeliveries.photoAlt }));
     expect(screen.getByRole('button', { name: words.myDeliveries.send })).toBeTruthy();

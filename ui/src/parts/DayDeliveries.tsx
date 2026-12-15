@@ -10,9 +10,9 @@ import { plainPress, useQuick } from '../quick';
 import { DeliverySheet } from './DeliverySheet';
 import { addressOf } from './OrderParts';
 
-/** A delivery request's own page: the office's, or the driver's (`own`). */
-export const deliveryPath = ({ day, id }: { day: string; id: string }, own = false) =>
-  `/${own ? 'my-deliveries' : 'deliveries'}/${day}/${id}`;
+/** A delivery request's own page: the office's, or the driver's (`own`). The id says the day it was made, which finds it. */
+export const deliveryPath = ({ id }: { id: string }, own = false) =>
+  `/${own ? 'my-deliveries' : 'deliveries'}/${id}`;
 
 /** The quick view of a page that lists delivery requests: `open` opens it on one of `requests` by its id, found among
  * all the page holds and not only the rows drawn, and `sheet` is the view for the page to draw, its foot the way to the

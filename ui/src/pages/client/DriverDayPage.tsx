@@ -30,6 +30,7 @@ import { useGapText } from '../../ReconcileParts';
 import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { CopyFailed } from '../../parts/CopyAge';
+import { MadeDays } from '../../parts/MadeDays';
 import { PageShell } from '../../parts/PageShell';
 import { DeliveryTable, useDeliveryQuick, useDeliveryRow } from '../../parts/DayDeliveries';
 import { FormMessage } from '../../components/molecules/FormMessage';
@@ -51,6 +52,8 @@ export function DriverDayPage(page: PageProps) {
   const money = useMoney();
   const gapText = useGapText();
   const copy = useDeliveriesFor(page, day);
+  /** How far the days are read: every sum, count and "none" below, and the cash box and the close, wait for all of them. */
+  const { made } = copy;
   const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true });
   const reloadBoth = () => {
     copy.reload();
@@ -115,7 +118,7 @@ export function DriverDayPage(page: PageProps) {
             },
           ]}
         />
-        {withTotal && (
+        {withTotal && made.whole && (
           <Text fw={WEIGHTS.emphasis}>
             {t('reconcile.toCollect')} {money(figures.toCollect)}
           </Text>
@@ -125,7 +128,11 @@ export function DriverDayPage(page: PageProps) {
       <DeliveryTable
         requests={rows}
         cells={['customer', 'order', ...(withTotal ? (['total'] as const) : [])]}
-        sum={withTotal ? { words: t('reconcile.toCollect'), total: figures.toCollect } : undefined}
+        sum={
+          withTotal && made.whole
+            ? { words: t('reconcile.toCollect'), total: figures.toCollect }
+            : undefined
+        }
         onQuick={(id) => {
           // The panel and the confirm of the close never stand open together; the cash typed stays.
           setAsking(false);
@@ -150,7 +157,10 @@ export function DriverDayPage(page: PageProps) {
   return (
     <Loaded status={together(copy.status, closedCopy.status)} onRetry={reloadBoth}>
       {driver === undefined ? (
-        <Text c="dimmed">{t('reconcile.noRequests')}</Text>
+        <Stack gap="sm">
+          <MadeDays {...made.line} />
+          {made.whole && <Text c="dimmed">{t('reconcile.noRequests')}</Text>}
+        </Stack>
       ) : (
         <PageShell
           title={phone ? t('reconcile.open') : t('reconcile.title', { name: driver.name })}
@@ -165,6 +175,7 @@ export function DriverDayPage(page: PageProps) {
         >
           {pulling}
           <CopyFailed failed={copy.checkFailed || closedCopy.checkFailed} />
+          <MadeDays {...made.line} />
           {quick.sheet}
           {answer === 'closed' && (
             <FormMessage kind="success">{t('reconcile.closedNow')}</FormMessage>
@@ -180,16 +191,20 @@ export function DriverDayPage(page: PageProps) {
             <Stack gap={phone ? 0 : 'lg'}>
               {section(
                 t('reconcile.deliveredTitle'),
-                figures.delivered.length === 0 ? (
-                  <Text c="dimmed">{t('reconcile.noDelivered')}</Text>
-                ) : (
-                  requestTable(figures.delivered, true)
-                ),
-                { line: t('reconcile.bringBack', { total: money(figures.toCollect) }) },
+                figures.delivered.length === 0
+                  ? made.whole && <Text c="dimmed">{t('reconcile.noDelivered')}</Text>
+                  : requestTable(figures.delivered, true),
+                {
+                  line: made.whole
+                    ? t('reconcile.bringBack', { total: money(figures.toCollect) })
+                    : undefined,
+                },
               )}
               {figures.waiting.length > 0 &&
                 section(t('reconcile.waitingTitle'), requestTable(figures.waiting, false), {
-                  line: t('orders.requestCount', { n: figures.waiting.length }),
+                  line: made.whole
+                    ? t('orders.requestCount', { n: figures.waiting.length })
+                    : undefined,
                 })}
               {closed ? (
                 <SectionCard record title={t('reconcile.closedTitle')}>
@@ -235,6 +250,8 @@ export function DriverDayPage(page: PageProps) {
                   ))}
                 </SectionCard>
               ) : (
+                // The cash and the close are of every day's requests: they wait for all to be read, as the server would refuse the close.
+                made.whole &&
                 can(page.user, 'deliveries.canEdit') &&
                 (day > page.today() ? (
                   <Text c="dimmed">{t('reconcile.notYet')}</Text>

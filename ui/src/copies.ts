@@ -7,7 +7,9 @@ import {
   type CopyName,
   copyPartsOf,
   DAY_COPIES,
+  HELD_COPIES_MAX,
   LIST_COPIES,
+  MADE_DAYS,
   type ListFieldsData,
   storedListFieldsSchema,
   type CustomerDoc,
@@ -42,6 +44,7 @@ import {
   unscramble,
   type UserView,
   versionAfter,
+  madeDaysFor,
   madeOn,
 } from '@credo/shared';
 import {
@@ -136,9 +139,9 @@ export const COPIES = {
     schema: storedDeliveriesSchema,
     list: 'records',
     recordOf: (doc: DeliveryDoc) => doc.record,
-    /** By the driver's code, then by number. */
+    /** By number: a made-day's list as the back end keeps it; the pages order them (`sees.ts`). */
     order: ({ record: a }: DeliveryDoc, { record: b }: DeliveryDoc) =>
-      a.driver.code.localeCompare(b.driver.code) || a.number.localeCompare(b.number),
+      a.number.localeCompare(b.number),
   },
   'closed-days': {
     key: ['closed-days'] as const,
@@ -231,19 +234,56 @@ async function readCopy<N extends CopyName>(
   return answered;
 }
 
-/** The copies the app asks about: every list, and of the lists kept by day the days of the last week and
- * any a page draws now. An older day that no page draws is checked when one opens it. */
+/** A day of a list kept by day as the minute's ask sees it: the day, whether a page draws it now, whether a
+ * read of it failed while a page draws it, and what the device holds of it. */
+type AskedDay = {
+  day: string;
+  drawn: boolean;
+  failed: boolean;
+  held: CopyData[DayCopy] | undefined;
+};
+
+/** Which days of each list kept by day the minute's ask names, besides the last week's (`ORDER_LIST_DAYS`),
+ * which are always named: a day that may still change. A day of orders or of closed days that a page draws; a
+ * day of deliveries that a read failed, and an older made-day that still holds a waiting delivery (once all
+ * are delivered or cancelled it can no longer change: nothing is added to a past made-day). Any other is
+ * checked when a page opens it. One entry a kind, so that a kind to come names its own, or it does not
+ * compile. */
+const MAY_CHANGE: Record<DayCopy, (one: AskedDay) => boolean> = {
+  orders: ({ drawn }) => drawn,
+  'closed-days': ({ drawn }) => drawn,
+  deliveries: ({ failed, held }) =>
+    failed ||
+    ((held as CopyData['deliveries'] | undefined)?.records ?? []).some(
+      ({ record }) => record.state === 'waiting',
+    ),
+};
+
+/** The copies the app asks about, the ones that matter most first: every list, then the days of the last week
+ * of each list kept by day, then the others that may change (`MAY_CHANGE`), the newest first. */
 function askedAbout(client: QueryClient, today: string): CopyName[] {
   const week = addDays(today, 1 - ORDER_LIST_DAYS);
   const days = DAY_COPIES.flatMap((kind) =>
     client
       .getQueryCache()
       .findAll({ queryKey: COPIES[kind].key })
-      .map((query) => ({ drawn: query.isActive(), day: query.queryKey[1] as string }))
-      .filter(({ drawn, day }) => drawn || day >= week)
-      .map(({ day }) => dayCopy(kind, day)),
+      .map((query) => {
+        const day = query.queryKey[1] as string;
+        const one: AskedDay = {
+          day,
+          drawn: query.isActive(),
+          failed: query.state.status === 'error' && query.isActive(),
+          held: (query.state.data as CopyData[DayCopy] | undefined) ?? undefined,
+        };
+        return { kind, one, recent: day >= week };
+      })
+      .filter(({ kind: of, one, recent }) => recent || MAY_CHANGE[of](one)),
   );
-  return [...LIST_COPIES, ...days];
+  const ordered = [
+    ...days.filter(({ recent }) => recent),
+    ...days.filter(({ recent }) => !recent).sort((a, b) => b.one.day.localeCompare(a.one.day)),
+  ];
+  return [...LIST_COPIES, ...ordered.map(({ kind, one }) => dayCopy(kind, one.day))];
 }
 
 /** What the ask sends of a copy: the version held, or null for one a page draws and could not read, which
@@ -268,11 +308,43 @@ function brought(client: QueryClient, name: CopyName, { version, data }: Brought
 }
 type Brought = NonNullable<CopiesReply['moved'][CopyName]>;
 
+/** One ask about the copies of `names` (no more than one call names, `HELD_COPIES_MAX`), each at the version
+ * held: those that moved are put in their place, the others are as good as checked now, and a failure marks
+ * each copy's last check failed. A copy that changed while the ask was out was not asked about, and is left
+ * to the next. Gives who the person is now and the back end's build, which the minute's ask hands on. */
+async function askAbout(client: QueryClient, page: PageProps, names: readonly CopyName[]) {
+  const held: HeldCopies = Object.fromEntries(names.map((name) => [name, askedAt(client, name)]));
+  const before = new Map(names.map((name) => [name, writesOf(client, name)]));
+  const { moved, user, build, missed } = await page.api
+    .checkCopies(held)
+    .catch((error: unknown): Partial<CopiesChecked> => ({
+      missed: { names: [...names], error: error as Error },
+    }));
+  if (missed) refusal(missed.error, page);
+  const failed = (name: CopyName, error: Error) => {
+    // (A copy whose version has just been read is in the cache.)
+    const query = client.getQueryCache().find({ queryKey: keyOf(name), exact: true })!;
+    query.setState({ status: 'error', error });
+  };
+  for (const name of names) {
+    // (A blank version stays blank through a write of the page's own, so the writes are counted too.)
+    const overlapped = writesOf(client, name) !== before.get(name);
+    if (overlapped || askedAt(client, name) !== held[name]) continue;
+    const copy = moved?.[name];
+    if (missed?.names.includes(name)) failed(name, missed.error);
+    else if (!copy) {
+      client.setQueryData(keyOf(name), (same: unknown) => same, { updatedAt: Date.now() });
+    } else if (!brought(client, name, copy)) failed(name, new ApiError(null));
+  }
+  return { user, build };
+}
+
 /**
  * The app's one ask, alive while someone is signed in: every minute while the page is shown and the
  * device online, and at once when it is shown again a minute or more after the last, one read brings
- * those of the copies held here that moved; any other is as good as checked now. A failed ask leaves the
- * copies it did not bring drawn and marks their last check failed.
+ * those of the copies held here that moved; any other is as good as checked now. It names the lists, the
+ * days of the last week and the older days that may still change (`MAY_CHANGE`), and never more than a call
+ * may name. A failed ask leaves the copies it did not bring drawn and marks their last check failed.
  * A copy that changed while the ask was out was not asked about, and is left to the next.
  * Each answer says who the person is now too, which `onUser` takes: what they may no longer see stops
  * being drawn, whichever copies the device holds. The back end's build comes with it, which `onBuild` takes.
@@ -292,37 +364,13 @@ export function useCopiesAsk(
     queryFn: async () => {
       // The app has just read who the person is, which kept them signed in as an opening does.
       if (!openedAt.has(client)) openedAt.set(client, Date.now());
-      const names = askedAbout(client, page.today()).filter(
-        (name) => askedAt(client, name) !== undefined,
-      );
+      const names = askedAbout(client, page.today())
+        .filter((name) => askedAt(client, name) !== undefined)
+        .slice(0, HELD_COPIES_MAX);
       if (names.length === 0) return null;
-      const held: HeldCopies = Object.fromEntries(
-        names.map((name) => [name, askedAt(client, name)]),
-      );
-      const before = new Map(names.map((name) => [name, writesOf(client, name)]));
-      const { moved, user, build, missed } = await page.api
-        .checkCopies(held)
-        .catch((error: unknown): Partial<CopiesChecked> => ({
-          missed: { names, error: error as Error },
-        }));
+      const { user, build } = await askAbout(client, page, names);
       if (user) onUser(user);
       if (build !== undefined) onBuild?.(build);
-      if (missed) refusal(missed.error, page);
-      const failed = (name: CopyName, error: Error) => {
-        // (A copy whose version has just been read is in the cache.)
-        const query = client.getQueryCache().find({ queryKey: keyOf(name), exact: true })!;
-        query.setState({ status: 'error', error });
-      };
-      for (const name of names) {
-        // (A blank version stays blank through a write of the page's own, so the writes are counted too.)
-        const overlapped = writesOf(client, name) !== before.get(name);
-        if (overlapped || askedAt(client, name) !== held[name]) continue;
-        const copy = moved?.[name];
-        if (missed?.names.includes(name)) failed(name, missed.error);
-        else if (!copy) {
-          client.setQueryData(keyOf(name), (same: unknown) => same, { updatedAt: Date.now() });
-        } else if (!brought(client, name, copy)) failed(name, new ApiError(null));
-      }
       return null;
     },
   });
@@ -434,6 +482,136 @@ export function useCopies<N extends CopyName>(
       for (const name of names) void client.resetQueries({ queryKey: keyOf(name), exact: true });
     },
   };
+}
+
+/** Whether a copy was last checked a minute ago or more. */
+const checkedBefore = (checkedAt: number) => Date.now() - checkedAt >= CHECK_EVERY_MS;
+
+/** The lists filed by the day they were made whose last days a page reads together, and the days it reads for a
+ * day it is drawn for, the newest first. A kind to come adds its window here and its noun to `madeDays.noun` in both languages, which the typed words
+ * hold. */
+const MADE_WINDOW = {
+  deliveries: madeDaysFor,
+} as const satisfies Partial<Record<DayCopy, (day: string, today: string) => string[]>>;
+export type MadeKind = keyof typeof MADE_WINDOW;
+
+/** How many days a page asks together: the next batch is asked once every day of the last is held. */
+export const DAYS_A_BATCH = 5;
+
+/** The lists of one kind filed by the day they were made, read for a day a page draws: the window of
+ * `MADE_WINDOW`, the 90 days that end today (and one day more, as the server's date may be a day on) or 29
+ * days after the day, five days at a time, the newest first, each batch once every day of the one before is
+ * held. The days the device already holds open together, its own list of them read first, so that only
+ * missing days are waited for; the days held and not checked in the last minute are checked at the opening in
+ * one ask, never one call each. A day that cannot be read stops the reading there, and the minute's ask tries
+ * it by itself.
+ * It gives the records of the days read from the newest without a gap (`docs`, each with its version), and
+ * says how far: `readFrom` is the oldest of those days and `whole` that every day of the window is held. A
+ * page draws no sum, no count and no "there is none" until it is whole, and says how far it has read. */
+export function useMadeDays<K extends MadeKind>(kind: K, day: string, page: PageProps) {
+  const client = useQueryClient();
+  const days = MADE_WINDOW[kind](day, addDays(page.today(), 1));
+  const names = days.map((made) => dayCopy(kind, made));
+  const [known, setKnown] = useState<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    let live = true;
+    void (persisters.get(client)?.kept(kind) ?? Promise.resolve([])).then((kept) => {
+      if (live) setKnown(new Set(kept));
+    });
+    return () => {
+      live = false;
+    };
+  }, [client, kind]);
+  // The days held, from the newest, are read with the first batch; the batch after them is the next asked.
+  let reach = 0;
+  while (
+    reach < days.length &&
+    (client.getQueryData(keyOf(names[reach])) !== undefined || known?.has(days[reach]))
+  ) {
+    reach += 1;
+  }
+  const asked = Math.min(days.length, reach + DAYS_A_BATCH);
+  useDrawn(client, names.slice(0, asked));
+  const queries = useQueries({
+    queries: names
+      .slice(0, asked)
+      .map((name) => ({ ...copyQuery(client, name, page, false), refetchOnMount: false })),
+  });
+  const held = queries.map((query) => query.data);
+  const gap = held.findIndex((data) => data === undefined);
+  /** How many days from the newest are held with none missing between. */
+  const read = gap === -1 ? asked : gap;
+  const whole = read === days.length;
+
+  // Held days not checked in the last minute are checked together once, as the page opens (each day once, when it
+  // is first seen held).
+  const opened = useRef(new Set<string>());
+  useEffect(() => {
+    const late: CopyName[] = [];
+    for (const [at, name] of names.slice(0, asked).entries()) {
+      if (held[at] === undefined || opened.current.has(name)) continue;
+      opened.current.add(name);
+      if (checkedBefore(queries[at].dataUpdatedAt)) late.push(name);
+    }
+    if (late.length > 0) void askSome(client, page, late);
+  });
+
+  const failedAt = (at: number) => queries[at]?.isError === true && held[at] === undefined;
+  const retry = () => {
+    queries.forEach((query, at) => {
+      if (failedAt(at)) void query.refetch();
+    });
+  };
+  const stopped = !whole && gap !== -1 && failedAt(gap);
+  const readFrom = read > 0 ? days[read - 1] : null;
+  return {
+    /** Ready once the newest day is held, failed where it could not be read, else loading. */
+    status:
+      read > 0 ? ('ready' as const) : failedAt(0) ? ('failed' as const) : ('loading' as const),
+    /** Every day of the window is held. */
+    whole,
+    /** The reading stopped at a day it could not read. */
+    stopped,
+    /** What the line over the list says (`MadeDays`): how far the list is read, the days it covers, and the press that
+     * tries again. */
+    line: {
+      kind,
+      readFrom,
+      from: days[days.length - 1],
+      to: days[0] < page.today() ? days[0] : page.today(),
+      whole,
+      stopped,
+      onRetry: retry,
+    },
+    /** The days read, each with its version. */
+    docs: held
+      .slice(0, read)
+      .flatMap((data) => (data as CopyData[K]).records) as CopyData[K]['records'],
+    /** A check of a day held failed: the copy drawn for it is the one before. */
+    checkFailed: queries.some((query) => query.isError && query.data !== undefined),
+    /** Tries the days that could not be read again. */
+    retry,
+    /** Checks the days held now, whatever their age, in one ask, and tries again those that failed; ends when
+     * both do. */
+    check: async () => {
+      const there = names.slice(0, asked).filter((_, at) => held[at] !== undefined);
+      await Promise.all([
+        askSome(client, page, there),
+        ...queries.map((query, at) => (failedAt(at) ? query.refetch() : undefined)),
+      ]);
+    },
+    reload: () => {
+      for (const name of names) void client.resetQueries({ queryKey: keyOf(name), exact: true });
+    },
+  };
+}
+
+/** The copies of these names asked about at once, as many as a call may name a time, each at its version held. */
+async function askSome(client: QueryClient, page: PageProps, names: readonly CopyName[]) {
+  const held = names.filter((name) => askedAt(client, name) !== undefined);
+  for (let at = 0; at < held.length; at += HELD_COPIES_MAX) {
+    await askAbout(client, page, held.slice(at, at + HELD_COPIES_MAX));
+  }
 }
 
 /** How a page that names one record by its address stands: a record the copy lacks may have been added
@@ -575,11 +753,17 @@ export function scrambledStore(kv: KeyValue): KeyValue {
 /** Raised when the envelope round a copy changes, never for a record: a record's own form is its
  * `schemaVersion`, and a copy kept in an older one is migrated as it is read (`deserialize`). A copy of
  * another format is no copy. */
-const FORMAT = '3';
+const FORMAT = '4';
 const STORED = 'copy/';
 
-/** How many days of each list kept by day the browser keeps: the ones drawn last. */
-export const DAYS_KEPT = 35;
+/** How many days of each list kept by day the browser keeps: the ones drawn last. The deliveries keep the 90
+ * days a page reads and ten more that were opened by hand; the others, the days of five weeks. One entry a
+ * kind, or a kind to come does not compile. */
+export const DAYS_KEPT: Record<DayCopy, number> = {
+  orders: 35,
+  deliveries: MADE_DAYS + 10,
+  'closed-days': 35,
+};
 
 /** One copy kept for one company and one session, under its name in their `home`, the one place the
  * query's own key lands. */
@@ -634,7 +818,7 @@ export function copyPersisters(kv: KeyValue, code: string, handle: string) {
   /** The days of each list that stay in the browser, once a page has drawn one. */
   const staying: Partial<Record<DayCopy, readonly string[]>> = {};
   /** A session that has ended keeps nothing: a check still out when the person signed out ends later. Nor
-   * is a day kept that is past the `DAYS_KEPT` drawn last, though a page draws more at once: what was drawn
+   * is a day kept that is past the `DAYS_KEPT` of its kind drawn last, though a page draws more at once: what was drawn
    * is written down first. */
   const mayKeep = async (name: CopyName) => {
     await last;
@@ -652,7 +836,7 @@ export function copyPersisters(kv: KeyValue, code: string, handle: string) {
   async function drawnOf(kind: DayCopy, days: string[]) {
     const order = `${await home()}${kind}`;
     const before = ((await kv.get(order)) ?? '').split(' ').filter((day) => day !== '');
-    const kept = [...new Set([...days, ...before])].slice(0, DAYS_KEPT);
+    const kept = [...new Set([...days, ...before])].slice(0, DAYS_KEPT[kind]);
     if (session.ended) return;
     staying[kind] = kept;
     await kv.set(order, kept.join(' '));
@@ -663,6 +847,10 @@ export function copyPersisters(kv: KeyValue, code: string, handle: string) {
   }
   return {
     of,
+    /** The days of a list this device keeps, the last drawn first: its own list of them, read first, so that a page
+     * knows which days it holds before it reads any. */
+    kept: async (kind: DayCopy) =>
+      ((await kv.get(`${await home()}${kind}`)) ?? '').split(' ').filter((day) => day !== ''),
     /** The session these were made for is over: nothing is kept from now on. */
     end: () => {
       session.ended = true;

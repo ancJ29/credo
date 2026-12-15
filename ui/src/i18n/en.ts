@@ -1159,6 +1159,7 @@ export const en = {
     invalidNumber: 'Must be a valid number (e.g. 3 or 3.5).',
     invalidDate: 'Not a real day: type day/month/year, e.g. 29/10/2026.',
     beforeDay: 'That day is before {{day}}: type day/month/year from {{day}} on.',
+    afterDay: 'That day is after {{day}}: type day/month/year up to {{day}}.',
     dayOrder: 'dd/mm/yyyy',
     startDate: 'Start date',
     birthDate: 'Date of birth',
@@ -1511,6 +1512,14 @@ export const en = {
     proofAlt: 'Delivery verification photo',
     proofMissing: 'Delivery photo not received.',
     deliveredBy: 'Delivered by {{name}} at {{time}}, {{day}}',
+  },
+  madeDays: {
+    noun: {
+      deliveries: 'deliveries',
+    },
+    growing: 'Loading more: so far only {{noun}} made from {{day}}, the list is not complete yet.',
+    stopped: 'Not all loaded: so far only {{noun}} made from {{day}}.',
+    whole: 'Covers {{noun}} made from {{from}} to {{to}}.',
   },
   myDeliveries: {
     forDay: 'Your assigned deliveries for {{day}}',

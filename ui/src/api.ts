@@ -204,9 +204,7 @@ import {
   staffSetupDocSchema,
   type TenantConfig,
   waitReplySchema,
-  newFiledId,
 } from '@credo/shared';
-import { newId } from './ids';
 
 /** A call that did not give the answer its route promises. `status` is the HTTP status, or null
  * when no answer came or it was not the shape promised. Only a 401 means "signed out". */
@@ -230,14 +228,6 @@ export class ApiError extends Error {
 /** The hop a failure of the BFF's own calls names, since the session lives in c-storage: the BFF
  * answered and its storage did not (`storage`), or the BFF itself did not (`bff`). */
 export type Hop = 'storage' | 'bff';
-
-/** A send as a page asks it. The delivery's id is the page's own, made at the press (`newFiledId`); one left out
- * is made here from the device's own date, a new one at each press. */
-export type SendOrderInput = Omit<SendOrderRequest, 'id'> & { id?: string };
-const withDeliveryId = (request: SendOrderInput): SendOrderRequest => ({
-  ...request,
-  id: request.id ?? newFiledId('deliveries', new Date().toISOString().slice(0, 10), newId()),
-});
 
 export function hopOf(error: unknown): Hop {
   return error instanceof ApiError && error.bff && error.status === 503 ? 'storage' : 'bff';
@@ -1457,39 +1447,31 @@ export function createApi({
     },
 
     /** A draft confirmed with its driver and day: the order and its request are made together. */
-    async confirmOrder(id: string, request: SendOrderInput): Promise<OrderResult> {
-      return await orderWrite('POST', orderRoutes.confirm(id), withDeliveryId(request));
+    async confirmOrder(id: string, request: SendOrderRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.confirm(id), request);
     },
 
     /** A confirmed order whose request was cancelled, sent again as a new request. */
-    async sendOrder(id: string, request: SendOrderInput): Promise<OrderResult> {
-      return await orderWrite('POST', orderRoutes.send(id), withDeliveryId(request));
+    async sendOrder(id: string, request: SendOrderRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.send(id), request);
     },
 
     async cancelOrder(id: string, request: CancelRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.cancel(id), request);
     },
 
-    async cancelDelivery(
-      _day: string,
-      id: string,
-      request: CancelRequest,
-    ): Promise<DeliveryResult> {
+    async cancelDelivery(id: string, request: CancelRequest): Promise<DeliveryResult> {
       return await deliveryWrite(deliveryRoutes.cancel(id), request);
     },
 
     /** A request marked delivered once its photo was sent, by its own driver; a 409 carries it as
      * it is now. */
-    async deliver(_day: string, id: string, request: DeliverSentRequest): Promise<DeliveryResult> {
+    async deliver(id: string, request: DeliverSentRequest): Promise<DeliveryResult> {
       return await deliveryWrite(deliveryRoutes.deliver(id), request);
     },
 
     /** Where the photo of a waiting request may be sent; a 409 carries the request as it is now. */
-    async askPhotoAddress(
-      _day: string,
-      id: string,
-      request: PhotoAddressRequest,
-    ): Promise<PhotoAddressResult> {
+    async askPhotoAddress(id: string, request: PhotoAddressRequest): Promise<PhotoAddressResult> {
       const response = await send('POST', deliveryRoutes.photoAddress(id), request);
       if (response.status === 409) return await movedOf(response, deliveryDocSchema);
       if (!response.ok) throw new ApiError(response.status);
@@ -1517,7 +1499,7 @@ export function createApi({
     },
 
     /** The address a delivered request's photo is read from. */
-    async getDeliveryPhoto(_day: string, id: string): Promise<PhotoAddressReply> {
+    async getDeliveryPhoto(id: string): Promise<PhotoAddressReply> {
       const response = await send('GET', deliveryRoutes.photo(id));
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, photoAddressReplySchema);

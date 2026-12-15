@@ -4,7 +4,6 @@ import {
   photoAddressRequestOf,
   normalisePhone,
   phoneShown,
-  ORDER_LIST_DAYS,
   newFiledId,
 } from '@credo/shared';
 import {
@@ -17,7 +16,8 @@ import {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { daysRead, holdRequests, versionAt } from '../../../tests/deliveries';
+import { daysRead, holdRequests, versionAt, wholeLine, windowFor } from '../../../tests/deliveries';
+import { DAYS_A_BATCH } from '../../copies';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
@@ -38,7 +38,7 @@ const waiting = todays.find((one) => one.state === 'waiting')!;
 const delivered = todays.find((one) => one.state === 'delivered')!;
 const cancelled = todays.find((one) => one.state === 'cancelled')!;
 const collect = (total: number) => words.orders.collect.replace('{{total}}', money(total));
-const at = (request: { day: string; id: string }) => `/my-deliveries/${request.day}/${request.id}`;
+const at = (request: { day: string; id: string }) => `/my-deliveries/${request.id}`;
 
 /** The picture the camera gives: the data set's drawn one, as a file. */
 const picture = () => {
@@ -64,11 +64,10 @@ describe('the driver’s landing', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual([words.nav.myDeliveries]);
-    // the day's own and the six days before it, each once
-    await waitFor(() =>
-      expect(daysRead(drawn.api)).toEqual(
-        Array.from({ length: ORDER_LIST_DAYS }, (_, back) => addDays(DEMO_TODAY, -back)),
-      ),
+    // the last 90 days, each once, five at a time from the newest
+    await waitFor(() => expect([...daysRead(drawn.api)].sort()).toEqual(windowFor(DEMO_TODAY)));
+    expect(daysRead(drawn.api).slice(0, 5)).toEqual(
+      Array.from({ length: 5 }, (_, back) => addDays(DEMO_TODAY, 1 - back)),
     );
     drawn.unmount();
 
@@ -165,7 +164,7 @@ describe('My deliveries', () => {
     openApp('/my-deliveries', {
       as: TUNG,
       override: (spied) => {
-        for (let day = 0; day < ORDER_LIST_DAYS; day += 1) {
+        for (let day = 0; day < DAYS_A_BATCH; day += 1) {
           spied.deliveriesCopy.mockRejectedValueOnce(new ApiError(503));
         }
       },
@@ -175,8 +174,8 @@ describe('My deliveries', () => {
     expect(await screen.findAllByRole('link', { name: /^GH-/ })).toHaveLength(2);
   });
 
-  it('draws today’s as soon as today is held, the earlier ones as they come; where today could not be read it draws the others and says so, never that there is none', async () => {
-    // each made on the day it is for: today's in today's list, the earlier one in yesterday's
+  it('draws what the days read so far hold as the batches come, the oldest day’s waiting request first; where a batch could not be read it stops there, says so with a press to try again, and never says there is none', async () => {
+    // each made on the day it is for, but the oldest in a batch of its own: five days a batch, newest first
     const earlier = {
       ...waiting,
       id: newFiledId('deliveries', addDays(DEMO_TODAY, -1), demoId(801)),
@@ -185,23 +184,30 @@ describe('My deliveries', () => {
     };
     const oldest = {
       ...earlier,
-      id: newFiledId('deliveries', addDays(DEMO_TODAY, -2), demoId(802)),
+      id: newFiledId('deliveries', addDays(DEMO_TODAY, -8), demoId(802)),
       number: 'GH-90002',
       day: addDays(DEMO_TODAY, -2),
+    };
+    // the same day as `earlier`, with a lower number and made in another list: the day first, then the number
+    const tie = {
+      ...earlier,
+      id: newFiledId('deliveries', addDays(DEMO_TODAY, -7), demoId(803)),
+      number: 'GH-90000',
     };
     const todays = {
       ...waiting,
       id: newFiledId('deliveries', DEMO_TODAY, demoId(800)),
       day: DEMO_TODAY,
     };
-    /** The page where only the days `first` answers are read, until the rest are let go. */
-    const opened = (first: (day: string) => boolean, rest: 'late' | 'failed') => {
+    const first = (day: string) => day > addDays(DEMO_TODAY, 1 - DAYS_A_BATCH);
+    /** The page where only the first batch is read, until the rest are let go or fail. */
+    const opened = (rest: 'late' | 'failed') => {
       let letGo: () => void = () => undefined;
       const late = new Promise<void>((resolve) => (letGo = resolve));
       openApp('/my-deliveries', {
         as: TUNG,
         override: (spied) => {
-          holdRequests(spied, [todays, earlier, oldest]);
+          holdRequests(spied, [todays, earlier, oldest, tie]);
           const read = spied.deliveriesCopy.getMockImplementation()!;
           spied.deliveriesCopy.mockImplementation(async (day, version) => {
             if (!first(day) && rest === 'failed') throw new ApiError(503);
@@ -213,25 +219,56 @@ describe('My deliveries', () => {
       return letGo;
     };
 
-    const letGo = opened((day) => day === DEMO_TODAY, 'late');
+    const letGo = opened('late');
     expect(await screen.findByText(waiting.number)).toBeTruthy();
-    expect(screen.queryByText(earlier.number)).toBeNull();
+    expect(screen.getByText(earlier.number)).toBeTruthy();
+    expect(screen.queryByText(oldest.number)).toBeNull();
+    // the list is drawn and says it grows, how far back it is read
+    expect((await screen.findByRole('status')).textContent).toContain(
+      words.madeDays.growing
+        .replace('{{noun}}', words.madeDays.noun.deliveries)
+        .replace('{{day}}', '1 Nov 2026'),
+    );
     letGo();
-    expect(await screen.findByText(earlier.number)).toBeTruthy();
+    expect(await screen.findByText(oldest.number)).toBeTruthy();
     // the earlier days' waiting requests, the oldest day first
     expect((await screen.findAllByText(/^GH-9000/)).map((one) => one.textContent)).toEqual([
       oldest.number,
+      tie.number,
       earlier.number,
     ]);
+    await wholeLine();
     expect(screen.queryByTestId('copy-failed')).toBeNull();
     document.body.innerHTML = '';
 
-    opened((day) => day !== DEMO_TODAY, 'failed');
+    opened('failed');
     expect(await screen.findByText(earlier.number)).toBeTruthy();
-    // the days before were never read and cannot be now: there is no saved copy to speak of
-    expect((await screen.findByTestId('day-missed')).textContent).toBe(words.common.dayMissed);
-    expect(screen.queryByTestId('copy-failed')).toBeNull();
+    // the reading stopped at the first day of the second batch: its press is there, and no "none"
+    await userEvent.click(await screen.findByRole('button', { name: words.common.retry }));
+    expect(
+      screen.getByText(
+        words.madeDays.stopped
+          .replace('{{noun}}', words.madeDays.noun.deliveries)
+          .replace('{{day}}', '1 Nov 2026'),
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(oldest.number)).toBeNull();
     expect(screen.queryByText(words.myDeliveries.none)).toBeNull();
+  });
+});
+
+describe('a request’s address', () => {
+  it('names none where it is no delivery’s id, or the address of before with the day in it, and asks no list', async () => {
+    const drawn = openApp(`/my-deliveries/${demoId(999)}`, { as: TUNG });
+    expect(await screen.findByText(words.orders.requestNotThere)).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.myDeliveries.back }).getAttribute('href')).toBe(
+      '/my-deliveries',
+    );
+    expect(daysRead(drawn.api)).toEqual([]);
+    drawn.unmount();
+
+    openApp(`/my-deliveries/${DEMO_TODAY}/${demoId(998)}`, { as: TUNG });
+    expect(await screen.findByText(words.orders.requestNotThere)).toBeTruthy();
   });
 });
 
@@ -439,7 +476,6 @@ describe('Delivered', () => {
 
     // the photo first: an address is asked for, the picture goes to it, then the request is marked
     expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(
-      waiting.day,
       waiting.id,
       photoAddressRequestOf(DEMO_WALK_PROOF),
     );
@@ -447,7 +483,7 @@ describe('Delivered', () => {
       `https://photos.invalid/upload/${waiting.id}`,
       DEMO_WALK_PROOF,
     );
-    expect(drawn.api.deliver).toHaveBeenCalledExactlyOnceWith(waiting.day, waiting.id, {
+    expect(drawn.api.deliver).toHaveBeenCalledExactlyOnceWith(waiting.id, {
       version,
     });
     expect((await screen.findByRole('status')).textContent).toBe(words.myDeliveries.done);
@@ -457,7 +493,7 @@ describe('Delivered', () => {
       name: words.orders.proofAlt,
     });
     expect(proof.getAttribute('src')).toBe(DEMO_WALK_PROOF);
-    expect(drawn.api.getDeliveryPhoto).toHaveBeenCalledWith(waiting.day, waiting.id);
+    expect(drawn.api.getDeliveryPhoto).toHaveBeenCalledWith(waiting.id);
     expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();
     expect(screen.queryByLabelText(words.myDeliveries.photoField)).toBeNull();
     // the list now holds it among the delivered
@@ -507,7 +543,7 @@ describe('Delivered, when it goes wrong', () => {
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
     await waitFor(() => expect(drawn.api.deliver).toHaveBeenCalledTimes(2));
-    expect(drawn.api.deliver).toHaveBeenLastCalledWith(waiting.day, waiting.id, {
+    expect(drawn.api.deliver).toHaveBeenLastCalledWith(waiting.id, {
       version,
     });
     expect((await screen.findByRole('status')).textContent).toBe(words.myDeliveries.done);
@@ -548,7 +584,7 @@ describe('Delivered, when it goes wrong', () => {
       expect((await screen.findByRole('status')).textContent).toBe(words.myDeliveries.done);
       expect(drawn.api.askPhotoAddress).toHaveBeenCalledTimes(2);
       expect(drawn.api.putPhoto).toHaveBeenCalledTimes(2);
-      expect(drawn.api.deliver).toHaveBeenCalledExactlyOnceWith(waiting.day, waiting.id, {
+      expect(drawn.api.deliver).toHaveBeenCalledExactlyOnceWith(waiting.id, {
         version,
       });
       document.body.innerHTML = '';

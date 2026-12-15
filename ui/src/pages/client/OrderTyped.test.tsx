@@ -1,5 +1,19 @@
-import { amountOf, dayCopy, ORDER_LIST_DAYS } from '@credo/shared';
-import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
+import {
+  addDays,
+  amountOf,
+  dayCopy,
+  HELD_COPIES_MAX,
+  MADE_DAYS,
+  madeOn,
+  ORDER_LIST_DAYS,
+} from '@credo/shared';
+import {
+  DEMO_CUSTOMERS,
+  DEMO_DELIVERIES,
+  DEMO_ORDERS,
+  DEMO_PRODUCTS,
+  DEMO_TODAY,
+} from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { focusManager } from '@tanstack/react-query';
@@ -681,21 +695,32 @@ describe('"Cần bạn giao"', () => {
   const list = () =>
     screen.findByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) });
 
-  it('is asked about when he comes back to the app a minute or more later, in one call for every day drawn', async () => {
+  it('is asked about when he comes back to the app a minute or more later, in one call: the lists, the last days and the older made-days that still hold a waiting delivery, never more than a call may name', async () => {
     atWidth('phone');
     const drawn = openApp('/orders', { as: 'EMP-0005', language: 'vi' });
     await list();
-    // his own seven days, the lists the requests of the orders in the list were made in among them
+    // his waiting requests come from all 90 days, five at a time
+    await waitFor(() => expect(new Set(daysRead(drawn.api)).size).toBe(MADE_DAYS));
     const read = daysRead(drawn.api);
-    expect(read).toHaveLength(ORDER_LIST_DAYS);
+    expect(read).toHaveLength(MADE_DAYS);
 
     back();
 
     await waitFor(() => expect(drawn.api.checkCopies).toHaveBeenCalledOnce());
-    const days = Object.keys(drawn.api.checkCopies.mock.calls[0][0]).filter((name) =>
-      name.startsWith('deliveries/'),
+    const names = Object.keys(drawn.api.checkCopies.mock.calls[0][0]);
+    expect(names.length).toBeLessThanOrEqual(HELD_COPIES_MAX);
+    const days = names.filter((name) => name.startsWith('deliveries/'));
+    const week = addDays(DEMO_TODAY, 1 - ORDER_LIST_DAYS);
+    // the made-days of the last week, and the older ones that hold a request still waiting
+    const waitingOlder = DEMO_DELIVERIES.filter((one) => one.state === 'waiting')
+      .map((one) => madeOn(one.id)!)
+      .filter((made) => made < week && read.includes(made));
+    expect(days.sort()).toEqual(
+      [...read.filter((made) => made >= week), ...waitingOlder]
+        .map((made) => dayCopy('deliveries', made))
+        .sort(),
     );
-    expect(days.sort()).toEqual(read.map((day) => dayCopy('deliveries', day)).sort());
+    expect(new Set(days).size).toBe(days.length);
     expect(daysRead(drawn.api)).toEqual(read);
   });
 

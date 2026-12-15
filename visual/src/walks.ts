@@ -2760,7 +2760,7 @@ export const WALKS: Walk[] = [
         id: 'orders-6-request',
         number: 6,
         path: 'main',
-        scene: { path: `/deliveries/${WAITING_TODAY.day}/${WAITING_TODAY.id}`, as: 'EMP-0001' },
+        scene: { path: `/deliveries/${WAITING_TODAY.id}`, as: 'EMP-0001' },
         sentence: {
           en: 'A delivery request opened: customer, address, lines, total to collect',
           vi: 'Một yêu cầu giao hàng: khách hàng, địa chỉ, các dòng hàng, số tiền cần thu',
@@ -2772,7 +2772,7 @@ export const WALKS: Walk[] = [
         number: 7,
         path: 'main',
         scene: {
-          path: `/deliveries/${WAITING_TODAY.day}/${WAITING_TODAY.id}`,
+          path: `/deliveries/${WAITING_TODAY.id}`,
           as: 'EMP-0001',
           steps: [
             { press: 'orders.cancelRequest' },
@@ -2848,7 +2848,7 @@ export const WALKS: Walk[] = [
         number: 12,
         path: 'main',
         scene: {
-          path: `/deliveries/${DELIVERED_TODAY.day}/${DELIVERED_TODAY.id}`,
+          path: `/deliveries/${DELIVERED_TODAY.id}`,
           as: 'EMP-0001',
         },
         sentence: {
@@ -2889,7 +2889,7 @@ export const WALKS: Walk[] = [
         number: 15,
         path: 'wrong',
         scene: {
-          path: `/deliveries/${WAITING_TODAY.day}/${WAITING_TODAY.id}`,
+          path: `/deliveries/${WAITING_TODAY.id}`,
           as: 'EMP-0001',
           photoLost: true,
         },
@@ -3006,7 +3006,7 @@ export const WALKS: Walk[] = [
         number: 2,
         path: 'main',
         scene: {
-          path: `/my-deliveries/${WAITING_OF_DRIVER.day}/${WAITING_OF_DRIVER.id}`,
+          path: `/my-deliveries/${WAITING_OF_DRIVER.id}`,
           as: DRIVER,
         },
         sentence: {
@@ -3020,7 +3020,7 @@ export const WALKS: Walk[] = [
         number: 3,
         path: 'main',
         scene: {
-          path: `/my-deliveries/${WAITING_OF_DRIVER.day}/${WAITING_OF_DRIVER.id}`,
+          path: `/my-deliveries/${WAITING_OF_DRIVER.id}`,
           as: DRIVER,
           steps: PHOTO_TAKEN,
         },
@@ -3035,7 +3035,7 @@ export const WALKS: Walk[] = [
         number: 4,
         path: 'main',
         scene: {
-          path: `/my-deliveries/${WAITING_OF_DRIVER.day}/${WAITING_OF_DRIVER.id}`,
+          path: `/my-deliveries/${WAITING_OF_DRIVER.id}`,
           as: DRIVER,
           steps: SENT,
         },
@@ -3050,7 +3050,7 @@ export const WALKS: Walk[] = [
         number: 5,
         path: 'wrong',
         scene: {
-          path: `/my-deliveries/${WAITING_OF_DRIVER.day}/${WAITING_OF_DRIVER.id}`,
+          path: `/my-deliveries/${WAITING_OF_DRIVER.id}`,
           as: DRIVER,
           cue: 'deliver:503',
           steps: SENT,
@@ -3066,7 +3066,7 @@ export const WALKS: Walk[] = [
         number: 6,
         path: 'wrong',
         scene: {
-          path: `/my-deliveries/${WAITING_OF_DRIVER.day}/${WAITING_OF_DRIVER.id}`,
+          path: `/my-deliveries/${WAITING_OF_DRIVER.id}`,
           as: DRIVER,
           cue: 'deliver:409',
           steps: SENT,

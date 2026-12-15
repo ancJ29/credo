@@ -40,13 +40,13 @@ describe('Panel', () => {
 
   it('a panel given an address is one link over the block, its words in their colour', () => {
     draw(
-      <Panel title="Delivery" to="/my-deliveries/2026-11-23/r1">
+      <Panel title="Delivery" to="/my-deliveries/r1">
         <p>Inside</p>
       </Panel>,
     );
 
     const link = screen.getByRole('link');
-    expect(link.getAttribute('href')).toBe('/my-deliveries/2026-11-23/r1');
+    expect(link.getAttribute('href')).toBe('/my-deliveries/r1');
     expect(link.getAttribute('data-with-border')).toBe('true');
     expect(link.style.color).toBe('inherit');
     expect(link.style.textDecoration).toBe('none');

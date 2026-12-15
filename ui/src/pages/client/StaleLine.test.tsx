@@ -1,9 +1,10 @@
-import { ORDER_LIST_DAYS } from '@credo/shared';
+import { MADE_DAYS } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { wholeLine } from '../../../tests/deliveries';
 import { openApp, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
@@ -43,12 +44,11 @@ describe('a page whose re-read failed says so under its head', () => {
   it('the driver’s list and request: a first read draws no line, a check that fails draws it over what was held, on both', async () => {
     openApp('/my-deliveries', {
       as: TUNG,
-      override: (spied, original) =>
-        failsAfterFirst(spied, original, 'deliveriesCopy', ORDER_LIST_DAYS),
+      override: (spied, original) => failsAfterFirst(spied, original, 'deliveriesCopy', MADE_DAYS),
     });
     // From 768 the card opens the request's quick view first; its foot leads on to the page.
     const open = async () => {
-      await link(`/my-deliveries/${mine.day}/${mine.id}`);
+      await link(`/my-deliveries/${mine.id}`);
       const panel = await screen.findByRole('dialog');
       await user.click(
         within(panel).getByRole('button', {
@@ -69,7 +69,7 @@ describe('a page whose re-read failed says so under its head', () => {
   });
 
   it('the office’s request and order', async () => {
-    openApp(`/deliveries/${any.day}/${any.id}`, {
+    openApp(`/deliveries/${any.id}`, {
       as: LAN,
       override: (spied, original) => {
         // The request's day is checked by its own page and by its order's.
@@ -84,7 +84,7 @@ describe('a page whose re-read failed says so under its head', () => {
     await screen.findByText(any.order.number, { exact: false });
     expect(screen.queryByText(FAILED)).toBeNull();
 
-    await link(`/deliveries/${any.day}/${any.id}`);
+    await link(`/deliveries/${any.id}`);
     expect(await screen.findByText(FAILED)).toBeTruthy();
     expect(screen.getByText(any.customer.name)).toBeTruthy();
 
@@ -115,12 +115,12 @@ describe('a page whose re-read failed says so under its head', () => {
     }
   });
 
-  it('the driver’s day', async () => {
+  it('the driver’s day: the days held are checked together when it opens again, and a check that fails says so over them', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     const day = `/deliveries/${DEMO_TODAY}/drivers/${any.driver.id}`;
     openApp(day, {
       as: LAN,
-      override: (spied, original) =>
-        failsAfterFirst(spied, original, 'deliveriesCopy', ORDER_LIST_DAYS + 1),
+      override: (spied) => spied.checkCopies.mockRejectedValue(new ApiError(503)),
     });
     expect(
       await screen.findByRole('heading', {
@@ -128,11 +128,15 @@ describe('a page whose re-read failed says so under its head', () => {
         name: words.reconcile.title.replace('{{name}}', any.driver.name),
       }),
     ).toBeTruthy();
+    await wholeLine();
     expect(screen.queryByText(FAILED)).toBeNull();
 
     await user.click(screen.getByRole('link', { name: words.reconcile.back }));
+    vi.setSystemTime(Date.now() + CHECK_EVERY_MS + 1000);
     await link(day);
     expect(await screen.findByText(FAILED)).toBeTruthy();
+    // what was held is still drawn
+    expect(screen.getByText(any.order.number, { exact: false })).toBeTruthy();
   });
 
   it('Settings > Staff: a save is kept for the next visit, and a re-read that fails says so over it', async () => {

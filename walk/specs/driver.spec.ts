@@ -9,7 +9,7 @@ import {
 } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Page, test } from '@playwright/test';
-import { ordersOf, required, shot, staffOf, WIDTHS } from '../support';
+import { allDaysRead, ordersOf, required, shot, staffOf, WIDTHS } from '../support';
 
 /**
  * The driver's phone: the walk of six screens, each in Vietnamese and in English at the three widths
@@ -183,6 +183,8 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { qr: true });
   await expect(title(words.nav.myDeliveries)).toBeVisible();
   await expect(request()).toBeVisible();
+  // The list says how far it is read until every day of the last 90 is: the picture is of the whole.
+  await expect(allDaysRead(page, words)).toBeVisible();
   await at('driver-1-today');
 
   // 2. A request opened: customer, phone, address, goods, money to collect.

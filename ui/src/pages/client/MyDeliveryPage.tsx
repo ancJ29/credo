@@ -1,4 +1,11 @@
-import { DAY_CLOSED, dayCopy, type Language, madeOn, photoAddressRequestOf } from '@credo/shared';
+import {
+  DAY_CLOSED,
+  dayCopy,
+  filedKindOf,
+  type Language,
+  madeOn,
+  photoAddressRequestOf,
+} from '@credo/shared';
 import { Image, Stack, Text, Title } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -33,8 +40,21 @@ import classes from './MyDeliveryPage.module.css';
  * On a phone nothing folds: the card, then the customer, the goods and the money open, the presses full width.
  */
 export function MyDeliveryPage(page: PageProps) {
+  const { id = '' } = useParams();
+  const { t } = useTranslation();
+  // An address that is no delivery's id (an old one with a day in it, from a kept link) names none, and asks nothing.
+  return madeOn(id) === null || filedKindOf(id) !== 'deliveries' ? (
+    <NotThere back={{ href: '/my-deliveries', children: t('myDeliveries.back') }}>
+      {t('orders.requestNotThere')}
+    </NotThere>
+  ) : (
+    <MyDeliveryOf page={page} id={id} />
+  );
+}
+
+/** The page of a delivery whose id is one, the day it was made read from it. */
+function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { api } = page;
-  const { day = '', id = '' } = useParams();
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const client = useQueryClient();
@@ -73,10 +93,10 @@ export function MyDeliveryPage(page: PageProps) {
     const sent = await run(async () => {
       // The photo first: an address is asked for, the picture goes to it, then the request is marked
       // delivered. A stop between leaves the request waiting, and Send again asks afresh.
-      const asked = await api.askPhotoAddress(day, id, photoAddressRequestOf(photo!));
+      const asked = await api.askPhotoAddress(id, photoAddressRequestOf(photo!));
       if (asked.kind === 'conflict') return { kind: 'moved' as const, current: asked.current };
       await api.putPhoto(asked.url, photo!);
-      const result = await api.deliver(day, id, { version });
+      const result = await api.deliver(id, { version });
       return result.kind === 'done' ? result : { kind: 'moved' as const, current: result.current };
     });
     if (sent === null) return;
@@ -146,9 +166,7 @@ export function MyDeliveryPage(page: PageProps) {
           <Text fw={WEIGHTS.title} size="lg">
             {t('orders.collect', { total: money(request.total) })}
           </Text>
-          {request.state === 'delivered' && (
-            <ProofPhoto page={page} day={request.day} id={request.id} />
-          )}
+          {request.state === 'delivered' && <ProofPhoto page={page} id={request.id} />}
           {request.state === 'waiting' && (
             <Stack gap="sm" data-open-form={photo === null ? undefined : true}>
               {/* The camera, opened by the buttons below; the picture it gives is chosen here. */}

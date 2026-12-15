@@ -2188,6 +2188,46 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'MadeDays',
+      takes: [
+        {
+          prop: 'kind',
+          is: 'content',
+          line: 'The kind whose days are read: it names the noun in both languages, so a kind to come adds its noun and nothing else.',
+        },
+        {
+          prop: 'readFrom',
+          is: 'content',
+          line: 'The oldest day read from the newest without a gap; none before the first.',
+        },
+        { prop: 'from', is: 'content', line: 'The oldest day the list covers.' },
+        { prop: 'to', is: 'content', line: 'The newest day the list covers.' },
+        { prop: 'whole', is: 'meaning', line: 'Every day of the list is held.' },
+        { prop: 'stopped', is: 'meaning', line: 'The reading stopped at a day it could not read.' },
+        { prop: 'onRetry', is: 'content', line: 'What the press does: read the days again.' },
+      ],
+      decides: [{ what: 'The words’ style.', from: [{ table: 'TYPE', key: 'caption' }] }],
+      fixes: [
+        'Its three lines: how far back the list is read and that it is not complete yet; the stop, with “Try again”; and the days the list covers once every one is held.',
+        'Its use: over a list that is read in days, whose count, sum and “there is none” are not drawn until the line says the list is whole.',
+      ],
+      states: [
+        {
+          name: 'Growing',
+          line: 'How far back the list is read so far, spoken as a status.',
+        },
+        {
+          name: 'Stopped',
+          tone: 'warning',
+          line: 'The reading stopped at a day it could not read, with the press to try again.',
+        },
+        { name: 'Whole', line: 'The days the list covers.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/parts/MadeDays.test.tsx' },
+      followed: 'yes',
+    },
+    {
       part: 'PageFoot',
       takes: [
         {

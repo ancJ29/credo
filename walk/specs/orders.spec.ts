@@ -18,7 +18,15 @@ import {
 } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { deliveriesOf, openRecord, ordersOf, required, shot, WIDTHS } from '../support';
+import {
+  allDaysRead,
+  deliveriesOf,
+  openRecord,
+  ordersOf,
+  required,
+  shot,
+  WIDTHS,
+} from '../support';
 
 /**
  * An order, sent to a driver: the office's walk of sixteen screens and a warehouse person's four, each in Vietnamese and in English at
@@ -334,6 +342,8 @@ async function walk(page: Page, language: Language, width: number) {
   // 5. Delivery requests: today's, by driver.
   await open(page, language, { path: '/deliveries' });
   await expect(numbered(page, waiting.number)).toBeVisible();
+  // The list says how far it is read until every day of the last 90 is: the picture is of the whole.
+  await expect(allDaysRead(page, words)).toBeVisible();
   await at('orders-5-requests');
 
   // 6. A delivery request opened.

@@ -1,4 +1,4 @@
-import { can, dayCopy, type DeliveryDoc, type Language, madeOn } from '@credo/shared';
+import { can, dayCopy, type DeliveryDoc, filedKindOf, type Language, madeOn } from '@credo/shared';
 import { Anchor, Stack, Text } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -38,8 +38,21 @@ import { usePullMark } from '../../usePull';
  * On a phone it is a card and a register: the way back over the title, the call under the card, the
  * driver and the order it came from open, then the customer, the goods and the photo each a fold. */
 export function DeliveryPage(page: PageProps) {
+  const { id = '' } = useParams();
+  const { t } = useTranslation();
+  // An address that is no delivery's id (an old one with a day in it, from a kept link) names none, and asks nothing.
+  return madeOn(id) === null || filedKindOf(id) !== 'deliveries' ? (
+    <NotThere back={{ href: '/deliveries', children: t('reconcile.back') }}>
+      {t('orders.requestNotThere')}
+    </NotThere>
+  ) : (
+    <DeliveryOf page={page} id={id} />
+  );
+}
+
+/** The page of a delivery whose id is one, the day it was made read from it. */
+function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { api } = page;
-  const { day = '', id = '' } = useParams();
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const money = useMoney();
@@ -56,7 +69,7 @@ export function DeliveryPage(page: PageProps) {
   const mayOpenOrder = can(page.user, 'orders.canView');
 
   async function cancel(version: string) {
-    const result = await run(() => api.cancelDelivery(day, id, { version }));
+    const result = await run(() => api.cancelDelivery(id, { version }));
     if (result) {
       putDelivery(client, result.doc);
       setCancelled(true);
@@ -72,7 +85,7 @@ export function DeliveryPage(page: PageProps) {
   // The call under the card, where the customer has a number; a phone's row alone.
   const call = request ? callHref(textIn(request.customer.extra['phone'])) : undefined;
   const proof = request?.state === 'delivered' && (
-    <ProofPhoto page={page} day={request.day} id={request.id} fold={phone} />
+    <ProofPhoto page={page} id={request.id} fold={phone} />
   );
   const quickOf = (href: string | undefined): QuickAct[] =>
     href
@@ -93,7 +106,7 @@ export function DeliveryPage(page: PageProps) {
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
       {request === undefined ? (
-        <NotThere back={{ href: `/deliveries?day=${day}`, children: t('reconcile.back') }}>
+        <NotThere back={{ href: '/deliveries', children: t('reconcile.back') }}>
           {t('orders.requestNotThere')}
         </NotThere>
       ) : (

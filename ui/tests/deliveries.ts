@@ -6,7 +6,9 @@ import {
   type StoredDeliveries,
 } from '@credo/shared';
 import { DEMO_TODAY, demoId } from '@credo/shared/demo';
+import { screen } from '@testing-library/react';
 import type { Api } from '../src/api';
+import { DICTIONARIES } from '../src/i18n';
 import type { Spied } from './open';
 
 type Days = Pick<Api, 'deliveriesCopy'>;
@@ -69,9 +71,21 @@ export function changeRequests(
   });
 }
 
-/** The seven made-days the pages read for a delivery day (provisional, `useDeliveriesFor`), as `daysRead` lists them sorted. */
-export const weekEnding = (day: string) =>
-  Array.from({ length: 7 }, (_, back) => addDays(day, -back)).sort();
+/** The made-days the pages read for a delivery day (`useMadeDays`): the 90 days of `madeDaysFor`, as `daysRead` lists them sorted. */
+export const windowFor = (day: string) => madeDaysFor(day, addDays(DEMO_TODAY, 1)).sort();
 
 /** The days a page read, in the order it asked for them. */
 export const daysRead = (spied: Spied) => spied.deliveriesCopy.mock.calls.map(([day]) => day);
+
+/** The line a page draws once every day of its window is held: the words of `madeDays.whole` up to the first day. */
+export const wholeLine = (language: 'en' | 'vi' = 'en') => {
+  const words = DICTIONARIES[language].madeDays;
+  const start = words.whole.replace('{{noun}}', words.noun.deliveries).split('{{from}}')[0];
+  return screen.findByText(new RegExp(`^${start}`), {}, { timeout: 5000 });
+};
+/** The line a page draws while it reads on: the words of `madeDays.growing` up to the day. */
+export const growingLine = (language: 'en' | 'vi' = 'en') => {
+  const words = DICTIONARIES[language].madeDays;
+  const start = words.growing.replace('{{noun}}', words.noun.deliveries).split('{{day}}')[0];
+  return new RegExp(`^${start}`);
+};
