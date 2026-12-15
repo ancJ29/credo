@@ -20,7 +20,7 @@ afterAll(async () => {
   await cs.stop();
 });
 
-const { added, doc, codes } = personCalls;
+const { added, doc, codes, recode } = personCalls;
 
 type Tenant = Awaited<ReturnType<typeof staffTenant>>;
 
@@ -141,10 +141,7 @@ describe('The rows that hold are added as people without a sign-in, each through
   it('numbers a row with no code past a code typed by an earlier row of the call, one after another in the order sent', async () => {
     const t = await staffTenant(cs);
     const first = await added(t.rootCall, { code: undefined });
-    await t.rootCall.send('PUT', `/api/employees/${first.employee.employee.id}/code`, {
-      version: first.employee.version,
-      code: 'BOSS',
-    });
+    await recode(t.rootCall, first.employee.employee.id, first.employee.version, 'BOSS');
 
     // A numbered row first, so the call's list is read before the code is typed.
     const results = await imported(t, [row(), row({ code: 'EMP-0005' }), row(), row()]);
@@ -165,10 +162,7 @@ describe('The rows that hold are added as people without a sign-in, each through
     const t = await staffTenant(cs);
     const first = await added(t.rootCall, { code: undefined });
     expect(first.employee.employee.code).toBe('EMP-0001');
-    await t.rootCall.send('PUT', `/api/employees/${first.employee.employee.id}/code`, {
-      version: first.employee.version,
-      code: 'BOSS',
-    });
+    await recode(t.rootCall, first.employee.employee.id, first.employee.version, 'BOSS');
 
     const results = await imported(t, [row(), row()]);
 

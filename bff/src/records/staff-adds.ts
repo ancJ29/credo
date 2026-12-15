@@ -5,6 +5,7 @@ import {
   type Employee,
   employeeSchema,
   type ImportResult,
+  isDeleted,
   keptPerson,
   nextCode,
   normaliseEmployeeCode,
@@ -29,6 +30,10 @@ export function linkTo(units: readonly StaffUnit[], id: string | null | undefine
   const unit = units.find((candidate) => candidate.id === id);
   return unit && { id: unit.id, name: unit.name };
 }
+
+/** The codes of the people who are not deleted: a deleted person's may be typed for somebody else. */
+const livingCodes = (records: readonly Person[]) =>
+  records.filter(({ record }) => !isDeleted(record)).map(({ record }) => record.code);
 
 /** What one add came to: the person with the first password where one was made, shown once; or why they
  * were not added. */
@@ -64,7 +69,10 @@ export async function addPeople(
   const { numbering } = staffConfig(setup);
   const { prefix } = numbering;
   const list = await readWhole(storage, STAFF_LIST);
+  // A deleted person's code is no one's to refuse, yet the numbering counts past it, so `codes` holds
+  // every code for the draw and `held` only what a typed code is refused for.
   const codes = new Set([ROOT_CODE, ...list.records.map(({ record }) => record.code)]);
+  const held = new Set([ROOT_CODE, ...livingCodes(list.records)]);
   let last = list.numbering?.[prefix] ?? 0;
   const hashes = new Map<string, string>();
   /** The rows whose code was drawn, not typed, by the person's id. */
@@ -78,8 +86,8 @@ export async function addPeople(
   });
 
   async function added(row: AddEmployeeRequest | null): Promise<Added | Refused | Again> {
-    const held = row?.id && list.records.find(({ record }) => record.id === row.id);
-    if (row && held) return repeat(row, held);
+    const again = row?.id && list.records.find(({ record }) => record.id === row.id);
+    if (row && again) return repeat(row, again);
     const department = row && linkTo(setup.departments, row.departmentId);
     const position = row && linkTo(setup.positions, row.positionId);
     if (!row || department === undefined || position === undefined) {
@@ -87,7 +95,7 @@ export async function addPeople(
     }
     const id = row.id ?? newId();
     const typed = row.code && normaliseEmployeeCode(row.code);
-    if (typed && codes.has(typed)) return { kind: 'refused', reason: 'taken' };
+    if (typed && held.has(typed)) return { kind: 'refused', reason: 'taken' };
     const code = typed || drawn();
     // Read by the schema every reader uses before any write, so no list is stored that does not read.
     // A row the request's schema passed, with a code of that schema's rule or one drawn under a prefix
@@ -104,6 +112,7 @@ export async function addPeople(
       ...keptPerson(row, { extra: {} }, { setup, sees }),
     });
     codes.add(code);
+    held.add(code);
     if (!typed) drawnFor.add(id);
     const password = withPassword ? madePassword() : null;
     if (password) hashes.set(id, await hashPassword(password));
@@ -126,29 +135,31 @@ export async function addPeople(
     copy,
     answer: standing,
   } = await change(asking, STAFF_LIST, ({ numbering: given, records }) => {
-    const held = new Map(records.map((one) => [one.record.id, one]));
-    const taken = new Set([ROOT_CODE, ...records.map((one) => one.record.code)]);
+    const present = new Map(records.map((one) => [one.record.id, one]));
+    const taken = new Set([ROOT_CODE, ...livingCodes(records)]);
+    const every = new Set([ROOT_CODE, ...records.map((one) => one.record.code)]);
     let top = given?.[prefix] ?? 0;
     const written = new Map<string, Employee>();
     const refused = new Set<string>();
     for (const person of people) {
-      if (held.has(person.id)) continue;
+      if (present.has(person.id)) continue;
       let code = person.code;
-      if (taken.has(code) && drawnFor.has(person.id)) {
-        code = nextCode(numbering, [...taken, `${prefix}${top}`]);
+      if (every.has(code) && drawnFor.has(person.id)) {
+        code = nextCode(numbering, [...every, `${prefix}${top}`]);
       }
       if (taken.has(code)) {
         refused.add(person.id);
         continue;
       }
       taken.add(code);
+      every.add(code);
       if (drawnFor.has(person.id)) top = Math.max(top, numberIn(code, prefix));
       written.set(person.id, { ...person, code });
     }
     return {
       put: [...written.values()],
       numbering: { ...given, [prefix]: Math.max(top, last) },
-      answer: { held, written, refused },
+      answer: { held: present, written, refused },
     };
   });
   const finished = results.map((one, at): Added | Refused | Again => {

@@ -142,10 +142,7 @@ describe('One account: "root", her phone number and her code open the root’s r
     const t = await ownerTenant();
     const version = (await personCalls.doc(t.herCall, t.owner.id)).version;
 
-    const changed = await t.herCall.send('PUT', `/api/employees/${t.owner.id}/code`, {
-      code: 'HOA-1',
-      version,
-    });
+    const changed = await personCalls.recode(t.herCall, t.owner.id, version, 'HOA-1');
 
     expect(changed.statusCode).toBe(200);
     expect((await t.enter(HER_CODE)).statusCode).toBe(401);

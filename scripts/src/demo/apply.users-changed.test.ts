@@ -42,7 +42,12 @@ describe('what its users changed', () => {
       const reply =
         change === 'archived'
           ? await root('POST', employeeRoutes.archive(person.id), { version })
-          : await root('PUT', employeeRoutes.code(person.id), { version, code: 'ZZ-9999' });
+          : await root('PUT', employeeRoutes.one(person.id), {
+              version,
+              name: person.name,
+              extra: {},
+              code: 'ZZ-9999',
+            });
       expect(reply.statusCode).toBe(200);
       const lines: string[] = [];
 

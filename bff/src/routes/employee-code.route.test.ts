@@ -13,7 +13,7 @@ afterAll(async () => {
   await cs.stop();
 });
 
-const { add, added, doc, codes, me } = personCalls;
+const { add, added, doc, codes, me, recode } = personCalls;
 
 describe('A code left empty is the next number under the company’s prefix and length (`EMP-` and 4 digits until the root sets them), counted past every code ever given, people who left included', () => {
   it('numbers an add with no code `EMP-0001`, then past the highest under the default prefix', async () => {
@@ -85,10 +85,7 @@ describe('Numbering counts past every code ever given', () => {
     const t = await staffTenant(cs);
     await added(t.rootCall, { code: undefined, name: 'One' });
     const two = await added(t.rootCall, { code: undefined, name: 'Two' });
-    const moved = await t.rootCall.send('PUT', `/api/employees/${two.employee.employee.id}/code`, {
-      version: two.employee.version,
-      code: 'BOSS',
-    });
+    const moved = await recode(t.rootCall, two.employee.employee.id, two.employee.version, 'BOSS');
     expect(moved.statusCode).toBe(200);
 
     const next = await added(t.rootCall, { code: undefined, name: 'Three' });
@@ -100,10 +97,7 @@ describe('Numbering counts past every code ever given', () => {
     const t = await staffTenant(cs);
     await added(t.rootCall, { code: 'EMP-0001', name: 'One' });
     const two = await added(t.rootCall, { code: 'EMP-0002', name: 'Two' });
-    const moved = await t.rootCall.send('PUT', `/api/employees/${two.employee.employee.id}/code`, {
-      version: two.employee.version,
-      code: 'BOSS',
-    });
+    const moved = await recode(t.rootCall, two.employee.employee.id, two.employee.version, 'BOSS');
     expect(moved.statusCode).toBe(200);
 
     const next = await added(t.rootCall, { code: undefined, name: 'Three' });
@@ -115,10 +109,7 @@ describe('Numbering counts past every code ever given', () => {
     const t = await staffTenant(cs);
     const boss = await added(t.rootCall, { code: 'BOSS' });
 
-    await t.rootCall.send('PUT', `/api/employees/${boss.employee.employee.id}/code`, {
-      version: boss.employee.version,
-      code: 'ZED',
-    });
+    await recode(t.rootCall, boss.employee.employee.id, boss.employee.version, 'ZED');
 
     expect((await t.client.getRecord(t.keys.employees))?.data).toMatchObject({
       numbering: { 'EMP-': 0 },
@@ -131,10 +122,11 @@ describe('Numbering counts past every code ever given', () => {
     const reply = await added(t.rootCall, { code: 'EMP-0005' });
     busy = true;
 
-    const changed = await t.rootCall.send(
-      'PUT',
-      `/api/employees/${reply.employee.employee.id}/code`,
-      { version: reply.employee.version, code: 'NEW-1' },
+    const changed = await recode(
+      t.rootCall,
+      reply.employee.employee.id,
+      reply.employee.version,
+      'NEW-1',
     );
 
     expect(changed.statusCode).toBe(503);
@@ -145,10 +137,7 @@ describe('Numbering counts past every code ever given', () => {
     const t = await staffTenant(cs);
     await added(t.rootCall, { code: undefined });
     const two = await added(t.rootCall, { code: undefined });
-    await t.rootCall.send('PUT', `/api/employees/${two.employee.employee.id}/code`, {
-      version: two.employee.version,
-      code: 'BOSS',
-    });
+    await recode(t.rootCall, two.employee.employee.id, two.employee.version, 'BOSS');
     await t.setup({ numbering: { prefix: 'NV', digits: 3 } });
     expect((await added(t.rootCall, { code: undefined })).employee.employee.code).toBe('NV001');
     await t.setup({ numbering: { prefix: 'EMP-', digits: 4 } });
@@ -244,9 +233,8 @@ describe('A numbered code lost to a store that cannot answer', () => {
   });
 });
 
-describe('The root changes a person’s code: from then on they sign in with the new one, nobody is signed out, and nothing that names the person changes', () => {
-  const change = (call: Parameters<typeof add>[0], id: string, version: string, code: string) =>
-    call.send('PUT', `/api/employees/${id}/code`, { version, code });
+describe('Whoever may edit a person changes their code with their name: from then on they sign in with the new one, nobody is signed out, and nothing that names the person changes', () => {
+  const change = recode;
 
   it('gives the person the new code, the same password, the same id and the same sign-in record, and frees the old code for another', async () => {
     const t = await staffTenant(cs);
@@ -292,19 +280,15 @@ describe('The root changes a person’s code: from then on they sign in with the
     expect((await me(t, phone.body.authId, 'device-bbbb-0002')).statusCode).toBe(200);
   });
 
-  it('refuses a code taken in any case, by a person who left or was deleted too, and ROOT in any case: 409 marked code-taken with no newer person, and changes nothing', async () => {
+  it('refuses a code taken in any case, by a person who left too, and ROOT in any case: 409 marked code-taken with no newer person, and changes nothing', async () => {
     const t = await staffTenant(cs);
     const reply = await added(t.rootCall, { code: 'EMP-1' });
     const other = await added(t.rootCall, { code: 'EMP-2' });
-    const gone = await added(t.rootCall, { code: 'EMP-3' });
     await t.rootCall.send('POST', `/api/employees/${other.employee.employee.id}/archive`, {
       version: other.employee.version,
     });
-    await t.rootCall.send('POST', `/api/employees/${gone.employee.employee.id}/delete`, {
-      version: gone.employee.version,
-    });
 
-    for (const code of ['emp-2', 'EMP-3', 'root', 'ROOT', ' Root ']) {
+    for (const code of ['emp-2', 'root', 'ROOT', ' Root ']) {
       const refused = await change(
         t.rootCall,
         reply.employee.employee.id,
@@ -394,47 +378,101 @@ describe('The root changes a person’s code: from then on they sign in with the
     expect((await doc(t.rootCall, reply.employee.employee.id)).employee.code).toBe('EMP-1');
   });
 
-  it('is the root’s alone, 403 to someone with every permission, and a person who left, no one, a version that is no tag and a code that is no code are refused', async () => {
+  it('is for whoever may edit a person, 403 to who may not; a person deleted is 404, a version that is no tag and a code that is no code are 400', async () => {
     const t = await staffTenant(cs);
-    const boss = await t.staff('BOSS', {
-      own: {
-        'staff.canView': true,
-        'staff.canCreate': true,
-        'staff.canEdit': true,
-        'staff.canDelete': true,
-      },
+    const editor = await t.staff('EDITOR', {
+      own: { 'staff.canView': true, 'staff.canEdit': true },
     });
+    const viewer = await t.staff('VIEWER', { own: { 'staff.canView': true } });
     const reply = await added(t.rootCall, { code: 'EMP-1' });
     const id = reply.employee.employee.id;
     const gone = await added(t.rootCall, { code: 'EMP-2' });
-    const archived = await t.rootCall.send(
+    const deleted = await t.rootCall.send(
       'POST',
-      `/api/employees/${gone.employee.employee.id}/archive`,
-      {
-        version: gone.employee.version,
-      },
+      `/api/employees/${gone.employee.employee.id}/delete`,
+      { version: gone.employee.version },
     );
+    expect(deleted.statusCode).toBe(200);
 
-    expect((await change(boss.call, id, reply.employee.version, 'NEW-1')).statusCode).toBe(403);
+    expect((await change(viewer.call, id, reply.employee.version, 'NEW-1')).statusCode).toBe(403);
     expect(
-      (
-        await change(
-          t.rootCall,
-          gone.employee.employee.id,
-          archived.json<{ version: string }>().version,
-          'NEW-2',
-        )
-      ).statusCode,
-    ).toBe(409);
+      (await change(t.rootCall, gone.employee.employee.id, gone.employee.version, 'NEW-2'))
+        .statusCode,
+    ).toBe(404);
     expect((await change(t.rootCall, newId(), reply.employee.version, 'NEW-1')).statusCode).toBe(
       404,
     );
     expect((await change(t.rootCall, id, 'not a tag', 'NEW-1')).statusCode).toBe(400);
     expect((await change(t.rootCall, id, reply.employee.version, 'no code!')).statusCode).toBe(400);
     expect((await doc(t.rootCall, id)).employee.code).toBe('EMP-1');
+    expect((await change(editor.call, id, reply.employee.version, 'NEW-1')).statusCode).toBe(200);
+    expect((await doc(t.rootCall, id)).employee.code).toBe('NEW-1');
   });
 
-  it('answers the person as they are, writing nothing, when the code is the one they hold', async () => {
+  it('keeps the code a save leaves out, so that a page opened before the release still saves', async () => {
+    const t = await staffTenant(cs);
+    const reply = await added(t.rootCall, { code: 'EMP-1' });
+    const id = reply.employee.employee.id;
+
+    const saved = await t.rootCall.send('PUT', `/api/employees/${id}`, {
+      version: reply.employee.version,
+      name: 'Renamed',
+      extra: {},
+    });
+
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ employee: { code: 'EMP-1', name: 'Renamed' } });
+  });
+
+  it('gives a deleted person’s code to somebody else: by a change, by an add and by an import, the deleted holder in the list; the new holder signs in and the deleted person never, and the number is not drawn again', async () => {
+    const t = await staffTenant(cs);
+    const lan = await added(t.rootCall, { code: 'EMP-0001', name: 'Lan' });
+    const bao = await added(t.rootCall, { code: 'EMP-0002', name: 'Bao' });
+    const mai = await added(t.rootCall, { code: 'EMP-0003', name: 'Mai' });
+    const kept = await added(t.rootCall, { code: 'EMP-0004', name: 'Kept' });
+    for (const gone of [lan, bao, mai]) {
+      const deleted = await t.rootCall.send(
+        'POST',
+        `/api/employees/${gone.employee.employee.id}/delete`,
+        { version: gone.employee.version },
+      );
+      expect(deleted.statusCode).toBe(200);
+    }
+
+    const changed = await recode(
+      t.rootCall,
+      kept.employee.employee.id,
+      kept.employee.version,
+      'emp-0001',
+    );
+    const typed = await added(t.rootCall, { code: 'EMP-0002', name: 'Typed' });
+    const imported = await t.rootCall.send('POST', '/api/employees/import', {
+      rows: [{ name: 'Row', code: 'EMP-0003', extra: {} }],
+    });
+
+    expect(changed.statusCode).toBe(200);
+    expect(imported.json()).toMatchObject({ results: [{ kind: 'added' }] });
+    const drawn = await added(t.rootCall, { code: undefined, name: 'Drawn' });
+    expect(drawn.employee.employee.code).toBe('EMP-0005');
+    // Each code is the new holder's alone: the deleted person's password opens nothing.
+    for (const [code, holder, old] of [
+      ['EMP-0001', kept.password, lan.password],
+      ['EMP-0002', typed.password, bao.password],
+    ] as const) {
+      expect(
+        (await signIn(t.app, { name: code, password: holder as string })).response.statusCode,
+      ).toBe(200);
+      expect(
+        (await signIn(t.app, { name: code, password: old as string })).response.statusCode,
+      ).toBe(401);
+    }
+    expect(
+      (await signIn(t.app, { name: 'EMP-0003', password: mai.password as string })).response
+        .statusCode,
+    ).toBe(401);
+  });
+
+  it('keeps the code, as it is held, when a save sends it in another case, and refuses nothing', async () => {
     const t = await staffTenant(cs);
     const reply = await added(t.rootCall, { code: 'EMP-1' });
 
@@ -446,7 +484,7 @@ describe('The root changes a person’s code: from then on they sign in with the
     );
 
     expect(same.statusCode).toBe(200);
-    expect(same.json()).toMatchObject({ version: reply.employee.version });
+    expect(same.json()).toMatchObject({ employee: { code: 'EMP-1' } });
   });
 
   it('leaves the old code signing in when the write of the list fails, and a retry is as the first, with no minute to wait', async () => {

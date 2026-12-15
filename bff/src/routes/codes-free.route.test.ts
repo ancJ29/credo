@@ -2,7 +2,6 @@ import {
   type CStorageClient,
   DEVICE_HEADER,
   customerRoutes,
-  employeeRoutes,
   orderRoutes,
   productRoutes,
   parseQr,
@@ -56,7 +55,7 @@ async function nameOf(t: Tenant, name: string, password: string) {
 }
 
 const recode = (t: Tenant, id: string, version: string, code: string) =>
-  t.rootCall.send('PUT', employeeRoutes.code(id), { version, code });
+  personCalls.recode(t.rootCall, id, version, code);
 
 const email = (t: Tenant, id: string, version: string, to: string) =>
   t.rootCall.send('PUT', `/api/employees/${id}/email`, { version, email: to });

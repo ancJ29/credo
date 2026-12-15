@@ -224,6 +224,8 @@ export type AddEmployeeReply = z.infer<typeof addEmployeeReplySchema>;
 export const saveEmployeeRequestSchema = z.strictObject({
   version: tagSchema,
   name: nameSchema,
+  /** Absent keeps the code; typed, in any case, it is the person's new one. */
+  code: z.string().refine(employeeCodeIsValid, 'a code').optional(),
   extra: extraInputSchema,
   /** Absent keeps the short name, null empties it. */
   shortName: shortNameSchema.nullable().optional(),
@@ -235,13 +237,6 @@ export const saveEmployeeRequestSchema = z.strictObject({
   permissions: permissionLayerSchema.optional(),
 });
 export type SaveEmployeeRequest = z.infer<typeof saveEmployeeRequestSchema>;
-
-/** A new code for a person, over the version read. */
-export const changeCodeRequestSchema = z.strictObject({
-  version: tagSchema,
-  code: z.string().refine(employeeCodeIsValid, 'a code'),
-});
-export type ChangeCodeRequest = z.infer<typeof changeCodeRequestSchema>;
 
 /** `password` null asks the app to make one. */
 export const setPasswordRequestSchema = z.strictObject({

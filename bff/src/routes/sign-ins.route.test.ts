@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import {
   DEVICE_HEADER,
   type CStorageClient,
-  employeeRoutes,
   parseQr,
   QR_MINUTES,
   storedSignInEmailSchema,
@@ -373,10 +372,7 @@ describe('C: An email names the person by id in its own record', () => {
     const t = await emailTenant();
     const lan = await person(t, { code: 'EMP-0001', name: 'Lan' });
     const version = await withEmail(t, lan, 'lan@x.example');
-    const moved = await t.rootCall.send('PUT', `/api/employees/${lan.id}/code`, {
-      version,
-      code: 'BOSS',
-    });
+    const moved = await personCalls.recode(t.rootCall, lan.id, version, 'BOSS');
     expect(moved.statusCode).toBe(200);
 
     const byEmail = await signIn(t.app, { name: 'lan@x.example', password: lan.password });
@@ -894,10 +890,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     const t = await qrTenant();
     const lan = await person(t, { code: 'EMP-0002', name: 'Lan' });
     const code = await issued(t, lan.id);
-    await t.rootCall.send('PUT', employeeRoutes.code(lan.id), {
-      code: 'EMP-0009',
-      version: lan.version,
-    });
+    await personCalls.recode(t.rootCall, lan.id, lan.version, 'EMP-0009');
     const bao = await person(t, { code: 'EMP-0002', name: 'Bao' });
 
     const opened = await openQr(t, lan.id, code.secret);

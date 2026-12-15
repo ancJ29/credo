@@ -278,10 +278,7 @@ describe('An invitation is the QR code’s record with three days and a mark', (
       expiresAt: oldSent.expiresAt,
       invite: true,
     });
-    const renamed = await t.rootCall.send('PUT', employeeRoutes.code(moved.id), {
-      code: 'EMP-0009',
-      version: moved.version,
-    });
+    const renamed = await personCalls.recode(t.rootCall, moved.id, moved.version, 'EMP-0009');
 
     const first = await press(t, kept.id, keptSent.secret);
     const second = await press(t, kept.id, keptSent.secret);

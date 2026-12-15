@@ -397,10 +397,7 @@ describe('A person signs in by the passkey they added, nothing typed', () => {
     const t = await staffTenant(cs);
     const { person, authenticator } = await holding(t);
     const { version } = await personCalls.doc(t.rootCall, person.employee.id);
-    const moved = await t.rootCall.send('PUT', `/api/employees/${person.employee.id}/code`, {
-      version,
-      code: 'NEW-1',
-    });
+    const moved = await personCalls.recode(t.rootCall, person.employee.id, version, 'NEW-1');
     expect(moved.statusCode).toBe(200);
     const other = await personCalls.added(t.rootCall, { code: 'EMP-1', name: 'Bao' });
 

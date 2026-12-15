@@ -12,7 +12,6 @@ import {
   colourSlotOfName,
   colourSlotSchema,
   savedColourSlots,
-  changeCodeRequestSchema,
   clientStaffSetupReplySchema,
   byCode,
   employeeCodeIsValid,
@@ -334,13 +333,14 @@ describe('staff', () => {
     }
   });
 
-  it('The root changes a person’s code: a new code is a valid code over the version read', () => {
+  it('A person’s save may carry a new code, a valid code, and without one the code is kept', () => {
     const version = demoId(99);
+    const save = (code?: string) =>
+      saveEmployeeRequestSchema.safeParse({ version, name: 'x', extra: {}, code }).success;
 
-    expect(changeCodeRequestSchema.safeParse({ version, code: 'nv-12' }).success).toBe(true);
-    expect(changeCodeRequestSchema.safeParse({ version, code: 'x' }).success).toBe(false);
-    expect(changeCodeRequestSchema.safeParse({ version: 'v', code: 'NV-12' }).success).toBe(false);
-    expect(changeCodeRequestSchema.safeParse({ code: 'NV-12' }).success).toBe(false);
+    expect(save('nv-12')).toBe(true);
+    expect(save(undefined)).toBe(true);
+    expect(save('x')).toBe(false);
   });
 
   it('A setup save keeps each optional part it leaves out, and replaces each it sends', () => {

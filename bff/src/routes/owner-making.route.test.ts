@@ -143,8 +143,10 @@ describe('The operator’s create makes her the first person', () => {
     }
     const added = await send('POST', '/api/employees', { name: 'Bình', extra: {} });
     const { employee } = added.json<{ employee: { employee: { id: string }; version: string } }>();
-    const change = await send('PUT', `/api/employees/${employee.employee.id}/code`, {
+    const change = await send('PUT', `/api/employees/${employee.employee.id}`, {
       version: employee.version,
+      name: 'Bình',
+      extra: {},
       code: 'Root',
     });
     expect(change.statusCode).toBe(409);
