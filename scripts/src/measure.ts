@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { newId } from '@credo/bff/ids';
 import { buildAudit, buildCStorage } from '@credo/bff/tests/build';
 import {
   addDays,
@@ -23,6 +24,7 @@ import {
   type ImportProductRow,
   type ImportProductsReply,
   listImportRoute,
+  newFiledId,
   ORDER_LIST_DAYS,
   type OrdersCopy,
   type ProductDoc,
@@ -30,14 +32,18 @@ import {
   type ProductsCopy,
   productsCopySchema,
   ROUTES,
-  type SaveOrderRequest,
+  type FirstSaveOrderRequest,
   type SaveProductRequest,
   SEED_DEVICE,
   type SessionReply,
+  recordKeys,
+  storedClientSchema,
 } from '@credo/shared';
+import { driverFor } from './demo/apply';
 import { vietnamToday } from './demo/days';
 import { newKey } from './local-store';
 import { sealedFetch } from './ridge-seal';
+import { FORGETTING_SINK } from './running/photo-store';
 import { freePort, startProcess, waitUntilUp } from './running/processes';
 import { bffEnvironment, listening, type RunningStack, withStack } from './stack';
 
@@ -182,8 +188,17 @@ async function importRows(
 }
 
 /** The company filled through the app's own routes: the two imports, then each day's orders one by
- * one, as drafts of one to three lines. `days` are the days, the last of them today. */
-async function fill(call: Call, size: Size, days: string[], say: (doing: string) => void) {
+ * one, as drafts of one to three lines. `days` are the days, the last of them today. The imports go to the
+ * stack's BFF; the orders of past days go through `addOrder`, the BFF's own code in this process with its
+ * clock handed to the day, since a BFF at the real time refuses an id made on a day more than one from its
+ * own (a wrong date on a device), as the demo's fill and the generator do. */
+async function fill(
+  call: Call,
+  addOrder: (day: string, body: object) => Promise<void>,
+  size: Size,
+  days: string[],
+  say: (doing: string) => void,
+) {
   const products = await importRows(call, 'products', rowsOf(1, size.products, productRow), say);
   const customers = await importRows(
     call,
@@ -194,16 +209,41 @@ async function fill(call: Call, size: Size, days: string[], say: (doing: string)
   const orders = days.flatMap((day) => rowsOf(0, size.ordersADay, (n) => ({ day, n })));
   for (const [at, { day, n }] of orders.entries()) {
     say(`adding the orders: ${numbered(at)} of ${numbered(orders.length)}`);
-    await call('POST', ROUTES.orders, {
-      day,
+    await addOrder(day, {
+      id: newFiledId('orders', day, newId()),
       customerId: customers[at % customers.length],
       lines: rowsOf(at * 7, 1 + (n % 3), (line) => ({
         productId: products[line % products.length],
         quantity: 1 + (line % 20),
       })),
       extra: {},
-    } satisfies SaveOrderRequest);
+    } satisfies FirstSaveOrderRequest);
   }
+}
+
+/** The order adds of the measured company: its BFF's code in this process, over the stack's c-storage, signed
+ * in as its root by a session issued at the day's noon (Vietnam), the clock being the day's. Each call is as
+ * the app sends it; one refused ends the run, naming the status. */
+async function ordersAdder(stack: RunningStack) {
+  const index = storedClientSchema.parse(
+    (await stack.storage.getRecord(recordKeys.client(COMPANY.code)))!.data,
+  );
+  const driver = driverFor(stack.storage, index.id, COMPANY.code, FORGETTING_SINK);
+  let open: string | null = null;
+  return {
+    add: async (day: string, body: object) => {
+      if (open !== day) {
+        await driver.open(Date.parse(`${day}T05:00:00Z`));
+        open = day;
+      }
+      const reply = await driver.send('POST', ROUTES.orders, body);
+      must(
+        reply.status < 300,
+        `POST ${ROUTES.orders} was refused with ${reply.status}: ${JSON.stringify(reply.json())}`,
+      );
+    },
+    close: () => driver.close(),
+  };
 }
 
 /** The middle of the runs by their time; their other numbers are the same each time. */
@@ -246,7 +286,12 @@ async function measureOn(
   const who: [string, string][] = [...device, [AUTH_HEADER, authId]];
   const today = vietnamToday(Date.now());
   const days = rowsOf(1 - size.days, size.days, (n) => addDays(today, n));
-  await fill((...asked) => front.call(who, ...asked), size, days, say);
+  const orders = await ordersAdder(stack);
+  try {
+    await fill((...asked) => front.call(who, ...asked), orders.add, size, days, say);
+  } finally {
+    await orders.close();
+  }
 
   say('starting the back end that is measured');
   const { storage, audit } = stack.activityTarget;

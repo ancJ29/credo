@@ -31,7 +31,7 @@ const given = (action: 'order.confirm' | 'order.send', driver: string, request =
 
 describe('An order’s history route', () => {
   it('is the order’s own, then history', () => {
-    expect(orderRoutes.history('2026-12-13', 'abc')).toBe('/api/orders/2026-12-13/abc/history');
+    expect(orderRoutes.history('abc')).toBe('/api/orders/abc/history');
   });
 });
 

@@ -39,6 +39,7 @@ import {
   thousandthsOf,
   TOTAL_MAX,
 } from './orders';
+import { newFiledId } from './ids';
 import { proofIsValid } from './photo';
 import type { Employee } from './staff';
 import { orderRoutes, deliveryRoutes } from './wire';
@@ -107,7 +108,7 @@ describe('pricing an order', () => {
       total: 4_910_000,
     });
     // a price or a total in a save is refused, so none is ever typed
-    const save = { day: DEMO_TODAY, customerId: DEMO_CUSTOMERS[0].id, extra: {} };
+    const save = { customerId: DEMO_CUSTOMERS[0].id, extra: {} };
     const line = { productId: cement.id, quantity: 1 };
     expect(saveOrderRequestSchema.safeParse({ ...save, lines: [line] }).success).toBe(true);
     expect(
@@ -126,20 +127,22 @@ describe('pricing an order', () => {
 
   it('A first save carries no version and a save again carries the tag it read: a version that is no tag, or one on a first save, is refused', () => {
     const body = {
-      day: DEMO_TODAY,
       customerId: DEMO_CUSTOMERS[0].id,
       lines: [{ productId: cement.id, quantity: 1 }],
       extra: {},
     };
     const tag = demoId(99);
-    expect(firstSaveOrderRequestSchema.safeParse(body).success).toBe(true);
-    expect(firstSaveOrderRequestSchema.safeParse({ ...body, version: tag }).success).toBe(false);
-    // the first save may carry the page's own id, a ulid; the save again never
-    expect(firstSaveOrderRequestSchema.safeParse({ ...body, id: tag }).success).toBe(true);
-    expect(firstSaveOrderRequestSchema.safeParse({ ...body, id: 'x' }).success).toBe(false);
-    expect(resaveOrderRequestSchema.safeParse({ ...body, version: tag, id: tag }).success).toBe(
+    const id = newFiledId('orders', DEMO_TODAY, demoId(98));
+    // the first save carries the page's own id, an order's, made on its day; the save again never
+    expect(firstSaveOrderRequestSchema.safeParse({ ...body, id }).success).toBe(true);
+    expect(firstSaveOrderRequestSchema.safeParse(body).success).toBe(false);
+    expect(firstSaveOrderRequestSchema.safeParse({ ...body, id, version: tag }).success).toBe(
       false,
     );
+    for (const wrong of ['x', tag, `D${id.slice(1)}`, `O20261340${tag}`, id.toLowerCase()]) {
+      expect(firstSaveOrderRequestSchema.safeParse({ ...body, id: wrong }).success).toBe(false);
+    }
+    expect(resaveOrderRequestSchema.safeParse({ ...body, version: tag, id }).success).toBe(false);
     expect(resaveOrderRequestSchema.safeParse({ ...body, version: tag }).success).toBe(true);
     for (const version of [undefined, '', 'x', 'a'.repeat(64), tag.slice(1), 7]) {
       expect(resaveOrderRequestSchema.safeParse({ ...body, version }).success).toBe(false);
@@ -149,7 +152,7 @@ describe('pricing an order', () => {
   it('A save carries the customer’s id and each line’s product id and quantity (0.001 to 100,000 in thousandths, 1 to 50 lines); the BFF reads both lists and prices each line; a price or total sent, a product twice, an id not in its list, or a total over 10¹⁵ is a 400', () => {
     const customerId = DEMO_CUSTOMERS[0].id;
     const save = (lines: unknown[]) =>
-      saveOrderRequestSchema.safeParse({ day: DEMO_TODAY, customerId, lines, extra: {} }).success;
+      saveOrderRequestSchema.safeParse({ customerId, lines, extra: {} }).success;
     const one = { productId: cement.id, quantity: 1 };
     const many = (count: number) =>
       Array.from({ length: count }, (_, i) => ({
@@ -275,11 +278,11 @@ describe('the lists and the routes', () => {
     ]);
   });
 
-  it('The routes name a record by its day and id, and confirm, send and cancel hang under it', () => {
-    expect(orderRoutes.one('2026-11-04', 'a')).toBe('/api/orders/2026-11-04/a');
-    expect(orderRoutes.confirm('2026-11-04', 'a')).toBe('/api/orders/2026-11-04/a/confirm');
-    expect(orderRoutes.send('2026-11-04', 'a')).toBe('/api/orders/2026-11-04/a/send');
-    expect(orderRoutes.cancel('2026-11-04', 'a')).toBe('/api/orders/2026-11-04/a/cancel');
+  it('An order’s routes name it by its id alone, and confirm, send and cancel hang under it', () => {
+    expect(orderRoutes.one('a')).toBe('/api/orders/a');
+    expect(orderRoutes.confirm('a')).toBe('/api/orders/a/confirm');
+    expect(orderRoutes.send('a')).toBe('/api/orders/a/send');
+    expect(orderRoutes.cancel('a')).toBe('/api/orders/a/cancel');
     expect(deliveryRoutes.cancel('2026-11-04', 'b')).toBe('/api/deliveries/2026-11-04/b/cancel');
     expect(deliveryRoutes.deliver('2026-11-04', 'b')).toBe('/api/deliveries/2026-11-04/b/deliver');
     expect(deliveryRoutes.photo('2026-11-04', 'b')).toBe('/api/deliveries/2026-11-04/b/photo');

@@ -922,7 +922,7 @@ describe('the walks', () => {
     expect(walk.screens.slice(16).map((screen) => screen.scene!.path)).toEqual([
       '/products',
       `/products/${DEMO_PRODUCTS.find((one) => typeof one.extra['note'] === 'string' && one.extra['note'] !== '')!.id}`,
-      expect.stringMatching(/^\/orders\/\d{4}-\d{2}-\d{2}\/.+/) as string,
+      expect.stringMatching(/^\/orders\/O\d{8}[0-9A-Z]{26}$/) as string,
       '/customers',
       '/orders',
     ]);

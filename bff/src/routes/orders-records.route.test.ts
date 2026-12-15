@@ -1,4 +1,5 @@
 import {
+  newFiledId,
   type ActivityEntry,
   copyRoute,
   dayCopy,
@@ -89,10 +90,10 @@ describe('Row 22: every route answers 401 unsigned and 403 without its permissio
     const request = sent.record.request!;
     const routes: ['GET' | 'POST' | 'PUT', string][] = [
       ['POST', ROUTES.orders],
-      ['PUT', orderRoutes.one(DAY, draft.record.id)],
-      ['POST', orderRoutes.confirm(DAY, draft.record.id)],
-      ['POST', orderRoutes.send(DAY, draft.record.id)],
-      ['POST', orderRoutes.cancel(DAY, draft.record.id)],
+      ['PUT', orderRoutes.one(draft.record.id)],
+      ['POST', orderRoutes.confirm(draft.record.id)],
+      ['POST', orderRoutes.send(draft.record.id)],
+      ['POST', orderRoutes.cancel(draft.record.id)],
       ['POST', deliveryRoutes.cancel(DAY, request.id)],
       ['POST', deliveryRoutes.deliver(DAY, request.id)],
       ['GET', deliveryRoutes.photo(DAY, request.id)],
@@ -125,7 +126,10 @@ describe('Rows 15 and 16: a day’s orders and its requests are one record each'
 
     expect(orders!.data).toEqual({ records: [{ v: sent.v, record: sent.record }] });
     expect(day!.data).toMatchObject({ records: [{ record: { number: 'GH-00001' } }] });
-    expect(documentNumberingSchema.parse(numbering!.data)).toEqual({ orders: 1, requests: 1 });
+    expect(documentNumberingSchema.parse(numbering!.data)).toMatchObject({
+      orders: 1,
+      requests: 1,
+    });
   });
 
   it('answers 500 to a day’s orders and requests, and to an act on one, when the record does not parse, naming the kind and never the key', async () => {
@@ -137,7 +141,7 @@ describe('Rows 15 and 16: a day’s orders and its requests are one record each'
     const broken = await Promise.all([
       w.office.call.get(copyRoute(dayCopy('orders', DAY))),
       w.office.call.get(copyRoute(dayCopy('deliveries', DAY))),
-      w.office.call.send('POST', orderRoutes.cancel(DAY, sent.record.id), { version: sent.v }),
+      w.office.call.send('POST', orderRoutes.cancel(sent.record.id), { version: sent.v }),
     ]);
 
     expect(broken.map((reply) => reply.statusCode)).toEqual([500, 500, 500]);
@@ -190,36 +194,36 @@ describe('Rows 17 and 23: a save names ids and quantities, and a day is a real o
     expect(edge.statusCode).toBe(201);
   });
 
-  it('refuses a save with no version, or for another day than the order’s, 400', async () => {
+  it('refuses a save with no version, or one that names a day (the order’s is its id’s), 400', async () => {
     const w = await ordersTenant(cs);
     const draft = await w.made();
-    const url = orderRoutes.one(DAY, draft.record.id);
+    const url = orderRoutes.one(draft.record.id);
 
     const replies = await Promise.all([
-      w.office.call.send('PUT', url, w.body()),
-      w.office.call.send('PUT', url, { ...w.body({ day: '2026-10-29' }), version: draft.v }),
-      w.office.call.send('POST', orderRoutes.confirm(DAY, draft.record.id), {}),
-      w.office.call.send('POST', orderRoutes.cancel(DAY, draft.record.id), {}),
+      w.office.call.send('PUT', url, w.resaveBody()),
+      w.office.call.send('PUT', url, { ...w.resaveBody(), day: '2026-10-29', version: draft.v }),
+      w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {}),
+      w.office.call.send('POST', orderRoutes.cancel(draft.record.id), {}),
       w.office.call.send('POST', deliveryRoutes.cancel(DAY, UNKNOWN), {}),
     ]);
 
     expect(replies.map((reply) => reply.statusCode)).toEqual([400, 400, 400, 400, 400]);
   });
 
-  it('answers 404 to an order or a request that is not there, or named by something that is no day or id', async () => {
+  it('answers 404 to an order or a request that is not there, or named by something that is no order’s id or no day', async () => {
     const w = await ordersTenant(cs);
     const version = { version: newVersion() };
 
     const replies = await Promise.all([
-      w.office.call.send('POST', orderRoutes.cancel('not-a-day', UNKNOWN), version),
-      w.office.call.send('POST', orderRoutes.cancel(DAY, 'not-an-id'), version),
-      w.office.call.send('POST', orderRoutes.send(DAY, UNKNOWN), {
+      w.office.call.send('POST', orderRoutes.cancel(UNKNOWN), version),
+      w.office.call.send('POST', orderRoutes.cancel('not-an-id'), version),
+      w.office.call.send('POST', orderRoutes.send(UNKNOWN), {
         ...version,
         driverId: w.driverOne.employee.id,
         day: DAY,
       }),
-      w.office.call.send('PUT', orderRoutes.one(DAY, UNKNOWN), { ...w.body(), ...version }),
-      w.office.call.send('POST', orderRoutes.cancel(DAY, UNKNOWN), version),
+      w.office.call.send('PUT', orderRoutes.one(UNKNOWN), { ...w.resaveBody(), ...version }),
+      w.office.call.send('POST', orderRoutes.cancel(newFiledId('orders', DAY, UNKNOWN)), version),
       w.office.call.send('POST', deliveryRoutes.cancel(DAY, UNKNOWN), version),
       w.office.call.send('POST', deliveryRoutes.cancel('not-a-day', UNKNOWN), version),
       w.office.call.send('POST', deliveryRoutes.cancel(DAY, 'not-an-id'), version),
@@ -259,9 +263,9 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const draft = await w.made();
     const sent = await w.confirmed(await w.made());
     const acts: ['PUT' | 'POST', string, typeof draft, object][] = [
-      ['PUT', orderRoutes.one(DAY, draft.record.id), draft, w.body({ customerId: w.ids.lan })],
-      ['POST', orderRoutes.confirm(DAY, draft.record.id), draft, w.sendBody(draft)],
-      ['POST', orderRoutes.cancel(DAY, sent.record.id), sent, {}],
+      ['PUT', orderRoutes.one(draft.record.id), draft, w.resaveBody({ customerId: w.ids.lan })],
+      ['POST', orderRoutes.confirm(draft.record.id), draft, w.sendBody(draft)],
+      ['POST', orderRoutes.cancel(sent.record.id), sent, {}],
     ];
 
     for (const [method, url, doc, body] of acts) {
@@ -295,7 +299,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
       f.plan.failOn = (key) => (key.includes(day) ? 'moved' : null);
       const [act, version] =
         day === '.orders.'
-          ? [orderRoutes.cancel(DAY, draft.id), two.v]
+          ? [orderRoutes.cancel(draft.id), two.v]
           : [deliveryRoutes.cancel(DAY, request.record.id), request.v];
       expect((await w.office.call.send('POST', act, { version })).statusCode).toBe(503);
     }
@@ -328,7 +332,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const draft = await w.made();
     const press = async (act: 'confirm' | 'send', doc: typeof draft) =>
       w.orderDoc(
-        await w.office.call.send('POST', orderRoutes[act](DAY, doc.record.id), w.sendBody(doc)),
+        await w.office.call.send('POST', orderRoutes[act](doc.record.id), w.sendBody(doc)),
       );
     /** The same press twice: the second is answered as the first was, and nothing moved or was entered. */
     const twice = async (act: 'confirm' | 'send', doc: typeof draft) => {
@@ -370,7 +374,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const draft = await w.made();
     const { request } = await w.confirmed(draft);
     const status = async (act: 'confirm' | 'send', body: object) =>
-      (await w.office.call.send('POST', orderRoutes[act](DAY, draft.record.id), body)).statusCode;
+      (await w.office.call.send('POST', orderRoutes[act](draft.record.id), body)).statusCode;
 
     for (const act of ['confirm', 'send'] as const) {
       expect(await status(act, w.sendBody(draft, w.driverTwo))).toBe(409);
@@ -393,7 +397,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
 
     const failed = await w.office.call.send(
       'POST',
-      orderRoutes.confirm(DAY, draft.record.id),
+      orderRoutes.confirm(draft.record.id),
       w.sendBody(draft),
     );
     f.plan.failOn = undefined;
@@ -402,7 +406,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const again = w.orderDoc(
       await w.office.call.send(
         'POST',
-        orderRoutes.send(DAY, draft.record.id),
+        orderRoutes.send(draft.record.id),
         w.sendBody(shown, w.driverTwo),
       ),
     );
@@ -424,11 +428,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     f.plan.failOn = (key) => (key.includes('.deliveries.') ? 'lost' : null);
 
     const sent = w.orderDoc(
-      await w.office.call.send(
-        'POST',
-        orderRoutes.confirm(DAY, draft.record.id),
-        w.sendBody(draft),
-      ),
+      await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), w.sendBody(draft)),
     );
     f.plan.failOn = undefined;
 
@@ -440,9 +440,9 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const w = await ordersTenant(cs, { wrap: f.wrap });
     const draft = await w.made();
     const other = await w.made();
-    const url = orderRoutes.one(DAY, draft.record.id);
+    const url = orderRoutes.one(draft.record.id);
     const save = (over: object, version: string) =>
-      w.office.call.send('PUT', url, { ...w.body(over), version });
+      w.office.call.send('PUT', url, { ...w.resaveBody(over), version });
     const aimed = (key: string) => key.includes('.orders.');
 
     f.plan.failOn = (key) => (aimed(key) ? 'lost' : null);
@@ -468,8 +468,8 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     // our write is never made, and by the re-read someone else's write holds the record
     f.plan.failOn = (key) => (key.includes('.orders.') ? 'bump-then-throw' : null);
 
-    const reply = await w.office.call.send('PUT', orderRoutes.one(DAY, draft.record.id), {
-      ...w.body(),
+    const reply = await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+      ...w.resaveBody(),
       version: draft.v,
     });
     f.plan.failOn = undefined;
@@ -485,8 +485,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     f.plan.failOn = (key) => (key.includes('.orders.') ? 'throw' : null);
     f.plan.readsFailAfterThrow = true;
 
-    const reply = await w.office.call.send('PUT', orderRoutes.one(DAY, draft.record.id), {
-      day: DAY,
+    const reply = await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
       customerId: draft.record.customer.id,
       lines: draft.record.lines.map(({ productId, quantity }) => ({ productId, quantity })),
       extra: {},
@@ -502,7 +501,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const sent = await w.confirmed(await w.made());
     f.plan.failOn = (key) => (key.includes('.orders.') ? 'throw' : null);
 
-    const failed = await w.office.call.send('POST', orderRoutes.cancel(DAY, sent.record.id), {
+    const failed = await w.office.call.send('POST', orderRoutes.cancel(sent.record.id), {
       version: sent.v,
     });
     f.plan.failOn = undefined;

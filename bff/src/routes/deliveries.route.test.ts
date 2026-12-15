@@ -215,14 +215,12 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     expect(cancelled.statusCode).toBe(409);
     const order = await d.w.read(DAY, todo.order.record.id);
     expect(order.record.state).toBe('fulfilled');
-    const orderCancel = await d.w.office.call.send(
-      'POST',
-      orderRoutes.cancel(DAY, order.record.id),
-      { version: order.v },
-    );
+    const orderCancel = await d.w.office.call.send('POST', orderRoutes.cancel(order.record.id), {
+      version: order.v,
+    });
     expect(orderCancel.statusCode).toBe(409);
     expect((await d.w.read(DAY, order.record.id)).record.state).toBe('fulfilled');
-    const resend = await d.w.office.call.send('POST', orderRoutes.send(DAY, order.record.id), {
+    const resend = await d.w.office.call.send('POST', orderRoutes.send(order.record.id), {
       version: order.v,
       driverId: d.nam.employee.id,
       day: DAY,
@@ -335,7 +333,7 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     expect(listed.find((one) => one.id === stopped.order.record.id)?.state).toBe('fulfilled');
     // the office cannot cancel it either, as it is confirmed in the record
     const order = await d.w.read(DAY, stopped.order.record.id);
-    const cancel = await d.w.office.call.send('POST', orderRoutes.cancel(DAY, order.record.id), {
+    const cancel = await d.w.office.call.send('POST', orderRoutes.cancel(order.record.id), {
       version: order.v,
     });
     expect(cancel.statusCode).toBe(409);
@@ -421,7 +419,7 @@ describe('Row 8: the office cancelled it first', () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
     const id = todo.request.record.id;
-    await d.w.office.call.send('POST', orderRoutes.cancel(DAY, todo.order.record.id), {
+    await d.w.office.call.send('POST', orderRoutes.cancel(todo.order.record.id), {
       version: todo.order.v,
     });
 
@@ -553,7 +551,7 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     const d = await deliveryTenant();
     const done = await d.delivered();
     const cancelled = await d.sentTo();
-    await d.w.office.call.send('POST', orderRoutes.cancel(DAY, cancelled.order.record.id), {
+    await d.w.office.call.send('POST', orderRoutes.cancel(cancelled.order.record.id), {
       version: cancelled.order.v,
     });
 

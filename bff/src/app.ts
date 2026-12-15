@@ -410,7 +410,7 @@ export function buildApp({
   registerCopies(app, { build });
   registerPersonHistory(app, { activity });
   registerListRoutes(app);
-  registerOrderRoutes(app, { now });
+  registerOrderRoutes(app, { now, dateNow: signUpNow });
   registerOrderHistory(app, { activity });
   registerDeliveryRoutes(app, { now });
   registerDeliveryPhotoRoutes(app, { now, photoStore });

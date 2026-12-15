@@ -38,11 +38,11 @@ describe('Row 1: the permissions to see orders, to make and send them, and to de
     ]);
     const writes = await Promise.all([
       w.viewer.call.send('POST', ROUTES.orders, w.body()),
-      w.viewer.call.send('PUT', orderRoutes.one(DAY, draft.record.id), {
-        ...w.body(),
+      w.viewer.call.send('PUT', orderRoutes.one(draft.record.id), {
+        ...w.resaveBody(),
         version: draft.v,
       }),
-      w.viewer.call.send('POST', orderRoutes.cancel(DAY, draft.record.id), {
+      w.viewer.call.send('POST', orderRoutes.cancel(draft.record.id), {
         version: draft.v,
       }),
     ]);
@@ -58,8 +58,8 @@ describe('Row 1: the permissions to see orders, to make and send them, and to de
     const request = await w.requestDoc(DAY, sent.record.request!.id);
 
     const writes = await Promise.all([
-      w.viewer.call.send('POST', orderRoutes.confirm(DAY, draft.record.id), w.sendBody(draft)),
-      w.viewer.call.send('POST', orderRoutes.send(DAY, draft.record.id), w.sendBody(draft)),
+      w.viewer.call.send('POST', orderRoutes.confirm(draft.record.id), w.sendBody(draft)),
+      w.viewer.call.send('POST', orderRoutes.send(draft.record.id), w.sendBody(draft)),
       w.viewer.call.send('POST', deliveryRoutes.cancel(DAY, request.record.id), {
         version: request.v,
       }),
@@ -227,8 +227,8 @@ describe('Row 5: a draft is saved and changed again, or confirmed; a confirmed o
     const draft = await w.made();
 
     const saved = w.orderDoc(
-      await w.office.call.send('PUT', orderRoutes.one(DAY, draft.record.id), {
-        ...w.body({ customerId: w.ids.lan, lines: [{ productId: w.ids.sand, quantity: 1 }] }),
+      await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+        ...w.resaveBody({ customerId: w.ids.lan, lines: [{ productId: w.ids.sand, quantity: 1 }] }),
         version: draft.v,
       }),
     );
@@ -244,8 +244,8 @@ describe('Row 5: a draft is saved and changed again, or confirmed; a confirmed o
     const w = await ordersTenant(cs);
     const sent = await w.confirmed(await w.made());
 
-    const reply = await w.office.call.send('PUT', orderRoutes.one(DAY, sent.record.id), {
-      ...w.body({ lines: [{ productId: w.ids.fee, quantity: 1 }] }),
+    const reply = await w.office.call.send('PUT', orderRoutes.one(sent.record.id), {
+      ...w.resaveBody({ lines: [{ productId: w.ids.fee, quantity: 1 }] }),
       version: sent.v,
     });
 
@@ -274,12 +274,17 @@ describe('Row 6: each order and each request has a number that is never given tw
     expect(cancelRequest.statusCode).toBe(200);
     const after = await w.read(DAY, two.record.id);
     const again = w.orderDoc(
-      await w.office.call.send('POST', orderRoutes.send(DAY, two.record.id), w.sendBody(after)),
+      await w.office.call.send('POST', orderRoutes.send(two.record.id), w.sendBody(after)),
     );
     expect(again.record.request?.number).toBe('GH-00002');
     expect((await w.made()).record.number).toBe('DH-00003');
     const numbering = await w.t.client.getRecord(w.t.keys.documentNumbering);
-    expect(documentNumberingSchema.parse(numbering!.data)).toEqual({ orders: 3, requests: 2 });
+    expect(documentNumberingSchema.parse(numbering!.data)).toMatchObject({
+      orders: 3,
+      requests: 2,
+    });
+    // each add's id is kept with the number it was given, so a press again is given the same
+    expect(documentNumberingSchema.parse(numbering!.data).given).toHaveLength(3);
   });
 });
 
@@ -321,7 +326,7 @@ describe('Row 7: Confirm names a driver and a day, and makes the order confirmed
     const confirm = (over: object) =>
       w.office.call.send(
         'POST',
-        orderRoutes.confirm(DAY, draft.record.id),
+        orderRoutes.confirm(draft.record.id),
         w.sendBody(draft, w.driverOne, over),
       );
 
@@ -366,12 +371,12 @@ describe('Row 8: a request carries the order’s number, customer, lines and tot
 
     const confirm = await w.office.call.send(
       'POST',
-      orderRoutes.confirm(DAY, sent.record.id),
+      orderRoutes.confirm(sent.record.id),
       w.sendBody(sent),
     );
     const send = await w.office.call.send(
       'POST',
-      orderRoutes.send(DAY, sent.record.id),
+      orderRoutes.send(sent.record.id),
       w.sendBody(sent),
     );
 
@@ -411,7 +416,7 @@ describe('Row 10: the office cancels a waiting request, and its order offers to 
     const again = w.orderDoc(
       await w.office.call.send(
         'POST',
-        orderRoutes.send(DAY, sent.record.id),
+        orderRoutes.send(sent.record.id),
         w.sendBody(afterCancel, w.driverTwo),
       ),
     );
@@ -471,7 +476,7 @@ describe('Row 11: the office cancels a draft, or a confirmed order whose request
     const w = await ordersTenant(cs);
     const done = await w.cancelled(await w.made());
 
-    const reply = await w.office.call.send('POST', orderRoutes.cancel(DAY, done.record.id), {
+    const reply = await w.office.call.send('POST', orderRoutes.cancel(done.record.id), {
       version: done.v,
     });
 
@@ -488,19 +493,19 @@ describe('Row 12: a save or a confirm over someone else’s newer one is refused
       own: { 'orders.canView': true, 'orders.canEdit': true },
     });
     const newer = w.orderDoc(
-      await other.call.send('PUT', orderRoutes.one(DAY, draft.record.id), {
-        ...w.body({ lines: [{ productId: w.ids.fee, quantity: 3 }] }),
+      await other.call.send('PUT', orderRoutes.one(draft.record.id), {
+        ...w.resaveBody({ lines: [{ productId: w.ids.fee, quantity: 3 }] }),
         version: theirs.v,
       }),
     );
 
-    const save = await w.office.call.send('PUT', orderRoutes.one(DAY, draft.record.id), {
-      ...w.body(),
+    const save = await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+      ...w.resaveBody(),
       version: draft.v,
     });
     const confirm = await w.office.call.send(
       'POST',
-      orderRoutes.confirm(DAY, draft.record.id),
+      orderRoutes.confirm(draft.record.id),
       w.sendBody(draft),
     );
 
@@ -532,7 +537,7 @@ describe('Row 12: a save or a confirm over someone else’s newer one is refused
 
     const confirm = await w.t.rootCall.send(
       'POST',
-      orderRoutes.confirm(DAY, draft.record.id),
+      orderRoutes.confirm(draft.record.id),
       w.sendBody(draft),
     );
 
@@ -548,8 +553,8 @@ describe('Edit row 1: a draft’s save stores the customer, the lines and the or
     const draft = await w.made({ extra: { note: 'gate code 4' } });
 
     const saved = w.orderDoc(
-      await w.office.call.send('PUT', orderRoutes.one(DAY, draft.record.id), {
-        ...w.body({
+      await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+        ...w.resaveBody({
           customerId: w.ids.lan,
           lines: [{ productId: w.ids.fee, quantity: 2 }],
           extra: { note: 'gate code 4', floor: 3 },
@@ -591,8 +596,8 @@ describe('Edit row 4: only a draft is saved; a confirmed, a fulfilled and a canc
 
     for (const doc of [confirmed, fulfilled, cancelled]) {
       const before = await w.t.client.getRecord(w.t.keys.orders(DAY));
-      const reply = await w.office.call.send('PUT', orderRoutes.one(DAY, doc.record.id), {
-        ...w.body({ lines: [{ productId: w.ids.fee, quantity: 1 }] }),
+      const reply = await w.office.call.send('PUT', orderRoutes.one(doc.record.id), {
+        ...w.resaveBody({ lines: [{ productId: w.ids.fee, quantity: 1 }] }),
         version: doc.v,
       });
 
@@ -611,12 +616,12 @@ describe('Edit row 5: a version that is not a tag is a 400, never a conflict', (
     const w = await ordersTenant(cs);
     const draft = await w.made();
     const sent = await w.confirmed(await w.made());
-    const url = (doc: typeof draft) => orderRoutes.one(DAY, doc.record.id);
+    const url = (doc: typeof draft) => orderRoutes.one(doc.record.id);
     const bad = ['x', 'a'.repeat(64), newVersion().slice(1), 7, null];
 
     const replies = await Promise.all(
       [draft, sent].flatMap((doc) =>
-        bad.map((version) => w.office.call.send('PUT', url(doc), { ...w.body(), version })),
+        bad.map((version) => w.office.call.send('PUT', url(doc), { ...w.resaveBody(), version })),
       ),
     );
 
@@ -662,8 +667,8 @@ describe('Edit row 7: a save reprices every line at the products’ prices as th
     expect((await w.read(DAY, draft.record.id)).record.total).toBe(1_590_000);
 
     const saved = w.orderDoc(
-      await w.office.call.send('PUT', orderRoutes.one(DAY, draft.record.id), {
-        ...w.body(),
+      await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+        ...w.resaveBody(),
         version: draft.v,
       }),
     );
@@ -732,11 +737,11 @@ describe('Row 13: each act of an order and of a request asks its own right', () 
     expect((await changer.call.send('POST', ROUTES.orders, w.body())).statusCode).toBe(403);
     expect((await canceller.call.send('POST', ROUTES.orders, w.body())).statusCode).toBe(403);
     // a confirm and a send again: whoever may change
-    const confirm = orderRoutes.confirm(DAY, draft.record.id);
+    const confirm = orderRoutes.confirm(draft.record.id);
     expect((await canceller.call.send('POST', confirm, w.sendBody(draft))).statusCode).toBe(403);
     expect((await maker.call.send('POST', confirm, w.sendBody(draft))).statusCode).toBe(403);
     // an order's cancel: whoever may cancel, never whoever only changes
-    const cancelOrder = orderRoutes.cancel(DAY, draft.record.id);
+    const cancelOrder = orderRoutes.cancel(draft.record.id);
     expect((await changer.call.send('POST', cancelOrder, { version: draft.v })).statusCode).toBe(
       403,
     );
@@ -800,7 +805,7 @@ describe('A customer or a product deleted: past orders read as before, a draft t
     expect(cancelled.statusCode).toBe(200);
     const again = await w.office.call.send(
       'POST',
-      orderRoutes.send(DAY, sent.record.id),
+      orderRoutes.send(sent.record.id),
       w.sendBody(await w.read(DAY, sent.record.id)),
     );
     expect(again.statusCode).toBe(200);
@@ -814,8 +819,8 @@ describe('A customer or a product deleted: past orders read as before, a draft t
     const draft = await w.made();
     await removed(w, 'products', w.ids.cement);
     const save = (over: object) =>
-      w.office.call.send('PUT', orderRoutes.one(DAY, draft.record.id), {
-        ...w.body(over),
+      w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+        ...w.resaveBody(over),
         version: draft.v,
       });
 
@@ -857,7 +862,7 @@ describe('A customer or a product deleted: past orders read as before, a draft t
     await removed(w, 'products', w.ids.cement);
     await removed(w, 'customers', w.ids.lan);
     const confirm = (doc: typeof one) =>
-      w.office.call.send('POST', orderRoutes.confirm(DAY, doc.record.id), w.sendBody(doc));
+      w.office.call.send('POST', orderRoutes.confirm(doc.record.id), w.sendBody(doc));
 
     const product = await confirm(one);
     const customer = await confirm(two);

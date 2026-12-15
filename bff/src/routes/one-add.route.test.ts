@@ -1,6 +1,9 @@
 import {
   CStorageError,
   type CStorageClient,
+  DAY_MS,
+  newFiledId,
+  WRONG_DATE,
   addEmployeeReplySchema,
   documentNumberingSchema,
   employeeRoutes,
@@ -233,7 +236,7 @@ describe('An order add pressed again is one order', () => {
   /** The entries of the orders added: the tenant's own set-up wrote others. */
   const created = (recorded: { entries: { action: string }[] }) =>
     recorded.entries.filter(({ action }) => action === 'order.create');
-  const NEXT_DAY = '2026-10-29';
+  const orderId = (day = DAY) => newFiledId('orders', day, newId());
   const ORDERS = (day: string) => `.orders.${day}.list`;
 
   /** A tenant that keeps the writes of a day's orders in view. */
@@ -261,7 +264,7 @@ describe('An order add pressed again is one order', () => {
 
   it('is one order, one number, one entry and the same answer when the id is sent twice one after the other', async () => {
     const { w, recorded, puts, numbering, press } = await started();
-    const id = newId();
+    const id = orderId();
 
     const first = await press({ id });
     const second = await press({ id });
@@ -285,7 +288,7 @@ describe('An order add pressed again is one order', () => {
 
   it('is one order and one number drawn when two presses run side by side', async () => {
     const { w, recorded, puts, at, numbering, press } = await started();
-    const id = newId();
+    const id = orderId();
     const release = holdFirst(at);
 
     const slow = press({ id });
@@ -303,45 +306,119 @@ describe('An order add pressed again is one order', () => {
 
   it('is one order and one number when the two presses meet at the numbering itself: the later takes what the first was given', async () => {
     const { w, puts, at, numbering, press } = await started('.document-numbering');
-    const id = newId();
+    const id = orderId();
     const release = holdFirst(at);
 
     const slow = press({ id });
     await vi.waitFor(() => expect(puts).toHaveLength(1));
-    const quick = await press({ id, day: NEXT_DAY });
+    const quick = await press({ id });
     release();
     const late = await slow;
 
     expect([quick.statusCode, late.statusCode]).toEqual([201, 201]);
-    expect(late.json<{ record: { day: string } }>().record.day).toBe(NEXT_DAY);
-    expect((await w.ordersOn(NEXT_DAY)).records).toHaveLength(1);
-    expect((await w.ordersOn(DAY)).records).toHaveLength(0);
+    expect(late.json<{ record: { day: string } }>().record.day).toBe(DAY);
+    expect((await w.ordersOn(DAY)).records).toHaveLength(1);
     expect((await numbering()).orders).toBe(1);
   });
 
-  it('is the order of the first day when the id is sent for one day and then for the next', async () => {
+  it('finds the order of its first day when the id is sent again after midnight, even days after', async () => {
     const { w, recorded, numbering, press } = await started();
-    const id = newId();
+    const id = orderId();
 
     const first = await press({ id });
-    const second = await press({ id, day: NEXT_DAY });
+    w.t.time.advance(DAY_MS);
+    const second = await press({ id });
+    w.t.time.advance(5 * DAY_MS);
+    const third = await press({ id });
 
-    expect([first.statusCode, second.statusCode]).toEqual([201, 201]);
-    expect(second.json<{ record: { day: string } }>().record.day).toBe(DAY);
+    expect([first, second, third].map((reply) => reply.statusCode)).toEqual([201, 201, 201]);
+    expect(third.json<{ record: { day: string } }>().record.day).toBe(DAY);
     expect((await w.ordersOn(DAY)).records).toHaveLength(1);
-    expect((await w.ordersOn(NEXT_DAY)).records).toHaveLength(0);
     expect((await numbering()).orders).toBe(1);
     expect(created(recorded)).toHaveLength(1);
   });
 
-  it('takes the number and the day of a first press whose order was never written', async () => {
+  it('takes a day one off the server’s own either way, and refuses two with the words for it, writing nothing and drawing no number', async () => {
+    const { w, numbering, press } = await started();
+
+    for (const [day, status] of [
+      ['2026-10-27', 201],
+      [DAY, 201],
+      ['2026-10-29', 201],
+      ['2026-10-26', 400],
+      ['2026-10-30', 400],
+      ['2025-10-28', 400],
+    ] as const) {
+      const reply = await press({ day });
+      expect([day, reply.statusCode]).toEqual([day, status]);
+      if (status === 400) expect(reply.json()).toMatchObject({ details: WRONG_DATE });
+    }
+
+    expect((await numbering()).orders).toBe(3);
+    for (const [day, held] of [
+      ['2026-10-27', 1],
+      [DAY, 1],
+      ['2026-10-29', 1],
+      ['2026-10-26', 0],
+      ['2026-10-30', 0],
+    ] as const) {
+      expect((await w.ordersOn(day)).records, day).toHaveLength(held);
+    }
+  });
+
+  it('holds the id’s day against the clock a stack hands for dates (`signUpNow`), as the walk’s browser stands at its own day before a real server', async () => {
+    const WALK_DAY = '2026-11-04';
+    const recorded = recordingActivity();
+    const w = await ordersTenant(cs, {
+      activity: recorded.client,
+      signUpNow: () => Date.UTC(2026, 10, 4, 3, 0, 0),
+    });
+    const add = (day: string) =>
+      w.office.call.send('POST', ROUTES.orders, w.body({ id: orderId(day) }));
+
+    expect((await add(WALK_DAY)).statusCode).toBe(201);
+    // the app's own clock, which stamps the order, is a week before: its day is no longer the date
+    expect((await add(DAY)).statusCode).toBe(400);
+  });
+
+  it('judges the date after the search: a refused id is refused again and a written one is found, whatever the clock says', async () => {
+    const { w, press } = await started();
+    const late = orderId('2026-10-20');
+
+    expect((await press({ id: late })).statusCode).toBe(400);
+    w.t.time.advance(DAY_MS);
+    expect((await press({ id: late })).statusCode).toBe(400);
+  });
+
+  it('refuses an add with no id, a delivery’s id, a malformed one and another kind’s, and reads no other list', async () => {
+    const { w, puts, press } = await started();
+    const { id: _own, ...none } = w.body();
+    const sent = (id: unknown) => w.office.call.send('POST', ROUTES.orders, { ...none, id });
+
+    const replies = await Promise.all([
+      w.office.call.send('POST', ROUTES.orders, none),
+      sent(newId()),
+      sent('x'),
+      sent(`D${orderId().slice(1)}`),
+      sent(newFiledId('orders', '2026-13-45', newId())),
+      sent(orderId().toLowerCase()),
+    ]);
+
+    expect(replies.map((reply) => reply.statusCode)).toEqual([400, 400, 400, 400, 400, 400]);
+    expect(puts).toHaveLength(0);
+    expect(await w.t.client.getRecord(w.t.keys.documentNumbering)).toBeNull();
+    expect((await press()).statusCode).toBe(201);
+  });
+
+  it('takes the number of a first press whose order was never written, on the day its id says', async () => {
     const { w, at, numbering, press } = await started();
-    const id = newId();
+    const id = orderId();
     at.write = () => Promise.reject(new CStorageError(503, 'down'));
 
     const lost = await press({ id });
     at.write = undefined;
-    const second = await press({ id, day: NEXT_DAY });
+    w.t.time.advance(DAY_MS);
+    const second = await press({ id });
 
     expect(lost.statusCode).toBe(503);
     expect(second.statusCode).toBe(201);
@@ -349,13 +426,13 @@ describe('An order add pressed again is one order', () => {
       day: DAY,
       number: 'DH-00001',
     });
-    expect((await w.ordersOn(NEXT_DAY)).records).toHaveLength(0);
+    expect((await w.ordersOn(DAY)).records).toHaveLength(1);
     expect((await numbering()).orders).toBe(1);
   });
 
   it('is a 409 that carries the order, nothing written or entered, when the id holds other content', async () => {
     const { w, recorded, puts, numbering, press } = await started();
-    const id = newId();
+    const id = orderId();
     const first = await press({ id });
 
     const again = await press({ id, lines: [{ productId: w.ids.cement, quantity: 11 }] });
@@ -372,7 +449,7 @@ describe('An order add pressed again is one order', () => {
 
   it('answers a repeat though a product of the order was deleted since', async () => {
     const { w, press } = await started();
-    const id = newId();
+    const id = orderId();
     const first = await press({ id });
     const sand = await docIn(w.t.rootCall, 'products', w.ids.sand);
     const gone = await w.t.rootCall.send('DELETE', `${ROUTES.products}/${w.ids.sand}`, {
@@ -388,11 +465,11 @@ describe('An order add pressed again is one order', () => {
 
   it('answers a repeat with the order as it stands when it was confirmed since with the same content', async () => {
     const { w, press } = await started();
-    const id = newId();
+    const id = orderId();
     const doc = (await press({ id })).json<{ v: string; record: { id: string; day: string } }>();
     const confirmed = await w.office.call.send(
       'POST',
-      orderRoutes.confirm(doc.record.day, doc.record.id),
+      orderRoutes.confirm(doc.record.id),
       w.sendBody(doc),
     );
     expect(confirmed.statusCode).toBe(200);
@@ -403,19 +480,9 @@ describe('An order add pressed again is one order', () => {
     expect(again.json<{ record: { state: string } }>().record.state).toBe('confirmed');
   });
 
-  it('makes two orders and keeps no `given` when no id is sent', async () => {
-    const { w, numbering, press } = await started();
-
-    await press();
-    await press();
-
-    expect((await w.ordersOn(DAY)).records).toHaveLength(2);
-    expect(await numbering()).toEqual({ orders: 2, requests: 0 });
-  });
-
   it('keeps the last hundred ids, and the 101st pushes the first out', async () => {
     const { numbering, press } = await started();
-    const ids = Array.from({ length: GIVEN_MAX + 1 }, () => newId());
+    const ids = Array.from({ length: GIVEN_MAX + 1 }, () => orderId());
 
     for (const id of ids) expect((await press({ id })).statusCode).toBe(201);
 

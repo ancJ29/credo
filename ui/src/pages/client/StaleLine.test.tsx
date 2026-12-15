@@ -80,7 +80,7 @@ describe('a page whose re-read failed says so under its head', () => {
     expect(await screen.findByText(any.customer.name)).toBeTruthy();
     expect(screen.queryByText(FAILED)).toBeNull();
 
-    await link(`/orders/${any.order.day}/${any.order.id}`);
+    await link(`/orders/${any.order.id}`);
     await screen.findByText(any.order.number, { exact: false });
     expect(screen.queryByText(FAILED)).toBeNull();
 
@@ -88,7 +88,7 @@ describe('a page whose re-read failed says so under its head', () => {
     expect(await screen.findByText(FAILED)).toBeTruthy();
     expect(screen.getByText(any.customer.name)).toBeTruthy();
 
-    await link(`/orders/${any.order.day}/${any.order.id}`);
+    await link(`/orders/${any.order.id}`);
     expect(await screen.findByText(FAILED)).toBeTruthy();
   });
 

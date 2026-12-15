@@ -819,11 +819,11 @@ describe('the API client', () => {
         json({ current: { v: tag, record: newer } }, 409),
       );
 
-      expect(await api.saveOrder(newer.day, newer.id, request)).toMatchObject({
+      expect(await api.saveOrder(newer.id, request)).toMatchObject({
         kind: 'done',
         doc: { record: { nextField: 1, schemaVersion: '29990101-0000-ffff' } },
       });
-      expect(await api.saveOrder(newer.day, newer.id, request)).toMatchObject({
+      expect(await api.saveOrder(newer.id, request)).toMatchObject({
         kind: 'conflict',
         current: { record: { nextField: 1 } },
       });
@@ -1943,12 +1943,13 @@ describe('the API client', () => {
     const sent = { ...orderDoc, copy, request: { ...requestDoc, copy } };
     const cancelled = { ...requestDoc, copy, order: { ...orderDoc, copy } };
     const save = {
-      day: order.day,
       customerId: order.customer.id,
       lines: [{ productId: order.lines[0].productId, quantity: 1 }],
       extra: {},
     };
     const send = { version, driverId: request.driver.id, day: request.day };
+    /** The first save as the page sends it: the same, with its own id. */
+    const first = { ...save, id: order.id };
 
     it('reads a day’s orders at the version held, whole or "no change"; a refusal is an error with the BFF’s status', async () => {
       const whole = { version, data: { records: [orderDoc] } };
@@ -1977,17 +1978,17 @@ describe('the API client', () => {
         json({}, 503),
       );
 
-      expect(await api.orderHistory(order.day, order.id)).toEqual({ lines: [line] });
-      expect(await api.orderHistory(order.day, order.id)).toEqual({
+      expect(await api.orderHistory(order.id)).toEqual({ lines: [line] });
+      expect(await api.orderHistory(order.id)).toEqual({
         lines: [
           { ...line, total: 5 },
           { ...line, id: 'b', action: 'later.act' },
         ],
       });
-      await expect(api.orderHistory(order.day, order.id)).rejects.toMatchObject({ status: null });
-      await expect(api.orderHistory(order.day, order.id)).rejects.toMatchObject({ status: 503 });
+      await expect(api.orderHistory(order.id)).rejects.toMatchObject({ status: null });
+      await expect(api.orderHistory(order.id)).rejects.toMatchObject({ status: 503 });
       expect(calls.map((call) => [call.init.method, call.path])).toEqual(
-        Array(4).fill(['GET', `/api/orders/${order.day}/${order.id}/history`]),
+        Array(4).fill(['GET', `/api/orders/${order.id}/history`]),
       );
     });
 
@@ -2002,22 +2003,22 @@ describe('the API client', () => {
         json({}, 403),
       );
 
-      expect(await api.createOrder(save)).toEqual({ kind: 'done', doc: saved });
-      expect(await api.saveOrder(order.day, order.id, { ...save, version })).toEqual({
+      expect(await api.createOrder(first)).toEqual({ kind: 'done', doc: saved });
+      expect(await api.saveOrder(order.id, { ...save, version })).toEqual({
         kind: 'done',
         doc: saved,
       });
-      expect(await api.confirmOrder(order.day, order.id, send)).toEqual({
+      expect(await api.confirmOrder(order.id, send)).toEqual({
         kind: 'done',
         doc: sent,
       });
-      expect((await api.sendOrder(order.day, order.id, send)).kind).toBe('done');
-      expect((await api.cancelOrder(order.day, order.id, { version })).kind).toBe('done');
-      await expect(api.createOrder(save)).rejects.toMatchObject({ status: 400 });
-      await expect(api.cancelOrder(order.day, order.id, { version })).rejects.toMatchObject({
+      expect((await api.sendOrder(order.id, send)).kind).toBe('done');
+      expect((await api.cancelOrder(order.id, { version })).kind).toBe('done');
+      await expect(api.createOrder(first)).rejects.toMatchObject({ status: 400 });
+      await expect(api.cancelOrder(order.id, { version })).rejects.toMatchObject({
         status: 403,
       });
-      const path = `/api/orders/${order.day}/${order.id}`;
+      const path = `/api/orders/${order.id}`;
       expect(calls.slice(0, 5).map((call) => [call.init.method, call.path])).toEqual([
         ['POST', '/api/orders'],
         ['PUT', path],
@@ -2038,23 +2039,23 @@ describe('the API client', () => {
         json({}, 500),
       );
 
-      await expect(api.saveOrder(order.day, order.id, { ...save, version })).rejects.toMatchObject({
+      await expect(api.saveOrder(order.id, { ...save, version })).rejects.toMatchObject({
         status: 400,
         detail: goneProduct(lost, 'SP-1'),
       });
-      await expect(api.confirmOrder(order.day, order.id, send)).rejects.toMatchObject({
+      await expect(api.confirmOrder(order.id, send)).rejects.toMatchObject({
         status: 400,
         detail: GONE_CUSTOMER,
       });
-      await expect(api.sendOrder(order.day, order.id, send)).rejects.toMatchObject({
+      await expect(api.sendOrder(order.id, send)).rejects.toMatchObject({
         status: 400,
         detail: null,
       });
-      await expect(api.createOrder(save)).rejects.toMatchObject({
+      await expect(api.createOrder(first)).rejects.toMatchObject({
         status: 400,
         detail: goneProduct(lost),
       });
-      await expect(api.createOrder(save)).rejects.toMatchObject({ status: 500 });
+      await expect(api.createOrder(first)).rejects.toMatchObject({ status: 500 });
     });
 
     it('a 409 on a first save that carries the order is the id pressed again, a result; one that carries none is an error', async () => {
@@ -2062,13 +2063,13 @@ describe('the API client', () => {
         json({ error: 'Conflict', current: orderDoc }, 409),
         json({ error: 'Conflict' }, 409),
       );
-      const asked = { day: save.day, customerId: save.customerId, lines: save.lines, extra: {} };
+      const asked = { id: order.id, customerId: save.customerId, lines: save.lines, extra: {} };
 
-      expect(await api.createOrder({ ...asked, id: order.id })).toEqual({
+      expect(await api.createOrder(asked)).toEqual({
         kind: 'already',
         current: orderDoc,
       });
-      await expect(api.createOrder(asked)).rejects.toMatchObject({ status: 409 });
+      await expect(api.createOrder({ ...asked })).rejects.toMatchObject({ status: 409 });
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ ...asked, id: order.id });
     });
 
@@ -2079,12 +2080,12 @@ describe('the API client', () => {
         new Response('not json', { status: 409 }),
       );
 
-      expect(await api.saveOrder(order.day, order.id, { ...save, version })).toEqual({
+      expect(await api.saveOrder(order.id, { ...save, version })).toEqual({
         kind: 'conflict',
         current: orderDoc,
       });
       for (const step of ['confirmOrder', 'sendOrder'] as const) {
-        await expect(api[step](order.day, order.id, send)).rejects.toMatchObject({ status: 409 });
+        await expect(api[step](order.id, send)).rejects.toMatchObject({ status: 409 });
       }
     });
 

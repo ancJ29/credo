@@ -1,4 +1,5 @@
 import { buildApp } from '@credo/bff';
+import { newId } from '@credo/bff/ids';
 import { createClient, ROOT_NAME, settingsAsMade } from '@credo/bff/clients';
 import { tenantStorage } from '@credo/bff/company-copy';
 import { createSessions } from '@credo/bff/sessions';
@@ -41,6 +42,7 @@ import {
   type StoredOrders,
   type StoredCustomers,
   type StoredProducts,
+  newFiledId,
 } from '@credo/shared';
 import {
   DEMO_CUSTOMER_FIELDS,
@@ -85,7 +87,12 @@ const NO_OPERATOR = { origin: 'http://localhost', serviceKey: 'the demo seed' };
 /** The BFF's own code in this process, signed in as the copy's root by a session the BFF's
  * `createSessions` issues, its clock set by the caller to each event's time. No password is read,
  * made or shown for it. */
-function driverFor(storage: CStorageClient, tenantId: string, code: string, photos: PhotoSink) {
+export function driverFor(
+  storage: CStorageClient,
+  tenantId: string,
+  code: string,
+  photos: PhotoSink,
+) {
   let clock = 0;
   const now = () => clock;
   const app = buildApp({ storage, now, ...NO_OPERATOR, photoStore: photos.store, logger: false });
@@ -463,8 +470,10 @@ async function dayOrders(
       continue;
     }
     driver.at(plan.madeAt);
+    // The fill is the page here: it makes the id from the day it files under, and the BFF's clock, handed
+    // to each event's time, holds that day against its own as it holds a device's.
     const saved = await driver.must<SavedOrder>('POST', ROUTES.orders, {
-      day,
+      id: newFiledId('orders', day, newId()),
       customerId: customer.id,
       lines,
       extra: {},
@@ -488,12 +497,12 @@ async function dayOrders(
     }
     driver.at(plan.sentAt);
     const confirmed = await unlessChanged<SavedOrder>(
-      driver.send('POST', orderRoutes.confirm(day, saved.record.id), {
+      driver.send('POST', orderRoutes.confirm(saved.record.id), {
         version: saved.v,
         driverId: eligible[Math.floor(plan.driverDraw * eligible.length)].id,
         day: plan.sendFor,
       }),
-      `POST ${orderRoutes.confirm(day, saved.record.id)}`,
+      `POST ${orderRoutes.confirm(saved.record.id)}`,
     );
     if (confirmed === null) {
       skipped.push(`${saved.record.number} was changed by its users before it was sent`);
@@ -504,10 +513,10 @@ async function dayOrders(
     if (plan.outcome === 'cancelled') {
       driver.at(plan.cancelAt);
       const cancelled = await unlessChanged<SavedOrder>(
-        driver.send('POST', orderRoutes.cancel(day, saved.record.id), {
+        driver.send('POST', orderRoutes.cancel(saved.record.id), {
           version: confirmed.v,
         }),
-        `POST ${orderRoutes.cancel(day, saved.record.id)}`,
+        `POST ${orderRoutes.cancel(saved.record.id)}`,
       );
       if (cancelled === null) {
         skipped.push(`${saved.record.number} was changed by its users before it was cancelled`);

@@ -35,8 +35,8 @@ type Options = {
   /** A delivered request whose picture never arrived. */
   photoLost?: boolean;
   language?: 'en' | 'vi';
-  /** The phone's today, when it is not the data set's: a later day leaves the data set's own as earlier ones. */
-  today?: string;
+  /** The phone's today, when it is not the data set's: a later day leaves the data set's own as earlier ones. A function is read at each use, so a test can move the date under the page. */
+  today?: string | (() => string);
   /** Where the app keeps the staff copy; in memory only when none is given. */
   copyStore?: KeyValue;
   /** What makes a delivery's photo small: the scene's stand-in unless given. */
@@ -88,7 +88,12 @@ export function openApp(
     language,
   });
   const { api, device, passkeys, build } = parts;
-  const today = phoneToday === undefined ? parts.today : () => phoneToday;
+  const today =
+    phoneToday === undefined
+      ? parts.today
+      : typeof phoneToday === 'function'
+        ? phoneToday
+        : () => phoneToday;
   const original = { ...api };
   for (const name of Object.keys(api) as (keyof Api)[]) vi.spyOn(api, name);
   const spied = api as unknown as Spied;

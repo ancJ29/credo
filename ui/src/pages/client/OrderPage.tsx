@@ -2,6 +2,9 @@ import {
   can,
   type Language,
   dayCopy,
+  filedKindOf,
+  madeOn,
+  newFiledId,
   type OrderDoc,
   type Product,
   type SavedOrder,
@@ -10,7 +13,7 @@ import {
 import { Anchor, Stack, Text } from '@mantine/core';
 import { IconListDetails, IconPackage, IconTruck } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
@@ -31,7 +34,7 @@ import { OrderHistory } from '../../parts/OrderHistory';
 import { DeliveredBody, OrderCustomer } from '../../parts/DeliveredOrder';
 import { type Done, OrderActions, OrderQuick, useSteps } from '../../parts/OrderSteps';
 import { putDoc, putOrder, useCopy } from '../../copies';
-import type { OrderResult } from '../../api';
+import { ApiError, type OrderResult } from '../../api';
 import { useOrder } from '../../orders';
 import { NotThere } from '../../parts/NotThere';
 import { newId } from '../../ids';
@@ -142,7 +145,7 @@ function OrderView({
   const { record: order } = doc;
   const { request } = order;
   const none = t(order.state === 'confirmed' ? 'orders.notSent' : 'orders.noRequest');
-  const history = <OrderHistory page={viewer} day={order.day} id={order.id} version={doc.v} />;
+  const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
   const customer = <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} />;
   // A delivered order says so in its request row, open on a phone, for whoever may see deliveries.
   const delivered = order.state === 'fulfilled' && request !== null && mayOpenRequest;
@@ -277,12 +280,18 @@ export function NewOrderPage(page: PageProps) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const record = useRecordEdit<SavedOrder>(page, null);
-  /** The add's own id, made as the form opens and sent at every press: a press again after a lost answer is the same order. */
-  const [id] = useState(newId);
+  /** The add's own id, made at the first press from this device's date and sent at every press after it: a press again after a lost
+   * answer, midnight between, is the same order, found on its first day. Dropped when the BFF refuses it, so the next press
+   * makes it anew from the date as it stands then (a device whose date was wrong and is set right). */
+  const made = useRef<string | null>(null);
   const create = (request: SaveOrderRequest) =>
     void record.save(
       async () => {
-        const result = await page.api.createOrder({ ...request, id });
+        const id = (made.current ??= newFiledId('orders', page.today(), newId()));
+        const result = await page.api.createOrder({ ...request, id }).catch((error: unknown) => {
+          if (error instanceof ApiError && error.status === 400) made.current = null;
+          throw error;
+        });
         // Saved by an earlier press with other content: the order as it was saved, and the page says so.
         return result.kind === 'done'
           ? { kind: 'done' as const, doc: result.doc, again: false }
@@ -293,15 +302,15 @@ export function NewOrderPage(page: PageProps) {
             };
       },
       {
-        put: (made, { again }) => {
+        put: (saved, { again }) => {
           // The refusal moved no list: its order goes into the day's copy as it was saved.
           if (again)
-            putDoc(client, dayCopy('orders', made.record.day), { v: made.v, record: made.record });
-          else putOrder(client, made);
-          void navigate(
-            `/orders/${made.record.day}/${made.record.id}`,
-            again ? beforeState('saved') : undefined,
-          );
+            putDoc(client, dayCopy('orders', saved.record.day), {
+              v: saved.v,
+              record: saved.record,
+            });
+          else putOrder(client, saved);
+          void navigate(`/orders/${saved.record.id}`, again ? beforeState('saved') : undefined);
         },
       },
     );
@@ -314,15 +323,29 @@ export function NewOrderPage(page: PageProps) {
   );
 }
 
-/** An order by its day and id: a draft is changed, confirmed or cancelled by whoever may edit; any
+/** An order by its id, which says its day: a draft is changed, confirmed or cancelled by whoever may edit; any
  * other is read, with its request, and offers what its state allows. On a phone a draft is read
  * first, as the register, with the pencil in the card; the pencil opens every box and a save
  * leaves the rows it changed open. From 768 the form is open. */
 export function OrderPage(page: PageProps) {
-  const { day = '', id = '' } = useParams();
+  const { id = '' } = useParams();
+  const { t } = useTranslation();
+  // An address that is no order's id (an old one with a day in it never reaches here) names no order, and asks nothing.
+  const day = madeOn(id);
+  return day === null || filedKindOf(id) !== 'orders' ? (
+    <NotThere back={{ href: '/orders', children: t('orders.back') }}>
+      {t('orders.orderNotThere')}
+    </NotThere>
+  ) : (
+    <OrderOf page={page} id={id} day={day} />
+  );
+}
+
+/** The page of an order whose id is one, its day read from it. */
+function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const copy = useOrder(page, { day, id });
+  const copy = useOrder(page, id);
   const { doc } = copy;
   const [done, setDone] = useState<Done | null>(null);
   const editor = can(page.user, 'orders.canEdit');
@@ -370,7 +393,7 @@ export function OrderPage(page: PageProps) {
   };
   const save = (request: SaveOrderRequest, changed: string[]) =>
     void record.save<Extract<OrderResult, { kind: 'done' }>>(
-      () => page.api.saveOrder(day, id, request),
+      () => page.api.saveOrder(id, request),
       // `typed` goes false with the record the save took, so a phone draws the read at once, not one more form
       {
         put: (_order, { doc: saved }) => {

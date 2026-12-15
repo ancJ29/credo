@@ -7,6 +7,7 @@ import {
   type Order,
   ORDER_LIST_DAYS,
   type OrderDoc,
+  newFiledId,
 } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -26,7 +27,13 @@ const seed = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request)
 /** An order confirmed and sent for tomorrow, and the request it names. */
 function sale(n: number, state: DeliveryRequest['state'], day = DEMO_TODAY) {
   const request = { ...seed.request!, id: demoId(500 + n), day: TOMORROW };
-  const order: Order = { ...seed, id: demoId(600 + n), number: `DH-0000${n}`, day, request };
+  const order: Order = {
+    ...seed,
+    id: newFiledId('orders', day, demoId(600 + n)),
+    number: `DH-0000${n}`,
+    day,
+    request,
+  };
   const live: DeliveryRequest = {
     ...DEMO_DELIVERIES[0],
     id: request.id,
@@ -183,7 +190,7 @@ describe('the orders of the weeks a page shows', () => {
 });
 
 describe('one order', () => {
-  const at = (order: Order) => ({ day: order.day, id: order.id });
+  const at = (order: Order) => order.id;
 
   it('is drawn with its version and its request, and a check reads both their days', async () => {
     const { order, live } = sale(1, 'delivered');
@@ -204,9 +211,12 @@ describe('one order', () => {
 
   it('that its day does not hold is none, once the day was read', async () => {
     const { page, wrapper } = device([]);
-    const { result } = renderHook(() => useOrder(page, { day: DEMO_TODAY, id: demoId(1) }), {
-      wrapper,
-    });
+    const { result } = renderHook(
+      () => useOrder(page, newFiledId('orders', DEMO_TODAY, demoId(1))),
+      {
+        wrapper,
+      },
+    );
     expect(result.current.status).toBe('loading');
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.doc).toBeNull();

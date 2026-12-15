@@ -1437,6 +1437,8 @@ export const en = {
     sendForbidden: "Action failed: you don't have permission to edit, confirm, or resend orders.",
     cancelOrderForbidden: "Cancel failed: you don't have permission to cancel orders.",
     customerGone: 'This customer was deleted. Choose another customer, then save again.',
+    wrongDate:
+      'The date on this device is wrong. Set its date and time, then press again; what you typed is still here.',
     productGone: 'Product {{code}} was deleted. Remove this line from the order, then save again.',
     lineGone:
       'A product in this order was deleted. Remove that line from the order, then save again.',

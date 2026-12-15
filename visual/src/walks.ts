@@ -299,8 +299,8 @@ const CHANGED_DRAFT: Step[] = [
   { press: 'orders.removeLine', with: { name: DRAFT_TODAY.lines[0].name }, via: 'person.edit' },
   ...LINE('VT-001', 1),
 ];
-const DRAFT_PATH = `/orders/${DRAFT_TODAY.day}/${DRAFT_TODAY.id}`;
-const DRAFT_YESTERDAY_PATH = `/orders/${DRAFT_YESTERDAY.day}/${DRAFT_YESTERDAY.id}`;
+const DRAFT_PATH = `/orders/${DRAFT_TODAY.id}`;
+const DRAFT_YESTERDAY_PATH = `/orders/${DRAFT_YESTERDAY.id}`;
 
 /** The link a QR code opens, for a data-set person (a warehouse member unless another is named) and
  * the secret given. */
@@ -327,7 +327,7 @@ const WAITING_OF_DRIVER = DEMO_DELIVERIES.find(
 const DELIVERED_TODAY = DEMO_DELIVERIES.find(
   (one) => one.day === DEMO_TODAY && one.state === 'delivered',
 )!;
-const FULFILLED_PATH = `/orders/${DELIVERED_TODAY.order.day}/${DELIVERED_TODAY.order.id}`;
+const FULFILLED_PATH = `/orders/${DELIVERED_TODAY.order.id}`;
 /** The driver taking the picture of the goods: Delivered, then the camera's file. */
 const PHOTO_TAKEN: Step[] = [
   { press: 'myDeliveries.deliver' },
@@ -2941,7 +2941,7 @@ export const WALKS: Walk[] = [
         number: 19,
         path: 'main',
         scene: {
-          path: `/orders/${WAITING_TODAY.order.day}/${WAITING_TODAY.order.id}`,
+          path: `/orders/${WAITING_TODAY.order.id}`,
           as: 'EMP-0004',
         },
         sentence: {

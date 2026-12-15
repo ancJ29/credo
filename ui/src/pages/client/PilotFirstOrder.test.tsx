@@ -1,4 +1,4 @@
-import { AN_ID } from '../../../tests/made';
+import { AN_ID, anOrderIdOn } from '../../../tests/made';
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -98,8 +98,7 @@ describe('the first order of a new company, on a phone', () => {
     expect(customers.map((one) => [one.code, one.name])).toEqual([['KH-001', 'Hưng Thịnh']]);
     expect(products.map((one) => [one.code, one.name])).toEqual([['SP-001', 'Xi măng']]);
     expect(drawn.api.createOrder).toHaveBeenCalledWith({
-      id: AN_ID,
-      day: DEMO_TODAY,
+      id: anOrderIdOn(DEMO_TODAY),
       customerId: customers[0].id,
       lines: [{ productId: products[0].id, quantity: 40 }],
       extra: {},
@@ -188,7 +187,7 @@ describe('the quantity of an order’s line, typed with the keyboard alone', () 
   });
 
   it('a draft: a product picked takes the focus, the keyboard gives the number, and the save sends it', async () => {
-    const drawn = openApp(`/orders/${draft.day}/${draft.id}`, { as: 'EMP-0001', language: 'vi' });
+    const drawn = openApp(`/orders/${draft.id}`, { as: 'EMP-0001', language: 'vi' });
     await screen.findByRole('button', { name: words.orders.saveDraft });
     const other = DEMO_PRODUCTS.find(
       (one) => !draft.lines.some((line) => line.productId === one.id),

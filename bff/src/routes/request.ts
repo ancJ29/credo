@@ -4,6 +4,8 @@ import {
   DEVICE_HEADER,
   deviceIdSchema,
   type Employee,
+  type FiledKind,
+  filedIdSchema,
   idSchema,
   type PermissionId,
   type StoredUser,
@@ -60,6 +62,13 @@ export function dayOf(request: FastifyRequest) {
   const { day } = paramsOf(request);
   if (!daySchema.safeParse(day).success) throw new HttpError(404, 'Not found');
   return day;
+}
+
+/** A route's `:id` that is no id of this filed kind (a delivery's, or a malformed one) names no record of it. */
+export function filedIdOf(request: FastifyRequest, kind: FiledKind) {
+  const id = filedIdSchema(kind).safeParse(paramsOf(request).id);
+  if (!id.success) throw new HttpError(404, 'Not found');
+  return id.data;
 }
 
 /** A route's `:day` and `:id` that are no real day and no id name no record. */

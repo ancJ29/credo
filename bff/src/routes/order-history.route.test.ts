@@ -1,4 +1,5 @@
 import {
+  newFiledId,
   type ActivityClient,
   ActivityError,
   deliveryRoutes,
@@ -39,7 +40,7 @@ async function setup(activity: ActivityClient | null = clientOf(audit)) {
 type World = Awaited<ReturnType<typeof setup>>;
 
 const history = (call: World['office']['call'], order: { day: string; id: string }) =>
-  call.get(orderRoutes.history(order.day, order.id));
+  call.get(orderRoutes.history(order.id));
 
 /** An order made, given to the first driver, cancelled with its delivery, given again to the second, delivered. */
 async function story(w: World) {
@@ -58,7 +59,7 @@ async function story(w: World) {
   const freed = await w.read(DAY, draft.record.id);
   const again = await w.office.call.send(
     'POST',
-    orderRoutes.send(DAY, draft.record.id),
+    orderRoutes.send(draft.record.id),
     w.sendBody(freed, driver),
   );
   expect(again.statusCode).toBe(200);
@@ -98,8 +99,8 @@ describe('An order’s history is who acted on it and on each delivery it ever h
   it('reads the owner’s own acts as no name, and never a value, a customer or a phone', async () => {
     const w = await setup();
     const made = await w.made({}, w.t.rootCall);
-    const changed = await w.t.rootCall.send('PUT', orderRoutes.one(DAY, made.record.id), {
-      ...w.body({ lines: [{ productId: w.ids.cement, quantity: 7 }] }),
+    const changed = await w.t.rootCall.send('PUT', orderRoutes.one(made.record.id), {
+      ...w.resaveBody({ lines: [{ productId: w.ids.cement, quantity: 7 }] }),
       version: made.v,
     });
     expect(changed.statusCode).toBe(200);
@@ -121,7 +122,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
     const w = await setup();
     const draft = await w.made();
     const given = await w.confirmed(draft);
-    const stale = await w.office.call.send('POST', orderRoutes.cancel(DAY, draft.record.id), {
+    const stale = await w.office.call.send('POST', orderRoutes.cancel(draft.record.id), {
       version: draft.v,
     });
     expect(stale.statusCode).toBe(409);
@@ -144,11 +145,14 @@ describe('An order’s history is who acted on it and on each delivery it ever h
 
     expect((await history(w.someone.call, draft.record)).statusCode).toBe(403);
     expect((await history(w.t.as(''), draft.record)).statusCode).toBe(401);
+    const unmade = newFiledId('orders', DAY, newId());
+    expect((await history(w.office.call, { day: DAY, id: unmade })).statusCode).toBe(404);
     expect((await history(w.office.call, { day: DAY, id: newId() })).statusCode).toBe(404);
     expect((await history(w.office.call, { day: DAY, id: 'nobody' })).statusCode).toBe(404);
-    expect((await history(w.office.call, { day: 'today', id: draft.record.id })).statusCode).toBe(
-      404,
-    );
+    // an old address with the day in it names no order
+    expect(
+      (await w.office.call.get(`/api/orders/${DAY}/${draft.record.id}/history`)).statusCode,
+    ).toBe(404);
     expect((await history(w.viewer.call, draft.record)).statusCode).toBe(200);
   });
 

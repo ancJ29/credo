@@ -320,8 +320,8 @@ describe('A customer’s and a product’s code changed breaks no order: they ar
     expect([renamed.statusCode, recoded.statusCode]).toEqual([200, 200]);
 
     expect((await w.storedOrder(before.record.id)).customer.code).toBe('KH-1');
-    const saved = await w.office.call.send('PUT', orderRoutes.one(DAY, draft.record.id), {
-      ...w.body(),
+    const saved = await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+      ...w.resaveBody(),
       version: draft.v,
     });
     expect(saved.statusCode).toBe(200);

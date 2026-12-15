@@ -109,7 +109,7 @@ describe('a write marks the reads it changes stale', () => {
 
   it('A write that fails marks the same and the failure goes on to the page', async () => {
     const { client, api } = held();
-    await expect(api.sendOrder('d', 'i', {} as never)).rejects.toThrow('down');
+    await expect(api.sendOrder('i', {} as never)).rejects.toThrow('down');
     expect(client.getQueryState(['orders', 1])?.isInvalidated).toBe(true);
   });
 
@@ -121,7 +121,9 @@ describe('a write marks the reads it changes stale', () => {
         { [act]: () => Promise.resolve({ kind }) } as unknown as Api,
         client,
       );
-      expect(await api[act]('d', 'i', {} as never)).toEqual({ kind });
+      const asked: (...args: unknown[]) => Promise<unknown> = (...args) =>
+        (api[act] as (...inner: unknown[]) => Promise<unknown>)(...args);
+      expect(await asked('d', 'i', {})).toEqual({ kind });
       return [
         ['orders', 1],
         ['deliveries', 1],

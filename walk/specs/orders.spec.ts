@@ -215,10 +215,9 @@ async function theirSave(page: Page, office: Office) {
   const { v: version, record: order } = (await ordersOf(page, headers, draft.day)).find(
     ({ record }) => record.number === draft.number,
   )!;
-  const saved = await page.request.put(orderRoutes.one(draft.day, order.id), {
+  const saved = await page.request.put(orderRoutes.one(order.id), {
     headers,
     data: {
-      day: draft.day,
       customerId: order.customer.id,
       lines: order.lines.map(({ productId }) => ({ productId, quantity: 7 })),
       extra: {},
@@ -392,7 +391,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 9. A confirm that failed. On the stack the BFF's answer is a stubbed 503.
   if (FULL()) {
-    await page.route('**/api/orders/*/*/confirm', (route) =>
+    await page.route('**/api/orders/*/confirm', (route) =>
       route.fulfill({ status: 503, json: { error: 'Service unavailable' } }),
     );
   }
@@ -403,7 +402,7 @@ async function walk(page: Page, language: Language, width: number) {
   await press(words.orders.confirmSubmit);
   await expect(page.getByRole('alert')).toContainText(words.orders.stepFailed);
   await at('orders-9-confirm-failed');
-  await page.unroute('**/api/orders/*/*/confirm');
+  await page.unroute('**/api/orders/*/confirm');
 
   // 10. No one allowed to deliver yet: the root's setup was saved without the right, through the real API.
   await listed({ path: '/orders', noDrivers: true });

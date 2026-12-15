@@ -1,4 +1,4 @@
-import { addDays, asShown, dayCopy, ORDER_LIST_DAYS, type OrderDoc } from '@credo/shared';
+import { addDays, asShown, dayCopy, madeOn, ORDER_LIST_DAYS, type OrderDoc } from '@credo/shared';
 import { useCopies, useCopy, useSought } from './copies';
 import type { PageProps } from './page';
 
@@ -75,8 +75,8 @@ export function useOrders(page: PageProps, weeks: number) {
 
 /** One order with its version, from its day's copy, checked at each open with its request's. None, once
  * `status` is ready, is an order the day does not hold. */
-export function useOrder(page: PageProps, { day, id }: { day: string; id: string }) {
-  const copy = useCopy(dayCopy('orders', day), page, { every: true });
+export function useOrder(page: PageProps, id: string) {
+  const copy = useCopy(dayCopy('orders', madeOn(id) as string), page, { every: true });
   const kept = copy.data?.records.find(({ record }) => record.id === id);
   const shown = useShown(page, kept ? [kept] : [], { every: true });
   const [doc = null] = shown.docs;

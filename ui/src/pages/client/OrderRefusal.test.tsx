@@ -14,7 +14,7 @@ const vi = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
 const LAN = 'EMP-0001';
 const draftToday = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
-const at = (order: { day: string; id: string }) => `/orders/${order.day}/${order.id}`;
+const at = (order: { day: string; id: string }) => `/orders/${order.id}`;
 const heading = () =>
   screen.findByRole('heading', {
     level: 2,
@@ -75,7 +75,7 @@ describe('a draft that names a product deleted since', () => {
       await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
 
       await waitFor(() => expect(api.saveOrder).toHaveBeenCalledOnce());
-      expect(api.saveOrder.mock.calls[0][2].lines).toEqual([{ productId: other.id, quantity: 1 }]);
+      expect(api.saveOrder.mock.calls[0][1].lines).toEqual([{ productId: other.id, quantity: 1 }]);
       expect(await screen.findByText(vi.orders.done.saved)).toBeTruthy();
       expect(screen.queryByText(vi.orders.productGone.replace('{{code}}', gone.code))).toBeNull();
     },

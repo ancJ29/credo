@@ -157,7 +157,7 @@ describe('the orders’ quick view', () => {
     openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
     const link = await numberOf(draft);
 
-    expect(link.getAttribute('href')).toBe(`/orders/${draft.day}/${draft.id}`);
+    expect(link.getAttribute('href')).toBe(`/orders/${draft.id}`);
     for (const keys of [
       { ctrlKey: true },
       { metaKey: true },

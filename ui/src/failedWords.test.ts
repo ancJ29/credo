@@ -1,4 +1,4 @@
-import { GONE_CUSTOMER, goneProduct, LIST_FULL, PAGE_BEHIND } from '@credo/shared';
+import { GONE_CUSTOMER, goneProduct, LIST_FULL, PAGE_BEHIND, WRONG_DATE } from '@credo/shared';
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { failedWords } from './failedWords';
@@ -17,6 +17,7 @@ describe('the words of a failed save', () => {
     expect(failedWords(t, 'general', GONE_CUSTOMER)).toBe('orders.customerGone');
     expect(failedWords(t, 'general', goneProduct('id-1', 'P-1'))).toBe('orders.productGone:P-1');
     expect(failedWords(t, 'general', goneProduct('id-1'))).toBe('orders.lineGone');
+    expect(failedWords(t, 'general', WRONG_DATE)).toBe('orders.wrongDate');
     expect(failedWords(t, 'general', null)).toBe('general');
     expect(failedWords(t, 'general', undefined)).toBe('general');
   });

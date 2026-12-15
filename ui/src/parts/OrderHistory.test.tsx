@@ -1,4 +1,6 @@
+import { newFiledId } from '@credo/shared';
 import { firstMade } from '../../tests/made';
+import { newId } from '../ids';
 import { driversIn } from '../../tests/staff';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { type OrderAct } from '@credo/shared';
@@ -13,7 +15,7 @@ import { DICTIONARIES } from '../i18n';
 const user = userEvent.setup({ delay: null });
 const vi = DICTIONARIES.vi;
 const sent = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'confirmed')!;
-const at = `/orders/${sent.day}/${sent.id}`;
+const at = `/orders/${sent.id}`;
 const NOW = `${DEMO_TODAY}T09:00:00.000Z`;
 const act = (over: Partial<OrderAct> & Pick<OrderAct, 'id' | 'action'>): OrderAct => ({
   at: NOW,
@@ -50,7 +52,7 @@ describe('the history of an order, on a phone', () => {
       'Giao cho Bình',
       vi.history.by.orderCreate,
     ]);
-    expect(api.orderHistory).toHaveBeenCalledExactlyOnceWith(sent.day, sent.id);
+    expect(api.orderHistory).toHaveBeenCalledExactlyOnceWith(sent.id);
     const who = screen.getAllByText(vi.history.byWho).map((one) => one.parentElement?.textContent);
     expect(who).toEqual([
       expect.stringContaining('Bình'),
@@ -151,13 +153,13 @@ describe('the history of an order, from 768', () => {
     await user.click(within(card).getByRole('button', { name: vi.history.open }));
 
     expect(await within(card).findByText('Giao cho Bình')).toBeTruthy();
-    expect(api.orderHistory).toHaveBeenCalledExactlyOnceWith(sent.day, sent.id);
+    expect(api.orderHistory).toHaveBeenCalledExactlyOnceWith(sent.id);
   });
 
   it('is none on a draft open as a form', async () => {
     atWidth('wide');
     const draft = DEMO_ORDERS.find((one) => one.state === 'draft')!;
-    openApp(`/orders/${draft.day}/${draft.id}`, { language: 'vi' });
+    openApp(`/orders/${draft.id}`, { language: 'vi' });
 
     await screen.findByRole('heading', {
       level: 2,
@@ -173,21 +175,21 @@ describe('the fake keeps what it did to an order and its deliveries', () => {
     const { api } = openApp('/orders', { language: 'vi' });
     const made = await firstMade(
       api.createOrder({
-        day: sent.day,
+        id: newFiledId('orders', sent.day, newId()),
         customerId: sent.customer.id,
         lines: sent.lines.map((line) => ({ productId: line.productId, quantity: 1 })),
         extra: {},
       }),
     );
     const [driver] = await driversIn(api);
-    const given = await api.confirmOrder(made.record.day, made.record.id, {
+    const given = await api.confirmOrder(made.record.id, {
       version: made.v,
       driverId: driver.id,
       day: made.record.day,
     });
     if (given.kind !== 'done') throw new Error('not given');
 
-    const read = await api.orderHistory(made.record.day, made.record.id);
+    const read = await api.orderHistory(made.record.id);
 
     expect(read.lines.map((line) => [line.action, line.by, line.to])).toEqual([
       ['order.confirm', null, driver.name],
@@ -204,7 +206,7 @@ describe('the fake keeps what it did to an order and its deliveries', () => {
       const { api } = openApp('/', { language: 'vi', as: 'EMP-0005' });
       await screen.findAllByText(/./);
 
-      await expect(api.orderHistory(sent.day, sent.id)).rejects.toMatchObject({ status: 403 });
+      await expect(api.orderHistory(sent.id)).rejects.toMatchObject({ status: 403 });
     } finally {
       driver.permissions = first;
     }

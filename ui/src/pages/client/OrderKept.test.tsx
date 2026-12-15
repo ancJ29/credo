@@ -16,7 +16,7 @@ const DRIVER = 'Võ Thanh Tùng';
 const LAN = 'EMP-0001';
 const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
-const at = (order: { day: string; id: string }) => `/orders/${order.day}/${order.id}`;
+const at = (order: { day: string; id: string }) => `/orders/${order.id}`;
 const user = userEvent.setup({ delay: null });
 
 const driverBox = () =>

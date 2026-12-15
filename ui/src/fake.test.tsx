@@ -77,6 +77,8 @@ import {
   STARTING_SIGN_IN_METHODS,
   idSchema,
   ULID,
+  newFiledId,
+  WRONG_DATE,
 } from '@credo/shared';
 import {
   DEMO_RECONCILIATIONS,
@@ -120,6 +122,7 @@ import { docIn, docsIn, recordsIn } from '../tests/lists';
 import { orderAt, orderDocsOn, weekOf } from '../tests/orders';
 import { drawApp } from '../tests/render';
 import { ApiError } from './api';
+import { newId } from './ids';
 import { App } from './App';
 import { DICTIONARIES } from './i18n';
 import { createFakeApi, createFakePasskeys, fakeParts, parseCue } from './fake';
@@ -412,15 +415,14 @@ describe('the fake Api', () => {
     const line = { productId: DEMO_PRODUCTS[1].id, quantity: 2 };
     const made0 = await firstMade(
       shop.createOrder({
-        day: DEMO_TODAY,
+        id: newFiledId('orders', DEMO_TODAY, newId()),
         customerId: customer.id,
         lines: [line],
         extra: {},
       }),
     );
     parses('createOrder', savedOrderSchema, made0);
-    const saved0 = await shop.saveOrder(DEMO_TODAY, made0.record.id, {
-      day: DEMO_TODAY,
+    const saved0 = await shop.saveOrder(made0.record.id, {
       customerId: customer.id,
       lines: [line, { productId: DEMO_PRODUCTS[2].id, quantity: 1 }],
       extra: {},
@@ -428,7 +430,7 @@ describe('the fake Api', () => {
     });
     parses('saveOrder', savedOrderSchema, saved0.kind === 'done' ? saved0.doc : null);
     const drivers = await driversIn(shop);
-    const confirmed0 = await shop.confirmOrder(DEMO_TODAY, made0.record.id, {
+    const confirmed0 = await shop.confirmOrder(made0.record.id, {
       version: saved0.kind === 'done' ? saved0.doc.v : '',
       driverId: drivers[0].id,
       day: DEMO_TODAY,
@@ -447,13 +449,13 @@ describe('the fake Api', () => {
       savedDeliverySchema,
       cancelled0.kind === 'done' ? cancelled0.doc : null,
     );
-    const sent0 = await shop.sendOrder(waiting.order.day, waiting.order.id, {
+    const sent0 = await shop.sendOrder(waiting.order.id, {
       version: (await orderAt(shop, waiting.order.day, waiting.order.id)).v,
       driverId: drivers[0].id,
       day: DEMO_TODAY,
     });
     parses('sendOrder', savedOrderSchema, sent0.kind === 'done' ? sent0.doc : null);
-    const history0 = await shop.orderHistory(made0.record.day, made0.record.id);
+    const history0 = await shop.orderHistory(made0.record.id);
     expect(history0.lines.length).toBeGreaterThan(0);
     parses('orderHistory', orderHistoryReplySchema, history0);
     const mine = fake('', { client: `fake.session.${DEMO_EMPLOYEES[4]?.id}` });
@@ -492,7 +494,7 @@ describe('the fake Api', () => {
       closing.kind === 'closed' ? closing.reconciliation : null,
     );
     const { v: draftAt } = await orderAt(shop, draft.day, draft.id);
-    const cancelledOrder = await shop.cancelOrder(draft.day, draft.id, { version: draftAt });
+    const cancelledOrder = await shop.cancelOrder(draft.id, { version: draftAt });
     parses(
       'cancelOrder',
       savedOrderSchema,
@@ -1210,7 +1212,7 @@ describe('the fake Api', () => {
       version: v,
     });
     const { v: version } = await orderAt(api, order.day, order.id);
-    await api.cancelOrder(order.day, order.id, { version });
+    await api.cancelOrder(order.id, { version });
     const refs = async (...rights: string[]) => {
       held.client = 'fake.session';
       const doc = await personOf(api, viewer.id);
@@ -1383,21 +1385,20 @@ describe('the fake Api', () => {
     const line = { productId: DEMO_PRODUCTS[1].id, quantity: 2 };
     const made = await firstMade(
       api.createOrder({
-        day: DEMO_TODAY,
+        id: newFiledId('orders', DEMO_TODAY, newId()),
         customerId: DEMO_CUSTOMERS[0].id,
         lines: [line],
         extra: {},
       }),
     );
-    const saved = await api.saveOrder(DEMO_TODAY, made.record.id, {
-      day: DEMO_TODAY,
+    const saved = await api.saveOrder(made.record.id, {
       customerId: DEMO_CUSTOMERS[0].id,
       lines: [line, { productId: DEMO_PRODUCTS[2].id, quantity: 1 }],
       extra: {},
       version: made.v,
     });
     const drivers = await driversIn(api);
-    await api.confirmOrder(DEMO_TODAY, made.record.id, {
+    await api.confirmOrder(made.record.id, {
       version: saved.kind === 'done' ? saved.doc.v : '',
       driverId: drivers[0].id,
       day: DEMO_TODAY,
@@ -1406,12 +1407,12 @@ describe('the fake Api', () => {
     await api.cancelDelivery(DEMO_TODAY, waiting.id, {
       version: (await deliveryAt(api, DEMO_TODAY, waiting.id)).v,
     });
-    await api.sendOrder(waiting.order.day, waiting.order.id, {
+    await api.sendOrder(waiting.order.id, {
       version: (await orderAt(api, waiting.order.day, waiting.order.id)).v,
       driverId: drivers[0].id,
       day: DEMO_TODAY,
     });
-    await api.cancelOrder(draft.day, draft.id, { version: read.v });
+    await api.cancelOrder(draft.id, { version: read.v });
     await api.saveConfig(DEMO_CONFIG, 'v1');
     await api.savePicture('logo-on-colour', 'data:image/png;base64,iVBORw0KGgo=', null);
     const config = await api.getStaffSetup();
@@ -2303,7 +2304,14 @@ describe('the fake Api’s staff', () => {
       (await docIn(api, kind, id)).v;
     const drivers = await driversIn(api);
     const draft = (lines: { productId: string; quantity: number }[], customerId = customer.id) =>
-      firstMade(api.createOrder({ day: DEMO_TODAY, customerId, lines, extra: {} }));
+      firstMade(
+        api.createOrder({
+          id: newFiledId('orders', DEMO_TODAY, newId()),
+          customerId,
+          lines,
+          extra: {},
+        }),
+      );
     const made = await draft([
       { productId: one.id, quantity: 1 },
       { productId: two.id, quantity: 1 },
@@ -2317,7 +2325,7 @@ describe('the fake Api’s staff', () => {
         (error: unknown) => (error instanceof ApiError ? [error.status, error.detail] : 'other'),
       );
     const confirm = (doc: typeof made) =>
-      api.confirmOrder(DEMO_TODAY, doc.record.id, {
+      api.confirmOrder(doc.record.id, {
         version: doc.v,
         driverId: drivers[0].id,
         day: DEMO_TODAY,
@@ -2325,8 +2333,7 @@ describe('the fake Api’s staff', () => {
     expect(await asked(() => confirm(made))).toEqual([400, goneProduct(one.id, one.code)]);
     expect(
       await asked(() =>
-        api.saveOrder(DEMO_TODAY, made.record.id, {
-          day: DEMO_TODAY,
+        api.saveOrder(made.record.id, {
           customerId: customer.id,
           lines: [{ productId: one.id, quantity: 2 }],
           extra: {},
@@ -2342,8 +2349,7 @@ describe('the fake Api’s staff', () => {
     expect(await asked(() => confirm(kept))).toEqual([400, GONE_CUSTOMER]);
     expect(
       await asked(() =>
-        api.saveOrder(DEMO_TODAY, kept.record.id, {
-          day: DEMO_TODAY,
+        api.saveOrder(kept.record.id, {
           customerId: other.id,
           lines: [{ productId: two.id, quantity: 1 }],
           extra: {},
@@ -2362,8 +2368,7 @@ describe('the fake Api’s staff', () => {
     });
     expect(
       await asked(() =>
-        api.saveOrder(DEMO_TODAY, made.record.id, {
-          day: DEMO_TODAY,
+        api.saveOrder(made.record.id, {
           customerId: customer.id,
           lines: [{ productId: two.id, quantity: 100_000 }],
           extra: {},
@@ -4109,7 +4114,9 @@ describe('the fake Api’s orders and delivery requests', () => {
   const sent = DEMO_ORDERS.find((one) => one.request?.day === DEMO_TODAY)!;
   const driver = DEMO_DELIVERIES[0].driver;
   const lines = [{ productId: DEMO_PRODUCTS[1].id, quantity: 2 }];
-  const save = { day: order.day, customerId: DEMO_CUSTOMERS[0].id, lines, extra: {} };
+  const save = { customerId: DEMO_CUSTOMERS[0].id, lines, extra: {} };
+  /** A first save as the page sends it: the save with an id of its own, made on the order's day. */
+  const adding = () => ({ ...save, id: newFiledId('orders', order.day, newId()) });
 
   it('The fake’s calls answer as the BFF does: a day’s orders, a record by its day and id, the drivers allowed to deliver who have not left', async () => {
     const api = fake('', office);
@@ -4122,11 +4129,13 @@ describe('the fake Api’s orders and delivery requests', () => {
       (await orderDocsOn(api, DEMO_TODAY)).every(({ record }) => record.day === DEMO_TODAY),
     ).toBe(true);
     expect(await status(api.ordersCopy('2026-02-30', ''))).toBe(404);
-    // a record is found by its day and id together
+    // an order is found by its id alone, which says its day: an id its day does not hold, a delivery's and a stray text name none
     const version = OLD;
-    expect(await status(api.cancelOrder(order.day, order.id, { version }))).toBe('answered');
-    expect(await status(api.cancelOrder(addDays(order.day, -1), order.id, { version }))).toBe(404);
-    expect(await status(api.cancelOrder(order.day, 'nope', { version }))).toBe(404);
+    expect(await status(api.cancelOrder(order.id, { version }))).toBe('answered');
+    const unmade = newFiledId('orders', order.day, newId());
+    expect(await status(api.cancelOrder(unmade, { version }))).toBe(404);
+    expect(await status(api.cancelOrder(DEMO_DELIVERIES[0].id, { version }))).toBe(404);
+    expect(await status(api.cancelOrder('nope', { version }))).toBe(404);
     // the drivers: allowed to deliver by their layers, and not left
     expect((await driversIn(api)).map((one) => one.code)).toEqual(['EMP-0005', 'EMP-0006']);
     const left = fake('', root);
@@ -4154,15 +4163,15 @@ describe('the fake Api’s orders and delivery requests', () => {
     // the warehouse changes nothing
     expect((await requestsOn(seeing, DEMO_TODAY)).length).toBeGreaterThan(0);
     for (const answer of [
-      seeing.createOrder(save),
-      seeing.saveOrder(order.day, order.id, { ...save, version: OLD }),
-      seeing.confirmOrder(order.day, order.id, {
+      seeing.createOrder(adding()),
+      seeing.saveOrder(order.id, { ...save, version: OLD }),
+      seeing.confirmOrder(order.id, {
         version: OLD,
         driverId: driver.id,
         day: order.day,
       }),
-      seeing.sendOrder(order.day, order.id, { version: OLD, driverId: driver.id, day: order.day }),
-      seeing.cancelOrder(order.day, order.id, { version: OLD }),
+      seeing.sendOrder(order.id, { version: OLD, driverId: driver.id, day: order.day }),
+      seeing.cancelOrder(order.id, { version: OLD }),
       seeing.cancelDelivery(DEMO_DELIVERIES[0].day, DEMO_DELIVERIES[0].id, {
         version: await versionAt(seeing, DEMO_DELIVERIES[0].day, DEMO_DELIVERIES[0].id),
       }),
@@ -4187,11 +4196,10 @@ describe('the fake Api’s orders and delivery requests', () => {
       });
       held.client = `fake.session.${who.id}`;
     };
-    const day = order.day;
     const acts = {
-      create: () => api.createOrder(save),
-      change: () => api.saveOrder(day, order.id, { ...save, version: OLD }),
-      cancel: () => api.cancelOrder(day, order.id, { version: OLD }),
+      create: () => api.createOrder(adding()),
+      change: () => api.saveOrder(order.id, { ...save, version: OLD }),
+      cancel: () => api.cancelOrder(order.id, { version: OLD }),
       cancelRequest: async () =>
         await api.cancelDelivery(DEMO_DELIVERIES[0].day, DEMO_DELIVERIES[0].id, {
           version: await versionAt(api, DEMO_DELIVERIES[0].day, DEMO_DELIVERIES[0].id),
@@ -4220,7 +4228,7 @@ describe('the fake Api’s orders and delivery requests', () => {
   it('Each save is priced by the fake as the BFF prices it; an order is numbered past every number given, and a customer or a product the lists lack is a 400', async () => {
     const api = fake('', office);
 
-    const made = await firstMade(api.createOrder(save));
+    const made = await firstMade(api.createOrder(adding()));
     expect(made.record).toMatchObject({
       number: numberText('DH-', DEMO_ORDERS.length + 1),
       state: 'draft',
@@ -4228,15 +4236,17 @@ describe('the fake Api’s orders and delivery requests', () => {
       total: DEMO_PRODUCTS[1].price * 2,
       request: null,
     });
-    expect((await firstMade(api.createOrder(save))).record.number).toBe(
+    expect((await firstMade(api.createOrder(adding()))).record.number).toBe(
       numberText('DH-', DEMO_ORDERS.length + 2),
     );
-    expect(await status(api.createOrder({ ...save, customerId: 'nobody' }))).toBe(400);
+    expect(await status(api.createOrder({ ...adding(), customerId: 'nobody' }))).toBe(400);
     expect(
-      await status(api.createOrder({ ...save, lines: [{ productId: 'nothing', quantity: 1 }] })),
+      await status(
+        api.createOrder({ ...adding(), lines: [{ productId: 'nothing', quantity: 1 }] }),
+      ),
     ).toBe(400);
-    // the draft is saved again over its version; the day cannot move
-    const again = await api.saveOrder(order.day, made.record.id, {
+    // the draft is saved again over its version
+    const again = await api.saveOrder(made.record.id, {
       ...save,
       lines: [{ productId: DEMO_PRODUCTS[2].id, quantity: 3 }],
       version: made.v,
@@ -4247,7 +4257,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     ).toEqual([['VT-002', 960_000]]);
     // pressed again after its answer was lost, the save answers the order as it is and writes nothing
     const { version: before } = await api.ordersCopy(order.day, '');
-    const pressed = await api.saveOrder(order.day, made.record.id, {
+    const pressed = await api.saveOrder(made.record.id, {
       ...save,
       lines: [{ productId: DEMO_PRODUCTS[2].id, quantity: 3 }],
       version: made.v,
@@ -4256,50 +4266,39 @@ describe('the fake Api’s orders and delivery requests', () => {
       kind: 'done',
       doc: { v: again.kind === 'done' && again.doc.v, copy: { before, after: before } },
     });
-    expect(
-      await status(
-        api.saveOrder(order.day, made.record.id, {
-          ...save,
-          day: addDays(order.day, 1),
-          version: again.kind === 'done' ? again.doc.v : '',
-        }),
-      ),
-    ).toBe(400);
   });
 
   it('A write over a moved version, or a step the state does not allow, is a conflict that carries the order as it is', async () => {
     const api = fake('', office);
     const confirmAs = { driverId: driver.id, day: DEMO_TODAY };
 
-    const stale = await api.saveOrder(order.day, order.id, { ...save, version: OLD });
+    const stale = await api.saveOrder(order.id, { ...save, version: OLD });
     expect(stale).toMatchObject({
       kind: 'conflict',
       current: { record: { number: order.number } },
     });
-    expect(
-      await api.confirmOrder(order.day, order.id, { version: OLD, ...confirmAs }),
-    ).toMatchObject({ kind: 'conflict' });
+    expect(await api.confirmOrder(order.id, { version: OLD, ...confirmAs })).toMatchObject({
+      kind: 'conflict',
+    });
     const at = async (one: { day: string; id: string }) => (await orderAt(api, one.day, one.id)).v;
     const live = await at(sent);
     // a confirmed order is not saved again, nor confirmed again, nor sent while it has a live request
-    expect(
-      await api.saveOrder(sent.day, sent.id, { ...save, day: sent.day, version: live }),
-    ).toMatchObject({ kind: 'conflict' });
-    expect(
-      await api.confirmOrder(sent.day, sent.id, { version: live, ...confirmAs }),
-    ).toMatchObject({ kind: 'conflict' });
-    expect(await api.sendOrder(sent.day, sent.id, { version: live, ...confirmAs })).toMatchObject({
+    expect(await api.saveOrder(sent.id, { ...save, version: live })).toMatchObject({
+      kind: 'conflict',
+    });
+    expect(await api.confirmOrder(sent.id, { version: live, ...confirmAs })).toMatchObject({
+      kind: 'conflict',
+    });
+    expect(await api.sendOrder(sent.id, { version: live, ...confirmAs })).toMatchObject({
       kind: 'conflict',
     });
     // a draft is not sent again
-    expect(
-      await api.sendOrder(order.day, order.id, { version: await at(order), ...confirmAs }),
-    ).toMatchObject({ kind: 'conflict' });
+    expect(await api.sendOrder(order.id, { version: await at(order), ...confirmAs })).toMatchObject(
+      { kind: 'conflict' },
+    );
     // a cancelled order is not cancelled again
     const cancelled = DEMO_ORDERS.find((one) => one.state === 'cancelled')!;
-    expect(
-      await api.cancelOrder(cancelled.day, cancelled.id, { version: await at(cancelled) }),
-    ).toMatchObject({
+    expect(await api.cancelOrder(cancelled.id, { version: await at(cancelled) })).toMatchObject({
       kind: 'conflict',
     });
     // a request is cancelled once
@@ -4322,11 +4321,9 @@ describe('the fake Api’s orders and delivery requests', () => {
       { driverId: 'nobody', day: DEMO_TODAY },
       { driverId: driver.id, day: addDays(order.day, -1) },
     ]) {
-      expect(await status(api.confirmOrder(order.day, order.id, { version: read.v, ...bad }))).toBe(
-        400,
-      );
+      expect(await status(api.confirmOrder(order.id, { version: read.v, ...bad }))).toBe(400);
     }
-    const done = await api.confirmOrder(order.day, order.id, {
+    const done = await api.confirmOrder(order.id, {
       version: read.v,
       driverId: driver.id,
       day: addDays(DEMO_TODAY, 1),
@@ -4379,16 +4376,16 @@ describe('the fake Api’s orders and delivery requests', () => {
     const send = { version, driverId: driver.id, day: DEMO_TODAY };
     const other = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0006')!;
 
-    const { request } = await twice(() => api.confirmOrder(order.day, order.id, send));
+    const { request } = await twice(() => api.confirmOrder(order.id, send));
     for (const moved of [{ driverId: other.id }, { day: addDays(DEMO_TODAY, 1) }]) {
-      expect(await api.confirmOrder(order.day, order.id, { ...send, ...moved })).toMatchObject({
+      expect(await api.confirmOrder(order.id, { ...send, ...moved })).toMatchObject({
         kind: 'conflict',
       });
     }
     await api.cancelDelivery(DEMO_TODAY, request!.record.id, { version: request!.v });
-    expect(await api.confirmOrder(order.day, order.id, send)).toMatchObject({ kind: 'conflict' });
+    expect(await api.confirmOrder(order.id, send)).toMatchObject({ kind: 'conflict' });
     const freed = (await orderAt(api, order.day, order.id)).v;
-    await twice(() => api.sendOrder(order.day, order.id, { ...send, version: freed }));
+    await twice(() => api.sendOrder(order.id, { ...send, version: freed }));
   });
 
   it('Cancelling a request leaves its order confirmed with none; sending it again makes a new request with a new number; cancelling an order cancels its request', async () => {
@@ -4400,7 +4397,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     expect(cancelled).toMatchObject({ kind: 'done', doc: { record: { state: 'cancelled' } } });
     const orderNow = await orderAt(api, sent.day, sent.id);
     expect(orderNow.record).toMatchObject({ state: 'confirmed', request: null });
-    const again = await api.sendOrder(sent.day, sent.id, {
+    const again = await api.sendOrder(sent.id, {
       version: orderNow.v,
       driverId: driver.id,
       day: DEMO_TODAY,
@@ -4411,7 +4408,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     });
     // the order cancelled takes its live request with it
     const sentAgain = again.kind === 'done' ? again.doc : null;
-    const stopped = await api.cancelOrder(sent.day, sent.id, { version: sentAgain?.v ?? '' });
+    const stopped = await api.cancelOrder(sent.id, { version: sentAgain?.v ?? '' });
     expect(stopped).toMatchObject({
       kind: 'done',
       doc: {
@@ -4426,28 +4423,29 @@ describe('the fake Api’s orders and delivery requests', () => {
     ]);
     // pressed again after its answer was lost, the cancel answers the order as it is and writes nothing
     const before = (await api.ordersCopy(sent.day, '')).version;
-    expect(await api.cancelOrder(sent.day, sent.id, { version: sentAgain?.v ?? '' })).toMatchObject(
-      { kind: 'done', doc: { copy: { before, after: before }, request: null } },
-    );
+    expect(await api.cancelOrder(sent.id, { version: sentAgain?.v ?? '' })).toMatchObject({
+      kind: 'done',
+      doc: { copy: { before, after: before }, request: null },
+    });
     // a cancelled order with no live request is cancelled the same way (the draft has none)
     const { v: version } = await orderAt(api, order.day, order.id);
-    expect(await api.cancelOrder(order.day, order.id, { version })).toMatchObject({ kind: 'done' });
+    expect(await api.cancelOrder(order.id, { version })).toMatchObject({ kind: 'done' });
   });
 
   it('answer a cue’s 403, 409 or 503 once, the call then answering as the data set does', async () => {
     const calls: Record<string, (api: ReturnType<typeof fake>) => Promise<unknown>> = {
       ordersCopy: (api) => api.ordersCopy(DEMO_TODAY, ''),
-      createOrder: (api) => api.createOrder(save),
-      saveOrder: (api) => api.saveOrder(order.day, order.id, { ...save, version: OLD }),
+      createOrder: (api) => api.createOrder(adding()),
+      saveOrder: (api) => api.saveOrder(order.id, { ...save, version: OLD }),
       confirmOrder: (api) =>
-        api.confirmOrder(order.day, order.id, {
+        api.confirmOrder(order.id, {
           version: OLD,
           driverId: driver.id,
           day: DEMO_TODAY,
         }),
       sendOrder: (api) =>
-        api.sendOrder(sent.day, sent.id, { version: OLD, driverId: driver.id, day: DEMO_TODAY }),
-      cancelOrder: (api) => api.cancelOrder(order.day, order.id, { version: OLD }),
+        api.sendOrder(sent.id, { version: OLD, driverId: driver.id, day: DEMO_TODAY }),
+      cancelOrder: (api) => api.cancelOrder(order.id, { version: OLD }),
       deliveriesCopy: (api) => api.deliveriesCopy(DEMO_TODAY, ''),
       closedDaysCopy: (api) => api.closedDaysCopy(DEMO_TODAY, ''),
       cancelDelivery: async (api) =>
@@ -4699,7 +4697,7 @@ describe('the fake Api’s deliveries', () => {
     held = as('EMP-0001').client;
     const fulfilled = await orderAt(api, order.day, order.id);
     expect(fulfilled.record).toMatchObject({ state: 'fulfilled', request: { id: waiting.id } });
-    expect(await api.cancelOrder(order.day, order.id, { version: fulfilled.v })).toMatchObject({
+    expect(await api.cancelOrder(order.id, { version: fulfilled.v })).toMatchObject({
       kind: 'conflict',
       current: { record: { state: 'fulfilled' } },
     });
@@ -4709,7 +4707,7 @@ describe('the fake Api’s deliveries', () => {
       }),
     ).toMatchObject({ kind: 'conflict', current: { record: { state: 'delivered' } } });
     expect(
-      await api.sendOrder(order.day, order.id, {
+      await api.sendOrder(order.id, {
         version: fulfilled.v,
         driverId: waiting.driver.id,
         day: DEMO_TODAY,
@@ -4931,13 +4929,13 @@ describe('the fake Api’s days settled', () => {
       who = office.client;
       const made = await firstMade(
         api.createOrder({
-          day: DEMO_TODAY,
+          id: newFiledId('orders', DEMO_TODAY, newId()),
           customerId: customer.id,
           lines,
           extra: {},
         }),
       );
-      const sent = await api.confirmOrder(DEMO_TODAY, made.record.id, {
+      const sent = await api.confirmOrder(made.record.id, {
         version: made.v,
         driverId: nam.id,
         day: DEMO_TODAY,
@@ -4974,10 +4972,10 @@ describe('the fake Api’s days settled', () => {
     await api.closeDay(DEMO_TODAY, tung.id, await askFor(api, tung.id, 47_400_000));
 
     // confirm refuses the closed driver and day, and still sends another day
-    expect(await status(api.confirmOrder(draft.day, draft.id, send))).toBe(400);
-    expect(
-      await status(api.confirmOrder(draft.day, draft.id, { ...send, day: addDays(DEMO_TODAY, 1) })),
-    ).toBe('answered');
+    expect(await status(api.confirmOrder(draft.id, send))).toBe(400);
+    expect(await status(api.confirmOrder(draft.id, { ...send, day: addDays(DEMO_TODAY, 1) }))).toBe(
+      'answered',
+    );
     who = as('EMP-0005').client;
     expect((await mineOn(api, DEMO_TODAY)).map((one) => one.state)).toEqual(['delivered']);
   });
@@ -5394,8 +5392,9 @@ describe('the fake Api’s company whose owner is its first person', () => {
 describe('the fake Api’s adds pressed again', () => {
   const root = { client: 'fake.session' };
   const id = demoId(777);
+  const orderId = newFiledId('orders', DEMO_TODAY, id);
   const lines = [{ productId: DEMO_PRODUCTS[0].id, quantity: 2 }];
-  const first = { day: DEMO_TODAY, customerId: DEMO_CUSTOMERS[0].id, lines, extra: {}, id };
+  const first = { customerId: DEMO_CUSTOMERS[0].id, lines, extra: {}, id: orderId };
 
   it('A product sent twice with its id is one product, and another content under the id is `already`, nothing written', async () => {
     const api = fake('', root);
@@ -5422,24 +5421,30 @@ describe('the fake Api’s adds pressed again', () => {
     expect((await recordsIn(api, 'products')).length).toBe(DEMO_PRODUCTS.length + 1);
   });
 
-  it('An order sent twice with its id is one order on the day it was first sent for, on any day; other content is `already`; a first save with no id makes two', async () => {
+  it('An order sent twice with its id is one order, on the day its id says; other content is `already`; an id made two days off the data set’s today is refused with the words for it, and one a day off is not', async () => {
     const api = fake('', root);
 
     const one = await firstMade(api.createOrder(first));
-    const again = await firstMade(api.createOrder({ ...first, day: addDays(DEMO_TODAY, 1) }));
+    const again = await firstMade(api.createOrder({ ...first }));
     const other = await api.createOrder({ ...first, lines: [{ ...lines[0], quantity: 3 }] });
+    const made = (days: number) =>
+      api.createOrder({ ...first, id: newFiledId('orders', addDays(DEMO_TODAY, days), newId()) });
 
     expect(again.record).toEqual(one.record);
-    expect(one.record.id).toBe(id);
+    expect(one.record).toMatchObject({ id: orderId, day: DEMO_TODAY });
     expect(other).toMatchObject({ kind: 'already', current: { v: one.v, record: one.record } });
-    const [two, three] = [
-      await firstMade(api.createOrder({ ...first, id: undefined })),
-      await firstMade(api.createOrder({ ...first, id: undefined })),
-    ];
-    expect(three.record.number).not.toBe(two.record.number);
+    await expect(made(2)).rejects.toMatchObject({ status: 400, detail: WRONG_DATE });
+    await expect(made(-2)).rejects.toMatchObject({ status: 400, detail: WRONG_DATE });
+    expect((await firstMade(made(1))).record.day).toBe(addDays(DEMO_TODAY, 1));
+    expect((await firstMade(made(-1))).record.day).toBe(addDays(DEMO_TODAY, -1));
+    await expect(api.createOrder({ ...first, id: demoId(5) })).rejects.toMatchObject({
+      status: 400,
+    });
     const orders = (await api.ordersCopy(DEMO_TODAY, '')) as { data: { records: unknown[] } };
     expect(
-      orders.data.records.filter((one) => (one as { record: { id: string } }).record.id === id),
+      orders.data.records.filter(
+        (one) => (one as { record: { id: string } }).record.id === orderId,
+      ),
     ).toHaveLength(1);
   });
 

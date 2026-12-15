@@ -514,7 +514,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       └── /link (POST)',
         '├── /api/operator/boxes (GET, HEAD)',
         '├── /api/orders (POST)',
-        '│   └── /:day/:id (PUT)',
+        '│   └── /:id (PUT)',
         '│       ├── /confirm (POST)',
         '│       ├── /cancel (POST)',
         '│       ├── /send (POST)',

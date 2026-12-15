@@ -253,7 +253,6 @@ function FormFields({
     if (inHand) addLine();
     onSave(
       {
-        day,
         customerId,
         lines: sent,
         extra: doc?.record.extra ?? {},
