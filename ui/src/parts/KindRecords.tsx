@@ -16,17 +16,21 @@ import { ownColumnWidth, OWN_LEAST } from './ownFields';
 const KINDS: Record<
   ListKind,
   {
+    /** The word of the "⋯" act that opens the record's page: a customer's is a person's, the rest say the page. */
+    opening: 'staff.openProfile' | 'parts.openPage';
     columns: { id: ColumnKey; oneLine?: boolean; number?: boolean; width?: number }[];
     tablet: (row: Shown, t: TFunction) => string;
     phone: (row: Shown, t: TFunction) => string;
   }
 > = {
   customers: {
+    opening: 'staff.openProfile',
     columns: [{ id: 'phone', oneLine: true, width: 115 }, { id: 'address' }],
     tablet: (row) => [row.code, row.phone, row.address].filter(Boolean).join(' · '),
     phone: (row) => [row.code, row.phone].filter(Boolean).join(' · '),
   },
   products: {
+    opening: 'parts.openPage',
     columns: [
       { id: 'unit', oneLine: true, width: 115 },
       { id: 'price', number: true, oneLine: true },
@@ -79,11 +83,11 @@ export function KindRecords({
   const open = (id: string, edit?: boolean) =>
     void navigate(`/${kind}/${id}`, edit ? { state: { edit: true } } : undefined);
   const itemOf = (row: Shown): RecordItem => {
-    const { columns, tablet, phone } = KINDS[kind];
+    const { columns, tablet, phone, opening: openingWord } = KINDS[kind];
     const cells = columns.map(({ id }) => row[id]!);
     const call = callHref(textIn(row.phone));
     const opening = {
-      label: t('staff.openProfile'),
+      label: t(openingWord),
       icon: <IconExternalLink size={ICON_SIZES.field} />,
       onClick: () => open(row.id),
     };

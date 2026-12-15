@@ -176,12 +176,14 @@ export function ProductForm({
         <FieldPair>
           <TextInput
             label={t('lists.columns.unit')}
+            required
             value={unit}
             error={tried && !unitValue.success ? t('lists.products.unitNeeded') : undefined}
             onChange={(event) => setUnit(event.currentTarget.value)}
           />
           <NumberInput
             label={t('lists.columns.price')}
+            required
             description={t('lists.write.price')}
             // Nothing is cut or clamped by the box: what is typed or pasted stays as it is,
             // and the shared schema refuses a minus, a decimal or a size out of range.

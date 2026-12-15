@@ -183,7 +183,7 @@ describe('the products’ list, drawn as the customers’ list is', () => {
             .getAllByRole('button')
             .map((button) => button.textContent)
             .filter((text) => text !== ''),
-        ).toEqual(expect.arrayContaining([words.staff.openProfile, words.staff.editInfo]));
+        ).toEqual(expect.arrayContaining([words.parts.openPage, words.staff.editInfo]));
         // a product has no number to call
         expect(within(sheet).queryByText(words.staff.call)).toBeNull();
         await user.click(within(sheet).getByText(words.staff.editInfo));
@@ -193,7 +193,7 @@ describe('the products’ list, drawn as the customers’ list is', () => {
         await user.click(menus[0]);
         const items = await screen.findAllByRole('menuitem');
         expect(items.map((item) => item.textContent)).toEqual([
-          words.staff.openProfile,
+          words.parts.openPage,
           words.staff.editInfo,
         ]);
         await user.click(items[1]);
@@ -202,7 +202,9 @@ describe('the products’ list, drawn as the customers’ list is', () => {
       // the page opens editing: boxes and no "Sửa", a way out
       await screen.findByRole('heading', { level: 2, name: first.name });
       expect(address()).toBe(`/products/${first.id}`);
-      expect(await screen.findByRole('textbox', { name: words.lists.columns.unit })).toBeTruthy();
+      expect(
+        await screen.findByRole('textbox', { name: starting(words.lists.columns.unit) }),
+      ).toBeTruthy();
       expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
       expect(screen.getByRole('button', { name: words.person.stopEdit })).toBeTruthy();
     },
@@ -270,7 +272,9 @@ describe('a product’s page, read first', () => {
       { language: 'vi' },
     );
     await screen.findByRole('heading', { level: 2, name: first.name });
-    expect(await screen.findByRole('textbox', { name: words.lists.columns.unit })).toBeTruthy();
+    expect(
+      await screen.findByRole('textbox', { name: starting(words.lists.columns.unit) }),
+    ).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 3, name: words.parts.dangerZone })).toBeNull();
     editing.unmount();
 
@@ -298,7 +302,10 @@ describe('a product’s page, read first', () => {
       expect(screen.queryByRole('heading', { level: 3, name: words.parts.dangerZone })).toBeNull();
       // the code is text, never a box
       expect(screen.queryByRole('textbox', { name: words.lists.columns.code })).toBeNull();
-      await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), '2');
+      await user.type(
+        screen.getByRole('textbox', { name: starting(words.lists.columns.unit) }),
+        '2',
+      );
       const bar = within(screen.getByTestId('save-bar'));
       expect(bar.getByText(words.settings.dirty.replace('{{count}}', '1'))).toBeTruthy();
       await user.click(screen.getByRole('switch', { name: words.lists.columns.stocked }));
