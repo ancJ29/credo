@@ -29,11 +29,13 @@ function NameRow({
   person,
   setup,
   value,
+  locked,
   onChange,
 }: {
   person: Employee;
   setup: StaffSetup;
   value: string;
+  locked: boolean;
   onChange: (value: string) => void;
 }) {
   const { t } = useTranslation();
@@ -53,13 +55,14 @@ function NameRow({
         aria-label={t('staffNames.boxOf', { code: person.code })}
         placeholder={t('staffNames.box')}
         value={value}
+        disabled={locked}
         onChange={(event) => onChange(event.currentTarget.value.replace(/\s*\n\s*/g, ' '))}
       />
     </Group>
   );
 }
 
-/** The quick naming, at `/staff/names`: the people who have only a code, a box each, one save for those typed, and the list after it says what was saved. What is typed stays while the app is open. Whoever may edit a person may open it, and the server checks the same. */
+/** The quick naming, at `/staff/names`: the people who have only a code, a box each, one save for those typed, and the list after it says what was saved. What is typed stays while the page is open, through a failed save; the boxes are locked while the save is under way. Whoever may edit a person may open it, and the server checks the same. */
 export function StaffNamesPage(page: PageProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -94,10 +97,38 @@ export function StaffNamesPage(page: PageProps) {
           person={person}
           setup={setup}
           value={typed[person.id] ?? ''}
+          locked={outcome === 'busy'}
           onChange={(value) => setTyped((held) => ({ ...held, [person.id]: value }))}
         />
       ))}
     </Stack>
+  );
+
+  const foot = (
+    <PageFoot
+      message={
+        outcome === 'failed' ? (
+          <FormMessage kind="error">{t('person.saveFailed')}</FormMessage>
+        ) : null
+      }
+      main={
+        <ActionButton
+          meaning="main"
+          busy={outcome === 'busy'}
+          disabled={count === 0}
+          onClick={() => void save()}
+        >
+          {count === 0
+            ? t('staffNames.saveNone')
+            : t(count === 1 ? 'staffNames.saveOne' : 'staffNames.save', { count })}
+        </ActionButton>
+      }
+      quiet={
+        <ActionButton meaning="quiet" to="/staff">
+          {t('parts.cancel')}
+        </ActionButton>
+      }
+    />
   );
 
   return (
@@ -112,26 +143,19 @@ export function StaffNamesPage(page: PageProps) {
         <FormMessage kind="info">{t('staffNames.nobody')}</FormMessage>
       ) : (
         <Stack gap="md">
-          {phone ? rows : <SectionCard title={t('staff.title')}>{rows}</SectionCard>}
-          <PageFoot>
-            {outcome === 'failed' && (
-              <FormMessage kind="error">{t('person.saveFailed')}</FormMessage>
-            )}
-            <ActionButton
-              meaning="main"
-              wide
-              busy={outcome === 'busy'}
-              disabled={count === 0}
-              onClick={() => void save()}
-            >
-              {count === 0
-                ? t('staffNames.saveNone')
-                : t(count === 1 ? 'staffNames.saveOne' : 'staffNames.save', { count })}
-            </ActionButton>
-            <ActionButton meaning="quiet" wide to="/staff">
-              {t('parts.cancel')}
-            </ActionButton>
-          </PageFoot>
+          {phone ? (
+            <>
+              {rows}
+              {foot}
+            </>
+          ) : (
+            <SectionCard title={t('staff.title')}>
+              <Stack gap="md">
+                {rows}
+                {foot}
+              </Stack>
+            </SectionCard>
+          )}
         </Stack>
       )}
     </PageShell>

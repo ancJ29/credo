@@ -372,6 +372,11 @@ export const GUIDELINE: {
       avatarPagePhone:
         'A person’s picture on their own page on a phone: a circle, at the left of their name. 72 px.',
       avatarLetterPhone: 'The letter in that circle, semibold. 28 px.',
+      avatarIconRow:
+        'The person icon of a person not named yet in a table’s row, about half the circle. 16 px.',
+      avatarIconList: 'The same in a phone list’s row. 20 px.',
+      avatarIconPage: 'The same on the person’s page. 48 px.',
+      avatarIconPagePhone: 'The same on the person’s page on a phone. 36 px.',
       dialogTile:
         'A confirm dialog’s tile, at the start of its title row, beside the title. 40 px.',
       dialogWide:
@@ -2236,21 +2241,31 @@ export const GUIDELINE: {
       part: 'PageFoot',
       takes: [
         {
-          prop: 'children',
+          prop: 'message',
           is: 'content',
-          line: 'The foot’s lines: a message, the one main act and the quiet act after it.',
+          line: 'The line over the acts: a failure or an error; none draws none.',
+        },
+        { prop: 'main', is: 'content', line: 'The one main act, the save.' },
+        {
+          prop: 'quiet',
+          is: 'content',
+          line: 'The quiet act beside it, the way out; none draws none.',
         },
       ],
       decides: [{ what: 'The gap between its lines.', from: [{ table: 'SPACING', key: 'xs' }] }],
       fixes: [
         'Its place: the page’s last block from a tablet’s width; on a phone pinned to the foot of the screen, over the keyboard while one is open, with the page padded by its height.',
+        'Its acts: from a tablet’s width one row at the end, the message over it, the quiet act first and the main last, each as wide as its words; on a phone one under another at full width, the main first. The reading order is the seen order.',
         'Its use: only on a page that has no bar of its own under it, since a bar and a pinned foot would stack.',
       ],
       states: [
-        { name: 'In the page', line: 'The lines in a column at the end of the page, not pinned.' },
+        {
+          name: 'In the page',
+          line: 'The message, then one row at the end: the quiet act, then the main one; not pinned.',
+        },
         {
           name: 'On a phone',
-          line: 'The same lines pinned to the foot of the phone, over a line.',
+          line: 'The message, the main act, then the quiet one at full width, pinned to the foot of the phone, over a line.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2672,7 +2687,7 @@ export const GUIDELINE: {
         {
           prop: 'nameless',
           is: 'meaning',
-          line: 'The person is not named yet (their name is their code): the person icon is drawn in place of the letter.',
+          line: 'The person is not named yet (their name is their code): the person icon is drawn in place of the letter, about half the circle at each place.',
         },
         {
           prop: 'letters',
@@ -2703,6 +2718,15 @@ export const GUIDELINE: {
             { table: 'SIZES', key: 'avatarList' },
             { table: 'SIZES', key: 'avatarPage' },
             { table: 'SIZES', key: 'avatarPagePhone' },
+          ],
+        },
+        {
+          what: 'The size of the person icon of a person not named yet, from where it sits.',
+          from: [
+            { table: 'SIZES', key: 'avatarIconRow' },
+            { table: 'SIZES', key: 'avatarIconList' },
+            { table: 'SIZES', key: 'avatarIconPage' },
+            { table: 'SIZES', key: 'avatarIconPagePhone' },
           ],
         },
         { what: 'The size of the camera’s icon.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
@@ -2737,7 +2761,7 @@ export const GUIDELINE: {
         },
         {
           name: 'Not named yet',
-          line: 'A person who has only a code: the person icon in place of the letter, at each place.',
+          line: 'A person who has only a code: the person icon in place of the letter, at each place, about half the circle.',
         },
         { name: 'A camera', line: 'The photo with the camera at its corner, a press changing it.' },
         {

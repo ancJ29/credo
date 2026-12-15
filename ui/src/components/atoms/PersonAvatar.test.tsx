@@ -28,6 +28,20 @@ describe('PersonAvatar', () => {
     expect(root(named.container).querySelector('svg')).toBeNull();
   });
 
+  it('draws the person icon about half the circle at each place, the page on a phone smaller', () => {
+    const size = (place: 'row' | 'list' | 'page') => {
+      const drawn = draw(<PersonAvatar name="USR-1" letters="U" place={place} nameless />);
+      const px = root(drawn.container).querySelector('svg')!.getAttribute('width');
+      drawn.unmount();
+      return px;
+    };
+    expect(size('row')).toBe(String(SIZES.avatarIconRow));
+    expect(size('list')).toBe(String(SIZES.avatarIconList));
+    expect(size('page')).toBe(String(SIZES.avatarIconPage));
+    atWidth('phone');
+    expect(size('page')).toBe(String(SIZES.avatarIconPagePhone));
+  });
+
   it('draws two letters as given', () => {
     const { container } = draw(<PersonAvatar name="Trần Hùng" letters="HT" place="row" />);
     expect(root(container).textContent).toBe('HT');
