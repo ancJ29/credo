@@ -119,8 +119,8 @@ async function writeClient(
     logo,
     box,
     methods = EVERY_SIGN_IN_METHOD,
-    switches,
     base,
+    switches = base ? STARTING_SWITCHES : NO_SWITCHES,
     ownerPhone,
     signUpKey,
     owner,
@@ -162,7 +162,7 @@ async function writeClient(
     newSettings({
       config,
       'signin-methods': methods,
-      'staff-switches': switches ?? (base ? STARTING_SWITCHES : NO_SWITCHES),
+      'staff-switches': switches,
       ...(base
         ? {
             'staff-setup': baseSetup(),

@@ -1495,7 +1495,6 @@ export function createFakeApi({
       enter('employee.code', owner.id, owner, after);
     }
     for (const planned of made.people) {
-      if (staff.at(planned.id)) continue;
       const code = nextCode(numbering, [...every, `${prefix}${top}`]);
       every.add(code);
       top = Math.max(top, numberIn(code, prefix));
@@ -2431,14 +2430,12 @@ export function createFakeApi({
           beginSetup(sent.data.plan);
         }
         makeSetupPeople();
-        const { made } = first;
-        const result =
-          made.state === 'done'
-            ? { departments: made.departments, people: made.people }
-            : {
-                departments: made.state === 'begun' ? made.departments : 0,
-                people: made.state === 'begun' ? made.people.length : 0,
-              };
+        // Begun or done by now: the number of people is a count once done, the ids chosen until then.
+        const made = first.made as Extract<FirstSetupPart['made'], { departments: number }>;
+        const result = {
+          departments: made.departments,
+          people: typeof made.people === 'number' ? made.people : made.people.length,
+        };
         first = { ...first, made: { state: 'done', ...result } };
         return { made: result };
       }),

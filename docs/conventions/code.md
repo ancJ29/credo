@@ -87,7 +87,7 @@ This table is by part, by what decides the file to open; [the codemap](../archit
 | The part | What decides it | Next, if that was not enough |
 | --- | --- | --- |
 | which app an address gets | `ui/src/App.tsx`'s `App`; the gallery's door is its `isGalleryPath`, the public sign-up page's its `isSignUpPath`, the operator's its `isOperatorPath` | `ui/src/ClientApp.tsx`, `ui/src/OperatorApp.tsx` |
-| what is on screen before any data, and when the service does not answer | `ui/src/frame/Boot.tsx`'s `Boot` | the verdict is `ui/src/ClientApp.tsx`'s `boot`, whose catch answers the failing case |
+| what is on screen before any data, and when the service does not answer | `ui/src/frame/Boot.tsx`'s `Boot` | the verdict is `ui/src/boot.ts`'s `boot`, whose catch answers the failing case |
 | what one page shows while loading or after a failed load | `ui/src/frame/Loaded.tsx`'s `Loaded` draws it | `ui/src/page.ts`'s `useLoad` and `ui/src/copies.ts`'s `useCopy` decide the state: a failed re-read over data held keeps the data, and only a refusal or no data fails |
 | what every screen is handed | `ui/src/page.ts`'s `PageProps` | built at `ui/src/ClientApp.tsx`; see [the winner](#the-winner-named)'s third row before assuming it |
 | the words a screen shows | `ui/src/i18n/en.ts`'s `en`, whose shape `vi.ts` must match | — |
@@ -241,7 +241,7 @@ the human's decision, and they live in
 writing code is the glance table's row: a list the browser keeps a copy of is read through `useCopy`
 (`ui/src/copies.ts`); several days of one kept by day (the orders' weeks) through `useCopies`;
 every other read goes through `useLoad` and `<Loaded>`; there is no other way, no store, and no
-`fetch` in a component. The reads outside the two hooks are the boot's and the door's own (the settings, who is signed in, the sign-in methods and the passkey options, in `ui/src/ClientApp.tsx`'s `boot`, which `ClientAppBody` calls, and `ui/src/OperatorApp.tsx`'s `ConsoleBody`), the screens that draw their own, which [that memo's section 3](../memo/divergence-and-caching.md#3-server-data-and-client-state) names (`ServicesPage`'s check, the join page, the QR landing), and an act's own read (`SettingsPage`'s re-read, the history's next page in `ui/src/parts/PersonHistory.tsx`, the imports' re-read after a call with no answer in `ui/src/parts/ExcelImport.tsx`); the act's reads go through `refusal`, the imports' own failure aside.
+`fetch` in a component. The reads outside the two hooks are the boot's and the door's own (the settings, who is signed in, the sign-in methods and the passkey options, in `ui/src/boot.ts`'s `boot`, which `ClientAppBody` calls, and `ui/src/OperatorApp.tsx`'s `ConsoleBody`), the screens that draw their own, which [that memo's section 3](../memo/divergence-and-caching.md#3-server-data-and-client-state) names (`ServicesPage`'s check, the join page, the QR landing), and an act's own read (`SettingsPage`'s re-read, the history's next page in `ui/src/parts/PersonHistory.tsx`, the imports' re-read after a call with no answer in `ui/src/parts/ExcelImport.tsx`); the act's reads go through `refusal`, the imports' own failure aside.
 
 ## Before a new screen
 

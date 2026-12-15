@@ -19,7 +19,7 @@ const WIDTHS: [string, Width][] = [
 const heading = () => screen.findByRole('heading', { name: words.title });
 const names = () =>
   screen.getAllByRole<HTMLTextAreaElement>('textbox', { name: words.departmentName });
-const counts = (width: Width) =>
+const counts = (_width: Width) =>
   screen.getAllByRole<HTMLInputElement>('textbox', {
     name: words.number,
   });

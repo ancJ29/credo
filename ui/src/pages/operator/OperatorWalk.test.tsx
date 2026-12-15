@@ -80,6 +80,7 @@ describe.each(['en', 'vi'] as const)('the operator’s screens 5 to 7, in %s', (
 
   it('Screens 30 to 33, which the full run takes in the company screen 3 made: the owner’s setup, filled, made, and the naming page', async () => {
     const vi = DICTIONARIES.vi;
+    const typing = userEvent.setup({ delay: null });
     openApp('/orders', { language, firstSetup: 'open' });
 
     expect(
@@ -89,26 +90,26 @@ describe.each(['en', 'vi'] as const)('the operator’s screens 5 to 7, in %s', (
       await screen.findAllByRole('textbox', { name: vi.firstSetup.departmentName }),
     ).toHaveLength(3);
     const remove = () => screen.getAllByRole('button', { name: vi.firstSetup.remove })[0];
-    await userEvent.click(remove());
-    await userEvent.click(remove());
-    await userEvent.type(screen.getByRole('textbox', { name: vi.firstSetup.number }), '10');
-    await userEvent.click(screen.getByRole('button', { name: vi.firstSetup.change }));
+    await typing.click(remove());
+    await typing.click(remove());
+    await typing.type(screen.getByRole('textbox', { name: vi.firstSetup.number }), '10');
+    await typing.click(screen.getByRole('button', { name: vi.firstSetup.change }));
     const letters = screen.getByRole('textbox', { name: vi.firstSetup.letters });
-    await userEvent.clear(letters);
-    await userEvent.type(letters, 'nv-');
+    await typing.clear(letters);
+    await typing.type(letters, 'nv-');
     const digits = screen.getByRole('textbox', { name: vi.setup.numberingDigits });
-    await userEvent.clear(digits);
-    await userEvent.type(digits, '3');
+    await typing.clear(digits);
+    await typing.type(digits, '3');
     expect(screen.getByText(vi.firstSetup.exampleYou.replace('{{code}}', 'NV-001'))).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Tạo 10 nhân viên' }));
+    await typing.click(screen.getByRole('button', { name: 'Tạo 10 nhân viên' }));
 
     expect(await screen.findByText(vi.firstSetup.madeNext)).toBeTruthy();
-    await userEvent.click(screen.getByRole('link', { name: vi.firstSetup.nameThem }));
+    await typing.click(screen.getByRole('link', { name: vi.firstSetup.nameThem }));
     const first = await screen.findByRole('textbox', {
       name: vi.staffNames.boxOf.replace('{{code}}', 'NV-002'),
     });
-    await userEvent.type(first, 'Trần Văn Hùng');
-    await userEvent.click(screen.getByRole('button', { name: 'Lưu tên 1 người' }));
+    await typing.type(first, 'Trần Văn Hùng');
+    await typing.click(screen.getByRole('button', { name: 'Lưu tên 1 người' }));
     expect(await screen.findByText('Đã lưu tên 1 người.')).toBeTruthy();
   });
 
