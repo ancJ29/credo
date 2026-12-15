@@ -114,7 +114,14 @@ describe('a write marks the reads it changes stale', () => {
   });
 
   it('An act on an order or a request that is done marks no day, its answer holding both records; one refused over a newer record, and a day’s close, mark every day', async () => {
-    const acts = ['confirmOrder', 'sendOrder', 'cancelOrder', 'cancelDelivery', 'deliver'] as const;
+    const acts = [
+      'confirmOrder',
+      'sendOrder',
+      'cancelOrder',
+      'cancelDelivery',
+      'moveDelivery',
+      'deliver',
+    ] as const;
     const marked = async (act: (typeof acts)[number], kind: string) => {
       const { client } = held();
       const api = withStaleMarks(

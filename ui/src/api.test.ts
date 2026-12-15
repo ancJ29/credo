@@ -2195,6 +2195,29 @@ describe('the API client', () => {
       ]);
     });
 
+    it('moves a waiting request’s day over the version read (a 409 being a conflict, any other refusal an error)', async () => {
+      const { calls, api } = fake(
+        json(cancelled),
+        json({ error: 'moved', current: requestDoc }, 409),
+        json({ details: 'day-closed' }, 400),
+      );
+
+      expect(await api.moveDelivery(request.id, { version, day: request.day })).toEqual({
+        kind: 'done',
+        doc: cancelled,
+      });
+      expect(await api.moveDelivery(request.id, { version, day: request.day })).toEqual({
+        kind: 'conflict',
+        current: requestDoc,
+      });
+      await expect(
+        api.moveDelivery(request.id, { version, day: request.day }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(calls[0]).toMatchObject({ path: `/api/deliveries/${request.id}/day` });
+      expect(calls[0].init.method).toBe('POST');
+      expect(calls[0]?.init.body).toBe(JSON.stringify({ version, day: request.day }));
+    });
+
     it('closes a driver’s day with the requests the page showed and the cash (a 409 being a day that moved, any other refusal an error), and reads nothing that is not a closed day', async () => {
       const closed = { ...DEMO_RECONCILIATIONS[0], schemaVersion: newestOf(CLOSED_DAY_KIND) };
       const ask = { delivered: [request.id], waiting: [], handedIn: closed.handedIn };

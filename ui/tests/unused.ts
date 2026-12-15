@@ -54,6 +54,7 @@ export const staffCalls = {
   sendOrder: down,
   cancelOrder: down,
   cancelDelivery: down,
+  moveDelivery: down,
   closeDay: down,
   deliver: down,
   getDeliveryPhoto: down,

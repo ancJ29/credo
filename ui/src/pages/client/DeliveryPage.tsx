@@ -1,4 +1,15 @@
-import { can, dayCopy, type DeliveryDoc, filedKindOf, type Language, madeOn } from '@credo/shared';
+import {
+  addDays,
+  can,
+  DAY_CLOSED,
+  dayCopy,
+  type DeliveryDoc,
+  filedKindOf,
+  type Language,
+  madeOn,
+  SEND_AHEAD_DAYS,
+  SEND_BEHIND_DAYS,
+} from '@credo/shared';
 import { Anchor, Stack, Text } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -11,7 +22,7 @@ import { Loaded } from '../../frame/Loaded';
 import { ContactBlock, FilledCustomer } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver } from '../../parts/OpenToDeliver';
-import { CancelPanel, LinesTable, ProofPhoto } from '../../parts/OrderParts';
+import { CancelPanel, LinesTable, MovePanel, ProofPhoto } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
 import type { PageProps } from '../../page';
 import { useSave } from '../../useSave';
@@ -63,6 +74,10 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
   const { busy, outcome, run, clear } = useSave<DeliveryDoc>(page);
   const [cancelled, setCancelled] = useState(false);
+  // The day's box of the card that moves a waiting delivery (the day picked, none until picked), and the day it was last moved to.
+  const moving = useSave<DeliveryDoc>(page);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [movedTo, setMovedTo] = useState<string | null>(null);
   const { doc } = copy;
   const request = doc?.record;
   // The way to the order is a link only for whoever may open orders; others read its number as words.
@@ -76,9 +91,20 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     }
   }
 
+  async function move(version: string, day: string) {
+    setMovedTo(null);
+    const result = await moving.run(() => api.moveDelivery(id, { version, day }));
+    if (result) {
+      putDelivery(client, result.doc);
+      setPicked(null);
+      setMovedTo(result.doc.record.day);
+    }
+  }
+
   /** Their newer record is shown: a refusal here always carries it. */
   function showTheirs(current: DeliveryDoc) {
     clear();
+    moving.clear();
     putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
   }
 
@@ -146,6 +172,23 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               reload: t('orders.showTheirs'),
             }}
             onReload={() => outcome?.kind === 'conflict' && showTheirs(outcome.current!)}
+          />
+          {movedTo !== null && (
+            <FormMessage kind="success">
+              {t('orders.dayMoved', { day: shownDay(movedTo, language) })}
+            </FormMessage>
+          )}
+          <SaveMessage
+            outcome={moving.outcome?.kind ?? null}
+            words={{
+              failed: t(moving.detail === DAY_CLOSED ? 'orders.moveClosed' : 'orders.moveFailed'),
+              forbidden: t('orders.moveForbidden'),
+              conflict: t('orders.conflict'),
+              reload: t('orders.showTheirs'),
+            }}
+            onReload={() =>
+              moving.outcome?.kind === 'conflict' && showTheirs(moving.outcome.current!)
+            }
           />
           <OpenToDeliver page={page} request={request} />
           {phone ? (
@@ -216,6 +259,27 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             </>
           )}
           {!phone && proof}
+          {request.state === 'waiting' && can(page.user, 'orders.canEdit') && (
+            <MovePanel
+              title={t('orders.moveDay')}
+              label={t('orders.moveDayLabel')}
+              hint={t('orders.moveDayLast', {
+                day: shownDay(addDays(madeOn(request.id) as string, SEND_AHEAD_DAYS), language),
+              })}
+              minDay={
+                [
+                  request.order.day,
+                  addDays(madeOn(request.id) as string, -SEND_BEHIND_DAYS),
+                ].sort()[1]
+              }
+              maxDay={addDays(madeOn(request.id) as string, SEND_AHEAD_DAYS)}
+              current={request.day}
+              day={picked ?? request.day}
+              busy={moving.busy}
+              onDay={setPicked}
+              onMove={(day) => void move(doc!.v, day)}
+            />
+          )}
           {request.state === 'waiting' && can(page.user, 'deliveries.canDelete') && (
             <CancelPanel
               title={t('orders.cancelRequest')}

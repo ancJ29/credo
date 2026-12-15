@@ -5,6 +5,7 @@ import {
   sha256Hex,
   assignColourSlot,
   addDays,
+  DAY_CLOSED,
   GONE_CUSTOMER,
   goneProduct,
   addEmployeeReplySchema,
@@ -787,6 +788,7 @@ describe('the fake Api', () => {
         'deliveriesCopy',
         'closedDaysCopy',
         'cancelDelivery',
+        'moveDelivery',
         'closeDay',
         'deliver',
         'askPhotoAddress',
@@ -4385,6 +4387,11 @@ describe('the fake Api’s orders and delivery requests', () => {
           version: await versionAt(api, DEMO_DELIVERIES[0].day, DEMO_DELIVERIES[0].id),
         }),
       close: () => api.closeDay(DEMO_TODAY, driver.id, { delivered: [], waiting: [], handedIn: 0 }),
+      moveRequest: async () =>
+        await api.moveDelivery(DEMO_DELIVERIES[0].id, {
+          version: await versionAt(api, DEMO_DELIVERIES[0].day, DEMO_DELIVERIES[0].id),
+          day: DEMO_TODAY,
+        }),
     };
     const refused = async (...names: (keyof typeof acts)[]) => {
       for (const name of Object.keys(acts) as (keyof typeof acts)[]) {
@@ -4396,13 +4403,13 @@ describe('the fake Api’s orders and delivery requests', () => {
     await holding('orders.canView', 'orders.canEdit');
     await refused('create', 'cancel', 'cancelRequest', 'close');
     await holding('orders.canView', 'orders.canDelete');
-    await refused('create', 'change', 'cancelRequest', 'close');
+    await refused('create', 'change', 'cancelRequest', 'close', 'moveRequest');
     await holding('orders.canView', 'orders.canCreate');
-    await refused('change', 'cancel', 'cancelRequest', 'close');
+    await refused('change', 'cancel', 'cancelRequest', 'close', 'moveRequest');
     await holding('deliveries.canView', 'deliveries.canDelete');
-    await refused('create', 'change', 'cancel', 'close');
+    await refused('create', 'change', 'cancel', 'close', 'moveRequest');
     await holding('deliveries.canView', 'deliveries.canEdit');
-    await refused('create', 'change', 'cancel', 'cancelRequest');
+    await refused('create', 'change', 'cancel', 'cancelRequest', 'moveRequest');
   });
 
   it('Each save is priced by the fake as the BFF prices it; an order is numbered past every number given, and a customer or a product the lists lack is a 400', async () => {
@@ -5056,6 +5063,87 @@ describe('the fake Api’s days settled', () => {
   /** The close a page makes of a driver's day as the fake now holds it. */
   const askFor = async (api: ReturnType<typeof fake>, driverId: string, handedIn: number) =>
     closeRequestFor(driverDay(await requestsOn(api, DEMO_TODAY), driverId), handedIn);
+
+  it('The fake’s move of a waiting request’s day answers as the BFF does: the day changes in place, its order reads it, the log says before and after; a day outside what a send allows, a day closed for its driver and a request that no longer waits are refused', async () => {
+    const held = { client: office.client };
+    const api = fake('', held);
+    const TOMORROW = addDays(DEMO_TODAY, 1);
+    const drivers = await driversIn(api);
+    const sentOn = async (day: string) => {
+      const draft = await firstMade(
+        api.createOrder({
+          id: newFiledId('orders', DEMO_TODAY, newId()),
+          customerId: DEMO_CUSTOMERS[0].id,
+          lines: [{ productId: DEMO_PRODUCTS[1].id, quantity: 2 }],
+          extra: {},
+        }),
+      );
+      const sent = await api.confirmOrder(draft.record.id, {
+        id: deliveryId(),
+        version: draft.v,
+        driverId: drivers[0].id,
+        day,
+      });
+      if (sent.kind !== 'done' || !sent.doc.request) throw new Error('the order was sent');
+      return { order: sent.doc, request: sent.doc.request };
+    };
+    const one = await sentOn(DEMO_TODAY);
+    const { id } = one.request.record;
+    const { v } = one.request;
+
+    // the day changes in place over the version, the order reads the request's day
+    const moved = await api.moveDelivery(id, { version: v, day: TOMORROW });
+    expect(moved).toMatchObject({
+      kind: 'done',
+      doc: { record: { id, day: TOMORROW, state: 'waiting' }, order: null },
+    });
+    expect((await deliveryAt(api, DEMO_TODAY, id)).record.day).toBe(TOMORROW);
+    // pressed again over the version it read, it is the same answer; another day over it is a conflict
+    expect(await api.moveDelivery(id, { version: v, day: TOMORROW })).toMatchObject({
+      kind: 'done',
+      doc: { record: { day: TOMORROW } },
+    });
+    expect(await api.moveDelivery(id, { version: v, day: DEMO_TODAY })).toMatchObject({
+      kind: 'conflict',
+      current: { record: { day: TOMORROW } },
+    });
+    // a day before the order's, one too far from the day it was made, a driver's closed day
+    const now = () => versionAt(api, DEMO_TODAY, id);
+    expect(
+      await status(api.moveDelivery(id, { version: await now(), day: addDays(DEMO_TODAY, -1) })),
+    ).toBe(400);
+    expect(
+      await status(api.moveDelivery(id, { version: await now(), day: addDays(DEMO_TODAY, 61) })),
+    ).toBe(400);
+    // a driver may not move it; delivered, it writes the last day into its order's link
+    held.client = as('EMP-0005').client;
+    expect(await status(api.moveDelivery(id, { version: await now(), day: DEMO_TODAY }))).toBe(403);
+    const address = await api.askPhotoAddress(id, photoAddressRequestOf(DEMO_WALK_PROOF));
+    if (address.kind !== 'address') throw new Error('the address was asked for');
+    await api.putPhoto(address.url, DEMO_WALK_PROOF);
+    await api.deliver(id, { version: await now() });
+    expect((await orderAt(api, DEMO_TODAY, one.order.record.id)).record).toMatchObject({
+      state: 'fulfilled',
+      request: { day: TOMORROW },
+    });
+    held.client = office.client;
+    await sentOn(TOMORROW);
+    const askClose = closeRequestFor(driverDay(await requestsOn(api, TOMORROW), drivers[0].id), 0);
+    expect((await api.closeDay(TOMORROW, drivers[0].id, askClose)).kind).toBe('closed');
+    const later = await sentOn(DEMO_TODAY);
+    await expect(
+      api.moveDelivery(later.request.record.id, { version: later.request.v, day: TOMORROW }),
+    ).rejects.toMatchObject({ status: 400, detail: DAY_CLOSED });
+    // a request that no longer waits is shown as it is now
+    const laterId = later.request.record.id;
+    expect((await api.cancelDelivery(laterId, { version: later.request.v })).kind).toBe('done');
+    expect(
+      await api.moveDelivery(laterId, {
+        version: await versionAt(api, DEMO_TODAY, laterId),
+        day: DEMO_TODAY,
+      }),
+    ).toMatchObject({ kind: 'conflict', current: { record: { state: 'cancelled' } } });
+  });
 
   it('The fake’s two calls answer as the BFF does: a day’s closed days by driver code, and a close that cancels what waits, frees its orders, and writes the closed day once, as the person or the root who closed it', async () => {
     const api = fake('', office);

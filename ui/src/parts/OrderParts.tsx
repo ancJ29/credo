@@ -211,6 +211,68 @@ export function CancelPanel({
   );
 }
 
+/** The card that changes a waiting delivery's day: the day's box, taken from the day it has now, the last day allowed
+ * said under it, and one press that appears once another day is chosen (a press of the day it already has is not
+ * offered). The day is the page's own (`day`), so a change of width does not throw it away. */
+export function MovePanel({
+  title,
+  label,
+  hint,
+  minDay,
+  maxDay,
+  current,
+  day,
+  busy,
+  onDay,
+  onMove,
+}: {
+  title: string;
+  /** The box's own label. */
+  label: string;
+  /** The last day allowed, said under the box. */
+  hint: string;
+  /** The first and the last day the box takes (`sendableOn`). */
+  minDay: string;
+  maxDay: string;
+  /** The day the delivery has now. */
+  current: string;
+  /** The day chosen: the current one until another is picked; '' for a box cleared. */
+  day: string;
+  busy: boolean;
+  onDay: (day: string) => void;
+  onMove: (day: string) => void;
+}) {
+  const { t } = useTranslation();
+  const offered = day !== '' && day !== current && day >= minDay && day <= maxDay;
+  const move = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (offered) onMove(day);
+  };
+  return (
+    <SectionCard record title={title}>
+      <form onSubmit={move}>
+        <Stack gap="sm" align="flex-start">
+          <DayBox
+            label={label}
+            w="100%"
+            maw={420}
+            minDate={minDay}
+            maxDate={maxDay}
+            value={day || null}
+            onChange={(next) => onDay(next ?? '')}
+          />
+          <Text {...TYPE.caption}>{hint}</Text>
+          {offered && (
+            <ActionButton meaning="main" submit busy={busy}>
+              {t('orders.moveDaySubmit')}
+            </ActionButton>
+          )}
+        </Stack>
+      </form>
+    </SectionCard>
+  );
+}
+
 /** What a person has chosen for a step that sends, kept by the page and not by the card or the dialog that asks it: the page draws one or the other by its width, and a change of width must not throw a choice away. The driver (none until chosen) and the day picked (none until picked: the day today unless the order's is later); `reset` forgets both, for a new version of the order. */
 export function useSendChoice(page: PageProps, minDay: string) {
   const [driverId, setDriverId] = useState('');

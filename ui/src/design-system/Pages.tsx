@@ -103,7 +103,7 @@ import { ListSettings } from '../parts/ListSettings';
 import { ProductForm } from '../parts/ProductForm';
 import { QuantityBox } from '../parts/QuantityBox';
 import { RecordPicker } from '../parts/RecordPicker';
-import { CancelPanel, CustomerBlock, LinesTable, SendForm } from '../parts/OrderParts';
+import { CancelPanel, CustomerBlock, LinesTable, MovePanel, SendForm } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { SettingsLanding } from '../parts/SettingsLanding';
@@ -339,6 +339,18 @@ function OfficeRequestSample() {
             total={{ label: t('orders.total'), amount: money(sample.total) }}
           />
         </SectionCard>
+        <MovePanel
+          title={t('orders.moveDay')}
+          label={t('orders.moveDayLabel')}
+          hint={t('orders.moveDayLast', { day: shownDay(addDays(DAY, 60), language) })}
+          minDay={DAY}
+          maxDay={addDays(DAY, 60)}
+          current={DAY}
+          day={DAY}
+          busy={false}
+          onDay={NOTHING}
+          onMove={NOTHING}
+        />
         <DangerZone
           collapsible
           rows={[

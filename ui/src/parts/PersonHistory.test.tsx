@@ -297,6 +297,11 @@ describe('the history tab of a person’s page', () => {
                 action: 'delivery.cancel',
                 ref: ref('driverDay', 'TX-3', { day: '2026-11-04' }),
               }),
+              own({
+                id: 'r6',
+                action: 'delivery.day',
+                ref: ref('delivery', 'GH-6', { day: '2026-11-04' }),
+              }),
               own({ id: 'r4', action: 'customer.save', ref: ref('customer', 'KH-4') }),
               own({ id: 'r5', action: 'product.save', ref: ref('product', 'SP-5') }),
             ],
@@ -309,6 +314,7 @@ describe('the history tab of a person’s page', () => {
         (await screen.findByRole('link', { name: code })).getAttribute('href');
       expect(await href('DH-1')).toBe('/orders/order-id');
       expect(await href('GH-2')).toBe('/deliveries/delivery-id');
+      expect(await href('GH-6')).toBe('/deliveries/delivery-id');
       expect(await href('TX-3')).toBe('/deliveries/2026-11-04/drivers/driverDay-id');
       expect(await href('KH-4')).toBe('/customers/customer-id');
       expect(await href('SP-5')).toBe('/products/product-id');
