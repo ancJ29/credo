@@ -7,7 +7,6 @@ import { newId } from '../ids';
 import { tenantStorage } from './records';
 import {
   changePerson,
-  counting,
   deletePerson,
   docOf,
   mustFindPerson,
@@ -96,11 +95,14 @@ describe('the people as the app is sent them', () => {
       person(5),
       person(6, { extra: { isDeleted: true } }),
     );
+    await storage.putRecord(keys.user(demoId(1)), signIn(demoId(1)));
+    await storage.putRecord(keys.user(demoId(2)), signIn(demoId(2), { passwordHash: null }));
+    // a record under this person's key that names another is none; so is one that does not read
+    await storage.putRecord(keys.user(demoId(3)), signIn(demoId(1)));
+    await storage.putRecord(keys.user(demoId(4)), signIn(demoId(4)));
+    await storage.putRecord(keys.user(demoId(5)), { not: 'a sign-in' });
+    // one of the older form, kept under a code, is nobody's
     await storage.putRecord(keys.user('emp-1'), signIn(demoId(1)));
-    await storage.putRecord(keys.user('emp-2'), signIn(demoId(2), { passwordHash: null }));
-    await storage.putRecord(keys.user('emp-3'), signIn(demoId(1)));
-    await storage.putRecord(keys.user('emp-4'), signIn(demoId(4)));
-    await storage.putRecord(keys.user('emp-5'), { not: 'a sign-in' });
     const people = await staffPeople(storage, await versionOfList(storage, STAFF_LIST));
     expect(people.map((one) => [one.employee.code, one.signIn.ready])).toEqual([
       ['EMP-1', true],
@@ -117,10 +119,10 @@ describe('the people as the app is sent them', () => {
     }
   });
 
-  it('says who the owner is, who signs in by the root’s record and not by her code’s', async () => {
+  it('says who the owner is, who signs in by the root’s record and not by her person’s own', async () => {
     const { storage, keys } = await company(person(1), person(2));
     await storage.putRecord(keys.user('root'), signIn(demoId(1), { root: true }));
-    await storage.putRecord(keys.user('emp-1'), signIn(demoId(1), { passwordHash: null }));
+    await storage.putRecord(keys.user(demoId(1)), signIn(demoId(1), { passwordHash: null }));
     const people = await staffPeople(storage, await versionOfList(storage, STAFF_LIST));
     expect(people.map(({ employee, signIn: how }) => [employee.owner, how.ready])).toEqual([
       [true, true],
@@ -169,6 +171,29 @@ describe('a person changed', () => {
     });
   });
 
+  it('judges a code over the whole list once the version has held: another person’s, a deleted or locked one’s and `ROOT` are refused with no person in the answer, one’s own and a free one are not', async () => {
+    const { asking, version } = await company(
+      person(1),
+      person(2, { archived: true }),
+      person(3, { extra: { isDeleted: true }, archived: true }),
+    );
+    const to = (code: string, id = demoId(1), seen?: string) =>
+      version(id).then((current) =>
+        changePerson(asking, id, seen ?? current, (found) => ({ ...found, code })),
+      );
+
+    for (const code of ['EMP-2', 'EMP-3', 'ROOT']) {
+      const refused = await to(code).catch((error: unknown) => error as HttpError);
+      expect(refused, code).toMatchObject({ status: 409, message: 'That code is taken' });
+      expect((refused as HttpError).extra).toEqual({ details: 'code-taken' });
+    }
+    // a version that moved is today's conflict, with the person, whatever the code
+    const stale = await to('EMP-2', demoId(1), 'old').catch((error: unknown) => error as HttpError);
+    expect(stale).toMatchObject({ status: 409, extra: { current: expect.anything() as object } });
+    expect((await to('EMP-1')).now.record.code).toBe('EMP-1');
+    expect((await to('NV-9')).now.record.code).toBe('NV-9');
+  });
+
   it('counts the code a change frees as given, in the write that frees it, and leaves the numbers of one refused', async () => {
     const numbering = { prefix: 'EMP-', digits: 4 };
     const { storage, asking, keys, version } = await company(person(7));
@@ -177,11 +202,6 @@ describe('a person changed', () => {
     const next = (found: Employee) => ({ ...found, code: 'NV-1' });
     await changePerson(asking, demoId(7), await version(demoId(7)), next, numbering);
     expect(await given()).toEqual({ 'EMP-': 7 });
-    expect(counting({ 'EMP-': 9, 'NV-': 1 }, numbering, 'EMP-0007')).toEqual({
-      'EMP-': 9,
-      'NV-': 1,
-    });
-    expect(counting(undefined, numbering, 'NV-1')).toEqual({ 'EMP-': 0 });
     // pressed again, it writes nothing
     const same = await changePerson(asking, demoId(7), newId(), next, numbering);
     expect(same.now.record).toBe(same.was);

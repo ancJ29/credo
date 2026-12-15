@@ -117,12 +117,23 @@ export const numberingSchema = z
 export type Numbering = z.output<typeof numberingSchema>;
 export const DEFAULT_NUMBERING: Numbering = { prefix: 'EMP-', digits: 4 };
 
+/** The most figures a number in a code may have to move the numbering: a longer one is a phone or an
+ * identity card typed as a code, never a count, and leaves the numbering where it is. */
+const NUMBER_FIGURES = 9;
+
+/** The number a code counts as under a prefix: `EMP-0042` is 42 under `EMP-`; a code of another
+ * prefix, a code with more than nine figures after it, or none, counts for nothing. The one reading
+ * of a code's number, for the next code, for the numbers given and for the fake. */
+export function numberIn(code: string, prefix: string) {
+  const figures = new RegExp(`^${prefix}(\\d{1,${NUMBER_FIGURES}})$`).exec(code)?.[1];
+  return figures === undefined ? 0 : Number(figures);
+}
+
 /** The code after every code given: the highest number under the prefix, plus one. Codes of
  * people who left count, so a code is never issued twice. */
 export function nextCode({ prefix, digits }: Numbering, codes: Iterable<string>) {
-  const mine = new RegExp(`^${prefix}(\\d+)$`);
   let highest = 0;
-  for (const code of codes) highest = Math.max(highest, Number(mine.exec(code)?.[1] ?? 0));
+  for (const code of codes) highest = Math.max(highest, numberIn(code, prefix));
   return `${prefix}${String(highest + 1).padStart(digits, '0')}`;
 }
 

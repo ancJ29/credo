@@ -4,7 +4,6 @@ import {
   clientCodeSchema,
   deviceNameOf,
   idSchema,
-  normaliseSignInName,
   ownPasskeyAddRequestSchema,
   passkeyRenameRequestSchema,
   type OwnPasskeyListReply,
@@ -42,7 +41,7 @@ import {
 } from '../records/passkeys';
 import { passkeyHandle, readOwnerId } from '../records/owner';
 import { readEmployee } from '../records/staff-list';
-import { readSetup, readSignIn } from '../records/staff-records';
+import { readPersonSignIn, readRootSignIn, readSetup } from '../records/staff-records';
 import { codeOf, deviceOf, paramsOf } from './request';
 import { BEFORE_SIGN_IN, type SignInDeps } from './sign-in';
 
@@ -118,12 +117,12 @@ export function registerOwnPasskeyRoutes(
     if (handle !== tenantId && !person) return null;
     // A passkey under her person's id opens nothing: hers sit under the company's id.
     if (person && (await readOwnerId(storage)) === person.id) return null;
-    const name = person ? normaliseSignInName(person.code) : ROOT_NAME;
-    const found = await readSignIn(storage, name);
+    const name = person ? person.id : ROOT_NAME;
+    const found = person
+      ? await readPersonSignIn(storage, person.id)
+      : await readRootSignIn(storage);
     const view = found ? await viewOf(storage, name, found.user, { person }) : null;
-    if (!found || !view || (person ? found.user.employeeId !== person.id : !found.user.root)) {
-      return null;
-    }
+    if (!found || !view) return null;
     return { name, generation: found.user.generation, view };
   }
 

@@ -376,7 +376,7 @@ describe('A person signs in by the passkey they added, nothing typed', () => {
     expect(held?.spent).toHaveLength(1);
   });
 
-  it('moves only the passkey that answered, and signs no one in whose sign-in record is gone', async () => {
+  it('moves only the passkey that answered, and signs in a person who has no sign-in record, which is no password yet and no bar to a passkey', async () => {
     const t = await staffTenant(cs);
     const { person, authenticator } = await holding(t);
     const second = new SoftwareAuthenticator(ORIGIN);
@@ -384,12 +384,33 @@ describe('A person signs in by the passkey they added, nothing typed', () => {
 
     expect((await signInWith(t, second)).reply.statusCode).toBe(200);
     const held = await heldBy(t, person.employee.id);
-    const found = await t.client.getRecord(t.keys.user('emp-1'));
-    await t.client.removeRecord(t.keys.user('emp-1'), found?.tag ?? '');
+    const found = await t.client.getRecord(t.keys.user(person.employee.id));
+    await t.client.removeRecord(t.keys.user(person.employee.id), found?.tag ?? '');
     const gone = await signInWith(t, authenticator);
 
     expect(held?.passkeys.map((passkey) => passkey.counter)).toEqual([0, 1]);
-    expect(gone.reply.statusCode).toBe(401);
+    expect(gone.reply.statusCode).toBe(200);
+  });
+
+  it('signs the person in by their id whatever their code has become, and never as the person who was given the code they freed', async () => {
+    const t = await staffTenant(cs);
+    const { person, authenticator } = await holding(t);
+    const { version } = await personCalls.doc(t.rootCall, person.employee.id);
+    const moved = await t.rootCall.send('PUT', `/api/employees/${person.employee.id}/code`, {
+      version,
+      code: 'NEW-1',
+    });
+    expect(moved.statusCode).toBe(200);
+    const other = await personCalls.added(t.rootCall, { code: 'EMP-1', name: 'Bao' });
+
+    const { reply } = await signInWith(t, authenticator);
+
+    expect(reply.statusCode).toBe(200);
+    expect(other.employee.employee.id).not.toBe(person.employee.id);
+    expect((await who(t, sessionOf(reply).authId)).json()).toMatchObject({
+      user: { name: 'Lan Anh' },
+    });
+    expect((await heldBy(t, other.employee.employee.id))?.passkeys ?? []).toEqual([]);
   });
 
   it('signs the root in by their own passkey as the root', async () => {
@@ -476,12 +497,12 @@ describe('A person signs in by the passkey they added, nothing typed', () => {
     expect((await heldBy(t, person.employee.id))?.passkeys[0]?.counter).toBe(2);
   });
 
-  it('refuses a person whose sign-in record no longer names them, and a handle that names no one', async () => {
+  it('reads a sign-in record that names another person as no password yet, so the passkey still signs its person in, and refuses a handle that names no one', async () => {
     const t = await staffTenant(cs);
     const { person, authenticator } = await holding(t);
-    const found = await t.client.getRecord(t.keys.user('emp-1'));
+    const found = await t.client.getRecord(t.keys.user(person.employee.id));
     await t.client.putRecord(
-      t.keys.user('emp-1'),
+      t.keys.user(person.employee.id),
       { ...(found?.data as object), employeeId: newId() },
       found?.tag ?? null,
     );
@@ -494,9 +515,9 @@ describe('A person signs in by the passkey they added, nothing typed', () => {
     const none = await signInWith(t, stranger, { userHandle: null });
 
     expect([named, nobody, notAHandle, none].map(({ reply }) => reply.statusCode)).toEqual([
-      401, 401, 401, 401,
+      200, 401, 401, 401,
     ]);
-    expect((await heldBy(t, person.employee.id))?.passkeys[0]?.counter).toBe(0);
+    expect((await heldBy(t, person.employee.id))?.passkeys[0]?.counter).toBe(1);
   });
 
   it('signs in no one at another company by a passkey or a token of this one', async () => {

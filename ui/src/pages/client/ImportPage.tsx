@@ -3,6 +3,7 @@ import {
   normaliseEmployeeCode,
   type StaffCopy,
   type StaffSetup,
+  ROOT_NAME,
 } from '@credo/shared';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -52,9 +53,6 @@ async function wholeStaff(api: Api) {
   return { setup: data.setup, people: data.people.map(({ employee }) => employee) };
 }
 
-/** The root's sign-in name, which the BFF's root record holds. */
-const ROOT_CODE = 'root';
-
 /** Staff from an Excel file, the root's: `ExcelImport` given the staff's columns, made from what the
  * company keeps, and their call, which adds each row without a sign-in. */
 export function ImportPage(page: PageProps) {
@@ -66,7 +64,7 @@ export function ImportPage(page: PageProps) {
       const { setup, people } = await wholeStaff(api);
       // The root's own sign-in name is a code no one may be given, though no person holds it. It is a name
       // of its own, never the signed-in user's: the owner's name is her person's.
-      const codes = [...people.map((person) => person.code), normaliseEmployeeCode(ROOT_CODE)];
+      const codes = [...people.map((person) => person.code), normaliseEmployeeCode(ROOT_NAME)];
       return { setup, taken: new Set(codes) };
     },
     page,

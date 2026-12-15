@@ -5,7 +5,6 @@ import {
   CLIENT_HEADER,
   CStorageError,
   DAY_MS,
-  normaliseSignInName,
   INVITE_DAYS,
   inviteLink,
   QR_MINUTES,
@@ -23,7 +22,7 @@ import { mustNotBeOwner } from '../records/owner';
 import { readOwnPasskeys, removeAllOwnPasskeys } from '../records/passkeys';
 import { claimEmail } from '../records/sign-ins';
 import { changePerson, docOf, mustFindPerson } from '../records/staff-list';
-import { readEmailClaim, readQr, readSetup, readSignIn } from '../records/staff-records';
+import { readEmailClaim, readPersonSignIn, readQr, readSetup } from '../records/staff-records';
 import { type Deps, idOf } from './request';
 import { answered, endSessionsOf, mustClaim, unchanged } from './staff';
 
@@ -54,9 +53,7 @@ export function registerStaffSignIns(app: FastifyInstance, { now }: Pick<Deps, '
       // alone, so a claim of the same email made since (a change back) is never removed.
       const old = before === null ? null : await readEmailClaim(storage, before);
       const claim =
-        body.email === null
-          ? null
-          : mustClaim(await claimEmail(storage, body.email, id, now), 'email');
+        body.email === null ? null : mustClaim(await claimEmail(storage, body.email, id, now));
       const changed = await changePerson(request, id, body.version, ({ email: _was, ...person }) =>
         body.email === null ? person : { ...person, email: body.email },
       ).catch(async (error: unknown) => {
@@ -79,7 +76,7 @@ export function registerStaffSignIns(app: FastifyInstance, { now }: Pick<Deps, '
     const entry = entryOf(request);
     const id = idOf(request);
     await mustNotBeOwner(request.storage, id);
-    const { record: person } = await mustFindPerson(request.storage, id);
+    await mustFindPerson(request.storage, id);
     if (!staffConfig((await readSetup(request.storage)).setup).fields.qr) {
       throw new HttpError(403, 'Forbidden');
     }
@@ -88,18 +85,14 @@ export function registerStaffSignIns(app: FastifyInstance, { now }: Pick<Deps, '
     const expiresAt = now() + (invite ? INVITE_DAYS * DAY_MS : QR_MINUTES * 60_000);
     const hash = await sha256Hex(secret);
     // An invitation keeps the sign-in record's generation as it is now, so any act that mints a new one
-    // (a password, a lock, a code, passkeys removed) closes it; a person with no record is given none,
-    // and an invitation with none opens nothing.
-    const signIn = invite
-      ? await readSignIn(request.storage, normaliseSignInName(person.code))
-      : null;
-    const generation = signIn?.user.employeeId === id ? signIn.user.generation : undefined;
+    // (a password, a lock, passkeys removed) closes it; a change of code does not. A person with no
+    // record yet holds the empty one's generation, which the first password or press changes.
     const record = invite
       ? {
           hash,
           expiresAt,
           invite: true as const,
-          ...(generation === undefined ? {} : { generation }),
+          generation: (await readPersonSignIn(request.storage, id)).user.generation,
         }
       : { hash, expiresAt };
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {

@@ -1,11 +1,9 @@
-import { randomUUID } from 'node:crypto';
 import {
   CStorageError,
   type CStorageClient,
   importEmployeesReplySchema,
   IMPORT_CALL_ROWS,
   IMPORT_ROUTE,
-  storedUserSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
@@ -13,7 +11,6 @@ import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
 import { seedEmployee, signIn, storedPeople } from '../../tests/tenant';
-import { ADD_MAX_MS } from '../records/sign-ins';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -112,8 +109,8 @@ describe('The rows that hold are added as people without a sign-in, each through
     expect(two).toMatchObject({ code: 'NV-2', name: 'Two' });
     expect(await codes(t.rootCall)).toEqual(['NV-1', 'NV-2']);
     expect((await doc(t.rootCall, one.id)).signIn).toEqual({ name: 'NV-1', ready: false });
-    const stored = storedUserSchema.parse((await t.client.getRecord(t.keys.user('nv-1')))?.data);
-    expect(stored).toMatchObject({ passwordHash: null, root: false, employeeId: one.id });
+    // No password yet is no sign-in record at all.
+    expect(await t.client.getRecord(t.keys.user(one.id))).toBeNull();
     expect(
       (await signIn(t.app, { name: 'NV-1', password: 'any password at all' })).response.statusCode,
     ).toBe(401);
@@ -235,13 +232,16 @@ describe('The rows that hold are added as people without a sign-in, each through
       row({ code: 'NV-1', name: 'First' }),
       row({ code: 'NV-1', name: 'Second' }),
       row({ code: 'NV-2' }),
+      row({ code: 'Root' }),
     ]);
 
+    // `ROOT`, in any case, is the owner's sign-in name and no person's.
     expect(results.map((result) => (result.kind === 'added' ? 'added' : result.reason))).toEqual([
       'taken',
       'added',
       'taken',
       'added',
+      'taken',
     ]);
     expect(await codes(t.rootCall)).toEqual(['EMP-1', 'NV-1', 'NV-2']);
     const kept = await storedPeople(t.client, t.id);
@@ -306,32 +306,7 @@ describe('The rows that hold are added as people without a sign-in, each through
   });
 });
 
-describe('A row that fails other than by a refusal is its own result, busy, and the call goes on: each call answers one result per row', () => {
-  it('answers a row whose code may be a running add’s as busy, and adds the rows before and after it', async () => {
-    const t = await staffTenant(cs);
-    // A claim no person names back, younger than the longest an add runs.
-    await t.client.putRecord(t.keys.user('nv-2'), {
-      passwordHash: null,
-      root: false,
-      employeeId: newId(),
-      passwordAt: t.time.now(),
-      generation: randomUUID(),
-    });
-
-    const results = await imported(t, [
-      row({ code: 'NV-1' }),
-      row({ code: 'NV-2' }),
-      row({ code: 'NV-3' }),
-    ]);
-
-    expect(results.map((result) => result.kind === 'added' || result.reason)).toEqual([
-      true,
-      'busy',
-      true,
-    ]);
-    expect(await codes(t.rootCall)).toEqual(['NV-1', 'NV-3']);
-  });
-
+describe('A call the store fails in adds none of its rows and is sent again whole; a row whose answer was lost is added once', () => {
   it('adds none of a call the store fails in, a 503 to be sent again whole', async () => {
     let fail = false;
     const t = await staffTenant(cs, {
@@ -348,10 +323,7 @@ describe('A row that fails other than by a refusal is its own result, busy, and 
     expect((await t.rootCall.send('POST', IMPORT_ROUTE, { rows })).statusCode).toBe(503);
     fail = false;
     expect(await codes(t.rootCall)).toEqual([]);
-    // its names may still be a running call's, and are then free
-    const soon = await imported(t, rows.slice(0, 1));
-    expect(soon).toEqual([{ kind: 'refused', reason: 'busy' }]);
-    t.time.advance(ADD_MAX_MS + 1);
+    // its codes were claimed by nobody, so the same call sent again adds them
     expect((await imported(t, rows)).map(({ kind }) => kind)).toEqual(['added', 'added']);
   });
 

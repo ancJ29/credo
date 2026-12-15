@@ -18,7 +18,7 @@ import { bffOn, scoped, signIn, storedPeople, withAuth } from '../../tests/tenan
 import { newId, newVersion } from '../ids';
 import { hashPassword } from '../calling/password';
 import { tenantStorage } from '../records/records';
-import { setSignInPassword } from '../records/staff-records';
+import { setRootPassword } from '../records/staff-records';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -64,7 +64,7 @@ async function operatorStack() {
 }
 
 describe('The operator’s create makes her the first person', () => {
-  it('writes her person EMP-0001 with no department, position or right, her code’s record with no password, and the root’s with the link', async () => {
+  it('writes her person EMP-0001 with no department, position or right, and the root’s with the link, and no sign-in record of her person: she signs in by the root’s', async () => {
     const t = await operatorStack();
     const c = await t.made();
 
@@ -84,14 +84,9 @@ describe('The operator’s create makes her the first person', () => {
       schemaVersion: newestOf(PERSON_KIND),
     });
     expect(person.permissions).toEqual({});
-    const held = mainsSignInShape.parse((await t.client.getRecord(c.keys.user('emp-0001')))?.data);
-    expect(held).toEqual({
-      passwordHash: null,
-      root: false,
-      employeeId: person.id,
-      passwordAt: 0,
-      generation: '',
-    });
+    expect((await t.client.listRecords(c.keys.userPrefix)).records.map(({ key }) => key)).toEqual([
+      c.keys.user('root'),
+    ]);
     expect(root.root).toBe(true);
     expect(await t.client.getRecord(c.keys.ownerPhone)).toBeNull();
   });
@@ -132,6 +127,33 @@ describe('The operator’s create makes her the first person', () => {
     ]);
   });
 
+  it('SECURITY: the code ROOT, in any case, is no one’s in a company made with an owner: her own is a number, and an add or a change to it is refused', async () => {
+    const t = await operatorStack();
+    const c = await t.made();
+    const door = scoped(t.app, c.code);
+    const { body } = await signIn(door, { name: 'root', password: c.password });
+    const send = (method: 'POST' | 'PUT', url: string, payload: object) =>
+      door.inject({ method, url, headers: withAuth(body.authId), payload });
+    const [owner] = await storedPeople(t.client, c.id);
+    expect(owner.code).toBe('EMP-0001');
+
+    for (const code of ['ROOT', 'root']) {
+      const add = await send('POST', '/api/employees', { name: 'Bình', code, extra: {} });
+      expect([code, add.statusCode]).toEqual([code, 409]);
+    }
+    const added = await send('POST', '/api/employees', { name: 'Bình', extra: {} });
+    const { employee } = added.json<{ employee: { employee: { id: string }; version: string } }>();
+    const change = await send('PUT', `/api/employees/${employee.employee.id}/code`, {
+      version: employee.version,
+      code: 'Root',
+    });
+    expect(change.statusCode).toBe(409);
+    expect((await storedPeople(t.client, c.id)).map((one) => one.code).sort()).toEqual([
+      'EMP-0001',
+      'EMP-0002',
+    ]);
+  });
+
   it('SECURITY-ish: a request with no ownerName, or an empty one, is a 400 and writes no company', async () => {
     const t = await operatorStack();
 
@@ -149,10 +171,8 @@ describe('The operator’s create makes her the first person', () => {
     const c = await t.made();
     const before = mainsSignInShape.parse((await t.client.getRecord(c.keys.user('root')))?.data);
 
-    const set = await setSignInPassword(
+    const set = await setRootPassword(
       tenantStorage(t.client, c.id),
-      'root',
-      (user) => user.root,
       await hashPassword('A-new-secret-9!'),
       () => 5,
     );

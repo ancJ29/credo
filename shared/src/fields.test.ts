@@ -11,6 +11,7 @@ import {
   fieldValueToStore,
   fieldValueToText,
   nextCode,
+  numberIn,
   NO_FIELDS,
   numberingSchema,
   staffFieldsSchema,
@@ -164,6 +165,16 @@ describe('numbering', () => {
     expect(nextCode({ prefix: 'A-', digits: 1 }, ['A-9'])).toBe('A-10');
     // a prefix is a prefix: a longer one does not count
     expect(nextCode({ prefix: 'A-', digits: 2 }, ['A-B-05'])).toBe('A-01');
+  });
+
+  it('A number of ten figures or more, a phone or an identity card typed as a code, counts for nothing and never moves the numbering', () => {
+    expect(numberIn('EMP-0042', 'EMP-')).toBe(42);
+    expect(numberIn('EMP-999999999', 'EMP-')).toBe(999999999);
+    expect(numberIn('EMP-0901234567', 'EMP-')).toBe(0);
+    expect(numberIn('EMP-9999999999999999', 'EMP-')).toBe(0);
+    expect(numberIn('NV-1', 'EMP-')).toBe(0);
+    expect(nextCode(DEFAULT_NUMBERING, ['EMP-0003', 'EMP-0901234567'])).toBe('EMP-0004');
+    expect(nextCode(DEFAULT_NUMBERING, ['EMP-9999999999999999'])).toBe('EMP-0001');
   });
 
   it('A prefix is up to 10 letters A to Z, digits and hyphens and the digits 1 to 8, so a code is at least 2 and at most 20 characters', () => {

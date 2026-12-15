@@ -35,7 +35,7 @@ const type = (text: string) => user.type(screen.getByLabelText(words.codeNew), t
 const change = () => user.click(screen.getByRole('button', { name: words.codeSet }));
 
 describe('CodeDialog', () => {
-  it('says first that the person signs in with the new code and is signed out, over the current code, read-only, and the new one’s box', () => {
+  it('says first that the person signs in with the new code from next time and nobody is signed out, over the current code, read-only, and the new one’s box', () => {
     setup();
 
     expect(screen.getByRole('dialog', { name: new RegExp(words.codeTitle) })).toBeDefined();

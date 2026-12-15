@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
   type AddEmployeeRequest,
-  ATTEMPTS,
   type CopyMoved,
   type Employee,
   employeeSchema,
@@ -9,17 +8,18 @@ import {
   keptPerson,
   nextCode,
   normaliseEmployeeCode,
-  normaliseSignInName,
+  numberIn,
+  recordKeys,
   personAddedAs,
   staffConfig,
   type StaffSetup,
   type StaffUnit,
+  type StoredUser,
 } from '@credo/shared';
 import { hashPassword, madePassword } from '../calling/password';
 import { newId } from '../ids';
-import { claimSignIn } from './sign-ins';
-import { readSignIn } from './staff-records';
-import { type Person, readStaff, STAFF_LIST } from './staff-list';
+import { ROOT_CODE } from './codes';
+import { type Person, STAFF_LIST } from './staff-list';
 import { type Asking, change, readWhole } from './whole';
 
 /** The link a person holds to a unit: the id and the name as saved; none for no unit, and undefined
@@ -41,11 +41,14 @@ type Refused = Exclude<ImportResult, { kind: 'added' }>;
 
 /**
  * People added in one write of the list, each row as the add by hand: its units and its code judged, a
- * code left out drawn after the highest of the list's, of the rows before it and of every number given,
- * its sign-in name claimed, then every person whose name was claimed written at once, with the numbers
- * drawn. A row refused is its own result: `taken`, `invalid`, or `busy` where its name may be a running
- * add's. A stop before the write leaves sign-ins that name nobody, which are no sign-in and are taken
- * over by a later add of the same code. `rows` holds `null` for a row that is no add.
+ * code left out drawn after the highest of the list's, of the rows before it and of every number given;
+ * then every person whose code holds is written at once, with the numbers drawn, and the first password
+ * of each that has one after it. The codes are judged again over the list as the write finds it: a code
+ * typed that another add took first is `taken`, a code drawn is drawn again. A row refused is its own
+ * result: `taken` or `invalid`. A stop between the list and a password leaves a person with no password
+ * yet, which the add pressed again says, and which the password's own route mends. `rows` holds `null`
+ * for a row that is no add. No sign-in is written for a person added without a password (an import, an
+ * add by the office): none is a person with no password yet.
  */
 export async function addPeople(
   asking: Asking,
@@ -61,8 +64,11 @@ export async function addPeople(
   const { numbering } = staffConfig(setup);
   const { prefix } = numbering;
   const list = await readWhole(storage, STAFF_LIST);
-  const codes = new Set(list.records.map(({ record }) => record.code));
+  const codes = new Set([ROOT_CODE, ...list.records.map(({ record }) => record.code)]);
   let last = list.numbering?.[prefix] ?? 0;
+  const hashes = new Map<string, string>();
+  /** The rows whose code was drawn, not typed, by the person's id. */
+  const drawnFor = new Set<string>();
 
   /** The person of the row's id as the list holds them, answered as the add's own repeat. */
   const repeat = (row: AddEmployeeRequest, doc: Person): Again => ({
@@ -80,51 +86,30 @@ export async function addPeople(
       return { kind: 'refused', reason: 'invalid' };
     }
     const id = row.id ?? newId();
-    const password = withPassword ? madePassword() : null;
-    const passwordHash = password ? await hashPassword(password) : null;
     const typed = row.code && normaliseEmployeeCode(row.code);
-    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      const code = typed ?? drawn();
-      if (codes.has(code)) return { kind: 'refused', reason: 'taken' };
-      // Read by the schema every reader uses before any write, so no list is stored that does not read.
-      const person = employeeSchema.safeParse({
-        id,
-        code,
-        name: row.name,
-        department,
-        position,
-        permissions: {},
-        archived: false,
-        ...keptPerson(row, { extra: {} }, { setup, sees }),
-      });
-      if (!person.success) return { kind: 'refused', reason: 'invalid' };
-      const claim = await claimSignIn(
-        storage,
-        normaliseSignInName(code),
-        { passwordHash, root: false, employeeId: id, passwordAt: now(), generation: randomUUID() },
-        now,
-      );
-      if (typeof claim === 'object') {
-        codes.add(code);
-        return { kind: 'added', person: person.data, password };
-      }
-      // A name that stands for this very id is this add's own earlier press, shared and never
-      // overwritten; its password is not this press's to show, whoever made it.
-      if ((await readSignIn(storage, normaliseSignInName(code)))?.user.employeeId === id) {
-        codes.add(code);
-        return { kind: 'added', person: person.data, password: null };
-      }
-      if (typed) return { kind: 'refused', reason: claim };
-      // A code drawn met another add's claim: the next number may be free. One taken is a person's the
-      // list read lacks, added since, so the list is read again.
-      if (claim === 'taken')
-        for (const { record } of await readStaff(storage)) codes.add(record.code);
-    }
-    return { kind: 'refused', reason: 'busy' };
+    if (typed && codes.has(typed)) return { kind: 'refused', reason: 'taken' };
+    const code = typed || drawn();
+    // Read by the schema every reader uses before any write, so no list is stored that does not read.
+    const person = employeeSchema.safeParse({
+      id,
+      code,
+      name: row.name,
+      department,
+      position,
+      permissions: {},
+      archived: false,
+      ...keptPerson(row, { extra: {} }, { setup, sees }),
+    });
+    if (!person.success) return { kind: 'refused', reason: 'invalid' };
+    codes.add(code);
+    if (!typed) drawnFor.add(id);
+    const password = withPassword ? madePassword() : null;
+    if (password) hashes.set(id, await hashPassword(password));
+    return { kind: 'added', person: person.data, password };
   }
   const drawn = () => {
     const code = nextCode(numbering, [...codes, `${prefix}${last}`]);
-    last = Number(code.slice(prefix.length));
+    last = numberIn(code, prefix);
     return code;
   };
 
@@ -132,25 +117,64 @@ export async function addPeople(
   const results: (Added | Refused | Again)[] = [];
   for (const row of rows) results.push(await added(row));
   const people = results.flatMap((one) => (one.kind === 'added' ? [one.person] : []));
-  // A person whose id the list holds by now (another press wrote them first) is put again by no one.
+  // Written over the list as it is by then: a person whose id it holds (another press wrote them first)
+  // is put again by no one, and a code another add took meanwhile refuses the row, or draws the next.
   const {
     put,
     copy,
     answer: standing,
   } = await change(asking, STAFF_LIST, ({ numbering: given, records }) => {
     const held = new Map(records.map((one) => [one.record.id, one]));
+    const taken = new Set([ROOT_CODE, ...records.map((one) => one.record.code)]);
+    let top = given?.[prefix] ?? 0;
+    const written = new Map<string, Employee>();
+    const refused = new Set<string>();
+    for (const person of people) {
+      if (held.has(person.id)) continue;
+      let code = person.code;
+      if (taken.has(code) && drawnFor.has(person.id)) {
+        code = nextCode(numbering, [...taken, `${prefix}${top}`]);
+      }
+      if (taken.has(code)) {
+        refused.add(person.id);
+        continue;
+      }
+      taken.add(code);
+      if (drawnFor.has(person.id)) top = Math.max(top, numberIn(code, prefix));
+      written.set(person.id, { ...person, code });
+    }
     return {
-      put: people.filter(({ id }) => !held.has(id)),
-      numbering: { ...given, [prefix]: Math.max(given?.[prefix] ?? 0, last) },
-      answer: held,
+      put: [...written.values()],
+      numbering: { ...given, [prefix]: Math.max(top, last) },
+      answer: { held, written, refused },
     };
   });
-  return {
-    results: results.map((one, at) => {
-      const doc = one.kind === 'added' && standing.get(one.person.id);
-      return doc ? repeat(rows[at] as AddEmployeeRequest, doc) : one;
-    }),
-    put,
-    copy,
-  };
+  const finished = results.map((one, at): Added | Refused | Again => {
+    if (one.kind !== 'added') return one;
+    const { id } = one.person;
+    const doc = standing.held.get(id);
+    if (doc) return repeat(rows[at] as AddEmployeeRequest, doc);
+    return standing.refused.has(id)
+      ? { kind: 'refused', reason: 'taken' }
+      : { ...one, person: standing.written.get(id) as Employee };
+  });
+  // A first password goes in after the list, as a record of the person's id: the person who holds it
+  // is already there. A record already under the id is the first password's and is never overwritten.
+  for (const person of put) {
+    const hash = hashes.get(person.record.id);
+    if (hash) {
+      await storage.putRecord(
+        recordKeys.tenant(storage.tenantId).user(person.record.id),
+        {
+          passwordHash: hash,
+          root: false,
+          employeeId: person.record.id,
+          passwordAt: now(),
+          generation: randomUUID(),
+        } satisfies StoredUser,
+        null,
+      );
+    }
+  }
+  return { results: finished, put, copy };
 }

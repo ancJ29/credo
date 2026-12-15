@@ -72,7 +72,7 @@ export async function seedUser(
   await storage.putRecord(recordKeys.tenant(tenantId).user(normaliseSignInName(user.name)), stored);
 }
 
-/** A person and their sign-in, written as the root's add leaves them, with the test's password. */
+/** A person and their sign-in under their id, written as the root's add leaves them, with the test's password (none: no record, no password yet). */
 export async function seedEmployee(
   storage: CStorageClient,
   tenantId: string,
@@ -89,15 +89,17 @@ export async function seedEmployee(
     extra: {},
     ...given,
   };
-  const keys = recordKeys.tenant(tenantId);
-  const stored: StoredUser = {
-    passwordHash: password === null ? null : await hashed(password),
-    root: false,
-    employeeId: employee.id,
-    passwordAt: 0,
-    generation: '',
-  };
-  await storage.putRecord(keys.user(normaliseSignInName(employee.code)), stored);
+  // A person with no password has no sign-in record yet, as the root's add leaves them.
+  if (password !== null) {
+    const stored: StoredUser = {
+      passwordHash: await hashed(password),
+      root: false,
+      employeeId: employee.id,
+      passwordAt: 0,
+      generation: '',
+    };
+    await storage.putRecord(recordKeys.tenant(tenantId).user(employee.id), stored);
+  }
   await seedPeople(storage, tenantId, employee);
   return { employee, password };
 }

@@ -1,12 +1,9 @@
-import { randomUUID } from 'node:crypto';
 import {
   type AddEmployeeRequest,
   addEmployeeRequestSchema,
   archiveEmployeeRequestSchema,
-  ATTEMPTS,
   changeCodeRequestSchema,
   type CopyMoved,
-  CStorageError,
   type Employee,
   employeeRoutes,
   IMPORT_ROUTE,
@@ -16,7 +13,6 @@ import {
   isDeleted,
   keptPerson,
   normaliseEmployeeCode,
-  normaliseSignInName,
   PERMISSIONS,
   type PhotoReply,
   RECORD_DELETED,
@@ -40,7 +36,8 @@ import { mustNotBeOwner } from '../records/owner';
 import { parsed, type TenantStorage } from '../records/records';
 import { type Deps, idOf, type Who } from './request';
 import { groupIsShown } from '../records/settings-shown';
-import { type Claim, claimSignIn } from '../records/sign-ins';
+import type { Claim } from '../records/sign-ins';
+import { codeTaken } from '../records/codes';
 import { addPeople, linkTo } from '../records/staff-adds';
 import {
   type ChangedPerson,
@@ -52,7 +49,7 @@ import {
 } from '../records/staff-list';
 import { saveSetup, servedSetup } from '../records/staff-setup';
 import { hashPassword, madePassword } from '../calling/password';
-import { readSetup, endSessions, readSignIn, setSignInPassword } from '../records/staff-records';
+import { readSetup, endSessions, setPersonPassword } from '../records/staff-records';
 
 /** The staff routes: each checks who may call it on the server, with the permissions the app
  * resolved from the layers, and the root-only ones by the root flag alone. */
@@ -87,13 +84,13 @@ export async function answered(
 export const unchanged = async (request: FastifyRequest, entry: Entry, id: string) =>
   await answered(request, entry, await changePerson(request, id, '', (held) => held));
 
-/** Ends the sessions of a person's sign-in, where the record under their code is theirs. */
+/** Ends the sessions of a person's sign-in, the record under their id. */
 export const endSessionsOf = (storage: TenantStorage, person: Employee) =>
-  endSessions(storage, normaliseSignInName(person.code), (user) => user.employeeId === person.id);
+  endSessions(storage, person.id);
 
-/** The claim that wrote its record, or the answer where it wrote none. */
-export function mustClaim(claim: Claim, what: 'code' | 'email') {
-  if (claim === 'taken') throw new HttpError(409, `That ${what} is taken`);
+/** The claim of an email that wrote its record, or the answer where it wrote none. */
+export function mustClaim(claim: Claim) {
+  if (claim === 'taken') throw new HttpError(409, 'That email is taken');
   if (claim === 'busy') throw new HttpError(503, 'Service unavailable');
   return claim;
 }
@@ -164,7 +161,7 @@ function registerStaffAdds(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
           .send({ employee: pressedAgain(request, employee, result.same), password: null, copy });
       }
       if (result.kind === 'refused') {
-        if (result.reason !== 'invalid') mustClaim(result.reason, 'code');
+        if (result.reason === 'taken') throw codeTaken();
         throw new HttpError(400, 'Bad request');
       }
       entry.target(result.person.id);
@@ -306,25 +303,18 @@ function registerStaffChanges(app: FastifyInstance, { now }: Pick<Deps, 'now'>) 
       await mustNotBeOwner(request.storage, id);
       const { record: person } = await mustFindPerson(request.storage, id);
       const password = body.password ?? madePassword();
-      const set = await setSignInPassword(
-        request.storage,
-        normaliseSignInName(person.code),
-        (user) => user.employeeId === id,
-        await hashPassword(password),
-        now,
-      );
-      // Another's record, or none: the person check answers 409.
-      if (set === 'not owned') throw new HttpError(409, 'Conflict');
+      await setPersonPassword(request.storage, person.id, await hashPassword(password), now);
       // The act alone: neither the password nor its hash goes in the memo.
       entry.saved(null, null);
       return { password };
     },
   );
 
-  /** A new code: a sign-in record under the new name, holding the password the person has, is
-   * claimed first; the person is written with it last, the moment it takes effect, the code they had
-   * counted as given in the same write; the old record is removed after, so the old code is free again.
-   * A refusal of the write gives the new name back. */
+  /** A new code: the person's list is written with it, in one write, over the version read, the code
+   * they had counted as given in the same write; nothing else moves. Their sign-in, their passkeys, their
+   * email, their sessions and their invitation hang on their id, so nobody is signed out and no link is
+   * closed; the next sign-in takes the new code. A code another person holds, the deleted and the locked
+   * too, or `ROOT`, is a 409 marked `CODE_TAKEN` with no person in it. */
   app.put(
     employeeRoutes.code(':id'),
     guarded(rootOnly, { audit: 'employee.code', target: ':id' }),
@@ -333,25 +323,13 @@ function registerStaffChanges(app: FastifyInstance, { now }: Pick<Deps, 'now'>) 
       const id = idOf(request);
       const body = parse(changeCodeRequestSchema, request.body);
       const { storage } = request;
-      const keys = recordKeys.tenant(request.tenantId);
       const found = await mustFindPerson(storage, id);
       const code = normaliseEmployeeCode(body.code);
       if (code === found.record.code) return await unchanged(request, entry, id);
-      // A person who left keeps their code taken, so it is never freed by a change.
+      // A person who left keeps their code, read only until they are back.
       if (body.version !== found.v || found.record.archived) {
         throw conflict(await docOf(storage, found));
       }
-      const oldName = normaliseSignInName(found.record.code);
-      const old = await readSignIn(storage, oldName);
-      if (old?.user.employeeId !== id) throw new HttpError(409, 'Conflict');
-      const name = normaliseSignInName(code);
-      const claim = await claimSignIn(
-        storage,
-        name,
-        { ...old.user, passwordAt: now(), generation: randomUUID() },
-        now,
-      );
-      const { tag } = mustClaim(claim, 'code');
       const { numbering } = staffConfig((await readSetup(storage)).setup);
       const changed = await changePerson(
         request,
@@ -359,57 +337,10 @@ function registerStaffChanges(app: FastifyInstance, { now }: Pick<Deps, 'now'>) 
         body.version,
         (held) => ({ ...held, code }),
         numbering,
-      ).catch(async (error: unknown) => {
-        if (error instanceof HttpError) await storage.removeRecord(keys.user(name), tag);
-        throw error;
-      });
-      entry.saved(changed.was, changed.now.record);
-      await freeOldName(storage, { id, code }, oldName, old, now);
-      return await savedOf(storage, changed.now, changed.copy);
+      );
+      return await answered(request, entry, changed);
     },
   );
-}
-
-/** The sign-in record of the code a person no longer has, removed over the tag it was read at. If it
- * moved, a password may have been given in between: its hash is carried onto the new code's record under
- * a fresh generation, then the removal is tried again over the tag just read, a few times at most. */
-async function freeOldName(
-  storage: TenantStorage,
-  { id, code }: Pick<Employee, 'id' | 'code'>,
-  oldName: string,
-  old: NonNullable<Awaited<ReturnType<typeof readSignIn>>>,
-  now: () => number,
-) {
-  const keys = recordKeys.tenant(storage.tenantId);
-  const name = normaliseSignInName(code);
-  let seen = old;
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    if ((await storage.removeRecord(keys.user(oldName), seen.tag)) === 'removed') return;
-    const again = await readSignIn(storage, oldName);
-    // Gone, or taken over by another person: nothing of this person's is left to free.
-    if (again?.user.employeeId !== id) return;
-    // A person who no longer holds the new code has changed again, perhaps back to this old one,
-    // whose record is then the claim of that change and not this change's to remove.
-    if ((await mustFindPerson(storage, id)).record.code !== code) return;
-    const mine = await readSignIn(storage, name);
-    if (mine?.user.employeeId === id) {
-      // A claim copies the hash, and a password given writes a fresh salted one: a record that
-      // holds this change's hash is a change back's claim, which is not this change's to remove.
-      if (again.user.passwordHash === mine.user.passwordHash) return;
-      await storage.putRecord(
-        keys.user(name),
-        {
-          ...mine.user,
-          passwordHash: again.user.passwordHash,
-          passwordAt: now(),
-          generation: randomUUID(),
-        },
-        mine.tag,
-      );
-    }
-    seen = again;
-  }
-  throw new CStorageError(412, 'the old sign-in moved on every attempt to be removed');
 }
 
 /** A person's photo, read and replaced. */

@@ -1769,7 +1769,7 @@ describe('the fake Api', () => {
     expect(await status(off.issueInvite(bao.id))).toBe(403);
   });
 
-  it('An invitation sent is closed by every act that gives the person’s sign-in a new generation, as on the server, and a QR code is closed by none', async () => {
+  it('An invitation sent is closed by every act that gives the person’s sign-in a new generation (a new code is none), as on the server, and a QR code is closed by none', async () => {
     const held = { client: 'fake.session' };
     const api = fake('', held);
     const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
@@ -1789,11 +1789,12 @@ describe('the fake Api', () => {
         if (off.kind === 'archived') await api.restoreEmployee(bao.id, off.doc.version);
       }),
     ).toBe(401);
+    // a new code is no new generation: the invitation stands, and opens once
     expect(
       await closed(async () =>
         api.changeCode(bao.id, { code: 'EMP-0099', version: await version() }),
       ),
-    ).toBe(401);
+    ).toBe('answered');
     expect(await closed(() => api.removePersonPasskeys(bao.id))).toBe(401);
     held.client = `fake.session.${bao.id}`;
     expect(await closed(() => api.changePassword('Old-password-1!', 'New-password-2@'))).toBe(401);
@@ -2113,6 +2114,7 @@ describe('the fake Api’s staff', () => {
     });
     held.client = 'fake.session';
     expect(await api.addEmployee({ ...request, code: 'NEW-1' })).toEqual({ kind: 'taken' });
+    expect(await api.addEmployee({ ...request, code: 'root' })).toEqual({ kind: 'taken' });
     expect(await api.addEmployee({ ...request, code: left?.code.toLowerCase() ?? '' })).toEqual({
       kind: 'taken',
     });
@@ -2737,6 +2739,10 @@ describe('the fake Api’s record and list', () => {
       kind: 'taken',
     });
     expect(await api.changeCode(id, { version: read.version, code: left?.code ?? '' })).toEqual({
+      kind: 'taken',
+    });
+    // ROOT, in any case, is the owner's sign-in name and no person's
+    expect(await api.changeCode(id, { version: read.version, code: ' Root ' })).toEqual({
       kind: 'taken',
     });
     const changed = await api.changeCode(id, { version: read.version, code: 'new-9' });

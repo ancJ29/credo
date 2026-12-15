@@ -1,15 +1,14 @@
 import { isDeleted } from '@credo/shared';
 import { forbidden } from '../errors';
-import { ROOT_NAME } from './clients';
 import type { TenantStorage } from './records';
 import { readEmployee } from './staff-list';
-import { readSignIn } from './staff-records';
+import { readRootSignIn } from './staff-records';
 
 /** The person the root's record links to: the company owner, who is its first person. None for every
  * company made before the link, the demo and the data set: their root has no person. The link alone,
  * whether or not that person is still there. */
 export async function readOwnerId(storage: TenantStorage): Promise<string | null> {
-  const found = await readSignIn(storage, ROOT_NAME);
+  const found = await readRootSignIn(storage);
   return found?.user.employeeId ?? null;
 }
 

@@ -26,7 +26,6 @@ import type { PhotoStore } from './photo-store';
 import { readConfig } from './records/config';
 import { readOwnerPerson } from './records/owner';
 import { type StoreOfLine, type TenantStorage, tenantStorage } from './records/records';
-import { namesPerson } from './records/sign-ins';
 import { readEmployee } from './records/staff-list';
 import { readSetup, readSignIn } from './records/staff-records';
 import { registerMoveClientRoutes } from './routes/client-move';
@@ -110,7 +109,7 @@ export type AppDeps = {
 };
 
 /** Who a sign-in record names, as the app shows and checks them: the root, or a person who is
- * there, not archived and still holding this code, with what their layers allow. Anything less
+ * there and not archived (locked or deleted), with what their layers allow. Anything less
  * is no one. The layers are read here, at every call, so the root's change holds at the person's
  * next step; one that cannot be read throws and answers 503, never a partial set. The setup read
  * for them is handed on, so a route does not read it again. */
@@ -143,7 +142,7 @@ async function viewOf(
       : user.employeeId
         ? await readEmployee(storage, user.employeeId)
         : null;
-  if (!person || person.archived || !namesPerson(name, person)) return null;
+  if (!person || person.archived) return null;
   const read = handed.setup ?? (await readSetup(storage));
   return {
     name: person.name,

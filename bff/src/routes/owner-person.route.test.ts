@@ -96,14 +96,18 @@ describe('One account: "root", her phone number and her code open the root’s r
     expect((await t.enter(PHONE)).statusCode).toBe(429);
   });
 
-  it('SECURITY: her code’s own record opens nothing, even with a password written in it', async () => {
+  it('SECURITY: a record of her person’s own, kept under her id or her code, opens nothing, even with a password written in it', async () => {
     const t = await ownerTenant();
-    const own = (await t.client.getRecord(t.keys.user(HER_CODE.toLowerCase())))!;
-    await t.client.putRecord(
-      t.keys.user(HER_CODE.toLowerCase()),
-      { ...(own.data as object), passwordHash: await hashPassword('Staff-pass-1!') },
-      own.tag,
-    );
+    const held = (await t.client.getRecord(t.keys.user('root')))!.data as { employeeId: string };
+    const own = {
+      passwordHash: await hashPassword('Staff-pass-1!'),
+      root: false,
+      employeeId: held.employeeId,
+      passwordAt: 0,
+      generation: '',
+    };
+    await t.client.putRecord(t.keys.user(held.employeeId), own);
+    await t.client.putRecord(t.keys.user(HER_CODE.toLowerCase()), own);
 
     // A password only the code's record holds is no password of hers, under her code or any name.
     for (const name of [HER_CODE, 'root', PHONE]) {
