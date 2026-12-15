@@ -6,7 +6,9 @@ import { OpenableRow } from '../components/molecules/OpenableRow';
 import { RowList } from '../components/organisms/RowList';
 import { ROLES, SPACING, WEIGHTS } from '../design-system/tokens';
 import { DeleteButton } from './DeleteButton';
+import { optionValueFor } from './optionValue';
 
+/** An option being edited; its `value` is empty until it is saved, and then it is the one the records hold. */
 type OptionDraft = { key: number; value: string; vi: string; en: string };
 
 /** One of the company's own fields being edited; `fixed` once it was saved, since its key is. */
@@ -19,6 +21,8 @@ export type OwnDraft = {
   kind: CustomField['kind'];
   inList: boolean;
   options: OptionDraft[];
+  /** The values of saved options removed in this edit: not given again to a new option, since a record may hold one. */
+  gone: string[];
 };
 
 /** The drafts a list of saved own fields starts from; `key` numbers the rows and their options from 0. */
@@ -32,6 +36,7 @@ export function ownDraftsOf(customFields: readonly CustomField[]): OwnDraft[] {
     en: field.label.en,
     kind: field.kind,
     inList: field.inList,
+    gone: [],
     options: field.options.map((option) => ({
       key: key++,
       value: option.value,
@@ -41,23 +46,47 @@ export function ownDraftsOf(customFields: readonly CustomField[]): OwnDraft[] {
   }));
 }
 
-/** What a list of drafts saves as, as the BFF would take it, or a refusal. */
-export const ownFieldsFrom = (own: readonly OwnDraft[]) =>
-  customFieldsSchema.safeParse(
-    own.map((field) => ({
-      key: field.id.trim(),
-      label: { vi: field.vi.trim(), en: field.en.trim() },
-      kind: field.kind,
-      options:
-        field.kind === 'choice'
-          ? field.options.map((option) => ({
-              value: option.value.trim(),
-              label: { vi: option.vi.trim(), en: option.en.trim() },
-            }))
-          : [],
-      inList: field.inList,
-    })),
+/** Whether two names are one, by case and the spaces round them. */
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** What a list of drafts saves as, as the BFF would take it, or a refusal. A saved option keeps its value; a new one is given one from its Vietnamese name, different from the field's others and from those removed in this edit. Two options of one field with the same Vietnamese name, a new one among them, are refused as a wrong name is. */
+export function ownFieldsFrom(own: readonly OwnDraft[]) {
+  const twice = own.some(
+    (field) =>
+      field.kind === 'choice' &&
+      field.options.some(
+        (option) =>
+          option.value.trim() === '' &&
+          field.options.some((other) => other !== option && sameName(other.vi, option.vi)),
+      ),
   );
+  const parsed = customFieldsSchema.safeParse(
+    own.map((field) => {
+      const taken = new Set([
+        ...field.gone,
+        ...field.options.map((option) => option.value.trim()).filter((value) => value !== ''),
+      ]);
+      return {
+        key: field.id.trim(),
+        label: { vi: field.vi.trim(), en: field.en.trim() },
+        kind: field.kind,
+        options:
+          field.kind === 'choice'
+            ? field.options.map((option) => {
+                const value = option.value.trim() || optionValueFor(option.vi, taken);
+                taken.add(value);
+                return {
+                  value,
+                  label: { vi: option.vi.trim(), en: option.en.trim() },
+                };
+              })
+            : [],
+        inList: field.inList,
+      };
+    }),
+  );
+  return twice ? ({ success: false } as const) : parsed;
+}
 
 type InputsProps = {
   field: OwnDraft;
@@ -124,18 +153,13 @@ function OwnFieldInputs({ field, onChange: changeField, nextKey }: InputsProps) 
                 gap="xs"
                 p={SPACING.sm}
                 role="group"
-                aria-label={`${t('setup.ownOption')}: ${option.value || option.vi}`}
+                aria-label={`${t('setup.ownOption')}: ${option.vi || option.value}`}
                 style={{
                   border: `1px solid ${ROLES.border}`,
                   borderRadius: 'var(--mantine-radius-md)',
                 }}
               >
-                <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
-                  <TextInput
-                    label={t('setup.ownOptionValue')}
-                    value={option.value}
-                    onChange={(event) => changeOption({ value: event.currentTarget.value })}
-                  />
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
                   <TextInput
                     label={t('setup.ownOptionVi')}
                     value={option.vi}
@@ -149,12 +173,13 @@ function OwnFieldInputs({ field, onChange: changeField, nextKey }: InputsProps) 
                 </SimpleGrid>
                 <DeleteButton
                   name={option.vi || option.value || t('setup.ownOption')}
-                  label={`${t('setup.ownOptionRemove')} ${option.value}`}
+                  label={`${t('setup.ownOptionRemove')} ${option.vi || option.value}`}
                   word={t('setup.ownOptionRemove')}
                   plain
                   onDelete={() =>
                     changeField({
                       options: field.options.filter((other) => other.key !== option.key),
+                      gone: option.value === '' ? field.gone : [...field.gone, option.value],
                     })
                   }
                 />
@@ -239,7 +264,17 @@ export function OwnFieldsEditor({
         const key = nextKey();
         onChange([
           ...fields,
-          { key, fixed: false, id: '', vi: '', en: '', kind: 'text', inList: false, options: [] },
+          {
+            key,
+            fixed: false,
+            id: '',
+            vi: '',
+            en: '',
+            kind: 'text',
+            inList: false,
+            options: [],
+            gone: [],
+          },
         ]);
         onOpen(`own:${key}`);
       }}
