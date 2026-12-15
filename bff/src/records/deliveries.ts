@@ -34,10 +34,16 @@ export async function deliveriesFor(storage: TenantStorage, day: string) {
     .filter((one) => one.day === day);
 }
 
-/** The requests of a driver still waiting for a delivery day cancelled, one write a list; each is cancelled
- * only if it still waits for that day and driver when its list is written, so what another act settled
- * meanwhile stays as that act left it. Gives the requests this call cancelled. */
-export async function cancelWaiting(asking: Asking, day: string, driverId: string) {
+/** The requests of a driver the page showed as waiting, cancelled, one write a list; only what the page
+ * showed (`named`) is cancelled, never a request sent after it looked, and each only if it still waits for
+ * that day and driver when its list is written, so what another act settled meanwhile stays as that act
+ * left it. Gives the requests this call cancelled. */
+export async function cancelWaiting(
+  asking: Asking,
+  day: string,
+  driverId: string,
+  named: readonly string[],
+) {
   const cancelled = await Promise.all(
     listsFor(day).map(async (list) =>
       (
@@ -45,7 +51,11 @@ export async function cancelWaiting(asking: Asking, day: string, driverId: strin
           put: records
             .map(({ record }) => record)
             .filter(
-              (one) => one.state === 'waiting' && one.day === day && one.driver.id === driverId,
+              (one) =>
+                named.includes(one.id) &&
+                one.state === 'waiting' &&
+                one.day === day &&
+                one.driver.id === driverId,
             )
             .map(cancelledRequest),
           answer: null,

@@ -51,9 +51,17 @@ export function DriverDayPage(page: PageProps) {
   const gapText = useGapText();
   const copy = useCopy(dayCopy('deliveries', day), page, { every: true });
   const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true });
+  const reloadBoth = () => {
+    copy.reload();
+    closedCopy.reload();
+  };
   const phone = usePhone();
   // A pull from the page's top reads the day again with what is drawn kept, while the page is read.
-  const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
+  const pulling = usePullMark(
+    () => Promise.all([copy.check(), closedCopy.check()]),
+    phone,
+    t('common.copyRefresh'),
+  );
   const [cash, setCash] = useState<number | ''>('');
   const [asking, setAsking] = useState(false);
   const { busy, outcome, run } = useSave<never>(page);
@@ -139,13 +147,7 @@ export function DriverDayPage(page: PageProps) {
   );
 
   return (
-    <Loaded
-      status={together(copy.status, closedCopy.status)}
-      onRetry={() => {
-        copy.reload();
-        closedCopy.reload();
-      }}
-    >
+    <Loaded status={together(copy.status, closedCopy.status)} onRetry={reloadBoth}>
       {driver === undefined ? (
         <Text c="dimmed">{t('reconcile.noRequests')}</Text>
       ) : (
@@ -158,7 +160,7 @@ export function DriverDayPage(page: PageProps) {
             parent: t('nav.short.deliveries'),
           }}
           status="ready"
-          onRetry={copy.reload}
+          onRetry={reloadBoth}
         >
           {pulling}
           <CopyFailed failed={copy.checkFailed || closedCopy.checkFailed} />

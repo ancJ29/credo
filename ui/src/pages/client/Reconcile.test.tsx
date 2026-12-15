@@ -566,6 +566,7 @@ describe('a driver’s day on a phone', () => {
       await screen.findByRole('button', { name: words.reconcile.deliveredTitle }),
     ).toBeTruthy();
     const before = drawn.api.deliveriesCopy.mock.calls.length;
+    const closedBefore = drawn.api.closedDaysCopy.mock.calls.length;
 
     fireEvent.touchStart(document, { touches: [{ clientY: 100 }] });
     fireEvent.touchMove(document, { touches: [{ clientY: 300 }] });
@@ -573,6 +574,8 @@ describe('a driver’s day on a phone', () => {
     fireEvent.touchEnd(document);
 
     await waitFor(() => expect(drawn.api.deliveriesCopy.mock.calls.length).toBe(before + 1));
+    // the closed days are read with it, so a day closed by somebody else shows
+    await waitFor(() => expect(drawn.api.closedDaysCopy.mock.calls.length).toBe(closedBefore + 1));
     // the day stayed drawn through the read
     expect(screen.getByRole('button', { name: words.reconcile.deliveredTitle })).toBeTruthy();
     await waitFor(() =>

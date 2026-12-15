@@ -759,6 +759,42 @@ describe('The race table: what lands while a driver’s day is closing', () => {
     ]);
   });
 
+  it('Race, sent before the cancel’s write: the close cancels only what the page showed, so the new request still waits, the close is a 409, the log says only what was cancelled, and the next press closes the day with it cancelled', async () => {
+    const recorded = recordingActivity();
+    const { f, d, late, other, body } = await waitingDay({ activity: recorded.client });
+    recorded.entries.length = 0;
+    let sent: Awaited<ReturnType<typeof d.sendNow>> | null = null;
+    f.at('before', d.keys.deliveries, async () => {
+      sent = await d.sendNow();
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect((sent as unknown as { reply: { statusCode: number } }).reply.statusCode).toBe(200);
+    expect(reply.statusCode).toBe(409);
+    const added = (await d.requests()).filter(({ state }) => state === 'waiting');
+    expect(added).toHaveLength(1);
+    expect(reply.json<{ current: { waiting: string[] } }>().current.waiting).toEqual([
+      added[0]?.id,
+    ]);
+    expect(await d.listed()).toEqual([]);
+    expect([await stateOf(d, late), await stateOf(d, other)]).toEqual(['cancelled', 'cancelled']);
+    const closes = recorded.entries.filter(({ action }) => action === 'reconciliation.close');
+    expect(
+      (closes[0]?.memo as { after: { cancelled: { id: string }[] } }).after.cancelled.map(
+        ({ id }) => id,
+      ),
+    ).toEqual([late, other].map((one) => one.request.record.id));
+
+    expect((await d.close(d.tung, await d.asked(d.tung, 0))).statusCode).toBe(200);
+    expect((await d.requests()).map(({ state }) => state)).toEqual([
+      'delivered',
+      'cancelled',
+      'cancelled',
+      'cancelled',
+    ]);
+  });
+
   it('Race, sent after step 2: the request stays waiting on the closed day, out of the closed day’s sum; the office can cancel it and the driver can never deliver it', async () => {
     const { f, d, first, body } = await waitingDay();
     let sent: Awaited<ReturnType<typeof d.sendNow>> | null = null;
@@ -828,6 +864,24 @@ describe('The race table: what lands while a driver’s day is closing', () => {
     expect(reply.json()).toEqual((inner as unknown as { json: () => unknown }).json());
     // the closed day is the version the first press wrote: the other made none
     expect((await d.w.closedOn(DAY)).records.map(({ v }) => v)).toEqual([written]);
+  });
+
+  it('Race, closed twice at once with nothing to cancel: the press that lost the write cancelled nothing, wrote nothing and entered nothing', async () => {
+    const recorded = recordingActivity();
+    const f = flaky();
+    const d = await dayEnd({ wrap: f.wrap, activity: recorded.client });
+    await d.deliver();
+    const body = await d.asked(d.tung, 4);
+    f.at('before', d.keys.closedDays, async () => {
+      expect((await d.close(d.tung, body)).statusCode).toBe(200);
+      recorded.entries.length = 0;
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(200);
+    expect(await d.listed()).toHaveLength(1);
+    expect(recorded.entries).toEqual([]);
   });
 
   it('Race, closed twice at once with other cash: one closed day, and the other press is a 409 carrying it', async () => {

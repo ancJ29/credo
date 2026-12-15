@@ -103,7 +103,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, { now }: Pick
 
       // 1. Cancel. The log's entry says what was cancelled at once, so that a close that stops after this
       // step is still told.
-      const cancelled = await cancelWaiting(request, day, driverId);
+      const cancelled = await cancelWaiting(request, day, driverId, body.waiting);
       const states = (state: string) => cancelled.map(({ id }) => ({ id, state }));
       if (cancelled.length > 0) {
         entry.saved({ cancelled: states('waiting') }, { cancelled: states('cancelled') });
