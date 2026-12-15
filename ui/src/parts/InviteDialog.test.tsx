@@ -21,6 +21,7 @@ const MESSAGE = `${SENTENCE}\n${ADDRESS}`;
 function setup(
   issueInvite = vi.fn(() => Promise.resolve({ link: LINK, expiresAt: Date.now() + 1000 })),
   added?: { signInName: string; password: string; onAnother: () => void },
+  person: typeof tuan = tuan,
 ) {
   const page = {
     api: { issueInvite },
@@ -32,7 +33,7 @@ function setup(
     shrink: vi.fn(),
   } as unknown as PageProps;
   const onClose = vi.fn();
-  draw(<InviteDialog page={page} person={tuan} added={added} onClose={onClose} />, 'vi');
+  draw(<InviteDialog page={page} person={person} added={added} onClose={onClose} />, 'vi');
   return { page, onClose, issueInvite };
 }
 const box = () => screen.findByRole<HTMLTextAreaElement>('textbox', { name: words.invite.message });
@@ -67,6 +68,34 @@ describe('InviteDialog', () => {
       screen.getByText(new RegExp(`${words.invite.once.replace('{{days}}', String(INVITE_DAYS))}`)),
     ).toBeTruthy();
     expect(screen.getByText(/sẽ bị đăng xuất khỏi các thiết bị khác/)).toBeTruthy();
+  });
+
+  it('invites a person not named yet as "you", never by the code, which greets nobody', async () => {
+    setup(undefined, undefined, { ...tuan, name: 'EMP-0001' });
+
+    const message = await box();
+
+    expect(message.value).toBe(
+      `${words.staffNames.inviteUnnamed.replace('{{company}}', 'Vật liệu Hoa Phát Đạt')}\n${ADDRESS}`,
+    );
+    expect(message.value).toContain('Mời bạn vào ứng dụng của');
+    expect(message.value).not.toContain('EMP-0001');
+  });
+
+  it('invites a person not named yet with no company named where the page is given none', async () => {
+    const issueInvite = vi.fn(() => Promise.resolve({ link: LINK, expiresAt: 1 }));
+    const page = {
+      api: { issueInvite },
+      user: { name: 'root', root: true, permissions: {} } satisfies UserView,
+      onSignedOut: vi.fn(),
+      onForbidden: vi.fn(),
+    } as unknown as PageProps;
+    draw(
+      <InviteDialog page={page} person={{ ...tuan, name: 'EMP-0001' }} onClose={vi.fn()} />,
+      'vi',
+    );
+
+    expect((await box()).value).toContain('Mời bạn vào ứng dụng của');
   });
 
   it('names no company where the page is given none', async () => {

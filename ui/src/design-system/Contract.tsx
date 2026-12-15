@@ -658,6 +658,7 @@ function PersonAvatarSample({ name }: { name: string }) {
     'On a phone': { letters: avatarLetters(words.person), photo: null },
     'No department': { letters: avatarLetters(words.person), photo: null },
     Locked: { letters: avatarLetters(words.person), photo: null },
+    'Not named yet': { letters: avatarLetters(words.person), photo: null },
   }[name as 'A photo'];
   if (name === 'A department') {
     // Each avatar beside the words of its department: the nine colours, the avatar the words' own.
@@ -690,6 +691,7 @@ function PersonAvatarSample({ name }: { name: string }) {
           place={place}
           slot={name === 'No department' ? null : SAMPLE_SLOT}
           locked={name === 'Locked' || undefined}
+          nameless={name === 'Not named yet' || undefined}
           onChange={name === 'A camera' ? NOTHING : undefined}
           {...shown}
         />

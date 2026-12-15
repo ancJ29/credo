@@ -19,6 +19,15 @@ describe('PersonAvatar', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
+  it('draws the person icon in place of the letter for a person not named yet, and the letter for any other', () => {
+    const nameless = draw(<PersonAvatar name="USR-0005" letters="U" place="list" nameless />);
+    expect(root(nameless.container).querySelector('svg.tabler-icon-user')).not.toBeNull();
+    expect(root(nameless.container).textContent).toBe('');
+    nameless.unmount();
+    const named = draw(<PersonAvatar name="Lê Minh" letters="M" place="list" />);
+    expect(root(named.container).querySelector('svg')).toBeNull();
+  });
+
   it('draws two letters as given', () => {
     const { container } = draw(<PersonAvatar name="Trần Hùng" letters="HT" place="row" />);
     expect(root(container).textContent).toBe('HT');

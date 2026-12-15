@@ -2620,6 +2620,11 @@ export const GUIDELINE: {
           line: 'The person is locked: the avatar is pale grey with a small padlock at its corner, whatever their department.',
         },
         {
+          prop: 'nameless',
+          is: 'meaning',
+          line: 'The person is not named yet (their name is their code): the person icon is drawn in place of the letter.',
+        },
+        {
           prop: 'letters',
           is: 'content',
           line: 'The letter drawn when there is no photo: the first letter of the given name, the name’s last word.',
@@ -2679,6 +2684,10 @@ export const GUIDELINE: {
         {
           name: 'A name of one word',
           line: 'The first letter of that word on the department’s colour, at each place.',
+        },
+        {
+          name: 'Not named yet',
+          line: 'A person who has only a code: the person icon in place of the letter, at each place.',
         },
         { name: 'A camera', line: 'The photo with the camera at its corner, a press changing it.' },
         {

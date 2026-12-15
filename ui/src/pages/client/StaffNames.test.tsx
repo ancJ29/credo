@@ -1,8 +1,9 @@
 import type { Employee } from '@credo/shared';
+import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { openApp, type Spied } from '../../../tests/open';
+import { openApp, openFromList, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -199,5 +200,63 @@ describe('the phone’s page', () => {
     expect(screen.getByTestId('page-foot')).toBeTruthy();
     // the side menu alone (the stylesheet hides it on a phone), never the phone's bar
     expect(screen.queryAllByRole('navigation', { name: words.nav.menu })).toHaveLength(1);
+  });
+});
+
+describe('a person not named yet, read on the list, the quick view and the page', () => {
+  const open = (path: string) =>
+    openApp(path, {
+      language: 'vi',
+      override: (spied, original) => added(spied, original, ['USR-0101', 'USR-0102']),
+    });
+
+  it('on a wide list has the code for a name and the words "no name yet" in the code’s place, after everybody who has a name', async () => {
+    open('/staff');
+
+    const first = (await screen.findAllByText('USR-0101'))[0];
+    expect(first).toBeTruthy();
+    expect(screen.getAllByText(new RegExp(words.staffNames.notNamed)).length).toBeGreaterThan(1);
+    const names = screen.getAllByRole('button').map((one) => one.textContent);
+    const at = (name: string) => names.findIndex((one) => one === name);
+    expect(at('USR-0101')).toBeGreaterThan(at('Nguyễn Thị Lan') === -1 ? 0 : at('Nguyễn Thị Lan'));
+    expect(at('USR-0102')).toBeGreaterThan(at('USR-0101'));
+  });
+
+  it('on a phone says "Chưa đặt tên" after the unit on the row', async () => {
+    atWidth('phone');
+    openApp('/staff', {
+      language: 'vi',
+      override: (spied, original) => {
+        added(spied, original, ['USR-0101']);
+        const kho = DEMO_STAFF_SETUP.departments[0];
+        void original.addEmployee({
+          name: 'USR-0103',
+          code: 'USR-0103',
+          extra: {},
+          departmentId: kho.id,
+        });
+      },
+    });
+
+    await screen.findAllByText('USR-0103');
+
+    expect(document.body.textContent).toContain(
+      `${DEMO_STAFF_SETUP.departments[0].name} · Chưa đặt tên`,
+    );
+    expect(screen.getAllByText(new RegExp(words.staffNames.notNamed)).length).toBeGreaterThan(1);
+  });
+
+  it('opens a quick view and a page that say "no name yet" with the code once, and the edit’s name box holds the code', async () => {
+    open('/staff');
+
+    await openFromList('USR-0101', 'vi');
+
+    expect(await screen.findByRole('heading', { name: 'USR-0101' })).toBeTruthy();
+    const head = screen.getAllByText(new RegExp(words.staffNames.notNamed))[0];
+    expect(head.textContent).not.toContain('USR-0101');
+    await user.click(await screen.findByRole('button', { name: words.person.edit }));
+    expect(
+      (await screen.findByRole<HTMLInputElement>('textbox', { name: words.person.name })).value,
+    ).toBe('USR-0101');
   });
 });

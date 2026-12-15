@@ -1,4 +1,4 @@
-import { type Employee, INVITE_DAYS } from '@credo/shared';
+import { type Employee, INVITE_DAYS, notNamed } from '@credo/shared';
 import { Group, Stack, Text, Textarea } from '@mantine/core';
 import { IconInfoCircle } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
@@ -42,7 +42,10 @@ export function InviteDialog({
   );
   const name = spokenName(person);
   const link = invite.data;
-  const sentence = t('invite.text', { name, company: page.company ?? '' });
+  // A person with no name yet is invited as "you": the code is no way to greet anybody.
+  const sentence = notNamed(person)
+    ? t('staffNames.inviteUnnamed', { company: page.company ?? '' })
+    : t('invite.text', { name, company: page.company ?? '' });
   const message = `${sentence}\n${link}`;
   const [copied, setCopied] = useState(false);
   const [shareFailed, setShareFailed] = useState(false);

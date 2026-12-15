@@ -10,6 +10,7 @@ import { Box, Image, Stack, Text } from '@mantine/core';
 import { RecordPicker } from './RecordPicker';
 import { DayBox } from './DayBox';
 import { ActionRow } from '../components/atoms/ActionRow';
+import { codeOrNotNamed } from '../staffNames';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { IconCircleX } from '@tabler/icons-react';
 import { type SubmitEvent, useState } from 'react';
@@ -292,7 +293,7 @@ export function SendForm({
           records={drivers.map((driver) => ({
             id: driver.id,
             name: driver.name,
-            line: driver.code,
+            line: codeOrNotNamed(driver, t('staffNames.notNamed')),
             words: [driver.name, driver.code],
             phone: '',
           }))}
