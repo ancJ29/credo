@@ -112,7 +112,7 @@ export function createDeviceStore(
         person,
       }),
     /** A sign-out: one person's kept list narrowings go, from both storages. */
-    forgetLists: (person: string | undefined) => {
+    forgetLists: (person: string) => {
       const scope = { client: storage.getItem(KEYS.client), person };
       forgetLists(storage, scope);
       forgetLists(tabStorage, scope);
