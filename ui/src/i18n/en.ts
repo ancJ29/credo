@@ -696,7 +696,6 @@ export const en = {
     deleteTitle: 'Delete {{name}}?',
     deleteGone: '{{name}} will be deleted from the list.',
     deleteSaves: 'The change only takes effect when you press Save changes.',
-    ownOptionValue: 'Option code',
     ownOptionVi: 'Option in Vietnamese',
     ownOptionEn: 'Option in English',
     ownOptionAdd: 'Add option',

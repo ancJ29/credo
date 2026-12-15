@@ -697,7 +697,6 @@ export const vi: Dictionary = {
     deleteTitle: 'Xóa {{name}}?',
     deleteGone: '{{name}} sẽ bị xóa khỏi danh sách.',
     deleteSaves: 'Thay đổi chỉ có hiệu lực khi bạn bấm Lưu thay đổi.',
-    ownOptionValue: 'Mã tùy chọn',
     ownOptionVi: 'Tùy chọn tiếng Việt',
     ownOptionEn: 'Tùy chọn tiếng Anh',
     ownOptionAdd: 'Thêm tùy chọn',
