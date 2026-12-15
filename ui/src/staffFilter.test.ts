@@ -232,6 +232,31 @@ describe('the staff list’s order, values and formulas', () => {
     ]);
   });
 
+  it('puts a person not named yet after everybody who has a name, in code order: with no sort, with the name’s sort both ways, and within a department under the department’s sort', () => {
+    const kho = DEMO_STAFF_SETUP.departments[0];
+    const link = { id: kho.id, name: kho.name };
+    const people = [
+      person('USR-0007', { code: 'USR-0007' }),
+      person('Trần Thị Bình'),
+      person('USR-0005', { code: 'USR-0005' }),
+      person('Phạm Quốc Huy'),
+    ];
+    expect(sorted({}, people)).toEqual(['Trần Thị Bình', 'Phạm Quốc Huy', 'USR-0005', 'USR-0007']);
+    for (const down of [false, true]) {
+      expect(sorted({ sort: { by: 'name', down } }, people).slice(-2)).toEqual([
+        'USR-0005',
+        'USR-0007',
+      ]);
+    }
+    const inKho = people.map((one) => ({ ...one, department: link }));
+    expect(sorted({ sort: { by: 'unit', down: false } }, inKho)).toEqual([
+      'Trần Thị Bình',
+      'Phạm Quốc Huy',
+      'USR-0005',
+      'USR-0007',
+    ]);
+  });
+
   it('With no sort the list is in given-name order, Vietnamese letters in their place, ties by full name then code, and the locked last under all', () => {
     const six = [
       person('Nguyễn Văn Chí'),

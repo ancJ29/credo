@@ -528,6 +528,22 @@ export function avatarLetters(name: string) {
   return [...givenName(name)].slice(0, 1).join('').toUpperCase();
 }
 
+/** Whether a person is not named yet: their name is their code. "Not named yet" is read, never stored. */
+export const notNamed = (person: Pick<Employee, 'code' | 'name'>): boolean =>
+  person.name === person.code;
+
+/** A person as a change leaves them, the one home for the BFF and the fake: one who is not named yet
+ * and whose code changes with their name left as it was takes the new code as their name, so they
+ * stay unnamed. */
+export function withCodeName<Person extends Pick<Employee, 'code' | 'name'>>(
+  was: Pick<Employee, 'code' | 'name'>,
+  now: Person,
+): Person {
+  return notNamed(was) && now.code !== was.code && now.name === was.name
+    ? { ...now, name: now.code }
+    : now;
+}
+
 /** Whether a person holds what an add sent: the code only where one was typed, the name, the
  * department's and the position's ids, and what `keptPerson` makes of `extra`, the short name and the
  * personal items. What the server made (a code left out, the permissions) is never compared. */

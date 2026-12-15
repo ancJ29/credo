@@ -3,6 +3,7 @@ import {
   type CustomField,
   type Employee,
   type Language,
+  notNamed,
   phoneShown,
   type StaffSetup,
   staffConfig,
@@ -10,6 +11,7 @@ import {
 } from '@credo/shared';
 import { IconExternalLink, IconEye, IconUser } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
+import type { ReactNode } from 'react';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { StatusSwitch } from '../components/atoms/StatusSwitch';
@@ -23,6 +25,7 @@ import { actsOf, type PersonAct, personActs } from '../staffActs';
 import type { Criteria } from '../staffFilter';
 import {
   callHref,
+  codeOrNotNamed,
   departmentOf,
   holdsUnits,
   phoneOf,
@@ -124,7 +127,23 @@ export function staffRow(
     );
   // The company's owner is said in her row's grey line, before her name's short form and her code.
   const owner = person.owner === true ? t('staff.owner') : '';
-  const said = [owner, short, person.code].filter(Boolean).join(' · ');
+  // A person not named yet has their code for a name, so the words "no name yet" stand in the code's place.
+  const unnamed = notNamed(person);
+  const code = codeOrNotNamed(person, t('staffNames.notNamed'));
+  const said = [owner, short, code].filter(Boolean).join(' · ');
+  // The owner has no department until she is given one: her row says who she is and no "no department", and a table's cell a dash.
+  const bare = person.owner === true && !unit.department && !unit.position;
+  // A phone's row has no code to say, so the words come after the unit: "Kho · Chưa đặt tên".
+  const afterUnit = (words: ReactNode): ReactNode =>
+    unnamed ? (
+      <>
+        {words}
+        {unit.department || unit.position ? ' · ' : ''}
+        {t('staffNames.notNamed')}
+      </>
+    ) : (
+      words
+    );
   return {
     key: person.id,
     lead: fields.avatar ? (
@@ -133,6 +152,7 @@ export function staffRow(
         letters={avatarLetters(person.name)}
         slot={department?.slot ?? null}
         locked={person.archived}
+        nameless={unnamed}
         place="row"
       />
     ) : undefined,
@@ -141,9 +161,9 @@ export function staffRow(
     onOpen: () => onQuick(person.id),
     subtitle: said,
     head: <UnitWords before={said} {...unit} />,
-    line: [owner, short, person.code, department?.name, position].filter(Boolean).join(' · '),
+    line: [owner, short, code, department?.name, position].filter(Boolean).join(' · '),
     cells: [
-      ...(units ? [<UnitWords key="units" {...unit} />] : []),
+      ...(units ? [bare ? '—' : <UnitWords key="units" {...unit} />] : []),
       phoneShown(phoneOf(person)),
       ...columns.map((field) => {
         const shown = ownValueShown(field, person.extra[field.key], language);
@@ -168,12 +188,15 @@ export function staffRow(
           letters={avatarLetters(person.name)}
           slot={department?.slot ?? null}
           locked={person.archived}
+          nameless={unnamed}
           place="list"
         />
       ) : undefined,
       // The department in its colour's words, then the position in grey ones; a missing position draws nothing.
       // A company with no department and no position has nothing to say here: the code stands.
-      line: units ? <UnitWords before={owner} {...unit} /> : owner || person.code,
+      line: units
+        ? afterUnit(<UnitWords before={owner} {...unit} />)
+        : owner || codeOrNotNamed(person, t('staffNames.notNamed')),
       // The locked side says so on each row, in a search too: the working side is the default and needs no tag.
       tag: person.archived ? <StatusBadge status="inactive" /> : undefined,
       dim: person.archived,

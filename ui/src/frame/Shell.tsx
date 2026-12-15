@@ -105,6 +105,8 @@ type Props = {
   shown?: boolean;
   /** Told when a person hides or shows the side menu, so the device can keep it. */
   onShown?: (shown: boolean) => void;
+  /** The page draws its own foot, so the phone's bar is not drawn under it. */
+  ownFoot?: boolean;
   children: ReactNode;
 };
 
@@ -191,6 +193,7 @@ export function Shell({
   morePath = '/more',
   shown: shownAtFirst = true,
   onShown,
+  ownFoot = false,
   children,
 }: Props) {
   const { t, i18n } = useTranslation();
@@ -253,7 +256,7 @@ export function Shell({
         breakpoint: 'sm',
         collapsed: { mobile: true, desktop: !shown && !strip },
       }}
-      footer={{ height: { base: BAR_HEIGHT, sm: 0 } }}
+      footer={{ height: ownFoot ? 0 : { base: BAR_HEIGHT, sm: 0 } }}
       padding="md"
     >
       <AppShell.Header {...headerLook(!!whiteHeader)}>
@@ -441,35 +444,37 @@ export function Shell({
           {children}
         </FrameContext>
       </AppShell.Main>
-      <AppShell.Footer hiddenFrom="sm" style={{ borderTop: 'var(--credo-bar-line)' }}>
-        <nav className={classes.bar} aria-label={t('nav.menu')}>
-          {barPages.map(({ id, path, label, icon: Icon }) => (
+      {!ownFoot && (
+        <AppShell.Footer hiddenFrom="sm" style={{ borderTop: 'var(--credo-bar-line)' }}>
+          <nav className={classes.bar} aria-label={t('nav.menu')}>
+            {barPages.map(({ id, path, label, icon: Icon }) => (
+              <Link
+                key={id}
+                to={path}
+                className={classes.barLink}
+                aria-label={t(label)}
+                aria-current={open(path) ? 'page' : undefined}
+              >
+                <span className={classes.barIcon}>
+                  <Icon size={tabIcon} stroke={1.8} />
+                </span>
+                <span className={classes.barWord}>{t(SHORT[label as keyof typeof SHORT])}</span>
+              </Link>
+            ))}
             <Link
-              key={id}
-              to={path}
+              to={morePath}
               className={classes.barLink}
-              aria-label={t(label)}
-              aria-current={open(path) ? 'page' : undefined}
+              aria-label={t('nav.more')}
+              aria-current={barPages.some(({ path }) => open(path)) ? undefined : 'page'}
             >
               <span className={classes.barIcon}>
-                <Icon size={tabIcon} stroke={1.8} />
+                <IconLayoutGridAdd size={tabIcon} stroke={1.8} />
               </span>
-              <span className={classes.barWord}>{t(SHORT[label as keyof typeof SHORT])}</span>
+              <span className={classes.barWord}>{t('nav.more')}</span>
             </Link>
-          ))}
-          <Link
-            to={morePath}
-            className={classes.barLink}
-            aria-label={t('nav.more')}
-            aria-current={barPages.some(({ path }) => open(path)) ? undefined : 'page'}
-          >
-            <span className={classes.barIcon}>
-              <IconLayoutGridAdd size={tabIcon} stroke={1.8} />
-            </span>
-            <span className={classes.barWord}>{t('nav.more')}</span>
-          </Link>
-        </nav>
-      </AppShell.Footer>
+          </nav>
+        </AppShell.Footer>
+      )}
     </AppShell>
   );
 }

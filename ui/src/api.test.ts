@@ -1232,6 +1232,25 @@ describe('the API client', () => {
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ rows });
     });
 
+    it('sends the names to the naming route and reads how many were named and skipped; a refused call is an error', async () => {
+      const { calls, api } = fake(
+        json({ named: 1, skipped: 1 }),
+        json({}, 403),
+        json({ named: 'x' }),
+      );
+      const names = [
+        { id: 'a', name: 'Lan' },
+        { id: 'b', name: 'Hà' },
+      ];
+
+      expect(await api.nameStaff(names)).toEqual({ named: 1, skipped: 1 });
+      await expect(api.nameStaff(names)).rejects.toMatchObject({ status: 403 });
+      await expect(api.nameStaff(names)).rejects.toMatchObject({ status: null });
+      expect(calls[0]?.init.method).toBe('PUT');
+      expect(calls[0]?.path).toBe('/api/employees/names');
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ names });
+    });
+
     it('an add and an import keep what the BFF marked on their refusal: a full list is told apart from a call too large', async () => {
       const add = { name: 'Một', extra: {} };
       const item = { name: 'Một', unit: 'bao', price: 5000, stocked: true, extra: {} };

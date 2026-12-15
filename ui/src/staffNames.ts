@@ -1,5 +1,6 @@
 import {
   type Employee,
+  notNamed,
   type StaffSetup,
   type UnitLink,
   normalisePhone,
@@ -27,7 +28,7 @@ export const holdsUnits = (setup: Pick<StaffSetup, 'departments' | 'positions'>)
 
 /** A person's unit as `UnitWords` takes it, the one place the list, the page, the quick view and the import read it: the department's name and colour and the position's name as the setup holds them now, the words for none left out where the company holds no department. */
 export const unitOf = (
-  person: Pick<Employee, 'department' | 'position'>,
+  person: Pick<Employee, 'department' | 'position' | 'owner'>,
   setup: Pick<StaffSetup, 'departments' | 'positions'>,
   locked = false,
 ) => {
@@ -37,7 +38,8 @@ export const unitOf = (
     slot: department?.slot,
     position: unitName(person.position, setup.positions),
     locked,
-    noneHidden: setup.departments.length === 0,
+    // The owner has no department until she is given one, and is not told so.
+    noneHidden: setup.departments.length === 0 || (person.owner === true && department === null),
   };
 };
 
@@ -51,9 +53,13 @@ export const noteOf = (person: Pick<Employee, 'extra'>) =>
 export const personalPhoneOf = (person: Pick<Employee, 'extra'>) =>
   typeof person.extra.personalPhone === 'string' ? person.extra.personalPhone : '';
 
-/** The line under a dialog's title when it is about a person: the full name and the code. */
+/** What a line says in a person's code's place: the code, or the words for a person not named yet, whose name is their code and so says it already. The one function the list, the quick view, the page and the driver's choice read. */
+export const codeOrNotNamed = (person: Pick<Employee, 'name' | 'code'>, unnamed: string) =>
+  notNamed(person) ? unnamed : person.code;
+
+/** The line under a dialog's title when it is about a person: the full name and the code, the code once where it is the name. */
 export const personLine = (person: Pick<Employee, 'name' | 'code'>) =>
-  `${person.name} · ${person.code}`;
+  notNamed(person) ? person.code : `${person.name} · ${person.code}`;
 
 /** What a sentence calls a person: the short name where they have one, else the last word of their name, which is the given name. */
 export const spokenName = (person: Pick<Employee, 'name' | 'shortName'>) =>

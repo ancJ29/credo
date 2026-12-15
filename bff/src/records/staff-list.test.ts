@@ -208,4 +208,18 @@ describe('a person changed', () => {
     const same = await changePerson(asking, demoId(7), newId(), next, numbering);
     expect(same.now.record).toBe(same.was);
   });
+
+  it('gives a person not named yet the new code as their name, and a named one keeps theirs', async () => {
+    const { asking, version } = await company(
+      person(1, { name: 'EMP-1' }),
+      person(2, { name: 'Lê Minh' }),
+    );
+    const to = async (id: string, code: string) =>
+      changePerson(asking, id, await version(id), (found) => ({ ...found, code }));
+    expect((await to(demoId(1), 'NV-1')).now.record).toMatchObject({ code: 'NV-1', name: 'NV-1' });
+    expect((await to(demoId(2), 'NV-2')).now.record).toMatchObject({
+      code: 'NV-2',
+      name: 'Lê Minh',
+    });
+  });
 });

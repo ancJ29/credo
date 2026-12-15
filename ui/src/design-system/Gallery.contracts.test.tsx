@@ -1380,6 +1380,7 @@ describe('Gallery', () => {
       'Locked',
       'One letter',
       'A name of one word',
+      'Not named yet',
       'A camera',
       'On a phone',
     ]);
@@ -1407,6 +1408,12 @@ describe('Gallery', () => {
     ).toHaveLength(3);
     expect(plate('One letter').getAllByText('A')).toHaveLength(3);
     expect(plate('A name of one word').getAllByText('N')).toHaveLength(3);
+    // A person not named yet has the person icon where the letter would be, at each place.
+    expect(
+      part()
+        .getByRole('figure', { name: 'Not named yet' })
+        .querySelectorAll('svg.tabler-icon-user'),
+    ).toHaveLength(3);
     // The camera is drawn on the page's avatar alone, named for what it does.
     expect(
       plate('A camera').getAllByRole('button', { name: DICTIONARIES.vi.person.photoChange }),
