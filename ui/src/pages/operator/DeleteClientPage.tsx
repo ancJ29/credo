@@ -16,11 +16,12 @@ import { Panel } from '../../components/organisms/Panel';
 import { ClientPage, noRecord } from '../../parts/ClientPage';
 import { PageShell } from '../../parts/PageShell';
 
-type Problem = 'notGiven' | 'failed';
+type Problem = 'notGiven' | 'failed' | 'refused';
 
 const PROBLEM = {
   notGiven: 'passkey.notGiven',
   failed: 'operator.deleteClientFailed',
+  refused: 'operator.deleteClientRefused',
 } as const;
 
 /** The red press's form, for a client still in the list. */
@@ -58,7 +59,10 @@ function DeleteForm({
         void navigate('/operator/clients');
         return;
       }
-      setProblem(error instanceof PasskeyNotGiven ? 'notGiven' : 'failed');
+      // A 409 is the route's refusal before it removed anything (a wrong line, a company that
+      // changed, one moving), so nothing is part way and the press keeps its first words.
+      if (error instanceof ApiError && error.status === 409) setProblem('refused');
+      else setProblem(error instanceof PasskeyNotGiven ? 'notGiven' : 'failed');
     }
     setBusy(false);
   }

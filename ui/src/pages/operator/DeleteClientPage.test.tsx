@@ -163,6 +163,18 @@ describe('a client deleted whole', () => {
     expect(api.deleteClient).not.toHaveBeenCalled();
   });
 
+  it('a 409 at the first press says nothing was deleted and the press keeps its first words', async () => {
+    const { api } = open();
+    api.deleteClient.mockRejectedValueOnce(new ApiError(409));
+    await user.type(await codeBox(), 'hoa-sen');
+    await userEvent.click(await deleteButton());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(words.operator.deleteClientRefused);
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('button', { name: words.operator.deleteClientMake })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.operator.deleteClientResume })).toBeNull();
+  });
+
   it('a failure says the client may not be deleted; a 401 opens the prompt', async () => {
     const { api } = open({ cue: 'deleteClient:503' });
     await user.type(await codeBox(), 'hoa-sen');

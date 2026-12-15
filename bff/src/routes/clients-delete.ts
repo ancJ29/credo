@@ -12,7 +12,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { declare, operatorOf } from '../audit';
 import { guarded, operatorOn, operatorOnly } from '../guard';
-import { deleteClient } from '../records/clients';
+import { deleteClient, ROOT_NAME } from '../records/clients';
 import { HttpError, parse } from '../errors';
 import { tenantStorage } from '../records/records';
 import type { OperatorDeps } from './client-setting';
@@ -27,8 +27,8 @@ type Deps = OperatorDeps & {
  * An operator deletes a client whole, with a fresh touch of their own passkey. Every check comes
  * before any write, in the order the root password's route keeps: the operator's session (401), the
  * code (400 if malformed), the index, the box (503 if this back end does not hold the one it names),
- * the body (400), the company's settings on that box (409 if there are none: a wrong line), the
- * touch (403). With an index, the body, the settings and the touch come next; with none, the
+ * the body (400), the company's root sign-in on that box (409 if there is none: a wrong line), the
+ * touch (403). With an index, the body, the root and the touch come next; with none, the
  * deletion record is read, and with none of that either the answer is 404 (so a malformed body on
  * an unknown code is a 404, nothing written). Then `deleteClient` writes, only over the index and the deletion record as they were read (409 if
  * either moved). A press after the index is gone resumes a deletion in progress on the session
@@ -66,13 +66,16 @@ export function registerDeleteClientRoutes(
       );
       if (index) {
         const body = parse(deleteClientRequestSchema, request.body);
-        // A line naming a box that holds no settings of the company is a wrong line: a delete would
-        // sweep nothing and remove the line. Settings, not any record: a sign-in try leaves a wait
+        // A line naming a box that holds no root sign-in of the company is a wrong line: a delete
+        // would sweep nothing and remove the line. The root's record, because every company has it
+        // from its making, whatever release made it: `writeClient` writes it before the index, no
+        // release renames it, a move copies it, and nothing removes it. Not the settings, which
+        // an older company keeps under other keys, and not any record: a sign-in try leaves a wait
         // record on the box the line names. Nothing is written, the touch included.
-        const settings = await tenantStorage(onBox, index.id).getRecord(
-          recordKeys.tenant(index.id).settings,
+        const root = await tenantStorage(onBox, index.id).getRecord(
+          recordKeys.tenant(index.id).user(ROOT_NAME),
         );
-        if (!settings) throw new HttpError(409, 'The client’s records are not on its box');
+        if (!root) throw new HttpError(409, 'The client’s records are not on its box');
         await confirmed(operator, 'delete-client', body.confirm);
       }
       const done = await deleteClient(storage, {

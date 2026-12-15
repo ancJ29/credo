@@ -506,3 +506,43 @@ describe('Deleting a client needs the operator, the client’s code and the fres
     expect((await t.press({ payload: { confirm: once } })).statusCode).toBe(404);
   });
 });
+
+describe('A company made before the settings were one record is deleted whole', () => {
+  it('a root and the older settings records under their written-out keys, and no settings record: the delete sweeps them all and removes the line', async () => {
+    const t = await setup();
+    await t.client.removeRecord(t.keys.settings);
+    expect(await t.client.getRecord(t.keys.settings)).toBeNull();
+    await t.client.putRecord(`tenant.${t.id}.config`, { name: 'Acme' });
+    await t.client.putRecord(`tenant.${t.id}.staff-setup`, { v: 1 });
+    await t.client.putRecord(`tenant.${t.id}.staff-switches`, { v: 1 });
+    await t.client.putRecord(`tenant.${t.id}.signin-methods`, { v: 1 });
+    expect((await t.tenantRecords()).length).toBeGreaterThanOrEqual(5);
+
+    const answer = await t.press();
+
+    expect(answer.statusCode).toBe(200);
+    expect(left(answer)).toBe(0);
+    expect(await t.index()).toBeNull();
+    expect(await t.tenantRecords()).toEqual([]);
+    expect(await t.deletion()).toBeNull();
+  });
+
+  it('a company with settings and no root sign-in is a 409 that writes nothing and leaves the touch unspent', async () => {
+    const t = await setup();
+    await t.client.removeRecord(t.keys.user('root'));
+    const before = await t.tenantRecords();
+    t.calls.wrote.length = 0;
+    t.calls.removed.length = 0;
+    const confirm = await t.touch();
+
+    expect((await t.press({ payload: { confirm } })).statusCode).toBe(409);
+
+    expect(await t.index()).not.toBeNull();
+    expect(await t.deletion()).toBeNull();
+    expect(await t.tenantRecords()).toEqual(before);
+    expect(t.calls.wrote).toEqual([]);
+    expect(t.calls.removed).toEqual([]);
+    await t.client.putRecord(t.keys.user('root'), { root: true });
+    expect((await t.press({ payload: { confirm } })).statusCode).toBe(200);
+  });
+});
