@@ -15,7 +15,14 @@ import { copyReplyOf, recordDocOf, storedListOf } from './wire';
 
 /** The forms a driver's closed day has had (`schema-forms.ts`, `kinds.ts`). */
 export const CLOSED_DAY_KIND: RecordKind = {
-  forms: [{ version: '20261214-1437-6b82', migrate: null }],
+  forms: [
+    { version: '20261214-1437-6b82', migrate: null },
+    // A closed day is a record of its own, under its driver's id (`closedDaysOf`).
+    {
+      version: '20261215-1105-c4d9',
+      migrate: (older) => ({ id: older.id ?? (older.driver as { id?: string } | undefined)?.id }),
+    },
+  ],
 };
 
 /** The cash a driver hands in, in whole đồng from 0. */
@@ -39,10 +46,12 @@ const closerSchema = z.strictObject({
   name: nameSchema,
 });
 
-/** A driver's day closed, one a driver a day, final: the delivered requests it covers, what they
+/** A driver's day closed, one a driver a day, final; its `id` is the driver's, the record's place in the
+ * day's list of closed days: the delivered requests it covers, what they
  * were to collect, the cash handed in and the difference (handed in minus to collect, below 0 short,
  * above it over). `closedAt` is the BFF's clock when it was closed; no screen shows it. */
 export const reconciliationSchema = z.strictObject({
+  id: idSchema,
   day: daySchema,
   driver: driverSchema,
   requests: z.array(closedRequestSchema).max(REQUESTS_MAX),
@@ -57,17 +66,21 @@ export type Reconciliation = z.infer<typeof reconciliationSchema>;
 /** A closed day as it is read from the store, a copy or an answer: migrated, then read loosely. */
 export const closedDaySchema = storedRecordOf(CLOSED_DAY_KIND, reconciliationSchema);
 
-/** A day's deliveries as they are stored, one record a day: its requests (`storedListOf`) and the
- * drivers' days closed, so that closing one is a single write. The copy a browser keeps is the same
- * shape, untouched. */
-export const storedDeliveriesSchema = storedOf(
-  storedListOf(deliveryDocSchema).extend({
-    closed: z.array(recordDocOf(closedDaySchema)).default([]),
-  }),
-);
+/** A day's deliveries as they are stored, one record a day (`storedListOf`). The copy a browser keeps is
+ * the same shape, untouched. */
+export const storedDeliveriesSchema = storedOf(storedListOf(deliveryDocSchema));
 export type StoredDeliveries = z.infer<typeof storedDeliveriesSchema>;
 export const deliveriesCopySchema = copyReplyOf(storedDeliveriesSchema);
 export type DeliveriesCopy = z.infer<typeof deliveriesCopySchema>;
+
+/** A closed day as its day's list keeps it. */
+export const closedDocSchema = recordDocOf(closedDaySchema);
+/** A delivery day's closed days as they are stored, one record a day, one a driver, apart from the
+ * deliveries: the copy a browser keeps is the same shape, untouched. */
+export const storedClosedDaysSchema = storedOf(storedListOf(closedDocSchema));
+export type StoredClosedDays = z.infer<typeof storedClosedDaysSchema>;
+export const closedDaysCopySchema = copyReplyOf(storedClosedDaysSchema);
+export type ClosedDaysCopy = z.infer<typeof closedDaysCopySchema>;
 
 /** Closing a driver's day: the requests the page showed (the delivered, and those still waiting) and
  * the cash. A different set from the day as it now is closes nothing. */

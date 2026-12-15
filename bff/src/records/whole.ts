@@ -1,12 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
   ATTEMPTS,
-  CLOSED_DAY_KIND,
   type CopyMoved,
   LIST_FULL,
   RECORD_DELETED,
   type RecordKind,
-  type Reconciliation,
   stamped,
 } from '@credo/shared';
 import type { z } from 'zod';
@@ -16,12 +14,10 @@ import { parsed, type RecordStore, rewrite, type TenantStorage } from './records
 
 /** A record as its list keeps it, with its version, made anew at each save of it. */
 export type Doc<R> = { v: string; record: R };
-/** A list as it is stored: one record, its tag the list's version. A day's deliveries hold the drivers'
- * days closed beside their requests; no other list has any. */
+/** A list as it is stored: one record, its tag the list's version. */
 export type Whole<R> = {
   numbering?: Record<string, number> | undefined;
   records: Doc<R>[];
-  closed?: Doc<Reconciliation>[];
 };
 
 /** One kind of list a company keeps whole. */
@@ -118,12 +114,11 @@ export function mustHold<R extends { id: string }>(list: Whole<R>, id: string, v
 }
 
 /** What one act does to a list: the records it puts, each in the place of the one of its id or after
- * the last; or the one it takes out, by its id; a driver's day it closes; the last numbers given, once
+ * the last; or the one it takes out, by its id; the last numbers given, once
  * it has drawn one; and what the act answers. With nothing of the first three, nothing is written. */
 export type Step<R, A> = {
   put?: R[];
   out?: string;
-  close?: Reconciliation;
   numbering?: Record<string, number>;
   answer: A;
 };
@@ -170,9 +165,9 @@ export async function change<R extends { id: string }, A>(
   let tries = 0;
   let last!: { list: Whole<R>; out: string | undefined; made: string[]; done: Changed<R, A> };
 
-  const landed = ({ records, closed = [] }: Whole<R>) =>
+  const landed = ({ records }: Whole<R>) =>
     last.out === undefined
-      ? [...records, ...closed].some(({ v }) => last.made.includes(v))
+      ? records.some(({ v }) => last.made.includes(v))
       : !records.some(({ record }) => record.id === last.out);
 
   const putRecord: RecordStore['putRecord'] = async (key, next, ifTag) => {
@@ -196,11 +191,10 @@ export async function change<R extends { id: string }, A>(
       () => readNow(storage, of),
       ({ tag, list }) => {
         tries += 1;
-        const { put = [], out, close, numbering = list.numbering, answer } = step(list);
+        const { put = [], out, numbering = list.numbering, answer } = step(list);
         const made = put.map((record) => ({ v: newVersion(), record: stamped(of.kind, record) }));
-        const closing = close ? [{ v: newVersion(), record: stamped(CLOSED_DAY_KIND, close) }] : [];
         const done = { answer, put: made, copy: { before: tag ?? '', after: tag ?? '' } };
-        last = { list, out, made: [...made, ...closing].map(({ v }) => v), done };
+        last = { list, out, made: made.map(({ v }) => v), done };
         if (last.made.length === 0 && out === undefined) return { answer: done };
         const records = new Map(list.records.map((one) => [one.record.id, one]));
         // What a doc holds beside `v` and its record, which this version does not know, stays through its save.
@@ -212,7 +206,6 @@ export async function change<R extends { id: string }, A>(
           ...list,
           ...(numbering ? { numbering } : {}),
           records: [...records.values()],
-          ...(list.closed ? { closed: [...list.closed, ...closing] } : {}),
         };
         if (records.size > list.records.length && sizeOf(next) > LIST_MAX_BYTES) {
           throw new HttpError(413, 'The list is full', { details: LIST_FULL });

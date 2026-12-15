@@ -233,6 +233,10 @@ export const RECORD_DELETED = 'deleted';
  * from a version that moved. */
 export const CODE_TAKEN = 'code-taken';
 
+/** The detail of the 400 a send, a move or a delivered answers where the driver's day is closed for the
+ * delivery's day: the app says so in words (`failedWords`). */
+export const DAY_CLOSED = 'day-closed';
+
 /** The detail of the 413 an add or an import answers when its list holds as much as a list may, told
  * apart by it from a body too large for the call. */
 export const LIST_FULL = 'list-full';
@@ -241,7 +245,7 @@ export const LIST_FULL = 'list-full';
 export const LIST_COPIES = ['staff', 'customers', 'products', 'list-fields'] as const;
 type ListCopy = (typeof LIST_COPIES)[number];
 /** The lists kept a day at a time: a copy of each day. */
-export const DAY_COPIES = ['orders', 'deliveries'] as const;
+export const DAY_COPIES = ['orders', 'deliveries', 'closed-days'] as const;
 export type DayCopy = (typeof DAY_COPIES)[number];
 export type CopyKind = ListCopy | DayCopy;
 /** One copy by its name: its kind and, for a list kept by day, the day. */

@@ -143,6 +143,7 @@ import {
   type UserView,
   waitAfter,
   type StaffUnit,
+  DAY_CLOSED,
 } from '@credo/shared';
 import {
   DEMO_BOXES,
@@ -341,12 +342,8 @@ const jsonOf = (raw: string | null): unknown => {
 };
 
 /** One of the company's lists kept whole, as the BFF keeps it: its records in the order added, each with
- * its version, the last numbers given, and the version of the list, which every write moves. `beside` is what
- * the same record holds with them: a day's deliveries, the drivers' days closed. */
-function wholeList<Held extends { id: string }, Beside extends object = object>(
-  seed: Held[],
-  beside = {} as Beside,
-) {
+ * its version, the last numbers given, and the version of the list, which every write moves. */
+function wholeList<Held extends { id: string }>(seed: Held[]) {
   const docs = new Map(seed.map((record) => [record.id, { v: newVersion(), record }]));
   const numbering: Record<string, number> = {};
   let version = seed.length > 0 ? newVersion() : '';
@@ -372,7 +369,6 @@ function wholeList<Held extends { id: string }, Beside extends object = object>(
             data: structuredClone({
               ...(Object.keys(numbering).length > 0 ? { numbering } : {}),
               records: [...docs.values()],
-              ...beside,
             }),
           },
     /** One write: each record in the place of the one of its id, or after the last. */
@@ -694,35 +690,33 @@ export function createFakeApi({
     orderDays.set(day, held);
     return held;
   };
-  /** Each day's delivery requests and the drivers' days closed on it, kept whole as the BFF keeps a day:
-   * the data set's, then any made or closed since. */
-  const dayOfDeliveries = (day: string) => {
-    const closed = DEMO_RECONCILIATIONS.filter((one) => one.day === day).map((one) => ({
-      v: newVersion(),
-      record: reconciliationSchema.parse(one),
-    }));
-    const seed = DEMO_DELIVERIES.filter((one) => one.day === day);
-    const list = wholeList<DeliveryRequest, { closed: typeof closed }>(
-      seed.map((one) => deliveryRequestSchema.parse(one)),
-      { closed },
-    );
-    return {
-      ...list,
-      closedFor: (driverId: string) =>
-        closed.find(({ record }) => record.driver.id === driverId)?.record,
-      /** The one write of a close: the requests it cancels, and the closed day. */
-      close: (cancels: DeliveryRequest[], record: Reconciliation) => {
-        closed.push({ v: newVersion(), record });
-        list.put(cancels);
-      },
-    };
-  };
-  const deliveryDays = new Map<string, ReturnType<typeof dayOfDeliveries>>();
+  /** Each day's delivery requests kept whole as the BFF keeps a day: the data set's, then any made since. */
+  const deliveryDays = new Map<string, WholeList<DeliveryRequest>>();
   const dayAt = (day: string) => {
-    const held = deliveryDays.get(day) ?? dayOfDeliveries(day);
+    const held =
+      deliveryDays.get(day) ??
+      wholeList(
+        DEMO_DELIVERIES.filter((one) => one.day === day).map((one) =>
+          deliveryRequestSchema.parse(one),
+        ),
+      );
     deliveryDays.set(day, held);
     return held;
   };
+  /** Each delivery day's closed days kept whole, apart from its deliveries, one a driver under the driver's id. */
+  const closedDays = new Map<string, WholeList<Reconciliation>>();
+  const closedAt = (day: string) => {
+    const held =
+      closedDays.get(day) ??
+      wholeList(
+        DEMO_RECONCILIATIONS.filter((one) => one.day === day).map((one) =>
+          reconciliationSchema.parse(one),
+        ),
+      );
+    closedDays.set(day, held);
+    return held;
+  };
+  const closedFor = (day: string, driverId: string) => closedAt(day).at(driverId)?.record;
   /** Each delivered request's photo, by the request's id; the data set's, then any sent since. */
   const proofs = new Map(Object.entries(DEMO_DELIVERY_PHOTOS));
   // The data set's last delivered request of a past day, not the first driver's, is the one whose
@@ -1062,7 +1056,7 @@ export function createFakeApi({
     const driver = driversNow().find((one) => one.id === request.driverId);
     if (!driver || !sendableOn(found.day, request.day)) throw new ApiError(400);
     // A driver whose day is closed is sent nothing more for it.
-    if (dayAt(request.day).closedFor(driver.id)) throw new ApiError(400);
+    if (closedFor(request.day, driver.id)) throw new ApiError(400, true, null, DAY_CLOSED);
     lastRequest += 1;
     const made: DeliveryRequest = {
       id: newId(),
@@ -1120,7 +1114,7 @@ export function createFakeApi({
     const driver = asked.find((one) => one.driver.id === driverId)?.driver;
     if (!driver) throw notFound();
     if (!handedInSchema.safeParse(request.handedIn).success) throw new ApiError(400);
-    const already = list.closedFor(driverId);
+    const already = closedFor(day, driverId);
     if (
       already?.handedIn === request.handedIn &&
       sameIds(
@@ -1130,23 +1124,24 @@ export function createFakeApi({
     ) {
       return { kind: 'closed', reconciliation: structuredClone(already) };
     }
-    const now = driverDay(asked, driverId);
+    const seen = driverDay(asked, driverId);
     if (
       already ||
       !sameIds(
         request.delivered,
-        now.delivered.map((one) => one.id),
+        seen.delivered.map((one) => one.id),
       ) ||
-      !sameIds(
-        request.waiting,
-        now.waiting.map((one) => one.id),
-      )
+      seen.waiting.some((one) => !request.waiting.includes(one.id))
     ) {
       return { kind: 'moved' };
     }
-    if (now.tooLarge) throw new ApiError(400);
+    if (seen.tooLarge) throw new ApiError(400);
+    // Three steps, as the BFF takes them: cancel the waiting, count from a read made after, close.
+    if (seen.waiting.length > 0) list.put(seen.waiting.map(cancelled));
+    const now = driverDay(list.records(), driverId);
     const by = actor() ?? null;
     const made: Reconciliation = {
+      id: driverId,
       day,
       driver,
       requests: now.delivered.map(({ id, number, total }) => ({ id, number, total })),
@@ -1158,8 +1153,8 @@ export function createFakeApi({
         : { id: null, code: null, name: ROOT.name },
       closedAt: Date.now(),
     };
-    list.close(now.waiting.map(cancelled), made);
-    for (const one of now.waiting) freeOrder(one);
+    closedAt(day).put([made]);
+    for (const one of seen.waiting) freeOrder(one);
     enter('reconciliation.close', made.driver.id, null, { day: made.day, driver: made.driver });
     return { kind: 'closed', reconciliation: structuredClone(made) };
   };
@@ -2123,7 +2118,8 @@ export function createFakeApi({
           if (kind === 'staff') return people;
           if (kind === 'list-fields') return listFields.copy('');
           if (day === undefined) return { customers, products }[kind].copy('');
-          return { orders: ordersAt, deliveries: dayAt }[kind](day).copy('');
+          const lists = { orders: ordersAt, deliveries: dayAt, 'closed-days': closedAt };
+          return lists[kind](day).copy('');
         };
         const moved: CopiesReply['moved'] = {};
         for (const name of Object.keys(held) as CopyName[]) {
@@ -2262,6 +2258,12 @@ export function createFakeApi({
       call('deliveriesCopy', () => {
         if (!daySchema.safeParse(day).success) throw notFound();
         return dayAt(day).copy(held);
+      }),
+
+    closedDaysCopy: (day, held) =>
+      call('closedDaysCopy', () => {
+        if (!daySchema.safeParse(day).success) throw notFound();
+        return closedAt(day).copy(held);
       }),
 
     addCustomer: (request) =>

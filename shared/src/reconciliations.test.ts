@@ -4,14 +4,17 @@ import { addDays, type DeliveryRequest, TOTAL_MAX } from './orders';
 import {
   closeDayRequestSchema,
   closeRequestFor,
-  deliveriesCopySchema,
   driverDay,
   gapOf,
   handedInSchema,
   reconciliationSchema,
+  closedDaysCopySchema,
+  CLOSED_DAY_KIND,
   sameIds,
+  storedClosedDaysSchema,
   storedDeliveriesSchema,
 } from './reconciliations';
+import { stamped, upgraded } from './schema-forms';
 import { reconciliationRoutes } from './wire';
 
 const driver = (code: string) => DEMO_EMPLOYEES.find((one) => one.code === code)!;
@@ -111,29 +114,43 @@ describe('the cash handed in', () => {
 });
 
 describe('a closed day', () => {
-  it('A closed day is kept in its day’s list beside the requests, each with its version, and the route names the day and the driver', () => {
+  it('A closed day is kept in its own list, one a driver under the driver’s id, each with its version, and the route names the day and the driver', () => {
     expect(reconciliationRoutes.close('2026-11-03', 'd1')).toBe(
       '/api/reconciliations/2026-11-03/d1/close',
     );
     const list = {
       records: DEMO_DELIVERIES.map((record, n) => ({ v: demoId(n), record })),
-      closed: DEMO_RECONCILIATIONS.map((record, n) => ({ v: demoId(n), record })),
     };
     expect(storedDeliveriesSchema.parse(list)).toEqual(list);
-    expect(storedDeliveriesSchema.parse({ records: [] })).toEqual({ records: [], closed: [] });
-    expect(storedDeliveriesSchema.safeParse({ ...list, reconciliations: [] }).data).toEqual({
-      ...list,
-      reconciliations: [],
-    });
-    expect(storedDeliveriesSchema.safeParse({ ...list, closed: [{ v: 'x' }] }).success).toBe(false);
+    expect(storedDeliveriesSchema.parse({ records: [] })).toEqual({ records: [] });
+    const closed = {
+      records: DEMO_RECONCILIATIONS.map((record, n) => ({
+        v: demoId(n),
+        record: stamped(CLOSED_DAY_KIND, record),
+      })),
+    };
+    expect(storedClosedDaysSchema.parse(closed)).toEqual(closed);
+    expect(storedClosedDaysSchema.parse({ records: [] })).toEqual({ records: [] });
+    expect(storedClosedDaysSchema.safeParse({ records: [{ v: 'x' }] }).success).toBe(false);
     const version = demoId(9);
-    expect(deliveriesCopySchema.safeParse({ changed: true, version, data: list }).success).toBe(
+    expect(closedDaysCopySchema.safeParse({ changed: true, version, data: closed }).success).toBe(
       true,
     );
+    expect(DEMO_RECONCILIATIONS.every((one) => one.id === one.driver.id)).toBe(true);
     // a record keeps no field the schema does not name
     expect(reconciliationSchema.safeParse({ ...DEMO_RECONCILIATIONS[0], note: 'x' }).success).toBe(
       false,
     );
+  });
+
+  it('A closed day of the form before its own id is read as the newest form: its id is its driver’s', () => {
+    const { id, schemaVersion: _form, ...older } = DEMO_RECONCILIATIONS[0];
+    const read = upgraded(CLOSED_DAY_KIND, {
+      ...older,
+      schemaVersion: CLOSED_DAY_KIND.forms[0].version,
+    });
+    expect(read).toMatchObject({ id, schemaVersion: CLOSED_DAY_KIND.forms[1].version });
+    expect(upgraded(CLOSED_DAY_KIND, older)).toMatchObject({ id });
   });
 
   it('Two lists name the same requests whatever their order', () => {

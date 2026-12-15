@@ -1,4 +1,4 @@
-import { dayCopy, type Language, photoAddressRequestOf } from '@credo/shared';
+import { DAY_CLOSED, dayCopy, type Language, photoAddressRequestOf } from '@credo/shared';
 import { Image, Stack, Text, Title } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -46,7 +46,7 @@ export function MyDeliveryPage(page: PageProps) {
   /** The photo as it will be sent: made small, kept until it is sent. */
   const [photo, setPhoto] = useState<string | null>(null);
   const [problem, setProblem] = useState<'unusable' | null>(null);
-  const { busy, outcome, run } = useSave<never>(page);
+  const { busy, detail, outcome, run } = useSave<never>(page);
   const camera = useRef<HTMLInputElement>(null);
   const presses = useRef<HTMLDivElement>(null);
   const { doc } = copy;
@@ -165,7 +165,9 @@ export function MyDeliveryPage(page: PageProps) {
                 <FormMessage kind="error">{t('myDeliveries.unusable')}</FormMessage>
               )}
               {outcome !== null && (
-                <FormMessage kind="error">{t('myDeliveries.sendFailed')}</FormMessage>
+                <FormMessage kind="error">
+                  {t(detail === DAY_CLOSED ? 'myDeliveries.dayClosed' : 'myDeliveries.sendFailed')}
+                </FormMessage>
               )}
               {photo === null ? (
                 <ActionButton meaning="main" wide={phone} onClick={() => camera.current?.click()}>
