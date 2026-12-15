@@ -1,4 +1,4 @@
-import { AN_ID } from '../../../tests/made';
+import { anOrderIdOn } from '../../../tests/made';
 import {
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
@@ -15,6 +15,7 @@ import {
   ORDER_LIST_DAYS,
   type OrderDoc,
   phoneShown,
+  newFiledId,
 } from '@credo/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -65,7 +66,7 @@ const draftOlder = DEMO_ORDERS.find((one) => one.day !== DEMO_TODAY && one.state
 const sentToday = DEMO_ORDERS.find((one) => one.request?.day === DEMO_TODAY)!;
 const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
 const cancelledOrder = DEMO_ORDERS.find((one) => one.state === 'cancelled')!;
-const at = (order: { day: string; id: string }) => `/orders/${order.day}/${order.id}`;
+const at = (order: { id: string }) => `/orders/${order.id}`;
 
 const orderTitle = (number: string) => words.orders.orderTitle.replace('{{number}}', number);
 
@@ -446,8 +447,7 @@ describe('a new order', () => {
 
     // saved: no price and no total in the request, and the order's own page opens with its number
     expect(drawn.api.createOrder).toHaveBeenCalledExactlyOnceWith({
-      id: AN_ID,
-      day: DEMO_TODAY,
+      id: anOrderIdOn(DEMO_TODAY),
       customerId: DEMO_CUSTOMERS[0].id,
       lines: [{ productId: DEMO_PRODUCTS.find((one) => one.code === 'VT-001')!.id, quantity: 2 }],
       extra: {},
@@ -464,7 +464,7 @@ describe('a new order', () => {
     await userEvent.click(save);
     expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
     expect(drawn.api.saveOrder).toHaveBeenCalledOnce();
-    expect(drawn.api.saveOrder.mock.calls[0]?.[2].version).toEqual(expect.any(String));
+    expect(drawn.api.saveOrder.mock.calls[0]?.[1].version).toEqual(expect.any(String));
 
     // confirmed: the page reads, and offers no change
     await choose(
@@ -659,8 +659,8 @@ describe('an order opened a second time', () => {
     await addProduct(DEMO_PRODUCTS[3].id);
     await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
-    expect(drawn.api.saveOrder.mock.calls[0]?.[2].version).toBe(demoId(7009));
-    expect(drawn.api.saveOrder.mock.calls[0]?.[2].lines).toHaveLength(2);
+    expect(drawn.api.saveOrder.mock.calls[0]?.[1].version).toBe(demoId(7009));
+    expect(drawn.api.saveOrder.mock.calls[0]?.[1].lines).toHaveLength(2);
   });
 
   it('keeps what was typed when a newer order lands under the open form, and the save meets the conflict', async () => {
@@ -685,7 +685,7 @@ describe('an order opened a second time', () => {
     await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
     // sent over the version the form was drawn from, so the server refuses it
-    expect(drawn.api.saveOrder.mock.calls[0]?.[2].version).not.toBe(demoId(7009));
+    expect(drawn.api.saveOrder.mock.calls[0]?.[1].version).not.toBe(demoId(7009));
     // and the person is told: the refused save shows the conflict
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.conflict);
   });
@@ -856,10 +856,22 @@ describe('an order read', () => {
   });
 
   it('says that an address names no order, with the way back', async () => {
-    openApp(`/orders/${DEMO_TODAY}/${demoId(999)}`, { as: LAN });
+    openApp(`/orders/${newFiledId('orders', DEMO_TODAY, demoId(999))}`, { as: LAN });
 
     expect(await screen.findByText(words.orders.orderNotThere)).toBeTruthy();
     expect(screen.getByRole('link', { name: words.orders.back })).toBeTruthy();
+  });
+
+  it('says the same of an id that is no order’s (a delivery’s, or any text), asking for nothing, and takes an old address with the day in it to the person’s first page', async () => {
+    openApp(`/orders/${DEMO_DELIVERIES[0].id}`, { as: LAN });
+
+    expect(await screen.findByText(words.orders.orderNotThere)).toBeTruthy();
+    cleanupPage();
+
+    // the two-part address of before names no route: the app lands where a person lands after signing in
+    openApp(`/orders/${DEMO_TODAY}/${sentToday.id}`, { as: LAN });
+    expect(await heading(words.nav.orders)).toBeTruthy();
+    expect(screen.queryByText(words.orders.orderNotThere)).toBeNull();
   });
 });
 
@@ -891,7 +903,7 @@ describe('confirming an order', () => {
     await userEvent.click(confirmButton());
 
     const driver = DEMO_DELIVERIES.find((one) => one.driver.code === 'EMP-0006')!.driver;
-    expect(drawn.api.confirmOrder).toHaveBeenCalledExactlyOnceWith(draftToday.day, draftToday.id, {
+    expect(drawn.api.confirmOrder).toHaveBeenCalledExactlyOnceWith(draftToday.id, {
       version: expect.any(String) as string,
       driverId: driver.id,
       day: addDays(DEMO_TODAY, 1),
@@ -929,7 +941,12 @@ describe('confirming an order', () => {
 
   it('offers the order’s own day when it is later than today, and sends nothing when the form is submitted before a driver is chosen', async () => {
     const later = addDays(DEMO_TODAY, 2);
-    const ordered = { ...draftToday, day: later };
+    // an order of a later day: its id says that day, which is where it is filed
+    const ordered = {
+      ...draftToday,
+      id: newFiledId('orders', later, draftToday.id.slice(9)),
+      day: later,
+    };
     const drawn = openApp(at(ordered), {
       as: LAN,
       override: (spied) => holdOrders(spied, [ordered]),
@@ -1181,7 +1198,7 @@ describe('cancelling and sending again', () => {
       }),
     );
 
-    expect(drawn.api.cancelOrder).toHaveBeenCalledExactlyOnceWith(sentToday.day, sentToday.id, {
+    expect(drawn.api.cancelOrder).toHaveBeenCalledExactlyOnceWith(sentToday.id, {
       version: expect.any(String) as string,
     });
     expect((await screen.findByRole('status')).textContent).toBe(words.orders.done.cancelled);
@@ -1243,7 +1260,7 @@ describe('cancelling and sending again', () => {
       }),
     );
 
-    expect(drawn.api.cancelOrder).toHaveBeenCalledExactlyOnceWith(sentToday.day, sentToday.id, {
+    expect(drawn.api.cancelOrder).toHaveBeenCalledExactlyOnceWith(sentToday.id, {
       version: expect.any(String) as string,
     });
     expect((await screen.findByRole('status')).textContent).toBe(words.orders.done.cancelled);
@@ -1379,7 +1396,7 @@ describe('a draft read at the prices it was saved at', () => {
     await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
 
     expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
-    expect(drawn.api.saveOrder.mock.calls[0]?.[2].extra).toEqual(kept);
+    expect(drawn.api.saveOrder.mock.calls[0]?.[1].extra).toEqual(kept);
   });
 
   it('A confirmed, a fulfilled and a cancelled order draw no form, no Save and no marker', async () => {

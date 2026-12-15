@@ -59,24 +59,10 @@ function useLines(today: string) {
 
 /** The order's history, read when this is first drawn: the lines newest first, or the failure with a
  * press to read again, or the words for a log that holds nothing. */
-function Body({
-  page,
-  day,
-  id,
-  version,
-}: {
-  page: PageProps;
-  day: string;
-  id: string;
-  version: string;
-}) {
+function Body({ page, id, version }: { page: PageProps; id: string; version: string }) {
   const { t } = useTranslation();
   const linesOf = useLines(page.today());
-  const loaded = useLoad(
-    ['order-history', day, id, version],
-    () => page.api.orderHistory(day, id),
-    page,
-  );
+  const loaded = useLoad(['order-history', id, version], () => page.api.orderHistory(id), page);
   if (loaded.status === 'failed') {
     return (
       <Stack gap="sm" align="flex-start">
@@ -105,19 +91,17 @@ function Body({
  * is first opened; from 768 a card with "View history", read when pressed. */
 export function OrderHistory({
   page,
-  day,
   id,
   version,
 }: {
   page: PageProps;
-  day: string;
   id: string;
   version: string;
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
   const [asked, setAsked] = useState(false);
-  const body = <Body page={page} day={day} id={id} version={version} />;
+  const body = <Body page={page} id={id} version={version} />;
   if (phone) {
     return (
       <SectionCard

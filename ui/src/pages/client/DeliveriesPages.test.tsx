@@ -165,7 +165,7 @@ describe('a delivery request opened', () => {
     ).toBeTruthy();
     expect(screen.getByText(words.orders.state.waiting)).toBeTruthy();
     expect(screen.getByRole('link', { name: waiting.order.number }).getAttribute('href')).toBe(
-      `/orders/${waiting.order.day}/${waiting.order.id}`,
+      `/orders/${waiting.order.id}`,
     );
     expect(screen.getByText(waiting.customer.name)).toBeTruthy();
     expect(screen.getByText(phoneShown(waiting.customer.extra['phone'] as string))).toBeTruthy();
@@ -349,7 +349,7 @@ describe('a delivered request', () => {
 
     // its order reads Fulfilled, with the request it names
     const order = DEMO_ORDERS.find((one) => one.id === delivered.order.id)!;
-    openApp(`/orders/${order.day}/${order.id}`, { as: LAN });
+    openApp(`/orders/${order.id}`, { as: LAN });
     expect(await heading(words.orders.orderTitle.replace('{{number}}', order.number))).toBeTruthy();
     expect(screen.getByText(words.orders.state.fulfilled)).toBeTruthy();
     expect(screen.getByRole('link', { name: delivered.number })).toBeTruthy();

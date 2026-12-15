@@ -31,7 +31,7 @@ const holding =
 const draft = DEMO_ORDERS.find((one) => one.state === 'draft')!;
 const sent = DEMO_ORDERS.find((one) => one.request !== null)!;
 const waiting = DEMO_DELIVERIES.find((one) => one.state === 'waiting')!;
-const orderAt = (order: { day: string; id: string }) => `/orders/${order.day}/${order.id}`;
+const orderAt = (order: { day: string; id: string }) => `/orders/${order.id}`;
 const requestAt = (request: { day: string; id: string }) =>
   `/deliveries/${request.day}/${request.id}`;
 const heading = (name: string) => screen.findByRole('heading', { name });

@@ -21,7 +21,7 @@ const many = DEMO_ORDERS.find(
 )!;
 const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
 const cancelled = DEMO_ORDERS.find((one) => one.state === 'cancelled')!;
-const at = (order: { day: string; id: string }) => `/orders/${order.day}/${order.id}`;
+const at = (order: { day: string; id: string }) => `/orders/${order.id}`;
 const heading = (number: string) =>
   screen.findByRole('heading', {
     level: 2,

@@ -1,4 +1,4 @@
-import { ULID } from '@credo/shared';
+import { filedKindOf, ULID } from '@credo/shared';
 import { expect } from 'vitest';
 import type { CreateOrderResult } from '../src/api';
 
@@ -11,3 +11,13 @@ export async function firstMade(result: Promise<CreateOrderResult>) {
 
 /** Any id as a page makes it for its own add: a ulid, which the add sends at every press. */
 export const AN_ID = expect.stringMatching(ULID) as string;
+
+/** The id of an order as a page makes it for its own add: an order's filed id, made on the day given (the day its page's
+ * date says), which the add sends at every press. */
+export const anOrderIdOn = (day: string) =>
+  expect.toSatisfy(
+    (id: unknown) =>
+      typeof id === 'string' &&
+      filedKindOf(id) === 'orders' &&
+      id.startsWith(`O${day.replaceAll('-', '')}`),
+  ) as string;

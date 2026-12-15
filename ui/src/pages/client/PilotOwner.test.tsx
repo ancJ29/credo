@@ -1,4 +1,6 @@
+import { newFiledId } from '@credo/shared';
 import { firstMade } from '../../../tests/made';
+import { newId } from '../../ids';
 import { employeesOf } from '../../../tests/staff';
 import { DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -101,13 +103,13 @@ async function tuanGivesHerAnOrder(api: Spied, device: { setAuthId: (id: string)
   if (customer.kind !== 'added' || product.kind !== 'added') throw new Error('not added');
   const order = await firstMade(
     api.createOrder({
-      day: DEMO_TODAY,
+      id: newFiledId('orders', DEMO_TODAY, newId()),
       customerId: customer.doc.record.id,
       lines: [{ productId: product.doc.record.id, quantity: 3 }],
       extra: {},
     }),
   );
-  const sent = await api.confirmOrder(DEMO_TODAY, order.record.id, {
+  const sent = await api.confirmOrder(order.record.id, {
     version: order.v,
     driverId: her.id,
     day: DEMO_TODAY,
@@ -141,7 +143,7 @@ describe('the story, on a phone: Tuấn gives her an order and she delivers it',
     await user.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
     await waitFor(() => expect(drawn.api.deliver).toHaveBeenCalledOnce());
 
-    const history = await drawn.api.orderHistory(DEMO_TODAY, order.record.id);
+    const history = await drawn.api.orderHistory(order.record.id);
     const named = history.lines.map((line) => line.by);
     expect(named).toContain('Tuấn');
     expect(named).toContain(HER);

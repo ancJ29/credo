@@ -307,7 +307,7 @@ describe('the history tab of a person’s page', () => {
 
       const href = async (code: string) =>
         (await screen.findByRole('link', { name: code })).getAttribute('href');
-      expect(await href('DH-1')).toBe('/orders/2026-11-04/order-id');
+      expect(await href('DH-1')).toBe('/orders/order-id');
       expect(await href('GH-2')).toBe('/deliveries/2026-11-04/delivery-id');
       expect(await href('TX-3')).toBe('/deliveries/2026-11-04/drivers/driverDay-id');
       expect(await href('KH-4')).toBe('/customers/customer-id');

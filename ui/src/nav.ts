@@ -117,7 +117,7 @@ const TABLE = [
     path: '/orders/new',
     guard: { kind: 'areaAndPermission', area: 'orders', permission: 'orders.canCreate' },
   },
-  { id: 'order', path: '/orders/:day/:id', guard: area('orders') },
+  { id: 'order', path: '/orders/:id', guard: area('orders') },
   { id: 'driver-day', path: '/deliveries/:day/drivers/:driverId', guard: area('deliveries') },
   { id: 'delivery', path: '/deliveries/:day/:id', guard: area('deliveries') },
   {

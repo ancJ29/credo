@@ -187,7 +187,7 @@ export function Named({ word, name, to }: { word: string; name: string; to?: str
 const pageOf = ({ kind, id, day }: Ref) => {
   switch (kind) {
     case 'order':
-      return `/orders/${day}/${id}`;
+      return `/orders/${id}`;
     case 'delivery':
       return `/deliveries/${day}/${id}`;
     case 'driverDay':

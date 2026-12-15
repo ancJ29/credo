@@ -115,10 +115,7 @@ export function DeliveryPage(page: PageProps) {
               kind="success"
               act={
                 mayOpenOrder ? (
-                  <ActionButton
-                    meaning="other"
-                    to={`/orders/${request.order.day}/${request.order.id}`}
-                  >
+                  <ActionButton meaning="other" to={`/orders/${request.order.id}`}>
                     {t('orders.openOrder')}
                   </ActionButton>
                 ) : undefined
@@ -152,11 +149,7 @@ export function DeliveryPage(page: PageProps) {
                 <SectionCard fold bare title={t('orders.driver')}>
                   <DetailField label={t('orders.driver')} value={request.driver.name} />
                   {mayOpenOrder ? (
-                    <MenuRow
-                      inset
-                      to={`/orders/${request.order.day}/${request.order.id}`}
-                      line={request.order.number}
-                    >
+                    <MenuRow inset to={`/orders/${request.order.id}`} line={request.order.number}>
                       {t('orders.fromOrder')}
                     </MenuRow>
                   ) : (
@@ -189,10 +182,7 @@ export function DeliveryPage(page: PageProps) {
                   <Text>
                     {t('orders.fromOrder')}{' '}
                     {mayOpenOrder ? (
-                      <Anchor
-                        component={Link}
-                        to={`/orders/${request.order.day}/${request.order.id}`}
-                      >
+                      <Anchor component={Link} to={`/orders/${request.order.id}`}>
                         {request.order.number}
                       </Anchor>
                     ) : (

@@ -135,7 +135,7 @@ function drawn(
       <>
         <Routes>
           <Route path="/orders" element={<OrdersPage {...props} />} />
-          <Route path="/orders/:day/:id" element={<p>an order opened</p>} />
+          <Route path="/orders/:id" element={<p>an order opened</p>} />
         </Routes>
         <Probe />
       </>,

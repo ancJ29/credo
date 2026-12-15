@@ -35,12 +35,12 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
       sending.run,
       () =>
         confirming
-          ? page.api.confirmOrder(doc.record.day, doc.record.id, {
+          ? page.api.confirmOrder(doc.record.id, {
               version: doc.v,
               driverId,
               day,
             })
-          : page.api.sendOrder(doc.record.day, doc.record.id, {
+          : page.api.sendOrder(doc.record.id, {
               version: doc.v,
               driverId,
               day,
@@ -50,7 +50,7 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
   const cancel = (doc: OrderDoc) => () =>
     void run(
       cancelling.run,
-      () => page.api.cancelOrder(doc.record.day, doc.record.id, { version: doc.v }),
+      () => page.api.cancelOrder(doc.record.id, { version: doc.v }),
       'cancelled',
     );
   // A refusal is said by the page itself (`refusal`): a 403 makes the app read the person again, so the right

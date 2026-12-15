@@ -99,7 +99,7 @@ describe('a name typed over the one chosen lets the choice go and keeps what was
   it('customer: a draft whose customer the list no longer holds lets that one go at the first letter typed, and the box left alone lets nothing go', async () => {
     const user = userEvent.setup({ delay: null });
     atWidth('wide');
-    openApp(`/orders/${draftToday.day}/${draftToday.id}`, {
+    openApp(`/orders/${draftToday.id}`, {
       as: 'EMP-0001',
       language: 'vi',
       override: (spied, original) =>
@@ -225,7 +225,7 @@ describe('a name typed over the one chosen lets the choice go and keeps what was
   it('driver: a name typed over the driver chosen lets it go, so "Giao" waits', async () => {
     const user = userEvent.setup({ delay: null });
     atWidth('wide');
-    openApp(`/orders/${draftToday.day}/${draftToday.id}`, { as: 'EMP-0001', language: 'vi' });
+    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi' });
     const box = await screen.findByRole<HTMLInputElement>('combobox', {
       name: words.orders.driver,
     });
@@ -266,7 +266,7 @@ describe('a product typed and never chosen is not dropped at the save', () => {
   it('an order changed: the same name closes "Lưu nháp" and "Giao"', async () => {
     const user = userEvent.setup({ delay: null });
     atWidth('wide');
-    openApp(`/orders/${draftToday.day}/${draftToday.id}`, { as: 'EMP-0001', language: 'vi' });
+    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi' });
     const driver = await screen.findByRole<HTMLInputElement>('combobox', {
       name: words.orders.driver,
     });
@@ -306,7 +306,7 @@ describe('every box of an order says to choose from the list when it is left wit
   it('driver: a name typed and left says it too, and "Giao" waits', async () => {
     const user = userEvent.setup({ delay: null });
     atWidth('wide');
-    openApp(`/orders/${draftToday.day}/${draftToday.id}`, { as: 'EMP-0001', language: 'vi' });
+    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi' });
     const box = await screen.findByRole<HTMLInputElement>('combobox', {
       name: words.orders.driver,
     });
@@ -407,7 +407,7 @@ describe('"Giao" beside a draft', () => {
   it('waits while a product is in hand and not yet in the list, and says to save first; a quantity alone holds nothing back', async () => {
     const user = userEvent.setup({ delay: null });
     atWidth('wide');
-    const drawn = openApp(`/orders/${draftToday.day}/${draftToday.id}`, {
+    const drawn = openApp(`/orders/${draftToday.id}`, {
       as: 'EMP-0001',
       language: 'vi',
     });
@@ -450,7 +450,7 @@ describe('the quantity box', () => {
     return { user, drawn, text, quantity, add };
   };
 
-  it.each(['/orders/new', `/orders/${draftToday.day}/${draftToday.id}`])(
+  it.each(['/orders/new', `/orders/${draftToday.id}`])(
     'the lines of the products to choose from are made once for the list, not at a key typed (%s)',
     async (path) => {
       let made = 0;
@@ -627,7 +627,7 @@ describe('the quantity box', () => {
   it('beside a draft, text that is no quantity closes "Giao" even with no product in hand', async () => {
     const user = userEvent.setup({ delay: null });
     atWidth('wide');
-    openApp(`/orders/${draftToday.day}/${draftToday.id}`, { as: 'EMP-0001', language: 'vi' });
+    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi' });
     const driver = await screen.findByRole<HTMLInputElement>('combobox', {
       name: words.orders.driver,
     });

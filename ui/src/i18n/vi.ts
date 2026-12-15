@@ -1441,6 +1441,8 @@ export const vi: Dictionary = {
     sendForbidden: 'Không thể thực hiện: bạn không có quyền sửa, xác nhận và giao lại đơn hàng.',
     cancelOrderForbidden: 'Không thể hủy: bạn không có quyền hủy đơn hàng.',
     customerGone: 'Khách hàng này đã bị xóa. Hãy chọn khách hàng khác rồi lưu lại.',
+    wrongDate:
+      'Ngày trên máy này đang sai. Hãy chỉnh lại ngày giờ của máy rồi bấm lại; những gì đã nhập vẫn còn.',
     productGone: 'Sản phẩm {{code}} đã bị xóa. Hãy bỏ dòng này khỏi đơn rồi lưu lại.',
     lineGone: 'Một sản phẩm trong đơn đã bị xóa. Hãy bỏ dòng đó khỏi đơn rồi lưu lại.',
     conflict: 'Đơn hàng đã được cập nhật từ phiên khác. Thay đổi của bạn chưa được lưu.',

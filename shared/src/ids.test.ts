@@ -1,6 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { idSchema, tokensFrom } from './ids';
+import {
+  FILED,
+  filedIdSchema,
+  filedKindOf,
+  idSchema,
+  isWrongDate,
+  madeOn,
+  newFiledId,
+  tokensFrom,
+} from './ids';
 
 describe('An id is a ulid, and nothing else', () => {
   it('reads one as made, and refuses a uuid, small letters, a letter left out of the alphabet, another length and a time past the last', () => {
@@ -13,6 +22,54 @@ describe('An id is a ulid, and nothing else', () => {
     expect(read('01ARYZ6S41TSV4RRFFQ69G5FA')).toBe(false);
     expect(read('01ARYZ6S41TSV4RRFFQ69G5FAVV')).toBe(false);
     expect(read('81ARYZ6S41TSV4RRFFQ69G5FAV')).toBe(false);
+  });
+});
+
+describe('A filed id says the day it was made', () => {
+  const ulid = '01ARYZ6S41TSV4RRFFQ69G5FAV';
+  const id = newFiledId('orders', '2026-12-15', ulid);
+
+  it('is its kind’s letter, the day as eight digits and a ulid, and the day is read back from it', () => {
+    expect(id).toBe(`O20261215${ulid}`);
+    expect(madeOn(id)).toBe('2026-12-15');
+    expect(filedKindOf(id)).toBe('orders');
+    expect(filedIdSchema('orders').safeParse(id).success).toBe(true);
+    expect(FILED.orders).toBe('O');
+  });
+
+  it('is no id where the letter is no kind’s, the day does not exist, or the rest is no ulid', () => {
+    for (const text of [
+      ulid,
+      `D20261215${ulid}`,
+      `O20261340${ulid}`,
+      `O20260230${ulid}`,
+      `O20261215${ulid.slice(1)}`,
+      `O20261215${ulid.toLowerCase()}`,
+      `O2026121${ulid}`,
+      '',
+    ]) {
+      expect(filedKindOf(text), text).toBe(null);
+      expect(filedIdSchema('orders').safeParse(text).success, text).toBe(false);
+    }
+    expect(madeOn(ulid)).toBe(null);
+    expect(madeOn(`O20260230${ulid}`)).toBe(null);
+    // a letter no kind owns reads a day and still names no kind
+    expect(madeOn(`D20261215${ulid}`)).toBe('2026-12-15');
+  });
+});
+
+describe('A filed id’s day is held against the date it is made on', () => {
+  const made = (day: string) => newFiledId('orders', day, '01ARYZ6S41TSV4RRFFQ69G5FAV');
+
+  it('is wrong when it is more than one day from the date, either way, month and year ends too', () => {
+    expect(isWrongDate(made('2026-12-15'), '2026-12-15')).toBe(false);
+    expect(isWrongDate(made('2026-12-14'), '2026-12-15')).toBe(false);
+    expect(isWrongDate(made('2026-12-16'), '2026-12-15')).toBe(false);
+    expect(isWrongDate(made('2026-12-13'), '2026-12-15')).toBe(true);
+    expect(isWrongDate(made('2026-12-17'), '2026-12-15')).toBe(true);
+    expect(isWrongDate(made('2026-12-31'), '2027-01-01')).toBe(false);
+    expect(isWrongDate(made('2026-12-30'), '2027-01-01')).toBe(true);
+    expect(isWrongDate(made('2025-12-15'), '2026-12-15')).toBe(true);
   });
 });
 

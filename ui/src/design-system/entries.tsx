@@ -467,7 +467,7 @@ function ActListSample() {
             title: t('history.by.orderConfirm'),
             at: '16:05',
             day: '13/02/2027',
-            to: '/orders/2027-02-13/1',
+            to: '/orders/O2027021301M9W6D68DB8P0CTFC188J9J76',
             object: <RecordCode code="DH-00012" to="/orders/2027-02-13/1" />,
           },
           { id: 'qr', kind: 'key', title: t('history.did.qr'), at: '08:12', day: '12/02/2027' },

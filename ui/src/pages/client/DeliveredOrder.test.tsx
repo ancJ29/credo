@@ -18,8 +18,7 @@ const OFFICE = 'EMP-0001';
 const todays = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY && one.driver.code === TUNG);
 const waitingOnes = todays.filter((one) => one.state === 'waiting');
 const delivered = todays.find((one) => one.state === 'delivered')!;
-const orderAt = (request: { order: { day: string; id: string } }) =>
-  `/orders/${request.order.day}/${request.order.id}`;
+const orderAt = (request: { order: { day: string; id: string } }) => `/orders/${request.order.id}`;
 const driver = person(TUNG);
 const first = driver.permissions;
 const collect = (total: number) =>

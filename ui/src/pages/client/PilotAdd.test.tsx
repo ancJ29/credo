@@ -304,7 +304,7 @@ describe('the save takes the row in hand', () => {
 
   it('a draft’s save adds the product chosen and not yet pressed in, as a line', async () => {
     atWidth('wide');
-    const drawn = openApp(`/orders/${draft.day}/${draft.id}`, { as: LAN, language: 'vi' });
+    const drawn = openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi' });
     await user.type(await productBox(), fresh.code);
     await user.click(await optionNamed(starting(fresh.name)));
     const quantity = screen.getByLabelText<HTMLInputElement>(words.orders.quantity);
@@ -314,7 +314,7 @@ describe('the save takes the row in hand', () => {
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
 
     await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
-    expect(drawn.api.saveOrder.mock.calls[0]?.[2].lines).toEqual([
+    expect(drawn.api.saveOrder.mock.calls[0]?.[1].lines).toEqual([
       ...draft.lines.map(({ productId, quantity: kept }) => ({ productId, quantity: kept })),
       { productId: fresh.id, quantity: 7 },
     ]);

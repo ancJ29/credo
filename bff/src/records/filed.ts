@@ -1,4 +1,4 @@
-import { type FiledKind, madeOn, WRONG_DATE } from '@credo/shared';
+import { type FiledKind, isWrongDate, madeOn, WRONG_DATE } from '@credo/shared';
 import { HttpError } from '../errors';
 import { ordersOf } from './orders';
 import type { TenantStorage } from './records';
@@ -23,18 +23,11 @@ export const findFiled = async <Kind extends FiledKind>(
   id: string,
 ) => mustFind(await readWhole(storage, listOf(kind, id)), id);
 
-/** The most days an id's day may be from the server's own, either way: no company keeps a time zone, and a
- * page's date is one day off for a few hours. */
-const DATE_SKEW_DAYS = 1;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /** A new record's id is held against the server's own date: its day may be one day either way from it, and
  * more is a 400 (`WRONG_DATE`), the device's date being wrong. Judged after the search for an add pressed
  * before, so one pressed again after midnight still finds its record, on the day it was first pressed. */
 export function mustBeToday(id: string, now: number) {
-  const day = Date.parse(`${madeOn(id)}T00:00:00Z`);
-  const today = Math.floor(now / DAY_MS) * DAY_MS;
-  if (Math.abs(day - today) > DATE_SKEW_DAYS * DAY_MS) {
+  if (isWrongDate(id, new Date(now).toISOString().slice(0, 10))) {
     throw new HttpError(400, 'Bad request', { details: WRONG_DATE });
   }
 }

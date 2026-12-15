@@ -806,8 +806,7 @@ describe('the demo generator', () => {
           if (kind) {
             readsAs.push(kind);
             const list = records.get(FILED_LISTS[kind](madeOn(value)!).key(tenant)) as
-              | { records: { record: { id: string } }[] }
-              | undefined;
+              { records: { record: { id: string } }[] } | undefined;
             if (!list?.records.some(({ record }) => record.id === value)) lost.push(where);
           }
         } else if (Array.isArray(value)) {
@@ -816,10 +815,12 @@ describe('the demo generator', () => {
           for (const [name, one] of Object.entries(value)) {
             // a pointer: the id inside what a record keeps under the kind's name, or as `<kind>Id`
             for (const kind of kinds) {
-              const pointed = name === POINTER[kind] ? (one as { id?: unknown } | null)?.id : undefined;
-              const named = name === `${POINTER[kind]}Id` ? one : undefined;
+              const pointed =
+                name === POINTER[kind] ? (one as { id?: unknown } | null)?.id : undefined;
+              const named: unknown = name === `${POINTER[kind]}Id` ? one : undefined;
               for (const id of [pointed, named]) {
-                if (typeof id === 'string' && filedKindOf(id) !== kind) wrong.push(`${where}.${name}`);
+                if (typeof id === 'string' && filedKindOf(id) !== kind)
+                  wrong.push(`${where}.${name}`);
               }
             }
             read(`${where}.${name}`, one, name);

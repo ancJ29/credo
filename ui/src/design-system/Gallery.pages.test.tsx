@@ -155,7 +155,7 @@ describe('Gallery', () => {
     const sentence = within(part().getByRole('figure', { name: 'A link in a sentence' }));
     expect(sentence.getByText(words.orders.fromOrder, { exact: false })).toBeDefined();
     expect(sentence.getByRole('link', { name: 'DH-0001' }).getAttribute('href')).toBe(
-      '/orders/2026-11-22/1',
+      '/orders/O2026112201M9W6D68DB8P0CTFC188J9J76',
     );
   });
 

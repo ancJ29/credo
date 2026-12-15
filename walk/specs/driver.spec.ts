@@ -133,7 +133,7 @@ async function officeCancels(page: Page, client: Client) {
   const order = (await ordersOf(page, headers, day)).find(
     ({ record }) => record.number === number,
   )!;
-  const cancelled = await page.request.post(orderRoutes.cancel(day, order.record.id), {
+  const cancelled = await page.request.post(orderRoutes.cancel(order.record.id), {
     headers,
     data: { version: order.v },
   });

@@ -56,3 +56,11 @@ export const newFiledId = (kind: FiledKind, day: string, ulid: string) =>
 
 /** What a 400 for an id made on a wrong date carries in its `details`: the page says the device's date is wrong. */
 export const WRONG_DATE = 'wrong-date';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Whether the day in an id is more than one day from `today` (`YYYY-MM-DD`), either way: the date of the device that
+ * made it is wrong. No company keeps a time zone, and a device's date is a day off for a few hours; the BFF holds
+ * every new id's day against its own date by this, and so does the fake. */
+export const isWrongDate = (id: string, today: string) =>
+  Math.abs(Date.parse(`${madeOn(id)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) > DAY_MS;

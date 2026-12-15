@@ -87,7 +87,12 @@ const NO_OPERATOR = { origin: 'http://localhost', serviceKey: 'the demo seed' };
 /** The BFF's own code in this process, signed in as the copy's root by a session the BFF's
  * `createSessions` issues, its clock set by the caller to each event's time. No password is read,
  * made or shown for it. */
-export function driverFor(storage: CStorageClient, tenantId: string, code: string, photos: PhotoSink) {
+export function driverFor(
+  storage: CStorageClient,
+  tenantId: string,
+  code: string,
+  photos: PhotoSink,
+) {
   let clock = 0;
   const now = () => clock;
   const app = buildApp({ storage, now, ...NO_OPERATOR, photoStore: photos.store, logger: false });
@@ -169,7 +174,7 @@ export function driverFor(storage: CStorageClient, tenantId: string, code: strin
     },
   };
 }
-export type Driver = ReturnType<typeof driverFor>;
+type Driver = ReturnType<typeof driverFor>;
 
 /** Whether a client holds what the operator's create leaves and nothing else: its root, its
  * settings as `createClient` writes them (`startingConfig` under the index's name, whole, in the settings record), its

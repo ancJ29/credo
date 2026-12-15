@@ -81,7 +81,7 @@ async function nextNumber(
     const standing = add && held.given?.find(({ id }) => id === add.id);
     if (standing) return standing;
     const number = held[kind] + 1;
-    const given = add ? [...(held.given ?? []), { ...add, number }].slice(-GIVEN_MAX) : held.given;
+    const given = add && [...(held.given ?? []), { ...add, number }].slice(-GIVEN_MAX);
     const saved = await storage.putRecord(
       key,
       { ...held, [kind]: number, ...(given ? { given } : {}) },

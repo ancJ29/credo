@@ -129,7 +129,7 @@ export function OrdersPage(page: PageProps) {
         name: `${order.number} · ${order.customer.name}`,
         line: [money(order.total), order.request?.driver.name].filter(Boolean).join(' · '),
         tag: <StatusBadge status={order.state} />,
-        onOpen: () => void navigate(`/orders/${order.day}/${order.id}`),
+        onOpen: () => void navigate(`/orders/${order.id}`),
       })),
     }));
   };
@@ -187,7 +187,7 @@ export function OrdersPage(page: PageProps) {
                   <Table.Td style={ONE_LINE}>
                     <Anchor
                       component={Link}
-                      to={`/orders/${order.day}/${order.id}`}
+                      to={`/orders/${order.id}`}
                       underline="never"
                       onClick={plainPress(() => quick.open(order.id))}
                     >
@@ -262,12 +262,9 @@ export function OrdersPage(page: PageProps) {
           mayEdit={can(page.user, 'orders.canEdit')}
           onClose={quick.close}
           onAct={(act) => {
-            const { day, id } = quick.shown!;
+            const { id } = quick.shown!;
             quick.close();
-            void navigate(
-              `/orders/${day}/${id}`,
-              act === 'edit' ? { state: { edit: true } } : undefined,
-            );
+            void navigate(`/orders/${id}`, act === 'edit' ? { state: { edit: true } } : undefined);
           }}
         />
       )}

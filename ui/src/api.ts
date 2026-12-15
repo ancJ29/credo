@@ -1409,8 +1409,8 @@ export function createApi({
 
     /** Who acted on an order and on each delivery it had, newest first, whole, for whoever may see
      * orders. A 503 is the log not answering. */
-    async orderHistory(day: string, id: string): Promise<OrderHistoryReply> {
-      const response = await send('GET', orderRoutes.history(day, id));
+    async orderHistory(id: string): Promise<OrderHistoryReply> {
+      const response = await send('GET', orderRoutes.history(id));
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, orderHistoryReplySchema);
     },
@@ -1428,22 +1428,22 @@ export function createApi({
     },
 
     /** A draft saved again over the version read. */
-    async saveOrder(day: string, id: string, request: SaveOrderRequest): Promise<OrderResult> {
-      return await orderWrite('PUT', orderRoutes.one(day, id), request);
+    async saveOrder(id: string, request: SaveOrderRequest): Promise<OrderResult> {
+      return await orderWrite('PUT', orderRoutes.one(id), request);
     },
 
     /** A draft confirmed with its driver and day: the order and its request are made together. */
-    async confirmOrder(day: string, id: string, request: SendOrderRequest): Promise<OrderResult> {
-      return await orderWrite('POST', orderRoutes.confirm(day, id), request);
+    async confirmOrder(id: string, request: SendOrderRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.confirm(id), request);
     },
 
     /** A confirmed order whose request was cancelled, sent again as a new request. */
-    async sendOrder(day: string, id: string, request: SendOrderRequest): Promise<OrderResult> {
-      return await orderWrite('POST', orderRoutes.send(day, id), request);
+    async sendOrder(id: string, request: SendOrderRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.send(id), request);
     },
 
-    async cancelOrder(day: string, id: string, request: CancelRequest): Promise<OrderResult> {
-      return await orderWrite('POST', orderRoutes.cancel(day, id), request);
+    async cancelOrder(id: string, request: CancelRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.cancel(id), request);
     },
 
     async cancelDelivery(day: string, id: string, request: CancelRequest): Promise<DeliveryResult> {

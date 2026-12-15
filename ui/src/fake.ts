@@ -144,6 +144,9 @@ import {
   waitAfter,
   type StaffUnit,
   DAY_CLOSED,
+  isWrongDate,
+  madeOn,
+  WRONG_DATE,
 } from '@credo/shared';
 import {
   DEMO_BOXES,
@@ -731,7 +734,6 @@ export function createFakeApi({
   const sent = new Map<string, string>();
   let lastOrder = seededOrders.length;
   /** The day each order made from a page's id was first sent for: the fake's own `given`. */
-  const sentOrders = new Map<string, string>();
   let lastRequest = DEMO_DELIVERIES.length;
   /** How many QR codes have been minted: each one's secret is its number. */
   let minted = 0;
@@ -938,6 +940,12 @@ export function createFakeApi({
     const found = requestAt(day, id).record;
     if (driver && found.driver.id !== driver.id) throw new ApiError(403);
     return found;
+  };
+  /** The day an order's id says it is filed under; an id that says none names no order. */
+  const dayOfOrder = (id: string) => {
+    const day = madeOn(id);
+    if (day === null) throw notFound();
+    return day;
   };
   const orderAt = (day: string, id: string) => {
     const found = ordersAt(day).at(id);
@@ -2426,10 +2434,11 @@ export function createFakeApi({
     createOrder: (request) =>
       call('createOrder', () => {
         mayOnly('orders.canCreate');
-        // An id sent before is an add pressed again: its order is on the day it was first sent for, and
-        // nothing is written or entered.
-        const day = request.id === undefined ? undefined : sentOrders.get(request.id);
-        const held = day === undefined ? undefined : ordersAt(day).at(request.id!);
+        // An id sent before is an add pressed again: its order is on the day its id says, and nothing is
+        // written or entered; the date is judged after that, as the BFF does.
+        const day = madeOn(request.id);
+        if (day === null) throw new ApiError(400);
+        const held = ordersAt(day).at(request.id);
         if (held) {
           return orderAddedAs(request, held.record)
             ? {
@@ -2438,10 +2447,12 @@ export function createFakeApi({
               }
             : { kind: 'already' as const, current: structuredClone(held) };
         }
+        // The fake's own date is the data set's today, as the page's is.
+        if (isWrongDate(request.id, DEMO_TODAY)) throw new ApiError(400, true, null, WRONG_DATE);
         const made: Order = {
-          id: request.id ?? newId(),
+          id: request.id,
           number: numberText(ORDER_PREFIX, lastOrder + 1),
-          day: request.day,
+          day,
           state: 'draft',
           ...priced(request),
           request: null,
@@ -2449,7 +2460,6 @@ export function createFakeApi({
           extra: structuredClone(request.extra),
         };
         lastOrder += 1;
-        if (request.id !== undefined) sentOrders.set(request.id, made.day);
         enter('order.create', made.id, null, { number: made.number, day: made.day });
         return {
           kind: 'done' as const,
@@ -2458,25 +2468,25 @@ export function createFakeApi({
       }),
 
     // What the fake's own writes did to the order and to each delivery it had, as the BFF reads them.
-    orderHistory: (day, id) =>
+    orderHistory: (id) =>
       call('orderHistory', () => {
         mayOnly('orders.canView');
         const own = logged
-          .filter((entry) => entry.targetId === orderAt(day, id).record.id)
+          .filter((entry) => entry.targetId === orderAt(dayOfOrder(id), id).record.id)
           .reverse();
         const deliveries = new Set<string | null>(deliveryIdsOf(own));
         const theirs = logged.filter((entry) => deliveries.has(entry.targetId)).reverse();
         return { lines: orderActsOf([...own, ...theirs]) };
       }),
 
-    saveOrder: (day, id, request) =>
+    saveOrder: (id, request) =>
       call(
         'saveOrder',
         () => {
           mayOnly('orders.canEdit');
+          const day = dayOfOrder(id);
           const list = ordersAt(day);
           const found = orderAt(day, id);
-          if (request.day !== day) throw new ApiError(400);
           if (found.record.state !== 'draft') return metIn(list, id);
           const next: Order = {
             ...found.record,
@@ -2491,31 +2501,31 @@ export function createFakeApi({
           enter('order.save', id, null, { number: next.number, day });
           return { kind: 'done', doc: { ...saved, request: null } };
         },
-        () => metIn(ordersAt(day), id),
+        () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
-    confirmOrder: (day, id, request) =>
+    confirmOrder: (id, request) =>
       call(
         'confirmOrder',
-        () => issue(day, id, request, true),
-        () => metIn(ordersAt(day), id),
+        () => issue(dayOfOrder(id), id, request, true),
+        () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
-    sendOrder: (day, id, request) =>
+    sendOrder: (id, request) =>
       call(
         'sendOrder',
-        () => issue(day, id, request, false),
-        () => metIn(ordersAt(day), id),
+        () => issue(dayOfOrder(id), id, request, false),
+        () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
-    cancelOrder: (day, id, request: CancelRequest) =>
+    cancelOrder: (id, request: CancelRequest) =>
       call(
         'cancelOrder',
         (): OrderResult => {
           mayOnly('orders.canDelete');
-          return withdraw(day, id, request.version);
+          return withdraw(dayOfOrder(id), id, request.version);
         },
-        () => metIn(ordersAt(day), id),
+        () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
     deliver: (day, id, request) =>
