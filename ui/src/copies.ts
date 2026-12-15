@@ -950,7 +950,7 @@ export function copyPersisters(store: KeyValue, code: string, handle: string) {
           const at = copyPartsOf(name);
           return at.kind === kind ? [at.day] : [];
         });
-        if (days.length > 0) last = last.then(() => drawnOf(kind, days)).catch(() => undefined);
+        if (days.length > 0) last = last.then(() => drawnOf(kind, days));
       }
       return last;
     },
