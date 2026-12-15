@@ -113,13 +113,13 @@ describe('the walks', () => {
     ]);
   });
 
-  it('puts the operator’s walk after piece 1’s: twenty-nine screens, numbered 1 to 29, each a scene and none from the mock, the failures on the wrong path', () => {
+  it('puts the operator’s walk after piece 1’s: thirty-three screens, numbered 1 to 33, each a scene and none from the mock, the failures on the wrong path', () => {
     const walk = WALKS[1];
 
     expect(walk.id).toBe('operator-setup');
     expect(walk.screens.map((screen) => screen.number)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
-      27, 28, 29,
+      27, 28, 29, 30, 31, 32, 33,
     ]);
     expect(walk.screens.filter((s) => s.path === 'wrong').map((s) => s.id)).toEqual([
       'op-4-code-taken',
@@ -131,6 +131,13 @@ describe('the walks', () => {
       'op-24-settings-file-refused',
     ]);
     expect(walk.screens.filter((s) => s.mock !== undefined)).toEqual([]);
+    // The four of the company the walk made, as its owner meets it: a new company, Vietnamese alone.
+    expect(walk.screens.filter((s) => s.scene?.firstSetup !== undefined).map((s) => s.id)).toEqual([
+      'op-30-first-setup',
+      'op-31-first-setup-filled',
+      'op-32-first-setup-done',
+      'op-33-staff-names',
+    ]);
     expect(walk.screens.find((s) => s.id === 'op-18-door-without-qr')?.scene).toMatchObject({
       out: true,
       noQr: true,
@@ -184,11 +191,25 @@ describe('the walks', () => {
     for (let index = 1; index < parts.length; index += 2) {
       openings.set(parts[index], parts[index - 1]);
     }
-    const screens = WALKS[1].screens;
+    // The four of the made company are opened by its link after the last make, one sign-in for all.
+    const made = [
+      'op-30-first-setup',
+      'op-31-first-setup-filled',
+      'op-32-first-setup-done',
+      'op-33-staff-names',
+    ];
+    const screens = WALKS[1].screens.filter((screen) => !made.includes(screen.id));
+    for (const id of made) {
+      expect(body.indexOf(`await at('${id}'`), id).toBeGreaterThan(
+        body.lastIndexOf('press(words.operator.make)'),
+      );
+    }
 
     // the spec shoots screens 5 to 7 before the walk makes a client, so the ids are compared
     // without their order
-    expect([...openings.keys()].sort()).toEqual(screens.map((screen) => screen.id).sort());
+    expect([...openings.keys()].filter((id) => !made.includes(id)).sort()).toEqual(
+      screens.map((screen) => screen.id).sort(),
+    );
     for (const screen of screens) {
       const steps = openings.get(screen.id)!;
       const { path, operator, cue, as } = screen.scene!;

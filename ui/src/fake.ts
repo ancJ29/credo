@@ -2,6 +2,15 @@ import {
   type ConfigDoc,
   changesHiddenGroup,
   CREDO_COLOUR,
+  codesFor,
+  DEFAULT_NUMBERING,
+  type FirstSetupPart,
+  type FirstSetupPlan,
+  firstSetupRequestSchema,
+  type FirstSetupView,
+  maySetUp,
+  startingConfig,
+  STARTING_SWITCHES,
   drawIcon,
   type PictureKind,
   pngOf,
@@ -225,6 +234,15 @@ const PHOTO_STORE = 'https://photos.invalid';
 /** The phone another person's save gives a person when the cue `saveEmployee:409` makes the next save lose. */
 const SOMEONE_FIRST_PHONE = '0903 111 999';
 
+/** The name of a company as it is made in the fake: its owner's, and nothing of the data set's. */
+const FRESH_COMPANY = 'Minh Phát';
+/** The departments a begun setup holds in the fake, with the people each is to have. */
+const BEGUN_PLAN = [
+  { name: 'Văn phòng', people: 2 },
+  { name: 'Kho', people: 4 },
+  { name: 'Giao nhận', people: 4 },
+] as const;
+
 /** One call and the status it answers once: `?cue=saveConfig:409`. The authenticator's is
  * `passkey:notGiven`, and `operatorServices:silent` is a call nothing answers. */
 export type Cue = { call: string; status: Status | typeof NOT_GIVEN | typeof SILENT };
@@ -317,6 +335,9 @@ type Options = {
   noStaff?: boolean;
   /** The company has no customer, no product and no order yet: a new company's first day. */
   empty?: boolean;
+  /** A company as it is made, with its owner alone and the first setup in the state named: `open` (asked),
+   * `off` (put off with "Để sau") or `begun` (the departments written, the people not yet). */
+  firstSetup?: 'open' | 'off' | 'begun';
   /** The demo company's methods, where none are kept, are kept with QR code off: a scene's door
    * without its QR button. */
   noQr?: boolean;
@@ -410,17 +431,22 @@ export function createFakeApi({
   cue,
   drift = false,
   noDrivers = false,
-  noStaff = false,
-  empty = false,
+  noStaff: noStaffAsked = false,
+  empty: emptyAsked = false,
+  firstSetup: firstSetupAsked,
   noQr = false,
   photoLost = false,
   storage = memoryStore(),
 }: Options): Api {
-  let config: TenantConfig = structuredClone(DEMO_CONFIG);
+  // A company as it is made is a new company's first day, its owner alone in it.
+  const fresh = firstSetupAsked !== undefined;
+  const noStaff = noStaffAsked || fresh;
+  const empty = emptyAsked || fresh;
+  let config: TenantConfig = fresh ? startingConfig(FRESH_COMPANY) : structuredClone(DEMO_CONFIG);
   let version = 1;
   /** The company's pictures, each as the data URL itself, with the tick it was last saved at. */
   const held: Record<PictureKind, { picture: string | null; tick: number }> = {
-    logo: { picture: DEMO_LOGO, tick: 1 },
+    logo: { picture: fresh ? null : DEMO_LOGO, tick: 1 },
     'logo-on-colour': { picture: null, tick: 1 },
     'tab-icon': { picture: null, tick: 1 },
     'app-icon': { picture: null, tick: 1 },
@@ -479,7 +505,14 @@ export function createFakeApi({
       jsonOf(storage.getItem(`${SWITCHES_KEY}.${code}`)),
     );
     if (kept.success) return kept.data;
-    const made = code === DEMO_CODE && !(empty && noStaff) ? DEMO_STAFF_SWITCHES : NO_SWITCHES;
+    const made =
+      code !== DEMO_CODE
+        ? NO_SWITCHES
+        : fresh
+          ? STARTING_SWITCHES
+          : empty && noStaff
+            ? NO_SWITCHES
+            : DEMO_STAFF_SWITCHES;
     return { switches: made, version: DEMO_MADE_TAG };
   };
   /** A company's sign-in methods and tag: the operator's save as the tab keeps it (a value that does
@@ -593,7 +626,7 @@ export function createFakeApi({
   const ownerOn = empty && noStaff;
   const ownerPerson = (): Employee => ({
     id: OWNER_ID,
-    code: 'EMP-0001',
+    code: fresh ? 'USR-0001' : 'EMP-0001',
     name: OWNER_NAME,
     department: null,
     position: null,
@@ -1402,6 +1435,92 @@ export function createFakeApi({
     const by = actor();
     if (by) enter(action, by.id);
   };
+  /** What a reply carries of the first setup: nothing for who is not told. */
+  const told = (view: FirstSetupView | undefined) => (view ? { firstSetup: view } : {});
+  /** The first setup as the BFF keeps it, one part: where it stands and what the owner put off. None for a company not made as a new one. */
+  let first: FirstSetupPart | null = fresh
+    ? { made: { state: 'open' }, quiet: firstSetupAsked === 'off' ? ['ask'] : [] }
+    : null;
+  /** What the owner is told of it: asked while it is open and not put off, with no department and nobody besides her; a setup begun is asked until it is done. */
+  const firstSetupView = (root = isRoot()): FirstSetupView | undefined => {
+    if (!first || !root) return undefined;
+    const { made, quiet } = first;
+    const view = (ask: boolean) => ({ state: made.state, ask, quiet });
+    if (made.state === 'done') return view(false);
+    if (made.state === 'begun') return view(true);
+    return view(!quiet.includes('ask') && maySetUp(setup, staff.records()));
+  };
+  /** The first write: the departments, the format, and each planned person's id chosen. */
+  const beginSetup = (plan: FirstSetupPlan) => {
+    const owner = staff.at(OWNER_ID)!.record;
+    const asked = plan.departments.reduce((sum, { people }) => sum + people, 0);
+    const codes = codesFor(plan.numbering, staffConfig(setup).numbering, owner.code, asked);
+    if (!codes.fits) throw new ApiError(400, true);
+    const planned = plan.departments.map((department) => ({ ...department, id: newId() }));
+    const departments = savedColourSlots(
+      planned.map(({ id, name }) => ({ id, name, permissions: {}, extra: {} })),
+      [],
+    );
+    const before = setup;
+    setup = { ...setup, departments, numbering: plan.numbering };
+    setupVersion += 1;
+    enter('staff.setup', 'setup', before, setup);
+    first = {
+      ...first!,
+      made: {
+        state: 'begun',
+        departments: departments.length,
+        people: planned.flatMap(({ id: departmentId, people }) =>
+          Array.from({ length: people }, () => ({ id: newId(), departmentId })),
+        ),
+        ...(codes.owner === owner.code ? {} : { ownerCode: { from: owner.code, to: codes.owner } }),
+      },
+    };
+  };
+  /** The second write: the owner's code where it follows the format, and every planned person not in the list yet. */
+  const makeSetupPeople = () => {
+    const { made } = first!;
+    if (made.state !== 'begun') return;
+    const { numbering } = staffConfig(setup);
+    const { prefix } = numbering;
+    const every = new Set(staff.records().map((one) => one.code));
+    let top = staff.numbering[prefix] ?? 0;
+    const owner = staff.at(OWNER_ID)!.record;
+    const put: Employee[] = [];
+    if (made.ownerCode && owner.code === made.ownerCode.from) {
+      const after = { ...owner, code: made.ownerCode.to };
+      put.push(after);
+      every.add(after.code);
+      top = Math.max(top, numberIn(after.code, prefix));
+      enter('employee.code', owner.id, owner, after);
+    }
+    for (const planned of made.people) {
+      const code = nextCode(numbering, [...every, `${prefix}${top}`]);
+      every.add(code);
+      top = Math.max(top, numberIn(code, prefix));
+      const added: Employee = {
+        id: planned.id,
+        code,
+        name: code,
+        department: linkOf(setup.departments, planned.departmentId),
+        position: null,
+        permissions: {},
+        archived: false,
+        extra: {},
+      };
+      put.push(added);
+      enter('employee.create', added.id, null, added);
+    }
+    staff.numbering[prefix] = Math.max(staff.numbering[prefix] ?? 0, top);
+    staff.put(put);
+  };
+  // A setup begun and not finished, to be seen as the app opens on it.
+  if (firstSetupAsked === 'begun') {
+    beginSetup({
+      departments: BEGUN_PLAN.map((one) => ({ ...one })),
+      numbering: DEFAULT_NUMBERING,
+    });
+  }
   /** A page of a history, newest first, as the log answers it: the cursor is the last entry's id, one
    * the entries do not hold is a 400, and a line the viewer's page does not show is dropped, as the
    * BFF drops it. */
@@ -1555,7 +1674,12 @@ export function createFakeApi({
         // Spent: a second trade finds nothing.
         approvedKeys.delete(code);
         inUse.delete('fake.session');
-        return { authId: 'fake.session', expiresAt: Date.now() + WEEK, user: rootView() };
+        return {
+          authId: 'fake.session',
+          expiresAt: Date.now() + WEEK,
+          user: rootView(),
+          ...told(firstSetupView(true)),
+        };
       }),
 
     signIn: (name) =>
@@ -1576,7 +1700,12 @@ export function createFakeApi({
         if (codeOn && entered === DEMO_ROOT_NAME) {
           waits.delete(entered);
           inUse.delete('fake.session');
-          return { authId: 'fake.session', expiresAt: Date.now() + WEEK, user: rootView() };
+          return {
+            authId: 'fake.session',
+            expiresAt: Date.now() + WEEK,
+            user: rootView(),
+            ...told(firstSetupView(true)),
+          };
         }
         const entering = staff
           .records()
@@ -1609,7 +1738,7 @@ export function createFakeApi({
       call('me', () => {
         const handle = device.authId();
         if (!handle) throw signedOut();
-        return { user: signedInUser(handle) };
+        return { user: signedInUser(handle), ...told(firstSetupView()) };
       }),
 
     saveConfig: (next, readAt) =>
@@ -2287,6 +2416,34 @@ export function createFakeApi({
           }
         }
         return { named, skipped: names.length - named };
+      }),
+
+    firstSetup: (request) =>
+      call('firstSetup', () => {
+        const sent = firstSetupRequestSchema.safeParse(request);
+        if (!first || !isRoot() || !device.authId()) throw new ApiError(403);
+        if (!sent.success) throw new ApiError(400);
+        if (first.made.state === 'open') {
+          if (!sent.data.plan) throw new ApiError(400);
+          // A company that has a department or a second person already is told nothing was made.
+          if (!maySetUp(setup, staff.records())) return { made: null };
+          beginSetup(sent.data.plan);
+        }
+        makeSetupPeople();
+        // Begun or done by now: the number of people is a count once done, the ids chosen until then.
+        const made = first.made as Extract<FirstSetupPart['made'], { departments: number }>;
+        const result = {
+          departments: made.departments,
+          people: typeof made.people === 'number' ? made.people : made.people.length,
+        };
+        first = { ...first, made: { state: 'done', ...result } };
+        return { made: result };
+      }),
+
+    quietFirstSetup: () =>
+      call('quietFirstSetup', () => {
+        if (!first || !isRoot()) throw new ApiError(403);
+        if (!first.quiet.includes('ask')) first = { ...first, quiet: [...first.quiet, 'ask'] };
       }),
 
     customersCopy: (held) => call('customersCopy', () => customers.copy(held)),
@@ -3059,6 +3216,10 @@ const FAKE_KEY = 'credo.fake';
  * to the demo company, so a fake sign-in never touches what the device keeps for the real app.
  * The tab remembers the switch once read, so a reload without `?fake` is still the fake; null when
  * the address names no `?fake` and the tab never did. `&no-staff` has the company with no person yet, `&empty` no customer, product or order yet; `&drift` has c-storage a build ahead of the others. */
+/** The state of the first setup an address asks for: `open`, `off` or `begun`; none for any other word. */
+const firstSetupOf = (raw: string | null) =>
+  (['open', 'off', 'begun'] as const).find((state) => state === raw);
+
 export function fakeParts(search: string, storage: Parameters<typeof createDeviceStore>[0]) {
   const params = new URLSearchParams(search);
   if (!params.has('fake') && storage.getItem(FAKE_KEY) === null) return null;
@@ -3074,6 +3235,7 @@ export function fakeParts(search: string, storage: Parameters<typeof createDevic
       noDrivers: params.has('no-drivers'),
       noStaff: params.has('no-staff'),
       empty: params.has('empty'),
+      firstSetup: firstSetupOf(params.get('first-setup')),
       photoLost: params.has('photo-lost'),
       storage,
     }),

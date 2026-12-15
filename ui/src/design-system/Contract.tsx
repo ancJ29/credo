@@ -30,6 +30,7 @@ import { QrCode } from '../components/atoms/QrCode';
 import { SettingsSection } from '../components/atoms/SettingsSection';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { SideSwitch } from '../components/atoms/SideSwitch';
+import { CountBox } from '../components/atoms/CountBox';
 import { Tag } from '../components/atoms/Tag';
 import { RightsBox, RightsKey } from '../components/organisms/RightsBox';
 import { PERMISSION_LABEL, rightsBoxes } from '../permissionLabels';
@@ -161,6 +162,10 @@ function FormMessageSample({ state: { name } }: { state: PartState }) {
           }
         >
           {words('Error')}
+        </FormMessage>
+      ) : name === 'With a cross' ? (
+        <FormMessage kind="success" onClose={NOTHING}>
+          {t('settings.saved')}
         </FormMessage>
       ) : (
         <FormMessage kind={name.toLowerCase() as 'error'}>{words(name)}</FormMessage>
@@ -532,6 +537,28 @@ function TagSample({ state: { name } }: { state: PartState }) {
     </Group>
   );
 }
+
+/** A count box at each of its states, drawn by the part itself and pressed: empty, with a number, locked, and wrong. */
+function CountBoxSample({ state: { name } }: { state: PartState }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState<number | null>(
+    { Empty: null, 'With a number': 3, Locked: 2, Wrong: 120 }[name as 'Empty'],
+  );
+  return (
+    <CountBox
+      value={value}
+      onChange={setValue}
+      label={t('firstSetup.number')}
+      lessLabel={t('firstSetup.less')}
+      moreLabel={t('firstSetup.more')}
+      disabled={name === 'Locked'}
+      invalid={name === 'Wrong'}
+    />
+  );
+}
+
+/** A count box empty, with a number, locked, and wrong. */
+export const CountBoxStates = platesOf('CountBox', (state) => <CountBoxSample state={state} />);
 
 /** A tag in the brand's tone, one in each meaning's, and one with a value. */
 export const TagStates = platesOf('Tag', (state) => <TagSample state={state} />);

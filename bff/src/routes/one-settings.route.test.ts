@@ -55,6 +55,7 @@ const PARTS: PartName[] = [
   'signin-methods',
   'staff-switches',
   'staff-setup',
+  'first-setup',
 ];
 
 describe('One settings record: a part saved by one person is never refused for another’s', () => {
@@ -151,6 +152,8 @@ const CLOSED: Record<PartName, string[]> = {
   // read by the root's page and the copy of the lists' own fields alone: no call here
   'customer-setup': [],
   'product-setup': [],
+  // read at the owner's opening alone, and a part that does not read is no one asked
+  'first-setup': [],
 };
 /** What a part not there answers: the settings are a 404 at the page, the phone app's description and
  * the drawn icons, and a save over them a 409; the groups shown, which every group is shown without, and
@@ -164,6 +167,7 @@ const ABSENT: Record<PartName, Record<string, number>> = {
   'staff-setup': {},
   'customer-setup': {},
   'product-setup': {},
+  'first-setup': {},
 };
 
 async function probes(t: Awaited<ReturnType<typeof setup>>, clerk: { authId: string }) {

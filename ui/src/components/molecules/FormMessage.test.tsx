@@ -1,6 +1,8 @@
 import { MantineProvider } from '@mantine/core';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { draw as drawApp } from '../../../tests/render';
 import { themeOf } from '../../design-system/appTheme';
 import { TONES } from '../../design-system/tokens';
 import { FormMessage } from './FormMessage';
@@ -73,5 +75,20 @@ describe('FormMessage', () => {
       screen.getByText('Someone else saved.').compareDocumentPosition(act) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('a cross, where an act of closing is given, closes the message and does nothing else; with none, no cross is drawn', async () => {
+    const close = vi.fn();
+    const { unmount } = drawApp(
+      <FormMessage kind="success" onClose={close}>
+        Made.
+      </FormMessage>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(close).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status').textContent).toContain('Made.');
+    unmount();
+    drawApp(<FormMessage kind="success">Made.</FormMessage>);
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
   });
 });

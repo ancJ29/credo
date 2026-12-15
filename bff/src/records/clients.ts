@@ -4,7 +4,6 @@ import {
   clientCodeSchema,
   clientLinkPath,
   CStorageError,
-  CREDO_COLOUR,
   baseSetup,
   DEFAULT_NUMBERING,
   employeeSchema,
@@ -13,6 +12,7 @@ import {
   isMoving,
   newestFirst,
   NO_SWITCHES,
+  STARTING_SWITCHES,
   nextCode,
   PERSON_KIND,
   stamped,
@@ -20,6 +20,7 @@ import {
   type SignInMethods,
   type StaffSwitches,
   STARTING_SIGN_IN_METHODS,
+  startingConfig,
   type StoredClient,
   recordKeys,
   ROOT_NAME,
@@ -43,7 +44,7 @@ import {
   tenantStorage,
 } from './records';
 
-export { ROOT_NAME };
+export { ROOT_NAME, startingConfig };
 
 /** A write that must find nothing there. The id is fresh, so a record already under it is a fault
  * of the store and not a caller's to settle: it surfaces as an unavailable store. */
@@ -51,23 +52,6 @@ export async function createRecord(storage: RecordStore, key: string, data: unkn
   if ((await storage.putRecord(key, data, null)) === 'moved') {
     throw new CStorageError(412, 'a record already sat under a fresh id');
   }
-}
-
-/** The settings a new client starts with: `settings` laid over the defaults. One home, so a caller
- * that asks whether a client still holds them cannot drift from what `createClient` writes. */
-export function startingConfig(name: string, settings: Partial<TenantConfig> = {}): TenantConfig {
-  return {
-    name,
-    colour: CREDO_COLOUR,
-    whiteHeader: false,
-    whiteMenu: false,
-    menuIcons: false,
-    languages: ['vi'],
-    defaultLanguage: 'vi',
-    formattedName: '',
-    description: '',
-    ...settings,
-  };
 }
 
 /** Whether a company's settings record holds what `createClient` leaves and nothing else: its settings
@@ -135,8 +119,8 @@ async function writeClient(
     logo,
     box,
     methods = EVERY_SIGN_IN_METHOD,
-    switches = NO_SWITCHES,
     base,
+    switches = base ? STARTING_SWITCHES : NO_SWITCHES,
     ownerPhone,
     signUpKey,
     owner,
@@ -179,7 +163,13 @@ async function writeClient(
       config,
       'signin-methods': methods,
       'staff-switches': switches,
-      ...(base ? { 'staff-setup': baseSetup() } : {}),
+      ...(base
+        ? {
+            'staff-setup': baseSetup(),
+            // The first setup is asked of the owner of a company made so, never of the data set's or the terminal's.
+            'first-setup': { made: { state: 'open' as const }, quiet: [] },
+          }
+        : {}),
     }),
   );
   // Her person, then the root's with the link: she signs in by the root's record, and no sign-in is

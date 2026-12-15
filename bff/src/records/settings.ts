@@ -1,5 +1,6 @@
 import {
   ATTEMPTS,
+  firstSetupPartSchema,
   listSetupSchema,
   recordKeys,
   settingsShownSchema,
@@ -42,6 +43,10 @@ const PARTS = {
     schema: storedOf(settingsShownSchema),
     fault: 'the groups shown do not parse',
   },
+  'first-setup': {
+    schema: storedOf(firstSetupPartSchema),
+    fault: 'the first setup does not parse',
+  },
 } as const;
 
 export type PartName = keyof typeof PARTS;
@@ -73,7 +78,11 @@ export type Settings = {
 /** The company's one settings record, one read; null where it has none. */
 export async function readSettings(storage: TenantStorage): Promise<Settings | null> {
   const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).settings);
-  if (!found) return null;
+  return found ? settingsOf(found) : null;
+}
+
+/** A settings record as it was read, with a reader of its parts. */
+function settingsOf(found: { tag: string; data: unknown }): Settings {
   const raw = asRecord(found.data);
   return {
     tag: found.tag,
@@ -130,6 +139,44 @@ export async function writePart<N extends PartName>(
         next: { ...raw, [name]: { ...(plain(was) ? was : {}), v: next, record } },
         answer: { version: next },
       };
+    },
+    `the settings moved on each of ${ATTEMPTS} tries`,
+  );
+}
+
+/** What a {@link writeParts} step decides: the parts to write over the record as it was read (each is
+ * made anew at a version of its own, the others stay as they are), with the answer; or only the answer,
+ * where nothing is to be written. */
+export type PartsStep<A> =
+  { parts: { [N in PartName]?: PartRecord<N> }; answer: A } | { answer: A };
+
+/**
+ * Parts of the settings record read, judged and written at once, in one write over the one tag: the
+ * way two parts change together, or one part changes only where another is as it was. `step` is given the
+ * record as it stands (null where the company has none, which is never written) and says what to write; a
+ * tag lost, because another part was saved meanwhile, reads the record again and asks `step` again,
+ * {@link ATTEMPTS} times, then a fault (a 503). Every part `step` leaves out stays as it was, broken or
+ * one this version does not know.
+ */
+export async function writeParts<A>(
+  storage: TenantStorage,
+  step: (settings: Settings | null) => PartsStep<A> | Promise<PartsStep<A>>,
+): Promise<A> {
+  const key = recordKeys.tenant(storage.tenantId).settings;
+  return await rewrite<{ tag: string; data: unknown } | null, A>(
+    storage,
+    key,
+    () => storage.getRecord(key),
+    async (held) => {
+      const done = await step(held ? settingsOf(held) : null);
+      if (!held || !('parts' in done)) return { answer: done.answer };
+      const raw = asRecord(held.data);
+      const next = { ...raw };
+      for (const [name, record] of Object.entries(done.parts)) {
+        const was = raw[name];
+        next[name] = { ...(plain(was) ? was : {}), v: newVersion(), record };
+      }
+      return { next, answer: done.answer };
     },
     `the settings moved on each of ${ATTEMPTS} tries`,
   );

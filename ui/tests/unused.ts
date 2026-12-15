@@ -22,6 +22,8 @@ export const staffCalls = {
   addEmployee: down,
   importEmployees: down,
   nameStaff: down,
+  firstSetup: down,
+  quietFirstSetup: down,
   addCustomer: down,
   saveCustomer: down,
   deleteCustomer: down,

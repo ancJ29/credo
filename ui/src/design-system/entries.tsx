@@ -122,6 +122,7 @@ import {
   MenuGroupStates,
   MenuRowStates,
   TagStates,
+  CountBoxStates,
   PageStateStates,
   PanelStates,
   TableScrollStates,
@@ -1599,6 +1600,24 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'CountBox',
+    kind: 'Fields',
+    description:
+      'A number she gives by pressing, or by typing in the box between the two presses: a minus, a box and a plus. An empty box is none (`null`) and shows a dash; the minus stops at none, and the plus from none gives one. What is typed is only figures, and the number keyboard opens on a phone. A press is 44 px below 1200 and the height of a small input from 1200, as every press.',
+    props:
+      'value: number | null · onChange: (value: number | null) => void · label: string · lessLabel: string · moreLabel: string · invalid?: boolean · disabled?: boolean',
+    useWhen: [
+      'A small count of things she gives and may press up or down, as the people in a department.',
+    ],
+    dontUseWhen: [
+      'A quantity on an order, a price or any number with units: that is a field of the form’s own.',
+      'A number she only reads: that is text.',
+    ],
+    instead: 'FieldLabel',
+    states: CountBoxStates,
+  },
+  {
+    group: 'Atoms',
     name: 'Tag',
     kind: 'Marks',
     description:
@@ -2211,12 +2230,13 @@ export const ENTRIES: Entry[] = [
     name: 'FormMessage',
     kind: 'Messages',
     description:
-      'A message to the person, by its kind: its colour and spoken role follow the kind, and a standing note from the page load is spoken as a note.',
+      'A message to the person, by its kind: its colour and spoken role follow the kind, and a standing note from the page load is spoken as a note. Given `onClose`, a cross at its end closes it, and that is all the cross does.',
     props:
-      "kind: 'error' | 'warning' | 'success' | 'info' | 'saved' · title?: string · standing?: boolean · act?: ReactNode · children: ReactNode",
+      "kind: 'error' | 'warning' | 'success' | 'info' | 'saved' · title?: string · standing?: boolean · act?: ReactNode · onClose?: () => void · children: ReactNode",
     useWhen: [
       'A form or an act tells the person what happened: it failed, it needs care, it worked.',
       'The message of a save, once, in the column of the form it saved.',
+      'A message the person may close and that comes back only with the next act, as the notice of what a setup made: give it `onClose`.',
     ],
     dontUseWhen: [
       'A page that cannot load, or has nothing: that is PageState’s.',

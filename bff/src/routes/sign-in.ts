@@ -25,6 +25,7 @@ import { constantTimeEqual } from '../calling/constant-time';
 import { hashPassword, verifyAgainstNobody, verifyPassword } from '../calling/password';
 import { forbidden, HttpError, parse, unauthorized } from '../errors';
 import { anyPerson, entryOf, guarded, openInCompany, whoOf } from '../guard';
+import { firstSetupOf } from '../records/first-setup';
 import { readOwnerId, readOwnerPerson } from '../records/owner';
 import { readOwnerPhone } from '../records/owner-phone';
 import type { TenantStorage } from '../records/records';
@@ -365,6 +366,11 @@ export function registerSignInRoutes(
   app.get(
     ROUTES.me,
     guarded(anyPerson('each person is told who they are')),
-    (request): MeReplyBody => ({ user: userViewOf(whoOf(request)) }),
+    async (request): Promise<MeReplyBody> => {
+      const who = whoOf(request);
+      // Told to the owner alone: no one else is asked, and no one else's call reads one record more.
+      const firstSetup = await firstSetupOf(request.storage, who);
+      return { user: userViewOf(who), ...(firstSetup ? { firstSetup } : {}) };
+    },
   );
 }

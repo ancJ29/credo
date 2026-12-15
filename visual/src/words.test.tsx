@@ -415,3 +415,40 @@ describe('the app’s own scenes, drawn', () => {
     );
   });
 });
+
+describe('the operator’s walk, the company it made as its owner meets it', () => {
+  const MADE = [
+    'op-30-first-setup',
+    'op-31-first-setup-filled',
+    'op-32-first-setup-done',
+    'op-33-staff-names',
+  ];
+  const read = async (id: string, language: 'en' | 'vi') => {
+    const drawn = resolveDrawn(WALKS.slice(1, 2), SCREENS);
+    return await readWords(drawn.get(`operator-setup:${id}`)!, language, false);
+  };
+
+  it('Each of the four is drawn in Vietnamese in both passes, never a key, each saying what its question asks about', async () => {
+    const words = DICTIONARIES.vi;
+    const proof: Record<string, string[]> = {
+      'op-30-first-setup': [`heading: ${words.firstSetup.title}`],
+      'op-31-first-setup-filled': [
+        'textbox "Chữ đầu" = "NV-"',
+        words.firstSetup.exampleYou.replace('{{code}}', 'NV-001'),
+      ],
+      'op-32-first-setup-done': [words.firstSetup.madeNext],
+      'op-33-staff-names': ['textbox "Tên của USR-0002" = "Trần Văn Hùng"'],
+    };
+
+    for (const id of MADE) {
+      const [vi, en] = [await read(id, 'vi'), await read(id, 'en')];
+      expect(en, id).toEqual(vi);
+      expect(vi.filter(showsKey), id).toEqual([]);
+      for (const line of proof[id])
+        expect(
+          vi.some((one) => one.includes(line)),
+          `${id}: ${line}`,
+        ).toBe(true);
+    }
+  }, 120_000);
+});

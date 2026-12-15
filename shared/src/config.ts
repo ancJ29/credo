@@ -40,6 +40,23 @@ export function languagesAreValid({
 /** Credo's own colour, a new client's until its root changes it. */
 export const CREDO_COLOUR = '#3e618c';
 
+/** The settings a new client starts with: `settings` laid over the defaults. One home, so a caller
+ * that asks whether a client still holds them cannot drift from what `createClient` writes. */
+export function startingConfig(name: string, settings: Partial<TenantConfig> = {}): TenantConfig {
+  return {
+    name,
+    colour: CREDO_COLOUR,
+    whiteHeader: false,
+    whiteMenu: false,
+    menuIcons: false,
+    languages: ['vi'],
+    defaultLanguage: 'vi',
+    formattedName: '',
+    description: '',
+    ...settings,
+  };
+}
+
 export const MAX_LOGO_BYTES = 200 * 1024;
 
 /** The company's pictures, each a record of its own: the logo, the logo for the coloured header, the tab icon and the phone-app icon. */
