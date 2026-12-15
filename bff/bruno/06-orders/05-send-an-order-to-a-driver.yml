@@ -16,7 +16,17 @@ http:
   body:
     type: json
     data: |-
-      { "version": "{{version}}", "driverId": "{{driverId}}", "day": "{{day}}" }
+      { "id": "{{newDeliveryId}}", "version": "{{version}}", "driverId": "{{driverId}}", "day": "{{day}}" }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+        const pick = (alphabet) => alphabet[Math.floor(Math.random() * alphabet.length)];
+        const today = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+        const ulid = pick("01234567") + Array.from({ length: 25 }, () => pick(crockford)).join("");
+        bru.setVar("newDeliveryId", "D" + today + ulid);
 
 settings:
   encodeUrl: true
@@ -26,4 +36,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  Needs `driverId` kept by "The staff copy".
+  Needs `driverId` kept by "The staff copy". The delivery's id is made here, as the page makes it at the press: `D`, today's date as eight digits, then a ulid.

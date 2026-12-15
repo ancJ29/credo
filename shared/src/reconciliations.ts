@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema } from './ids';
+import { filedIdSchema, idSchema } from './ids';
 import {
   daySchema,
   deliveryDocSchema,
@@ -33,7 +33,7 @@ const REQUESTS_MAX = 1000;
 
 /** A delivered request a closed day covers: where to find it, and what it was to collect. */
 const closedRequestSchema = z.strictObject({
-  id: idSchema,
+  id: filedIdSchema('deliveries'),
   number: requestNumberSchema,
   total: z.number().int().min(1).max(TOTAL_MAX),
 });
@@ -85,8 +85,8 @@ export type ClosedDaysCopy = z.infer<typeof closedDaysCopySchema>;
 /** Closing a driver's day: the requests the page showed (the delivered, and those still waiting) and
  * the cash. A different set from the day as it now is closes nothing. */
 export const closeDayRequestSchema = z.strictObject({
-  delivered: z.array(idSchema).max(REQUESTS_MAX),
-  waiting: z.array(idSchema).max(REQUESTS_MAX),
+  delivered: z.array(filedIdSchema('deliveries')).max(REQUESTS_MAX),
+  waiting: z.array(filedIdSchema('deliveries')).max(REQUESTS_MAX),
   handedIn: handedInSchema,
 });
 export type CloseDayRequest = z.infer<typeof closeDayRequestSchema>;

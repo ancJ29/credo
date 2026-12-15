@@ -15,6 +15,7 @@ import {
   ORDER_LIST_DAYS,
   type OrderDoc,
   phoneShown,
+  madeOn,
   newFiledId,
 } from '@credo/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -809,9 +810,7 @@ describe('an order read', () => {
     expect(screen.getByText(sentToday.customer.name)).toBeTruthy();
     expect(screen.getByText(phoneShown(sentToday.customer.extra['phone'] as string))).toBeTruthy();
     const link = screen.getByRole('link', { name: sentToday.request!.number });
-    expect(link.getAttribute('href')).toBe(
-      `/deliveries/${sentToday.request!.day}/${sentToday.request!.id}`,
-    );
+    expect(link.getAttribute('href')).toBe(`/deliveries/${sentToday.request!.id}`);
     expect(
       screen.getByText(words.orders.byDriver.replace('{{name}}', sentToday.request!.driver.name), {
         exact: false,
@@ -904,6 +903,8 @@ describe('confirming an order', () => {
 
     const driver = DEMO_DELIVERIES.find((one) => one.driver.code === 'EMP-0006')!.driver;
     expect(drawn.api.confirmOrder).toHaveBeenCalledExactlyOnceWith(draftToday.id, {
+      // the delivery's id, made by the page at the press on its own date
+      id: expect.stringMatching(`^D${DEMO_TODAY.replaceAll('-', '')}`) as string,
       version: expect.any(String) as string,
       driverId: driver.id,
       day: addDays(DEMO_TODAY, 1),
@@ -937,6 +938,41 @@ describe('confirming an order', () => {
     typeDay(dayField, '');
 
     expect(confirmButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('takes no day after 60 days from the day it is made, nor before 29 days back: a day typed outside is refused in words, and the box keeps the day it had', async () => {
+    const drawn = openApp(at(draftToday), { as: LAN });
+    await heading(orderTitle(draftToday.number));
+    await formReady();
+    await choose(userEvent, await driverField(), named('Đặng Hoài Nam'));
+    const dayField = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
+
+    // 60 days on is the last day: one more is refused with words, and nothing is sent
+    typeDay(dayField, addDays(DEMO_TODAY, 61));
+    expect(
+      await screen.findByText(
+        words.fields.afterDay.replaceAll('{{day}}', boxDay(addDays(DEMO_TODAY, 60))),
+      ),
+    ).toBeTruthy();
+    expect(dayField.value).toBe(boxDay(DEMO_TODAY));
+    typeDay(dayField, addDays(DEMO_TODAY, 60));
+    expect(dayField.value).toBe(boxDay(addDays(DEMO_TODAY, 60)));
+    expect(confirmButton().hasAttribute('disabled')).toBe(false);
+    expect(drawn.api.confirmOrder).not.toHaveBeenCalled();
+    cleanupPage();
+
+    // an order made long ago: a delivery is never for a day more than 29 days before the one it is made on
+    const later = addDays(DEMO_TODAY, 40);
+    openApp(at(draftToday), { as: LAN, today: later });
+    await heading(orderTitle(draftToday.number));
+    await formReady();
+    const box = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
+    typeDay(box, addDays(later, -30));
+    expect(
+      await screen.findByText(
+        words.fields.beforeDay.replaceAll('{{day}}', boxDay(addDays(later, -29))),
+      ),
+    ).toBeTruthy();
   });
 
   it('offers the order’s own day when it is later than today, and sends nothing when the form is submitted before a driver is chosen', async () => {
@@ -1160,7 +1196,7 @@ describe('confirming an order', () => {
 
     expect(await heading(orderTitle(sentToday.number))).toBeTruthy();
     expect(orderDaysRead(drawn.api)).toHaveLength(reads + 1);
-    await waitFor(() => expect(daysRead(drawn.api)).toContain(sentToday.request!.day));
+    await waitFor(() => expect(daysRead(drawn.api)).toContain(madeOn(sentToday.request!.id)));
   });
 
   it('A save that fails keeps what was typed', async () => {

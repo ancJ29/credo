@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_RECONCILIATIONS, DEMO_TODAY, demoId } from './demo';
+import { newFiledId } from './ids';
 import { addDays, type DeliveryRequest, TOTAL_MAX } from './orders';
 import {
   closeDayRequestSchema,
@@ -41,14 +42,14 @@ describe('a driver’s day', () => {
     const tens = (count: number): DeliveryRequest[] =>
       [...Array(count).keys()].map((index) => ({
         ...today[0],
-        id: demoId(900 + index),
+        id: newFiledId('deliveries', DEMO_TODAY, demoId(900 + index)),
         number: `GH-000${90 + index}`,
         state: 'delivered' as const,
         total: 10_000 + index,
       }));
     const waiting: DeliveryRequest = {
       ...today[0],
-      id: demoId(990),
+      id: newFiledId('deliveries', DEMO_TODAY, demoId(990)),
       number: 'GH-00990',
       state: 'waiting',
     };

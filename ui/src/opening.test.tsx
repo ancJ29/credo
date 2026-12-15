@@ -86,11 +86,18 @@ describe('the orders opened for the first time, nothing kept on the device', () 
     ['a driver on a phone, with what is his to deliver, one week', 'EMP-0005', 1, 'phone'],
     ['a driver on a phone, five weeks', 'EMP-0005', 5, 'phone'],
   ] as const)(
-    'are read in three calls at most: %s',
+    'are read in three calls at most, the deliveries five days a call: %s',
     async (_who, as, weeks, width) => {
       atWidth(width);
       const calls = await toOrders(as, weeks);
-      expect(calls.length).toBeLessThanOrEqual(3);
+      const named = (held: HeldCopies, kind: string) =>
+        Object.keys(held).filter((name) => name.startsWith(`${kind}/`));
+      // the orders and the lists come in three calls at most, with no deliveries among them but the first batch
+      expect(calls.filter((held) => named(held, 'orders').length > 0).length).toBeLessThanOrEqual(
+        3,
+      );
+      // a driver's waiting deliveries are read from the 90 days, five days to a call, newest first
+      for (const held of calls) expect(named(held, 'deliveries').length).toBeLessThanOrEqual(5);
       // and no copy is asked for twice
       const names = calls.flatMap((held) => Object.keys(held));
       expect(new Set(names).size).toBe(names.length);

@@ -127,6 +127,7 @@ async function twoCompanies() {
     expect(made.statusCode).toBe(201);
     const draft = savedOrderSchema.parse(made.json());
     const sent = await alpha.send('POST', orderRoutes.confirm(draft.record.id), {
+      id: newFiledId('deliveries', DAY, newId()),
       version: draft.v,
       driverId: to.id,
       day: DAY,
@@ -233,13 +234,11 @@ describe('Deliveries: a second company cannot reach the first one’s', () => {
     const w = await twoCompanies();
     const id = w.delivered.record.id;
 
-    const own = await w.alpha.get(deliveryRoutes.photo(DAY, id));
-    const other = await w.beta.get(deliveryRoutes.photo(DAY, id));
+    const own = await w.alpha.get(deliveryRoutes.photo(id));
+    const other = await w.beta.get(deliveryRoutes.photo(id));
 
     expect(own.statusCode).toBe(200);
-    expect(photoAddressReplySchema.parse(own.json()).url).toContain(
-      `/${w.alphaId}/${DAY}/${id}.jpg?`,
-    );
+    expect(photoAddressReplySchema.parse(own.json()).url).toContain(`/${w.alphaId}/${id}.jpg?`);
     expect(other.statusCode).toBe(404);
   });
 
@@ -251,7 +250,7 @@ describe('Deliveries: a second company cannot reach the first one’s', () => {
     await w.client.putRecord(recordKeys.tenant(w.betaId).deliveries(DAY), held!.data, null);
 
     const own = await dayOf(w.beta);
-    const photo = await w.beta.get(deliveryRoutes.photo(DAY, id));
+    const photo = await w.beta.get(deliveryRoutes.photo(id));
 
     expect(own.records.some(({ record }) => record.id === id)).toBe(true);
     expect(photo.statusCode).toBe(404);
@@ -262,7 +261,7 @@ describe('Deliveries: a second company cannot reach the first one’s', () => {
     const id = w.waiting.request.record.id;
     w.writes.length = 0;
 
-    const cancel = await w.beta.send('POST', deliveryRoutes.cancel(DAY, id), {
+    const cancel = await w.beta.send('POST', deliveryRoutes.cancel(id), {
       version: w.waiting.request.v,
     });
 

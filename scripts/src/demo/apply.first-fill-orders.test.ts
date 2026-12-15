@@ -1,6 +1,8 @@
 import { ROOT_NAME } from '@credo/bff/clients';
 import { newVersion } from '@credo/bff/ids';
 import {
+  COPIES_ROUTE,
+  type CopiesReply,
   copyRoute,
   type CStorageClient,
   dayCopy,
@@ -8,7 +10,6 @@ import {
   type StoredClosedDays,
   type StoredDeliveries,
   storedClosedDaysSchema,
-  storedDeliveriesSchema,
   storedOrdersSchema,
   employeeRoutes,
   recordKeys,
@@ -16,6 +17,7 @@ import {
   driversOf,
 } from '@credo/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { dueOn } from '../due';
 import { FORGETTING_SINK } from '../running/photo-store';
 import { applyCopy, HISTORY_DAYS } from './apply';
 import { staffSetupOf } from './company';
@@ -45,10 +47,13 @@ useCStorage();
 describe('the copy’s orders, deliveries and closed days, written with the first fill', () => {
   const FIRST = '2026-10-08';
   const PAST = Array.from({ length: HISTORY_DAYS }, (_, at) => addDays(FIRST, at));
-  const deliveriesOn = async (root: Awaited<ReturnType<typeof asRoot>>, day: string) => {
-    const reply = await root('GET', copyRoute(dayCopy('deliveries', day)));
-    return storedDeliveriesSchema.parse(reply.json<{ data: unknown }>().data);
-  };
+  /** The requests for a delivery day, from the lists of the days they were made on. */
+  const deliveriesOn = async (root: Awaited<ReturnType<typeof asRoot>>, day: string) => ({
+    records: await dueOn(
+      async (held) => (await root('POST', COPIES_ROUTE, { held })).json<CopiesReply>(),
+      day,
+    ),
+  });
   const requestsOf = async (root: Awaited<ReturnType<typeof asRoot>>, day: string) =>
     (await deliveriesOn(root, day)).records.map(({ record }) => record);
   const ordersOf = async (root: Awaited<ReturnType<typeof asRoot>>, day: string) =>
@@ -116,7 +121,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
         if (request.state !== 'delivered') continue;
         delivered++;
         // the record names the object, and the object is the picture, sent under 10 KB
-        const { name } = (await storage.getRecord(keys.deliveryPhoto(day, request.id)))!.data as {
+        const { name } = (await storage.getRecord(keys.deliveryPhoto(request.id)))!.data as {
           name: string;
         };
         expect(kept.get(`/seed/${name}`)!.length).toBeLessThan(10_000);

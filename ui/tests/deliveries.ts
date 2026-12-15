@@ -1,22 +1,33 @@
-import type { DeliveryRequest, StoredDeliveries } from '@credo/shared';
-import { demoId } from '@credo/shared/demo';
+import {
+  addDays,
+  type DeliveryRequest,
+  madeDaysFor,
+  madeOn,
+  type StoredDeliveries,
+} from '@credo/shared';
+import { DEMO_TODAY, demoId } from '@credo/shared/demo';
+import { screen } from '@testing-library/react';
 import type { Api } from '../src/api';
+import { DICTIONARIES } from '../src/i18n';
 import type { Spied } from './open';
 
 type Days = Pick<Api, 'deliveriesCopy'>;
 
-/** A day's deliveries whole, as a device that holds none is sent them. */
-export async function dayOf(api: Days, day: string): Promise<StoredDeliveries> {
-  const copy = await api.deliveriesCopy(day, '');
+/** The deliveries made on a day (the day their ids say) whole, as a device that holds none is sent them. */
+export async function dayOf(api: Days, madeDay: string): Promise<StoredDeliveries> {
+  const copy = await api.deliveriesCopy(madeDay, '');
   if (!copy.changed) throw new Error('a copy asked with no version is sent whole');
   return copy.data;
 }
-/** The day's requests, in the order they were made. */
+/** The requests for a delivery day, from every list they may have been made in, in the order of their numbers. */
 export const requestsOn = async (api: Days, day: string) =>
-  (await dayOf(api, day)).records.map(({ record }) => record);
-/** One request of the day with its version. */
-export const deliveryAt = async (api: Days, day: string, id: string) =>
-  (await dayOf(api, day)).records.find(({ record }) => record.id === id)!;
+  (await Promise.all(madeDaysFor(day, addDays(DEMO_TODAY, 1)).map((made) => dayOf(api, made))))
+    .flatMap(({ records }) => records.map(({ record }) => record))
+    .filter((one) => one.day === day)
+    .sort((a, b) => a.number.localeCompare(b.number));
+/** One request with its version, in the list of the day its id says it was made (the `day` is the one it is for). */
+export const deliveryAt = async (api: Days, _day: string, id: string) =>
+  (await dayOf(api, madeOn(id)!)).records.find(({ record }) => record.id === id)!;
 /** The drivers' days closed on the day. */
 export const closedOn = async (api: Pick<Api, 'closedDaysCopy'>, day: string) => {
   const copy = await api.closedDaysCopy(day, '');
@@ -34,14 +45,14 @@ export async function mineOn(api: Api, day: string) {
 export const versionAt = async (api: Days, day: string, id: string) =>
   (await deliveryAt(api, day, id)).v;
 
-/** The days' copies hold these requests and no closed day, each request on its own day. */
+/** The days' copies hold these requests and no closed day, each request in the list of the day it was made. */
 export function holdRequests(spied: Spied, requests: readonly DeliveryRequest[]) {
   const docs = requests.map((record, n) => ({ v: demoId(9000 + n), record }));
   spied.deliveriesCopy.mockImplementation((day) =>
     Promise.resolve({
       changed: true,
       version: demoId(9999),
-      data: { records: docs.filter(({ record }) => record.day === day) },
+      data: { records: docs.filter(({ record }) => madeOn(record.id) === day) },
     }),
   );
 }
@@ -60,5 +71,21 @@ export function changeRequests(
   });
 }
 
+/** The made-days the pages read for a delivery day (`useMadeDays`): the 90 days of `madeDaysFor`, as `daysRead` lists them sorted. */
+export const windowFor = (day: string) => madeDaysFor(day, addDays(DEMO_TODAY, 1)).sort();
+
 /** The days a page read, in the order it asked for them. */
 export const daysRead = (spied: Spied) => spied.deliveriesCopy.mock.calls.map(([day]) => day);
+
+/** The line a page draws once every day of its window is held: the words of `madeDays.whole` up to the first day. */
+export const wholeLine = (language: 'en' | 'vi' = 'en') => {
+  const words = DICTIONARIES[language].madeDays;
+  const start = words.whole.replace('{{noun}}', words.noun.deliveries).split('{{from}}')[0];
+  return screen.findByText(new RegExp(`^${start}`), {}, { timeout: 5000 });
+};
+/** The line a page draws while it reads on: the words of `madeDays.growing` up to the day. */
+export const growingLine = (language: 'en' | 'vi' = 'en') => {
+  const words = DICTIONARIES[language].madeDays;
+  const start = words.growing.replace('{{noun}}', words.noun.deliveries).split('{{day}}')[0];
+  return new RegExp(`^${start}`);
+};

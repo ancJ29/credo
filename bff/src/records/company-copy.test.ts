@@ -42,7 +42,7 @@ async function seed(store: RecordStore, id: string, sessions: number, photos: nu
       return () => store.putRecord(keys.session(`c${n}`), { id: `c${n}`, name: `Khách ${n}` });
     }),
     ...Array.from({ length: photos }, (_, i) => {
-      return () => store.putRecord(keys.deliveryPhoto('2026-11-11', `r${i}`), { photo });
+      return () => store.putRecord(keys.deliveryPhoto(`r${i}`), { photo });
     }),
   ];
   for (let at = 0; at < writes.length; at += 50)
@@ -145,7 +145,7 @@ describe('a company copied to a second store', () => {
     await t.client.putRecord(keys.session('c0004'), { id: 'c0004', name: 'Cũ' });
     await t.client.putRecord(keys.session('c9998'), { id: 'c9998', name: 'Thừa' });
     await t.client.putRecord(keys.session('c9999'), { id: 'c9999', name: 'Thừa' });
-    await t.client.putRecord(keys.deliveryPhoto('2026-11-11', 'rzz'), { photo: 'thừa' });
+    await t.client.putRecord(keys.deliveryPhoto('rzz'), { photo: 'thừa' });
     const neighbour = await held(t.client, NEIGHBOUR);
 
     const done = await copyAll(t);

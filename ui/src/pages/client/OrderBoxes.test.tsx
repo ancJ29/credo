@@ -1,3 +1,4 @@
+import { addDays } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { MantineProvider } from '@mantine/core';
 import { render, screen } from '@testing-library/react';
@@ -24,6 +25,7 @@ const nobody = (seesStaff: boolean) =>
             driverId=""
             day={DEMO_TODAY}
             minDay={DEMO_TODAY}
+            maxDay={addDays(DEMO_TODAY, 60)}
             seesStaff={seesStaff}
             onDriver={() => {}}
             onDay={() => {}}
@@ -43,6 +45,7 @@ describe('the driver box of a step that sends', () => {
             driverId=""
             day={DEMO_TODAY}
             minDay={DEMO_TODAY}
+            maxDay={addDays(DEMO_TODAY, 60)}
             onDriver={() => {}}
             onDay={() => {}}
           />
@@ -68,6 +71,7 @@ describe('the driver box of a step that sends', () => {
             driverId=""
             day={DEMO_TODAY}
             minDay={DEMO_TODAY}
+            maxDay={addDays(DEMO_TODAY, 60)}
             onDriver={() => {}}
             onDay={() => {}}
           />
@@ -113,6 +117,7 @@ describe('the driver box of a step that sends', () => {
             driverId="d1"
             day={DEMO_TODAY}
             minDay={DEMO_TODAY}
+            maxDay={addDays(DEMO_TODAY, 60)}
             onDriver={onDriver}
             onDay={() => {}}
           />

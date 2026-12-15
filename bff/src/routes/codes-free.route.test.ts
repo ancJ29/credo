@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
 import { docIn } from '../../tests/lists';
-import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
+import { deliverWithPhoto, ordersTenant } from '../../tests/orders';
 import { DEVICE, seedEmployee, signIn } from '../../tests/tenant';
 import { hashPassword } from '../calling/password';
 
@@ -329,7 +329,7 @@ describe('A customer’s and a product’s code changed breaks no order: they ar
 
     const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
     const sent = await w.confirmed(before, driver);
-    const request = await w.requestDoc(DAY, sent.record.request!.id, driver.call);
+    const request = await w.requestDoc(sent.record.request!.id, driver.call);
     const delivered = await deliverWithPhoto(driver.call, request.record.id, request.v);
     expect(delivered.statusCode).toBe(200);
   });

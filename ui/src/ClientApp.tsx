@@ -715,12 +715,14 @@ function ClientAppBody({
       more: <MorePage home={first?.path ?? '/'} />,
       'my-deliveries': <MyDeliveriesPage {...props} />,
       'my-delivery': <MyDeliveryPage {...props} />,
+      'my-delivery-before': <MyDeliveryPage {...props} />,
       orders: <OrdersPage {...props} />,
       'order-new': <NewOrderPage {...props} />,
       order: <OrderPage {...props} />,
       deliveries: <DeliveriesPage {...props} />,
       'driver-day': <DriverDayPage {...props} />,
       delivery: <DeliveryPage {...props} />,
+      'delivery-before': <DeliveryPage {...props} />,
       settings: (
         <SettingsPage
           api={api}

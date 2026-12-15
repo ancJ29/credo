@@ -16,10 +16,13 @@ type Day = string;
 export function DayBox({
   error,
   minDate,
+  maxDate,
   onChange,
   ...rest
 }: Omit<DateInputProps, 'minDate' | 'maxDate' | 'onBlur' | 'onInput' | 'placeholder'> & {
   minDate?: Day;
+  /** The last day the box takes: a typed day after it is refused with words, as one before `minDate` is. */
+  maxDate?: Day;
 }) {
   const { t } = useTranslation();
   const [refused, setRefused] = useState<string | null>(null);
@@ -29,6 +32,7 @@ export function DayBox({
     <DateInput
       {...rest}
       minDate={minDate}
+      maxDate={maxDate}
       placeholder={t('fields.dayOrder')}
       error={error ?? refused ?? undefined}
       onChange={(value) => {
@@ -48,6 +52,8 @@ export function DayBox({
         if (day === null) return setRefused(t('fields.invalidDate'));
         if (minDate !== undefined && day < minDate)
           return setRefused(t('fields.beforeDay', { day: inBox(minDate) }));
+        if (maxDate !== undefined && day > maxDate)
+          return setRefused(t('fields.afterDay', { day: inBox(maxDate) }));
         setRefused(null);
       }}
     />

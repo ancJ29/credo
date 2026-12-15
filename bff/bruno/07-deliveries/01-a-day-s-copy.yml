@@ -1,5 +1,5 @@
 info:
-  name: A day's copy
+  name: A made-day's copy
   type: http
   seq: 1
 
@@ -27,4 +27,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  A day's delivery requests, as every device of the company keeps them. Keeps the first request's id as `deliveryId` and its version as `version`, for the acts after it.
+  The delivery requests made on a day (not the day they are for), as every device of the company keeps them. Keeps the first request's id as `deliveryId` and its version as `version`, for the acts after it.

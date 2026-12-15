@@ -40,7 +40,7 @@ describe('A filed id says the day it was made', () => {
   it('is no id where the letter is no kind’s, the day does not exist, or the rest is no ulid', () => {
     for (const text of [
       ulid,
-      `D20261215${ulid}`,
+      `X20261215${ulid}`,
       `O20261340${ulid}`,
       `O20260230${ulid}`,
       `O20261215${ulid.slice(1)}`,
@@ -54,7 +54,17 @@ describe('A filed id says the day it was made', () => {
     expect(madeOn(ulid)).toBe(null);
     expect(madeOn(`O20260230${ulid}`)).toBe(null);
     // a letter no kind owns reads a day and still names no kind
-    expect(madeOn(`D20261215${ulid}`)).toBe('2026-12-15');
+    expect(madeOn(`X20261215${ulid}`)).toBe('2026-12-15');
+  });
+
+  it('keeps a delivery’s letter apart from an order’s: each is the other’s no id', () => {
+    const delivery = newFiledId('deliveries', '2026-12-15', ulid);
+    expect(delivery).toBe(`D20261215${ulid}`);
+    expect(FILED.deliveries).toBe('D');
+    expect(filedKindOf(delivery)).toBe('deliveries');
+    expect(filedIdSchema('deliveries').safeParse(delivery).success).toBe(true);
+    expect(filedIdSchema('orders').safeParse(delivery).success).toBe(false);
+    expect(filedIdSchema('deliveries').safeParse(id).success).toBe(false);
   });
 });
 

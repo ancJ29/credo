@@ -1,5 +1,13 @@
-import { type FiledKind, isWrongDate, madeOn, WRONG_DATE } from '@credo/shared';
+import {
+  type DeliveryRequest,
+  type FiledKind,
+  isWrongDate,
+  madeOn,
+  type Order,
+  WRONG_DATE,
+} from '@credo/shared';
 import { HttpError } from '../errors';
+import { deliveriesOf } from './deliveries';
 import { ordersOf } from './orders';
 import type { TenantStorage } from './records';
 import { mustFind, readWhole, type WholeList } from './whole';
@@ -9,12 +17,16 @@ import { mustFind, readWhole, type WholeList } from './whole';
  * holds it is found from the id alone. */
 export const FILED_LISTS = {
   orders: ordersOf,
+  deliveries: deliveriesOf,
 } as const satisfies Record<FiledKind, (day: string) => WholeList<{ id: string }>>;
+
+/** The record each filed kind keeps, by the kind's name. */
+type Filed = { orders: Order; deliveries: DeliveryRequest };
 
 /** The list that holds the record of this id: its kind's list of the day the id says. The id is one the
  * route's schema has passed as that kind's, so its day is a real one. */
 export const listOf = <Kind extends FiledKind>(kind: Kind, id: string) =>
-  FILED_LISTS[kind](madeOn(id) as string) as ReturnType<(typeof FILED_LISTS)[Kind]>;
+  FILED_LISTS[kind](madeOn(id) as string) as WholeList<Filed[Kind]>;
 
 /** A record by its id alone, with its version, as its day's list stands, or a 404. */
 export const findFiled = async <Kind extends FiledKind>(

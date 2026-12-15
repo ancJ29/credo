@@ -49,17 +49,17 @@ export const recordKeys = {
     products: `tenant.${id}.products.list`,
     /** A day's orders, whole in one record (`storedOrdersSchema`). */
     orders: (day: string) => `tenant.${id}.orders.${day}.list`,
-    /** A day's delivery requests, whole in one record (`storedDeliveriesSchema`). */
+    /** A day's delivery requests, whole in one record (`storedDeliveriesSchema`): the day they were made. */
     deliveries: (day: string) => `tenant.${id}.deliveries.${day}.list`,
     /** The drivers' days closed for a delivery day, one record a driver in the day's list, whole in one
      * record (`storedClosedDaysSchema`). */
     closedDays: (day: string) => `tenant.${id}.closed-days.${day}.list`,
-    /** A delivery's photo, its own record: no list holds one. */
-    deliveryPhoto: (day: string, requestId: string) =>
-      `tenant.${id}.delivery-photo.${day}.${requestId}`,
+    /** A delivery's photo, its own record: no list holds one. Kept under the delivery's id alone, which a move
+     * of its day leaves as it is. */
+    deliveryPhoto: (requestId: string) => `tenant.${id}.delivery-photo.${requestId}`,
     /** The name of the object a delivery's photo is kept under: built here from the company's minted
-     * id, the day and the request's id, and nothing the phone sends names it. */
-    deliveryPhotoObject: (day: string, requestId: string) => `${id}/${day}/${requestId}.jpg`,
+     * id and the request's id, and nothing the phone sends names it. */
+    deliveryPhotoObject: (requestId: string) => `${id}/${requestId}.jpg`,
     /** The last number given to an order and to a request: its own record, raised over its tag. */
     documentNumbering: `tenant.${id}.document-numbering`,
     /** The phone number of the company that signed itself up, as its owner's sign-in name: its own

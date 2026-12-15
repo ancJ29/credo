@@ -1034,7 +1034,7 @@ const WEEK = (() => {
     orders.push(order);
     if (spec.driver === undefined) return;
     const request: DeliveryRequest = {
-      id: demoId(501 + index),
+      id: newFiledId('deliveries', day, demoId(501 + index)),
       number: numberText(REQUEST_PREFIX, requests.length + 1),
       day: addDays(DEMO_TODAY, spec.sentFor as number),
       state: spec.requestState ?? 'waiting',

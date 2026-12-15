@@ -71,11 +71,6 @@ export function filedIdOf(request: FastifyRequest, kind: FiledKind) {
   return id.data;
 }
 
-/** A route's `:day` and `:id` that are no real day and no id name no record. */
-export function dayAndIdOf(request: FastifyRequest) {
-  return { day: dayOf(request), id: idOf(request) };
-}
-
 /** The company's code as the app sent it: the company step of the route's guard has checked it names a company. */
 export const codeOf = (request: FastifyRequest) => request.headers[CLIENT_HEADER] as string;
 

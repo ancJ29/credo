@@ -13,7 +13,7 @@ import { photoAddress, type PhotoStore } from '../photo-store';
 import { parsed, type TenantStorage } from '../records/records';
 import { findRequest } from '../records/deliveries';
 import { forbidden, mustBeDriver } from './deliveries';
-import { dayAndIdOf, type Deps } from './request';
+import { filedIdOf, type Deps } from './request';
 
 /** The routes of a delivery's photo: the driver asks where to send it, the office and the driver
  * ask where to read it. The back end signs after its own checks and never touches the picture. */
@@ -23,17 +23,16 @@ export function registerDeliveryPhotoRoutes(
 ) {
   /** The request the route names with its version, or a 404. */
   async function mustFindRequest(request: FastifyRequest) {
-    const { day, id } = dayAndIdOf(request);
-    const found = await findRequest(request.storage, day, id);
+    const found = await findRequest(request.storage, filedIdOf(request, 'deliveries'));
     if (!found) throw new HttpError(404, 'Not found');
     return found;
   }
 
   /** The photo's record, its object's name, written over any an earlier try left: a record that moved
    * is read again, a few times. */
-  async function writeName(storage: TenantStorage, day: string, id: string) {
-    const key = recordKeys.tenant(storage.tenantId).deliveryPhoto(day, id);
-    const name = recordKeys.tenant(storage.tenantId).deliveryPhotoObject(day, id);
+  async function writeName(storage: TenantStorage, id: string) {
+    const key = recordKeys.tenant(storage.tenantId).deliveryPhoto(id);
+    const name = recordKeys.tenant(storage.tenantId).deliveryPhotoObject(id);
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const held = await storage.getRecord(key);
       if ((await storage.putRecord(key, { name }, held?.tag ?? null)) !== 'moved') return name;
@@ -42,7 +41,7 @@ export function registerDeliveryPhotoRoutes(
   }
 
   app.post(
-    deliveryRoutes.photoAddress(':day', ':id'),
+    deliveryRoutes.photoAddress(':id'),
     guarded(right('deliveries.canDeliver'), { audit: 'delivery.photo', target: ':id' }),
     async (request) => {
       const entry = entryOf(request);
@@ -52,11 +51,11 @@ export function registerDeliveryPhotoRoutes(
         throw new HttpError(400, 'Bad request', { details: 'type: a JPEG alone' });
       }
       const found = await mustFindRequest(request);
-      const { day, id, driver, state } = found.record;
+      const { id, driver, state } = found.record;
       if (driver.id !== driverId) throw forbidden();
       if (state !== 'waiting') throw conflict(found);
       if (!photoStore) throw new HttpError(503, 'Service unavailable');
-      const name = await writeName(request.storage, day, id);
+      const name = await writeName(request.storage, id);
       // The request as it stands, so the line can name its number: the memo holds neither the photo's
       // name nor its address.
       entry.saved(found.record, found.record);
@@ -67,7 +66,7 @@ export function registerDeliveryPhotoRoutes(
   // Whoever may see delivery requests, and the request's own driver: anyone else is a 403, and one
   // who may do neither is refused before anything is looked for.
   app.get(
-    deliveryRoutes.photo(':day', ':id'),
+    deliveryRoutes.photo(':id'),
     guarded(right('deliveries.canView', 'deliveries.canDeliver')),
     async (request) => {
       const who = whoOf(request);
@@ -77,7 +76,7 @@ export function registerDeliveryPhotoRoutes(
       const stored =
         found.state === 'delivered'
           ? await request.storage.getRecord(
-              recordKeys.tenant(request.tenantId).deliveryPhoto(found.day, found.id),
+              recordKeys.tenant(request.tenantId).deliveryPhoto(found.id),
             )
           : null;
       if (!stored) throw new HttpError(404, 'Not found');

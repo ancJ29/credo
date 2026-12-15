@@ -10,7 +10,7 @@ import {
 import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Page, test } from '@playwright/test';
-import { deliveriesOf, required, shot, staffOf, WIDTHS } from '../support';
+import { allDaysRead, deliveriesOf, required, shot, staffOf, WIDTHS } from '../support';
 
 /**
  * Each driver's day settled: the office's walk of eight screens, each in Vietnamese and in English at
@@ -119,7 +119,7 @@ async function onStack(page: Page, client: Seeded, authId: string, path: string)
 async function driverDelivers(page: Page, client: Seeded) {
   const authId = await signIn(page, client.code, DRIVER, client.people[DRIVER]);
   const headers = { 'x-client-code': client.code, 'x-auth-id': authId, 'x-device-id': SEED_DEVICE };
-  const { records } = await deliveriesOf(page, headers, DEMO_TODAY);
+  const { records } = await deliveriesOf(page, headers, waiting.order.day);
   const { v: version, record: request } = records.find(
     ({ record }) => record.number === waiting.number,
   )!;
@@ -127,7 +127,7 @@ async function driverDelivers(page: Page, client: Seeded) {
   // data set's picture is a PNG and the back end takes a JPEG alone, so the ask says JPEG for the
   // same length, as the seed's does.
   const bytes = Buffer.from(DEMO_WALK_PROOF.split(',')[1], 'base64');
-  const asked = await page.request.post(deliveryRoutes.photoAddress(DEMO_TODAY, request.id), {
+  const asked = await page.request.post(deliveryRoutes.photoAddress(request.id), {
     headers,
     data: { ...photoAddressRequestOf(DEMO_WALK_PROOF), type: 'image/jpeg' },
   });
@@ -137,7 +137,7 @@ async function driverDelivers(page: Page, client: Seeded) {
     data: bytes,
   });
   expect(sent.ok(), 'the picture is sent to the address').toBe(true);
-  const delivered = await page.request.post(deliveryRoutes.deliver(DEMO_TODAY, request.id), {
+  const delivered = await page.request.post(deliveryRoutes.deliver(request.id), {
     headers,
     data: { version },
   });
@@ -186,6 +186,8 @@ async function walk(page: Page, language: Language, width: number) {
   // 1. Delivery requests: each driver's cash to bring back, the day open.
   await open(page, language, { path: '/deliveries' });
   await expect(reconcileLink).toBeVisible();
+  // The cash to bring back is drawn once every day of the last 90 is read, five days at a time.
+  await expect(allDaysRead(page, words)).toBeVisible();
   await at('reconcile-1-requests');
 
   // 2. A driver's day: the delivered and their sum, the one waiting apart.
@@ -194,6 +196,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('heading', { level: 3, name: words.reconcile.waitingTitle }),
   ).toBeVisible();
+  await expect(allDaysRead(page, words)).toBeVisible();
   await at('reconcile-2-day');
 
   // 3. The cash typed: short by 20,000 đồng.
@@ -224,6 +227,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 6. Yesterday: every driver's day closed, one short.
   await open(page, language, { path: `/deliveries?day=${YESTERDAY}` });
   await expect(reconcileOf('Đặng Hoài Nam')).toBeVisible();
+  await expect(allDaysRead(page, words)).toBeVisible();
   await at('reconcile-6-yesterday');
 
   // 7. A delivery made meanwhile. On the stack the driver's delivery is the real API's own, made after

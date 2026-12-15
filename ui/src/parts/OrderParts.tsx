@@ -1,9 +1,12 @@
 import {
+  addDays,
   can,
   type DeliveryRequest,
   type OrderDoc,
   type OrderLine,
   type Product,
+  SEND_AHEAD_DAYS,
+  SEND_BEHIND_DAYS,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
 import { Box, Image, Stack, Text } from '@mantine/core';
@@ -236,16 +239,23 @@ export function useSendBoxes(
 ) {
   const loaded = useDrivers(page);
   const { driverId, day, onDriver, onDay } = choice;
+  // A delivery is for the order's day or later, at most 60 days after the day it is made (today) and 29 before it:
+  // one function judges it on the server (`sendableOn`), and the box takes no day outside it.
+  const today = page.today();
+  const least = addDays(today, -SEND_BEHIND_DAYS);
+  const first = minDay > least ? minDay : least;
+  const last = addDays(today, SEND_AHEAD_DAYS);
   return {
     loaded,
     drivers: loaded.drivers,
     driverId,
     day,
-    minDay,
+    minDay: first,
+    maxDay: last,
     onDriver,
     onDay,
     seesStaff: can(page.user, 'staff.canView'),
-    ready: driverId !== '' && day >= minDay && !disabled,
+    ready: driverId !== '' && day >= first && day <= last && !disabled,
   };
 }
 
@@ -255,6 +265,7 @@ export function SendForm({
   driverId,
   day,
   minDay,
+  maxDay,
   hint,
   seesStaff = false,
   onDriver,
@@ -265,6 +276,8 @@ export function SendForm({
   day: string;
   /** The order's own day: a request is for it or a later one. */
   minDay: string;
+  /** The last day a request may be for: 60 days after the day it is made. */
+  maxDay: string;
   /** A line under the boxes, when the step cannot be pressed yet. */
   hint?: string;
   /** Whoever may see the staff gets a way on to them where nobody can deliver yet. */
@@ -307,6 +320,7 @@ export function SendForm({
         w="100%"
         maw={420}
         minDate={minDay}
+        maxDate={maxDay}
         value={day || null}
         onChange={(next) => onDay(next ?? '')}
       />
@@ -367,27 +381,20 @@ export function SendPanel({
 /** A delivered request's photo, drawn from the address its own route gives, in a record's section (the register's open row on a phone, a card from 768). Given `fold`, on a phone the section is a fold, closed when the page opens, and the photo is read at its first opening. Given `bare`, the photo alone with no frame of its own, for a section that already holds it (from 768 at most 420 wide). A picture that never arrived leaves an address that leads nowhere: the page then says so, never a broken picture. */
 export function ProofPhoto({
   page,
-  day,
   id,
   fold,
   bare,
 }: {
   page: PageProps;
-  day: string;
   id: string;
   fold?: boolean;
   bare?: boolean;
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
-  const loaded = useLoad(
-    ['delivery-photo', day, id],
-    () => page.api.getDeliveryPhoto(day, id),
-    page,
-    {
-      fresh: true,
-    },
-  );
+  const loaded = useLoad(['delivery-photo', id], () => page.api.getDeliveryPhoto(id), page, {
+    fresh: true,
+  });
   const [missing, setMissing] = useState(false);
   const photo = (
     <Loaded status={loaded.status} onRetry={loaded.reload}>

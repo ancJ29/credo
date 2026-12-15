@@ -110,7 +110,7 @@ import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
 import { settingsAddress } from '../settingsGroups';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
-import { drawIcon, MAX_LOGO_BYTES, phoneShown, pngOf, storedDeflate } from '@credo/shared';
+import { addDays, drawIcon, MAX_LOGO_BYTES, phoneShown, pngOf, storedDeflate } from '@credo/shared';
 import { FilterBar } from './Fields';
 import { PhoneStaffList } from './PhoneParts';
 import { SheetSample, StaffRecords } from './StaffRecords';
@@ -161,7 +161,7 @@ function Today() {
         {t('myDeliveries.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') })}
       </Text>
       {requests.map((request) => (
-        <Panel key={request.id} to={`/my-deliveries/${DAY}/${request.id}`}>
+        <Panel key={request.id} to={`/my-deliveries/${request.id}`}>
           <Stack gap={4}>
             <Text fw={WEIGHTS.title}>{request.number}</Text>
             <StatusBadge status={request.state} />
@@ -2040,6 +2040,7 @@ function OrderSample({ confirming, pencil }: { confirming: boolean; pencil?: boo
               driverId={driverId}
               day={day}
               minDay={DAY}
+              maxDay={addDays(DAY, 60)}
               onDriver={setDriverId}
               onDay={setDay}
             />

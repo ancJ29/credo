@@ -1,9 +1,10 @@
-import type { OrderDoc, SavedOrder } from '@credo/shared';
+import { newFiledId, type OrderDoc, type SavedOrder } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { IconPhone, IconRepeat, IconTruck } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { OrderResult } from '../api';
+import { ApiError, type OrderResult } from '../api';
+import { newId } from '../ids';
 import { type QuickAct, QuickActs } from '../components/atoms/QuickActs';
 import { Dialog } from '../components/organisms/Dialog';
 import { SaveMessage } from '../components/organisms/SaveMessage';
@@ -30,21 +31,30 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
     const result = await save(call);
     if (result) onDoc(result.doc, done);
   }
+  /** The delivery's own id, made at the first press from this device's date, over the version of the order it was
+   * pressed on, and sent at every press over that version: a press again after a lost answer is the same delivery,
+   * found on its first day. Dropped when the server refused it or the order moved (a delivery made and then cancelled
+   * keeps its id for good, so a send again makes a new one), so the next press makes it anew from the date as it stands. */
+  const made = useRef<{ id: string; over: string } | null>(null);
   const send = (doc: OrderDoc, confirming: boolean) => (driverId: string, day: string) =>
     void run(
       sending.run,
-      () =>
-        confirming
-          ? page.api.confirmOrder(doc.record.id, {
-              version: doc.v,
-              driverId,
-              day,
-            })
-          : page.api.sendOrder(doc.record.id, {
-              version: doc.v,
-              driverId,
-              day,
-            }),
+      async () => {
+        if (made.current?.over !== doc.v) {
+          made.current = { id: newFiledId('deliveries', page.today(), newId()), over: doc.v };
+        }
+        const request = { id: made.current.id, version: doc.v, driverId, day };
+        const result = await (
+          confirming
+            ? page.api.confirmOrder(doc.record.id, request)
+            : page.api.sendOrder(doc.record.id, request)
+        ).catch((error: unknown) => {
+          if (error instanceof ApiError && error.status === 400) made.current = null;
+          throw error;
+        });
+        if (result.kind === 'conflict') made.current = null;
+        return result;
+      },
       confirming ? 'confirmed' : 'sent',
     );
   const cancel = (doc: OrderDoc) => () =>

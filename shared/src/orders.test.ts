@@ -34,12 +34,13 @@ import {
   firstSaveOrderRequestSchema,
   resaveOrderRequestSchema,
   saveOrderRequestSchema,
+  madeDaysFor,
   sendableOn,
   sendOrderRequestSchema,
   thousandthsOf,
   TOTAL_MAX,
 } from './orders';
-import { newFiledId } from './ids';
+import { madeOn, newFiledId } from './ids';
 import { proofIsValid } from './photo';
 import type { Employee } from './staff';
 import { orderRoutes, deliveryRoutes } from './wire';
@@ -55,9 +56,9 @@ describe('an order’s day', () => {
     for (const bad of ['2026-02-30', '2026-13-01', '2026-11-4', '04/11/2026', '2026-11-04T10:00']) {
       expect(daySchema.safeParse(bad).success, bad).toBe(false);
     }
-    expect(sendableOn('2026-11-04', '2026-11-04')).toBe(true);
-    expect(sendableOn('2026-11-04', '2026-11-05')).toBe(true);
-    expect(sendableOn('2026-11-04', '2026-11-03')).toBe(false);
+    expect(sendableOn('2026-11-04', '2026-11-04', '2026-11-04')).toBe(true);
+    expect(sendableOn('2026-11-04', '2026-11-04', '2026-11-05')).toBe(true);
+    expect(sendableOn('2026-11-04', '2026-11-04', '2026-11-03')).toBe(false);
     expect(addDays('2026-11-04', -6)).toBe('2026-10-29');
     expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
   });
@@ -283,16 +284,15 @@ describe('the lists and the routes', () => {
     expect(orderRoutes.confirm('a')).toBe('/api/orders/a/confirm');
     expect(orderRoutes.send('a')).toBe('/api/orders/a/send');
     expect(orderRoutes.cancel('a')).toBe('/api/orders/a/cancel');
-    expect(deliveryRoutes.cancel('2026-11-04', 'b')).toBe('/api/deliveries/2026-11-04/b/cancel');
-    expect(deliveryRoutes.deliver('2026-11-04', 'b')).toBe('/api/deliveries/2026-11-04/b/deliver');
-    expect(deliveryRoutes.photo('2026-11-04', 'b')).toBe('/api/deliveries/2026-11-04/b/photo');
-    expect(deliveryRoutes.photoAddress('2026-11-04', 'b')).toBe(
-      '/api/deliveries/2026-11-04/b/photo-address',
-    );
+    expect(deliveryRoutes.cancel('b')).toBe('/api/deliveries/b/cancel');
+    expect(deliveryRoutes.deliver('b')).toBe('/api/deliveries/b/deliver');
+    expect(deliveryRoutes.photo('b')).toBe('/api/deliveries/b/photo');
+    expect(deliveryRoutes.photoAddress('b')).toBe('/api/deliveries/b/photo-address');
   });
 
   it('A confirm and a send carry the version read, the driver and the day, and nothing else', () => {
     const ask = {
+      id: newFiledId('deliveries', DEMO_TODAY, demoId(98)),
       version: demoId(99),
       driverId: DEMO_DELIVERIES[0].driver.id,
       day: DEMO_TODAY,
@@ -301,6 +301,61 @@ describe('the lists and the routes', () => {
     expect(sendOrderRequestSchema.safeParse(ask).success).toBe(true);
     expect(sendOrderRequestSchema.safeParse({ ...ask, total: 1 }).success).toBe(false);
     expect(sendOrderRequestSchema.safeParse({ ...ask, day: '2026-02-30' }).success).toBe(false);
+  });
+
+  it('A send names its delivery by an id the page made: a delivery’s, never an order’s, a ulid alone or none', () => {
+    const ask = {
+      id: newFiledId('deliveries', DEMO_TODAY, demoId(98)),
+      version: demoId(99),
+      driverId: DEMO_DELIVERIES[0].driver.id,
+      day: DEMO_TODAY,
+    };
+    const { id: _none, ...bare } = ask;
+
+    expect(
+      sendOrderRequestSchema.safeParse({ ...ask, id: newFiledId('orders', DEMO_TODAY, demoId(98)) })
+        .success,
+    ).toBe(false);
+    expect(sendOrderRequestSchema.safeParse({ ...ask, id: demoId(98) }).success).toBe(false);
+    expect(sendOrderRequestSchema.safeParse(bare).success).toBe(false);
+  });
+});
+
+describe('how far a delivery day may be', () => {
+  it('A delivery is for its order’s day or later, at most 60 days after the day it was made and 29 before, the edges in', () => {
+    const made = '2026-12-15';
+    expect(sendableOn('2026-12-10', made, '2027-02-13')).toBe(true);
+    expect(sendableOn('2026-12-10', made, '2027-02-14')).toBe(false);
+    expect(sendableOn('2026-11-01', made, '2026-11-16')).toBe(true);
+    expect(sendableOn('2026-11-01', made, '2026-11-15')).toBe(false);
+    // never before the order's own day, whatever the 29 days allow
+    expect(sendableOn('2026-12-10', made, '2026-12-09')).toBe(false);
+    expect(sendableOn('2026-12-10', made, '2026-12-10')).toBe(true);
+  });
+
+  it('Every delivery day a delivery may be for finds that delivery in its 90 made-days, newest first, the last 90 for any day since a month ago', () => {
+    const today = '2026-12-16';
+    const days = madeDaysFor('2026-12-15', today);
+    expect(days).toHaveLength(90);
+    expect(days[0]).toBe(today);
+    expect(days[89]).toBe('2026-09-18');
+    expect(madeDaysFor('2026-11-20', today)).toEqual(days);
+    // an older day takes its own 90: the 29 days after it back to 60 before it
+    const old = madeDaysFor('2026-06-30', today);
+    expect(old[0]).toBe('2026-07-29');
+    expect(old[89]).toBe('2026-05-01');
+    // the made-days of every delivery that may be for a day are in its window
+    for (const day of ['2026-06-30', '2026-12-15']) {
+      const window = madeDaysFor(day, today);
+      for (
+        let made = addDays(day, -60);
+        made <= addDays(day, 29) && made <= today;
+        made = addDays(made, 1)
+      ) {
+        expect(sendableOn('2000-01-01', made, day)).toBe(true);
+        expect(window).toContain(made);
+      }
+    }
   });
 });
 
@@ -330,7 +385,7 @@ describe('the demo week', () => {
       const request = DEMO_DELIVERIES.find((one) => one.id === order.request!.id)!;
       expect(['waiting', 'delivered']).toContain(request.state);
       expect(request.order).toEqual({ id: order.id, day: order.day, number: order.number });
-      expect(sendableOn(order.day, request.day)).toBe(true);
+      expect(sendableOn(order.day, madeOn(request.id)!, request.day)).toBe(true);
     }
     // today's requests are in more than one driver's hands, one cancelled
     const today = DEMO_DELIVERIES.filter((request) => request.day === DEMO_TODAY);

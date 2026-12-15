@@ -153,7 +153,7 @@ function OrderView({
     mayOpenRequest ? (
       <MenuRow
         inset
-        to={`/deliveries/${request.day}/${request.id}`}
+        to={`/deliveries/${request.id}`}
         line={t('orders.forDay', { day: shownDay(request.day, language) })}
       >
         {`${request.number} · ${request.driver.name}`}
@@ -173,7 +173,7 @@ function OrderView({
   const sentWide = request ? (
     <Text>
       {mayOpenRequest ? (
-        <Anchor component={Link} to={`/deliveries/${request.day}/${request.id}`}>
+        <Anchor component={Link} to={`/deliveries/${request.id}`}>
           {request.number}
         </Anchor>
       ) : (

@@ -112,7 +112,9 @@ const TABLE = [
   { id: 'passkey', path: '/passkey', guard: own },
   { id: 'passkeys', path: '/passkeys', guard: own },
   { id: 'more', path: '/more', guard: own },
-  { id: 'my-delivery', path: '/my-deliveries/:day/:id', guard: area('my-deliveries') },
+  { id: 'my-delivery', path: '/my-deliveries/:id', guard: area('my-deliveries') },
+  // The address of before, with the day in it, which a kept link may still hold: its page reads the id, which says no day, as none.
+  { id: 'my-delivery-before', path: '/my-deliveries/:day/:id', guard: area('my-deliveries') },
   {
     id: 'order-new',
     path: '/orders/new',
@@ -120,7 +122,8 @@ const TABLE = [
   },
   { id: 'order', path: '/orders/:id', guard: area('orders') },
   { id: 'driver-day', path: '/deliveries/:day/drivers/:driverId', guard: area('deliveries') },
-  { id: 'delivery', path: '/deliveries/:day/:id', guard: area('deliveries') },
+  { id: 'delivery', path: '/deliveries/:id', guard: area('deliveries') },
+  { id: 'delivery-before', path: '/deliveries/:day/:id', guard: area('deliveries') },
   {
     id: 'staff-new',
     path: '/staff/new',

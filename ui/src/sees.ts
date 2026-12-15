@@ -1,5 +1,4 @@
 import {
-  addDays,
   can,
   dayCopy,
   dayIsValid,
@@ -8,17 +7,17 @@ import {
   type Employee,
   type EmployeeDoc,
   type Language,
-  ORDER_LIST_DAYS,
   PERSONAL_ITEMS,
   type PersonalItem,
   type StaffFields,
   type StaffSetup,
   staffConfig,
   type UserView,
+  madeOn,
 } from '@credo/shared';
 import type { ParseKeys, TFunction } from 'i18next';
 import { useMemo } from 'react';
-import { type CopyData, useCopies, useCopy, useSought } from './copies';
+import { type CopyData, useCopy, useMadeDays, useSought } from './copies';
 import { shownDay } from './day';
 import type { PageProps } from './page';
 import { idShown, licenceMark } from './staffNames';
@@ -93,46 +92,68 @@ export function useDrivers(page: PageProps) {
 export const carries = (user: UserView, request: DeliveryRequest) =>
   request.driver.id === user.person;
 
-/** The requests this person carries, drawn from the days the device holds: `earlier`, those of the six days
- * before today still waiting, the oldest first, and `today`, the day's own that are not cancelled, those
- * waiting first; each by number. Ready as soon as today is held, the other days drawn as they come;
- * `todayMissed` says that today could not be read while another day is drawn. */
+/** A delivery request's place in a list drawn by delivery day: by its driver's code, then by number. */
+const byDriverThenNumber = (a: DeliveryRequest, b: DeliveryRequest) =>
+  a.driver.code.localeCompare(b.driver.code) || a.number.localeCompare(b.number);
+
+/** The requests this person carries, drawn from the lists of the last 90 days the device reads five days at a
+ * time (`useMadeDays`: a delivery is kept under the day it was made, not the day it is for, and may be for a day
+ * 60 days on). `earlier` are those for a day before today still waiting, the oldest first, and `today` the day's own
+ * that are not cancelled, those waiting first; each by number. Ready once the newest day is held and drawing what
+ * is read so far; `whole` says that every day is, and until then the page draws no "there is none". */
 export function useCarried(page: PageProps) {
   const { user } = page;
   const day = page.today();
-  const days = Array.from({ length: ORDER_LIST_DAYS }, (_, back) =>
-    dayCopy('deliveries', addDays(day, -back)),
-  );
-  const copies = useCopies(days, page);
-  const status = copies.held[0] ? ('ready' as const) : copies.status;
-  const [now, ...before] = copies.held.map((held) =>
-    (held?.records ?? []).map(({ record }) => record).filter((one) => carries(user, one)),
-  );
+  const made = useMadeDays('deliveries', day, page);
+  const mine = made.docs.map(({ record }) => record).filter((one) => carries(user, one));
   const waiting = (one: DeliveryRequest) => one.state === 'waiting';
+  const now = mine
+    .filter((one) => one.day === day)
+    .sort((a, b) => a.number.localeCompare(b.number));
   return {
-    status,
-    /** A read of one of the days failed, whatever is held. */
-    failed: copies.failed,
-    checkFailed: copies.heldFailed && status === 'ready',
-    /** A day was never read and could not be now: the list leaves it out. */
-    dayMissed: copies.dayMissed && status === 'ready',
-    todayMissed: copies.missed[0],
-    refresh: copies.refresh,
-    reload: copies.reload,
-    earlier: before.reverse().flatMap((list) => list.filter(waiting)),
+    made,
+    status: made.status,
+    checkFailed: made.checkFailed && made.status === 'ready',
+    reload: made.retry,
+    earlier: mine
+      .filter((one) => one.day < day && waiting(one))
+      .sort((a, b) => a.day.localeCompare(b.day) || a.number.localeCompare(b.number)),
     today: [...now.filter(waiting), ...now.filter((one) => one.state === 'delivered')],
   };
 }
 
-/** One delivery request with its version, drawn from its day's copy, which is checked at each open: for a
- * driver's own page (`own`) only one this person carries. None, once `status` is ready, is a request the
- * day does not hold. */
+/** The requests for one delivery day, drawn from the lists of the last 90 days (`useMadeDays`): the same shape as
+ * one copy, by driver's code and number, drawing what is read so far. `whole` says every list is held: until
+ * then a page says how far it has read and draws no count, no sum and no "there is none". */
+export function useDeliveriesFor(page: PageProps, day: string) {
+  const made = useMadeDays('deliveries', day, page);
+  const records = useMemo(
+    () =>
+      made.docs
+        .filter(({ record }) => record.day === day)
+        .sort((a, b) => byDriverThenNumber(a.record, b.record)),
+    [made.docs, day],
+  );
+  return {
+    made,
+    status: made.status,
+    data: made.status === 'ready' ? { records } : null,
+    checkFailed: made.checkFailed,
+    check: made.check,
+    reload: made.retry,
+  };
+}
+
+/** One delivery request with its version, drawn from the copy of the day its id says it was made, which is
+ * checked at each open: for a driver's own page (`own`) only one this person carries. None, once `status` is
+ * ready, is a request the list does not hold. */
 export function useDelivery(
   page: PageProps,
-  { day, id }: { day: string; id: string },
+  { id }: { id: string },
   { own = false }: { own?: boolean } = {},
 ) {
-  const copy = useCopy(dayCopy('deliveries', day), page, { every: true });
+  const made = madeOn(id);
+  const copy = useCopy(dayCopy('deliveries', made ?? ''), page, { every: true });
   const doc =
     copy.data?.records.find(
       ({ record }) => record.id === id && (!own || carries(page.user, record)),

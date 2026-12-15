@@ -15,7 +15,7 @@ import type { FastifyInstance } from 'fastify';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf, closedDaysOf } from '../records/closed-days';
-import { cancelWaiting, deliveriesFor } from '../records/deliveries';
+import { cancelWaiting, deliveriesFor, latestMadeDay } from '../records/deliveries';
 import { freeOrders } from '../records/orders';
 import { readEmployee } from '../records/staff-list';
 import { change } from '../records/whole';
@@ -37,7 +37,10 @@ const notFound = () => new HttpError(404, 'Not found');
  *    waiting requests cancelled and their orders able to be sent again, and pressing again closes it. The
  *    orders are freed after the close, one write an order day: a stop between leaves orders that name a
  *    cancelled request, which read as having none. */
-export function registerReconciliationRoutes(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
+export function registerReconciliationRoutes(
+  app: FastifyInstance,
+  { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
+) {
   registerListCopy(app, dayCopy('closed-days', ':day'), (request) => closedDaysOf(dayOf(request)));
 
   app.post(
@@ -76,7 +79,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, { now }: Pick
         );
 
       // Look.
-      const first = await deliveriesFor(storage, day);
+      const first = await deliveriesFor(storage, day, latestMadeDay(dateNow()));
       const driver = first.find((one) => one.driver.id === driverId)?.driver;
       if (!driver) throw notFound();
       const seen = figuresOf(first);
@@ -101,16 +104,24 @@ export function registerReconciliationRoutes(app: FastifyInstance, { now }: Pick
         });
       }
 
-      // 1. Cancel. The log's entry says what was cancelled at once, so that a close that stops after this
-      // step is still told.
-      const cancelled = await cancelWaiting(request, day, driverId, body.waiting);
+      // 1. Cancel, the waiting requests the look found: the page named them all (or the look refused), so
+      // no made-day is visited for a request that was not shown waiting. The log's entry says what was
+      // cancelled at once, even where a write failed, so that a close that stops after this step is still
+      // told.
+      const { cancelled, failure } = await cancelWaiting(
+        request,
+        day,
+        driverId,
+        seen.shown.waiting,
+      );
       const states = (state: string) => cancelled.map(({ id }) => ({ id, state }));
       if (cancelled.length > 0) {
         entry.saved({ cancelled: states('waiting') }, { cancelled: states('cancelled') });
       }
+      if (failure) throw failure.reason;
 
       // 2. Count, from a read made after the cancels.
-      const counted = figuresOf(await deliveriesFor(storage, day));
+      const counted = figuresOf(await deliveriesFor(storage, day, latestMadeDay(dateNow())));
       if (!sameIds(body.delivered, counted.shown.delivered) || counted.shown.waiting.length > 0) {
         throw conflict({ ...counted.shown, reconciliation: null });
       }

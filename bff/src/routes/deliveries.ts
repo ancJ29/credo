@@ -15,11 +15,12 @@ import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf } from '../records/closed-days';
 import { cancelledRequest, deliveriesOf } from '../records/deliveries';
+import { findFiled, listOf } from '../records/filed';
 import { CUSTOMER_LIST } from '../records/lists';
 import { freeOrders, fulfilOrder } from '../records/orders';
 import { change, mustFind, readWhole, saveOver, type Step, type Whole } from '../records/whole';
 import { registerListCopy } from './copies';
-import { dayAndIdOf, dayOf, type Deps } from './request';
+import { dayOf, filedIdOf, type Deps } from './request';
 
 export const forbidden = () => new HttpError(403, 'Forbidden');
 
@@ -59,26 +60,26 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
       list: Whole<DeliveryRequest>,
     ) => Step<DeliveryRequest, Whole<DeliveryRequest>['records'][0]>,
   ) {
-    const list = deliveriesOf(dayAndIdOf(request).day);
+    const list = listOf('deliveries', filedIdOf(request, 'deliveries'));
     return entered(request, entry, await change(request, list, step));
   }
 
   app.post(
-    deliveryRoutes.deliver(':day', ':id'),
+    deliveryRoutes.deliver(':id'),
     guarded(right('deliveries.canDeliver'), { audit: 'delivery.deliver', target: ':id' }),
     async (request) => {
       const entry = entryOf(request);
       const { driverId, who } = mustBeDriver(request);
       const body = parse(deliverSentRequestSchema, request.body);
-      const { day, id } = dayAndIdOf(request);
+      const id = filedIdOf(request, 'deliveries');
       const { storage } = request;
+      // The delivery's own day is the one a closed day is looked for on, read before the photo.
+      const { day } = (await findFiled(storage, 'deliveries', id)).record;
       // The photo was asked for first, a record of its name: none, and no picture was sent, so the
       // request stays waiting. A driver who may see and change customers fixes where the delivery went:
       // its copy's empty phone and address are filled from the customer's record as it is now. Any other
       // driver's is written as is.
-      const photo = await storage.getRecord(
-        recordKeys.tenant(storage.tenantId).deliveryPhoto(day, id),
-      );
+      const photo = await storage.getRecord(recordKeys.tenant(storage.tenantId).deliveryPhoto(id));
       // A waiting request of a day closed for its driver is delivered by nobody: the office moves it or cancels it.
       const closed = await closedDayOf(storage, day, driverId);
       const fills = can(who, 'customers.canView') && can(who, 'customers.canEdit');
@@ -109,12 +110,12 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
   );
 
   app.post(
-    deliveryRoutes.cancel(':day', ':id'),
+    deliveryRoutes.cancel(':id'),
     guarded(right('deliveries.canDelete'), { audit: 'delivery.cancel', target: ':id' }),
     async (request) => {
       const entry = entryOf(request);
       const body = parse(cancelRequestSchema, request.body);
-      const { id } = dayAndIdOf(request);
+      const id = filedIdOf(request, 'deliveries');
       const saved = await settle(request, entry, (list) =>
         settled(list, id, body.version, cancelledRequest),
       );
