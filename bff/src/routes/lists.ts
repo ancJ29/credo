@@ -239,8 +239,8 @@ export function registerListRoutes(app: FastifyInstance) {
       },
     );
 
-    /** A save over the version read: the values the kind's `apply` takes from the body, the id and the
-     * code never. The right is checked before the body is read. A record saved since is a 409 with the
+    /** A save over the version read: the values the kind's `apply` takes from the body, the id never, and
+     * the code where the body sends one (a body without it keeps the one held). The right is checked before the body is read. A record saved since is a 409 with the
      * record as it is now, or, where it already holds these values, the record as it is with nothing
      * written (`saveOver`); another record's save is no conflict. */
     app.put(
