@@ -1,5 +1,9 @@
 import {
   addDays,
+  closeRequestFor,
+  driverDay,
+  reconciliationRoutes,
+  reconciliationSchema,
   COPIES_ROUTE,
   type CopiesRequest,
   copiesReplySchema,
@@ -20,6 +24,7 @@ import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { putInList } from '../../tests/lists';
 import { personCalls, staffTenant } from '../../tests/staff';
+import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
 import { DAY_MS, signIn, withAuth } from '../../tests/tenant';
 
 let cs: RunningCStorage;
@@ -161,6 +166,43 @@ describe('A device reads in one call which of the copies it holds moved', () => 
       [day]: { version: '', data: { records: [] } },
     });
     expect(reply.left).toEqual([]);
+  });
+
+  it('names a day’s closed days only once a driver’s day is closed, then brings them whole', async () => {
+    const w = await ordersTenant(cs);
+    const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
+    const closedDays = dayCopy('closed-days', DAY);
+    const deliveries = dayCopy('deliveries', DAY);
+    const first = await told(w.office.call, { [closedDays]: null, [deliveries]: null });
+    const held = {
+      [closedDays]: first.moved[closedDays]!.version,
+      [deliveries]: first.moved[deliveries]!.version,
+    };
+    // nothing is closed yet: the copy stands
+    expect(await moved(w.office.call, held)).toEqual([]);
+
+    const sent = await w.confirmed(await w.made(), driver);
+    const request = await w.requestDoc(DAY, sent.record.request!.id, driver.call);
+    expect((await deliverWithPhoto(driver.call, request.record.id, request.v)).statusCode).toBe(
+      200,
+    );
+    const day = (await w.deliveriesOn(DAY)).records.map(({ record }) => record);
+    const closing = await w.office.call.send(
+      'POST',
+      reconciliationRoutes.close(DAY, driver.employee.id),
+      closeRequestFor(driverDay(day, driver.employee.id), 0),
+    );
+    expect(closing.statusCode).toBe(200);
+
+    const after = await told(w.office.call, held);
+    expect(Object.keys(after.moved)).toContain(closedDays);
+    expect(
+      (after.moved[closedDays]!.data as { records: { record: { id: string } }[] }).records.map(
+        ({ record }) => record.id,
+      ),
+    ).toEqual([reconciliationSchema.parse(closing.json()).id]);
+    // the close wrote the day's deliveries too, so that copy moved with it
+    expect(Object.keys(after.moved)).toContain(deliveries);
   });
 
   it('names one it could not read and answers the others, whole; the log has the fault by the copy’s name and nothing the list holds', async () => {
