@@ -16,7 +16,14 @@ import { newId, newVersion } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, savedDoc, staffTenant } from '../../tests/staff';
-import { seedEmployee, seedPeople, signIn, storedPeople, withAuth } from '../../tests/tenant';
+import {
+  movePerson,
+  seedEmployee,
+  seedPeople,
+  signIn,
+  storedPeople,
+  withAuth,
+} from '../../tests/tenant';
 import { verifyPassword } from '../calling/password';
 
 let cs: RunningCStorage;
@@ -478,6 +485,25 @@ describe('Someone allowed archives a person who left, after a check: they are st
     ).toBe(401);
     expect(await t.client.getRecord(t.keys.user(reply.employee.employee.id))).not.toBeNull();
     expect((await storedPeople(t.client, t.id)).map(({ code }) => code)).toContain('EMP-1');
+  });
+
+  it('meets a person marked as left in the list while their session and sign-in record still stand, the second of two writes never having come: their next step is a 401, no session is issued and no record changes', async () => {
+    const t = await staffTenant(cs);
+    const reply = await added(t.rootCall, { code: 'EMP-1' });
+    const id = reply.employee.employee.id;
+    const own = await signIn(t.app, { name: 'EMP-1', password: reply.password as string });
+    expect((await me(t, own.body.authId)).statusCode).toBe(200);
+    // Only the list is written: the sign-in record and its generation are as they were.
+    await movePerson(t.client, t.id, id, { archived: true });
+    const record = await t.client.getRecord(t.keys.user(id));
+
+    const next = await me(t, own.body.authId);
+    const again = await signIn(t.app, { name: 'EMP-1', password: reply.password as string });
+
+    expect(next.statusCode).toBe(401);
+    expect(again.response.statusCode).toBe(401);
+    expect(again.body).not.toHaveProperty('authId');
+    expect(await t.client.getRecord(t.keys.user(id))).toEqual(record);
   });
 
   it('refuses an archive over a version that moved, 409, by someone who may not, 403, and has no way back', async () => {
