@@ -361,6 +361,8 @@ export const vi: Dictionary = {
     deleteClientLeft: 'Đang xóa… còn {{count}} bản ghi. Vui lòng giữ trang này mở.',
     deleteClientFailed:
       'Quá trình xóa bị tạm dừng trước khi hoàn tất. Bấm Tiếp tục xóa để xóa an toàn từ điểm đã dừng.',
+    deleteClientRefused:
+      'Chưa xóa được công ty, dữ liệu vẫn còn nguyên. Tải lại trang rồi thử lại.',
     deleteClientUnfinished:
       'Không tìm thấy công ty trong danh sách. Nếu quá trình xóa bị gián đoạn, dữ liệu thừa có thể vẫn còn. Bấm Tiếp tục xóa để hoàn tất dọn dẹp.',
     deleteClientResume: 'Tiếp tục xóa',

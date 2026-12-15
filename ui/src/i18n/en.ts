@@ -363,6 +363,8 @@ export const en = {
     deleteClientLeft: 'Deleting… {{count}} records remaining. Please keep this page open.',
     deleteClientFailed:
       'Deletion paused before completion. Click Resume deletion to continue safely from where it stopped.',
+    deleteClientRefused:
+      'The company was not deleted; its data is untouched. Reload the page and try again.',
     deleteClientUnfinished:
       'Client not found in directory. If deletion was interrupted, residual records may remain. Click Resume to finish cleanup.',
     deleteClientResume: 'Resume deletion',
