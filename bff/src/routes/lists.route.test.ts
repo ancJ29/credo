@@ -1,5 +1,6 @@
 import {
   type ActivityEntry,
+  CODE_TAKEN,
   CStorageError,
   type CStorageClient,
   IMPORT_CALL_ROWS,
@@ -500,6 +501,62 @@ describe.each(LISTS)('One of the $name is saved over the version it was read at'
     expect(copy.after).not.toBe(copy.before);
   });
 
+  it('changes the code in the one save, in capitals, and keeps it where the save leaves it out', async () => {
+    const t = await staffTenant(cs);
+    const held = await hold(t, list);
+
+    const changed = list.saved.parse(
+      (await save(t.rootCall, held.record.id, held.v, { code: 'new-7' })).json(),
+    );
+    expect(changed.record.code).toBe('NEW-7');
+
+    const left = list.saved.parse(
+      (await save(t.rootCall, held.record.id, changed.v, { name: 'Again' })).json(),
+    );
+    expect(left.record).toMatchObject({ code: 'NEW-7', name: 'Again' });
+    expect(await codesOf(t, list)).toEqual(['NEW-7']);
+  });
+
+  it('refuses a code another record holds, 409 marked CODE_TAKEN with no current, and writes nothing; a newer record is still the conflict', async () => {
+    const { t, puts } = await watched(list);
+    const held = await hold(t, list);
+    await hold(t, list, { code: 'ZZ-9' });
+    puts.length = 0;
+
+    const taken = await save(t.rootCall, held.record.id, held.v, { code: 'zz-9' });
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json()).toMatchObject({ details: CODE_TAKEN });
+    expect(taken.json()).not.toHaveProperty('current');
+    expect(puts).toEqual([]);
+    expect(await codesOf(t, list)).toEqual([list.row().code, 'ZZ-9']);
+
+    const own = await save(t.rootCall, held.record.id, held.v, { code: list.row().code });
+    expect(own.statusCode).toBe(200);
+    const stale = await save(t.rootCall, held.record.id, held.v, { code: 'ZZ-9' });
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json()).toHaveProperty('current');
+  });
+
+  it('never gives again the number a change of the code frees, nor one a delete frees', async () => {
+    const t = await staffTenant(cs);
+    const first = await added(t.rootCall, list, {
+      ...list.row(),
+      code: undefined,
+    });
+    expect(first.record.code).toBe(`${list.code}001`);
+    const moved = list.saved.parse(
+      (await save(t.rootCall, first.record.id, first.v, { code: 'FREE-1' })).json(),
+    );
+    const second = await added(t.rootCall, list, { ...list.row(), code: undefined });
+    expect(second.record.code).toBe(`${list.code}002`);
+
+    const gone = await t.rootCall.send('DELETE', one(list, second.record.id), { version: second.v });
+    expect(gone.statusCode).toBe(200);
+    const third = await added(t.rootCall, list, { ...list.row(), code: undefined });
+    expect(third.record.code).toBe(`${list.code}003`);
+    expect(moved.record.code).toBe('FREE-1');
+  });
+
   it('lets two people save two records at once', async () => {
     const t = await staffTenant(cs);
     const [a, b] = [await hold(t, list, { code: 'A-1' }), await hold(t, list, { code: 'B-1' })];
@@ -581,11 +638,11 @@ describe.each(LISTS)('One of the $name is saved over the version it was read at'
     expect(lacked.json()).toMatchObject({ details: RECORD_DELETED });
   });
 
-  it('refuses a save carrying a code, an id or a value that does not fit, or lacking its version, 400, and writes nothing', async () => {
+  it('refuses a save carrying a code that is no code, an id or a value that does not fit, or lacking its version, 400, and writes nothing', async () => {
     const { t, puts } = await watched(list);
     const held = await hold(t, list);
 
-    for (const over of [{ code: 'KH-2' }, { id: newId() }, { other: 1 }, ...list.badSaves]) {
+    for (const over of [{ code: 'a b' }, { id: newId() }, { other: 1 }, ...list.badSaves]) {
       const reply = await save(t.rootCall, held.record.id, held.v, over);
       expect(reply.statusCode, JSON.stringify(over)).toBe(400);
     }
