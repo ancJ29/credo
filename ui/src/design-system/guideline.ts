@@ -488,6 +488,11 @@ export const GUIDELINE: {
           line: 'The act the message offers beside its words, an `ActionButton`: the part lays it out under the words.',
         },
         {
+          prop: 'onClose',
+          is: 'content',
+          line: 'What the cross at its end does: the page stops drawing the message. Given none, no cross is drawn.',
+        },
+        {
           prop: 'children',
           is: 'content',
           line: 'Its words; one site still passes words and a read-only field (item 658).',
@@ -531,6 +536,12 @@ export const GUIDELINE: {
           tone: 'danger',
           role: 'alert',
           line: 'The words with an act under them, as a failed load’s retry.',
+        },
+        {
+          name: 'With a cross',
+          tone: 'success',
+          role: 'status',
+          line: 'The words with a cross at their end, which closes them: the notice of what a setup made.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -1851,6 +1862,45 @@ export const GUIDELINE: {
       heldBy: { check: 'ui/src/components/molecules/CopyText.test.tsx' },
       followed: { item: 651 },
       used: true,
+    },
+    {
+      part: 'CountBox',
+      takes: [
+        {
+          prop: 'value',
+          is: 'content',
+          line: 'The number now, or none: an empty box, which counts as nothing and shows a dash.',
+        },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What it does when the number changes, by a press or by a typed figure: it is given the number, or none.',
+        },
+        { prop: 'label', is: 'content', line: 'The box’s name, for a reader of the screen.' },
+        { prop: 'lessLabel', is: 'content', line: 'The minus’s name, for a reader of the screen.' },
+        { prop: 'moreLabel', is: 'content', line: 'The plus’s name, for a reader of the screen.' },
+        {
+          prop: 'invalid',
+          is: 'meaning',
+          line: 'That the number is wrong, which the screen says in words beside it: the box is marked.',
+        },
+        { prop: 'disabled', is: 'meaning', line: 'That it is locked while the page saves.' },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: the two presses framed, the box between them small, its number in the middle.',
+        'Its figures: only digits are taken, at most three, and the number keyboard opens on a phone.',
+        'Its size: a press is 44 px below 1200 and the height of a small input from 1200, as every press.',
+      ],
+      states: [
+        { name: 'Empty', line: 'No number yet: a dash, and the minus cannot be pressed.' },
+        { name: 'With a number', line: 'A number, which the presses and the keys change.' },
+        { name: 'Locked', line: 'The page is saving: the box and both presses are locked.' },
+        { name: 'Wrong', line: 'The number is more than the page allows: the box is marked.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/CountBox.test.tsx' },
+      followed: 'yes',
     },
     {
       part: 'Tag',
@@ -3756,6 +3806,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The label and address of the one way on, drawn as a button under the words; none draws none.',
         },
+        {
+          prop: 'quiet',
+          is: 'content',
+          line: 'The label and the press of a quiet act beside the way on, never an address; none draws none.',
+        },
       ],
       decides: [
         { what: 'Its ground.', from: [{ table: 'ROLES', key: 'surface-sunken' }] },
@@ -3776,6 +3831,10 @@ export const GUIDELINE: {
           line: 'The icon and the words in a muted panel, a button under them.',
         },
         { name: 'On a phone', line: 'The same panel across the phone’s width.' },
+        {
+          name: 'With a quiet act',
+          line: 'The words, then the two acts under them on a phone, 44 high; from a tablet’s width one line, the words at the left and the acts at the right.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },

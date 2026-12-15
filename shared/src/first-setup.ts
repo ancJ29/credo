@@ -1,0 +1,115 @@
+import { z } from 'zod';
+import { type Numbering, nextCode, numberIn, numberingSchema } from './fields';
+import { idSchema } from './ids';
+import { isDeleted, nameSchema, namesHeldTwice, type StaffSetup } from './staff';
+import { FIRST_SETUP_QUIET } from './wire';
+
+/** The most people one press of the first setup makes, the owner not counted: one call's rows, which
+ * the page says in words and the server refuses past. */
+export const FIRST_SETUP_MAX = 100;
+
+/** The places whose name an earlier one holds, capitals set aside and the ends trimmed: the staff
+ * setup's rule (`namesHeldTwice`), read over the names as the screen shows them. */
+export const alike = (names: readonly string[]): number[] =>
+  namesHeldTwice(names.map((name) => ({ name: name.toLowerCase() })));
+
+/** One number of a numbering as its code: the prefix, then the digits. */
+const coded = ({ prefix, digits }: Numbering, number: number) =>
+  `${prefix}${String(number).padStart(digits, '0')}`;
+
+/** What a plan's numbering makes of the codes. `owner` is her code once the press is made: a number of
+ * the format she was made under follows the new format, a word of her own stays. `first` and `last` are
+ * the codes of the people, none where there are none; `fits` is whether the digits hold the last number. */
+export type PlannedCodes = {
+  owner: string;
+  first: string | null;
+  last: string | null;
+  fits: boolean;
+};
+
+/** The codes a plan comes to: the owner's, the first person's and the last's, and whether the digits
+ * hold them. Numbers go on after hers; one over the digits is `fits: false`, and the codes are still said. */
+export function codesFor(
+  numbering: Numbering,
+  was: Numbering,
+  ownerCode: string,
+  people: number,
+): PlannedCodes {
+  const heldAs = numberIn(ownerCode, was.prefix);
+  const owner = heldAs > 0 ? coded(numbering, heldAs) : ownerCode;
+  const base = numberIn(owner, numbering.prefix);
+  return {
+    owner,
+    first: people > 0 ? nextCode(numbering, [owner]) : null,
+    last: people > 0 ? coded(numbering, base + people) : null,
+    fits: base + people < 10 ** numbering.digits,
+  };
+}
+
+/** Whether a company may be set up: it holds no department, and nobody besides its owner who is not
+ * deleted. The one reading the screen's ask, the press and the fake share. */
+export const maySetUp = (
+  setup: Pick<StaffSetup, 'departments'>,
+  people: readonly { extra: Record<string, unknown> }[],
+) => setup.departments.length === 0 && people.filter((person) => !isDeleted(person)).length <= 1;
+
+/** One department of a plan: its name and how many people it holds. */
+const plannedDepartmentSchema = z.strictObject({
+  name: nameSchema,
+  people: z.number().int().min(0).max(FIRST_SETUP_MAX),
+});
+
+/** What the owner asks for: the departments with their people, and how a code is numbered. No two names
+ * alike and at most `FIRST_SETUP_MAX` people. */
+export const firstSetupPlanSchema = z
+  .strictObject({
+    departments: z.array(plannedDepartmentSchema).max(FIRST_SETUP_MAX),
+    numbering: numberingSchema,
+  })
+  .superRefine(({ departments }, context) => {
+    for (const index of alike(departments.map(({ name }) => name))) {
+      context.addIssue({ code: 'custom', path: ['departments', index, 'name'], message: 'alike' });
+    }
+    if (departments.reduce((sum, { people }) => sum + people, 0) > FIRST_SETUP_MAX) {
+      context.addIssue({ code: 'custom', path: ['departments'], message: 'too many people' });
+    }
+  });
+export type FirstSetupPlan = z.infer<typeof firstSetupPlanSchema>;
+
+/** The press: the plan, or none where it finishes what it began (the app opened on a setup begun). */
+export const firstSetupRequestSchema = z.strictObject({ plan: firstSetupPlanSchema.optional() });
+export type FirstSetupRequest = z.input<typeof firstSetupRequestSchema>;
+
+/** What was made, as the owner is told it. `null`: the company had a department or a second person
+ * already, and nothing was written. */
+export const firstSetupReplySchema = z.strictObject({
+  made: z.strictObject({ departments: z.number().int(), people: z.number().int() }).nullable(),
+});
+export type FirstSetupReply = z.infer<typeof firstSetupReplySchema>;
+
+/** The words an owner may put off for good: the question ("Để sau") and each of the two reminders on the staff list. */
+export const firstSetupQuietRequestSchema = z.strictObject({ quiet: z.enum(FIRST_SETUP_QUIET) });
+export type FirstSetupQuietRequest = z.infer<typeof firstSetupQuietRequestSchema>;
+export type FirstSetupQuiet = FirstSetupQuietRequest['quiet'];
+
+/** The part of the settings record that holds it all: where the first setup stands, and what is put
+ * off. `begun` holds each planned person's id and department, chosen once, so a press again finds
+ * the people made and makes the rest; `ownerCode` is her code before and after, while hers follows. */
+export const firstSetupPartSchema = z.strictObject({
+  made: z.discriminatedUnion('state', [
+    z.strictObject({ state: z.literal('open') }),
+    z.strictObject({
+      state: z.literal('begun'),
+      departments: z.number().int().min(0),
+      people: z.array(z.strictObject({ id: idSchema, departmentId: idSchema.nullable() })),
+      ownerCode: z.strictObject({ from: z.string(), to: z.string() }).optional(),
+    }),
+    z.strictObject({
+      state: z.literal('done'),
+      departments: z.number().int().min(0),
+      people: z.number().int().min(0),
+    }),
+  ]),
+  quiet: z.array(z.enum(FIRST_SETUP_QUIET)),
+});
+export type FirstSetupPart = z.infer<typeof firstSetupPartSchema>;

@@ -23,6 +23,8 @@ export const ROUTES = {
   signIn: '/api/auth/sign-in',
   signOut: '/api/auth/sign-out',
   me: '/api/auth/me',
+  /** The first setup of a new company: `POST`, and `POST /quiet` under it (`firstSetupQuietRoute`). */
+  firstSetup: '/api/first-setup',
   operatorSignOut: '/api/operator/sign-out',
   operatorMe: '/api/operator/me',
   operatorPasskeyOptions: '/api/operator/passkey/options',
@@ -140,16 +142,36 @@ export const userViewSchema = z.strictObject({
 });
 export type UserView = z.infer<typeof userViewSchema>;
 
+/** The words of the first setup an owner may put off for good: the setup's first question, its
+ * reminder, and the reminder to name people. */
+export const FIRST_SETUP_QUIET = ['ask', 'setup', 'names'] as const;
+
+/** Where the first setup of a company stands, told to its owner alone: `ask` is whether the app opens
+ * on it, `quiet` what she has put off. */
+export const firstSetupViewSchema = z.strictObject({
+  state: z.enum(['open', 'begun', 'done']),
+  ask: z.boolean(),
+  quiet: z.array(z.enum(FIRST_SETUP_QUIET)),
+});
+export type FirstSetupView = z.infer<typeof firstSetupViewSchema>;
+
+/** Where a word of the first setup is put off: the owner's. */
+export const firstSetupQuietRoute = `${ROUTES.firstSetup}/quiet`;
+
 export const sessionReplySchema = z.strictObject({
   authId: z.string(),
   expiresAt: z.number(),
   user: userViewSchema,
+  firstSetup: firstSetupViewSchema.optional(),
 });
 export type SessionReply = z.infer<typeof sessionReplySchema>;
 /** What the BFF sends: the permissions are the reader's to default. */
 export type SessionReplyBody = z.input<typeof sessionReplySchema>;
 
-export const meReplySchema = z.strictObject({ user: userViewSchema });
+export const meReplySchema = z.strictObject({
+  user: userViewSchema,
+  firstSetup: firstSetupViewSchema.optional(),
+});
 export type MeReply = z.infer<typeof meReplySchema>;
 export type MeReplyBody = z.input<typeof meReplySchema>;
 

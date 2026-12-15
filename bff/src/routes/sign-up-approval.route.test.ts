@@ -1,5 +1,6 @@
 import {
   PERMISSIONS,
+  STARTING_SWITCHES,
   staffSetupSchema,
   DEVICE_HEADER,
   type CStorageClient,
@@ -197,6 +198,8 @@ describe('3: an approval makes the company with the root’s chosen password, an
     expect(group.departments).toEqual([]);
     expect(group.positions).toEqual([]);
     expect(group.base).toEqual(Object.fromEntries(PERMISSIONS.map((right) => [right, true])));
+    // The picture of a person is on, the rest of the switches off.
+    expect((await partOf(t.client, line.id, 'staff-switches'))?.record).toEqual(STARTING_SWITCHES);
     const company = scoped(t.app, 'phu-quy');
     expect(
       (await signIn(company, { name: 'root', password: ASKED.password })).response.statusCode,

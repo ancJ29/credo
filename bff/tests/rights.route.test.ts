@@ -106,8 +106,8 @@ const refused = (status: number) => status === 401 || status === 403;
 describe('Who may call each route, by the table of routes', () => {
   const routes = Object.entries(GUARDS);
 
-  it('holds the table of 112 routes', () => {
-    expect(routes).toHaveLength(112);
+  it('holds the table of 114 routes', () => {
+    expect(routes).toHaveLength(114);
   });
 
   it('tells whoever is not signed in 401 on every route that is not open', async () => {
@@ -124,11 +124,14 @@ describe('Who may call each route, by the table of routes', () => {
       if (rule === 'open' || rule === 'company') continue;
       const status = await root.call(name);
       if (rule === 'operator') expect(status, name).toBe(401);
-      // The root names no person: the driver's own routes are a person's alone.
+      // The root names no person: the driver's own routes and the first setup are a person's alone.
       else if (
-        ['POST /api/deliveries/:id/deliver', 'POST /api/deliveries/:id/photo-address'].includes(
-          name,
-        )
+        [
+          'POST /api/deliveries/:id/deliver',
+          'POST /api/deliveries/:id/photo-address',
+          'POST /api/first-setup',
+          'POST /api/first-setup/quiet',
+        ].includes(name)
       )
         expect(status, name).toBe(403);
       else expect(refused(status), name).toBe(false);

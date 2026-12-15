@@ -19,6 +19,7 @@ import { useListNarrowing } from '../../parts/ListNarrowing';
 import { PageShell } from '../../parts/PageShell';
 import { PersonActDialog } from '../../parts/PersonActDialog';
 import { QuickView } from '../../parts/QuickView';
+import { SetupReminder } from '../../parts/SetupReminder';
 import {
   anySet,
   barFilters,
@@ -65,7 +66,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const loaded = useStaff(page);
   const { search } = useLocation();
   // A person just deleted from their page, or the quick naming just saved: said once above the list.
-  const { deleted, saved } = useCarried();
+  const carried = useCarried();
+  const { deleted, saved, made } = carried;
+  const [noticeShut, setNoticeShut] = useState(false);
   const { setup, people: docs } = loaded.data ?? NOTHING_YET;
   const everyone = docs.map((doc) => doc.employee);
   const columns = staffConfig(setup).customFields.filter((field) => field.inList);
@@ -275,6 +278,10 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       {deleted !== undefined && (
         <FormMessage kind="saved">{t('staff.deleted', { name: deleted })}</FormMessage>
       )}
+      {made === 'none' && <FormMessage kind="info">{t('firstSetup.nothingMade')}</FormMessage>}
+      {made !== undefined && made !== 'none' && !noticeShut && (
+        <MadeNotice made={made} onClose={() => setNoticeShut(true)} />
+      )}
       {saved !== undefined && saved.named > 0 && (
         <FormMessage kind="saved">
           {t(saved.named === 1 ? 'staffNames.savedOne' : 'staffNames.saved', {
@@ -289,6 +296,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           })}
         </FormMessage>
       )}
+      <SetupReminder
+        page={page}
+        setup={setup}
+        people={everyone}
+        hidden={!loaded.data || Object.keys(carried).length > 0}
+      />
       {nobody ? nobodyYet : onPhone ? phoneBody : wideBody}
       {shown && (
         <QuickView
@@ -317,6 +330,47 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         />
       )}
     </PageShell>
+  );
+}
+
+/** What the first setup made, said once above the list: the departments and the people, and where the people are named; with no people, the departments alone. The cross closes it, and that is all it does. */
+function MadeNotice({
+  made,
+  onClose,
+}: {
+  made: { departments: number; people: number };
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const departments = t(
+    made.departments === 1 ? 'firstSetup.departmentsOfOne' : 'firstSetup.departmentsOf',
+    {
+      count: made.departments,
+    },
+  );
+  if (made.people === 0) {
+    return (
+      <FormMessage kind="saved" onClose={onClose}>
+        {t('firstSetup.madeDepartments', { departments })}
+      </FormMessage>
+    );
+  }
+  return (
+    <FormMessage
+      kind="saved"
+      title={t('firstSetup.made', {
+        departments,
+        staff: t('firstSetup.staffOf', { count: made.people }),
+      })}
+      onClose={onClose}
+      act={
+        <ActionButton meaning="other" to="/staff/names">
+          {t('firstSetup.nameThem')}
+        </ActionButton>
+      }
+    >
+      {t('firstSetup.madeNext')}
+    </FormMessage>
   );
 }
 

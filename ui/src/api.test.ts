@@ -1231,6 +1231,34 @@ describe('the API client', () => {
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ rows });
     });
 
+    it('presses the first setup with its plan, reads what was made, and puts the first question off with a 204; a refusal is an error and an answer that does not read is none', async () => {
+      const { calls, api } = fake(
+        json({ made: { departments: 3, people: 10 } }),
+        json({ made: null }),
+        json({}, 503),
+        json({ made: 'x' }),
+        new Response(null, { status: 204 }),
+        json({}, 403),
+      );
+      const plan = {
+        departments: [{ name: 'Kho', people: 4 }],
+        numbering: { prefix: 'USR-', digits: 4 },
+      };
+
+      expect(await api.firstSetup({ plan })).toEqual({ made: { departments: 3, people: 10 } });
+      expect(await api.firstSetup({})).toEqual({ made: null });
+      await expect(api.firstSetup({})).rejects.toMatchObject({ status: 503 });
+      await expect(api.firstSetup({})).rejects.toMatchObject({ status: null });
+      await api.quietFirstSetup('ask');
+      await expect(api.quietFirstSetup('names')).rejects.toMatchObject({ status: 403 });
+      expect(calls[0]?.init.method).toBe('POST');
+      expect(calls[0]?.path).toBe('/api/first-setup');
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ plan });
+      expect(calls[4]?.path).toBe('/api/first-setup/quiet');
+      expect(JSON.parse(calls[4]?.init.body as string)).toEqual({ quiet: 'ask' });
+      expect(JSON.parse(calls[5]?.init.body as string)).toEqual({ quiet: 'names' });
+    });
+
     it('sends the names to the naming route and reads how many were named and skipped; a refused call is an error', async () => {
       const { calls, api } = fake(
         json({ named: 1, skipped: 1 }),

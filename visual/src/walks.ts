@@ -52,8 +52,8 @@ export type Step =
        * on a phone, where an act moved into it): pressed first, only when the control is missing. */
       via?: string;
     }
-  /** Replaces what is typed in the field with these words by `text`. */
-  | { fill: string; text: string }
+  /** Replaces what is typed in the field with these words by `text`; `with` fills a word's `{{code}}`. */
+  | { fill: string; text: string; with?: Record<string, string> }
   /** Chooses, in the list with these words, the option that reads `option`. */
   | { choose: string; option: string; via?: string }
   /** Puts one of the data set's files (the staff's, the customers' or the products') in the file
@@ -91,6 +91,8 @@ export type Scene = {
   noDrivers?: true;
   /** A delivered request whose picture never arrived: the driver asked where to send it and delivered. */
   photoLost?: true;
+  /** A company as it is made, its owner alone in it and the first setup in this state: it speaks Vietnamese alone, so its scene and its steps are in Vietnamese whatever language the page draws. */
+  firstSetup?: 'open' | 'off' | 'begun';
   steps?: Step[];
 };
 
@@ -1200,6 +1202,95 @@ export const WALKS: Walk[] = [
           vi: 'Một phòng ban của công ty được mở trên trang của credo: mỗi quyền của công ty là một ô tick trong khung của tính năng, được chọn như tài khoản root sẽ chọn',
         },
         question: 'Is it clear these are the company’s ticks, set in its root’s place?',
+      },
+      {
+        id: 'op-30-first-setup',
+        number: 30,
+        path: 'main',
+        scene: {
+          path: '/orders',
+          firstSetup: 'open',
+          steps: [{ see: 'firstSetup.title' }],
+        },
+        sentence: {
+          en: 'The first thing the owner of a company credo just made meets: the three suggested departments, her own row, the staff code and one button',
+          vi: 'Điều đầu tiên chủ một công ty credo vừa tạo gặp: ba phòng ban gợi ý, dòng của chính chị, mã nhân viên và một nút bấm',
+        },
+        question:
+          'Is this the first thing a new owner should meet, and would she know what to press?',
+      },
+      {
+        id: 'op-31-first-setup-filled',
+        number: 31,
+        path: 'main',
+        scene: {
+          path: '/orders',
+          firstSetup: 'open',
+          steps: [
+            { see: 'firstSetup.title' },
+            { press: 'firstSetup.remove' },
+            { press: 'firstSetup.remove' },
+            { fill: 'firstSetup.number', text: '10' },
+            { press: 'firstSetup.change' },
+            { fill: 'firstSetup.letters', text: 'NV-' },
+            { fill: 'setup.numberingDigits', text: '3' },
+            { wait: 'firstSetup.later' },
+          ],
+        },
+        sentence: {
+          en: 'The owner took two departments away, said ten people in the last and changed the staff code to NV- with three digits; the example follows',
+          vi: 'Chủ công ty bỏ hai phòng ban, nhập mười người ở phòng còn lại và đổi mã nhân viên thành NV- với ba chữ số; ví dụ đổi theo',
+        },
+        question: 'Is it clear that she is not counted, and what the codes will be?',
+      },
+      {
+        id: 'op-32-first-setup-done',
+        number: 32,
+        path: 'main',
+        scene: {
+          path: '/orders',
+          firstSetup: 'open',
+          steps: [
+            { see: 'firstSetup.title' },
+            { press: 'firstSetup.remove' },
+            { press: 'firstSetup.remove' },
+            { fill: 'firstSetup.number', text: '10' },
+            { press: 'firstSetup.change' },
+            { fill: 'firstSetup.letters', text: 'NV-' },
+            { fill: 'setup.numberingDigits', text: '3' },
+            { press: 'firstSetup.create', with: { count: '10' } },
+            { wait: 'firstSetup.nameThem' },
+          ],
+        },
+        sentence: {
+          en: 'The staff list just after the press: a green notice saying what was made, the way to name the people, and the ten people by their codes',
+          vi: 'Danh sách nhân viên ngay sau khi bấm: thông báo xanh nói đã tạo gì, lối đặt tên cho mọi người và mười người theo mã',
+        },
+        question: 'Does it look ready, and not like test data?',
+      },
+      {
+        id: 'op-33-staff-names',
+        number: 33,
+        path: 'main',
+        scene: {
+          path: '/orders',
+          firstSetup: 'open',
+          steps: [
+            { see: 'firstSetup.title' },
+            { press: 'firstSetup.remove' },
+            { press: 'firstSetup.remove' },
+            { fill: 'firstSetup.number', text: '10' },
+            { press: 'firstSetup.create', with: { count: '10' } },
+            { press: 'firstSetup.nameThem', link: true },
+            { see: 'staffNames.title' },
+            { fill: 'staffNames.boxOf', with: { code: 'USR-0002' }, text: 'Trần Văn Hùng' },
+          ],
+        },
+        sentence: {
+          en: 'The quick naming page: a row a person with their code and a box for the name, the first filled, and the save under them',
+          vi: 'Trang đặt tên nhanh: mỗi người một dòng với mã và một ô tên, ô đầu đã điền, nút lưu ở dưới',
+        },
+        question: 'Is this how you would name ten people?',
       },
     ],
   },

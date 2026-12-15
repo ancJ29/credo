@@ -83,7 +83,7 @@ function target(
   if ('fill' in step) {
     return {
       selector: TYPED,
-      name: wordsFor(dictionary, step.fill),
+      name: wordsFor(dictionary, step.fill, step.with),
       within: undefined,
       kind: 'field',
     };

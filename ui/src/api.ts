@@ -78,6 +78,11 @@ import {
   importCustomersReplySchema,
   type ImportEmployeesReply,
   importEmployeesReplySchema,
+  firstSetupQuietRoute,
+  type FirstSetupQuiet,
+  type FirstSetupReply,
+  type FirstSetupRequest,
+  firstSetupReplySchema,
   nameStaffReplySchema,
   type NameStaffReply,
   STAFF_NAMES_ROUTE,
@@ -1373,6 +1378,20 @@ export function createApi({
       const response = await send('PUT', STAFF_NAMES_ROUTE, { names });
       if (!response.ok) throw await marked(response);
       return await read(response, nameStaffReplySchema);
+    },
+
+    /** The press of the first setup: the plan, or none where it finishes the one begun. It answers what was
+     * made, or none where the company had a department or a second person already. */
+    async firstSetup(request: FirstSetupRequest): Promise<FirstSetupReply> {
+      const response = await send('POST', ROUTES.firstSetup, request);
+      if (!response.ok) throw await marked(response);
+      return await read(response, firstSetupReplySchema);
+    },
+
+    /** The owner puts a word off for good: the first question ("Để sau") or one of the two reminders on the staff list ("Không hiện lại"). */
+    async quietFirstSetup(word: FirstSetupQuiet): Promise<void> {
+      const response = await send('POST', firstSetupQuietRoute, { quiet: word });
+      if (!response.ok) throw new ApiError(response.status);
     },
 
     async addCustomer(request: AddCustomerRequest): Promise<AddRecordResult<CustomerDoc>> {

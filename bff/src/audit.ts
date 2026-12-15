@@ -57,12 +57,15 @@ export type Entry = {
   /** The change landed: the record before it (none for a create) and after. A memo never holds a
    * password, a hash or a photo's bytes: those routes pass none. */
   saved: (before: unknown, after: unknown) => void;
-  /** One call changed many records: one entry for each, in place of the call's own, each with its
-   * own record before it and after (none before a create). */
-  many: (changes: { id: string; before: unknown; after: unknown }[]) => void;
   /** An import landed: one entry for each record it created, in place of the call's own. */
   created: (records: { id: string }[]) => void;
+  /** A change to many records landed: one entry for each, in place of the call's own, each with the
+   * record before it and after, and its own action where it is not the route's. */
+  many: (changes: Change[]) => void;
 };
+
+/** One record's part in a change to many: the entry it is given. */
+export type Change = { id: string; before: unknown; after: unknown; action?: ActionId };
 
 /** Declares the route's entry at its top, once the person is known, in its refused form: the
  * outcome and no `after`. The route marks it as standing at its write, so the hook sends the
@@ -82,24 +85,25 @@ export function declare(
     memo: { by: actor.by, before: null, outcome: 'refused' },
   };
   request.audit = [entry];
-  const declared: Entry = {
+  const many = (changes: Change[]) => {
+    request.audit = changes.map(({ id, before, after, action: own = action }) => ({
+      ...entry,
+      action: own,
+      targetId: id,
+      memo: { by: actor.by, before, after, outcome: 'saved' },
+    }));
+  };
+  return {
     target: (id) => {
       entry.targetId = id;
     },
     saved: (before, after) => {
       entry.memo = { by: actor.by, before, after, outcome: 'saved' };
     },
-    many: (changes) => {
-      request.audit = changes.map(({ id, before, after }) => ({
-        ...entry,
-        targetId: id,
-        memo: { by: actor.by, before, after, outcome: 'saved' },
-      }));
-    },
     created: (records) =>
-      declared.many(records.map((record) => ({ id: record.id, before: null, after: record }))),
+      many(records.map((record) => ({ id: record.id, before: null, after: record }))),
+    many,
   };
-  return declared;
 }
 
 /** What a save answers: its record as the list now keeps it, with how the list moved; and the save's

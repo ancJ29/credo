@@ -197,5 +197,9 @@
   "Is it clear this person reads the order and cannot change or cancel it?": "Có rõ là người này chỉ đọc đơn hàng và không sửa hay hủy được không?",
   "Is it clear what the order holds at a glance, and that the page is one press more?": "Có rõ đơn hàng gồm những gì chỉ qua một cái nhìn, và trang đầy đủ chỉ cách một lần bấm không?",
   "Is the notice enough for the person to know why the page did not open?": "Thông báo có đủ để người đó biết vì sao trang không mở không?",
-  "Is the question before a delete clear enough?": "Câu hỏi trước khi xóa có đủ rõ không?"
+  "Is the question before a delete clear enough?": "Câu hỏi trước khi xóa có đủ rõ không?",
+  "Is this the first thing a new owner should meet, and would she know what to press?": "Đây có phải là điều đầu tiên chủ công ty mới nên gặp không, và chị có biết cần bấm gì không?",
+  "Is it clear that she is not counted, and what the codes will be?": "Có rõ là chị không được tính vào số nhân viên, và các mã sẽ là gì không?",
+  "Does it look ready, and not like test data?": "Trông có sẵn sàng để dùng, không giống dữ liệu thử không?",
+  "Is this how you would name ten people?": "Đây có phải cách bạn sẽ đặt tên cho mười người không?"
 }

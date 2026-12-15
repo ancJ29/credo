@@ -1,0 +1,25 @@
+info:
+  name: Put the first setup off
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/first-setup/quiet"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      { "quiet": "ask" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The owner puts the setup's question off for good ("Để sau"): the app no longer opens on it. Writes no line in the log, since it changes only what the app asks. Answers 204.

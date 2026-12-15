@@ -32,6 +32,8 @@ type SceneOptions = {
   noStaff?: boolean;
   /** The company has no customer, no product and no order yet. */
   empty?: boolean;
+  /** A company as it is made, its owner alone, the first setup `open`, `off` (put off) or `begun`. */
+  firstSetup?: 'open' | 'off' | 'begun';
   /** The company has QR code sign-in off, as its operator left it. */
   noQr?: boolean;
   /** A delivered request whose picture never arrived. */
@@ -64,6 +66,7 @@ export function sceneParts({
   noDrivers,
   noStaff,
   empty,
+  firstSetup,
   noQr,
   photoLost,
   language,
@@ -87,6 +90,7 @@ export function sceneParts({
       noDrivers,
       noStaff,
       empty,
+      firstSetup,
       noQr,
       photoLost,
     }),
