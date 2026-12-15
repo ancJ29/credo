@@ -78,6 +78,40 @@ describe.each(['en', 'vi'] as const)('the operator’s screens 5 to 7, in %s', (
     expect(await screen.findByRole('button', { name: 'Sơn Hà Vật Liệu' })).toBeTruthy();
   });
 
+  it('Screens 30 to 33, which the full run takes in the company screen 3 made: the owner’s setup, filled, made, and the naming page', async () => {
+    const vi = DICTIONARIES.vi;
+    openApp('/orders', { language, firstSetup: 'open' });
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: vi.firstSetup.title }),
+    ).toBeTruthy();
+    expect(
+      await screen.findAllByRole('textbox', { name: vi.firstSetup.departmentName }),
+    ).toHaveLength(3);
+    const remove = () => screen.getAllByRole('button', { name: vi.firstSetup.remove })[0];
+    await userEvent.click(remove());
+    await userEvent.click(remove());
+    await userEvent.type(screen.getByRole('textbox', { name: vi.firstSetup.number }), '10');
+    await userEvent.click(screen.getByRole('button', { name: vi.firstSetup.change }));
+    const letters = screen.getByRole('textbox', { name: vi.firstSetup.letters });
+    await userEvent.clear(letters);
+    await userEvent.type(letters, 'nv-');
+    const digits = screen.getByRole('textbox', { name: vi.setup.numberingDigits });
+    await userEvent.clear(digits);
+    await userEvent.type(digits, '3');
+    expect(screen.getByText(vi.firstSetup.exampleYou.replace('{{code}}', 'NV-001'))).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Tạo 10 nhân viên' }));
+
+    expect(await screen.findByText(vi.firstSetup.madeNext)).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: vi.firstSetup.nameThem }));
+    const first = await screen.findByRole('textbox', {
+      name: vi.staffNames.boxOf.replace('{{code}}', 'NV-002'),
+    });
+    await userEvent.type(first, 'Trần Văn Hùng');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu tên 1 người' }));
+    expect(await screen.findByText('Đã lưu tên 1 người.')).toBeTruthy();
+  });
+
   it('The join by the link, which the full run does first, ends on the dashboard with the handle kept on the device', async () => {
     const { device } = openApp(`/operator/join#${DEMO_JOIN_TOKEN}`, { language });
     expect(device.operatorAuthId()).toBeNull();

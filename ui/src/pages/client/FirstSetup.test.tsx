@@ -21,7 +21,7 @@ const names = () =>
   screen.getAllByRole<HTMLTextAreaElement>('textbox', { name: words.departmentName });
 const counts = (width: Width) =>
   screen.getAllByRole<HTMLInputElement>('textbox', {
-    name: width === 'wide' ? words.numberWide : words.number,
+    name: words.number,
   });
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const said = (text: string) => screen.findByText(text);

@@ -56,6 +56,32 @@ describe('a scene on the walks page', () => {
     ).toBeTruthy();
   });
 
+  it('a company as it is made speaks Vietnamese alone, in English pass too, its steps with the Vietnamese words, and a box named with a code is found by it', async () => {
+    const { container } = scene(
+      {
+        path: '/orders',
+        firstSetup: 'open',
+        steps: [
+          { see: 'firstSetup.title' },
+          { press: 'firstSetup.remove' },
+          { press: 'firstSetup.remove' },
+          { fill: 'firstSetup.number', text: '2' },
+          { press: 'firstSetup.create', with: { count: '2' } },
+          { press: 'firstSetup.nameThem', link: true },
+          { fill: 'staffNames.boxOf', with: { code: 'USR-0002' }, text: 'Hà' },
+        ],
+      },
+      'en',
+    );
+
+    await waitFor(() => expect(phase(container)).toBe('done'), ENDS);
+
+    expect(await screen.findByRole('textbox', { name: 'Tên của USR-0002' }, ENDS)).toHaveProperty(
+      'value',
+      'Hà',
+    );
+  });
+
   it('shows why a step failed under the app, and stops', async () => {
     const { container } = scene({
       path: '/staff',

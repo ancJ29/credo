@@ -235,7 +235,7 @@ const PHOTO_STORE = 'https://photos.invalid';
 const SOMEONE_FIRST_PHONE = '0903 111 999';
 
 /** The name of a company as it is made in the fake: its owner's, and nothing of the data set's. */
-const FRESH_COMPANY = 'Vật liệu Hoa Phát Đạt';
+const FRESH_COMPANY = 'Minh Phát';
 /** The departments a begun setup holds in the fake, with the people each is to have. */
 const BEGUN_PLAN = [
   { name: 'Văn phòng', people: 2 },

@@ -14,8 +14,8 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { boxFigures, recordAct, required, shot, showSideMenu, WIDTHS } from '../support';
 
 /**
- * The operator's walk: twenty-nine screens, each in Vietnamese and in English at the three widths
- * (two at a PC's width alone: 27 × 6 + 2 × 2 = 166 pictures). The `operator-fake` project runs it on `pnpm fake -- …`, the UI alone over the
+ * The operator's walk: thirty-three screens, each in Vietnamese and in English at the three widths
+ * (two at a PC's width alone: 31 × 6 + 2 × 2 = 190 pictures). The `operator-fake` project runs it on `pnpm fake -- …`, the UI alone over the
  * data set, and keeps the pictures as the full run's reference; the `operator-full` project runs it
  * on a stack (`pnpm stack -- …`) and compares them with the bases, or with the fake run's pictures.
  * Each screen opens at an address of its own, so a screen never meets what an earlier one made. The
@@ -383,6 +383,11 @@ async function walk(page: Page, language: Language, width: number) {
   await press(words.operator.make);
   await expect(title(words.operator.madeTitle)).toBeVisible();
   await expect(field(words.operator.rootName)).toHaveValue('root');
+  // What screens 30 to 33 open the company by: read from the boxes, never printed or kept past this walk.
+  const made = {
+    link: await field(words.operator.link).inputValue(),
+    password: await field(words.operator.firstPassword).inputValue(),
+  };
   await at('op-3-made', [field(words.operator.link), field(words.operator.firstPassword)]);
 
   // 4. A code already taken: the data set holds hoa-sen.
@@ -433,6 +438,62 @@ async function walk(page: Page, language: Language, width: number) {
   await at('op-10-box-chosen', await figures());
   await press(words.operator.make);
   await expect(title(words.operator.madeTitle)).toBeVisible();
+
+  // 30 to 33. The company screen 3 made, as its owner meets it: opened by its link and signed in by the
+  // password screen 3 showed (on the fake, the data set's own company made as a new one, any password
+  // signs in). It speaks Vietnamese alone, so these four read the Vietnamese dictionary in both passes.
+  const vi = DICTIONARIES.vi;
+  const ownerPress = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  /** The page's own title is clicked, so no box is left focused: the form holds more than one second-level heading. */
+  const ownerUnfocus = () =>
+    page
+      .getByRole('heading', {
+        level: 2,
+        name: new RegExp(`^(${vi.firstSetup.title}|${vi.staffNames.title})$`),
+      })
+      .click();
+  const box = (name: string) => page.getByRole('textbox', { name, exact: true });
+  await page.addInitScript(() => {
+    sessionStorage.removeItem('credo.operator');
+    localStorage.removeItem('credo.operator');
+  });
+  await page.unrouteAll();
+  await page.goto(FULL() ? made.link : '/?fake&first-setup=open');
+  await box(vi.auth.username).fill('root');
+  await page.getByLabel(vi.auth.password, { exact: true }).fill(made.password);
+  await ownerPress(vi.auth.submit);
+  await expect(page.getByRole('heading', { level: 2, name: vi.firstSetup.title })).toBeVisible();
+  await expect(box(vi.firstSetup.departmentName)).toHaveCount(3);
+  await ownerUnfocus();
+  await at('op-30-first-setup');
+
+  // Văn phòng and Kho taken away, ten people in Giao nhận, and the code NV- with three digits.
+  const away = page.getByRole('button', { name: vi.firstSetup.remove, exact: true });
+  await away.first().click();
+  await away.first().click();
+  await box(vi.firstSetup.number).fill('10');
+  await ownerPress(vi.firstSetup.change);
+  await box(vi.firstSetup.letters).fill('nv-');
+  await box(vi.setup.numberingDigits).fill('3');
+  await expect(
+    page.getByText(vi.firstSetup.exampleYou.replace('{{code}}', 'NV-001')),
+  ).toBeVisible();
+  await ownerUnfocus();
+  await at('op-31-first-setup-filled');
+
+  await ownerPress(vi.firstSetup.create.replace('{{count}}', '10'));
+  await expect(page.getByText(vi.firstSetup.madeNext)).toBeVisible();
+  await expect(page.getByRole('link', { name: vi.firstSetup.nameThem, exact: true })).toBeVisible();
+  await at('op-32-first-setup-done');
+
+  await page.getByRole('link', { name: vi.firstSetup.nameThem, exact: true }).click();
+  await expect(page.getByRole('heading', { level: 2, name: vi.staffNames.title })).toBeVisible();
+  await box(vi.staffNames.boxOf.replace('{{code}}', 'NV-002')).fill('Trần Văn Hùng');
+  await box(vi.staffNames.boxOf.replace('{{code}}', 'NV-003')).fill('Nguyễn Thị Lan');
+  await ownerUnfocus();
+  await at('op-33-staff-names');
+  await ownerPress(vi.staffNames.save.replace('{{count}}', '2'));
+  await expect(page.getByText(vi.staffNames.saved.replace('{{count}}', '2'))).toBeVisible();
 }
 
 for (const [device, width] of Object.entries(WIDTHS)) {
@@ -443,7 +504,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all twenty-nine screens in ${name}`, async ({ page }) => {
+      test(`walks all thirty-three screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }

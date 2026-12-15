@@ -46,7 +46,9 @@ export function SceneView({
         noQr: scene.noQr,
         noDrivers: scene.noDrivers,
         photoLost: scene.photoLost,
-        language,
+        firstSetup: scene.firstSetup,
+        // A company as it is made speaks Vietnamese alone.
+        language: scene.firstSetup ? 'vi' : language,
       }),
     [scene, language],
   );
@@ -62,7 +64,7 @@ export function SceneView({
     runSteps(
       host.ownerDocument.body,
       scene.steps ?? [],
-      stepWords(language),
+      stepWords(scene.firstSetup ? 'vi' : language),
       limits,
       (which) => demoImportFile(language, which),
       setAt,

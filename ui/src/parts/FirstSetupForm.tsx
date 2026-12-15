@@ -134,11 +134,11 @@ export function FirstSetupForm({
       onClick={() => !locked && onDraft(removeRow(draft, key))}
     />
   );
-  const countBox = (key: string, count: number | null, label: string) => (
+  const countBox = (key: string, count: number | null) => (
     <CountBox
       value={count}
       onChange={(next) => onDraft(setCount(draft, key, next))}
-      label={label}
+      label={t('firstSetup.number')}
       lessLabel={t('firstSetup.less')}
       moreLabel={t('firstSetup.more')}
       invalid={read.over}
@@ -213,7 +213,7 @@ export function FirstSetupForm({
           <Text size="sm" c="dimmed">
             {t('firstSetup.number')}
           </Text>
-          {countBox(row.key, row.count, t('firstSetup.number'))}
+          {countBox(row.key, row.count)}
         </Group>
       </Stack>
     ),
@@ -234,7 +234,7 @@ export function FirstSetupForm({
             <Dot slot={dots[row.key]} />
             {nameBox(row.key, row.name)}
           </Group>,
-          countBox(row.key, row.count, t('firstSetup.numberWide')),
+          countBox(row.key, row.count),
           remove(row.key),
         ],
       }))}

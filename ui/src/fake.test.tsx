@@ -2794,8 +2794,8 @@ describe('the fake Api’s first setup', () => {
 
   it('starts with the person’s picture on, and the other switches off, as a company made by its sign-up or the operator does', async () => {
     const served = (await staffOf(fresh('open'))).setup.fields;
-    expect(served.avatar).toBe(true);
-    expect(served.address).toBe(false);
+    expect(served?.avatar).toBe(true);
+    expect(served?.address).toBe(false);
   });
 
   it('makes the departments and the people, the owner keeping the first code, and answers the same on a press again', async () => {
