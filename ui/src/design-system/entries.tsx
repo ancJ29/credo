@@ -152,6 +152,7 @@ import {
   RecordListStates,
   ColumnMenuStates,
   FilterBarStates,
+  ColumnChoiceStates,
   SheetStates,
   StatusSwitchStates,
   RemovableChipsStates,
@@ -2021,6 +2022,24 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Molecules',
+    name: 'ColumnChoice',
+    kind: 'Lists',
+    description:
+      'The button that lets a person choose which facts of a list’s records stand as columns of its table: “Columns” (an icon and the word), opening a popover about 280 wide, scrolling inside where it is long, with the ticks under their groups’ small headings. A press on a tick applies at once; “Back to default” stands at the foot only while the screen gives it a press (the choice differs from the default); a press outside or Escape closes it and the focus goes back to the button. It knows no record: the screen gives its words, its groups and what a tick does.',
+    props:
+      'words: ColumnWords · groups: ColumnTicks[] · onTick: (key: string, ticked: boolean) => void · onReset?: () => void',
+    useWhen: [
+      'A list drawn as a table lets each person choose which facts of its records stand as columns: the staff list’s “Columns”, at the end of its filter line.',
+    ],
+    dontUseWhen: [
+      'A filter or a sort of one column: that is ColumnMenu’s.',
+      'A choice of which records the list holds: that is FilterBar’s.',
+    ],
+    instead: 'ColumnMenu',
+    states: ColumnChoiceStates,
+  },
+  {
+    group: 'Molecules',
     name: 'OpenableRow',
     kind: 'Lists',
     description:
@@ -2056,9 +2075,9 @@ export const ENTRIES: Entry[] = [
     name: 'DataTable',
     kind: 'Lists',
     description:
-      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader. It takes its words as props.',
+      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; given `stickyFirst`, the first column stays in sight while the table scrolls sideways; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader. It takes its words as props.',
     props:
-      'columns: Column[] · rows: Row[] · total?: ReactNode[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · label?: string',
+      'columns: Column[] · rows: Row[] · total?: ReactNode[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · /** The first column stays in sight while the table scrolls sideways: its ground is opaque, so what scrolls under it is hidden, and the row’s lit ground is kept. */ · stickyFirst?: boolean · label?: string',
     useWhen: [
       'A page draws a table of its own: an order’s lines with their total, or a list whose name opens its quick view or its page.',
     ],
@@ -2644,8 +2663,8 @@ export const ENTRIES: Entry[] = [
     name: 'FilterBar',
     kind: 'Navigation',
     description:
-      'A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, `SIZES.searchLeast`), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”,. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first.',
-    props: 'search: ReactNode · filters: BarFilter[] · clear?: () => void',
+      'A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, `SIZES.searchLeast`), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `columns` (the button that chooses the table’s columns), that button after “More”, drawn from a PC’s width alone, where the list is a table; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”,. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first.',
+    props: 'search: ReactNode · filters: BarFilter[] · columns?: ReactNode · clear?: () => void',
     useWhen: ['A tablet’s or a PC’s list has a search and several filters to set above its rows.'],
     dontUseWhen: [
       'A phone’s list: the filters are FilterDrawer’s.',
@@ -2821,9 +2840,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordList',
     kind: 'Lists',
     description:
-      "The records of a list at every width: from 1200 a table (the name, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 plain rows (`GroupedList`), one a record, under the headers of `groups` where it is given them (none: one group with no header). A row of the tablet keeps the first quick act, the others joining the top of the menu. A phone's row says the record's lead, its title, its first line and its tag (else its status), a mark and never a control (a switch there would sit inside the row's button: a record that has a switch gives its own `row`); a record with a press opens on it, its quick acts and its call on a left swipe, and one with none opens on a press its acts (the quick acts, then the menu, the dangers last in their tone) in a bottom sheet. A record's own `row` says its phone row where it says other than that. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the name's being `nameControl`, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them.",
+      "The records of a list at every width: from 1200 a table (the name, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 plain rows (`GroupedList`), one a record, under the headers of `groups` where it is given them (none: one group with no header). A row of the tablet keeps the first quick act, the others joining the top of the menu. A phone's row says the record's lead, its title, its first line and its tag (else its status), a mark and never a control (a switch there would sit inside the row's button: a record that has a switch gives its own `row`); a record with a press opens on it, its quick acts and its call on a left swipe, and one with none opens on a press its acts (the quick acts, then the menu, the dangers last in their tone) in a bottom sheet. A record's own `row` says its phone row where it says other than that. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the name's being `nameControl`, a list given `stickyName` keeps the name in sight while the table scrolls sideways, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them.",
     props:
-      "words: RecordWords · columns: Column[] · nameControl?: ReactNode · /** The table's name column starts at this width (px); none: 200, room for a person's name beside an avatar. */ · nameWidth?: number · groups?: RecordGroup[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · items: RecordItem[] · note?: string[]",
+      "words: RecordWords · columns: Column[] · nameControl?: ReactNode · /** The table's name column starts at this width (px); none: 200, room for a person's name beside an avatar. */ · nameWidth?: number · groups?: RecordGroup[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · /** The table’s name column stays in sight while the table scrolls sideways, as a list of many columns asks. */ · stickyName?: boolean · items: RecordItem[] · note?: string[]",
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view, links to the record’s page, or both: a link whose plain press opens the quick view.',
     ],

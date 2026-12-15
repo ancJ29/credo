@@ -447,6 +447,35 @@ describe('Gallery', () => {
     expect(add.getAttribute('data-variant')).toBe('subtle');
   });
 
+  it('the filter bar draws the columns’ button at its end at a PC’s width', () => {
+    const { vi: words } = DICTIONARIES;
+    open(`${BASE}/molecules/filter-bar`);
+    const bar = framed('With columns, at the PC’s width', 'wide');
+    expect(bar.getByRole('button', { name: words.column.pickName })).toBeDefined();
+  });
+
+  it('the column choice ticks and puts a tick back to default', async () => {
+    const { vi: words } = DICTIONARIES;
+    open(`${BASE}/molecules/column-choice`);
+    expect(stateNames()).toEqual(['The button', 'Back to default']);
+    const inFrame = userEvent.setup({
+      delay: null,
+      document: part().getByTitle<HTMLIFrameElement>('Back to default, at the PC’s width')
+        .contentDocument!,
+    });
+    const choice = framed('Back to default, at the PC’s width', 'wide');
+    await inFrame.click(choice.getByRole('button', { name: words.column.pickName }));
+    const email = await choice.findByRole('checkbox', { name: words.person.emailTitle });
+    expect((email as HTMLInputElement).checked).toBe(true);
+    await inFrame.click(choice.getByRole('button', { name: words.column.pickReset }));
+    expect(
+      choice.getByRole<HTMLInputElement>('checkbox', { name: words.person.emailTitle }).checked,
+    ).toBe(false);
+    expect(choice.queryByRole('button', { name: words.column.pickReset })).toBeNull();
+    await inFrame.click(choice.getByRole('checkbox', { name: words.person.note }));
+    expect(choice.getByRole('button', { name: words.column.pickReset })).toBeDefined();
+  });
+
   it('the column menu’s formula refuses a word and applies a rule, each said under its box', async () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/molecules/column-menu`);
@@ -477,7 +506,7 @@ describe('Gallery', () => {
   it('the filter bar is drawn at a tablet’s width at each state its contract names, its filters change and its popover opens from “More”', async () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/molecules/filter-bar`);
-    expect(stateNames()).toEqual(['Popover', 'Many filters']);
+    expect(stateNames()).toEqual(['Popover', 'Many filters', 'With columns']);
     const frame = part().getByTitle<HTMLIFrameElement>('Many filters, at the tablet’s width');
     atWidth('rows');
     act(() => {

@@ -463,7 +463,7 @@ describe('Gallery', () => {
   it('DataTable draws an order’s lines under a bold total and a list whose names are links, in the picked language', () => {
     open(`${BASE}/molecules/data-table`);
 
-    expect(stateNames()).toEqual(['Order lines', 'A list']);
+    expect(stateNames()).toEqual(['Order lines', 'A list', 'Many columns']);
     const { vi } = DICTIONARIES;
     const lines = within(part().getByRole('figure', { name: 'Order lines' }));
     for (const heading of [vi.orders.product, vi.orders.quantity, vi.orders.amount]) {
@@ -477,6 +477,12 @@ describe('Gallery', () => {
       SAMPLES.vi.people.map((person) => person.name),
     );
     expect(list.queryByRole('cell', { name: vi.orders.total })).toBeNull();
+    // a table wider than its frame keeps its first column in sight, and the other states do not
+    const many = within(part().getByRole('figure', { name: 'Many columns' }));
+    const sticky = (view: { queryAllByRole: (role: string) => HTMLElement[] }) =>
+      view.queryAllByRole('columnheader').filter((head) => head.className.includes('first'));
+    expect(sticky(many).map((head) => head.textContent)).toEqual([vi.staff.colName]);
+    expect(sticky(lines)).toEqual([]);
   });
 
   it('Panel draws a titled panel and an untitled one, in the picked language', () => {

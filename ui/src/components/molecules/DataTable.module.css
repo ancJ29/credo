@@ -25,3 +25,15 @@
 .grip[data-dragging]::after {
   background: var(--credo-border-strong);
 }
+
+/* The first column stays in sight while the table scrolls sideways: an opaque ground hides what scrolls under it, and a lit row lights it too. */
+.first {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: var(--credo-surface);
+}
+
+tr:hover > .first {
+  background-color: var(--credo-brand-tint);
+}

@@ -805,6 +805,9 @@ export const vi: Dictionary = {
     sortedUp: '{{column}} A → Z',
     sortedDown: '{{column}} Z → A',
     resize: 'Đổi độ rộng cột {{name}}',
+    pick: 'Cột',
+    pickName: 'Chọn cột hiển thị',
+    pickReset: 'Về mặc định',
     chosen: '{{count}} đã chọn',
   },
   addPerson: {

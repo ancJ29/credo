@@ -451,6 +451,20 @@ describe('RecordList', () => {
     expect(open).toHaveBeenCalledOnce();
   });
 
+  it('the name column stays in sight while the table scrolls sideways where the list asks, and not otherwise', () => {
+    atWidth('wide');
+    const sticky = () =>
+      [...document.querySelectorAll('th, td')].filter((cell) => cell.className.includes('first'));
+    const drawn = draw(
+      <RecordList words={words} columns={columns} items={itemsOf('a')} stickyName />,
+    );
+    expect(sticky()).toHaveLength(2);
+    expect(sticky()[0].tagName).toBe('TH');
+    drawn.unmount();
+    draw(<RecordList words={words} columns={columns} items={itemsOf('a')} />);
+    expect(sticky()).toHaveLength(0);
+  });
+
   it('the name column starts at the width it is given, 200 where none is', () => {
     atWidth('wide');
     const onWidths = vi.fn();
