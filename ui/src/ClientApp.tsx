@@ -75,16 +75,7 @@ import { PersonPage } from './pages/client/PersonPage';
 import { RecordPage } from './pages/client/RecordPage';
 import { type Look, Providers } from './frame/Providers';
 import type { ListKind } from './listSheet';
-import {
-  answers,
-  KINDS,
-  type Page,
-  homeOf,
-  pagesOf,
-  CLIENT_ROUTES,
-  ownFootAt,
-  type RouteId,
-} from './nav';
+import { answers, KINDS, type Page, homeOf, pagesOf, CLIENT_ROUTES, type RouteId } from './nav';
 import { MorePage } from './pages/MorePage';
 import { Notice } from './pages/client/Notice';
 import { NewOrderPage, OrderPage } from './pages/client/OrderPage';
@@ -807,7 +798,6 @@ function ClientAppBody({
             passkeyPath="/passkeys"
             shown={device.menuShown()}
             onShown={device.setMenuShown}
-            ownFoot={ownFootAt(pathname)}
             languages={config.languages}
             onLanguage={chooseLanguage}
             onSignOut={signOut}

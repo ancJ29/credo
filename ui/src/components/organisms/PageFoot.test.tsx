@@ -1,8 +1,8 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { PHONE_QUERY } from '../../design-system/tokens';
-import { coveredBy, PageFoot } from './PageFoot';
+import { clearOf, coveredBy, PageFoot } from './PageFoot';
 
 const realMatchMedia = window.matchMedia.bind(window);
 const realViewport = Object.getOwnPropertyDescriptor(window, 'visualViewport');
@@ -99,5 +99,98 @@ describe('PageFoot', () => {
       keys.dispatchEvent(new Event('scroll'));
     });
     expect(lift()).toBe('250px');
+  });
+});
+
+describe('the box being typed in', () => {
+  const edges = (box: HTMLElement, bottom: number) => {
+    box.getBoundingClientRect = () => ({ bottom }) as DOMRect;
+  };
+  const withBox = () => {
+    draw(
+      <>
+        <input aria-label="Name" />
+        <PageFoot main={<button>Save</button>} />
+      </>,
+    );
+    const box = screen.getByRole('textbox');
+    const pinned = screen.queryByTestId('page-foot');
+    return { box, pinned };
+  };
+
+  it('is scrolled clear of the pinned foot when the focus moves into it and when the keyboard opens, by how far it lies under the foot, never when it is in sight', async () => {
+    onPhone();
+    const keys = viewport(window.innerHeight);
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const { box, pinned } = withBox();
+    let top = 700;
+    pinned!.getBoundingClientRect = () => ({ top }) as DOMRect;
+    expect(scroll).not.toHaveBeenCalled();
+
+    edges(box, 600);
+    act(() => box.focus());
+    await act(async () => {
+      await new Promise((done) => requestAnimationFrame(done));
+    });
+    expect(scroll).not.toHaveBeenCalled();
+
+    top = 400;
+    act(() => {
+      keys.height = window.innerHeight - 300;
+      keys.dispatchEvent(new Event('resize'));
+    });
+    await waitFor(() => expect(scroll).toHaveBeenCalledWith({ top: 200 }));
+    scroll.mockRestore();
+  });
+
+  it('is scrolled where the focus moves into a box that lies under the foot', async () => {
+    onPhone();
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const { box, pinned } = withBox();
+    pinned!.getBoundingClientRect = () => ({ top: 500 }) as DOMRect;
+    edges(box, 560);
+
+    act(() => box.focus());
+
+    await waitFor(() => expect(scroll).toHaveBeenCalledWith({ top: 60 }));
+    scroll.mockRestore();
+  });
+
+  it('is never scrolled on a tablet or a computer, nor for a button of the foot', async () => {
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const { box } = withBox();
+    edges(box, 5000);
+    act(() => box.focus());
+    await act(async () => {
+      await new Promise((done) => requestAnimationFrame(done));
+    });
+    expect(scroll).not.toHaveBeenCalled();
+    scroll.mockRestore();
+  });
+
+  it('asks nothing of a box that is not under the foot', () => {
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const box = document.createElement('input');
+    const foot = document.createElement('div');
+    box.getBoundingClientRect = () => ({ bottom: 10 }) as DOMRect;
+    foot.getBoundingClientRect = () => ({ top: 10 }) as DOMRect;
+    clearOf(box, foot);
+    expect(scroll).not.toHaveBeenCalled();
+    scroll.mockRestore();
+  });
+
+  it('is not scrolled for a button of the foot pressed on a phone', async () => {
+    onPhone();
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const { pinned } = withBox();
+    pinned!.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    const save = screen.getByRole('button', { name: 'Save' });
+    save.getBoundingClientRect = () => ({ bottom: 900 }) as DOMRect;
+    act(() => save.focus());
+    await act(async () => {
+      await new Promise((done) => requestAnimationFrame(done));
+    });
+    expect(scroll).not.toHaveBeenCalled();
+    scroll.mockRestore();
   });
 });

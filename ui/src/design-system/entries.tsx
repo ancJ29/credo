@@ -2124,9 +2124,9 @@ export const ENTRIES: Entry[] = [
     name: 'PhotoPreview',
     kind: 'Marks',
     description:
-      'A picture as it will be kept: the large picture, and the small circle it becomes in a list, in one row at every width, each centred over its words, the small one level with the large picture’s middle; the person’s letters stand where there is no picture. The large picture’s words say it will be saved, so they show only once a picture is chosen (`chosen`, set unless said otherwise).',
+      'A picture as it will be kept: the large picture, and the small circle it becomes in a list, in one row at every width, each centred over its words, the small one level with the large picture’s middle; the person’s letters stand where there is no picture, the person icon where they are not named yet (`nameless`). The large picture’s words say it will be saved, so they show only once a picture is chosen (`chosen`, set unless said otherwise).',
     props:
-      'name: string · letters: string · photo?: string | null · slot?: number | null · chosen?: boolean',
+      'name: string · letters: string · photo?: string | null · slot?: number | null · nameless?: boolean · chosen?: boolean',
     useWhen: ['A person’s photo is chosen and the person sees what will be kept before saving it.'],
     dontUseWhen: [
       'A person beside their name: that is PersonAvatar’s.',
@@ -2850,7 +2850,7 @@ export const ENTRIES: Entry[] = [
     name: 'PageFoot',
     kind: 'Overlays',
     description:
-      "The foot of a page that has no bar of its own under it: the message over the acts, the one main act and the quiet one beside it. From a tablet's width it is the page's last block, one row at the end with the quiet act first and the main one last, each as wide as its words; on a phone the main act then the quiet one stand one under another at full width, pinned to the foot of the screen, over the keyboard when one is open, and the page is padded by its height so no box is covered. The reading order is the seen order.",
+      "The foot of a page that has no bar of its own under it: the message over the acts, the one main act and the quiet one beside it. From a tablet's width it is the page's last block, one row at the end with the quiet act first and the main one last, each as wide as its words; on a phone the main act then the quiet one stand one under another at full width, pinned to the foot of the screen, over the keyboard when one is open, and the page is padded by its height so no box is covered, and the frame is told it is drawn so that the app's bar is left out under it for as long as it is; the box being typed in is scrolled clear of it, where the focus moves into a box, the keyboard opens or its height changes, and never while the page is only read. The reading order is the seen order.",
     props: 'message?: ReactNode · main: ReactNode · quiet?: ReactNode',
     useWhen: ['A full-screen form with its own foot: the quick naming, the first setup.'],
     dontUseWhen: [

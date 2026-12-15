@@ -293,7 +293,7 @@ export function FirstSetupForm({
 
   const codeLine = (
     <Group justify="space-between" wrap="nowrap">
-      <Text>{t('firstSetup.codeLine', { code: read.codes?.owner ?? owner.code })}</Text>
+      <Text>{t('firstSetup.codeLine', { code: read.line ?? owner.code })}</Text>
       {!open && (
         <ActionButton meaning="quiet" disabled={locked} onClick={() => setOpen(true)}>
           {t('firstSetup.change')}

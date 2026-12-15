@@ -47,11 +47,18 @@ async function open(
     asked = false,
     approved = false,
     kept = false,
-  }: { asked?: boolean; approved?: boolean; kept?: boolean | string } = {},
+    firstSetup,
+  }: {
+    asked?: boolean;
+    approved?: boolean;
+    kept?: boolean | string;
+    /** The company as a sign-up makes it, with its first setup in this state. */
+    firstSetup?: 'open';
+  } = {},
 ) {
   atWidth('phone');
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-  const parts = sceneParts({ out: true, operator: true, empty: true, language: 'vi' });
+  const parts = sceneParts({ out: true, operator: true, empty: true, language: 'vi', firstSetup });
   const { api, device } = parts;
   if (asked) {
     await api.signUp({
@@ -301,6 +308,26 @@ describe('6b-3: a page opened at the company’s address after the approval', ()
     await user.click(screen.getByRole('button', { name: words.common.retry }));
 
     await seen(() => expect(screen.getByLabelText(new RegExp(words.auth.username))).toBeTruthy());
+  });
+
+  it('the owner’s real way in: approved, with the company’s first setup open, the waiting page opens by itself through the key and lands on the setup, not on the orders', async () => {
+    const { api, original, device } = await open(LOGIN, {
+      asked: true,
+      kept: true,
+      firstSetup: 'open',
+    });
+    await seen(() => expect(screen.getByText(words.signUp.waitingOwn)).toBeTruthy());
+
+    await original.approveSignUp(CODE);
+    await later();
+
+    await seen(() =>
+      expect(screen.getByRole('heading', { name: words.firstSetup.title })).toBeTruthy(),
+    );
+    expect(address()).toBe('/first-setup');
+    expect(api.tradeSignUpKey).toHaveBeenCalledExactlyOnceWith(SECRET);
+    expect(device.signUpKey(CODE)).toBeNull();
+    expect(screen.queryByText(words.orders.emptyDays.replace('{{days}}', '7'))).toBeNull();
   });
 
   it('a link with the key after # keeps it for the company, and clears the address bar of it', async () => {

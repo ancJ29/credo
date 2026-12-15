@@ -1,8 +1,9 @@
 import type { Employee } from '@credo/shared';
 import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
+import { afterEach, describe, expect, it } from 'vitest';
 import { openApp, openFromList, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
@@ -213,6 +214,73 @@ describe('the saving', () => {
   });
 });
 
+describe('the page keeps the people it first read', () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  it('keeps the boxes and the typed names when the save and the list’s read both fail, then offline', async () => {
+    const { api } = openApp('/staff/names', {
+      language: 'vi',
+      override: (spied, original) => {
+        added(spied, original, ['USR-0101', 'USR-0102']);
+        spied.nameStaff.mockRejectedValue(new ApiError(null));
+      },
+    });
+
+    await user.type(await box('USR-0101'), 'Ngô Lan');
+    await user.type(await box('USR-0102'), 'Tạ Phúc');
+    api.staffCopy.mockRejectedValue(new ApiError(null));
+    await user.click(screen.getByRole('button', { name: 'Lưu tên 2 người' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(words.person.saveFailed);
+    expect(((await box('USR-0101')) as HTMLTextAreaElement).value).toBe('Ngô Lan');
+    expect(((await box('USR-0102')) as HTMLTextAreaElement).value).toBe('Tạ Phúc');
+
+    onlineManager.setOnline(false);
+    await user.click(screen.getByRole('button', { name: 'Lưu tên 2 người' }));
+
+    await waitFor(() => expect(api.nameStaff).toHaveBeenCalledTimes(2));
+    expect((await screen.findByRole('alert')).textContent).toBe(words.person.saveFailed);
+    expect(((await box('USR-0101')) as HTMLTextAreaElement).value).toBe('Ngô Lan');
+    expect(screen.getByRole('button', { name: 'Lưu tên 2 người' })).toBeTruthy();
+    expect(api.nameStaff).toHaveBeenLastCalledWith([
+      expect.objectContaining({ name: 'Ngô Lan' }),
+      expect.objectContaining({ name: 'Tạ Phúc' }),
+    ]);
+  });
+
+  it('sends both names when a colleague named one of the two under the open page, and the list says one was left', async () => {
+    let beside!: Api;
+    const { api } = openApp('/staff/names', {
+      language: 'vi',
+      override: (spied, original) => {
+        beside = original;
+        added(spied, original, ['USR-0101', 'USR-0102']);
+        spied.nameStaff.mockRejectedValueOnce(new ApiError(null));
+      },
+    });
+
+    await user.type(await box('USR-0101'), 'Ngô Lan');
+    await user.type(await box('USR-0102'), 'Tạ Phúc');
+    const read = await beside.staffCopy('');
+    if (!read.changed) throw new Error('the copy was read whole');
+    const one = read.data.people.find(({ employee }) => employee.code === 'USR-0101')!;
+    await beside.nameStaff([{ id: one.employee.id, name: 'Người khác' }]);
+    await user.click(screen.getByRole('button', { name: 'Lưu tên 2 người' }));
+    await screen.findByRole('alert');
+    expect(((await box('USR-0101')) as HTMLTextAreaElement).value).toBe('Ngô Lan');
+
+    await user.click(screen.getByRole('button', { name: 'Lưu tên 2 người' }));
+
+    expect(
+      await screen.findByText('1 người đã được đặt tên hoặc đã xóa ở nơi khác nên giữ nguyên.'),
+    ).toBeTruthy();
+    expect(api.nameStaff).toHaveBeenLastCalledWith([
+      expect.objectContaining({ name: 'Ngô Lan' }),
+      expect.objectContaining({ name: 'Tạ Phúc' }),
+    ]);
+  });
+});
+
 describe('the foot by width', () => {
   it('from 768 stands inside the card with Hủy before the save; on a phone the save comes first, pinned', async () => {
     const draws = (language: 'vi') =>
@@ -254,6 +322,32 @@ describe('the phone’s page', () => {
     expect(screen.getByTestId('page-foot')).toBeTruthy();
     // the side menu alone (the stylesheet hides it on a phone), never the phone's bar
     expect(screen.queryAllByRole('navigation', { name: words.nav.menu })).toHaveLength(1);
+  });
+});
+
+describe('the phone’s bar where the page draws no foot of its own', () => {
+  const bars = () => screen.queryAllByRole('navigation', { name: words.nav.menu });
+
+  it('stays under "Ai cũng đã có tên."', async () => {
+    atWidth('phone');
+    openApp('/staff/names', { language: 'vi' });
+
+    expect(await screen.findByText(words.staffNames.nobody)).toBeTruthy();
+    expect(bars()).toHaveLength(2);
+  });
+
+  it('stays under the notice for a colleague with no right to name', async () => {
+    atWidth('phone');
+    openApp('/staff/names', {
+      language: 'vi',
+      override: (spied) =>
+        spied.me.mockResolvedValue({
+          user: { name: 'Hạnh', root: false, permissions: { 'staff.canView': true } },
+        }),
+    });
+
+    expect(await screen.findByText(words.forbidden.title)).toBeTruthy();
+    expect(bars()).toHaveLength(2);
   });
 });
 

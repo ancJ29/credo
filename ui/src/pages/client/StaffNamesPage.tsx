@@ -20,6 +20,9 @@ import { usePhone } from '../../usePhone';
 export const toName = (people: readonly Employee[]) =>
   stillToName(people).sort(byCode).slice(0, STAFF_NAMES_MAX);
 
+/** What the page reads of the staff once, as it opens: who it offers and the setup their units are read under. */
+type Read = { setup: StaffSetup; people: Employee[] };
+
 /** One person's row: their code and department at the left, the box for their name at the right, which
  * grows with what is typed so a long name wraps. */
 function NameRow({
@@ -59,16 +62,24 @@ function NameRow({
   );
 }
 
-/** The quick naming, at `/staff/names`: the people who have only a code, a box each, one save for those typed, and the list after it says what was saved. What is typed stays while the page is open, through a failed save; the boxes are locked while the save is under way. Whoever may edit a person may open it, and the server checks the same. */
+/** The quick naming, at `/staff/names`: the people who have only a code, a box each, one save for those typed, and the list after it says what was saved. The people and the setup are read once, as the page opens: what moved meanwhile is the server's to say, as "skipped". What is typed stays while the page is open, through a failed save; the boxes are locked while the save is under way. Whoever may edit a person may open it, and the server checks the same. */
 export function StaffNamesPage(page: PageProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const phone = usePhone();
   const loaded = useStaff(page);
+  const [read, setRead] = useState<Read | null>(null);
+  if (read === null && loaded.data) {
+    // The page keeps what it first read: a save, landed or failed, empties the staff copy, and the boxes must not go with it.
+    setRead({
+      setup: loaded.data.setup,
+      people: toName(loaded.data.people.map(({ employee }) => employee)),
+    });
+  }
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [outcome, setOutcome] = useState<'idle' | 'busy' | 'failed'>('idle');
-  const setup = loaded.data?.setup;
-  const people = toName(loaded.data?.people.map(({ employee }) => employee) ?? []);
+  const setup = read?.setup;
+  const people = read?.people ?? [];
   const names = people.flatMap(({ id }) => {
     const name = (typed[id] ?? '').trim();
     return name === '' ? [] : [{ id, name }];
@@ -133,7 +144,7 @@ export function StaffNamesPage(page: PageProps) {
       title={t('staffNames.title')}
       subtitle={t('staffNames.hint')}
       back={{ href: '/staff', children: t('staff.back') }}
-      status={loaded.status}
+      status={read ? 'ready' : loaded.status}
       onRetry={loaded.reload}
     >
       {people.length === 0 ? (

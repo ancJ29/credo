@@ -2798,6 +2798,11 @@ export const GUIDELINE: {
           line: 'The colour slot of the person’s department, as its words are drawn: the letters sit on its colour, the one the page and the list draw; null is none, and not given the colour the name hashes to.',
         },
         {
+          prop: 'nameless',
+          is: 'meaning',
+          line: 'Whether the person is not named yet: the person icon stands for the letters, as in the list.',
+        },
+        {
           prop: 'chosen',
           is: 'meaning',
           line: 'Whether a new picture is chosen: the large picture’s words, that it will be saved, show only then.',

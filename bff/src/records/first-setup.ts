@@ -50,6 +50,14 @@ function heldPart(found: Settings | null) {
   return { settings: found, part };
 }
 
+/** Whether the list holds a living person who is neither the owner nor one of those planned: somebody added by hand since a setup was cut, so that making the planned people would make the company twice. */
+async function addedSince(storage: TenantStorage, ownerId: string, begun: Begun) {
+  const planned = new Set(begun.people.map(({ id }) => id));
+  return (await readStaff(storage)).some(
+    ({ record }) => !isDeleted(record) && record.id !== ownerId && !planned.has(record.id),
+  );
+}
+
 /** What the owner is told of the first setup at her opening, or nothing for who is not asked: the
  * answer of `me` and of a sign-in. She is asked while it is open, not put off, and the company has no
  * department and nobody besides her, and credo shows it its Staff settings; a setup begun is asked
@@ -66,8 +74,10 @@ export async function firstSetupOf(
   const put = quiet.includes('ask');
   const view = (ask: boolean) => ({ state: made.state, ask, quiet });
   if (made.state === 'done') return view(false);
-  // A setup begun is work she ordered, not a question: it is finished at the next opening whatever she put off.
-  if (made.state === 'begun') return view(true);
+  // A setup begun is work she ordered, not a question: it is finished at the next opening whatever she put off, unless she put it off and has added people by hand since.
+  if (made.state === 'begun') {
+    return view(!put || !(await addedSince(storage, who.employeeId, made)));
+  }
   if (put) return view(false);
   const shown = settingsShownOf(settings.part('settings-shown')?.record).staff;
   const setup = settings.part('staff-setup')?.record ?? { departments: [] };
@@ -78,6 +88,25 @@ export async function firstSetupOf(
       (await readStaff(storage)).map(({ record }) => record),
     );
   return view(alone);
+}
+
+/** `firstSetupOf` for the sign-in and `me`: a fault in what it reads is logged (the tenant's id and the kind of fault, no name) and reads as not told, so the question never stops a sign-in whose session is issued, nor a call that has no other business with it. */
+export async function firstSetupTold(
+  request: { storage: TenantStorage; log: { warn: (fields: object, message: string) => void } },
+  who: { root: boolean; employeeId?: string | null },
+): Promise<FirstSetupView | undefined> {
+  try {
+    return await firstSetupOf(request.storage, who);
+  } catch (error) {
+    request.log.warn(
+      {
+        tenantId: request.storage.tenantId,
+        fault: (error as Error).name,
+      },
+      'the first setup could not be read: the owner is not told of it',
+    );
+    return undefined;
+  }
 }
 
 /** The owner puts a word off for good (the question, or one of the two reminders): written over the
@@ -97,7 +126,7 @@ export async function putOff(storage: TenantStorage, word: FirstSetupQuiet): Pro
 type Began =
   | { kind: 'refused' }
   | { kind: 'done'; made: Made }
-  | { kind: 'begun'; begun: Begun; lines: Change[] };
+  | { kind: 'begun'; begun: Begun; lines: Change[]; found: boolean; put: boolean };
 
 /**
  * Write one of the three: the departments, the format and `begun` with each person's id chosen, in one
@@ -118,7 +147,10 @@ async function begin(
         answer: { kind: 'done', made: { departments: made.departments, people: made.people } },
       };
     }
-    if (made.state === 'begun') return { answer: { kind: 'begun', begun: made, lines: [] } };
+    if (made.state === 'begun') {
+      const put = part.record.quiet.includes('ask');
+      return { answer: { kind: 'begun', begun: made, lines: [], found: true, put } };
+    }
     if (!plan) throw new HttpError(400, 'Bad request', { details: 'first-setup: no plan' });
     const stored: StoredStaffSetup = held.part('staff-setup')?.record ?? {
       departments: [],
@@ -153,7 +185,7 @@ async function begin(
     };
     return {
       parts: { 'staff-setup': after, 'first-setup': { ...part.record, made: begun } },
-      answer: { kind: 'begun', begun, lines },
+      answer: { kind: 'begun', begun, lines, found: false, put: false },
     };
   });
 }
@@ -229,7 +261,7 @@ async function makePeople(
 }
 
 /** The third write: the setup is done, said as what it made. Where it already is, it is the same. */
-async function finish(storage: TenantStorage): Promise<Made> {
+async function finish(storage: TenantStorage, people?: number): Promise<Made> {
   return await writeParts<Made>(storage, (settings) => {
     const { part } = heldPart(settings);
     const { made } = part.record;
@@ -238,7 +270,7 @@ async function finish(storage: TenantStorage): Promise<Made> {
     if (made.state === 'done') {
       return { answer: { departments: made.departments, people: made.people } };
     }
-    const result = { departments: made.departments, people: made.people.length };
+    const result = { departments: made.departments, people: people ?? made.people.length };
     return {
       parts: { 'first-setup': { ...part.record, made: { state: 'done', ...result } } },
       answer: result,
@@ -247,7 +279,7 @@ async function finish(storage: TenantStorage): Promise<Made> {
 }
 
 /**
- * The press of the first setup: begin, people, done. Each write finds where the last one stopped, so a
+ * The press of the first setup: begin, people, done (a setup found begun and put off, over a list somebody added to by hand, goes to done with no people made). Each write finds where the last one stopped, so a
  * press cut anywhere, pressed again or pressed from another device, goes on from there and answers what
  * was made (`made: null` where the company had a department or a second person already, with nothing
  * written). Hands the lines of the log to `stand` after each write: the setup, then each person made and
@@ -265,6 +297,11 @@ export async function pressFirstSetup(
   if (began.kind === 'done') return began.made;
   // Each write's lines stand as soon as it has landed, so a press cut after it has still said it.
   stand(began.lines);
+  // A setup found begun, put off, with somebody added by hand since: it ends as done with the people that are there, and makes nobody.
+  if (began.found && began.put && (await addedSince(storage, ownerId, began.begun))) {
+    const there = new Set((await readStaff(storage)).map(({ record }) => record.id));
+    return await finish(storage, began.begun.people.filter(({ id }) => there.has(id)).length);
+  }
   const { created, owner } = await makePeople(asking, ownerId, began.begun);
   stand([
     ...created.map((one) => ({
