@@ -2,6 +2,7 @@ import {
   type ActivityClient,
   type ActivityEntry,
   asShown,
+  closedDaysCopySchema,
   copyRoute,
   dayCopy,
   deliveriesCopySchema,
@@ -148,6 +149,13 @@ export async function ordersTenant(
     const copy = deliveriesCopySchema.parse(reply.json());
     return copy.changed ? copy.data : expect.unreachable('no version was sent');
   };
+  /** A delivery day's closed days, as the copy everybody of the company is sent holds them. */
+  const closedOn = async (day: string, call: Pick<Call, 'get'> = office.call) => {
+    const reply = await call.get(copyRoute(dayCopy('closed-days', day)));
+    expect(reply.statusCode).toBe(200);
+    const copy = closedDaysCopySchema.parse(reply.json());
+    return copy.changed ? copy.data : expect.unreachable('no version was sent');
+  };
   const requestDoc = async (day: string, id: string, call: Pick<Call, 'get'> = office.call) =>
     (await deliveriesOn(day, call)).records.find(({ record }) => record.id === id)!;
   /** A day's orders, as the copy everybody of the company is sent holds them. */
@@ -208,6 +216,7 @@ export async function ordersTenant(
     storedOrder,
     alterOrder,
     deliveriesOn,
+    closedOn,
     requestDoc,
     orderDoc,
     asDriver,

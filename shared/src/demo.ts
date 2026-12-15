@@ -1101,6 +1101,7 @@ export const DEMO_RECONCILIATIONS: Reconciliation[] = (() => {
       const short = day === addDays(DEMO_TODAY, -1) && driver.code === 'EMP-0006' ? SHORT_BY : 0;
       const handedIn = toCollect - short;
       return {
+        id: driver.id,
         day,
         driver,
         requests: delivered.map(({ id: requestId, number, total }) => ({

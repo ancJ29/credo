@@ -58,6 +58,7 @@ describe('the record keys', () => {
 
     expect(tenant.orders('2026-11-04')).toBe(`tenant.${id}.orders.2026-11-04.list`);
     expect(tenant.deliveries('2026-11-04')).toBe(`tenant.${id}.deliveries.2026-11-04.list`);
+    expect(tenant.closedDays('2026-11-04')).toBe(`tenant.${id}.closed-days.2026-11-04.list`);
     expect(tenant.documentNumbering).toBe(`tenant.${id}.document-numbering`);
   });
 

@@ -2,6 +2,7 @@ import {
   asShown,
   ATTEMPTS,
   cancelRequestSchema,
+  DAY_CLOSED,
   dayCopy,
   type CopyMoved,
   type DeliveryRequest,
@@ -32,7 +33,8 @@ import { entered, pressedAgain } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right } from '../guard';
 import { newId } from '../ids';
-import { cancelledRequest, closedDay, deliveriesOf, findRequest } from '../records/deliveries';
+import { closedDayOf } from '../records/closed-days';
+import { cancelledRequest, deliveriesOf, findRequest } from '../records/deliveries';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { readOwnerId } from '../records/owner';
 import { findOrder, ordersOf } from '../records/orders';
@@ -164,12 +166,11 @@ function mustBeDraft(found: Doc<Order>) {
   if (found.record.state !== 'draft') throw conflict(found);
 }
 
-/** A driver whose day is closed is sent nothing more for it. */
-function mustBeOpen(day: Whole<DeliveryRequest>, driver: Driver) {
-  if (closedDay(day, driver.id)) {
-    throw new HttpError(400, 'Bad request', {
-      details: 'a driver whose day is not closed for that day',
-    });
+/** A driver whose day is closed is sent nothing more for it. A day closed after this look takes the
+ * request all the same: it stays waiting on a closed day, which can be cancelled and never delivered. */
+async function mustBeOpen(storage: TenantStorage, day: string, driver: Driver) {
+  if (await closedDayOf(storage, day, driver.id)) {
+    throw new HttpError(400, 'Bad request', { details: DAY_CLOSED });
   }
 }
 
@@ -298,7 +299,7 @@ export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
         details: 'a driver who delivers, on or after the order’s day',
       });
     }
-    mustBeOpen(await readWhole(storage, deliveriesOf(body.day)), driver);
+    await mustBeOpen(storage, body.day, driver);
     const made: DeliveryRequest = {
       id: newId(),
       number: numberText(REQUEST_PREFIX, (await nextNumber(storage, 'requests')).number),
@@ -320,11 +321,10 @@ export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
     });
     // The order stands confirmed from here, whatever becomes of its request.
     entry.saved(order, confirmed);
-    // A day closed since it was read above takes no request: the order then names one that is not there.
-    const second = await change(request, deliveriesOf(made.day), (list) => {
-      mustBeOpen(list, driver);
-      return { put: [made], answer: null };
-    });
+    const second = await change(request, deliveriesOf(made.day), () => ({
+      put: [made],
+      answer: null,
+    }));
     return {
       ...first.put[0],
       copy: first.copy,

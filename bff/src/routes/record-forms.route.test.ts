@@ -362,11 +362,10 @@ describe('What the server writes and answers is read by the strict schemas', () 
     strict(employeeSchema, staff.records, staff.records.length);
     const orders = await stored(w.t.keys.orders(DAY));
     strict(orderSchema, orders.records, orders.records.length);
-    const deliveries = (await stored(w.t.keys.deliveries(DAY))) as Raw & {
-      closed: { record: unknown }[];
-    };
+    const deliveries = await stored(w.t.keys.deliveries(DAY));
     strict(deliveryRequestSchema, deliveries.records, deliveries.records.length);
-    strict(reconciliationSchema, deliveries.closed, 1);
+    const closedDays = await stored(w.t.keys.closedDays(DAY));
+    strict(reconciliationSchema, closedDays.records, 1);
 
     // the copies, as a person is answered them
     const copied = async (route: string) => (await COPY(w.t.rootCall, route)).records;

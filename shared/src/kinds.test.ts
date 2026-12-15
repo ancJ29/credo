@@ -11,7 +11,10 @@ function formsOf(name: string, kind: RecordKind): { where: string; version: stri
 }
 
 /** A record each later form's migration is shown on: the form before it, as the test writes it. */
-const EXAMPLES: Record<string, Record<string, unknown>> = {};
+const EXAMPLES: Record<string, Record<string, unknown>> = {
+  // the closed day of the form before it had no id of its own: its driver's is
+  'closedDay:20261215-1105-c4d9': { driver: { id: 'd1', code: 'EMP-1', name: 'An' } },
+};
 
 describe('the kinds of record', () => {
   it('has a version once, in one list or across two, and in the format a date, a time and four hex digits', () => {

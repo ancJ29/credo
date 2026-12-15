@@ -1,0 +1,22 @@
+info:
+  name: A day's closed days
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/copies/closed-days/:day"
+  params:
+    - name: day
+      value: "{{day}}"
+      type: path
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The drivers' days closed for a delivery day, one a driver under the driver's id, as every device of the company keeps them.

@@ -6,6 +6,7 @@ import {
   type HeldCopies,
   recordKeys,
 } from '@credo/shared';
+import { closedDaysOf } from './closed-days';
 import { deliveriesOf } from './deliveries';
 import type { TenantStorage } from './records';
 import { readListFields } from './list-setup';
@@ -66,6 +67,7 @@ const WHOLE = {
 const DAYS: Record<DayCopy, (day: string) => Versioned> = {
   orders: (day) => whole(ordersOf(day)),
   deliveries: (day) => whole(deliveriesOf(day)),
+  'closed-days': (day) => whole(closedDaysOf(day)),
 };
 /** What a copy is made from, by its name: a list whole, or one day of a list kept by day. */
 function versionedOf(name: CopyName): Versioned {

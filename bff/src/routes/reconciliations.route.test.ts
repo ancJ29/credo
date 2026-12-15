@@ -1,5 +1,6 @@
 import {
   closeRequestFor,
+  DAY_CLOSED,
   deliveryRoutes,
   driverDay,
   gapOf,
@@ -14,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
-import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
+import { DAY, deliverWithPhoto, ordersTenant, PHOTO_ASK } from '../../tests/orders';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -32,7 +33,21 @@ function flaky() {
     beforeTags?: (names: string[]) => Promise<void>;
     /** Runs before a write of the key. */
     beforePut?: (key: string) => Promise<void>;
+    /** Runs after a write of the key has landed, before its answer is given. */
+    afterPut?: (key: string) => Promise<void>;
   } = {};
+  /** Another act lands, once, at the exact moment of the first write of a key: before it (the write then
+   * meets a list that moved) or right after it. */
+  const at = (when: 'before' | 'after', key: string, act: () => Promise<unknown>) => {
+    let done = false;
+    const run = async (written: string) => {
+      if (done || written !== key) return;
+      done = true;
+      await act();
+    };
+    if (when === 'before') plan.beforePut = run;
+    else plan.afterPut = run;
+  };
   const wrap = (client: CStorageClient): CStorageClient => ({
     ...client,
     async tags(names) {
@@ -45,12 +60,13 @@ function flaky() {
       if (what === 'throw') throw new CStorageError(503, 'down');
       if (what === 'moved') return 'moved';
       const saved = await client.putRecord(key, data, ifTag);
+      if (saved !== 'moved') await plan.afterPut?.(key);
       // the write landed and its answer was lost
       if (what === 'lost') throw new CStorageError(503, 'answer lost');
       return saved;
     },
   });
-  return { plan, wrap };
+  return { plan, wrap, at };
 }
 
 /** A tenant with its office, a viewer, two drivers who sign in, and the calls a day's end makes. */
@@ -86,20 +102,37 @@ async function dayEnd(options: Parameters<typeof ordersTenant>[1] = {}) {
     return reconciliationSchema.parse(reply.json());
   };
   const listed = async (call: { get: typeof w.office.call.get } = w.office.call) =>
-    (await w.deliveriesOn(DAY, call)).closed.map(({ record }) => record);
-  return { w, tung, nam, sentTo, deliver, requests, asked, close, closed, listed };
+    (await w.closedOn(DAY, call)).records.map(({ record }) => record);
+  /** The keys the close writes. */
+  const keys = { deliveries: w.t.keys.deliveries(DAY), closedDays: w.t.keys.closedDays(DAY) };
+  /** An order made and sent to a driver by the office, at whatever moment this runs. */
+  const sendNow = async (driver = tung) => {
+    const draft = await w.made();
+    const reply = await w.office.call.send(
+      'POST',
+      orderRoutes.confirm(DAY, draft.record.id),
+      w.sendBody(draft, driver),
+    );
+    return { reply, draft };
+  };
+  return { w, tung, nam, sentTo, deliver, requests, asked, close, closed, listed, keys, sendNow };
 }
 
 describe('Row 1: the closed days', () => {
-  it('A day’s closed days are in the day’s copy, each as it was closed, beside every request of the day', async () => {
+  it('A delivery day’s closed days are their own copy, each as it was closed, the same for everybody of the company whatever they may do, and the day’s deliveries hold none', async () => {
     const d = await dayEnd();
     await d.deliver(d.nam);
     const first = await d.closed(d.nam, 1);
     await d.deliver(d.tung);
     const closed = [first, await d.closed(d.tung, 2)];
 
-    expect(await d.listed(d.tung.call)).toEqual(closed);
+    for (const reader of [d.w.office, d.tung, d.nam, d.w.someone, { call: d.w.t.rootCall }]) {
+      expect(await d.listed(reader.call)).toEqual(closed);
+    }
     expect(await d.requests()).toHaveLength(2);
+    expect(Object.keys(await d.w.deliveriesOn(DAY))).toEqual(['records']);
+    expect(closed.map(({ id }) => id)).toEqual([d.nam.employee.id, d.tung.employee.id]);
+    expect((await d.w.closedOn('2026-01-01')).records).toEqual([]);
   });
 });
 
@@ -254,7 +287,7 @@ describe('Rows 4, 11 and 12: the close', () => {
       expect((await d.close(d.tung, { ...body, handedIn })).statusCode, String(handedIn)).toBe(400);
     }
     // a delivered request of the most, written as a second one of the day
-    const key = d.w.t.keys.deliveries(DAY);
+    const key = d.keys.deliveries;
     const stored = (await d.w.t.client.getRecord(key))!;
     const { records } = stored.data as StoredDeliveries;
     const of = (id: string) => records.find(({ record }) => record.id === id)!;
@@ -264,7 +297,7 @@ describe('Rows 4, 11 and 12: the close', () => {
       { v: newVersion(), record: { ...big, id: newId(), number: 'GH-90999' } },
       of(waiting.request.record.id),
     ];
-    await d.w.t.client.putRecord(key, { records: heavier, closed: [] }, stored.tag);
+    await d.w.t.client.putRecord(key, { records: heavier }, stored.tag);
     const heavy = await d.asked(d.tung, 0);
     expect((await d.close(d.tung, heavy)).statusCode).toBe(400);
     expect((await d.w.requestDoc(DAY, waiting.request.record.id)).record.state).toBe('waiting');
@@ -292,7 +325,7 @@ describe('Rows 5 and 17: a closed day is final', () => {
       d.w.sendBody(draft, d.tung),
     );
     expect(refused.statusCode).toBe(400);
-    expect(JSON.stringify(refused.json())).toContain('not closed');
+    expect(JSON.stringify(refused.json())).toContain(DAY_CLOSED);
     // the other driver, and the same driver on another day, are sent as before
     expect(
       (
@@ -414,35 +447,24 @@ describe('Rows 7, 14 and 15: the figures are the app’s', () => {
 });
 
 describe('Row 16: the close’s writes', () => {
-  it('is one write of the day: the waiting requests cancelled and the closed day added together, so a write that fails leaves the day as it was and the same close goes through after it', async () => {
+  it('is three steps, each written once: the waiting requests cancelled in the deliveries’ list, then the closed day in its own list, then the orders freed', async () => {
     const f = flaky();
     const d = await dayEnd({ wrap: f.wrap });
     await d.deliver();
     await d.sentTo();
     await d.sentTo();
     const body = await d.asked(d.tung, 0);
-    const before = await d.w.deliveriesOn(DAY);
     const writes: string[] = [];
-    f.plan.on = (key) => {
-      writes.push(key);
-      return 'throw';
-    };
-
-    const stopped = await d.close(d.tung, body);
-
-    expect(stopped.statusCode).toBe(503);
-    expect(await d.w.deliveriesOn(DAY)).toEqual(before);
-    writes.length = 0;
     f.plan.on = (key) => {
       writes.push(key);
       return null;
     };
+
     const reply = await d.close(d.tung, body);
     f.plan.on = undefined;
+
     expect(reply.statusCode).toBe(200);
-    // the day once, then the waiting requests' orders freed
-    expect(writes.filter((key) => key === d.w.t.keys.deliveries(DAY))).toHaveLength(1);
-    expect(writes).toHaveLength(2);
+    expect(writes).toEqual([d.keys.deliveries, d.keys.closedDays, d.w.t.keys.orders(DAY)]);
     expect((await d.requests()).map((one) => one.state)).toEqual([
       'delivered',
       'cancelled',
@@ -451,17 +473,17 @@ describe('Row 16: the close’s writes', () => {
     expect(await d.listed()).toHaveLength(1);
   });
 
-  it('A day that moves at every try closes nothing, and a close whose answer was lost is the close', async () => {
+  it('A closed day that moves at every try is not written, and a close whose answer was lost is the close', async () => {
     const f = flaky();
     const d = await dayEnd({ wrap: f.wrap });
     await d.deliver();
     const body = await d.asked(d.tung, 3);
-    f.plan.on = (key) => (key.includes('.deliveries.') ? 'moved' : null);
+    f.plan.on = (key) => (key.includes('.closed-days.') ? 'moved' : null);
     expect((await d.close(d.tung, body)).statusCode).toBe(503);
     f.plan.on = undefined;
     expect(await d.listed()).toEqual([]);
 
-    f.plan.on = (key) => (key.includes('.deliveries.') ? 'lost' : null);
+    f.plan.on = (key) => (key.includes('.closed-days.') ? 'lost' : null);
     const reply = await d.close(d.tung, body);
     f.plan.on = undefined;
     expect(reply.statusCode).toBe(200);
@@ -476,7 +498,7 @@ describe('Row 16: the close’s writes', () => {
     const body = await d.asked(d.tung, 3);
     const first = await d.close(d.tung, body);
     entries.length = 0;
-    const days = [await d.w.ordersOn(DAY), await d.w.deliveriesOn(DAY)];
+    const days = [await d.w.ordersOn(DAY), await d.w.deliveriesOn(DAY), await d.w.closedOn(DAY)];
 
     const again = await d.close(d.tung, body);
 
@@ -488,7 +510,9 @@ describe('Row 16: the close’s writes', () => {
     ]) {
       expect((await d.close(d.tung, other)).statusCode).toBe(409);
     }
-    expect([await d.w.ordersOn(DAY), await d.w.deliveriesOn(DAY)]).toEqual(days);
+    expect([await d.w.ordersOn(DAY), await d.w.deliveriesOn(DAY), await d.w.closedOn(DAY)]).toEqual(
+      days,
+    );
     // the two refused are entered as such, the close pressed again is not
     expect(entries.map(({ memo }) => memo.outcome)).toEqual(['refused', 'refused']);
   });
@@ -514,34 +538,38 @@ describe('Row 16: the close’s writes', () => {
     expect((await d.listed()).map((one) => one.handedIn).sort()).toEqual([kept, 3]);
   });
 
-  it('A request sent as its driver’s day is closed is never in the closed day: the confirm is refused, and its order, which names none that is there, is sent again', async () => {
+  it('A request sent as its driver’s day is closed lands waiting on the closed day, never in it: the confirm goes through, its request can be cancelled and is never delivered', async () => {
     const f = flaky();
     const d = await dayEnd({ wrap: f.wrap });
     await d.deliver();
     const body = await d.asked(d.tung, 0);
     const draft = await d.w.made();
     // the day is closed between the confirm's check and its request's write
-    let closing: Promise<unknown> | null = null;
-    f.plan.beforePut = async (key) => {
-      if (!key.includes('.orders.') || closing) return;
-      closing = d.close(d.tung, body);
-      await closing;
-    };
+    f.at('before', d.w.t.keys.orders(DAY), async () => {
+      expect((await d.close(d.tung, body)).statusCode).toBe(200);
+    });
 
     const confirm = orderRoutes.confirm(DAY, draft.record.id);
     const reply = await d.w.office.call.send('POST', confirm, d.w.sendBody(draft, d.tung));
     f.plan.beforePut = undefined;
 
-    expect(reply.statusCode).toBe(400);
-    expect(await d.requests()).toHaveLength(1);
-    const order = await d.w.read(DAY, draft.record.id);
-    expect(order.record).toMatchObject({ state: 'confirmed', request: null });
-    const again = await d.w.office.call.send(
-      'POST',
-      orderRoutes.send(DAY, draft.record.id),
-      d.w.sendBody(order, d.nam),
-    );
-    expect(again.statusCode).toBe(200);
+    expect(reply.statusCode).toBe(200);
+    const [closed] = await d.listed();
+    expect(closed?.requests).toHaveLength(1);
+    const late = (await d.requests()).find(({ state }) => state === 'waiting')!;
+    expect(closed?.requests.map(({ id }) => id)).not.toContain(late.id);
+    await d.w.office.call.send('POST', deliveryRoutes.photoAddress(DAY, late.id), PHOTO_ASK);
+    const doc = await d.w.requestDoc(DAY, late.id);
+    const refused = await d.tung.call.send('POST', deliveryRoutes.deliver(DAY, late.id), {
+      version: doc.v,
+    });
+    expect(refused.statusCode).toBe(400);
+    expect(JSON.stringify(refused.json())).toContain(DAY_CLOSED);
+    const cancelled = await d.w.office.call.send('POST', deliveryRoutes.cancel(DAY, late.id), {
+      version: doc.v,
+    });
+    expect(cancelled.statusCode).toBe(200);
+    expect(await d.listed()).toEqual([closed]);
   });
 
   it('The orders of the requests a close cancels are freed in one write an order day', async () => {
@@ -590,5 +618,281 @@ describe('Row 16: the close’s writes', () => {
 
     expect((await d.w.requestDoc(DAY, waiting.request.record.id)).record.state).toBe('cancelled');
     expect(await d.w.ordersOn(DAY)).toEqual(elsewhere);
+  });
+});
+
+describe('The race table: what lands while a driver’s day is closing', () => {
+  /** A driver’s day with one delivered request and two waiting, and the close a page makes of it. */
+  async function waitingDay(options: Parameters<typeof dayEnd>[0] = {}) {
+    const f = flaky();
+    const d = await dayEnd({ wrap: f.wrap, ...options });
+    const first = await d.deliver();
+    const late = await d.sentTo();
+    const other = await d.sentTo();
+    return { f, d, first, late, other, body: await d.asked(d.tung, 0) };
+  }
+  /** A request delivered by its driver, photo first, as the phone does. */
+  const deliverNow = async (
+    d: Awaited<ReturnType<typeof dayEnd>>,
+    todo: { request: { record: { id: string }; v: string } },
+  ) => await deliverWithPhoto(d.tung.call, todo.request.record.id, todo.request.v);
+  const stateOf = async (
+    d: Awaited<ReturnType<typeof dayEnd>>,
+    todo: { request: { record: { id: string } } },
+  ) => (await d.w.requestDoc(DAY, todo.request.record.id)).record.state;
+
+  it('Race, delivered before its cancel lands: step 2 sees it and the close is a 409 with the new figures, the other waiting request is cancelled by then, the log says what was cancelled, and the next press closes the day counting it', async () => {
+    const recorded = recordingActivity();
+    const { f, d, first, late, other, body } = await waitingDay({ activity: recorded.client });
+    recorded.entries.length = 0;
+    f.at('before', d.keys.deliveries, async () => {
+      expect((await deliverNow(d, late)).statusCode).toBe(200);
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(409);
+    const { current } = reply.json<{
+      current: { delivered: string[]; waiting: string[]; reconciliation: unknown };
+    }>();
+    expect(current.delivered).toHaveLength(2);
+    expect(current.waiting).toEqual([]);
+    expect(current.reconciliation).toBeNull();
+    expect(await d.listed()).toEqual([]);
+    expect(await stateOf(d, other)).toBe('cancelled');
+    expect(await stateOf(d, late)).toBe('delivered');
+    // the entry says what was cancelled, though the close stopped
+    const closes = recorded.entries.filter(({ action }) => action === 'reconciliation.close');
+    expect(closes).toHaveLength(1);
+    expect(closes[0]?.memo).toMatchObject({
+      outcome: 'saved',
+      after: { cancelled: [{ id: other.request.record.id, state: 'cancelled' }] },
+    });
+
+    const again = await d.close(d.tung, await d.asked(d.tung, 0));
+    expect(again.statusCode).toBe(200);
+    const record = reconciliationSchema.parse(again.json());
+    expect(record.requests.map(({ id }) => id)).toEqual(
+      [first, late].map((one) => one.request.record.id),
+    );
+    expect(record.toCollect).toBe(first.request.record.total + late.request.record.total);
+  });
+
+  it('Race, delivered after its cancel: the driver reads "cancelled" and the cash leaves it out', async () => {
+    const { f, d, first, late, body } = await waitingDay();
+    // the photo was asked for before; the delivered press lands right after the close’s cancel
+    await d.tung.call.send(
+      'POST',
+      deliveryRoutes.photoAddress(DAY, late.request.record.id),
+      PHOTO_ASK,
+    );
+    let pressed: { statusCode: number; json: <T>() => T } | null = null;
+    f.at('after', d.keys.deliveries, async () => {
+      pressed = await d.tung.call.send(
+        'POST',
+        deliveryRoutes.deliver(DAY, late.request.record.id),
+        {
+          version: late.request.v,
+        },
+      );
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(200);
+    const sent = pressed as unknown as { statusCode: number; json: <T>() => T };
+    expect(sent.statusCode).toBe(409);
+    expect(sent.json<{ current: { record: { state: string } } }>().current.record.state).toBe(
+      'cancelled',
+    );
+    const record = reconciliationSchema.parse(reply.json());
+    expect(record.requests.map(({ id }) => id)).toEqual([first.request.record.id]);
+    expect(record.toCollect).toBe(first.request.record.total);
+  });
+
+  it('Race, cancelled by the office meanwhile: the first write wins and the close goes on with the same cash', async () => {
+    const { f, d, first, late, other, body } = await waitingDay();
+    f.at('before', d.keys.deliveries, async () => {
+      const cancelled = await d.w.office.call.send(
+        'POST',
+        deliveryRoutes.cancel(DAY, late.request.record.id),
+        { version: late.request.v },
+      );
+      expect(cancelled.statusCode).toBe(200);
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(200);
+    expect(reconciliationSchema.parse(reply.json()).toCollect).toBe(first.request.record.total);
+    expect([await stateOf(d, late), await stateOf(d, other)]).toEqual(['cancelled', 'cancelled']);
+    expect((await d.w.read(DAY, late.order.record.id)).record).toMatchObject({
+      state: 'confirmed',
+      request: null,
+    });
+  });
+
+  it('Race, sent before step 2: the close is a 409 and nothing is closed; pressed again with the new figures it cancels that one too and closes', async () => {
+    const { f, d, body } = await waitingDay();
+    let sent: Awaited<ReturnType<typeof d.sendNow>> | null = null;
+    f.at('after', d.keys.deliveries, async () => {
+      sent = await d.sendNow();
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(409);
+    expect((sent as unknown as { reply: { statusCode: number } }).reply.statusCode).toBe(200);
+    const added = (await d.requests()).filter(({ state }) => state === 'waiting');
+    expect(added).toHaveLength(1);
+    expect(reply.json<{ current: { waiting: string[] } }>().current.waiting).toEqual([
+      added[0]?.id,
+    ]);
+    expect(await d.listed()).toEqual([]);
+
+    expect((await d.close(d.tung, await d.asked(d.tung, 0))).statusCode).toBe(200);
+    expect((await d.requests()).map(({ state }) => state)).toEqual([
+      'delivered',
+      'cancelled',
+      'cancelled',
+      'cancelled',
+    ]);
+  });
+
+  it('Race, sent after step 2: the request stays waiting on the closed day, out of the closed day’s sum; the office can cancel it and the driver can never deliver it', async () => {
+    const { f, d, first, body } = await waitingDay();
+    let sent: Awaited<ReturnType<typeof d.sendNow>> | null = null;
+    f.at('before', d.keys.closedDays, async () => {
+      sent = await d.sendNow();
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(200);
+    expect((sent as unknown as { reply: { statusCode: number } }).reply.statusCode).toBe(200);
+    const record = reconciliationSchema.parse(reply.json());
+    expect(record.requests.map(({ id }) => id)).toEqual([first.request.record.id]);
+    const stays = (await d.requests()).filter(({ state }) => state === 'waiting');
+    expect(stays).toHaveLength(1);
+    const doc = await d.w.requestDoc(DAY, stays[0].id);
+    await d.tung.call.send('POST', deliveryRoutes.photoAddress(DAY, doc.record.id), PHOTO_ASK);
+    const delivered = await d.tung.call.send('POST', deliveryRoutes.deliver(DAY, doc.record.id), {
+      version: doc.v,
+    });
+    expect(delivered.statusCode).toBe(400);
+    expect(JSON.stringify(delivered.json())).toContain(DAY_CLOSED);
+    const cancelled = await d.w.office.call.send(
+      'POST',
+      deliveryRoutes.cancel(DAY, doc.record.id),
+      { version: doc.v },
+    );
+    expect(cancelled.statusCode).toBe(200);
+  });
+
+  it('Race, sent and delivered between steps 2 and 3: the closed day names what it counted and the delivery stands beside it, delivered and in no closed day, for the page to say', async () => {
+    const { f, d, first, body } = await waitingDay();
+    let delivered = '';
+    f.at('before', d.keys.closedDays, async () => {
+      const { draft } = await d.sendNow();
+      const sent = await d.w.read(DAY, draft.record.id);
+      const todo = await d.w.requestDoc(DAY, sent.record.request!.id);
+      expect((await deliverWithPhoto(d.tung.call, todo.record.id, todo.v)).statusCode).toBe(200);
+      delivered = todo.record.id;
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(200);
+    const record = reconciliationSchema.parse(reply.json());
+    expect(record.requests.map(({ id }) => id)).toEqual([first.request.record.id]);
+    expect(record.toCollect).toBe(first.request.record.total);
+    const beside = (await d.requests()).find(({ id }) => id === delivered);
+    expect(beside?.state).toBe('delivered');
+    expect((await d.listed())[0]?.requests.map(({ id }) => id)).not.toContain(delivered);
+  });
+
+  it('Race, closed twice at once with the same cash: one closed day written once, the other press is answered with it as it stands', async () => {
+    const { f, d, body } = await waitingDay();
+    let inner: { statusCode: number; json: <T>() => T } | null = null;
+    let written = '';
+    f.at('before', d.keys.closedDays, async () => {
+      inner = await d.close(d.tung, body);
+      written = (await d.w.closedOn(DAY)).records[0].v;
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(200);
+    expect((inner as unknown as { statusCode: number }).statusCode).toBe(200);
+    expect(await d.listed()).toHaveLength(1);
+    expect(reply.json()).toEqual((inner as unknown as { json: () => unknown }).json());
+    // the closed day is the version the first press wrote: the other made none
+    expect((await d.w.closedOn(DAY)).records.map(({ v }) => v)).toEqual([written]);
+  });
+
+  it('Race, closed twice at once with other cash: one closed day, and the other press is a 409 carrying it', async () => {
+    const { f, d, body } = await waitingDay();
+    let inner: { statusCode: number } | null = null;
+    f.at('before', d.keys.closedDays, async () => {
+      inner = await d.close(d.tung, { ...body, handedIn: 9 });
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect((inner as unknown as { statusCode: number }).statusCode).toBe(200);
+    expect(reply.statusCode).toBe(409);
+    const [kept] = await d.listed();
+    expect(kept?.handedIn).toBe(9);
+    expect(reply.json<{ current: { reconciliation: unknown } }>().current.reconciliation).toEqual(
+      kept,
+    );
+    expect(await d.listed()).toHaveLength(1);
+  });
+
+  it('Race, a stop after step 1: the day stays open, the waiting requests are cancelled and their orders can be sent again, the log says what was cancelled, and pressed again the day closes', async () => {
+    const recorded = recordingActivity();
+    const { f, d, late, other, body } = await waitingDay({ activity: recorded.client });
+    recorded.entries.length = 0;
+    f.plan.on = (key) => (key === d.keys.closedDays ? 'throw' : null);
+
+    const stopped = await d.close(d.tung, body);
+    f.plan.on = undefined;
+
+    expect(stopped.statusCode).toBe(503);
+    expect(await d.listed()).toEqual([]);
+    expect([await stateOf(d, late), await stateOf(d, other)]).toEqual(['cancelled', 'cancelled']);
+    // the orders' side: each still names its cancelled request, reads as having none, and is sent again
+    expect((await d.w.storedOrder(late.order.record.id)).request).not.toBeNull();
+    const freed = await d.w.read(DAY, late.order.record.id);
+    expect(freed.record).toMatchObject({ state: 'confirmed', request: null });
+    const again = await d.w.office.call.send(
+      'POST',
+      orderRoutes.send(DAY, late.order.record.id),
+      d.w.sendBody(freed, d.nam),
+    );
+    expect(again.statusCode).toBe(200);
+    const closes = recorded.entries.filter(({ action }) => action === 'reconciliation.close');
+    expect(closes).toHaveLength(1);
+    expect(closes[0]?.memo).toMatchObject({ outcome: 'saved' });
+    expect((closes[0]?.memo as { after: { cancelled: unknown[] } }).after.cancelled).toHaveLength(
+      2,
+    );
+
+    const pressed = await d.close(d.tung, await d.asked(d.tung, 0));
+    expect(pressed.statusCode).toBe(200);
+    expect(await d.listed()).toHaveLength(1);
+  });
+
+  it('Race, a closed day written once: the sum is made from the read after the cancels, so a day closed twice in turn is one closed day whose requests never change', async () => {
+    const d = await dayEnd();
+    const first = await d.deliver();
+    const record = await d.closed(d.tung, 5);
+
+    const again = await d.close(d.tung, await d.asked(d.tung, 5));
+
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toEqual(record);
+    expect(record.requests.map(({ id }) => id)).toEqual([first.request.record.id]);
+    expect(await d.listed()).toEqual([record]);
   });
 });
