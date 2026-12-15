@@ -550,7 +550,9 @@ describe.each(LISTS)('One of the $name is saved over the version it was read at'
     const second = await added(t.rootCall, list, { ...list.row(), code: undefined });
     expect(second.record.code).toBe(`${list.code}002`);
 
-    const gone = await t.rootCall.send('DELETE', one(list, second.record.id), { version: second.v });
+    const gone = await t.rootCall.send('DELETE', one(list, second.record.id), {
+      version: second.v,
+    });
     expect(gone.statusCode).toBe(200);
     const third = await added(t.rootCall, list, { ...list.row(), code: undefined });
     expect(third.record.code).toBe(`${list.code}003`);

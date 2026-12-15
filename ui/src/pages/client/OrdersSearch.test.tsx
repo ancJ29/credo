@@ -76,7 +76,9 @@ function drawn(
       const copy = await original(version);
       if (!copy.changed) return copy;
       const records = copy.data.records.map((one) =>
-        one.record.id === draft.customer.id ? { ...one, record: { ...one.record, code: codeNow } } : one,
+        one.record.id === draft.customer.id
+          ? { ...one, record: { ...one.record, code: codeNow } }
+          : one,
       );
       return { ...copy, data: { ...copy.data, records } };
     });

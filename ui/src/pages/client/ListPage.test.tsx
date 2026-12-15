@@ -324,7 +324,9 @@ describe('the customers and the products', () => {
       first.name,
     );
     // the code is a box beside the name, as the name is
-    expect(valueOf(screen.getByRole('textbox', { name: starting(words.lists.columns.code) }))).toBe(first.code);
+    expect(valueOf(screen.getByRole('textbox', { name: starting(words.lists.columns.code) }))).toBe(
+      first.code,
+    );
     expect(
       valueOf(
         card(words.lists.customers.contacts).getByRole('textbox', {
@@ -1856,7 +1858,9 @@ describe('the customers and the products on a phone', () => {
         words.lists.customers.note,
       ]);
       // the code is a box, as the name is
-      expect(screen.getByRole('textbox', { name: starting(words.lists.columns.code) })).toBeTruthy();
+      expect(
+        screen.getByRole('textbox', { name: starting(words.lists.columns.code) }),
+      ).toBeTruthy();
       expect(screen.getByRole('textbox', { name: words.lists.columns.phone })).toBeTruthy();
       expect(screen.getByRole('textbox', { name: words.lists.customers.note })).toBeTruthy();
       expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();

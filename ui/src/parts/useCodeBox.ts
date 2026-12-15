@@ -1,5 +1,5 @@
 import { employeeCodeIsValid, normaliseEmployeeCode } from '@credo/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -29,12 +29,12 @@ export function useCodeBox({
   const { t } = useTranslation();
   const [code, setCode] = useState(first);
   const [sent, setSent] = useState<string | null>(null);
-  const box = useRef<HTMLInputElement>(null);
+  const [box, setBox] = useState<HTMLInputElement | null>(null);
   const normal = normaliseEmployeeCode(code);
   const valid = employeeCodeIsValid(code);
   useEffect(() => {
-    if (taken) box.current?.focus();
-  }, [taken]);
+    if (taken) box?.focus();
+  }, [taken, box]);
   const holder = holderOf(normal);
   const error =
     taken && sent === normal
@@ -45,7 +45,8 @@ export function useCodeBox({
         ? t(`lists.${kind}.codeInvalid`)
         : undefined;
   return {
-    box,
+    /** The box's `ref`. */
+    setBox,
     code,
     setCode,
     valid,

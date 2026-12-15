@@ -174,7 +174,7 @@ export function ProductForm({
         )}
         {editing ? (
           <TextInput
-            ref={codeBox.box}
+            ref={(node) => codeBox.setBox(node)}
             label={t('lists.columns.code')}
             required
             autoCapitalize="characters"

@@ -73,7 +73,9 @@ const section = (title: string) =>
 const edit = () => user.click(screen.getByRole('button', { name: words.person.edit }));
 const textboxes = () => screen.queryAllByRole('textbox');
 const nameBox = () =>
-  screen.getByRole<HTMLInputElement>('textbox', { name: new RegExp(`^${words.lists.columns.name}`) });
+  screen.getByRole<HTMLInputElement>('textbox', {
+    name: new RegExp(`^${words.lists.columns.name}`),
+  });
 const codeBox = () =>
   screen.getByRole<HTMLInputElement>('textbox', {
     name: new RegExp(`^${words.lists.columns.code}( \\*)?$`),

@@ -443,7 +443,9 @@ describe('a product’s page, read first', () => {
     openApp(`/products/${first.id}`, { language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: first.name });
     // read: the card's title, and the value alone under it
-    expect(section(words.lists.products.stock).getAllByText(words.lists.columns.stocked)).toHaveLength(1);
+    expect(
+      section(words.lists.products.stock).getAllByText(words.lists.columns.stocked),
+    ).toHaveLength(1);
 
     await edit();
     // edited: the title, and a switch named for a screen reader with no label of its own in sight
