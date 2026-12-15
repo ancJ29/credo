@@ -17,7 +17,7 @@ import {
   IconMenu2,
   IconX,
 } from '@tabler/icons-react';
-import { createContext, Fragment, type ReactNode, useState } from 'react';
+import { createContext, Fragment, type ReactNode, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import type { Brand } from '../brand';
@@ -31,6 +31,7 @@ import looks from './frameLook.module.css';
 import { LANGUAGE_NAMES } from '../i18n';
 import { languageChoices } from '../languageChoices';
 import { usePhone } from '../usePhone';
+import { FootingContext } from '../footing';
 import { asTextSize, textSizeChoices, useTextSize } from '../textSize';
 import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
 import { useMatches } from '../useMatches';
@@ -105,8 +106,6 @@ type Props = {
   shown?: boolean;
   /** Told when a person hides or shows the side menu, so the device can keep it. */
   onShown?: (shown: boolean) => void;
-  /** The page draws its own foot, so the phone's bar is not drawn under it. */
-  ownFoot?: boolean;
   children: ReactNode;
 };
 
@@ -193,7 +192,6 @@ export function Shell({
   morePath = '/more',
   shown: shownAtFirst = true,
   onShown,
-  ownFoot = false,
   children,
 }: Props) {
   const { t, i18n } = useTranslation();
@@ -230,6 +228,13 @@ export function Shell({
   const [textSize, setTextSize] = useTextSize();
   const press = useMatches(null, PRESS_QUERY);
   const [sheetOpen, setSheetOpen] = useState(!!userMenuOpen);
+  // A page that pins a foot of its own tells the frame while it is drawn, and a phone's bar is left out under it for as long.
+  const [feet, setFeet] = useState(0);
+  const lend = useCallback(() => {
+    setFeet((held) => held + 1);
+    return () => setFeet((held) => held - 1);
+  }, []);
+  const ownFoot = feet > 0;
   // A phone's header holds the mark alone: a long name would push the brand out.
   const userMark = (
     <>
@@ -441,7 +446,7 @@ export function Shell({
         <FrameContext
           value={{ pages, links, languages, onLanguage, onSignOut, morePath, pathname, build }}
         >
-          {children}
+          <FootingContext.Provider value={lend}>{children}</FootingContext.Provider>
         </FrameContext>
       </AppShell.Main>
       {!ownFoot && (

@@ -40,6 +40,17 @@ describe('the codes of a plan', () => {
     });
   });
 
+  it('reads her number under the format the company has now, else under the one every company is made with: USR-0001 under an operator’s NV- is still hers to follow', () => {
+    expect(codesFor(NV3, NV3, 'USR-0001', 10)).toEqual({
+      owner: 'NV-001',
+      first: 'NV-002',
+      last: 'NV-011',
+      fits: true,
+    });
+    expect(codesFor(DEFAULT_NUMBERING, NV3, 'NV-007', 1)).toMatchObject({ owner: 'USR-0007' });
+    expect(codesFor(NV3, NV3, 'CHU', 1)).toMatchObject({ owner: 'CHU', first: 'NV-001' });
+  });
+
   it('keeps the format when it is the same one', () => {
     expect(codesFor(DEFAULT_NUMBERING, DEFAULT_NUMBERING, 'USR-0001', 2)).toEqual({
       owner: 'USR-0001',

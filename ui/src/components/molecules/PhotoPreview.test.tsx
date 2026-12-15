@@ -31,6 +31,12 @@ describe('PhotoPreview', () => {
     expect(screen.getAllByText('C')).toHaveLength(2);
   });
 
+  it('draws the person icon twice, no letter, for a person not named yet', () => {
+    const { container } = draw(<PhotoPreview name="USR-0007" letters="U" nameless />);
+    expect(container.querySelectorAll('svg.tabler-icon-user')).toHaveLength(2);
+    expect(screen.queryByText('U')).toBeNull();
+  });
+
   it('draws the letters on the department’s colour, the one the page and the list draw, and on the name’s where none is given', () => {
     const { container, unmount } = draw(<PhotoPreview name="Lê Minh Châu" letters="C" slot={4} />);
     const roots = () => [...container.querySelectorAll('.mantine-Avatar-root')];

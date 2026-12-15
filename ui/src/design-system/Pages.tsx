@@ -1775,7 +1775,7 @@ function RecordPage({ state }: { state: RecordState }) {
         page={page}
         id={doc.employee.id}
         version={doc.version}
-        nameOf={() => words.people[1].name}
+        nameOf={() => ({ name: words.people[1].name, code: '' })}
       />
     </QueryClientProvider>
   );

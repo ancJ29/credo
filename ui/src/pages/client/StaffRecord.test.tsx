@@ -773,6 +773,21 @@ describe('a photo', () => {
     for (const style of styles()) expect(style).toContain('dashed');
   });
 
+  it('The picture’s window draws the person icon, no letter, for a person not named yet', async () => {
+    const hung = person('EMP-0002');
+    openApp(readAt('EMP-0002'), {
+      override: (spied, original) =>
+        changePeople(spied, original, (employee) =>
+          employee.id === hung.id ? { ...employee, name: employee.code } : employee,
+        ),
+    });
+    await camera();
+    const photo = await dialog();
+
+    expect(photo.getByText(words.person.photoSmall)).toBeTruthy();
+    expect(document.querySelectorAll('[role=dialog] svg.tabler-icon-user')).toHaveLength(2);
+  });
+
   it('Someone allowed to change a person presses the avatar’s camera, chooses a picture, which the app makes small and shows as it will be kept, large and as the circle, and saves it; the page shows it and the list shows initials', async () => {
     vi.mocked(shrinkToPhoto).mockResolvedValue(PHOTO);
     const { api } = openApp(readAt('EMP-0002'));

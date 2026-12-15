@@ -3,6 +3,8 @@ import {
   type Language,
   type OwnAction,
   type PersonAction,
+  type Employee,
+  notNamed,
   type PersonLine,
   type Ref,
 } from '@credo/shared';
@@ -163,13 +165,24 @@ function useChanged() {
 
 /** A person an act names: the joining word, their small letter and their name, a link to their page
  * where the page holds them (on a phone no link: the row is the press). */
-export function Named({ word, name, to }: { word: string; name: string; to?: string }) {
+export function Named({
+  word,
+  name,
+  to,
+  nameless,
+}: {
+  word: string;
+  name: string;
+  to?: string;
+  /** The person is not named yet: the person icon stands for their letter. */
+  nameless?: boolean;
+}) {
   const phone = useMatches(null, PHONE_QUERY);
   const finger = useMatches(null, PRESS_QUERY);
   return (
     <Group gap="xs" wrap="nowrap">
       <Text {...TYPE.caption}>{word}</Text>
-      <PersonAvatar name={name} letters={avatarLetters(name)} place="row" />
+      <PersonAvatar name={name} letters={avatarLetters(name)} nameless={nameless} place="row" />
       {to === undefined || phone ? (
         <Text {...TYPE.bodyStrong}>{name}</Text>
       ) : (
@@ -225,11 +238,12 @@ function useRows(today: string) {
   const phone = useMatches(null, PHONE_QUERY);
   const known: Record<string, (typeof OWN)[OwnAction] | undefined> = OWN;
   // a line whose act this page has no word for (one a newer release added) is left out
-  return (rows: Row[], nameOf: (id: string) => string | null): ActLine[] =>
+  return (rows: Row[], nameOf: (id: string) => Pick<Employee, 'name' | 'code'> | null): ActLine[] =>
     rows
       .filter((row) => known[row.action] !== undefined)
       .map((row) => {
-        const name = row.target === undefined ? null : nameOf(row.target);
+        const found = row.target === undefined ? null : nameOf(row.target);
+        const name = found?.name ?? null;
         const { day, time } = stamp(row.at);
         // A deleted customer's or product's page is gone: its code is drawn as words, no link and no press.
         const gone = row.action === 'customer.delete' || row.action === 'product.delete';
@@ -253,7 +267,12 @@ function useRows(today: string) {
             row.by !== undefined ? (
               <Named word={t('history.byWho')} name={row.by} />
             ) : name !== null ? (
-              <Named word={t('history.for')} name={name} to={`/staff/${row.target}`} />
+              <Named
+                word={t('history.for')}
+                name={name}
+                nameless={notNamed(found!)}
+                to={`/staff/${row.target}`}
+              />
             ) : row.ref !== undefined ? (
               <RecordCode code={row.ref.code} to={phone || gone ? undefined : pageOf(row.ref)} />
             ) : undefined,
@@ -327,7 +346,7 @@ export function HistoryView({
   id: string;
   /** The version the person is at: a save reads the history again. */
   version: string;
-  nameOf: (id: string) => string | null;
+  nameOf: (id: string) => Pick<Employee, 'name' | 'code'> | null;
 }) {
   const { t } = useTranslation();
   const rowsOf = useRows(page.today());

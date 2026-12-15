@@ -10,7 +10,7 @@ import { planOf, startDraft } from '../../firstSetupDraft';
 import { type PageProps, refusal } from '../../page';
 import { FirstSetupForm, type Outcome } from '../../parts/FirstSetupForm';
 import { PageShell } from '../../parts/PageShell';
-import { useStaff } from '../../sees';
+import { mineOf, useStaff } from '../../sees';
 import { useFirstSetupHeld } from '../../useFirstSetup';
 
 /** What the page reads of the staff once, as it opens: the press empties the staff copy, and the form must not go with it. */
@@ -42,7 +42,7 @@ export function FirstSetupPage(page: PageProps) {
 
   if (read === null && loaded.data && view) {
     // The owner has her person in the staff copy: the root of a company so made has one.
-    const mine = loaded.data.people.find(({ employee }) => employee.id === page.user.person)!;
+    const mine = mineOf(loaded.data.people, page.user)!;
     setRead({
       was: staffConfig(loaded.data.setup).numbering,
       owner: { name: mine.employee.name, code: mine.employee.code },

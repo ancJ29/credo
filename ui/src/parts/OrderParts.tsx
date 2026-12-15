@@ -31,19 +31,26 @@ import { SectionCard } from '../components/organisms/SectionCard';
 import { textIn } from '../listSheet';
 import { useDrivers } from '../sees';
 import { usePhone } from '../usePhone';
+import type { CodesNow } from '../codeNow';
 
 /** The address a delivery request's customer was kept with, empty where there is none. */
 export const addressOf = ({ customer }: DeliveryRequest) => textIn(customer.extra['address']);
 
-/** A customer as an order kept them: name and code, phone and address when there are any. */
-export function CustomerBlock({ customer }: { customer: DeliveryRequest['customer'] }) {
+/** A customer as an order kept them: name and code, phone and address when there are any. The name is as written; `code` is the customer's code today where the page has it, else the one kept. */
+export function CustomerBlock({
+  customer,
+  code = customer.code,
+}: {
+  customer: DeliveryRequest['customer'];
+  code?: string;
+}) {
   const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
   const address = textIn(customer.extra['address']);
   return (
     <Stack gap={2}>
       <Text {...TYPE.bodyStrong}>{customer.name}</Text>
-      <Text {...TYPE.caption}>{customer.code}</Text>
+      <Text {...TYPE.caption}>{code}</Text>
       {phone !== '' && <PhoneText phone={phone} />}
       {address !== '' && <Text size="sm">{t('orders.address', { address })}</Text>}
     </Stack>
@@ -77,10 +84,10 @@ export function useLineRow() {
   const money = useMoney();
   return (
     line: OrderLine,
-    more: { moved?: number; note?: string; act?: () => void } = {},
+    more: { moved?: number; note?: string; act?: () => void; code?: string } = {},
   ): RecordLine => ({
     key: line.productId,
-    name: `${line.code} · ${line.name}`,
+    name: `${more.code ?? line.code} · ${line.name}`,
     unit: line.unit,
     price: priceOf(line.price, i18n.language),
     quantity: numberOf(line.quantity, i18n.language),
@@ -104,17 +111,20 @@ export function useLineRow() {
   });
 }
 
-/** The lines as they were saved, with the total under them: a table from 768, plain rows on a phone, and with `rows` plain rows at every width (a quick view's narrow panel), and with `totalLabel` the total's own words in place of "Total" (a delivery's money to collect). */
+/** The lines as they were saved (their code as it is today, given `codes`), with the total under them: a table from 768, plain rows on a phone, and with `rows` plain rows at every width (a quick view's narrow panel), and with `totalLabel` the total's own words in place of "Total" (a delivery's money to collect). */
 export function LinesTable({
   lines,
   total,
   rows,
   totalLabel,
+  codes,
 }: {
   lines: readonly OrderLine[];
   total: number;
   rows?: boolean;
   totalLabel?: string;
+  /** Each product's code as it is today (`useCodesNow`); none draws the codes the lines kept. */
+  codes?: CodesNow;
 }) {
   const { t } = useTranslation();
   const money = useMoney();
@@ -123,7 +133,9 @@ export function LinesTable({
   return (
     <RecordLines
       headings={headings}
-      lines={lines.map((line) => lineRow(line))}
+      lines={lines.map((line) =>
+        lineRow(line, { code: codes?.('products', { id: line.productId, code: line.code }) }),
+      )}
       rows={rows}
       total={{ label: totalLabel ?? t('orders.total'), amount: money(total) }}
     />

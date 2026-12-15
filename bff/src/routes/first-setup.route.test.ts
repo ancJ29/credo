@@ -64,14 +64,25 @@ const hooks = {
   counts: new Map<string, number>(),
   before: undefined as undefined | ((key: string, nth: number) => Promise<void>),
   cut: undefined as undefined | ((key: string, nth: number) => boolean),
+  /** A key whose read fails, as a store that cannot be reached does. */
+  unreadable: undefined as undefined | ((key: string) => boolean),
+  /** The request log's lines at warn and above. */
+  logged: [] as string[],
   arm() {
     this.counts.clear();
     this.before = undefined;
     this.cut = undefined;
+    this.unreadable = undefined;
+    this.logged.length = 0;
   },
 };
 const hooked = (client: CStorageClient): CStorageClient => ({
   ...client,
+  // not async: a promise more on a read would move the races these tests set up
+  getRecord(key) {
+    if (hooks.unreadable?.(key)) return Promise.reject(new CStorageError(503, 'the read was cut'));
+    return client.getRecord(key);
+  },
   async putRecord(key, data, ifTag) {
     const nth = (hooks.counts.get(key) ?? 0) + 1;
     hooks.counts.set(key, nth);
@@ -86,7 +97,19 @@ let made = 0;
 async function company() {
   hooks.arm();
   const activity = recordingActivity();
-  const t = await bffOn(cs, { activity: activity.client, wrap: hooked });
+  const t = await bffOn(cs, {
+    activity: activity.client,
+    wrap: hooked,
+    logger: {
+      level: 'warn',
+      stream: {
+        write: (line: string) => {
+          if (line.includes('audit route answered with no entry declared')) throw new Error(line);
+          hooks.logged.push(line);
+        },
+      },
+    },
+  });
   const op = await joinedOperator(t);
   made += 1;
   const code = `first-co-${made}`;
@@ -306,6 +329,30 @@ describe('Who is told of the first setup, and who is asked', () => {
     ]);
   });
 
+  it('a fault in what the sign-in and `me` read of the setup is logged with the tenant’s id and no name, reads as not told, and the sign-in stands', async () => {
+    const t = await company();
+    hooks.arm();
+    // the read the opening's question makes, and no other: the sign-in reads the same record for its own business
+    hooks.unreadable = (key) =>
+      key === t.keys.settings && new Error().stack!.includes('firstSetupOf');
+
+    const session = await signIn(t.door, { name: ROOT_NAME, password: t.password });
+    const me = await t.call('GET', ROUTES.me, session.body.authId);
+    const change = await t.call('GET', ROUTES.me, t.own.body.authId);
+
+    expect(session.response.statusCode).toBe(200);
+    expect(sessionReplySchema.parse(session.response.json())).not.toHaveProperty('firstSetup');
+    expect(me.statusCode).toBe(200);
+    expect(meReplySchema.parse(me.json())).not.toHaveProperty('firstSetup');
+    expect(change.statusCode).toBe(200);
+    const logged = hooks.logged.join('');
+    expect(logged).toContain(t.id);
+    expect(logged).not.toContain(HER);
+    expect(logged).not.toContain(ROOT_NAME);
+    hooks.arm();
+    expect((await t.me()).firstSetup?.ask).toBe(true);
+  });
+
   it('does not shut the owner out where the part does not parse: she is asked nothing', async () => {
     const t = await company();
     await putPart(t.client, t.id, 'first-setup', 'broken');
@@ -465,6 +512,20 @@ describe('The press, and the cuts and races of its three writes', () => {
     const next = await t.addPerson({ name: 'Mới' });
     expect(next.json<{ employee: { employee: Employee } }>().employee.employee.code).toBe('NV-007');
     // the old number is never given again under its own prefix
+    const usr = await t.addPerson({ name: 'Cũ', code: 'USR-0001' });
+    expect(usr.statusCode).toBe(201);
+  });
+
+  it('where the operator gave the company its format before her first opening, her USR- number still follows it: she ends NV-001, the people NV-002 on, and USR-0001 is never given again', async () => {
+    const t = await company();
+    expect((await t.operatorSaves({ numbering: NV3 })).statusCode).toBe(200);
+
+    const reply = await t.press(PLAN);
+
+    expect(madeOf(reply)).toEqual({ departments: 2, people: 5 });
+    const people = await t.people();
+    expect(codes(people)).toEqual(['NV-001', 'NV-002', 'NV-003', 'NV-004', 'NV-005', 'NV-006']);
+    expect(people.find((one) => one.name === HER)!.code).toBe('NV-001');
     const usr = await t.addPerson({ name: 'Cũ', code: 'USR-0001' });
     expect(usr.statusCode).toBe(201);
   });
@@ -699,6 +760,58 @@ describe('The press, and the cuts and races of its three writes', () => {
     expect(t.activity.entries.every((one) => one.memo?.outcome === 'saved')).toBe(true);
   });
 
+  it('row: cut after begin, put off with "Để sau", then people added by hand: the opening does not ask, and a press with no plan or with one ends it as done with nobody made twice', async () => {
+    const t = await company();
+    hooks.arm();
+    hooks.cut = (key, nth) => key === t.keys.employees && nth === 1;
+    expect((await t.press(PLAN)).statusCode).toBe(503);
+    hooks.arm();
+    expect((await t.putOff()).statusCode).toBe(204);
+    for (const name of ['Lan', 'Minh', 'Nam']) {
+      expect((await t.addPerson({ name })).statusCode).toBe(201);
+    }
+
+    const next = await signIn(t.door, { name: ROOT_NAME, password: t.password });
+    expect(sessionReplySchema.parse(next.response.json()).firstSetup).toEqual({
+      state: 'begun',
+      ask: false,
+      quiet: ['ask'],
+    });
+    expect((await t.me()).firstSetup?.ask).toBe(false);
+    // the press from a page with a plan, over such a setup, makes nobody either
+    const withPlan = await t.press(PLAN, next.body.authId);
+    expect(madeOf(withPlan)).toEqual({ departments: 2, people: 0 });
+    expect(await t.people()).toHaveLength(4);
+    expect((await t.part()).made).toEqual({ state: 'done', departments: 2, people: 0 });
+    expect((await t.me()).firstSetup).toEqual({ state: 'done', ask: false, quiet: ['ask'] });
+  });
+
+  it('row: the same cut and "Để sau" with a person added, the press with no plan ends it with nobody made', async () => {
+    const t = await company();
+    hooks.arm();
+    hooks.cut = (key, nth) => key === t.keys.employees && nth === 1;
+    expect((await t.press(PLAN)).statusCode).toBe(503);
+    hooks.arm();
+    await t.putOff();
+    await t.addPerson({ name: 'Lan' });
+
+    expect(madeOf(await t.press())).toEqual({ departments: 2, people: 0 });
+    expect(await t.people()).toHaveLength(2);
+  });
+
+  it('row: the same cut and "Để sau" with nobody added: the opening still asks and the press finishes it by itself', async () => {
+    const t = await company();
+    hooks.arm();
+    hooks.cut = (key, nth) => key === t.keys.employees && nth === 1;
+    expect((await t.press(PLAN)).statusCode).toBe(503);
+    hooks.arm();
+    await t.putOff();
+
+    expect((await t.me()).firstSetup).toEqual({ state: 'begun', ask: true, quiet: ['ask'] });
+    expect(madeOf(await t.press())).toEqual({ departments: 2, people: 5 });
+    expect(await t.people()).toHaveLength(6);
+  });
+
   it('row: cut after people: every person is there, still begun; the press again writes nobody and ends it', async () => {
     const t = await company();
     hooks.arm();
@@ -847,10 +960,9 @@ describe('The press, and the cuts and races of its three writes', () => {
       }
     };
     expect(madeOf(await t.press(PLAN))).toEqual({ departments: 2, people: 5 });
-    expect(await t.part()).toEqual({
-      made: { state: 'done', departments: 2, people: 5 },
-      quiet: ['ask', 'names', 'setup'],
-    });
+    const after = await t.part();
+    expect(after.made).toEqual({ state: 'done', departments: 2, people: 5 });
+    expect([...after.quiet].sort()).toEqual(['ask', 'names', 'setup']);
   });
 
   it('row: credo’s operator saves departments before begin: theirs stay, nothing is made, the answer says so', async () => {

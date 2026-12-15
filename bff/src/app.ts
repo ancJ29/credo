@@ -24,7 +24,7 @@ import { guardRoutes } from './guard';
 import { HttpError, replyFor, unauthorized } from './errors';
 import type { PhotoStore } from './photo-store';
 import { readConfig } from './records/config';
-import { firstSetupOf } from './records/first-setup';
+import { firstSetupTold } from './records/first-setup';
 import { readOwnerPerson } from './records/owner';
 import { type StoreOfLine, type TenantStorage, tenantStorage } from './records/records';
 import { readEmployee } from './records/staff-list';
@@ -347,7 +347,7 @@ export function buildApp({
     const sessions = sessionsOf(request.storage);
     const issued = await sessions.issue(device, as.name, as.generation, as.passkey);
     // Told to the owner alone, beside the user: the page opens on the setup from it.
-    const firstSetup = await firstSetupOf(request.storage, as.view);
+    const firstSetup = await firstSetupTold(request, as.view);
     return { ...issued, user: userViewOf(as.view), ...(firstSetup ? { firstSetup } : {}) };
   }
 

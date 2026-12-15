@@ -7,20 +7,24 @@ import { Sheet } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { textIn } from '../listSheet';
+import type { CodesNow } from '../codeNow';
 import { LinesTable } from './OrderParts';
 
 /** What an order's quick view asks of its list: the order's page, or the page opened for editing. */
 export type OrderAct = 'open' | 'edit';
 
-/** An order's quick view over the orders' list, drawn from the order the list already holds, with no call of its own: its number, its state's badge, the customer and the day, "Sửa" for a draft that whoever opens it may edit (every other state has no act), the customer's code, phone and address as the order kept them, the goods as rows with the total last (up to 50 lines, scrolling over the foot), its request as words, and at its foot the full page. Its history, and the phone or address the page fills from the customer's record, stay on the page. */
+/** An order's quick view over the orders' list, drawn from the order the list already holds, with no call of its own: its number, its state's badge, the customer and the day, "Sửa" for a draft that whoever opens it may edit (every other state has no act), the customer's code as it is today, phone and address as the order kept them, the goods as rows with the total last (up to 50 lines, scrolling over the foot), its request as words, and at its foot the full page. Its history, and the phone or address the page fills from the customer's record, stay on the page. */
 export function OrderSheet({
   order,
   mayEdit,
+  codes,
   onClose,
   onAct,
 }: {
   order: Order;
   mayEdit: boolean;
+  /** The customer's and the goods' codes as they are today (`useCodesNow`). */
+  codes: CodesNow;
   onClose: () => void;
   onAct: (act: OrderAct) => void;
 }) {
@@ -57,14 +61,14 @@ export function OrderSheet({
         {
           title: t('orders.customer'),
           fields: [
-            { label: t('lists.columns.code'), value: customer.code },
+            { label: t('lists.columns.code'), value: codes('customers', customer) },
             { label: t('lists.columns.phone'), value: phone && phoneShown(phone) },
             { label: t('lists.columns.address'), value: textIn(customer.extra['address']) },
           ],
         },
         {
           title: t('orders.lines'),
-          body: <LinesTable lines={order.lines} total={order.total} rows />,
+          body: <LinesTable lines={order.lines} total={order.total} rows codes={codes} />,
         },
         { title: t('orders.sentTitle'), body: said },
       ]}
