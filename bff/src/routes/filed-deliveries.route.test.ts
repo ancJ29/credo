@@ -124,7 +124,7 @@ describe('A delivery’s id says the day it was made, the page makes it at the p
     expect((await confirm(draft)).statusCode).toBe(200);
   });
 
-  it('refuses an id its list already holds for another delivery: a 409 carrying it, and the order is left as it was, a draft', async () => {
+  it('refuses an id its list already holds for another delivery: a 409 carrying the order as it stands, which the page reads, and the order is left as it was, a draft', async () => {
     const { w, idOn, confirm } = await started();
     const first = await w.made();
     const id = idOn(DAY);
@@ -135,7 +135,9 @@ describe('A delivery’s id says the day it was made, the page makes it at the p
     const taken = await confirm(second, { id });
 
     expect(taken.statusCode).toBe(409);
-    expect(taken.json<{ current: { record: { id: string } } }>().current.record.id).toBe(id);
+    expect(
+      taken.json<{ current: { record: { id: string; state: string }; v: string } }>().current,
+    ).toMatchObject({ record: { id: second.record.id, state: 'draft' }, v: second.v });
     expect((await w.read(DAY, second.record.id)).record.state).toBe('draft');
     expect((await w.deliveriesOn(DAY)).records).toHaveLength(1);
   });

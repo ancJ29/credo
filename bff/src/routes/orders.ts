@@ -303,10 +303,10 @@ export function registerOrderRoutes(
     await mustBeOpen(storage, body.day, driver);
     // The id is no other delivery's: its list holds none of it, so the order is never linked to a record
     // that is not its own.
-    const taken = (await readWhole(storage, listOf('deliveries', body.id))).records.find(
+    const taken = (await readWhole(storage, listOf('deliveries', body.id))).records.some(
       ({ record }) => record.id === body.id,
     );
-    if (taken) throw conflict(taken);
+    if (taken) throw conflict(held);
     const made: DeliveryRequest = {
       id: body.id,
       number: numberText(REQUEST_PREFIX, (await nextNumber(storage, 'requests')).number),

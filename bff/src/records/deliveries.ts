@@ -63,7 +63,9 @@ export async function deliveriesFor(storage: TenantStorage, day: string, today: 
 /** The requests of a driver the page showed as waiting, cancelled, one write a made-day's list; only what
  * the page showed (`named`) is cancelled, never a request sent after it looked, and each only if it still
  * waits for this day and driver when its list is written, so what another act settled meanwhile stays as
- * that act left it. Gives the requests this call cancelled. */
+ * that act left it. Every write is waited for, so that what landed is known whatever another write did:
+ * gives the requests this call cancelled and, where a write failed, its failure, which the caller throws
+ * after it has told the log what landed. A made-day with no waiting request named is never visited. */
 export async function cancelWaiting(
   asking: Asking,
   day: string,
@@ -71,7 +73,7 @@ export async function cancelWaiting(
   named: readonly string[],
 ) {
   const madeDays = [...new Set(named.map((id) => madeOn(id) as string))];
-  const cancelled = await Promise.all(
+  const settled = await Promise.allSettled(
     madeDays.map(async (madeDay) =>
       (
         await change(asking, deliveriesOf(madeDay), ({ records }) => ({
@@ -90,7 +92,9 @@ export async function cancelWaiting(
       ).put.map(({ record }) => record),
     ),
   );
-  return cancelled.flat();
+  const cancelled = settled.flatMap((one) => (one.status === 'fulfilled' ? one.value : []));
+  const failed = settled.find((one) => one.status === 'rejected');
+  return { cancelled, failure: failed ? { reason: failed.reason as unknown } : null };
 }
 
 /** A waiting request as a cancel leaves it, whoever cancels it: the office, its order's own cancel or the

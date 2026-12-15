@@ -1196,7 +1196,9 @@ describe('The race table over several made-days: one driver’s day sits in more
   });
 
   it('Race, a stop after some of the made-days were cancelled: the day stays open, the others still wait, their orders can be sent again, and pressed again the day closes', async () => {
-    const { f, d, late, other, keyOf, body } = await spreadDay();
+    const recorded = recordingActivity();
+    const { f, d, late, other, keyOf, body } = await spreadDay({ activity: recorded.client });
+    recorded.entries.length = 0;
     // the day before’s cancel lands; the stop comes at the write into the day itself
     let landed = () => {};
     const earlier = new Promise<void>((resolve) => (landed = resolve));
@@ -1215,6 +1217,14 @@ describe('The race table over several made-days: one driver’s day sits in more
     expect(stopped.statusCode).toBe(503);
     expect(await d.listed()).toEqual([]);
     expect([await stateOf(d, late), await stateOf(d, other)]).toEqual(['cancelled', 'waiting']);
+    // the log says the delivery that was cancelled, as saved, though the close stopped
+    const closes = recorded.entries.filter(({ action }) => action === 'reconciliation.close');
+    expect(closes).toHaveLength(1);
+    expect(closes[0]?.memo).toMatchObject({
+      outcome: 'saved',
+      before: { cancelled: [{ id: late.request.record.id, state: 'waiting' }] },
+      after: { cancelled: [{ id: late.request.record.id, state: 'cancelled' }] },
+    });
     const freed = await d.w.read(DAY, late.order.record.id);
     expect(freed.record).toMatchObject({ state: 'confirmed', request: null });
 
@@ -1241,6 +1251,39 @@ describe('The race table over several made-days: one driver’s day sits in more
     expect(mine.slice(2)).toEqual([d.keys.closedDays]);
     expect(written.filter((key) => key === d.keys.closedDays)).toHaveLength(1);
     expect(written).not.toContain(keyOf(FAR));
+  });
+
+  it('The made-days a body names are not all visited: those that hold no waiting request are neither read nor written for the cancel, and the same requests are cancelled', async () => {
+    const touched: string[] = [];
+    const counted = (client: CStorageClient): CStorageClient => ({
+      ...client,
+      async putRecord(key, data, ifTag) {
+        touched.push(`put ${key}`);
+        return await client.putRecord(key, data, ifTag);
+      },
+      async getRecord(key) {
+        touched.push(`get ${key}`);
+        return await client.getRecord(key);
+      },
+    });
+    const { d, late, other, keyOf, body } = await spreadDay({ wrap: counted });
+    // a page that names a thousand made-days, none of which holds a waiting request
+    const empty = Array.from({ length: 40 }, (_, n) =>
+      newFiledId('deliveries', addDays(DAY, -3 - n), newId()),
+    );
+    touched.length = 0;
+
+    const reply = await d.close(d.tung, { ...body, waiting: [...body.waiting, ...empty] });
+
+    expect(reply.statusCode).toBe(200);
+    expect([await stateOf(d, late), await stateOf(d, other)]).toEqual(['cancelled', 'cancelled']);
+    // no list of those days was asked for, read or written: the writes are the two that held a waiting one
+    expect(
+      touched.filter((key) => empty.some((id) => key.includes(`.deliveries.${madeOn(id)}.`))),
+    ).toEqual([]);
+    expect(
+      touched.filter((key) => key.startsWith('put ') && key.includes('.deliveries.')).sort(),
+    ).toEqual([`put ${keyOf(BEFORE)}`, `put ${keyOf(DAY)}`].sort());
   });
 
   it('The lists are looked for 64 versions at a time and only those that exist are read, 8 side by side', async () => {

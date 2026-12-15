@@ -104,13 +104,21 @@ export function registerReconciliationRoutes(
         });
       }
 
-      // 1. Cancel. The log's entry says what was cancelled at once, so that a close that stops after this
-      // step is still told.
-      const cancelled = await cancelWaiting(request, day, driverId, body.waiting);
+      // 1. Cancel, the waiting requests the look found: the page named them all (or the look refused), so
+      // no made-day is visited for a request that was not shown waiting. The log's entry says what was
+      // cancelled at once, even where a write failed, so that a close that stops after this step is still
+      // told.
+      const { cancelled, failure } = await cancelWaiting(
+        request,
+        day,
+        driverId,
+        seen.shown.waiting,
+      );
       const states = (state: string) => cancelled.map(({ id }) => ({ id, state }));
       if (cancelled.length > 0) {
         entry.saved({ cancelled: states('waiting') }, { cancelled: states('cancelled') });
       }
+      if (failure) throw failure.reason;
 
       // 2. Count, from a read made after the cancels.
       const counted = figuresOf(await deliveriesFor(storage, day, latestMadeDay(dateNow())));
