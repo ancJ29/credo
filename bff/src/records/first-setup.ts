@@ -64,8 +64,10 @@ export async function firstSetupOf(
   const { made, quiet } = part.record;
   const put = quiet.includes('ask');
   const view = (ask: boolean) => ({ state: made.state, ask, quiet });
-  if (made.state === 'done' || put) return view(false);
+  if (made.state === 'done') return view(false);
+  // A setup begun is work she ordered, not a question: it is finished at the next opening whatever she put off.
   if (made.state === 'begun') return view(true);
+  if (put) return view(false);
   const shown = settingsShownOf(settings.part('settings-shown')?.record).staff;
   const setup = settings.part('staff-setup')?.record ?? { departments: [] };
   const alone =
@@ -94,12 +96,11 @@ export async function putOff(storage: TenantStorage): Promise<void> {
 type Began =
   | { kind: 'refused' }
   | { kind: 'done'; made: Made }
-  | { kind: 'begun'; begun: Begun; lines: Change[] }
-  | { kind: 'put-off'; lines: Change[] };
+  | { kind: 'begun'; begun: Begun; lines: Change[] };
 
 /**
- * Write one of the three: the departments, the format and `begun` with each person's id chosen, or the
- * format and the question put off where there is no department and nobody, in one write over the record.
+ * Write one of the three: the departments, the format and `begun` with each person's id chosen, in one
+ * write over the record (no department and nobody goes the same way, and ends with her code following).
  * Where the state is not `open` at the write, it goes on from what it finds (a press from another device
  * began first); where the company has a department or a second person, nothing is written.
  */
@@ -141,18 +142,6 @@ async function begin(
     );
     const after: StoredStaffSetup = { ...stored, departments, numbering: plan.numbering };
     const lines: Change[] = [{ id: 'setup', action: 'staff.setup', before: stored, after }];
-    if (departments.length === 0 && asked === 0) {
-      return {
-        parts: {
-          'staff-setup': after,
-          'first-setup': {
-            ...part.record,
-            quiet: [...new Set([...part.record.quiet, 'ask' as const])],
-          },
-        },
-        answer: { kind: 'put-off', lines },
-      };
-    }
     const begun: Begun = {
       state: 'begun',
       departments: departments.length,
@@ -260,23 +249,23 @@ async function finish(storage: TenantStorage): Promise<Made> {
  * The press of the first setup: begin, people, done. Each write finds where the last one stopped, so a
  * press cut anywhere, pressed again or pressed from another device, goes on from there and answers what
  * was made (`made: null` where the company had a department or a second person already, with nothing
- * written). Gives the lines of the log for what this press wrote: the setup, each person made, the
- * owner's code where it changed.
+ * written). Hands the lines of the log to `stand` after each write: the setup, then each person made and
+ * the owner's code where it changed.
  */
 export async function pressFirstSetup(
   asking: Asking,
   ownerId: string,
   plan: FirstSetupPlan | undefined,
-): Promise<{ made: Made | null; lines: Change[] }> {
+  stand: (lines: Change[]) => void,
+): Promise<Made | null> {
   const { storage } = asking;
   const began = await begin(storage, ownerId, plan);
-  if (began.kind === 'refused') return { made: null, lines: [] };
-  if (began.kind === 'done') return { made: began.made, lines: [] };
-  if (began.kind === 'put-off') return { made: { departments: 0, people: 0 }, lines: began.lines };
+  if (began.kind === 'refused') return null;
+  if (began.kind === 'done') return began.made;
+  // Each write's lines stand as soon as it has landed, so a press cut after it has still said it.
+  stand(began.lines);
   const { created, owner } = await makePeople(asking, ownerId, began.begun);
-  const made = await finish(storage);
-  const lines: Change[] = [
-    ...began.lines,
+  stand([
     ...created.map((one) => ({
       id: one.id,
       action: 'employee.create' as const,
@@ -293,6 +282,6 @@ export async function pressFirstSetup(
           },
         ]
       : []),
-  ];
-  return { made, lines };
+  ]);
+  return await finish(storage);
 }

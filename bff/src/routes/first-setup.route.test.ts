@@ -358,6 +358,26 @@ describe('Who is told of the first setup, and who is asked', () => {
     expect((await t.me()).firstSetup?.ask).toBe(true);
   });
 
+  it('asks a setup begun even where "Để sau" was pressed: it is work she ordered, and the press with no plan ends it', async () => {
+    const t = await company();
+    hooks.arm();
+    hooks.cut = (key, nth) => key === t.keys.employees && nth === 1;
+    expect((await t.press(PLAN)).statusCode).toBe(503);
+    hooks.arm();
+    expect((await t.putOff()).statusCode).toBe(204);
+    const again = await signIn(t.door, { name: ROOT_NAME, password: t.password });
+    expect(sessionReplySchema.parse(again.response.json()).firstSetup).toEqual({
+      state: 'begun',
+      ask: true,
+      quiet: ['ask'],
+    });
+    expect(madeOf(await t.press(undefined, again.body.authId))).toEqual({
+      departments: 2,
+      people: 5,
+    });
+    expect((await t.me()).firstSetup).toEqual({ state: 'done', ask: false, quiet: ['ask'] });
+  });
+
   it('asks no more after "Để sau", on this device or another, and keeps it over a new sign-in', async () => {
     const t = await company();
     const other = await signIn(t.door, { name: ROOT_NAME, password: t.password }, OTHER_DEVICE);
@@ -508,14 +528,45 @@ describe('The press, and the cuts and races of its three writes', () => {
     ]);
   });
 
-  it('with no department and nobody, "Bắt đầu dùng" writes the format and the question put off, makes nobody and says nothing is made', async () => {
+  it('with no department and nobody, "Bắt đầu dùng" goes the same three writes: the format is saved, her code follows it, it ends done at 0 and 0, with no word put off', async () => {
     const t = await company();
     const reply = await t.press({ departments: [], numbering: NV3 });
     expect(madeOf(reply)).toEqual({ departments: 0, people: 0 });
     expect((await t.operatorSetup()).setup.numbering).toEqual(NV3);
-    expect(await t.people()).toHaveLength(1);
-    expect(await t.part()).toEqual({ made: { state: 'open' }, quiet: ['ask'] });
+    expect(codes(await t.people())).toEqual(['NV-001']);
+    expect(await t.part()).toEqual({
+      made: { state: 'done', departments: 0, people: 0 },
+      quiet: [],
+    });
+    expect(t.activity.entries.map((one) => one.action).sort()).toEqual([
+      'employee.code',
+      'staff.setup',
+    ]);
+    expect((await t.me()).firstSetup).toEqual({ state: 'done', ask: false, quiet: [] });
+  });
+
+  it('with no department and nobody and the format she has, her code stays and only the setup is said', async () => {
+    const t = await company();
+    expect(
+      madeOf(await t.press({ departments: [], numbering: { prefix: 'USR-', digits: 4 } })),
+    ).toEqual({ departments: 0, people: 0 });
     expect(t.activity.entries.map((one) => one.action)).toEqual(['staff.setup']);
+  });
+
+  it('with no department and nobody, cut after begin: the press again finishes it, her code follows once, and each line is said once', async () => {
+    const t = await company();
+    hooks.arm();
+    hooks.cut = (key, nth) => key === t.keys.employees && nth === 1;
+    expect((await t.press({ departments: [], numbering: NV3 })).statusCode).toBe(503);
+    expect((await t.part()).made.state).toBe('begun');
+    hooks.arm();
+    expect(madeOf(await t.press(undefined))).toEqual({ departments: 0, people: 0 });
+    expect(codes(await t.people())).toEqual(['NV-001']);
+    expect((await t.part()).made.state).toBe('done');
+    expect(t.activity.entries.map((one) => one.action).sort()).toEqual([
+      'employee.code',
+      'staff.setup',
+    ]);
   });
 
   it('with departments and nobody, makes the departments alone', async () => {
@@ -573,6 +624,10 @@ describe('The press, and the cuts and races of its three writes', () => {
 
     expect(cut.statusCode).toBe(503);
     expect(await t.people()).toHaveLength(1);
+    // the departments stand, so the setup's line stands as saved, not refused
+    expect(t.activity.entries.map((one) => [one.action, one.memo?.outcome])).toEqual([
+      ['staff.setup', 'saved'],
+    ]);
     const kept = (await t.part()).made as {
       state: string;
       people: { id: string }[];
@@ -603,7 +658,17 @@ describe('The press, and the cuts and races of its three writes', () => {
         .sort(),
     ).toEqual(kept.people.map((one) => one.id).sort());
     expect(people).toHaveLength(6);
-    expect(t.activity.entries.filter((one) => one.action === 'employee.create')).toHaveLength(5);
+    // over the two presses: one setup line, one create a person, one code line
+    expect(t.activity.entries.map((one) => one.action).sort()).toEqual([
+      'employee.code',
+      'employee.create',
+      'employee.create',
+      'employee.create',
+      'employee.create',
+      'employee.create',
+      'staff.setup',
+    ]);
+    expect(t.activity.entries.every((one) => one.memo?.outcome === 'saved')).toBe(true);
   });
 
   it('row: cut after people: every person is there, still begun; the press again writes nobody and ends it', async () => {
@@ -615,13 +680,26 @@ describe('The press, and the cuts and races of its three writes', () => {
 
     expect(await t.people()).toHaveLength(6);
     expect((await t.part()).made.state).toBe('begun');
-    const lines = t.activity.entries.length;
+    // everybody made has the line that says how: the cut press has said its writes
+    const said = () => t.activity.entries.map((one) => one.action).sort();
+    const every = [
+      'employee.code',
+      'employee.create',
+      'employee.create',
+      'employee.create',
+      'employee.create',
+      'employee.create',
+      'staff.setup',
+    ];
+    expect(said()).toEqual(every);
+    expect(t.activity.entries.every((one) => one.memo?.outcome === 'saved')).toBe(true);
     hooks.arm();
     const again = await t.press(PLAN);
     expect(madeOf(again)).toEqual({ departments: 2, people: 5 });
     expect(await t.people()).toHaveLength(6);
     expect((await t.part()).made.state).toBe('done');
-    expect(t.activity.entries).toHaveLength(lines);
+    // the press after it writes nobody, so adds nothing
+    expect(said()).toEqual(every);
   });
 
   it('row: the answer lost after done: the press again gets the same numbers and writes nothing', async () => {
@@ -924,7 +1002,9 @@ describe('The records under the press, read directly', () => {
     const t = await company();
     const asking = { storage: tenantStorage(t.client, t.id), log: { info: () => undefined } };
 
-    await expect(pressFirstSetup(asking, newId(), PLAN)).rejects.toMatchObject({ status: 403 });
+    await expect(pressFirstSetup(asking, newId(), PLAN, () => undefined)).rejects.toMatchObject({
+      status: 403,
+    });
 
     expect(await t.people()).toHaveLength(1);
     expect((await t.part()).made.state).toBe('open');
@@ -933,7 +1013,9 @@ describe('The records under the press, read directly', () => {
   it('refuses a company with no settings record: 403', async () => {
     const t = await company();
     const asking = { storage: tenantStorage(t.client, newId()), log: { info: () => undefined } };
-    await expect(pressFirstSetup(asking, newId(), PLAN)).rejects.toMatchObject({ status: 403 });
+    await expect(pressFirstSetup(asking, newId(), PLAN, () => undefined)).rejects.toMatchObject({
+      status: 403,
+    });
   });
 
   it('writes parts only over a record the company holds: none is a call that writes nothing', async () => {

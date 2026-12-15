@@ -6,6 +6,7 @@ import {
   ROUTES,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
+import type { Change } from '../audit';
 import { forbidden, parse } from '../errors';
 import { entryOf, guarded, rootOnly, whoOf } from '../guard';
 import { pressFirstSetup, putOff } from '../records/first-setup';
@@ -27,13 +28,18 @@ export function registerFirstSetupRoutes(app: FastifyInstance) {
       if (!who.employeeId) throw forbidden();
       // The staff setup is the Staff group's: refused while credo does not show the company that group.
       if (!(await groupIsShown(request.storage, 'staff'))) throw forbidden();
-      const { made, lines } = await pressFirstSetup(
+      // Each write's lines stand on the entry once it has landed, so a press cut later has still said them.
+      const lines: Change[] = [];
+      const made = await pressFirstSetup(
         { storage: request.storage, log: request.log },
         who.employeeId,
         body.plan,
+        (more) => {
+          lines.push(...more);
+          entry.many(lines);
+        },
       );
-      if (lines.length > 0) entry.many(lines);
-      else request.audit = [];
+      if (lines.length === 0) request.audit = [];
       return { made };
     },
   );
