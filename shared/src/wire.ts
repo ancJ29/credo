@@ -71,14 +71,14 @@ export const productRoutes = {
   one: (id: string) => `${ROUTES.products}/${id}`,
 };
 
-/** An order's own routes, under `ROUTES.orders`: it is read in its day's copy. */
+/** An order's own routes, under `ROUTES.orders`: the id alone finds it, since it says the day it was made. */
 export const orderRoutes = {
-  one: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}`,
-  confirm: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/confirm`,
-  send: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/send`,
-  cancel: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/cancel`,
+  one: (id: string) => `${ROUTES.orders}/${id}`,
+  confirm: (id: string) => `${ROUTES.orders}/${id}/confirm`,
+  send: (id: string) => `${ROUTES.orders}/${id}/send`,
+  cancel: (id: string) => `${ROUTES.orders}/${id}/cancel`,
   /** Who acted on the order, and when: names only. */
-  history: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/history`,
+  history: (id: string) => `${ROUTES.orders}/${id}/history`,
 };
 
 /** A delivery request's own routes, under `ROUTES.deliveries`: it is read in its day's copy. */

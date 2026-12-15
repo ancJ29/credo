@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { sameValue } from './equal';
 import { extraInputSchema, extraSchema } from './extra';
 import { dayIsValid } from './fields';
-import { idSchema } from './ids';
+import { filedIdSchema, idSchema } from './ids';
 import {
   type Customer,
   CUSTOMER_KIND,
@@ -55,7 +55,13 @@ export const documentNumberingSchema = storedOf(
     orders: z.number().int().min(0),
     requests: z.number().int().min(0),
     given: z
-      .array(z.strictObject({ id: idSchema, number: z.number().int().min(1), day: daySchema }))
+      .array(
+        z.strictObject({
+          id: filedIdSchema('orders'),
+          number: z.number().int().min(1),
+          day: daySchema,
+        }),
+      )
       .optional(),
   }),
 );
@@ -123,7 +129,7 @@ export function amountOf(price: number, quantity: number): number {
  * no version of its own, so a change of a product's `code`, `name`, `unit` or `price` is a form of these
  * two as well as of the product's. */
 export const ORDER_KIND: RecordKind = {
-  forms: [{ version: '20261214-1435-91a6', migrate: null }],
+  forms: [{ version: '20261215-1328-5e7b', migrate: null }],
   holds: { customer: CUSTOMER_KIND },
 };
 export const REQUEST_KIND: RecordKind = {
@@ -160,7 +166,7 @@ export type RequestLink = z.infer<typeof requestLinkSchema>;
  * request (none for a draft, a cancelled order, or a confirmed one whose request was cancelled). A
  * fulfilled order keeps its delivered request. */
 export const orderSchema = z.strictObject({
-  id: idSchema,
+  id: filedIdSchema('orders'),
   number: orderNumberSchema,
   day: daySchema,
   state: orderStateSchema,
@@ -188,7 +194,11 @@ export const deliveryRequestSchema = z
     day: daySchema,
     state: requestStateSchema,
     driver: driverSchema,
-    order: z.strictObject({ id: idSchema, day: daySchema, number: orderNumberSchema }),
+    order: z.strictObject({
+      id: filedIdSchema('orders'),
+      day: daySchema,
+      number: orderNumberSchema,
+    }),
     customer: customerSchema,
     lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
     total: z.number().int().min(1).max(TOTAL_MAX),
@@ -264,7 +274,6 @@ export type SavedDelivery = z.infer<typeof savedDeliverySchema>;
  * product twice is refused. `version` is absent for the first save and is the tag read after it;
  * the two routes each hold it to one of those, below. */
 export const saveOrderRequestSchema = z.strictObject({
-  day: daySchema,
   customerId: idSchema,
   lines: z
     .array(z.strictObject({ productId: idSchema, quantity: quantitySchema }))
@@ -280,11 +289,12 @@ export const saveOrderRequestSchema = z.strictObject({
 export type SaveOrderRequest = z.infer<typeof saveOrderRequestSchema>;
 
 /** The first save, which makes the order: a body carrying a `version` is refused, not ignored. Its `id`
- * is the page's own, made once as its form opens: the same one sent again is the same add, pressed
- * again after its answer was lost. Left out, the server makes it. */
+ * is the page's own, made at the first press from its own date (`newFiledId`), and it says the day the
+ * order is filed under: the same one sent again is the same add, pressed again after its answer was
+ * lost. An add with none is refused. */
 export const firstSaveOrderRequestSchema = saveOrderRequestSchema
   .omit({ version: true })
-  .safeExtend({ id: idSchema.optional() });
+  .safeExtend({ id: filedIdSchema('orders') });
 export type FirstSaveOrderRequest = z.infer<typeof firstSaveOrderRequestSchema>;
 
 /** A save again: the tag the page read is required, and a malformed one is a 400, never read as a

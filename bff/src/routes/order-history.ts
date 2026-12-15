@@ -10,8 +10,8 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { HttpError } from '../errors';
 import { guarded, right } from '../guard';
-import { findOrder } from '../records/orders';
-import { dayAndIdOf } from './request';
+import { findFiled } from '../records/filed';
+import { filedIdOf } from './request';
 
 /**
  * Who acted on an order, newest first: the order's own entries and those of each delivery it ever
@@ -41,9 +41,9 @@ export function registerOrderHistory(
     throw new HttpError(503, 'Service unavailable');
   }
 
-  app.get(orderRoutes.history(':day', ':id'), guarded(right('orders.canView')), async (request) => {
-    const { day, id } = dayAndIdOf(request);
-    await findOrder(request.storage, { day, id });
+  app.get(orderRoutes.history(':id'), guarded(right('orders.canView')), async (request) => {
+    const id = filedIdOf(request, 'orders');
+    await findFiled(request.storage, 'orders', id);
     if (!activity) throw new HttpError(503, 'Service unavailable');
     const own = await readAll(request, id);
     const entries = [...own];

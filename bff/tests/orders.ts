@@ -10,6 +10,7 @@ import {
   type Driver,
   listImportRoute,
   newestOrdersFirst,
+  newFiledId,
   ordersCopySchema,
   orderRoutes,
   ROUTES,
@@ -17,6 +18,7 @@ import {
   storedOrdersSchema,
 } from '@credo/shared';
 import { expect } from 'vitest';
+import { newId } from '../src/ids';
 import { type RunningCStorage } from './c-storage';
 import { staffTenant } from './staff';
 
@@ -104,16 +106,24 @@ export async function ordersTenant(
     fee: fee.id,
   };
   /** A save as the page sends it: a customer and products by id, never a price. */
-  const body = (over: object = {}) => ({
-    day: DAY,
-    customerId: ids.anh,
-    lines: [
-      { productId: ids.cement, quantity: 10 },
-      { productId: ids.sand, quantity: 2 },
-    ],
-    extra: {},
-    ...over,
-  });
+  const body = (over: object = {}) => {
+    const { day = DAY, ...rest } = over as { day?: string };
+    return {
+      id: newFiledId('orders', day, newId()),
+      customerId: ids.anh,
+      lines: [
+        { productId: ids.cement, quantity: 10 },
+        { productId: ids.sand, quantity: 2 },
+      ],
+      extra: {},
+      ...rest,
+    };
+  };
+  /** A save again as the page sends it: the same, with no id (the order's is in the address). */
+  const resaveBody = (over: Parameters<typeof body>[0] = {}) => {
+    const { id: _id, ...rest } = body(over);
+    return rest;
+  };
   type Call = typeof office.call;
   const orderDoc = (reply: { statusCode: number; json: () => unknown }, status = 200) => {
     expect(reply.statusCode).toBe(status);
@@ -132,13 +142,13 @@ export async function ordersTenant(
     orderDoc(
       await office.call.send(
         'POST',
-        orderRoutes.confirm(doc.record.day, doc.record.id),
+        orderRoutes.confirm(doc.record.id),
         sendBody(doc, driver, over),
       ),
     );
   const cancelled = async (doc: Pick<Awaited<ReturnType<typeof made>>, 'v' | 'record'>) =>
     orderDoc(
-      await office.call.send('POST', orderRoutes.cancel(doc.record.day, doc.record.id), {
+      await office.call.send('POST', orderRoutes.cancel(doc.record.id), {
         version: doc.v,
       }),
     );
@@ -206,6 +216,7 @@ export async function ordersTenant(
     driverOne,
     driverTwo,
     body,
+    resaveBody,
     made,
     confirmed,
     cancelled,

@@ -13,6 +13,7 @@
     "./staff-records": "./src/records/staff-records.ts",
     "./env": "./src/env.ts",
     "./ids": "./src/ids.ts",
+    "./filed": "./src/records/filed.ts",
     "./tests/build": "./tests/build.ts",
     "./tests/authenticator": "./tests/authenticator.ts",
     "./tests/join": "./tests/join.ts",

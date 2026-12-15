@@ -10,6 +10,7 @@ import {
   driversOf,
   documentNumberingSchema,
   GIVEN_MAX,
+  madeOn,
   ORDER_PREFIX,
   orderAddedAs,
   type Order,
@@ -37,7 +38,8 @@ import { closedDayOf } from '../records/closed-days';
 import { cancelledRequest, deliveriesOf, findRequest } from '../records/deliveries';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { readOwnerId } from '../records/owner';
-import { findOrder, ordersOf } from '../records/orders';
+import { findFiled, listOf, mustBeToday } from '../records/filed';
+import { ordersOf } from '../records/orders';
 import { parsed, type TenantStorage } from '../records/records';
 import { asOwner, readEmployee } from '../records/staff-list';
 import { readSetup } from '../records/staff-records';
@@ -52,7 +54,7 @@ import {
   type Whole,
 } from '../records/whole';
 import { registerListCopy } from './copies';
-import { dayAndIdOf, dayOf, type Deps } from './request';
+import { dayOf, filedIdOf, type Deps } from './request';
 
 /** The numbering record as it stands, and the tag it was read at (none before the first number). */
 async function readNumbering(storage: TenantStorage) {
@@ -66,10 +68,9 @@ async function readNumbering(storage: TenantStorage) {
 
 /** The next number of a kind, raised in the numbering record over the tag it was read at before
  * any record carries it; a record that moved is read again, a few times at most (503). A number
- * lost to a failed write is never given again. An order's add that sends an id has the number and the
- * day it was given kept with it, in the same write, the last `GIVEN_MAX` of them: so one id has one
- * number and one day for good, and an id seen again, by a retry or by a press at the same moment, is
- * given what it was. */
+ * lost to a failed write is never given again. An order's add has the number it was given kept with its
+ * id and day, in the same write, the last `GIVEN_MAX` of them: so one id has one number for good, and an
+ * id seen again, by a retry or by a press at the same moment, is given what it was. */
 async function nextNumber(
   storage: TenantStorage,
   kind: 'orders' | 'requests',
@@ -86,7 +87,7 @@ async function nextNumber(
       { ...held, [kind]: number, ...(given ? { given } : {}) },
       tag,
     );
-    if (saved !== 'moved') return { number, day: add?.day };
+    if (saved !== 'moved') return { number };
   }
   throw new HttpError(503, 'Service unavailable');
 }
@@ -180,7 +181,10 @@ async function mustBeOpen(storage: TenantStorage, day: string, driver: Driver) {
  * the request, and cancel writes the request first, so a stop between leaves a state that reads as it is
  * (`asShown`): an order that names a request which is not there, or is cancelled, has none. Each act
  * answers both, each as its list now holds it. */
-export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
+export function registerOrderRoutes(
+  app: FastifyInstance,
+  { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
+) {
   registerListCopy(app, dayCopy('orders', ':day'), (request) => ordersOf(dayOf(request)));
 
   app.post(
@@ -190,31 +194,25 @@ export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
       const entry = entryOf(request);
       const body = parse(firstSaveOrderRequestSchema, request.body);
       const { storage } = request;
-      const id = body.id ?? newId();
-      let day = body.day;
-      let drawn: number | undefined;
+      const { id } = body;
+      const day = madeOn(id) as string;
       /** The order of this id the day's list holds, answered as an add pressed again: nothing is
        * written or entered; the order is the answer where it holds what was sent, else a 409 carries it. */
       const again = async (found: Doc<Order>, copy: CopyMoved) => {
         const standing = pressedAgain(request, found, orderAddedAs(body, found.record));
         return reply.status(201).send({ ...standing, copy, request: null });
       };
-      if (body.id) {
-        // Before the customer and the products are priced: one deleted since must not fail a repeat. An
-        // id given a number is looked for on the day it was given, which is the first press's.
-        const given = (await readNumbering(storage)).held.given?.find((one) => one.id === id);
-        if (given) ({ day, number: drawn } = given);
-        const { answer, copy } = await change(request, ordersOf(day), (list) => ({
-          answer: list.records.find(({ record }) => record.id === id),
-        }));
-        if (answer) return again(answer, copy);
-      }
+      // Before the date is judged and before the customer and the products are priced: a press after
+      // midnight, or one after a customer was deleted, finds its order on the day its id says.
+      const { answer: standing, copy: standingCopy } = await change(
+        request,
+        listOf('orders', id),
+        (list) => ({ answer: list.records.find(({ record }) => record.id === id) }),
+      );
+      if (standing) return again(standing, standingCopy);
+      mustBeToday(id, dateNow());
       const { customer, lines, total } = await priced(storage, body);
-      if (drawn === undefined) {
-        const got = await nextNumber(storage, 'orders', body.id ? { id, day } : undefined);
-        drawn = got.number;
-        day = got.day ?? day;
-      }
+      const drawn = (await nextNumber(storage, 'orders', { id, day })).number;
       const order: Order = {
         id,
         number: numberText(ORDER_PREFIX, drawn),
@@ -227,7 +225,7 @@ export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
         madeAt: now(),
         extra: body.extra,
       };
-      const { put, answer, copy } = await change(request, ordersOf(day), (list) => {
+      const { put, answer, copy } = await change(request, listOf('orders', id), (list) => {
         const found = list.records.find(({ record }) => record.id === id);
         return found ? { answer: found } : { put: [order], answer: null };
       });
@@ -240,18 +238,16 @@ export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
   );
 
   app.put(
-    orderRoutes.one(':day', ':id'),
+    orderRoutes.one(':id'),
     guarded(right('orders.canEdit'), { audit: 'order.save', target: ':id' }),
     async (request) => {
       const entry = entryOf(request);
       const body = parse(resaveOrderRequestSchema, request.body);
-      const { day, id } = dayAndIdOf(request);
-      const held = await findOrder(request.storage, { day, id });
-      if (body.day !== day)
-        throw new HttpError(400, 'Bad request', { details: 'day: the order’s own' });
+      const id = filedIdOf(request, 'orders');
+      const held = await findFiled(request.storage, 'orders', id);
       mustBeDraft(held);
       const { customer, lines, total } = await priced(request.storage, body, held.record.lines);
-      const saved = await change(request, ordersOf(day), (list) => {
+      const saved = await change(request, listOf('orders', id), (list) => {
         mustBeDraft(mustFind(list, id));
         return saveOver(list, id, body.version, (found) => ({
           ...found,
@@ -273,12 +269,13 @@ export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
     const entry = entryOf(request);
     const body = parse(sendOrderRequestSchema, request.body);
     const { storage } = request;
-    const { day, id } = dayAndIdOf(request);
-    const held = await findOrder(storage, { day, id });
+    const id = filedIdOf(request, 'orders');
+    const day = madeOn(id) as string;
+    const held = await findFiled(storage, 'orders', id);
     const order = held.record;
     const { request: sent } = await shown(storage, order);
     if (held.v !== body.version && sent?.driver.id === body.driverId && sent.day === body.day) {
-      const standing = await change(request, ordersOf(day), (list) => ({
+      const standing = await change(request, listOf('orders', id), (list) => ({
         answer: mustFind(list, id),
       }));
       const { answer, copy } = await change(request, deliveriesOf(sent.day), (list) => ({
@@ -315,7 +312,7 @@ export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
     };
     const link = { id: made.id, number: made.number, day: made.day, driver };
     const confirmed: Order = { ...order, state: 'confirmed', request: link };
-    const first = await change(request, ordersOf(day), (list) => {
+    const first = await change(request, listOf('orders', id), (list) => {
       mustHold(list, id, body.version);
       return { put: [confirmed], answer: null };
     });
@@ -333,24 +330,24 @@ export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
   }
 
   app.post(
-    orderRoutes.confirm(':day', ':id'),
+    orderRoutes.confirm(':id'),
     guarded(right('orders.canEdit'), { audit: 'order.confirm', target: ':id' }),
     (request) => issue(request, true),
   );
   app.post(
-    orderRoutes.send(':day', ':id'),
+    orderRoutes.send(':id'),
     guarded(right('orders.canEdit'), { audit: 'order.send', target: ':id' }),
     (request) => issue(request, false),
   );
 
   app.post(
-    orderRoutes.cancel(':day', ':id'),
+    orderRoutes.cancel(':id'),
     guarded(right('orders.canDelete'), { audit: 'order.cancel', target: ':id' }),
     async (request) => {
       const entry = entryOf(request);
       const body = parse(cancelRequestSchema, request.body);
-      const { day, id } = dayAndIdOf(request);
-      const held = await findOrder(request.storage, { day, id });
+      const id = filedIdOf(request, 'orders');
+      const held = await findFiled(request.storage, 'orders', id);
       /** A draft or a confirmed order cancelled over the version read. */
       const cancelling = (list: Whole<Order>): Step<Order, Doc<Order>> => {
         const found = mustFind(list, id);
@@ -375,7 +372,7 @@ export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
           if (live?.state === 'delivered') throw conflict(held);
           return { put: live?.state === 'waiting' ? [cancelledRequest(live)] : [], answer: null };
         }));
-      const saved = await change(request, ordersOf(day), cancelling);
+      const saved = await change(request, listOf('orders', id), cancelling);
       const cancelled = withdrawn?.put[0];
       return {
         ...entered(request, entry, saved),

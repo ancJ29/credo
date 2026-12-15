@@ -1,5 +1,6 @@
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { buildApp } from '@credo/bff';
+import { newId } from '@credo/bff/ids';
 import { createClient, ROOT_NAME } from '@credo/bff/clients';
 import { hashPassword } from '@credo/bff/password';
 import { tenantStorage } from '@credo/bff/company-copy';
@@ -46,6 +47,7 @@ import {
   type SavedProduct,
   type StoredCustomers,
   type StoredProducts,
+  newFiledId,
 } from '@credo/shared';
 import {
   DEMO_CLIENTS,
@@ -383,8 +385,10 @@ async function replayWeek(
     let saved: SavedOrder;
     try {
       for (const { product, price } of moved) await setPrice(product, price);
+      // The generator is the page here: it makes the id on the day the data set says, and the BFF's clock,
+      // set to the order's time above, holds that day against its own.
       saved = await call<SavedOrder>('POST', ROUTES.orders, root, {
-        day: order.day,
+        id: newFiledId('orders', order.day, newId()),
         customerId: customers.find(({ record }) => record.code === order.customer.code)!.record.id,
         lines: lines.map(({ product, quantity }) => ({ productId: product.record.id, quantity })),
         extra: order.extra,
@@ -399,7 +403,7 @@ async function replayWeek(
     made[order.number] = { orderId: id, requestId: null };
     if (request) {
       setClock(request.madeAt);
-      doc = await call<SavedOrder>('POST', orderRoutes.confirm(order.day, id), root, {
+      doc = await call<SavedOrder>('POST', orderRoutes.confirm(id), root, {
         version: saved.v,
         driverId: drivers.find((one) => one.code === request.driver.code)!.id,
         day: request.day,
@@ -408,7 +412,7 @@ async function replayWeek(
     }
     const sent = doc.request;
     if (order.state === 'cancelled') {
-      await call<SavedOrder>('POST', orderRoutes.cancel(order.day, id), root, { version: doc.v });
+      await call<SavedOrder>('POST', orderRoutes.cancel(id), root, { version: doc.v });
     } else if (request?.state === 'delivered') {
       setClock(request.deliveredAt!);
       const driver = await signInAs(request.driver.code);

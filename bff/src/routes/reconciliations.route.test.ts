@@ -110,7 +110,7 @@ async function dayEnd(options: Parameters<typeof ordersTenant>[1] = {}) {
     const draft = await w.made();
     const reply = await w.office.call.send(
       'POST',
-      orderRoutes.confirm(DAY, draft.record.id),
+      orderRoutes.confirm(draft.record.id),
       w.sendBody(draft, driver),
     );
     return { reply, draft };
@@ -321,7 +321,7 @@ describe('Rows 5 and 17: a closed day is final', () => {
     expect(await d.listed()).toEqual([record]);
     const refused = await d.w.office.call.send(
       'POST',
-      orderRoutes.confirm(DAY, draft.record.id),
+      orderRoutes.confirm(draft.record.id),
       d.w.sendBody(draft, d.tung),
     );
     expect(refused.statusCode).toBe(400);
@@ -331,7 +331,7 @@ describe('Rows 5 and 17: a closed day is final', () => {
       (
         await d.w.office.call.send(
           'POST',
-          orderRoutes.confirm(DAY, draft.record.id),
+          orderRoutes.confirm(draft.record.id),
           d.w.sendBody(draft, d.nam),
         )
       ).statusCode,
@@ -341,7 +341,7 @@ describe('Rows 5 and 17: a closed day is final', () => {
       (
         await d.w.office.call.send(
           'POST',
-          orderRoutes.confirm(DAY, later.record.id),
+          orderRoutes.confirm(later.record.id),
           d.w.sendBody(later, d.tung, { day: '2026-10-29' }),
         )
       ).statusCode,
@@ -354,7 +354,7 @@ describe('Rows 5 and 17: a closed day is final', () => {
     const order = await d.w.read(DAY, cancelled.order.record.id);
     const sendAgain = await d.w.office.call.send(
       'POST',
-      orderRoutes.send(DAY, order.record.id),
+      orderRoutes.send(order.record.id),
       d.w.sendBody(order, d.tung),
     );
     expect(sendAgain.statusCode).toBe(400);
@@ -549,7 +549,7 @@ describe('Row 16: the close’s writes', () => {
       expect((await d.close(d.tung, body)).statusCode).toBe(200);
     });
 
-    const confirm = orderRoutes.confirm(DAY, draft.record.id);
+    const confirm = orderRoutes.confirm(draft.record.id);
     const reply = await d.w.office.call.send('POST', confirm, d.w.sendBody(draft, d.tung));
     f.plan.beforePut = undefined;
 
@@ -921,7 +921,7 @@ describe('The race table: what lands while a driver’s day is closing', () => {
     expect(freed.record).toMatchObject({ state: 'confirmed', request: null });
     const again = await d.w.office.call.send(
       'POST',
-      orderRoutes.send(DAY, late.order.record.id),
+      orderRoutes.send(late.order.record.id),
       d.w.sendBody(freed, d.nam),
     );
     expect(again.statusCode).toBe(200);

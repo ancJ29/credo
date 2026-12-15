@@ -5,21 +5,18 @@ info:
 
 http:
   method: PUT
-  url: "{{baseUrl}}/api/orders/:day/:id"
+  url: "{{baseUrl}}/api/orders/:id"
   headers:
     - name: Content-Type
       value: application/json
   params:
-    - name: day
-      value: "{{day}}"
-      type: path
     - name: id
       value: "{{orderId}}"
       type: path
   body:
     type: json
     data: |-
-      { "day": "{{day}}", "customerId": "{{customerId}}", "lines": [{ "productId": "{{productId}}", "quantity": 1 }], "extra": {}, "version": "{{version}}" }
+      { "customerId": "{{customerId}}", "lines": [{ "productId": "{{productId}}", "quantity": 1 }], "extra": {}, "version": "{{version}}" }
 
 settings:
   encodeUrl: true

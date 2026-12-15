@@ -12,7 +12,21 @@ http:
   body:
     type: json
     data: |-
-      { "day": "{{day}}", "customerId": "{{customerId}}", "lines": [{ "productId": "{{productId}}", "quantity": 1 }], "extra": {} }
+      { "id": "{{newOrderId}}", "customerId": "{{customerId}}", "lines": [{ "productId": "{{productId}}", "quantity": 1 }], "extra": {} }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+        const pick = (alphabet) => alphabet[Math.floor(Math.random() * alphabet.length)];
+        const today = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+        const ulid = pick("01234567") + Array.from({ length: 25 }, () => pick(crockford)).join("");
+        bru.setVar("newOrderId", "O" + today + ulid);
+    - type: after-response
+      code: |-
+        bru.setVar("orderId", (res.body.record && res.body.record.id) || "");
+        bru.setVar("version", res.body.v || "");
 
 settings:
   encodeUrl: true
@@ -22,4 +36,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  Needs `customerId` and `productId` kept by the customers and products folders.
+  Needs `customerId` and `productId` kept by the customers and products folders. The order's id is made here, as the page makes it: `O`, today's date as eight digits, then a ulid (the day in it is held against the back end's own, one day either way). Keeps the order's id as `orderId` and its version as `version`.

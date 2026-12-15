@@ -1,6 +1,7 @@
 import type { TenantConfig } from './config';
 import { DEMO_PROOFS } from './demo-proofs';
 import type { CustomField, StaffSwitches } from './fields';
+import { newFiledId } from './ids';
 import type { Customer, Product } from './lists';
 import {
   amountOf,
@@ -1019,7 +1020,7 @@ const WEEK = (() => {
     const total = lines.reduce((sum, line) => sum + line.amount, 0);
     const madeAt = atVietnam(day, spec.time);
     const order: Order = {
-      id: demoId(401 + index),
+      id: newFiledId('orders', day, demoId(401 + index)),
       number: numberText(ORDER_PREFIX, index + 1),
       day,
       state: spec.state,

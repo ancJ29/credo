@@ -1,4 +1,5 @@
 import { buildApp } from '@credo/bff';
+import { FILED_LISTS } from '@credo/bff/filed';
 import { newVersion } from '@credo/bff/ids';
 import { joinByLink } from '@credo/bff/tests/join';
 import { memoryStorage } from '@credo/bff/tests/memory-storage';
@@ -35,6 +36,10 @@ import {
   storedCustomersSchema,
   storedProductsSchema,
   byCode,
+  FILED,
+  type FiledKind,
+  filedKindOf,
+  madeOn,
   copyRoute,
   dayCopy,
   type StoredClosedDays,
@@ -780,6 +785,56 @@ describe('the demo generator', () => {
         );
       }
       expect([...new Set(bare.map((where) => where.replace(/\[\d+\]/g, '[]')))]).toEqual([]);
+    });
+
+    it('Every text of a stored record that reads as a filed id is in its kind’s list of the day it says, and every pointer at a filed record is one of its kind’s ids', async () => {
+      const { records, storage } = memoryStorage();
+      await seedClient(storage, 'walk-1');
+      const tenant = [...records.keys()]
+        .map((key) => /^tenant\.([^.]+)\./.exec(key)?.[1])
+        .find((id) => id !== undefined)!;
+      /** The field a pointer at each filed kind is named by, in a record that points at one: a kind added to
+       * `FILED` is named here, or this does not compile. */
+      const POINTER: Record<FiledKind, string> = { orders: 'order' };
+      const kinds = Object.keys(FILED) as FiledKind[];
+      const readsAs: string[] = [];
+      const lost: string[] = [];
+      const wrong: string[] = [];
+      const read = (where: string, value: unknown, parent: string | null = null) => {
+        if (typeof value === 'string') {
+          const kind = filedKindOf(value);
+          if (kind) {
+            readsAs.push(kind);
+            const list = records.get(FILED_LISTS[kind](madeOn(value)!).key(tenant)) as
+              | { records: { record: { id: string } }[] }
+              | undefined;
+            if (!list?.records.some(({ record }) => record.id === value)) lost.push(where);
+          }
+        } else if (Array.isArray(value)) {
+          value.forEach((one, at) => read(`${where}[${at}]`, one, parent));
+        } else if (value && typeof value === 'object') {
+          for (const [name, one] of Object.entries(value)) {
+            // a pointer: the id inside what a record keeps under the kind's name, or as `<kind>Id`
+            for (const kind of kinds) {
+              const pointed = name === POINTER[kind] ? (one as { id?: unknown } | null)?.id : undefined;
+              const named = name === `${POINTER[kind]}Id` ? one : undefined;
+              for (const id of [pointed, named]) {
+                if (typeof id === 'string' && filedKindOf(id) !== kind) wrong.push(`${where}.${name}`);
+              }
+            }
+            read(`${where}.${name}`, one, name);
+          }
+        }
+      };
+      for (const [key, data] of records) {
+        if (key.startsWith(`tenant.${tenant}.`)) {
+          read(key.replace(/^tenant\.[^.]*\./, '').replace(/\d{4}-\d{2}-\d{2}/, 'day'), data);
+        }
+      }
+      // the data set has orders, so the walk met some: it is no empty pass
+      expect(readsAs).toContain('orders');
+      expect([...new Set(lost.map((where) => where.replace(/\[\d+\]/g, '[]')))]).toEqual([]);
+      expect([...new Set(wrong.map((where) => where.replace(/\[\d+\]/g, '[]')))]).toEqual([]);
     });
 
     it('A data set the BFF would refuse stops the run, saying which call', async () => {

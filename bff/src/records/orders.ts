@@ -6,8 +6,7 @@ import {
   recordKeys,
   storedOrdersSchema,
 } from '@credo/shared';
-import type { TenantStorage } from './records';
-import { type Asking, change, mustFind, readWhole, type WholeList } from './whole';
+import { type Asking, change, type WholeList } from './whole';
 
 /** One day's orders, kept whole (`whole.ts`). */
 export const ordersOf = (day: string): WholeList<Order> => ({
@@ -16,10 +15,6 @@ export const ordersOf = (day: string): WholeList<Order> => ({
   key: (tenantId) => recordKeys.tenant(tenantId).orders(day),
   schema: storedOrdersSchema,
 });
-
-/** An order by its day and id with its version, as its day stands, or a 404. */
-export const findOrder = async (storage: TenantStorage, { day, id }: { day: string; id: string }) =>
-  mustFind(await readWhole(storage, ordersOf(day)), id);
 
 /** An act whose second write may fail and not fail it, which its log then says. */
 type Following = Asking & { log: { warn: Asking['log']['info'] } };

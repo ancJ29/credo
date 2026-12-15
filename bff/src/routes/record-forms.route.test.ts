@@ -265,7 +265,7 @@ describe('The orders and the deliveries, written with what this version does not
     await w.made({ customerId: w.ids.lan });
     const first = expectKept(await rawOf(w.t.client, key), id);
 
-    const sent = await w.t.rootCall.send('POST', orderRoutes.confirm(DAY, id), {
+    const sent = await w.t.rootCall.send('POST', orderRoutes.confirm(id), {
       version: first.v,
       driverId: w.driverOne.employee.id,
       day: DAY,

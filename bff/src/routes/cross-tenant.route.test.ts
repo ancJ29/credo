@@ -12,6 +12,7 @@ import {
   driverDay,
   employeeRoutes,
   listImportRoute,
+  newFiledId,
   ordersCopySchema,
   orderRoutes,
   productRoutes,
@@ -22,6 +23,7 @@ import {
   signInRoutes,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { docIn, docsIn } from '../../tests/lists';
 import { DAY, deliverWithPhoto } from '../../tests/orders';
@@ -117,14 +119,14 @@ async function twoCompanies() {
   /** A draft of alpha's, sent to a driver: the request that waits. */
   const sentTo = async (to: { id: string }) => {
     const made = await alpha.send('POST', ROUTES.orders, {
-      day: DAY,
+      id: newFiledId('orders', DAY, newId()),
       customerId,
       lines: [{ productId, quantity: 10 }],
       extra: {},
     });
     expect(made.statusCode).toBe(201);
     const draft = savedOrderSchema.parse(made.json());
-    const sent = await alpha.send('POST', orderRoutes.confirm(DAY, draft.record.id), {
+    const sent = await alpha.send('POST', orderRoutes.confirm(draft.record.id), {
       version: draft.v,
       driverId: to.id,
       day: DAY,
@@ -186,7 +188,7 @@ describe('Orders: a second company cannot reach the first one’s', () => {
   it('answers 404 to company beta saving over or cancelling company alpha’s order, and writes nothing', async () => {
     const w = await twoCompanies();
     const draft = await w.alpha.send('POST', ROUTES.orders, {
-      day: DAY,
+      id: newFiledId('orders', DAY, newId()),
       customerId: w.customerId,
       lines: [{ productId: w.productId, quantity: 1 }],
       extra: {},
@@ -194,18 +196,19 @@ describe('Orders: a second company cannot reach the first one’s', () => {
     const doc = savedOrderSchema.parse(draft.json());
     w.writes.length = 0;
 
-    const save = await w.beta.send('PUT', orderRoutes.one(DAY, doc.record.id), {
+    const save = await w.beta.send('PUT', orderRoutes.one(doc.record.id), {
       version: doc.v,
-      day: DAY,
       customerId: w.customerId,
       lines: [{ productId: w.productId, quantity: 99 }],
       extra: {},
     });
-    const cancel = await w.beta.send('POST', orderRoutes.cancel(DAY, doc.record.id), {
+    const cancel = await w.beta.send('POST', orderRoutes.cancel(doc.record.id), {
       version: doc.v,
     });
 
-    expect([save.statusCode, cancel.statusCode]).toEqual([404, 404]);
+    const history = await w.beta.get(orderRoutes.history(doc.record.id));
+
+    expect([save.statusCode, cancel.statusCode, history.statusCode]).toEqual([404, 404, 404]);
     expect(w.writes).toEqual([]);
     const day = (await w.alpha.get(copyRoute(dayCopy('orders', DAY)))).json<object>();
     const kept = { v: doc.v, record: doc.record };

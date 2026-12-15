@@ -5,11 +5,8 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}/api/orders/:day/:id/history"
+  url: "{{baseUrl}}/api/orders/:id/history"
   params:
-    - name: day
-      value: "{{day}}"
-      type: path
     - name: id
       value: "{{orderId}}"
       type: path
