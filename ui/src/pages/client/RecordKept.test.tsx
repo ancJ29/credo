@@ -92,6 +92,25 @@ describe('what was typed on a customer’s page and not saved stays when the wid
     expect(box(words.lists.columns.name).value).toBe(customer.name);
   });
 
+  it('a colleague’s new code under an open form is no change of this form: no bar appears, and one change typed counts one', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], shouldAdvanceTime: true });
+    const { drawn, typed } = await typedCustomer();
+    const { api } = drawn;
+    const read = await docIn(api, 'customers', customer.id);
+    await api.saveCustomer(customer.id, {
+      version: read.v,
+      code: 'KH-777',
+      name: customer.name,
+      extra: {},
+    });
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    expect(box(words.lists.columns.phone).value).toBe(typed);
+    expect(await screen.findByRole('button', { name: words.settings.save })).toBeTruthy();
+    expect(screen.getByText(words.settings.dirty.replace('{{count}}', '1'))).toBeTruthy();
+  });
+
   it('a phone that has nothing typed reads the customer, as before', async () => {
     atWidth('wide');
     openApp(`/customers/${customer.id}`, { language: 'vi' });

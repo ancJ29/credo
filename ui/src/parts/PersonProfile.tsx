@@ -153,7 +153,14 @@ export function PersonProfile({
             required
             autoCapitalize="characters"
             autoComplete="off"
-            description={codeBox.differs ? t('person.codeSignIn') : undefined}
+            // Her sign-in name is the root's to change: a colleague reads it and no line promises a change.
+            readOnly={employee.owner === true && !root}
+            description={
+              latest('code') ??
+              (codeBox.differs && (employee.owner !== true || root)
+                ? t('person.codeSignIn')
+                : undefined)
+            }
             value={codeBox.code}
             error={codeBox.error}
             onChange={(event) => codeBox.setCode(event.currentTarget.value)}

@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { SoftwareAuthenticator } from '../../tests/authenticator';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { recordingActivity } from '../../tests/audit';
 import { personCalls, staffTenant } from '../../tests/staff';
 import { passkeyHandle, readOwnerId } from '../records/owner';
 import { tenantStorage } from '../records/records';
@@ -168,6 +169,45 @@ describe('One account: "root", her phone number and her code open the root’s r
     expect((await t.enter(PHONE)).statusCode).toBe(200);
     expect((await t.enter('0988776655')).statusCode).toBe(401);
     expect((await t.enter('root')).json()).toMatchObject({ user: { name: 'Someone Else' } });
+  });
+});
+
+describe('Her code is hers and the root’s to change', () => {
+  const save = (call: Awaited<ReturnType<typeof colleagueOf>>['call'], id: string, over: object) =>
+    personCalls.doc(call, id).then((doc) =>
+      call.send('PUT', `/api/employees/${id}`, {
+        name: doc.employee.name,
+        extra: {},
+        version: doc.version,
+        ...over,
+      }),
+    );
+
+  it('SECURITY: a colleague’s new code on her person is a 403 and moves nothing; the same code she holds, or no code, is saved', async () => {
+    const t = await ownerTenant();
+    const colleague = await colleagueOf(t);
+
+    const refused = await save(colleague.call, t.owner.id, { code: 'EMP-0077' });
+    const same = await save(colleague.call, t.owner.id, { code: HER_CODE });
+    const none = await save(colleague.call, t.owner.id, { name: 'Hoa Nguyễn' });
+
+    expect([refused.statusCode, same.statusCode, none.statusCode]).toEqual([403, 200, 200]);
+    expect((await personCalls.doc(t.herCall, t.owner.id)).employee.code).toBe(HER_CODE);
+    expect((await t.enter('EMP-0077')).statusCode).toBe(401);
+    expect((await t.enter(HER_CODE)).statusCode).toBe(200);
+  });
+
+  it('her own change of it, and the root’s, are saved, and a colleague’s code on anyone else is not refused', async () => {
+    const t = await ownerTenant();
+    const colleague = await colleagueOf(t);
+    const other = await seedEmployee(t.client, t.id, { code: 'EMP-0002', name: 'Bình' });
+
+    const hers = await save(t.herCall, t.owner.id, { code: 'EMP-0050' });
+    const roots = await save(t.rootCall, t.owner.id, { code: 'EMP-0051' });
+    const others = await save(colleague.call, other.employee.id, { code: 'EMP-0052' });
+
+    expect([hers.statusCode, roots.statusCode, others.statusCode]).toEqual([200, 200, 200]);
+    expect((await t.enter('EMP-0051')).statusCode).toBe(200);
   });
 });
 
@@ -381,6 +421,47 @@ describe('A root with no person is as it was', () => {
       (await t.client.getRecord(t.keys.user('root')))!.tag,
     );
     expect(await readOwnerId(tenantStorage(t.client, t.id))).toBeNull();
+  });
+});
+
+describe('No person is added under the company’s own id: it is her passkeys’ record', () => {
+  /** The adds the log tells as made: a refused one is entered as refused, with nothing after it. */
+  const created = (recorded: { entries: { action: string; memo?: unknown }[] }) =>
+    recorded.entries.filter(
+      ({ action, memo }) =>
+        action === 'employee.create' && (memo as { outcome?: string }).outcome === 'saved',
+    );
+
+  it('SECURITY: an add under the company’s id is a 400 for a colleague and for the owner, with no person and no entry, and no passkey record can be shared', async () => {
+    const recorded = recordingActivity();
+    const t = await staffTenant(cs, { activity: recorded.client });
+    const colleague = await t.staff('OFFICE', { own: EVERY_RIGHT }, { name: 'Tuấn' });
+    const before = await personCalls.codes(t.rootCall);
+    const entries = created(recorded).length;
+
+    for (const call of [colleague.call, t.rootCall]) {
+      const reply = await personCalls.add(call, { id: t.id });
+      expect(reply.statusCode).toBe(400);
+    }
+
+    expect(await personCalls.codes(t.rootCall)).toEqual(before);
+    expect(created(recorded)).toHaveLength(entries);
+    const { people } = (await personCalls.copy(t.rootCall)).data;
+    expect(people.map(({ employee }) => employee.id)).not.toContain(t.id);
+    // The handle of every person of the list is theirs alone, never the record of the company's own.
+    for (const { employee } of people) {
+      expect(passkeyHandle({ root: false, employeeId: employee.id }, t.id)).not.toBe(t.id);
+    }
+  });
+
+  it('SECURITY: the same for the owner who has her person, and for an add that sends a code', async () => {
+    const t = await ownerTenant();
+
+    const reply = await personCalls.add(t.herCall, { id: t.id, code: 'EMP-0009' });
+
+    expect(reply.statusCode).toBe(400);
+    const { people } = (await personCalls.copy(t.herCall)).data;
+    expect(people.map(({ employee }) => employee.code)).toEqual([HER_CODE]);
   });
 });
 

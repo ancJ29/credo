@@ -2877,6 +2877,12 @@ export function createFakeApi({
         'saveEmployee',
         () => {
           if (request.personal !== undefined && !sees()) throw new ApiError(403);
+          // Her code is her sign-in name: the root's alone to change, her own change included.
+          if (ownerOn && id === OWNER_ID && request.code !== undefined && !isRoot()) {
+            if (normaliseEmployeeCode(request.code) !== staff.at(OWNER_ID)?.record.code) {
+              throw new ApiError(403);
+            }
+          }
           const { departmentId, positionId, permissions } = request;
           return changePerson('saved', 'employee.save', id, request.version, (found) => {
             // what the save keeps is written whole: an item it does not keep is gone

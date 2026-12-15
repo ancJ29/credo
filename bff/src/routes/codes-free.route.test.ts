@@ -149,7 +149,7 @@ describe('A wait after wrong tries cannot be escaped by a change of code', () =>
 
     expect(await status(t, 'NEW-1', 'Wrong-pass-9!')).toBe(429);
     expect(await status(t, 'NEW-1', lan.password)).toBe(429);
-    // The wait is the person's, not the name typed: their email and their old code meet it too.
+    // The wait is the person's, not the name typed: their email meets it too, and their old code, which nobody holds now, meets none (a 401 at once).
     expect(await status(t, 'EMP-1', lan.password)).toBe(401);
     t.time.advance(31_000);
     expect(await status(t, 'NEW-1', lan.password)).toBe(200);

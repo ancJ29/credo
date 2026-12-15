@@ -752,7 +752,7 @@ describe('the demo generator', () => {
       await expect(seedClient(storage, 'walk-1')).rejects.toThrow('not seeded over');
     });
 
-    it('No record of the demo company holds a code but as words beside an id: no key names one, and a value that is one stands with its record’s id', async () => {
+    it('No record of the demo company holds a code but as words beside an id: no key or field names one, and a value that is one stands with its record’s id', async () => {
       const { records, storage } = memoryStorage();
       await seedClient(storage, 'walk-1');
       const codes = new Set(
@@ -769,7 +769,11 @@ describe('the demo generator', () => {
         } else if (Array.isArray(value)) {
           value.forEach((one, at) => read(`${where}[${at}]`, one));
         } else if (value && typeof value === 'object') {
-          for (const [name, one] of Object.entries(value)) read(`${where}.${name}`, one, value);
+          for (const [name, one] of Object.entries(value)) {
+            // a field named by a code, as a debt kept under its customer's: the code is no pointer
+            if (codes.has(name)) bare.push(`${where}.${name}`);
+            read(`${where}.${name}`, one, value);
+          }
         }
       };
       for (const [key, data] of records) {

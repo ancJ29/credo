@@ -31,7 +31,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { type Entry, pressedAgain } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, rootOnly, whoOf } from '../guard';
-import { mustNotBeOwner } from '../records/owner';
+import { mustNotBeOwner, readOwnerId } from '../records/owner';
 import { parsed, type TenantStorage } from '../records/records';
 import { type Deps, idOf, type Who } from './request';
 import { groupIsShown } from '../records/settings-shown';
@@ -234,15 +234,21 @@ function registerStaffChanges(app: FastifyInstance, { now }: Pick<Deps, 'now'>) 
         return sent;
       };
       const { numbering } = staffConfig(setup);
+      // The code is the owner's sign-in name for her person: a colleague's change of it would tell her
+      // nothing, so it is the root's to give, and she signs in as the root.
+      const ownerId =
+        body.code === undefined || who.root ? null : await readOwnerId(request.storage);
       const changed = await changePerson(
         request,
         id,
         body.version,
         (found) => {
           const { shortName: _name, personal: _personal, ...base } = found;
+          const code = body.code === undefined ? found.code : normaliseEmployeeCode(body.code);
+          if (code !== found.code && found.id === ownerId) throw new HttpError(403, 'Forbidden');
           return {
             ...base,
-            code: body.code === undefined ? found.code : normaliseEmployeeCode(body.code),
+            code,
             name: body.name,
             ...keptPerson(body, found, { setup, sees }),
             department: link(found.department, setup.departments, body.departmentId),

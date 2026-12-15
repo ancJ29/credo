@@ -45,6 +45,7 @@ describe('the numbers given', () => {
 
   it('leaves the numbering where it is for a number of ten figures or more, a phone or an identity card', () => {
     expect(counting({ 'EMP-': 3 }, numbering, 'EMP-0901234567')).toEqual({ 'EMP-': 3 });
-    expect(counting({ 'EMP-': 3 }, numbering, 'EMP-999999999')).toEqual({ 'EMP-': 999999999 });
+    expect(counting({ 'EMP-': 3 }, numbering, 'EMP-999999999')).toEqual({ 'EMP-': 3 });
+    expect(counting({ 'EMP-': 3 }, numbering, 'EMP-999999998')).toEqual({ 'EMP-': 999999998 });
   });
 });

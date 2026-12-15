@@ -207,6 +207,10 @@ function CopiesAsk({
   return null;
 }
 
+/** What a person's kept lists are held by: their id, which a rename leaves and no other person shares; the
+ * root of a company with no person of hers has none, and is kept by her name. */
+const keptBy = (who: UserView) => who.person ?? who.name;
+
 /** How long the door keeps the options it asked for a passkey sign-in: a challenge lives five
  * minutes at the BFF, so options older than four are asked again inside the press. */
 const OPTIONS_LIFE = 4 * 60_000;
@@ -604,7 +608,7 @@ function ClientAppBody({
     endCopies(queries);
     void clearCopies(copyStore);
     queries.clear();
-    device.forgetLists(user?.name);
+    device.forgetLists(user ? keptBy(user) : undefined);
     device.clearAuthId();
     setUser(null);
     take();
@@ -691,7 +695,7 @@ function ClientAppBody({
     company: config.name,
     today,
     shrink,
-    lists: device.listKeep(who.name),
+    lists: device.listKeep(keptBy(who)),
     columnWidths: device.columnWidths,
   });
 

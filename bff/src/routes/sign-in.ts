@@ -249,7 +249,7 @@ export function registerSignInRoutes(
       const view = await viewOf(storage, person.id, found.user, { person, setup });
       if (!view) throw unauthorized();
       // An invitation opens only while the sign-in record is as it was when it was made: a new
-      // password, a lock, a new code or removed passkeys have changed it. One made with none opens nothing.
+      // password, a lock or removed passkeys have changed it: a new code does not, the record being the person's. One made with none opens nothing.
       if (held.qr.invite && held.qr.generation !== found.user.generation) throw unauthorized();
       if (
         (await storage.removeRecord(recordKeys.tenant(tenantId).signInQr(body.id), held.tag)) ===

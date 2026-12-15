@@ -86,6 +86,8 @@ export async function addPeople(
   });
 
   async function added(row: AddEmployeeRequest | null): Promise<Added | Refused | Again> {
+    // The company's own id is the record of the owner's passkeys: a person under it would share them.
+    if (row?.id === storage.tenantId) return { kind: 'refused', reason: 'invalid' };
     const again = row?.id && list.records.find(({ record }) => record.id === row.id);
     if (row && again) return repeat(row, again);
     const department = row && linkTo(setup.departments, row.departmentId);

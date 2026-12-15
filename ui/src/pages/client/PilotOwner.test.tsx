@@ -53,6 +53,49 @@ describe('the owner is the first person of her company: the staff list, her page
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
+  it('her code is hers and the root’s to change: she edits it, a colleague reads it in a box that is read only with no line that promises a change', async () => {
+    atWidth('wide');
+    const drawn = first('/staff');
+    const her = (await employeesOf(drawn.api))[0];
+    document.body.innerHTML = '';
+    const code = () =>
+      screen.getByRole<HTMLInputElement>('textbox', {
+        name: new RegExp(`^${words.person.code}( \\*)?$`),
+      });
+
+    first(`/staff/${her.id}`);
+    await user.click(await screen.findByRole('button', { name: words.person.edit }));
+    await user.type(code(), '9');
+    expect(code().readOnly).toBe(false);
+    expect(screen.getByText(words.person.codeSignIn)).toBeTruthy();
+
+    document.body.innerHTML = '';
+    openApp(`/staff/${her.id}`, {
+      empty: true,
+      noStaff: true,
+      language: 'vi',
+      override: (spied, original) => {
+        spied.me.mockImplementation(async () => {
+          const read = await original.me();
+          const { person: _her, ...rest } = read.user;
+          return {
+            ...read,
+            user: {
+              ...rest,
+              name: 'Tuấn',
+              root: false,
+              permissions: { 'staff.canView': true, 'staff.canEdit': true },
+            },
+          };
+        });
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: words.person.edit }));
+    expect(code().readOnly).toBe(true);
+    expect(code().value).toBe(her.code);
+    expect(screen.queryByText(words.person.codeSignIn)).toBeNull();
+  });
+
   it('a root with no person is as it was: no owner word, no person in her answer', async () => {
     atWidth('wide');
     const drawn = openApp('/staff', { language: 'vi' });
