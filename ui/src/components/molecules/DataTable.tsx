@@ -1,4 +1,4 @@
-import { Table } from '@mantine/core';
+import { Table, VisuallyHidden } from '@mantine/core';
 import {
   Fragment,
   useRef,
@@ -105,7 +105,7 @@ export function DataTable({
       <Table highlightOnHover aria-label={label}>
         <Table.Thead>
           <Table.Tr>
-            {columns.map(({ heading, number, oneLine, control, width, give }, at) => (
+            {columns.map(({ heading, number, oneLine, control, width, give, silent }, at) => (
               <Table.Th
                 key={ids[at]}
                 ta={number ? 'right' : undefined}
@@ -123,7 +123,13 @@ export function DataTable({
                     : {}),
                 }}
               >
-                {control ? <Heading words={heading} control={control} wrap={give} /> : heading}
+                {silent ? (
+                  <VisuallyHidden>{heading}</VisuallyHidden>
+                ) : control ? (
+                  <Heading words={heading} control={control} wrap={give} />
+                ) : (
+                  heading
+                )}
                 {onWidths && grip(at)}
               </Table.Th>
             ))}
@@ -175,6 +181,8 @@ export type Column = {
   least?: number;
   /** The column gives way where the table is short of room: its heading may wrap (its control staying with the last word) and a value too long for it is cut with an ellipsis, its whole text on hover. */
   give?: boolean;
+  /** The heading is said to a reader alone, the column holding only a mark or an icon (a cross to take a line away): its place is the cell's own width. */
+  silent?: boolean;
 };
 
 /** A heading with a control: each part between “ · ” stays whole on one line, the separator ending the part before it, and the control follows the last word, so it never starts a line of its own. */

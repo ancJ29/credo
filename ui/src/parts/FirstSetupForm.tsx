@@ -255,7 +255,7 @@ export function FirstSetupForm({
       columns={[
         { heading: t('firstSetup.departmentName'), id: 'name' },
         { heading: t('firstSetup.numberWide'), id: 'count' },
-        { heading: t('firstSetup.remove'), id: 'remove' },
+        { heading: t('firstSetup.remove'), id: 'remove', silent: true },
       ]}
       rows={shownRows}
     />

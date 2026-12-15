@@ -1505,7 +1505,7 @@ export const GUIDELINE: {
         {
           prop: 'columns',
           is: 'meaning',
-          line: 'Each column: its heading, whether it holds a number, whether its cells stay on one line, and the control that follows its heading (a column menu).',
+          line: 'Each column: its heading, whether it holds a number, whether its cells stay on one line, the control that follows its heading (a column menu), and whether the heading is said to a reader alone (a column of one icon).',
         },
         {
           prop: 'rows',

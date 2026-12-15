@@ -58,6 +58,19 @@ describe('DataTable', () => {
     expect(table.closest('[style*="--table-min-width"]')).not.toBeNull();
   });
 
+  it('a silent heading is said to a reader alone: the column is named, and no word is drawn', () => {
+    draw(
+      <DataTable
+        columns={[{ heading: 'Product' }, { heading: 'Take away', silent: true }]}
+        rows={[{ key: 'rice', cells: ['Sticky rice', 'x'] }]}
+      />,
+    );
+
+    const head = screen.getByRole('columnheader', { name: 'Take away' });
+    expect(within(head).getByText('Take away').className).toMatch(/visually-?hidden/i);
+    expect(screen.getByRole('columnheader', { name: 'Product' })).toBeTruthy();
+  });
+
   it('with no total it draws no total line', () => {
     draw(<DataTable columns={columns} rows={rows} />);
 
