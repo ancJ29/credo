@@ -90,6 +90,11 @@ export const SIZES = {
   avatarPagePhone: 72,
   /** The letter in that circle, in px. */
   avatarLetterPhone: 28,
+  /** The person icon of a person not named yet, about half the circle it stands in, by place. */
+  avatarIconRow: 16,
+  avatarIconList: 20,
+  avatarIconPage: 48,
+  avatarIconPagePhone: 36,
   /** A confirm dialog's tile at the start of its title row. */
   dialogTile: 40,
   /** A wide dialog's width from 768, never over the screen. */

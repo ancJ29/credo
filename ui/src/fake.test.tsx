@@ -13,6 +13,7 @@ import {
   closeRequestFor,
   driverDay,
   importEmployeesReplySchema,
+  nameStaffReplySchema,
   importCustomersReplySchema,
   importProductsReplySchema,
   savedDeliverySchema,
@@ -325,6 +326,13 @@ describe('the fake Api', () => {
       'importEmployees',
       importEmployeesReplySchema,
       await api.importEmployees([{ name: 'Nhập', extra: {} }]),
+    );
+    parses(
+      'nameStaff',
+      nameStaffReplySchema,
+      await api.nameStaff(
+        added.kind === 'added' ? [{ id: added.reply.employee.employee.id, name: 'Mới' }] : [],
+      ),
     );
     const customersWhole = await api.customersCopy('');
     parses('customersCopy', customersCopySchema, customersWhole);
@@ -738,6 +746,7 @@ describe('the fake Api', () => {
         'staffCopy',
         'addEmployee',
         'importEmployees',
+        'nameStaff',
         'customersCopy',
         'productsCopy',
         'listFieldsCopy',
@@ -2687,6 +2696,34 @@ describe('the fake Api’s customers and products', () => {
         expect(await status(cued[name](rows)), `${name} again`).toBe('answered');
       }
     }
+  });
+});
+
+describe('the fake Api’s naming of many people', () => {
+  it('names the people who have none, counts one who already holds the name, skips one named, deleted or unknown, enters one line a person named, and refuses a call that is no naming', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const added = async (name: string, code: string) => {
+      const reply = await api.addEmployee({ name, code, extra: {} });
+      if (reply.kind !== 'added') throw new Error('added');
+      return reply.reply.employee.employee;
+    };
+    const [one, two, three] = [
+      await added('NV-1', 'nv-1'),
+      await added('NV-2', 'nv-2'),
+      await added('Lan', 'nv-3'),
+    ];
+
+    const reply = await api.nameStaff([
+      { id: one.id, name: 'Hùng' },
+      { id: two.id, name: 'NV-2' },
+      { id: three.id, name: 'Mai' },
+      { id: newId(), name: 'Không ai' },
+    ]);
+
+    expect(reply).toEqual({ named: 2, skipped: 2 });
+    const names = Object.fromEntries((await employeesOf(api)).map((p) => [p.code, p.name]));
+    expect(names).toMatchObject({ 'NV-1': 'Hùng', 'NV-2': 'NV-2', 'NV-3': 'Lan' });
+    expect(await status(api.nameStaff([]))).toBe(400);
   });
 });
 

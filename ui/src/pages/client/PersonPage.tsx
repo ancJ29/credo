@@ -11,6 +11,7 @@ import {
   type SaveEmployeeRequest,
   type StaffSetup,
   staffConfig,
+  notNamed,
   phoneKept,
   phoneShown,
 } from '@credo/shared';
@@ -60,6 +61,7 @@ import { type ActKey, actsOf, isPersonAct, type PersonAct, personActs } from '..
 import { personalToSend, refusedPersonal } from '../../personalTexts';
 import { sameWhateverTheKeyOrder } from '../../rightsParent';
 import {
+  codeOrNotNamed,
   departmentOf,
   movedFields,
   personalPhoneOf,
@@ -477,6 +479,7 @@ function PersonForm({
       photo={photo?.photo}
       slot={department?.slot ?? null}
       locked={employee.archived}
+      nameless={notNamed(employee)}
       place="page"
       onChange={editable && photo && (!phone || editing) ? () => setDialog('photo') : undefined}
     />
@@ -484,19 +487,15 @@ function PersonForm({
   // On a PC the line is the short name, the code and the number, then the unit's words; on a phone the card draws it (the code in the code face).
   const unit = unitOf(employee, setup, employee.archived);
   const short = fields.shortName ? shortNameShown(employee) : '';
-  const before = [
-    isOwner ? t('staff.owner') : '',
-    short,
-    employee.code,
-    phoneShown(phoneOf(employee)),
-  ]
+  const code = codeOrNotNamed(employee, t('staffNames.notNamed'));
+  const before = [isOwner ? t('staff.owner') : '', short, code, phoneShown(phoneOf(employee))]
     .filter(Boolean)
     .join(' · ');
   const line = <UnitWords before={before} {...unit} />;
   const backTo = `/staff${typeof listed === 'string' ? listed : ''}`;
   // On a phone the head is the card: the title row (the way back, the edit's pencil, or its cancel while editing) over the person's picture, name and line; the chip is drawn only for a locked person, the list's switch saying who is.
   const card: RecordCard = {
-    code: employee.code,
+    code,
     words: [isOwner ? t('staff.owner') : '', short].filter(Boolean).join(' · '),
     unit,
     parent: t('staff.title'),

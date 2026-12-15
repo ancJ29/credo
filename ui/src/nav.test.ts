@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answers, homeOf, KINDS, mayOpen, PAGES, pagesOf, CLIENT_ROUTES } from './nav';
+import { answers, homeOf, KINDS, mayOpen, ownFootAt, PAGES, pagesOf, CLIENT_ROUTES } from './nav';
 
 const person = (permissions: Record<string, boolean>, root = false) => ({ root, permissions });
 const root = person({}, true);
@@ -152,5 +152,31 @@ describe('where a person lands', () => {
     expect(homeOf(viewer)?.id).toBe('orders');
     expect(homeOf(person({ 'customers.canView': true }))?.id).toBe('customers');
     expect(homeOf(nobody)).toBeUndefined();
+  });
+});
+
+describe('the quick naming route', () => {
+  const editor = person({ 'staff.canView': true, 'staff.canEdit': true });
+  const viewer = person({ 'staff.canView': true });
+
+  it('opens for whoever sees the staff and may edit a person, the root too, and for nobody else', () => {
+    const guard = routeOf('staff-names').guard;
+    expect(routeOf('staff-names').path).toBe('/staff/names');
+    expect(answers(editor, guard)).toBe(true);
+    expect(answers(root, guard)).toBe(true);
+    expect(answers(viewer, guard)).toBe(false);
+    expect(answers(person({ 'staff.canEdit': true }), guard)).toBe(false);
+  });
+
+  it('stands before a person’s page, which would read "names" as an id', () => {
+    const at = (id: string) => CLIENT_ROUTES.findIndex((route) => route.id === id);
+    expect(at('staff-names')).toBeLessThan(at('person'));
+  });
+
+  it('is the one page that draws its own foot, so the shell leaves the phone’s bar out under it', () => {
+    expect(ownFootAt('/staff/names')).toBe(true);
+    expect(ownFootAt('/staff')).toBe(false);
+    expect(ownFootAt('/staff/abc')).toBe(false);
+    expect(ownFootAt('/orders')).toBe(false);
   });
 });

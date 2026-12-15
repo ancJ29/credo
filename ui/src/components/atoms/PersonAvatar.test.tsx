@@ -19,6 +19,29 @@ describe('PersonAvatar', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
+  it('draws the person icon in place of the letter for a person not named yet, and the letter for any other', () => {
+    const nameless = draw(<PersonAvatar name="USR-0005" letters="U" place="list" nameless />);
+    expect(root(nameless.container).querySelector('svg.tabler-icon-user')).not.toBeNull();
+    expect(root(nameless.container).textContent).toBe('');
+    nameless.unmount();
+    const named = draw(<PersonAvatar name="Lê Minh" letters="M" place="list" />);
+    expect(root(named.container).querySelector('svg')).toBeNull();
+  });
+
+  it('draws the person icon about half the circle at each place, the page on a phone smaller', () => {
+    const size = (place: 'row' | 'list' | 'page') => {
+      const drawn = draw(<PersonAvatar name="USR-1" letters="U" place={place} nameless />);
+      const px = root(drawn.container).querySelector('svg')!.getAttribute('width');
+      drawn.unmount();
+      return px;
+    };
+    expect(size('row')).toBe(String(SIZES.avatarIconRow));
+    expect(size('list')).toBe(String(SIZES.avatarIconList));
+    expect(size('page')).toBe(String(SIZES.avatarIconPage));
+    atWidth('phone');
+    expect(size('page')).toBe(String(SIZES.avatarIconPagePhone));
+  });
+
   it('draws two letters as given', () => {
     const { container } = draw(<PersonAvatar name="Trần Hùng" letters="HT" place="row" />);
     expect(root(container).textContent).toBe('HT');

@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { readState, writeState } from './addressState';
 import type { ListKeep } from './listKeep';
-import { useDeletedName } from './useDeletedName';
+import { useCarried, useDeletedName } from './useDeletedName';
 import { useListState } from './useListState';
 
 const user = userEvent.setup({ delay: null });
@@ -101,5 +101,32 @@ describe('useDeletedName', () => {
 
     expect(said()).toBe('Lan');
     expect(readState(new URLSearchParams(address()))).toEqual({ q: 'kept' });
+  });
+});
+
+/** The list as the pages draw it, saying what the quick naming sent. */
+function Said() {
+  const { saved, deleted } = useCarried();
+  return <output aria-label="said">{JSON.stringify({ saved, deleted })}</output>;
+}
+
+describe('useCarried', () => {
+  const at = (state: unknown) =>
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/', state }]}>
+        <Said />
+      </MemoryRouter>,
+    );
+
+  it('says how the quick naming went, once, with a count left out read as none', () => {
+    at({ saved: { named: 2, skipped: 'x' } });
+
+    expect(said()).toBe('{"saved":{"named":2,"skipped":0}}');
+  });
+
+  it('says nothing for state that holds neither', () => {
+    at({ saved: 5 });
+
+    expect(said()).toBe('{}');
   });
 });

@@ -55,6 +55,7 @@ import { registerSignInRoutes } from './routes/sign-in';
 import { registerSignInMethodsRoutes } from './routes/sign-in-methods';
 import { registerSignUpRoutes } from './routes/sign-up';
 import { registerStaffRoutes } from './routes/staff';
+import { registerStaffNames } from './routes/staff-names';
 import { registerStaffCopy } from './routes/staff-copy';
 import { registerStaffSignIns } from './routes/staff-sign-ins';
 import { registerStaffSwitchesRoutes } from './routes/staff-switches';
@@ -405,6 +406,7 @@ export function buildApp({
 
   registerListSetupRoutes(app, { build });
   registerStaffRoutes(app, { now });
+  registerStaffNames(app);
   registerStaffSignIns(app, { now });
   registerStaffCopy(app, { build });
   registerCopies(app, { build });
