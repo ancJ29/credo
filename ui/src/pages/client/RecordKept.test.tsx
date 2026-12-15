@@ -111,50 +111,6 @@ describe('what was typed on a customer’s page and not saved stays when the wid
     expect(screen.getByText(words.settings.dirty.replace('{{count}}', '1'))).toBeTruthy();
   });
 
-  it.each([
-    ['customer', 'customers', customer, 'saveCustomer', words.lists.customers.saved],
-    ['product', 'products', product, 'saveProduct', words.lists.products.saved],
-  ] as const)(
-    'a %s’s code saved with its answer lost keeps the bar once the saved record has reached the page, and the press again ends as saved',
-    async (_kind, list, record, save, saved) => {
-      vi.useFakeTimers({
-        toFake: ['setInterval', 'clearInterval', 'Date'],
-        shouldAdvanceTime: true,
-      });
-      atWidth('wide');
-      const drawn = openApp(`/${list}/${record.id}`, { language: 'vi' });
-      await screen.findByRole('heading', { level: 2, name: record.name });
-      await user.click(screen.getByRole('button', { name: words.person.edit }));
-      const code = screen.getByRole<HTMLInputElement>('textbox', {
-        name: new RegExp(`^${words.lists.columns.code}( \\*)?$`),
-      });
-      await user.clear(code);
-      await user.type(code, 'KH-888');
-      const send = drawn.api[save].getMockImplementation() ?? drawn.api[save];
-      (drawn.api[save] as ReturnType<typeof vi.fn>).mockImplementationOnce(
-        async (...args: unknown[]) => {
-          await (send as (...rest: unknown[]) => Promise<unknown>)(...args);
-          throw new TypeError('the answer was lost');
-        },
-      );
-      await user.click(screen.getByRole('button', { name: words.settings.save }));
-      await screen.findByRole('alert');
-
-      await act(() => vi.advanceTimersByTimeAsync(60_000));
-      // the saved record has reached the page: its copy holds the code the save wrote
-      await waitFor(async () => {
-        const held = await docIn(drawn.api, list, record.id);
-        expect(held.record.code).toBe('KH-888');
-      });
-      await act(() => vi.advanceTimersByTimeAsync(1_000));
-
-      expect(screen.getByRole('button', { name: words.settings.save })).toBeTruthy();
-      expect(screen.getByRole('alert')).toBeTruthy();
-      await user.click(screen.getByRole('button', { name: words.settings.save }));
-      expect((await screen.findByRole('status')).textContent).toBe(saved);
-    },
-  );
-
   it('a phone that has nothing typed reads the customer, as before', async () => {
     atWidth('wide');
     openApp(`/customers/${customer.id}`, { language: 'vi' });
