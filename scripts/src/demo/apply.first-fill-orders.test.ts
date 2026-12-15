@@ -9,7 +9,6 @@ import {
   storedDeliveriesSchema,
   storedOrdersSchema,
   employeeRoutes,
-  normaliseSignInName,
   recordKeys,
   ROUTES,
   driversOf,
@@ -250,35 +249,33 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
   });
 
   it('row 24: a driver with no sign-in record stops the run, an office manager with none leaves the days open and named', async () => {
-    const other = await fresh();
-    await make(other, A1);
-    const otherId = await tenantOf(other, A1.code);
     const closer = staffAsOf(A1.client, A1.scenario, ANCHOR).find(
       (one) => one.department === SCENARIOS.S1.reconciliation.closer && one.position === MANAGER,
     )!;
-    const hideUsers = (hide: (name: string) => boolean): CStorageClient => ({
-      ...other,
-      getRecord: (key) =>
-        key.startsWith(`tenant.${otherId}.user.`) &&
-        hide(key.slice(`tenant.${otherId}.user.`.length))
-          ? Promise.resolve(null)
-          : other.getRecord(key),
-    });
-    const closerName = normaliseSignInName(closer.code);
+    /** A copy filled to yesterday, then with every sign-in gone but those `keep` says. */
+    const filled = async (keep: (owner: string, closerId: string) => boolean) => {
+      const other = await fresh();
+      const made = await make(other, A1);
+      const otherRoot = await asRoot(other, A1.code, made.password);
+      const prefix = `tenant.${await tenantOf(other, A1.code)}.user.`;
+      await applyCopy(other, A1, TODAY);
+      const closerId = (await staffSeenBy(otherRoot)).people.find(
+        ({ employee }) => employee.code === closer.code,
+      )!.employee.id;
+      for (const { key } of (await other.listRecords(prefix)).records) {
+        if (!keep(key.slice(prefix.length), closerId)) await other.removeRecord(key);
+      }
+      return other;
+    };
 
-    await expect(
-      applyCopy(
-        hideUsers((name) => name !== ROOT_NAME && name !== closerName),
-        A1,
-        TODAY,
-      ),
-    ).rejects.toThrow(/found no sign-in record for/);
-
-    const second = await applyCopy(
-      hideUsers((name) => name === closerName),
-      A1,
-      TODAY,
+    // The days after: a driver's delivery has no session to make.
+    const drivers = await filled((owner, closerId) => owner === ROOT_NAME || owner === closerId);
+    await expect(applyCopy(drivers, A1, addDays(TODAY, 1))).rejects.toThrow(
+      /found no sign-in record for/,
     );
+
+    const managers = await filled((owner, closerId) => owner !== closerId);
+    const second = await applyCopy(managers, A1, addDays(TODAY, 1));
 
     expect(second.skipped.some((line) => line.includes('the office manager has no sign-in'))).toBe(
       true,

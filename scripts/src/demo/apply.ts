@@ -19,7 +19,6 @@ import {
   employeeRoutes,
   IMPORT_CALL_ROWS,
   listImportRoute,
-  normaliseSignInName,
   orderRoutes,
   type Reconciliation,
   reconciliationRoutes,
@@ -96,7 +95,7 @@ function driverFor(storage: CStorageClient, tenantId: string, code: string, phot
     keyOf: recordKeys.tenant(tenantId).session,
   });
   let authId = '';
-  /** The sessions issued to people of the copy during the day, by their sign-in name. */
+  /** The sessions issued to people of the copy during the day, by their id. */
   const people = new Map<string, string>();
 
   async function send(
@@ -138,17 +137,17 @@ function driverFor(storage: CStorageClient, tenantId: string, code: string, phot
       );
       authId = (await sessions.issue(DEVICE, ROOT_NAME, root.generation)).authId;
     },
-    /** A session for a person of the copy, by the same issue as the root's and at the clock's
-     * time: the sign-in record they were added with names its generation. None when they have no
-     * sign-in record. No password is read, made or shown. */
-    async sessionOf(name: string) {
-      const held = people.get(name);
+    /** A session for a person of the copy, by their id, by the same issue as the root's and at the
+     * clock's time: the sign-in record they were added with names its generation. None when they have
+     * no sign-in record. No password is read, made or shown. */
+    async sessionOf(id: string) {
+      const held = people.get(id);
       if (held) return held;
-      const found = await company.getRecord(recordKeys.tenant(tenantId).user(name));
+      const found = await company.getRecord(recordKeys.tenant(tenantId).user(id));
       if (!found) return null;
       const user = storedUserSchema.parse(found.data);
-      const issued = await sessions.issue(DEVICE, name, user.generation);
-      people.set(name, issued.authId);
+      const issued = await sessions.issue(DEVICE, id, user.generation);
+      people.set(id, issued.authId);
       return issued.authId;
     },
     /** The copy's switches, credo's record: written as the operator's route would where every one is
@@ -568,7 +567,7 @@ async function dayDeliveries(
       continue;
     }
     driver.at(plan.deliverAt);
-    const as = await driver.sessionOf(normaliseSignInName(request.driver.code));
+    const as = await driver.sessionOf(request.driver.id);
     if (as === null) throw new Error(`the seed found no sign-in record for ${request.driver.code}`);
     const photo = photos[Math.floor(plan.photoDraw * photos.length)];
     // The phone's order: ask where to send the picture, send it, then mark delivered.
@@ -599,14 +598,14 @@ async function dayDeliveries(
   return stats;
 }
 
-/** The sign-in name of the person who closes the copy's days: the manager of the department the
- * scenario names, who never leaves. */
+/** The code of the person who closes the copy's days: the manager of the department the scenario
+ * names, who never leaves. */
 function closerOf(copy: MappedCopy) {
   const { closer } = SCENARIOS[copy.scenario].reconciliation;
   const person = staffAsOf(copy.client, copy.scenario, ANCHOR).find(
     (one) => one.department === closer && one.position === MANAGER,
   )!;
-  return normaliseSignInName(person.code);
+  return person.code;
 }
 
 /**
@@ -648,7 +647,11 @@ async function dayCloses(
     }
     const { handedIn, at } = closeOf(copy.client, copy.scenario, day, one.code, figures.toCollect);
     driver.at(at);
-    const as = await driver.sessionOf(closerOf(copy));
+    // The closer never leaves, so the copy's list holds them; their code is looked up here, once.
+    const closer = (await staffOf(driver)).people.find(
+      ({ employee }) => employee.code === closerOf(copy),
+    )!;
+    const as = await driver.sessionOf(closer.employee.id);
     if (!as) {
       skipped.push(`${day}: the office manager has no sign-in, ${one.code}'s day left open`);
       log(`${copy.code}: ${day}: the office manager has no sign-in, ${one.code}'s day left open`);
