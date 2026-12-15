@@ -960,10 +960,9 @@ describe('The press, and the cuts and races of its three writes', () => {
       }
     };
     expect(madeOf(await t.press(PLAN))).toEqual({ departments: 2, people: 5 });
-    expect(await t.part()).toEqual({
-      made: { state: 'done', departments: 2, people: 5 },
-      quiet: ['ask', 'names', 'setup'],
-    });
+    const after = await t.part();
+    expect(after.made).toEqual({ state: 'done', departments: 2, people: 5 });
+    expect([...after.quiet].sort()).toEqual(['ask', 'names', 'setup']);
   });
 
   it('row: credo’s operator saves departments before begin: theirs stay, nothing is made, the answer says so', async () => {

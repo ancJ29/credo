@@ -2,8 +2,9 @@ import type { Employee } from '@credo/shared';
 import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { CHECK_EVERY_MS } from '../../copies';
 import { onlineManager } from '@tanstack/react-query';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp, openFromList, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
@@ -278,6 +279,58 @@ describe('the page keeps the people it first read', () => {
       expect.objectContaining({ name: 'Ngô Lan' }),
       expect.objectContaining({ name: 'Tạ Phúc' }),
     ]);
+  });
+});
+
+describe('the rows follow the copy until the first character is typed', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('opens on an old copy with nobody to name, and draws both people the check brings a moment later', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    openApp('/staff/names', {
+      language: 'vi',
+      override: (spied, original) => {
+        spied.staffCopy.mockImplementationOnce(async (version) => {
+          const old = await original.staffCopy(version);
+          await Promise.all(
+            ['USR-0101', 'USR-0102'].map((code) =>
+              original.addEmployee({ name: code, code, extra: {} }),
+            ),
+          );
+          return old;
+        });
+      },
+    });
+    expect(await screen.findByText(words.staffNames.nobody)).toBeTruthy();
+
+    await act(() => vi.advanceTimersByTimeAsync(CHECK_EVERY_MS));
+
+    expect(await box('USR-0101')).toBeTruthy();
+    expect(await box('USR-0102')).toBeTruthy();
+  });
+
+  it('holds both rows from the first character typed, though a copy then lacks the other person', async () => {
+    let beside!: Api;
+    const { api } = openApp('/staff/names', {
+      language: 'vi',
+      override: (spied, original) => {
+        beside = original;
+        added(spied, original, ['USR-0101', 'USR-0102']);
+        spied.nameStaff.mockRejectedValueOnce(new ApiError(null));
+      },
+    });
+
+    await user.type(await box('USR-0101'), 'Ngô Lan');
+    const read = await beside.staffCopy('');
+    if (!read.changed) throw new Error('the copy was read whole');
+    const one = read.data.people.find(({ employee }) => employee.code === 'USR-0102')!;
+    await beside.nameStaff([{ id: one.employee.id, name: 'Người khác' }]);
+    await user.click(screen.getByRole('button', { name: 'Lưu tên 1 người' }));
+    await screen.findByRole('alert');
+
+    expect(await box('USR-0101')).toBeTruthy();
+    expect(await box('USR-0102')).toBeTruthy();
+    expect(api.nameStaff).toHaveBeenCalledTimes(1);
   });
 });
 
