@@ -154,7 +154,7 @@ end of its line:
 
 - Eleven environment names were minted in `scripts/src/cli.ts`, ten of them in one block, `CREDO_COPIES` apart. Twelve `walk/specs/*.spec.ts` read them as string literals. They now come from `STACK_ENV` in `shared/src/env.ts`.
 - The retry bound was four constants all `3`, in `bff/src/records/staff-records.ts`, `bff/src/records/operators.ts`, `bff/src/routes/orders.ts` and `bff/src/calling/sessions.ts`, so whoever found one believed they had found the bound. It is now `ATTEMPTS` in `shared/src/c-storage.ts`.
-- What a 403 means was re-decided in five screens: the customer's add page, the customer's page, the product's page, `ui/src/pages/client/PersonPage.tsx`'s `PersonPage`, and `ui/src/pages/client/SettingsPage.tsx`'s `SettingsPage`, which re-implemented the helper rather than calling it. The first three are now `ui/src/pages/client/AddRecordPage.tsx`'s `AddRecordPage` and `ui/src/pages/client/RecordPage.tsx`'s `RecordPage`. The meaning is now `refusal` in `ui/src/page.ts`, which returns the kind of refusal.
+- What a 403 means was re-decided in five screens: the customer's add page, the customer's page, the product's page, `ui/src/pages/client/PersonPage.tsx`'s `PersonPage`, and `ui/src/pages/client/SettingsPage.tsx`'s `SettingsPage`, which re-implemented the helper rather than calling it. The first three are now the add windows (`ui/src/parts/AddCustomerDialog.tsx`'s `AddCustomerDialog` and `ui/src/parts/AddProductDialog.tsx`'s `AddProductDialog`, held by `ui/src/pages/client/ListPage.tsx`'s `ListPage`) and `ui/src/pages/client/RecordPage.tsx`'s `RecordPage`. The meaning is now `refusal` in `ui/src/page.ts`, which returns the kind of refusal.
 - "List under a prefix, refuse a truncated answer, parse each one" was written four times, in `bff/src/records/clients.ts`, `bff/src/routes/lists.ts`, `bff/src/routes/orders.ts` and `bff/src/routes/staff.ts`, the last three as a local function each, while `bff/src/routes/orders.ts` already held the general version. It is now `every` in `bff/src/records/records.ts`'s `recordTools`.
 - The three screen widths were declared four times, in `visual/src/walks.ts`, `walk/support.ts`, `ui/src/mock/MockPage.tsx` and `ui/src/mock/Frame.tsx`. They were held level only by a regex in `visual/src/walks.test.ts` that read one of them as source text, so a reformat broke the check and a fifth copy would not have tripped it. They are now `WIDTHS` in `shared/src/widths.ts`.
 
@@ -168,10 +168,10 @@ The customer's and the product's pages were the same page shell written twice, a
 screens the same again; a third kind would have paid it a third time, and changing how a conflict is
 offered was an edit in two files nothing made you find. They are now one page for each job, with
 the kind as data: `ui/src/pages/client/RecordPage.tsx`'s `RecordPage` and
-`ui/src/pages/client/AddRecordPage.tsx`'s `AddRecordPage`, each holding one entry per kind in a
+`ui/src/pages/client/ListPage.tsx`'s `ListPage` (its add window), each holding one entry per kind in a
 record keyed by the list kind, so a kind added to `ui/src/listSheet.ts`'s `LISTS` without an entry
 there is a type error and not a screen that silently draws the wrong one. The list pages share
-`ui/src/parts/PageShell.tsx`'s `PageShell` and `ui/src/parts/ListTable.tsx`'s `ListTable`. **The
+`ui/src/parts/PageShell.tsx`'s `PageShell` and `ui/src/parts/KindRecords.tsx`'s `KindRecords`. **The
 kinds have one home:** what the kinds are is declared exactly once, in the list table, and the type
 is derived from it. What the record page and the add page hold per kind are different facts about
 that one key, never a fact written twice, and the test is that a kind added only to the list table
