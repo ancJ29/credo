@@ -40,7 +40,6 @@ import {
   useParams,
   useRoutes,
 } from 'react-router';
-import { AddRecordPage } from './pages/client/AddRecordPage';
 import { type Api, ApiError } from './api';
 import { Boot } from './frame/Boot';
 import { CompanyHead } from './frame/CompanyHead';
@@ -72,7 +71,7 @@ import { shrinkToProof } from './photo';
 import { PersonPage } from './pages/client/PersonPage';
 import { RecordPage } from './pages/client/RecordPage';
 import { type Look, Providers } from './frame/Providers';
-import { LISTS, type ListKind } from './listSheet';
+import type { ListKind } from './listSheet';
 import { answers, KINDS, type Page, homeOf, pagesOf, CLIENT_ROUTES, type RouteId } from './nav';
 import { MorePage } from './pages/MorePage';
 import { Notice } from './pages/client/Notice';
@@ -761,13 +760,7 @@ function ClientAppBody({
       person: <PersonPage {...props} />,
       customers: <ListPage kind="customers" {...props} />,
       products: <ListPage kind="products" {...props} />,
-      ...byKind('new', (kind) =>
-        LISTS[kind].asStaff ? (
-          <ListPage kind={kind} adding {...props} />
-        ) : (
-          <AddRecordPage {...props} />
-        ),
-      ),
+      ...byKind('new', (kind) => <ListPage kind={kind} adding {...props} />),
       ...byKind('record', (kind) => <RecordPage kind={kind} {...props} />),
       ...byKind('import', (kind) => <ListImportPage kind={kind} {...props} />),
     };

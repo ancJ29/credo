@@ -267,13 +267,17 @@ describe('the order of someone who may not add', () => {
   });
 });
 
-describe('a product page that adds', () => {
+describe('a product window that adds', () => {
   it('sends no code when none is typed', async () => {
     const drawn = openApp('/products/new', { as: LAN, language: 'vi' });
-    await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
-    await screen.findByRole('textbox', { name: words.lists.columns.name });
-    await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), 'Gạch');
-    await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'viên');
+    await screen.findByRole('dialog', { name: new RegExp(words.lists.products.newTitle) });
+    const nameBox = await screen.findByRole('textbox', {
+      name: starting(words.lists.columns.name),
+    });
+    await user.type(nameBox, 'Gạch');
+    const unitBox = screen.getByRole('textbox', { name: starting(words.lists.columns.unit) });
+    await user.clear(unitBox);
+    await user.type(unitBox, 'viên');
     await user.type(
       screen.getByRole('textbox', { name: starting(words.lists.columns.price) }),
       '1200',
