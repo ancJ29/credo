@@ -50,6 +50,7 @@ import { registerOwnPasskeyRoutes } from './routes/own-passkeys';
 import { registerPersonHistory } from './routes/person-history';
 import { registerPictureRoutes } from './routes/pictures';
 import { registerReconciliationRoutes } from './routes/reconciliations';
+import { registerStockRoutes } from './routes/stock';
 import { type Handed, type SignedIn, userViewOf, type Who } from './routes/request';
 import { registerRootPasswordRoutes } from './routes/root-password';
 import { registerFlowRoutes } from './routes/flow';
@@ -424,6 +425,7 @@ export function buildApp({
   registerDeliveryRoutes(app, { now });
   registerDeliveryPhotoRoutes(app, { now, photoStore });
   registerReconciliationRoutes(app, { now, dateNow: signUpNow });
+  registerStockRoutes(app, { now });
   registerTunnelRoutes(app, tunnel);
 
   return app;

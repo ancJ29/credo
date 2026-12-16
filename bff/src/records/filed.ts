@@ -4,12 +4,14 @@ import {
   isWrongDate,
   madeOn,
   type Order,
+  type StockMove,
   WRONG_DATE,
 } from '@credo/shared';
 import { HttpError } from '../errors';
 import { deliveriesOf } from './deliveries';
 import { ordersOf } from './orders';
 import type { TenantStorage } from './records';
+import { stockMovesOf } from './stock';
 import { mustFind, readWhole, type WholeList } from './whole';
 
 /** Each filed kind's list of a day, by the kind's name in `FILED` (`shared/src/ids.ts`): a kind added there
@@ -18,10 +20,11 @@ import { mustFind, readWhole, type WholeList } from './whole';
 export const FILED_LISTS = {
   orders: ordersOf,
   deliveries: deliveriesOf,
+  stockMoves: stockMovesOf,
 } as const satisfies Record<FiledKind, (day: string) => WholeList<{ id: string }>>;
 
 /** The record each filed kind keeps, by the kind's name. */
-type Filed = { orders: Order; deliveries: DeliveryRequest };
+type Filed = { orders: Order; deliveries: DeliveryRequest; stockMoves: StockMove };
 
 /** The list that holds the record of this id: its kind's list of the day the id says. The id is one the
  * route's schema has passed as that kind's, so its day is a real one. */

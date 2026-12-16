@@ -54,6 +54,11 @@ export const recordKeys = {
     /** The drivers' days closed for a delivery day, one record a driver in the day's list, whole in one
      * record (`storedClosedDaysSchema`). */
     closedDays: (day: string) => `tenant.${id}.closed-days.${day}.list`,
+    /** The company's stock figures, one short record a product under the product's id, whole in one record
+     * (`storedStockSchema`). */
+    stock: `tenant.${id}.stock.list`,
+    /** A day's changes of the figures, whole in one record (`storedStockMovesSchema`): the day they were made. */
+    stockMoves: (day: string) => `tenant.${id}.stock-moves.${day}.list`,
     /** A delivery's photo, its own record: no list holds one. Kept under the delivery's id alone, which a move
      * of its day leaves as it is. */
     deliveryPhoto: (requestId: string) => `tenant.${id}.delivery-photo.${requestId}`,

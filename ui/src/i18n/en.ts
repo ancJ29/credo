@@ -1133,6 +1133,7 @@ export const en = {
       productCreate: 'Add product',
       productImport: 'Import products from a file',
       productDelete: 'Delete product',
+      productCount: 'Count product stock',
       orderCreate: 'Create order',
       orderSave: 'Edit order',
       orderConfirm: 'Confirm order',

@@ -1132,6 +1132,7 @@ export const vi: Dictionary = {
       productCreate: 'Thêm sản phẩm',
       productImport: 'Nhập sản phẩm từ tệp',
       productDelete: 'Xóa sản phẩm',
+      productCount: 'Kiểm đếm tồn kho',
       orderCreate: 'Tạo đơn hàng',
       orderSave: 'Sửa đơn hàng',
       orderConfirm: 'Xác nhận đơn hàng',
