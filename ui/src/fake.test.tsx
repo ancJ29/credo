@@ -5208,6 +5208,66 @@ describe('the fake Api’s deliveries', () => {
       ).toContainEqual(['delivery.status', 'on-the-way', 'on-its-way']);
     });
 
+    it('own-statuses#16: a draft moved to a status of its own holds no delivery to answer', async () => {
+      const held = { client: office.client };
+      const word = { vi: 'Đang soát', en: 'In review' };
+      const drafting = createFakeApi({
+        device: { authId: () => held.client, operatorAuthId: () => null },
+        cue: null,
+        flow: {
+          kinds: {
+            order: {
+              statuses: [{ key: 'in-review', stage: 'draft', word }],
+              moves: [
+                ['draft', 'in-review'],
+                ['in-review', 'draft'],
+              ],
+            },
+          },
+          rules: [],
+        },
+      });
+      const draft = DEMO_ORDERS.find((one) => one.state === 'draft')!;
+      const read = await orderAt(drafting, draft.day, draft.id);
+      expect(
+        await drafting.moveOrderStatus(draft.id, { version: read.v, status: 'in-review' }),
+      ).toMatchObject({
+        kind: 'done',
+        doc: { record: { id: draft.id, state: 'draft', status: 'in-review' }, request: null },
+      });
+    });
+
+    it('own-statuses#16: a delivery moved where no rule of the company moves its order leaves the order as it was', async () => {
+      const held = { client: tung.client };
+      const word = { vi: 'Đang soát', en: 'In review' };
+      const quiet = createFakeApi({
+        device: { authId: () => held.client, operatorAuthId: () => null },
+        cue: null,
+        flow: {
+          kinds: {
+            request: {
+              statuses: [{ key: 'picked-up', stage: 'waiting', word }],
+              moves: [
+                ['waiting', 'picked-up'],
+                ['picked-up', 'waiting'],
+              ],
+            },
+          },
+          rules: [],
+        },
+      });
+      const before = await orderAt(quiet, waiting.order.day, waiting.order.id);
+      const moved = await quiet.moveDeliveryStatus(waiting.id, {
+        version: await versionAt(quiet, DEMO_TODAY, waiting.id),
+        status: 'picked-up',
+      });
+      expect(moved).toMatchObject({
+        kind: 'done',
+        doc: { record: { id: waiting.id, status: 'picked-up' }, order: null },
+      });
+      expect(await orderAt(quiet, waiting.order.day, waiting.order.id)).toEqual(before);
+    });
+
     it('own-statuses#9: the list-fields copy carries the config the fake runs, and none for one that sets nothing; `own-statuses` makes the fake run the second config', async () => {
       const signedIn = { 'credo.session': 'fake.session' };
       const own = fakeParts('?fake&own-statuses', memory(signedIn))!;
