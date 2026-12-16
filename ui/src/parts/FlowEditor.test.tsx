@@ -340,6 +340,8 @@ describe('FlowEditor', () => {
       words.flow.goods.held,
     );
     expect(screen.queryByText(edit.goodsOff)).toBeNull();
+    // the tick turned on over what was read says to count the stock once the orders on the road are delivered
+    expect(screen.getByText(edit.goodsOn)).toBeTruthy();
 
     await user.click(tick());
     expect(sentNow().kinds.order).not.toHaveProperty('goods');
@@ -379,11 +381,27 @@ describe('FlowEditor', () => {
     show(DEMO_OWN_STATUSES);
     await user.click(screen.getByRole('button', { name: edit.default }));
     expect(screen.getByText(edit.goodsOff)).toBeTruthy();
+    expect(screen.getByText(edit.defaultOwn)).toBeTruthy();
     expect(sentNow()).toEqual(DEFAULT_FLOW);
 
     // a company that kept none is told nothing of goods
     show(setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting'));
     await user.click(screen.getAllByRole('button', { name: edit.default }).at(-1)!);
     expect(screen.getAllByText(edit.goodsOff)).toHaveLength(1);
+  });
+
+  it('flow-editor#3: says nothing of records at statuses of their own where the company has none', async () => {
+    show(setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting'));
+    await user.click(screen.getAllByRole('button', { name: edit.default }).at(-1)!);
+    expect(screen.queryByText(edit.defaultOwn)).toBeNull();
+  });
+
+  it('flow-editor#14: gives the company’s own goods back when the tick is turned off and on again', async () => {
+    show(DEMO_OWN_STATUSES);
+    const tick = () => screen.getByRole<HTMLInputElement>('checkbox', { name: edit.goodsKeep });
+    const before = sentNow().kinds.order.goods;
+    await user.click(tick());
+    await user.click(tick());
+    expect(sentNow().kinds.order.goods).toEqual(before);
   });
 });

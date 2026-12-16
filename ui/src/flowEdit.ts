@@ -2,6 +2,7 @@ import {
   checkFlowMeaning,
   DEFAULT_FLOW,
   type FlowConfig,
+  FLOW_LIMITS,
   type FlowKinds,
   GOODS,
   type GoodsWord,
@@ -9,22 +10,25 @@ import {
 } from '@credo/shared';
 import { optionValueFor } from './parts/optionValue';
 
-/** The bounds the server's check holds a config to (the config's schema: statuses a kind, ways a kind, rules in all). */
-export const FLOW_LIMITS = { statuses: 20, moves: 50, rules: 20 } as const;
-
 type KindConfig = FlowConfig['kinds'][string];
 type Rule = FlowConfig['rules'][number];
 type Way = [string, string];
 
 /** What a person has chosen on the page: the config itself, the statuses made here (as `kind/key`, under a stand-in key until the save) and the saved ones removed here. What the page adds on its own is worked out at each draw (`settled`), never stored in the draft. */
-export type FlowDraft = { config: FlowConfig; fresh: string[]; gone: string[] };
+export type FlowDraft = {
+  config: FlowConfig;
+  fresh: string[];
+  gone: string[];
+  /** A kind's table of goods put aside where the keeping was turned off, as it was shown, so that turning it on gives it back (`kind` to table). */
+  aside?: Record<string, Record<string, string>>;
+};
 
 /** What only a person can give, and at which status: a name, or a name no other status of the kind has. */
 export type Missing = { kind: string; key: string; why: 'name' | 'twice' };
 
 /** A bound of the check the draft is over. */
 export type Over = {
-  what: keyof typeof FLOW_LIMITS;
+  what: 'statuses' | 'moves' | 'rules';
   kind: string;
   max: number;
   count: number;
@@ -50,8 +54,37 @@ const without = <T>(table: Record<string, T>, key: string): Record<string, T> =>
 const hasWay = (moves: readonly Way[], from: string, to: string) =>
   moves.some(([one, two]) => one === from && two === to);
 
-/** The draft of a config as it was read: nothing made, nothing removed. */
-export const draftOf = (config: FlowConfig): FlowDraft => ({ config, fresh: [], gone: [] });
+/** The draft of a config as it was read: nothing made, nothing removed. A second language that only repeats the first opens empty (the save fills it again), so that renaming the first renames both. */
+export function draftOf(config: FlowConfig): FlowDraft {
+  const repeats = ({ word }: KindConfig['statuses'][number]) => word.en === word.vi;
+  const same = Object.values(config.kinds).every(({ statuses }) => !statuses.some(repeats));
+  return {
+    config: same
+      ? config
+      : {
+          ...config,
+          kinds: Object.fromEntries(
+            Object.entries(config.kinds).map(([kind, one]) => [
+              kind,
+              {
+                ...one,
+                statuses: one.statuses.map((status) =>
+                  repeats(status) ? { ...status, word: { ...status.word, en: '' } } : status,
+                ),
+              },
+            ]),
+          ),
+        },
+    fresh: [],
+    gone: [],
+  };
+}
+
+/** Whether the draft holds a status the company made (not a stage's own word): records standing at it read as their stage's own once it is gone. */
+export const hasOwnStatuses = (kinds: FlowKinds, draft: FlowDraft) =>
+  Object.entries(draft.config.kinds).some(
+    ([kind, one]) => kinds[kind] && one.statuses.some(({ key }) => !isOwn(kinds, kind, key)),
+  );
 
 /** Whether a status may be added in a stage of a kind: a stage where work goes on, the kind holding fewer than the most. */
 export function canAdd(kinds: FlowKinds, draft: FlowDraft, kind: string, stage: string) {
@@ -77,12 +110,14 @@ export function addStatus(kinds: FlowKinds, draft: FlowDraft, kind: string, stag
   let at = 1;
   while (held.has(`new-${at}`)) at += 1;
   const key = `new-${at}`;
+  const said = goodsWordAt(kinds, draft.config, kind, stage);
   return {
     ...draft,
     config: withKind(draft.config, kind, (one) => ({
       ...one,
       statuses: [...one.statuses, { key, stage, word: { vi: '', en: '' } }],
       moves: [...one.moves, [stage, key], [key, stage]],
+      ...(one.goods && said !== null ? { goods: { ...one.goods, [key]: said } } : {}),
     })),
     fresh: [...draft.fresh, `${kind}/${key}`],
   };
@@ -122,6 +157,7 @@ export function removeStatus(kinds: FlowKinds, draft: FlowDraft, kind: string, k
   const rules = draft.config.rules.flatMap((rule): Rule[] => {
     if (rule.when.kind === kind && rule.when.status === key) return [];
     if (rule.then.link !== kind || rule.then.status !== key) return [rule];
+    if (!kinds[rule.when.kind]) return [rule];
     const stage = statusStages(kinds, draft.config, rule.when.kind).get(rule.when.status);
     return stage !== undefined && kinds[rule.when.kind].ends.includes(stage)
       ? [{ ...rule, then: { ...rule.then, status: was.stage } }]
@@ -129,6 +165,7 @@ export function removeStatus(kinds: FlowKinds, draft: FlowDraft, kind: string, k
   });
   const fresh = draft.fresh.includes(`${kind}/${key}`);
   return {
+    ...draft,
     config: {
       ...withKind(draft.config, kind, (one) => ({
         ...one,
@@ -140,6 +177,9 @@ export function removeStatus(kinds: FlowKinds, draft: FlowDraft, kind: string, k
     },
     fresh: draft.fresh.filter((one) => one !== `${kind}/${key}`),
     gone: fresh ? draft.gone : [...draft.gone, `${kind}/${key}`],
+    ...(draft.aside?.[kind]
+      ? { aside: { ...draft.aside, [kind]: without(draft.aside[kind], key) } }
+      : {}),
   };
 }
 
@@ -275,6 +315,19 @@ export function settled(kinds: FlowKinds, draft: FlowDraft): FlowConfig {
 const doing = (allowed: readonly GoodsWord[]): GoodsWord =>
   allowed.find((word) => GOODS[word].hand !== 0 || GOODS[word].held !== 0) ?? allowed[0];
 
+/** The word a status of a stage takes where it has none: the stage's own word where that is allowed, else the first that does something; `null` where the stage holds no goods. */
+function goodsWordAt(
+  kinds: FlowKinds,
+  config: FlowConfig,
+  kind: string,
+  stage: string,
+): GoodsWord | null {
+  const allowed = kinds[kind]?.goods?.at[stage];
+  if (!allowed) return null;
+  const own = kindOf(config, kind).goods?.[stage] as GoodsWord | undefined;
+  return own !== undefined && allowed.includes(own) ? own : doing(allowed);
+}
+
 /** Where a kind's goods are said, a word for each status of a stage that holds goods: a status with none (one made here) takes its stage's own word where that is allowed, else the first that does something. A kind whose company keeps no table is left as it is. */
 function withGoodsSaid(kinds: FlowKinds, config: FlowConfig): FlowConfig {
   let out = config;
@@ -283,10 +336,8 @@ function withGoodsSaid(kinds: FlowKinds, config: FlowConfig): FlowConfig {
     if (!at || !one.goods) continue;
     const table = { ...one.goods };
     for (const [key, stage] of statusStages(kinds, config, kind)) {
-      const allowed = at[stage];
-      if (!allowed || Object.hasOwn(table, key)) continue;
-      const own = table[stage] as GoodsWord | undefined;
-      table[key] = own !== undefined && allowed.includes(own) ? own : doing(allowed);
+      if (!at[stage] || Object.hasOwn(table, key)) continue;
+      table[key] = goodsWordAt(kinds, config, kind, stage)!;
     }
     if (Object.keys(table).length !== Object.keys(one.goods).length) {
       out = { ...out, kinds: { ...out.kinds, [kind]: { ...one, goods: table } } };
@@ -316,21 +367,30 @@ export function goodsOf(kinds: FlowKinds, draft: FlowDraft, kind: string, status
   return settled(kinds, draft).kinds[kind]?.goods?.[status] ?? null;
 }
 
-/** Keeping the goods turned on or off: on, each status of a stage that holds goods takes the first word of its stage that does something (set aside, taken out where the stage is finished); off, the table goes. */
+/** Keeping the goods turned on or off. Off, the table goes aside as it was shown; on, it comes back: each status it names that is still there keeps its word, any other takes the first word of its stage that does something (set aside, taken out where the stage is finished). With none put aside (a company that never kept goods, or the default between) every status takes that first word. */
 export function keepGoods(kinds: FlowKinds, draft: FlowDraft, kind: string, on: boolean) {
   const at = kinds[kind]?.goods?.at;
   if (!at || keepsGoods(draft, kind) === on) return draft;
   if (!on) {
+    const shown = settled(kinds, draft).kinds[kind].goods!;
     return {
       ...draft,
       config: withKind(draft.config, kind, ({ goods: _table, ...rest }) => rest),
+      aside: { ...draft.aside, [kind]: shown },
     };
   }
+  const back = draft.aside?.[kind] ?? {};
   const table: Record<string, string> = {};
   for (const [key, stage] of statusStages(kinds, draft.config, kind)) {
-    if (at[stage]) table[key] = doing(at[stage]);
+    if (Object.hasOwn(back, key)) table[key] = back[key];
+    else if (at[stage]) table[key] = doing(at[stage]);
   }
-  return { ...draft, config: withKind(draft.config, kind, (one) => ({ ...one, goods: table })) };
+  const { [kind]: _used, ...aside } = draft.aside ?? {};
+  return {
+    ...draft,
+    config: withKind(draft.config, kind, (one) => ({ ...one, goods: table })),
+    aside,
+  };
 }
 
 /** A status's goods placed at a word its stage allows; any other word, or a kind that keeps none, changes nothing. */
@@ -407,7 +467,7 @@ export function sent(kinds: FlowKinds, draft: FlowDraft): FlowConfig {
     for (const { key, word } of statuses) {
       if (!draft.fresh.includes(`${kind}/${key}`)) continue;
       const made = optionValueFor(mended(word).vi, taken, {
-        longest: 32,
+        longest: FLOW_LIMITS.key,
         word: 'status',
         letterFirst: true,
       });
@@ -494,6 +554,13 @@ export function offered(
   return { now, choices };
 }
 
+/** The one answer the kinds' own declaration gives for where a stage sends the linked record (a finished delivery: its order's finish), whatever a company's config says; `null` where it gives more than one. */
+export function declaredRule(kinds: FlowKinds, kind: string, stage: string): string | null {
+  const offer = offered(kinds, draftOf(DEFAULT_FLOW), kind, stage);
+  const choices = offer?.choices ?? [];
+  return choices.length === 1 && choices[0].to !== null ? choices[0].to : null;
+}
+
 /** The kinds whose map or rules the draft changes from the config it was read as, by what is held and not by how often it was touched. */
 export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft): string[] {
   const now = settled(kinds, draft);
@@ -501,7 +568,10 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
     [...of].sort((one, other) => by(one).localeCompare(by(other)));
   const read = (config: FlowConfig, kind: string) =>
     JSON.stringify({
-      statuses: sorted(kindOf(config, kind).statuses, ({ key }) => key),
+      statuses: sorted(
+        kindOf(config, kind).statuses.map((status) => ({ ...status, word: mended(status.word) })),
+        ({ key }) => key,
+      ),
       moves: sorted(kindOf(config, kind).moves, (way) => way.join('>')),
       rules: sorted(
         config.rules.filter(({ when }) => when.kind === kind),

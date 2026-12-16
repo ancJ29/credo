@@ -1,6 +1,7 @@
 import {
   DEFAULT_FLOW,
   FLOW_KINDS,
+  FLOW_LIMITS,
   type FlowConfig,
   type Language,
   statusStages,
@@ -20,9 +21,11 @@ import {
   addStatus,
   canAdd,
   changed,
+  declaredRule,
   type FlowDraft,
   goodsAllowed,
   goodsOf,
+  hasOwnStatuses,
   holds,
   keepGoods,
   keepsGoods,
@@ -128,7 +131,11 @@ function StatusPanel({
   );
   const offer = useMemo(() => offered(FLOW_KINDS, draft, kind, key), [draft, kind, key]);
   const link = FLOW_KINDS[kind as keyof typeof FLOW_KINDS].link.kind;
-  const only = offer && !offer.choices.some((one) => one.to === null) && offer.choices.length === 1;
+  // a line only where the kinds' declaration gives one answer and what is offered now agrees
+  const only =
+    offer && declaredRule(FLOW_KINDS, kind, row.stage) !== null && offer.choices.length === 1
+      ? offer.choices[0].to
+      : null;
   const error = (why: 'name' | 'twice') =>
     problem?.why === why && (why === 'twice' || asked)
       ? why === 'twice'
@@ -140,7 +147,7 @@ function StatusPanel({
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
         <TextInput
           label={t('setup.ownNameVi')}
-          maxLength={40}
+          maxLength={FLOW_LIMITS.name}
           placeholder={placeholder('vi')}
           value={word.vi}
           error={error('name') ?? error('twice')}
@@ -149,7 +156,7 @@ function StatusPanel({
         />
         <TextInput
           label={t('setup.ownNameEn')}
-          maxLength={40}
+          maxLength={FLOW_LIMITS.name}
           placeholder={placeholder('en')}
           value={word.en}
           onBlur={onAsk}
@@ -190,15 +197,15 @@ function StatusPanel({
           })}
         </Stack>
       )}
-      {offer && only && (
+      {offer && only !== null && (
         <Text>
           {t('flow.edit.ruleFixed', {
             kind: t(`flow.of.${link}`, { defaultValue: link }),
-            status: nameOf(link, offer.choices[0].to!),
+            status: nameOf(link, only),
           })}
         </Text>
       )}
-      {offer && !only && (
+      {offer && only === null && (
         <Stack gap="xs">
           <Select
             label={t('flow.edit.rule', { kind: t(`flow.of.${link}`, { defaultValue: link }) })}
@@ -257,7 +264,7 @@ export function FlowEditor({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const stateWord = useStateWord();
-  const [said, setSaid] = useState<string | null>(null);
+  const [said, setSaid] = useState<string[]>([]);
   const [left, setLeft] = useState<readonly string[]>(asked);
   const config = useMemo(() => settled(FLOW_KINDS, draft), [draft]);
   const nameOf = (kind: string, key: string) =>
@@ -269,27 +276,29 @@ export function FlowEditor({
     const next = addStatus(FLOW_KINDS, draft, kind, stage);
     onChange(next);
     onOpen(next.fresh.at(-1)!);
-    setSaid(null);
+    setSaid([]);
   };
   const remove = (kind: string, key: string) => {
     const was = draft.fresh.includes(rowOf(kind, key));
     const gone = toll(FLOW_KINDS, draft, kind, key);
     const stage = statusStages(FLOW_KINDS, config, kind).get(key)!;
     const name = nameOf(kind, key);
-    setSaid(
+    setSaid([
       was
         ? t('flow.edit.removedNew', { name })
         : t('flow.edit.removed', { name, ...gone, to: nameOf(kind, stage) }),
-    );
+    ]);
     onChange(removeStatus(FLOW_KINDS, draft, kind, key));
     onOpen(null);
   };
 
   return (
     <Stack gap="lg">
-      {said !== null && (
-        <FormMessage kind="info" onClose={() => setSaid(null)}>
-          {said}
+      {said.length > 0 && (
+        <FormMessage kind="info" onClose={() => setSaid([])}>
+          {said.map((line) => (
+            <Text key={line}>{line}</Text>
+          ))}
         </FormMessage>
       )}
       {Object.keys(FLOW_KINDS).map((kind) => {
@@ -309,7 +318,9 @@ export function FlowEditor({
                   checked={keepsGoods(draft, kind)}
                   onChange={(event) => {
                     onChange(keepGoods(FLOW_KINDS, draft, kind, event.currentTarget.checked));
-                    setSaid(event.currentTarget.checked ? null : t('flow.edit.goodsOff'));
+                    setSaid([
+                      t(event.currentTarget.checked ? 'flow.edit.goodsOn' : 'flow.edit.goodsOff'),
+                    ]);
                   }}
                 />
               )}
@@ -374,11 +385,13 @@ export function FlowEditor({
             onClick={() => {
               onChange(toDefault(draft));
               onOpen(null);
-              setSaid(
+              const said = [
                 Object.keys(FLOW_KINDS).some((kind) => keepsGoods(draft, kind))
                   ? t('flow.edit.goodsOff')
                   : null,
-              );
+                hasOwnStatuses(FLOW_KINDS, draft) ? t('flow.edit.defaultOwn') : null,
+              ].filter((one): one is string => one !== null);
+              setSaid(said);
             }}
           >
             {t('flow.edit.default')}

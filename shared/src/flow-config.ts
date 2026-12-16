@@ -47,17 +47,22 @@ export type FlowKind = {
 };
 export type FlowKinds = Record<string, FlowKind>;
 
+/** The bounds the config's schema holds: a kind's statuses and ways, the rules in all, a status's name, a key's length. */
+export const FLOW_LIMITS = { statuses: 20, moves: 50, rules: 20, name: 40, key: 32 } as const;
+
 /** A status's key: 1 to 32 of `a-z`, digits and `-`, a letter first. */
-export const flowKeySchema = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
-const wordSchema = z.string().trim().min(1).max(40);
+export const flowKeySchema = z
+  .string()
+  .regex(new RegExp(`^[a-z][a-z0-9-]{0,${FLOW_LIMITS.key - 1}}$`));
+const wordSchema = z.string().trim().min(1).max(FLOW_LIMITS.name);
 export const flowStatusSchema = z.strictObject({
   key: flowKeySchema,
   stage: flowKeySchema,
   word: z.strictObject({ vi: wordSchema, en: wordSchema }),
 });
 const kindConfigSchema = z.strictObject({
-  statuses: z.array(flowStatusSchema).max(20),
-  moves: z.array(z.tuple([flowKeySchema, flowKeySchema])).max(50),
+  statuses: z.array(flowStatusSchema).max(FLOW_LIMITS.statuses),
+  moves: z.array(z.tuple([flowKeySchema, flowKeySchema])).max(FLOW_LIMITS.moves),
   /** At each status, where the goods of a record are: a word of `GOODS`, which the check reads. */
   goods: z.record(flowKeySchema, z.string().max(20)).optional(),
 });
@@ -69,7 +74,7 @@ export const flowRuleSchema = z.strictObject({
 /** A company's statuses and moves for each kind, and its rules between kinds. */
 export const flowConfigSchema = z.strictObject({
   kinds: z.record(flowKeySchema, kindConfigSchema),
-  rules: z.array(flowRuleSchema).max(20),
+  rules: z.array(flowRuleSchema).max(FLOW_LIMITS.rules),
 });
 export type FlowConfig = z.infer<typeof flowConfigSchema>;
 
