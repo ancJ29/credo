@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
-import { Tooltip } from '../components/atoms/Tooltip';
+import { IconAction } from '../components/atoms/IconAction';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { ICON_SIZES, PRESS, PRESS_QUERY, TYPE, WIDE_QUERY } from '../design-system/tokens';
 import { useStateWord } from '../flow';
@@ -386,10 +386,12 @@ export function FlowEditor({
     (draft.fresh.includes(rowOf(kind, key)) ? t('flow.edit.newStatus') : stateWord(key));
   const isDefault = changed(FLOW_KINDS, DEFAULT_FLOW, draft).length === 0;
 
-  // the save bar's press: the cursor goes to that step's name box once it is open
-  useEffect(() => {
-    if (request) setFocus((was) => ({ row: request.row, n: (was?.n ?? 0) + 1 }));
-  }, [request]);
+  // the save bar's press: the cursor goes to that step's name box once it is open (a new request is a new object)
+  const [seen, setSeen] = useState(request);
+  if (request !== seen) {
+    setSeen(request);
+    if (request) setFocus({ row: request.row, n: (focus?.n ?? 0) + 1 });
+  }
   // after a removal or a move the keyboard stays where it was: the first of the targets that is drawn and on
   useEffect(() => {
     if (!back) return;
@@ -533,17 +535,12 @@ export function FlowEditor({
               },
               after: (step) =>
                 canAdd(FLOW_KINDS, draft, kind, step.stage) ? (
-                  <Tooltip label={t('flow.edit.add', { name: nameOf(kind, step.key) })}>
-                    <ActionIcon
-                      variant="default"
-                      radius="xl"
-                      size={press ? PRESS : 'input-sm'}
-                      aria-label={t('flow.edit.add', { name: nameOf(kind, step.key) })}
-                      onClick={() => add(kind, step.stage, step.key)}
-                    >
-                      <IconPlus size={ICON_SIZES.field} aria-hidden />
-                    </ActionIcon>
-                  </Tooltip>
+                  <IconAction
+                    framed
+                    label={t('flow.edit.add', { name: nameOf(kind, step.key) })}
+                    icon={<IconPlus size={ICON_SIZES.field} />}
+                    onClick={() => add(kind, step.stage, step.key)}
+                  />
                 ) : null,
             }}
           />

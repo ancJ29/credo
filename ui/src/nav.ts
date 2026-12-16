@@ -9,6 +9,7 @@ import {
   IconUsers,
 } from '@tabler/icons-react';
 import type { ParseKeys } from 'i18next';
+import { createElement, type ReactNode } from 'react';
 import { LISTS, type ListKind } from './listSheet';
 
 /** What the shell's menu draws of a page: where it is, its words and its icon. */
@@ -203,9 +204,11 @@ export const pagesOf = (user: Person): readonly Page[] => {
 /** The menu page each kind of the flow lives in, whose icon the statuses and rules page draws beside the kind's name. */
 const FLOW_PAGES: Record<string, string> = { order: 'orders', request: 'deliveries' };
 
-/** The icon a kind of the flow has in the menu; none for a kind the menu has no page for. */
-export const flowKindIcon = (kind: string): Page['icon'] | undefined =>
-  PAGES.find((page) => page.id === FLOW_PAGES[kind])?.icon;
+/** The icon a kind of the flow has in the menu, drawn at a size; none for a kind the menu has no page for. */
+export const flowKindIcon = (kind: string, size: number): ReactNode => {
+  const page = PAGES.find((one) => one.id === FLOW_PAGES[kind]);
+  return page ? createElement(page.icon, { size, 'aria-hidden': true }) : null;
+};
 
 const opens = (user: Person, id: string) =>
   PAGES.some((page) => page.id === id && page.allowed(user));

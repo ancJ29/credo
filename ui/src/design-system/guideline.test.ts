@@ -379,6 +379,7 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'frame/Shell.tsx': { 'a Menu': 2, 'a Badge': 1, 'an ActionIcon': 1 }, // open item 704: no piece cut yet
   'parts/IdentityFields.tsx': { 'an Accordion': 1 }, // open item 704: no piece cut yet
   'parts/CopyAge.tsx': { 'an ActionIcon': 1 }, // open item 704: no piece cut yet
+  'parts/FlowEditor.tsx': { 'an ActionIcon': 1 }, // the step's pencil says whether it is open (aria-expanded), which IconAction does not yet
   'pages/operator/ServicesPage.tsx': { 'a Badge': 2 }, // open item 704: no piece cut yet
   'pages/client/OrdersPage.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
   'parts/ExcelImport.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet

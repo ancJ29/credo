@@ -141,9 +141,7 @@ describe('FlowEditor', () => {
     await user.click(screen.getByRole('button', { name: edit.down }));
     expect(keysNow()).toEqual(['confirmed', 'on-the-way', 'soan', 'fulfilled']);
     // the end of its room: the button is off and the cursor goes to the other
-    expect((screen.getByRole('button', { name: edit.down }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: edit.down }).disabled).toBe(true);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: edit.up }));
     const said = edit.placed
       .replace('{{name}}', 'Soạn')
@@ -289,11 +287,9 @@ describe('FlowEditor', () => {
     const written = setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting');
     show(written, { open: 'order/confirmed' });
     expect(
-      (
-        screen.getByRole('combobox', {
-          name: edit.rule.replace('{{kind}}', words.flow.of.request),
-        }) as HTMLInputElement
-      ).value,
+      screen.getByRole<HTMLInputElement>('combobox', {
+        name: edit.rule.replace('{{kind}}', words.flow.of.request),
+      }).value,
     ).toBe(states.waiting);
     expect(sentNow().rules.map(({ key }) => key)).toContain('rule-1');
   });
@@ -435,6 +431,27 @@ describe('FlowEditor', () => {
     await user.clear(vi);
     await user.type(vi, 'Soạn');
     expect(screen.queryByText(/dùng cho hai bước/)).toBeNull();
+  });
+
+  it('flow-ux#16: puts the cursor in the name box of the step a request names, and takes no step from a request taken back', () => {
+    const open = 'order/new-1';
+    const added = addStatus(FLOW_KINDS, draftOf(DEMO_OWN_STATUSES), 'order', 'confirmed');
+    const bare = (request: { row: string } | null) => (
+      <FlowEditor
+        draft={added}
+        onChange={() => undefined}
+        open={open}
+        onOpen={() => undefined}
+        languages={VI_ONLY}
+        request={request}
+      />
+    );
+    const { rerender } = draw(bare(null), 'vi');
+    expect(document.activeElement).not.toBe(nameBox());
+    rerender(bare({ row: open }));
+    expect(document.activeElement).toBe(nameBox());
+    rerender(bare(null));
+    expect(nameBox()).toBeTruthy();
   });
 
   it('flow-ux#16: says a name missing at once where the person has already left it, and puts the cursor in the box the save bar sent it to', () => {

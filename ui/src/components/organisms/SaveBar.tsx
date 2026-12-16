@@ -5,6 +5,9 @@ import { TONES } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
 import classes from './SaveBar.module.css';
 
+/** A press beside a problem: its words, the name a reader of the screen hears for it, and what it does. */
+type ProblemAct = { label: string; name: string; onPress: () => void };
+
 /** The bar a form shows while it holds unsaved changes: how many (the count alone: the boxes show which), why it cannot be saved yet if so (with a press, `problemAct`, that goes to what is missing where the form can take the person there), Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box. */
 export function SaveBar({
   fields,
@@ -15,8 +18,7 @@ export function SaveBar({
 }: {
   fields: readonly string[];
   problem: string | null;
-  /** A press beside the problem: its words, the name a reader of the screen hears for it, and what it does. */
-  problemAct?: { label: string; name: string; onPress: () => void };
+  problemAct?: ProblemAct;
   busy: boolean;
   onUndo: () => void;
 }) {

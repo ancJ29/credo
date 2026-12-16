@@ -30,8 +30,7 @@ export type PathFill = {
 /** A kind's icon in the menu, drawn small beside a word; none for a kind the menu has no page for. */
 function KindIcon({ kind }: { kind: string }) {
   const icons = useIconSizes();
-  const Icon = flowKindIcon(kind);
-  return Icon ? <Icon size={icons.inline} aria-hidden /> : null;
+  return flowKindIcon(kind, icons.inline);
 }
 
 /**
@@ -68,7 +67,6 @@ export function FlowPath({
     name?.(of, key) ?? statusWord(config, of, key, language) ?? stateWord(key);
   const ofWord = (of: string) => t(`flow.of.${of}`, { defaultValue: of });
   const finish = kinds[kind].ends[0] as string | undefined;
-  const Icon = flowKindIcon(kind);
   // a free stage holds two steps or more
   const list = (items: string[]) =>
     `${items.slice(0, -1).join(', ')} ${t('flow.path.and')} ${items.at(-1)}`;
@@ -195,7 +193,7 @@ export function FlowPath({
   return (
     <SectionCard
       title={t(`flow.kind.${kind}`, { defaultValue: kind })}
-      icon={Icon && <Icon size={icons.field} aria-hidden />}
+      icon={flowKindIcon(kind, icons.field)}
       record={phone}
     >
       {fill?.head}

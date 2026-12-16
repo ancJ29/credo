@@ -50,8 +50,8 @@ export function movesFrom(
   const from = statusOf(FLOW_KINDS, flow, kind, record);
   // the path's order: the stage's own first, then the config's list (a way written in another order does not reorder the buttons)
   const listed = (flow.kinds[kind]?.statuses ?? []).map(({ key }) => key);
-  const own = (key: string) => Object.hasOwn((FLOW_KINDS as FlowKinds)[kind]?.stands ?? {}, key);
-  const rank = (key: string) => (own(key) || !listed.includes(key) ? 0 : listed.indexOf(key) + 1);
+  const own = (key: string) => Object.hasOwn((FLOW_KINDS as FlowKinds)[kind].stands, key);
+  const rank = (key: string) => (own(key) ? 0 : listed.indexOf(key) + 1);
   return (flow.kinds[kind]?.moves ?? [])
     .filter(([one]) => one === from)
     .map(([, to]) => to)
