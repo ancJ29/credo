@@ -362,6 +362,9 @@ jobs:
         run: pnpm --filter @credo/scripts run typecheck
       - name: Eslint
         if: ${{ !cancelled() }}
+        # eslint alone gets 6144 MB: the tree outgrew Node's default heap (batch 64 ran out at exit 134), as in ops/gate.sh.
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: pnpm exec eslint .
       - name: Prettier
         if: ${{ !cancelled() }}

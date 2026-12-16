@@ -2862,6 +2862,9 @@ scripts_guards() {
   [ -n "$b" ] || die "no job scripts-stages"
   grep -qxF -- "        run: pnpm --filter @credo/scripts run typecheck" <<<"$b" || missing="${missing}[stages: typecheck] "
   grep -qxF -- "        run: pnpm exec eslint ." <<<"$b" || missing="${missing}[stages: eslint] "
+  # the Eslint step alone has the larger heap, as ops/gate.sh gives it: the tree outgrew Node's default
+  [ "$(awk '/^      - name: /{s=$0} /^          NODE_OPTIONS: --max-old-space-size=6144$/{print s}' <<<"$b")" = "      - name: Eslint" ] || missing="${missing}[stages: eslint's 6144 MB heap] "
+  [ "$(grep -c 'NODE_OPTIONS' <<<"$b")" = 1 ] || missing="${missing}[stages: NODE_OPTIONS on eslint alone] "
   grep -qxF -- "        run: pnpm exec prettier --check ." <<<"$b" || missing="${missing}[stages: prettier] "
   grep -qxF -- "        run: pnpm exec knip" <<<"$b" || missing="${missing}[stages: knip] "
   b=$(job_block "$1" app-scripts)
@@ -2894,6 +2897,8 @@ scripts_guards() {
 passes "the scripts' gate is three shards, the four other stages once, and the merge that holds the thresholds (piece 140)" scripts_guards "$WORKFLOW"
 sed 's#shard: \[1, 2, 3\]#shard: [1, 2]#' "$WORKFLOW" >"$WORK/wf-2shards.yml"
 refuses "  a scripts gate with two shards, the third third of the files run nowhere, is refused" "three shards" scripts_guards "$WORK/wf-2shards.yml"
+sed '/^          NODE_OPTIONS: --max-old-space-size=6144$/d' "$WORKFLOW" >"$WORK/wf-noheap.yml"
+refuses "  a scripts gate whose eslint step lacks the 6144 MB heap is refused" "eslint's 6144 MB heap" scripts_guards "$WORK/wf-noheap.yml"
 sed 's#^        run: pnpm exec knip$#        run: true#' "$WORKFLOW" >"$WORK/wf-noknip.yml"
 refuses "  a scripts gate whose stages job drops knip is refused" "stages: knip" scripts_guards "$WORK/wf-noknip.yml"
 sed 's#^    needs: \[scripts-shard, scripts-stages\]$#    needs: [scripts-shard]#' "$WORKFLOW" >"$WORK/wf-oneneed.yml"
@@ -6901,6 +6906,7 @@ mkdir -p "$GW/bin"
 cat >"$GW/bin/pnpm" <<'STUB'
 #!/bin/sh
 echo "$*" >>"$GATE_CALLS"
+echo "$*|${NODE_OPTIONS:-}" >>"$GATE_CALLS.node"
 [ -z "${GATE_OWNER_SEEN:-}" ] || [ -s "$GATE_OWNER_SEEN" ] || cat "$GATE_LOCK/owner" >"$GATE_OWNER_SEEN" 2>/dev/null
 [ -z "${GATE_SLOW:-}" ] || sleep "$GATE_SLOW"
 [ -z "${GATE_HIGH_AT:-}" ] || case "$*" in *"run typecheck"*) cp "$GATE_HIGH_AT" "$GATE_UPTIME_FILE" ;; esac
@@ -6975,6 +6981,11 @@ check "  and gate.sh never spells vitest" 0 "$(grep -c vitest "$OPS_DIR/gate.sh"
 check "case 6: eslint ran once" 1 "$(hits "$GCALLS" 'exec eslint')"
 check "  and prettier once" 1 "$(hits "$GCALLS" 'exec prettier')"
 check "  and knip once" 1 "$(hits "$GCALLS" 'exec knip')"
+# eslint alone gets the larger heap (the tree outgrew Node's default); no other step does, and a NODE_OPTIONS already set stays
+check "  and eslint's step has the 6144 MB heap" 1 "$(hits "$GCALLS.node" 'exec eslint .|--max-old-space-size=6144')"
+check "  and no other step has it" 1 "$(hits "$GCALLS.node" 'max-old-space-size')"
+gate_run NODE_OPTIONS=--trace-warnings -- shared
+check "  and a NODE_OPTIONS already set stays beside it" 1 "$(hits "$GCALLS.node" 'exec eslint .|--trace-warnings --max-old-space-size=6144')"
 
 # cases 2 and 3: a red step stops nothing, and the exit line is 1, in each of the five positions
 for pos in "typecheck|run typecheck" "eslint|exec eslint" "prettier|exec prettier" "test|run test" "knip|exec knip"; do
