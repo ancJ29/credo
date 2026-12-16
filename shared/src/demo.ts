@@ -1170,3 +1170,31 @@ export const DEMO_OWN_STATUSES: FlowConfig = {
     },
   ],
 };
+
+/** What the second config does, one press at a time, as the one table the BFF's route test and the fake's test both
+ * run (own-statuses C8): the press, then the status each record stands at after it (a record's own `status`, else its
+ * state). A press names its act and, for a move, the status it moves to. */
+export type OwnStatusesStep = {
+  press: 'confirm' | 'deliver' | 'cancel-order' | 'cancel-delivery' | `move-delivery:${string}`;
+  order: string;
+  delivery: string;
+};
+export const OWN_STATUSES_STORIES: Record<string, OwnStatusesStep[]> = {
+  'the driver moves the delivery on, back, on again, and delivers': [
+    { press: 'confirm', order: 'confirmed', delivery: 'waiting' },
+    { press: 'move-delivery:picked-up', order: 'on-the-way', delivery: 'picked-up' },
+    { press: 'move-delivery:waiting', order: 'confirmed', delivery: 'waiting' },
+    { press: 'move-delivery:picked-up', order: 'on-the-way', delivery: 'picked-up' },
+    { press: 'deliver', order: 'fulfilled', delivery: 'delivered' },
+  ],
+  'a delivery cancelled on its way brings its order back to "Chờ giao"': [
+    { press: 'confirm', order: 'confirmed', delivery: 'waiting' },
+    { press: 'move-delivery:picked-up', order: 'on-the-way', delivery: 'picked-up' },
+    { press: 'cancel-delivery', order: 'confirmed', delivery: 'cancelled' },
+  ],
+  'an order cancelled on its way stays cancelled, the rule passed': [
+    { press: 'confirm', order: 'confirmed', delivery: 'waiting' },
+    { press: 'move-delivery:picked-up', order: 'on-the-way', delivery: 'picked-up' },
+    { press: 'cancel-order', order: 'cancelled', delivery: 'cancelled' },
+  ],
+};

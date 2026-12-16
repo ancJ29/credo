@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { customFieldsSchema } from './fields';
+import { flowConfigSchema } from './flow-config';
 import { storedOf } from './stored';
 import { copyReplyOf, tagSchema } from './wire';
 
@@ -36,6 +37,8 @@ export type SaveListSetupRequest = z.infer<typeof saveListSetupRequestSchema>;
 export const listFieldsDataSchema = z.strictObject({
   customers: customFieldsSchema,
   products: customFieldsSchema,
+  /** The company's own statuses and rules, where it has saved some: a page reads none as the default. */
+  flow: flowConfigSchema.optional(),
 });
 export type ListFieldsData = z.infer<typeof listFieldsDataSchema>;
 /** The copy's data as a browser reads it back: tolerant, as every stored shape is. */

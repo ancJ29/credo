@@ -16,12 +16,15 @@ export type OrderAct = 'open' | 'edit';
 /** An order's quick view over the orders' list, drawn from the order the list already holds, with no call of its own: its number, its state's badge, the customer and the day, "Sửa" for a draft that whoever opens it may edit (every other state has no act), the customer's code as it is today, phone and address as the order kept them, the goods as rows with the total last (up to 50 lines, scrolling over the foot), its request as words, and at its foot the full page. Its history, and the phone or address the page fills from the customer's record, stay on the page. */
 export function OrderSheet({
   order,
+  word,
   mayEdit,
   codes,
   onClose,
   onAct,
 }: {
   order: Order;
+  /** The company's own word for where the order stands, where it has one. */
+  word?: string | undefined;
   mayEdit: boolean;
   /** The customer's and the goods' codes as they are today (`useCodesNow`). */
   codes: CodesNow;
@@ -44,7 +47,7 @@ export function OrderSheet({
       opened
       onClose={onClose}
       title={t('orders.orderTitle', { number: order.number })}
-      tags={<StatusBadge status={order.state} />}
+      tags={<StatusBadge status={order.state} word={word} />}
       line={`${customer.name} · ${shownDay(order.day, language)}`}
       acts={
         mayEdit && order.state === 'draft'

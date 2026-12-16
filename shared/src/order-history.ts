@@ -10,16 +10,19 @@ export const ORDER_HISTORY_PAGE = 100;
 export const ORDER_HISTORY_PAGES = 5;
 
 /** The acts an order's history names: the order written, changed, given to a driver (confirmed),
- * given again (sent), cancelled, and its delivery delivered, cancelled or moved to another day. */
+ * given again (sent), cancelled, moved to another of the company's statuses, and its delivery delivered,
+ * cancelled, moved to another day or to another status. */
 export const ORDER_ACTIONS = [
   'order.create',
   'order.save',
   'order.confirm',
   'order.send',
   'order.cancel',
+  'order.status',
   'delivery.deliver',
   'delivery.cancel',
   'delivery.day',
+  'delivery.status',
 ] as const;
 const orderActionSchema = z.enum(ORDER_ACTIONS);
 export type OrderAction = z.infer<typeof orderActionSchema>;
@@ -35,6 +38,11 @@ export const orderActSchema = z.strictObject({
   to: z.string().optional(),
   /** For a delivery's move, the day it was moved to. */
   day: daySchema.optional(),
+  /** For a move to another status, the status the record was moved to. */
+  status: z.string().optional(),
+  /** For the line a company's rule gives: the status it moved the order to, and the rule's key; the act is the
+   * press that set it off. */
+  ruled: z.strictObject({ status: z.string(), rule: z.string() }).optional(),
 });
 export type OrderAct = z.infer<typeof orderActSchema>;
 
@@ -59,6 +67,24 @@ const givenSchema = z.looseObject({
 });
 
 const movedSchema = z.looseObject({ day: daySchema });
+
+const statusSchema = z.looseObject({ state: z.string(), status: z.string().optional() });
+/** The records a press moved by a company's rule, as the entry's memo says them. */
+const ruledSchema = z.looseObject({
+  moved: z.array(
+    z.looseObject({
+      kind: z.string(),
+      to: z.string(),
+      rule: z.string().nullable(),
+    }),
+  ),
+});
+
+/** The status a move's record stands at after the act: its own, or its state's where it has none. */
+const standingAfter = (memo: z.infer<typeof memoSchema>) => {
+  const stands = statusSchema.safeParse(memo.after);
+  return stands.success ? (stands.data.status ?? stands.data.state) : undefined;
+};
 
 /** What a delivery's move says: the day it was moved to, as the memo's record after the act holds it. */
 const movedTo = (memo: z.infer<typeof memoSchema>) => {
@@ -90,6 +116,12 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
       : undefined;
   const day = action.data === 'delivery.day' ? movedTo(memo) : undefined;
   if (action.data === 'delivery.day' && day === undefined) return null;
+  const status =
+    action.data === 'order.status' || action.data === 'delivery.status'
+      ? standingAfter(memo)
+      : undefined;
+  if ((action.data === 'order.status' || action.data === 'delivery.status') && status === undefined)
+    return null;
   return {
     id: entry.id,
     action: action.data,
@@ -97,7 +129,30 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     by: entry.actorId === OWNER_ACTOR ? null : memo.by,
     ...(to === undefined ? {} : { to }),
     ...(day === undefined ? {} : { day }),
+    ...(status === undefined ? {} : { status }),
   };
+}
+
+/** The lines the company's rules give an entry: one for each order the press moved by a rule, in the entry's
+ * person and time, so that the history says which rule moved the order and after whose press. */
+export function ruleActsOf(entry: ReadEntry): OrderAct[] {
+  const action = orderActionSchema.safeParse(entry.action);
+  const memo = stoodOf(entry);
+  const ruled = ruledSchema.safeParse(memo);
+  if (!action.success || memo === null || !ruled.success) return [];
+  return ruled.data.moved.flatMap(({ kind, to, rule }) =>
+    kind === 'order' && rule !== null
+      ? [
+          {
+            id: `${entry.id}:${rule}`,
+            action: action.data,
+            at: entry.createdAt,
+            by: entry.actorId === OWNER_ACTOR ? null : memo.by,
+            ruled: { status: to, rule },
+          },
+        ]
+      : [],
+  );
 }
 
 /** The deliveries an order ever had, from its own entries (given, given again): a cancelled one is
@@ -120,6 +175,8 @@ export function orderActsOf(entries: ReadEntry[]): OrderAct[] {
   for (const entry of entries) {
     if (seen.has(entry.id)) continue;
     seen.add(entry.id);
+    // the rule's line before the press's: at the same time, the newer one is the one the press set off
+    lines.push(...ruleActsOf(entry));
     const line = orderActOf(entry);
     if (line !== null) lines.push(line);
   }

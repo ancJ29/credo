@@ -45,6 +45,9 @@ import {
   type Ref,
   type CancelRequest,
   type MoveDeliveryRequest,
+  type MoveStatusRequest,
+  mayMove,
+  statusOf,
   type ClientListItem,
   type CloseDayRequest,
   customerAddedAs,
@@ -187,6 +190,7 @@ import {
   DEMO_DELIVERY_PHOTOS,
   DEMO_DRIVER_QR_SECRET,
   DEMO_ORDERS,
+  DEMO_OWN_STATUSES,
   DEMO_PRODUCTS,
   DEMO_TODAY,
   DEMO_WALK_PROOF,
@@ -581,6 +585,11 @@ export function createFakeApi({
     const kept = clientFlowReplySchema.safeParse(jsonOf(storage.getItem(`${FLOW_KEY}.${code}`)));
     return kept.success && kept.data.version !== null ? kept.data : { flow, version: null };
   };
+  /** Whether the demo company runs a config of its own: one the operator saved, or the fake was made with. */
+  const flowSaved = () => {
+    const now = flowOf(DEMO_CODE);
+    return now.version !== null || now.flow !== DEFAULT_FLOW;
+  };
   /** The groups the demo company's own app is shown: those the operator saved, none before. */
   const shownNow = () => {
     const kept = shownOf(DEMO_CODE);
@@ -714,6 +723,8 @@ export function createFakeApi({
             data: {
               customers: structuredClone(listFields.customers),
               products: structuredClone(listFields.products),
+              // a company that set nothing is sent none, and the page reads the default
+              ...(flowSaved() ? { flow: structuredClone(flowOf(DEMO_CODE).flow) } : {}),
             },
           },
   };
@@ -1071,7 +1082,7 @@ export function createFakeApi({
       }
     }
     const out = run(FLOW_KINDS, flowOf(DEMO_CODE).flow, world, presses);
-    if ('refused' in out) throw new ApiError(409, true);
+    if ('refused' in out) throw new ApiError(409, true, null, `flow:${out.refused.reason}`);
     const docs = new Map<string, { v: string; record: unknown; copy: CopyMoved }>();
     const lists = new Map<string, { put: (records: never[]) => unknown; records: FlowRecord[] }>();
     for (const { kind, record } of out.writes) {
@@ -1271,6 +1282,44 @@ export function createFakeApi({
       // the engine wrote the order too: a waiting request's order names it
       doc: { ...docs.get(id)!, order: docs.get(record.order.id) } as never,
     };
+  };
+  /** An order or a delivery moved to another of the company's statuses inside its stage over the version
+   * read, as the BFF moves it: the engine says whether the map allows it; one that stands there already
+   * is answered as it stands. */
+  const moveStatus = (
+    kind: 'order' | 'request',
+    id: string,
+    { version, status }: MoveStatusRequest,
+  ):
+    | 'standing'
+    | 'moved'
+    | { docs: Map<string, { v: string; record: unknown; copy: CopyMoved }> } => {
+    const config = flowOf(DEMO_CODE).flow;
+    const found = kind === 'order' ? orderAt(dayOfOrder(id), id) : requestAt(id);
+    const { record } = found;
+    if (found.v !== version) {
+      return statusOf(FLOW_KINDS, config, kind, record) === status ? 'standing' : 'moved';
+    }
+    const linked = 'request' in record ? record.request : null;
+    const { docs, moved, passed } = flowing(
+      [{ kind, id, move: status }],
+      [kind === 'order' ? record.day : (record as DeliveryRequest).order.day],
+      kind === 'order' ? (linked ? [madeOn((linked as { id: string }).id)!] : []) : [madeOn(id)!],
+    );
+    const after = docs.get(id)!.record as Order | DeliveryRequest;
+    enter(
+      kind === 'order' ? 'order.status' : 'delivery.status',
+      id,
+      null,
+      {
+        number: record.number,
+        day: record.day,
+        state: after.state,
+        ...(after.status ? { status: after.status } : {}),
+      },
+      flowed({ moved, passed }),
+    );
+    return { docs };
   };
   /** The requests for a delivery day, from every list they may have been made in (`madeDaysFor`). */
   const dueOn = (day: string) =>
@@ -2261,6 +2310,8 @@ export function createFakeApi({
           if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
           const doc = { flow: parsed.data.flow, version: newVersion() };
           storage.setItem(`${FLOW_KEY}.${code}`, JSON.stringify(doc));
+          // the company's pages read the config in a copy that this save sends again
+          if (code === DEMO_CODE) listFields.version = newVersion();
           return { kind: 'saved', doc };
         },
         (): SaveFlowResult => ({ kind: 'conflict', current: flowOf(code) }),
@@ -2958,6 +3009,50 @@ export function createFakeApi({
         return { url: proofs.get(found.id) ?? `${PHOTO_STORE}/never-arrived/${found.id}` };
       }),
 
+    moveOrderStatus: (id, request: MoveStatusRequest) =>
+      call<OrderResult>(
+        'moveOrderStatus',
+        () => {
+          mayOnly('orders.canEdit');
+          const list = ordersAt(dayOfOrder(id));
+          const moved = moveStatus('order', id, request);
+          if (moved === 'moved') return metIn(list, id);
+          if (moved === 'standing')
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          const { request: link } = orderAt(dayOfOrder(id), id).record;
+          return {
+            kind: 'done',
+            doc: {
+              ...moved.docs.get(id)!,
+              request: (link && moved.docs.get(link.id)) ?? null,
+            } as never,
+          };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    moveDeliveryStatus: (id, request: MoveStatusRequest) =>
+      call<DeliveryResult>(
+        'moveDeliveryStatus',
+        () => {
+          const user = signedInUser(device.authId()!);
+          const found = requestAt(id).record;
+          if (!mayMove('request', found, { ...user, employeeId: user.person })) {
+            throw new ApiError(403);
+          }
+          const list = dayAt(madeOn(id)!);
+          const moved = moveStatus('request', id, request);
+          if (moved === 'moved') return metIn(list, id);
+          if (moved === 'standing')
+            return { kind: 'done', doc: { ...standing(list, id), order: null } };
+          return {
+            kind: 'done',
+            doc: { ...moved.docs.get(id)!, order: moved.docs.get(found.order.id) ?? null } as never,
+          };
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+
     cancelDelivery: (id, request: CancelRequest) =>
       call<DeliveryResult>(
         'cancelDelivery',
@@ -3446,6 +3541,8 @@ export function fakeParts(search: string, storage: Parameters<typeof createDevic
       empty: params.has('empty'),
       firstSetup: firstSetupOf(params.get('first-setup')),
       photoLost: params.has('photo-lost'),
+      // the second company: its own statuses and the rule between an order and its delivery
+      ...(params.has('own-statuses') ? { flow: DEMO_OWN_STATUSES } : {}),
       storage,
     }),
     device,

@@ -17,6 +17,7 @@ export function PageHeader({
   title,
   actions,
   status,
+  statusWord,
   subtitle,
   lead,
   back,
@@ -29,6 +30,7 @@ export function PageHeader({
   title: string;
   actions?: ReactNode;
   status?: Status;
+  statusWord?: string | undefined;
   subtitle?: ReactNode;
   lead?: ReactNode;
   back?: WayBack;
@@ -84,6 +86,7 @@ export function PageHeader({
         <PageHeader
           title={title}
           status={status === 'active' ? undefined : status}
+          statusWord={statusWord}
           subtitle={line}
           lead={lead}
         />
@@ -107,7 +110,14 @@ export function PageHeader({
           acts={phoneAct}
         />
         {more && (
-          <PageHeader title={title} titleless actions={rest} status={status} subtitle={subtitle} />
+          <PageHeader
+            title={title}
+            titleless
+            actions={rest}
+            status={status}
+            statusWord={statusWord}
+            subtitle={subtitle}
+          />
         )}
       </Stack>
     );
@@ -121,6 +131,7 @@ export function PageHeader({
           lead={lead}
           actions={actions}
           status={status}
+          statusWord={statusWord}
           subtitle={subtitle}
         />
       </Stack>
@@ -129,12 +140,12 @@ export function PageHeader({
   const titleStyle = level === 'list' && phone ? TYPE.listTitle : TYPE.pageTitle;
   const heading = titleless ? (
     status ? (
-      <StatusBadge status={status} />
+      <StatusBadge status={status} word={statusWord} />
     ) : null
   ) : status ? (
     <Group gap="xs" align="center">
       <Title {...titleStyle}>{title}</Title>
-      <StatusBadge status={status} />
+      <StatusBadge status={status} word={statusWord} />
     </Group>
   ) : (
     <Title {...titleStyle}>{title}</Title>

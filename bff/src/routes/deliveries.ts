@@ -9,8 +9,12 @@ import {
   filledFrom,
   madeOn,
   moveDeliveryRequestSchema,
+  moveStatusRequestSchema,
   recordKeys,
   sendableOn,
+  FLOW_KINDS,
+  mayMove,
+  statusOf,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { type Entry, entered } from '../audit';
@@ -194,6 +198,45 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
       const [saved, freed] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
       return { ...entered(request, entry, saved), order: movedOf(freed) };
+    },
+  );
+
+  /** A delivery moved to another of the company's statuses inside its stage, by its own driver or whoever
+   * edits deliveries, over the version read: the engine says whether the company's map allows it, and what the
+   * move sets off (a rule of the company's on the order) is written with it. A move pressed again after its
+   * answer was lost, the delivery already standing there, is answered as it stands. */
+  app.post(
+    deliveryRoutes.status(':id'),
+    guarded(right('deliveries.canDeliver', 'deliveries.canEdit'), {
+      audit: 'delivery.status',
+      target: ':id',
+    }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(moveStatusRequestSchema, request.body);
+      const id = filedIdOf(request, 'deliveries');
+      const who = whoOf(request);
+      const { order: linked } = (await findFiled(request.storage, 'deliveries', id)).record;
+      const flow = await readFlow(request.storage);
+      const act = flowAct(
+        flow,
+        [
+          { kind: 'request', of: listOf('deliveries', id), pressed: id },
+          { kind: 'order', of: ordersOf(linked.day) },
+        ],
+        (lookup) => {
+          const found = mustFind(lookup(listOf('deliveries', id)), id);
+          if (!mayMove('request', found.record, who)) throw forbidden();
+          if (found.v !== body.version) {
+            if (statusOf(FLOW_KINDS, flow, 'request', found.record) === body.status) return [];
+            throw conflict(found);
+          }
+          return [{ kind: 'request', id, move: body.status }];
+        },
+      );
+      const [saved, moved] = await changeAll(request, act.parts, act.fresh);
+      entry.flowed(act.flowed());
+      return { ...entered(request, entry, saved), order: movedOf(moved) };
     },
   );
 }

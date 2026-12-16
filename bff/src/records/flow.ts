@@ -9,7 +9,15 @@ import { readSettings, writePart } from './settings';
 export async function readFlowPart(
   storage: TenantStorage,
 ): Promise<{ flow: FlowConfig; version: string | null }> {
-  const held = (await readSettings(storage))?.part('flow');
+  return flowOf(await readSettings(storage));
+}
+
+/** The same from the settings record already read. */
+export function flowOf(settings: Awaited<ReturnType<typeof readSettings>>): {
+  flow: FlowConfig;
+  version: string | null;
+} {
+  const held = settings?.part('flow');
   if (!held) return { flow: DEFAULT_FLOW, version: null };
   const checked = checkFlow(FLOW_KINDS, held.record);
   if ('problem' in checked) {
