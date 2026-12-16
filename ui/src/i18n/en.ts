@@ -167,6 +167,10 @@ export const en = {
         name: 'Products',
         purpose: 'Custom fields',
       },
+      flow: {
+        name: 'Statuses and rules',
+        purpose: 'Order and delivery statuses',
+      },
     },
     file: {
       copyTitle: 'Copy the settings',
@@ -1618,6 +1622,34 @@ export const en = {
     proofAlt: 'Delivery verification photo',
     proofMissing: 'Delivery photo not received.',
     deliveredBy: 'Delivered by {{name}} at {{time}}, {{day}}',
+  },
+  flow: {
+    kind: { order: 'Orders', request: 'Delivery requests' },
+    of: { order: 'the order', request: 'the delivery request' },
+    stage: 'Stage',
+    status: 'Status',
+    moves: 'Can change to',
+    buttons: 'By button',
+    end: 'Finished',
+    default: 'Using credo’s default',
+    rules: 'Rules',
+    when: 'When {{kind}} reaches',
+    then: 'then {{kind}} goes to',
+    fixed: 'What credo always does, which cannot be changed',
+    always: {
+      order: { cancelled: 'A cancelled order cancels its waiting delivery request too.' },
+      request: {
+        cancelled: 'A cancelled delivery request leaves its order with no request attached.',
+      },
+    },
+    alwaysOther: 'When {{kind}} reaches {{stage}}, credo does one more thing by itself.',
+    button: {
+      order: { confirm: 'Confirm', cancel: 'Cancel order' },
+      request: { deliver: 'Delivered', cancel: 'Cancel delivery' },
+    },
+    readOnly: 'View only. To change it, ask credo to edit the company’s settings file.',
+    readOnlyConsole: 'View only. Change it in the company’s “Settings file”.',
+    purpose: 'Order and delivery statuses, and rules',
   },
   madeDays: {
     noun: {

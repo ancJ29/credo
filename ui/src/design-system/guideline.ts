@@ -4026,6 +4026,54 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'FlowView',
+      takes: [
+        {
+          prop: 'config',
+          is: 'content',
+          line: 'The company’s statuses, moves and rules, whole: the default for a company that set none.',
+        },
+        {
+          prop: 'keys',
+          is: 'meaning',
+          line: 'Each status’s key is drawn quietly beside its word, where the reader writes the file.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The notes’ style (the default line, the column labels on a phone).',
+          from: [{ table: 'TYPE', key: 'caption' }],
+        },
+        { what: 'The stage’s label on a phone.', from: [{ table: 'TYPE', key: 'groupLabel' }] },
+      ],
+      fixes: [
+        'A section a kind, in the order the engine declares them, a status after its stage’s own, a stage said once.',
+        'A status’s colour is its stage’s; the company’s word stands where it gave one, today’s word where it gave none.',
+        'A status with nothing after it says a dash, a finished one says it is the end: never an empty cell.',
+        'From 768 a table, on a phone one block a status with the same four facts, never a sideways scroll.',
+        'Read only: it draws no press that changes anything.',
+      ],
+      states: [
+        {
+          name: 'A company that set nothing',
+          line: 'One quiet line saying credo’s default is in use, today’s statuses and the two rules.',
+        },
+        {
+          name: 'Statuses of its own',
+          line: 'The company’s words in their stage’s colour, its moves and its rules.',
+        },
+        { name: 'With the keys', line: 'The same with each status’s key beside its word.' },
+        {
+          name: 'Statuses of its own, on a phone',
+          line: 'Each status as a block: its word, what may follow, its buttons.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/parts/FlowView.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'MoveRow',
       takes: [
         { prop: 'label', is: 'content', line: 'The row’s words, “Chuyển sang”.' },

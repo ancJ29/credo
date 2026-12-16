@@ -167,6 +167,10 @@ export const vi: Dictionary = {
         name: 'Sản phẩm',
         purpose: 'Trường tùy chỉnh',
       },
+      flow: {
+        name: 'Trạng thái và quy tắc',
+        purpose: 'Trạng thái đơn hàng và giao hàng',
+      },
     },
     file: {
       copyTitle: 'Sao chép cài đặt',
@@ -1614,6 +1618,34 @@ export const vi: Dictionary = {
     proofAlt: 'Ảnh xác nhận đã giao hàng',
     proofMissing: 'Chưa nhận được ảnh chụp giao hàng.',
     deliveredBy: '{{name}} đã giao lúc {{time}}, {{day}}',
+  },
+  flow: {
+    kind: { order: 'Đơn hàng', request: 'Yêu cầu giao hàng' },
+    of: { order: 'đơn hàng', request: 'yêu cầu giao hàng' },
+    stage: 'Giai đoạn',
+    status: 'Trạng thái',
+    moves: 'Chuyển sang',
+    buttons: 'Bằng nút',
+    end: 'Kết thúc',
+    default: 'Đang dùng mặc định của credo',
+    rules: 'Quy tắc',
+    when: 'Khi {{kind}} đến',
+    then: 'thì {{kind}} sang',
+    fixed: 'Việc credo luôn làm, không đổi được',
+    always: {
+      order: { cancelled: 'Đơn hàng bị hủy thì yêu cầu giao hàng đang chờ cũng bị hủy.' },
+      request: {
+        cancelled: 'Yêu cầu giao hàng bị hủy thì đơn hàng không còn gắn với yêu cầu đó.',
+      },
+    },
+    alwaysOther: 'Khi {{kind}} đến {{stage}}, credo tự làm thêm một việc.',
+    button: {
+      order: { confirm: 'Xác nhận', cancel: 'Hủy đơn' },
+      request: { deliver: 'Giao xong', cancel: 'Hủy giao' },
+    },
+    readOnly: 'Chỉ để xem. Muốn đổi, nhờ credo sửa trong tệp cài đặt của công ty.',
+    readOnlyConsole: 'Chỉ để xem. Đổi trong “Tệp cài đặt” của công ty.',
+    purpose: 'Trạng thái đơn hàng và giao hàng, và quy tắc',
   },
   madeDays: {
     noun: {
