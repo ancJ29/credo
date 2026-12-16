@@ -3,7 +3,7 @@ import { DEMO_ORDERS } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { memoryStorage } from '../../tests/memory-storage';
 import { newId } from '../ids';
-import { flowAct } from './flow-act';
+import { flowAct, stampOf } from './flow-act';
 import { ordersOf } from './orders';
 import { tenantStorage } from './records';
 import { change, changeAll } from './whole';
@@ -80,5 +80,19 @@ describe('the parts that run a press through the flow engine', () => {
       STAMP,
     );
     await expect(changeAll(asking, act.parts, act.fresh)).rejects.toBeDefined();
+  });
+});
+
+describe('the stamp of a press', () => {
+  it('own-stock#7: files the person with their id, code and name, and the root with none of the first two', () => {
+    const permissions = {} as never;
+    expect(
+      stampOf({ name: 'Lan', root: false, permissions, employeeId: 'p1', code: 'EMP-2' }, 5, 0),
+    ).toEqual({ by: { id: 'p1', code: 'EMP-2', name: 'Lan' }, at: 5, day: '1970-01-01' });
+    expect(stampOf({ name: 'root', root: true, permissions }, 5, 86_400_000).by).toEqual({
+      id: null,
+      code: null,
+      name: 'root',
+    });
   });
 });

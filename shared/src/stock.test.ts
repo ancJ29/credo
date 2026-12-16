@@ -3,6 +3,7 @@ import { newFiledId } from './ids';
 import { stamped } from './schema-forms';
 import {
   countRequestSchema,
+  foldGoods,
   movesOfProduct,
   STOCK_KIND,
   STOCK_MAX,
@@ -82,20 +83,20 @@ describe('The figures a list of changes leaves', () => {
 });
 
 describe('A product’s changes', () => {
-  it('own-stock#15: are the items that name it, each with its change’s cause, person and time, the newest first, the same instant by id', () => {
+  it('own-stock#15: are the items that name it, each with its change’s cause, person and time, the one that landed last first', () => {
     const early = move(1_000, [
       { product: A, hand: 10_000, held: 0, handNow: 10_000, heldNow: 0 },
       { product: B, hand: 1_000, held: 0, handNow: 1_000, heldNow: 0 },
     ]);
-    const late = move(2_000, [{ product: A, hand: -1_000, held: 0, handNow: 9_000, heldNow: 0 }]);
-    const tie = move(2_000, [{ product: A, hand: 500, held: 0, handNow: 9_500, heldNow: 0 }]);
-    const lines = movesOfProduct([early, late, tie], A);
-    expect(lines.map(({ at, hand }) => [at, hand])).toEqual(
-      [late, tie]
-        .sort((a, b) => b.id.localeCompare(a.id))
-        .map((one) => [2_000, one.items[0].hand])
-        .concat([[1_000, 10_000]]),
-    );
+    // a press tried again lands after one pressed later: it stands first whatever its own time says
+    const landed = move(3_000, [{ product: A, hand: -1_000, held: 0, handNow: 9_000, heldNow: 0 }]);
+    const last = move(2_000, [{ product: A, hand: 500, held: 0, handNow: 9_500, heldNow: 0 }]);
+    const lines = movesOfProduct([early, landed, last], A, true);
+    expect(lines.map(({ at, hand }) => [at, hand])).toEqual([
+      [2_000, 500],
+      [3_000, -1_000],
+      [1_000, 10_000],
+    ]);
     expect(lines[2]).toEqual({
       id: early.id,
       cause: { kind: 'count' },
@@ -108,8 +109,100 @@ describe('A product’s changes', () => {
       handNow: 10_000,
       heldNow: 0,
     });
-    expect(movesOfProduct([early], B)).toHaveLength(1);
-    expect(movesOfProduct([early], '01CCCCCCCCCCCCCCCCCCCCCCCC')).toEqual([]);
+    expect(movesOfProduct([early], B, true)).toHaveLength(1);
+    expect(movesOfProduct([early], '01CCCCCCCCCCCCCCCCCCCCCCCC', true)).toEqual([]);
+  });
+
+  it('own-stock#2: name an order only to one who sees orders, else only that an order moved the figures', () => {
+    const order = newFiledId('orders', '2026-12-16', A);
+    const held = move(5, [{ product: A, hand: 0, held: 1_000, handNow: 0, heldNow: 1_000 }], {
+      cause: { kind: 'order', id: order, number: 'DH-00042' },
+    });
+    const count = move(6, [{ product: A, hand: 5, held: 0, handNow: 5, heldNow: 1_000 }]);
+    const seen = movesOfProduct([held, count], A, true);
+    const hidden = movesOfProduct([held, count], A, false);
+    expect(seen.map(({ cause }) => cause)).toEqual([
+      { kind: 'count' },
+      { kind: 'order', id: order, number: 'DH-00042' },
+    ]);
+    expect(hidden.map(({ cause }) => cause)).toEqual([{ kind: 'count' }, { kind: 'order' }]);
+    expect(JSON.stringify(hidden)).not.toContain('DH-00042');
+    expect(JSON.stringify(hidden)).not.toContain(order);
+    expect(hidden[1]).toMatchObject({ held: 1_000, by, at: 5, from: null });
+    expect(
+      stockReplySchema.safeParse({
+        id: A,
+        kept: true,
+        version: '',
+        hand: 0,
+        held: 0,
+        moves: hidden,
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe('The folding of the goods a press moved', () => {
+  const order = newFiledId('orders', '2026-12-16', A);
+  const stamp = { by, at: 7, day: '2026-12-16' };
+
+  it('own-stock#4: gives the figures after every change in turn and files one change a record, naming its order, the person and the time', () => {
+    let made = 0;
+    const { stock, moves } = foldGoods(
+      [{ id: A, hand: 10_000, held: 0 }],
+      [
+        {
+          kind: 'order',
+          id: order,
+          from: 'free',
+          to: 'held',
+          items: [{ item: A, hand: 0, held: 3_000 }],
+        },
+        {
+          kind: 'order',
+          id: order,
+          from: 'held',
+          to: 'out',
+          items: [
+            { item: A, hand: -3_000, held: -3_000 },
+            { item: B, hand: 0, held: 1_000 },
+          ],
+        },
+      ],
+      [{ kind: 'order', record: { id: order, state: 'confirmed', number: 'DH-00001' } }],
+      stamp,
+      () => `${(made += 1)}`.padStart(26, '0'),
+    );
+    expect(stock).toEqual([
+      { id: A, hand: 7_000, held: 0 },
+      { id: B, hand: 0, held: 1_000 },
+    ]);
+    expect(moves.map(({ cause, by: who, at, from, to }) => ({ cause, who, at, from, to }))).toEqual(
+      [
+        {
+          cause: { kind: 'order', id: order, number: 'DH-00001' },
+          who: by,
+          at: 7,
+          from: 'free',
+          to: 'held',
+        },
+        {
+          cause: { kind: 'order', id: order, number: 'DH-00001' },
+          who: by,
+          at: 7,
+          from: 'held',
+          to: 'out',
+        },
+      ],
+    );
+    expect(moves[0].items).toEqual([
+      { product: A, hand: 0, held: 3_000, handNow: 10_000, heldNow: 3_000 },
+    ]);
+    expect(moves[1].items.map(({ handNow, heldNow }) => [handNow, heldNow])).toEqual([
+      [7_000, 0],
+      [0, 1_000],
+    ]);
+    expect(moves[0].id).not.toBe(moves[1].id);
   });
 });
 
@@ -170,7 +263,7 @@ describe('The records and what a page sends and reads', () => {
         version: '',
         hand: 0,
         held: 0,
-        moves: movesOfProduct([written], A),
+        moves: movesOfProduct([written], A, true),
       }).success,
     ).toBe(true);
   });

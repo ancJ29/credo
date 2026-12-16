@@ -29,7 +29,7 @@ export const stockMovesOf = (day: string): WholeList<StockMove> => ({
   schema: storedStockMovesSchema,
 });
 
-/** The changes of the last `STOCK_DAYS` days up to `today`, newest day first: the days' versions are asked
+/** The changes of the last `STOCK_DAYS` days up to `today`, in the order they landed (the oldest day first, each day's list as it was written): the days' versions are asked
  * in one call, and only the lists that exist (and that this process does not hold at that version) are
  * read, side by side (`readWhole`). */
 export async function recentMoves(storage: TenantStorage, today: string): Promise<StockMove[]> {
@@ -40,5 +40,5 @@ export async function recentMoves(storage: TenantStorage, today: string): Promis
   const read = await Promise.all(
     lists.flatMap((list, at) => (tags[at] === '' ? [] : [readWhole(storage, list, tags[at])])),
   );
-  return read.flatMap(({ records }) => records.map(({ record }) => record));
+  return read.reverse().flatMap(({ records }) => records.map(({ record }) => record));
 }

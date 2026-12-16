@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { filedIdSchema, idSchema } from './ids';
+import type { FlowRecord } from './flow-config';
+import type { GoodsChange } from './flow-goods';
+import { filedIdSchema, idSchema, newFiledId } from './ids';
 import { closerSchema } from './reconciliations';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { storedOf } from './stored';
@@ -105,16 +107,58 @@ export function stockAfter(
   return { stock, items };
 }
 
-/** A product's own place in a list of changes: each item that names it, with the change it was in,
- * newest first. What a product's page reads, for the back end and the fake alike. */
-export function movesOfProduct(moves: readonly StockMove[], product: string) {
+/** Who pressed and when: what a change of the figures is filed under (`day` is the server's own date). */
+export type StockStamp = { by: StockMove['by']; at: number; day: string };
+
+/** What the goods of the records a press wrote did to the figures, in one place for the back end and the
+ * fake: the figures after it (the records it leaves, `stockAfter`) and one change filed a record, each
+ * with its cause (the order's id and number, read from `writes`), the stamp's person and time, and its
+ * items with the figures they left. `ulid` makes a change's own id. */
+export function foldGoods(
+  records: readonly Pick<Stock, 'id' | 'hand' | 'held'>[],
+  goods: readonly GoodsChange[],
+  writes: readonly { kind: string; record: FlowRecord }[],
+  stamp: StockStamp,
+  ulid: () => string,
+): { stock: Stock[]; moves: StockMove[] } {
+  const now = stockAfter(
+    records,
+    goods.flatMap(({ items }) =>
+      items.map(({ item, hand, held }): StockChange => ({ product: item, hand, held })),
+    ),
+  );
+  let at = 0;
+  const moves = goods.map((one): StockMove => {
+    const order = writes.find(({ kind, record }) => kind === one.kind && record.id === one.id)!;
+    return {
+      id: newFiledId('stockMoves', stamp.day, ulid()),
+      cause: { kind: 'order', id: one.id, number: String(order.record.number) },
+      by: stamp.by,
+      at: stamp.at,
+      from: one.from,
+      to: one.to,
+      items: now.items.slice(at, (at += one.items.length)),
+    };
+  });
+  return { stock: now.stock, moves };
+}
+
+/** A product's own place in a list of changes: each item that names it, newest first. The list is in the
+ * order the changes landed (oldest first), which is the order the figures followed; a viewer who may not
+ * open orders reads that an order moved the figures, with no id and no number. What a product's page
+ * reads, for the back end and the fake alike. */
+export function movesOfProduct(
+  moves: readonly StockMove[],
+  product: string,
+  seesOrders: boolean,
+): StockLine[] {
   return moves
     .flatMap((move) =>
       move.items
         .filter((item) => item.product === product)
-        .map((item) => ({
+        .map((item): StockLine => ({
           id: move.id,
-          cause: move.cause,
+          cause: move.cause.kind === 'order' && !seesOrders ? { kind: 'order' } : move.cause,
           by: move.by,
           at: move.at,
           from: move.from,
@@ -125,13 +169,20 @@ export function movesOfProduct(moves: readonly StockMove[], product: string) {
           heldNow: item.heldNow,
         })),
     )
-    .sort((a, b) => b.at - a.at || b.id.localeCompare(a.id));
+    .reverse();
 }
+
+/** What a line names as its cause: an order (its id and number, to a viewer who may open orders, else
+ * only that it was one) or a count. */
+export const stockLineCauseSchema = z.union([
+  stockCauseSchema,
+  z.strictObject({ kind: z.literal('order') }),
+]);
 
 /** One line of a product's changes, as its page reads it. */
 export const stockLineSchema = z.strictObject({
   id: filedIdSchema('stockMoves'),
-  cause: stockCauseSchema,
+  cause: stockLineCauseSchema,
   by: closerSchema,
   at: z.number(),
   from: z.string().nullable(),

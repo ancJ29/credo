@@ -181,7 +181,7 @@ export const en = {
       copyAbout: 'the settings as JSON',
       importTitle: 'Import a file',
       importLine:
-        'Each part in the file replaces the current one, once you have seen what changes. Departments, positions and custom fields are only added or changed by name, never removed. A part the file lacks stays as it is. The pictures the file names are copied from the company that holds them and replace the current ones; a replaced picture is not kept.',
+        'Each part in the file replaces the current one, once you have seen what changes. Departments, positions and custom fields are only added or changed by name, never removed. A part the file lacks stays as it is. The pictures the file names are copied from the company that holds them and replace the current ones; a replaced picture is not kept. After a table of goods is saved, count the stock once the orders already on the road are delivered.',
       field: 'Settings file (.json)',
       pcOnly: 'Importing a settings file works on a computer only.',
       savedParts: 'Saved: {{saved}}.',
@@ -1472,6 +1472,8 @@ export const en = {
       count: 'Count stock',
       counted: 'Counted on the shelf',
       countedLine: 'How many {{unit}} are on the shelf now.',
+      heldLine:
+        'Count everything: the {{held}} {{unit}} held for orders belong in the number, on the shelf or already loaded.',
       bad: 'Type a number from 0, with at most three decimals.',
       save: 'Save the count',
       cancel: 'Cancel',
@@ -1482,6 +1484,7 @@ export const en = {
       changes: 'Changes in the last 30 days',
       byCount: 'Counted',
       byOrder: 'Order {{number}}',
+      byOrderHidden: 'An order',
       handChange: 'warehouse {{diff}}, now {{now}}',
       heldChange: 'held {{diff}}, now {{now}}',
       line: '{{when}} · {{cause}} · {{name}}: {{change}}',
