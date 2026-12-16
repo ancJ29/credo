@@ -57,6 +57,14 @@ describe('SaveBar', () => {
     expect(onPress).toHaveBeenCalledOnce();
   });
 
+  it('draws the problem as a direct child of the block that holds the count where there is no press, as it always was', () => {
+    bar({ problem: 'The name is empty.' });
+
+    const problem = screen.getByRole('alert');
+    expect(problem.parentElement?.contains(screen.getByText('2 unsaved changes'))).toBe(true);
+    expect(problem.parentElement).toBe(screen.getByText('2 unsaved changes').parentElement);
+  });
+
   it('draws no press where the problem has none, and none where there is no problem', () => {
     bar({ problem: 'The name is empty.' });
     expect(screen.queryByRole('button', { name: /Open/ })).toBeNull();
