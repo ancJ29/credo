@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBehind, KINDS, pageForms } from './kinds';
+import { FLOW_KINDS, isBehind, KINDS, pageForms } from './kinds';
 import { newestOf, type RecordKind, SCHEMA_VERSION, stamped, upgraded } from './schema-forms';
 
 /** Every form of every kind, the kind's own and those of the kinds it holds, with where it is. */
@@ -100,6 +100,30 @@ describe('the forms a page says it knows', () => {
         name,
       ).toBe(true);
       expect(isBehind('', name), name).toBe(true);
+    }
+  });
+});
+
+describe('the kinds the flow engine runs', () => {
+  it('own-statuses#2: are kinds of record under the same names, and every button they declare lands on a stage they name', () => {
+    for (const [name, flow] of Object.entries(FLOW_KINDS)) {
+      expect(Object.keys(KINDS), name).toContain(name);
+      const stages = Object.keys(flow.stands);
+      for (const stage of [...flow.starts, ...flow.ends]) expect(stages, name).toContain(stage);
+      for (const { from, to } of Object.values(flow.buttons)) {
+        for (const stage of [...from, to]) expect(stages, name).toContain(stage);
+      }
+    }
+  });
+
+  it("own-statuses#2: leave every stage where work goes on a way out, so a status there reaches an end by its stage's cancel", () => {
+    for (const [name, flow] of Object.entries(FLOW_KINDS)) {
+      for (const stage of Object.keys(flow.stands).filter((one) => !flow.ends.includes(one))) {
+        const out = Object.values(flow.buttons).filter(
+          ({ from, to, rule }) => !rule && from.includes(stage) && flow.ends.includes(to),
+        );
+        expect(out.length, `${name} ${stage}`).toBeGreaterThan(0);
+      }
     }
   });
 });
