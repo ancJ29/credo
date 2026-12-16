@@ -322,11 +322,11 @@ func (s *Store) PutMany(ctx context.Context, code string, writes []Write) ([]str
 			return nil, err
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
+	err = tx.Commit()
+	if err == nil {
+		s.wrote()
 	}
-	s.wrote()
-	return tags, nil
+	return tags, err
 }
 
 // Remove deletes key, present or not.
