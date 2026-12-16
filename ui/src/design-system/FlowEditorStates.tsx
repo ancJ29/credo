@@ -1,4 +1,4 @@
-import { DEFAULT_FLOW, FLOW_KINDS, type FlowConfig } from '@credo/shared';
+import { DEFAULT_FLOW, FLOW_KINDS, type FlowConfig, type Language } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
 import { addStatus, draftOf, type FlowDraft, renameStatus } from '../flowEdit';
@@ -18,16 +18,26 @@ function Held({
   start,
   open: first = null,
   asked,
+  languages,
 }: {
   start: FlowDraft;
   open?: string | null;
   asked?: readonly string[];
+  languages?: readonly Language[];
 }) {
   const [draft, setDraft] = useState(start);
   const [open, setOpen] = useState(first);
   return (
     <Stack p="md">
-      <FlowEditor draft={draft} onChange={setDraft} open={open} onOpen={setOpen} asked={asked} />
+      <FlowEditor
+        draft={draft}
+        onChange={setDraft}
+        open={open}
+        onOpen={setOpen}
+        asked={asked}
+        languages={languages}
+        stored={start.config}
+      />
     </Stack>
   );
 }
@@ -45,6 +55,16 @@ export const FlowEditorStates = [
   {
     name: 'A new status open',
     node: <Held start={withNew(SAMPLE_FLOW, 'Đã soạn hàng')} open="order/new-1" />,
+  },
+  {
+    name: 'One name box',
+    node: (
+      <Held
+        start={withNew(SAMPLE_FLOW, 'Đã soạn hàng')}
+        open="order/new-1"
+        languages={['vi'] as const}
+      />
+    ),
   },
   {
     name: 'A name missing',

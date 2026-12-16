@@ -7,19 +7,31 @@ import {
   statusStages,
   statusWord,
 } from '@credo/shared';
-import { Checkbox, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
-import { useMemo, useState } from 'react';
+import {
+  ActionIcon,
+  Checkbox,
+  Group,
+  Select,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  VisuallyHidden,
+} from '@mantine/core';
+import { IconPencil, IconPlus } from '@tabler/icons-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SettingsSection } from '../components/atoms/SettingsSection';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { SideSwitch } from '../components/atoms/SideSwitch';
+import { Tag } from '../components/atoms/Tag';
+import { Tooltip } from '../components/atoms/Tooltip';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { OpenableRow } from '../components/molecules/OpenableRow';
-import { RowList } from '../components/organisms/RowList';
-import { TYPE } from '../design-system/tokens';
+import { ICON_SIZES, PRESS, PRESS_QUERY, TYPE, WIDE_QUERY } from '../design-system/tokens';
 import { useStateWord } from '../flow';
 import {
   addStatus,
   canAdd,
+  canMove,
   changed,
   declaredRule,
   type FlowDraft,
@@ -30,6 +42,7 @@ import {
   keepGoods,
   keepsGoods,
   missing,
+  moveStatus,
   offered,
   removeStatus,
   renameStatus,
@@ -37,11 +50,16 @@ import {
   setMove,
   setRule,
   settled,
+  startsRule,
   toDefault,
   toll,
+  wayBack,
 } from '../flowEdit';
-import { flowRows, type FlowRow } from '../flowView';
+import { flowPath, type FlowStep } from '../flowView';
+import { useMatches } from '../useMatches';
 import { DeleteButton } from './DeleteButton';
+import { FlowPath } from './FlowPath';
+import classes from './FlowPath.module.css';
 
 /** A status of a kind, as the editor names its row: `kind/key`. */
 const rowOf = (kind: string, key: string) => `${kind}/${key}`;
@@ -56,195 +74,280 @@ function wordIn(config: FlowConfig, kind: string, key: string, language: Languag
   );
 }
 
-/** Where the order's goods are at one status: the word its stage allows as a choice, one word alone as a line. */
-function GoodsChoice({
-  draft,
-  kind,
-  status,
-  onChange,
-}: {
-  draft: FlowDraft;
-  kind: string;
-  status: string;
-  onChange: (next: FlowDraft) => void;
-}) {
-  const { t } = useTranslation();
-  const allowed = goodsAllowed(FLOW_KINDS, draft, kind, status)!;
-  const word = (one: string) => t(`flow.goods.${one}`, { defaultValue: one });
-  return allowed.length === 1 ? (
-    <Text>{t('flow.edit.goodsFixed', { word: word(allowed[0]) })}</Text>
-  ) : (
-    <Select
-      label={t('flow.edit.goodsAt')}
-      allowDeselect={false}
-      value={goodsOf(FLOW_KINDS, draft, kind, status)}
-      data={allowed.map((one) => ({ value: one, label: word(one) }))}
-      onChange={(one) => onChange(setGoods(FLOW_KINDS, draft, kind, status, String(one)))}
-    />
-  );
-}
-
-/** What one open status holds: its two names, where it is reached from, which other statuses of its stage may follow it, and where it sends the linked record. */
+/** What one open step holds: its name (one box where the company uses one language, two where it uses both), where the goods are, where it sends the other kind, the ways a press moves it, and its acts (up, down, remove). */
 function StatusPanel({
   draft,
   config,
   kind,
-  row,
+  step,
+  languages,
   nameOf,
   asked,
+  focus,
   onAsk,
   onChange,
+  onMove,
   onRemove,
 }: {
   draft: FlowDraft;
   config: FlowConfig;
   kind: string;
-  row: FlowRow;
+  step: FlowStep;
+  languages: readonly Language[];
   nameOf: (kind: string, key: string) => string;
   asked: boolean;
+  /** The cursor goes to the name box when it draws (a step just made, or the save bar's press): the request's number, none for no request. */
+  focus: number | null;
   onAsk: () => void;
   onChange: (next: FlowDraft) => void;
+  onMove: (way: 'up' | 'down') => void;
   onRemove: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const stateWord = useStateWord();
-  const { key } = row;
+  const [limiting, setLimiting] = useState(false);
+  // the choice stays drawn once it was, whatever is chosen in it (“stay as it is” takes the rule away)
+  const [choosing, setChoosing] = useState(() => startsRule(draft, kind));
+  const { key } = step;
   const own = Object.hasOwn(FLOW_KINDS[kind as keyof typeof FLOW_KINDS].stands, key);
   const fresh = draft.fresh.includes(rowOf(kind, key));
   const word = draft.config.kinds[kind]?.statuses.find((one) => one.key === key)?.word ?? {
     vi: '',
     en: '',
   };
-  const problem = missing(FLOW_KINDS, draft).find((one) => one.kind === kind && one.key === key);
+  const problem = missing(FLOW_KINDS, draft, languages).find(
+    (one) => one.kind === kind && one.key === key,
+  );
   const placeholder = (language: Language) =>
     own ? i18n.getFixedT(language)(`orders.state.${key}`, { defaultValue: stateWord(key) }) : '';
-  const name = (language: Language) => (event: { currentTarget: { value: string } }) =>
-    onChange(
-      renameStatus(FLOW_KINDS, draft, kind, key, {
-        ...word,
-        [language]: event.currentTarget.value,
-      }),
-    );
-  const from = config.kinds[kind]?.moves.filter(([, to]) => to === key).map(([one]) => one) ?? [];
-  const others = flowRows(FLOW_KINDS, config, kind).filter(
-    (one) => one.stage === row.stage && one.key !== key,
-  );
-  const offer = useMemo(() => offered(FLOW_KINDS, draft, kind, key), [draft, kind, key]);
-  const link = FLOW_KINDS[kind as keyof typeof FLOW_KINDS].link.kind;
-  // a line only where the kinds' declaration gives one answer and what is offered now agrees
-  const only =
-    offer && declaredRule(FLOW_KINDS, kind, row.stage) !== null && offer.choices.length === 1
-      ? offer.choices[0].to
-      : null;
+  const single = languages.length === 1 ? languages[0] : null;
   const error = (why: 'name' | 'twice') =>
     problem?.why === why && (why === 'twice' || asked)
       ? why === 'twice'
-        ? t('flow.edit.nameTwice')
+        ? t('flow.edit.nameTwice', { name: nameOf(kind, key) })
         : t('flow.edit.nameMissing', { kind: t(`flow.kind.${kind}`, { defaultValue: kind }) })
       : undefined;
+  // a box is keyed by the request for the cursor, so that a new request puts the cursor in it again
+  const box = (label: string, language: Language) => {
+    const first = single !== null || language === languages[0];
+    return (
+      <TextInput
+        key={`${focus ?? 'name'}-${language}`}
+        label={label}
+        maxLength={FLOW_LIMITS.name}
+        placeholder={placeholder(language)}
+        value={
+          single === null ? word[language] : word[single] || word[single === 'vi' ? 'en' : 'vi']
+        }
+        error={first ? (error('name') ?? error('twice')) : undefined}
+        autoFocus={focus !== null && first}
+        onBlur={onAsk}
+        onChange={(event) => {
+          const typed = event.currentTarget.value;
+          // one box: typing empties the other language, which the save fills with the same name
+          onChange(
+            renameStatus(
+              FLOW_KINDS,
+              draft,
+              kind,
+              key,
+              single === null
+                ? { ...word, [language]: typed }
+                : { vi: language === 'vi' ? typed : '', en: language === 'en' ? typed : '' },
+            ),
+          );
+        }}
+      />
+    );
+  };
+
+  const others = [...statusStages(FLOW_KINDS, config, kind)]
+    .filter(([other, stage]) => stage === step.stage && other !== key)
+    .map(([other]) => other);
+  const ways = config.kinds[kind]?.moves ?? [];
+  const goesTo = others.filter((other) => ways.some(([from, to]) => from === key && to === other));
+  const comesFrom = others.filter((other) =>
+    ways.some(([from, to]) => from === other && to === key),
+  );
+  const held = others.flatMap((other) => {
+    const reason = holds(FLOW_KINDS, draft, kind, key, other);
+    return reason === null ? [] : [{ other, reason }];
+  });
+  const names = (list: readonly string[]) => list.map((one) => nameOf(kind, one)).join(', ');
+
+  const offer = useMemo(() => offered(FLOW_KINDS, draft, kind, key), [draft, kind, key]);
+  const link = FLOW_KINDS[kind as keyof typeof FLOW_KINDS].link.kind;
+  const ofLink = t(`flow.of.${link}`, { defaultValue: link });
+  // a line only where the kinds' declaration gives one answer and what is offered now agrees
+  const only =
+    offer && declaredRule(FLOW_KINDS, kind, step.stage) !== null && offer.choices.length === 1
+      ? offer.choices[0].to
+      : null;
+  const back = useMemo(() => wayBack(FLOW_KINDS, draft, kind, key), [draft, kind, key]);
+  const goods = goodsAllowed(FLOW_KINDS, draft, kind, key);
+  const goodsWord = (one: string) => t(`flow.goods.${one}`, { defaultValue: one });
+  const shown = startsRule(draft, kind) || choosing;
+
   return (
-    <Stack gap="sm">
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        <TextInput
-          label={t('setup.ownNameVi')}
-          maxLength={FLOW_LIMITS.name}
-          placeholder={placeholder('vi')}
-          value={word.vi}
-          error={error('name') ?? error('twice')}
-          onBlur={onAsk}
-          onChange={name('vi')}
+    <Stack gap="sm" pt="xs">
+      {single !== null ? (
+        box(t('flow.edit.name'), single)
+      ) : (
+        <>
+          {box(t('setup.ownNameVi'), 'vi')}
+          {box(t('setup.ownNameEn'), 'en')}
+          <Text {...TYPE.caption}>{t('flow.edit.nameHint')}</Text>
+        </>
+      )}
+      {goods &&
+        (goods.length === 1 ? (
+          <Text>{t('flow.edit.goodsFixed', { word: goodsWord(goods[0]) })}</Text>
+        ) : (
+          <SideSwitch
+            label={t('flow.edit.goodsAt')}
+            value={goodsOf(FLOW_KINDS, draft, kind, key)!}
+            sides={goods.map((one) => ({ value: one, label: goodsWord(one) }))}
+            onChange={(one) => onChange(setGoods(FLOW_KINDS, draft, kind, key, one))}
+          />
+        ))}
+      {offer && only !== null && (
+        <Text>{t('flow.edit.ruleFixed', { kind: ofLink, status: nameOf(link, only) })}</Text>
+      )}
+      {offer && only === null && shown && (
+        <Select
+          label={t('flow.edit.rule', { kind: ofLink })}
+          allowDeselect={false}
+          value={offer.now ?? ''}
+          data={offer.choices.map(({ to, circle }) => ({
+            value: to ?? '',
+            label:
+              to === null
+                ? t('flow.edit.ruleKeep')
+                : circle
+                  ? t('flow.edit.ruleCircle', { name: nameOf(link, to) })
+                  : nameOf(link, to),
+            disabled: circle,
+          }))}
+          onChange={(to) => onChange(setRule(FLOW_KINDS, draft, kind, key, to || null))}
         />
-        <TextInput
-          label={t('setup.ownNameEn')}
-          maxLength={FLOW_LIMITS.name}
-          placeholder={placeholder('en')}
-          value={word.en}
-          onBlur={onAsk}
-          onChange={name('en')}
-        />
-      </SimpleGrid>
-      <Text {...TYPE.caption}>{t('flow.edit.nameHint')}</Text>
-      {from.length > 0 && (
-        <Text {...TYPE.caption}>
-          {t('flow.edit.from', { names: from.map((one) => nameOf(kind, one)).join(', ') })}
-        </Text>
+      )}
+      {offer && only === null && !shown && (
+        <div>
+          <ActionButton meaning="quiet" onClick={() => setChoosing(true)}>
+            {t('flow.edit.ruleOpen', { kind: ofLink })}
+          </ActionButton>
+        </div>
+      )}
+      {back && (
+        <FormMessage
+          kind="warning"
+          act={
+            <ActionButton
+              meaning="quiet"
+              onClick={() => onChange(setRule(FLOW_KINDS, draft, kind, key, back.to))}
+            >
+              {t('flow.edit.wayBackMend', {
+                link: t(`flow.of.${back.link}`, { defaultValue: back.link }),
+                name: nameOf(back.link, back.to),
+              })}
+            </ActionButton>
+          }
+        >
+          {t('flow.edit.wayBack', {
+            kind: t(`flow.of.${kind}`, { defaultValue: kind }),
+            link: t(`flow.of.${back.link}`, { defaultValue: back.link }),
+            name: nameOf(back.link, back.stays),
+          })}
+        </FormMessage>
       )}
       {others.length > 0 && (
-        <Stack gap="xs" role="group" aria-label={`${t('flow.moves')}: ${nameOf(kind, key)}`}>
-          <Text {...TYPE.groupLabel}>{t('flow.moves')}</Text>
-          {others.map((other) => {
-            const reason = holds(FLOW_KINDS, draft, kind, key, other.key);
-            return (
-              <Checkbox
-                key={other.key}
-                label={nameOf(kind, other.key)}
-                description={
-                  reason === null
-                    ? undefined
-                    : t(reason === 'rule' ? 'flow.edit.heldRule' : 'flow.edit.heldOnly')
-                }
-                checked={config.kinds[kind]?.moves.some(
-                  ([one, two]) => one === key && two === other.key,
-                )}
-                disabled={reason !== null}
-                onChange={(event) =>
-                  onChange(
-                    setMove(FLOW_KINDS, draft, kind, key, other.key, event.currentTarget.checked),
-                  )
-                }
-              />
-            );
-          })}
-        </Stack>
-      )}
-      {offer && only !== null && (
-        <Text>
-          {t('flow.edit.ruleFixed', {
-            kind: t(`flow.of.${link}`, { defaultValue: link }),
-            status: nameOf(link, only),
-          })}
-        </Text>
-      )}
-      {offer && only === null && (
         <Stack gap="xs">
-          <Select
-            label={t('flow.edit.rule', { kind: t(`flow.of.${link}`, { defaultValue: link }) })}
-            allowDeselect={false}
-            value={offer.now ?? ''}
-            data={offer.choices.map(({ to, circle }) => ({
-              value: to ?? '',
-              label: to === null ? t('flow.edit.ruleKeep') : nameOf(link, to),
-              disabled: circle,
-            }))}
-            onChange={(to) => onChange(setRule(FLOW_KINDS, draft, kind, key, to || null))}
-          />
-          {offer.choices.some((one) => one.circle) && (
-            <Text {...TYPE.caption}>{t('flow.edit.ruleCircle')}</Text>
+          <Text>
+            {goesTo.length === others.length && comesFrom.length === others.length
+              ? t('flow.edit.waysAll')
+              : t('flow.edit.waysSome', {
+                  to: goesTo.length > 0 ? names(goesTo) : t('flow.edit.waysNone'),
+                  from: comesFrom.length > 0 ? names(comesFrom) : t('flow.edit.waysNone'),
+                })}
+          </Text>
+          {limiting ? (
+            <Stack
+              gap="xs"
+              role="group"
+              aria-label={`${t('flow.edit.limitGroup')}: ${nameOf(kind, key)}`}
+            >
+              <Text {...TYPE.groupLabel}>{t('flow.edit.limitGroup')}</Text>
+              {others
+                .filter((other) => !held.some((one) => one.other === other))
+                .map((other) => (
+                  <Checkbox
+                    key={other}
+                    label={nameOf(kind, other)}
+                    checked={goesTo.includes(other)}
+                    onChange={(event) =>
+                      onChange(
+                        setMove(FLOW_KINDS, draft, kind, key, other, event.currentTarget.checked),
+                      )
+                    }
+                  />
+                ))}
+              {(['rule', 'only'] as const).map((reason) => {
+                const list = held.filter((one) => one.reason === reason).map(({ other }) => other);
+                return list.length === 0 ? null : (
+                  <Text key={reason} {...TYPE.caption}>
+                    {t(reason === 'rule' ? 'flow.edit.heldRule' : 'flow.edit.heldOnly', {
+                      names: names(list),
+                    })}
+                  </Text>
+                );
+              })}
+            </Stack>
+          ) : (
+            <div>
+              <ActionButton meaning="quiet" onClick={() => setLimiting(true)}>
+                {t('flow.edit.limit')}
+              </ActionButton>
+            </div>
           )}
         </Stack>
       )}
-      {goodsAllowed(FLOW_KINDS, draft, kind, key) && (
-        <GoodsChoice draft={draft} kind={kind} status={key} onChange={onChange} />
-      )}
       {!own && (
-        <DeleteButton
-          name={nameOf(kind, key)}
-          label={`${t('setup.remove')} ${nameOf(kind, key)}`}
-          plain={fresh}
-          onDelete={onRemove}
-        />
+        <Group gap="xs">
+          {(['up', 'down'] as const).map((way) => (
+            <span
+              key={way}
+              data-focus={`${way}:${rowOf(kind, key)}`}
+              style={{ display: 'contents' }}
+            >
+              <ActionButton
+                meaning="other"
+                disabled={!canMove(FLOW_KINDS, draft, kind, key, way)}
+                onClick={() => onMove(way)}
+              >
+                {t(`flow.edit.${way}`)}
+              </ActionButton>
+            </span>
+          ))}
+          <DeleteButton
+            name={nameOf(kind, key)}
+            label={`${t('setup.remove')} ${nameOf(kind, key)}`}
+            word={t('flow.edit.remove')}
+            plain={fresh}
+            onDelete={onRemove}
+          />
+        </Group>
       )}
     </Stack>
   );
 }
 
 /**
- * A company's statuses, which may follow which, and what each does to the linked record, changed in place: a
- * section a kind, under a small heading a stage, a row a status that opens to its two names, where it is
- * reached from, a tick for each other status of its stage that may follow it and, where a record could be
- * found, a choice of where the linked record goes when this one is reached. It draws the draft with what the
- * check asks for already added (a way a rule needs stays ticked, with its reason), and nothing is saved here:
- * the page holds the draft and says what a save came to.
+ * A company's statuses changed in place, over the same path the page reads (`FlowPath`): every step where it was, with a
+ * pencil, and a "+" after each step of a stage where work goes on, which adds a step exactly there. A step opens in place,
+ * one at a time, to its name (one box where the company uses one language, `languages`), where its goods are, where it sends
+ * the other kind, the ways a press moves it (every other step of its stage unless limited) and its acts: up, down, remove.
+ * It draws the draft with what the check asks for already added, and nothing is saved here: the page holds the draft and its
+ * save bar. `request` is the save bar's press, which puts the cursor in a step's name box.
  */
 export function FlowEditor({
   draft,
@@ -252,6 +355,9 @@ export function FlowEditor({
   open,
   onOpen,
   asked = [],
+  languages = ['vi', 'en'],
+  request = null,
+  stored = DEFAULT_FLOW,
 }: {
   draft: FlowDraft;
   onChange: (next: FlowDraft) => void;
@@ -260,22 +366,56 @@ export function FlowEditor({
   onOpen: (row: string | null) => void;
   /** Statuses (as `kind/key`) whose names the person has already left, so that a name missing is said at once. */
   asked?: readonly string[];
+  /** The languages the company uses: one name box for one, two for both. */
+  languages?: readonly Language[];
+  /** Where the cursor goes: a step's name box, asked afresh at each press of the save bar. */
+  request?: { row: string } | null;
+  /** The config as it was read: whether it kept the goods of a kind decides what the tick and the return to the default say. */
+  stored?: FlowConfig;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const stateWord = useStateWord();
+  const wide = useMatches(null, WIDE_QUERY);
+  const press = useMatches(null, PRESS_QUERY);
+  const root = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState<string[]>([]);
+  const [placed, setPlaced] = useState('');
   const [left, setLeft] = useState<readonly string[]>(asked);
+  const [focus, setFocus] = useState<{ row: string; n: number } | null>(null);
+  const [back, setBack] = useState<{ targets: string[]; n: number } | null>(null);
   const config = useMemo(() => settled(FLOW_KINDS, draft), [draft]);
   const nameOf = (kind: string, key: string) =>
     wordIn(config, kind, key, language) ??
     (draft.fresh.includes(rowOf(kind, key)) ? t('flow.edit.newStatus') : stateWord(key));
   const isDefault = changed(FLOW_KINDS, DEFAULT_FLOW, draft).length === 0;
 
-  const add = (kind: string, stage: string) => {
-    const next = addStatus(FLOW_KINDS, draft, kind, stage);
+  // the save bar's press: the cursor goes to that step's name box once it is open (a new request is a new object)
+  const [seen, setSeen] = useState(request);
+  if (request !== seen) {
+    setSeen(request);
+    if (request) setFocus({ row: request.row, n: (focus?.n ?? 0) + 1 });
+  }
+  // after a removal or a move the keyboard stays where it was: the first of the targets that is drawn and on
+  useEffect(() => {
+    if (!back) return;
+    for (const target of back.targets) {
+      const found = root.current?.querySelector<HTMLElement>(
+        `[data-focus="${target}"] button, button[data-focus="${target}"]`,
+      );
+      if (found && !found.hasAttribute('disabled')) {
+        found.focus();
+        return;
+      }
+    }
+  }, [back]);
+
+  const add = (kind: string, stage: string, after: string) => {
+    const next = addStatus(FLOW_KINDS, draft, kind, stage, after);
+    const id = next.fresh.at(-1)!;
     onChange(next);
-    onOpen(next.fresh.at(-1)!);
+    onOpen(id);
+    setFocus({ row: id, n: (focus?.n ?? 0) + 1 });
     setSaid([]);
   };
   const remove = (kind: string, key: string) => {
@@ -283,6 +423,9 @@ export function FlowEditor({
     const gone = toll(FLOW_KINDS, draft, kind, key);
     const stage = statusStages(FLOW_KINDS, config, kind).get(key)!;
     const name = nameOf(kind, key);
+    const path = flowPath(FLOW_KINDS, config, kind);
+    const all = [...path.steps, ...path.exits];
+    const above = all[all.findIndex((step) => step.key === key) - 1];
     setSaid([
       was
         ? t('flow.edit.removedNew', { name })
@@ -290,10 +433,36 @@ export function FlowEditor({
     ]);
     onChange(removeStatus(FLOW_KINDS, draft, kind, key));
     onOpen(null);
+    setFocus(null);
+    // the step above it always stands: a status of the company's is never a stage's first
+    setBack({ targets: [`pencil:${rowOf(kind, above.key)}`], n: (back?.n ?? 0) + 1 });
+  };
+  const move = (kind: string, key: string, way: 'up' | 'down') => {
+    const next = moveStatus(FLOW_KINDS, draft, kind, key, way);
+    onChange(next);
+    const number = flowPath(FLOW_KINDS, settled(FLOW_KINDS, next), kind).steps.find(
+      (step) => step.key === key,
+    )?.number;
+    setPlaced(
+      t('flow.edit.placed', {
+        name: nameOf(kind, key),
+        number,
+        kind: t(`flow.kind.${kind}`, { defaultValue: kind }),
+      }),
+    );
+    const id = rowOf(kind, key);
+    // a moved row loses the keyboard otherwise: it stays on the button pressed, or on the other where that is now off
+    setBack({
+      targets: [`${way}:${id}`, `${way === 'up' ? 'down' : 'up'}:${id}`],
+      n: (back?.n ?? 0) + 1,
+    });
   };
 
   return (
-    <Stack gap="lg">
+    <Stack gap="lg" ref={root}>
+      <VisuallyHidden role="status" aria-live="polite">
+        {placed}
+      </VisuallyHidden>
       {said.length > 0 && (
         <FormMessage kind="info" onClose={() => setSaid([])}>
           {said.map((line) => (
@@ -301,83 +470,98 @@ export function FlowEditor({
           ))}
         </FormMessage>
       )}
-      {Object.keys(FLOW_KINDS).map((kind) => {
-        const rows = flowRows(FLOW_KINDS, config, kind);
-        const stages = [...new Set(rows.map((row) => row.stage))];
-        return (
-          <SettingsSection
+      <SimpleGrid cols={wide ? 2 : 1} spacing="lg" style={{ alignItems: 'start' }}>
+        {Object.keys(FLOW_KINDS).map((kind) => (
+          <FlowPath
             key={kind}
-            title={t(`flow.kind.${kind}`, { defaultValue: kind })}
-            id={kind}
-            split
-          >
-            <Stack gap="md">
-              {FLOW_KINDS[kind as keyof typeof FLOW_KINDS].goods !== undefined && (
-                <Checkbox
-                  label={t('flow.edit.goodsKeep')}
-                  checked={keepsGoods(draft, kind)}
-                  onChange={(event) => {
-                    onChange(keepGoods(FLOW_KINDS, draft, kind, event.currentTarget.checked));
-                    setSaid([
-                      t(event.currentTarget.checked ? 'flow.edit.goodsOn' : 'flow.edit.goodsOff'),
-                    ]);
-                  }}
-                />
-              )}
-              {stages.map((stage) => {
-                const here = rows.filter((row) => row.stage === stage);
+            kind={kind}
+            config={config}
+            name={nameOf}
+            fill={{
+              head:
+                FLOW_KINDS[kind as keyof typeof FLOW_KINDS].goods !== undefined ? (
+                  <Checkbox
+                    mb="sm"
+                    label={t('flow.edit.goodsKeep')}
+                    checked={keepsGoods(draft, kind)}
+                    onChange={(event) => {
+                      const on = event.currentTarget.checked;
+                      // decided by the config as read: a company that kept none is asked to count the stock each time it turns the keeping on, and is told nothing of giving goods back; one that kept some is told of it once off, and nothing on again
+                      const kept = stored.kinds[kind]?.goods !== undefined;
+                      onChange(keepGoods(FLOW_KINDS, draft, kind, on));
+                      setSaid(
+                        on
+                          ? kept
+                            ? []
+                            : [t('flow.edit.goodsOn')]
+                          : kept
+                            ? [t('flow.edit.goodsOff')]
+                            : [],
+                      );
+                    }}
+                  />
+                ) : undefined,
+              aside: (step) => {
+                const id = rowOf(kind, step.key);
                 return (
-                  <Stack key={stage} gap="xs">
-                    <Text {...TYPE.groupLabel}>{stateWord(stage)}</Text>
-                    <RowList
-                      empty=""
-                      rows={here.map((row) => {
-                        const id = rowOf(kind, row.key);
-                        const name = nameOf(kind, row.key);
-                        return (
-                          <OpenableRow
-                            key={id}
-                            name={name}
-                            note={
-                              row.moves.length > 0
-                                ? t(
-                                    row.moves.length === 1 ? 'flow.edit.waysOne' : 'flow.edit.ways',
-                                    {
-                                      count: row.moves.length,
-                                    },
-                                  )
-                                : undefined
-                            }
-                            open={open === id}
-                            onToggle={() => onOpen(open === id ? null : id)}
-                            openLabel={t('setup.edit', { name })}
-                          >
-                            <StatusPanel
-                              draft={draft}
-                              config={config}
-                              kind={kind}
-                              row={row}
-                              nameOf={nameOf}
-                              asked={left.includes(id)}
-                              onAsk={() => setLeft((was) => [...new Set([...was, id])])}
-                              onChange={onChange}
-                              onRemove={() => remove(kind, row.key)}
-                            />
-                          </OpenableRow>
-                        );
-                      })}
-                      addLabel={
-                        canAdd(FLOW_KINDS, draft, kind, stage) ? t('flow.edit.add') : undefined
-                      }
-                      onAdd={() => add(kind, stage)}
-                    />
-                  </Stack>
+                  <>
+                    {draft.fresh.includes(id) && <Tag>{t('flow.edit.newMark')}</Tag>}
+                    <ActionIcon
+                      variant="subtle"
+                      size={press ? PRESS : 'input-sm'}
+                      aria-label={t('setup.edit', { name: nameOf(kind, step.key) })}
+                      aria-expanded={open === id}
+                      data-focus={`pencil:${id}`}
+                      onClick={() => {
+                        setFocus(null);
+                        onOpen(open === id ? null : id);
+                      }}
+                    >
+                      <IconPencil size={ICON_SIZES.field} aria-hidden />
+                    </ActionIcon>
+                  </>
                 );
-              })}
-            </Stack>
-          </SettingsSection>
-        );
-      })}
+              },
+              panel: (step) => {
+                const id = rowOf(kind, step.key);
+                return open === id ? (
+                  <div role="group" aria-label={t('setup.edit', { name: nameOf(kind, step.key) })}>
+                    <StatusPanel
+                      draft={draft}
+                      config={config}
+                      kind={kind}
+                      step={step}
+                      languages={languages}
+                      nameOf={nameOf}
+                      asked={left.includes(id)}
+                      focus={focus?.row === id ? focus.n : null}
+                      onAsk={() => setLeft((was) => [...new Set([...was, id])])}
+                      onChange={onChange}
+                      onMove={(way) => move(kind, step.key, way)}
+                      onRemove={() => remove(kind, step.key)}
+                    />
+                  </div>
+                ) : null;
+              },
+              after: (step) =>
+                canAdd(FLOW_KINDS, draft, kind, step.stage) ? (
+                  <Tooltip label={t('flow.edit.add', { name: nameOf(kind, step.key) })}>
+                    <ActionIcon
+                      variant="transparent"
+                      size={press ? PRESS : 'input-sm'}
+                      aria-label={t('flow.edit.add', { name: nameOf(kind, step.key) })}
+                      onClick={() => add(kind, step.stage, step.key)}
+                    >
+                      <span className={classes.ring} aria-hidden>
+                        <IconPlus size={ICON_SIZES.inline} />
+                      </span>
+                    </ActionIcon>
+                  </Tooltip>
+                ) : null,
+            }}
+          />
+        ))}
+      </SimpleGrid>
       {!isDefault && (
         <div>
           <ActionButton
@@ -385,13 +569,15 @@ export function FlowEditor({
             onClick={() => {
               onChange(toDefault(draft));
               onOpen(null);
-              const said = [
-                Object.keys(FLOW_KINDS).some((kind) => keepsGoods(draft, kind))
+              const lines = [
+                Object.keys(FLOW_KINDS).some(
+                  (kind) => keepsGoods(draft, kind) && stored.kinds[kind]?.goods !== undefined,
+                )
                   ? t('flow.edit.goodsOff')
                   : null,
                 hasOwnStatuses(FLOW_KINDS, draft) ? t('flow.edit.defaultOwn') : null,
               ].filter((one): one is string => one !== null);
-              setSaid(said);
+              setSaid(lines);
             }}
           >
             {t('flow.edit.default')}

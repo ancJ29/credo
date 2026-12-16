@@ -26,6 +26,7 @@ export type FlowEffect = {
  * a rule fires from a record in that stage (`null`: it is never found). */
 export type FlowKind = {
   starts: readonly string[];
+  /** The stages that finish a record. The first is the finish a record is meant for (the page's path ends there); every other is an exit (a cancel, a refusal), drawn apart from the path. */
   ends: readonly string[];
   stands: Record<string, string | null>;
   buttons: Record<string, FlowButton>;
@@ -47,8 +48,8 @@ export type FlowKind = {
 };
 export type FlowKinds = Record<string, FlowKind>;
 
-/** The bounds the config's schema holds: a kind's statuses and ways, the rules in all, a status's name, a key's length. */
-export const FLOW_LIMITS = { statuses: 20, moves: 50, rules: 20, name: 40, key: 32 } as const;
+/** The bounds the config's schema holds: a kind's statuses and ways, the rules in all, a status's name, a key's length. The ways are 420: 20 statuses and the stage's own, each with a way to every other (21 x 20), so that a stage left free never meets the limit. */
+export const FLOW_LIMITS = { statuses: 20, moves: 420, rules: 20, name: 40, key: 32 } as const;
 
 /** A status's key: 1 to 32 of `a-z`, digits and `-`, a letter first. */
 export const flowKeySchema = z

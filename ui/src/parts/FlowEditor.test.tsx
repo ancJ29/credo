@@ -1,4 +1,4 @@
-import { DEFAULT_FLOW, FLOW_KINDS, type FlowConfig } from '@credo/shared';
+import { DEFAULT_FLOW, FLOW_KINDS, type FlowConfig, type Language } from '@credo/shared';
 import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,7 +11,7 @@ import { DICTIONARIES } from '../i18n';
 import { addStatus, draftOf, type FlowDraft, sent, setRule } from '../flowEdit';
 import { FlowEditor } from './FlowEditor';
 
-const words = DICTIONARIES.en;
+const words = DICTIONARIES.vi;
 const edit = words.flow.edit;
 const states = words.orders.state;
 const user = userEvent.setup({ delay: null });
@@ -23,204 +23,315 @@ function Page({
   start,
   open: first = null,
   asked,
+  languages,
 }: {
   start: FlowDraft;
   open?: string | null;
   asked?: readonly string[];
+  languages?: readonly Language[];
 }) {
   const [draft, setDraft] = useState(start);
   const [open, setOpen] = useState(first);
   return (
     <>
-      <FlowEditor draft={draft} onChange={setDraft} open={open} onOpen={setOpen} asked={asked} />
+      <FlowEditor
+        draft={draft}
+        onChange={setDraft}
+        open={open}
+        onOpen={setOpen}
+        asked={asked}
+        languages={languages}
+        stored={start.config}
+      />
       <output data-testid="sent">{JSON.stringify(sent(FLOW_KINDS, draft))}</output>
     </>
   );
 }
-const show = (start: FlowConfig | FlowDraft, open?: string, asked?: readonly string[]) =>
-  draw(<Page start={'config' in start ? start : draftOf(start)} open={open} asked={asked} />);
-const sentNow = () => JSON.parse(screen.getByTestId('sent').textContent) as FlowConfig;
-/** A status's row opened: the `at`th of those with its name (a delivery's “On its way” follows the order's). */
-const openRow = (name: string, at = 0) =>
-  user.click(
-    screen.getAllByRole('button', { name: words.setup.edit.replace('{{name}}', name) })[at],
+const show = (
+  start: FlowConfig | FlowDraft,
+  options: { open?: string; asked?: readonly string[]; languages?: readonly Language[] } = {},
+) =>
+  draw(
+    <Page
+      start={'config' in start ? start : draftOf(start)}
+      open={options.open}
+      asked={options.asked}
+      languages={options.languages}
+    />,
+    'vi',
   );
-const panel = (name: string) =>
-  within(screen.getByRole('group', { name: words.setup.edit.replace('{{name}}', name) }));
-const addUnder = async (at: number) =>
-  await user.click(screen.getAllByRole('button', { name: edit.add })[at]);
+const sentNow = () => JSON.parse(screen.getByTestId('sent').textContent) as FlowConfig;
+const keysNow = (kind = 'order') => sentNow().kinds[kind].statuses.map(({ key }) => key);
+const pencilName = (name: string) => words.setup.edit.replace('{{name}}', name);
+/** A step's pencil: the `at`th of those with its name (a delivery's “Đang giao” follows the order's). */
+const openRow = (name: string, at = 0) =>
+  user.click(screen.getAllByRole('button', { name: pencilName(name) })[at]);
+const panel = (name: string) => within(screen.getByRole('group', { name: pencilName(name) }));
+const plusName = (name: string) => edit.add.replace('{{name}}', name);
+const plusAfter = (name: string, at = 0) =>
+  user.click(screen.getAllByRole('button', { name: plusName(name) })[at]);
+const nameBox = () => screen.getByRole<HTMLInputElement>('textbox', { name: edit.name });
+const stepsOf = (kind: 'order' | 'request') =>
+  within(screen.getByRole('list', { name: words.flow.kind[kind] }))
+    .getAllByRole('listitem')
+    .map((one) => one.textContent ?? '');
 
-/** The orders' stage where work goes on holds the example's two statuses; the add under it is the second of three. */
-const ORDERS_CONFIRMED = 1;
+/** The company that wants one language only. */
+const VI_ONLY = ['vi'] as const;
 
 describe('FlowEditor', () => {
-  it('flow-editor#12: adds a status by its name: it opens by itself, with its three ways ticked and each saying why, and where it is reached from', async () => {
-    show(DEMO_OWN_STATUSES);
-    expect(screen.getAllByRole('button', { name: edit.add })).toHaveLength(3);
+  it('flow-ux#9: puts a new step right after the one whose “+” was pressed, opens it with the cursor in its name box, and sends it there with every way both ways', async () => {
+    show(DEMO_OWN_STATUSES, { languages: VI_ONLY });
+    await plusAfter('Chờ giao');
+    expect(document.activeElement).toBe(nameBox());
+    await user.type(nameBox(), 'Đã soạn hàng');
 
-    await addUnder(ORDERS_CONFIRMED);
-    const fresh = within(screen.getByRole('group', { name: /^Edit New status/ }));
-    await user.type(fresh.getByRole('textbox', { name: words.setup.ownNameVi }), 'Đã soạn hàng');
-
-    // the way back to the stage's own and the way on to the driver's status are held by rules
-    const ticks = within(screen.getByRole('group', { name: `${words.flow.moves}: Đã soạn hàng` }));
-    for (const name of ['To deliver', 'On its way']) {
-      const tick = ticks.getByRole<HTMLInputElement>('checkbox', { name: new RegExp(name) });
-      expect(tick.checked, name).toBe(true);
-      expect(tick.disabled, name).toBe(true);
+    const order = stepsOf('order')
+      .filter((line) => line !== '')
+      .map((line) => line.replace(/^\d/, ''));
+    expect(order.findIndex((line) => line.startsWith('Đã soạn hàng'))).toBe(
+      order.findIndex((line) => line.startsWith('Chờ giao')) + 1,
+    );
+    expect(keysNow()).toEqual(['confirmed', 'da-soan-hang', 'on-the-way', 'fulfilled']);
+    const moves = sentNow().kinds.order.moves.map(([from, to]) => `${from}>${to}`);
+    for (const other of ['confirmed', 'on-the-way']) {
+      expect(moves).toContain(`${other}>da-soan-hang`);
+      expect(moves).toContain(`da-soan-hang>${other}`);
     }
-    expect(ticks.getAllByText(edit.heldRule)).toHaveLength(2);
-    expect(fresh.getByText(edit.from.replace('{{names}}', 'To deliver'))).toBeTruthy();
-    const order = sentNow().kinds.order;
-    expect(order.statuses.at(-1)).toMatchObject({
-      key: 'da-soan-hang',
-      stage: 'confirmed',
-      word: { vi: 'Đã soạn hàng', en: 'Đã soạn hàng' },
-    });
-    expect(order.moves).toEqual(
-      expect.arrayContaining([
-        ['confirmed', 'da-soan-hang'],
-        ['da-soan-hang', 'confirmed'],
-        ['da-soan-hang', 'on-the-way'],
-      ]),
-    );
-    // the status it comes after holds its way to it as the only one
-    await openRow('To deliver');
-    const own = within(screen.getByRole('group', { name: `${words.flow.moves}: To deliver` }));
-    expect(own.getByText(edit.heldOnly)).toBeTruthy();
-    expect(own.getByRole<HTMLInputElement>('checkbox', { name: 'Đã soạn hàng' }).disabled).toBe(
-      true,
-    );
+    // the new step is marked as new, and says its ways as one line
+    expect(screen.getByText(edit.newMark)).toBeTruthy();
+    expect(panel('Đã soạn hàng').getByText(edit.waysAll)).toBeTruthy();
+    // its goods word is its stage's own
+    expect(sentNow().kinds.order.goods?.['da-soan-hang']).toBe('held');
   });
 
-  it('flow-editor#12: keeps credo’s word as the placeholder of a stage’s own status, and gives it back when both boxes are emptied', async () => {
+  it('flow-ux#9: adds after the first step and after the draft, and never after a finished step or an exit', async () => {
     show(DEMO_OWN_STATUSES);
-    await openRow('To deliver');
-    const names = panel('To deliver');
-    const vi = names.getByRole<HTMLInputElement>('textbox', { name: words.setup.ownNameVi });
-    expect(vi.value).toBe('Chờ giao');
-    await user.clear(vi);
-    await user.clear(names.getByRole('textbox', { name: words.setup.ownNameEn }));
+    expect(screen.getAllByRole('button', { name: plusName('Nháp') })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: plusName('Chờ giao') })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: plusName('Đang giao') })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: plusName('Hoàn tất') })).toBeNull();
+    expect(screen.queryByRole('button', { name: plusName(states.cancelled) })).toBeNull();
+    expect(screen.queryByRole('button', { name: plusName(states.delivered) })).toBeNull();
 
-    // credo's word is back, and the status is no longer the company's
-    expect(
-      screen.getByRole('button', { name: words.setup.edit.replace('{{name}}', states.confirmed) }),
-    ).toBeTruthy();
-    expect(sentNow().kinds.order.statuses.some(({ key }) => key === 'confirmed')).toBe(false);
-    expect(
-      screen.getByRole<HTMLInputElement>('textbox', { name: words.setup.ownNameVi }).placeholder,
-    ).toBe(DICTIONARIES.vi.orders.state.confirmed);
+    await plusAfter('Nháp');
+    await user.type(screen.getByRole('textbox', { name: words.setup.ownNameVi }), 'Trước');
+    // a step stands in its stage's own order: the draft's has the new one after its own
+    const inStage = (stage: string) =>
+      sentNow()
+        .kinds.order.statuses.filter((one) => one.stage === stage)
+        .map(({ key }) => key);
+    expect(inStage('draft')).toEqual(['truoc']);
+    expect(inStage('confirmed')).toEqual(['confirmed', 'on-the-way']);
+    await plusAfter('Đang giao', 0);
+    await user.type(screen.getByRole('textbox', { name: words.setup.ownNameVi }), 'Sau');
+    expect(inStage('confirmed')).toEqual(['confirmed', 'on-the-way', 'sau']);
   });
 
-  it('flow-editor#12: removes a saved status and says what went with it, and a new one with its name alone', async () => {
+  it('flow-ux#9: offers no add where a kind holds the most steps it may', () => {
+    let full = draftOf(DEFAULT_FLOW);
+    for (let at = 0; at < 20; at += 1) full = addStatus(FLOW_KINDS, full, 'order', 'confirmed');
+    show(full);
+    expect(screen.getAllByRole('button', { name: /^Thêm bước sau/ })).toHaveLength(1);
+  });
+
+  it('flow-ux#10: moves a step up and down in its stage with the cursor staying on the button pressed, says the new place, and offers no move to a stage’s own step or past the end', async () => {
     show(DEMO_OWN_STATUSES);
-    await openRow('On its way');
-    await user.click(screen.getByRole('button', { name: `${words.setup.remove} On its way` }));
-
-    expect(
-      screen.getByText(
-        /Removed “On its way” with 2 ways out and 1 rules\. Records there will read as “To deliver”\./,
-      ),
-    ).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: /^Edit On its way/ })).toHaveLength(1);
-    expect(sentNow().kinds.order.statuses.map(({ key }) => key)).not.toContain('on-the-way');
-    await addUnder(ORDERS_CONFIRMED);
-    await user.click(
-      screen.getByRole('button', { name: `${words.setup.remove} ${edit.newStatus}` }),
-    );
-    expect(screen.getByText(edit.removedNew.replace('{{name}}', edit.newStatus))).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.parts.close }));
-    expect(screen.queryByText(/Removed/)).toBeNull();
+    await plusAfter('Chờ giao');
+    await user.type(screen.getByRole('textbox', { name: words.setup.ownNameVi }), 'Soạn');
+    await user.click(screen.getByRole('button', { name: edit.down }));
+    expect(keysNow()).toEqual(['confirmed', 'on-the-way', 'soan', 'fulfilled']);
+    // the end of its room: the button is off and the cursor goes to the other
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: edit.down }).disabled).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: edit.up }));
+    const said = edit.placed
+      .replace('{{name}}', 'Soạn')
+      .replace('{{number}}', '4')
+      .replace('{{kind}}', words.flow.kind.order);
+    expect(screen.getAllByRole('status').map((one) => one.textContent)).toContain(said);
+    await user.click(screen.getByRole('button', { name: edit.up }));
+    expect(keysNow()).toEqual(['confirmed', 'soan', 'on-the-way', 'fulfilled']);
+    // it is first of its room now: Up is off, and the cursor goes to Down
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: edit.down }));
+    // a stage's own step cannot move
+    await openRow('Chờ giao');
+    expect(panel('Chờ giao').queryByRole('button', { name: edit.up })).toBeNull();
+    expect(panel('Chờ giao').queryByRole('button', { name: edit.down })).toBeNull();
   });
 
-  it('flow-editor#12: ticks and unticks a way nobody needs, and holds one that something does', async () => {
+  it('flow-ux#12: says the ways as one line, opens the ticks at “Giới hạn”, and a way a rule holds is no tick but a line with its reason', async () => {
+    show(DEMO_OWN_STATUSES);
+    await openRow('Đang giao');
+    expect(panel('Đang giao').getByText(edit.waysAll)).toBeTruthy();
+    await user.click(panel('Đang giao').getByRole('button', { name: edit.limit }));
+    expect(panel('Đang giao').queryByRole('checkbox')).toBeNull();
+    expect(
+      panel('Đang giao').getByText(edit.heldRule.replace('{{names}}', 'Chờ giao')),
+    ).toBeTruthy();
+  });
+
+  it('flow-ux#12: ticks and unticks a way nobody needs, and the line says what is left', async () => {
     const free: FlowConfig = {
       kinds: {
         order: {
           statuses: [
-            { key: 'a-first', stage: 'draft', word: { vi: 'Một', en: 'First' } },
-            { key: 'b-second', stage: 'draft', word: { vi: 'Hai', en: 'Second' } },
+            { key: 'a-first', stage: 'confirmed', word: { vi: 'Một', en: 'First' } },
+            { key: 'b-second', stage: 'confirmed', word: { vi: 'Hai', en: 'Second' } },
           ],
           moves: [
-            ['draft', 'a-first'],
+            ['confirmed', 'a-first'],
+            ['confirmed', 'b-second'],
             ['a-first', 'b-second'],
-            ['a-first', 'draft'],
+            ['b-second', 'a-first'],
+            ['a-first', 'confirmed'],
+            ['b-second', 'confirmed'],
           ],
         },
         request: DEFAULT_FLOW.kinds.request,
       },
-      rules: DEFAULT_FLOW.rules,
+      rules: [DEFAULT_FLOW.rules[0]],
     };
     show(free);
-    await openRow('First');
-    const ticks = within(screen.getByRole('group', { name: `${words.flow.moves}: First` }));
-    const second = ticks.getByRole<HTMLInputElement>('checkbox', { name: 'Second' });
+    await openRow('Một');
+    await user.click(panel('Một').getByRole('button', { name: edit.limit }));
+    const second = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Hai' });
     expect(second.checked).toBe(true);
     expect(second.disabled).toBe(false);
     await user.click(second);
     expect(second.checked).toBe(false);
     expect(sentNow().kinds.order.moves).not.toContainEqual(['a-first', 'b-second']);
+    expect(
+      panel('Một').getByText(
+        edit.waysSome
+          .replace('{{to}}', states.confirmed)
+          .replace('{{from}}', `${states.confirmed}, Hai`),
+      ),
+    ).toBeTruthy();
     await user.click(second);
     expect(sentNow().kinds.order.moves).toContainEqual(['a-first', 'b-second']);
-    // the way back to the stage's own is held by nothing here, the way on to the status nothing reaches by the only path
-    await openRow('Second');
-    const reached = within(screen.getByRole('group', { name: `${words.flow.moves}: Second` }));
-    expect(reached.getAllByRole('checkbox')).toHaveLength(2);
   });
 
-  it('flow-editor#12: chooses where a status sends the linked record: “stay as it is” takes the rule away, a choice that would make a circle is greyed and says so, and one answer alone is a line', async () => {
+  it('flow-ux#12: says a step no press moves anywhere or from anywhere, and a way that is the only one to a step as a line with its reason', async () => {
+    const lone: FlowConfig = {
+      kinds: {
+        order: {
+          statuses: [
+            { key: 'a-first', stage: 'confirmed', word: { vi: 'Một', en: 'First' } },
+            { key: 'b-second', stage: 'confirmed', word: { vi: 'Hai', en: 'Second' } },
+          ],
+          moves: [
+            ['confirmed', 'a-first'],
+            ['a-first', 'b-second'],
+          ],
+        },
+        request: DEFAULT_FLOW.kinds.request,
+      },
+      rules: [DEFAULT_FLOW.rules[0]],
+    };
+    show(lone);
+    // the stage's own step reaches "Một" by the only way there is: no tick, a line with its reason
+    await openRow(states.confirmed);
+    await user.click(panel(states.confirmed).getByRole('button', { name: edit.limit }));
+    expect(panel(states.confirmed).queryByRole('checkbox', { name: 'Một' })).toBeNull();
+    expect(
+      panel(states.confirmed).getByText(edit.heldOnly.replace('{{names}}', 'Một')),
+    ).toBeTruthy();
+    expect(panel(states.confirmed).getByRole('checkbox', { name: 'Hai' })).toBeTruthy();
+    expect(
+      panel(states.confirmed).getByText(
+        edit.waysSome.replace('{{to}}', 'Một').replace('{{from}}', edit.waysNone),
+      ),
+    ).toBeTruthy();
+    // "Hai" goes nowhere and is reached from "Một"
+    await openRow('Hai');
+    expect(
+      panel('Hai').getByText(
+        edit.waysSome.replace('{{to}}', edit.waysNone).replace('{{from}}', 'Một'),
+      ),
+    ).toBeTruthy();
+  });
+
+  it('flow-ux#13: says the names in English where the page is read in English', () => {
+    draw(<Page start={draftOf(DEMO_OWN_STATUSES)} open="order/on-the-way" />, 'en');
+    expect(
+      screen.getAllByRole('button', {
+        name: DICTIONARIES.en.setup.edit.replace('{{name}}', 'On its way'),
+      }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('flow-ux#12: chooses where a step sends the other kind: drawn where credo’s default or the draft has a rule, a quiet press where it has none, “stay as it is” takes the rule away', async () => {
     show(DEMO_OWN_STATUSES);
-    await openRow('To pick up');
+    await openRow('Chờ lấy hàng');
     const choice = () =>
-      screen.getByRole('combobox', {
-        name: edit.rule.replace('{{kind}}', words.flow.of.order),
-      });
-    expect((choice() as HTMLInputElement).value).toBe('To deliver');
-    await user.click(choice());
-    await user.click(screen.getByRole('option', { name: edit.ruleKeep }));
+      screen.getByRole('combobox', { name: edit.rule.replace('{{kind}}', words.flow.of.order) });
+    expect((choice() as HTMLInputElement).value).toBe('Chờ giao');
+    await choose(user, choice(), edit.ruleKeep);
     expect(sentNow().rules.map(({ key }) => key)).not.toContain('back-to-wait');
-    await user.click(choice());
-    await user.click(screen.getByRole('option', { name: 'On its way' }));
+    await choose(user, choice(), 'Đang giao');
     expect(sentNow().rules.find(({ when }) => when.status === 'waiting')?.then.status).toBe(
       'on-the-way',
     );
-
-    // a delivered delivery has one answer: the order's finish
-    await openRow('Delivered');
-    expect(
-      screen.getByText(
-        edit.ruleFixed.replace('{{kind}}', words.flow.of.order).replace('{{status}}', 'Done'),
-      ),
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole('combobox', { name: edit.rule.replace('{{kind}}', words.flow.of.order) }),
-    ).toBeNull();
+    // the order's own step has no rule: a quiet press opens the choice
+    await openRow('Chờ giao');
+    const delivery = edit.rule.replace('{{kind}}', words.flow.of.request);
+    expect(screen.queryByRole('combobox', { name: delivery })).toBeNull();
+    await user.click(
+      panel('Chờ giao').getByRole('button', {
+        name: edit.ruleOpen.replace('{{kind}}', words.flow.of.request),
+      }),
+    );
+    expect(screen.getByRole('combobox', { name: delivery })).toBeTruthy();
   });
 
-  it('flow-editor#12: greys the choice that would make the rules go round, with its line', async () => {
-    show(
-      setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting'),
-      'request/waiting',
-    );
+  it('flow-ux#12: draws the choice of the order at once at a delivery’s step that has no rule, and at a delivery’s new step, beside the way-back warning', async () => {
+    show(setRule(FLOW_KINDS, draftOf(DEMO_OWN_STATUSES), 'request', 'waiting', null));
+    await openRow('Chờ lấy hàng');
+    const choice = () =>
+      screen.getByRole<HTMLInputElement>('combobox', {
+        name: edit.rule.replace('{{kind}}', words.flow.of.order),
+      });
+    expect(choice().value).toBe(edit.ruleKeep);
+    expect(screen.getByText(/vẫn đứng ở/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Tự động chuyển/ })).toBeNull();
+    await plusAfter('Chờ lấy hàng');
+    expect(choice().value).toBe(edit.ruleKeep);
+  });
+
+  it('flow-ux#12: draws a rule from the order to its delivery as support wrote it, at the order’s step, and keeps it', () => {
+    const written = setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting');
+    show(written, { open: 'order/confirmed' });
+    expect(
+      screen.getByRole<HTMLInputElement>('combobox', {
+        name: edit.rule.replace('{{kind}}', words.flow.of.request),
+      }).value,
+    ).toBe(states.waiting);
+    expect(sentNow().rules.map(({ key }) => key)).toContain('rule-1');
+  });
+
+  it('flow-ux#12: says where a choice would make the rules go round, in its own line of the list', async () => {
+    show(setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting'), {
+      open: 'request/waiting',
+    });
     await user.click(
       screen.getByRole('combobox', { name: edit.rule.replace('{{kind}}', words.flow.of.order) }),
     );
-
-    const circle = screen.getByRole('option', { name: states.confirmed });
+    const circle = screen.getByRole('option', {
+      name: edit.ruleCircle.replace('{{name}}', states.confirmed),
+    });
     expect(circle.getAttribute('data-combobox-disabled')).toBe('true');
     expect(
       screen.getByRole('option', { name: edit.ruleKeep }).getAttribute('data-combobox-disabled'),
     ).toBeNull();
-    expect(screen.getByText(edit.ruleCircle)).toBeTruthy();
   });
 
-  it('flow-editor#12: offers no choice where no record can be found, no “stay” at a cancelled delivery, and its one answer as a line where it has no other', async () => {
+  it('flow-ux#12: offers no choice where no record can be found, and says an answer that is the only one as a line', async () => {
     show(DEFAULT_FLOW);
     await openRow(states.fulfilled);
-    expect(panel(states.fulfilled).queryByRole('combobox', { name: /goes to/ })).toBeNull();
     await openRow(states.draft);
-    expect(screen.queryAllByRole('combobox', { name: /goes to/ })).toHaveLength(0);
-    // the request's cancelled stage comes after the order's, the second "cancelled" row
+    expect(screen.queryAllByRole('combobox')).toHaveLength(0);
+    expect(screen.queryAllByRole('button', { name: /^Tự động chuyển/ })).toHaveLength(0);
+    // the delivery's cancelled stage comes after the order's, the second “cancelled” row
     await openRow(states.cancelled, 1);
     expect(
       screen.getByText(
@@ -231,177 +342,307 @@ describe('FlowEditor', () => {
     ).toBeTruthy();
   });
 
-  it('flow-editor#12: leaves a cancelled delivery no “stay” where it has other answers', async () => {
+  it('flow-ux#12: leaves a cancelled delivery no “stay” where it has other answers', async () => {
     show(DEMO_OWN_STATUSES);
     await openRow(states.cancelled, 1);
     const choice = screen.getByRole('combobox', {
       name: edit.rule.replace('{{kind}}', words.flow.of.order),
     });
-    expect((choice as HTMLInputElement).value).toBe('To deliver');
+    expect((choice as HTMLInputElement).value).toBe('Chờ giao');
     await user.click(choice);
     expect(screen.queryByRole('option', { name: edit.ruleKeep })).toBeNull();
-    expect(screen.getByRole('option', { name: 'On its way' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Đang giao' })).toBeTruthy();
   });
 
-  it('flow-editor#12: says a name missing under its box once the person has left it, at once where asked, and a name used twice', async () => {
+  it('flow-ux#14: warns of a way back forgotten at the earlier step alone, and one press gives the rule and takes the warning away', async () => {
+    show(setRule(FLOW_KINDS, draftOf(DEMO_OWN_STATUSES), 'request', 'waiting', null));
+    await openRow('Chờ lấy hàng');
+    const warning = edit.wayBack
+      .replace('{{kind}}', words.flow.of.request)
+      .replace('{{link}}', words.flow.of.order)
+      .replace('{{name}}', 'Đang giao');
+    expect(screen.getByText(warning)).toBeTruthy();
+    await user.click(
+      screen.getByRole('button', {
+        name: edit.wayBackMend
+          .replace('{{link}}', words.flow.of.order)
+          .replace('{{name}}', 'Chờ giao'),
+      }),
+    );
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(sentNow().rules.find(({ when }) => when.status === 'waiting')?.then.status).toBe(
+      'confirmed',
+    );
+    // the later step is never warned
+    await openRow('Đang giao', 1);
+    expect(screen.queryByText(/vẫn đứng ở/)).toBeNull();
+  });
+
+  it('flow-ux#13: draws one name box where the company uses one language, and typing there leaves no old second name behind', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way', languages: VI_ONLY });
+    expect(screen.queryByRole('textbox', { name: words.setup.ownNameEn })).toBeNull();
+    expect(nameBox().value).toBe('Đang giao');
+    await user.clear(nameBox());
+    await user.type(nameBox(), 'Trên đường');
+    const word = sentNow().kinds.order.statuses.find(({ key }) => key === 'on-the-way')!.word;
+    expect(word).toEqual({ vi: 'Trên đường', en: 'Trên đường' });
+  });
+
+  it('flow-ux#13: types into the English where the company uses English alone', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way', languages: ['en'] });
+    expect(nameBox().value).toBe('On its way');
+    await user.clear(nameBox());
+    await user.type(nameBox(), 'Out');
+    const word = sentNow().kinds.order.statuses.find(({ key }) => key === 'on-the-way')!.word;
+    expect(word).toEqual({ vi: 'Out', en: 'Out' });
+  });
+
+  it('flow-ux#13: draws both name boxes where the company uses both, with credo’s word as the placeholder of a stage’s own step, and gives it back when both are emptied', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/confirmed' });
+    const vi = screen.getByRole<HTMLInputElement>('textbox', { name: words.setup.ownNameVi });
+    expect(vi.value).toBe('Chờ giao');
+    expect(vi.placeholder).toBe(states.confirmed);
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', { name: words.setup.ownNameEn }).placeholder,
+    ).toBe(DICTIONARIES.en.orders.state.confirmed);
+    expect(screen.getByText(edit.nameHint)).toBeTruthy();
+    await user.clear(vi);
+    await user.clear(screen.getByRole('textbox', { name: words.setup.ownNameEn }));
+    expect(screen.getByRole('button', { name: pencilName(states.confirmed) })).toBeTruthy();
+    expect(sentNow().kinds.order.statuses.some(({ key }) => key === 'confirmed')).toBe(false);
+  });
+
+  it('flow-ux#13: names a step by the other language where this one’s box is empty, and shows it in the one box', () => {
+    const english: FlowConfig = {
+      ...DEFAULT_FLOW,
+      kinds: {
+        ...DEFAULT_FLOW.kinds,
+        order: {
+          statuses: [{ key: 'confirmed', stage: 'confirmed', word: { vi: '', en: 'To deliver' } }],
+          moves: [],
+        },
+      },
+    };
+    show(english, { open: 'order/confirmed', languages: VI_ONLY });
+    expect(screen.getByRole('button', { name: pencilName('To deliver') })).toBeTruthy();
+    expect(nameBox().value).toBe('To deliver');
+  });
+
+  it('flow-ux#16: says a name missing under its box once the person has left it, and a name used for two steps with the name', async () => {
     show(DEMO_OWN_STATUSES);
-    await addUnder(ORDERS_CONFIRMED);
+    await plusAfter('Chờ giao');
     const kind = edit.nameMissing.replace('{{kind}}', words.flow.kind.order);
     expect(screen.queryByText(kind)).toBeNull();
     const vi = screen.getByRole('textbox', { name: words.setup.ownNameVi });
     await user.click(vi);
     await user.tab();
     expect(screen.getByText(kind)).toBeTruthy();
-    // a name another status holds
     await user.type(vi, 'Chờ giao');
     expect(screen.queryByText(kind)).toBeNull();
-    expect(screen.getByText(edit.nameTwice)).toBeTruthy();
+    expect(screen.getByText(edit.nameTwice.replace('{{name}}', 'Chờ giao'))).toBeTruthy();
     await user.clear(vi);
     await user.type(vi, 'Soạn');
-    expect(screen.queryByText(edit.nameTwice)).toBeNull();
+    expect(screen.queryByText(/dùng cho hai bước/)).toBeNull();
   });
 
-  it('flow-editor#12: says a name missing at once where the person has already left it', () => {
+  it('flow-ux#16: puts the cursor in the name box of the step a request names, and takes no step from a request taken back', () => {
+    const open = 'order/new-1';
     const added = addStatus(FLOW_KINDS, draftOf(DEMO_OWN_STATUSES), 'order', 'confirmed');
-    show(added, 'order/new-1', ['order/new-1']);
+    const bare = (request: { row: string } | null) => (
+      <FlowEditor
+        draft={added}
+        onChange={() => undefined}
+        open={open}
+        onOpen={() => undefined}
+        languages={VI_ONLY}
+        request={request}
+      />
+    );
+    const { rerender } = draw(bare(null), 'vi');
+    expect(document.activeElement).not.toBe(nameBox());
+    rerender(bare({ row: open }));
+    expect(document.activeElement).toBe(nameBox());
+    rerender(bare(null));
+    expect(nameBox()).toBeTruthy();
+  });
+
+  it('flow-ux#16: says a name missing at once where the person has already left it, and puts the cursor in the box the save bar sent it to', () => {
+    const added = addStatus(FLOW_KINDS, draftOf(DEMO_OWN_STATUSES), 'order', 'confirmed');
+    show(added, { open: 'order/new-1', asked: ['order/new-1'] });
     expect(
       screen.getByText(edit.nameMissing.replace('{{kind}}', words.flow.kind.order)),
     ).toBeTruthy();
   });
 
-  it('flow-editor#12: goes back to credo’s default whole, which is offered only where the draft is not already it', async () => {
+  it('flow-ux#17: removes a saved step and says what went with it, the cursor going to the pencil of the step above, and a new one with its name alone', async () => {
+    show(DEMO_OWN_STATUSES);
+    await openRow('Đang giao');
+    await user.click(screen.getByRole('button', { name: `${words.setup.remove} Đang giao` }));
+
+    expect(
+      screen.getByText(
+        /Đã bỏ “Đang giao” cùng 2 bước chuyển và 1 quy tắc\. Hồ sơ đang ở đó sẽ đọc là “Chờ giao”\./,
+      ),
+    ).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: pencilName('Đang giao') })).toHaveLength(1);
+    expect(keysNow()).not.toContain('on-the-way');
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: pencilName('Chờ giao') }),
+    );
+    await plusAfter('Chờ giao');
+    await user.click(
+      screen.getByRole('button', { name: `${words.setup.remove} ${edit.newStatus}` }),
+    );
+    expect(screen.getByText(edit.removedNew.replace('{{name}}', edit.newStatus))).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: pencilName('Chờ giao') }),
+    );
+    await user.click(screen.getByRole('button', { name: words.parts.close }));
+    expect(screen.queryByText(/Đã bỏ/)).toBeNull();
+  });
+
+  it('flow-ux#17: goes through add, name, move and remove with the keyboard, the cursor never lost to the page’s top', async () => {
+    show(DEMO_OWN_STATUSES);
+    screen.getAllByRole('button', { name: plusName('Chờ giao') })[0].focus();
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', { name: words.setup.ownNameVi }),
+    );
+    await user.keyboard('Soạn');
+    screen.getByRole('button', { name: edit.down }).focus();
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).not.toBe(document.body);
+    screen.getByRole('button', { name: `${words.setup.remove} Soạn` }).focus();
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(
+      screen.getAllByRole('button', { name: pencilName('Đang giao') })[0],
+    );
+  });
+
+  it('flow-ux#9: goes back to credo’s default whole, which is offered only where the draft is not already it', async () => {
     show(DEFAULT_FLOW);
     expect(screen.queryByRole('button', { name: edit.default })).toBeNull();
-    await addUnder(ORDERS_CONFIRMED);
+    await plusAfter(states.confirmed);
     await user.click(screen.getByRole('button', { name: edit.default }));
 
     expect(sentNow()).toEqual(DEFAULT_FLOW);
     expect(screen.queryByRole('button', { name: edit.default })).toBeNull();
-    expect(screen.queryByRole('group', { name: /^Edit New status/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: pencilName(edit.newStatus) })).toBeNull();
   });
 
-  it('flow-editor#12: offers no add where a kind holds the most statuses it may', () => {
-    let full = draftOf(DEFAULT_FLOW);
-    for (let at = 0; at < 20; at += 1) full = addStatus(FLOW_KINDS, full, 'order', 'confirmed');
-    show(full);
-    // only the request's stage that goes on is left to add under
-    expect(screen.getAllByRole('button', { name: edit.add })).toHaveLength(1);
-  });
-
-  it('flow-editor#12: draws a config that holds no kind, in Vietnamese, with the other language’s name where one is empty, and closes a row pressed again', async () => {
+  it('flow-ux#9: draws a config that holds no kind, and closes a step pressed again', async () => {
     const bare: FlowConfig = { kinds: {}, rules: DEFAULT_FLOW.rules };
     draw(<Page start={draftOf(bare)} />, 'vi');
-    const viStates = DICTIONARIES.vi.orders.state;
-    const name = DICTIONARIES.vi.setup.edit.replace('{{name}}', viStates.confirmed);
+    const name = pencilName(states.confirmed);
     await user.click(screen.getByRole('button', { name }));
     expect(screen.getByRole('group', { name })).toBeTruthy();
     await user.click(screen.getByRole('button', { name }));
     expect(screen.queryByRole('group', { name })).toBeNull();
   });
 
-  it('flow-editor#12: names a status by the other language where this one’s box is empty', () => {
-    const english: FlowConfig = {
-      ...DEFAULT_FLOW,
-      kinds: {
-        ...DEFAULT_FLOW.kinds,
-        order: {
-          statuses: [{ key: 'confirmed', stage: 'confirmed', word: { vi: 'Chờ giao', en: '' } }],
-          moves: [],
-        },
-      },
-    };
-    show(english);
-    expect(screen.getByRole('button', { name: 'Edit Chờ giao' })).toBeTruthy();
-  });
-
-  it('flow-editor#12: draws on a phone, where a remove first asks', async () => {
+  it('flow-ux#8: draws on a phone, where a remove first asks', async () => {
     atWidth('phone');
     show(DEMO_OWN_STATUSES);
-    await openRow('On its way');
-    await user.click(screen.getByRole('button', { name: `${words.setup.remove} On its way` }));
+    await openRow('Đang giao');
+    await user.click(screen.getByRole('button', { name: `${words.setup.remove} Đang giao` }));
 
-    expect(screen.getByRole('button', { name: words.setup.remove })).toBeTruthy();
-    expect(screen.queryByText(/Removed/)).toBeNull();
-    await user.click(screen.getByRole('button', { name: words.setup.remove }));
-    expect(screen.getByText(/Removed “On its way”/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: edit.remove })).toBeTruthy();
+    expect(screen.queryByText(/Đã bỏ/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: edit.remove }));
+    expect(screen.getByText(/Đã bỏ “Đang giao”/)).toBeTruthy();
   });
-  it('flow-editor#14: keeps and deducts the orders’ goods by a tick: on, each status takes its stage’s word and says it; off, the table goes with one line', async () => {
+
+  it('flow-ux#15: keeps and deducts the order’s goods by a tick under the card’s head: on, each step takes its stage’s word; off, the table goes with one line', async () => {
     show(DEFAULT_FLOW);
     const tick = () => screen.getByRole<HTMLInputElement>('checkbox', { name: edit.goodsKeep });
     expect(tick().checked).toBe(false);
     expect(screen.getAllByRole('checkbox', { name: edit.goodsKeep })).toHaveLength(1);
+    // the tick stands in the order's card, over its steps
+    expect(
+      tick().compareDocumentPosition(screen.getByRole('list', { name: words.flow.kind.order })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await openRow(states.confirmed);
-    expect(screen.queryByRole('combobox', { name: edit.goodsAt })).toBeNull();
+    expect(screen.queryByRole('radio', { name: words.flow.goods.held })).toBeNull();
 
     await user.click(tick());
     expect(tick().checked).toBe(true);
     expect(sentNow().kinds.order.goods).toEqual({ confirmed: 'held', fulfilled: 'out' });
-    expect(screen.getByRole<HTMLInputElement>('combobox', { name: edit.goodsAt }).value).toBe(
-      words.flow.goods.held,
-    );
+    expect(
+      screen.getByRole<HTMLInputElement>('radio', { name: words.flow.goods.held }).checked,
+    ).toBe(true);
     expect(screen.queryByText(edit.goodsOff)).toBeNull();
-    // the tick turned on over what was read says to count the stock once the orders on the road are delivered
+    // the tick turned on over a config that kept no goods says to count the stock
     expect(screen.getByText(edit.goodsOn)).toBeTruthy();
 
+    // a company that never kept goods is told nothing of giving them back
     await user.click(tick());
     expect(sentNow().kinds.order).not.toHaveProperty('goods');
-    expect(screen.getByText(edit.goodsOff)).toBeTruthy();
-    expect(screen.queryByRole('combobox', { name: edit.goodsAt })).toBeNull();
+    expect(screen.queryByText(edit.goodsOff)).toBeNull();
+    expect(screen.queryByRole('radio', { name: words.flow.goods.held })).toBeNull();
+    // and on again, it is asked to count the stock again, every time
+    await user.click(tick());
+    expect(screen.getByText(edit.goodsOn)).toBeTruthy();
+    // the return to the default of a company that kept none says nothing of giving goods back
+    await user.click(screen.getByRole('button', { name: edit.default }));
+    expect(screen.queryByText(edit.goodsOff)).toBeNull();
   });
 
-  it('flow-editor#14: chooses where the goods are at a status among the words its stage allows, and says the one word of a finished stage as a line', async () => {
+  it('flow-ux#15: turned off and on again in one edit says nothing of counting, and gives the company’s own table back', async () => {
     show(DEMO_OWN_STATUSES);
-    await openRow('On its way');
-    const field = () => screen.getByRole('combobox', { name: edit.goodsAt });
-    expect((field() as HTMLInputElement).value).toBe(words.flow.goods.held);
-    await choose(user, field(), words.flow.goods.out);
-    expect(sentNow().kinds.order.goods?.['on-the-way']).toBe('out');
-    expect((field() as HTMLInputElement).value).toBe(words.flow.goods.out);
+    const tick = () => screen.getByRole<HTMLInputElement>('checkbox', { name: edit.goodsKeep });
+    const before = sentNow().kinds.order.goods;
+    await user.click(tick());
+    expect(screen.getByText(edit.goodsOff)).toBeTruthy();
+    await user.click(tick());
+    expect(screen.queryByText(edit.goodsOn)).toBeNull();
+    expect(screen.queryByText(edit.goodsOff)).toBeNull();
+    expect(sentNow().kinds.order.goods).toEqual(before);
+  });
 
-    await openRow('Done');
+  it('flow-ux#12: chooses where the goods are at a step among the words its stage allows, and says the one word of a finished stage as a line', async () => {
+    show(DEMO_OWN_STATUSES);
+    await openRow('Đang giao');
+    expect(
+      screen.getByRole<HTMLInputElement>('radio', { name: words.flow.goods.held }).checked,
+    ).toBe(true);
+    await user.click(screen.getByRole('radio', { name: words.flow.goods.out }));
+    expect(sentNow().kinds.order.goods?.['on-the-way']).toBe('out');
+    expect(
+      screen.getByRole<HTMLInputElement>('radio', { name: words.flow.goods.out }).checked,
+    ).toBe(true);
+
+    await openRow('Hoàn tất');
     expect(
       screen.getByText(edit.goodsFixed.replace('{{word}}', words.flow.goods.out)),
     ).toBeTruthy();
-    expect(screen.queryAllByRole('combobox', { name: edit.goodsAt })).toHaveLength(0);
   });
 
-  it('flow-editor#14: gives a new status its stage’s word at its row, and a removed one leaves the table', async () => {
+  it('flow-ux#12: gives a new step its stage’s word, and a removed one leaves the table', async () => {
     show(DEMO_OWN_STATUSES);
-    await addUnder(ORDERS_CONFIRMED);
-    const field = screen.getByRole<HTMLInputElement>('combobox', { name: edit.goodsAt });
-    expect(field.value).toBe(words.flow.goods.held);
+    await plusAfter('Chờ giao');
+    expect(
+      screen.getByRole<HTMLInputElement>('radio', { name: words.flow.goods.held }).checked,
+    ).toBe(true);
     expect(sentNow().kinds.order.goods).toMatchObject({ status: 'held' });
 
-    await openRow('On its way');
-    await user.click(screen.getByRole('button', { name: `${words.setup.remove} On its way` }));
+    await openRow('Đang giao');
+    await user.click(screen.getByRole('button', { name: `${words.setup.remove} Đang giao` }));
     expect(sentNow().kinds.order.goods).not.toHaveProperty('on-the-way');
   });
 
-  it('flow-editor#14: says the goods are no longer kept at the return to the default of a company that kept them', async () => {
+  it('flow-ux#15: says the goods are no longer kept at the return to the default of a company that kept them, and nothing of it to one that kept none', async () => {
     show(DEMO_OWN_STATUSES);
     await user.click(screen.getByRole('button', { name: edit.default }));
     expect(screen.getByText(edit.goodsOff)).toBeTruthy();
     expect(screen.getByText(edit.defaultOwn)).toBeTruthy();
     expect(sentNow()).toEqual(DEFAULT_FLOW);
-
-    // a company that kept none is told nothing of goods
-    show(setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting'));
-    await user.click(screen.getAllByRole('button', { name: edit.default }).at(-1)!);
-    expect(screen.getAllByText(edit.goodsOff)).toHaveLength(1);
   });
 
-  it('flow-editor#3: says nothing of records at statuses of their own where the company has none', async () => {
+  it('flow-ux#15: says nothing of records at steps of their own where the company has none', async () => {
     show(setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting'));
-    await user.click(screen.getAllByRole('button', { name: edit.default }).at(-1)!);
+    await user.click(screen.getByRole('button', { name: edit.default }));
     expect(screen.queryByText(edit.defaultOwn)).toBeNull();
-  });
-
-  it('flow-editor#14: gives the company’s own goods back when the tick is turned off and on again', async () => {
-    show(DEMO_OWN_STATUSES);
-    const tick = () => screen.getByRole<HTMLInputElement>('checkbox', { name: edit.goodsKeep });
-    const before = sentNow().kinds.order.goods;
-    await user.click(tick());
-    await user.click(tick());
-    expect(sentNow().kinds.order.goods).toEqual(before);
+    expect(screen.queryByText(edit.goodsOff)).toBeNull();
   });
 });

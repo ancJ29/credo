@@ -693,6 +693,7 @@ function ClientAppBody({
     onForbidden: () => void readAgain(who),
     onBehind: () => setBehind(true),
     staffSetupShown,
+    languages: config.languages,
     company: config.name,
     today,
     shrink,

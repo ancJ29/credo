@@ -2,6 +2,7 @@ import {
   checkFlow,
   type ClientFlowReply,
   FLOW_KINDS,
+  type Language,
   type SaveClientFlowRequest,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
@@ -19,6 +20,9 @@ import { useRecordEdit } from '../useRecordEdit';
 import { FlowEditor } from './FlowEditor';
 import { FlowView } from './FlowView';
 
+/** Both languages: what the console draws, where a company's own languages are not the page's to ask. */
+const BOTH: readonly Language[] = ['vi', 'en'];
+
 /** The reason a stored config is refused, in the words of the settings file: the reply names it as `<reason> at <where>`. */
 function Refused({ problem }: { problem: string }) {
   const { t } = useTranslation();
@@ -33,30 +37,43 @@ function Refused({ problem }: { problem: string }) {
   );
 }
 
-/** The one thing in the draft that keeps it from being saved, said in the save bar: a name missing or used twice, a bound the draft is over, or what the check itself refuses of what would be sent. */
-function useProblem(draft: FlowDraft): string | null {
+/** The one thing in the draft that keeps it from being saved, said in the save bar: a name missing or used twice (with the step it is at, which the bar's press opens), a bound the draft is over, or what the check itself refuses of what would be sent. */
+function useProblem(
+  draft: FlowDraft,
+  languages: readonly Language[],
+): { text: string; at?: { row: string; name: string } } | null {
   const { t } = useTranslation();
   const kindWord = (kind: string) => t(`flow.kind.${kind}`, { defaultValue: kind });
-  const lack = missing(FLOW_KINDS, draft)[0];
+  const lack = missing(FLOW_KINDS, draft, languages)[0];
   if (lack) {
-    return lack.why === 'twice'
-      ? t('flow.edit.nameTwice')
-      : t('flow.edit.nameMissing', { kind: kindWord(lack.kind) });
+    const word = draft.config.kinds[lack.kind].statuses.find(({ key }) => key === lack.key)!.word;
+    const name = (word[languages[0]] || word.vi || word.en).trim() || t('flow.edit.newStatus');
+    return {
+      text:
+        lack.why === 'twice'
+          ? t('flow.edit.nameTwice', { name })
+          : t('flow.edit.nameMissing', { kind: kindWord(lack.kind) }),
+      at: { row: `${lack.kind}/${lack.key}`, name },
+    };
   }
   const bound = over(FLOW_KINDS, draft)[0];
   if (bound) {
-    return t(`flow.edit.over.${bound.what}`, {
-      max: bound.max,
-      count: bound.count,
-      kind: kindWord(bound.kind),
-    });
+    return {
+      text: t(`flow.edit.over.${bound.what}`, {
+        max: bound.max,
+        count: bound.count,
+        kind: kindWord(bound.kind),
+      }),
+    };
   }
   const checked = checkFlow(FLOW_KINDS, sent(FLOW_KINDS, draft));
   if (!('problem' in checked)) return null;
-  return t('settings.file.flow', {
-    why: t(`settings.file.flowWhy.${checked.problem}`, { defaultValue: checked.problem }),
-    at: checked.at,
-  });
+  return {
+    text: t('settings.file.flow', {
+      why: t(`settings.file.flowWhy.${checked.problem}`, { defaultValue: checked.problem }),
+      at: checked.at,
+    }),
+  };
 }
 
 /** The edit's boxes over the config as it was read: a draft that is the page's own, the save bar while something changed or the stored config is refused. */
@@ -64,19 +81,22 @@ function FlowEdit({
   start,
   refused,
   busy,
+  languages,
   onSave,
   onUndo,
 }: {
   start: ClientFlowReply['flow'];
   refused: boolean;
   busy: boolean;
+  languages: readonly Language[];
   onSave: (flow: SaveClientFlowRequest['flow']) => void;
   onUndo: () => void;
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(() => draftOf(start));
   const [open, setOpen] = useState<string | null>(null);
-  const problem = useProblem(draft);
+  const [request, setRequest] = useState<{ row: string } | null>(null);
+  const problem = useProblem(draft, languages);
   const kinds = changed(FLOW_KINDS, start, draft);
   // A stored config the check refuses can be saved over, mended by the page, with nothing touched.
   const fields = kinds.length > 0 || !refused ? kinds : Object.keys(FLOW_KINDS);
@@ -87,11 +107,32 @@ function FlowEdit({
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
-        <FlowEditor draft={draft} onChange={setDraft} open={open} onOpen={setOpen} />
+        <FlowEditor
+          draft={draft}
+          onChange={setDraft}
+          open={open}
+          onOpen={setOpen}
+          languages={languages}
+          request={request}
+          stored={start}
+        />
         {fields.length > 0 && (
           <SaveBar
             fields={fields.map((kind) => t(`flow.kind.${kind}`, { defaultValue: kind }))}
-            problem={problem}
+            problem={problem?.text ?? null}
+            problemAct={
+              problem?.at
+                ? {
+                    label: t('flow.edit.open'),
+                    name: t('flow.edit.openStep', { name: problem.at.name }),
+                    onPress: () => {
+                      const { row } = problem.at!;
+                      setOpen(row);
+                      setRequest({ row });
+                    },
+                  }
+                : undefined
+            }
             busy={busy}
             onUndo={onUndo}
           />
@@ -111,6 +152,7 @@ export function FlowSetup({
   head,
   doc,
   keys = false,
+  languages = BOTH,
   page,
   save,
   put,
@@ -119,6 +161,8 @@ export function FlowSetup({
   doc: ClientFlowReply;
   /** Each status's key beside its word, for the one who writes the file (the console). */
   keys?: boolean;
+  /** The languages the company uses, one name box for one: both where the page does not ask (the console). */
+  languages?: readonly Language[];
   page: Refusal;
   save: (request: SaveClientFlowRequest) => Promise<SaveFlowResult>;
   /** Keeps a config a save answered, or a conflict met, as the page's own. */
@@ -165,6 +209,7 @@ export function FlowSetup({
             start={drawn.flow}
             refused={drawn.problem !== undefined}
             busy={record.saving}
+            languages={languages}
             onSave={(flow) =>
               void record.save(() => save({ flow, version: drawn.version }), {
                 put,

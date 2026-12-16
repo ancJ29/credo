@@ -294,7 +294,7 @@ describe('Gallery', () => {
   it('the save bar says its changes, and a problem says its refusal and disables Save', () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/organisms/save-bar`);
-    expect(stateNames()).toEqual(['Changes', 'A problem']);
+    expect(stateNames()).toEqual(['Changes', 'A problem', 'A problem at a step']);
     const changes = barIn('Changes');
     expect(changes.getByTestId('save-bar').textContent).toContain(
       words.settings.dirtyMany.replace('{{count}}', '2'),
@@ -305,6 +305,11 @@ describe('Gallery', () => {
     expect(
       problem.getByRole('button', { name: words.settings.save }).hasAttribute('disabled'),
     ).toBe(true);
+    // the problem at a step carries a press that opens it; the other problem carries none
+    expect(problem.queryByRole('button', { name: words.flow.edit.open })).toBeNull();
+    const atStep = barIn('A problem at a step');
+    expect(atStep.getByText(words.fields.invalidDate)).toBeDefined();
+    expect(atStep.getByRole('button', { name: words.flow.edit.open })).toBeDefined();
   });
 
   it('the page header draws the person’s name and edit act', () => {

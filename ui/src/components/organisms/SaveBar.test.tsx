@@ -45,6 +45,23 @@ describe('SaveBar', () => {
     );
   });
 
+  it('carries a press beside the problem where the form gives one, and none otherwise', async () => {
+    const onPress = vi.fn();
+    bar({
+      problem: 'The name is used twice.',
+      problemAct: { label: 'Open', name: 'Open “Second”', onPress },
+    });
+
+    expect(screen.getByRole('alert').textContent).toBe('The name is used twice.');
+    await userEvent.click(screen.getByRole('button', { name: 'Open “Second”' }));
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+
+  it('draws no press where the problem has none, and none where there is no problem', () => {
+    bar({ problem: 'The name is empty.' });
+    expect(screen.queryByRole('button', { name: /Open/ })).toBeNull();
+  });
+
   it('shows the Save busy while it saves and Undo calls its undo', async () => {
     const onUndo = vi.fn();
     bar({ busy: true, onUndo });

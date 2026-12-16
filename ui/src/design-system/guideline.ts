@@ -2241,6 +2241,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What is missing before it can be saved; none draws none.',
         },
+        {
+          prop: 'problemAct',
+          is: 'content',
+          line: 'A quiet press beside the problem that takes the person to what is missing (its words, the name a screen reader hears, what it does); none draws none.',
+        },
         { prop: 'busy', is: 'meaning', line: 'Whether the save is under way.' },
         { prop: 'onUndo', is: 'content', line: 'What Undo does.' },
       ],
@@ -2263,6 +2268,11 @@ export const GUIDELINE: {
           name: 'A problem',
           tone: 'danger',
           line: 'The same, with what is missing under it and Save held back.',
+        },
+        {
+          name: 'A problem at a step',
+          tone: 'danger',
+          line: 'The problem with a quiet press beside it that opens the step it names.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -4059,29 +4069,33 @@ export const GUIDELINE: {
           what: 'The notes’ style (the default line, the column labels on a phone).',
           from: [{ table: 'TYPE', key: 'caption' }],
         },
-        { what: 'The stage’s label on a phone.', from: [{ table: 'TYPE', key: 'groupLabel' }] },
+        { what: 'A step’s name and number.', from: [{ table: 'TYPE', key: 'bodyStrong' }] },
       ],
       fixes: [
-        'A section a kind, in the order the engine declares them, a status after its stage’s own, a stage said once.',
+        'A card a kind, in the order the engine declares them, its steps numbered from 1 in the path’s order and ending with the kind’s first end; every other end is an exit under a dashed line, a × and no number.',
+        'At a step, in grey: how a record gets there (the buttons that land there, and every rule that leads there), what it does to the other kind (an arrow, the kind’s icon, a badge), and what the code always does there; the goods only as a small framed word where they are set aside or taken out.',
+        'A stage whose steps may all be pressed to each other says it once at the card’s foot, with the steps’ numbers; a stage with a way missing says at each step where a press moves it, and draws no such line.',
         'A status’s colour is its stage’s; the company’s word stands where it gave one, today’s word where it gave none.',
-        'A status with nothing after it says a dash, a finished one says it is the end: never an empty cell.',
-        'From 768 a table, on a phone one block a status with the same four facts, never a sideways scroll.',
-        'Where a kind keeps goods, each status says where an order’s goods are (set aside, gone, not touched) as the engine places them; with no table one quiet line says none are held or deducted; the delivery says nothing of it.',
+        'From 1200 two cards a row, below it one under another, a phone’s card the record’s register row; never a sideways scroll.',
         'Read only: it draws no press that changes anything.',
       ],
       states: [
         {
           name: 'A company that set nothing',
-          line: 'One quiet line saying credo’s default is in use, today’s statuses and the two rules.',
+          line: 'One quiet line saying credo’s default is in use, today’s steps with the two rules at the steps they lead to.',
         },
         {
           name: 'Statuses of its own',
-          line: 'The company’s words in their stage’s colour, its moves and its rules.',
+          line: 'The company’s words as numbered steps, the goods where held or out, the rules at the step that starts them, the free stage said once at the foot.',
         },
         { name: 'With the keys', line: 'The same with each status’s key beside its word.' },
         {
+          name: 'A way missing in a stage',
+          line: 'No line at the foot for that stage; the steps that may not be pressed back say where a press moves them.',
+        },
+        {
           name: 'Statuses of its own, on a phone',
-          line: 'Each status as a block: its word, what may follow, its buttons.',
+          line: 'Each card as a register row, the same steps and lines.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -4113,6 +4127,21 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'The statuses whose names the person has left once, so that a name missing is said at once and not while it is being typed.',
         },
+        {
+          prop: 'languages',
+          is: 'meaning',
+          line: 'The languages the company uses: one name box for one, two for both.',
+        },
+        {
+          prop: 'stored',
+          is: 'content',
+          line: 'The config as it was read: whether it kept the goods decides what the goods tick and the return to the default say.',
+        },
+        {
+          prop: 'request',
+          is: 'content',
+          line: 'A step whose name box takes the cursor, asked afresh at each press of the save bar.',
+        },
       ],
       decides: [
         {
@@ -4122,26 +4151,31 @@ export const GUIDELINE: {
         { what: 'The stage’s label over its rows.', from: [{ table: 'TYPE', key: 'groupLabel' }] },
       ],
       fixes: [
-        'A section a kind, in the order the engine declares them, a small heading a stage, a row a status; a finished stage has its one row and no add.',
-        'A way the check asks for is drawn ticked and cannot be unticked, and says why under its name: a rule needs it, or it is the only way to the status.',
-        'Where a status sends the linked record is asked of the check itself: a choice it refuses is left out, one that makes the rules run in a circle is greyed with its line, and one answer alone is a line, not a choice.',
-        'A status the company made has a remove, plain while it is not saved; a stage’s own status has none and goes back to credo’s word with both names emptied.',
-        'A name used by another status of the kind is said under its box.',
-        'Where a kind declares goods, a tick at its head keeps them, and each status of a stage that holds goods says where they are: a choice of the words the stage allows, or one word alone as a line; a status made here takes its stage’s word.',
+        'The same path the reading page draws: a card a kind, steps numbered from 1, every step where it was with a pencil, and a “+” after each step of a stage where work goes on; a finished stage and an exit have none.',
+        'One step open at a time; a new step opens by itself with the cursor in its name box, and after Up or Down the cursor stays on the button pressed.',
+        'A new step has a way to and from every other step of its stage: the ways are one line, and “Limit” opens the ticks; a way a rule holds is a line with its reason, never a grey tick.',
+        'Where a step sends the other kind is asked of the check itself: a choice it refuses is left out, one that makes the rules run in a circle says so in its own line and stays off, and one answer alone is a line.',
+        'A forgotten way back is warned at the earlier step, with one press that mends it.',
+        'A step the company made has a remove, plain while it is not saved; a stage’s own step has none, cannot move, and goes back to credo’s word with both names emptied.',
+        'Where a kind declares goods, a tick under its head keeps them, and each step of a stage that holds goods says where they are; a step made here takes its stage’s word.',
         'It draws no save: the page keeps the draft, the bar and the outcome.',
       ],
       states: [
         {
           name: 'A company that set nothing',
-          line: 'Each stage and its status, a way to add under each stage that goes on, and nothing else.',
+          line: 'The default’s steps with a pencil each and a “+” after each step of a stage that goes on.',
         },
         {
           name: 'Statuses of its own',
-          line: 'The company’s statuses under their stages, the orders’ goods kept with a word at each status, a delivery’s status open with its ticks and its choice.',
+          line: 'The company’s steps as numbered paths, the goods kept with a word at each step, a delivery’s step open with its ways and its choice.',
         },
         {
           name: 'A new status open',
-          line: 'The three ways added, each ticked and saying why, and where it is reached from.',
+          line: 'The new step open, its goods word, its ways as one line and its acts.',
+        },
+        {
+          name: 'One name box',
+          line: 'The same where the company uses one language: a single box named “Step name”.',
         },
         {
           name: 'A name missing',
@@ -4149,7 +4183,7 @@ export const GUIDELINE: {
         },
         {
           name: 'A new status open, on a phone',
-          line: 'The same on a phone: boxes and ticks in one column, the add and the remove full width.',
+          line: 'The same on a phone, in one column.',
         },
       ],
       serves: 'A screen picks parts, never a style',
