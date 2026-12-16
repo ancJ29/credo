@@ -125,7 +125,10 @@ function GroupCard({
       icon={group.icon}
       name={t(`settings.group.${group.id}.name`)}
       purpose={
-        group.id === 'staff' || group.id === 'customers' || group.id === 'products'
+        group.id === 'staff' ||
+        group.id === 'customers' ||
+        group.id === 'products' ||
+        group.id === 'flow'
           ? t(`settings.group.${group.id}.purpose`)
           : undefined
       }
@@ -176,7 +179,8 @@ export function SettingsLanding({
   const more = useMoreWay();
   const live = (group: SettingsGroup): group is Exclude<SettingsGroup, { status: 'coming' }> =>
     group.status !== 'coming' &&
-    shown?.[group.id] !== false &&
+    // The statuses' page is read only and credo has no tick for it: it is never hidden.
+    (group.id === 'flow' || shown?.[group.id] !== false) &&
     (!isApart(group) || (user !== undefined && group.allowed(user)));
   const coming = GROUPS.filter((group) => group.status === 'coming');
   // Credo hides every group the person could open: the landing says who sets the company's settings.
