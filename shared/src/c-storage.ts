@@ -100,6 +100,14 @@ export type Put = { tag: string } | 'moved';
 
 const putReplySchema = z.object({ tag: z.string() });
 
+/** One record of a {@link CStorageClient.putRecords} call: `ifTag` is the tag read, or null for a
+ * record that was none there; a call never writes over what it did not read. */
+export type RecordWrite = { key: string; data: unknown; ifTag: string | null };
+
+/** What a call of several writes gives: each record's new tag, in the order of the writes, or that
+ * one of the records was not as its write named it, with none written. */
+export type PutMany = { tags: string[] } | 'moved';
+
 const tagsReplySchema = z.object({ tags: z.array(z.string()) });
 
 /** One service's records. Its keys belong to the instance, never to the process, so two clients
@@ -115,6 +123,10 @@ export type CStorageClient = {
    * answered is the one a read gives until the next write, which moves it whatever it writes. */
   putRecord(key: string, data: unknown, ifTag?: string | null): Promise<Put>;
   removeRecord(key: string, ifTag?: string): Promise<'removed' | 'moved'>;
+  /** 1 to 64 records, each with a distinct key, written in one call: every record lands or none
+   * does. Each write names the tag its caller read, or null for none there; one record moved since
+   * is 'moved' and nothing is written, no record and no list's tag. */
+  putRecords(writes: RecordWrite[]): Promise<PutMany>;
   /** The tags of 1 to 64 names in one call, in the order of the names, with no record
    * read. A name that ends with a dot is a list, whose tag changes with every write or removal of a
    * record one segment under it; any other is a record's key. "" is no such record, or a list no
@@ -190,6 +202,22 @@ export function createCStorageClient(
       if (response.status !== 201) throw refused(response, what);
       const parsed = putReplySchema.safeParse(await response.json().catch(() => null));
       if (!parsed.success) throw new CStorageError(null, 'c-storage sent a tag in no known shape');
+      return parsed.data;
+    },
+
+    async putRecords(writes) {
+      const what = 'POST several records';
+      const response = await send(
+        connection,
+        `/api/writes/${encodeURIComponent(connection.serviceCode)}`,
+        { method: 'POST', headers: keyed, body: { writes } },
+        what,
+      );
+      if (response.status === 412) return 'moved';
+      if (response.status !== 201) throw refused(response, what);
+      const parsed = tagsReplySchema.safeParse(await response.json().catch(() => null));
+      if (!parsed.success || parsed.data.tags.length !== writes.length)
+        throw new CStorageError(null, 'c-storage sent tags in no known shape');
       return parsed.data;
     },
 

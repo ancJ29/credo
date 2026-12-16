@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createCStorageClient, registerCStorageService, rekeyCStorageService } from './c-storage';
+import {
+  createCStorageClient,
+  type RecordWrite,
+  registerCStorageService,
+  rekeyCStorageService,
+} from './c-storage';
 import { demoId } from './demo';
 
 /**
@@ -128,6 +133,20 @@ describe('the c-storage client sends what its Bruno request sends', () => {
         request.headers['if-match'],
       ),
     );
+    expect(wire).toEqual(request);
+  });
+
+  it('writes several records as 28-write-several-records-in-one-call does', async () => {
+    const request = requestOf('02-records/28-write-several-records-in-one-call.yml', values);
+    const { writes } = request.body as { writes: RecordWrite[] };
+    const wire = await sent((call) => client(call).putRecords(writes));
+    expect(wire).toEqual(request);
+  });
+
+  it('writes several records, one moved, as 29-write-several-records-one-moved does', async () => {
+    const request = requestOf('02-records/29-write-several-records-one-moved.yml', values);
+    const { writes } = request.body as { writes: RecordWrite[] };
+    const wire = await sent((call) => client(call).putRecords(writes));
     expect(wire).toEqual(request);
   });
 
