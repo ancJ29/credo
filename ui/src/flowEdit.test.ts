@@ -1,0 +1,471 @@
+import {
+  checkFlow,
+  DEFAULT_FLOW,
+  FLOW_KINDS,
+  type FlowConfig,
+  flowConfigSchema,
+  type FlowKinds,
+} from '@credo/shared';
+import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
+import { describe, expect, it } from 'vitest';
+import {
+  addStatus,
+  canAdd,
+  changed,
+  draftOf,
+  FLOW_LIMITS,
+  holds,
+  missing,
+  offered,
+  over,
+  removeStatus,
+  renameStatus,
+  sent,
+  setMove,
+  setRule,
+  settled,
+  toDefault,
+  toll,
+} from './flowEdit';
+
+/** Two toy kinds: a task (todo, done) that closes a ticket (open, shut) by a rule. */
+const TOYS: FlowKinds = {
+  task: {
+    starts: ['todo'],
+    ends: ['done'],
+    stands: { todo: 'open', done: 'open' },
+    buttons: { finish: { from: ['todo'], to: 'done' } },
+    link: { kind: 'ticket', idOf: () => null, live: () => true },
+  },
+  ticket: {
+    starts: ['open'],
+    ends: ['shut'],
+    stands: { open: 'todo', shut: null },
+    buttons: { close: { from: ['open'], to: 'shut', rule: ['done'] } },
+    link: { kind: 'task', idOf: () => null, live: () => true },
+  },
+};
+const CLOSES = {
+  key: 'closes',
+  when: { kind: 'task', status: 'done' },
+  then: { link: 'ticket', status: 'shut' },
+};
+const TOY_CONFIG: FlowConfig = { kinds: {}, rules: [CLOSES] };
+
+const word = (vi: string, en = vi) => ({ vi, en });
+const movesOf = (config: FlowConfig, kind: string) =>
+  (config.kinds[kind]?.moves ?? []).map(([from, to]) => `${from}>${to}`);
+const name = (vi: string, en = '') => ({ vi, en });
+const valid = (kinds: FlowKinds, config: FlowConfig) => 'flow' in checkFlow(kinds, config);
+
+/** The example's company: the second config, "Đang giao" moving the order. */
+const EXAMPLE = DEMO_OWN_STATUSES;
+/** The example with "Đã soạn hàng" added to the orders' stage where work goes on. */
+const withNew = (config = EXAMPLE, vi = 'Đã soạn hàng') => {
+  const added = addStatus(FLOW_KINDS, draftOf(config), 'order', 'confirmed');
+  return renameStatus(FLOW_KINDS, added, 'order', 'new-1', name(vi));
+};
+
+describe('the draft of a flow config', () => {
+  it('flow-editor#1: sends back whole a config opened and not touched, the default, the company’s own and a toy one', () => {
+    for (const [kinds, config] of [
+      [FLOW_KINDS, DEFAULT_FLOW],
+      [FLOW_KINDS, EXAMPLE],
+      [TOYS, TOY_CONFIG],
+    ] as const) {
+      const draft = draftOf(config);
+      expect(sent(kinds, draft)).toEqual(config);
+      expect(settled(kinds, draft)).toBe(config);
+      expect(changed(kinds, config, draft)).toEqual([]);
+      expect(missing(kinds, draft)).toEqual([]);
+      expect(over(kinds, draft)).toEqual([]);
+    }
+  });
+
+  it('flow-editor#2: gives a status added to the example three ways and a key from its name at the save', () => {
+    const draft = withNew();
+    const config = settled(FLOW_KINDS, draft);
+    expect(movesOf(config, 'order')).toEqual(
+      expect.arrayContaining(['confirmed>new-1', 'new-1>confirmed', 'new-1>on-the-way']),
+    );
+    expect(changed(FLOW_KINDS, EXAMPLE, draft)).toEqual(['order']);
+    const out = sent(FLOW_KINDS, draft);
+    expect(out.kinds.order.statuses.at(-1)).toEqual({
+      key: 'da-soan-hang',
+      stage: 'confirmed',
+      word: word('Đã soạn hàng'),
+    });
+    expect(movesOf(out, 'order')).toEqual(
+      expect.arrayContaining([
+        'confirmed>da-soan-hang',
+        'da-soan-hang>confirmed',
+        'da-soan-hang>on-the-way',
+      ]),
+    );
+    expect(valid(FLOW_KINDS, out)).toBe(true);
+  });
+
+  it('flow-editor#2: never gives a key held, a stage’s name or one removed in this edit, and still gives one to a name with no letter', () => {
+    const keyOf = (config: FlowConfig, vi: string) =>
+      sent(FLOW_KINDS, withNew(config, vi)).kinds.order.statuses.at(-1)!.key;
+    expect(keyOf(EXAMPLE, 'On the way')).toBe('on-the-way-2');
+    expect(keyOf(EXAMPLE, 'Confirmed')).toBe('confirmed-2');
+    expect(keyOf(EXAMPLE, '2 giờ')).toBe('status-2-gio');
+    expect(keyOf(EXAMPLE, '???')).toBe('status');
+    expect(keyOf(EXAMPLE, 'a'.repeat(60))).toMatch(/^a{1,28}$/);
+    const removed = removeStatus(FLOW_KINDS, draftOf(EXAMPLE), 'order', 'on-the-way');
+    const again = renameStatus(
+      FLOW_KINDS,
+      addStatus(FLOW_KINDS, removed, 'order', 'confirmed'),
+      'order',
+      'new-1',
+      name('On the way'),
+    );
+    expect(sent(FLOW_KINDS, again).kinds.order.statuses.map(({ key }) => key)).toContain(
+      'on-the-way-2',
+    );
+    const reset = toDefault(draftOf(EXAMPLE));
+    const named = renameStatus(
+      FLOW_KINDS,
+      addStatus(FLOW_KINDS, reset, 'order', 'confirmed'),
+      'order',
+      'new-1',
+      name('On the way'),
+    );
+    expect(sent(FLOW_KINDS, named).kinds.order.statuses.map(({ key }) => key)).toEqual([
+      'on-the-way-2',
+    ]);
+  });
+
+  it('flow-editor#2: keeps two new statuses apart and a stand-in key off every held one', () => {
+    const first = addStatus(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed');
+    const second = addStatus(FLOW_KINDS, first, 'order', 'confirmed');
+    expect(second.fresh).toEqual(['order/new-1', 'order/new-2']);
+    const same = renameStatus(
+      FLOW_KINDS,
+      renameStatus(FLOW_KINDS, second, 'order', 'new-1', name('Soạn')),
+      'order',
+      'new-2',
+      name('Soạn'),
+    );
+    expect(sent(FLOW_KINDS, same).kinds.order.statuses.map(({ key }) => key)).toEqual([
+      'soan',
+      'soan-2',
+    ]);
+    expect(addStatus(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'fulfilled')).toEqual(
+      draftOf(DEFAULT_FLOW),
+    );
+    expect(addStatus(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'nothing', 'confirmed').fresh).toEqual([]);
+  });
+
+  it('flow-editor#3: takes a removed status’s ways and rules with it, says how many, and gives a way to one it cut off', () => {
+    expect(toll(FLOW_KINDS, draftOf(EXAMPLE), 'order', 'on-the-way')).toEqual({
+      moves: 2,
+      rules: 1,
+    });
+    const gone = removeStatus(FLOW_KINDS, draftOf(EXAMPLE), 'order', 'on-the-way');
+    expect(gone.gone).toEqual(['order/on-the-way']);
+    expect(movesOf(gone.config, 'order')).toEqual([]);
+    expect(gone.config.rules.map(({ key }) => key)).not.toContain('on-its-way');
+    expect(valid(FLOW_KINDS, sent(FLOW_KINDS, gone))).toBe(true);
+    // a chain: own > a > b: removing a leaves b with no way, which the page gives from the stage's own
+    let chain = draftOf(DEFAULT_FLOW);
+    chain = addStatus(FLOW_KINDS, chain, 'order', 'confirmed');
+    chain = addStatus(FLOW_KINDS, chain, 'order', 'confirmed');
+    chain = setMove(FLOW_KINDS, chain, 'order', 'confirmed', 'new-2', false);
+    chain = setMove(FLOW_KINDS, chain, 'order', 'new-1', 'new-2', true);
+    expect(movesOf(chain.config, 'order')).not.toContain('confirmed>new-2');
+    const cut = removeStatus(FLOW_KINDS, chain, 'order', 'new-1');
+    expect(cut.fresh).toEqual(['order/new-2']);
+    expect(cut.gone).toEqual([]);
+    expect(movesOf(settled(FLOW_KINDS, cut), 'order')).toContain('confirmed>new-2');
+  });
+
+  it('flow-editor#3: counts the rules a status is the cause of too, and none for a kind the config does not hold', () => {
+    expect(toll(FLOW_KINDS, draftOf(EXAMPLE), 'request', 'picked-up')).toEqual({
+      moves: 2,
+      rules: 1,
+    });
+    expect(toll(FLOW_KINDS, draftOf(EXAMPLE), 'nothing', 'x')).toEqual({ moves: 0, rules: 0 });
+    expect(renameStatus(FLOW_KINDS, draftOf(EXAMPLE), 'nothing', 'x', name('y')).config).toBe(
+      EXAMPLE,
+    );
+  });
+
+  it('flow-editor#6: keeps a choice already stored that the check would refuse, so that the page does not lose what support wrote', () => {
+    const odd = setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'request', 'waiting', 'fulfilled');
+    expect(offered(FLOW_KINDS, odd, 'request', 'waiting')?.choices).toEqual([
+      { to: null, circle: false },
+      { to: 'confirmed', circle: false },
+      { to: 'fulfilled', circle: false },
+    ]);
+  });
+
+  it('flow-editor#3: sends the rule of a finished status to the stage’s own where its target is removed, and drops the rule of one still going', () => {
+    const aimed = setRule(FLOW_KINDS, draftOf(EXAMPLE), 'request', 'cancelled', 'on-the-way');
+    const sentOn = removeStatus(FLOW_KINDS, aimed, 'order', 'on-the-way');
+    expect(sentOn.config.rules.find(({ key }) => key === 'cancelled-frees')?.then.status).toBe(
+      'confirmed',
+    );
+    expect(sentOn.config.rules.map(({ key }) => key)).not.toContain('on-its-way');
+    expect(removeStatus(FLOW_KINDS, draftOf(EXAMPLE), 'order', 'confirmed')).toEqual(
+      draftOf(EXAMPLE),
+    );
+    expect(removeStatus(FLOW_KINDS, draftOf(EXAMPLE), 'order', 'nothing')).toEqual(
+      draftOf(EXAMPLE),
+    );
+  });
+
+  it('flow-editor#4: adds the ways a chosen rule needs, takes them with it, and leaves the stored ones', () => {
+    let draft = addStatus(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed');
+    draft = setMove(FLOW_KINDS, draft, 'order', 'new-1', 'confirmed', false);
+    // the default's rule (a delivery cancelled leaves its order confirmed) needs the way back
+    expect(movesOf(draft.config, 'order')).toEqual(['confirmed>new-1']);
+    expect(movesOf(settled(FLOW_KINDS, draft), 'order')).toEqual([
+      'confirmed>new-1',
+      'new-1>confirmed',
+    ]);
+    const without = setRule(FLOW_KINDS, draft, 'request', 'cancelled', null);
+    expect(movesOf(settled(FLOW_KINDS, without), 'order')).toEqual(['confirmed>new-1']);
+    // a rule chosen: a waiting delivery leaves its order at the new status
+    const chosen = setRule(FLOW_KINDS, without, 'request', 'waiting', 'new-1');
+    expect(chosen.config.rules.at(-1)).toEqual({
+      key: 'rule-1',
+      when: { kind: 'request', status: 'waiting' },
+      then: { link: 'order', status: 'new-1' },
+    });
+    expect(movesOf(settled(FLOW_KINDS, chosen), 'order')).toEqual(['confirmed>new-1']);
+    // a stored way stays when its rule goes
+    const stored = draftOf(EXAMPLE);
+    const off = setRule(FLOW_KINDS, stored, 'request', 'picked-up', null);
+    expect(movesOf(settled(FLOW_KINDS, off), 'order')).toEqual([
+      'confirmed>on-the-way',
+      'on-the-way>confirmed',
+    ]);
+    // a rule chosen again at a status keeps its key and its place
+    const moved = setRule(FLOW_KINDS, stored, 'request', 'picked-up', 'confirmed');
+    expect(moved.config.rules.map(({ key }) => key)).toEqual(EXAMPLE.rules.map(({ key }) => key));
+    expect(setRule(FLOW_KINDS, stored, 'request', 'picked-up', 'nothing')).toBe(stored);
+    expect(setRule(FLOW_KINDS, stored, 'nothing', 'picked-up', null)).toBe(stored);
+  });
+
+  it('flow-editor#5: holds a tick for a rule, for the only path, and for neither', () => {
+    const draft = withNew();
+    expect(holds(FLOW_KINDS, draft, 'order', 'new-1', 'on-the-way')).toBe('rule');
+    expect(holds(FLOW_KINDS, draft, 'order', 'new-1', 'confirmed')).toBe('rule');
+    expect(holds(FLOW_KINDS, draft, 'order', 'confirmed', 'new-1')).toBe('only');
+    expect(holds(FLOW_KINDS, draft, 'order', 'confirmed', 'on-the-way')).toBe('rule');
+    const fresh = setRule(
+      FLOW_KINDS,
+      setRule(FLOW_KINDS, draft, 'request', 'picked-up', null),
+      'request',
+      'waiting',
+      null,
+    );
+    const free = setRule(FLOW_KINDS, fresh, 'request', 'cancelled', null);
+    expect(holds(FLOW_KINDS, free, 'order', 'new-1', 'on-the-way')).toBeNull();
+    // another way to the new status frees the first
+    const two = setMove(
+      FLOW_KINDS,
+      setMove(FLOW_KINDS, free, 'order', 'on-the-way', 'new-1', true),
+      'order',
+      'confirmed',
+      'new-1',
+      true,
+    );
+    expect(holds(FLOW_KINDS, two, 'order', 'confirmed', 'new-1')).toBeNull();
+    // a pair of two stages, or one status twice, is no way
+    expect(setMove(FLOW_KINDS, free, 'order', 'draft', 'confirmed', true)).toBe(free);
+    expect(setMove(FLOW_KINDS, free, 'order', 'confirmed', 'confirmed', true)).toBe(free);
+    expect(setMove(FLOW_KINDS, free, 'order', 'confirmed', 'new-1', true)).toBe(free);
+  });
+
+  it('flow-editor#6: offers each status only what the check allows: none in a draft or a finished order, one answer where a delivery is delivered, no “stays” at a cancelled one, a circle greyed', () => {
+    const draft = draftOf(DEFAULT_FLOW);
+    expect(offered(FLOW_KINDS, draft, 'order', 'draft')).toBeNull();
+    expect(offered(FLOW_KINDS, draft, 'order', 'fulfilled')).toBeNull();
+    expect(offered(FLOW_KINDS, draft, 'order', 'nothing')).toBeNull();
+    expect(offered(FLOW_KINDS, draft, 'nothing', 'draft')).toBeNull();
+    expect(offered(FLOW_KINDS, draft, 'request', 'delivered')).toEqual({
+      now: 'fulfilled',
+      choices: [{ to: 'fulfilled', circle: false }],
+    });
+    expect(offered(FLOW_KINDS, draft, 'request', 'cancelled')).toEqual({
+      now: 'confirmed',
+      choices: [{ to: 'confirmed', circle: false }],
+    });
+    expect(offered(FLOW_KINDS, draft, 'request', 'waiting')).toEqual({
+      now: null,
+      choices: [
+        { to: null, circle: false },
+        { to: 'confirmed', circle: false },
+      ],
+    });
+    // an order that sends its delivery back to waiting, and the delivery its order to confirmed: a circle
+    const back = setRule(FLOW_KINDS, draft, 'order', 'confirmed', 'waiting');
+    expect(valid(FLOW_KINDS, sent(FLOW_KINDS, back))).toBe(true);
+    expect(offered(FLOW_KINDS, back, 'request', 'waiting')?.choices).toEqual([
+      { to: null, circle: false },
+      { to: 'confirmed', circle: true },
+    ]);
+  });
+
+  it('flow-editor#6: offers the same way on two toy kinds', () => {
+    const draft = draftOf(TOY_CONFIG);
+    expect(offered(TOYS, draft, 'task', 'todo')).toEqual({
+      now: null,
+      choices: [
+        { to: null, circle: false },
+        { to: 'open', circle: false },
+      ],
+    });
+    expect(offered(TOYS, draft, 'task', 'done')).toEqual({
+      now: 'shut',
+      choices: [{ to: 'shut', circle: false }],
+    });
+    expect(offered(TOYS, draft, 'ticket', 'shut')).toBeNull();
+    const cycle = setRule(TOYS, draft, 'ticket', 'open', 'todo');
+    expect(offered(TOYS, cycle, 'task', 'todo')?.choices).toContainEqual({
+      to: 'open',
+      circle: true,
+    });
+  });
+
+  it('flow-editor#7: lets one language fill the other, says a name missing or used twice, and gives credo’s word back to a stage’s own status with both boxes emptied', () => {
+    const one = withNew(EXAMPLE, 'Đã soạn hàng');
+    expect(sent(FLOW_KINDS, one).kinds.order.statuses.at(-1)!.word).toEqual(word('Đã soạn hàng'));
+    const english = renameStatus(FLOW_KINDS, one, 'order', 'new-1', name('', ' Packed '));
+    expect(sent(FLOW_KINDS, english).kinds.order.statuses.at(-1)!.word).toEqual(word('Packed'));
+    expect(missing(FLOW_KINDS, english)).toEqual([]);
+    const blank = renameStatus(FLOW_KINDS, one, 'order', 'new-1', name('', ''));
+    expect(missing(FLOW_KINDS, blank)).toEqual([{ kind: 'order', key: 'new-1', why: 'name' }]);
+    const twice = renameStatus(FLOW_KINDS, one, 'order', 'new-1', name('đang giao', 'x'));
+    expect(missing(FLOW_KINDS, twice)).toEqual([{ kind: 'order', key: 'new-1', why: 'twice' }]);
+    const sameEnglish = renameStatus(FLOW_KINDS, one, 'order', 'new-1', name('Khác', 'on its way'));
+    expect(missing(FLOW_KINDS, sameEnglish)).toEqual([
+      { kind: 'order', key: 'new-1', why: 'twice' },
+    ]);
+    expect(
+      missing(FLOW_KINDS, {
+        ...blank,
+        config: { ...blank.config, kinds: { nothing: blank.config.kinds.order } },
+      }),
+    ).toEqual([]);
+    // a stage's own status: a word of the company's listed, emptied it is credo's again
+    const own = renameStatus(
+      FLOW_KINDS,
+      draftOf(DEFAULT_FLOW),
+      'order',
+      'confirmed',
+      name('Chờ giao'),
+    );
+    expect(own.config.kinds.order.statuses).toEqual([
+      { key: 'confirmed', stage: 'confirmed', word: name('Chờ giao') },
+    ]);
+    const back = renameStatus(FLOW_KINDS, own, 'order', 'confirmed', name('', ''));
+    expect(back.config.kinds.order.statuses).toEqual([]);
+    expect(renameStatus(FLOW_KINDS, back, 'order', 'confirmed', name('', ''))).toBe(back);
+    expect(renameStatus(FLOW_KINDS, back, 'order', 'nothing', name('x'))).toBe(back);
+    const half = renameStatus(FLOW_KINDS, own, 'order', 'confirmed', name('', 'x'));
+    expect(half.config.kinds.order.statuses).toHaveLength(1);
+  });
+
+  it('flow-editor#2: stops adding at the most a kind may hold, and says a draft that is over', () => {
+    let draft = draftOf(DEFAULT_FLOW);
+    for (let at = 0; at < FLOW_LIMITS.statuses; at += 1) {
+      draft = addStatus(FLOW_KINDS, draft, 'order', 'confirmed');
+    }
+    expect(canAdd(FLOW_KINDS, draft, 'order', 'confirmed')).toBe(false);
+    expect(addStatus(FLOW_KINDS, draft, 'order', 'confirmed')).toBe(draft);
+    // 20 statuses make 40 ways; ticking each pair of them is over the 50
+    expect(over(FLOW_KINDS, draft)).toEqual([]);
+    const ticked = setMove(
+      FLOW_KINDS,
+      setMove(FLOW_KINDS, draft, 'order', 'new-1', 'new-2', true),
+      'order',
+      'new-2',
+      'new-1',
+      true,
+    );
+    let more = ticked;
+    for (let at = 3; at <= 8; at += 1)
+      more = setMove(FLOW_KINDS, more, 'order', 'new-1', `new-${at}`, true);
+    for (let at = 3; at <= 8; at += 1)
+      more = setMove(FLOW_KINDS, more, 'order', `new-${at}`, 'new-1', true);
+    expect(over(FLOW_KINDS, more)).toEqual([{ what: 'moves', kind: 'order', max: 50, count: 54 }]);
+    const rules = {
+      ...DEFAULT_FLOW,
+      rules: Array.from({ length: 21 }, (_, at) => ({ ...DEFAULT_FLOW.rules[0], key: `r-${at}` })),
+    };
+    expect(over(FLOW_KINDS, draftOf(rules))).toEqual([
+      { what: 'rules', kind: null, max: 20, count: 21 },
+    ]);
+  });
+
+  it('flow-editor#2: holds the bounds the config’s schema holds', () => {
+    const status = (at: number) => ({ key: `s${at}`, stage: 'confirmed', word: word('x') });
+    const kind = (statuses: number, moves: number) => ({
+      statuses: Array.from({ length: statuses }, (_, at) => status(at)),
+      moves: Array.from({ length: moves }, (_, at): [string, string] => [`a${at}`, `b${at}`]),
+    });
+    const parses = (statuses: number, moves: number, rules: number) =>
+      flowConfigSchema.safeParse({
+        kinds: { order: kind(statuses, moves) },
+        rules: Array.from({ length: rules }, () => DEFAULT_FLOW.rules[0]),
+      }).success;
+    expect(parses(FLOW_LIMITS.statuses, FLOW_LIMITS.moves, FLOW_LIMITS.rules)).toBe(true);
+    expect(parses(FLOW_LIMITS.statuses + 1, 0, 0)).toBe(false);
+    expect(parses(0, FLOW_LIMITS.moves + 1, 0)).toBe(false);
+    expect(parses(0, 0, FLOW_LIMITS.rules + 1)).toBe(false);
+  });
+
+  it('flow-editor#4: goes back to the default whole, keeping every key held out of the keys made later, and counts the kinds changed', () => {
+    const back = toDefault(draftOf(EXAMPLE));
+    expect(back.config).toBe(DEFAULT_FLOW);
+    expect(back.gone).toEqual(
+      expect.arrayContaining(['order/on-the-way', 'order/confirmed', 'request/picked-up']),
+    );
+    expect(changed(FLOW_KINDS, EXAMPLE, back)).toEqual(['order', 'request']);
+    // a tick taken off and put back is no change
+    const off = setMove(FLOW_KINDS, draftOf(EXAMPLE), 'order', 'confirmed', 'on-the-way', false);
+    expect(changed(FLOW_KINDS, EXAMPLE, off)).toEqual([]);
+    expect(
+      changed(
+        FLOW_KINDS,
+        EXAMPLE,
+        setMove(FLOW_KINDS, off, 'order', 'confirmed', 'on-the-way', true),
+      ),
+    ).toEqual([]);
+    const fresh = withNew();
+    expect(toDefault(fresh).gone).not.toContain('order/new-1');
+    expect(
+      changed(
+        FLOW_KINDS,
+        EXAMPLE,
+        setRule(FLOW_KINDS, draftOf(EXAMPLE), 'request', 'picked-up', 'confirmed'),
+      ),
+    ).toEqual(['request']);
+  });
+
+  it('flow-editor#2: settles a config of a kind it does not know, or a rule that names one, as it is', () => {
+    const odd = {
+      kinds: { ...DEFAULT_FLOW.kinds, other: { statuses: [], moves: [] } },
+      rules: [
+        ...DEFAULT_FLOW.rules,
+        {
+          key: 'x',
+          when: { kind: 'nothing', status: 'a' },
+          then: { link: 'order', status: 'confirmed' },
+        },
+        {
+          key: 'y',
+          when: { kind: 'order', status: 'a' },
+          then: { link: 'request', status: 'waiting' },
+        },
+      ],
+    };
+    expect(settled(FLOW_KINDS, draftOf(odd))).toBe(odd);
+    expect(sent(FLOW_KINDS, draftOf(odd))).toEqual(odd);
+    expect(missing(FLOW_KINDS, draftOf(odd))).toEqual([]);
+  });
+});
