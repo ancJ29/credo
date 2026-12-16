@@ -141,6 +141,45 @@ describe('the c-storage client', () => {
   });
 });
 
+describe('the c-storage client writing several records', () => {
+  const tagsOf = (...held: string[]) =>
+    new Response(JSON.stringify({ tags: held }), { status: 201 });
+  const writes = [
+    { key: 'a.1', data: { n: 1 }, ifTag: null },
+    { key: 'b.1', data: { n: 2 }, ifTag: 'T0' },
+  ];
+
+  it('sends every record in one call to the writes route, and reads the tags in their order', async () => {
+    const { calls, call } = fake(tagsOf('T1', 'T2'));
+    expect(await connect(call).putRecords(writes)).toEqual({ tags: ['T1', 'T2'] });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe('http://cs.test/api/writes/svc%20a');
+    expect(calls[0]?.init.method).toBe('POST');
+    expect(headersOf(calls[0]).get('x-access-key')).toBe('service-key');
+    expect(calls[0]?.init.body).toBe(JSON.stringify({ writes }));
+  });
+
+  it('answers "moved" for a 412, and reads any other refusal, fewer or more tags than writes, no shape and no answer as an error', async () => {
+    expect(await connect(fake(new Response('{}', { status: 412 })).call).putRecords(writes)).toBe(
+      'moved',
+    );
+    for (const answer of [
+      new Response('{}', { status: 400 }),
+      new Response('{}', { status: 413 }),
+      tagsOf('T1'),
+      tagsOf('T1', 'T2', 'T3'),
+      new Response('{}', { status: 201 }),
+      new Response('not json', { status: 201 }),
+      new TypeError('fetch failed'),
+    ]) {
+      const error = await connect(fake(answer).call)
+        .putRecords(writes)
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(CStorageError);
+    }
+  });
+});
+
 describe('listing records', () => {
   const listed = (more: boolean) =>
     new Response(

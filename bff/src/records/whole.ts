@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
   ATTEMPTS,
+  CStorageError,
   type CopyMoved,
   LIST_FULL,
   RECORD_DELETED,
@@ -113,6 +114,11 @@ export function mustHold<R extends { id: string }>(list: Whole<R>, id: string, v
   return found.record;
 }
 
+/** The record a write of a list also wrote, with how its list moved, as an answer carries it; none where
+ * the list was left as it was. */
+export const movedOf = <R>({ put: [doc], copy }: Changed<R, unknown>) =>
+  doc ? { ...doc, copy } : null;
+
 /** What one act does to a list: the records it puts, each in the place of the one of its id or after
  * the last; or the one it takes out, by its id; the last numbers given, once
  * it has drawn one; and what the act answers. With nothing of the first three, nothing is written. */
@@ -148,6 +154,53 @@ export type Asking = {
   log: { info: (fields: object, message: string) => void };
 };
 
+/** What an act decided for one list, from the list as read: the answer, the records it put (each with its
+ * new version) and the list to write over the tag read, none where nothing is to be written. */
+type Plan<R extends { id: string }, A> = {
+  done: Changed<R, A>;
+  out: string | undefined;
+  made: string[];
+  next: Whole<R> | null;
+};
+
+/** `step` asked of the list read at `tag`, and what it says made into the list to write: its records
+ * stamped and put in the place of their ids or last, the one taken out gone, the numbers given. */
+function planned<R extends { id: string }, A>(
+  of: WholeList<R>,
+  { tag, list }: { tag: string | null; list: Whole<R> },
+  step: (list: Whole<R>) => Step<R, A>,
+): Plan<R, A> {
+  const { put = [], out, numbering = list.numbering, answer } = step(list);
+  const made = put.map((record) => ({ v: newVersion(), record: stamped(of.kind, record) }));
+  const done = { answer, put: made, copy: { before: tag ?? '', after: tag ?? '' } };
+  const ids = made.map(({ v }) => v);
+  if (made.length === 0 && out === undefined) return { done, out, made: ids, next: null };
+  const records = new Map(list.records.map((one) => [one.record.id, one]));
+  // What a doc holds beside `v` and its record, which this version does not know, stays through its save.
+  for (const one of made) records.set(one.record.id, { ...records.get(one.record.id), ...one });
+  if (out !== undefined) records.delete(out);
+  // What this version does not know of the list is kept: it starts from the list read.
+  const next: Whole<R> = {
+    ...list,
+    ...(numbering ? { numbering } : {}),
+    records: [...records.values()],
+  };
+  if (records.size > list.records.length && sizeOf(next) > LIST_MAX_BYTES) {
+    throw new HttpError(413, 'The list is full', { details: LIST_FULL });
+  }
+  return { done, out, made: ids, next };
+}
+
+/** Whether a write of the plan landed, read from the list as it stands: it holds a version made for it,
+ * or no longer the record taken out. */
+const landed = <R extends { id: string }>(
+  { out, made }: { out?: string; made: string[] },
+  now: Whole<R>,
+) =>
+  out === undefined
+    ? now.records.some(({ v }) => made.includes(v))
+    : !now.records.some(({ record }) => record.id === out);
+
 /**
  * A list changed in place, the one way it is written: it is read whole, `step` says what to do to it,
  * and it is written over the tag read. A list another write moved meanwhile is read again and `step`
@@ -163,23 +216,18 @@ export async function change<R extends { id: string }, A>(
   step: (list: Whole<R>) => Step<R, A>,
 ): Promise<Changed<R, A>> {
   let tries = 0;
-  let last!: { list: Whole<R>; out: string | undefined; made: string[]; done: Changed<R, A> };
-
-  const landed = ({ records }: Whole<R>) =>
-    last.out === undefined
-      ? records.some(({ v }) => last.made.includes(v))
-      : !records.some(({ record }) => record.id === last.out);
+  let last!: { list: Whole<R>; plan: Plan<R, A> };
 
   const putRecord: RecordStore['putRecord'] = async (key, next, ifTag) => {
     try {
       const put = await storage.putRecord(key, next, ifTag);
-      if (put !== 'moved') last.done.copy.after = put.tag;
+      if (put !== 'moved') last.plan.done.copy.after = put.tag;
       return put;
     } catch (error) {
       const now = await readNow(storage, of).catch(() => null);
-      if (!now?.tag || !landed(now.list)) throw error;
+      if (!now?.tag || !landed(last.plan, now.list)) throw error;
       // Another write may have come after this one, so no copy is told it has reached this tag.
-      last.done.copy = { before: now.tag, after: now.tag };
+      last.plan.done.copy = { before: now.tag, after: now.tag };
       return { tag: now.tag };
     }
   };
@@ -189,28 +237,11 @@ export async function change<R extends { id: string }, A>(
       { putRecord },
       of.key(storage.tenantId),
       () => readNow(storage, of),
-      ({ tag, list }) => {
+      (read) => {
         tries += 1;
-        const { put = [], out, numbering = list.numbering, answer } = step(list);
-        const made = put.map((record) => ({ v: newVersion(), record: stamped(of.kind, record) }));
-        const done = { answer, put: made, copy: { before: tag ?? '', after: tag ?? '' } };
-        last = { list, out, made: made.map(({ v }) => v), done };
-        if (last.made.length === 0 && out === undefined) return { answer: done };
-        const records = new Map(list.records.map((one) => [one.record.id, one]));
-        // What a doc holds beside `v` and its record, which this version does not know, stays through its save.
-        for (const one of made)
-          records.set(one.record.id, { ...records.get(one.record.id), ...one });
-        if (out !== undefined) records.delete(out);
-        // What this version does not know of the list is kept: it starts from the list read.
-        const next: Whole<R> = {
-          ...list,
-          ...(numbering ? { numbering } : {}),
-          records: [...records.values()],
-        };
-        if (records.size > list.records.length && sizeOf(next) > LIST_MAX_BYTES) {
-          throw new HttpError(413, 'The list is full', { details: LIST_FULL });
-        }
-        return { next, answer: done };
+        const plan = planned(of, read, step);
+        last = { list: read.list, plan };
+        return plan.next ? { next: plan.next, answer: plan.done } : { answer: plan.done };
       },
       `the ${of.name} moved on each of ${ATTEMPTS} tries`,
     );
@@ -219,6 +250,125 @@ export async function change<R extends { id: string }, A>(
       const { list } = last;
       log.info(
         { list: of.name, records: list.records.length, bytes: sizeOf(list), tries },
+        'a list moved under a write, which was tried again',
+      );
+    }
+  }
+}
+
+/** One list of a {@link changeAll}: what it reads and what it plans, with the list's own types kept
+ * inside. */
+export type Part<R extends { id: string }, A> = {
+  /** The list in a fault and in the log. */
+  readonly name: string;
+  readonly key: (tenantId: string) => string;
+  /** The list read now, ready to be planned by its step. */
+  readonly read: (storage: TenantStorage) => Promise<{
+    tag: string | null;
+    records: number;
+    bytes: number;
+    plan: () => Plan<R, A> & {
+      /** The tag the list holds now where this plan's write landed, else null (or the list unreadable). */
+      stands: () => Promise<string | null>;
+    };
+  }>;
+};
+
+/** A list of {@link changeAll} and the step over it, as {@link change} takes them. */
+export const part = <R extends { id: string }, A>(
+  of: WholeList<R>,
+  step: (list: Whole<R>) => Step<R, A>,
+): Part<R, A> => ({
+  name: of.name,
+  key: of.key,
+  read: async (storage) => {
+    const read = await readNow(storage, of);
+    return {
+      tag: read.tag,
+      records: read.list.records.length,
+      bytes: sizeOf(read.list),
+      plan: () => {
+        const plan = planned(of, read, step);
+        return {
+          ...plan,
+          stands: async () => {
+            const now = await readNow(storage, of).catch(() => null);
+            return now?.tag && landed(plan, now.list) ? now.tag : null;
+          },
+        };
+      },
+    };
+  },
+});
+
+/** What {@link changeAll} gives for each part, in the order given. */
+export type ChangedAll<P extends readonly Part<{ id: string }, unknown>[]> = {
+  [K in keyof P]: P[K] extends Part<infer R, infer A> ? Changed<R, A> : never;
+};
+
+/**
+ * Several lists changed together, as {@link change} changes one: every list is read, each part's step is
+ * asked of its list (in the order given, so a later step may read what an earlier one left in a variable
+ * of the act, which `fresh` clears at the start of each try), and every list that has something to write is written in one call to the store, each over
+ * the tag read, so that all of them land or none does. A list moved meanwhile is read again and every
+ * step asked again, {@link ATTEMPTS} times at most, then a 503; the writes together past what the store
+ * takes are a 413 as one list full is. What a step throws ends the act with nothing written.
+ *
+ * A call whose answer was lost is looked for in every list it wrote: it landed where each holds a version
+ * made for it (or no longer the record taken out), else the failure stands.
+ */
+export async function changeAll<const P extends readonly Part<{ id: string }, unknown>[]>(
+  { storage, log }: Asking,
+  parts: P,
+  fresh: () => void = () => undefined,
+): Promise<ChangedAll<P>> {
+  const keys = parts.map(({ key }) => key(storage.tenantId));
+  if (new Set(keys).size !== keys.length) throw new Error('a list is named twice in one write');
+  const names = parts.map(({ name }) => name).join(' and the ');
+  let tries = 0;
+  let held = { records: 0, bytes: 0 };
+  try {
+    for (;;) {
+      tries += 1;
+      const reads = await Promise.all(parts.map(({ read }) => read(storage)));
+      fresh();
+      held = {
+        records: reads.reduce((all, one) => all + one.records, 0),
+        bytes: reads.reduce((all, one) => all + one.bytes, 0),
+      };
+      const plans = reads.map((read) => read.plan());
+      const written = plans.flatMap((plan, at) => (plan.next ? [{ plan, at }] : []));
+      const answers = plans.map(({ done }) => done) as ChangedAll<P>;
+      if (written.length === 0) return answers;
+      const writes = written.map(({ plan, at }) => ({
+        key: keys[at],
+        data: plan.next,
+        ifTag: reads[at].tag,
+      }));
+      const put = await storage.putRecords(writes).catch(async (error: unknown) => {
+        if (error instanceof CStorageError && error.status === 413) {
+          throw new HttpError(413, 'The list is full', { details: LIST_FULL });
+        }
+        const now = await Promise.all(written.map(({ plan }) => plan.stands()));
+        if (now.some((tag) => tag === null)) throw error;
+        // Another write may have come after this one, so no copy is told it has reached these tags.
+        written.forEach(({ plan }, n) => {
+          plan.done.copy = { before: now[n]!, after: now[n]! };
+        });
+        return 'landed' as const;
+      });
+      if (put !== 'moved') {
+        if (put !== 'landed')
+          written.forEach(({ plan }, n) => (plan.done.copy.after = put.tags[n]));
+        return answers;
+      }
+      if (tries >= ATTEMPTS)
+        throw new CStorageError(412, `the ${names} moved on each of ${ATTEMPTS} tries`);
+    }
+  } finally {
+    if (tries > 1) {
+      log.info(
+        { list: names, ...held, tries },
         'a list moved under a write, which was tried again',
       );
     }

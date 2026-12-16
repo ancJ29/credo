@@ -277,6 +277,58 @@ func (s *Store) Put(ctx context.Context, code, key string, data json.RawMessage,
 	return tag, s.write(ctx, code, key, p, upsert, code, key, tag, string(data))
 }
 
+// MaxWrites bounds one PutMany: a press writes a handful of records, never a collection.
+const MaxWrites = 64
+
+// Write is one record of a PutMany: its key, its data and what it needs of the record it replaces
+// (nil writes always).
+type Write struct {
+	Key  string
+	Data json.RawMessage
+	If   *Precondition
+}
+
+// PutMany writes every record whole, in one transaction, and returns each record's new tag in the
+// order of the writes. Every precondition is checked inside the transaction first: where any record
+// is not as its write names it the result is ErrMoved and nothing is written, no record and no
+// list's tag. Each list a record belongs to gets a new tag. The keys are the caller's to keep
+// distinct and the count under MaxWrites. On an error the tags are not to be read.
+func (s *Store) PutMany(ctx context.Context, code string, writes []Write) ([]string, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	for _, w := range writes {
+		if w.If == nil {
+			continue
+		}
+		held, err := tagOf(ctx, tx, recordTag, code, w.Key)
+		if err != nil {
+			return nil, err
+		}
+		if w.If.Absent != (held == "") || w.If.Tag != held {
+			return nil, ErrMoved
+		}
+	}
+	tags := make([]string, len(writes))
+	for i, w := range writes {
+		tags[i] = newTag()
+		if _, err := tx.ExecContext(ctx, upsert, code, w.Key, tags[i], string(w.Data)); err != nil {
+			return nil, err
+		}
+		if err := renewTag(ctx, tx, code, w.Key); err != nil {
+			return nil, err
+		}
+	}
+	err = tx.Commit()
+	if err == nil {
+		s.wrote()
+	}
+	return tags, err
+}
+
 // Remove deletes key, present or not.
 func (s *Store) Remove(ctx context.Context, code, key string, p *Precondition) error {
 	return s.write(ctx, code, key, p, `DELETE FROM records WHERE service_code = ? AND key = ?`, code, key)

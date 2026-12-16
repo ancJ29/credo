@@ -3,7 +3,8 @@ import { newVersion } from '../src/ids';
 
 /** One c-storage service in memory, for a test that starts no server. Its tags are the service's own
  * way: a write gives its record and its list a new one, whatever it writes, and a removal its list;
- * a write or a removal over a tag that moved is refused. A list is never cut in pages. */
+ * a write or a removal over a tag that moved is refused, and a call of several writes lands whole
+ * or not at all. A list is never cut in pages. */
 export function memoryStorage() {
   const records = new Map<string, unknown>();
   /** A record's tag by its key, a list's by its prefix, which ends with a dot as no key does. */
@@ -30,6 +31,17 @@ export function memoryStorage() {
       tags.set(key, tag);
       renewList(key);
       return Promise.resolve({ tag });
+    },
+    putRecords: (writes) => {
+      if (!writes.every(({ key, ifTag }) => meets(key, ifTag))) return Promise.resolve('moved');
+      const made = writes.map(({ key, data }) => {
+        const tag = newVersion();
+        records.set(key, data);
+        tags.set(key, tag);
+        return tag;
+      });
+      for (const { key } of writes) renewList(key);
+      return Promise.resolve({ tags: made });
     },
     removeRecord: (key, ifTag) => {
       if (!meets(key, ifTag)) return Promise.resolve('moved');

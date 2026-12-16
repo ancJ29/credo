@@ -78,6 +78,31 @@ function flaky() {
       if (what === 'lost') throw new CStorageError(null, 'c-storage did not answer a put');
       return saved;
     },
+    async putRecords(writes) {
+      const hit = writes
+        .map(({ key, data, ifTag }) => ({ key, what: plan.failOn?.(key, data, ifTag) ?? null }))
+        .find(({ what }) => what);
+      if (hit?.what === 'throw') {
+        down = plan.readsFailAfterThrow ?? false;
+        throw new CStorageError(503, 'down');
+      }
+      if (hit?.what === 'moved') return 'moved';
+      if (hit?.what === 'bump' || hit?.what === 'bump-then-throw') {
+        // A save of each order of the day, as another person's: the call's tags are then stale.
+        const current = (await client.getRecord(hit.key))!.data;
+        await client.putRecord(hit.key, {
+          records: storedOrdersSchema.parse(current).records.map(({ record }) => ({
+            v: newVersion(),
+            record: { ...record, extra: { bumped: true } },
+          })),
+        });
+      }
+      if (hit?.what === 'bump-then-throw')
+        throw new CStorageError(null, 'c-storage did not answer a put');
+      const saved = await client.putRecords(writes);
+      if (hit?.what === 'lost') throw new CStorageError(null, 'c-storage did not answer a put');
+      return saved;
+    },
   });
   return { plan, wrap };
 }
@@ -295,13 +320,15 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const w = await ordersTenant(cs, { wrap: f.wrap });
     const [one, two, three] = [await w.made(), await w.made(), await w.confirmed(await w.made())];
     const request = await w.requestDoc(three.record.request!.id);
+    // the write of the day moves once, as another person's save of it: both lists are read again, and it lands
     let once = true;
     f.plan.failOn = (key) => {
       const now = key.includes('.orders.') && once;
-      once = !once;
+      if (now) once = false;
       return now ? 'moved' : null;
     };
     expect((await w.confirmed(one)).record.state).toBe('confirmed');
+    expect(once).toBe(false);
 
     const draft = two.record;
     for (const day of ['.orders.', '.deliveries.']) {
@@ -400,7 +427,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     expect((await w.deliveriesOn(DAY)).records).toHaveLength(1);
   });
 
-  it('shows an order as sent to no one when its request write failed after the order’s, enters it as confirmed all the same, and sends it again', async () => {
+  it('writes neither the order nor its request when the request’s write failed: the order stays a draft, nothing is entered as saved, and the press is made again', async () => {
     const f = flaky();
     const logged: ActivityEntry[] = [];
     const w = await ordersTenant(cs, { wrap: f.wrap, activity: logTo(logged) });
@@ -418,15 +445,19 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const again = w.orderDoc(
       await w.office.call.send(
         'POST',
-        orderRoutes.send(draft.record.id),
+        orderRoutes.confirm(draft.record.id),
         w.sendBody(shown, w.driverTwo),
       ),
     );
 
     expect(failed.statusCode).toBe(503);
-    expect(logged.at(-2)).toMatchObject({ action: 'order.confirm', memo: { outcome: 'saved' } });
-    expect(shown.record).toMatchObject({ state: 'confirmed', request: null });
+    expect(
+      logged.filter((one) => one.action === 'order.confirm' && one.memo.outcome === 'saved'),
+    ).toHaveLength(1);
+    expect(shown.v).toBe(draft.v);
+    expect(shown.record).toMatchObject({ state: 'draft', request: null });
     expect(listed.request).toBeNull();
+    expect((await w.deliveriesOn(DAY)).records).toHaveLength(1);
     expect(again.record.request).toMatchObject({
       number: 'GH-00002',
       driver: w.asDriver(w.driverTwo),
@@ -507,10 +538,11 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     expect(reply.statusCode).toBe(503);
   });
 
-  it('reads a cancelled order’s request as none when the order write failed after the request was cancelled, and cancels the order again', async () => {
+  it('cancels neither the order nor its request when the order’s write failed: both stand, and the cancel is made again', async () => {
     const f = flaky();
     const w = await ordersTenant(cs, { wrap: f.wrap });
     const sent = await w.confirmed(await w.made());
+    const request = await w.requestDoc(sent.record.request!.id);
     f.plan.failOn = (key) => (key.includes('.orders.') ? 'throw' : null);
 
     const failed = await w.office.call.send('POST', orderRoutes.cancel(sent.record.id), {
@@ -521,7 +553,9 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const done = await w.cancelled(shown);
 
     expect(failed.statusCode).toBe(503);
-    expect(shown.record).toMatchObject({ state: 'confirmed', request: null });
+    expect(shown.record).toEqual(sent.record);
+    expect(shown.v).toBe(sent.v);
+    expect((await w.requestDoc(request.record.id)).record.state).toBe('cancelled');
     expect(done.record.state).toBe('cancelled');
   });
 

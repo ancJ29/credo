@@ -1,0 +1,49 @@
+info:
+  name: Write several records in one call
+  type: http
+  seq: 28
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/writes/{{serviceCode}}"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: X-Internal-Access-Key
+      value: "{{internalAccessKey}}"
+    - name: X-Access-Key
+      value: "{{accessKey}}"
+  body:
+    type: json
+    data: |-
+      {
+        "writes": [
+          { "key": "many.1", "data": { "n": 1 }, "ifTag": null },
+          { "key": "many.2", "data": { "n": 2 }, "ifTag": null }
+        ]
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("201 and a tag for each record, in order", function() {
+          expect(res.getStatus()).to.equal(201);
+          expect(res.getBody()).to.have.all.keys("tags");
+          expect(res.getBody().tags).to.have.lengthOf(2);
+          res.getBody().tags.forEach(function(tag) {
+            expect(tag).to.match(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+          });
+          bru.setVar("manyTag", res.getBody().tags[0]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Two records that were not there, written together: **Expected: 201** and one tag each. The first
+  record's tag is kept as `manyTag`.

@@ -11,7 +11,7 @@ import type { z } from 'zod';
  * what both the whole client and a company's client offer. */
 export type RecordStore = Pick<
   CStorageClient,
-  'getRecord' | 'listRecords' | 'tags' | 'putRecord' | 'removeRecord'
+  'getRecord' | 'listRecords' | 'tags' | 'putRecord' | 'putRecords' | 'removeRecord'
 >;
 
 /** The one answer to which store a line's company stands on (`buildApp` makes it): the store, or
@@ -53,6 +53,10 @@ export function tenantStorage(store: RecordStore, tenantId: string): TenantStora
     putRecord(key, data, ifTag) {
       within(key, 'POST a record');
       return store.putRecord(key, data, ifTag);
+    },
+    putRecords(writes) {
+      for (const { key } of writes) within(key, 'POST a record');
+      return store.putRecords(writes);
     },
     removeRecord(key, ifTag) {
       within(key, 'DELETE a record');
