@@ -99,7 +99,13 @@ export const statusStages = (kinds: FlowKinds, config: FlowConfig, kind: string)
 export function checkFlow(kinds: FlowKinds, input: unknown): FlowChecked {
   const parsed = flowConfigSchema.safeParse(input);
   if (!parsed.success) return { problem: 'shape', at: parsed.error.issues[0].path.join('.') };
-  const flow = parsed.data;
+  return checkFlowMeaning(kinds, parsed.data);
+}
+
+/** The check of what a config means, over one already read: what is stored (read by `storedOf`, which
+ * keeps a field this version does not know) is judged by its statuses, moves and rules, never by the
+ * strict shape a request is read by. */
+export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecked {
   const bad = (problem: FlowProblem, at: string) => ({ problem, at });
   for (const [kind, { statuses, moves }] of Object.entries(flow.kinds)) {
     if (!kinds[kind]) return bad('unknown-kind', kind);

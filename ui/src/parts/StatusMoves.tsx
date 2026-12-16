@@ -24,6 +24,7 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   kind,
   doc,
   move,
+  unsaved = false,
   onDone,
   onTheirs,
 }: {
@@ -33,6 +34,8 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   move: (
     status: string,
   ) => Promise<{ kind: 'done'; doc: Done } | { kind: 'conflict'; current: Doc }>;
+  /** Changes typed on the page and not saved: the move waits, as the confirm beside it does. */
+  unsaved?: boolean;
   onDone: (saved: Done) => void;
   onTheirs: (current: Doc) => void;
 }) {
@@ -55,6 +58,8 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
       label={t('orders.statusMoveTo')}
       moves={moves}
       busy={save.busy}
+      disabled={unsaved}
+      hint={unsaved ? t('orders.saveFirst') : undefined}
       onMove={(status) => {
         void save.run(() => move(status)).then((done) => done && onDone(done.doc));
       }}
@@ -80,11 +85,13 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
 export function OrderMoves({
   page,
   doc,
+  unsaved,
   onDone,
   onTheirs,
 }: {
   page: PageProps;
   doc: OrderDoc;
+  unsaved: boolean;
   onDone: (saved: SavedOrder) => void;
   onTheirs: (current: OrderDoc) => void;
 }) {
@@ -94,6 +101,7 @@ export function OrderMoves({
       kind="order"
       doc={doc}
       move={(status) => page.api.moveOrderStatus(doc.record.id, { version: doc.v, status })}
+      unsaved={unsaved}
       onDone={onDone}
       onTheirs={onTheirs}
     />

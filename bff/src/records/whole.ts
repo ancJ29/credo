@@ -317,7 +317,8 @@ export type ChangedAll<P extends readonly Part<{ id: string }, unknown>[]> = {
  * asked of its list (in the order given, so a later step may read what an earlier one left in a variable
  * of the act, which `fresh` clears at the start of each try), and every list that has something to write is written in one call to the store, each over
  * the tag read, so that all of them land or none does. A list moved meanwhile is read again and every
- * step asked again, {@link ATTEMPTS} times at most, then a 503; the writes together past what the store
+ * step asked again, {@link ATTEMPTS} times at most, then a 503 (a step that throws while a list has moved since
+ * it was read is asked again so too); the writes together past what the store
  * takes are a 413 as one list full is. What a step throws ends the act with nothing written.
  *
  * A call whose answer was lost is looked for in every list it wrote: it landed where each holds a version
@@ -348,7 +349,17 @@ export async function changeAll<const P extends readonly Part<{ id: string }, un
         if (!list) throw new Error('a list is read that is no part of the write');
         return list as unknown as Whole<S>;
       };
-      const plans = reads.map((read) => read.plan(lookup));
+      let plans: ReturnType<(typeof reads)[number]['plan']>[];
+      try {
+        plans = reads.map((read) => read.plan(lookup));
+      } catch (error) {
+        // The lists are read side by side, not as one picture: a step that refuses over a list moved since
+        // another was read is asked again over lists read anew, and what it says then is the answer.
+        const again = await Promise.all(parts.map(({ read }) => read(storage))).catch(() => null);
+        const moved = again?.some((now, at) => now.tag !== reads[at].tag);
+        if (!moved || tries >= ATTEMPTS) throw error;
+        continue;
+      }
       const written = plans.flatMap((plan, at) => (plan.next ? [{ plan, at }] : []));
       const answers = plans.map(({ done }) => done) as ChangedAll<P>;
       if (written.length === 0) return answers;

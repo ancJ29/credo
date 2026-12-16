@@ -97,7 +97,11 @@ const SAMPLE_MOVES: Record<'one' | 'three', Move[]> = {
 };
 
 /** The moves row in one of its states: none (it draws nothing), one, three, busy, or a move refused. */
-function MoveRowSample({ state }: { state: 'none' | 'one' | 'three' | 'busy' | 'refused' }) {
+function MoveRowSample({
+  state,
+}: {
+  state: 'none' | 'one' | 'three' | 'busy' | 'held' | 'refused';
+}) {
   const { t } = useTranslation();
   const moves = state === 'none' ? [] : SAMPLE_MOVES[state === 'one' ? 'one' : 'three'];
   return (
@@ -106,6 +110,8 @@ function MoveRowSample({ state }: { state: 'none' | 'one' | 'three' | 'busy' | '
         label={t('orders.statusMoveTo')}
         moves={moves}
         busy={state === 'busy'}
+        disabled={state === 'held'}
+        hint={state === 'held' ? t('orders.saveFirst') : undefined}
         onMove={NOTHING}
         says={
           state === 'refused' ? (
@@ -122,6 +128,7 @@ export const MoveRowStates: State[] = [
   { name: 'One move', node: <MoveRowSample state="one" /> },
   { name: 'Three moves', node: <MoveRowSample state="three" /> },
   { name: 'Busy', node: <MoveRowSample state="busy" /> },
+  { name: 'Held', node: <MoveRowSample state="held" /> },
   { name: 'Refused', node: <MoveRowSample state="refused" /> },
 ];
 

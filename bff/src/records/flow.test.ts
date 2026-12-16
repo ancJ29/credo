@@ -2,7 +2,7 @@ import { type CStorageClient, DEFAULT_FLOW, recordKeys } from '@credo/shared';
 import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { newId } from '../ids';
-import { readFlow, readFlowPart, writeFlow } from './flow';
+import { readFlow, readFlowHeld, readFlowPart, writeFlow } from './flow';
 import { tenantStorage } from './records';
 
 const TENANT = newId();
@@ -69,5 +69,25 @@ describe('A company’s statuses and rules, as a part of the settings record', (
       const { storage } = records({ [key]: { flow: part(bad) } });
       await expect(readFlowPart(storage)).rejects.toThrow(fault);
     }
+  });
+
+  it('own-statuses#9: judges what is stored by its meaning: a field this version does not know is kept and the config runs', async () => {
+    const later = { ...DEMO_OWN_STATUSES, later: 'a field a later version adds' };
+    const { storage } = records({ [key]: { flow: part(later) } });
+
+    expect(await readFlow(storage)).toEqual(later);
+    expect(await readFlowHeld(storage)).toEqual({ flow: later, version: 'V1' });
+  });
+
+  it('own-statuses#9: gives the config held as it is where the check refuses it, with its problem, and the default where none is held', async () => {
+    const refused = { kinds: {}, rules: [] };
+    const { storage } = records({ [key]: { flow: part(refused) } });
+
+    expect(await readFlowHeld(storage)).toEqual({
+      flow: refused,
+      version: 'V1',
+      problem: expect.stringContaining('unentered') as string,
+    });
+    expect(await readFlowHeld(records({}).storage)).toEqual({ flow: DEFAULT_FLOW, version: null });
   });
 });

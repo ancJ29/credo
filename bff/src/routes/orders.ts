@@ -180,10 +180,9 @@ async function mustBeOpen(storage: TenantStorage, day: string, driver: Driver) {
 
 /** The office's orders: a day's copy, the same for everybody of the company, and an order added, saved,
  * confirmed, sent or cancelled. An order is one record of its day's list (`records/orders.ts`), its
- * request one of its own day's (`records/deliveries.ts`). Confirm and send write the order first and then
- * the request, and cancel writes the request first, so a stop between leaves a state that reads as it is
- * (`asShown`): an order that names a request which is not there, or is cancelled, has none. Each act
- * answers both, each as its list now holds it. */
+ * request one of its own day's (`records/deliveries.ts`). Each act that touches both is one write of both
+ * lists or none (`changeAll`), so no stop leaves one without the other. Each act answers both, each as
+ * its list now holds it. */
 export function registerOrderRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
@@ -264,7 +263,7 @@ export function registerOrderRoutes(
     },
   );
 
-  /** The request a confirm or a send makes, after the order that names it. The driver must be
+  /** The request a confirm or a send makes, written with the order that names it. The driver must be
    * there, not left and allowed to deliver, and the day not before the order's, nor too far from the day the
    * request is made (`sendableOn`, 400). The request's id is the page's own, made at the press: one pressed
    * again after its answer was lost finds its order sent with that id to that driver for that day, and both
@@ -332,13 +331,14 @@ export function registerOrderRoutes(
         { kind: 'order', of: listOf('orders', id), pressed: id },
       ],
       (lookup) => {
+        const orders = lookup(listOf('orders', id));
+        mustHold(orders, id, body.version);
         // The id is no other delivery's, so the order is never linked to a record that is not its own.
         if (
           lookup(listOf('deliveries', body.id)).records.some(({ record }) => record.id === body.id)
         ) {
-          throw conflict(held);
+          throw conflict(mustFind(orders, id));
         }
-        mustHold(lookup(listOf('orders', id)), id, body.version);
         return [
           {
             kind: 'order',
@@ -352,7 +352,7 @@ export function registerOrderRoutes(
     );
     const [second, first] = await changeAll(request, act.parts, act.fresh);
     entry.flowed(act.flowed());
-    entry.saved(order, confirmed);
+    entry.saved(order, first.put[0].record);
     return {
       ...first.put[0],
       copy: first.copy,
@@ -379,7 +379,6 @@ export function registerOrderRoutes(
       const body = parse(cancelRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
-      const delivered = new Error('the order’s request was delivered since the order was read');
       /** A draft or a confirmed order cancelled over the version read. */
       const cancelling = (list: Whole<Order>): Step<Order, Doc<Order>> => {
         const found = mustFind(list, id);
@@ -404,20 +403,10 @@ export function registerOrderRoutes(
         ],
         (lookup) => {
           const step = cancelling(lookup(listOf('orders', id)));
-          const live = link
-            ? lookup(listOf('deliveries', link.id)).records.find(
-                ({ record }) => record.id === link.id,
-              )?.record
-            : undefined;
-          // Delivered between the two reads: the order read is no longer the order, so it is read again.
-          if (live?.state === 'delivered') throw delivered;
           return step.put ? [{ kind: 'order', id, button: 'cancel', next: step.put[0] }] : [];
         },
       );
-      const done = await changeAll(request, act.parts, act.fresh).catch(async (error: unknown) => {
-        if (error !== delivered) throw error;
-        throw conflict(await findFiled(request.storage, 'orders', id));
-      });
+      const done = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
       const [withdrawn, saved] = link ? done : [null, done[0]];
       return {

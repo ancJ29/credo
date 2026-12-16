@@ -14,6 +14,8 @@ export const clientFlowRoute = (code: string) => `${ROUTES.operatorClients}/${co
 export const clientFlowReplySchema = z.strictObject({
   flow: flowConfigSchema,
   version: z.string().nullable(),
+  /** Why the check refuses the config held, where it does: the config is then given as it is held. */
+  problem: z.string().optional(),
 });
 export type ClientFlowReply = z.infer<typeof clientFlowReplySchema>;
 

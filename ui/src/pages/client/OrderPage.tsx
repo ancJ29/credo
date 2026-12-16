@@ -465,6 +465,7 @@ function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }
             key={`moves:${doc.v}`}
             page={page}
             doc={doc}
+            unsaved={typed}
             onDone={(saved) => putOrder(client, saved)}
             onTheirs={onTheirs}
           />

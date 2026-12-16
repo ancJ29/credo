@@ -4039,6 +4039,16 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Whether a move is being made: every button is busy and takes no second press.',
         },
+        {
+          prop: 'disabled',
+          is: 'meaning',
+          line: 'Whether the record cannot be moved yet (typed changes not saved): every button waits and takes no press.',
+        },
+        {
+          prop: 'hint',
+          is: 'content',
+          line: 'A line under the buttons that says why they wait.',
+        },
         { prop: 'onMove', is: 'content', line: 'What a press does, given the status’s key.' },
         {
           prop: 'says',
@@ -4065,6 +4075,10 @@ export const GUIDELINE: {
           line: 'The label and three buttons side by side, wrapping where the width ends.',
         },
         { name: 'Busy', line: 'Every button busy.' },
+        {
+          name: 'Held',
+          line: 'Every button disabled and, under them, a line that says to save first.',
+        },
         { name: 'Refused', line: 'The buttons and, under them, an error line that says why.' },
       ],
       serves: 'A screen picks parts, never a style',

@@ -208,12 +208,30 @@ describe('credo’s operator reads and saves a company’s statuses and rules', 
   });
 });
 
-describe('A stored config that does not read is a fault', () => {
-  it('answers 500 to the operator, naming the part, and never reads it as the default', async () => {
+describe('A stored config that does not read is a fault, one the check refuses is read as it is held', () => {
+  it('answers 500 to the operator, naming the part, for a part that does not parse, and never reads it as the default', async () => {
     const t = await setup();
-    for (const bad of ['broken', { kinds: {}, rules: [] }]) {
+    for (const bad of ['broken', { kinds: 'x', rules: [] }]) {
       await putPart(t.client, t.id, 'flow', bad);
       expect((await t.call('GET')).statusCode).toBe(500);
     }
+  });
+
+  it('own-statuses#9: gives a held config that the check refuses as it is with its problem, and a save over it lands', async () => {
+    const t = await setup();
+    const refused = { kinds: {}, rules: [], later: 'a field a later version adds' };
+    const v = await putPart(t.client, t.id, 'flow', refused);
+
+    const held = await t.call('GET');
+
+    expect(held.statusCode).toBe(200);
+    expect(held.json()).toEqual({
+      flow: refused,
+      version: v,
+      problem: 'unentered at order/fulfilled',
+    });
+    const mended = await t.save(DEMO_OWN_STATUSES, v);
+    expect(mended.statusCode).toBe(200);
+    expect((await t.read()).flow).toEqual(DEMO_OWN_STATUSES);
   });
 });

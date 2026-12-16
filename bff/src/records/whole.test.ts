@@ -437,6 +437,70 @@ describe('two lists changed together', () => {
       ]),
     ).rejects.toThrow('a list is named twice');
   });
+
+  it('asks a step that throws again where a list has moved since it was read, and ends with its throw where none moved, where the lists keep moving, or where they cannot be read again', async () => {
+    const c = company();
+    let reads = 0;
+    c.at.get = async () => {
+      reads += 1;
+      if (reads === 2) await c.theirs(thing('b', 'theirs'));
+    };
+    const asked: number[] = [];
+
+    const answer = await changeAll(c.asking, [
+      part(THINGS, (list) => {
+        asked.push(list.records.length);
+        if (list.records.length === 0) throw new Error('read before theirs');
+        return { answer: list.records.length };
+      }),
+    ]);
+
+    expect(answer[0].answer).toBe(1);
+    expect(asked).toEqual([0, 1]);
+
+    // none moved: the throw stands after one try
+    const quiet = company();
+    let tries = 0;
+    await expect(
+      changeAll(quiet.asking, [
+        part(THINGS, () => {
+          tries += 1;
+          throw new Error('still');
+        }),
+      ]),
+    ).rejects.toThrow('still');
+    expect(tries).toBe(1);
+
+    // always moving: ATTEMPTS tries, then the throw
+    const busy = company();
+    let n = 0;
+    busy.at.get = async () => void (await busy.theirs(thing('x', `t${(n += 1)}`)));
+    let steps = 0;
+    await expect(
+      changeAll(busy.asking, [
+        part(THINGS, () => {
+          steps += 1;
+          throw new Error('always');
+        }),
+      ]),
+    ).rejects.toThrow('always');
+    expect(steps).toBe(ATTEMPTS);
+
+    // the lists cannot be read again: the throw stands
+    const down = company();
+    let seen = 0;
+    down.at.get = () => {
+      seen += 1;
+      if (seen > 1) throw new Error('store down');
+    };
+    await expect(
+      changeAll(down.asking, [
+        part(THINGS, () => {
+          throw new Error('first');
+        }),
+      ]),
+    ).rejects.toThrow('first');
+  });
 });
 
 describe('a list read for a copy', () => {

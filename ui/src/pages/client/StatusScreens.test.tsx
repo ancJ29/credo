@@ -177,6 +177,45 @@ describe('the moves where the company names only some statuses', () => {
     expect(chips()).toEqual(['Đang giao']);
   });
 
+  it('own-statuses#8: a draft’s moves wait with the same hint as its confirm while something is typed, and are free again once nothing is', async () => {
+    atWidth('wide');
+    const typing = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
+    const flow: FlowConfig = {
+      kinds: {
+        order: {
+          statuses: [{ key: 'checked', stage: 'draft', word: { vi: 'Đã kiểm', en: 'Checked' } }],
+          moves: [
+            ['draft', 'checked'],
+            ['checked', 'draft'],
+          ],
+        },
+        request: { statuses: [], moves: [] },
+      },
+      rules: [],
+    };
+    openApp(`/orders/${typing.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      override: (spied, original) => {
+        spied.listFieldsCopy.mockImplementation(async (version) => {
+          const read = await original.listFieldsCopy(version);
+          return read.changed ? { ...read, data: { ...read.data, flow } } : read;
+        });
+      },
+    });
+    const moveButton = async () =>
+      within(await row()).getByRole<HTMLButtonElement>('button', { name: 'Đã kiểm' });
+    expect((await moveButton()).disabled).toBe(false);
+
+    await user.type(await screen.findByLabelText(vi.orders.quantity), '7');
+
+    await waitFor(async () => expect((await moveButton()).disabled).toBe(true));
+    expect(within(await row()).getByText(vi.orders.saveFirst)).toBeTruthy();
+    await user.clear(await screen.findByLabelText(vi.orders.quantity));
+    await waitFor(async () => expect((await moveButton()).disabled).toBe(false));
+    expect(within(await row()).queryByText(vi.orders.saveFirst)).toBeNull();
+  });
+
   it('own-statuses#16: the driver is shown the delivery’s newer record when a move met it', async () => {
     atWidth('phone');
     openApp(`/my-deliveries/${mine.id}`, {
