@@ -2220,6 +2220,7 @@ export function createFakeApi({
     getCustomerSetup: () => call('getCustomerSetup', () => listSetupOf('customers', DEMO_CODE)),
 
     getProductSetup: () => call('getProductSetup', () => listSetupOf('products', DEMO_CODE)),
+    getFlowSetup: () => call('getFlowSetup', () => structuredClone(flowOf(DEMO_CODE))),
 
     getStaffSwitches: (code) =>
       call('getStaffSwitches', () => {
@@ -2438,6 +2439,24 @@ export function createFakeApi({
 
     saveProductSetup: (next, readAt) =>
       call('saveProductSetup', () => saveListSetup('products', next, readAt), conflicted),
+
+    saveFlowSetup: (request) =>
+      call(
+        'saveFlowSetup',
+        (): SaveFlowResult => {
+          const parsed = saveClientFlowRequestSchema.safeParse(request);
+          if (!parsed.success) throw new ApiError(400, true);
+          const now = flowOf(DEMO_CODE);
+          if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
+          const doc = { flow: parsed.data.flow, version: newVersion() };
+          storage.setItem(`${FLOW_KEY}.${DEMO_CODE}`, JSON.stringify(doc));
+          // the company's pages read the config in a copy that this save sends again
+          listFields.version = newVersion();
+          enter('flow.setup', null, now.flow, doc.flow);
+          return { kind: 'saved', doc };
+        },
+        (): SaveFlowResult => ({ kind: 'conflict', current: flowOf(DEMO_CODE) }),
+      ),
 
     getClientStaffSetup: (code) =>
       call('getClientStaffSetup', (): ClientStaffSetupReply => {

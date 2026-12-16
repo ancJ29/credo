@@ -249,3 +249,158 @@ describe('A stored config that does not read is a fault, one the check refuses i
     expect((await partOf(t.client, t.id, 'flow'))?.record).toEqual(DEFAULT_FLOW);
   });
 });
+
+describe('The company’s root reads and saves its own statuses and rules', () => {
+  const ROUTE = '/api/flow-setup';
+  const rootRead = async (t: Awaited<ReturnType<typeof setup>>) =>
+    clientFlowReplySchema.parse((await t.rootCall.get(ROUTE)).json());
+  const rootSave = (t: Awaited<ReturnType<typeof setup>>, flow: unknown, version: string | null) =>
+    t.rootCall.send('PUT', ROUTE, { flow, version });
+
+  it('flow-editor#9: reads the default whole, saves a config, reads it back, and the copy list-fields is another version', async () => {
+    const t = await setup();
+    expect(await rootRead(t)).toEqual({ flow: DEFAULT_FLOW, version: null });
+    const copyOf = async () =>
+      (await t.rootCall.get('/api/copies/list-fields')).json<{
+        version: string;
+        data: { flow?: FlowConfig };
+      }>();
+    const before = await copyOf();
+
+    const saved = await rootSave(t, DEMO_OWN_STATUSES, null);
+
+    expect(saved.statusCode).toBe(200);
+    const doc = clientFlowReplySchema.parse(saved.json());
+    expect(doc.flow).toEqual(DEMO_OWN_STATUSES);
+    expect(doc.version).toMatch(ULID);
+    expect(await rootRead(t)).toEqual(doc);
+    expect((await partOf(t.client, t.id, 'flow'))?.record).toEqual(DEMO_OWN_STATUSES);
+    // the operator reads the same
+    expect(await t.read()).toEqual(doc);
+    const again = await rootSave(t, DEFAULT_FLOW, doc.version);
+    expect(again.statusCode).toBe(200);
+    const copy = await copyOf();
+    expect(copy.data.flow).toEqual(DEFAULT_FLOW);
+    expect(copy.version).not.toBe(before.version);
+    expect(copy.version).not.toBe(doc.version);
+  });
+
+  it('flow-editor#9: is the root’s alone, a clerk is refused, 403, and nothing is written', async () => {
+    const t = await setup();
+    const clerk = await t.staff('CLERK', {
+      own: { 'staff.canView': true, 'orders.canView': true, 'orders.canEdit': true },
+    });
+    expect((await clerk.call.get(ROUTE)).statusCode).toBe(403);
+    const sent = await clerk.call.send('PUT', ROUTE, { flow: DEMO_OWN_STATUSES, version: null });
+    expect(sent.statusCode).toBe(403);
+    expect(await rootRead(t)).toEqual({ flow: DEFAULT_FLOW, version: null });
+    expect(await partOf(t.client, t.id, 'flow')).toBeUndefined();
+  });
+
+  it.each(REFUSED)(
+    'flow-editor#9: refuses %s with its reason, 400, and the last good config stays',
+    async (_name, flow, reason) => {
+      const t = await setup();
+      const good = clientFlowReplySchema.parse((await rootSave(t, DEMO_OWN_STATUSES, null)).json());
+      const recordsBefore = await t.records();
+
+      const refused = await rootSave(t, flow, good.version);
+
+      expect(refused.statusCode).toBe(400);
+      expect(refused.json<{ details: string }>().details).toContain(reason);
+      expect(await rootRead(t)).toEqual(good);
+      expect(await t.records()).toEqual(recordsBefore);
+    },
+  );
+
+  it('flow-editor#9: refuses a body of another shape, 400', async () => {
+    const t = await setup();
+    for (const payload of [
+      { flow: DEFAULT_FLOW, version: 'v1' },
+      { flow: DEFAULT_FLOW },
+      { flow: DEFAULT_FLOW, version: null, more: 1 },
+    ]) {
+      expect((await t.rootCall.send('PUT', ROUTE, payload)).statusCode).toBe(400);
+    }
+    expect(await partOf(t.client, t.id, 'flow')).toBeUndefined();
+  });
+
+  it('flow-editor#9: reads a stored config the check refuses as it is held with its reason, and a save over it lands', async () => {
+    const t = await setup();
+    const refused = { kinds: {}, rules: [], later: 'a field a later version adds' };
+    const v = await putPart(t.client, t.id, 'flow', refused);
+
+    const held = await t.rootCall.get(ROUTE);
+
+    expect(held.json()).toEqual({
+      flow: refused,
+      version: v,
+      problem: 'unentered at order/fulfilled',
+    });
+    expect((await rootSave(t, DEMO_OWN_STATUSES, v)).statusCode).toBe(200);
+    expect((await rootRead(t)).flow).toEqual(DEMO_OWN_STATUSES);
+  });
+
+  it('flow-editor#9: logs each save with the config before and after, and a refused one as refused', async () => {
+    const { entries, client: activity } = recordingActivity();
+    const t = await setup({ activity });
+    entries.length = 0;
+
+    const first = clientFlowReplySchema.parse((await rootSave(t, DEMO_OWN_STATUSES, null)).json());
+    await rootSave(t, DEFAULT_FLOW, newVersion());
+    await rootSave(t, DEFAULT_FLOW, first.version);
+
+    const saves = entries.filter((entry) => entry.action === 'flow.setup');
+    expect(saves.map((entry) => entry.memo)).toMatchObject([
+      { outcome: 'saved', before: DEFAULT_FLOW, after: DEMO_OWN_STATUSES },
+      { outcome: 'refused', before: null },
+      { outcome: 'saved', before: DEMO_OWN_STATUSES, after: DEFAULT_FLOW },
+    ]);
+    expect(saves[0]).toMatchObject({ clientId: t.id });
+  });
+
+  it('flow-editor#10: answers 409 with the config now to a root over the operator’s newer save, and the operator over the root’s, and writes nothing', async () => {
+    const t = await setup();
+    const first = clientFlowReplySchema.parse((await rootSave(t, DEMO_OWN_STATUSES, null)).json());
+    const theirs = clientFlowReplySchema.parse((await t.save(DEFAULT_FLOW, first.version)).json());
+    const recordsBefore = await t.records();
+
+    const stale = await rootSave(t, DEMO_OWN_STATUSES, first.version);
+
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json<{ current: ClientFlowReply }>().current).toEqual(theirs);
+    expect(await t.records()).toEqual(recordsBefore);
+
+    const mine = clientFlowReplySchema.parse(
+      (await rootSave(t, DEMO_OWN_STATUSES, theirs.version)).json(),
+    );
+    const late = await t.save(DEFAULT_FLOW, theirs.version);
+    expect(late.statusCode).toBe(409);
+    expect(late.json<{ current: ClientFlowReply }>().current).toEqual(mine);
+    expect(await rootRead(t)).toEqual(mine);
+    const none = await (
+      await setup()
+    ).rootCall.send('PUT', ROUTE, {
+      flow: DEMO_OWN_STATUSES,
+      version: newVersion(),
+    });
+    expect(none.statusCode).toBe(409);
+  });
+
+  it('flow-editor#10: answers 409 when the part moves between the read and the write, holding the config then', async () => {
+    const t = await setup();
+    const first = clientFlowReplySchema.parse((await rootSave(t, DEMO_OWN_STATUSES, null)).json());
+    const real = t.client.putRecord.bind(t.client);
+    let raced = false;
+    t.client.putRecord = async (...args: Parameters<typeof real>) => {
+      if (!raced && String(args[0]).includes('settings')) {
+        raced = true;
+        await putPart(t.client, t.id, 'flow', DEFAULT_FLOW);
+      }
+      return await real(...args);
+    };
+    const lost = await rootSave(t, DEFAULT_FLOW, first.version);
+    expect(raced).toBe(true);
+    expect(lost.statusCode).toBe(409);
+  });
+});

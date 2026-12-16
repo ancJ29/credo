@@ -94,6 +94,8 @@ function setup(
     setSettingsShown: vi.fn(() => Promise.reject(new ApiError(null))),
     getFlow: vi.fn(() => Promise.reject(new ApiError(null))),
     setFlow: vi.fn(() => Promise.reject(new ApiError(null))),
+    getFlowSetup: vi.fn(() => Promise.reject(new ApiError(null))),
+    saveFlowSetup: vi.fn(() => Promise.reject(new ApiError(null))),
     getClientSettings: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientSettings: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientPicture: vi.fn(() => Promise.reject(new ApiError(null))),

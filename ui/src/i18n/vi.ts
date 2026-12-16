@@ -1148,6 +1148,7 @@ export const vi: Dictionary = {
       staffSetup: 'Lưu thiết lập nhân sự',
       customerSetup: 'Lưu cài đặt khách hàng',
       productSetup: 'Lưu cài đặt sản phẩm',
+      flowSetup: 'Lưu trạng thái và quy tắc',
       configSave: 'Lưu cài đặt',
       configPicture: 'Lưu hình ảnh',
     },

@@ -1149,6 +1149,7 @@ export const en = {
       staffSetup: 'Save staff settings',
       customerSetup: 'Save customer settings',
       productSetup: 'Save product settings',
+      flowSetup: 'Save statuses and rules',
       configSave: 'Save company settings',
       configPicture: 'Save image',
     },
