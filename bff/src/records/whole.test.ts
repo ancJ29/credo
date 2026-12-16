@@ -394,6 +394,32 @@ describe('two lists changed together', () => {
     expect(c.asked).toEqual(['get', 'get']);
   });
 
+  it('clears what the acts keep between the steps at the start of each try', async () => {
+    const c = company();
+    await c.theirs(thing('a', 'before'));
+    let once = true;
+    c.at.many = async () => {
+      if (once) {
+        once = false;
+        await c.theirs(thing('b', 'theirs'));
+      }
+    };
+    const seen: string[] = [];
+
+    await changeAll(
+      c.asking,
+      [
+        part(THINGS, () => {
+          seen.push('step');
+          return { put: [thing('a', 'ours')], answer: null };
+        }),
+      ],
+      () => seen.push('fresh'),
+    );
+
+    expect(seen).toEqual(['fresh', 'step', 'fresh', 'step']);
+  });
+
   it('ends with what a step throws, writing nothing, and refuses one list named twice', async () => {
     const c = company();
     const refused = changeAll(c.asking, [

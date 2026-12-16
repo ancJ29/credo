@@ -20,8 +20,18 @@ import { closedDayOf } from '../records/closed-days';
 import { cancelledRequest, deliveriesOf } from '../records/deliveries';
 import { findFiled, listOf } from '../records/filed';
 import { CUSTOMER_LIST } from '../records/lists';
-import { freeOrders, fulfilOrder } from '../records/orders';
-import { change, mustFind, readWhole, saveOver, type Step, type Whole } from '../records/whole';
+import { freeOrders, fulfilOrders } from '../records/orders';
+import {
+  change,
+  changeAll,
+  movedOf,
+  mustFind,
+  part,
+  readWhole,
+  saveOver,
+  type Step,
+  type Whole,
+} from '../records/whole';
 import { registerListCopy } from './copies';
 import { dayOf, filedIdOf, type Deps } from './request';
 
@@ -49,9 +59,8 @@ function settled(
 }
 
 /** The delivery requests' routes: a day's copy, the same for everybody of the company, and a request
- * delivered by its own driver or cancelled by the office. Each act writes the request first and then its
- * order, so a stop between leaves an order that reads as it should (`asShown`). It answers both, each as
- * its list now holds it. */
+ * delivered by its own driver or cancelled by the office. Each act writes the request and its order in
+ * one call, so both stand or neither. It answers both, each as its list now holds it. */
 export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
   registerListCopy(app, dayCopy('deliveries', ':day'), (request) => deliveriesOf(dayOf(request)));
 
@@ -77,7 +86,7 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
       const id = filedIdOf(request, 'deliveries');
       const { storage } = request;
       // The delivery's own day is the one a closed day is looked for on, read before the photo.
-      const { day } = (await findFiled(storage, 'deliveries', id)).record;
+      const { day, order: linked } = (await findFiled(storage, 'deliveries', id)).record;
       // The photo was asked for first, a record of its name: none, and no picture was sent, so the
       // request stays waiting. A driver who may see and change customers fixes where the delivery went:
       // its copy's empty phone and address are filled from the customer's record as it is now. Any other
@@ -87,28 +96,33 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
       const closed = await closedDayOf(storage, day, driverId);
       const fills = can(who, 'customers.canView') && can(who, 'customers.canEdit');
       const customers = fills ? (await readWhole(storage, CUSTOMER_LIST)).records : [];
-      const saved = await settle(request, entry, (list) => {
-        const found = mustFind(list, id).record;
-        if (found.driver.id !== driverId) throw forbidden();
-        if (closed && found.state === 'waiting') {
-          throw new HttpError(400, 'Bad request', { details: DAY_CLOSED });
-        }
-        const step = settled(list, id, body.version, (found) => ({
-          ...found,
-          customer: filledFrom(
-            found.customer,
-            customers.find(({ record }) => record.id === found.customer.id)?.record,
-          ),
-          state: 'delivered',
-          deliveredAt: found.deliveredAt ?? now(),
-        }));
-        if (!photo) {
-          throw new HttpError(400, 'Bad request', { details: 'photo: no address was asked for' });
-        }
-        return step;
-      });
-      const [order] = await fulfilOrder(request, saved.record);
-      return { ...saved, order };
+      // The delivery and its order are one write: both are delivered and fulfilled, or neither.
+      let after!: DeliveryRequest;
+      const [saved, fulfilled] = await changeAll(request, [
+        part(listOf('deliveries', id), (list) => {
+          const found = mustFind(list, id).record;
+          if (found.driver.id !== driverId) throw forbidden();
+          if (closed && found.state === 'waiting') {
+            throw new HttpError(400, 'Bad request', { details: DAY_CLOSED });
+          }
+          const step = settled(list, id, body.version, (found) => ({
+            ...found,
+            customer: filledFrom(
+              found.customer,
+              customers.find(({ record }) => record.id === found.customer.id)?.record,
+            ),
+            state: 'delivered',
+            deliveredAt: found.deliveredAt ?? now(),
+          }));
+          if (!photo) {
+            throw new HttpError(400, 'Bad request', { details: 'photo: no address was asked for' });
+          }
+          after = step.put?.[0] ?? found;
+          return step;
+        }),
+        fulfilOrders(linked.day, () => [after]),
+      ]);
+      return { ...entered(request, entry, saved), order: movedOf(fulfilled) };
     },
   );
 
@@ -152,11 +166,18 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
       const entry = entryOf(request);
       const body = parse(cancelRequestSchema, request.body);
       const id = filedIdOf(request, 'deliveries');
-      const saved = await settle(request, entry, (list) =>
-        settled(list, id, body.version, cancelledRequest),
-      );
-      const [order] = await freeOrders(request, [saved.record]);
-      return { ...saved, order };
+      const { order: linked } = (await findFiled(request.storage, 'deliveries', id)).record;
+      // The request and its order are one write: it is cancelled and the order freed, or neither.
+      let after!: DeliveryRequest;
+      const [saved, freed] = await changeAll(request, [
+        part(listOf('deliveries', id), (list) => {
+          const step = settled(list, id, body.version, cancelledRequest);
+          after = step.put?.[0] ?? mustFind(list, id).record;
+          return step;
+        }),
+        freeOrders(linked.day, () => [after]),
+      ]);
+      return { ...entered(request, entry, saved), order: movedOf(freed) };
     },
   );
 }

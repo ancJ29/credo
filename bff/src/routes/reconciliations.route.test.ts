@@ -68,6 +68,17 @@ function flaky() {
       if (what === 'lost') throw new CStorageError(503, 'answer lost');
       return saved;
     },
+    async putRecords(writes) {
+      for (const { key } of writes) await plan.beforePut?.(key);
+      const what = writes.map(({ key }) => plan.on?.(key) ?? null).find(Boolean) ?? null;
+      if (what === 'throw') throw new CStorageError(503, 'down');
+      if (what === 'moved') return 'moved';
+      const saved = await client.putRecords(writes);
+      if (saved !== 'moved') for (const { key } of writes) await plan.afterPut?.(key);
+      // the write landed and its answer was lost
+      if (what === 'lost') throw new CStorageError(503, 'answer lost');
+      return saved;
+    },
   });
   return { plan, wrap, at };
 }
@@ -453,7 +464,7 @@ describe('Rows 7, 14 and 15: the figures are the app’s', () => {
 });
 
 describe('Row 16: the close’s writes', () => {
-  it('is three steps, each written once: the waiting requests cancelled in the deliveries’ list, then the closed day in its own list, then the orders freed', async () => {
+  it('is two writes: the waiting requests cancelled with their orders freed in one call, then the closed day in its own list', async () => {
     const f = flaky();
     const d = await dayEnd({ wrap: f.wrap });
     await d.deliver();
@@ -470,7 +481,7 @@ describe('Row 16: the close’s writes', () => {
     f.plan.on = undefined;
 
     expect(reply.statusCode).toBe(200);
-    expect(writes).toEqual([d.keys.deliveries, d.keys.closedDays, d.w.t.keys.orders(DAY)]);
+    expect(writes).toEqual([d.keys.deliveries, d.w.t.keys.orders(DAY), d.keys.closedDays]);
     expect((await d.requests()).map((one) => one.state)).toEqual([
       'delivered',
       'cancelled',
@@ -598,20 +609,25 @@ describe('Row 16: the close’s writes', () => {
     );
   });
 
-  it('A stop after the day is closed leaves its orders naming cancelled requests, which read as having none', async () => {
+  it('A stop of the orders’ write cancels nothing and closes nothing: the request waits and its order names it, a 503 is answered, and pressing again closes the day', async () => {
     const f = flaky();
     const d = await dayEnd({ wrap: f.wrap });
     const waiting = await d.sentTo();
+    const body = await d.asked(d.tung, 0);
     f.plan.on = (key) => (key.includes('.orders.') ? 'throw' : null);
 
-    const stopped = await d.close(d.tung, await d.asked(d.tung, 0));
+    const stopped = await d.close(d.tung, body);
     f.plan.on = undefined;
 
-    expect(stopped.statusCode).toBe(200);
-    expect(await d.listed()).toHaveLength(1);
+    expect(stopped.statusCode).toBe(503);
+    expect(await d.listed()).toHaveLength(0);
     expect((await d.w.storedOrder(waiting.order.record.id)).request).not.toBeNull();
+    expect((await d.w.requestDoc(waiting.request.record.id)).record.state).toBe('waiting');
+
+    expect((await d.close(d.tung, body)).statusCode).toBe(200);
+    expect(await d.listed()).toHaveLength(1);
     expect((await d.w.requestDoc(waiting.request.record.id)).record.state).toBe('cancelled');
-    expect((await d.w.read(DAY, waiting.order.record.id)).record.request).toBeNull();
+    expect((await d.w.storedOrder(waiting.order.record.id)).request).toBeNull();
   });
 
   it('An order that no longer names the request is left as it is when the request is cancelled', async () => {
@@ -911,8 +927,8 @@ describe('The race table: what lands while a driver’s day is closing', () => {
     expect(stopped.statusCode).toBe(503);
     expect(await d.listed()).toEqual([]);
     expect([await stateOf(d, late), await stateOf(d, other)]).toEqual(['cancelled', 'cancelled']);
-    // the orders' side: each still names its cancelled request, reads as having none, and is sent again
-    expect((await d.w.storedOrder(late.order.record.id)).request).not.toBeNull();
+    // the orders' side: freed with their requests in the same write, and sent again
+    expect((await d.w.storedOrder(late.order.record.id)).request).toBeNull();
     const freed = await d.w.read(DAY, late.order.record.id);
     expect(freed.record).toMatchObject({ state: 'confirmed', request: null });
     const again = await d.w.office.call.send(
@@ -1347,20 +1363,10 @@ describe('The race table over several made-days: one driver’s day sits in more
     expect(reply.json()).toEqual((inner as unknown as { json: () => unknown }).json());
   });
 
-  it('Race, a stop after some of the made-days were cancelled: the day stays open, the others still wait, their orders can be sent again, and pressed again the day closes', async () => {
+  it('Race, a stop of the write over several made-days: nothing is cancelled or freed, the day stays open and nothing is entered as saved, and pressed again the day closes', async () => {
     const recorded = recordingActivity();
     const { f, d, late, other, keyOf, body } = await spreadDay({ activity: recorded.client });
     recorded.entries.length = 0;
-    // the day before’s cancel lands; the stop comes at the write into the day itself
-    let landed = () => {};
-    const earlier = new Promise<void>((resolve) => (landed = resolve));
-    f.plan.afterPut = (key) => {
-      if (key === keyOf(BEFORE)) landed();
-      return Promise.resolve();
-    };
-    f.plan.beforePut = async (key) => {
-      if (key === keyOf(DAY)) await earlier;
-    };
     f.plan.on = (key) => (key === keyOf(DAY) ? 'throw' : null);
 
     const stopped = await d.close(d.tung, body);
@@ -1368,17 +1374,10 @@ describe('The race table over several made-days: one driver’s day sits in more
 
     expect(stopped.statusCode).toBe(503);
     expect(await d.listed()).toEqual([]);
-    expect([await stateOf(d, late), await stateOf(d, other)]).toEqual(['cancelled', 'waiting']);
-    // the log says the delivery that was cancelled, as saved, though the close stopped
+    expect([await stateOf(d, late), await stateOf(d, other)]).toEqual(['waiting', 'waiting']);
     const closes = recorded.entries.filter(({ action }) => action === 'reconciliation.close');
-    expect(closes).toHaveLength(1);
-    expect(closes[0]?.memo).toMatchObject({
-      outcome: 'saved',
-      before: { cancelled: [{ id: late.request.record.id, state: 'waiting' }] },
-      after: { cancelled: [{ id: late.request.record.id, state: 'cancelled' }] },
-    });
-    const freed = await d.w.read(DAY, late.order.record.id);
-    expect(freed.record).toMatchObject({ state: 'confirmed', request: null });
+    expect(closes.filter(({ memo }) => memo.outcome === 'saved')).toEqual([]);
+    expect((await d.w.storedOrder(late.order.record.id)).request).not.toBeNull();
 
     const again = await d.close(d.tung, await d.asked(d.tung, 0));
     expect(again.statusCode).toBe(200);
@@ -1412,6 +1411,10 @@ describe('The race table over several made-days: one driver’s day sits in more
       async putRecord(key, data, ifTag) {
         touched.push(`put ${key}`);
         return await client.putRecord(key, data, ifTag);
+      },
+      async putRecords(writes) {
+        for (const { key } of writes) touched.push(`put ${key}`);
+        return await client.putRecords(writes);
       },
       async getRecord(key) {
         touched.push(`get ${key}`);

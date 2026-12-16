@@ -114,6 +114,11 @@ export function mustHold<R extends { id: string }>(list: Whole<R>, id: string, v
   return found.record;
 }
 
+/** The record a write of a list also wrote, with how its list moved, as an answer carries it; none where
+ * the list was left as it was. */
+export const movedOf = <R>({ put: [doc], copy }: Changed<R, unknown>) =>
+  doc ? { ...doc, copy } : null;
+
 /** What one act does to a list: the records it puts, each in the place of the one of its id or after
  * the last; or the one it takes out, by its id; the last numbers given, once
  * it has drawn one; and what the act answers. With nothing of the first three, nothing is written. */
@@ -304,7 +309,7 @@ export type ChangedAll<P extends readonly Part<{ id: string }, unknown>[]> = {
 /**
  * Several lists changed together, as {@link change} changes one: every list is read, each part's step is
  * asked of its list (in the order given, so a later step may read what an earlier one left in a variable
- * of the act), and every list that has something to write is written in one call to the store, each over
+ * of the act, which `fresh` clears at the start of each try), and every list that has something to write is written in one call to the store, each over
  * the tag read, so that all of them land or none does. A list moved meanwhile is read again and every
  * step asked again, {@link ATTEMPTS} times at most, then a 503; the writes together past what the store
  * takes are a 413 as one list full is. What a step throws ends the act with nothing written.
@@ -315,6 +320,7 @@ export type ChangedAll<P extends readonly Part<{ id: string }, unknown>[]> = {
 export async function changeAll<const P extends readonly Part<{ id: string }, unknown>[]>(
   { storage, log }: Asking,
   parts: P,
+  fresh: () => void = () => undefined,
 ): Promise<ChangedAll<P>> {
   const keys = parts.map(({ key }) => key(storage.tenantId));
   if (new Set(keys).size !== keys.length) throw new Error('a list is named twice in one write');
@@ -325,6 +331,7 @@ export async function changeAll<const P extends readonly Part<{ id: string }, un
     for (;;) {
       tries += 1;
       const reads = await Promise.all(parts.map(({ read }) => read(storage)));
+      fresh();
       held = {
         records: reads.reduce((all, one) => all + one.records, 0),
         bytes: reads.reduce((all, one) => all + one.bytes, 0),
@@ -342,7 +349,7 @@ export async function changeAll<const P extends readonly Part<{ id: string }, un
         if (error instanceof CStorageError && error.status === 413) {
           throw new HttpError(413, 'The list is full', { details: LIST_FULL });
         }
-        const now = await Promise.all(written.map(({ plan, at }) => plan.stands()));
+        const now = await Promise.all(written.map(({ plan }) => plan.stands()));
         if (now.some((tag) => tag === null)) throw error;
         // Another write may have come after this one, so no copy is told it has reached these tags.
         written.forEach(({ plan }, n) => {
