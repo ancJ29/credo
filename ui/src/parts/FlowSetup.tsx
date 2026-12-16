@@ -1,0 +1,182 @@
+import {
+  checkFlow,
+  type ClientFlowReply,
+  FLOW_KINDS,
+  type SaveClientFlowRequest,
+} from '@credo/shared';
+import { Stack } from '@mantine/core';
+import { type SubmitEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { SaveFlowResult } from '../api';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { type EditAct, RecordActs } from '../components/molecules/RecordActs';
+import { PageHeader, type WayBack } from '../components/organisms/PageHeader';
+import { SaveBar } from '../components/organisms/SaveBar';
+import { SaveMessage } from '../components/organisms/SaveMessage';
+import { changed, draftOf, type FlowDraft, missing, over, sent } from '../flowEdit';
+import type { Refusal } from '../page';
+import { useRecordEdit } from '../useRecordEdit';
+import { FlowEditor } from './FlowEditor';
+import { FlowView } from './FlowView';
+
+/** The reason a stored config is refused, in the words of the settings file: the reply names it as `<reason> at <where>`. */
+function Refused({ problem }: { problem: string }) {
+  const { t } = useTranslation();
+  const [why, at = ''] = problem.split(' at ');
+  return (
+    <FormMessage kind="error">
+      {t('settings.file.flow', {
+        why: t(`settings.file.flowWhy.${why}`, { defaultValue: why }),
+        at,
+      })}
+    </FormMessage>
+  );
+}
+
+/** The one thing in the draft that keeps it from being saved, said in the save bar: a name missing or used twice, a bound the draft is over, or what the check itself refuses of what would be sent. */
+function useProblem(draft: FlowDraft): string | null {
+  const { t } = useTranslation();
+  const kindWord = (kind: string) => t(`flow.kind.${kind}`, { defaultValue: kind });
+  const lack = missing(FLOW_KINDS, draft)[0];
+  if (lack) {
+    return lack.why === 'twice'
+      ? t('flow.edit.nameTwice')
+      : t('flow.edit.nameMissing', { kind: kindWord(lack.kind) });
+  }
+  const bound = over(FLOW_KINDS, draft)[0];
+  if (bound) {
+    return t(`flow.edit.over.${bound.what}`, {
+      max: bound.max,
+      count: bound.count,
+      kind: kindWord(bound.kind),
+    });
+  }
+  const checked = checkFlow(FLOW_KINDS, sent(FLOW_KINDS, draft));
+  if (!('problem' in checked)) return null;
+  return t('settings.file.flow', {
+    why: t(`settings.file.flowWhy.${checked.problem}`, { defaultValue: checked.problem }),
+    at: checked.at,
+  });
+}
+
+/** The edit's boxes over the config as it was read: a draft that is the page's own, the save bar while something changed or the stored config is refused. */
+function FlowEdit({
+  start,
+  refused,
+  busy,
+  onSave,
+  onUndo,
+}: {
+  start: ClientFlowReply['flow'];
+  refused: boolean;
+  busy: boolean;
+  onSave: (flow: SaveClientFlowRequest['flow']) => void;
+  onUndo: () => void;
+}) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState(() => draftOf(start));
+  const [open, setOpen] = useState<string | null>(null);
+  const problem = useProblem(draft);
+  const kinds = changed(FLOW_KINDS, start, draft);
+  // A stored config the check refuses can be saved over, mended by the page, with nothing touched.
+  const fields = kinds.length > 0 || !refused ? kinds : Object.keys(FLOW_KINDS);
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (problem === null) onSave(sent(FLOW_KINDS, draft));
+  };
+  return (
+    <form onSubmit={submit} noValidate>
+      <Stack gap="lg">
+        <FlowEditor draft={draft} onChange={setDraft} open={open} onOpen={setOpen} />
+        {fields.length > 0 && (
+          <SaveBar
+            fields={fields.map((kind) => t(`flow.kind.${kind}`, { defaultValue: kind }))}
+            problem={problem}
+            busy={busy}
+            onUndo={onUndo}
+          />
+        )}
+      </Stack>
+    </form>
+  );
+}
+
+/**
+ * A company's statuses, moves and rules, read and edited, for the root's app and credo's console alike: the head
+ * (with "Edit", a phone's pencil, and "Cancel" while editing), the reason a stored config is refused, what a save came
+ * to, then the map as read or the editor over a draft with its save bar. The caller reads the config and sends the
+ * save; a save that is not done keeps what was typed, and a newer config met is drawn at the reload's press.
+ */
+export function FlowSetup({
+  head,
+  doc,
+  keys = false,
+  page,
+  save,
+  put,
+}: {
+  head: { title: string; subtitle?: string; back: WayBack };
+  doc: ClientFlowReply;
+  /** Each status's key beside its word, for the one who writes the file (the console). */
+  keys?: boolean;
+  page: Refusal;
+  save: (request: SaveClientFlowRequest) => Promise<SaveFlowResult>;
+  /** Keeps a config a save answered, or a conflict met, as the page's own. */
+  put: (doc: ClientFlowReply) => void;
+}) {
+  const { t } = useTranslation();
+  const record = useRecordEdit<ClientFlowReply>(page, doc, { refusedOn400: true });
+  const editing = record.editing;
+  const edit: EditAct = {
+    editing,
+    edit: t('person.edit'),
+    stop: t('person.stopEdit'),
+    onEdit: () => record.edit(true),
+    onStop: () => record.edit(false),
+  };
+  const drawn = record.drawn ?? doc;
+  return (
+    <Stack gap="lg">
+      <PageHeader
+        title={head.title}
+        subtitle={head.subtitle}
+        back={head.back}
+        card={{ parent: head.back.children, edit }}
+        actions={<RecordActs acts={[]} edit={edit} />}
+      />
+      {doc.problem !== undefined && !editing && <Refused problem={doc.problem} />}
+      <SaveMessage
+        outcome={record.outcome}
+        words={{
+          saved: t('setup.saved'),
+          failed: t('setup.saveFailed'),
+          forbidden: t('setup.saveFailed'),
+          refused: t('flow.edit.refused'),
+          conflict: t('setup.conflict'),
+          reload: t('setup.conflictReload'),
+        }}
+        onReload={record.reload}
+      />
+      {editing ? (
+        <>
+          {drawn.problem !== undefined && <Refused problem={drawn.problem} />}
+          <FlowEdit
+            key={record.formKey}
+            start={drawn.flow}
+            refused={drawn.problem !== undefined}
+            busy={record.saving}
+            onSave={(flow) =>
+              void record.save(() => save({ flow, version: drawn.version }), {
+                put,
+                onConflict: put,
+              })
+            }
+            onUndo={() => record.edit(false)}
+          />
+        </>
+      ) : (
+        <FlowView config={doc.flow} keys={keys} />
+      )}
+    </Stack>
+  );
+}

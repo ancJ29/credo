@@ -1262,6 +1262,25 @@ export function createApi({
       return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
     },
 
+    /** The company's own statuses, which may follow which, and its rules, whole (the default where it saved none), with their version (`null`: never saved), which the root alone reads. A config the check refuses that is already held is given as held, with its reason, so that a save can mend it. */
+    async getFlowSetup(): Promise<ClientFlowReply> {
+      const response = await send('GET', ROUTES.flowSetup);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, clientFlowReplySchema);
+    },
+
+    /** The root's save of the config over the version read; a config the server refuses is a 400, a version that has moved a conflict holding the config now. */
+    async saveFlowSetup(request: SaveClientFlowRequest): Promise<SaveFlowResult> {
+      const response = await send('PUT', ROUTES.flowSetup, request);
+      if (response.status === 409) {
+        const current = await currentOf(response, clientFlowReplySchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'conflict', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, clientFlowReplySchema) };
+    },
+
     /** A client's staff setup as credo's operator reads it: the setup and its version as the company is served them, with the working people in each unit as counts. */
     async getClientStaffSetup(code: string): Promise<ClientStaffSetupReply> {
       const response = await send('GET', clientStaffSetupRoute(code), undefined, 'operator');

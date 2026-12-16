@@ -332,6 +332,14 @@ describe('the fake Api', () => {
       listSetupDocSchema,
       savedProducts.kind === 'saved' ? savedProducts.doc : null,
     );
+    const flowSetup = await api.getFlowSetup();
+    parses('getFlowSetup', clientFlowReplySchema, flowSetup);
+    const flowSaved = await api.saveFlowSetup({ flow: flowSetup.flow, version: flowSetup.version });
+    parses(
+      'saveFlowSetup',
+      clientFlowReplySchema,
+      flowSaved.kind === 'saved' ? flowSaved.doc : null,
+    );
     const whole = await api.staffCopy('');
     parses('staffCopy', staffCopySchema, whole);
     parses('staffCopy', staffCopySchema, await api.staffCopy(whole.version));
@@ -779,6 +787,8 @@ describe('the fake Api', () => {
         'saveCustomerSetup',
         'getProductSetup',
         'saveProductSetup',
+        'getFlowSetup',
+        'saveFlowSetup',
         'checkCopies',
         'staffCopy',
         'addEmployee',
@@ -3476,6 +3486,40 @@ describe('the statuses and rules in the fake', () => {
     expect((await api.getFlow(DEMO_CODE)).version).toBeNull();
   });
 
+  it('flow-editor#11: answers the root’s two calls as the server does: the default with no tag, a save over the tag read, 400 for a config the check refuses, a conflict holding the config now, and what the operator saves', async () => {
+    const { api } = withStorage();
+    expect(await api.getFlowSetup()).toEqual({ flow: DEFAULT_FLOW, version: null });
+
+    const saved = await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null });
+    const doc = saved.kind === 'saved' ? saved.doc : null;
+    expect(doc?.flow).toEqual(DEMO_OWN_STATUSES);
+    expect(doc?.version).toMatch(ULID);
+    expect(await api.getFlowSetup()).toEqual(doc);
+    // the operator reads the same config, and its save is the root's next read
+    expect(await api.getFlow(DEMO_CODE)).toEqual(doc);
+    const theirs = await api.setFlow(DEMO_CODE, { flow: DEFAULT_FLOW, version: doc!.version });
+    expect(await api.getFlowSetup()).toEqual(theirs.kind === 'saved' ? theirs.doc : null);
+    expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: doc!.version })).toEqual({
+      kind: 'conflict',
+      current: theirs.kind === 'saved' ? theirs.doc : null,
+    });
+    expect(await status(api.saveFlowSetup({ flow: { kinds: {}, rules: [] }, version: null }))).toBe(
+      400,
+    );
+    expect(await status(api.saveFlowSetup({ flow: DEFAULT_FLOW, version: 'v1' }))).toBe(400);
+  });
+
+  it('flow-editor#11: answers a save the cue stops with the config now, as a conflict', async () => {
+    const api = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => null },
+      cue: parseCue('saveFlowSetup:409'),
+    });
+    expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+      kind: 'conflict',
+      current: { flow: DEFAULT_FLOW, version: null },
+    });
+  });
+
   it('answers a save the cue stops with the config now, as a conflict', async () => {
     const api = createFakeApi({
       device: { authId: () => 'fake.session', operatorAuthId: () => 'fake.operator' },
@@ -5270,6 +5314,23 @@ describe('the fake Api’s deliveries', () => {
       expect(
         await deliveries.moveDeliveryStatus(waiting.id, { version, status: 'picked-up' }),
       ).toMatchObject({ kind: 'conflict', current: { record: { id: waiting.id } } });
+    });
+
+    it('flow-editor#11: a status the root saves is offered on an order at once', async () => {
+      const api = createFakeApi({
+        device: { authId: () => office.client, operatorAuthId: () => null },
+        cue: null,
+      });
+      const { v } = await orderAt(api, waiting.order.day, waiting.order.id);
+      expect(
+        await status(api.moveOrderStatus(waiting.order.id, { version: v, status: 'on-the-way' })),
+      ).toBe(409);
+      expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null })).toMatchObject({
+        kind: 'saved',
+      });
+      expect(
+        await api.moveOrderStatus(waiting.order.id, { version: v, status: 'on-the-way' }),
+      ).toMatchObject({ kind: 'done', doc: { record: { status: 'on-the-way' } } });
     });
 
     it('own-statuses#16: an order is moved by whoever edits orders, over the version read, and the company that sets nothing has no move to make', async () => {

@@ -358,6 +358,47 @@ describe('the API client', () => {
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
   });
 
+  it('flow-editor#9: the root’s statuses and rules are read and saved on the company’s own route, a 409 a result holding the config as now, and a refusal an error', async () => {
+    const tag = demoId(98);
+    const { calls, api } = fake(
+      json({ flow: DEFAULT_FLOW, version: null }),
+      json({ flow: DEMO_OWN_STATUSES, version: tag }),
+      json({ error: 'Conflict', current: { flow: DEFAULT_FLOW, version: null } }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 400),
+      json({}, 403),
+    );
+
+    expect(await api.getFlowSetup()).toEqual({ flow: DEFAULT_FLOW, version: null });
+    expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+      kind: 'saved',
+      doc: { flow: DEMO_OWN_STATUSES, version: tag },
+    });
+    expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+      kind: 'conflict',
+      current: { flow: DEFAULT_FLOW, version: null },
+    });
+    await expect(
+      api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: tag }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(api.getFlowSetup()).rejects.toMatchObject({ status: 403 });
+    expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+      ['GET', '/api/flow-setup'],
+      ['PUT', '/api/flow-setup'],
+      ['PUT', '/api/flow-setup'],
+      ['PUT', '/api/flow-setup'],
+      ['PUT', '/api/flow-setup'],
+      ['GET', '/api/flow-setup'],
+    ]);
+    expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
+      flow: DEMO_OWN_STATUSES,
+      version: null,
+    });
+  });
+
   it('A product’s stock is read from its own route and counted over the version read: a 409 that carries the figures is a result, one that carries none, a refusal and a wrong shape are errors', async () => {
     const id = demoId(7);
     const version = demoId(8);

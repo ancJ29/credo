@@ -4075,6 +4075,74 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'FlowEditor',
+      takes: [
+        {
+          prop: 'draft',
+          is: 'content',
+          line: 'The draft of the company’s statuses, moves and rules: what the person chose, which statuses were made here and which saved ones were removed.',
+        },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'The act that takes the draft after a name, a tick, a choice, an add, a remove or a return to the default.',
+        },
+        {
+          prop: 'open',
+          is: 'meaning',
+          line: 'The status that is open (`kind/key`), or none: a status added opens by itself.',
+        },
+        { prop: 'onOpen', is: 'content', line: 'The act that opens or closes a status.' },
+        {
+          prop: 'asked',
+          is: 'meaning',
+          line: 'The statuses whose names the person has left once, so that a name missing is said at once and not while it is being typed.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The notes’ style (the hint under the names, where a status is reached from, a tick’s reason, the circle line).',
+          from: [{ table: 'TYPE', key: 'caption' }],
+        },
+        { what: 'The stage’s label over its rows.', from: [{ table: 'TYPE', key: 'groupLabel' }] },
+      ],
+      fixes: [
+        'A section a kind, in the order the engine declares them, a small heading a stage, a row a status; a finished stage has its one row and no add.',
+        'A way the check asks for is drawn ticked and cannot be unticked, and says why under its name: a rule needs it, or it is the only way to the status.',
+        'Where a status sends the linked record is asked of the check itself: a choice it refuses is left out, one that makes the rules run in a circle is greyed with its line, and one answer alone is a line, not a choice.',
+        'A status the company made has a remove, plain while it is not saved; a stage’s own status has none and goes back to credo’s word with both names emptied.',
+        'A name used by another status of the kind is said under its box.',
+        'Where a kind declares goods, a tick at its head keeps them, and each status of a stage that holds goods says where they are: a choice of the words the stage allows, or one word alone as a line; a status made here takes its stage’s word.',
+        'It draws no save: the page keeps the draft, the bar and the outcome.',
+      ],
+      states: [
+        {
+          name: 'A company that set nothing',
+          line: 'Each stage and its status, a way to add under each stage that goes on, and nothing else.',
+        },
+        {
+          name: 'Statuses of its own',
+          line: 'The company’s statuses under their stages, the orders’ goods kept with a word at each status, a delivery’s status open with its ticks and its choice.',
+        },
+        {
+          name: 'A new status open',
+          line: 'The three ways added, each ticked and saying why, and where it is reached from.',
+        },
+        {
+          name: 'A name missing',
+          line: 'The new status with no name: said under its box, in the danger tone.',
+        },
+        {
+          name: 'A new status open, on a phone',
+          line: 'The same on a phone: boxes and ticks in one column, the add and the remove full width.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/parts/FlowEditor.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'ProductStock',
       takes: [
         {
