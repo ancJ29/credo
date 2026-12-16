@@ -1,9 +1,9 @@
 import { DEFAULT_FLOW, FLOW_KINDS, type FlowConfig } from '@credo/shared';
-import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
 import { addStatus, draftOf, type FlowDraft, renameStatus } from '../flowEdit';
 import { FlowEditor } from '../parts/FlowEditor';
+import { SAMPLE_FLOW } from './flowSample';
 
 /** A draft of a config with one status added to the orders' stage where work goes on, named or not. */
 const withNew = (config: FlowConfig, name: string): FlowDraft => {
@@ -40,21 +40,21 @@ export const FlowEditorStates = [
   },
   {
     name: 'Statuses of its own',
-    node: <Held start={draftOf(DEMO_OWN_STATUSES)} open="request/picked-up" />,
+    node: <Held start={draftOf(SAMPLE_FLOW)} open="request/picked-up" />,
   },
   {
     name: 'A new status open',
-    node: <Held start={withNew(DEMO_OWN_STATUSES, 'Đã soạn hàng')} open="order/new-1" />,
+    node: <Held start={withNew(SAMPLE_FLOW, 'Đã soạn hàng')} open="order/new-1" />,
   },
   {
     name: 'A name missing',
     node: (
-      <Held start={withNew(DEMO_OWN_STATUSES, '')} open="order/new-1" asked={['order/new-1']} />
+      <Held start={withNew(SAMPLE_FLOW, '')} open="order/new-1" asked={['order/new-1']} />
     ),
   },
   {
     name: 'A new status open, on a phone',
-    node: <Held start={withNew(DEMO_OWN_STATUSES, 'Đã soạn hàng')} open="order/new-1" />,
+    node: <Held start={withNew(SAMPLE_FLOW, 'Đã soạn hàng')} open="order/new-1" />,
     phone: true as const,
     tall: true as const,
   },
