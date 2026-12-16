@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
-import { IconAction } from '../components/atoms/IconAction';
+import { Tooltip } from '../components/atoms/Tooltip';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { ICON_SIZES, PRESS, PRESS_QUERY, TYPE, WIDE_QUERY } from '../design-system/tokens';
 import { useStateWord } from '../flow';
@@ -59,6 +59,7 @@ import { flowPath, type FlowStep } from '../flowView';
 import { useMatches } from '../useMatches';
 import { DeleteButton } from './DeleteButton';
 import { FlowPath } from './FlowPath';
+import classes from './FlowPath.module.css';
 
 /** A status of a kind, as the editor names its row: `kind/key`. */
 const rowOf = (kind: string, key: string) => `${kind}/${key}`;
@@ -106,7 +107,7 @@ function StatusPanel({
   const stateWord = useStateWord();
   const [limiting, setLimiting] = useState(false);
   // the choice stays drawn once it was, whatever is chosen in it (“stay as it is” takes the rule away)
-  const [choosing, setChoosing] = useState(() => startsRule(draft, kind, step.key));
+  const [choosing, setChoosing] = useState(() => startsRule(draft, kind));
   const { key } = step;
   const own = Object.hasOwn(FLOW_KINDS[kind as keyof typeof FLOW_KINDS].stands, key);
   const fresh = draft.fresh.includes(rowOf(kind, key));
@@ -185,7 +186,7 @@ function StatusPanel({
   const back = useMemo(() => wayBack(FLOW_KINDS, draft, kind, key), [draft, kind, key]);
   const goods = goodsAllowed(FLOW_KINDS, draft, kind, key);
   const goodsWord = (one: string) => t(`flow.goods.${one}`, { defaultValue: one });
-  const shown = startsRule(draft, kind, key) || choosing;
+  const shown = startsRule(draft, kind) || choosing;
 
   return (
     <Stack gap="sm" pt="xs">
@@ -356,6 +357,7 @@ export function FlowEditor({
   asked = [],
   languages = ['vi', 'en'],
   request = null,
+  stored = DEFAULT_FLOW,
 }: {
   draft: FlowDraft;
   onChange: (next: FlowDraft) => void;
@@ -368,6 +370,8 @@ export function FlowEditor({
   languages?: readonly Language[];
   /** Where the cursor goes: a step's name box, asked afresh at each press of the save bar. */
   request?: { row: string } | null;
+  /** The config as it was read: whether it kept the goods of a kind decides what the tick and the return to the default say. */
+  stored?: FlowConfig;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -482,11 +486,17 @@ export function FlowEditor({
                     checked={keepsGoods(draft, kind)}
                     onChange={(event) => {
                       const on = event.currentTarget.checked;
-                      // the stock is asked to be counted only for a company whose stored config kept no goods: one that turns the keeping off and on again gets its own table back
-                      const hadTable = draft.aside?.[kind] !== undefined;
+                      // decided by the config as read: a company that kept none is asked to count the stock each time it turns the keeping on, and is told nothing of giving goods back; one that kept some is told of it once off, and nothing on again
+                      const kept = stored.kinds[kind]?.goods !== undefined;
                       onChange(keepGoods(FLOW_KINDS, draft, kind, on));
                       setSaid(
-                        on ? (hadTable ? [] : [t('flow.edit.goodsOn')]) : [t('flow.edit.goodsOff')],
+                        on
+                          ? kept
+                            ? []
+                            : [t('flow.edit.goodsOn')]
+                          : kept
+                            ? [t('flow.edit.goodsOff')]
+                            : [],
                       );
                     }}
                   />
@@ -535,12 +545,18 @@ export function FlowEditor({
               },
               after: (step) =>
                 canAdd(FLOW_KINDS, draft, kind, step.stage) ? (
-                  <IconAction
-                    framed
-                    label={t('flow.edit.add', { name: nameOf(kind, step.key) })}
-                    icon={<IconPlus size={ICON_SIZES.field} />}
-                    onClick={() => add(kind, step.stage, step.key)}
-                  />
+                  <Tooltip label={t('flow.edit.add', { name: nameOf(kind, step.key) })}>
+                    <ActionIcon
+                      variant="transparent"
+                      size={press ? PRESS : 'input-sm'}
+                      aria-label={t('flow.edit.add', { name: nameOf(kind, step.key) })}
+                      onClick={() => add(kind, step.stage, step.key)}
+                    >
+                      <span className={classes.ring} aria-hidden>
+                        <IconPlus size={ICON_SIZES.inline} />
+                      </span>
+                    </ActionIcon>
+                  </Tooltip>
                 ) : null,
             }}
           />
@@ -554,7 +570,9 @@ export function FlowEditor({
               onChange(toDefault(draft));
               onOpen(null);
               const lines = [
-                Object.keys(FLOW_KINDS).some((kind) => keepsGoods(draft, kind))
+                Object.keys(FLOW_KINDS).some(
+                  (kind) => keepsGoods(draft, kind) && stored.kinds[kind]?.goods !== undefined,
+                )
                   ? t('flow.edit.goodsOff')
                   : null,
                 hasOwnStatuses(FLOW_KINDS, draft) ? t('flow.edit.defaultOwn') : null,

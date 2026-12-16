@@ -4133,6 +4133,11 @@ export const GUIDELINE: {
           line: 'The languages the company uses: one name box for one, two for both.',
         },
         {
+          prop: 'stored',
+          is: 'content',
+          line: 'The config as it was read: whether it kept the goods decides what the goods tick and the return to the default say.',
+        },
+        {
           prop: 'request',
           is: 'content',
           line: 'A step whose name box takes the cursor, asked afresh at each press of the save bar.',

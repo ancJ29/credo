@@ -36,6 +36,7 @@ function Held({
         onOpen={setOpen}
         asked={asked}
         languages={languages}
+        stored={start.config}
       />
     </Stack>
   );

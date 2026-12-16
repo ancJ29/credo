@@ -953,14 +953,17 @@ describe('the path of a draft', () => {
     expect(wayBack(FLOW_KINDS, circle, 'request', 'waiting')).toBeNull();
   });
 
-  it('flow-ux#12: knows a status that starts a rule, in the draft or in credo’s default, and none for another', () => {
+  it('flow-ux#12: knows a kind that starts a rule, in the draft or in credo’s default, so that the choice is drawn at every step of it, and none for a kind that starts none', () => {
     const draft = draftOf(EXAMPLE);
-    expect(startsRule(draft, 'request', 'picked-up')).toBe(true);
-    expect(startsRule(draft, 'request', 'delivered')).toBe(true);
+    expect(startsRule(draft, 'request')).toBe(true);
+    expect(startsRule(draftOf(DEFAULT_FLOW), 'request')).toBe(true);
+    expect(startsRule(draftOf(DEFAULT_FLOW), 'order')).toBe(false);
     expect(
-      startsRule(setRule(FLOW_KINDS, draft, 'request', 'picked-up', null), 'request', 'picked-up'),
-    ).toBe(false);
-    expect(startsRule(draftOf(DEFAULT_FLOW), 'request', 'waiting')).toBe(false);
-    expect(startsRule(draftOf(DEFAULT_FLOW), 'order', 'confirmed')).toBe(false);
+      startsRule(
+        setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting'),
+        'order',
+      ),
+    ).toBe(true);
+    expect(startsRule(draftOf({ kinds: {}, rules: [] }), 'order')).toBe(false);
   });
 });

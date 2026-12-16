@@ -103,3 +103,17 @@
   gap: 4px;
   vertical-align: middle;
 }
+
+/* The "+" on the line: a small round ring of 20 px in the brand's colour on the page's ground, so the line does not pass through it, inside a press that keeps its own size and has no frame. */
+.ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--credo-brand-line);
+  background: var(--credo-surface);
+  color: var(--credo-brand-text);
+}

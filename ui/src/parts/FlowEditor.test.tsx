@@ -41,6 +41,7 @@ function Page({
         onOpen={setOpen}
         asked={asked}
         languages={languages}
+        stored={start.config}
       />
       <output data-testid="sent">{JSON.stringify(sent(FLOW_KINDS, draft))}</output>
     </>
@@ -283,6 +284,20 @@ describe('FlowEditor', () => {
     expect(screen.getByRole('combobox', { name: delivery })).toBeTruthy();
   });
 
+  it('flow-ux#12: draws the choice of the order at once at a delivery’s step that has no rule, and at a delivery’s new step, beside the way-back warning', async () => {
+    show(setRule(FLOW_KINDS, draftOf(DEMO_OWN_STATUSES), 'request', 'waiting', null));
+    await openRow('Chờ lấy hàng');
+    const choice = () =>
+      screen.getByRole<HTMLInputElement>('combobox', {
+        name: edit.rule.replace('{{kind}}', words.flow.of.order),
+      });
+    expect(choice().value).toBe(edit.ruleKeep);
+    expect(screen.getByText(/vẫn đứng ở/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Tự động chuyển/ })).toBeNull();
+    await plusAfter('Chờ lấy hàng');
+    expect(choice().value).toBe(edit.ruleKeep);
+  });
+
   it('flow-ux#12: draws a rule from the order to its delivery as support wrote it, at the order’s step, and keeps it', () => {
     const written = setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting');
     show(written, { open: 'order/confirmed' });
@@ -298,9 +313,6 @@ describe('FlowEditor', () => {
     show(setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting'), {
       open: 'request/waiting',
     });
-    await user.click(
-      screen.getByRole('button', { name: edit.ruleOpen.replace('{{kind}}', words.flow.of.order) }),
-    );
     await user.click(
       screen.getByRole('combobox', { name: edit.rule.replace('{{kind}}', words.flow.of.order) }),
     );
@@ -563,10 +575,17 @@ describe('FlowEditor', () => {
     // the tick turned on over a config that kept no goods says to count the stock
     expect(screen.getByText(edit.goodsOn)).toBeTruthy();
 
+    // a company that never kept goods is told nothing of giving them back
     await user.click(tick());
     expect(sentNow().kinds.order).not.toHaveProperty('goods');
-    expect(screen.getByText(edit.goodsOff)).toBeTruthy();
+    expect(screen.queryByText(edit.goodsOff)).toBeNull();
     expect(screen.queryByRole('radio', { name: words.flow.goods.held })).toBeNull();
+    // and on again, it is asked to count the stock again, every time
+    await user.click(tick());
+    expect(screen.getByText(edit.goodsOn)).toBeTruthy();
+    // the return to the default of a company that kept none says nothing of giving goods back
+    await user.click(screen.getByRole('button', { name: edit.default }));
+    expect(screen.queryByText(edit.goodsOff)).toBeNull();
   });
 
   it('flow-ux#15: turned off and on again in one edit says nothing of counting, and gives the company’s own table back', async () => {

@@ -676,11 +676,9 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
   return Object.keys(kinds).filter((kind) => read(original, kind) !== read(now, kind));
 }
 
-/** Whether a status of a kind starts a rule: the draft holds one at it, or credo's own default does (the choice is then drawn open). Where a status has none, the choice stays quiet behind a press, so that a rule support wrote is never lost from view. */
-export const startsRule = (draft: FlowDraft, kind: string, status: string) =>
-  [...draft.config.rules, ...DEFAULT_FLOW.rules].some(
-    ({ when }) => when.kind === kind && when.status === status,
-  );
+/** Whether a kind starts a rule: the draft holds one for it, or credo's own default does. The choice of where its steps send the other kind is then drawn at every step of it; for a kind that starts none it stays a quiet press, so that a rule support wrote is never lost from view. */
+export const startsRule = (draft: FlowDraft, kind: string) =>
+  [...draft.config.rules, ...DEFAULT_FLOW.rules].some(({ when }) => when.kind === kind);
 
 /** The way back a person forgot, at an open status with no rule: a later status of its stage that has a rule may be moved back to this one, and the linked record would stay where that rule put it. The one press that mends it gives this status a rule to the linked kind's own status of that stage. None where this status has a rule, where the linked record's status is the stage's own already, or where that rule is not offered (a circle, no record to find). */
 export function wayBack(

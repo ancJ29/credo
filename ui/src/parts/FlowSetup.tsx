@@ -114,6 +114,7 @@ function FlowEdit({
           onOpen={setOpen}
           languages={languages}
           request={request}
+          stored={start}
         />
         {fields.length > 0 && (
           <SaveBar
