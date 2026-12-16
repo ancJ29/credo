@@ -99,17 +99,23 @@ export const statusStages = (kinds: FlowKinds, config: FlowConfig, kind: string)
 export function checkFlow(kinds: FlowKinds, input: unknown): FlowChecked {
   const parsed = flowConfigSchema.safeParse(input);
   if (!parsed.success) return { problem: 'shape', at: parsed.error.issues[0].path.join('.') };
-  const flow = parsed.data;
+  return checkFlowMeaning(kinds, parsed.data);
+}
+
+/** The check of what a config means, over one already read: what is stored (read by `storedOf`, which
+ * keeps a field this version does not know) is judged by its statuses, moves and rules, never by the
+ * strict shape a request is read by. */
+export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecked {
   const bad = (problem: FlowProblem, at: string) => ({ problem, at });
   for (const [kind, { statuses, moves }] of Object.entries(flow.kinds)) {
-    if (!kinds[kind]) return bad('unknown-kind', kind);
+    if (!Object.hasOwn(kinds, kind)) return bad('unknown-kind', kind);
     const { stands, ends } = kinds[kind];
     const seen = new Set<string>();
     for (const { key, stage } of statuses) {
-      if (!(stage in stands)) return bad('unknown-stage', `${kind}/${key}`);
+      if (!Object.hasOwn(stands, stage)) return bad('unknown-stage', `${kind}/${key}`);
       if (seen.has(key)) return bad('duplicate-status', `${kind}/${key}`);
       seen.add(key);
-      if (key in stands && key !== stage) return bad('wrong-stage', `${kind}/${key}`);
+      if (Object.hasOwn(stands, key) && key !== stage) return bad('wrong-stage', `${kind}/${key}`);
       if (ends.includes(stage) && key !== stage) return bad('finished-status', `${kind}/${key}`);
     }
     const all = statusStages(kinds, flow, kind);
@@ -143,8 +149,8 @@ export function checkFlow(kinds: FlowKinds, input: unknown): FlowChecked {
   const keys = new Set<string>();
   const edges = new Map<string, string[]>();
   for (const { key, when, then } of flow.rules) {
+    if (!Object.hasOwn(kinds, when.kind)) return bad('unknown-kind', key);
     const kind = kinds[when.kind];
-    if (!kind) return bad('unknown-kind', key);
     if (then.link !== kind.link.kind) return bad('no-link', key);
     const from = held(when.kind).get(when.status);
     const to = held(then.link).get(then.status);

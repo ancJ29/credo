@@ -2721,9 +2721,9 @@ export const ENTRIES: Entry[] = [
     name: 'MoveRow',
     kind: 'Buttons',
     description:
-      'The moves a record allows from where it stands: its label (“Chuyển sang”) and one button for each status the company’s map allows, a press moving at once and asking nothing. Busy while a move is made, it takes no second press; what the move left (a refusal, a newer record) is `says`, drawn under the buttons. With no move to offer it draws nothing, so a company that sets none has no row.',
+      'The moves a record allows from where it stands: its label (“Chuyển sang”) and one button for each status the company’s map allows, a press moving at once and asking nothing. Busy while a move is made, it takes no second press; `disabled` takes every press while the page cannot move yet, and `hint` says why under the buttons; what the move left (a refusal, a newer record) is `says`, drawn under the buttons. With no move to offer it draws nothing, so a company that sets none has no row.',
     props:
-      'label: string · moves: readonly Move[] · busy: boolean · onMove: (key: string) => void · says?: ReactNode',
+      'label: string · moves: readonly Move[] · busy: boolean · disabled?: boolean · hint?: string · onMove: (key: string) => void · says?: ReactNode',
     useWhen: [
       'A record’s page offers the statuses its company allows it to move to inside its stage.',
     ],

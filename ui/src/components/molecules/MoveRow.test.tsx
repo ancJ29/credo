@@ -45,4 +45,25 @@ describe('MoveRow', () => {
     expect(onMove).not.toHaveBeenCalled();
     expect(screen.getByText('Chưa chuyển được.')).toBeTruthy();
   });
+
+  it('own-statuses#8: takes no press while held, and says why under the buttons', async () => {
+    const onMove = vi.fn();
+    draw(
+      <MoveRow
+        label="Chuyển sang"
+        moves={moves}
+        busy={false}
+        disabled
+        hint="Lưu trước"
+        onMove={onMove}
+      />,
+    );
+
+    await userEvent.click(screen.getAllByRole('button')[0]);
+    expect(onMove).not.toHaveBeenCalled();
+    expect(screen.getByText('Lưu trước')).toBeTruthy();
+    expect(screen.getAllByRole('button').every((one) => (one as HTMLButtonElement).disabled)).toBe(
+      true,
+    );
+  });
 });

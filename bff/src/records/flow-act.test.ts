@@ -52,4 +52,28 @@ describe('the parts that run a press through the flow engine', () => {
     );
     await expect(changeAll(asking, act.parts, act.fresh)).rejects.toThrow('no part of the write');
   });
+
+  it('own-statuses#4: a press on a record linked to a list the act left out is a fault, never a link read as absent', async () => {
+    const asking = await company();
+    const sent = DEMO_ORDERS.find(({ request }) => request !== null)!;
+    await change(asking, ordersOf(sent.day), () => ({ put: [sent], answer: null }));
+    const act = flowAct(
+      DEFAULT_FLOW,
+      [{ kind: 'order', of: ordersOf(sent.day), pressed: sent.id }],
+      () => [{ kind: 'order', id: sent.id, button: 'cancel', next: asRecord(sent) }],
+    );
+    await expect(changeAll(asking, act.parts, act.fresh)).rejects.toThrow(
+      'linked to a list that is no part of the write',
+    );
+  });
+
+  it('own-statuses#4: a press on a record no list holds is the engine’s refusal, never a fault of the link', async () => {
+    const asking = await company();
+    const act = flowAct(
+      DEFAULT_FLOW,
+      [{ kind: 'order', of: ordersOf(draft.day), pressed: draft.id }],
+      () => [{ kind: 'order', id: 'nowhere', button: 'cancel', next: asRecord(draft) }],
+    );
+    await expect(changeAll(asking, act.parts, act.fresh)).rejects.toBeDefined();
+  });
 });

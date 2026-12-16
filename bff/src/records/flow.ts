@@ -1,4 +1,4 @@
-import { checkFlow, DEFAULT_FLOW, type FlowConfig, FLOW_KINDS } from '@credo/shared';
+import { checkFlowMeaning, DEFAULT_FLOW, type FlowConfig, FLOW_KINDS } from '@credo/shared';
 import type { TenantStorage } from './records';
 import { readSettings, writePart } from './settings';
 
@@ -19,11 +19,25 @@ export function flowOf(settings: Awaited<ReturnType<typeof readSettings>>): {
 } {
   const held = settings?.part('flow');
   if (!held) return { flow: DEFAULT_FLOW, version: null };
-  const checked = checkFlow(FLOW_KINDS, held.record);
+  const checked = checkFlowMeaning(FLOW_KINDS, held.record);
   if ('problem' in checked) {
     throw new Error(`the statuses and rules are refused: ${checked.problem} at ${checked.at}`);
   }
   return { flow: checked.flow, version: held.v };
+}
+
+/** What the operator's route reads: as {@link readFlowPart}, but a config the check refuses (stored by a
+ * version that judged it fit, or since tightened) is given as it is held, with its problem, so that a
+ * save over it is possible. */
+export async function readFlowHeld(
+  storage: TenantStorage,
+): Promise<{ flow: FlowConfig; version: string | null; problem?: string }> {
+  const held = (await readSettings(storage))?.part('flow');
+  if (!held) return { flow: DEFAULT_FLOW, version: null };
+  const checked = checkFlowMeaning(FLOW_KINDS, held.record);
+  return 'problem' in checked
+    ? { flow: held.record, version: held.v, problem: `${checked.problem} at ${checked.at}` }
+    : { flow: checked.flow, version: held.v };
 }
 
 /** The config a press runs under. */

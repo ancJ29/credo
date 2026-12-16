@@ -208,12 +208,44 @@ describe('credo’s operator reads and saves a company’s statuses and rules', 
   });
 });
 
-describe('A stored config that does not read is a fault', () => {
-  it('answers 500 to the operator, naming the part, and never reads it as the default', async () => {
+describe('A stored config that does not read is a fault, one the check refuses is read as it is held', () => {
+  it('answers 500 to the operator, naming the part, for a part that does not parse, and never reads it as the default', async () => {
     const t = await setup();
-    for (const bad of ['broken', { kinds: {}, rules: [] }]) {
+    for (const bad of ['broken', { kinds: 'x', rules: [] }]) {
       await putPart(t.client, t.id, 'flow', bad);
       expect((await t.call('GET')).statusCode).toBe(500);
     }
+  });
+
+  it('own-statuses#9: gives a held config that the check refuses as it is with its problem, and a save over it lands', async () => {
+    const t = await setup();
+    const refused = { kinds: {}, rules: [], later: 'a field a later version adds' };
+    const v = await putPart(t.client, t.id, 'flow', refused);
+
+    const held = await t.call('GET');
+
+    expect(held.statusCode).toBe(200);
+    expect(held.json()).toEqual({
+      flow: refused,
+      version: v,
+      problem: 'unentered at order/fulfilled',
+    });
+    const mended = await t.save(DEMO_OWN_STATUSES, v);
+    expect(mended.statusCode).toBe(200);
+    expect((await t.read()).flow).toEqual(DEMO_OWN_STATUSES);
+  });
+
+  it('own-statuses#9: reads a stored config with a field this version does not know as it is held, with no problem; a save must leave the field out, and the stored config then has none', async () => {
+    const t = await setup();
+    const later = { ...clone(DEFAULT_FLOW), later: 'a field a later version adds' };
+    const v = await putPart(t.client, t.id, 'flow', later);
+
+    const held = await t.call('GET');
+
+    expect(held.json()).toEqual({ flow: later, version: v });
+    expect((await t.save(later, v)).statusCode).toBe(400);
+    const saved = await t.save(DEFAULT_FLOW, v);
+    expect(saved.statusCode).toBe(200);
+    expect((await partOf(t.client, t.id, 'flow'))?.record).toEqual(DEFAULT_FLOW);
   });
 });

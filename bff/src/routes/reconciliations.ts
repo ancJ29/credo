@@ -27,8 +27,8 @@ import { dayOf, type Deps, paramsOf } from './request';
 
 const notFound = () => new HttpError(404, 'Not found');
 
-/** The drivers' days closed. A day is closed once per driver, in three steps, because the deliveries of
- * one day may sit in several lists and the store joins no two writes. The page names the requests it
+/** The drivers' days closed. A day is closed once per driver, in three steps, because its count is read
+ * after the cancels have landed (the cancels are one write of every list, the close another). The page names the requests it
  * showed, and the day is looked at first: one closed already over the same requests and cash is the close
  * pressed again after its answer was lost, and is answered as it stands; any other is a 409, as is a day
  * whose delivered requests are not those named or which holds a waiting one the page did not name.
