@@ -7,12 +7,11 @@ import {
   type FlowResult,
   flowKey,
   madeOn,
-  newFiledId,
   run,
   type Stock,
-  type StockChange,
   type StockMove,
-  stockAfter,
+  type StockStamp,
+  foldGoods,
 } from '@credo/shared';
 import { HttpError } from '../errors';
 import { newId } from '../ids';
@@ -31,11 +30,11 @@ export type FlowTarget = {
 };
 
 /** Who pressed and when: what a change of the figures is filed under (`day` is the server's own date). */
-export type Stamp = { by: StockMove['by']; at: number; day: string };
+export type Stamp = StockStamp;
 
 /** The stamp of a press by this person, at `at`, on the day `today` (the server's date clock) says. */
 export const stampOf = (who: Who, at: number, today: number): Stamp => ({
-  by: { id: who.employeeId ?? null, code: null, name: who.name },
+  by: { id: who.employeeId ?? null, code: who.code ?? null, name: who.name },
   at,
   day: new Date(today).toISOString().slice(0, 10),
 });
@@ -97,33 +96,13 @@ export function flowAct(
   };
   /** The figures after what the press did to the goods, and the changes to file: once a try. */
   const stocked = (lookup: Lookup) => {
-    if (stock) return stock;
-    const out = result(lookup);
-    const orders = new Map(
-      out.writes.map(({ kind, record }) => [flowKey(kind, record.id), record]),
-    );
-    const changes: StockChange[] = out.goods.flatMap(({ items }) =>
-      items.map(({ item, hand, held }) => ({ product: item, hand, held })),
-    );
-    const now = stockAfter(
+    stock ??= foldGoods(
       lookup(STOCK_LIST).records.map(({ record }) => record),
-      changes,
+      result(lookup).goods,
+      result(lookup).writes,
+      stamp,
+      newId,
     );
-    let at = 0;
-    const moves = out.goods.map((one): StockMove => {
-      const items = now.items.slice(at, (at += one.items.length));
-      const order = orders.get(flowKey(one.kind, one.id))!;
-      return {
-        id: newFiledId('stockMoves', stamp.day, newId()),
-        cause: { kind: 'order', id: one.id, number: String(order.number) },
-        by: stamp.by,
-        at: stamp.at,
-        from: one.from,
-        to: one.to,
-        items,
-      };
-    });
-    stock = { stock: now.stock, moves };
     return stock;
   };
   const parts = targets.map(({ kind, of, pressed }) =>

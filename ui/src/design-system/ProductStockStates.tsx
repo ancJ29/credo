@@ -6,7 +6,8 @@ const ULID = '01ARYZ6S41TSV4RRFFQ69G5FAV';
 const PRODUCT = '01BX5ZZKBKACTAV9WEVGEMMVRY';
 const AT = Date.UTC(2026, 11, 16, 9, 0, 0);
 const BY = { id: '01CCCCCCCCCCCCCCCCCCCCCCCC', code: 'EMP-0002', name: 'Lê Thị Lan' };
-const NEVER = (): Promise<CountAnswer> => Promise.resolve('counted');
+/** The count a state never presses: bound, so that no body of its own waits for a call. */
+const NEVER = Promise.resolve.bind(Promise, 'counted') as () => Promise<CountAnswer>;
 
 const line = (over: Partial<StockLine>): StockLine => ({
   id: newFiledId('stockMoves', '2026-12-16', ULID),
@@ -49,7 +50,7 @@ const SHORT = reply({
 
 const box = (node: React.ReactNode) => <Stack p="md">{node}</Stack>;
 
-/** A product's figures in their states: none yet, two figures with their lines, below zero, the count open, the count met a figure that moved, the count not saved, a failed read, and the figures on a phone. */
+/** A product's figures in their states: none yet, two figures with their lines, below zero, the count open (over goods held too), a line with no order named, the count met a figure that moved, the count not saved, a failed read, and the figures on a phone. */
 export const ProductStockStates = [
   {
     name: 'None yet',
@@ -91,6 +92,34 @@ export const ProductStockStates = [
         onCount={NEVER}
         opened
         typed="12"
+      />,
+    ),
+  },
+  {
+    name: 'The count open over goods held for orders',
+    node: box(
+      <ProductStock
+        reply={reply({ hand: 10_000, held: 3_000, moves: [HELD, COUNTED] })}
+        unit="bao"
+        canCount
+        onCount={NEVER}
+        opened
+        typed="10"
+      />,
+    ),
+  },
+  {
+    name: 'A line whose order is not named',
+    node: box(
+      <ProductStock
+        reply={reply({
+          hand: 10_000,
+          held: 3_000,
+          moves: [{ ...HELD, cause: { kind: 'order' } }, COUNTED],
+        })}
+        unit="bao"
+        canCount={false}
+        onCount={NEVER}
       />,
     ),
   },

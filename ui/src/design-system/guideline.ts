@@ -4183,7 +4183,7 @@ export const GUIDELINE: {
         'The warehouse’s figure first and the held one beside it, each in the product’s unit.',
         'A figure below zero is drawn as it is: a shortage refuses nothing.',
         'A count that met a figure that moved says the new one and keeps what was typed.',
-        'A line of change names what moved it, who and when, and the difference with the figure left.',
+        'A line of change names what moved it (an order by its number only for one who may open orders), who and when, and the difference with the figure left.',
       ],
       states: [
         { name: 'None yet', line: 'Two figures of 0 and the words that nothing has changed.' },
@@ -4194,6 +4194,14 @@ export const GUIDELINE: {
         { name: 'Below zero', line: 'The warehouse’s figure below 0, as it is.' },
         { name: 'One who may not count', line: 'The figures and lines, with no button.' },
         { name: 'The count open', line: 'The box with what was typed, and save and cancel.' },
+        {
+          name: 'The count open over goods held for orders',
+          line: 'The box says how many are held and that they belong in the number, on the shelf or already loaded.',
+        },
+        {
+          name: 'A line whose order is not named',
+          line: 'A line that says an order moved the figures, with no number, for one who may not open orders.',
+        },
         {
           name: 'The figure moved meanwhile',
           line: 'A warning with the figure it is now; the box keeps what was typed.',

@@ -225,7 +225,12 @@ export function withStaleMarks(api: Api, client: QueryClient): Api {
         } finally {
           const drops = DROPS_COPY[name as keyof Api];
           if (drops) void dropCopy(client, drops);
-          for (const queryKey of ANSWERS_BOTH.has(name) && isDone(answer) ? [] : keys) {
+          // a done act answers its days, which the page puts into their copies; the product's figures it does not answer
+          const marked =
+            ANSWERS_BOTH.has(name) && isDone(answer)
+              ? keys.filter((key) => !DAYS.includes(key as QueryKey))
+              : keys;
+          for (const queryKey of marked) {
             void client.invalidateQueries({ queryKey, refetchType: 'none' });
           }
         }

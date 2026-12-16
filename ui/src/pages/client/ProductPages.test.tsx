@@ -3,7 +3,7 @@ import { DEMO_PRODUCTS } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
-import { CODE_TAKEN } from '@credo/shared';
+import { CODE_TAKEN, PAGE_BEHIND } from '@credo/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readable } from '../../../tests/address';
 import { openApp, type Spied } from '../../../tests/open';
@@ -762,5 +762,51 @@ describe('a product’s stock, counted on a phone', () => {
 
     expect(await screen.findByText(stock.countFailed)).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: stock.counted }).value).toBe('3');
+  });
+
+  it('own-stock#11: a conflict whose re-read fails still draws the figures the conflict carried', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/products/${second.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: second.name });
+    await screen.findAllByTestId('stock-figure');
+    drawn.api.countStock.mockResolvedValueOnce({
+      kind: 'moved',
+      current: { id: second.id, kept: true, version: 'W', hand: 7_000, held: 0 },
+    });
+    drawn.api.getStock.mockRejectedValueOnce(new ApiError(500));
+    await user.click(screen.getByRole('button', { name: stock.count }));
+    await user.type(screen.getByRole('textbox', { name: stock.counted }), '12');
+    await user.click(screen.getByRole('button', { name: stock.save }));
+
+    expect(
+      await screen.findByText(stock.moved.replace('{{value}}', '7').replace('{{unit}}', unit)),
+    ).toBeTruthy();
+    expect(figures()).toEqual([`7 ${unit}`, `0 ${unit}`]);
+  });
+
+  it('own-stock#3: a count answered 412 from a page behind shows the bar that says to reload, and one answered 401 signs the person out', async () => {
+    atWidth('wide');
+    const behind = openApp(`/products/${second.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: second.name });
+    await screen.findAllByTestId('stock-figure');
+    behind.api.countStock.mockRejectedValueOnce(new ApiError(412, true, null, PAGE_BEHIND));
+    await user.click(screen.getByRole('button', { name: stock.count }));
+    await user.type(screen.getByRole('textbox', { name: stock.counted }), '3');
+    await user.click(screen.getByRole('button', { name: stock.save }));
+
+    expect(await screen.findByText(words.newVersion.refused)).toBeTruthy();
+    behind.unmount();
+
+    const out = openApp(`/products/${second.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: second.name });
+    await screen.findAllByTestId('stock-figure');
+    out.api.countStock.mockRejectedValueOnce(new ApiError(401));
+    await user.click(screen.getByRole('button', { name: stock.count }));
+    await user.type(screen.getByRole('textbox', { name: stock.counted }), '3');
+    await user.click(screen.getByRole('button', { name: stock.save }));
+
+    expect(
+      await screen.findAllByRole('button', { name: DICTIONARIES.vi.auth.submit }),
+    ).not.toHaveLength(0);
   });
 });

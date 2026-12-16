@@ -181,7 +181,7 @@ export const vi: Dictionary = {
       copyAbout: 'cài đặt dạng JSON',
       importTitle: 'Nhập từ tệp',
       importLine:
-        'Mỗi phần có trong tệp thay phần hiện tại, sau khi bạn xem thay đổi. Phòng ban, vị trí và trường tùy chỉnh chỉ được thêm hoặc đổi theo tên, không bị xóa. Phần tệp không có thì giữ nguyên. Hình ảnh tệp nêu tên được sao chép từ công ty đang giữ chúng và thay hình hiện tại; hình bị thay không được giữ lại.',
+        'Mỗi phần có trong tệp thay phần hiện tại, sau khi bạn xem thay đổi. Phòng ban, vị trí và trường tùy chỉnh chỉ được thêm hoặc đổi theo tên, không bị xóa. Phần tệp không có thì giữ nguyên. Hình ảnh tệp nêu tên được sao chép từ công ty đang giữ chúng và thay hình hiện tại; hình bị thay không được giữ lại. Sau khi lưu bảng hàng của đơn, hãy kiểm đếm tồn kho khi các đơn đang trên đường giao đã được giao xong.',
       field: 'Tệp cài đặt (.json)',
       pcOnly: 'Nhập tệp cài đặt chỉ dùng được trên máy tính.',
       savedParts: 'Đã lưu: {{saved}}.',
@@ -1471,6 +1471,8 @@ export const vi: Dictionary = {
       count: 'Kiểm đếm',
       counted: 'Số đếm được trên kệ',
       countedLine: 'Hiện có bao nhiêu {{unit}} trên kệ.',
+      heldLine:
+        'Hãy đếm cả {{held}} {{unit}} đang giữ cho đơn: số này gồm hàng còn trên kệ và hàng đã chất lên xe.',
       bad: 'Nhập một số từ 0, tối đa ba chữ số thập phân.',
       save: 'Lưu số đếm',
       cancel: 'Hủy',
@@ -1481,6 +1483,7 @@ export const vi: Dictionary = {
       changes: 'Thay đổi trong 30 ngày qua',
       byCount: 'Kiểm đếm',
       byOrder: 'Đơn {{number}}',
+      byOrderHidden: 'Một đơn hàng',
       handChange: 'trong kho {{diff}}, còn {{now}}',
       heldChange: 'đang giữ {{diff}}, còn {{now}}',
       line: '{{when}} · {{cause}} · {{name}}: {{change}}',

@@ -6,6 +6,7 @@ import {
   type CStorageClient,
   deliveryRoutes,
   orderRoutes,
+  productRoutes,
   storedStockMovesSchema,
   storedStockSchema,
 } from '@credo/shared';
@@ -38,7 +39,7 @@ const TODAY = '2026-10-28';
 /** A client that fails the write of a chosen key, or its read, while its plan names it. */
 function flaky() {
   const plan: {
-    write?: (key: string) => 'throw' | 'moved' | null;
+    write?: (key: string) => 'throw' | 'moved' | null | Promise<'throw' | 'moved' | null>;
     read?: (key: string) => boolean;
   } = {};
   const wrap = (client: CStorageClient): CStorageClient => ({
@@ -52,7 +53,11 @@ function flaky() {
       return await client.tags(names);
     },
     async putRecords(writes) {
-      const what = writes.map(({ key }) => plan.write?.(key) ?? null).find(Boolean) ?? null;
+      let what: 'throw' | 'moved' | null = null;
+      for (const { key } of writes) {
+        what = (await plan.write?.(key)) ?? null;
+        if (what) break;
+      }
       if (what === 'throw') throw new CStorageError(503, 'down');
       if (what === 'moved') return 'moved';
       return await client.putRecords(writes);
@@ -148,6 +153,29 @@ describe('An order’s goods under a company’s table', () => {
     },
   );
 
+  it('own-stock#1: counted as the box asks while the goods are on a truck (the shelf and the loaded together), then delivered: the figure is the shelf’s', async () => {
+    const s = await stockTenant(DEMO_OWN_STATUSES);
+    const order = await s.w.confirmed(await s.draft(), s.driver);
+    const id = order.record.request!.id;
+    const loaded = await s.driver.call.send('POST', deliveryRoutes.status(id), {
+      version: (await s.w.requestDoc(id)).v,
+      status: 'picked-up',
+    });
+    expect(loaded.statusCode).toBe(200);
+    // on the way, the goods are still held: 10 in the warehouse, 3 of them held, 7 on the shelf
+    expect(await s.figures()).toEqual([10, 3]);
+    const read = await s.w.t.rootCall.get(productRoutes.stock(s.w.ids.cement));
+    expect(read.statusCode).toBe(200);
+    const counted = await s.w.t.rootCall.send('POST', productRoutes.count(s.w.ids.cement), {
+      counted: 10_000,
+      version: read.json<{ version: string }>().version,
+    });
+    expect(counted.statusCode).toBe(200);
+    expect(await s.figures()).toEqual([10, 3]);
+    expect((await s.deliver(id)).statusCode).toBe(200);
+    expect(await s.figures()).toEqual([7, 0]);
+  });
+
   it('own-stock#S2: a company that sets nothing writes neither list, and its orders carry no word', async () => {
     const s = await stockTenant({
       ...DEMO_OWN_STATUSES,
@@ -173,7 +201,8 @@ describe('The change a press files', () => {
     });
     expect(rooted.statusCode).toBe(200);
     const [held, back] = await s.moves();
-    expect(held.by).toMatchObject({ id: s.w.office.employee.id });
+    const { id, code, name } = s.w.office.employee;
+    expect(held.by).toEqual({ id, code, name });
     expect(back.by).toMatchObject({ id: null, code: null });
     expect(back.by.name).toBeTruthy();
   });
@@ -253,11 +282,11 @@ describe('An order’s goods when the store does not do as asked', () => {
       log: { info: () => undefined },
     };
     let forced = false;
-    f.plan.write = (key) => {
+    f.plan.write = async (key) => {
       if (forced || !key.includes('.stock')) return null;
       forced = true;
-      // another press lands on the same product first: the write finds the list moved
-      void change(asking, STOCK_LIST, (list) => ({
+      // another press lands on the same product first, and is waited for: the write finds the list moved
+      await change(asking, STOCK_LIST, (list) => ({
         put: list.records.map(({ record }) => ({ ...record, hand: record.hand - 1000 })),
         answer: null,
       }));

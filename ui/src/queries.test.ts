@@ -132,6 +132,7 @@ describe('a write marks the reads it changes stale', () => {
     ] as const;
     const marked = async (act: (typeof acts)[number], kind: string) => {
       const { client } = held();
+      client.setQueryData(['product-stock', 'p'], [6]);
       const api = withStaleMarks(
         { [act]: () => Promise.resolve({ kind }) } as unknown as Api,
         client,
@@ -142,11 +143,15 @@ describe('a write marks the reads it changes stale', () => {
       return [
         ['orders', 1],
         ['deliveries', 1],
+        ['product-stock', 'p'],
       ].map((key) => client.getQueryState(key)?.isInvalidated);
     };
+    // the days are answered by a done act; a product's figures never are, so they are marked either way
+    // (a driver reassigned moves no goods)
     for (const act of acts) {
-      expect(await marked(act, 'done'), act).toEqual([false, false]);
-      expect(await marked(act, 'conflict'), act).toEqual([true, true]);
+      const goods = act !== 'moveDelivery';
+      expect(await marked(act, 'done'), act).toEqual([false, false, goods]);
+      expect(await marked(act, 'conflict'), act).toEqual([true, true, goods]);
     }
 
     const { client, api } = held();

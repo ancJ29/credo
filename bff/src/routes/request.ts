@@ -25,6 +25,8 @@ export type Who = {
   permissions: Record<PermissionId, boolean>;
   /** The person's id; none for the root. */
   employeeId?: string | null;
+  /** The person's code, set where the sign-in check has the person in hand; none for a root with no person. */
+  code?: string | null;
   setup?: SetupRead;
 };
 

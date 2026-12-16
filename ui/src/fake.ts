@@ -1,4 +1,5 @@
 import {
+  foldGoods,
   movesOfProduct,
   newFiledId,
   type Stock,
@@ -717,7 +718,11 @@ export function createFakeApi({
   /** A product's figures with the changes that moved them, as its page reads them. */
   const stockReplyOf = (id: string, kept: boolean) => ({
     ...stockFiguresOf(id, kept),
-    moves: movesOfProduct(stockMoves, id),
+    moves: movesOfProduct(
+      stockMoves,
+      id,
+      isRoot() || can(signedInUser(device.authId()!), 'orders.canView'),
+    ),
   });
   /** The company's customers and products, read through the shared schemas as the BFF reads its
    * lists. */
@@ -1052,6 +1057,15 @@ export function createFakeApi({
         ? staff.at(OWNER_ID)?.record
         : undefined
       : staff.at(device.authId()!.slice(STAFF_HANDLE.length))?.record;
+  /** Who a change of the figures is filed under: the person signed in, or the root. */
+  const stockBy = (): StockMove['by'] => {
+    const by = actor();
+    return by
+      ? { id: by.id, code: by.code, name: by.name }
+      : { id: null, code: null, name: ROOT.name };
+  };
+  /** The minute of the demo's day a change of the figures is filed at: one a change that lands, in order. */
+  const stockMinute = () => Date.parse(`${DEMO_TODAY}T09:00:00Z`) + stockMoves.length * 60_000;
   /** The people the office may name as a driver, as the BFF finds them. */
   const driversNow = (): Driver[] => driversOf(servedSetup(), staff.records().map(asOwner));
   /** A request its reader may see: the office (who may see delivery requests), or the request's own driver. */
@@ -1114,29 +1128,16 @@ export function createFakeApi({
     }
     const out = run(FLOW_KINDS, flowOf(DEMO_CODE).flow, world, presses);
     if ('refused' in out) throw new ApiError(409, true, null, `flow:${out.refused.reason}`);
-    // what the goods did to the figures, in the same act: folded, and one change filed a record
-    const folded = stockAfter(
+    // what the goods did to the figures, in the same act: the server's own folding, filed under the person who pressed
+    const folded = foldGoods(
       stock.records(),
-      out.goods.flatMap(({ items }) =>
-        items.map(({ item, hand, held }) => ({ product: item, hand, held })),
-      ),
+      out.goods,
+      out.writes,
+      { by: stockBy(), at: stockMinute(), day: DEMO_TODAY },
+      newId,
     );
     if (folded.stock.length > 0) stock.put(folded.stock);
-    let taken = 0;
-    for (const one of out.goods) {
-      const order = out.writes.find(
-        ({ kind, record }) => kind === one.kind && record.id === one.id,
-      )!;
-      stockMoves.push({
-        id: newFiledId('stockMoves', DEMO_TODAY, newId()),
-        cause: { kind: 'order', id: one.id, number: String(order.record.number) },
-        by: { id: null, code: null, name: DEMO_ROOT_NAME },
-        at: Date.now(),
-        from: one.from,
-        to: one.to,
-        items: folded.items.slice(taken, (taken += one.items.length)),
-      });
-    }
+    stockMoves.push(...folded.moves);
     const docs = new Map<string, { v: string; record: unknown; copy: CopyMoved }>();
     const lists = new Map<string, { put: (records: never[]) => unknown; records: FlowRecord[] }>();
     for (const { kind, record } of out.writes) {
@@ -2897,14 +2898,11 @@ export function createFakeApi({
               { product: id, hand: request.counted - was.hand, held: 0 },
             ]);
             stock.put(after.stock);
-            const by = actor();
             stockMoves.push({
               id: newFiledId('stockMoves', DEMO_TODAY, newId()),
               cause: { kind: 'count' },
-              by: by
-                ? { id: by.id, code: by.code, name: by.name }
-                : { id: null, code: null, name: ROOT.name },
-              at: Date.parse(`${DEMO_TODAY}T09:00:00Z`) + stockMoves.length * 60_000,
+              by: stockBy(),
+              at: stockMinute(),
               from: null,
               to: null,
               items: after.items,
