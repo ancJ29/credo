@@ -1652,6 +1652,26 @@ export const en = {
     readOnly: 'View only. To change it, ask credo to edit the company’s settings file.',
     readOnlyConsole: 'View only. Change it in the company’s “Settings file”.',
     purpose: 'Order and delivery statuses, and rules',
+    edit: {
+      add: 'Add status',
+      newStatus: 'New status',
+      nameMissing: 'Name the new status in “{{kind}}”.',
+      nameTwice: 'Another status already has this name.',
+      nameHint: 'Leave one box empty to use the name in the other.',
+      from: 'Reached from: {{names}}',
+      heldRule: 'A rule needs this step',
+      heldOnly: 'The only way to this status',
+      ways: '{{count}} ways out',
+      waysOne: '{{count}} way out',
+      rule: 'When it gets here, {{kind}} goes to',
+      ruleKeep: 'Stay as it is',
+      ruleFixed: 'When it gets here, {{kind}} goes to {{status}}. credo always does this.',
+      ruleCircle: 'A dimmed choice would make the rules go round in a circle.',
+      removed:
+        'Removed “{{name}}” with {{moves}} ways out and {{rules}} rules. Records there will read as “{{to}}”.',
+      removedNew: 'Removed “{{name}}”.',
+      default: 'Use credo’s default again',
+    },
   },
   madeDays: {
     noun: {

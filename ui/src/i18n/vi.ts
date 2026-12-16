@@ -1648,6 +1648,26 @@ export const vi: Dictionary = {
     readOnly: 'Chỉ để xem. Muốn đổi, nhờ credo sửa trong tệp cài đặt của công ty.',
     readOnlyConsole: 'Chỉ để xem. Đổi trong “Tệp cài đặt” của công ty.',
     purpose: 'Trạng thái đơn hàng và giao hàng, và quy tắc',
+    edit: {
+      add: 'Thêm trạng thái',
+      newStatus: 'Trạng thái mới',
+      nameMissing: 'Đặt tên cho trạng thái mới trong “{{kind}}”.',
+      nameTwice: 'Tên này đã dùng cho một trạng thái khác.',
+      nameHint: 'Để trống một ô thì dùng tên ở ô kia.',
+      from: 'Đến từ: {{names}}',
+      heldRule: 'Quy tắc cần bước này',
+      heldOnly: 'Đường duy nhất đến trạng thái này',
+      ways: '{{count}} bước chuyển',
+      waysOne: '{{count}} bước chuyển',
+      rule: 'Khi đến đây, {{kind}} sang',
+      ruleKeep: 'Giữ nguyên',
+      ruleFixed: 'Khi đến đây, {{kind}} sang {{status}}. Việc này credo luôn làm.',
+      ruleCircle: 'Lựa chọn mờ làm các quy tắc quay vòng.',
+      removed:
+        'Đã bỏ “{{name}}” cùng {{moves}} bước chuyển và {{rules}} quy tắc. Hồ sơ đang ở đó sẽ đọc là “{{to}}”.',
+      removedNew: 'Đã bỏ “{{name}}”.',
+      default: 'Dùng lại mặc định của credo',
+    },
   },
   madeDays: {
     noun: {

@@ -95,6 +95,7 @@ import {
   MenuPageStates,
   PhonePageStates,
 } from './Pages';
+import { FlowEditorStates } from './FlowEditorStates';
 import { FlowViewStates } from './FlowViewStates';
 import { TicksPageStates } from './TicksPageStates';
 import { PagerStates } from './PagerStates';
@@ -985,6 +986,24 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'MoveRow',
     states: FlowViewStates,
+  },
+  {
+    group: 'Pages',
+    name: 'FlowEditor',
+    kind: 'Text',
+    description:
+      'A company’s statuses, which may follow which, and what each does to the linked record, changed in place: a section a kind, under a small heading a stage, a row a status that opens to its two names, where it is reached from, a tick for each other status of its stage that may follow it and, where a record could be found, a choice of where the linked record goes when this one is reached. What the check asks for is added and held: a way a rule needs stays ticked and says why, a choice that would make the rules run in a circle is greyed, and one answer alone is a line. Nothing is saved here: the page holds the draft and its save bar. It knows no kind or status by name.',
+    props:
+      'draft: FlowDraft · onChange: (draft: FlowDraft) => void · open: string | null · onOpen: (row: string | null) => void · asked?: readonly string[]',
+    useWhen: [
+      'A page lets the root change a company’s statuses, the ways between them and the rules that move the linked record.',
+    ],
+    dontUseWhen: [
+      'A page that only shows the statuses, with nothing to change: that is FlowView.',
+      'A record’s own press to another status: that is MoveRow’s.',
+    ],
+    instead: 'FlowView',
+    states: FlowEditorStates,
   },
   {
     group: 'Pages',

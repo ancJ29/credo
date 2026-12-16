@@ -1799,11 +1799,12 @@ describe('Gallery', () => {
     const files = [
       ...new Set(named.map(({ name }) => fileOf(name, PARTS)!.split('/').pop())),
     ].sort();
-    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four, CopyAge, FlowView and MadeDays
+    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four, CopyAge, FlowView, FlowEditor and MadeDays
     expect(files).toEqual([
       'BrandPreview.tsx',
       'CopyAge.tsx',
       'DetailCards.tsx',
+      'FlowEditor.tsx',
       'FlowView.tsx',
       'IconPreview.tsx',
       'IdentityFields.tsx',
@@ -1816,6 +1817,7 @@ describe('Gallery', () => {
       'CopyAge',
       'DetailColumns',
       'FieldPair',
+      'FlowEditor',
       'FlowView',
       'IconPreview',
       'IdentityFields',
