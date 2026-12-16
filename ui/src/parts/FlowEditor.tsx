@@ -21,11 +21,16 @@ import {
   canAdd,
   changed,
   type FlowDraft,
+  goodsAllowed,
+  goodsOf,
   holds,
+  keepGoods,
+  keepsGoods,
   missing,
   offered,
   removeStatus,
   renameStatus,
+  setGoods,
   setMove,
   setRule,
   settled,
@@ -45,6 +50,34 @@ function wordIn(config: FlowConfig, kind: string, key: string, language: Languag
     statusWord(config, kind, key, language)?.trim() ||
     statusWord(config, kind, key, other)?.trim() ||
     undefined
+  );
+}
+
+/** Where the order's goods are at one status: the word its stage allows as a choice, one word alone as a line. */
+function GoodsChoice({
+  draft,
+  kind,
+  status,
+  onChange,
+}: {
+  draft: FlowDraft;
+  kind: string;
+  status: string;
+  onChange: (next: FlowDraft) => void;
+}) {
+  const { t } = useTranslation();
+  const allowed = goodsAllowed(FLOW_KINDS, draft, kind, status)!;
+  const word = (one: string) => t(`flow.goods.${one}`, { defaultValue: one });
+  return allowed.length === 1 ? (
+    <Text>{t('flow.edit.goodsFixed', { word: word(allowed[0]) })}</Text>
+  ) : (
+    <Select
+      label={t('flow.edit.goodsAt')}
+      allowDeselect={false}
+      value={goodsOf(FLOW_KINDS, draft, kind, status)}
+      data={allowed.map((one) => ({ value: one, label: word(one) }))}
+      onChange={(one) => onChange(setGoods(FLOW_KINDS, draft, kind, status, one ?? ''))}
+    />
   );
 }
 
@@ -183,6 +216,9 @@ function StatusPanel({
           )}
         </Stack>
       )}
+      {goodsAllowed(FLOW_KINDS, draft, kind, key) && (
+        <GoodsChoice draft={draft} kind={kind} status={key} onChange={onChange} />
+      )}
       {!own && (
         <DeleteButton
           name={nameOf(kind, key)}
@@ -267,6 +303,16 @@ export function FlowEditor({
             split
           >
             <Stack gap="md">
+              {FLOW_KINDS[kind as keyof typeof FLOW_KINDS].goods !== undefined && (
+                <Checkbox
+                  label={t('flow.edit.goodsKeep')}
+                  checked={keepsGoods(draft, kind)}
+                  onChange={(event) => {
+                    onChange(keepGoods(FLOW_KINDS, draft, kind, event.currentTarget.checked));
+                    setSaid(event.currentTarget.checked ? null : t('flow.edit.goodsOff'));
+                  }}
+                />
+              )}
               {stages.map((stage) => {
                 const here = rows.filter((row) => row.stage === stage);
                 return (
@@ -328,7 +374,11 @@ export function FlowEditor({
             onClick={() => {
               onChange(toDefault(draft));
               onOpen(null);
-              setSaid(null);
+              setSaid(
+                Object.keys(FLOW_KINDS).some((kind) => keepsGoods(draft, kind))
+                  ? t('flow.edit.goodsOff')
+                  : null,
+              );
             }}
           >
             {t('flow.edit.default')}

@@ -179,7 +179,7 @@ export function SettingsLanding({
   const more = useMoreWay();
   const live = (group: SettingsGroup): group is Exclude<SettingsGroup, { status: 'coming' }> =>
     group.status !== 'coming' &&
-    // The statuses' page is read only and credo has no tick for it: it is never hidden.
+    // The statuses' page has no tick for credo to hide it: it is always shown.
     (group.id === 'flow' || shown?.[group.id] !== false) &&
     (!isApart(group) || (user !== undefined && group.allowed(user)));
   const coming = GROUPS.filter((group) => group.status === 'coming');

@@ -1,24 +1,29 @@
 import { DEFAULT_FLOW } from '@credo/shared';
 import { DEMO_CODE } from '@credo/shared/demo';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
+const edit = words.flow.edit;
+const user = userEvent.setup({ delay: null });
 const NAME = 'Minh Phát';
 const PATH = `/operator/clients/${DEMO_CODE}/flow`;
 const open = (options: Parameters<typeof openApp>[1] = {}, path = PATH) =>
   openApp(path, { operator: true, ...options });
 
 describe('a client’s statuses and rules, for the operator', () => {
-  it('own-statuses#flow-screen: names the group, says it is read only and where it is changed, and leads back to the company', async () => {
+  it('own-statuses#flow-screen: names the group, says it is saved in the root’s place, and leads back to the company', async () => {
     const { api } = open();
 
     expect(
       await screen.findByRole('heading', { level: 2, name: words.settings.group.flow.name }),
     ).toBeTruthy();
-    expect(screen.getByText(words.flow.readOnlyConsole)).toBeTruthy();
+    expect(screen.getByText(words.operator.asRootIntro)).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
     expect(
       screen
         .getAllByRole('link', { name: NAME })
@@ -81,6 +86,82 @@ describe('a client’s statuses and rules, for the operator', () => {
     expect(message.textContent).toBe(
       words.settings.file.flow.replace('{{why}}', 'newer').replace('{{at}}', ''),
     );
+  });
+
+  it('flow-editor#13: adds a status for the company in the root’s place, saved over the version read and the client’s code, and read again with its key', async () => {
+    const { api } = open();
+    await screen.findByRole('table', { name: words.flow.kind.order });
+
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    await user.click((await screen.findAllByRole('button', { name: edit.add }))[1]);
+    await user.type(
+      await screen.findByRole('textbox', { name: words.setup.ownNameVi }),
+      'Đã soạn hàng',
+    );
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+
+    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(api.setFlow).toHaveBeenCalledTimes(1);
+    const [code, request] = api.setFlow.mock.calls[0];
+    expect(code).toBe(DEMO_CODE);
+    expect(request.version).toBeNull();
+    expect(request.flow.kinds.order.statuses.map(({ key }) => key)).toContain('da-soan-hang');
+    const orders = await screen.findByRole('table', { name: words.flow.kind.order });
+    expect(within(orders).getAllByText('da-soan-hang').length).toBeGreaterThan(0);
+  });
+
+  it('flow-editor#13: keeps what was typed where the save fails, and shows the newer config of a conflict at the reload’s press', async () => {
+    open({
+      override: (api) => {
+        api.setFlow.mockRejectedValueOnce(new ApiError(500, false)).mockResolvedValueOnce({
+          kind: 'conflict',
+          current: { flow: DEFAULT_FLOW, version: 'v9' },
+        });
+      },
+    });
+    await screen.findByRole('table', { name: words.flow.kind.order });
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    await user.click((await screen.findAllByRole('button', { name: edit.add }))[1]);
+    await user.type(
+      await screen.findByRole('textbox', { name: words.setup.ownNameVi }),
+      'Đã soạn hàng',
+    );
+
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+    expect(await screen.findByText(words.setup.saveFailed)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', { name: words.setup.ownNameVi }).value,
+    ).toBe('Đã soạn hàng');
+
+    await user.click(screen.getByRole('button', { name: words.setup.conflictReload }));
+    await waitFor(() => expect(screen.queryByText(words.setup.conflict)).toBeNull());
+    expect(screen.queryByRole('textbox', { name: words.setup.ownNameVi })).toBeNull();
+  });
+
+  it('flow-editor#13: saves over a stored config the check refuses, with its reason said while it is edited', async () => {
+    const { api } = open({
+      override: (spied) => {
+        spied.getFlow.mockResolvedValue({
+          flow: DEFAULT_FLOW,
+          version: 'v1',
+          problem: 'unentered at order/fulfilled',
+        });
+        spied.setFlow.mockResolvedValue({
+          kind: 'saved',
+          doc: { flow: DEFAULT_FLOW, version: 'v2' },
+        });
+      },
+    });
+    await screen.findByRole('alert');
+
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
+    await user.click(await screen.findByRole('button', { name: words.settings.save }));
+
+    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(api.setFlow.mock.calls[0][1]).toEqual({ flow: DEFAULT_FLOW, version: 'v1' });
   });
 
   it('own-statuses#flow-screen: says a company that is not in the list is not, with the way back', async () => {

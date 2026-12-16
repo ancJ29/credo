@@ -1679,8 +1679,6 @@ export const vi: Dictionary = {
       order: { confirm: 'Xác nhận', cancel: 'Hủy đơn' },
       request: { deliver: 'Giao xong', cancel: 'Hủy giao' },
     },
-    readOnly: 'Chỉ để xem. Muốn đổi, nhờ credo sửa trong tệp cài đặt của công ty.',
-    readOnlyConsole: 'Chỉ để xem. Đổi trong “Tệp cài đặt” của công ty.',
     purpose: 'Trạng thái đơn hàng và giao hàng, và quy tắc',
     edit: {
       add: 'Thêm trạng thái',
@@ -1701,6 +1699,17 @@ export const vi: Dictionary = {
         'Đã bỏ “{{name}}” cùng {{moves}} bước chuyển và {{rules}} quy tắc. Hồ sơ đang ở đó sẽ đọc là “{{to}}”.',
       removedNew: 'Đã bỏ “{{name}}”.',
       default: 'Dùng lại mặc định của credo',
+      goodsKeep: 'Giữ và trừ hàng theo đơn',
+      goodsAt: 'Hàng của đơn',
+      goodsFixed: 'Hàng của đơn: {{word}}. Việc này credo luôn làm.',
+      goodsOff:
+        'Không giữ hàng nữa: hàng đang giữ sẽ được trả lại ở lần bấm tiếp theo của mỗi đơn, hàng đã xuất kho vẫn ở ngoài.',
+      refused: 'Trạng thái và quy tắc bị từ chối. Kiểm tra tên và các lựa chọn rồi lưu lại.',
+      over: {
+        statuses: 'Nhiều nhất {{max}} trạng thái trong “{{kind}}”; đang có {{count}}.',
+        moves: 'Nhiều nhất {{max}} bước chuyển trong “{{kind}}”; đang có {{count}}.',
+        rules: 'Nhiều nhất {{max}} quy tắc; đang có {{count}}.',
+      },
     },
   },
   madeDays: {

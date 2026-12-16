@@ -1683,8 +1683,6 @@ export const en = {
       order: { confirm: 'Confirm', cancel: 'Cancel order' },
       request: { deliver: 'Delivered', cancel: 'Cancel delivery' },
     },
-    readOnly: 'View only. To change it, ask credo to edit the company’s settings file.',
-    readOnlyConsole: 'View only. Change it in the company’s “Settings file”.',
     purpose: 'Order and delivery statuses, and rules',
     edit: {
       add: 'Add status',
@@ -1705,6 +1703,18 @@ export const en = {
         'Removed “{{name}}” with {{moves}} ways out and {{rules}} rules. Records there will read as “{{to}}”.',
       removedNew: 'Removed “{{name}}”.',
       default: 'Use credo’s default again',
+      goodsKeep: 'Keep and deduct goods by order',
+      goodsAt: 'Where the order’s goods are',
+      goodsFixed: 'The order’s goods: {{word}}. credo always does this.',
+      goodsOff:
+        'Goods are no longer kept: what is held is given back at each order’s next press, and what has left the warehouse stays out.',
+      refused:
+        'The statuses and rules were refused. Check the names and the choices, then save again.',
+      over: {
+        statuses: 'At most {{max}} statuses in “{{kind}}”; there are {{count}}.',
+        moves: 'At most {{max}} ways between statuses in “{{kind}}”; there are {{count}}.',
+        rules: 'At most {{max}} rules; there are {{count}}.',
+      },
     },
   },
   madeDays: {

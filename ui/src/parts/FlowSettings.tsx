@@ -1,26 +1,35 @@
-import { DEFAULT_FLOW } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/organisms/PageHeader';
-import { useCopy } from '../copies';
 import { Loaded } from '../frame/Loaded';
-import type { PageProps } from '../page';
+import { type PageProps, useLoad } from '../page';
 import { settingsAddress } from '../settingsGroups';
-import { FlowView } from './FlowView';
+import { FlowSetup } from './FlowSetup';
 
-/** The root's Settings > Statuses and rules: the company's own map, read only (credo changes it in the settings file). The page waits for the company's copy, so a company that set nothing is told so only once it is known. */
+/** The root's Settings > Statuses and rules: the company's own map, read, and changed at "Edit". The page reads the config on its own route, with the version a save goes out over, so a stored config the check refuses is read with its reason and can be saved over. */
 export function FlowSettings(page: PageProps) {
+  const { api } = page;
   const { t } = useTranslation();
-  const copy = useCopy('list-fields', page);
+  const loaded = useLoad(['flow-setup'], () => api.getFlowSetup(), page);
+  const head = {
+    title: t('settings.group.flow.name'),
+    back: { href: settingsAddress(), children: t('settings.title') },
+  };
+  const doc = loaded.data;
   return (
     <Stack gap="lg">
-      <PageHeader
-        title={t('settings.group.flow.name')}
-        subtitle={t('flow.readOnly')}
-        back={{ href: settingsAddress(), children: t('settings.title') }}
-      />
-      <Loaded status={copy.status} onRetry={copy.reload}>
-        <FlowView config={copy.data?.flow ?? DEFAULT_FLOW} />
+      {/* The page draws its own head; until the config reads (or when it fails to), this one keeps the way back. */}
+      {!doc && <PageHeader {...head} />}
+      <Loaded status={doc ? 'ready' : loaded.status} onRetry={loaded.reload}>
+        {doc && (
+          <FlowSetup
+            head={head}
+            doc={doc}
+            page={page}
+            save={(request) => api.saveFlowSetup(request)}
+            put={loaded.put}
+          />
+        )}
       </Loaded>
     </Stack>
   );

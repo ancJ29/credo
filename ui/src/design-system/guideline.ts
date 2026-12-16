@@ -4112,6 +4112,7 @@ export const GUIDELINE: {
         'Where a status sends the linked record is asked of the check itself: a choice it refuses is left out, one that makes the rules run in a circle is greyed with its line, and one answer alone is a line, not a choice.',
         'A status the company made has a remove, plain while it is not saved; a stage’s own status has none and goes back to credo’s word with both names emptied.',
         'A name used by another status of the kind is said under its box.',
+        'Where a kind declares goods, a tick at its head keeps them, and each status of a stage that holds goods says where they are: a choice of the words the stage allows, or one word alone as a line; a status made here takes its stage’s word.',
         'It draws no save: the page keeps the draft, the bar and the outcome.',
       ],
       states: [
@@ -4121,7 +4122,7 @@ export const GUIDELINE: {
         },
         {
           name: 'Statuses of its own',
-          line: 'The company’s statuses under their stages, a delivery’s status open with its ticks and its choice.',
+          line: 'The company’s statuses under their stages, the orders’ goods kept with a word at each status, a delivery’s status open with its ticks and its choice.',
         },
         {
           name: 'A new status open',

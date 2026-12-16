@@ -4,19 +4,22 @@ import {
   type FlowConfig,
   saveClientFlowRequestSchema,
 } from '@credo/shared';
-import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
+import { DEMO_OWN_STATUSES, DEMO_PREPARED } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import {
   addStatus,
   canAdd,
   draftOf,
   type FlowDraft,
+  goodsAllowed,
+  keepGoods,
   missing,
   offered,
   over,
   removeStatus,
   renameStatus,
   sent,
+  setGoods,
   setMove,
   setRule,
   settled,
@@ -79,6 +82,7 @@ const BY_HAND: Record<string, FlowConfig> = {
 const STARTS: Record<string, FlowConfig> = {
   'the default': DEFAULT_FLOW,
   'the example’s own': DEMO_OWN_STATUSES,
+  'one that sets goods aside when prepared': DEMO_PREPARED,
   ...BY_HAND,
 };
 
@@ -113,6 +117,9 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
       'rule',
       'save',
       'default',
+      'goods',
+      'goods',
+      'keep',
     ]);
     const kind = random.pick(KINDS);
     const stages = Object.keys(FLOW_KINDS[kind].stands);
@@ -159,6 +166,12 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
         const choices = offer.choices.filter(({ circle }) => !circle);
         draft = setRule(FLOW_KINDS, draft, kind, status, random.pick(choices).to);
       }
+    } else if (act === 'goods') {
+      const status = random.pick(all);
+      const words = goodsAllowed(FLOW_KINDS, draft, kind, status);
+      if (words) draft = setGoods(FLOW_KINDS, draft, kind, status, random.pick(words));
+    } else if (act === 'keep') {
+      draft = keepGoods(FLOW_KINDS, draft, kind, random.chance(0.5));
     } else if (act === 'save' && missing(FLOW_KINDS, draft).length === 0) {
       const config = sent(FLOW_KINDS, draft);
       draft = draftOf(config);

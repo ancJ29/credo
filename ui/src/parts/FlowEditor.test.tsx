@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
+import { choose } from '../../tests/choose';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { addStatus, draftOf, type FlowDraft, sent, setRule } from '../flowEdit';
@@ -323,5 +324,66 @@ describe('FlowEditor', () => {
     expect(screen.queryByText(/Removed/)).toBeNull();
     await user.click(screen.getByRole('button', { name: words.setup.remove }));
     expect(screen.getByText(/Removed “On its way”/)).toBeTruthy();
+  });
+  it('flow-editor#14: keeps and deducts the orders’ goods by a tick: on, each status takes its stage’s word and says it; off, the table goes with one line', async () => {
+    show(DEFAULT_FLOW);
+    const tick = () => screen.getByRole<HTMLInputElement>('checkbox', { name: edit.goodsKeep });
+    expect(tick().checked).toBe(false);
+    expect(screen.getAllByRole('checkbox', { name: edit.goodsKeep })).toHaveLength(1);
+    await openRow(states.confirmed);
+    expect(screen.queryByRole('combobox', { name: edit.goodsAt })).toBeNull();
+
+    await user.click(tick());
+    expect(tick().checked).toBe(true);
+    expect(sentNow().kinds.order.goods).toEqual({ confirmed: 'held', fulfilled: 'out' });
+    expect(screen.getByRole<HTMLInputElement>('combobox', { name: edit.goodsAt }).value).toBe(
+      words.flow.goods.held,
+    );
+    expect(screen.queryByText(edit.goodsOff)).toBeNull();
+
+    await user.click(tick());
+    expect(sentNow().kinds.order).not.toHaveProperty('goods');
+    expect(screen.getByText(edit.goodsOff)).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: edit.goodsAt })).toBeNull();
+  });
+
+  it('flow-editor#14: chooses where the goods are at a status among the words its stage allows, and says the one word of a finished stage as a line', async () => {
+    show(DEMO_OWN_STATUSES);
+    await openRow('On its way');
+    const field = () => screen.getByRole('combobox', { name: edit.goodsAt });
+    expect((field() as HTMLInputElement).value).toBe(words.flow.goods.held);
+    await choose(user, field(), words.flow.goods.out);
+    expect(sentNow().kinds.order.goods?.['on-the-way']).toBe('out');
+    expect((field() as HTMLInputElement).value).toBe(words.flow.goods.out);
+
+    await openRow('Done');
+    expect(
+      screen.getByText(edit.goodsFixed.replace('{{word}}', words.flow.goods.out)),
+    ).toBeTruthy();
+    expect(screen.queryAllByRole('combobox', { name: edit.goodsAt })).toHaveLength(0);
+  });
+
+  it('flow-editor#14: gives a new status its stage’s word at its row, and a removed one leaves the table', async () => {
+    show(DEMO_OWN_STATUSES);
+    await addUnder(ORDERS_CONFIRMED);
+    const field = screen.getByRole<HTMLInputElement>('combobox', { name: edit.goodsAt });
+    expect(field.value).toBe(words.flow.goods.held);
+    expect(sentNow().kinds.order.goods).toMatchObject({ status: 'held' });
+
+    await openRow('On its way');
+    await user.click(screen.getByRole('button', { name: `${words.setup.remove} On its way` }));
+    expect(sentNow().kinds.order.goods).not.toHaveProperty('on-the-way');
+  });
+
+  it('flow-editor#14: says the goods are no longer kept at the return to the default of a company that kept them', async () => {
+    show(DEMO_OWN_STATUSES);
+    await user.click(screen.getByRole('button', { name: edit.default }));
+    expect(screen.getByText(edit.goodsOff)).toBeTruthy();
+    expect(sentNow()).toEqual(DEFAULT_FLOW);
+
+    // a company that kept none is told nothing of goods
+    show(setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting'));
+    await user.click(screen.getAllByRole('button', { name: edit.default }).at(-1)!);
+    expect(screen.getAllByText(edit.goodsOff)).toHaveLength(1);
   });
 });

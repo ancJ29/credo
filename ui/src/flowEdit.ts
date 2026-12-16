@@ -3,6 +3,8 @@ import {
   DEFAULT_FLOW,
   type FlowConfig,
   type FlowKinds,
+  GOODS,
+  type GoodsWord,
   statusStages,
 } from '@credo/shared';
 import { optionValueFor } from './parts/optionValue';
@@ -43,6 +45,8 @@ const withKind = (
 });
 const isOwn = (kinds: FlowKinds, kind: string, key: string) =>
   Object.hasOwn(kinds[kind]?.stands ?? {}, key);
+const without = <T>(table: Record<string, T>, key: string): Record<string, T> =>
+  Object.fromEntries(Object.entries(table).filter(([one]) => one !== key));
 const hasWay = (moves: readonly Way[], from: string, to: string) =>
   moves.some(([one, two]) => one === from && two === to);
 
@@ -130,6 +134,7 @@ export function removeStatus(kinds: FlowKinds, draft: FlowDraft, kind: string, k
         ...one,
         statuses: one.statuses.filter((other) => other.key !== key),
         moves: one.moves.filter(([from, to]) => from !== key && to !== key),
+        ...(one.goods ? { goods: without(one.goods, key) } : {}),
       })),
       rules,
     },
@@ -260,9 +265,91 @@ export function settled(kinds: FlowKinds, draft: FlowDraft): FlowConfig {
   const grown = Object.fromEntries(
     Object.keys(added).map((kind) => [kind, { ...kindOf(config, kind), moves: movesOf(kind) }]),
   );
-  return Object.keys(grown).length === 0
-    ? config
-    : { ...config, kinds: { ...config.kinds, ...grown } };
+  return withGoodsSaid(
+    kinds,
+    Object.keys(grown).length === 0 ? config : { ...config, kinds: { ...config.kinds, ...grown } },
+  );
+}
+
+/** The first word a stage allows that does something to the goods (set aside, taken out), else its first. */
+const doing = (allowed: readonly GoodsWord[]): GoodsWord =>
+  allowed.find((word) => GOODS[word].hand !== 0 || GOODS[word].held !== 0) ?? allowed[0];
+
+/** Where a kind's goods are said, a word for each status of a stage that holds goods: a status with none (one made here) takes its stage's own word where that is allowed, else the first that does something. A kind whose company keeps no table is left as it is. */
+function withGoodsSaid(kinds: FlowKinds, config: FlowConfig): FlowConfig {
+  let out = config;
+  for (const [kind, one] of Object.entries(config.kinds)) {
+    const at = kinds[kind]?.goods?.at;
+    if (!at || !one.goods) continue;
+    const table = { ...one.goods };
+    for (const [key, stage] of statusStages(kinds, config, kind)) {
+      const allowed = at[stage];
+      if (!allowed || Object.hasOwn(table, key)) continue;
+      const own = table[stage] as GoodsWord | undefined;
+      table[key] = own !== undefined && allowed.includes(own) ? own : doing(allowed);
+    }
+    if (Object.keys(table).length !== Object.keys(one.goods).length) {
+      out = { ...out, kinds: { ...out.kinds, [kind]: { ...one, goods: table } } };
+    }
+  }
+  return out;
+}
+
+/** Whether the company keeps the goods of a kind's records: a table of words is held. */
+export const keepsGoods = (draft: FlowDraft, kind: string) =>
+  draft.config.kinds[kind]?.goods !== undefined;
+
+/** The words a status may place the goods at, the engine's own list for its stage; none where the kind holds no goods, the company keeps no table, or the stage allows none. */
+export function goodsAllowed(
+  kinds: FlowKinds,
+  draft: FlowDraft,
+  kind: string,
+  status: string,
+): readonly GoodsWord[] | null {
+  const stage = statusStages(kinds, draft.config, kind).get(status);
+  const allowed = stage === undefined ? undefined : kinds[kind]?.goods?.at[stage];
+  return allowed && keepsGoods(draft, kind) ? allowed : null;
+}
+
+/** Where the goods are at a status once the page has said every word: the draft's own word, or the one a status with none takes. `null` where no word is placed there. */
+export function goodsOf(kinds: FlowKinds, draft: FlowDraft, kind: string, status: string) {
+  return settled(kinds, draft).kinds[kind]?.goods?.[status] ?? null;
+}
+
+/** Keeping the goods turned on or off: on, each status of a stage that holds goods takes the first word of its stage that does something (set aside, taken out where the stage is finished); off, the table goes. */
+export function keepGoods(kinds: FlowKinds, draft: FlowDraft, kind: string, on: boolean) {
+  const at = kinds[kind]?.goods?.at;
+  if (!at || keepsGoods(draft, kind) === on) return draft;
+  if (!on) {
+    return {
+      ...draft,
+      config: withKind(draft.config, kind, ({ goods: _table, ...rest }) => rest),
+    };
+  }
+  const table: Record<string, string> = {};
+  for (const [key, stage] of statusStages(kinds, draft.config, kind)) {
+    if (at[stage]) table[key] = doing(at[stage]);
+  }
+  return { ...draft, config: withKind(draft.config, kind, (one) => ({ ...one, goods: table })) };
+}
+
+/** A status's goods placed at a word its stage allows; any other word, or a kind that keeps none, changes nothing. */
+export function setGoods(
+  kinds: FlowKinds,
+  draft: FlowDraft,
+  kind: string,
+  status: string,
+  word: string,
+) {
+  const allowed = goodsAllowed(kinds, draft, kind, status);
+  if (!allowed || !allowed.includes(word as GoodsWord)) return draft;
+  return {
+    ...draft,
+    config: withKind(draft.config, kind, (one) => ({
+      ...one,
+      goods: { ...one.goods, [status]: word },
+    })),
+  };
 }
 
 /** A word as it is sent: trimmed, a language left empty taking the other's. */
@@ -342,6 +429,13 @@ export function sent(kinds: FlowKinds, draft: FlowDraft): FlowConfig {
             word: mended(status.word),
           })),
           moves: one.moves.map(([from, to]): Way => [keyOf(kind, from), keyOf(kind, to)]),
+          ...(one.goods
+            ? {
+                goods: Object.fromEntries(
+                  Object.entries(one.goods).map(([key, word]) => [keyOf(kind, key), word]),
+                ),
+              }
+            : {}),
         },
       ]),
     ),
@@ -413,6 +507,10 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
         config.rules.filter(({ when }) => when.kind === kind),
         ({ key }) => key,
       ),
+      goods: Object.entries(kindOf(config, kind).goods ?? {}).sort(([one], [other]) =>
+        one.localeCompare(other),
+      ),
+      kept: kindOf(config, kind).goods !== undefined,
     });
   return Object.keys(kinds).filter((kind) => read(original, kind) !== read(now, kind));
 }

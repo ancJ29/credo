@@ -14,13 +14,18 @@ import {
   changed,
   draftOf,
   FLOW_LIMITS,
+  goodsAllowed,
+  goodsOf,
   holds,
+  keepGoods,
+  keepsGoods,
   missing,
   offered,
   over,
   removeStatus,
   renameStatus,
   sent,
+  setGoods,
   setMove,
   setRule,
   settled,
@@ -467,5 +472,105 @@ describe('the draft of a flow config', () => {
     expect(settled(FLOW_KINDS, draftOf(odd))).toBe(odd);
     expect(sent(FLOW_KINDS, draftOf(odd))).toEqual(odd);
     expect(missing(FLOW_KINDS, draftOf(odd))).toEqual([]);
+  });
+});
+
+describe('the goods of a draft', () => {
+  const kept = (config: FlowConfig) => config.kinds.order.goods;
+
+  it('flow-editor#14: gives a status added to a company that keeps goods its stage’s own word, drawn at once and sent under its final key, and the status takes no check refusal', () => {
+    const draft = withNew();
+    expect(kept(draft.config)).toEqual(kept(EXAMPLE));
+    expect(goodsOf(FLOW_KINDS, draft, 'order', 'new-1')).toBe('held');
+    expect(kept(settled(FLOW_KINDS, draft))?.['new-1']).toBe('held');
+    expect(valid(FLOW_KINDS, sent(FLOW_KINDS, draft))).toBe(true);
+    expect(kept(sent(FLOW_KINDS, draft))?.['da-soan-hang']).toBe('held');
+    expect(kept(sent(FLOW_KINDS, draft))).not.toHaveProperty('new-1');
+    // the stage's own word, where the company changed it
+    const taken = setGoods(FLOW_KINDS, draftOf(EXAMPLE), 'order', 'confirmed', 'free');
+    const added = renameStatus(
+      FLOW_KINDS,
+      addStatus(FLOW_KINDS, taken, 'order', 'confirmed'),
+      'order',
+      'new-1',
+      name('Đã soạn hàng'),
+    );
+    expect(goodsOf(FLOW_KINDS, added, 'order', 'new-1')).toBe('free');
+  });
+
+  it('flow-editor#14: offers the words a stage allows, one alone for a finished stage, and none where the company keeps no table or the kind holds no goods', () => {
+    const draft = draftOf(EXAMPLE);
+    expect(goodsAllowed(FLOW_KINDS, draft, 'order', 'confirmed')).toEqual(['free', 'held', 'out']);
+    expect(goodsAllowed(FLOW_KINDS, draft, 'order', 'fulfilled')).toEqual(['out']);
+    expect(goodsAllowed(FLOW_KINDS, draft, 'order', 'draft')).toBeNull();
+    expect(goodsAllowed(FLOW_KINDS, draft, 'request', 'waiting')).toBeNull();
+    expect(goodsAllowed(FLOW_KINDS, draft, 'order', 'nothing')).toBeNull();
+    expect(goodsAllowed(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed')).toBeNull();
+    expect(goodsOf(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed')).toBeNull();
+  });
+
+  it('flow-editor#14: places a word at a status only where its stage allows it', () => {
+    const draft = draftOf(EXAMPLE);
+    const out = setGoods(FLOW_KINDS, draft, 'order', 'on-the-way', 'out');
+    expect(kept(out.config)?.['on-the-way']).toBe('out');
+    expect(valid(FLOW_KINDS, settled(FLOW_KINDS, out))).toBe(true);
+    // a word the stage does not allow, an unknown word, a kind with no goods, no table: nothing changes
+    expect(setGoods(FLOW_KINDS, draft, 'order', 'fulfilled', 'held')).toBe(draft);
+    expect(setGoods(FLOW_KINDS, draft, 'order', 'confirmed', 'sold')).toBe(draft);
+    expect(setGoods(FLOW_KINDS, draft, 'request', 'waiting', 'held')).toBe(draft);
+    const none = draftOf(DEFAULT_FLOW);
+    expect(setGoods(FLOW_KINDS, none, 'order', 'confirmed', 'held')).toBe(none);
+  });
+
+  it('flow-editor#14: takes a removed status out of the table, so that the check does not refuse it', () => {
+    const draft = removeStatus(FLOW_KINDS, draftOf(EXAMPLE), 'order', 'on-the-way');
+    expect(kept(draft.config)).not.toHaveProperty('on-the-way');
+    expect(valid(FLOW_KINDS, sent(FLOW_KINDS, draft))).toBe(true);
+  });
+
+  it('flow-editor#14: turns the keeping on (each status takes the first word of its stage that does something) and off (the table goes), and the default keeps none', () => {
+    const none = draftOf(DEFAULT_FLOW);
+    const on = keepGoods(FLOW_KINDS, none, 'order', true);
+    expect(keepsGoods(on, 'order')).toBe(true);
+    expect(kept(on.config)).toMatchObject({ confirmed: 'held', fulfilled: 'out' });
+    expect(Object.keys(kept(on.config) ?? {})).not.toContain('draft');
+    expect(valid(FLOW_KINDS, sent(FLOW_KINDS, on))).toBe(true);
+    expect(changed(FLOW_KINDS, DEFAULT_FLOW, on)).toEqual(['order']);
+    // a status made after it takes its stage's word
+    const added = renameStatus(
+      FLOW_KINDS,
+      addStatus(FLOW_KINDS, on, 'order', 'confirmed'),
+      'order',
+      'new-1',
+      name('Chuẩn bị'),
+    );
+    expect(valid(FLOW_KINDS, sent(FLOW_KINDS, added))).toBe(true);
+    const off = keepGoods(FLOW_KINDS, draftOf(EXAMPLE), 'order', false);
+    expect(keepsGoods(off, 'order')).toBe(false);
+    expect(off.config.kinds.order).not.toHaveProperty('goods');
+    expect(changed(FLOW_KINDS, EXAMPLE, off)).toEqual(['order']);
+    expect(keepGoods(FLOW_KINDS, off, 'order', false)).toBe(off);
+    expect(keepGoods(FLOW_KINDS, on, 'order', true)).toBe(on);
+    expect(keepGoods(FLOW_KINDS, none, 'request', true)).toBe(none);
+    expect(keepsGoods(toDefault(draftOf(EXAMPLE)), 'order')).toBe(false);
+    expect(
+      changed(
+        FLOW_KINDS,
+        EXAMPLE,
+        setGoods(FLOW_KINDS, draftOf(EXAMPLE), 'order', 'on-the-way', 'free'),
+      ),
+    ).toEqual(['order']);
+  });
+
+  it('flow-editor#14: leaves a goods word it does not know as the file wrote it', () => {
+    const odd: FlowConfig = {
+      ...EXAMPLE,
+      kinds: {
+        ...EXAMPLE.kinds,
+        order: { ...EXAMPLE.kinds.order, goods: { ...kept(EXAMPLE), confirmed: 'in' } },
+      },
+    };
+    expect(sent(FLOW_KINDS, draftOf(odd))).toEqual(odd);
+    expect(goodsOf(FLOW_KINDS, draftOf(odd), 'order', 'confirmed')).toBe('in');
   });
 });
