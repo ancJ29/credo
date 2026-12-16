@@ -39,6 +39,7 @@ import { DangerZone } from '../../components/organisms/DangerZone';
 import { CustomerForm } from '../../parts/CustomerForm';
 import { DeleteRecordDialog } from '../../parts/DeleteRecordDialog';
 import { ProductForm } from '../../parts/ProductForm';
+import { ProductStockOf } from '../../parts/ProductStock';
 import { SaveMessage } from '../../components/organisms/SaveMessage';
 import { BackLink } from '../../components/atoms/BackLink';
 import { PageShell } from '../../parts/PageShell';
@@ -64,6 +65,8 @@ type Spec<D, V> = {
   /** The words for a 400, when it is one of this kind's outcomes (a product the server refuses). */
   refusedOn400: boolean;
   refusedWords: 'lists.products.saveRefused' | 'lists.customers.saveFailed';
+  /** What the record's page draws besides its form's own facts (a product's figures): none for a kind with none. */
+  stock: (page: PageProps, doc: D) => ReactNode;
   form: (props: {
     formKey: number | string;
     doc: D;
@@ -77,6 +80,8 @@ type Spec<D, V> = {
     holderOf: (code: string) => string | null;
     /** The danger zone: the form places it, and it is none while editing. */
     danger: ReactNode;
+    /** The stock card's figures, which the form places in its card; none for a kind with none. */
+    stock: ReactNode;
     /** The save bar's undo: the edit ends, what was typed is dropped. */
     onUndo: () => void;
     onSave: (values: V) => void;
@@ -129,6 +134,7 @@ const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
   ],
   refusedOn400: false,
   refusedWords: 'lists.customers.saveFailed', // never shown: a customer has no refused outcome
+  stock: () => null,
   form: ({ formKey, doc, fields, editing, saving, taken, holderOf, danger, onUndo, onSave }) => (
     <CustomerForm
       key={formKey}
@@ -167,7 +173,20 @@ const PRODUCT: Spec<ProductDoc, ProductValues> = {
   ],
   refusedOn400: true,
   refusedWords: 'lists.products.saveRefused',
-  form: ({ formKey, doc, fields, editing, saving, taken, holderOf, danger, onUndo, onSave }) => (
+  stock: (page, doc) => <ProductStockOf page={page} id={doc.record.id} unit={doc.record.unit} />,
+  form: ({
+    formKey,
+    doc,
+    fields,
+    editing,
+    saving,
+    taken,
+    holderOf,
+    danger,
+    stock,
+    onUndo,
+    onSave,
+  }) => (
     <ProductForm
       key={formKey}
       doc={doc}
@@ -175,6 +194,7 @@ const PRODUCT: Spec<ProductDoc, ProductValues> = {
       editing={editing}
       saving={saving}
       danger={danger}
+      stock={stock}
       onUndo={onUndo}
       onSave={onSave}
       taken={taken}
@@ -371,6 +391,7 @@ function Record<D extends { v: string }, V>({
             taken,
             holderOf: (code) => spec.holderOf(seen.data, id, code),
             danger: !editing ? danger : undefined,
+            stock: spec.stock(page, doc),
             onUndo: () => record.edit(false),
             onSave: (values) =>
               void record.save<RecordSaved<D>>(

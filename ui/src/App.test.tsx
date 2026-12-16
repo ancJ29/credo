@@ -93,6 +93,8 @@ function setup(
     getSettingsShown: vi.fn(() => Promise.reject(new ApiError(null))),
     setSettingsShown: vi.fn(() => Promise.reject(new ApiError(null))),
     getFlow: vi.fn(() => Promise.reject(new ApiError(null))),
+    getStock: vi.fn(() => Promise.reject(new ApiError(null))),
+    countStock: vi.fn(() => Promise.reject(new ApiError(null))),
     setFlow: vi.fn(() => Promise.reject(new ApiError(null))),
     getFlowSetup: vi.fn(() => Promise.reject(new ApiError(null))),
     saveFlowSetup: vi.fn(() => Promise.reject(new ApiError(null))),

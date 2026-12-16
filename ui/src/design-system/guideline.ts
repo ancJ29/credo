@@ -4051,6 +4051,7 @@ export const GUIDELINE: {
         'A status’s colour is its stage’s; the company’s word stands where it gave one, today’s word where it gave none.',
         'A status with nothing after it says a dash, a finished one says it is the end: never an empty cell.',
         'From 768 a table, on a phone one block a status with the same four facts, never a sideways scroll.',
+        'Where a kind keeps goods, each status says where an order’s goods are (set aside, gone, not touched) as the engine places them; with no table one quiet line says none are held or deducted; the delivery says nothing of it.',
         'Read only: it draws no press that changes anything.',
       ],
       states: [
@@ -4137,6 +4138,72 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/parts/FlowEditor.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'ProductStock',
+      takes: [
+        {
+          prop: 'reply',
+          is: 'content',
+          line: 'The product’s figures and changes as the back end gave them; none while it is read, “failed” where it did not answer.',
+        },
+        { prop: 'unit', is: 'content', line: 'The product’s unit, said after each figure.' },
+        {
+          prop: 'canCount',
+          is: 'meaning',
+          line: 'Whether the person may count: the button and its box are drawn only for who may.',
+        },
+        {
+          prop: 'onCount',
+          is: 'meaning',
+          line: 'What the page does with a count, in thousandths over the version read: it says kept, met a figure that moved, or failed.',
+        },
+        { prop: 'opened', is: 'meaning', line: 'The box begins open, for a state that shows it.' },
+        { prop: 'typed', is: 'content', line: 'What the open box begins with.' },
+        {
+          prop: 'said',
+          is: 'meaning',
+          line: 'The message the box begins with: the figure moved meanwhile, or the count failed.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The figures’ labels and the lines of changes.',
+          from: [
+            { table: 'TYPE', key: 'fieldLabel' },
+            { table: 'TYPE', key: 'caption' },
+          ],
+        },
+        { what: 'A figure’s value.', from: [{ table: 'TYPE', key: 'bodyStrong' }] },
+      ],
+      fixes: [
+        'The warehouse’s figure first and the held one beside it, each in the product’s unit.',
+        'A figure below zero is drawn as it is: a shortage refuses nothing.',
+        'A count that met a figure that moved says the new one and keeps what was typed.',
+        'A line of change names what moved it, who and when, and the difference with the figure left.',
+      ],
+      states: [
+        { name: 'None yet', line: 'Two figures of 0 and the words that nothing has changed.' },
+        {
+          name: 'Two figures and what moved them',
+          line: 'The figures, and a line for the count and one for the order that holds goods.',
+        },
+        { name: 'Below zero', line: 'The warehouse’s figure below 0, as it is.' },
+        { name: 'One who may not count', line: 'The figures and lines, with no button.' },
+        { name: 'The count open', line: 'The box with what was typed, and save and cancel.' },
+        {
+          name: 'The figure moved meanwhile',
+          line: 'A warning with the figure it is now; the box keeps what was typed.',
+        },
+        { name: 'The count not saved', line: 'An error under the box; what was typed is kept.' },
+        { name: 'Being read', line: 'One quiet line.' },
+        { name: 'The read failed', line: 'An error that the stock could not be read.' },
+        { name: 'Two figures, on a phone', line: 'The same, in the width of a phone.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/parts/ProductStock.test.tsx' },
       followed: 'yes',
       used: true,
     },

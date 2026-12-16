@@ -1135,6 +1135,7 @@ export const DEMO_OWN_STATUSES: FlowConfig = {
         ['confirmed', 'on-the-way'],
         ['on-the-way', 'confirmed'],
       ],
+      goods: { confirmed: 'held', 'on-the-way': 'held', fulfilled: 'out' },
     },
     request: {
       statuses: [
@@ -1171,6 +1172,34 @@ export const DEMO_OWN_STATUSES: FlowConfig = {
   ],
 };
 
+/** A third company: it sets its order's goods aside when they are prepared ("Đã soạn hàng") and takes them out of the
+ * warehouse when the driver takes them. Its deliveries are the second company's. */
+export const DEMO_PREPARED: FlowConfig = {
+  kinds: {
+    order: {
+      statuses: [
+        { key: 'confirmed', stage: 'confirmed', word: { vi: 'Đã xác nhận', en: 'Confirmed' } },
+        { key: 'prepared', stage: 'confirmed', word: { vi: 'Đã soạn hàng', en: 'Prepared' } },
+        { key: 'on-the-way', stage: 'confirmed', word: { vi: 'Đang giao', en: 'On its way' } },
+        { key: 'fulfilled', stage: 'fulfilled', word: { vi: 'Hoàn tất', en: 'Done' } },
+      ],
+      moves: [
+        ['confirmed', 'prepared'],
+        ['prepared', 'confirmed'],
+        ['confirmed', 'on-the-way'],
+        ['prepared', 'on-the-way'],
+        ['on-the-way', 'prepared'],
+        ['on-the-way', 'confirmed'],
+      ],
+      goods: { confirmed: 'free', prepared: 'held', 'on-the-way': 'out', fulfilled: 'out' },
+    },
+    request: DEMO_OWN_STATUSES.kinds.request,
+  },
+  rules: DEMO_OWN_STATUSES.rules.map((rule) =>
+    rule.key === 'back-to-wait' ? { ...rule, then: { link: 'order', status: 'prepared' } } : rule,
+  ),
+};
+
 /** What the second config does, one press at a time, as the one table the BFF's route test and the fake's test both
  * run (own-statuses C8): the press, then the status each record stands at after it (a record's own `status`, else its
  * state). A press names its act and, for a move, the status it moves to. */
@@ -1197,4 +1226,107 @@ export const OWN_STATUSES_STORIES: Record<string, OwnStatusesStep[]> = {
     { press: 'move-delivery:picked-up', order: 'on-the-way', delivery: 'picked-up' },
     { press: 'cancel-order', order: 'cancelled', delivery: 'cancelled' },
   ],
+};
+
+/** The goods of the stock stories: 10 in the warehouse, an order of 3 of one product. */
+export const OWN_STOCK_START = { hand: 10, held: 0 } as const;
+export const OWN_STOCK_QUANTITY = 3;
+/** One press of a stock story, then where each record stands and the two figures (in the warehouse, held for orders). */
+export type OwnStockStep = {
+  press: OwnStatusesStep['press'] | `move-order:${string}`;
+  order: string;
+  delivery: string;
+  hand: number;
+  held: number;
+};
+/** What the two companies' orders do to the two figures, press by press (own-stock S3): `own` is
+ * `DEMO_OWN_STATUSES`, which sets goods aside at the confirm and takes them out when delivered; `prepared` is
+ * `DEMO_PREPARED`, which sets them aside when prepared and takes them out when the driver takes them. */
+export const OWN_STOCK_STORIES: Record<
+  string,
+  { company: 'own' | 'prepared'; steps: OwnStockStep[] }
+> = {
+  'company A: held at the confirm, out when delivered': {
+    company: 'own',
+    steps: [
+      { press: 'confirm', order: 'confirmed', delivery: 'waiting', hand: 10, held: 3 },
+      {
+        press: 'move-delivery:picked-up',
+        order: 'on-the-way',
+        delivery: 'picked-up',
+        hand: 10,
+        held: 3,
+      },
+      { press: 'deliver', order: 'fulfilled', delivery: 'delivered', hand: 7, held: 0 },
+    ],
+  },
+  'company A: an order cancelled after the confirm gives everything back': {
+    company: 'own',
+    steps: [
+      { press: 'confirm', order: 'confirmed', delivery: 'waiting', hand: 10, held: 3 },
+      { press: 'cancel-order', order: 'cancelled', delivery: 'cancelled', hand: 10, held: 0 },
+    ],
+  },
+  'company A: only the delivery cancelled on its way, the order waits and its goods stay set aside':
+    {
+      company: 'own',
+      steps: [
+        { press: 'confirm', order: 'confirmed', delivery: 'waiting', hand: 10, held: 3 },
+        {
+          press: 'move-delivery:picked-up',
+          order: 'on-the-way',
+          delivery: 'picked-up',
+          hand: 10,
+          held: 3,
+        },
+        { press: 'cancel-delivery', order: 'confirmed', delivery: 'cancelled', hand: 10, held: 3 },
+      ],
+    },
+  'company B: held when prepared, out when the driver takes it, and delivered': {
+    company: 'prepared',
+    steps: [
+      { press: 'confirm', order: 'confirmed', delivery: 'waiting', hand: 10, held: 0 },
+      { press: 'move-order:prepared', order: 'prepared', delivery: 'waiting', hand: 10, held: 3 },
+      {
+        press: 'move-delivery:picked-up',
+        order: 'on-the-way',
+        delivery: 'picked-up',
+        hand: 7,
+        held: 0,
+      },
+      { press: 'deliver', order: 'fulfilled', delivery: 'delivered', hand: 7, held: 0 },
+    ],
+  },
+  'company B: an order cancelled once prepared, or with the driver on the way, gives everything back':
+    {
+      company: 'prepared',
+      steps: [
+        { press: 'confirm', order: 'confirmed', delivery: 'waiting', hand: 10, held: 0 },
+        { press: 'move-order:prepared', order: 'prepared', delivery: 'waiting', hand: 10, held: 3 },
+        {
+          press: 'move-delivery:picked-up',
+          order: 'on-the-way',
+          delivery: 'picked-up',
+          hand: 7,
+          held: 0,
+        },
+        { press: 'cancel-order', order: 'cancelled', delivery: 'cancelled', hand: 10, held: 0 },
+      ],
+    },
+  'company B: only the delivery cancelled on its way, the order is back at "Đã xác nhận" where nothing is set aside':
+    {
+      company: 'prepared',
+      steps: [
+        { press: 'confirm', order: 'confirmed', delivery: 'waiting', hand: 10, held: 0 },
+        { press: 'move-order:prepared', order: 'prepared', delivery: 'waiting', hand: 10, held: 3 },
+        {
+          press: 'move-delivery:picked-up',
+          order: 'on-the-way',
+          delivery: 'picked-up',
+          hand: 7,
+          held: 0,
+        },
+        { press: 'cancel-delivery', order: 'confirmed', delivery: 'cancelled', hand: 10, held: 0 },
+      ],
+    },
 };

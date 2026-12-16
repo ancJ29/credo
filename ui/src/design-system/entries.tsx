@@ -97,6 +97,7 @@ import {
 } from './Pages';
 import { FlowEditorStates } from './FlowEditorStates';
 import { FlowViewStates } from './FlowViewStates';
+import { ProductStockStates } from './ProductStockStates';
 import { TicksPageStates } from './TicksPageStates';
 import { PagerStates } from './PagerStates';
 import { LinesStates } from './LinesStates';
@@ -1004,6 +1005,24 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'FlowView',
     states: FlowEditorStates,
+  },
+  {
+    group: 'Pages',
+    name: 'ProductStock',
+    kind: 'Text',
+    description:
+      'A product’s two figures, the one in the warehouse and the one held for orders, in the units of the product, with the button that counts what is on the shelf and the changes of the last days, a line each: when, what moved the figures (a count, an order), who, and the difference with the figure left. Counting opens one box over the figures as they were read: a figure that moved meanwhile says so and shows the new one, and what was typed stays. A shortage is shown as it is, a figure below zero too; nothing is refused for it. One who may not count sees the figures alone.',
+    props:
+      'reply: StockReply | "failed" | null · unit: string · canCount: boolean · onCount: (thousandths: number, version: string) => Promise<"counted" | "moved" | "failed"> · opened?: boolean · typed?: string · said?: "moved" | "failed" | null',
+    useWhen: [
+      'A product’s page shows how much of it is in the warehouse and how much is set aside for orders, and who counted it last.',
+    ],
+    dontUseWhen: [
+      'A figure of an order or a delivery: those are the order’s own lines.',
+      'A product whose stock is not kept: its card says no and draws none of this.',
+    ],
+    instead: 'FlowView',
+    states: ProductStockStates,
   },
   {
     group: 'Pages',

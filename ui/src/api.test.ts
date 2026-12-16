@@ -399,6 +399,50 @@ describe('the API client', () => {
     });
   });
 
+  it('A product’s stock is read from its own route and counted over the version read: a 409 that carries the figures is a result, one that carries none, a refusal and a wrong shape are errors', async () => {
+    const id = demoId(7);
+    const version = demoId(8);
+    const reply = { id, kept: true, version, hand: 10_000, held: 0, moves: [] };
+    const figures = { id, kept: true, version: demoId(9), hand: 7_000, held: 0 };
+    const { calls, api } = fake(
+      json(reply),
+      json({}, 404),
+      json({ ...reply, hand: 12_000 }),
+      json({ error: 'Conflict', current: figures }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 400),
+      json({ id: 1 }),
+    );
+
+    expect(await api.getStock(id)).toEqual(reply);
+    await expect(api.getStock(id)).rejects.toMatchObject({ status: 404 });
+    expect(await api.countStock(id, { counted: 12_000, version })).toEqual({
+      kind: 'counted',
+      reply: { ...reply, hand: 12_000 },
+    });
+    expect(await api.countStock(id, { counted: 1_000, version })).toEqual({
+      kind: 'moved',
+      current: figures,
+    });
+    await expect(api.countStock(id, { counted: 1_000, version })).rejects.toMatchObject({
+      status: 409,
+    });
+    await expect(api.countStock(id, { counted: 1_000, version })).rejects.toMatchObject({
+      status: 400,
+    });
+    await expect(api.getStock(id)).rejects.toBeDefined();
+    expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+      ['GET', `/api/products/${id}/stock`],
+      ['GET', `/api/products/${id}/stock`],
+      ['POST', `/api/products/${id}/count`],
+      ['POST', `/api/products/${id}/count`],
+      ['POST', `/api/products/${id}/count`],
+      ['POST', `/api/products/${id}/count`],
+      ['GET', `/api/products/${id}/stock`],
+    ]);
+    expect(JSON.parse(calls[2]?.init.body as string)).toEqual({ counted: 12_000, version });
+  });
+
   it('A client’s statuses and rules are read and saved with the operator’s handle and no client code; a 409 is a result holding the config as now, and a refusal or a wrong shape is an error', async () => {
     const tag = demoId(99);
     const { calls, api } = fake(

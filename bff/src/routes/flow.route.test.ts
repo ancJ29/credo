@@ -88,6 +88,38 @@ const REFUSED: [string, unknown, string][] = [
     'loop',
   ],
   ['a stage nothing enters', withRules([FREES]), 'unentered'],
+  ...(
+    [
+      ['goods said of a delivery', { request: { waiting: 'held' } }, 'goods-kind at request'],
+      [
+        'goods at a status that is none',
+        { order: { confirmed: 'held', fulfilled: 'out', nope: 'held' } },
+        'goods-status at order/nope',
+      ],
+      [
+        'held at a finished order',
+        { order: { confirmed: 'held', fulfilled: 'held' } },
+        'goods-word at order/fulfilled=held',
+      ],
+      [
+        'a stage left out of the table',
+        { order: { confirmed: 'held' } },
+        'goods-unsaid at order/fulfilled',
+      ],
+    ] as [string, Record<string, Record<string, string>>, string][]
+  ).map(([name, goods, reason]): [string, unknown, string] => [
+    name,
+    {
+      ...clone(DEFAULT_FLOW),
+      kinds: Object.fromEntries(
+        ['order', 'request'].map((kind) => [
+          kind,
+          { statuses: [], moves: [], ...(goods[kind] ? { goods: goods[kind] } : {}) },
+        ]),
+      ),
+    },
+    reason,
+  ]),
 ];
 
 describe('credo’s operator reads and saves a company’s statuses and rules', () => {

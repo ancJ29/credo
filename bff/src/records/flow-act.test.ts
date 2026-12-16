@@ -9,6 +9,7 @@ import { tenantStorage } from './records';
 import { change, changeAll } from './whole';
 
 const draft = DEMO_ORDERS.find(({ state }) => state === 'draft')!;
+const STAMP = { by: { id: null, code: null, name: 'root' }, at: 1_000, day: draft.day };
 const asRecord = (order: object) => order as FlowRecord;
 
 /** A company holding the demo's draft order in its day's list. */
@@ -27,6 +28,7 @@ describe('the parts that run a press through the flow engine', () => {
       [{ kind: 'order', of: ordersOf(draft.day), pressed: draft.id }],
       // a send of an order that is a draft: the engine refuses its stage
       () => [{ kind: 'order', id: draft.id, button: 'send', next: asRecord(draft) }],
+      STAMP,
     );
     await expect(changeAll(asking, act.parts, act.fresh)).rejects.toMatchObject({
       status: 409,
@@ -49,6 +51,7 @@ describe('the parts that run a press through the flow engine', () => {
           made: [{ kind: 'request', record: { id: stray, state: 'waiting' } }],
         },
       ],
+      STAMP,
     );
     await expect(changeAll(asking, act.parts, act.fresh)).rejects.toThrow('no part of the write');
   });
@@ -61,6 +64,7 @@ describe('the parts that run a press through the flow engine', () => {
       DEFAULT_FLOW,
       [{ kind: 'order', of: ordersOf(sent.day), pressed: sent.id }],
       () => [{ kind: 'order', id: sent.id, button: 'cancel', next: asRecord(sent) }],
+      STAMP,
     );
     await expect(changeAll(asking, act.parts, act.fresh)).rejects.toThrow(
       'linked to a list that is no part of the write',
@@ -73,6 +77,7 @@ describe('the parts that run a press through the flow engine', () => {
       DEFAULT_FLOW,
       [{ kind: 'order', of: ordersOf(draft.day), pressed: draft.id }],
       () => [{ kind: 'order', id: 'nowhere', button: 'cancel', next: asRecord(draft) }],
+      STAMP,
     );
     await expect(changeAll(asking, act.parts, act.fresh)).rejects.toBeDefined();
   });

@@ -661,3 +661,106 @@ describe('adding a product, in a window over the list', () => {
     }
   });
 });
+
+describe('a product’s stock, counted on a phone', () => {
+  const stock = words.lists.stock;
+  const figures = () => screen.getAllByTestId('stock-figure').map((one) => one.textContent);
+  const unit = second.unit;
+
+  it('own-stock#story: counts 10 and reads 10 and 0 with the line, meets a figure another person moved, reads the new one and counts again over it', async () => {
+    atWidth('phone');
+    let calls = 0;
+    const drawn = openApp(`/products/${second.id}`, {
+      language: 'vi',
+      override: (spied, original) =>
+        spied.countStock.mockImplementation(async (id, request) => {
+          calls += 1;
+          // another person counts 7 between the page's read and its second count
+          if (calls === 2)
+            await original.countStock(id, { counted: 7_000, version: request.version });
+          return await original.countStock(id, request);
+        }),
+    });
+    await screen.findByRole('heading', { level: 2, name: second.name });
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(`^${words.lists.products.stock}`) }),
+    );
+
+    expect(await screen.findAllByTestId('stock-figure')).toHaveLength(2);
+    expect(figures()).toEqual([`0 ${unit}`, `0 ${unit}`]);
+    expect(screen.getByText(stock.noChanges)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: stock.count }));
+    await user.type(screen.getByRole('textbox', { name: stock.counted }), '10');
+    await user.click(screen.getByRole('button', { name: stock.save }));
+
+    await waitFor(() => expect(figures()).toEqual([`10 ${unit}`, `0 ${unit}`]));
+    expect(screen.queryByRole('textbox', { name: stock.counted })).toBeNull();
+    const lines = screen.getAllByTestId('stock-line');
+    expect(lines).toHaveLength(1);
+    expect(lines[0].textContent).toContain(stock.byCount);
+    expect(lines[0].textContent).toContain('trong kho +10, còn 10');
+    expect(drawn.api.countStock).toHaveBeenCalledWith(second.id, {
+      counted: 10_000,
+      version: '',
+    });
+
+    // 12 over a figure that moved: the page meets the new one and keeps what was typed
+    await user.click(screen.getByRole('button', { name: stock.count }));
+    await user.type(screen.getByRole('textbox', { name: stock.counted }), '12');
+    await user.click(screen.getByRole('button', { name: stock.save }));
+
+    expect(
+      await screen.findByText(stock.moved.replace('{{value}}', '7').replace('{{unit}}', unit)),
+    ).toBeTruthy();
+    expect(figures()).toEqual([`7 ${unit}`, `0 ${unit}`]);
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: stock.counted }).value).toBe('12');
+
+    await user.click(screen.getByRole('button', { name: stock.save }));
+
+    await waitFor(() => expect(figures()).toEqual([`12 ${unit}`, `0 ${unit}`]));
+    expect(screen.getAllByTestId('stock-line')).toHaveLength(3);
+    expect(screen.queryByRole('textbox', { name: stock.counted })).toBeNull();
+  });
+
+  it('own-stock#15: draws no stock where the product’s stock is not kept, and no button for one who may only see products', async () => {
+    atWidth('wide');
+    openApp(`/products/${first.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    expect(screen.queryByTestId('stock-figure')).toBeNull();
+    expect(screen.queryByRole('button', { name: stock.count })).toBeNull();
+  });
+
+  it('own-stock#15: shows the figures to one who may only see products, with no button to count', async () => {
+    atWidth('wide');
+    openApp(`/products/${second.id}`, { language: 'vi', override: reading });
+    await screen.findByRole('heading', { level: 2, name: second.name });
+    expect(await screen.findAllByTestId('stock-figure')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: stock.count })).toBeNull();
+  });
+
+  it('own-stock#15: says a read that failed, and a count that was refused, keeping what was typed', async () => {
+    atWidth('wide');
+    const failing = openApp(`/products/${second.id}`, {
+      language: 'vi',
+      override: (spied) => spied.getStock.mockRejectedValueOnce(new ApiError(500)),
+    });
+    await screen.findByRole('heading', { level: 2, name: second.name });
+    expect(await screen.findByText(stock.readFailed)).toBeTruthy();
+    expect(failing.api.getStock).toHaveBeenCalledTimes(1);
+  });
+
+  it('own-stock#15: a count that failed says so and keeps the box', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/products/${second.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: second.name });
+    await screen.findAllByTestId('stock-figure');
+    drawn.api.countStock.mockRejectedValueOnce(new ApiError(500));
+    await user.click(screen.getByRole('button', { name: stock.count }));
+    await user.type(screen.getByRole('textbox', { name: stock.counted }), '3');
+    await user.click(screen.getByRole('button', { name: stock.save }));
+
+    expect(await screen.findByText(stock.countFailed)).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: stock.counted }).value).toBe('3');
+  });
+});

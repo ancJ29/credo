@@ -173,6 +173,8 @@ export const orderSchema = z.strictObject({
   state: orderStateSchema,
   /** The company's own status inside the state; none is the state's own. */
   status: flowKeySchema.optional(),
+  /** Where the order's goods are when its company keeps stock: set aside or gone; none is nothing done. Written by the flow alone. */
+  goods: z.enum(['held', 'out']).optional(),
   customer: customerSchema,
   lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
   total: z.number().int().min(1).max(TOTAL_MAX),

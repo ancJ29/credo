@@ -3,6 +3,7 @@ import {
   DEMO_CODE,
   DEMO_EMPLOYEES,
   DEMO_OWN_STATUSES,
+  DEMO_PREPARED,
   DEMO_SERVICES,
   DEMO_TODAY,
 } from '@credo/shared/demo';
@@ -45,7 +46,7 @@ type SceneOptions = {
   /** A delivered request whose picture never arrived. */
   photoLost?: boolean;
   /** The company runs the second config: its own statuses and the rule between an order and its delivery. */
-  ownStatuses?: boolean;
+  ownStatuses?: boolean | 'prepared';
   language: Language;
 };
 
@@ -102,7 +103,9 @@ export function sceneParts({
       firstSetup,
       noQr,
       photoLost,
-      ...(ownStatuses ? { flow: DEMO_OWN_STATUSES } : {}),
+      ...(ownStatuses
+        ? { flow: ownStatuses === 'prepared' ? DEMO_PREPARED : DEMO_OWN_STATUSES }
+        : {}),
     }),
     device,
     passkeys: createFakePasskeys({ cue: parsed }),

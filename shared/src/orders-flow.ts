@@ -1,5 +1,5 @@
 import type { FlowConfig, FlowKind, FlowRecord } from './flow-config';
-import type { Order } from './orders';
+import type { Order, OrderLine } from './orders';
 
 const linkOf = (order: FlowRecord) => (order as unknown as Order).request;
 const orderIdOf = (delivery: FlowRecord) => (delivery.order as { id: string }).id;
@@ -34,6 +34,15 @@ export const ORDER_FLOW: FlowKind = {
       LIVE_ORDER.includes(order.state) &&
       linkOf(order)?.id === delivery.id &&
       ['waiting', 'delivered'].includes(delivery.state),
+  },
+  // what a company may set aside or send out: the lines of its order, from the confirm on
+  goods: {
+    lines: (order) =>
+      (order.lines as OrderLine[]).map(({ productId, quantity }) => ({
+        item: productId,
+        quantity,
+      })),
+    at: { confirmed: ['free', 'held', 'out'], fulfilled: ['out'] },
   },
   enter: {
     cancelled: (_order, before, get) => {

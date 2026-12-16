@@ -1,5 +1,5 @@
 import { DEFAULT_FLOW } from '@credo/shared';
-import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
+import { DEMO_OWN_STATUSES, DEMO_PREPARED } from '@credo/shared/demo';
 import { screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
@@ -74,5 +74,38 @@ describe('FlowView', () => {
     expect(screen.getAllByText(flow.buttons).length).toBeGreaterThan(3);
     expect(screen.getAllByText(states.confirmed).length).toBeGreaterThan(0);
     expect(screen.getByText(flow.always.order.cancelled)).toBeTruthy();
+  });
+
+  it('own-stock#S17: says in a column where the order’s goods are at each status, and nothing of it for the delivery', () => {
+    draw(<FlowView config={DEMO_PREPARED} />);
+
+    const orders = screen.getByRole('table', { name: flow.kind.order });
+    expect(within(orders).getAllByText(flow.goods.heading)).toHaveLength(1);
+    const [, , prepared, onTheWay] = within(orders).getAllByRole('row').slice(1);
+    expect(within(prepared).getByText(flow.goods.held)).toBeTruthy();
+    expect(within(onTheWay).getByText(flow.goods.out)).toBeTruthy();
+    const deliveries = screen.getByRole('table', { name: flow.kind.request });
+    expect(within(deliveries).queryByText(flow.goods.heading)).toBeNull();
+    expect(screen.queryByText(flow.goods.none)).toBeNull();
+  });
+
+  it('own-stock#S17: with no table says one quiet line in the column’s place, and shows a word it does not know as written', () => {
+    draw(<FlowView config={DEFAULT_FLOW} />);
+    expect(screen.getByText(flow.goods.none)).toBeTruthy();
+    expect(screen.queryByText(flow.goods.heading)).toBeNull();
+  });
+
+  it('own-stock#S17: shows an unknown word as the file wrote it, and the goods on a phone as a line of the status', () => {
+    atWidth('phone');
+    const odd = {
+      ...DEMO_OWN_STATUSES,
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: { ...DEMO_OWN_STATUSES.kinds.order, goods: { confirmed: 'in', fulfilled: 'out' } },
+      },
+    };
+    draw(<FlowView config={odd} />);
+    expect(screen.getAllByText(flow.goods.heading).length).toBeGreaterThan(3);
+    expect(screen.getByText('in')).toBeTruthy();
   });
 });

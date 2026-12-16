@@ -43,6 +43,9 @@ const OPERATORS: QueryKey[] = [['operators']];
 /** A call that makes no read stale: a read, or a write whose answer no other screen holds. */
 const NOTHING: QueryKey[] = [];
 
+/** What an act that can move an order's goods leaves stale: the days, and the figures of a product, which the page of a product reads again at its next visit. */
+const MOVES_GOODS: QueryKey[] = [...DAYS, ['product-stock']];
+
 /** Which reads a call makes stale, by the call's name: what another screen shows after it. Every call
  * of the api is here, so a new one left off does not compile. */
 const STALE_AFTER = {
@@ -67,15 +70,16 @@ const STALE_AFTER = {
   // An add or a save answers with the record's doc, which the page puts into the list's copy.
   importCustomers: LIST_CODES,
   importProducts: LIST_CODES,
-  confirmOrder: DAYS,
-  sendOrder: DAYS,
-  cancelOrder: DAYS,
-  moveOrderStatus: DAYS,
-  moveDeliveryStatus: DAYS,
-  cancelDelivery: DAYS,
+  confirmOrder: MOVES_GOODS,
+  sendOrder: MOVES_GOODS,
+  cancelOrder: MOVES_GOODS,
+  moveOrderStatus: MOVES_GOODS,
+  moveDeliveryStatus: MOVES_GOODS,
+  cancelDelivery: MOVES_GOODS,
   moveDelivery: DAYS,
-  deliver: DAYS,
-  closeDay: DAYS,
+  deliver: MOVES_GOODS,
+  closeDay: MOVES_GOODS,
+  countStock: [['product-stock']],
   putPhoto: [['delivery-photo']],
   ownPasskeyAdd: [['own-passkeys']],
   ownPasskeyRemove: [['own-passkeys']],
@@ -129,6 +133,7 @@ const STALE_AFTER = {
   getSettingsShown: NOTHING,
   setSettingsShown: NOTHING,
   getFlow: NOTHING,
+  getStock: NOTHING,
   setFlow: NOTHING,
   getClientSettings: NOTHING,
   setClientSettings: NOTHING,

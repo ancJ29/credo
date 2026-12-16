@@ -25,7 +25,7 @@ import { cancelledRequest, deliveriesOf } from '../records/deliveries';
 import { findFiled, listOf } from '../records/filed';
 import { CUSTOMER_LIST } from '../records/lists';
 import { readFlow } from '../records/flow';
-import { flowAct } from '../records/flow-act';
+import { flowAct, stampOf } from '../records/flow-act';
 import { ordersOf } from '../records/orders';
 import {
   change,
@@ -66,7 +66,10 @@ function settled(
 /** The delivery requests' routes: a day's copy, the same for everybody of the company, and a request
  * delivered by its own driver or cancelled by the office. Each act writes the request and its order in
  * one call, so both stand or neither. It answers both, each as its list now holds it. */
-export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
+export function registerDeliveryRoutes(
+  app: FastifyInstance,
+  { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
+) {
   registerListCopy(app, dayCopy('deliveries', ':day'), (request) => deliveriesOf(dayOf(request)));
 
   /** One request changed in its day's list, and the request's entry: none where nothing was written. */
@@ -130,6 +133,7 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
           }
           return step.put ? [{ kind: 'request', id, button: 'deliver', next: step.put[0] }] : [];
         },
+        stampOf(whoOf(request), now(), dateNow()),
       );
       const [saved, fulfilled] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
@@ -194,6 +198,7 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
           );
           return step.put ? [{ kind: 'request', id, button: 'cancel', next: step.put[0] }] : [];
         },
+        stampOf(whoOf(request), now(), dateNow()),
       );
       const [saved, freed] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
@@ -233,6 +238,7 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
           }
           return [{ kind: 'request', id, move: body.status }];
         },
+        stampOf(whoOf(request), now(), dateNow()),
       );
       const [saved, moved] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
