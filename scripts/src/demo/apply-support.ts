@@ -114,6 +114,11 @@ export function hooked(
       await hooks.beforePut?.(key, data, ifTag);
       return await storage.putRecord(key, data, ifTag);
     },
+    // A call of several writes is hooked once for each record, before the one write.
+    putRecords: async (writes) => {
+      for (const { key, data, ifTag } of writes) await hooks.beforePut?.(key, data, ifTag);
+      return await storage.putRecords(writes);
+    },
   };
 }
 export const down = () => new CStorageError(null, 'c-storage did not answer');

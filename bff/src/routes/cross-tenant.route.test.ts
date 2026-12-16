@@ -65,6 +65,10 @@ async function twoCompanies() {
         writes.push(`put ${key}`);
         return await client.putRecord(key, data, ifTag);
       },
+      async putRecords(many) {
+        writes.push(...many.map(({ key }) => `put ${key}`));
+        return await client.putRecords(many);
+      },
       async removeRecord(key, tag) {
         writes.push(`remove ${key}`);
         return await client.removeRecord(key, tag);
