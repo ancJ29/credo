@@ -1654,23 +1654,26 @@ export const vi: Dictionary = {
   flow: {
     kind: { order: 'Đơn hàng', request: 'Yêu cầu giao hàng' },
     of: { order: 'đơn hàng', request: 'yêu cầu giao hàng' },
-    stage: 'Giai đoạn',
-    status: 'Trạng thái',
+    // removed with the editor's panel (step 3)
     moves: 'Chuyển sang',
-    buttons: 'Bằng nút',
-    end: 'Kết thúc',
     goods: {
-      heading: 'Hàng của đơn',
-      held: 'Giữ lại',
-      out: 'Đã xuất kho',
+      held: 'Giữ hàng',
+      out: 'Xuất kho',
       free: 'Không đụng đến',
-      none: 'Chưa giữ và chưa trừ hàng nào theo đơn',
     },
     default: 'Đang dùng mặc định của credo',
-    rules: 'Quy tắc',
-    when: 'Khi {{kind}} đến',
-    then: 'thì {{kind}} sang',
-    fixed: 'Việc credo luôn làm, không đổi được',
+    path: {
+      press: 'Khi bấm “{{button}}”',
+      pressAny: 'Khi bấm “{{button}}”, ở bất kỳ bước nào trước đó',
+      auto: 'Tự động, khi',
+      cause: '{{kind}} sang “{{status}}”',
+      or: 'hoặc',
+      then: '{{kind}} sang',
+      free: 'Có thể bấm chuyển qua lại giữa các bước {{steps}}.',
+      and: 'và',
+      goes: 'Bấm chuyển sang: {{names}}',
+      goesNone: 'Không bấm chuyển sang bước nào',
+    },
     always: {
       order: { cancelled: 'Đơn hàng bị hủy thì yêu cầu giao hàng đang chờ cũng bị hủy.' },
       request: {

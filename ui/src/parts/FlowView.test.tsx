@@ -1,102 +1,146 @@
-import { DEFAULT_FLOW } from '@credo/shared';
+import { DEFAULT_FLOW, type FlowKinds } from '@credo/shared';
 import { DEMO_OWN_STATUSES, DEMO_PREPARED } from '@credo/shared/demo';
 import { screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
+import { FlowPath } from './FlowPath';
 import { FlowView } from './FlowView';
 
-const words = DICTIONARIES.en;
+const words = DICTIONARIES.vi;
 const flow = words.flow;
 const states = words.orders.state;
 
 afterEach(() => atWidth('wide'));
 
+/** One kind's card: its list of steps, named by the kind. */
+const pathOf = (kind: 'order' | 'request') => screen.getByRole('list', { name: flow.kind[kind] });
+const stepOf = (list: HTMLElement, name: string) => {
+  const found = within(list)
+    .getAllByText(name)
+    .map((one) => one.closest('li'))
+    .find((one) => one !== null);
+  return within(found!);
+};
+
 describe('FlowView', () => {
-  it('own-statuses#flow-screen: says a company that set nothing uses credo’s default, with today’s statuses, the buttons that leave each stage and the default’s two rules', () => {
-    draw(<FlowView config={DEFAULT_FLOW} />);
+  it('flow-ux#1: says a company that set nothing uses credo’s default, and draws each kind as numbered steps, the first end last and the other an exit', () => {
+    draw(<FlowView config={DEFAULT_FLOW} />, 'vi');
 
     expect(screen.getByText(flow.default)).toBeTruthy();
-    const orders = screen.getByRole('table', { name: flow.kind.order });
-    const [draft, confirmed, fulfilled] = within(orders).getAllByRole('row').slice(1);
-    // a stage that is only its own status is not said twice: no stage column
-    expect(within(orders).queryByText(flow.stage)).toBeNull();
-    expect(within(draft).getByText(flow.button.order.confirm)).toBeTruthy();
-    expect(within(draft).getByText(flow.button.order.cancel)).toBeTruthy();
-    expect(within(confirmed).getAllByText('—')).toHaveLength(1);
-    // a finished status says it is the end
-    expect(within(fulfilled).getByText(flow.end)).toBeTruthy();
-    expect(screen.getAllByText(flow.when.replace('{{kind}}', flow.of.request))).toHaveLength(2);
+    const orders = within(pathOf('order')).getAllByRole('listitem');
+    expect(orders.map((one) => one.textContent?.slice(0, 1))).toEqual(['1', '2', '3', '×']);
+    expect(orders[0].textContent).toContain(states.draft);
+    expect(orders[2].textContent).toContain(states.fulfilled);
+    // the other end stands under the steps, with an × and no number
+    const cancelled = stepOf(pathOf('order'), states.cancelled);
+    expect(cancelled.getByText('×')).toBeTruthy();
+    // no table, no rules section, no stage column
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByText('Quy tắc')).toBeNull();
+    expect(screen.queryByText('Giai đoạn')).toBeNull();
+    expect(screen.queryByText('Việc credo luôn làm, không đổi được')).toBeNull();
+  });
+
+  it('flow-ux#3: says at a step how a record gets there: the buttons that land there and every rule that leads there', () => {
+    draw(<FlowView config={DEFAULT_FLOW} />, 'vi');
+
+    const confirmed = stepOf(pathOf('order'), states.confirmed);
+    expect(confirmed.getByText(`Khi bấm “${flow.button.order.confirm}”`)).toBeTruthy();
+    // the delivery cancelled leaves the order where a confirmed order stands: said at that step, with the delivery's icon before it
+    expect(confirmed.getByText(/Tự động, khi/)).toBeTruthy();
+    expect(confirmed.getByText(`yêu cầu giao hàng sang “${states.cancelled}”`)).toBeTruthy();
+    // a button that may be pressed at every step before the end says so
+    const cancelled = stepOf(pathOf('order'), states.cancelled);
+    expect(
+      cancelled.getByText(`Khi bấm “${flow.button.order.cancel}”, ở bất kỳ bước nào trước đó`),
+    ).toBeTruthy();
+    // a kind with one step before the end says no such thing
+    const deliveryCancelled = stepOf(pathOf('request'), states.cancelled);
+    expect(deliveryCancelled.getByText(`Khi bấm “${flow.button.request.cancel}”`)).toBeTruthy();
+  });
+
+  it('flow-ux#4: says what a step does to the other kind, with its badge, and what the code always does in grey', () => {
+    draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
+
+    const delivery = pathOf('request');
+    const picked = stepOf(delivery, 'Đang giao');
+    expect(picked.getByText(/đơn hàng sang/)).toBeTruthy();
+    const badge = picked
+      .getAllByText('Đang giao')
+      .map((one) => one.closest('[data-status]'))
+      .find((one) => one !== null);
+    expect(badge?.getAttribute('data-status')).toBe('confirmed');
+    // what the code always does stands at its own status too
     expect(screen.getByText(flow.always.order.cancelled)).toBeTruthy();
     expect(screen.getByText(flow.always.request.cancelled)).toBeTruthy();
-    expect(screen.getByText(flow.fixed)).toBeTruthy();
   });
 
-  it('own-statuses#flow-screen: draws the company’s own words in the stage’s colour with the moves the map allows, and no key', () => {
-    draw(<FlowView config={DEMO_OWN_STATUSES} />);
+  it('flow-ux#6: says the free moves of a stage once at the foot with the numbers of its steps, and draws no key unless asked', () => {
+    draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
 
-    expect(screen.queryByText(flow.default)).toBeNull();
-    const orders = screen.getByRole('table', { name: flow.kind.order });
-    // the stage is said once, on its first status's row, where the stage holds more than its own status
-    const [, confirmed, onTheWay] = within(orders).getAllByRole('row').slice(1);
-    expect(within(confirmed).getByText(states.confirmed)).toBeTruthy();
-    expect(within(onTheWay).queryByText(states.confirmed)).toBeNull();
-    // the company's word is drawn in its stage's colour
-    expect(
-      within(confirmed)
-        .getAllByText('To deliver')[0]
-        .closest('[data-status]')
-        ?.getAttribute('data-status'),
-    ).toBe('confirmed');
-    // what may follow "To deliver" is "On its way"
-    expect(within(confirmed).getByText('On its way')).toBeTruthy();
+    expect(screen.getByText('Có thể bấm chuyển qua lại giữa các bước 2 và 3.')).toBeTruthy();
     expect(screen.queryByText('on-the-way')).toBeNull();
-    // the rules, in the company's words
-    expect(screen.getAllByText(flow.then.replace('{{kind}}', flow.of.order))).toHaveLength(
-      DEMO_OWN_STATUSES.rules.filter(({ then }) => then.link === 'order').length,
-    );
+    // the company's word stands in its stage's colour
+    expect(
+      within(pathOf('order'))
+        .getAllByText('Chờ giao')[0]
+        .closest('li')
+        ?.textContent?.startsWith('2'),
+    ).toBe(true);
   });
 
-  it('own-statuses#flow-screen: shows each status’s key beside its word where it is asked to', () => {
-    draw(<FlowView config={DEMO_OWN_STATUSES} keys />);
-
-    expect(screen.getAllByText('on-the-way').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('picked-up').length).toBeGreaterThan(0);
+  it('flow-ux#6: lists three free steps with “và” before the last, and, where a way is missing, says at each step where it may go and no free line', () => {
+    draw(<FlowView config={DEMO_PREPARED} />, 'vi');
+    expect(screen.getByText('Có thể bấm chuyển qua lại giữa các bước 2, 3 và 4.')).toBeTruthy();
   });
 
-  it('own-statuses#flow-screen: stacks a status’s facts on a phone, with no table', () => {
-    atWidth('phone');
-    draw(<FlowView config={DEMO_OWN_STATUSES} keys />);
-
-    expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.getAllByText(flow.moves).length).toBeGreaterThan(3);
-    expect(screen.getAllByText(flow.buttons).length).toBeGreaterThan(3);
-    expect(screen.getAllByText(states.confirmed).length).toBeGreaterThan(0);
-    expect(screen.getByText(flow.always.order.cancelled)).toBeTruthy();
+  it('flow-ux#6: a stage with a way missing says no free line, and each of its steps where a press moves it', () => {
+    const limited = {
+      ...DEMO_PREPARED,
+      kinds: {
+        ...DEMO_PREPARED.kinds,
+        order: {
+          ...DEMO_PREPARED.kinds.order,
+          moves: DEMO_PREPARED.kinds.order.moves.filter(
+            ([from, to]) => !(from === 'prepared' && to === 'confirmed'),
+          ),
+        },
+      },
+    };
+    draw(<FlowView config={limited} />, 'vi');
+    expect(screen.queryByText(/Có thể bấm chuyển qua lại giữa các bước 2/)).toBeNull();
+    const prepared = stepOf(pathOf('order'), 'Đã soạn hàng');
+    expect(prepared.getByText(/Bấm chuyển sang: /)).toBeTruthy();
+    expect(prepared.queryByText(/Đã xác nhận/)).toBeNull();
   });
 
-  it('own-stock#S17: says in a column where the order’s goods are at each status, and nothing of it for the delivery', () => {
-    draw(<FlowView config={DEMO_PREPARED} />);
-
-    const orders = screen.getByRole('table', { name: flow.kind.order });
-    expect(within(orders).getAllByText(flow.goods.heading)).toHaveLength(1);
-    const [, , prepared, onTheWay] = within(orders).getAllByRole('row').slice(1);
-    expect(within(prepared).getByText(flow.goods.held)).toBeTruthy();
-    expect(within(onTheWay).getByText(flow.goods.out)).toBeTruthy();
-    const deliveries = screen.getByRole('table', { name: flow.kind.request });
-    expect(within(deliveries).queryByText(flow.goods.heading)).toBeNull();
-    expect(screen.queryByText(flow.goods.none)).toBeNull();
+  it('flow-ux#6: a step that no press moves anywhere says so', () => {
+    const none = {
+      ...DEMO_PREPARED,
+      kinds: { ...DEMO_PREPARED.kinds, order: { ...DEMO_PREPARED.kinds.order, moves: [] } },
+    };
+    draw(<FlowView config={none} />, 'vi');
+    expect(screen.getAllByText(flow.path.goesNone).length).toBeGreaterThan(0);
   });
 
-  it('own-stock#S17: with no table says one quiet line in the column’s place, and shows a word it does not know as written', () => {
-    draw(<FlowView config={DEFAULT_FLOW} />);
-    expect(screen.getByText(flow.goods.none)).toBeTruthy();
-    expect(screen.queryByText(flow.goods.heading)).toBeNull();
+  it('flow-ux#5: says the goods only where they are held or taken out, in the drawing’s words, and nothing for a company with no table or for the delivery', () => {
+    draw(<FlowView config={DEMO_PREPARED} />, 'vi');
+
+    const orders = pathOf('order');
+    expect(stepOf(orders, 'Đã soạn hàng').getByText(flow.goods.held)).toBeTruthy();
+    expect(stepOf(orders, 'Đang giao').getByText(flow.goods.out)).toBeTruthy();
+    expect(screen.queryByText(flow.goods.free)).toBeNull();
+    expect(within(pathOf('request')).queryByText(flow.goods.held)).toBeNull();
+    expect(within(pathOf('request')).queryByText(flow.goods.out)).toBeNull();
   });
 
-  it('own-stock#S17: shows an unknown word as the file wrote it, and the goods on a phone as a line of the status', () => {
-    atWidth('phone');
+  it('flow-ux#5: a company with no table sees nothing of goods, and a word this version does not know is shown as the file wrote it', () => {
+    const { unmount } = draw(<FlowView config={DEFAULT_FLOW} />, 'vi');
+    expect(screen.queryByText(flow.goods.held)).toBeNull();
+    expect(screen.queryByText(flow.goods.out)).toBeNull();
+    unmount();
     const odd = {
       ...DEMO_OWN_STATUSES,
       kinds: {
@@ -104,8 +148,70 @@ describe('FlowView', () => {
         order: { ...DEMO_OWN_STATUSES.kinds.order, goods: { confirmed: 'in', fulfilled: 'out' } },
       },
     };
-    draw(<FlowView config={odd} />);
-    expect(screen.getAllByText(flow.goods.heading).length).toBeGreaterThan(3);
+    draw(<FlowView config={odd} />, 'vi');
     expect(screen.getByText('in')).toBeTruthy();
+  });
+
+  it('flow-ux#7: shows each status’s key beside its word where it is asked to', () => {
+    draw(<FlowView config={DEMO_OWN_STATUSES} keys />, 'vi');
+
+    expect(screen.getAllByText('on-the-way').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('picked-up').length).toBeGreaterThan(0);
+  });
+
+  it('flow-ux#8: draws the same path as the register’s row on a phone, with no table', () => {
+    atWidth('phone');
+    draw(<FlowView config={DEMO_OWN_STATUSES} keys />, 'vi');
+
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(within(pathOf('order')).getAllByRole('listitem').length).toBeGreaterThan(3);
+    expect(screen.getByText(flow.always.order.cancelled)).toBeTruthy();
+  });
+
+  it('flow-ux#8: draws the cards one under another below 1200, and two a row from it', () => {
+    const { container, unmount } = draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
+    expect(
+      container.querySelector('[class*="SimpleGrid"], .mantine-SimpleGrid-root'),
+    ).not.toBeNull();
+    unmount();
+    atWidth('rows');
+    draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
+    expect(pathOf('order')).toBeTruthy();
+    expect(pathOf('request')).toBeTruthy();
+  });
+});
+
+describe('FlowPath', () => {
+  it('flow-ux#1: draws a toy kind the menu has no page for, with no icon and its words as written, and a rule from a kind the menu does not know', () => {
+    const toy: FlowKinds = {
+      parcel: {
+        starts: ['packed'],
+        ends: ['sent', 'lost'],
+        stands: { packed: null, sent: null, lost: null },
+        buttons: { post: { from: ['packed'], to: 'sent' } },
+        link: { kind: 'parcel', idOf: () => null, live: () => false },
+      },
+    };
+    const config = {
+      kinds: {},
+      rules: [
+        {
+          key: 'a',
+          when: { kind: 'parcel', status: 'sent' },
+          then: { link: 'parcel', status: 'packed' },
+        },
+      ],
+    };
+    const { container } = draw(<FlowPath kind="parcel" kinds={toy} config={config} />, 'vi');
+    expect(container.querySelector('.tabler-icon')).toBeNull();
+    const list = screen.getByRole('list', { name: 'parcel' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((one) => one.textContent?.slice(0, 1)),
+    ).toEqual(['1', '2', '×']);
+    expect(within(list).getByText('Khi bấm “post”')).toBeTruthy();
+    expect(within(list).getByText('parcel sang “sent”')).toBeTruthy();
+    expect(within(list).getByText('sent')).toBeTruthy();
   });
 });

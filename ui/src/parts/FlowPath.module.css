@@ -1,0 +1,105 @@
+/* A kind's path: a numbered dot a step, a line joining them, the exits under a dashed line. No colour is written here: the line is the frame's border, the dot a themed icon. */
+.path {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  display: flex;
+  gap: var(--mantine-spacing-sm);
+  position: relative;
+  padding-bottom: var(--mantine-spacing-md);
+}
+
+/* The line from a dot to the next, behind the dots. */
+.item::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 13px;
+  top: 28px;
+  bottom: 0;
+  width: 2px;
+  background: var(--credo-border);
+}
+
+.item[data-last='true']::before {
+  display: none;
+}
+
+.item[data-last='true'] {
+  padding-bottom: 0;
+}
+
+/* The "+" between two steps: a small ring on the line, no number. */
+.item[data-add='true'] {
+  padding-bottom: var(--mantine-spacing-xs);
+}
+
+.item[data-add='true']::before {
+  top: 0;
+}
+
+.dot {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 28px;
+  display: flex;
+  justify-content: center;
+}
+
+.step {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+}
+
+/* What stands at the end of the line (the new mark, the pencil) keeps to the right edge. */
+.aside {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.goods {
+  border: 1px solid var(--credo-border);
+  border-radius: var(--mantine-radius-sm);
+  padding: 0 var(--mantine-spacing-xs);
+  white-space: nowrap;
+}
+
+.open {
+  border: 1px solid var(--credo-border);
+  border-radius: var(--mantine-radius-md);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm) var(--mantine-spacing-sm);
+}
+
+/* The first exit stands under a dashed line, apart from the path. */
+.exits {
+  border-top: 1px dashed var(--credo-border);
+  margin-top: var(--mantine-spacing-sm);
+  padding-top: var(--mantine-spacing-sm);
+}
+
+.foot {
+  background: var(--credo-surface-sunken);
+  border-radius: var(--mantine-radius-md);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  margin-top: var(--mantine-spacing-md);
+}
+
+.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}

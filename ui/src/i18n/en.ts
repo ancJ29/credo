@@ -1658,23 +1658,26 @@ export const en = {
   flow: {
     kind: { order: 'Orders', request: 'Delivery requests' },
     of: { order: 'the order', request: 'the delivery request' },
-    stage: 'Stage',
-    status: 'Status',
+    // removed with the editor's panel (step 3)
     moves: 'Can change to',
-    buttons: 'By button',
-    end: 'Finished',
     goods: {
-      heading: 'The order’s goods',
       held: 'Set aside',
       out: 'Taken out of the warehouse',
       free: 'Not touched',
-      none: 'No goods are set aside or taken out for orders yet',
     },
     default: 'Using credo’s default',
-    rules: 'Rules',
-    when: 'When {{kind}} reaches',
-    then: 'then {{kind}} goes to',
-    fixed: 'What credo always does, which cannot be changed',
+    path: {
+      press: 'When “{{button}}” is pressed',
+      pressAny: 'When “{{button}}” is pressed, at any step before',
+      auto: 'Automatically, when',
+      cause: '{{kind}} goes to “{{status}}”',
+      or: 'or',
+      then: '{{kind}} goes to',
+      free: 'A press can move back and forth between steps {{steps}}.',
+      and: 'and',
+      goes: 'A press moves it to: {{names}}',
+      goesNone: 'No press moves it to another step',
+    },
     always: {
       order: { cancelled: 'A cancelled order cancels its waiting delivery request too.' },
       request: {

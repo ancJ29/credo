@@ -200,6 +200,13 @@ export const pagesOf = (user: Person): readonly Page[] => {
   return [...rest.slice(0, -1), ...mine, ...rest.slice(-1)];
 };
 
+/** The menu page each kind of the flow lives in, whose icon the statuses and rules page draws beside the kind's name. */
+const FLOW_PAGES: Record<string, string> = { order: 'orders', request: 'deliveries' };
+
+/** The icon a kind of the flow has in the menu; none for a kind the menu has no page for. */
+export const flowKindIcon = (kind: string): Page['icon'] | undefined =>
+  PAGES.find((page) => page.id === FLOW_PAGES[kind])?.icon;
+
 const opens = (user: Person, id: string) =>
   PAGES.some((page) => page.id === id && page.allowed(user));
 
