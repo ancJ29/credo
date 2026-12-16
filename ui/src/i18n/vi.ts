@@ -1633,6 +1633,13 @@ export const vi: Dictionary = {
     moves: 'Chuyển sang',
     buttons: 'Bằng nút',
     end: 'Kết thúc',
+    goods: {
+      heading: 'Hàng của đơn',
+      held: 'Giữ lại',
+      out: 'Đã xuất kho',
+      free: 'Không đụng đến',
+      none: 'Chưa giữ và chưa trừ hàng nào theo đơn',
+    },
     default: 'Đang dùng mặc định của credo',
     rules: 'Quy tắc',
     when: 'Khi {{kind}} đến',

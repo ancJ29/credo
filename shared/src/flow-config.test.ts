@@ -64,13 +64,13 @@ describe('the check of a flow config', () => {
     );
     // held or free at "fulfilled", or a word that is none of the three
     expect(problemOf(FLOW_KINDS, table({ ...good, fulfilled: 'held' }))).toBe(
-      'goods-word order/fulfilled',
+      'goods-word order/fulfilled=held',
     );
     expect(problemOf(FLOW_KINDS, table({ ...good, fulfilled: 'free' }))).toBe(
-      'goods-word order/fulfilled',
+      'goods-word order/fulfilled=free',
     );
     expect(problemOf(FLOW_KINDS, table({ ...good, confirmed: 'in' }))).toBe(
-      'goods-word order/confirmed',
+      'goods-word order/confirmed=in',
     );
     // a status of "confirmed" or "fulfilled" left out: the old app's forgotten label
     expect(problemOf(FLOW_KINDS, table({ confirmed: 'held', fulfilled: 'out' }))).toBe(
@@ -82,7 +82,7 @@ describe('the check of a flow config', () => {
     expect(problemOf(FLOW_KINDS, table({}))).toBe('goods-unsaid order/confirmed');
     // a word named like what every object inherits is no word
     expect(problemOf(FLOW_KINDS, table({ ...good, confirmed: 'toString' }))).toBe(
-      'goods-word order/confirmed',
+      'goods-word order/confirmed=toString',
     );
     expect(problemOf(FLOW_KINDS, table({ ...good, constructor: 'held' }))).toBe(
       'goods-status order/constructor',

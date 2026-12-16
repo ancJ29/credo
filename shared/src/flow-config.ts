@@ -153,7 +153,8 @@ export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecke
       for (const [key, word] of Object.entries(goods)) {
         const allowed = at[all.get(key) ?? ''];
         if (!allowed) return bad('goods-status', `${kind}/${key}`);
-        if (!allowed.includes(word as GoodsWord)) return bad('goods-word', `${kind}/${key}`);
+        if (!allowed.includes(word as GoodsWord))
+          return bad('goods-word', `${kind}/${key}=${word}`);
       }
       for (const [key, stage] of all) {
         if (at[stage] && !Object.hasOwn(goods, key)) return bad('goods-unsaid', `${kind}/${key}`);

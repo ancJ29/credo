@@ -86,8 +86,14 @@ export function FlowView({ config, keys }: { config: FlowConfig; keys?: boolean 
       )}
     </Group>
   );
+  /** Where the goods are at a status, in words: the three of the engine, or an unknown one as written. */
+  const goodsOf = (row: FlowRow) =>
+    t(`flow.goods.${String(row.goods)}`, { defaultValue: String(row.goods) });
   const kindSection = (kind: string) => {
     const rows = flowRows(FLOW_KINDS, config, kind);
+    // a kind that declares goods, whose company has no table: one quiet line in the place of the column
+    const goodsKept = config.kinds[kind]?.goods !== undefined;
+    const goodsSaid = FLOW_KINDS[kind as keyof typeof FLOW_KINDS].goods !== undefined;
     // A stage is said once, on its first status, and only where it tells something: it holds more than its own status, or the company's word for that one is another.
     const stageSaid = (row: FlowRow) =>
       row.first &&
@@ -119,6 +125,14 @@ export function FlowView({ config, keys }: { config: FlowConfig; keys?: boolean 
                   </Text>
                   {buttonsOf(kind, row)}
                 </Group>
+                {goodsKept && (
+                  <Group gap="xs" align="flex-start" wrap="nowrap">
+                    <Text {...TYPE.caption} w={96}>
+                      {t('flow.goods.heading')}
+                    </Text>
+                    <Text span>{goodsOf(row)}</Text>
+                  </Group>
+                )}
               </Stack>
             ))}
           </Stack>
@@ -130,6 +144,7 @@ export function FlowView({ config, keys }: { config: FlowConfig; keys?: boolean 
               { heading: t('flow.status') },
               { heading: t('flow.moves') },
               { heading: t('flow.buttons') },
+              ...(goodsKept ? [{ heading: t('flow.goods.heading') }] : []),
             ]}
             rows={rows.map((row) => ({
               key: `${kind}-${row.key}`,
@@ -138,10 +153,12 @@ export function FlowView({ config, keys }: { config: FlowConfig; keys?: boolean 
                 statusOf(kind, row),
                 movesOf(kind, row),
                 buttonsOf(kind, row),
+                ...(goodsKept ? [goodsOf(row)] : []),
               ],
             }))}
           />
         )}
+        {goodsSaid && !goodsKept && <Text {...TYPE.caption}>{t('flow.goods.none')}</Text>}
       </SectionCard>
     );
   };

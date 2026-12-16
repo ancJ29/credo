@@ -1637,6 +1637,13 @@ export const en = {
     moves: 'Can change to',
     buttons: 'By button',
     end: 'Finished',
+    goods: {
+      heading: 'The order’s goods',
+      held: 'Set aside',
+      out: 'Taken out of the warehouse',
+      free: 'Not touched',
+      none: 'No goods are set aside or taken out for orders yet',
+    },
     default: 'Using credo’s default',
     rules: 'Rules',
     when: 'When {{kind}} reaches',

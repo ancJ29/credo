@@ -18,7 +18,7 @@ import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf, closedDaysOf } from '../records/closed-days';
 import { deliveriesFor, deliveriesOf, latestMadeDay, waitingToCancel } from '../records/deliveries';
 import { readFlow } from '../records/flow';
-import { flowAct } from '../records/flow-act';
+import { flowAct, stampOf } from '../records/flow-act';
 import { orderDaysOf, ordersOf } from '../records/orders';
 import { readEmployee } from '../records/staff-list';
 import { change, changeAll } from '../records/whole';
@@ -134,6 +134,7 @@ export function registerReconciliationRoutes(
             next,
           }));
         },
+        stampOf(whoOf(request), now(), dateNow()),
       );
       await changeAll(request, act.parts, act.fresh);
       const states = (state: string) => cancelled.map(({ id }) => ({ id, state }));

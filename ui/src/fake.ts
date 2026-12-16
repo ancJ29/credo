@@ -175,7 +175,10 @@ import {
   type FlowPress,
   type FlowRecord,
   flowKey,
+  newFiledId,
   run,
+  type StockMove,
+  stockAfter,
 } from '@credo/shared';
 import {
   DEMO_BOXES,
@@ -191,6 +194,7 @@ import {
   DEMO_DRIVER_QR_SECRET,
   DEMO_ORDERS,
   DEMO_OWN_STATUSES,
+  DEMO_PREPARED,
   DEMO_PRODUCTS,
   DEMO_TODAY,
   DEMO_WALK_PROOF,
@@ -703,6 +707,14 @@ export function createFakeApi({
   const seededOrders = empty ? [] : DEMO_ORDERS;
   const customers = wholeList(seededCustomers.map((one) => customerSchema.parse(one)));
   const products = wholeList(seededProducts.map((one) => productSchema.parse(one)));
+  /** The figures of the products a company's orders name, and each change of them, as the BFF keeps them: a company with a
+   * table of goods starts with its first three products counted, ten in the warehouse of each. */
+  const goodsFigures = new Map<string, { hand: number; held: number }>(
+    flow.kinds.order?.goods
+      ? seededProducts.slice(0, 3).map((one) => [one.id, { hand: 10_000, held: 0 }])
+      : [],
+  );
+  const goodsMoves: StockMove[] = [];
   /** The lists' own fields as the root saved them (the demo's two of each, none for a company with
    * nothing; each list's `setupVersion` `''` until it has saved), and the copy every page reads, at a version of its own that each save
    * moves. */
@@ -1083,6 +1095,29 @@ export function createFakeApi({
     }
     const out = run(FLOW_KINDS, flowOf(DEMO_CODE).flow, world, presses);
     if ('refused' in out) throw new ApiError(409, true, null, `flow:${out.refused.reason}`);
+    // what the goods did to the figures, in the same act: folded, and one change filed a record
+    const folded = stockAfter(
+      [...goodsFigures].map(([id, figures]) => ({ id, ...figures })),
+      out.goods.flatMap(({ items }) =>
+        items.map(({ item, hand, held }) => ({ product: item, hand, held })),
+      ),
+    );
+    for (const { id, hand, held } of folded.stock) goodsFigures.set(id, { hand, held });
+    let taken = 0;
+    for (const one of out.goods) {
+      const order = out.writes.find(
+        ({ kind, record }) => kind === one.kind && record.id === one.id,
+      )!;
+      goodsMoves.push({
+        id: newFiledId('stockMoves', DEMO_TODAY, newId()),
+        cause: { kind: 'order', id: one.id, number: String(order.record.number) },
+        by: { id: null, code: null, name: DEMO_ROOT_NAME },
+        at: Date.now(),
+        from: one.from,
+        to: one.to,
+        items: folded.items.slice(taken, (taken += one.items.length)),
+      });
+    }
     const docs = new Map<string, { v: string; record: unknown; copy: CopyMoved }>();
     const lists = new Map<string, { put: (records: never[]) => unknown; records: FlowRecord[] }>();
     for (const { kind, record } of out.writes) {
@@ -3542,7 +3577,9 @@ export function fakeParts(search: string, storage: Parameters<typeof createDevic
       firstSetup: firstSetupOf(params.get('first-setup')),
       photoLost: params.has('photo-lost'),
       // the second company: its own statuses and the rule between an order and its delivery
-      ...(params.has('own-statuses') ? { flow: DEMO_OWN_STATUSES } : {}),
+      ...(params.has('own-statuses')
+        ? { flow: params.get('own-statuses') === 'prepared' ? DEMO_PREPARED : DEMO_OWN_STATUSES }
+        : {}),
       storage,
     }),
     device,

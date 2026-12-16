@@ -855,6 +855,22 @@ describe('the statuses and rules part', () => {
     ).toEqual(['missing', 'missing', 'flow']);
   });
 
+  it('own-stock#S16: carries a table of goods whole, and refuses a word this version does not know, naming it and where, dropping nothing', () => {
+    const odd = {
+      ...DEMO_OWN_STATUSES,
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: { ...DEMO_OWN_STATUSES.kinds.order, goods: { confirmed: 'in', fulfilled: 'out' } },
+      },
+    };
+    // the file carries the config as it is held, the unknown word with it
+    const written = JSON.parse(settingsFileOf({ flow: odd }, 'minh-phat')) as { flow: object };
+    expect(written.flow).toEqual(odd);
+    expect(refusedWith(v4(odd))).toEqual([
+      { kind: 'flow', problem: 'goods-word', at: 'order/confirmed=in' },
+    ]);
+  });
+
   it('own-statuses#17: a file without the part leaves the company’s as it is', () => {
     expect(readSettingsFile(text({ ...good, version: 4 }))).toEqual({
       kind: 'read',
