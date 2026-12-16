@@ -1,0 +1,47 @@
+info:
+  name: Write several records, one moved
+  type: http
+  seq: 29
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/writes/{{serviceCode}}"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: X-Internal-Access-Key
+      value: "{{internalAccessKey}}"
+    - name: X-Access-Key
+      value: "{{accessKey}}"
+  body:
+    type: json
+    data: |-
+      {
+        "writes": [
+          { "key": "many.3", "data": { "n": 3 }, "ifTag": null },
+          { "key": "many.1", "data": { "n": 9 }, "ifTag": "0000000000ABCDEFGHJKMNPQRS" }
+        ]
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("412, the record moved", function() {
+          expect(res.getStatus()).to.equal(412);
+          expect(res.getBody()).to.deep.equal({
+            error: "Precondition failed",
+            details: "the record moved since it was read",
+          });
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The second record names a tag it does not hold: **Expected: 412**, and `many.3` is not written
+  either.

@@ -1,12 +1,11 @@
 import {
   type DeliveryRequest,
-  type MovedOrder,
   type Order,
   ORDER_KIND,
   recordKeys,
   storedOrdersSchema,
 } from '@credo/shared';
-import { type Asking, change, type WholeList } from './whole';
+import { part, type WholeList } from './whole';
 
 /** One day's orders, kept whole (`whole.ts`). */
 export const ordersOf = (day: string): WholeList<Order> => ({
@@ -16,57 +15,50 @@ export const ordersOf = (day: string): WholeList<Order> => ({
   schema: storedOrdersSchema,
 });
 
-/** An act whose second write may fail and not fail it, which its log then says. */
-type Following = Asking & { log: { warn: Asking['log']['info'] } };
-
 /**
- * The second write of an act on delivery requests: their orders as `next` leaves them, in one write an
- * order day, and how each day's first was saved. Only an order that is confirmed and still names its
- * request is written: one that moved on, or is gone, is left as it is.
- *
- * The act stands already in the requests' own day, and an order reads as its request stands
- * (`asShown`), so a day that could not be written (it moved at each of the three tries, or the store
- * failed) does not fail the act: it is left, and logged.
+ * The orders of one day that follow delivery requests, as a part of the same write as the requests' own
+ * (`changeAll`): only an order that is confirmed and still names one of the requests, as `requests` gives
+ * them when the step runs (the requests' parts come before it), is put as `next` leaves it. One that moved
+ * on, or is gone, is left as it is.
  */
-async function writeOrders(
-  asking: Following,
-  requests: readonly DeliveryRequest[],
+function followingOrders(
+  day: string,
+  requests: () => readonly DeliveryRequest[],
   next: (order: Order, request: DeliveryRequest) => Order,
-): Promise<(MovedOrder | null)[]> {
-  const named = new Set(requests.map(({ id }) => id));
-  const days = [...new Set(requests.map(({ order }) => order.day))];
-  return await Promise.all(
-    days.map(async (day) => {
-      try {
-        const { put, copy } = await change(asking, ordersOf(day), ({ records }) => ({
-          put: records
-            .map(({ record }) => record)
-            .filter(({ state, request }) => state === 'confirmed' && named.has(request?.id ?? ''))
-            .map((order) =>
-              next(
-                order,
-                requests.find(({ id }) => id === order.request?.id)!,
-              ),
-            ),
-          answer: null,
-        }));
-        return put.length > 0 ? { ...put[0], copy } : null;
-      } catch (error) {
-        asking.log.warn({ err: error }, 'orders were not written after their delivery requests');
-        return null;
-      }
-    }),
-  );
+) {
+  return part(ordersOf(day), ({ records }) => {
+    const named = requests();
+    return {
+      put: records
+        .map(({ record }) => record)
+        .filter(
+          ({ state, request }) =>
+            state === 'confirmed' && named.some(({ id }) => id === request?.id),
+        )
+        .map((order) =>
+          next(
+            order,
+            named.find(({ id }) => id === order.request?.id)!,
+          ),
+        ),
+      answer: null,
+    };
+  });
 }
 
-/** The orders of cancelled requests freed to send again. */
-export const freeOrders = (asking: Following, requests: readonly DeliveryRequest[]) =>
-  writeOrders(asking, requests, (order) => ({ ...order, request: null }));
+/** The days of the orders that name these requests, each once. */
+export const orderDaysOf = (requests: readonly DeliveryRequest[]) => [
+  ...new Set(requests.map(({ order }) => order.day)),
+];
 
-/** The order of a delivered request fulfilled, its link's day written for the last time as the delivery's own
- * (the memo no longer changes). */
-export const fulfilOrder = (asking: Following, request: DeliveryRequest) =>
-  writeOrders(asking, [request], (order) => ({
+/** The orders of cancelled requests freed to send again, in the write that cancels them. */
+export const freeOrders = (day: string, requests: () => readonly DeliveryRequest[]) =>
+  followingOrders(day, requests, (order) => ({ ...order, request: null }));
+
+/** The orders of delivered requests fulfilled, their link's day written for the last time as the
+ * delivery's own (the memo no longer changes), in the write that delivers them. */
+export const fulfilOrders = (day: string, requests: () => readonly DeliveryRequest[]) =>
+  followingOrders(day, requests, (order, request) => ({
     ...order,
     state: 'fulfilled',
     request: order.request && { ...order.request, day: request.day },

@@ -44,9 +44,12 @@ import { asOwner, readEmployee } from '../records/staff-list';
 import { readSetup } from '../records/staff-records';
 import {
   change,
+  changeAll,
   type Doc,
+  movedOf,
   mustFind,
   mustHold,
+  part,
   readWhole,
   saveOver,
   type Step,
@@ -301,12 +304,6 @@ export function registerOrderRoutes(
       });
     }
     await mustBeOpen(storage, body.day, driver);
-    // The id is no other delivery's: its list holds none of it, so the order is never linked to a record
-    // that is not its own.
-    const taken = (await readWhole(storage, listOf('deliveries', body.id))).records.some(
-      ({ record }) => record.id === body.id,
-    );
-    if (taken) throw conflict(held);
     const made: DeliveryRequest = {
       id: body.id,
       number: numberText(REQUEST_PREFIX, (await nextNumber(storage, 'requests')).number),
@@ -322,16 +319,20 @@ export function registerOrderRoutes(
     };
     const link = { id: made.id, number: made.number, day: made.day, driver };
     const confirmed: Order = { ...order, state: 'confirmed', request: link };
-    const first = await change(request, listOf('orders', id), (list) => {
-      mustHold(list, id, body.version);
-      return { put: [confirmed], answer: null };
-    });
-    // The order stands confirmed from here, whatever becomes of its request.
+    // The order and its request are one write: both stand, or neither, and a list moved since is read
+    // again with both steps asked again.
+    const [second, first] = await changeAll(request, [
+      part(listOf('deliveries', body.id), ({ records }) => {
+        // The id is no other delivery's, so the order is never linked to a record that is not its own.
+        if (records.some(({ record }) => record.id === body.id)) throw conflict(held);
+        return { put: [made], answer: null };
+      }),
+      part(listOf('orders', id), (list) => {
+        mustHold(list, id, body.version);
+        return { put: [confirmed], answer: null };
+      }),
+    ]);
     entry.saved(order, confirmed);
-    const second = await change(request, listOf('deliveries', made.id), () => ({
-      put: [made],
-      answer: null,
-    }));
     return {
       ...first.put[0],
       copy: first.copy,
@@ -372,21 +373,22 @@ export function registerOrderRoutes(
       };
       // Judged on the order alone before its request is touched.
       cancelling({ records: [held] });
-      // The request is cancelled first, then the order: a stop between leaves a confirmed order whose
-      // request is cancelled, which reads as having none. One delivered stands, and so does its order.
+      // The request is cancelled with the order, in one write: one delivered stands, and so does its order.
       const link = held.record.request;
-      const withdrawn =
-        link &&
-        (await change(request, listOf('deliveries', link.id), ({ records }) => {
-          const live = records.find(({ record }) => record.id === link.id)?.record;
-          if (live?.state === 'delivered') throw conflict(held);
-          return { put: live?.state === 'waiting' ? [cancelledRequest(live)] : [], answer: null };
-        }));
-      const saved = await change(request, listOf('orders', id), cancelling);
-      const cancelled = withdrawn?.put[0];
+      const withdrawing = (list: Whole<DeliveryRequest>) => {
+        const live = list.records.find(({ record }) => record.id === link?.id)?.record;
+        if (live?.state === 'delivered') throw conflict(held);
+        return { put: live?.state === 'waiting' ? [cancelledRequest(live)] : [], answer: null };
+      };
+      const [withdrawn, saved] = link
+        ? await changeAll(request, [
+            part(listOf('deliveries', link.id), withdrawing),
+            part(listOf('orders', id), cancelling),
+          ])
+        : [null, await change(request, listOf('orders', id), cancelling)];
       return {
         ...entered(request, entry, saved),
-        request: cancelled ? { ...cancelled, copy: withdrawn.copy } : null,
+        request: withdrawn && movedOf(withdrawn),
       };
     },
   );

@@ -18,6 +18,7 @@ describe('the one list read', () => {
       },
       tags: () => Promise.resolve([]),
       putRecord: () => Promise.resolve({ tag: 't' }),
+      putRecords: () => Promise.resolve({ tags: [] }),
       removeRecord: () => Promise.resolve('removed'),
     };
     return {

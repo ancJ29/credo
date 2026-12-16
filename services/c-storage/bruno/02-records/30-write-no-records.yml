@@ -1,0 +1,39 @@
+info:
+  name: Write no records
+  type: http
+  seq: 30
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/writes/{{serviceCode}}"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: X-Internal-Access-Key
+      value: "{{internalAccessKey}}"
+    - name: X-Access-Key
+      value: "{{accessKey}}"
+  body:
+    type: json
+    data: |-
+      { "writes": [] }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("400, a record is needed", function() {
+          expect(res.getStatus()).to.equal(400);
+          expect(res.getBody().error).to.equal("Bad request");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  A call of none, of more than 64, of a key twice or of data that is no object is refused.
+  **Expected: 400**.

@@ -512,3 +512,109 @@ func TestAVersionOneFileStepsUpWithAFreshTagForEachListItHolds(t *testing.T) {
 		t.Errorf("list svc/a. holds no record but has tag %q", first["svc/a."])
 	}
 }
+
+func twoWrites(oIf, dIf *Precondition) []Write {
+	return []Write{
+		{Key: "o.1", Data: json.RawMessage(`{"n":2}`), If: oIf},
+		{Key: "d.1", Data: json.RawMessage(`{"n":2}`), If: dIf},
+	}
+}
+
+// C1: every record lands under its own tag, each list's tag is renewed, and the tags come in the
+// order of the writes.
+func TestPutManyWritesEveryRecordAndRenewsEachListsTag(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	read := put(t, s, "svc", "o.1", `{"n":1}`)
+	oList, dList := tagNamed(t, s, "svc", "o."), tagNamed(t, s, "svc", "d.")
+	tags, err := s.PutMany(ctx, "svc", twoWrites(&Precondition{Tag: read}, &Precondition{Absent: true}))
+	if err != nil || len(tags) != 2 {
+		t.Fatalf("PutMany = %v, %v; want two tags", tags, err)
+	}
+	for i, key := range []string{"o.1", "d.1"} {
+		data, tag, err := s.Get(ctx, "svc", key)
+		if err != nil || tag != tags[i] || string(data) != `{"n":2}` {
+			t.Errorf("%s reads %s at %q, %v; want {\"n\":2} at %q", key, data, tag, err, tags[i])
+		}
+	}
+	if tagNamed(t, s, "svc", "o.") == oList || tagNamed(t, s, "svc", "d.") == dList {
+		t.Error("a list's tag was not renewed")
+	}
+	if _, ok := s.LastWrite(); !ok {
+		t.Error("the commit was not noted")
+	}
+	// A write with no precondition lands over whatever is there.
+	if _, err := s.PutMany(ctx, "svc", twoWrites(nil, nil)); err != nil {
+		t.Errorf("PutMany with no preconditions = %v", err)
+	}
+}
+
+// C1: one record moved since its read, whichever it is, writes none of them.
+func TestPutManyWithOneRecordMovedWritesNone(t *testing.T) {
+	ctx := context.Background()
+	cases := map[string]func(t *testing.T, s *Store) []Write{
+		"the first is stale": func(t *testing.T, s *Store) []Write {
+			put(t, s, "svc", "o.1", `{"n":1}`)
+			return twoWrites(&Precondition{Tag: "0000000000ABCDEFGHJKMNPQRS"}, &Precondition{Absent: true})
+		},
+		"the last is there when none was": func(t *testing.T, s *Store) []Write {
+			read := put(t, s, "svc", "o.1", `{"n":1}`)
+			put(t, s, "svc", "d.1", `{"n":1}`)
+			return twoWrites(&Precondition{Tag: read}, &Precondition{Absent: true})
+		},
+		"a tag meets an absent record": func(t *testing.T, s *Store) []Write {
+			return twoWrites(&Precondition{Tag: "0000000000ABCDEFGHJKMNPQRS"}, nil)
+		},
+	}
+	for name, setup := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := open(t)
+			writes := setup(t, s)
+			before := map[string]string{}
+			for _, name := range []string{"o.1", "d.1", "o.", "d."} {
+				before[name] = tagNamed(t, s, "svc", name)
+			}
+			if _, err := s.PutMany(ctx, "svc", writes); !errors.Is(err, ErrMoved) {
+				t.Fatalf("PutMany = %v, want ErrMoved", err)
+			}
+			for name, tag := range before {
+				if got := tagNamed(t, s, "svc", name); got != tag {
+					t.Errorf("%s moved from %q to %q though nothing was written", name, tag, got)
+				}
+			}
+		})
+	}
+}
+
+// A call that cannot begin, or whose write the file refuses, is the store's error, never "moved",
+// and leaves the first record as it was.
+func TestPutManyThatFailsChangesNothing(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := s.PutMany(gone, "svc", twoWrites(nil, nil)); err == nil {
+		t.Fatal("a call under a cancelled context succeeded")
+	}
+	if _, err := s.db.Exec(`CREATE TRIGGER refuse BEFORE INSERT ON records WHEN NEW.key = 'd.1' BEGIN SELECT RAISE(ABORT, 'refused'); END`); err != nil {
+		t.Fatalf("trigger: %v", err)
+	}
+	if _, err := s.PutMany(ctx, "svc", twoWrites(nil, nil)); err == nil || errors.Is(err, ErrMoved) {
+		t.Fatalf("a refused write = %v, want the store's error", err)
+	}
+	if _, _, err := s.Get(ctx, "svc", "o.1"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("the first record of a failed call reads %v, want none", err)
+	}
+	if _, err := s.db.Exec(`DROP TRIGGER refuse; DROP TABLE list_tags`); err != nil {
+		t.Fatalf("drop: %v", err)
+	}
+	if _, err := s.PutMany(ctx, "svc", twoWrites(nil, nil)); err == nil {
+		t.Error("a call whose list tag cannot be stored succeeded")
+	}
+	if _, err := s.db.Exec(`DROP TABLE records`); err != nil {
+		t.Fatalf("drop: %v", err)
+	}
+	if _, err := s.PutMany(ctx, "svc", twoWrites(&Precondition{Absent: true}, nil)); err == nil || errors.Is(err, ErrMoved) {
+		t.Errorf("a call with no tag to read = %v, want the store's error", err)
+	}
+}

@@ -529,6 +529,30 @@ describe('Row 12: a save or a confirm over someone else’s newer one is refused
     expect((await w.deliveriesOn(DAY)).records).toEqual([]);
   });
 
+  it('Of two confirms of one draft at the same moment one lands with its request, and the other reads the order again and is a 409: one request is made, never two', async () => {
+    const w = await ordersTenant(cs);
+    const draft = await w.made();
+
+    const replies = await Promise.all([
+      w.office.call.send(
+        'POST',
+        orderRoutes.confirm(draft.record.id),
+        w.sendBody(draft, w.driverOne),
+      ),
+      w.office.call.send(
+        'POST',
+        orderRoutes.confirm(draft.record.id),
+        w.sendBody(draft, w.driverTwo),
+      ),
+    ]);
+
+    expect(replies.map((reply) => reply.statusCode).sort()).toEqual([200, 409]);
+    const requests = (await w.deliveriesOn(DAY)).records;
+    expect(requests).toHaveLength(1);
+    const stored = await w.storedOrder(draft.record.id);
+    expect(stored).toMatchObject({ state: 'confirmed', request: { id: requests[0]?.record.id } });
+  });
+
   it('offers no driver when no one may deliver, and refuses a confirm, 400', async () => {
     const w = await ordersTenant(cs);
     const draft = await w.made();

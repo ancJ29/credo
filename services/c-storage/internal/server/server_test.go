@@ -94,6 +94,7 @@ var everyRoute = []route{
 	{"DELETE", "/api/records/svc/k", "", true},
 	{"GET", "/api/records/svc?prefix=k", "", true},
 	{"GET", "/api/tags/svc?of=k&of=k.", "", true},
+	{"POST", "/api/writes/svc", `{"writes":[{"key":"w","data":{},"ifTag":null}]}`, true},
 	{"POST", "/api/services/register", `{"code":"new","accessKey":"k"}`, false},
 	{"POST", "/api/services/rekey", `{"code":"new","accessKey":"k2"}`, false},
 	{"GET", statusPath, "", false},
@@ -758,4 +759,81 @@ func TestAReadOfTagsNamesOneToSixtyFour(t *testing.T) {
 	for _, query := range []string{"", "?of=", "?of=a&of=", "?of=%ff", "?prefix=a.", "?" + url.Values{"of": names}.Encode()} {
 		call(t, s, "GET", "/api/tags/svc"+query, "", http.StatusBadRequest)
 	}
+}
+
+// C1 over the wire: several records land in one call, each answered with its own tag, the list's
+// tag renewed; one record moved since its read writes none of them, and says 412.
+func TestSeveralRecordsAreWrittenInOneCallOrNoneIs(t *testing.T) {
+	s, _ := build(t)
+	tag := push(t, s, `{"key":"o.1","data":{"n":1}}`)
+	listBefore := strings.TrimSpace(call(t, s, "GET", "/api/tags/svc?of=o.", "", http.StatusOK))
+
+	moved := `{"writes":[{"key":"d.1","data":{"n":9},"ifTag":null},{"key":"o.1","data":{"n":9},"ifTag":"` + staleTag + `"}]}`
+	call(t, s, "POST", "/api/writes/svc", moved, http.StatusPreconditionFailed)
+	call(t, s, "GET", "/api/records/svc/d.1", "", http.StatusNotFound)
+	if got := call(t, s, "GET", "/api/records/svc/o.1", "", http.StatusOK); got != read(`{"n":1}`, tag) {
+		t.Errorf("a refused call changed a record: %s", got)
+	}
+	if got := strings.TrimSpace(call(t, s, "GET", "/api/tags/svc?of=o.", "", http.StatusOK)); got != listBefore {
+		t.Errorf("a refused call renewed a list's tag: %s, was %s", got, listBefore)
+	}
+
+	ok := `{"writes":[{"key":"d.1","data":{"n":2},"ifTag":null},{"key":"o.1","data":{"n":2},"ifTag":"` + tag + `"}]}`
+	var answer struct{ Tags []string }
+	if err := json.Unmarshal([]byte(call(t, s, "POST", "/api/writes/svc", ok, http.StatusCreated)), &answer); err != nil || len(answer.Tags) != 2 {
+		t.Fatalf("the answer holds %v, %v; want two tags", answer.Tags, err)
+	}
+	if got := call(t, s, "GET", "/api/records/svc/d.1", "", http.StatusOK); got != read(`{"n":2}`, answer.Tags[0]) {
+		t.Errorf("the first record reads %s", got)
+	}
+	if got := call(t, s, "GET", "/api/records/svc/o.1", "", http.StatusOK); got != read(`{"n":2}`, answer.Tags[1]) {
+		t.Errorf("the second record reads %s", got)
+	}
+	if got := strings.TrimSpace(call(t, s, "GET", "/api/tags/svc?of=o.", "", http.StatusOK)); got == listBefore {
+		t.Errorf("the list's tag was not renewed: %s", got)
+	}
+}
+
+// C2: a key twice, no record, 65 records, data that is no object, a precondition left out or
+// unreadable is 400 and writes nothing; a body past 10 MiB is 413.
+func TestACallOfManyWritesNeedsDistinctKeysObjectDataAndAPrecondition(t *testing.T) {
+	s, _ := build(t)
+	one := func(key, data, ifTag string) string {
+		return `{"key":"` + key + `","data":` + data + `,"ifTag":` + ifTag + `}`
+	}
+	many := make([]string, 65)
+	for i := range many {
+		many[i] = one(fmt.Sprintf("k%d", i), `{}`, `null`)
+	}
+	for name, body := range map[string]string{
+		"a key twice":        `{"writes":[` + one("a", `{}`, `null`) + `,` + one("a", `{}`, `null`) + `]}`,
+		"no record":          `{"writes":[]}`,
+		"no writes field":    `{}`,
+		"65 records":         `{"writes":[` + strings.Join(many, ",") + `]}`,
+		"an empty key":       `{"writes":[` + one("", `{}`, `null`) + `]}`,
+		"data null":          `{"writes":[` + one("a", `null`, `null`) + `]}`,
+		"data an array":      `{"writes":[` + one("a", `[]`, `null`) + `]}`,
+		"no data":            `{"writes":[{"key":"a","ifTag":null}]}`,
+		"no precondition":    `{"writes":[{"key":"a","data":{}}]}`,
+		"a tag of no shape":  `{"writes":[` + one("a", `{}`, `"x"`) + `]}`,
+		"a precondition 5":   `{"writes":[` + one("a", `{}`, `5`) + `]}`,
+		"a malformed body":   `{"writes":`,
+		"bytes after a body": `{"writes":[` + one("a", `{}`, `null`) + `]}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			call(t, s, "POST", "/api/writes/svc", body, http.StatusBadRequest)
+			call(t, s, "GET", "/api/records/svc/a", "", http.StatusNotFound)
+		})
+	}
+	big := `{"writes":[` + one("a", `{"pad":"`+strings.Repeat("x", 10<<20)+`"}`, `null`) + `]}`
+	call(t, s, "POST", "/api/writes/svc", big, http.StatusRequestEntityTooLarge)
+}
+
+// A call that cannot be stored is a 500 and writes nothing.
+func TestACallOfManyWritesThatTheStoreFailsIsA500(t *testing.T) {
+	s, db := build(t)
+	if _, err := db.Exec(`DROP TABLE records`); err != nil {
+		t.Fatalf("drop: %v", err)
+	}
+	call(t, s, "POST", "/api/writes/svc", `{"writes":[{"key":"a","data":{},"ifTag":null}]}`, http.StatusInternalServerError)
 }
