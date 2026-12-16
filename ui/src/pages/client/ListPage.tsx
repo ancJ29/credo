@@ -10,7 +10,6 @@ import { FormMessage } from '../../components/molecules/FormMessage';
 import { cellsOf, type ColumnKey, LISTS, type ListKind } from '../../listSheet';
 import { useCopy } from '../../copies';
 import { useListFields } from '../../listFields';
-import { ownValueShown } from '../../ownValue';
 import { inOrder } from '../../order';
 import { holdsTyped, searchSetup } from '../../listSearch';
 import { pageOfRows } from '../../paging';
@@ -21,7 +20,9 @@ import { CopyAge } from '../../parts/CopyAge';
 import { AddCustomerDialog } from '../../parts/AddCustomerDialog';
 import { AddProductDialog } from '../../parts/AddProductDialog';
 import { KindRecords } from '../../parts/KindRecords';
+import { kindTable } from '../../parts/kindTable';
 import { KindSheet } from '../../parts/KindSheet';
+import { useColumnChoice } from '../../parts/useColumnChoice';
 import { useQuick } from '../../quick';
 import { PageShell } from '../../parts/PageShell';
 import { useMoreWay } from '../../frame/moreWay';
@@ -68,13 +69,20 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   const deleted = useDeletedName();
   // The company's own fields the list shows as columns and searches; they come when they come.
   const fields = useListFields(kind, page).fields;
-  const own = fields.filter((field) => field.inList);
   const all = loaded.data ? cellsOf(kind, loaded.data, language) : [];
   const onPhone = usePhone();
   // The customers' and the products' lists are opened by a row of the More page where the bar has no room for them.
   const more = useMoreWay();
   // The record whose quick view is open, found among all the records read, so a search or a page changed under it never closes it.
   const quick = useQuick(all, ({ id }) => id);
+  // The table's columns are the person's to choose, from a PC's width alone: the company's ticks and the kind's own are where they start.
+  const table = kindTable({ kind, fields, language, t });
+  const { drawn: columns, button: columnChoice } = useColumnChoice({
+    keep: page.shownColumns?.(kind),
+    table,
+    held: [],
+    wide,
+  });
   const state = useListState(searchSetup(page.lists, kind));
   const { criteria, rowsShown } = state;
   // Every typed word among the cells the list searches (each kind's cells hold every column it searches), a phone also by its digits.
@@ -84,7 +92,8 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
       criteria.q,
       [
         ...searched.map((key) => row[key] as string),
-        ...own.map((field) => ownValueShown(field, row.own[field.key], language)),
+        // What the table shows beside them: the note and an own field while their column is drawn.
+        ...columns.flatMap(({ words }) => words(row)),
       ],
       searched.includes('phone') ? (row.phone as string) : '',
     ),
@@ -135,7 +144,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
         widths={widthKeep?.widths}
         onWidths={widthKeep?.keep}
         onOpen={quick.open}
-        fields={own}
+        columns={columns}
       />
     );
   const add = mayAdd ? { label: t(`lists.${kind}.newButton`), to: addAt } : undefined;
@@ -212,11 +221,11 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
             {!nobody &&
               (sortChip ? (
                 <Stack gap="xs">
-                  {narrowing.bar()}
+                  {narrowing.bar([], columnChoice())}
                   {sortChip}
                 </Stack>
               ) : (
-                narrowing.bar()
+                narrowing.bar([], columnChoice())
               ))}
             {body}
             {pager}

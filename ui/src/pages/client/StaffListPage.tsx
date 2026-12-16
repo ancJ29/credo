@@ -6,12 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ActionRow } from '../../components/atoms/ActionRow';
-import { ColumnChoice } from '../../components/molecules/ColumnChoice';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { RecordList } from '../../components/organisms/RecordList';
 import { putDoc, putPerson } from '../../copies';
-import { choiceAfter, choiceDiffers, type Chosen, drawnColumns, ticksOf } from '../../listColumns';
 import { useStaff } from '../../sees';
 import type { PageProps } from '../../page';
 import { pageOfRows } from '../../paging';
@@ -22,6 +20,7 @@ import { PageShell } from '../../parts/PageShell';
 import { PersonActDialog } from '../../parts/PersonActDialog';
 import { QuickView } from '../../parts/QuickView';
 import { SetupReminder } from '../../parts/SetupReminder';
+import { useColumnChoice } from '../../parts/useColumnChoice';
 import {
   anySet,
   barFilters,
@@ -77,7 +76,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const { customFields } = staffConfig(setup);
   // The table's columns are the person's to choose, from a PC's width alone: the company's ticks are where they start, and a filter or a sort set always has its column.
   const wide = useWide();
-  const [choice, setChoice] = useState<Chosen>(() => page.shownColumns?.('staff').choice() ?? {});
   const table = staffTable({ user, setup, language, t });
   // A criterion the page cannot show (a department or a field since removed, an option the field
   // lacks, a formula not understood) narrows nothing and is dropped at the next write; before the
@@ -97,7 +95,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     ),
     ...(criteria.sort?.by === 'unit' ? ['unit'] : []),
   ];
-  const drawn = drawnColumns(table.columns, wide ? choice : {}, held);
+  const { drawn, button } = useColumnChoice({
+    keep: page.shownColumns?.('staff'),
+    table,
+    held,
+    wide,
+  });
   // The company's own fields the list shows: the columns drawn that are its own, in its order.
   const columns = customFields.filter((field) =>
     drawn.some(({ key }) => key === ownColumnKey(field)),
@@ -254,41 +257,16 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       {copyAge && (rowsShown < people.length ? copyAge : <StaffAge>{copyAge}</StaffAge>)}
     </Stack>
   );
-  // A tick applies at once and is kept on this device. Unticking a column takes its filter with it, and the sort where it is the department's.
-  const tick = (key: string, ticked: boolean) => {
-    const next = choiceAfter(
-      choice,
-      table.columns.find((column) => column.key === key)!,
-      ticked,
-    );
-    setChoice(next);
-    page.shownColumns?.('staff').keep(next);
-    if (!ticked) {
-      const off =
-        key === 'unit'
-          ? criteria.sort?.by === 'unit'
-            ? { sort: null }
-            : undefined
-          : filters.find((filter) => filter.key === key)?.choose([]);
-      if (off) narrow(off);
-    }
-  };
-  const reset = () => {
-    setChoice({});
-    page.shownColumns?.('staff').keep({});
-  };
-  const columnChoice = (
-    <ColumnChoice
-      words={{
-        button: t('column.pick'),
-        name: t('column.pickName'),
-        reset: t('column.pickReset'),
-      }}
-      groups={ticksOf(table.columns, table.groups, drawn)}
-      onTick={tick}
-      onReset={choiceDiffers(table.columns, choice) ? reset : undefined}
-    />
-  );
+  // Unticking a column takes its filter with it, and the sort where it is the department's.
+  const columnChoice = button((key) => {
+    const off =
+      key === 'unit'
+        ? criteria.sort?.by === 'unit'
+          ? { sort: null }
+          : undefined
+        : filters.find((filter) => filter.key === key)?.choose([]);
+    if (off) narrow(off);
+  });
   const wideBody = (
     <>
       <Stack gap="xs">
