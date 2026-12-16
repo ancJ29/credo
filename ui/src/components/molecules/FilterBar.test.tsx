@@ -188,6 +188,27 @@ describe('FilterBar', () => {
     expect(clear).toHaveBeenCalledTimes(1);
   });
 
+  it('draws what it is given for the table’s columns from a PC’s width alone, after “More” and before the clear button', () => {
+    const columns = <button type="button">Columns</button>;
+    const { rerender } = draw(
+      <FilterBar search={search} filters={filters()} columns={columns} clear={vi.fn()} />,
+    );
+    const order = [...document.querySelectorAll('button')].map((button) => button.textContent);
+    expect(order.indexOf('Columns')).toBeGreaterThan(order.indexOf('More'));
+    const clear = screen.getByRole('button', { name: words.filtersClear });
+    expect(screen.getByRole('button', { name: 'Columns' }).compareDocumentPosition(clear)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+
+    rerender(<FilterBar search={search} filters={filters()} />);
+    expect(screen.queryByRole('button', { name: 'Columns' })).toBeNull();
+
+    cleanup();
+    atWidth('rows');
+    draw(<FilterBar search={search} filters={filters()} columns={columns} />);
+    expect(screen.queryByRole('button', { name: 'Columns' })).toBeNull();
+  });
+
   it('a wide filter is in “More” at a tablet’s width with or without the clear button', async () => {
     atWidth('rows');
     const room = filters({ department: { row: 'wide' } }).slice(0, 3);

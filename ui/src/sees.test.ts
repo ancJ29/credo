@@ -22,6 +22,7 @@ import {
   PERSONAL_BOXES,
   PERSONAL_WORDS,
   personalLines,
+  personalShown,
   personalTextsOf,
   personSeen,
   seesPersonal,
@@ -159,6 +160,43 @@ describe('the personal items', () => {
     expect(mark('2026-12-23')).toEqual({
       text: 'person.licenceLeft {"count":10}',
       meaning: 'warning',
+    });
+  });
+});
+
+describe('the personal items as the page writes them', () => {
+  const t = ((key: string, values?: object) =>
+    values ? `${key} ${JSON.stringify(values)}` : key) as unknown as Parameters<
+    typeof personalShown
+  >[1]['t'];
+  const shown = (texts: Partial<typeof NO_PERSONAL>, language: 'en' | 'vi' = 'en') =>
+    personalShown({ ...NO_PERSONAL, ...texts }, { t, language });
+
+  it('are a day as the language writes it, an ID card in its groups, a licence as its number and class, and the rest as typed', () => {
+    expect(shown(personalTextsOf(employee), 'vi')).toEqual({
+      idCard: '000 123 456 789',
+      birthDate: shownDay('1990-02-03', 'vi'),
+      licence: 'person.licenceShown {"number":"B200123","class":"B2"}',
+      licenceExpires: shownDay('2030-05-01', 'vi'),
+      startDate: shownDay('2024-01-02', 'vi'),
+      address: '12 Lê Lợi',
+    });
+  });
+
+  it('are empty where the person holds none, a licence being either of its two boxes, and a day not read as one is left as typed', () => {
+    expect(shown({})).toEqual({
+      idCard: '',
+      birthDate: '',
+      licence: '',
+      licenceExpires: '',
+      startDate: '',
+      address: '',
+    });
+    expect(shown({ licenceNumber: 'X1' }).licence).toBe('X1');
+    expect(shown({ licenceClass: 'B2' }).licence).toBe('B2');
+    expect(shown({ birthDate: 'soon', idCard: '123' })).toMatchObject({
+      birthDate: 'soon',
+      idCard: '123',
     });
   });
 });

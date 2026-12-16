@@ -235,6 +235,26 @@ export type PersonalLine = {
   mark?: { text: string; meaning: 'danger' | 'warning' };
 };
 
+/** What a person holds of each personal item as the page writes it: a day as the language writes it, an ID card in its groups of three, a licence as its number and its class; what is empty is `''`, which the screen says with its dash. The one place that writes them, read by the page's and the quick view's lines and by the staff table's columns. */
+export function personalShown(
+  texts: PersonalTexts,
+  { t, language }: { t: TFunction; language: Language },
+) {
+  const day = (value: string) => (dayIsValid(value) ? shownDay(value, language) : value);
+  const { licenceNumber: number, licenceClass } = texts;
+  return {
+    idCard: idShown(texts.idCard),
+    birthDate: day(texts.birthDate),
+    licence:
+      number !== '' && licenceClass !== ''
+        ? t('person.licenceShown', { number, class: licenceClass })
+        : number || licenceClass,
+    licenceExpires: day(texts.licenceExpires),
+    startDate: day(texts.startDate),
+    address: texts.address,
+  };
+}
+
 /** The personal items the company keeps as lines to read, in the order they are drawn, two by two: the ID
  * card and the birth date, the licence and its end, the start date and the address. */
 export function personalLines(
@@ -244,21 +264,15 @@ export function personalLines(
 ): PersonalLine[][] {
   const line = (key: PersonalKey, value: string, mark?: PersonalLine['mark']): PersonalLine[] =>
     fields[PERSONAL_BOXES[key].item] ? [{ label: t(PERSONAL_BOXES[key].word), value, mark }] : [];
-  const day = (value: string) => (dayIsValid(value) ? shownDay(value, language) : value);
-  const { licenceNumber: number, licenceClass, licenceExpires } = texts;
-  const ends = dayIsValid(licenceExpires) ? licenceMark(licenceExpires, today) : null;
+  const shown = personalShown(texts, { t, language });
+  const ends = dayIsValid(texts.licenceExpires) ? licenceMark(texts.licenceExpires, today) : null;
   return [
-    [...line('idCard', idShown(texts.idCard)), ...line('birthDate', day(texts.birthDate))],
+    [...line('idCard', shown.idCard), ...line('birthDate', shown.birthDate)],
     [
-      ...line(
-        'licenceNumber',
-        number !== '' && licenceClass !== ''
-          ? t('person.licenceShown', { number, class: licenceClass })
-          : number || licenceClass,
-      ),
+      ...line('licenceNumber', shown.licence),
       ...line(
         'licenceExpires',
-        day(licenceExpires),
+        shown.licenceExpires,
         ends === null
           ? undefined
           : ends.kind === 'ended'
@@ -266,6 +280,6 @@ export function personalLines(
             : { text: t('person.licenceLeft', { count: ends.days }), meaning: 'warning' },
       ),
     ],
-    [...line('startDate', day(texts.startDate)), ...line('address', texts.address)],
+    [...line('startDate', shown.startDate), ...line('address', shown.address)],
   ];
 }

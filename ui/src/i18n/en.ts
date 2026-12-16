@@ -834,6 +834,9 @@ export const en = {
     sortedUp: '{{column}} A → Z',
     sortedDown: '{{column}} Z → A',
     resize: 'Resize column {{name}}',
+    pick: 'Columns',
+    pickName: 'Choose the columns shown',
+    pickReset: 'Back to default',
     chosen: '{{count}} chosen',
   },
   addPerson: {

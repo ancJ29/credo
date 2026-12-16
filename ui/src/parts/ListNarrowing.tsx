@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { SearchBox } from '../components/atoms/SearchBox';
 import { type BarFilter, FilterBar } from '../components/molecules/FilterBar';
@@ -69,9 +70,14 @@ export function useListNarrowing<C extends Base>({
     clear,
     clearSearch,
     searchBox,
-    /** The bar above a list from a tablet's width: the search, the filters, the clear while something narrows. */
-    bar: (filters: BarFilter[] = []) => (
-      <FilterBar search={searchBox} filters={filters} clear={narrowed ? clear : undefined} />
+    /** The bar above a list from a tablet's width: the search, the filters, the button that chooses the table's columns where the list gives it (drawn from a PC's width), the clear while something narrows. */
+    bar: (filters: BarFilter[] = [], columns?: ReactNode) => (
+      <FilterBar
+        search={searchBox}
+        filters={filters}
+        columns={columns}
+        clear={narrowed ? clear : undefined}
+      />
     ),
     /** What the list says when its search or filters leave nothing; from a tablet's width the bar's icon is the one "Bỏ lọc" in view. */
     noMatch: (

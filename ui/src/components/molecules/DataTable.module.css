@@ -25,3 +25,16 @@
 .grip[data-dragging]::after {
   background: var(--credo-border-strong);
 }
+
+/* The first column stays in sight while the table scrolls sideways: an opaque ground hides what scrolls under it, and a lit row lights it too. */
+.first {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: var(--credo-surface);
+}
+
+/* Only a body row lights, and it lights the name with the same colour the theme gives the row (`TOKENS.rowHover`, set on the table as Mantine's own variable). */
+tbody tr:hover > .first {
+  background-color: var(--table-highlight-on-hover-color);
+}

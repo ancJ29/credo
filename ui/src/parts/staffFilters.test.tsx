@@ -14,6 +14,7 @@ const shown = {
   setup: DEMO_STAFF_SETUP,
   language: 'en' as const,
   columns: DEMO_STAFF_SETUP.customFields!.filter((field) => field.inList),
+  drawn: [],
 };
 const filtersOf = (criteria: Partial<Criteria>, setup = DEMO_STAFF_SETUP) =>
   staffFilters(

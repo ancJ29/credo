@@ -338,6 +338,28 @@ function DataTableSample({ state: { name } }: { state: PartState }) {
   const words = SAMPLES[useLanguage()];
   const language = useLanguage();
   const lines = name === 'Order lines';
+  if (name === 'Many columns') {
+    const heads = [
+      t('staff.colName'),
+      t('staff.colPhone'),
+      t('person.emailTitle'),
+      t('person.note'),
+      t('fields.address'),
+      t('person.department'),
+    ];
+    return (
+      <Stack w={420} maw="100%">
+        <DataTable
+          stickyFirst
+          columns={heads.map((heading) => ({ heading, oneLine: true, width: 160 }))}
+          rows={words.people.map((person) => ({
+            key: person.name,
+            cells: [person.name, person.phone, ...heads.slice(2).map(() => '—')],
+          }))}
+        />
+      </Stack>
+    );
+  }
   return (
     <Stack w={640} maw="100%">
       {lines ? (

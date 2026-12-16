@@ -1,10 +1,7 @@
 import {
   avatarLetters,
-  type CustomField,
   type Employee,
-  type Language,
   notNamed,
-  phoneShown,
   type StaffSetup,
   staffConfig,
   type UserView,
@@ -16,11 +13,10 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { StatusSwitch } from '../components/atoms/StatusSwitch';
 import { UnitWords } from '../components/atoms/UnitWords';
-import { ValueBadge } from '../components/atoms/ValueBadge';
 import type { Column } from '../components/molecules/DataTable';
 import type { RecordItem } from '../components/organisms/RecordList';
 import { ICON_SIZES } from '../design-system/tokens';
-import { ownValueShown } from '../ownValue';
+import { type ListColumn, sizedColumns } from '../listColumns';
 import { actsOf, type PersonAct, personActs } from '../staffActs';
 import type { Criteria } from '../staffFilter';
 import {
@@ -34,47 +30,39 @@ import {
   unitOf,
 } from '../staffNames';
 import type { ListPatch } from '../useListState';
-import { ownColumnWidth, OWN_LEAST } from './ownFields';
 import { FilterHeading, SortHeading, type StaffFilter } from './staffFilters';
 
-/** The staff table's columns after the name, one for each of a row's `cells` and in their order: the department and the position where the company holds any, the phone, then the company's own fields the list shows; each heading with its sort or its filter. */
+/** The staff table's columns after the name, one for each of a row's `cells` and in their order: those drawn (`staffTable` declares them), each with its heading, its start width and, where it has one, its control: the department and position its sort, a company's own field its filter. */
 export function staffColumns({
-  setup,
+  drawn,
   filters,
   sort,
   narrow,
-  t,
 }: {
-  setup: StaffSetup;
+  drawn: readonly ListColumn<Employee>[];
   filters: StaffFilter[];
   sort: Criteria['sort'];
   narrow: (next: ListPatch<Criteria>) => void;
-  t: TFunction;
 }): Column[] {
-  const own = filters.filter((filter) => filter.own);
-  return [
-    ...(holdsUnits(setup)
-      ? [
-          {
-            id: 'unit',
-            heading: t('staff.colDepartmentPosition'),
-            width: 130,
-            least: 110,
-            control: <SortHeading by="unit" sort={sort} narrow={narrow} />,
-          },
-        ]
-      : []),
-    { id: 'phone', heading: t('staff.colPhone'), oneLine: true, width: 115 },
-    ...own.map((filter) => ({
-      id: filter.key,
-      heading: filter.label,
-      // The company's own columns give way: the room the fixed ones leave at 1200, shared, never under 80.
-      width: ownColumnWidth(own.length),
-      least: OWN_LEAST,
-      give: true,
-      control: <FilterHeading filter={filter} narrow={narrow} />,
-    })),
-  ];
+  const filterOf = (key: string) => filters.find((filter) => filter.own && filter.key === key);
+  return sizedColumns(drawn).map(({ key, label, width, least, give, oneLine, firm }) => {
+    const filter = filterOf(key);
+    return {
+      id: key,
+      heading: label,
+      width,
+      least,
+      give,
+      oneLine,
+      firm,
+      control:
+        key === 'unit' ? (
+          <SortHeading by="unit" sort={sort} narrow={narrow} />
+        ) : (
+          filter && <FilterHeading filter={filter} narrow={narrow} />
+        ),
+    };
+  });
 }
 
 /** A person as the staff list draws them at every width, for whoever is signed in: the acts are shown to whom may do them, as the server lets. `onQuick` opens the quick view, `onOpen` the person's page (editing where asked), `onAct` the dialog of an act. */
@@ -83,8 +71,7 @@ export function staffRow(
   {
     user,
     setup,
-    columns,
-    language,
+    drawn,
     t,
     onQuick,
     onOpen,
@@ -92,9 +79,8 @@ export function staffRow(
   }: {
     user: UserView;
     setup: StaffSetup;
-    /** The company's own fields the list shows. */
-    columns: readonly CustomField[];
-    language: Language;
+    /** The columns the table draws after the name. */
+    drawn: readonly ListColumn<Employee>[];
     t: TFunction;
     onQuick: (id: string) => void;
     onOpen: (id: string, edit?: boolean) => void;
@@ -131,8 +117,6 @@ export function staffRow(
   const unnamed = notNamed(person);
   const code = codeOrNotNamed(person, t('staffNames.notNamed'));
   const said = [owner, short, code].filter(Boolean).join(' · ');
-  // The owner has no department until she is given one: her row says who she is and no "no department", and a table's cell a dash.
-  const bare = person.owner === true && !unit.department && !unit.position;
   // A phone's row has no code to say, so the words come after the unit: "Kho · Chưa đặt tên".
   const afterUnit = (words: ReactNode): ReactNode =>
     unnamed ? (
@@ -162,14 +146,7 @@ export function staffRow(
     subtitle: said,
     head: <UnitWords before={said} {...unit} />,
     line: [owner, short, code, department?.name, position].filter(Boolean).join(' · '),
-    cells: [
-      ...(units ? [bare ? '—' : <UnitWords key="units" {...unit} />] : []),
-      phoneShown(phoneOf(person)),
-      ...columns.map((field) => {
-        const shown = ownValueShown(field, person.extra[field.key], language);
-        return field.kind === 'choice' && shown ? <ValueBadge value={shown} /> : shown || '—';
-      }),
-    ],
+    cells: drawn.map(({ cell }) => cell(person)),
     status: actsOf(user, person, fields).switch ? (
       <StatusSwitch
         name={person.name}

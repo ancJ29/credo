@@ -698,6 +698,7 @@ function ClientAppBody({
     shrink,
     lists: device.listKeep(keptBy(who)),
     columnWidths: device.columnWidths,
+    shownColumns: (table) => device.shownColumns(table, keptBy(who)),
   });
 
   /** Each route's page, bound by its id in one record tsc holds whole: a route without a page, or a page without a

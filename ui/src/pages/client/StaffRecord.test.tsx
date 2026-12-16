@@ -1362,12 +1362,12 @@ describe('the list and its address', () => {
     expect(screen.getByLabelText<HTMLInputElement>(words.staff.search).value).toBe('a');
   });
 
-  it('A criterion the page cannot show, a removed department or a field it does not list, narrows nothing', async () => {
+  it('A criterion the page cannot show, a removed department or position or an option the field lacks, narrows nothing', async () => {
     appAt(
       staffAt({
         department: 'gone',
         position: 'gone',
-        values: { plate: ['51C'], contract: ['zzz'] },
+        values: { contract: ['zzz'] },
       }),
     );
     await screen.findByLabelText(words.staff.search);
