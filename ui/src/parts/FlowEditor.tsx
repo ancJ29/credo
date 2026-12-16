@@ -76,7 +76,7 @@ function GoodsChoice({
       allowDeselect={false}
       value={goodsOf(FLOW_KINDS, draft, kind, status)}
       data={allowed.map((one) => ({ value: one, label: word(one) }))}
-      onChange={(one) => onChange(setGoods(FLOW_KINDS, draft, kind, status, one ?? ''))}
+      onChange={(one) => onChange(setGoods(FLOW_KINDS, draft, kind, status, String(one)))}
     />
   );
 }

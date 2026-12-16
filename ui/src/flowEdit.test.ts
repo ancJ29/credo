@@ -573,4 +573,21 @@ describe('the goods of a draft', () => {
     expect(sent(FLOW_KINDS, draftOf(odd))).toEqual(odd);
     expect(goodsOf(FLOW_KINDS, draftOf(odd), 'order', 'confirmed')).toBe('in');
   });
+  it('flow-editor#14: fills a status left out of a stored table with its stage’s word where that is allowed, else the first that does something, and `free` where a stage allows nothing else', () => {
+    const stored: FlowConfig = {
+      ...EXAMPLE,
+      kinds: {
+        ...EXAMPLE.kinds,
+        order: { ...EXAMPLE.kinds.order, goods: { confirmed: 'in' } },
+      },
+    };
+    const filled = settled(FLOW_KINDS, draftOf(stored)).kinds.order.goods;
+    expect(filled).toEqual({ confirmed: 'in', 'on-the-way': 'held', fulfilled: 'out' });
+    const toys: FlowKinds = {
+      ...TOYS,
+      task: { ...TOYS.task, goods: { lines: () => [], at: { todo: ['free'] } } },
+    };
+    const on = keepGoods(toys, draftOf(TOY_CONFIG), 'task', true);
+    expect(on.config.kinds.task.goods).toEqual({ todo: 'free' });
+  });
 });

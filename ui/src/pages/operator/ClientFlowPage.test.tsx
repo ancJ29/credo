@@ -1,5 +1,5 @@
-import { DEFAULT_FLOW } from '@credo/shared';
-import { DEMO_CODE } from '@credo/shared/demo';
+import { DEFAULT_FLOW, type FlowConfig } from '@credo/shared';
+import { DEMO_CODE, DEMO_OWN_STATUSES } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -162,6 +162,58 @@ describe('a client’s statuses and rules, for the operator', () => {
 
     expect(await screen.findByText(words.setup.saved)).toBeTruthy();
     expect(api.setFlow.mock.calls[0][1]).toEqual({ flow: DEFAULT_FLOW, version: 'v1' });
+  });
+
+  it('flow-editor#13: says in the save bar a bound a stored config is over and a reason the check itself gives of what would be sent', async () => {
+    const many: FlowConfig = {
+      ...DEFAULT_FLOW,
+      kinds: {
+        ...DEFAULT_FLOW.kinds,
+        order: {
+          statuses: Array.from({ length: 21 }, (_, at) => ({
+            key: `s-${at}`,
+            stage: 'confirmed',
+            word: { vi: `Bước ${at}`, en: `Step ${at}` },
+          })),
+          moves: Array.from({ length: 21 }, (_, at): [string, string] => ['confirmed', `s-${at}`]),
+        },
+      },
+    };
+    open({
+      override: (spied) => {
+        spied.getFlow.mockResolvedValue({ flow: many, version: 'v1', problem: 'shape at x' });
+      },
+    });
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    const bar = await screen.findByTestId('save-bar');
+    expect(
+      within(bar).getByText(
+        edit.over.statuses
+          .replace('{{max}}', '20')
+          .replace('{{kind}}', words.flow.kind.order)
+          .replace('{{count}}', '21'),
+      ),
+    ).toBeTruthy();
+  });
+
+  it('flow-editor#13: says the check’s own reason in the save bar for a stored word the page cannot mend', async () => {
+    const odd: FlowConfig = {
+      ...DEMO_OWN_STATUSES,
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: { ...DEMO_OWN_STATUSES.kinds.order, goods: { confirmed: 'sold' } },
+      },
+    };
+    open({
+      override: (spied) => {
+        spied.getFlow.mockResolvedValue({ flow: odd, version: 'v1', problem: 'goods-word at x' });
+      },
+    });
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    const bar = await screen.findByTestId('save-bar');
+    expect(within(bar).getByText(/order\/confirmed=sold/)).toBeTruthy();
   });
 
   it('own-statuses#flow-screen: says a company that is not in the list is not, with the way back', async () => {
