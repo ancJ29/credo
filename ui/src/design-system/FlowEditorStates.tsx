@@ -48,9 +48,7 @@ export const FlowEditorStates = [
   },
   {
     name: 'A name missing',
-    node: (
-      <Held start={withNew(SAMPLE_FLOW, '')} open="order/new-1" asked={['order/new-1']} />
-    ),
+    node: <Held start={withNew(SAMPLE_FLOW, '')} open="order/new-1" asked={['order/new-1']} />,
   },
   {
     name: 'A new status open, on a phone',
