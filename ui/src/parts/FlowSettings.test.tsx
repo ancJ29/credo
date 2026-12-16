@@ -1,6 +1,6 @@
 import { DEFAULT_FLOW } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_OWN_STATUSES, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -257,5 +257,17 @@ describe('Settings › Statuses and rules', () => {
         ['Đã soạn hàng'],
       ),
     );
+  });
+  it('flow-editor#13: says a name used twice in the save bar, and sends nothing where the form is submitted with something still to give', async () => {
+    const { api } = openApp(PATH, { ownStatuses: true });
+    await ready();
+    await press(words.person.edit);
+    await addInOrders();
+    await nameIt('Chờ giao');
+
+    const bar = await screen.findByTestId('save-bar');
+    expect(within(bar).getByText(edit.nameTwice)).toBeTruthy();
+    fireEvent.submit(bar.closest('form')!);
+    expect(api.saveFlowSetup).not.toHaveBeenCalled();
   });
 });

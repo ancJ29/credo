@@ -20,7 +20,7 @@ import { FlowEditor } from './FlowEditor';
 import { FlowView } from './FlowView';
 
 /** The reason a stored config is refused, in the words of the settings file: the reply names it as `<reason> at <where>`. */
-export function Refused({ problem }: { problem: string }) {
+function Refused({ problem }: { problem: string }) {
   const { t } = useTranslation();
   const [why, at = ''] = problem.split(' at ');
   return (
@@ -48,7 +48,7 @@ function useProblem(draft: FlowDraft): string | null {
     return t(`flow.edit.over.${bound.what}`, {
       max: bound.max,
       count: bound.count,
-      kind: bound.kind === null ? '' : kindWord(bound.kind),
+      kind: kindWord(bound.kind),
     });
   }
   const checked = checkFlow(FLOW_KINDS, sent(FLOW_KINDS, draft));

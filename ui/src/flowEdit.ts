@@ -25,7 +25,7 @@ export type Missing = { kind: string; key: string; why: 'name' | 'twice' };
 /** A bound of the check the draft is over. */
 export type Over = {
   what: keyof typeof FLOW_LIMITS;
-  kind: string | null;
+  kind: string;
   max: number;
   count: number;
 };
@@ -380,14 +380,14 @@ export function missing(kinds: FlowKinds, draft: FlowDraft): Missing[] {
 /** The bounds the draft, as it would be sent, is over: said in the save bar, and no more is added at them. */
 export function over(kinds: FlowKinds, draft: FlowDraft): Over[] {
   const config = settled(kinds, draft);
-  const one = (what: Over['what'], kind: string | null, count: number): Over[] =>
+  const one = (what: Over['what'], kind: string, count: number): Over[] =>
     count > FLOW_LIMITS[what] ? [{ what, kind, max: FLOW_LIMITS[what], count }] : [];
   return [
     ...Object.entries(config.kinds).flatMap(([kind, { statuses, moves }]) => [
       ...one('statuses', kind, statuses.length),
       ...one('moves', kind, moves.length),
     ]),
-    ...one('rules', null, config.rules.length),
+    ...one('rules', '', config.rules.length),
   ];
 }
 

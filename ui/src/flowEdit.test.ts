@@ -403,7 +403,7 @@ describe('the draft of a flow config', () => {
       rules: Array.from({ length: 21 }, (_, at) => ({ ...DEFAULT_FLOW.rules[0], key: `r-${at}` })),
     };
     expect(over(FLOW_KINDS, draftOf(rules))).toEqual([
-      { what: 'rules', kind: null, max: 20, count: 21 },
+      { what: 'rules', kind: '', max: 20, count: 21 },
     ]);
   });
 
