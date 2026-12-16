@@ -1,6 +1,6 @@
 import type { FlowConfig } from '@credo/shared';
 
-/** A company's own statuses for the gallery's states: the same keys, words, rules and goods as the demo's second config, written here because the gallery is a page of the app and may not carry the demo's data. */
+/** The gallery's own sample of a company's config: statuses of its own for orders and deliveries, their moves, rules and goods. The gallery never reads the demo's data, which belongs to the fake build alone. */
 export const SAMPLE_FLOW: FlowConfig = {
   kinds: {
     order: {
