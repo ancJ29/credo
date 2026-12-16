@@ -40,20 +40,23 @@ export function SaveBar({
                   count: fields.length,
                 })}
               </Text>
-              {problem && (
+              {problem && !problemAct && (
+                <Text size="sm" c={TONES.danger} role="alert">
+                  {problem}
+                </Text>
+              )}
+              {problem && problemAct && (
                 <Group gap="xs" wrap="wrap">
                   <Text size="sm" c={TONES.danger} role="alert">
                     {problem}
                   </Text>
-                  {problemAct && (
-                    <ActionButton
-                      meaning="quiet"
-                      label={problemAct.name}
-                      onClick={problemAct.onPress}
-                    >
-                      {problemAct.label}
-                    </ActionButton>
-                  )}
+                  <ActionButton
+                    meaning="quiet"
+                    label={problemAct.name}
+                    onClick={problemAct.onPress}
+                  >
+                    {problemAct.label}
+                  </ActionButton>
                 </Group>
               )}
             </div>
