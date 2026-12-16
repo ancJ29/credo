@@ -158,6 +158,8 @@ const CLOSED: Record<PartName, string[]> = {
   'product-setup': [],
   // read at the owner's opening alone, and a part that does not read is no one asked
   'first-setup': [],
+  // read at a press that runs the flow alone: none of these calls
+  flow: [],
 };
 /** What a part not there answers: the settings are a 404 at the page, the phone app's description and
  * the drawn icons, and a save over them a 409; the groups shown, which every group is shown without, and
@@ -172,6 +174,7 @@ const ABSENT: Record<PartName, Record<string, number>> = {
   'customer-setup': {},
   'product-setup': {},
   'first-setup': {},
+  flow: {},
 };
 
 async function probes(t: Awaited<ReturnType<typeof setup>>, clerk: { authId: string }) {

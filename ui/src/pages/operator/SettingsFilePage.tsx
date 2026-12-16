@@ -11,6 +11,7 @@ import {
   STAFF_PARTS,
   staffPartsOf,
   type ClientConfiguration,
+  type ClientFlowReply,
   type ClientStaffSetupReply,
   type ClientSettingsShownReply,
   type ClientSignInMethodsReply,
@@ -48,11 +49,12 @@ type Docs = {
   staff: ClientStaffSetupReply;
   customers: ListSetupDoc;
   products: ListSetupDoc;
+  flow: ClientFlowReply;
 };
 
 /** Every part of the client as the operator's routes serve it now, each with its version. */
 const readDocs = async (api: Api, code: string): Promise<Docs> => {
-  const [settings, shown, methods, switches, staff, customers, products] = await Promise.all([
+  const [settings, shown, methods, switches, staff, customers, products, flow] = await Promise.all([
     api.getClientSettings(code),
     api.getSettingsShown(code),
     api.getClientSignInMethods(code),
@@ -60,8 +62,9 @@ const readDocs = async (api: Api, code: string): Promise<Docs> => {
     api.getClientStaffSetup(code),
     api.getClientCustomerSetup(code),
     api.getClientProductSetup(code),
+    api.getFlow(code),
   ]);
-  return { settings, shown, methods, switches, staff, customers, products };
+  return { settings, shown, methods, switches, staff, customers, products, flow };
 };
 
 /** The client's parts as the file writes them. */
@@ -74,6 +77,7 @@ const configurationOf = (docs: Docs, code: string): ClientConfiguration => ({
   ...staffPartsOf(docs.staff.setup),
   customerFields: docs.customers.setup.customFields,
   productFields: docs.products.setup.customFields,
+  flow: docs.flow.flow,
 });
 
 /** The clients the file's pictures name, other than this one. */
@@ -114,6 +118,7 @@ const SAVE_ORDER: readonly (readonly FilePart[])[] = [
   STAFF_PARTS,
   ['customerFields'],
   ['productFields'],
+  ['flow'],
   ['staffSwitches'],
   ['signInMethods'],
   ['shown'],
@@ -194,6 +199,10 @@ async function savePart(
         : await api.setClientProductSetup(code, { customFields }, doc.version);
     return after(docs, list, saved);
   }
+  if (part === 'flow') {
+    const flow = file.flow as ClientConfiguration['flow'];
+    return after(docs, 'flow', await api.setFlow(code, { flow, version: docs.flow.version }));
+  }
   if (part === 'staffSwitches') {
     const switches = file.staffSwitches as ClientConfiguration['staffSwitches'];
     return after(
@@ -243,7 +252,7 @@ const withoutPictures = (
 };
 
 /**
- * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the pictures, the staff setup, the customers' own fields, the products' own fields, the staff record's items, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
+ * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the pictures, the staff setup, the customers' own fields, the products' own fields, the statuses and rules, the staff record's items, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
  */
 function SettingsFileForm({
   api,

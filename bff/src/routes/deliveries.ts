@@ -9,8 +9,12 @@ import {
   filledFrom,
   madeOn,
   moveDeliveryRequestSchema,
+  moveStatusRequestSchema,
   recordKeys,
   sendableOn,
+  FLOW_KINDS,
+  mayMove,
+  statusOf,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { type Entry, entered } from '../audit';
@@ -20,8 +24,19 @@ import { closedDayOf } from '../records/closed-days';
 import { cancelledRequest, deliveriesOf } from '../records/deliveries';
 import { findFiled, listOf } from '../records/filed';
 import { CUSTOMER_LIST } from '../records/lists';
-import { freeOrders, fulfilOrder } from '../records/orders';
-import { change, mustFind, readWhole, saveOver, type Step, type Whole } from '../records/whole';
+import { readFlow } from '../records/flow';
+import { flowAct, stampOf } from '../records/flow-act';
+import { ordersOf } from '../records/orders';
+import {
+  change,
+  changeAll,
+  movedOf,
+  mustFind,
+  readWhole,
+  saveOver,
+  type Step,
+  type Whole,
+} from '../records/whole';
 import { registerListCopy } from './copies';
 import { dayOf, filedIdOf, type Deps } from './request';
 
@@ -49,10 +64,12 @@ function settled(
 }
 
 /** The delivery requests' routes: a day's copy, the same for everybody of the company, and a request
- * delivered by its own driver or cancelled by the office. Each act writes the request first and then its
- * order, so a stop between leaves an order that reads as it should (`asShown`). It answers both, each as
- * its list now holds it. */
-export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
+ * delivered by its own driver or cancelled by the office. Each act writes the request and its order in
+ * one call, so both stand or neither. It answers both, each as its list now holds it. */
+export function registerDeliveryRoutes(
+  app: FastifyInstance,
+  { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
+) {
   registerListCopy(app, dayCopy('deliveries', ':day'), (request) => deliveriesOf(dayOf(request)));
 
   /** One request changed in its day's list, and the request's entry: none where nothing was written. */
@@ -77,7 +94,7 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
       const id = filedIdOf(request, 'deliveries');
       const { storage } = request;
       // The delivery's own day is the one a closed day is looked for on, read before the photo.
-      const { day } = (await findFiled(storage, 'deliveries', id)).record;
+      const { day, order: linked } = (await findFiled(storage, 'deliveries', id)).record;
       // The photo was asked for first, a record of its name: none, and no picture was sent, so the
       // request stays waiting. A driver who may see and change customers fixes where the delivery went:
       // its copy's empty phone and address are filled from the customer's record as it is now. Any other
@@ -87,28 +104,40 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
       const closed = await closedDayOf(storage, day, driverId);
       const fills = can(who, 'customers.canView') && can(who, 'customers.canEdit');
       const customers = fills ? (await readWhole(storage, CUSTOMER_LIST)).records : [];
-      const saved = await settle(request, entry, (list) => {
-        const found = mustFind(list, id).record;
-        if (found.driver.id !== driverId) throw forbidden();
-        if (closed && found.state === 'waiting') {
-          throw new HttpError(400, 'Bad request', { details: DAY_CLOSED });
-        }
-        const step = settled(list, id, body.version, (found) => ({
-          ...found,
-          customer: filledFrom(
-            found.customer,
-            customers.find(({ record }) => record.id === found.customer.id)?.record,
-          ),
-          state: 'delivered',
-          deliveredAt: found.deliveredAt ?? now(),
-        }));
-        if (!photo) {
-          throw new HttpError(400, 'Bad request', { details: 'photo: no address was asked for' });
-        }
-        return step;
-      });
-      const [order] = await fulfilOrder(request, saved.record);
-      return { ...saved, order };
+      // The delivery and its order are one write: both are delivered and fulfilled, or neither. The
+      // engine's rules say what Delivered does to the order.
+      const act = flowAct(
+        await readFlow(storage),
+        [
+          { kind: 'request', of: listOf('deliveries', id), pressed: id },
+          { kind: 'order', of: ordersOf(linked.day) },
+        ],
+        (lookup) => {
+          const list = lookup(listOf('deliveries', id));
+          const found = mustFind(list, id).record;
+          if (found.driver.id !== driverId) throw forbidden();
+          if (closed && found.state === 'waiting') {
+            throw new HttpError(400, 'Bad request', { details: DAY_CLOSED });
+          }
+          const step = settled(list, id, body.version, (found) => ({
+            ...found,
+            customer: filledFrom(
+              found.customer,
+              customers.find(({ record }) => record.id === found.customer.id)?.record,
+            ),
+            state: 'delivered',
+            deliveredAt: found.deliveredAt ?? now(),
+          }));
+          if (!photo) {
+            throw new HttpError(400, 'Bad request', { details: 'photo: no address was asked for' });
+          }
+          return step.put ? [{ kind: 'request', id, button: 'deliver', next: step.put[0] }] : [];
+        },
+        stampOf(whoOf(request), now(), dateNow()),
+      );
+      const [saved, fulfilled] = await changeAll(request, act.parts, act.fresh);
+      entry.flowed(act.flowed());
+      return { ...entered(request, entry, saved), order: movedOf(fulfilled) };
     },
   );
 
@@ -152,11 +181,68 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
       const entry = entryOf(request);
       const body = parse(cancelRequestSchema, request.body);
       const id = filedIdOf(request, 'deliveries');
-      const saved = await settle(request, entry, (list) =>
-        settled(list, id, body.version, cancelledRequest),
+      const { order: linked } = (await findFiled(request.storage, 'deliveries', id)).record;
+      // The request and its order are one write: it is cancelled and the order freed, or neither.
+      const act = flowAct(
+        await readFlow(request.storage),
+        [
+          { kind: 'request', of: listOf('deliveries', id), pressed: id },
+          { kind: 'order', of: ordersOf(linked.day) },
+        ],
+        (lookup) => {
+          const step = settled(
+            lookup(listOf('deliveries', id)),
+            id,
+            body.version,
+            cancelledRequest,
+          );
+          return step.put ? [{ kind: 'request', id, button: 'cancel', next: step.put[0] }] : [];
+        },
+        stampOf(whoOf(request), now(), dateNow()),
       );
-      const [order] = await freeOrders(request, [saved.record]);
-      return { ...saved, order };
+      const [saved, freed] = await changeAll(request, act.parts, act.fresh);
+      entry.flowed(act.flowed());
+      return { ...entered(request, entry, saved), order: movedOf(freed) };
+    },
+  );
+
+  /** A delivery moved to another of the company's statuses inside its stage, by its own driver or whoever
+   * edits deliveries, over the version read: the engine says whether the company's map allows it, and what the
+   * move sets off (a rule of the company's on the order) is written with it. A move pressed again after its
+   * answer was lost, the delivery already standing there, is answered as it stands. */
+  app.post(
+    deliveryRoutes.status(':id'),
+    guarded(right('deliveries.canDeliver', 'deliveries.canEdit'), {
+      audit: 'delivery.status',
+      target: ':id',
+    }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(moveStatusRequestSchema, request.body);
+      const id = filedIdOf(request, 'deliveries');
+      const who = whoOf(request);
+      const { order: linked } = (await findFiled(request.storage, 'deliveries', id)).record;
+      const flow = await readFlow(request.storage);
+      const act = flowAct(
+        flow,
+        [
+          { kind: 'request', of: listOf('deliveries', id), pressed: id },
+          { kind: 'order', of: ordersOf(linked.day) },
+        ],
+        (lookup) => {
+          const found = mustFind(lookup(listOf('deliveries', id)), id);
+          if (!mayMove('request', found.record, who)) throw forbidden();
+          if (found.v !== body.version) {
+            if (statusOf(FLOW_KINDS, flow, 'request', found.record) === body.status) return [];
+            throw conflict(found);
+          }
+          return [{ kind: 'request', id, move: body.status }];
+        },
+        stampOf(whoOf(request), now(), dateNow()),
+      );
+      const [saved, moved] = await changeAll(request, act.parts, act.fresh);
+      entry.flowed(act.flowed());
+      return { ...entered(request, entry, saved), order: movedOf(moved) };
     },
   );
 }

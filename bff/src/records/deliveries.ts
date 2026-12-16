@@ -8,7 +8,7 @@ import {
   storedDeliveriesSchema,
 } from '@credo/shared';
 import type { TenantStorage } from './records';
-import { type Asking, change, readWhole, type WholeList } from './whole';
+import { readWhole, type Whole, type WholeList } from './whole';
 
 /** The delivery requests made on one day, kept whole (`whole.ts`): the day they were made, not the day they are
  * for. A delivery is found from its id alone, which says that day. */
@@ -60,45 +60,27 @@ export async function deliveriesFor(storage: TenantStorage, day: string, today: 
   return requests.filter((one) => one.day === day);
 }
 
-/** The requests of a driver the page showed as waiting, cancelled, one write a made-day's list; only what
- * the page showed (`named`) is cancelled, never a request sent after it looked, and each only if it still
- * waits for this day and driver when its list is written, so what another act settled meanwhile stays as
- * that act left it. Every write is waited for, so that what landed is known whatever another write did:
- * gives the requests this call cancelled and, where a write failed, its failure, which the caller throws
- * after it has told the log what landed. A made-day with no waiting request named is never visited. */
-export async function cancelWaiting(
-  asking: Asking,
+/** The driver's waiting requests of a made-day's list that the page named, each only if it still waits for
+ * this day and driver, as a cancel leaves them: what another act settled meanwhile stays as that act left it. */
+export const waitingToCancel = (
+  { records }: Whole<DeliveryRequest>,
   day: string,
   driverId: string,
   named: readonly string[],
-) {
-  const madeDays = [...new Set(named.map((id) => madeOn(id) as string))];
-  const settled = await Promise.allSettled(
-    madeDays.map(async (madeDay) =>
-      (
-        await change(asking, deliveriesOf(madeDay), ({ records }) => ({
-          put: records
-            .map(({ record }) => record)
-            .filter(
-              (one) =>
-                named.includes(one.id) &&
-                one.state === 'waiting' &&
-                one.day === day &&
-                one.driver.id === driverId,
-            )
-            .map(cancelledRequest),
-          answer: null,
-        }))
-      ).put.map(({ record }) => record),
-    ),
-  );
-  const cancelled = settled.flatMap((one) => (one.status === 'fulfilled' ? one.value : []));
-  const failed = settled.find((one) => one.status === 'rejected');
-  return { cancelled, failure: failed ? { reason: failed.reason as unknown } : null };
-}
+) =>
+  records
+    .map(({ record }) => record)
+    .filter(
+      (one) =>
+        named.includes(one.id) &&
+        one.state === 'waiting' &&
+        one.day === day &&
+        one.driver.id === driverId,
+    )
+    .map(cancelledRequest);
 
 /** A waiting request as a cancel leaves it, whoever cancels it: the office, its order's own cancel or the
- * close of its driver's day. Its order is freed after it (`freeOrders`, `orders.ts`). */
+ * close of its driver's day. Its order is freed with it, by the flow's rules and the link dropped. */
 export const cancelledRequest = (request: DeliveryRequest): DeliveryRequest => ({
   ...request,
   state: 'cancelled',

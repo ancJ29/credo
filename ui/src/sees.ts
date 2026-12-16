@@ -5,6 +5,8 @@ import {
   type DeliveryRequest,
   driversOf,
   type Employee,
+  type FlowConfig,
+  type FlowRecord,
   type EmployeeDoc,
   type Language,
   PERSONAL_ITEMS,
@@ -14,6 +16,7 @@ import {
   staffConfig,
   type UserView,
   madeOn,
+  movesFrom,
 } from '@credo/shared';
 import type { ParseKeys, TFunction } from 'i18next';
 import { useMemo } from 'react';
@@ -98,6 +101,23 @@ export const mineOf = <Row extends { employee: { id: string } }>(
  * draw what its driver is named on. The server refuses an act on any other by itself. */
 export const carries = (user: UserView, request: DeliveryRequest) =>
   request.driver.id === user.person;
+
+/** The statuses this person may move a record to from where it stands, by the company's map: the engine's
+ * `movesFrom`, given who the person is (their rights and, for a delivery, whether it is their own). */
+export const movesFor = (
+  user: UserView,
+  flow: FlowConfig,
+  kind: string,
+  record: FlowRecord,
+  language: Language,
+) =>
+  movesFrom(
+    flow,
+    kind,
+    record,
+    { root: user.root, permissions: user.permissions, employeeId: user.person },
+    language,
+  );
 
 /** A delivery request's place in a list drawn by delivery day: by its driver's code as it is shown (today's, the kept one where that is not read), then by number. */
 export const byDriverThenNumber = (codes: CodesNow) => (a: DeliveryRequest, b: DeliveryRequest) =>

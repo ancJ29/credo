@@ -7,6 +7,8 @@ import {
   type CustomField,
   type StaffSwitches,
 } from './fields';
+import { DEMO_OWN_STATUSES } from './demo';
+import { DEFAULT_FLOW } from './orders-flow';
 import { PERMISSIONS, type PermissionLayer, resolvePermissions } from './permissions';
 import { keptSetupParts, type StaffSetup } from './staff';
 import type { SignInMethods } from './sign-in-methods';
@@ -77,6 +79,7 @@ const whole: ClientConfiguration = {
   numbering: { prefix: 'NV-', digits: 3 },
   customerFields: [plate],
   productFields: [{ ...plate, key: 'brand' }],
+  flow: DEMO_OWN_STATUSES,
   pictures: {
     logo: '/api/pictures/minh-phat/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW001',
     'logo-on-colour': null,
@@ -88,17 +91,17 @@ const whole: ClientConfiguration = {
 type Parsed = { format: string; version: number; company: string; settings: TenantConfig };
 
 describe('the settings file', () => {
-  it('a copy holds the format’s name, version 3, the company’s code and the nine settings in the schema’s order, with two-space indents and a final newline; it holds no version tag, id or time, so two copies of unchanged settings are the same bytes', () => {
+  it('a copy holds the format’s name, version 4, the company’s code and the nine settings in the schema’s order, with two-space indents and a final newline; it holds no version tag, id or time, so two copies of unchanged settings are the same bytes', () => {
     const text = settingsFileOf({ settings: config }, 'minh-phat');
 
     expect(SETTINGS_FILE_FORMAT).toBe('credo-settings');
-    expect(SETTINGS_FILE_VERSION).toBe(3);
+    expect(SETTINGS_FILE_VERSION).toBe(4);
     expect(text.endsWith('}\n')).toBe(true);
     expect(text.startsWith('{\n  "format"')).toBe(true);
     const file = JSON.parse(text) as Parsed;
     expect(Object.keys(file)).toEqual(['format', 'version', 'company', 'settings']);
     expect(file.format).toBe('credo-settings');
-    expect(file.version).toBe(3);
+    expect(file.version).toBe(4);
     expect(file.company).toBe('minh-phat');
     expect(Object.keys(file.settings)).toEqual([
       'name',
@@ -175,8 +178,11 @@ describe('a settings file read', () => {
     }
   });
 
-  it('a file of another version is refused, naming what it holds', () => {
-    expect(refusedWith(text({ ...good, version: 4 }))).toEqual([{ kind: 'version', version: '4' }]);
+  it('a file of version 3, from before the statuses and rules, and one of version 4 are read; another is refused, naming what it holds', () => {
+    for (const version of [3, 4]) {
+      expect(readSettingsFile(text({ ...good, version })).kind).toBe('read');
+    }
+    expect(refusedWith(text({ ...good, version: 5 }))).toEqual([{ kind: 'version', version: '5' }]);
     expect(refusedWith(text({ ...good, version: '1' }))).toEqual([
       { kind: 'version', version: '"1"' },
     ]);
@@ -317,7 +323,7 @@ describe('a settings file read', () => {
   });
 });
 
-describe('the client’s whole file, version 3', () => {
+describe('the client’s whole file, version 4', () => {
   const v2 = (parts: Record<string, unknown>, beside: Record<string, unknown> = {}) =>
     text({ format: 'credo-settings', version: 3, company: 'minh-phat', ...parts, ...beside });
 
@@ -364,6 +370,7 @@ describe('the client’s whole file, version 3', () => {
       'numbering',
       'customerFields',
       'productFields',
+      'flow',
       'pictures',
     ]);
     expect(Object.keys(file.shown)).toEqual([
@@ -815,6 +822,62 @@ const doc = (pictures: Partial<ConfigDoc['pictures']>): ConfigDoc => ({
     'app-icon': null,
     ...pictures,
   },
+});
+
+describe('the statuses and rules part', () => {
+  const v4 = (flow: unknown) =>
+    text({ format: 'credo-settings', version: 4, company: 'minh-phat', flow });
+
+  it('own-statuses#17: carries the company’s config out and in, whole, in the schema’s key order, and a company with none writes the default whole', () => {
+    for (const flow of [DEMO_OWN_STATUSES, DEFAULT_FLOW]) {
+      const written = settingsFileOf({ flow }, 'minh-phat');
+      const file = JSON.parse(written) as { flow: object };
+      expect(Object.keys(file.flow)).toEqual(['kinds', 'rules']);
+      expect(file.flow).toEqual(flow);
+      expect(readSettingsFile(written)).toEqual({
+        kind: 'read',
+        company: 'minh-phat',
+        parts: { flow },
+      });
+    }
+  });
+
+  it('own-statuses#17: a file whose config is refused names the reason and where, with the file’s other parts read', () => {
+    const noWay = { ...DEFAULT_FLOW, rules: [DEFAULT_FLOW.rules[1]] };
+    expect(refusedWith(v4(noWay))).toEqual([
+      { kind: 'flow', problem: 'unentered', at: expect.any(String) as string },
+    ]);
+    expect(refusedWith(v4('x'))).toEqual([{ kind: 'flow', problem: 'shape', at: '' }]);
+    expect(
+      refusedWith(text({ ...good, version: 4, flow: noWay, shown: { staff: false } })).map(
+        (problem) => problem.kind,
+      ),
+    ).toEqual(['missing', 'missing', 'flow']);
+  });
+
+  it('own-stock#S16: carries a table of goods whole, and refuses a word this version does not know, naming it and where, dropping nothing', () => {
+    const odd = {
+      ...DEMO_OWN_STATUSES,
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: { ...DEMO_OWN_STATUSES.kinds.order, goods: { confirmed: 'in', fulfilled: 'out' } },
+      },
+    };
+    // the file carries the config as it is held, the unknown word with it
+    const written = JSON.parse(settingsFileOf({ flow: odd }, 'minh-phat')) as { flow: object };
+    expect(written.flow).toEqual(odd);
+    expect(refusedWith(v4(odd))).toEqual([
+      { kind: 'flow', problem: 'goods-word', at: 'order/confirmed=in' },
+    ]);
+  });
+
+  it('own-statuses#17: a file without the part leaves the company’s as it is', () => {
+    expect(readSettingsFile(text({ ...good, version: 4 }))).toEqual({
+      kind: 'read',
+      company: 'minh-phat',
+      parts: { settings: config },
+    });
+  });
 });
 
 describe('the pictures part, each by its address', () => {

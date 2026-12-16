@@ -1,0 +1,99 @@
+import type { FlowConfig, FlowKind, FlowRecord } from './flow-config';
+import type { Order, OrderLine } from './orders';
+
+const linkOf = (order: FlowRecord) => (order as unknown as Order).request;
+const orderIdOf = (delivery: FlowRecord) => (delivery.order as { id: string }).id;
+const LIVE_ORDER = ['confirmed', 'fulfilled'];
+
+/** What the engine is told of an order: its stages, its buttons (the checks of a person's press stay in the
+ * route), the delivery it names, and what holds whatever a company's config says: an order cancelled
+ * cancels its waiting delivery. */
+export const ORDER_FLOW: FlowKind = {
+  starts: ['draft'],
+  ends: ['fulfilled', 'cancelled'],
+  stands: { draft: null, confirmed: 'waiting', fulfilled: null, cancelled: null },
+  buttons: {
+    confirm: { from: ['draft'], to: 'confirmed' },
+    send: { from: ['confirmed'], to: 'confirmed' },
+    cancel: { from: ['draft', 'confirmed'], to: 'cancelled' },
+    fulfil: {
+      from: ['confirmed'],
+      to: 'fulfilled',
+      rule: ['delivered'],
+      // the link's day, for the last time: the delivery's own
+      apply: (order, cause) => ({
+        ...order,
+        request: { ...linkOf(order), day: cause.day },
+      }),
+    },
+  },
+  link: {
+    kind: 'request',
+    idOf: (order) => linkOf(order)?.id ?? null,
+    live: (order, delivery) =>
+      LIVE_ORDER.includes(order.state) &&
+      linkOf(order)?.id === delivery.id &&
+      ['waiting', 'delivered'].includes(delivery.state),
+  },
+  // what a company may set aside or send out: the lines of its order, from the confirm on
+  goods: {
+    lines: (order) =>
+      (order.lines as OrderLine[]).map(({ productId, quantity }) => ({
+        item: productId,
+        quantity,
+      })),
+    at: { confirmed: ['free', 'held', 'out'], fulfilled: ['out'] },
+  },
+  enter: {
+    cancelled: (_order, before, get) => {
+      const id = linkOf(before)?.id;
+      return id !== undefined && get('request', id)?.state === 'waiting'
+        ? [{ kind: 'request', id, stage: 'cancelled' }]
+        : [];
+    },
+  },
+};
+
+/** The same of a delivery: a cancelled delivery is no longer its order's. */
+export const REQUEST_FLOW: FlowKind = {
+  starts: ['waiting'],
+  ends: ['delivered', 'cancelled'],
+  stands: { waiting: 'confirmed', delivered: 'confirmed', cancelled: 'confirmed' },
+  buttons: {
+    deliver: { from: ['waiting'], to: 'delivered' },
+    cancel: { from: ['waiting'], to: 'cancelled' },
+  },
+  link: {
+    kind: 'order',
+    idOf: orderIdOf,
+    live: (delivery, order) =>
+      LIVE_ORDER.includes(order.state) && linkOf(order)?.id === delivery.id,
+  },
+  enter: {
+    cancelled: (delivery) => [
+      {
+        kind: 'order',
+        id: orderIdOf(delivery),
+        patch: (order) => (linkOf(order)?.id === delivery.id ? { ...order, request: null } : order),
+      },
+    ],
+  },
+};
+
+/** What a company that sets nothing runs: today's two automatic things, as rules. A delivery delivered
+ * fulfils its order; one cancelled leaves its order where a confirmed order stands. */
+export const DEFAULT_FLOW: FlowConfig = {
+  kinds: { order: { statuses: [], moves: [] }, request: { statuses: [], moves: [] } },
+  rules: [
+    {
+      key: 'delivered-fulfils',
+      when: { kind: 'request', status: 'delivered' },
+      then: { link: 'order', status: 'fulfilled' },
+    },
+    {
+      key: 'cancelled-frees',
+      when: { kind: 'request', status: 'cancelled' },
+      then: { link: 'order', status: 'confirmed' },
+    },
+  ],
+};

@@ -182,6 +182,67 @@ func (s *Server) pushRecord(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// putManyBody is one press's writes: each record with the tag its caller read, or null for none
+// there. A write with no ifTag is refused, since a press never writes over what it did not read.
+type putManyBody struct {
+	Writes []struct {
+		Key   string          `json:"key"`
+		Data  json.RawMessage `json:"data"`
+		IfTag json.RawMessage `json:"ifTag"`
+	} `json:"writes"`
+}
+
+const putManyRule = "writes is 1 to 64 records, each with a distinct non-empty key, data an object and ifTag a record's tag or null"
+
+// putMany writes 1 to MaxWrites records in one transaction: every precondition holds and every
+// record lands, or the answer is 412 and none does.
+func (s *Server) putMany(w http.ResponseWriter, r *http.Request) {
+	var body putManyBody
+	if !httpx.Decode(w, r, &body) {
+		return
+	}
+	if len(body.Writes) == 0 || len(body.Writes) > store.MaxWrites {
+		httpx.BadRequest(w, putManyRule)
+		return
+	}
+	seen := map[string]bool{}
+	writes := make([]store.Write, len(body.Writes))
+	for i, in := range body.Writes {
+		p, ok := manyPrecondition(in.IfTag)
+		if in.Key == "" || seen[in.Key] || !utf8.ValidString(in.Key) || len(in.Data) == 0 || in.Data[0] != '{' || !ok {
+			httpx.BadRequest(w, putManyRule)
+			return
+		}
+		seen[in.Key] = true
+		writes[i] = store.Write{Key: in.Key, Data: in.Data, If: p}
+	}
+	tags, err := s.store.PutMany(r.Context(), r.PathValue("serviceCode"), writes)
+	switch {
+	case errors.Is(err, store.ErrMoved):
+		httpx.PreconditionFailed(w)
+	case err != nil:
+		httpx.Internal(w, err)
+	default:
+		httpx.JSON(w, http.StatusCreated, tagsBody{Tags: tags})
+	}
+}
+
+// manyPrecondition reads a write's ifTag: a ulid-shaped string is the tag read, null is none there,
+// and anything else, or no field at all, is no precondition it can honour.
+func manyPrecondition(raw json.RawMessage) (*store.Precondition, bool) {
+	if len(raw) == 0 {
+		return nil, false
+	}
+	if string(raw) == "null" {
+		return &store.Precondition{Absent: true}, true
+	}
+	var tag string
+	if json.Unmarshal(raw, &tag) != nil || !tagShape.MatchString(tag) {
+		return nil, false
+	}
+	return &store.Precondition{Tag: tag}, true
+}
+
 func (s *Server) removeRecord(w http.ResponseWriter, r *http.Request) {
 	p, ok := precondition(r)
 	if !ok {

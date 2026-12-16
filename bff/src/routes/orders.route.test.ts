@@ -1,5 +1,8 @@
 import {
+  type ActivityEntry,
   copyRoute,
+  DEFAULT_FLOW,
+  type FlowConfig,
   dayCopy,
   savedDeliverySchema,
   type CStorageClient,
@@ -17,7 +20,8 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { docIn, putInList } from '../../tests/lists';
-import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
+import { DAY, deliverWithPhoto, logTo, ordersTenant } from '../../tests/orders';
+import { putPart } from '../../tests/settings';
 import { personCalls } from '../../tests/staff';
 
 let cs: RunningCStorage;
@@ -529,6 +533,30 @@ describe('Row 12: a save or a confirm over someone else’s newer one is refused
     expect((await w.deliveriesOn(DAY)).records).toEqual([]);
   });
 
+  it('Of two confirms of one draft at the same moment one lands with its request, and the other reads the order again and is a 409: one request is made, never two', async () => {
+    const w = await ordersTenant(cs);
+    const draft = await w.made();
+
+    const replies = await Promise.all([
+      w.office.call.send(
+        'POST',
+        orderRoutes.confirm(draft.record.id),
+        w.sendBody(draft, w.driverOne),
+      ),
+      w.office.call.send(
+        'POST',
+        orderRoutes.confirm(draft.record.id),
+        w.sendBody(draft, w.driverTwo),
+      ),
+    ]);
+
+    expect(replies.map((reply) => reply.statusCode).sort()).toEqual([200, 409]);
+    const requests = (await w.deliveriesOn(DAY)).records;
+    expect(requests).toHaveLength(1);
+    const stored = await w.storedOrder(draft.record.id);
+    expect(stored).toMatchObject({ state: 'confirmed', request: { id: requests[0]?.record.id } });
+  });
+
   it('offers no driver when no one may deliver, and refuses a confirm, 400', async () => {
     const w = await ordersTenant(cs);
     const draft = await w.made();
@@ -886,5 +914,240 @@ describe('A customer or a product deleted: past orders read as before, a draft t
     expect((await w.read(DAY, one.record.id)).record.state).toBe('draft');
     expect((await w.read(DAY, two.record.id)).record.state).toBe('draft');
     expect((await w.deliveriesOn(DAY)).records).toEqual([]);
+  });
+});
+
+describe('A cancel that meets a Delivered between the two lists it reads', () => {
+  it('is a 409 that carries the order as it now stands, and writes nothing', async () => {
+    const reads = { orders: 0, armed: false };
+    let ordersRead!: () => void;
+    const bothRead = new Promise<void>((resolve) => {
+      ordersRead = resolve;
+    });
+    let delivering: (() => Promise<unknown>) | null = null;
+    let standing: unknown[] = [];
+    const w = await ordersTenant(cs, {
+      wrap: (client): CStorageClient => ({
+        ...client,
+        async getRecord(key) {
+          if (!reads.armed) return await client.getRecord(key);
+          if (key.endsWith(`.orders.${DAY}.list`)) {
+            // The cancel's own look is the first read; the one of its write is the second.
+            const found = await client.getRecord(key);
+            reads.orders += 1;
+            if (reads.orders === 2) ordersRead();
+            return found;
+          }
+          if (key.endsWith(`.deliveries.${DAY}.list`) && delivering) {
+            // The order is read, still confirmed; then the driver's Delivered lands; then this list is read.
+            await bothRead;
+            reads.armed = false;
+            await delivering();
+            delivering = null;
+            standing = await Promise.all([
+              client.getRecord(key),
+              client.getRecord(key.replace('.deliveries.', '.orders.')),
+            ]);
+          }
+          return await client.getRecord(key);
+        },
+      }),
+    });
+    const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
+    const sent = await w.confirmed(await w.made(), driver);
+    const request = await w.requestDoc(sent.record.request!.id, driver.call);
+    delivering = async () =>
+      expect((await deliverWithPhoto(driver.call, request.record.id, request.v)).statusCode).toBe(
+        200,
+      );
+    reads.armed = true;
+
+    const reply = await w.office.call.send('POST', orderRoutes.cancel(sent.record.id), {
+      version: sent.v,
+    });
+
+    expect(reply.statusCode).toBe(409);
+    const { current } = reply.json<{ current: { record: { state: string; request: unknown } } }>();
+    const now = await w.storedOrder(sent.record.id);
+    expect(current.record).toEqual(now);
+    expect(now.state).not.toBe('confirmed');
+    expect(standing).toHaveLength(2);
+    expect(
+      await Promise.all([
+        w.t.client.getRecord(w.t.keys.deliveries(DAY)),
+        w.t.client.getRecord(w.t.keys.orders(DAY)),
+      ]),
+    ).toEqual(standing);
+  });
+});
+
+describe('A delivery’s cancel that meets a Delivered between the two lists it reads', () => {
+  it('is a 409 that carries the delivery as it now stands, never a refusal by a rule, and writes nothing', async () => {
+    const reads = { deliveries: 0, armed: false };
+    let deliveriesRead!: () => void;
+    const bothRead = new Promise<void>((resolve) => {
+      deliveriesRead = resolve;
+    });
+    let delivering: (() => Promise<unknown>) | null = null;
+    const w = await ordersTenant(cs, {
+      wrap: (client): CStorageClient => ({
+        ...client,
+        async getRecord(key) {
+          if (!reads.armed) return await client.getRecord(key);
+          if (key.endsWith(`.deliveries.${DAY}.list`)) {
+            // The cancel's write reads this list first, then the order's.
+            const found = await client.getRecord(key);
+            reads.deliveries += 1;
+            if (reads.deliveries === 1) deliveriesRead();
+            return found;
+          }
+          if (key.endsWith(`.orders.${DAY}.list`) && delivering) {
+            // The delivery is read, still waiting; then the driver's Delivered lands; then this list is read.
+            await bothRead;
+            reads.armed = false;
+            await delivering();
+            delivering = null;
+          }
+          return await client.getRecord(key);
+        },
+      }),
+    });
+    const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
+    const sent = await w.confirmed(await w.made(), driver);
+    const request = await w.requestDoc(sent.record.request!.id, driver.call);
+    delivering = async () =>
+      expect((await deliverWithPhoto(driver.call, request.record.id, request.v)).statusCode).toBe(
+        200,
+      );
+    reads.armed = true;
+
+    const reply = await w.office.call.send('POST', deliveryRoutes.cancel(request.record.id), {
+      version: request.v,
+    });
+
+    expect(reply.statusCode).toBe(409);
+    const { current } = reply.json<{ current: { record: { state: string } } }>();
+    expect(current.record.state).toBe('delivered');
+    expect(current.record).toEqual((await w.requestDoc(request.record.id)).record);
+    expect((await w.storedOrder(sent.record.id)).state).toBe('fulfilled');
+  });
+});
+
+describe('The same confirm sent twice at once', () => {
+  it('answers the second as the order the first made, never as the draft read at its start', async () => {
+    let reads = 0;
+    let firstRead!: () => void;
+    const read = new Promise<void>((resolve) => {
+      firstRead = resolve;
+    });
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = false;
+    const w = await ordersTenant(cs, {
+      wrap: (client): CStorageClient => ({
+        ...client,
+        async getRecord(key) {
+          if (held && key.endsWith(`.orders.${DAY}.list`)) {
+            reads += 1;
+            // The second press's own look is the first read: it reads the draft, and is answered once the first press landed.
+            if (reads === 1) {
+              const found = await client.getRecord(key);
+              firstRead();
+              await waiting;
+              return found;
+            }
+          }
+          return await client.getRecord(key);
+        },
+      }),
+    });
+    const draft = await w.made();
+    const body = w.sendBody(draft);
+    const press = () => w.office.call.send('POST', orderRoutes.confirm(draft.record.id), body);
+    held = true;
+    const second = press();
+    await read;
+
+    const first = await press();
+    release();
+    const late = await second;
+
+    expect(first.statusCode).toBe(200);
+    expect(late.statusCode).toBe(409);
+    const { current } = late.json<{ current: { v: string; record: { state: string } } }>();
+    expect(current.record.state).toBe('confirmed');
+    expect(current.v).toBe((await w.read(DAY, draft.record.id)).v);
+  });
+});
+
+describe('The log’s record of a confirm', () => {
+  it('is the order that was stored, with no status of the company’s own that the press cleared', async () => {
+    const logged: ActivityEntry[] = [];
+    const w = await ordersTenant(cs, { activity: logTo(logged) });
+    const flow: FlowConfig = {
+      ...DEFAULT_FLOW,
+      kinds: {
+        ...DEFAULT_FLOW.kinds,
+        order: {
+          statuses: [{ key: 'checked', stage: 'draft', word: { vi: 'Đã kiểm', en: 'Checked' } }],
+          moves: [
+            ['draft', 'checked'],
+            ['checked', 'draft'],
+          ],
+        },
+      },
+    };
+    await putPart(w.t.client, w.t.id, 'flow', flow);
+    const draft = await w.made();
+    const moved = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {
+      version: draft.v,
+      status: 'checked',
+    });
+    expect(moved.statusCode).toBe(200);
+
+    const confirmed = await w.confirmed(w.orderDoc(moved));
+
+    const stored = await w.storedOrder(confirmed.record.id);
+    expect(stored.status).toBeUndefined();
+    const entry = logged.find(
+      (one) => one.action === 'order.confirm' && one.memo.outcome === 'saved',
+    );
+    expect(entry?.memo).toMatchObject({ after: stored });
+    expect((entry?.memo as { after: { status?: string } }).after.status).toBeUndefined();
+  });
+});
+
+describe('A stored config with a field this version does not know', () => {
+  it('runs a confirm and a cancel, and opens the list-fields copy, with the flow in it', async () => {
+    const w = await ordersTenant(cs);
+    const later = { ...DEFAULT_FLOW, later: 'a field a later version adds' };
+    await putPart(w.t.client, w.t.id, 'flow', later);
+
+    const sent = await w.confirmed(await w.made());
+    const cancelled = await w.cancelled(sent);
+    const copy = await w.t.rootCall.get(copyRoute('list-fields'));
+
+    expect(cancelled.record.state).toBe('cancelled');
+    expect(copy.statusCode).toBe(200);
+    expect(copy.json<{ data: { flow: unknown } }>().data.flow).toEqual(later);
+  });
+});
+
+describe('A confirm whose delivery id is another order’s delivery', () => {
+  it('is a 409 that carries the order as it stands, and writes nothing', async () => {
+    const w = await ordersTenant(cs);
+    const taken = (await w.confirmed(await w.made())).record.request!.id;
+    const draft = await w.made();
+
+    const reply = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
+      ...w.sendBody(draft),
+      id: taken,
+    });
+
+    expect(reply.statusCode).toBe(409);
+    expect(reply.json<{ current: unknown }>().current).toEqual(await w.read(DAY, draft.record.id));
+    expect((await w.read(DAY, draft.record.id)).record.state).toBe('draft');
   });
 });

@@ -1,7 +1,10 @@
 import { CUSTOMER_KIND, PRODUCT_KIND } from './lists';
+import type { FlowKinds } from './flow-config';
 import { ORDER_KIND, REQUEST_KIND } from './orders';
+import { ORDER_FLOW, REQUEST_FLOW } from './orders-flow';
 import { CLOSED_DAY_KIND } from './reconciliations';
 import { newestOf, type RecordKind } from './schema-forms';
+import { STOCK_KIND, STOCK_MOVE_KIND } from './stock';
 import { PERSON_KIND } from './staff';
 
 /** Every kind of record that has its form inside it, by the name a person of the code says it: the one
@@ -13,7 +16,12 @@ export const KINDS = {
   order: ORDER_KIND,
   request: REQUEST_KIND,
   closedDay: CLOSED_DAY_KIND,
+  stock: STOCK_KIND,
+  stockMove: STOCK_MOVE_KIND,
 } as const satisfies Record<string, RecordKind>;
+
+/** What the flow engine is told of each kind that has stages, under the same names as `KINDS`. */
+export const FLOW_KINDS = { order: ORDER_FLOW, request: REQUEST_FLOW } as const satisfies FlowKinds;
 
 /** The name of a kind in `KINDS`. */
 export type KindName = keyof typeof KINDS;

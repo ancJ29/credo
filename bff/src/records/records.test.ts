@@ -31,6 +31,12 @@ function fake() {
       sent.push(`put ${key} ${String(ifTag)}`);
       return Promise.resolve(ifTag === 'old' ? 'moved' : { tag: 't4' });
     },
+    putRecords: (writes) => {
+      sent.push(`put ${writes.map(({ key }) => key).join(' ')}`);
+      return Promise.resolve(
+        writes.some(({ ifTag }) => ifTag === 'old') ? 'moved' : { tags: writes.map(() => 't5') },
+      );
+    },
     removeRecord: (key, ifTag) => {
       sent.push(`remove ${key} ${String(ifTag)}`);
       return Promise.resolve(ifTag === 'old' ? 'moved' : 'removed');
@@ -45,6 +51,12 @@ describe('a company client', () => {
     const key = THEIRS.user('c1');
     expect(() => client.getRecord(key)).toThrow('GET a record outside');
     expect(() => client.putRecord(key, {}, null)).toThrow('POST a record outside');
+    expect(() =>
+      client.putRecords([
+        { key: OWN.user('c1'), data: {}, ifTag: null },
+        { key, data: {}, ifTag: null },
+      ]),
+    ).toThrow('POST a record outside');
     expect(() => client.removeRecord(key)).toThrow('DELETE a record outside');
     expect(sent).toEqual([]);
   });
@@ -88,6 +100,8 @@ describe('a company client', () => {
     });
     expect(await client.putRecord(key, {}, null)).toEqual({ tag: 't4' });
     expect(await client.putRecord(key, {}, 'old')).toBe('moved');
+    expect(await client.putRecords([{ key, data: {}, ifTag: null }])).toEqual({ tags: ['t5'] });
+    expect(await client.putRecords([{ key, data: {}, ifTag: 'old' }])).toBe('moved');
     expect(await client.removeRecord(key, 'new')).toBe('removed');
     expect(await client.removeRecord(key, 'old')).toBe('moved');
     expect(sent).toEqual([
@@ -95,6 +109,8 @@ describe('a company client', () => {
       `list ${OWN.userPrefix}`,
       `put ${key} null`,
       `put ${key} old`,
+      `put ${key}`,
+      `put ${key}`,
       `remove ${key} new`,
       `remove ${key} old`,
     ]);

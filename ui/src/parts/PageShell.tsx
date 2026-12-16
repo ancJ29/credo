@@ -23,6 +23,7 @@ export function PageShell({
   onRetry,
   back,
   recordStatus,
+  recordWord,
   subtitle,
   lead,
   head,
@@ -36,6 +37,7 @@ export function PageShell({
   onRetry?: () => void;
   back?: { href: string; children: string };
   recordStatus?: Status;
+  recordWord?: string | undefined;
   subtitle?: ReactNode;
   lead?: ReactNode;
   head?: ReactNode;
@@ -56,6 +58,7 @@ export function PageShell({
           back={back && { ...back, parent }}
           actions={actions}
           status={recordStatus}
+          statusWord={recordWord}
           subtitle={subtitle}
           lead={lead}
           card={card}

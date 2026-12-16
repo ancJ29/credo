@@ -270,7 +270,8 @@ quiet_before_scripts() {
 }
 
 run_each typecheck
-run_step eslint pnpm exec eslint .
+# eslint alone gets 6144 MB: the tree outgrew Node's default (4192 MB here; batch 64 ran out of heap at exit 134). Any NODE_OPTIONS already set stays.
+run_step eslint env NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=6144" pnpm exec eslint .
 run_step prettier pnpm exec prettier --check .
 run_each test
 run_step knip pnpm exec knip

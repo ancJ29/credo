@@ -17,6 +17,8 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { putDelivery, putDoc } from '../../copies';
+import { useStatusWords } from '../../flow';
+import { DeliveryMoves } from '../../parts/StatusMoves';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { ContactBlock, FilledCustomer } from '../../parts/CustomerContact';
@@ -82,6 +84,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { doc } = copy;
   const request = doc?.record;
   const codes = useCodesNow(page, ['products']);
+  const words = useStatusWords(page);
   // The way to the order is a link only for whoever may open orders; others read its number as words.
   const mayOpenOrder = can(page.user, 'orders.canView');
 
@@ -146,6 +149,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             parent: t('nav.short.deliveries'),
           }}
           recordStatus={request.state}
+          recordWord={words.of('request', request)}
           status="ready"
           onRetry={copy.reload}
         >
@@ -193,6 +197,13 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             }
           />
           <OpenToDeliver page={page} request={request} />
+          <DeliveryMoves
+            key={`moves:${doc!.v}`}
+            page={page}
+            doc={doc!}
+            onDone={(saved) => putDelivery(client, saved)}
+            onTheirs={showTheirs}
+          />
           {phone ? (
             <>
               {request.state === 'waiting' ? (

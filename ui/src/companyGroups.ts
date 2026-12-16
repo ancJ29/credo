@@ -11,6 +11,7 @@ import {
   IconBox,
   IconBuilding,
   IconEye,
+  IconArrowsSplit,
   IconFileSettings,
   IconKey,
   IconLanguage,
@@ -49,6 +50,13 @@ export const COMPANY_GROUPS = [
     icon: IconFileSettings,
     name: 'operator.settingsFile',
     purpose: 'operator.settingsFilePurpose',
+  },
+  {
+    id: 'flow',
+    section: 'brand',
+    icon: IconArrowsSplit,
+    name: 'settings.group.flow.name',
+    purpose: 'settings.group.flow.purpose',
   },
   {
     id: 'sign-in-methods',

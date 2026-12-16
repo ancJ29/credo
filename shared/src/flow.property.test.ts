@@ -1,0 +1,344 @@
+import { describe, expect, it } from 'vitest';
+import { flowKey, run, statusOf } from './flow';
+import { checkFlow, type FlowConfig, type FlowRecord, statusStages } from './flow-config';
+import { type GoodsChange, type GoodsWord, goodsAt } from './flow-goods';
+import { FLOW_KINDS } from './kinds';
+
+/** A small seeded generator, so a counterexample is the same every run. */
+function generator(seed: number) {
+  let state = seed;
+  const next = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return {
+    chance: (p: number) => next() < p,
+    pick: <T>(of: T[]) => of[Math.floor(next() * of.length)],
+  };
+}
+type Random = ReturnType<typeof generator>;
+
+const word = (key: string) => ({ vi: key, en: key });
+
+/** A random config over the two kinds that passes the check: statuses inside the stages where work goes
+ * on, the rules the table allows (a rule into the stage the order stands in gets the moves it needs). */
+function configOf(random: Random): FlowConfig {
+  const stages = { order: ['draft', 'confirmed'], request: ['waiting'] };
+  const statuses = {
+    order: [] as FlowConfig['kinds'][string]['statuses'],
+    request: [] as FlowConfig['kinds'][string]['statuses'],
+  };
+  const moves: Record<string, [string, string][]> = { order: [], request: [] };
+  const keysIn = (kind: 'order' | 'request', stage: string) => [
+    stage,
+    ...statuses[kind].filter((one) => one.stage === stage).map(({ key }) => key),
+  ];
+  for (const kind of ['order', 'request'] as const) {
+    for (const stage of stages[kind]) {
+      for (let at = 0; at < (random.chance(0.6) ? random.pick([1, 2]) : 0); at += 1) {
+        const key = `${stage}-${at}`;
+        statuses[kind].push({ key, stage, word: word(key) });
+        moves[kind].push([stage, key]);
+      }
+      for (const from of keysIn(kind, stage)) {
+        for (const to of keysIn(kind, stage)) {
+          if (
+            from !== to &&
+            random.chance(0.5) &&
+            !moves[kind].some(([f, t]) => f === from && t === to)
+          ) {
+            moves[kind].push([from, to]);
+          }
+        }
+      }
+    }
+  }
+  const orderKeys = [...keysIn('order', 'confirmed')];
+  const rules: FlowConfig['rules'] = [
+    {
+      key: 'r-delivered',
+      when: { kind: 'request', status: 'delivered' },
+      then: { link: 'order', status: 'fulfilled' },
+    },
+  ];
+  const into = (target: string) => {
+    for (const from of orderKeys) {
+      if (from !== target && !moves.order.some(([f, t]) => f === from && t === target))
+        moves.order.push([from, target]);
+    }
+  };
+  for (const from of ['cancelled', ...keysIn('request', 'waiting')]) {
+    if (random.chance(0.6)) {
+      const target = random.pick(orderKeys);
+      into(target);
+      rules.push({
+        key: `r-${from}`,
+        when: { kind: 'request', status: from },
+        then: { link: 'order', status: target },
+      });
+    }
+  }
+  if (random.chance(0.5)) {
+    // the other way: an order under way puts its delivery under way
+    const target = random.pick(keysIn('request', 'waiting'));
+    for (const from of keysIn('request', 'waiting')) {
+      if (from !== target && !moves.request.some(([f, t]) => f === from && t === target))
+        moves.request.push([from, target]);
+    }
+    rules.push({
+      key: 'r-push',
+      when: { kind: 'order', status: random.pick(orderKeys) },
+      then: { link: 'request', status: target },
+    });
+  }
+  // a table for the goods: a word at each status of the stage that holds them, the finished one out
+  const goods: Record<string, GoodsWord> | undefined = random.chance(0.7)
+    ? {
+        ...Object.fromEntries(
+          orderKeys.map((key): [string, GoodsWord] => [
+            key,
+            random.pick<GoodsWord>(['free', 'held', 'out']),
+          ]),
+        ),
+        fulfilled: 'out',
+      }
+    : undefined;
+  const config = {
+    kinds: {
+      order: { statuses: statuses.order, moves: moves.order, ...(goods ? { goods } : {}) },
+      request: { statuses: statuses.request, moves: moves.request },
+    },
+    rules,
+  };
+  // a push the other rules answer is a loop: the check says so, and the push goes
+  const checked = checkFlow(FLOW_KINDS, config);
+  return 'problem' in checked && checked.problem === 'loop'
+    ? { ...config, rules: rules.filter(({ key }) => key !== 'r-push') }
+    : config;
+}
+
+const PRODUCTS = ['P1', 'P2', 'P3'];
+const COUNT = 100_000;
+/** A draft of one to three lines, each of its own product and a quantity in thousandths. */
+const draftOf = (id: string, random: Random): FlowRecord => ({
+  id,
+  state: 'draft',
+  request: null,
+  lines: PRODUCTS.filter(() => random.chance(0.6))
+    .concat(random.pick(PRODUCTS))
+    .filter((product, at, all) => all.indexOf(product) === at)
+    .map((productId) => ({ productId, quantity: random.pick([1, 2, 3, 0.5, 0.125, 7.25]) })),
+});
+
+type World = Map<string, { kind: string; record: FlowRecord }>;
+const DAY = '2026-12-01';
+
+/** The buttons, stood in by the test: each press a person may make now, with the record as the button leaves it. */
+function presses(world: World, config: FlowConfig, random: Random, serial: { n: number }) {
+  const all = [...world.values()];
+  const orders = all.filter(({ kind }) => kind === 'order').map(({ record }) => record);
+  const deliveries = all.filter(({ kind }) => kind === 'request').map(({ record }) => record);
+  const made = (order: FlowRecord) => {
+    serial.n += 1;
+    const id = `D${serial.n}`;
+    return {
+      link: { id, day: DAY },
+      made: [
+        { kind: 'request', record: { id, state: 'waiting', order: { id: order.id }, day: DAY } },
+      ],
+    };
+  };
+  const options: (() => Parameters<typeof run>[3][number])[] = [];
+  for (const order of orders) {
+    const link = order.request as { id: string } | null;
+    const delivered = link && world.get(flowKey('request', link.id))?.record.state === 'delivered';
+    if (order.state === 'draft' || (order.state === 'confirmed' && link === null)) {
+      options.push(() => {
+        const { link: made_, made: records } = made(order);
+        return {
+          kind: 'order',
+          id: order.id,
+          button: order.state === 'draft' ? 'confirm' : 'send',
+          next: { ...order, request: made_ },
+          made: records,
+        };
+      });
+    }
+    if ((order.state === 'draft' || order.state === 'confirmed') && !delivered) {
+      options.push(() => ({
+        kind: 'order',
+        id: order.id,
+        button: 'cancel',
+        next: { ...order, request: null },
+      }));
+    }
+    const from = statusOf(FLOW_KINDS, config, 'order', order);
+    for (const [f, to] of config.kinds.order.moves) {
+      if (f === from) options.push(() => ({ kind: 'order', id: order.id, move: to }));
+    }
+  }
+  for (const delivery of deliveries.filter(({ state }) => state === 'waiting')) {
+    options.push(() => ({ kind: 'request', id: delivery.id, button: 'deliver', next: delivery }));
+    options.push(() => ({ kind: 'request', id: delivery.id, button: 'cancel', next: delivery }));
+    const from = statusOf(FLOW_KINDS, config, 'request', delivery);
+    for (const [f, to] of config.kinds.request.moves) {
+      if (f === from) options.push(() => ({ kind: 'request', id: delivery.id, move: to }));
+    }
+  }
+  return options.length === 0 ? undefined : random.pick(options)();
+}
+
+/** What holds today, after every press. */
+function problemsOf(world: World, config: FlowConfig): string[] {
+  const found: string[] = [];
+  const get = (kind: string, id: string) => world.get(flowKey(kind, id))?.record;
+  for (const { kind, record } of world.values()) {
+    const own = statusOf(FLOW_KINDS, config, kind, record);
+    // a status a changed config no longer holds is stale, and settles at the record's next press
+    const held =
+      record.status === undefined
+        ? undefined
+        : statusStages(FLOW_KINDS, config, kind).get(record.status);
+    if (held !== undefined && record.status !== own)
+      found.push(`${kind}/${record.id} holds a status that is not its stage's`);
+    if (kind === 'order') {
+      const link = record.request as { id: string } | null;
+      const delivery = link && get('request', link.id);
+      if (record.state === 'fulfilled' && delivery?.state !== 'delivered')
+        found.push(`${record.id} fulfilled without a delivered delivery`);
+      if (delivery?.state === 'delivered' && record.state !== 'fulfilled')
+        found.push(`${record.id} not fulfilled though delivered`);
+      if (
+        link &&
+        !['waiting', 'delivered'].includes(delivery?.state ?? '') &&
+        record.state !== 'cancelled'
+      )
+        found.push(`${record.id} names a delivery that is gone`);
+      if (record.state === 'cancelled' && delivery?.state === 'waiting')
+        found.push(`${record.id} cancelled with a waiting delivery`);
+    } else if (record.state !== 'cancelled') {
+      const order = get('order', (record.order as { id: string }).id);
+      const named = (order?.request as { id: string } | null)?.id === record.id;
+      if (!named || !['confirmed', 'fulfilled'].includes(order?.state ?? ''))
+        found.push(`${record.id} is not its order's`);
+    }
+  }
+  return found;
+}
+
+type Figures = Record<string, { hand: number; held: number }>;
+const thousandths = (quantity: number) => Math.round(quantity * 1000);
+
+/** The two figures worked out from the orders alone: the counts, less what is out, and what is held. */
+function figuresOf(world: World): Figures {
+  const found: Figures = Object.fromEntries(PRODUCTS.map((one) => [one, { hand: COUNT, held: 0 }]));
+  for (const { kind, record } of world.values()) {
+    if (kind !== 'order') continue;
+    for (const { productId, quantity } of record.lines as {
+      productId: string;
+      quantity: number;
+    }[]) {
+      if (record.goods === 'out') found[productId].hand -= thousandths(quantity);
+      if (record.goods === 'held') found[productId].held += thousandths(quantity);
+    }
+  }
+  return found;
+}
+
+/** What holds of the goods after every press: no draft or cancelled order has a word, no finished one holds,
+ * every order a press wrote has the word its status gives (or, with no table, keeps one that is out), and
+ * each difference names an order that is there. */
+function goodsProblems(
+  world: World,
+  config: FlowConfig,
+  written: FlowRecord[],
+  changes: GoodsChange[],
+) {
+  const found: string[] = [];
+  for (const { kind, record } of world.values()) {
+    if (kind !== 'order') continue;
+    if (['draft', 'cancelled'].includes(record.state) && record.goods !== undefined)
+      found.push(`${record.id} is ${record.state} and has a word`);
+    if (record.state === 'fulfilled' && record.goods === 'held')
+      found.push(`${record.id} is done and holds`);
+    if (record.goods !== undefined && !['held', 'out'].includes(record.goods as string))
+      found.push(`${record.id} has a word that is none`);
+  }
+  for (const record of written) {
+    const status = statusOf(FLOW_KINDS, config, 'order', record);
+    const word = config.kinds.order.goods
+      ? goodsAt(FLOW_KINDS, config, 'order', status)
+      : record.goods === 'out'
+        ? 'out'
+        : 'free';
+    if ((record.goods ?? 'free') !== word)
+      found.push(`${record.id} holds ${String(record.goods)}, not ${word}`);
+  }
+  for (const { kind, id, items } of changes) {
+    if (kind !== 'order' || !world.has(flowKey(kind, id)))
+      found.push(`a change names ${kind}/${id}`);
+    if (items.length === 0) found.push(`a change of ${id} says nothing`);
+  }
+  return found;
+}
+
+describe('the flow engine under random configs and presses', () => {
+  it("own-statuses#14 and own-stock#S12: keeps what holds today and of the goods after every press, over configs and tables that change between presses, and refuses no person's press for a rule", () => {
+    const random = generator(20261216);
+    let pressed = 0;
+    for (let at = 0; at < 300; at += 1) {
+      let config = configOf(random);
+      const checked = checkFlow(FLOW_KINDS, config);
+      expect('flow' in checked, JSON.stringify(checked)).toBe(true);
+      const world: World = new Map(
+        [1, 2, 3, 4].map((n) => [
+          flowKey('order', `O${n}`),
+          { kind: 'order', record: draftOf(`O${n}`, random) },
+        ]),
+      );
+      const serial = { n: 0 };
+      // the figures as the changes fold them, from the counts
+      const folded: Figures = Object.fromEntries(
+        PRODUCTS.map((one) => [one, { hand: COUNT, held: 0 }]),
+      );
+      for (let step = 0; step < 40; step += 1) {
+        // the company changes its settings between presses, the table too
+        if (random.chance(0.1)) config = configOf(random);
+        const press = presses(world, config, random, serial);
+        if (!press) {
+          // everything is finished: a new order is drafted
+          serial.n += 1;
+          world.set(flowKey('order', `O${serial.n + 10}`), {
+            kind: 'order',
+            record: draftOf(`O${serial.n + 10}`, random),
+          });
+          pressed += 1;
+          continue;
+        }
+        const result = run(FLOW_KINDS, config, world, [press]);
+        expect(result, JSON.stringify({ config, press })).toHaveProperty('writes');
+        if ('refused' in result) throw new Error('refused');
+        for (const { kind, record } of result.writes)
+          world.set(flowKey(kind, record.id), { kind, record });
+        pressed += 1;
+        const label = JSON.stringify({ config, press });
+        expect(problemsOf(world, config), label).toEqual([]);
+        for (const { items } of result.goods) {
+          for (const { item, hand, held } of items) {
+            folded[item] = { hand: folded[item].hand + hand, held: folded[item].held + held };
+          }
+        }
+        const written = result.writes
+          .filter(({ kind }) => kind === 'order')
+          .map(({ record }) => record);
+        expect(goodsProblems(world, config, written, result.goods), label).toEqual([]);
+        // held is never below zero and equals the orders that hold; hand is the counts less the orders that are out
+        expect(folded, label).toEqual(figuresOf(world));
+        for (const { held } of Object.values(folded)) expect(held, label).toBeGreaterThanOrEqual(0);
+      }
+    }
+    expect(pressed).toBe(300 * 40);
+  });
+});

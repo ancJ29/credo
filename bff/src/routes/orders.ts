@@ -18,6 +18,7 @@ import {
   GONE_CUSTOMER,
   goneProduct,
   priceLines,
+  moveStatusRequestSchema,
   recordKeys,
   REQUEST_PREFIX,
   ROUTES,
@@ -27,14 +28,18 @@ import {
   saveOrderRequestSchema,
   sendableOn,
   sendOrderRequestSchema,
+  statusOf,
+  FLOW_KINDS,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { entered, pressedAgain } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
-import { entryOf, guarded, right } from '../guard';
+import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf } from '../records/closed-days';
-import { cancelledRequest, findRequest } from '../records/deliveries';
+import { findRequest } from '../records/deliveries';
+import { readFlow } from '../records/flow';
+import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { readOwnerId } from '../records/owner';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
@@ -44,7 +49,9 @@ import { asOwner, readEmployee } from '../records/staff-list';
 import { readSetup } from '../records/staff-records';
 import {
   change,
+  changeAll,
   type Doc,
+  movedOf,
   mustFind,
   mustHold,
   readWhole,
@@ -173,10 +180,9 @@ async function mustBeOpen(storage: TenantStorage, day: string, driver: Driver) {
 
 /** The office's orders: a day's copy, the same for everybody of the company, and an order added, saved,
  * confirmed, sent or cancelled. An order is one record of its day's list (`records/orders.ts`), its
- * request one of its own day's (`records/deliveries.ts`). Confirm and send write the order first and then
- * the request, and cancel writes the request first, so a stop between leaves a state that reads as it is
- * (`asShown`): an order that names a request which is not there, or is cancelled, has none. Each act
- * answers both, each as its list now holds it. */
+ * request one of its own day's (`records/deliveries.ts`). Each act that touches both is one write of both
+ * lists or none (`changeAll`), so no stop leaves one without the other. Each act answers both, each as
+ * its list now holds it. */
 export function registerOrderRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
@@ -257,7 +263,7 @@ export function registerOrderRoutes(
     },
   );
 
-  /** The request a confirm or a send makes, after the order that names it. The driver must be
+  /** The request a confirm or a send makes, written with the order that names it. The driver must be
    * there, not left and allowed to deliver, and the day not before the order's, nor too far from the day the
    * request is made (`sendableOn`, 400). The request's id is the page's own, made at the press: one pressed
    * again after its answer was lost finds its order sent with that id to that driver for that day, and both
@@ -301,12 +307,6 @@ export function registerOrderRoutes(
       });
     }
     await mustBeOpen(storage, body.day, driver);
-    // The id is no other delivery's: its list holds none of it, so the order is never linked to a record
-    // that is not its own.
-    const taken = (await readWhole(storage, listOf('deliveries', body.id))).records.some(
-      ({ record }) => record.id === body.id,
-    );
-    if (taken) throw conflict(held);
     const made: DeliveryRequest = {
       id: body.id,
       number: numberText(REQUEST_PREFIX, (await nextNumber(storage, 'requests')).number),
@@ -322,16 +322,38 @@ export function registerOrderRoutes(
     };
     const link = { id: made.id, number: made.number, day: made.day, driver };
     const confirmed: Order = { ...order, state: 'confirmed', request: link };
-    const first = await change(request, listOf('orders', id), (list) => {
-      mustHold(list, id, body.version);
-      return { put: [confirmed], answer: null };
-    });
-    // The order stands confirmed from here, whatever becomes of its request.
-    entry.saved(order, confirmed);
-    const second = await change(request, listOf('deliveries', made.id), () => ({
-      put: [made],
-      answer: null,
-    }));
+    // The order and its request are one write: both stand, or neither, and a list moved since is read
+    // again with both steps asked again.
+    const act = flowAct(
+      await readFlow(request.storage),
+      [
+        { kind: 'request', of: listOf('deliveries', body.id) },
+        { kind: 'order', of: listOf('orders', id), pressed: id },
+      ],
+      (lookup) => {
+        const orders = lookup(listOf('orders', id));
+        mustHold(orders, id, body.version);
+        // The id is no other delivery's, so the order is never linked to a record that is not its own.
+        if (
+          lookup(listOf('deliveries', body.id)).records.some(({ record }) => record.id === body.id)
+        ) {
+          throw conflict(mustFind(orders, id));
+        }
+        return [
+          {
+            kind: 'order',
+            id,
+            button: confirming ? 'confirm' : 'send',
+            next: confirmed,
+            made: [{ kind: 'request', record: made }],
+          },
+        ];
+      },
+      stampOf(whoOf(request), now(), dateNow()),
+    );
+    const [second, first] = await changeAll(request, act.parts, act.fresh);
+    entry.flowed(act.flowed());
+    entry.saved(order, first.put[0].record);
     return {
       ...first.put[0],
       copy: first.copy,
@@ -372,21 +394,66 @@ export function registerOrderRoutes(
       };
       // Judged on the order alone before its request is touched.
       cancelling({ records: [held] });
-      // The request is cancelled first, then the order: a stop between leaves a confirmed order whose
-      // request is cancelled, which reads as having none. One delivered stands, and so does its order.
+      // The request is cancelled with the order, in one write: one delivered stands, and so does its order.
       const link = held.record.request;
-      const withdrawn =
-        link &&
-        (await change(request, listOf('deliveries', link.id), ({ records }) => {
-          const live = records.find(({ record }) => record.id === link.id)?.record;
-          if (live?.state === 'delivered') throw conflict(held);
-          return { put: live?.state === 'waiting' ? [cancelledRequest(live)] : [], answer: null };
-        }));
-      const saved = await change(request, listOf('orders', id), cancelling);
-      const cancelled = withdrawn?.put[0];
+      const act = flowAct(
+        await readFlow(request.storage),
+        [
+          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
+          { kind: 'order', of: listOf('orders', id), pressed: id },
+        ],
+        (lookup) => {
+          const step = cancelling(lookup(listOf('orders', id)));
+          return step.put ? [{ kind: 'order', id, button: 'cancel', next: step.put[0] }] : [];
+        },
+        stampOf(whoOf(request), now(), dateNow()),
+      );
+      const done = await changeAll(request, act.parts, act.fresh);
+      entry.flowed(act.flowed());
+      const [withdrawn, saved] = link ? done : [null, done[0]];
       return {
         ...entered(request, entry, saved),
-        request: cancelled ? { ...cancelled, copy: withdrawn.copy } : null,
+        request: withdrawn && movedOf(withdrawn),
+      };
+    },
+  );
+
+  /** An order moved to another of the company's statuses inside its stage (`orders.canEdit`), over the version
+   * read: the engine says whether the company's map allows it, and what the move sets off (a rule of the
+   * company's on the delivery) is written with it. A move pressed again after its answer was lost, the order
+   * already standing there, is answered as it stands. */
+  app.post(
+    orderRoutes.status(':id'),
+    guarded(right('orders.canEdit'), { audit: 'order.status', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(moveStatusRequestSchema, request.body);
+      const id = filedIdOf(request, 'orders');
+      const held = await findFiled(request.storage, 'orders', id);
+      const flow = await readFlow(request.storage);
+      const link = held.record.request;
+      const act = flowAct(
+        flow,
+        [
+          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
+          { kind: 'order', of: listOf('orders', id), pressed: id },
+        ],
+        (lookup) => {
+          const found = mustFind(lookup(listOf('orders', id)), id);
+          if (found.v !== body.version) {
+            if (statusOf(FLOW_KINDS, flow, 'order', found.record) === body.status) return [];
+            throw conflict(found);
+          }
+          return [{ kind: 'order', id, move: body.status }];
+        },
+        stampOf(whoOf(request), now(), dateNow()),
+      );
+      const done = await changeAll(request, act.parts, act.fresh);
+      entry.flowed(act.flowed());
+      const [withdrawn, saved] = link ? done : [null, done[0]];
+      return {
+        ...entered(request, entry, saved),
+        request: withdrawn && movedOf(withdrawn),
       };
     },
   );

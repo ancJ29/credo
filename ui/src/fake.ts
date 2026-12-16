@@ -1,4 +1,11 @@
 import {
+  foldGoods,
+  movesOfProduct,
+  newFiledId,
+  type Stock,
+  type StockFigures,
+  stockAfter,
+  type StockMove,
   type ConfigDoc,
   changesHiddenGroup,
   CREDO_COLOUR,
@@ -45,6 +52,9 @@ import {
   type Ref,
   type CancelRequest,
   type MoveDeliveryRequest,
+  type MoveStatusRequest,
+  mayMove,
+  statusOf,
   type ClientListItem,
   type CloseDayRequest,
   customerAddedAs,
@@ -81,7 +91,6 @@ import {
   sameOperatorName,
   nextCode,
   numberText,
-  type MovedOrder,
   type Order,
   ORDER_PREFIX,
   orderSchema,
@@ -128,8 +137,11 @@ import {
   sendableOn,
   saveConfigRequestSchema,
   saveStaffSwitchesRequestSchema,
+  clientFlowReplySchema,
+  type ClientFlowReply,
   clientSettingsShownReplySchema,
   type ClientSettingsShownReply,
+  saveClientFlowRequestSchema,
   saveClientSettingsShownRequestSchema,
   settingsShownOf,
   type CustomField,
@@ -162,6 +174,15 @@ import {
   withCodeName,
   nameStaffRequestSchema,
   notNamed,
+  type CopyMoved,
+  DEFAULT_FLOW,
+  FLOW_KINDS,
+  type FlowConfig,
+  type FlowMoved,
+  type FlowPress,
+  type FlowRecord,
+  flowKey,
+  run,
 } from '@credo/shared';
 import {
   DEMO_BOXES,
@@ -176,6 +197,8 @@ import {
   DEMO_DELIVERY_PHOTOS,
   DEMO_DRIVER_QR_SECRET,
   DEMO_ORDERS,
+  DEMO_OWN_STATUSES,
+  DEMO_PREPARED,
   DEMO_PRODUCTS,
   DEMO_TODAY,
   DEMO_WALK_PROOF,
@@ -208,6 +231,7 @@ import {
   type PhotoAddressResult,
   type OrderResult,
   type SaveClientSignInMethodsResult,
+  type SaveFlowResult,
   type SaveSettingsShownResult,
   type PictureResult,
   type SaveClientSettingsResult,
@@ -347,6 +371,8 @@ type Options = {
   /** The week's waiting request of the second driver was delivered without its picture: the driver
    * asked where to send it and never sent, so its address leads nowhere. */
   photoLost?: boolean;
+  /** The company's statuses and rules for orders and deliveries: the default where none is given. */
+  flow?: FlowConfig;
   /** Where the operator's saved staff switches are kept, so a save in the console reaches the
    * company's app in the same tab; the fake's own memory when none is given. */
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
@@ -361,6 +387,9 @@ const METHODS_KEY = 'credo.fake.signInMethods';
 /** The key under which the tab keeps the groups of its Settings the operator chose to show, with the
  * company's code after it: the answer the operator's read gives, as the tab's own JSON. */
 const SHOWN_KEY = 'credo.fake.settingsShown';
+/** The key under which the tab keeps the statuses and rules the operator saved, with the company's code
+ * after it: the answer the operator's read gives, as the tab's own JSON. */
+const FLOW_KEY = 'credo.fake.flow';
 
 /** What a stored text holds: null for none, and for text that is not JSON. */
 const jsonOf = (raw: string | null): unknown => {
@@ -439,6 +468,7 @@ export function createFakeApi({
   firstSetup: firstSetupAsked,
   noQr = false,
   photoLost = false,
+  flow = DEFAULT_FLOW,
   storage: tabStorage = memoryStore(),
 }: Options): Api {
   // A company opened as new is made now: what the tab kept of the demo company (its switches, sign-in
@@ -446,7 +476,7 @@ export function createFakeApi({
   const visit = memoryStore();
   const ofDemo = (key: string) =>
     key.endsWith(`.${DEMO_CODE}`) &&
-    [SWITCHES_KEY, METHODS_KEY, SHOWN_KEY].some((one) => key.startsWith(one));
+    [SWITCHES_KEY, METHODS_KEY, SHOWN_KEY, FLOW_KEY].some((one) => key.startsWith(one));
   const storage: typeof tabStorage = {
     getItem: (key) =>
       (firstSetupAsked !== undefined && ofDemo(key) ? visit : tabStorage).getItem(key),
@@ -557,6 +587,17 @@ export function createFakeApi({
       ? kept.data
       : { shown: settingsShownOf(), version: null };
   };
+  /** A company's statuses and rules and their tag: the operator's save as the tab keeps it (a value that
+   * does not read is dropped), else the config the fake was made with, with no tag. */
+  const flowOf = (code: string): ClientFlowReply => {
+    const kept = clientFlowReplySchema.safeParse(jsonOf(storage.getItem(`${FLOW_KEY}.${code}`)));
+    return kept.success && kept.data.version !== null ? kept.data : { flow, version: null };
+  };
+  /** Whether the demo company runs a config of its own: one the operator saved, or the fake was made with. */
+  const flowSaved = () => {
+    const now = flowOf(DEMO_CODE);
+    return now.version !== null || now.flow !== DEFAULT_FLOW;
+  };
   /** The groups the demo company's own app is shown: those the operator saved, none before. */
   const shownNow = () => {
     const kept = shownOf(DEMO_CODE);
@@ -663,6 +704,26 @@ export function createFakeApi({
   const ready = new Set(
     DEMO_EMPLOYEES.filter((person) => person.code !== 'EMP-0007').map((p) => p.id),
   );
+  /** A product's figures as they stand: none yet is 0 and 0 over the version `''`. */
+  const stockFiguresOf = (id: string, kept: boolean): StockFigures => {
+    const doc = stock.at(id);
+    return {
+      id,
+      kept,
+      version: doc?.v ?? '',
+      hand: doc?.record.hand ?? 0,
+      held: doc?.record.held ?? 0,
+    };
+  };
+  /** A product's figures with the changes that moved them, as its page reads them. */
+  const stockReplyOf = (id: string, kept: boolean) => ({
+    ...stockFiguresOf(id, kept),
+    moves: movesOfProduct(
+      stockMoves,
+      id,
+      isRoot() || can(signedInUser(device.authId()!), 'orders.canView'),
+    ),
+  });
   /** The company's customers and products, read through the shared schemas as the BFF reads its
    * lists. */
   const seededCustomers = empty ? [] : DEMO_CUSTOMERS;
@@ -670,6 +731,14 @@ export function createFakeApi({
   const seededOrders = empty ? [] : DEMO_ORDERS;
   const customers = wholeList(seededCustomers.map((one) => customerSchema.parse(one)));
   const products = wholeList(seededProducts.map((one) => productSchema.parse(one)));
+  /** The company's stock figures, one record a product the orders or a count named, and the changes that moved them, oldest first. A company with a
+   * table of goods starts with its first three products counted, ten in the warehouse of each. */
+  const stock = wholeList<Stock>(
+    flow.kinds.order?.goods
+      ? seededProducts.slice(0, 3).map((one) => ({ id: one.id, hand: 10_000, held: 0 }))
+      : [],
+  );
+  const stockMoves: StockMove[] = [];
   /** The lists' own fields as the root saved them (the demo's two of each, none for a company with
    * nothing; each list's `setupVersion` `''` until it has saved), and the copy every page reads, at a version of its own that each save
    * moves. */
@@ -690,6 +759,8 @@ export function createFakeApi({
             data: {
               customers: structuredClone(listFields.customers),
               products: structuredClone(listFields.products),
+              // a company that set nothing is sent none, and the page reads the default
+              ...(flowSaved() ? { flow: structuredClone(flowOf(DEMO_CODE).flow) } : {}),
             },
           },
   };
@@ -986,6 +1057,15 @@ export function createFakeApi({
         ? staff.at(OWNER_ID)?.record
         : undefined
       : staff.at(device.authId()!.slice(STAFF_HANDLE.length))?.record;
+  /** Who a change of the figures is filed under: the person signed in, or the root. */
+  const stockBy = (): StockMove['by'] => {
+    const by = actor();
+    return by
+      ? { id: by.id, code: by.code, name: by.name }
+      : { id: null, code: null, name: ROOT.name };
+  };
+  /** The minute of the demo's day a change of the figures is filed at: one a change that lands, in order. */
+  const stockMinute = () => Date.parse(`${DEMO_TODAY}T09:00:00Z`) + stockMoves.length * 60_000;
   /** The people the office may name as a driver, as the BFF finds them. */
   const driversNow = (): Driver[] => driversOf(servedSetup(), staff.records().map(asOwner));
   /** A request its reader may see: the office (who may see delivery requests), or the request's own driver. */
@@ -1031,28 +1111,65 @@ export function createFakeApi({
     state: 'delivered',
     deliveredAt: found.deliveredAt ?? Date.now(),
   });
-  /** The order of a cancelled request freed of it, or that of a delivered one fulfilled, as the BFF writes
-   * it after the request: only while it is confirmed and names the request. */
-  const writeOrder = (
-    { id, order }: DeliveryRequest,
-    change: (record: Order) => Partial<Order>,
-  ): MovedOrder | null => {
-    const { record } = orderAt(order.day, order.id);
-    if (record.state !== 'confirmed' || record.request?.id !== id) return null;
-    return putIn(ordersAt(order.day), { ...record, ...change(record) });
+  /** The presses an act makes, run through the shared engine over the lists they touch, and every record
+   * it gives written, each list in one put, as the BFF writes them in one call. Each record written is
+   * answered as its list holds it, by its id; what the engine moved besides is entered with the act. */
+  const flowing = (presses: FlowPress[], orderDays: string[], requestDays: string[]) => {
+    const world = new Map<string, { kind: string; record: FlowRecord }>();
+    for (const day of new Set(orderDays)) {
+      for (const record of ordersAt(day).records()) {
+        world.set(flowKey('order', record.id), { kind: 'order', record: record });
+      }
+    }
+    for (const day of new Set(requestDays)) {
+      for (const record of dayAt(day).records()) {
+        world.set(flowKey('request', record.id), { kind: 'request', record: record });
+      }
+    }
+    const out = run(FLOW_KINDS, flowOf(DEMO_CODE).flow, world, presses);
+    if ('refused' in out) throw new ApiError(409, true, null, `flow:${out.refused.reason}`);
+    // what the goods did to the figures, in the same act: the server's own folding, filed under the person who pressed
+    const folded = foldGoods(
+      stock.records(),
+      out.goods,
+      out.writes,
+      { by: stockBy(), at: stockMinute(), day: DEMO_TODAY },
+      newId,
+    );
+    if (folded.stock.length > 0) stock.put(folded.stock);
+    stockMoves.push(...folded.moves);
+    const docs = new Map<string, { v: string; record: unknown; copy: CopyMoved }>();
+    const lists = new Map<string, { put: (records: never[]) => unknown; records: FlowRecord[] }>();
+    for (const { kind, record } of out.writes) {
+      const day = madeOn(record.id)!;
+      const key = `${kind}/${day}`;
+      const list = lists.get(key) ?? {
+        put: (kind === 'order' ? ordersAt(day) : dayAt(day)).put,
+        records: [],
+      };
+      list.records.push(record);
+      lists.set(key, list);
+    }
+    for (const list of lists.values()) {
+      const { docs: made, copy } = list.put(list.records as never[]) as {
+        docs: { v: string; record: { id: string } }[];
+        copy: CopyMoved;
+      };
+      for (const doc of made) docs.set(doc.record.id, { ...doc, copy });
+    }
+    return { docs, moved: out.moved, passed: out.passed };
   };
-  const freeOrder = (request: DeliveryRequest) => writeOrder(request, () => ({ request: null }));
-  /** A delivered request's order is fulfilled, its link's day written for the last time as the request's own. */
-  const fulfilOrder = (request: DeliveryRequest) =>
-    writeOrder(request, ({ request: link }) => ({
-      state: 'fulfilled',
-      request: link && { ...link, day: request.day },
-    }));
+  /** The entry's memo gains what the press moved besides its own record, and the rules it passed. */
+  const flowed = ({ moved, passed }: { moved: FlowMoved[]; passed: string[] }) =>
+    moved.length || passed.length ? { moved, passed } : {};
   /** A waiting request marked delivered by a driver the page is not, with the photo held for it, if any. */
   const deliverRequest = (found: DeliveryRequest, photo: string | null) => {
     if (photo !== null) proofs.set(found.id, photo);
-    dayAt(madeOn(found.id)!).put([delivered(found)]);
-    fulfilOrder(found);
+    flowing(
+      [{ kind: 'request', id: found.id, button: 'deliver', next: delivered(found) }],
+      [found.order.day],
+      [madeOn(found.id)!],
+    );
   };
   // The walk's request delivered with no picture sent, as the stack's walk has its driver do.
   if (photoLost) {
@@ -1093,11 +1210,23 @@ export function createFakeApi({
     const live = request && requestAt(request.id).record;
     const open = record.state === 'draft' || record.state === 'confirmed';
     if (found.v !== version || !open || live?.state === 'delivered') return metIn(list, id);
-    const dropped =
-      live?.state === 'waiting' ? putIn(dayAt(madeOn(live.id)!), cancelled(live)) : null;
-    const saved = putIn(list, { ...record, state: 'cancelled', request: null });
-    enter('order.cancel', id, null, { number: record.number, day });
-    return { kind: 'done', doc: { ...saved, request: dropped } };
+    const { docs, moved, passed } = flowing(
+      [
+        {
+          kind: 'order',
+          id,
+          button: 'cancel',
+          next: { ...record, state: 'cancelled', request: null },
+        },
+      ],
+      [day],
+      request ? [madeOn(request.id)!] : [],
+    );
+    enter('order.cancel', id, null, { number: record.number, day }, flowed({ moved, passed }));
+    return {
+      kind: 'done',
+      doc: { ...docs.get(id)!, request: (request && docs.get(request.id)) ?? null } as never,
+    };
   };
   /** Confirming a draft and sending a confirmed order again make a request the same way. An order that
    * moved and is already sent to that driver for that day is answered as it stands, nothing written. */
@@ -1154,36 +1283,98 @@ export function createFakeApi({
       extra: {},
     };
     const link = { id: made.id, number: made.number, day: made.day, driver };
-    const saved = putIn(ordersAt(day), { ...found, state: 'confirmed', request: link });
-    const sent = putIn(dayAt(madeOn(made.id)!), made);
-    enter(confirming ? 'order.confirm' : 'order.send', found.id, null, {
-      number: found.number,
-      day: found.day,
-      request: { id: made.id, driver },
-    });
-    return { kind: 'done', doc: { ...saved, request: sent } };
+    const { docs, moved, passed } = flowing(
+      [
+        {
+          kind: 'order',
+          id: found.id,
+          button: confirming ? 'confirm' : 'send',
+          next: { ...found, state: 'confirmed', request: link },
+          made: [{ kind: 'request', record: made }],
+        },
+      ],
+      [day],
+      [madeOn(made.id)!],
+    );
+    enter(
+      confirming ? 'order.confirm' : 'order.send',
+      found.id,
+      null,
+      { number: found.number, day: found.day, request: { id: made.id, driver } },
+      flowed({ moved, passed }),
+    );
+    return {
+      kind: 'done',
+      doc: { ...docs.get(found.id)!, request: docs.get(made.id)! } as never,
+    };
   };
   /** A waiting request taken to what `next` makes of it over the version read, as the BFF takes it: one
-   * that no longer waits, or that moved, is a conflict, unless it already stands as this act leaves it. Its
-   * order is written after it (`then`). */
+   * that no longer waits, or that moved, is a conflict, unless it already stands as this act leaves it.
+   * The press runs through the engine, which writes its order. */
   const settle = (
     action: ActionId,
     id: string,
     version: string,
     next: (found: DeliveryRequest) => DeliveryRequest,
-    then: (saved: DeliveryRequest) => MovedOrder | null,
+    button: 'deliver' | 'cancel',
   ): DeliveryResult => {
     const list = dayAt(madeOn(id)!);
     const found = requestAt(id);
     const { record } = found;
     if (found.v !== version) {
       if (!sameWhateverTheKeyOrder(next(record), record)) return metIn(list, id);
-      return { kind: 'done', doc: { ...standing(list, id), order: then(record) } };
+      return { kind: 'done', doc: { ...standing(list, id), order: null } };
     }
     if (record.state !== 'waiting') return metIn(list, id);
-    const saved = putIn(list, next(record));
-    enter(action, id, null, { number: record.number, day: record.day });
-    return { kind: 'done', doc: { ...saved, order: then(saved.record) } };
+    const { docs, moved, passed } = flowing(
+      [{ kind: 'request', id, button, next: next(record) }],
+      [record.order.day],
+      [madeOn(id)!],
+    );
+    enter(action, id, null, { number: record.number, day: record.day }, flowed({ moved, passed }));
+    return {
+      kind: 'done',
+      // the engine wrote the order too: a waiting request's order names it
+      doc: { ...docs.get(id)!, order: docs.get(record.order.id) } as never,
+    };
+  };
+  /** An order or a delivery moved to another of the company's statuses inside its stage over the version
+   * read, as the BFF moves it: the engine says whether the map allows it; one that stands there already
+   * is answered as it stands. */
+  const moveStatus = (
+    kind: 'order' | 'request',
+    id: string,
+    { version, status }: MoveStatusRequest,
+  ):
+    | 'standing'
+    | 'moved'
+    | { docs: Map<string, { v: string; record: unknown; copy: CopyMoved }> } => {
+    const config = flowOf(DEMO_CODE).flow;
+    const found = kind === 'order' ? orderAt(dayOfOrder(id), id) : requestAt(id);
+    const { record } = found;
+    if (found.v !== version) {
+      return statusOf(FLOW_KINDS, config, kind, record) === status ? 'standing' : 'moved';
+    }
+    const linked = 'request' in record ? record.request : null;
+    const { docs, moved, passed } = flowing(
+      [{ kind, id, move: status }],
+      [kind === 'order' ? record.day : (record as DeliveryRequest).order.day],
+      kind === 'order' ? (linked ? [madeOn((linked as { id: string }).id)!] : []) : [madeOn(id)!],
+    );
+    const after = docs.get(id)!.record as Order | DeliveryRequest;
+    enter(
+      kind === 'order' ? 'order.status' : 'delivery.status',
+      id,
+      null,
+      {
+        number: record.number,
+        day: record.day,
+        state: after.state,
+        ...(after.status ? { status: after.status } : {}),
+      },
+      flowed({ moved, passed }),
+    );
+    return { docs };
   };
   /** The requests for a delivery day, from every list they may have been made in (`madeDaysFor`). */
   const dueOn = (day: string) =>
@@ -1225,10 +1416,19 @@ export function createFakeApi({
     }
     if (seen.tooLarge) throw new ApiError(400);
     // Three steps, as the BFF takes them: cancel the waiting, count from a read made after, close.
-    for (const list of lists) {
-      const mine = list.records().filter((one) => seen.waiting.some(({ id }) => id === one.id));
-      if (mine.length > 0) list.put(mine.map(cancelled));
-    }
+    const mine = lists.flatMap((list) =>
+      list.records().filter((one) => seen.waiting.some(({ id }) => id === one.id)),
+    );
+    const { moved, passed } = flowing(
+      mine.map((one) => ({
+        kind: 'request',
+        id: one.id,
+        button: 'cancel',
+        next: cancelled(one),
+      })),
+      mine.map(({ order }) => order.day),
+      mine.map(({ id }) => madeOn(id)!),
+    );
     const now = driverDay(dueOn(day), driverId);
     const by = actor() ?? null;
     const made: Reconciliation = {
@@ -1245,8 +1445,13 @@ export function createFakeApi({
       closedAt: Date.now(),
     };
     closedAt(day).put([made]);
-    for (const one of seen.waiting) freeOrder(one);
-    enter('reconciliation.close', made.driver.id, null, { day: made.day, driver: made.driver });
+    enter(
+      'reconciliation.close',
+      made.driver.id,
+      null,
+      { day: made.day, driver: made.driver },
+      flowed({ moved, passed }),
+    );
     return { kind: 'closed', reconciliation: structuredClone(made) };
   };
   /** Rows read into a list as the BFF reads them, against the list in hand: a row the add would refuse
@@ -1462,6 +1667,7 @@ export function createFakeApi({
     targetId: string | null,
     before: unknown = null,
     after: unknown = null,
+    flows: object = {},
   ) => {
     const by = actor();
     logged.push({
@@ -1470,7 +1676,7 @@ export function createFakeApi({
       actorId: by ? personActorId(by.id) : 'root',
       action,
       targetId,
-      memo: { by: by?.name ?? ROOT.name, before, after, outcome: 'saved' },
+      memo: { by: by?.name ?? ROOT.name, before, after, outcome: 'saved', ...flows },
       // Counted minutes on the data set's day, so a scene reads the same each time it is drawn.
       createdAt: new Date(
         Date.parse(`${DEMO_TODAY}T09:00:00Z`) + logged.length * 60_000,
@@ -2069,6 +2275,7 @@ export function createFakeApi({
     getCustomerSetup: () => call('getCustomerSetup', () => listSetupOf('customers', DEMO_CODE)),
 
     getProductSetup: () => call('getProductSetup', () => listSetupOf('products', DEMO_CODE)),
+    getFlowSetup: () => call('getFlowSetup', () => structuredClone(flowOf(DEMO_CODE))),
 
     getStaffSwitches: (code) =>
       call('getStaffSwitches', () => {
@@ -2138,6 +2345,32 @@ export function createFakeApi({
           return { kind: 'saved', doc };
         },
         (): SaveSettingsShownResult => ({ kind: 'conflict', current: shownOf(code) }),
+      ),
+
+    getFlow: (code) =>
+      call('getFlow', () => {
+        if (!device.operatorAuthId()) throw signedOut();
+        if (!clients.has(code)) throw notFound();
+        return structuredClone(flowOf(code));
+      }),
+
+    setFlow: (code, request) =>
+      call(
+        'setFlow',
+        (): SaveFlowResult => {
+          if (!device.operatorAuthId()) throw signedOut();
+          if (!clients.has(code)) throw notFound();
+          const parsed = saveClientFlowRequestSchema.safeParse(request);
+          if (!parsed.success) throw new ApiError(400, true);
+          const now = flowOf(code);
+          if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
+          const doc = { flow: parsed.data.flow, version: newVersion() };
+          storage.setItem(`${FLOW_KEY}.${code}`, JSON.stringify(doc));
+          // the company's pages read the config in a copy that this save sends again
+          if (code === DEMO_CODE) listFields.version = newVersion();
+          return { kind: 'saved', doc };
+        },
+        (): SaveFlowResult => ({ kind: 'conflict', current: flowOf(code) }),
       ),
 
     getClientSettings: (code) =>
@@ -2261,6 +2494,24 @@ export function createFakeApi({
 
     saveProductSetup: (next, readAt) =>
       call('saveProductSetup', () => saveListSetup('products', next, readAt), conflicted),
+
+    saveFlowSetup: (request) =>
+      call(
+        'saveFlowSetup',
+        (): SaveFlowResult => {
+          const parsed = saveClientFlowRequestSchema.safeParse(request);
+          if (!parsed.success) throw new ApiError(400, true);
+          const now = flowOf(DEMO_CODE);
+          if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
+          const doc = { flow: parsed.data.flow, version: newVersion() };
+          storage.setItem(`${FLOW_KEY}.${DEMO_CODE}`, JSON.stringify(doc));
+          // the company's pages read the config in a copy that this save sends again
+          listFields.version = newVersion();
+          enter('flow.setup', null, now.flow, doc.flow);
+          return { kind: 'saved', doc };
+        },
+        (): SaveFlowResult => ({ kind: 'conflict', current: flowOf(DEMO_CODE) }),
+      ),
 
     getClientStaffSetup: (code) =>
       call('getClientStaffSetup', (): ClientStaffSetupReply => {
@@ -2624,6 +2875,53 @@ export function createFakeApi({
         () => metIn(products, id),
       ),
 
+    getStock: (id) =>
+      call('getStock', () => {
+        mayOnly('products.canView');
+        const product = products.at(id);
+        if (!product) throw notFound();
+        return stockReplyOf(id, product.record.stocked);
+      }),
+
+    countStock: (id, request) =>
+      call(
+        'countStock',
+        () => {
+          mayOnly('products.canEdit');
+          const product = products.at(id);
+          if (!product) throw notFound();
+          // Stock is kept for the product, or there is nothing to count.
+          if (!product.record.stocked) throw new ApiError(400);
+          const was = stockFiguresOf(id, true);
+          if (was.version === request.version) {
+            const after = stockAfter(stock.records(), [
+              { product: id, hand: request.counted - was.hand, held: 0 },
+            ]);
+            stock.put(after.stock);
+            stockMoves.push({
+              id: newFiledId('stockMoves', DEMO_TODAY, newId()),
+              cause: { kind: 'count' },
+              by: stockBy(),
+              at: stockMinute(),
+              from: null,
+              to: null,
+              items: after.items,
+            });
+            const named = { code: product.record.code, name: product.record.name };
+            enter(
+              'product.count',
+              id,
+              { ...named, hand: was.hand, held: was.held },
+              { ...named, hand: request.counted, held: was.held },
+            );
+          } else if (stock.at(id)?.record.hand !== request.counted) {
+            return { kind: 'moved' as const, current: was };
+          }
+          return { kind: 'counted' as const, reply: stockReplyOf(id, true) };
+        },
+        () => ({ kind: 'moved' as const, current: stockFiguresOf(id, true) }),
+      ),
+
     deleteProduct: (id, version) =>
       call(
         'deleteProduct',
@@ -2791,7 +3089,7 @@ export function createFakeApi({
             customer: filledFrom(one.customer, record),
           });
           const { version } = request;
-          const done = settle('delivery.deliver', id, version, deliver, fulfilOrder);
+          const done = settle('delivery.deliver', id, version, deliver, 'deliver');
           const photo = sent.get(id);
           if (done.kind === 'done' && photo) proofs.set(id, photo);
           return done;
@@ -2832,12 +3130,56 @@ export function createFakeApi({
         return { url: proofs.get(found.id) ?? `${PHOTO_STORE}/never-arrived/${found.id}` };
       }),
 
+    moveOrderStatus: (id, request: MoveStatusRequest) =>
+      call<OrderResult>(
+        'moveOrderStatus',
+        () => {
+          mayOnly('orders.canEdit');
+          const list = ordersAt(dayOfOrder(id));
+          const moved = moveStatus('order', id, request);
+          if (moved === 'moved') return metIn(list, id);
+          if (moved === 'standing')
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          const { request: link } = orderAt(dayOfOrder(id), id).record;
+          return {
+            kind: 'done',
+            doc: {
+              ...moved.docs.get(id)!,
+              request: (link && moved.docs.get(link.id)) ?? null,
+            } as never,
+          };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    moveDeliveryStatus: (id, request: MoveStatusRequest) =>
+      call<DeliveryResult>(
+        'moveDeliveryStatus',
+        () => {
+          const user = signedInUser(device.authId()!);
+          const found = requestAt(id).record;
+          if (!mayMove('request', found, { ...user, employeeId: user.person })) {
+            throw new ApiError(403);
+          }
+          const list = dayAt(madeOn(id)!);
+          const moved = moveStatus('request', id, request);
+          if (moved === 'moved') return metIn(list, id);
+          if (moved === 'standing')
+            return { kind: 'done', doc: { ...standing(list, id), order: null } };
+          return {
+            kind: 'done',
+            doc: { ...moved.docs.get(id)!, order: moved.docs.get(found.order.id) ?? null } as never,
+          };
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+
     cancelDelivery: (id, request: CancelRequest) =>
       call<DeliveryResult>(
         'cancelDelivery',
         () => {
           mayOnly('deliveries.canDelete');
-          return settle('delivery.cancel', id, request.version, cancelled, freeOrder);
+          return settle('delivery.cancel', id, request.version, cancelled, 'cancel');
         },
         () => metIn(dayAt(madeOn(id)!), id),
       ),
@@ -3320,6 +3662,10 @@ export function fakeParts(search: string, storage: Parameters<typeof createDevic
       empty: params.has('empty'),
       firstSetup: firstSetupOf(params.get('first-setup')),
       photoLost: params.has('photo-lost'),
+      // the second company: its own statuses and the rule between an order and its delivery
+      ...(params.has('own-statuses')
+        ? { flow: params.get('own-statuses') === 'prepared' ? DEMO_PREPARED : DEMO_OWN_STATUSES }
+        : {}),
       storage,
     }),
     device,

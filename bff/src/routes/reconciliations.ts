@@ -6,6 +6,7 @@ import {
   driverDay,
   gapOf,
   idSchema,
+  madeOn,
   type Reconciliation,
   reconciliationRoutes,
   sameIds,
@@ -15,28 +16,28 @@ import type { FastifyInstance } from 'fastify';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf, closedDaysOf } from '../records/closed-days';
-import { cancelWaiting, deliveriesFor, latestMadeDay } from '../records/deliveries';
-import { freeOrders } from '../records/orders';
+import { deliveriesFor, deliveriesOf, latestMadeDay, waitingToCancel } from '../records/deliveries';
+import { readFlow } from '../records/flow';
+import { flowAct, stampOf } from '../records/flow-act';
+import { orderDaysOf, ordersOf } from '../records/orders';
 import { readEmployee } from '../records/staff-list';
-import { change } from '../records/whole';
+import { change, changeAll } from '../records/whole';
 import { registerListCopy } from './copies';
 import { dayOf, type Deps, paramsOf } from './request';
 
 const notFound = () => new HttpError(404, 'Not found');
 
-/** The drivers' days closed. A day is closed once per driver, in three steps, because the deliveries of
- * one day may sit in several lists and the store joins no two writes. The page names the requests it
+/** The drivers' days closed. A day is closed once per driver, in three steps, because its count is read
+ * after the cancels have landed (the cancels are one write of every list, the close another). The page names the requests it
  * showed, and the day is looked at first: one closed already over the same requests and cash is the close
  * pressed again after its answer was lost, and is answered as it stands; any other is a 409, as is a day
  * whose delivered requests are not those named or which holds a waiting one the page did not name.
- * 1. Cancel the driver's waiting requests, one write a list, each only if it still waits for this day and
- *    driver. 2. Count: the day is read again, after the cancels, and the sum is made from that read alone:
+ * 1. Cancel the driver's waiting requests and free their orders, one write of every list, each request
+ *    only if it still waits for this day and driver. 2. Count: the day is read again, after the cancels, and the sum is made from that read alone:
  *    the delivered requests must still be those named and none may wait, else 409 with the new figures
  *    (a cancelled or delivered request never changes again, so the sum then stands still). 3. Close: the
  *    closed day is written last and once, in its own record. A stop after step 1 leaves the day open, the
- *    waiting requests cancelled and their orders able to be sent again, and pressing again closes it. The
- *    orders are freed after the close, one write an order day: a stop between leaves orders that name a
- *    cancelled request, which read as having none. */
+ *    waiting requests cancelled and their orders able to be sent again, and pressing again closes it. */
 export function registerReconciliationRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
@@ -104,21 +105,43 @@ export function registerReconciliationRoutes(
         });
       }
 
-      // 1. Cancel, the waiting requests the look found: the page named them all (or the look refused), so
-      // no made-day is visited for a request that was not shown waiting. The log's entry says what was
-      // cancelled at once, even where a write failed, so that a close that stops after this step is still
-      // told.
-      const { cancelled, failure } = await cancelWaiting(
-        request,
-        day,
-        driverId,
-        seen.shown.waiting,
+      // 1. Cancel, the waiting requests the look found, and free their orders, in one write: the page named
+      // them all (or the look refused), so no made-day is visited for a request that was not shown
+      // waiting. Where the write fails nothing is cancelled and the day stays as it was.
+      const cancelled: DeliveryRequest[] = [];
+      const shown = first.filter(({ id }) => seen.shown.waiting.includes(id));
+      const madeDays = [...new Set(shown.map(({ id }) => madeOn(id) as string))];
+      const act = flowAct(
+        await readFlow(request.storage),
+        [
+          ...madeDays.map((madeDay) => ({ kind: 'request' as const, of: deliveriesOf(madeDay) })),
+          ...orderDaysOf(shown).map((orderDay) => ({
+            kind: 'order' as const,
+            of: ordersOf(orderDay),
+          })),
+        ],
+        (lookup) => {
+          cancelled.length = 0;
+          for (const madeDay of madeDays) {
+            cancelled.push(
+              ...waitingToCancel(lookup(deliveriesOf(madeDay)), day, driverId, seen.shown.waiting),
+            );
+          }
+          return cancelled.map((next) => ({
+            kind: 'request',
+            id: next.id,
+            button: 'cancel',
+            next,
+          }));
+        },
+        stampOf(whoOf(request), now(), dateNow()),
       );
+      await changeAll(request, act.parts, act.fresh);
       const states = (state: string) => cancelled.map(({ id }) => ({ id, state }));
       if (cancelled.length > 0) {
         entry.saved({ cancelled: states('waiting') }, { cancelled: states('cancelled') });
+        entry.flowed(act.flowed());
       }
-      if (failure) throw failure.reason;
 
       // 2. Count, from a read made after the cancels.
       const counted = figuresOf(await deliveriesFor(storage, day, latestMadeDay(dateNow())));
@@ -156,7 +179,6 @@ export function registerReconciliationRoutes(
       } else if (cancelled.length === 0) {
         request.audit = []; // nothing was written
       }
-      await freeOrders(request, cancelled);
       return written.answer;
     },
   );

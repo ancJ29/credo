@@ -2,6 +2,7 @@ import {
   addDays,
   CALL_WAIT_MS,
   CLOSED_DAY_KIND,
+  DEFAULT_FLOW,
   newestOf,
   HELD_COPIES_MAX,
   LIST_FULL,
@@ -19,6 +20,7 @@ import {
 import {
   DEMO_DELIVERIES,
   DEMO_ORDERS,
+  DEMO_OWN_STATUSES,
   DEMO_RECONCILIATIONS,
   DEMO_WALK_PROOF,
   demoId,
@@ -350,6 +352,130 @@ describe('the API client', () => {
     expect(calls[1]?.init.method).toBe('PUT');
     expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
       shown: { ...some, staff: false },
+      version: null,
+    });
+    expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
+    expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
+  });
+
+  it('flow-editor#9: the root’s statuses and rules are read and saved on the company’s own route, a 409 a result holding the config as now, and a refusal an error', async () => {
+    const tag = demoId(98);
+    const { calls, api } = fake(
+      json({ flow: DEFAULT_FLOW, version: null }),
+      json({ flow: DEMO_OWN_STATUSES, version: tag }),
+      json({ error: 'Conflict', current: { flow: DEFAULT_FLOW, version: null } }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 400),
+      json({}, 403),
+    );
+
+    expect(await api.getFlowSetup()).toEqual({ flow: DEFAULT_FLOW, version: null });
+    expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+      kind: 'saved',
+      doc: { flow: DEMO_OWN_STATUSES, version: tag },
+    });
+    expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+      kind: 'conflict',
+      current: { flow: DEFAULT_FLOW, version: null },
+    });
+    await expect(
+      api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: tag }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(api.getFlowSetup()).rejects.toMatchObject({ status: 403 });
+    expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+      ['GET', '/api/flow-setup'],
+      ['PUT', '/api/flow-setup'],
+      ['PUT', '/api/flow-setup'],
+      ['PUT', '/api/flow-setup'],
+      ['PUT', '/api/flow-setup'],
+      ['GET', '/api/flow-setup'],
+    ]);
+    expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
+      flow: DEMO_OWN_STATUSES,
+      version: null,
+    });
+  });
+
+  it('A product’s stock is read from its own route and counted over the version read: a 409 that carries the figures is a result, one that carries none, a refusal and a wrong shape are errors', async () => {
+    const id = demoId(7);
+    const version = demoId(8);
+    const reply = { id, kept: true, version, hand: 10_000, held: 0, moves: [] };
+    const figures = { id, kept: true, version: demoId(9), hand: 7_000, held: 0 };
+    const { calls, api } = fake(
+      json(reply),
+      json({}, 404),
+      json({ ...reply, hand: 12_000 }),
+      json({ error: 'Conflict', current: figures }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 400),
+      json({ id: 1 }),
+    );
+
+    expect(await api.getStock(id)).toEqual(reply);
+    await expect(api.getStock(id)).rejects.toMatchObject({ status: 404 });
+    expect(await api.countStock(id, { counted: 12_000, version })).toEqual({
+      kind: 'counted',
+      reply: { ...reply, hand: 12_000 },
+    });
+    expect(await api.countStock(id, { counted: 1_000, version })).toEqual({
+      kind: 'moved',
+      current: figures,
+    });
+    await expect(api.countStock(id, { counted: 1_000, version })).rejects.toMatchObject({
+      status: 409,
+    });
+    await expect(api.countStock(id, { counted: 1_000, version })).rejects.toMatchObject({
+      status: 400,
+    });
+    await expect(api.getStock(id)).rejects.toBeDefined();
+    expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+      ['GET', `/api/products/${id}/stock`],
+      ['GET', `/api/products/${id}/stock`],
+      ['POST', `/api/products/${id}/count`],
+      ['POST', `/api/products/${id}/count`],
+      ['POST', `/api/products/${id}/count`],
+      ['POST', `/api/products/${id}/count`],
+      ['GET', `/api/products/${id}/stock`],
+    ]);
+    expect(JSON.parse(calls[2]?.init.body as string)).toEqual({ counted: 12_000, version });
+  });
+
+  it('A client’s statuses and rules are read and saved with the operator’s handle and no client code; a 409 is a result holding the config as now, and a refusal or a wrong shape is an error', async () => {
+    const tag = demoId(99);
+    const { calls, api } = fake(
+      json({ flow: DEFAULT_FLOW, version: null }),
+      json({ flow: DEMO_OWN_STATUSES, version: tag }),
+      json({ error: 'Conflict', current: { flow: DEFAULT_FLOW, version: null } }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 400),
+      json({ flow: { kinds: 1, rules: [] }, version: null }),
+      json({}, 404),
+    );
+
+    expect(await api.getFlow('binh-an')).toEqual({ flow: DEFAULT_FLOW, version: null });
+    expect(await api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+      kind: 'saved',
+      doc: { flow: DEMO_OWN_STATUSES, version: tag },
+    });
+    expect(await api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+      kind: 'conflict',
+      current: { flow: DEFAULT_FLOW, version: null },
+    });
+    await expect(
+      api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: null }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: tag }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(api.getFlow('binh-an')).rejects.toMatchObject({ status: null });
+    await expect(api.getFlow('nobody')).rejects.toMatchObject({ status: 404 });
+    expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/flow');
+    expect(calls[1]?.init.method).toBe('PUT');
+    expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
+      flow: DEMO_OWN_STATUSES,
       version: null,
     });
     expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
@@ -2046,6 +2172,26 @@ describe('the API client', () => {
       );
     });
 
+    it('own-statuses#8: moves an order to another status with a POST to its own route, and a move the map refuses is an error with its status', async () => {
+      const { calls, api } = fake(json(sent), json({}, 409));
+
+      expect(await api.moveOrderStatus(order.id, { version, status: 'on-the-way' })).toEqual({
+        kind: 'done',
+        doc: sent,
+      });
+      await expect(
+        api.moveOrderStatus(order.id, { version, status: 'on-the-way' }),
+      ).rejects.toMatchObject({ status: 409 });
+      expect([calls[0]?.init.method, calls[0]?.path]).toEqual([
+        'POST',
+        `/api/orders/${order.id}/status`,
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({
+        version,
+        status: 'on-the-way',
+      });
+    });
+
     it('makes an order with a POST, and saves, confirms, sends again and cancels one over the version read, each to its own route', async () => {
       const { calls, api } = fake(
         json(saved, 201),
@@ -2153,6 +2299,19 @@ describe('the API client', () => {
       for (const step of ['confirmOrder', 'sendOrder'] as const) {
         await expect(api[step](order.id, send)).rejects.toMatchObject({ status: 409 });
       }
+    });
+
+    it('own-statuses#8: moves a delivery to another status with a POST to its own route', async () => {
+      const { calls, api } = fake(json(cancelled));
+
+      expect(await api.moveDeliveryStatus(request.id, { version, status: 'picked-up' })).toEqual({
+        kind: 'done',
+        doc: cancelled,
+      });
+      expect([calls[0]?.init.method, calls[0]?.path]).toEqual([
+        'POST',
+        `/api/deliveries/${request.id}/status`,
+      ]);
     });
 
     it('reads a day’s copy at the version held and cancels a request over the version read (a 409 being a conflict)', async () => {

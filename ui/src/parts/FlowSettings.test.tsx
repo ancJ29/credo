@@ -1,0 +1,305 @@
+import { DEFAULT_FLOW } from '@credo/shared';
+import { DEMO_DELIVERIES, DEMO_OWN_STATUSES, DEMO_TODAY } from '@credo/shared/demo';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Link } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { openApp } from '../../tests/open';
+import { atWidth } from '../../tests/width';
+import { ApiError } from '../api';
+import { DICTIONARIES } from '../i18n';
+
+const words = DICTIONARIES.en;
+const edit = words.flow.edit;
+const PATH = '/settings/flow';
+const user = userEvent.setup({ delay: null });
+const ready = async () => await screen.findByRole('table', { name: words.flow.kind.order });
+const press = async (name: string) => await user.click(await screen.findByRole('button', { name }));
+/** The orders' add under the stage where work goes on: the second of three. */
+const addInOrders = async () =>
+  await user.click((await screen.findAllByRole('button', { name: edit.add }))[1]);
+/** A new status given its name in the box the page opened for it. */
+const nameIt = async (name: string) =>
+  await user.type(await screen.findByRole('textbox', { name: words.setup.ownNameVi }), name);
+
+describe('Settings › Statuses and rules', () => {
+  it('own-statuses#flow-screen: tells a company that set nothing it uses credo’s default, with today’s statuses and no key, and leads back to Settings', async () => {
+    const { api } = openApp(PATH);
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: words.settings.group.flow.name }),
+    ).toBeTruthy();
+    await ready();
+    expect(screen.getByText(words.flow.default)).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole('link', { name: words.settings.title })
+        .filter((one) => !one.hasAttribute('aria-current'))
+        .map((one) => one.getAttribute('href')),
+    ).toContain('/settings');
+    expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
+    expect(screen.queryByText('on-the-way')).toBeNull();
+    // it reads the config on its own route, with the version a save goes out over
+    expect(api.getFlowSetup).toHaveBeenCalled();
+    expect(api.getFlow).not.toHaveBeenCalled();
+  });
+
+  it('own-statuses#flow-screen: draws the company’s own statuses and its rules in its own words, without their keys', async () => {
+    openApp(PATH, { ownStatuses: true });
+
+    const orders = await ready();
+    expect(screen.queryByText(words.flow.default)).toBeNull();
+    expect(within(orders).getAllByText('On its way').length).toBeGreaterThan(0);
+    expect(within(orders).getAllByText('To deliver').length).toBeGreaterThan(0);
+    expect(screen.queryByText('on-the-way')).toBeNull();
+    expect(screen.getByRole('table', { name: words.flow.kind.request })).toBeTruthy();
+  });
+
+  it('own-statuses#flow-screen: says in Vietnamese what a company that set nothing reads', async () => {
+    openApp(PATH, { language: 'vi' });
+
+    const vi = DICTIONARIES.vi;
+    expect(await screen.findByRole('table', { name: vi.flow.kind.request })).toBeTruthy();
+    expect(screen.getByText(vi.flow.default)).toBeTruthy();
+    expect(screen.getByText(vi.flow.always.order.cancelled)).toBeTruthy();
+  });
+
+  it('own-statuses#flow-screen: says it could not be read where the config fails, and reads again at the press', async () => {
+    openApp(PATH, {
+      override: (api) => {
+        api.getFlowSetup.mockRejectedValue(new ApiError(500, false));
+      },
+    });
+
+    expect(await screen.findByRole('button', { name: words.common.retry })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('table')).toBeNull());
+    expect(screen.getAllByRole('heading', { level: 2 }).length).toBeGreaterThan(0);
+  });
+
+  it('flow-editor#13: reads, opens at “Edit” with “Cancel” in its place, and “Cancel” goes back to reading with nothing saved', async () => {
+    const { api } = openApp(PATH);
+    await ready();
+
+    await press(words.person.edit);
+    await addInOrders();
+    await nameIt('Đã soạn hàng');
+    expect(await screen.findByText(words.settings.dirty.replace('{{count}}', '1'))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
+
+    await press(words.person.stopEdit);
+    await ready();
+    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+    expect(screen.queryByText('Đã soạn hàng')).toBeNull();
+    expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
+    expect(api.saveFlowSetup).not.toHaveBeenCalled();
+  });
+
+  it('flow-editor#13: saves what was added as one config over the version read, says so, and reads the new status', async () => {
+    const { api } = openApp(PATH);
+    await ready();
+
+    await press(words.person.edit);
+    await addInOrders();
+    await nameIt('Đã soạn hàng');
+    await press(words.settings.save);
+
+    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(api.saveFlowSetup).toHaveBeenCalledTimes(1);
+    const sent = api.saveFlowSetup.mock.calls[0][0];
+    expect(sent.version).toBeNull();
+    expect(sent.flow.kinds.order.statuses.map(({ key }) => key)).toContain('da-soan-hang');
+    // read again, with the status in the table and the edit ended
+    expect(within(await ready()).getAllByText('Đã soạn hàng').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+    expect(screen.queryByText(words.flow.default)).toBeNull();
+  });
+
+  it('flow-editor#13: keeps what was typed where the save fails or the server refuses it, and says which', async () => {
+    const { api } = openApp(PATH, {
+      override: (spied) => {
+        spied.saveFlowSetup
+          .mockRejectedValueOnce(new ApiError(500, false))
+          .mockRejectedValueOnce(new ApiError(400, true));
+      },
+    });
+    await ready();
+    await press(words.person.edit);
+    await addInOrders();
+    await nameIt('Đã soạn hàng');
+
+    await press(words.settings.save);
+    expect(await screen.findByText(words.setup.saveFailed)).toBeTruthy();
+    await press(words.settings.save);
+    expect(await screen.findByText(edit.refused)).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', { name: words.setup.ownNameVi }).value,
+    ).toBe('Đã soạn hàng');
+    expect(api.saveFlowSetup).toHaveBeenCalledTimes(2);
+  });
+
+  it('flow-editor#13: keeps what was typed where somebody saved first, then shows theirs at “Load latest settings”', async () => {
+    openApp(PATH, {
+      override: (spied) => {
+        spied.saveFlowSetup.mockResolvedValue({
+          kind: 'conflict',
+          current: { flow: DEMO_OWN_STATUSES, version: 'v9' },
+        });
+      },
+    });
+    await ready();
+    await press(words.person.edit);
+    await addInOrders();
+    await nameIt('Đã soạn hàng');
+    await press(words.settings.save);
+
+    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', { name: words.setup.ownNameVi }).value,
+    ).toBe('Đã soạn hàng');
+    await press(words.setup.conflictReload);
+
+    // theirs replaces what was typed: the other company's statuses, no new one
+    await waitFor(() => expect(screen.queryByText(words.setup.conflict)).toBeNull());
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: /^Edit To deliver/ }).length).toBeGreaterThan(0),
+    );
+    expect(screen.queryByRole('textbox', { name: words.setup.ownNameVi })).toBeNull();
+  });
+
+  it('flow-editor#13: goes over the version the form was drawn from: a second press after a conflict, before the reload, still goes over the old one, and after the reload over theirs', async () => {
+    const { api } = openApp(PATH, {
+      override: (spied) => {
+        spied.saveFlowSetup.mockResolvedValue({
+          kind: 'conflict',
+          current: { flow: DEMO_OWN_STATUSES, version: 'v9' },
+        });
+      },
+    });
+    await ready();
+    await press(words.person.edit);
+    await addInOrders();
+    await nameIt('Đã soạn hàng');
+    await press(words.settings.save);
+    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
+
+    // pressed again before the reload: over the old version, and a conflict again
+    await press(words.settings.save);
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalledTimes(2));
+    expect(api.saveFlowSetup.mock.calls[1][0].version).toBeNull();
+    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
+
+    // after the reload, changed and saved: over theirs
+    await press(words.setup.conflictReload);
+    await waitFor(() => expect(screen.queryByText(words.setup.conflict)).toBeNull());
+    await addInOrders();
+    await nameIt('Đóng gói');
+    await press(words.settings.save);
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalledTimes(3));
+    expect(api.saveFlowSetup.mock.calls[2][0].version).toBe('v9');
+  });
+
+  it('flow-editor#13: goes back to credo’s default as a draft, saved only at the save and undone by “Undo”', async () => {
+    const { api } = openApp(PATH, { ownStatuses: true });
+    await ready();
+    await press(words.person.edit);
+
+    await press(edit.default);
+    expect(
+      await screen.findByText(words.settings.dirtyMany.replace('{{count}}', '2')),
+    ).toBeTruthy();
+    expect(api.saveFlowSetup).not.toHaveBeenCalled();
+    await press(words.settings.undo);
+    await ready();
+    expect(screen.queryByText(words.flow.default)).toBeNull();
+
+    await press(words.person.edit);
+    await press(edit.default);
+    await press(words.settings.save);
+    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(api.saveFlowSetup.mock.calls[0][0].flow).toEqual(DEFAULT_FLOW);
+    expect(await screen.findByText(words.flow.default)).toBeTruthy();
+  });
+
+  it('flow-editor#13: says the name that is missing in the save bar and keeps save off until it is given', async () => {
+    openApp(PATH);
+    await ready();
+    await press(words.person.edit);
+    await addInOrders();
+
+    const bar = await screen.findByTestId('save-bar');
+    expect(
+      within(bar).getByText(edit.nameMissing.replace('{{kind}}', words.flow.kind.order)),
+    ).toBeTruthy();
+    expect(
+      within(bar).getByRole<HTMLButtonElement>('button', { name: words.settings.save }).disabled,
+    ).toBe(true);
+    await nameIt('Đã soạn hàng');
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('save-bar')).getByRole<HTMLButtonElement>('button', {
+          name: words.settings.save,
+        }).disabled,
+      ).toBe(false),
+    );
+  });
+  it('flow-editor#15: the root of a company adds “Đã soạn hàng” on a phone, reads what the page added by itself, saves, and moves an order there', async () => {
+    atWidth('phone');
+    const vi = DICTIONARIES.vi;
+    const order = DEMO_DELIVERIES.find(
+      (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0005',
+    )!.order;
+    openApp(PATH, {
+      ownStatuses: true,
+      language: 'vi',
+      beside: <Link to={`/orders/${order.id}`}>order</Link>,
+    });
+    await user.click(await screen.findByRole('button', { name: vi.person.edit }));
+    await user.click((await screen.findAllByRole('button', { name: vi.flow.edit.add }))[1]);
+    await user.type(
+      await screen.findByRole('textbox', { name: vi.setup.ownNameVi }),
+      'Đã soạn hàng',
+    );
+
+    // the three things the page added by itself, each saying why, and what is unsaved
+    expect(screen.getByText(vi.flow.edit.from.replace('{{names}}', 'Chờ giao'))).toBeTruthy();
+    const ticks = within(screen.getByRole('group', { name: `${vi.flow.moves}: Đã soạn hàng` }));
+    for (const name of ['Chờ giao', 'Đang giao']) {
+      const tick = ticks.getByRole<HTMLInputElement>('checkbox', { name: new RegExp(name) });
+      expect([name, tick.checked, tick.disabled]).toEqual([name, true, true]);
+    }
+    expect(ticks.getAllByText(vi.flow.edit.heldRule)).toHaveLength(2);
+    expect(within(screen.getByTestId('save-bar')).getByText('1 thay đổi chưa lưu')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: vi.settings.save }));
+    expect(await screen.findByText(vi.setup.saved)).toBeTruthy();
+
+    // an order at “Chờ giao” now offers it
+    await user.click(screen.getByRole('link', { name: 'order' }));
+    const moves = await screen.findByRole('group', { name: vi.orders.statusMoveTo });
+    await waitFor(() =>
+      expect(
+        within(moves)
+          .getAllByRole('button')
+          .map((one) => one.textContent),
+      ).toEqual(['Đang giao', 'Đã soạn hàng']),
+    );
+    await user.click(within(moves).getByRole('button', { name: 'Đã soạn hàng' }));
+    await waitFor(() =>
+      expect([...document.querySelectorAll('[data-status]')].map((one) => one.textContent)).toEqual(
+        ['Đã soạn hàng'],
+      ),
+    );
+  });
+  it('flow-editor#13: says a name used twice in the save bar, and sends nothing where the form is submitted with something still to give', async () => {
+    const { api } = openApp(PATH, { ownStatuses: true });
+    await ready();
+    await press(words.person.edit);
+    await addInOrders();
+    await nameIt('Chờ giao');
+
+    const bar = await screen.findByTestId('save-bar');
+    expect(within(bar).getByText(edit.nameTwice)).toBeTruthy();
+    fireEvent.submit(bar.closest('form')!);
+    expect(api.saveFlowSetup).not.toHaveBeenCalled();
+  });
+});

@@ -823,6 +823,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Which state the record is in: an order’s, a delivery request’s, or a person’s working or left (archived).',
         },
+        {
+          prop: 'word',
+          is: 'content',
+          line: 'The company’s own word for where the record stands, in the person’s language; none draws the state’s own word. The colour stays the state’s.',
+        },
       ],
       decides: [
         {
@@ -836,7 +841,7 @@ export const GUIDELINE: {
         },
       ],
       fixes: [
-        'Its word, the dictionary’s for the status, in the person’s language.',
+        'Its word, the dictionary’s for the status, in the person’s language, unless the company’s own word is given.',
         'Its look: Mantine’s light badge.',
         'Its word is never cut: whole at every width, as a tag’s (a delivery request’s “waiting” at 768 too).',
       ],
@@ -879,6 +884,11 @@ export const GUIDELINE: {
           prop: 'recordStatus',
           is: 'meaning',
           line: 'The status of the record the page shows (an order’s, a request’s or a person’s); none draws none.',
+        },
+        {
+          prop: 'recordWord',
+          is: 'content',
+          line: 'The company’s own word for where the record stands, said in the chip in the status’s colour; none says the status’s own word.',
         },
         {
           prop: 'subtitle',
@@ -951,6 +961,11 @@ export const GUIDELINE: {
           prop: 'status',
           is: 'meaning',
           line: 'The status of the record the page shows, a chip beside the title; none draws none.',
+        },
+        {
+          prop: 'statusWord',
+          is: 'content',
+          line: 'The company’s own word for where the record stands, said in the chip in the status’s colour; none says the status’s own word.',
         },
         {
           prop: 'subtitle',
@@ -4022,6 +4037,258 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/QuickActs.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'FlowView',
+      takes: [
+        {
+          prop: 'config',
+          is: 'content',
+          line: 'The company’s statuses, moves and rules, whole: the default for a company that set none.',
+        },
+        {
+          prop: 'keys',
+          is: 'meaning',
+          line: 'Each status’s key is drawn quietly beside its word, where the reader writes the file.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The notes’ style (the default line, the column labels on a phone).',
+          from: [{ table: 'TYPE', key: 'caption' }],
+        },
+        { what: 'The stage’s label on a phone.', from: [{ table: 'TYPE', key: 'groupLabel' }] },
+      ],
+      fixes: [
+        'A section a kind, in the order the engine declares them, a status after its stage’s own, a stage said once.',
+        'A status’s colour is its stage’s; the company’s word stands where it gave one, today’s word where it gave none.',
+        'A status with nothing after it says a dash, a finished one says it is the end: never an empty cell.',
+        'From 768 a table, on a phone one block a status with the same four facts, never a sideways scroll.',
+        'Where a kind keeps goods, each status says where an order’s goods are (set aside, gone, not touched) as the engine places them; with no table one quiet line says none are held or deducted; the delivery says nothing of it.',
+        'Read only: it draws no press that changes anything.',
+      ],
+      states: [
+        {
+          name: 'A company that set nothing',
+          line: 'One quiet line saying credo’s default is in use, today’s statuses and the two rules.',
+        },
+        {
+          name: 'Statuses of its own',
+          line: 'The company’s words in their stage’s colour, its moves and its rules.',
+        },
+        { name: 'With the keys', line: 'The same with each status’s key beside its word.' },
+        {
+          name: 'Statuses of its own, on a phone',
+          line: 'Each status as a block: its word, what may follow, its buttons.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/parts/FlowView.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'FlowEditor',
+      takes: [
+        {
+          prop: 'draft',
+          is: 'content',
+          line: 'The draft of the company’s statuses, moves and rules: what the person chose, which statuses were made here and which saved ones were removed.',
+        },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'The act that takes the draft after a name, a tick, a choice, an add, a remove or a return to the default.',
+        },
+        {
+          prop: 'open',
+          is: 'meaning',
+          line: 'The status that is open (`kind/key`), or none: a status added opens by itself.',
+        },
+        { prop: 'onOpen', is: 'content', line: 'The act that opens or closes a status.' },
+        {
+          prop: 'asked',
+          is: 'meaning',
+          line: 'The statuses whose names the person has left once, so that a name missing is said at once and not while it is being typed.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The notes’ style (the hint under the names, where a status is reached from, a tick’s reason, the circle line).',
+          from: [{ table: 'TYPE', key: 'caption' }],
+        },
+        { what: 'The stage’s label over its rows.', from: [{ table: 'TYPE', key: 'groupLabel' }] },
+      ],
+      fixes: [
+        'A section a kind, in the order the engine declares them, a small heading a stage, a row a status; a finished stage has its one row and no add.',
+        'A way the check asks for is drawn ticked and cannot be unticked, and says why under its name: a rule needs it, or it is the only way to the status.',
+        'Where a status sends the linked record is asked of the check itself: a choice it refuses is left out, one that makes the rules run in a circle is greyed with its line, and one answer alone is a line, not a choice.',
+        'A status the company made has a remove, plain while it is not saved; a stage’s own status has none and goes back to credo’s word with both names emptied.',
+        'A name used by another status of the kind is said under its box.',
+        'Where a kind declares goods, a tick at its head keeps them, and each status of a stage that holds goods says where they are: a choice of the words the stage allows, or one word alone as a line; a status made here takes its stage’s word.',
+        'It draws no save: the page keeps the draft, the bar and the outcome.',
+      ],
+      states: [
+        {
+          name: 'A company that set nothing',
+          line: 'Each stage and its status, a way to add under each stage that goes on, and nothing else.',
+        },
+        {
+          name: 'Statuses of its own',
+          line: 'The company’s statuses under their stages, the orders’ goods kept with a word at each status, a delivery’s status open with its ticks and its choice.',
+        },
+        {
+          name: 'A new status open',
+          line: 'The three ways added, each ticked and saying why, and where it is reached from.',
+        },
+        {
+          name: 'A name missing',
+          line: 'The new status with no name: said under its box, in the danger tone.',
+        },
+        {
+          name: 'A new status open, on a phone',
+          line: 'The same on a phone: boxes and ticks in one column, the add and the remove full width.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/parts/FlowEditor.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'ProductStock',
+      takes: [
+        {
+          prop: 'reply',
+          is: 'content',
+          line: 'The product’s figures and changes as the back end gave them; none while it is read, “failed” where it did not answer.',
+        },
+        { prop: 'unit', is: 'content', line: 'The product’s unit, said after each figure.' },
+        {
+          prop: 'canCount',
+          is: 'meaning',
+          line: 'Whether the person may count: the button and its box are drawn only for who may.',
+        },
+        {
+          prop: 'onCount',
+          is: 'meaning',
+          line: 'What the page does with a count, in thousandths over the version read: it says kept, met a figure that moved, or failed.',
+        },
+        { prop: 'opened', is: 'meaning', line: 'The box begins open, for a state that shows it.' },
+        { prop: 'typed', is: 'content', line: 'What the open box begins with.' },
+        {
+          prop: 'said',
+          is: 'meaning',
+          line: 'The message the box begins with: the figure moved meanwhile, or the count failed.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The figures’ labels and the lines of changes.',
+          from: [
+            { table: 'TYPE', key: 'fieldLabel' },
+            { table: 'TYPE', key: 'caption' },
+          ],
+        },
+        { what: 'A figure’s value.', from: [{ table: 'TYPE', key: 'bodyStrong' }] },
+      ],
+      fixes: [
+        'The warehouse’s figure first and the held one beside it, each in the product’s unit.',
+        'A figure below zero is drawn as it is: a shortage refuses nothing.',
+        'A count that met a figure that moved says the new one and keeps what was typed.',
+        'A line of change names what moved it (an order by its number only for one who may open orders), who and when, and the difference with the figure left.',
+      ],
+      states: [
+        { name: 'None yet', line: 'Two figures of 0 and the words that nothing has changed.' },
+        {
+          name: 'Two figures and what moved them',
+          line: 'The figures, and a line for the count and one for the order that holds goods.',
+        },
+        { name: 'Below zero', line: 'The warehouse’s figure below 0, as it is.' },
+        { name: 'One who may not count', line: 'The figures and lines, with no button.' },
+        { name: 'The count open', line: 'The box with what was typed, and save and cancel.' },
+        {
+          name: 'The count open over goods held for orders',
+          line: 'The box says how many are held and that they belong in the number, on the shelf or already loaded.',
+        },
+        {
+          name: 'A line whose order is not named',
+          line: 'A line that says an order moved the figures, with no number, for one who may not open orders.',
+        },
+        {
+          name: 'The figure moved meanwhile',
+          line: 'A warning with the figure it is now; the box keeps what was typed.',
+        },
+        { name: 'The count not saved', line: 'An error under the box; what was typed is kept.' },
+        { name: 'Being read', line: 'One quiet line.' },
+        { name: 'The read failed', line: 'An error that the stock could not be read.' },
+        { name: 'Two figures, on a phone', line: 'The same, in the width of a phone.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/parts/ProductStock.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'MoveRow',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The row’s words, “Chuyển sang”.' },
+        {
+          prop: 'moves',
+          is: 'content',
+          line: 'The statuses the company’s map allows from where the record stands, each its key and the word its button says; none draws no row.',
+        },
+        {
+          prop: 'busy',
+          is: 'meaning',
+          line: 'Whether a move is being made: every button is busy and takes no second press.',
+        },
+        {
+          prop: 'disabled',
+          is: 'meaning',
+          line: 'Whether the record cannot be moved yet (typed changes not saved): every button waits and takes no press.',
+        },
+        {
+          prop: 'hint',
+          is: 'content',
+          line: 'A line under the buttons that says why they wait.',
+        },
+        { prop: 'onMove', is: 'content', line: 'What a press does, given the status’s key.' },
+        {
+          prop: 'says',
+          is: 'content',
+          line: 'What the last move left, drawn under the buttons: a refusal, or a newer record.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The gap between the label, the buttons and the line.',
+          from: [{ table: 'SPACING', key: 'xs' }],
+        },
+      ],
+      fixes: [
+        'One button for each move, in the order the company’s map lists them, each an ActionButton of another meaning than the main.',
+        'A press moves at once: no question is asked.',
+        'With no move there is no row, not an empty one.',
+      ],
+      states: [
+        { name: 'No move', line: 'Nothing is drawn.' },
+        { name: 'One move', line: 'The label and one button.' },
+        {
+          name: 'Three moves',
+          line: 'The label and three buttons side by side, wrapping where the width ends.',
+        },
+        { name: 'Busy', line: 'Every button busy.' },
+        {
+          name: 'Held',
+          line: 'Every button disabled and, under them, a line that says to save first.',
+        },
+        { name: 'Refused', line: 'The buttons and, under them, an error line that says why.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/MoveRow.test.tsx' },
       followed: 'yes',
       used: true,
     },

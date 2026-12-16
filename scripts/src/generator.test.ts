@@ -799,7 +799,11 @@ describe('the demo generator', () => {
         .find((id) => id !== undefined)!;
       /** The field a pointer at each filed kind is named by, in a record that points at one: a kind added to
        * `FILED` is named here, or this does not compile. */
-      const POINTER: Record<FiledKind, string> = { orders: 'order', deliveries: 'request' };
+      const POINTER: Record<FiledKind, string> = {
+        orders: 'order',
+        deliveries: 'request',
+        stockMoves: 'stockMove',
+      };
       const kinds = Object.keys(FILED) as FiledKind[];
       const readsAs: string[] = [];
       const lost: string[] = [];

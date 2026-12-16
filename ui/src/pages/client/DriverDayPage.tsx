@@ -2,6 +2,7 @@ import {
   can,
   closeRequestFor,
   dayCopy,
+  type DeliveryRequest,
   driverDay,
   gapOf,
   handedInSchema,
@@ -33,6 +34,7 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
 import { PageShell } from '../../parts/PageShell';
+import { useStatusWords } from '../../flow';
 import { DeliveryTable, useDeliveryQuick, useDeliveryRow } from '../../parts/DayDeliveries';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { RecordSections, SectionCard } from '../../components/organisms/SectionCard';
@@ -73,8 +75,10 @@ export function DriverDayPage(page: PageProps) {
   const { busy, outcome, run } = useSave<never>(page);
   const [answer, setAnswer] = useState<Answer>(null);
   const requests = copy.data?.records.map(({ record }) => record) ?? [];
-  const quick = useDeliveryQuick(requests, codes);
-  const rowOf = useDeliveryRow();
+  const words = useStatusWords(page);
+  const wordOf = (request: DeliveryRequest) => words.of('request', request);
+  const quick = useDeliveryQuick(requests, codes, { word: wordOf });
+  const rowOf = useDeliveryRow(wordOf);
   const driver = requests.find((one) => one.driver.id === driverId)?.driver;
   const closed =
     closedCopy.data?.records.find(({ record }) => record.id === driverId)?.record ?? null;
@@ -136,6 +140,7 @@ export function DriverDayPage(page: PageProps) {
     ) : (
       <DeliveryTable
         requests={rows}
+        word={wordOf}
         cells={['customer', 'order', ...(withTotal ? (['total'] as const) : [])]}
         sum={
           withTotal && made.whole

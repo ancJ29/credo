@@ -99,6 +99,8 @@ describe('the wire contract', () => {
 
   it('names a product’s route under the products', () => {
     expect(productRoutes.one('i')).toBe('/api/products/i');
+    expect(productRoutes.stock('i')).toBe('/api/products/i/stock');
+    expect(productRoutes.count('i')).toBe('/api/products/i/count');
   });
 
   it('names a person’s routes under the employees', () => {

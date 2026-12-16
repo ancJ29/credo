@@ -110,3 +110,19 @@ describe('The ids and the versions are made by what the caller hands in', () => 
     expect(held).toEqual([]);
   });
 });
+
+describe('A stock change’s id', () => {
+  it('own-stock#1: has its own letter, filed by the day it was made, and is no order’s or delivery’s id', () => {
+    const ulid = '01ARYZ6S41TSV4RRFFQ69G5FAV';
+    const change = newFiledId('stockMoves', '2026-12-16', ulid);
+    expect(change).toBe(`S20261216${ulid}`);
+    expect(FILED.stockMoves).toBe('S');
+    expect(filedKindOf(change)).toBe('stockMoves');
+    expect(madeOn(change)).toBe('2026-12-16');
+    expect(filedIdSchema('stockMoves').safeParse(change).success).toBe(true);
+    expect(filedIdSchema('orders').safeParse(change).success).toBe(false);
+    expect(
+      filedIdSchema('stockMoves').safeParse(newFiledId('orders', '2026-12-16', ulid)).success,
+    ).toBe(false);
+  });
+});

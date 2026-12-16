@@ -5,6 +5,7 @@ import {
   type SetupList,
 } from '@credo/shared';
 import { conflict } from '../errors';
+import { flowOf } from './flow';
 import type { TenantStorage } from './records';
 import { type PartName, type PartRecord, readSettings, writePart } from './settings';
 
@@ -34,12 +35,16 @@ export async function readListSetup(
   return docOf(await readSettings(storage), list);
 }
 
-/** The own fields of every list, from one read of the settings record. */
+/** The own fields of every list, and the company's own statuses and rules where it has saved some (none: the
+ * page reads the default), from one read of the settings record. A flow part the check refuses is a fault
+ * naming it, as a part that does not parse is. */
 export async function readListFields(storage: TenantStorage) {
   const settings = await readSettings(storage);
+  const { flow, version } = flowOf(settings);
   return {
     customers: docOf(settings, 'customers').setup.customFields,
     products: docOf(settings, 'products').setup.customFields,
+    ...(version === null ? {} : { flow }),
   };
 }
 

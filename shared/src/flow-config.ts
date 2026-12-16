@@ -1,0 +1,228 @@
+import { z } from 'zod';
+import type { GoodsKind, GoodsWord } from './flow-goods';
+
+/** A record as the engine sees it: its id, its stage (`state`) and, where it is not its stage's own,
+ * its status. Every other field is the kind's. */
+export type FlowRecord = Record<string, unknown> & { id: string; state: string; status?: string };
+
+/** A button a person presses, or one only a rule may press (`rule`: the stages its cause may stand in). */
+export type FlowButton = {
+  from: readonly string[];
+  to: string;
+  rule?: readonly string[];
+  /** The record as the button leaves it, given the record that set it off. */
+  apply?: (record: FlowRecord, cause: FlowRecord) => FlowRecord;
+};
+
+/** What a kind's own code does when a record enters a stage: a record moved to a stage, or changed in place. */
+export type FlowEffect = {
+  kind: string;
+  id: string;
+  stage?: string;
+  patch?: (record: FlowRecord) => FlowRecord;
+};
+
+/** What the engine is told of a kind. `stands` names every stage, and where the linked record stands when
+ * a rule fires from a record in that stage (`null`: it is never found). */
+export type FlowKind = {
+  starts: readonly string[];
+  ends: readonly string[];
+  stands: Record<string, string | null>;
+  buttons: Record<string, FlowButton>;
+  link: {
+    kind: string;
+    idOf: (record: FlowRecord) => string | null;
+    live: (record: FlowRecord, other: FlowRecord) => boolean;
+  };
+  enter?: Record<
+    string,
+    (
+      record: FlowRecord,
+      before: FlowRecord,
+      get: (kind: string, id: string) => FlowRecord | undefined,
+    ) => FlowEffect[]
+  >;
+  /** What a record of this kind carries that a company may set aside or send out; none, a kind with no goods. */
+  goods?: GoodsKind;
+};
+export type FlowKinds = Record<string, FlowKind>;
+
+/** The bounds the config's schema holds: a kind's statuses and ways, the rules in all, a status's name, a key's length. */
+export const FLOW_LIMITS = { statuses: 20, moves: 50, rules: 20, name: 40, key: 32 } as const;
+
+/** A status's key: 1 to 32 of `a-z`, digits and `-`, a letter first. */
+export const flowKeySchema = z
+  .string()
+  .regex(new RegExp(`^[a-z][a-z0-9-]{0,${FLOW_LIMITS.key - 1}}$`));
+const wordSchema = z.string().trim().min(1).max(FLOW_LIMITS.name);
+export const flowStatusSchema = z.strictObject({
+  key: flowKeySchema,
+  stage: flowKeySchema,
+  word: z.strictObject({ vi: wordSchema, en: wordSchema }),
+});
+const kindConfigSchema = z.strictObject({
+  statuses: z.array(flowStatusSchema).max(FLOW_LIMITS.statuses),
+  moves: z.array(z.tuple([flowKeySchema, flowKeySchema])).max(FLOW_LIMITS.moves),
+  /** At each status, where the goods of a record are: a word of `GOODS`, which the check reads. */
+  goods: z.record(flowKeySchema, z.string().max(20)).optional(),
+});
+export const flowRuleSchema = z.strictObject({
+  key: flowKeySchema,
+  when: z.strictObject({ kind: flowKeySchema, status: flowKeySchema }),
+  then: z.strictObject({ link: flowKeySchema, status: flowKeySchema }),
+});
+/** A company's statuses and moves for each kind, and its rules between kinds. */
+export const flowConfigSchema = z.strictObject({
+  kinds: z.record(flowKeySchema, kindConfigSchema),
+  rules: z.array(flowRuleSchema).max(FLOW_LIMITS.rules),
+});
+export type FlowConfig = z.infer<typeof flowConfigSchema>;
+
+export type FlowProblem =
+  | 'shape'
+  | 'unknown-kind'
+  | 'unknown-stage'
+  | 'unknown-status'
+  | 'duplicate-status'
+  | 'wrong-stage'
+  | 'finished-status'
+  | 'bad-move'
+  | 'unreachable'
+  | 'duplicate-rule'
+  | 'no-link'
+  | 'never-found'
+  | 'no-way'
+  | 'no-button'
+  | 'unentered'
+  | 'loop'
+  | 'goods-kind'
+  | 'goods-status'
+  | 'goods-word'
+  | 'goods-unsaid';
+export type FlowChecked = { flow: FlowConfig } | { problem: FlowProblem; at: string };
+
+/** Every status of a kind and its stage: each stage's own (its key is the stage's name), then the company's. */
+export const statusStages = (kinds: FlowKinds, config: FlowConfig, kind: string) =>
+  new Map<string, string>([
+    ...Object.keys(kinds[kind].stands).map((stage) => [stage, stage] as const),
+    ...(config.kinds[kind]?.statuses ?? []).map(({ key, stage }) => [key, stage] as const),
+  ]);
+
+/** The static check: a config the kinds can run, or the first thing wrong with it and where. It reads
+ * only the kinds' declarations, so a config it passes never refuses a person's press for a rule. */
+export function checkFlow(kinds: FlowKinds, input: unknown): FlowChecked {
+  const parsed = flowConfigSchema.safeParse(input);
+  if (!parsed.success) return { problem: 'shape', at: parsed.error.issues[0].path.join('.') };
+  return checkFlowMeaning(kinds, parsed.data);
+}
+
+/** The check of what a config means, over one already read: what is stored (read by `storedOf`, which
+ * keeps a field this version does not know) is judged by its statuses, moves and rules, never by the
+ * strict shape a request is read by. */
+export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecked {
+  const bad = (problem: FlowProblem, at: string) => ({ problem, at });
+  for (const [kind, { statuses, moves, goods }] of Object.entries(flow.kinds)) {
+    if (!Object.hasOwn(kinds, kind)) return bad('unknown-kind', kind);
+    const { stands, ends } = kinds[kind];
+    const seen = new Set<string>();
+    for (const { key, stage } of statuses) {
+      if (!Object.hasOwn(stands, stage)) return bad('unknown-stage', `${kind}/${key}`);
+      if (seen.has(key)) return bad('duplicate-status', `${kind}/${key}`);
+      seen.add(key);
+      if (Object.hasOwn(stands, key) && key !== stage) return bad('wrong-stage', `${kind}/${key}`);
+      if (ends.includes(stage) && key !== stage) return bad('finished-status', `${kind}/${key}`);
+    }
+    const all = statusStages(kinds, flow, kind);
+    for (const [from, to] of moves) {
+      if (!all.has(from) || !all.has(to)) return bad('unknown-status', `${kind}/${from}>${to}`);
+      if (from === to || all.get(from) !== all.get(to))
+        return bad('bad-move', `${kind}/${from}>${to}`);
+    }
+    for (const [key, stage] of all) {
+      // reach every status from its stage's own by the moves
+      const reached = new Set([stage]);
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const [from, to] of moves) {
+          if (reached.has(from) && !reached.has(to)) {
+            reached.add(to);
+            grew = true;
+          }
+        }
+      }
+      if (!reached.has(key)) return bad('unreachable', `${kind}/${key}`);
+    }
+    if (goods) {
+      const at = kinds[kind].goods?.at;
+      if (!at) return bad('goods-kind', kind);
+      for (const [key, word] of Object.entries(goods)) {
+        const allowed = at[all.get(key) ?? ''];
+        if (!allowed) return bad('goods-status', `${kind}/${key}`);
+        if (!allowed.includes(word as GoodsWord))
+          return bad('goods-word', `${kind}/${key}=${word}`);
+      }
+      for (const [key, stage] of all) {
+        if (at[stage] && !Object.hasOwn(goods, key)) return bad('goods-unsaid', `${kind}/${key}`);
+      }
+    }
+  }
+  const held = (kind: string) => statusStages(kinds, flow, kind);
+  const moves = (kind: string) => flow.kinds[kind]?.moves ?? [];
+  const entered = new Set<string>();
+  for (const [kind, { starts, buttons }] of Object.entries(kinds)) {
+    for (const stage of starts) entered.add(`${kind}/${stage}`);
+    for (const { to, rule } of Object.values(buttons)) if (!rule) entered.add(`${kind}/${to}`);
+  }
+  const keys = new Set<string>();
+  const edges = new Map<string, string[]>();
+  for (const { key, when, then } of flow.rules) {
+    if (!Object.hasOwn(kinds, when.kind)) return bad('unknown-kind', key);
+    const kind = kinds[when.kind];
+    if (then.link !== kind.link.kind) return bad('no-link', key);
+    const from = held(when.kind).get(when.status);
+    const to = held(then.link).get(then.status);
+    if (from === undefined || to === undefined) return bad('unknown-status', key);
+    const slot = `${when.kind}/${when.status}/${then.link}`;
+    if (keys.has(slot) || keys.has(key)) return bad('duplicate-rule', key);
+    keys.add(slot).add(key);
+    const stands = kind.stands[from];
+    if (stands === null) return bad('never-found', key);
+    if (to === stands) {
+      for (const [other, stage] of held(then.link)) {
+        const way = moves(then.link).some(([f, t]) => f === other && t === then.status);
+        if (stage === stands && other !== then.status && !way) return bad('no-way', key);
+      }
+    } else if (
+      !Object.values(kinds[then.link].buttons).some(
+        (b) => b.to === to && b.rule?.includes(from) && b.from.includes(stands),
+      )
+    ) {
+      return bad('no-button', key);
+    }
+    entered.add(`${then.link}/${to}`);
+    edges.set(`${when.kind}/${when.status}`, [
+      ...(edges.get(`${when.kind}/${when.status}`) ?? []),
+      `${then.link}/${then.status}`,
+    ]);
+  }
+  for (const [kind, { stands }] of Object.entries(kinds)) {
+    const missing = Object.keys(stands).find((stage) => !entered.has(`${kind}/${stage}`));
+    if (missing) return bad('unentered', `${kind}/${missing}`);
+  }
+  const done = new Set<string>();
+  const walk = (node: string, path: string[]): string | undefined => {
+    if (path.includes(node)) return node;
+    if (done.has(node)) return undefined;
+    for (const next of edges.get(node) ?? []) {
+      const found = walk(next, [...path, node]);
+      if (found) return found;
+    }
+    done.add(node);
+    return undefined;
+  };
+  for (const node of edges.keys()) {
+    const found = walk(node, []);
+    if (found) return bad('loop', found);
+  }
+  return { flow };
+}

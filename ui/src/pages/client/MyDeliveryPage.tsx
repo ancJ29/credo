@@ -12,6 +12,8 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { putDelivery, putDoc } from '../../copies';
+import { useStatusWords } from '../../flow';
+import { DeliveryMoves } from '../../parts/StatusMoves';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { ContactBlock } from '../../parts/CustomerContact';
@@ -78,6 +80,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   if (request !== undefined && shownFor === null) setShownFor(request.day);
   const movedTo = request?.state === 'waiting' && request.day !== shownFor ? request.day : null;
   const codes = useCodesNow(page, ['products']);
+  const words = useStatusWords(page);
 
   async function choose(file: File | undefined) {
     if (!file) return;
@@ -132,6 +135,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             parent: t('nav.myDeliveries'),
           }}
           recordStatus={request.state}
+          recordWord={words.of('request', request)}
           status="ready"
           onRetry={copy.reload}
         >
@@ -177,6 +181,15 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             {t('orders.collect', { total: money(request.total) })}
           </Text>
           {request.state === 'delivered' && <ProofPhoto page={page} id={request.id} />}
+          <DeliveryMoves
+            key={`moves:${doc!.v}`}
+            page={page}
+            doc={doc!}
+            onDone={(saved) => putDelivery(client, saved)}
+            onTheirs={(current) =>
+              putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current)
+            }
+          />
           {request.state === 'waiting' && (
             <Stack gap="sm" data-open-form={photo === null ? undefined : true}>
               {/* The camera, opened by the buttons below; the picture it gives is chosen here. */}

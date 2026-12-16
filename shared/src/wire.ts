@@ -39,6 +39,8 @@ export const ROUTES = {
   staffSetup: '/api/staff-setup',
   customerSetup: '/api/customer-setup',
   productSetup: '/api/product-setup',
+  /** The root's statuses, map and rules (the operator's is `clientFlowRoute`). */
+  flowSetup: '/api/flow-setup',
   employees: '/api/employees',
   customers: '/api/customers',
   products: '/api/products',
@@ -70,6 +72,10 @@ export const customerRoutes = {
 /** A product's own route, under `ROUTES.products`. */
 export const productRoutes = {
   one: (id: string) => `${ROUTES.products}/${id}`,
+  /** The product's two figures and the changes of the last days. */
+  stock: (id: string) => `${ROUTES.products}/${id}/stock`,
+  /** What was counted on the shelf. */
+  count: (id: string) => `${ROUTES.products}/${id}/count`,
 };
 
 /** An order's own routes, under `ROUTES.orders`: the id alone finds it, since it says the day it was made. */
@@ -78,6 +84,8 @@ export const orderRoutes = {
   confirm: (id: string) => `${ROUTES.orders}/${id}/confirm`,
   send: (id: string) => `${ROUTES.orders}/${id}/send`,
   cancel: (id: string) => `${ROUTES.orders}/${id}/cancel`,
+  /** The order moved to another of the company's statuses inside its stage. */
+  status: (id: string) => `${ROUTES.orders}/${id}/status`,
   /** Who acted on the order, and when: names only. */
   history: (id: string) => `${ROUTES.orders}/${id}/history`,
 };
@@ -86,6 +94,8 @@ export const orderRoutes = {
  * was made. */
 export const deliveryRoutes = {
   cancel: (id: string) => `${ROUTES.deliveries}/${id}/cancel`,
+  /** The delivery moved to another of the company's statuses inside its stage. */
+  status: (id: string) => `${ROUTES.deliveries}/${id}/status`,
   deliver: (id: string) => `${ROUTES.deliveries}/${id}/deliver`,
   /** The delivery day of a waiting delivery, changed in place. */
   day: (id: string) => `${ROUTES.deliveries}/${id}/day`,

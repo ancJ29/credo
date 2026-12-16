@@ -34,6 +34,8 @@ import { OrderHistory } from '../../parts/OrderHistory';
 import { DeliveredBody, OrderCustomer } from '../../parts/DeliveredOrder';
 import { type Done, OrderActions, OrderQuick, useSteps } from '../../parts/OrderSteps';
 import { putDoc, putOrder, useCopy } from '../../copies';
+import { useStatusWords } from '../../flow';
+import { OrderMoves } from '../../parts/StatusMoves';
 import { ApiError, type OrderResult } from '../../api';
 import { useOrder } from '../../orders';
 import { NotThere } from '../../parts/NotThere';
@@ -363,6 +365,7 @@ function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }
   const [done, setDone] = useState<Done | null>(null);
   const editor = can(page.user, 'orders.canEdit');
   const canceller = can(page.user, 'orders.canDelete');
+  const words = useStatusWords(page);
   const phone = usePhone();
   // A draft opens editing where the address's state says so (the quick view's "Sửa"); from 768 its form is open anyway.
   const routed = useLocation().state as { edit?: unknown } | null;
@@ -438,6 +441,7 @@ function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }
         <PageShell
           title={t('orders.orderTitle', { number: doc.record.number })}
           recordStatus={doc.record.state}
+          recordWord={words.of('order', doc.record)}
           back={{ href: '/orders', children: t('orders.back') }}
           card={{ words: doc.record.customer.name, parent: t('nav.orders'), edit }}
           status="ready"
@@ -457,6 +461,14 @@ function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }
             onReload={() => record.theirs && onTheirs(record.theirs)}
           />
           {steps.refusal && <FormMessage kind="error">{t(steps.refusal)}</FormMessage>}
+          <OrderMoves
+            key={`moves:${doc.v}`}
+            page={page}
+            doc={doc}
+            unsaved={typed}
+            onDone={(saved) => putOrder(client, saved)}
+            onTheirs={onTheirs}
+          />
           {drafting && (!phone || editing) ? (
             <RecordSections editing nothing={t('person.nothingYet')}>
               <Editor

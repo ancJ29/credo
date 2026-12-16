@@ -3,6 +3,7 @@ import {
   type ActivityEntry,
   CStorageError,
   type CopiesReply,
+  DEFAULT_FLOW,
   COPIES_ROUTE,
   copyRoute,
   customerRoutes,
@@ -15,10 +16,12 @@ import {
   orderRoutes,
   savedDeliverySchema,
 } from '@credo/shared';
+import { DEMO_OWN_STATUSES, OWN_STATUSES_STORIES } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { docIn } from '../../tests/lists';
+import { putPart } from '../../tests/settings';
 import { DAY, logTo, ordersTenant, PHOTO_ASK } from '../../tests/orders';
 
 let cs: RunningCStorage;
@@ -34,14 +37,27 @@ const queryOf = (url: string) => new URL(url).searchParams;
 
 /** A client that fails or moves the write of a chosen key, while its plan names it. */
 function flaky() {
-  const plan: { on?: (key: string) => 'throw' | 'moved' | null } = {};
+  const plan: {
+    on?: (key: string) => 'throw' | 'moved' | null;
+    unreadable?: (key: string) => boolean;
+  } = {};
   const wrap = (client: CStorageClient): CStorageClient => ({
     ...client,
+    async getRecord(key) {
+      if (plan.unreadable?.(key)) throw new CStorageError(null, 'c-storage did not answer');
+      return await client.getRecord(key);
+    },
     async putRecord(key, data, ifTag) {
       const what = plan.on?.(key) ?? null;
       if (what === 'throw') throw new CStorageError(503, 'down');
       if (what === 'moved') return 'moved';
       return await client.putRecord(key, data, ifTag);
+    },
+    async putRecords(writes) {
+      const what = writes.map(({ key }) => plan.on?.(key) ?? null).find(Boolean) ?? null;
+      if (what === 'throw') throw new CStorageError(503, 'down');
+      if (what === 'moved') return 'moved';
+      return await client.putRecords(writes);
     },
   });
   return { plan, wrap };
@@ -322,38 +338,36 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     }
   });
 
-  it('A stop after the request is written leaves it delivered and its order confirmed, which reads fulfilled, alone and in the list; the order is read again when it moved, three tries, and then left', async () => {
+  it('A stop of the order’s write writes nothing: the request stays waiting and its order confirmed, and a 503 is answered; the day is read again when it moved once, and moving at every try is a 503 with nothing delivered', async () => {
     const f = flaky();
     const d = await deliveryTenant({ wrap: f.wrap });
 
-    // the order's write fails: the request is delivered all the same, and the order reads fulfilled
+    // the order's write fails: nothing is delivered, the request waits and its order stays confirmed
     const stopped = await d.sentTo();
     f.plan.on = (key) => (key.includes('.orders.') ? 'throw' : null);
     const reply = await d.deliver(d.tung, stopped.request.record.id, stopped.request.v);
     f.plan.on = undefined;
-    expect(reply.statusCode).toBe(200);
-    expect(savedDeliverySchema.parse(reply.json()).order).toBeNull();
-    expect((await d.w.requestDoc(stopped.request.record.id)).record.state).toBe('delivered');
+    expect(reply.statusCode).toBe(503);
+    expect((await d.w.requestDoc(stopped.request.record.id)).record.state).toBe('waiting');
     expect((await d.w.storedOrder(stopped.order.record.id)).state).toBe('confirmed');
-    expect((await d.w.read(DAY, stopped.order.record.id)).record.state).toBe('fulfilled');
-    const listed = await d.w.shownOn(DAY);
-    expect(listed.find((one) => one.id === stopped.order.record.id)?.state).toBe('fulfilled');
-    // the office cannot cancel it either, as it is confirmed in the record
+    expect((await d.w.read(DAY, stopped.order.record.id)).record.state).toBe('confirmed');
+    // the office can still cancel it, as it is confirmed and not delivered
     const order = await d.w.read(DAY, stopped.order.record.id);
     const cancel = await d.w.office.call.send('POST', orderRoutes.cancel(order.record.id), {
       version: order.v,
     });
-    expect(cancel.statusCode).toBe(409);
+    expect(cancel.statusCode).toBe(200);
 
-    // the order moves once: it is read again and fulfilled
+    // the write moves once: both lists are read again, and the request is delivered with its order fulfilled
     const once = await d.sentTo();
     let moves = 0;
     f.plan.on = (key) => (key.includes('.orders.') && moves++ < 1 ? 'moved' : null);
     expect((await d.deliver(d.tung, once.request.record.id, once.request.v)).statusCode).toBe(200);
     f.plan.on = undefined;
+    expect((await d.w.requestDoc(once.request.record.id)).record.state).toBe('delivered');
     expect((await d.w.storedOrder(once.order.record.id)).state).toBe('fulfilled');
 
-    // the order moves every time: three tries, then it is left, and the call still answers 200
+    // the write moves every time: three tries, and nothing is delivered
     const left = await d.sentTo();
     let tries = 0;
     f.plan.on = (key) => {
@@ -361,10 +375,28 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
       tries += 1;
       return 'moved';
     };
-    expect((await d.deliver(d.tung, left.request.record.id, left.request.v)).statusCode).toBe(200);
+    expect((await d.deliver(d.tung, left.request.record.id, left.request.v)).statusCode).toBe(503);
     f.plan.on = undefined;
     expect(tries).toBe(3);
-    expect((await d.w.read(DAY, left.order.record.id)).record.state).toBe('fulfilled');
+    expect((await d.w.requestDoc(left.request.record.id)).record.state).toBe('waiting');
+    expect((await d.w.read(DAY, left.order.record.id)).record.state).toBe('confirmed');
+  });
+
+  it('An order’s day that cannot be read stops the Delivered: a 503, and the request stays waiting, never delivered with its order left', async () => {
+    const f = flaky();
+    const d = await deliveryTenant({ wrap: f.wrap });
+    const todo = await d.sentTo();
+    const id = todo.request.record.id;
+
+    f.plan.unreadable = (key) => key.includes('.orders.');
+    const down = await d.deliver(d.tung, id, todo.request.v);
+    f.plan.unreadable = undefined;
+
+    expect(down.statusCode).toBe(503);
+    expect((await d.w.requestDoc(id)).record.state).toBe('waiting');
+    expect((await d.w.storedOrder(todo.order.record.id)).state).toBe('confirmed');
+    expect((await d.deliver(d.tung, id, todo.request.v)).statusCode).toBe(200);
+    expect((await d.w.storedOrder(todo.order.record.id)).state).toBe('fulfilled');
   });
 
   it('A stop after the ask leaves a waiting request and a record of the photo’s name, which the next ask writes over; a day that moves at every try delivers nothing', async () => {
@@ -418,6 +450,334 @@ describe('Row 14: the order is fulfilled only while it is confirmed and names th
 
     expect((await d.w.storedOrder(moved.order.record.id)).state).toBe('cancelled');
     expect((await d.w.storedOrder(unlinked.order.record.id)).state).toBe('confirmed');
+  });
+});
+
+describe('The press and what it moved', () => {
+  const saved = (logged: ActivityEntry[], action: string) =>
+    logged.filter((one) => one.action === action && one.memo.outcome === 'saved');
+
+  it('own-statuses#15: Delivered enters the order it fulfilled and the rule that did it, and the cancel of a waiting request moves nothing', async () => {
+    const logged: ActivityEntry[] = [];
+    const d = await deliveryTenant({ activity: logTo(logged) });
+    const done = await d.delivered();
+    const [entry] = saved(logged, 'delivery.deliver');
+    expect(entry.memo.moved).toEqual([
+      {
+        kind: 'order',
+        id: done.order.record.id,
+        from: 'confirmed',
+        to: 'fulfilled',
+        rule: 'delivered-fulfils',
+      },
+    ]);
+    expect(entry.memo.passed).toEqual([]);
+    const todo = await d.sentTo();
+    await d.w.office.call.send('POST', deliveryRoutes.cancel(todo.request.record.id), {
+      version: todo.request.v,
+    });
+    expect(saved(logged, 'delivery.cancel')[0].memo).not.toHaveProperty('moved');
+  });
+
+  it('own-statuses#15: an order cancelled with its waiting delivery enters the delivery it cancelled and the rule it passed', async () => {
+    const logged: ActivityEntry[] = [];
+    const d = await deliveryTenant({ activity: logTo(logged) });
+    const todo = await d.sentTo();
+    await d.w.office.call.send('POST', orderRoutes.cancel(todo.order.record.id), {
+      version: todo.order.v,
+    });
+    const [entry] = saved(logged, 'order.cancel');
+    expect(entry.memo.moved).toEqual([
+      {
+        kind: 'request',
+        id: todo.request.record.id,
+        from: 'waiting',
+        to: 'cancelled',
+        rule: null,
+      },
+    ]);
+    expect(entry.memo.passed).toEqual(['cancelled-frees']);
+  });
+
+  it('own-statuses#13: Delivered pressed again after its answer was lost is one press: one entry, the order moved once', async () => {
+    const logged: ActivityEntry[] = [];
+    const d = await deliveryTenant({ activity: logTo(logged) });
+    const todo = await d.sentTo();
+    const first = await d.deliver(d.tung, todo.request.record.id, todo.request.v);
+    const again = await d.deliver(d.tung, todo.request.record.id, todo.request.v);
+    expect([first.statusCode, again.statusCode]).toEqual([200, 200]);
+    expect(saved(logged, 'delivery.deliver')).toHaveLength(1);
+    expect((await d.w.storedOrder(todo.order.record.id)).state).toBe('fulfilled');
+  });
+});
+
+/** The second config, but a cancelled delivery sends its order to "Đang giao", not back to its own. */
+const CANCEL_SENDS_ON = {
+  ...DEMO_OWN_STATUSES,
+  rules: DEMO_OWN_STATUSES.rules.map((rule) =>
+    rule.key === 'cancelled-frees'
+      ? { ...rule, then: { ...rule.then, status: 'on-the-way' } }
+      : rule,
+  ),
+};
+
+describe('The company’s own rules at the press', () => {
+  it('own-statuses#9: a rule the company saved runs at the cancel and at Delivered, where the default would not', async () => {
+    const logged: ActivityEntry[] = [];
+    const d = await deliveryTenant({ activity: logTo(logged) });
+    await putPart(d.w.t.client, d.w.t.id, 'flow', CANCEL_SENDS_ON);
+    const todo = await d.sentTo();
+    const cancelled = await d.w.office.call.send(
+      'POST',
+      deliveryRoutes.cancel(todo.request.record.id),
+      { version: todo.request.v },
+    );
+    expect(cancelled.statusCode).toBe(200);
+    expect(await d.w.storedOrder(todo.order.record.id)).toMatchObject({
+      state: 'confirmed',
+      status: 'on-the-way',
+      request: null,
+    });
+    const [entry] = logged.filter(
+      (one) => one.action === 'delivery.cancel' && one.memo.outcome === 'saved',
+    );
+    expect(entry.memo.moved).toEqual([
+      {
+        kind: 'order',
+        id: todo.order.record.id,
+        from: 'confirmed',
+        to: 'on-the-way',
+        rule: 'cancelled-frees',
+      },
+    ]);
+
+    const second = await d.sentTo();
+    expect((await d.deliver(d.tung, second.request.record.id, second.request.v)).statusCode).toBe(
+      200,
+    );
+    expect(await d.w.storedOrder(second.order.record.id)).toMatchObject({ state: 'fulfilled' });
+  });
+
+  it('own-statuses#9: a stored config the check refuses is a fault at the press, and nothing is written', async () => {
+    const d = await deliveryTenant();
+    const todo = await d.sentTo();
+    await putPart(d.w.t.client, d.w.t.id, 'flow', { kinds: {}, rules: [] });
+    const cancelled = await d.w.office.call.send(
+      'POST',
+      deliveryRoutes.cancel(todo.request.record.id),
+      { version: todo.request.v },
+    );
+    expect(cancelled.statusCode).toBe(500);
+    expect((await d.w.requestDoc(todo.request.record.id)).record.state).toBe('waiting');
+  });
+});
+
+describe('Moves inside a stage, under the second config', () => {
+  const standingOf = (record: { state: string; status?: string }) => record.status ?? record.state;
+  const saved = (logged: ActivityEntry[], action: string) =>
+    logged.filter((one) => one.action === action && one.memo.outcome === 'saved');
+
+  /** A delivery waiting on its driver, under the second config. */
+  async function moving(logged: ActivityEntry[] = []) {
+    const d = await deliveryTenant({ activity: logTo(logged) });
+    await putPart(d.w.t.client, d.w.t.id, 'flow', DEMO_OWN_STATUSES);
+    return { d, todo: await d.sentTo() };
+  }
+
+  it.each(Object.entries(OWN_STATUSES_STORIES))(
+    'own-statuses#8: %s, the order and the delivery standing as the one table says after each press',
+    async (_name, story) => {
+      const d = await deliveryTenant();
+      await putPart(d.w.t.client, d.w.t.id, 'flow', DEMO_OWN_STATUSES);
+      const order = await d.w.confirmed(await d.w.made(), d.tung);
+      const id = order.record.request!.id;
+      const orderId = order.record.id;
+      const read = async () => ({
+        order: await d.w.storedOrder(orderId),
+        delivery: (await d.w.requestDoc(id)).record,
+        orderV: (await d.w.ordersOn(DAY)).records.find(({ record }) => record.id === orderId)!.v,
+        deliveryV: (await d.w.requestDoc(id)).v,
+      });
+      for (const { press, order: wantOrder, delivery: wantDelivery } of story) {
+        if (press !== 'confirm') {
+          const now = await read();
+          const reply =
+            press === 'deliver'
+              ? await d.deliver(d.tung, id, now.deliveryV)
+              : press === 'cancel-order'
+                ? await d.w.office.call.send('POST', orderRoutes.cancel(orderId), {
+                    version: now.orderV,
+                  })
+                : press === 'cancel-delivery'
+                  ? await d.w.office.call.send('POST', deliveryRoutes.cancel(id), {
+                      version: now.deliveryV,
+                    })
+                  : await d.tung.call.send('POST', deliveryRoutes.status(id), {
+                      version: now.deliveryV,
+                      status: press.slice('move-delivery:'.length),
+                    });
+          expect(reply.statusCode, press).toBe(200);
+        }
+        const after = await read();
+        expect(standingOf(after.order), `${press}: the order`).toBe(wantOrder);
+        expect(standingOf(after.delivery), `${press}: the delivery`).toBe(wantDelivery);
+      }
+    },
+  );
+
+  it('own-statuses#8: the driver’s move answers the delivery as it stands and the order the rule moved, and enters the rule', async () => {
+    const logged: ActivityEntry[] = [];
+    const { d, todo } = await moving(logged);
+    const reply = await d.tung.call.send('POST', deliveryRoutes.status(todo.request.record.id), {
+      version: todo.request.v,
+      status: 'picked-up',
+    });
+    expect(reply.statusCode).toBe(200);
+    const answer = savedDeliverySchema.parse(reply.json());
+    expect(answer.record.status).toBe('picked-up');
+    expect(answer.order?.record).toMatchObject({ state: 'confirmed', status: 'on-the-way' });
+    const [entry] = saved(logged, 'delivery.status');
+    expect(entry.memo.moved).toEqual([
+      {
+        kind: 'order',
+        id: todo.order.record.id,
+        from: 'confirmed',
+        to: 'on-the-way',
+        rule: 'on-its-way',
+      },
+    ]);
+  });
+
+  it('own-statuses#16: a move the map lacks, to a status of another stage or none at all, is refused with its reason and writes nothing', async () => {
+    const { d, todo } = await moving();
+    const id = todo.request.record.id;
+    for (const status of ['delivered', 'nothing-like-it', 'waiting']) {
+      const reply = await d.tung.call.send('POST', deliveryRoutes.status(id), {
+        version: todo.request.v,
+        status,
+      });
+      expect(reply.statusCode, status).toBe(409);
+      expect(reply.json<{ details: string }>().details, status).toBe('flow:no-move');
+    }
+    expect((await d.w.requestDoc(id)).v).toBe(todo.request.v);
+    expect(await d.w.storedOrder(todo.order.record.id)).not.toHaveProperty('status');
+  });
+
+  it('own-statuses#16: a company that sets nothing has no move, so every one is refused', async () => {
+    const d = await deliveryTenant();
+    const todo = await d.sentTo();
+    const reply = await d.tung.call.send('POST', deliveryRoutes.status(todo.request.record.id), {
+      version: todo.request.v,
+      status: 'waiting',
+    });
+    expect(reply.statusCode).toBe(409);
+    const order = await d.w.office.call.send('POST', orderRoutes.status(todo.order.record.id), {
+      version: todo.order.v,
+      status: 'confirmed',
+    });
+    expect(order.statusCode).toBe(409);
+  });
+
+  it('own-statuses#16: a delivery is moved by its own driver or whoever edits deliveries, and by nobody else', async () => {
+    const { d, todo } = await moving();
+    const id = todo.request.record.id;
+    const body = { version: todo.request.v, status: 'picked-up' };
+    for (const other of [d.nam, d.w.someone, d.w.viewer]) {
+      const reply = await other.call.send('POST', deliveryRoutes.status(id), body);
+      expect(reply.statusCode).toBe(403);
+    }
+    expect((await d.w.requestDoc(id)).v).toBe(todo.request.v);
+    const office = await d.w.office.call.send('POST', deliveryRoutes.status(id), body);
+    expect(office.statusCode).toBe(200);
+  });
+
+  it('own-statuses#16: an order is moved by whoever edits orders, and by nobody else', async () => {
+    const d = await deliveryTenant();
+    await putPart(d.w.t.client, d.w.t.id, 'flow', DEMO_OWN_STATUSES);
+    const order = await d.w.confirmed(await d.w.made(), d.tung);
+    const body = { version: order.v, status: 'on-the-way' };
+    for (const other of [d.tung, d.w.viewer]) {
+      const reply = await other.call.send('POST', orderRoutes.status(order.record.id), body);
+      expect(reply.statusCode).toBe(403);
+    }
+    expect((await d.w.storedOrder(order.record.id)).state).toBe('confirmed');
+    const reply = await d.w.office.call.send('POST', orderRoutes.status(order.record.id), body);
+    expect(reply.statusCode).toBe(200);
+    expect(await d.w.storedOrder(order.record.id)).toMatchObject({ status: 'on-the-way' });
+    // pressed again after its answer was lost: answered as it stands; to another status, a conflict with the order as it is
+    const again = await d.w.office.call.send('POST', orderRoutes.status(order.record.id), body);
+    expect(again.statusCode).toBe(200);
+    const stale = await d.w.office.call.send('POST', orderRoutes.status(order.record.id), {
+      version: order.v,
+      status: 'confirmed',
+    });
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json<{ current: { record: { status: string } } }>().current.record.status).toBe(
+      'on-the-way',
+    );
+  });
+
+  it('own-statuses#8: an order moved by the office answers the order and, where its delivery stays, none', async () => {
+    const logged: ActivityEntry[] = [];
+    const d = await deliveryTenant({ activity: logTo(logged) });
+    await putPart(d.w.t.client, d.w.t.id, 'flow', DEMO_OWN_STATUSES);
+    const order = await d.w.confirmed(await d.w.made(), d.tung);
+    const reply = await d.w.office.call.send('POST', orderRoutes.status(order.record.id), {
+      version: order.v,
+      status: 'on-the-way',
+    });
+    expect(reply.statusCode).toBe(200);
+    expect(reply.json<{ request: unknown }>().request).toBeNull();
+    const [entry] = saved(logged, 'order.status');
+    expect(entry.memo.after).toMatchObject({ state: 'confirmed', status: 'on-the-way' });
+    expect(entry.memo).not.toHaveProperty('moved');
+  });
+
+  it('own-statuses#8: a draft order, which has no delivery yet, is moved inside its stage the same way', async () => {
+    const d = await deliveryTenant();
+    await putPart(d.w.t.client, d.w.t.id, 'flow', {
+      ...DEFAULT_FLOW,
+      kinds: {
+        ...DEFAULT_FLOW.kinds,
+        order: {
+          statuses: [{ key: 'checked', stage: 'draft', word: { vi: 'Đã kiểm', en: 'Checked' } }],
+          moves: [
+            ['draft', 'checked'],
+            ['checked', 'draft'],
+          ],
+        },
+      },
+    });
+    const draft = await d.w.made();
+    const reply = await d.w.office.call.send('POST', orderRoutes.status(draft.record.id), {
+      version: draft.v,
+      status: 'checked',
+    });
+    expect(reply.statusCode).toBe(200);
+    expect(reply.json<{ request: unknown }>().request).toBeNull();
+    expect(await d.w.storedOrder(draft.record.id)).toMatchObject({
+      state: 'draft',
+      status: 'checked',
+    });
+  });
+
+  it('own-statuses#13: a move pressed again after its answer was lost is answered as it stands, with one entry; any other version is a 409 with the record', async () => {
+    const logged: ActivityEntry[] = [];
+    const { d, todo } = await moving(logged);
+    const id = todo.request.record.id;
+    const body = { version: todo.request.v, status: 'picked-up' };
+    const first = await d.tung.call.send('POST', deliveryRoutes.status(id), body);
+    const again = await d.tung.call.send('POST', deliveryRoutes.status(id), body);
+    expect([first.statusCode, again.statusCode]).toEqual([200, 200]);
+    expect(saved(logged, 'delivery.status')).toHaveLength(1);
+    const stale = await d.tung.call.send('POST', deliveryRoutes.status(id), {
+      ...body,
+      status: 'waiting',
+    });
+    expect(stale.statusCode).toBe(409);
+    expect(deliveryDocSchema.parse(stale.json<{ current: unknown }>().current).record.status).toBe(
+      'picked-up',
+    );
   });
 });
 
@@ -504,7 +864,7 @@ describe('Row 15: an order’s request is shown while it waits or is delivered',
 });
 
 describe('A request’s cancel', () => {
-  it('A stop after the request is cancelled leaves its order naming it, which reads as having none; the cancel pressed again writes no request, frees the order and enters nothing more', async () => {
+  it('A stop of the order’s write writes nothing: the request stays waiting and its order names it; the cancel pressed again cancels both and enters once', async () => {
     const f = flaky();
     const logged: ActivityEntry[] = [];
     const d = await deliveryTenant({ wrap: f.wrap, activity: logTo(logged) });
@@ -515,20 +875,45 @@ describe('A request’s cancel', () => {
     const stored = () => d.w.storedOrder(todo.order.record.id);
 
     f.plan.on = (key) => (key.includes('.orders.') ? 'throw' : null);
-    expect((await cancel(todo.request.v)).statusCode).toBe(200);
+    expect((await cancel(todo.request.v)).statusCode).toBe(503);
     f.plan.on = undefined;
-    const cancelled = await d.w.requestDoc(id);
-    expect(cancelled.record.state).toBe('cancelled');
-    expect(await stored()).toMatchObject({ request: { id } });
-    expect((await d.w.read(DAY, todo.order.record.id)).record.request).toBeNull();
+    expect((await d.w.requestDoc(id)).record.state).toBe('waiting');
+    expect(await stored()).toMatchObject({ state: 'confirmed', request: { id } });
+    expect(
+      logged.filter((one) => one.action === 'delivery.cancel' && one.memo.outcome === 'saved'),
+    ).toHaveLength(0);
 
     const again = await cancel(todo.request.v);
     expect(again.statusCode).toBe(200);
-    expect(again.json()).toMatchObject(cancelled);
+    expect((await d.w.requestDoc(id)).record.state).toBe('cancelled');
     expect(await stored()).toMatchObject({ state: 'confirmed', request: null });
-    expect(logged.filter((one) => one.action === 'delivery.cancel')).toHaveLength(1);
+    expect(
+      logged.filter((one) => one.action === 'delivery.cancel' && one.memo.outcome === 'saved'),
+    ).toHaveLength(1);
     // read as cancelled already: a conflict with the request as it is
+    const cancelled = await d.w.requestDoc(id);
     expect((await cancel(cancelled.v)).statusCode).toBe(409);
+  });
+
+  it('A cancel pressed again after its answer was lost writes nothing and enters nothing more, whatever an order made by hand still names', async () => {
+    const logged: ActivityEntry[] = [];
+    const d = await deliveryTenant({ activity: logTo(logged) });
+    const todo = await d.sentTo();
+    const { id } = todo.request.record;
+    const cancel = () =>
+      d.w.office.call.send('POST', deliveryRoutes.cancel(id), { version: todo.request.v });
+    expect((await cancel()).statusCode).toBe(200);
+    const entries = logged.length;
+    // a pair made by hand: the request cancelled, its order still naming it (no press writes one since one-save)
+    await d.w.alterOrder(todo.order.record.id, { request: todo.order.record.request });
+
+    const again = await cancel();
+
+    expect(again.statusCode).toBe(200);
+    expect(await d.w.storedOrder(todo.order.record.id)).toMatchObject({
+      request: todo.order.record.request,
+    });
+    expect(logged).toHaveLength(entries);
   });
 });
 

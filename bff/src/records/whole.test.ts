@@ -16,9 +16,11 @@ import { newId } from '../ids';
 import { type RecordStore, tenantStorage } from './records';
 import {
   change,
+  changeAll,
   HELD_MAX_BYTES,
   LIST_MAX_BYTES,
   mustHold,
+  part,
   readWhole,
   saveOver,
   versionOfList,
@@ -48,6 +50,12 @@ const thingsOf = (kind: RecordKind): WholeList<Thing> => ({
     }),
   ),
 });
+/** A second list, of the same things, under a key of its own. */
+const OTHERS: WholeList<Thing> = {
+  ...thingsOf({ forms: [{ version: FIRST, migrate: null }] }),
+  name: 'others',
+  key: (tenantId) => `tenant.${tenantId}.others.list`,
+};
 const ONE_FORM: RecordKind = { forms: [{ version: FIRST, migrate: null }] };
 const TWO_FORMS: RecordKind = {
   forms: [
@@ -68,14 +76,24 @@ function company() {
   const at: {
     put?: (store: RecordStore, ...put: Parameters<RecordStore['putRecord']>) => unknown;
     get?: () => unknown;
+    /** Run after a list is read, before it is handed back. */
+    after?: () => unknown;
+    tags?: () => unknown;
+    many?: (store: RecordStore, ...put: Parameters<RecordStore['putRecords']>) => unknown;
   } = {};
   const through: RecordStore = {
     ...store,
-    tags: (names) => (asked.push('tags'), store.tags(names)),
+    tags: async (names) => {
+      asked.push('tags');
+      await at.tags?.();
+      return await store.tags(names);
+    },
     getRecord: async (key) => {
       asked.push('get');
       await at.get?.();
-      return await store.getRecord(key);
+      const got = await store.getRecord(key);
+      await at.after?.();
+      return got;
     },
     putRecord: async (...put) => {
       asked.push('put');
@@ -83,6 +101,13 @@ function company() {
       return did === undefined
         ? await store.putRecord(...put)
         : (did as Awaited<ReturnType<RecordStore['putRecord']>>);
+    },
+    putRecords: async (...put) => {
+      asked.push('puts');
+      const did = await at.many?.(store, ...put);
+      return did === undefined
+        ? await store.putRecords(...put)
+        : (did as Awaited<ReturnType<RecordStore['putRecords']>>);
     },
   };
   const storage = tenantStorage(through, id);
@@ -253,6 +278,238 @@ describe('a list changed in place', () => {
 
     expect((fault as Error).message).toBe('the things record does not parse');
     expect(replyFor(fault).status).toBe(500);
+  });
+});
+
+describe('two lists changed together', () => {
+  const both = (
+    c: ReturnType<typeof company>,
+    steps: { things?: () => void; others?: () => void } = {},
+  ) =>
+    changeAll(c.asking, [
+      part(THINGS, () => (steps.things?.(), { put: [thing('a', 'ours')], answer: 'things' })),
+      part(OTHERS, () => (steps.others?.(), { put: [thing('z', 'ours')], answer: 'others' })),
+    ]);
+  const others = async (c: ReturnType<typeof company>) =>
+    (await readWhole(tenantStorage(c.store, c.id), OTHERS)).records.map(
+      ({ record }) => record.text,
+    );
+
+  it('writes both lists in one call, each answered with its own records and the tags it moved to', async () => {
+    const c = company();
+    const [first, second] = await both(c);
+
+    expect([first.answer, second.answer]).toEqual(['things', 'others']);
+    expect(await c.texts()).toEqual(['ours']);
+    expect(await others(c)).toEqual(['ours']);
+    expect(c.asked.filter((call) => call.startsWith('put'))).toEqual(['puts']);
+    expect(first.copy).toEqual({ before: '', after: (await c.store.tags([THINGS.key(c.id)]))[0] });
+    expect(second.copy.after).toBe((await c.store.tags([OTHERS.key(c.id)]))[0]);
+  });
+
+  it('writes both or neither: a list moved since it was read leaves the other as it was, and both are read again', async () => {
+    const c = company();
+    await c.theirs(thing('a', 'before'));
+    let asked = 0;
+    let once = true;
+    c.at.many = async () => {
+      if (once) {
+        once = false;
+        await c.theirs(thing('b', 'theirs'));
+        expect(await others(c)).toEqual([]);
+      }
+    };
+
+    await both(c, { things: () => (asked += 1), others: () => (asked += 10) });
+
+    expect(asked).toBe(22);
+    expect(await c.texts()).toEqual(['ours', 'theirs']);
+    expect(await others(c)).toEqual(['ours']);
+    expect(c.lines).toEqual([
+      { list: 'things and the others', records: 2, bytes: expect.any(Number) as number, tries: 2 },
+    ]);
+  });
+
+  it('gives up after its tries as a 503, with nothing of it written in either list', async () => {
+    const c = company();
+    c.at.many = () => 'moved';
+
+    expect(await status(both(c))).toBe(503);
+    expect(await c.texts()).toEqual([]);
+    expect(await others(c)).toEqual([]);
+    expect(c.lines).toEqual([expect.objectContaining({ tries: ATTEMPTS })]);
+  });
+
+  it('reads a call whose answer was lost as saved where both lists hold the versions it made, and tells no copy it is whole', async () => {
+    const c = company();
+    c.at.many = async (store, ...put) => {
+      await store.putRecords(...put);
+      await c.theirs(thing('b', 'after ours'));
+      lost();
+    };
+
+    const [first, second] = await both(c);
+
+    expect(await c.texts()).toEqual(['ours', 'after ours']);
+    expect(await others(c)).toEqual(['ours']);
+    expect(first.copy.before).toBe(first.copy.after);
+    expect(second.copy.before).toBe(second.copy.after);
+  });
+
+  it('lets the failure stand when the answer was lost and a list does not hold its record, or cannot be read', async () => {
+    const c = company();
+    c.at.many = lost;
+    expect(await status(both(c))).toBe(503);
+
+    c.at.many = async (store, ...put) => {
+      await store.putRecords(...put);
+      c.at.get = lost;
+      lost();
+    };
+    expect(await status(both(c))).toBe(503);
+  });
+
+  it('is a 413 where the store takes no more than one list fills, and where one list is full', async () => {
+    const c = company();
+    c.at.many = () => {
+      throw new CStorageError(413, 'too large');
+    };
+    expect(await status(both(c))).toBe(413);
+
+    const full = company();
+    await full.theirs(thing('a', 'x'.repeat(LIST_MAX_BYTES - 200)));
+    const add = changeAll(full.asking, [
+      part(OTHERS, () => ({ put: [thing('z')], answer: null })),
+      part(THINGS, () => ({ put: [thing('b')], answer: null })),
+    ]);
+    await expect(add).rejects.toMatchObject({ status: 413, extra: { details: LIST_FULL } });
+  });
+
+  it('writes only the list that has something to write, and nothing where neither has', async () => {
+    const c = company();
+    const [first, second] = await changeAll(c.asking, [
+      part(THINGS, () => ({ put: [thing('a')], answer: 1 })),
+      part(OTHERS, () => ({ answer: 2 })),
+    ]);
+    expect([first.answer, second.answer]).toEqual([1, 2]);
+    expect(second.copy).toEqual({ before: '', after: '' });
+    expect(await others(c)).toEqual([]);
+
+    c.asked.length = 0;
+    await changeAll(c.asking, [
+      part(THINGS, () => ({ answer: null })),
+      part(OTHERS, () => ({ answer: null })),
+    ]);
+    expect(c.asked).toEqual(['get', 'get']);
+  });
+
+  it('clears what the acts keep between the steps at the start of each try', async () => {
+    const c = company();
+    await c.theirs(thing('a', 'before'));
+    let once = true;
+    c.at.many = async () => {
+      if (once) {
+        once = false;
+        await c.theirs(thing('b', 'theirs'));
+      }
+    };
+    const seen: string[] = [];
+
+    await changeAll(
+      c.asking,
+      [
+        part(THINGS, () => {
+          seen.push('step');
+          return { put: [thing('a', 'ours')], answer: null };
+        }),
+      ],
+      () => seen.push('fresh'),
+    );
+
+    expect(seen).toEqual(['fresh', 'step', 'fresh', 'step']);
+  });
+
+  it('ends with what a step throws, writing nothing, and refuses one list named twice', async () => {
+    const c = company();
+    const refused = changeAll(c.asking, [
+      part(THINGS, () => ({ put: [thing('a')], answer: null })),
+      part(OTHERS, () => {
+        throw new Error('no');
+      }),
+    ]);
+    await expect(refused).rejects.toThrow('no');
+    expect(await c.texts()).toEqual([]);
+    await expect(
+      changeAll(c.asking, [
+        part(THINGS, () => ({ answer: 1 })),
+        part(THINGS, () => ({ answer: 2 })),
+      ]),
+    ).rejects.toThrow('a list is named twice');
+  });
+
+  it('asks a step that throws again where a list has moved since it was read, and ends with its throw where none moved (asking no second read), where the lists keep moving, or where the tags cannot be read', async () => {
+    const c = company();
+    let reads = 0;
+    c.at.after = async () => {
+      reads += 1;
+      if (reads === 1) await c.theirs(thing('b', 'theirs'));
+    };
+    const asked: number[] = [];
+
+    const answer = await changeAll(c.asking, [
+      part(THINGS, (list) => {
+        asked.push(list.records.length);
+        if (list.records.length === 0) throw new Error('read before theirs');
+        return { answer: list.records.length };
+      }),
+    ]);
+
+    expect(answer[0].answer).toBe(1);
+    expect(asked).toEqual([0, 1]);
+
+    // none moved: the throw stands after one try, and the list was read once
+    const quiet = company();
+    await quiet.theirs(thing('a'));
+    quiet.asked.length = 0;
+    let tries = 0;
+    await expect(
+      changeAll(quiet.asking, [
+        part(THINGS, () => {
+          tries += 1;
+          throw new Error('still');
+        }),
+      ]),
+    ).rejects.toThrow('still');
+    expect(tries).toBe(1);
+    expect(quiet.asked.filter((one) => one === 'get')).toHaveLength(1);
+
+    // always moving: ATTEMPTS tries, then the throw
+    const busy = company();
+    let n = 0;
+    busy.at.after = async () => void (await busy.theirs(thing('x', `t${(n += 1)}`)));
+    let steps = 0;
+    await expect(
+      changeAll(busy.asking, [
+        part(THINGS, () => {
+          steps += 1;
+          throw new Error('always');
+        }),
+      ]),
+    ).rejects.toThrow('always');
+    expect(steps).toBe(ATTEMPTS);
+
+    // the tags cannot be read: the throw stands
+    const down = company();
+    down.at.tags = () => {
+      throw new Error('store down');
+    };
+    await expect(
+      changeAll(down.asking, [
+        part(THINGS, () => {
+          throw new Error('first');
+        }),
+      ]),
+    ).rejects.toThrow('first');
   });
 });
 
@@ -464,5 +721,28 @@ describe('a list whose kind has a second form', () => {
     const puts = c.asked.filter((one) => one === 'put').length;
     await save();
     expect(c.asked.filter((one) => one === 'put')).toHaveLength(puts);
+  });
+
+  it('own-statuses#2: lets a step read the list of another part, and refuses a list that is no part of the write', async () => {
+    const c = company();
+    await c.theirs(thing('a', 'held'));
+    let read = '';
+    const [, second] = await changeAll(c.asking, [
+      part(OTHERS, (_list, lookup) => {
+        read = lookup(THINGS).records[0].record.text;
+        return { put: [thing('z')], answer: null };
+      }),
+      part(THINGS, () => ({ answer: 1 })),
+    ]);
+    expect([read, second.answer]).toEqual(['held', 1]);
+
+    await expect(
+      changeAll(c.asking, [
+        part(OTHERS, (_list, lookup) => {
+          lookup({ ...THINGS, key: () => 'elsewhere' });
+          return { answer: 1 };
+        }),
+      ]),
+    ).rejects.toThrow('no part of the write');
   });
 });

@@ -42,6 +42,7 @@ func Build(internalKey, superAdminKey string, st *store.Store) *Server {
 	s.handle("GET /api/tags/{serviceCode}", s.withAccessKey(s.getTags))
 	s.handle("POST /api/records/{serviceCode}", s.withAccessKey(s.pushRecord))
 	s.handle("DELETE /api/records/{serviceCode}/{key}", s.withAccessKey(s.removeRecord))
+	s.handle("POST /api/writes/{serviceCode}", s.withAccessKey(unconditional(s.putMany)))
 
 	s.handle("GET /api/status", http.HandlerFunc(s.status))
 

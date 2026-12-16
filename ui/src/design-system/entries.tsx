@@ -48,6 +48,7 @@ import { PhoneInputStates, PhoneTextStates } from './PhoneStates';
 import {
   CardStates,
   FieldActStates,
+  MoveRowStates,
   RecordActsStates,
   RegisterStates,
   SaveMessageStates,
@@ -94,6 +95,9 @@ import {
   MenuPageStates,
   PhonePageStates,
 } from './Pages';
+import { FlowEditorStates } from './FlowEditorStates';
+import { FlowViewStates } from './FlowViewStates';
+import { ProductStockStates } from './ProductStockStates';
 import { TicksPageStates } from './TicksPageStates';
 import { PagerStates } from './PagerStates';
 import { LinesStates } from './LinesStates';
@@ -202,11 +206,17 @@ function HeaderLogoSample({ logo, logoOnColour }: { logo?: string; logoOnColour?
 }
 
 /** Each status of a row, as the person reads it: the part draws its words from the stage's dictionary. */
-function StatusRow({ statuses }: { statuses: Status[] }) {
+function StatusRow({
+  statuses,
+  words = {},
+}: {
+  statuses: Status[];
+  words?: Partial<Record<Status, string>>;
+}) {
   return (
     <Group>
       {statuses.map((status) => (
-        <StatusBadge key={status} status={status} />
+        <StatusBadge key={status} status={status} word={words[status]} />
       ))}
     </Group>
   );
@@ -910,7 +920,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The shell of a page: a way back above, its heading with the record’s status chip and what acts on it beside, then its body, drawn only when its data is ready. Given `card` and a way back, a record’s page on a phone draws the title row with the edit over its card, as PageHeader does.',
     props:
-      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · subtitle?: ReactNode · lead?: ReactNode · head?: ReactNode · card?: RecordCard · level?: 'list' | 'page' · children: ReactNode",
+      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · recordWord?: string | undefined · subtitle?: ReactNode · lead?: ReactNode · head?: ReactNode · card?: RecordCard · level?: 'list' | 'page' · children: ReactNode",
     useWhen: ['A signed-in page loads its data and shows it under its title.'],
     dontUseWhen: [
       'A page before sign-in: that is DoorCard’s.',
@@ -960,6 +970,60 @@ export const ENTRIES: Entry[] = [
       'A page that draws no age but needs the failure line: that is `CopyFailed`, no age.',
     ],
     states: CopyAgeStates,
+  },
+  {
+    group: 'Pages',
+    name: 'FlowView',
+    kind: 'Text',
+    description:
+      'A company’s statuses, which may follow which, and its rules, read only: a section a kind (orders, delivery requests) with a table of its statuses (their stage, the status in the stage’s colour, what the company’s map lets follow it, the buttons that leave the stage and where each lands), then one section of the rules, a line each, and the two things the code always does, said to be fixed. A company that set nothing is told it uses credo’s default. From 768 each table is a DataTable; on a phone each status is a block of its own, nothing scrolls sideways. It knows no kind or status by name: it walks the kinds the engine is told of and the config it is given.',
+    props: 'config: FlowConfig · keys?: boolean',
+    useWhen: [
+      'A page shows what statuses a company has and what moves a record from one to another, with nothing to change.',
+      'The console shows the same, with each status’s key beside its word, for the one who writes the file.',
+    ],
+    dontUseWhen: [
+      'A page where a person moves one record to a status: that is MoveRow’s.',
+      'One status on its own: that is StatusBadge’s.',
+    ],
+    instead: 'MoveRow',
+    states: FlowViewStates,
+  },
+  {
+    group: 'Pages',
+    name: 'FlowEditor',
+    kind: 'Text',
+    description:
+      'A company’s statuses, which may follow which, and what each does to the linked record, changed in place: a section a kind, under a small heading a stage, a row a status that opens to its two names, where it is reached from, a tick for each other status of its stage that may follow it and, where a record could be found, a choice of where the linked record goes when this one is reached. What the check asks for is added and held: a way a rule needs stays ticked and says why, a choice that would make the rules run in a circle is greyed, and one answer alone is a line. Where a kind declares goods, a tick at the head of its section keeps them and each status says where they are (a choice of the words its stage allows, one word alone a line). Nothing is saved here: the page holds the draft and its save bar. It knows no kind or status by name.',
+    props:
+      'draft: FlowDraft · onChange: (draft: FlowDraft) => void · open: string | null · onOpen: (row: string | null) => void · asked?: readonly string[]',
+    useWhen: [
+      'A page lets the root change a company’s statuses, the ways between them and the rules that move the linked record.',
+    ],
+    dontUseWhen: [
+      'A page that only shows the statuses, with nothing to change: that is FlowView.',
+      'A record’s own press to another status: that is MoveRow’s.',
+    ],
+    instead: 'FlowView',
+    states: FlowEditorStates,
+  },
+  {
+    group: 'Pages',
+    name: 'ProductStock',
+    kind: 'Text',
+    description:
+      'A product’s two figures, the one in the warehouse and the one held for orders, in the units of the product, with the button that counts what is on the shelf and the changes of the last days, a line each: when, what moved the figures (a count, an order), who, and the difference with the figure left. Counting opens one box over the figures as they were read: a figure that moved meanwhile says so and shows the new one, and what was typed stays. A shortage is shown as it is, a figure below zero too; nothing is refused for it. One who may not count sees the figures alone.',
+    props:
+      'reply: StockReply | "failed" | null · unit: string · canCount: boolean · onCount: (thousandths: number, version: string) => Promise<"counted" | "moved" | "failed"> · opened?: boolean · typed?: string · said?: "moved" | "failed" | null',
+    useWhen: [
+      'A product’s page shows how much of it is in the warehouse and how much is set aside for orders, and who counted it last.',
+    ],
+    dontUseWhen: [
+      'A figure of an order or a delivery: those are the order’s own lines.',
+      'A product whose stock is not kept: its card says no and draws none of this.',
+    ],
+    instead: 'FlowView',
+    states: ProductStockStates,
   },
   {
     group: 'Pages',
@@ -1613,8 +1677,8 @@ export const ENTRIES: Entry[] = [
     name: 'StatusBadge',
     kind: 'Marks',
     description:
-      'A status as a chip: the part decides its tone and its word, in the language of the person reading. It is never cut: its word stays whole at every width, as a tag’s.',
-    props: 'status: Status',
+      'A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. It is never cut: its word stays whole at every width, as a tag’s.',
+    props: 'status: Status · word?: string | undefined',
     useWhen: ['A record’s status is shown as a chip beside its name or in its row.'],
     dontUseWhen: [
       'A message to the person: that is FormMessage’s.',
@@ -1631,6 +1695,15 @@ export const ENTRIES: Entry[] = [
         node: <StatusRow statuses={['waiting', 'delivered', 'cancelled']} />,
       },
       { name: 'A person', node: <StatusRow statuses={['active', 'inactive']} /> },
+      {
+        name: 'With the company’s own word',
+        node: (
+          <StatusRow
+            statuses={['confirmed', 'waiting', 'fulfilled']}
+            words={{ confirmed: 'Đang giao', waiting: 'Chờ lấy hàng', fulfilled: 'Hoàn tất' }}
+          />
+        ),
+      },
     ],
   },
   {
@@ -2721,6 +2794,24 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Molecules',
+    name: 'MoveRow',
+    kind: 'Buttons',
+    description:
+      'The moves a record allows from where it stands: its label (“Chuyển sang”) and one button for each status the company’s map allows, a press moving at once and asking nothing. Busy while a move is made, it takes no second press; `disabled` takes every press while the page cannot move yet, and `hint` says why under the buttons; what the move left (a refusal, a newer record) is `says`, drawn under the buttons. With no move to offer it draws nothing, so a company that sets none has no row.',
+    props:
+      'label: string · moves: readonly Move[] · busy: boolean · disabled?: boolean · hint?: string · onMove: (key: string) => void · says?: ReactNode',
+    useWhen: [
+      'A record’s page offers the statuses its company allows it to move to inside its stage.',
+    ],
+    dontUseWhen: [
+      'A step that asks a question first (a cancel, a send): that is the page’s Panel.',
+      'One act on its own: that is ActionButton’s.',
+    ],
+    instead: 'ActionButton',
+    states: MoveRowStates,
+  },
+  {
+    group: 'Molecules',
     name: 'RecordActs',
     kind: 'Buttons',
     description:
@@ -2923,7 +3014,7 @@ export const ENTRIES: Entry[] = [
     description:
       "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
     props:
-      "title: string · actions?: ReactNode · status?: Status · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · level?: 'list' | 'page' · phoneBack?: TitleBack",
+      "title: string · actions?: ReactNode · status?: Status · statusWord?: string | undefined · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · level?: 'list' | 'page' · phoneBack?: TitleBack",
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
     dontUseWhen: [
       "A section inside the page: that is SectionTitle's.",

@@ -1,0 +1,339 @@
+import { type FlowConfig, madeOn, newFiledId, photoAddressRequestOf } from '@credo/shared';
+import {
+  DEMO_DELIVERIES,
+  DEMO_EMPLOYEES,
+  DEMO_ORDERS,
+  DEMO_TODAY,
+  DEMO_WALK_PROOF,
+  demoId,
+} from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Link } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { newId } from '../../ids';
+import { openApp } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
+import { ApiError } from '../../api';
+import { DICTIONARIES } from '../../i18n';
+
+const user = userEvent.setup({ delay: null });
+const vi = DICTIONARIES.vi;
+/** The driver's waiting delivery of today and the order it came from. */
+const TUNG = 'EMP-0005';
+const mine = DEMO_DELIVERIES.find(
+  (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === TUNG,
+)!;
+const { order } = mine;
+
+/** The chips of the page: what each says of where its record stands. */
+const chips = () => [...document.querySelectorAll('[data-status]')].map((one) => one.textContent);
+/** The moves row, found by its label. */
+const row = () => screen.findByRole('group', { name: vi.orders.statusMoveTo });
+const movesOf = async () =>
+  within(await row())
+    .getAllByRole('button')
+    .map((one) => one.textContent);
+
+describe('the company’s own words and moves on the order’s and the delivery’s pages', () => {
+  it('own-statuses#8: the order reads in the company’s word and is moved by the button its map allows, and back', async () => {
+    openApp(`/orders/${order.id}`, { ownStatuses: true, language: 'vi' });
+
+    expect(await screen.findByText(new RegExp(order.number))).toBeTruthy();
+    await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
+    expect(await movesOf()).toEqual(['Đang giao']);
+
+    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+
+    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
+    await waitFor(async () => expect(await movesOf()).toEqual(['Chờ giao']));
+    await user.click(within(await row()).getByRole('button', { name: 'Chờ giao' }));
+    await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
+  });
+
+  it('own-statuses#8: a company that sets nothing reads today’s words and draws no row', async () => {
+    openApp(`/orders/${order.id}`, { language: 'vi' });
+
+    await waitFor(() => expect(chips()).toEqual([vi.orders.state.confirmed]));
+    expect(screen.queryByRole('group', { name: vi.orders.statusMoveTo })).toBeNull();
+  });
+
+  it('own-statuses#8: the driver moves the delivery on from the phone’s page, and the chip says so in the company’s word', async () => {
+    atWidth('phone');
+    openApp(`/my-deliveries/${mine.id}`, { as: TUNG, ownStatuses: true, language: 'vi' });
+
+    await waitFor(() => expect(chips()).toEqual(['Chờ lấy hàng']));
+    expect(await movesOf()).toEqual(['Đang giao']);
+    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+
+    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
+    expect(await movesOf()).toEqual(['Chờ lấy hàng']);
+  });
+
+  it('own-statuses#8: the office moves the delivery from its page, and the order it follows reads the company’s word at once', async () => {
+    const { api } = openApp(`/deliveries/${mine.id}`, { ownStatuses: true, language: 'vi' });
+
+    await waitFor(() => expect(chips()).toEqual(['Chờ lấy hàng']));
+    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+
+    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
+    const read = await api.ordersCopy(order.day, '');
+    expect(
+      read.changed && read.data.records.find((one) => one.record.id === order.id)?.record,
+    ).toMatchObject({
+      status: 'on-the-way',
+    });
+  });
+
+  it('own-statuses#16: a refused move says why under the buttons and leaves the chip as it was', async () => {
+    openApp(`/orders/${order.id}`, {
+      ownStatuses: true,
+      language: 'vi',
+      override: (spied) => {
+        spied.moveOrderStatus.mockRejectedValue(new ApiError(409, true, null, 'flow:no-move'));
+      },
+    });
+
+    await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
+    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+
+    expect(await screen.findByText(vi.orders.statusMoveRefused)).toBeTruthy();
+    expect(chips()).toEqual(['Chờ giao']);
+  });
+
+  it('own-statuses#16: a move that failed or was not allowed says so, and a newer record is shown on the press of its act', async () => {
+    openApp(`/orders/${order.id}`, {
+      ownStatuses: true,
+      language: 'vi',
+      override: (spied) => {
+        spied.moveOrderStatus
+          .mockRejectedValueOnce(new ApiError(503))
+          .mockRejectedValueOnce(new ApiError(403))
+          .mockImplementationOnce(async (id) => ({
+            kind: 'conflict',
+            current: await spied.ordersCopy(order.day, '').then((copy) => {
+              if (!copy.changed) throw new Error('the copy is sent');
+              return copy.data.records.find((one) => one.record.id === id)!;
+            }),
+          }));
+      },
+    });
+    await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
+
+    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+    expect(await screen.findByText(vi.orders.statusMoveFailed)).toBeTruthy();
+    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+    expect(await screen.findByText(vi.orders.statusMoveForbidden)).toBeTruthy();
+    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+    expect(await screen.findByText(vi.orders.conflict)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: vi.orders.showTheirs }));
+    await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
+  });
+});
+
+describe('the moves where the company names only some statuses', () => {
+  it('own-statuses#8: a status of the stage’s own that the company gives no word says the state’s word on its button, and the driver’s page shows a newer delivery on the press of its act', async () => {
+    const flow: FlowConfig = {
+      kinds: {
+        order: {
+          statuses: [
+            {
+              key: 'on-the-way',
+              stage: 'confirmed',
+              word: { vi: 'Đang giao', en: 'On its way' },
+            },
+          ],
+          moves: [
+            ['confirmed', 'on-the-way'],
+            ['on-the-way', 'confirmed'],
+          ],
+        },
+        request: { statuses: [], moves: [] },
+      },
+      rules: [],
+    };
+    openApp(`/orders/${order.id}`, {
+      language: 'vi',
+      override: (spied, original) => {
+        spied.listFieldsCopy.mockImplementation(async (version) => {
+          const read = await original.listFieldsCopy(version);
+          return read.changed ? { ...read, data: { ...read.data, flow } } : read;
+        });
+        // the order already stands at the company's status
+        spied.ordersCopy.mockImplementation(async (day, version) => {
+          const read = await original.ordersCopy(day, version);
+          if (!read.changed) return read;
+          const records = read.data.records.map((one) =>
+            one.record.id === order.id
+              ? { ...one, record: { ...one.record, status: 'on-the-way' } }
+              : one,
+          );
+          return { ...read, data: { ...read.data, records } };
+        });
+      },
+    });
+
+    await waitFor(async () => expect(await movesOf()).toEqual([vi.orders.state.confirmed]));
+    expect(chips()).toEqual(['Đang giao']);
+  });
+
+  it('own-statuses#8: a draft’s moves wait with the same hint as its confirm while something is typed, and are free again once nothing is', async () => {
+    atWidth('wide');
+    const typing = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
+    const flow: FlowConfig = {
+      kinds: {
+        order: {
+          statuses: [{ key: 'checked', stage: 'draft', word: { vi: 'Đã kiểm', en: 'Checked' } }],
+          moves: [
+            ['draft', 'checked'],
+            ['checked', 'draft'],
+          ],
+        },
+        request: { statuses: [], moves: [] },
+      },
+      rules: [],
+    };
+    openApp(`/orders/${typing.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      override: (spied, original) => {
+        spied.listFieldsCopy.mockImplementation(async (version) => {
+          const read = await original.listFieldsCopy(version);
+          return read.changed ? { ...read, data: { ...read.data, flow } } : read;
+        });
+      },
+    });
+    const moveButton = async () =>
+      within(await row()).getByRole<HTMLButtonElement>('button', { name: 'Đã kiểm' });
+    expect((await moveButton()).disabled).toBe(false);
+
+    await user.type(await screen.findByLabelText(vi.orders.quantity), '7');
+
+    await waitFor(async () => expect((await moveButton()).disabled).toBe(true));
+    expect(within(await row()).getByText(vi.orders.saveFirst)).toBeTruthy();
+    await user.clear(await screen.findByLabelText(vi.orders.quantity));
+    await waitFor(async () => expect((await moveButton()).disabled).toBe(false));
+    expect(within(await row()).queryByText(vi.orders.saveFirst)).toBeNull();
+  });
+
+  it('own-statuses#16: the driver is shown the delivery’s newer record when a move met it', async () => {
+    atWidth('phone');
+    openApp(`/my-deliveries/${mine.id}`, {
+      as: TUNG,
+      ownStatuses: true,
+      language: 'vi',
+      override: (spied, original) => {
+        spied.moveDeliveryStatus.mockImplementationOnce(async (id) => {
+          const copy = await original.deliveriesCopy(madeOn(mine.id)!, '');
+          if (!copy.changed) throw new Error('the copy is sent');
+          const found = copy.data.records.find((one) => one.record.id === id)!;
+          // the office moved it on meanwhile
+          return {
+            kind: 'conflict',
+            current: {
+              ...found,
+              v: demoId(9001),
+              record: { ...found.record, status: 'picked-up' },
+            },
+          };
+        });
+      },
+    });
+    await waitFor(() => expect(chips()).toEqual(['Chờ lấy hàng']));
+
+    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+    await user.click(await screen.findByRole('button', { name: vi.orders.showTheirs }));
+
+    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
+  });
+});
+
+describe('the story of an order and its delivery, on a phone', () => {
+  const tung = DEMO_EMPLOYEES.find((one) => one.code === TUNG)!;
+  const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
+
+  it('own-statuses#8: the office sends an order, the driver moves the delivery on and the order reads "Đang giao", Delivered gives "Hoàn tất" in the list, and the history says why', async () => {
+    atWidth('phone');
+    const { api, device } = openApp('/settings', {
+      ownStatuses: true,
+      language: 'vi',
+      beside: (
+        <>
+          <Link to="/orders">orders</Link>
+          <Link to={`/orders/${draft.id}`}>the order</Link>
+        </>
+      ),
+    });
+    const office = device.authId()!;
+    const goTo = async (name: string) =>
+      await user.click(await screen.findByRole('link', { name }));
+    /** What a person does, as that person: the fake answers whoever the device holds. */
+    const as = async <T,>(handle: string, act: () => Promise<T>) => {
+      device.setAuthId(handle);
+      try {
+        return await act();
+      } finally {
+        device.setAuthId(office);
+      }
+    };
+    const versionOf = async (day: string, id: string, copy: 'ordersCopy' | 'deliveriesCopy') => {
+      const read = await api[copy](day, '');
+      if (!read.changed) throw new Error('a copy held at no version is sent');
+      return (read.data.records as { v: string; record: { id: string } }[]).find(
+        (one) => one.record.id === id,
+      )!.v;
+    };
+
+    // the office sends the draft to the driver
+    const sent = await api.confirmOrder(draft.id, {
+      id: newFiledId('deliveries', DEMO_TODAY, newId()),
+      version: await versionOf(draft.day, draft.id, 'ordersCopy'),
+      driverId: tung.id,
+      day: DEMO_TODAY,
+    });
+    if (sent.kind !== 'done') throw new Error('the draft is sent');
+    const delivery = sent.doc.request!;
+    const listed = async () =>
+      (await screen.findByRole('button', { name: new RegExp(draft.number) })).textContent;
+
+    await goTo('orders');
+    expect(await listed()).toContain('Chờ giao');
+
+    // the driver moves the delivery on
+    await as(`fake.session.${tung.id}`, async () =>
+      api.moveDeliveryStatus(delivery.record.id, {
+        version: await versionOf(DEMO_TODAY, delivery.record.id, 'deliveriesCopy'),
+        status: 'picked-up',
+      }),
+    );
+    await goTo('the order');
+    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
+    await goTo('orders');
+    await waitFor(async () => expect(await listed()).toContain('Đang giao'));
+
+    // the driver delivers
+    await as(`fake.session.${tung.id}`, async () => {
+      const asked = await api.askPhotoAddress(
+        delivery.record.id,
+        photoAddressRequestOf(DEMO_WALK_PROOF),
+      );
+      await api.putPhoto(asked.kind === 'address' ? asked.url : '', DEMO_WALK_PROOF);
+      await api.deliver(delivery.record.id, {
+        version: await versionOf(DEMO_TODAY, delivery.record.id, 'deliveriesCopy'),
+      });
+    });
+    await goTo('the order');
+    await waitFor(() => expect(chips()).toEqual(['Hoàn tất']));
+    expect(screen.queryByRole('group', { name: vi.orders.statusMoveTo })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: vi.history.title }));
+    const titles = await screen.findAllByRole('heading', {
+      name: /Chuyển sang|tự động|Đã giao/,
+    });
+    expect(titles.map((one) => one.textContent)).toEqual([
+      'Hoàn tất, tự động sau khi giao',
+      vi.history.order.delivered,
+      'Đang giao, tự động sau khi giao hàng chuyển bước',
+      'Chuyển sang Đang giao',
+    ]);
+  });
+});

@@ -1,0 +1,23 @@
+info:
+  name: The statuses and rules
+  type: http
+  seq: 11
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/flow-setup"
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("flowVersion", JSON.stringify(res.body.version ?? null));
+        bru.setVar("flow", JSON.stringify(res.body.flow || null));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The company's statuses, which may follow which, and its rules, whole (the default where it saved none), with the version they were read at. The root's alone. A config the check refuses that is already held is read as it is, with its reason, so that a save can mend it. Keeps the config as `flow` and its version as `flowVersion` (`null` where none was saved), for the save after it.

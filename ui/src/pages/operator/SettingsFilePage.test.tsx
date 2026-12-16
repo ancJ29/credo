@@ -1,6 +1,8 @@
 import {
+  DEFAULT_FLOW,
   pictureAddress,
   picturesOf,
+  type ClientFlowReply,
   type ClientSettingsShownReply,
   type ClientSignInMethodsReply,
   type ConfigDoc,
@@ -18,6 +20,7 @@ import {
   DEMO_CONFIG,
   DEMO_CUSTOMER_FIELDS,
   DEMO_MADE_TAG,
+  DEMO_OWN_STATUSES,
   DEMO_STAFF_SETUP,
 } from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -51,8 +54,10 @@ const storedText = async (api: ReturnType<typeof open>['api']) => {
   const staff = (await api.getClientStaffSetup.mock.results[0]?.value) as ClientStaffSetupReply;
   const customers = (await api.getClientCustomerSetup.mock.results[0]?.value) as ListSetupDoc;
   const products = (await api.getClientProductSetup.mock.results[0]?.value) as ListSetupDoc;
+  const flow = (await api.getFlow.mock.results[0]?.value) as ClientFlowReply;
   return settingsFileOf(
     {
+      flow: flow.flow,
       ...staffPartsOf(staff.setup),
       customerFields: customers.setup.customFields,
       productFields: products.setup.customFields,
@@ -371,13 +376,13 @@ describe('a client’s settings as a file, for the operator', () => {
       open();
 
       await choose(
-        textFile('{"format":"credo-settings","version":4,"company":"hoa-sen","settings":{}}'),
+        textFile('{"format":"credo-settings","version":5,"company":"hoa-sen","settings":{}}'),
       );
-      expect(await screen.findByText(file.version.replace('{{version}}', '4'))).toBeTruthy();
+      expect(await screen.findByText(file.version.replace('{{version}}', '5'))).toBeTruthy();
 
       await choose(textFile('[]'));
       expect(await screen.findByText(file.notSettings)).toBeTruthy();
-      expect(screen.queryByText(file.version.replace('{{version}}', '4'))).toBeNull();
+      expect(screen.queryByText(file.version.replace('{{version}}', '5'))).toBeNull();
     });
 
     it('A file copied from another client says so, naming it, and shows only the settings that differ, now beside the file’s, its name too', async () => {
@@ -659,11 +664,78 @@ describe('a client’s settings as a file, for the operator', () => {
               words.setup.numberingTitle,
               `${words.settings.group.customers.name} › ${words.lists.ownTitle}`,
               `${words.settings.group.products.name} › ${words.lists.ownTitle}`,
+              words.operator.flow,
               words.settings.pictures,
             ),
           ),
         ),
       ).toBeTruthy();
+    });
+
+    describe('the statuses and rules', () => {
+      const rows = async () =>
+        within(await screen.findByRole('table'))
+          .getAllByRole('row')
+          .slice(1)
+          .map((row) =>
+            within(row)
+              .getAllByRole('cell')
+              .map((cell) => cell.textContent),
+          );
+
+      it('own-statuses#17: a file with the second config shows one row, the counts now beside the file’s, saves it over the version read, and the page then reads as the file', async () => {
+        const { api } = open();
+        await screen.findByRole('heading', { level: 2 });
+        await choose(textFile(settingsFileOf({ flow: DEMO_OWN_STATUSES }, 'hoa-sen')));
+
+        expect(await rows()).toEqual([
+          [
+            words.operator.flow,
+            words.operator.flow,
+            words.settings.file.flowSummary
+              .replace('{{statuses}}', '0')
+              .replace('{{moves}}', '0')
+              .replace('{{rules}}', '2'),
+            words.settings.file.flowSummary
+              .replace('{{statuses}}', '5')
+              .replace('{{moves}}', '4')
+              .replace('{{rules}}', '4'),
+          ],
+        ]);
+        await userEvent.click(save());
+
+        expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
+        expect(api.setFlow).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
+          flow: DEMO_OWN_STATUSES,
+          version: null,
+        });
+        expect((await api.getFlow(DEMO_CODE)).flow).toEqual(DEMO_OWN_STATUSES);
+        await choose(textFile(settingsFileOf({ flow: DEMO_OWN_STATUSES }, 'hoa-sen')));
+        expect(await screen.findByText(file.same)).toBeTruthy();
+      });
+
+      it('own-statuses#17: a file whose config is refused says why and where, and sends nothing; a file with the default says nothing changes', async () => {
+        const { api } = open();
+        await screen.findByRole('heading', { level: 2 });
+        const flow = JSON.parse(settingsFileOf({ flow: DEMO_OWN_STATUSES }, 'hoa-sen')) as {
+          flow: { rules: unknown[] };
+        };
+        flow.flow.rules = flow.flow.rules.slice(1);
+        await choose(textFile(JSON.stringify(flow)));
+
+        expect(
+          await screen.findByText(
+            file.flow
+              .replace('{{why}}', file.flowWhy.unentered)
+              .replace('{{at}}', 'order/fulfilled'),
+          ),
+        ).toBeTruthy();
+        expect(screen.queryByTestId('save-bar')).toBeNull();
+        expect(api.setFlow).not.toHaveBeenCalled();
+
+        await choose(textFile(settingsFileOf({ flow: DEFAULT_FLOW }, 'hoa-sen')));
+        expect(await screen.findByText(file.same)).toBeTruthy();
+      });
     });
 
     describe('the customers’ and the products’ own fields', () => {

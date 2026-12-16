@@ -65,6 +65,10 @@ async function twoCompanies() {
         writes.push(`put ${key}`);
         return await client.putRecord(key, data, ifTag);
       },
+      async putRecords(many) {
+        writes.push(...many.map(({ key }) => `put ${key}`));
+        return await client.putRecords(many);
+      },
       async removeRecord(key, tag) {
         writes.push(`remove ${key}`);
         return await client.removeRecord(key, tag);
@@ -365,6 +369,30 @@ describe('Closed days: a second company cannot reach the first one’s', () => {
     expect(close.statusCode).toBe(404);
     expect(w.writes).toEqual([]);
     expect((await closedOf(w.alpha)).records).toHaveLength(1);
+  });
+});
+
+describe('A product’s stock: a second company cannot reach the first one’s', () => {
+  it('own-stock#13: answers 404 to company beta reading or counting company alpha’s product by its id, and writes nothing', async () => {
+    const w = await twoCompanies();
+    const counted = await w.alpha.send('POST', productRoutes.count(w.productId), {
+      counted: 10_000,
+      version: '',
+    });
+    expect(counted.statusCode).toBe(200);
+    w.writes.length = 0;
+
+    const read = await w.beta.get(productRoutes.stock(w.productId));
+    const count = await w.beta.send('POST', productRoutes.count(w.productId), {
+      counted: 1,
+      version: '',
+    });
+
+    expect([read.statusCode, count.statusCode]).toEqual([404, 404]);
+    expect(w.writes).toEqual([]);
+    expect((await w.alpha.get(productRoutes.stock(w.productId))).json()).toMatchObject({
+      hand: 10_000,
+    });
   });
 });
 

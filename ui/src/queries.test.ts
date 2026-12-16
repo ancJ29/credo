@@ -40,6 +40,7 @@ describe('a write marks the reads it changes stale', () => {
       importProducts: vi.fn(() => Promise.resolve('imported')),
       saveCustomerSetup: vi.fn(() => Promise.resolve({ kind: 'saved' })),
       saveProductSetup: vi.fn(() => Promise.resolve({ kind: 'saved' })),
+      saveFlowSetup: vi.fn(() => Promise.resolve({ kind: 'saved' })),
       saveCustomer: vi.fn(() => Promise.resolve('saved')),
       me: vi.fn(() => Promise.resolve('me')),
     } as unknown as Api;
@@ -80,6 +81,13 @@ describe('a write marks the reads it changes stale', () => {
     expect(await api.saveProductSetup({} as never, 'v')).toEqual({ kind: 'saved' });
     await waitFor(() => expect(client.getQueryData(['list-fields'])).toBeUndefined());
     expect(client.getQueryData(['products'])).toEqual([4]);
+  });
+
+  it('flow-editor#9: the statuses and rules saved empty the same copy, which carries them, and no list’s', async () => {
+    const { client, api } = held();
+    expect(await api.saveFlowSetup({} as never)).toEqual({ kind: 'saved' });
+    await waitFor(() => expect(client.getQueryData(['list-fields'])).toBeUndefined());
+    expect(client.getQueryData(['orders', 1])).toEqual([2]);
   });
 
   it('An import empties its list’s copy and no other, so the list reads whole whatever its age', async () => {
@@ -124,6 +132,7 @@ describe('a write marks the reads it changes stale', () => {
     ] as const;
     const marked = async (act: (typeof acts)[number], kind: string) => {
       const { client } = held();
+      client.setQueryData(['product-stock', 'p'], [6]);
       const api = withStaleMarks(
         { [act]: () => Promise.resolve({ kind }) } as unknown as Api,
         client,
@@ -134,11 +143,15 @@ describe('a write marks the reads it changes stale', () => {
       return [
         ['orders', 1],
         ['deliveries', 1],
+        ['product-stock', 'p'],
       ].map((key) => client.getQueryState(key)?.isInvalidated);
     };
+    // the days are answered by a done act; a product's figures never are, so they are marked either way
+    // (a driver reassigned moves no goods)
     for (const act of acts) {
-      expect(await marked(act, 'done'), act).toEqual([false, false]);
-      expect(await marked(act, 'conflict'), act).toEqual([true, true]);
+      const goods = act !== 'moveDelivery';
+      expect(await marked(act, 'done'), act).toEqual([false, false, goods]);
+      expect(await marked(act, 'conflict'), act).toEqual([true, true, goods]);
     }
 
     const { client, api } = held();

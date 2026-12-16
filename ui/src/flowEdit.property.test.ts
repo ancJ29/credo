@@ -1,0 +1,268 @@
+import {
+  DEFAULT_FLOW,
+  FLOW_KINDS,
+  type FlowConfig,
+  saveClientFlowRequestSchema,
+} from '@credo/shared';
+import { DEMO_OWN_STATUSES, DEMO_PREPARED } from '@credo/shared/demo';
+import { describe, expect, it } from 'vitest';
+import {
+  addStatus,
+  canAdd,
+  draftOf,
+  type FlowDraft,
+  goodsAllowed,
+  keepGoods,
+  missing,
+  offered,
+  over,
+  removeStatus,
+  renameStatus,
+  sent,
+  setGoods,
+  setMove,
+  setRule,
+  settled,
+  toDefault,
+} from './flowEdit';
+
+/** A small seeded generator, so a counterexample is the same every run. */
+function generator(seed: number) {
+  let state = seed;
+  const next = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return {
+    chance: (p: number) => next() < p,
+    pick: <T>(of: readonly T[]) => of[Math.floor(next() * of.length)],
+  };
+}
+
+const KINDS = Object.keys(FLOW_KINDS) as (keyof typeof FLOW_KINDS)[];
+const word = (text: string) => ({ vi: text, en: text });
+
+/** Three configs written as support might: a rule from the order to its delivery, no rule at a cancelled delivery, ways nobody needs. */
+const BY_HAND: Record<string, FlowConfig> = {
+  'a rule from the order to its delivery': {
+    ...DEFAULT_FLOW,
+    rules: [
+      ...DEFAULT_FLOW.rules,
+      {
+        key: 'order-asks',
+        when: { kind: 'order', status: 'confirmed' },
+        then: { link: 'request', status: 'waiting' },
+      },
+    ],
+  },
+  'no rule at a cancelled delivery': { ...DEFAULT_FLOW, rules: [DEFAULT_FLOW.rules[0]] },
+  'ways nobody needs': {
+    kinds: {
+      order: {
+        statuses: [
+          { key: 'a-first', stage: 'draft', word: word('A') },
+          { key: 'b-second', stage: 'draft', word: word('B') },
+          { key: 'c-third', stage: 'confirmed', word: word('C') },
+        ],
+        moves: [
+          ['draft', 'a-first'],
+          ['a-first', 'b-second'],
+          ['b-second', 'draft'],
+          ['c-third', 'confirmed'],
+          ['confirmed', 'c-third'],
+        ],
+      },
+      request: DEFAULT_FLOW.kinds.request,
+    },
+    rules: DEFAULT_FLOW.rules,
+  },
+};
+/** The example that keeps goods, with the orders' statuses made up to 15 (the limit is 20, and its ways 50, which the ways a rule asks for soon reach), so that a walk meets the limits. */
+function nearLimits(): FlowConfig {
+  let draft = draftOf(DEMO_PREPARED);
+  while ((draft.config.kinds.order.statuses.length ?? 0) < 15) {
+    draft = addStatus(FLOW_KINDS, draft, 'order', 'confirmed');
+    const key = draft.fresh.at(-1)!.split('/')[1];
+    draft = renameStatus(FLOW_KINDS, draft, 'order', key, {
+      vi: `Gần mức ${draft.fresh.length}`,
+      en: '',
+    });
+  }
+  return sent(FLOW_KINDS, draft);
+}
+
+const STARTS: Record<string, FlowConfig> = {
+  'the default': DEFAULT_FLOW,
+  'the example’s own': DEMO_OWN_STATUSES,
+  'one that sets goods aside when prepared': DEMO_PREPARED,
+  'one near the limits': nearLimits(),
+  ...BY_HAND,
+};
+
+/** The words of goods a draft shows, by `kind/status`: what a person has read. */
+const goodsHeld = (draft: FlowDraft) =>
+  Object.fromEntries(
+    Object.entries(settled(FLOW_KINDS, draft).kinds).flatMap(([kind, { goods }]) =>
+      Object.entries(goods ?? {}).map(([key, word]) => [`${kind}/${key}`, word]),
+    ),
+  );
+
+/** What a walk does to the draft each step: the acts and the choices the page offers. */
+function walk(seed: number, start: FlowConfig, blanks: boolean) {
+  const random = generator(seed);
+  let draft = draftOf(start);
+  let names = 0;
+  /** The keys the saved config holds and no act has removed: they must come back as they were. */
+  let saved = new Set(
+    Object.entries(start.kinds).flatMap(([kind, { statuses }]) =>
+      statuses.map(({ key }) => `${kind}/${key}`),
+    ),
+  );
+  const fresh = () => `Tên ${(names += 1)}`;
+  const statusesOf = (one: FlowDraft) =>
+    KINDS.flatMap((kind) =>
+      (one.config.kinds[kind]?.statuses ?? [])
+        .filter(({ key }) => !FLOW_KINDS[kind].stands[key])
+        .map(({ key }) => ({ kind, key })),
+    );
+  for (let step = 0; step < 30; step += 1) {
+    const before = draft;
+    const held = goodsHeld(draft);
+    let chosen = '';
+    const act = random.pick([
+      'add',
+      'add',
+      'rename',
+      'remove',
+      'move',
+      'move',
+      'rule',
+      'rule',
+      'save',
+      'default',
+      'goods',
+      'goods',
+      'keep',
+    ]);
+    const kind = random.pick(KINDS);
+    const stages = Object.keys(FLOW_KINDS[kind].stands);
+    const config = settled(FLOW_KINDS, draft);
+    const all = [
+      ...new Set([...stages, ...(config.kinds[kind]?.statuses ?? []).map(({ key }) => key)]),
+    ];
+    if (act === 'add') {
+      const stage = random.pick(stages);
+      if (canAdd(FLOW_KINDS, draft, kind, stage)) {
+        draft = addStatus(FLOW_KINDS, draft, kind, stage);
+        const key = draft.fresh.at(-1)!.split('/')[1];
+        draft = renameStatus(FLOW_KINDS, draft, kind, key, {
+          vi: blanks && random.chance(0.3) ? '' : fresh(),
+          en: random.chance(0.5) ? fresh() : '',
+        });
+      }
+    } else if (act === 'rename') {
+      const key = random.pick(all);
+      draft = renameStatus(FLOW_KINDS, draft, kind, key, {
+        vi: blanks && random.chance(0.2) ? '' : fresh(),
+        en: blanks && random.chance(0.2) ? '' : random.chance(0.5) ? fresh() : '',
+      });
+    } else if (act === 'remove') {
+      const one = statusesOf(draft);
+      if (one.length > 0) {
+        const gone = random.pick(one);
+        draft = removeStatus(FLOW_KINDS, draft, gone.kind, gone.key);
+        saved.delete(`${gone.kind}/${gone.key}`);
+      }
+    } else if (act === 'move') {
+      draft = setMove(
+        FLOW_KINDS,
+        draft,
+        kind,
+        random.pick(all),
+        random.pick(all),
+        random.chance(0.5),
+      );
+    } else if (act === 'rule') {
+      const status = random.pick(all);
+      const offer = offered(FLOW_KINDS, draft, kind, status);
+      if (offer) {
+        const choices = offer.choices.filter(({ circle }) => !circle);
+        draft = setRule(FLOW_KINDS, draft, kind, status, random.pick(choices).to);
+      }
+    } else if (act === 'goods') {
+      const status = random.pick(all);
+      const words = goodsAllowed(FLOW_KINDS, draft, kind, status);
+      if (words) {
+        draft = setGoods(FLOW_KINDS, draft, kind, status, random.pick(words));
+        chosen = `${kind}/${status}`;
+      }
+    } else if (act === 'keep') {
+      draft = keepGoods(FLOW_KINDS, draft, kind, random.chance(0.5));
+    } else if (act === 'save' && missing(FLOW_KINDS, draft).length === 0) {
+      const config = sent(FLOW_KINDS, draft);
+      draft = draftOf(config);
+      saved = new Set(
+        Object.entries(config.kinds).flatMap(([name, { statuses }]) =>
+          statuses.map(({ key }) => `${name}/${key}`),
+        ),
+      );
+    } else if (act === 'default') {
+      draft = toDefault(draft);
+      saved = new Set(
+        Object.entries(DEFAULT_FLOW.kinds).flatMap(([name, { statuses }]) =>
+          statuses.map(({ key }) => `${name}/${key}`),
+        ),
+      );
+    }
+    // the limits are kept: an act that goes over them is not taken
+    if (over(FLOW_KINDS, draft).length > 0) draft = before;
+    // a word of goods a person has read changes by nobody's act but their own: a choice at one status, a rename, a way, a rule or a save leaves every other status's word as it was
+    if (['goods', 'rename', 'move', 'rule', 'save'].includes(act)) {
+      const now = goodsHeld(draft);
+      for (const [one, goods] of Object.entries(held)) {
+        if (one !== chosen && one in now) {
+          expect(now[one], `seed ${seed} step ${step} ${act}: goods at ${one}`).toBe(goods);
+        }
+      }
+    }
+    const unmet = missing(FLOW_KINDS, draft);
+    const body = sent(FLOW_KINDS, draft);
+    const parsed = saveClientFlowRequestSchema.safeParse({ flow: body, version: null });
+    if (unmet.length === 0) {
+      expect(parsed.error?.issues[0]?.message, `seed ${seed} step ${step} ${act}`).toBeUndefined();
+      const keys = Object.entries(body.kinds).flatMap(([name, { statuses }]) =>
+        statuses.map(({ key }) => `${name}/${key}`),
+      );
+      expect(new Set(keys).size).toBe(keys.length);
+      for (const one of saved) {
+        const [name, key] = [one.split('/')[0], one.split('/')[1]];
+        // a saved status not removed keeps its key
+        expect(
+          body.kinds[name]?.statuses.some((status) => status.key === key) ||
+            !draft.config.kinds[name]?.statuses.some((status) => status.key === key),
+          `seed ${seed} step ${step} ${act}: ${one}`,
+        ).toBe(true);
+      }
+    } else if (!blanks) {
+      expect(unmet, `seed ${seed} step ${step} ${act}`).toEqual([]);
+    }
+  }
+  // opened again and sent back, a draft's config is the same (E1)
+  const body = sent(FLOW_KINDS, draft);
+  expect(sent(FLOW_KINDS, draftOf(body)), `seed ${seed}: opened again`).toEqual(body);
+  return draft;
+}
+
+describe('the draft, whatever a person does', () => {
+  for (const [label, start] of Object.entries(STARTS)) {
+    it(`flow-editor#8: whatever a person does from ${label}, what can be saved passes the check`, () => {
+      for (let seed = 1; seed <= 52; seed += 1) walk(seed * 7919, start, true);
+    }, 30_000);
+
+    it(`flow-editor#8: with a name given to each status and the limits kept, nothing is ever missing, from ${label}`, () => {
+      for (let seed = 1; seed <= 52; seed += 1) walk(seed * 104729, start, false);
+    }, 30_000);
+  }
+});

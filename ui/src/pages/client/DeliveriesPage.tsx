@@ -1,4 +1,4 @@
-import { dayCopy, daySchema, driverDay } from '@credo/shared';
+import { dayCopy, daySchema, type DeliveryRequest, driverDay } from '@credo/shared';
 import { Group, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -18,6 +18,7 @@ import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
 import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
+import { useStatusWords } from '../../flow';
 import { DeliveryTable, useDeliveryQuick, useDeliveryRow } from '../../parts/DayDeliveries';
 
 /** The delivery requests of one day, today unless another is picked, one group for each driver,
@@ -39,8 +40,10 @@ export function DeliveriesPage(page: PageProps) {
   const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true });
   const rows = copy.data?.records.map(({ record }) => record) ?? [];
   const closedDays = closedCopy.data?.records.map(({ record }) => record) ?? [];
-  const quick = useDeliveryQuick(rows, codes);
-  const rowOf = useDeliveryRow();
+  const words = useStatusWords(page);
+  const wordOf = (request: DeliveryRequest) => words.of('request', request);
+  const quick = useDeliveryQuick(rows, codes, { word: wordOf });
+  const rowOf = useDeliveryRow(wordOf);
   const drivers = [...new Map(rows.map((row) => [row.driver.id, row.driver])).values()];
 
   return (
@@ -137,6 +140,7 @@ export function DeliveriesPage(page: PageProps) {
                   </Group>
                   <DeliveryTable
                     requests={mine}
+                    word={wordOf}
                     cells={['customer', 'address', 'order', 'total', 'state']}
                     label={driver.name}
                     onQuick={quick.open}

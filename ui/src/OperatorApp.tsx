@@ -31,6 +31,7 @@ import { ClientSettingsPage } from './pages/operator/ClientSettingsPage';
 import { ClientListSetupPage } from './pages/operator/ClientListSetupPage';
 import { ClientStaffSetupPage } from './pages/operator/ClientStaffSetupPage';
 import { SettingsFilePage } from './pages/operator/SettingsFilePage';
+import { ClientFlowPage } from './pages/operator/ClientFlowPage';
 import { StaffSwitchesPage } from './pages/operator/StaffSwitchesPage';
 import { Offer } from './parts/Offer';
 import type { OutsideAddresses } from './outsideLinks';
@@ -207,6 +208,7 @@ function ConsoleBody({ api, device, passkeys, build, test, pageIsOld, outside }:
     branding: <ClientSettingsPage group="branding" api={pageApi} onSignedOut={refused} />,
     languages: <ClientSettingsPage group="languages" api={pageApi} onSignedOut={refused} />,
     'settings-file': <SettingsFilePage api={pageApi} onSignedOut={refused} />,
+    flow: <ClientFlowPage api={pageApi} onSignedOut={refused} />,
     'sign-in-methods': <SignInMethodsPage api={pageApi} onSignedOut={refused} />,
     'root-password': <RootPasswordPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />,
     'staff-setup': <ClientStaffSetupPage api={pageApi} onSignedOut={refused} />,

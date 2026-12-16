@@ -21,7 +21,10 @@ export const deliveryPath = ({ id }: { id: string }, own = false) =>
 export function useDeliveryQuick(
   requests: readonly DeliveryRequest[],
   codes: CodesNow,
-  { own = false }: { own?: boolean } = {},
+  {
+    own = false,
+    word,
+  }: { own?: boolean; word?: (request: DeliveryRequest) => string | undefined } = {},
 ): { open: (id: string) => void; sheet: ReactNode } {
   const navigate = useNavigate();
   const { shown, open, close } = useQuick(requests, ({ id }) => id);
@@ -30,6 +33,7 @@ export function useDeliveryQuick(
       own={own}
       codes={codes}
       request={shown}
+      word={word?.(shown)}
       onClose={close}
       onOpen={() => {
         close();
@@ -58,12 +62,15 @@ export function DeliveryTable({
   cells,
   label,
   sum,
+  word,
   onQuick,
 }: {
   requests: readonly DeliveryRequest[];
   cells: readonly Cell[];
   label?: string;
   sum?: { words: string; total: number };
+  /** The company's own word for where a delivery stands, where it has one. */
+  word?: (request: DeliveryRequest) => string | undefined;
   onQuick: (id: string) => void;
 }) {
   const { t } = useTranslation();
@@ -73,7 +80,7 @@ export function DeliveryTable({
     address: addressOf(request),
     order: request.order.number,
     total: money(request.total),
-    state: <StatusBadge status={request.state} />,
+    state: <StatusBadge status={request.state} word={word?.(request)} />,
   });
   return (
     <DataTable
@@ -107,13 +114,13 @@ export function DeliveryTable({
 
 /** One request as a phone's row: its number and customer, the line the page gives under them, its state as the tag
  * where the page asks for it, and the whole row the way to its page. */
-export function useDeliveryRow() {
+export function useDeliveryRow(word?: (request: DeliveryRequest) => string | undefined) {
   const navigate = useNavigate();
   return (request: DeliveryRequest, line: string, { state = false }: { state?: boolean } = {}) => ({
     key: request.id,
     name: `${request.number} · ${request.customer.name}`,
     line,
-    ...(state ? { tag: <StatusBadge status={request.state} /> } : {}),
+    ...(state ? { tag: <StatusBadge status={request.state} word={word?.(request)} /> } : {}),
     onOpen: () => void navigate(deliveryPath(request)),
   });
 }

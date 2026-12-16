@@ -63,6 +63,7 @@ import {
   deliveryRoutes,
   type CancelRequest,
   type MoveDeliveryRequest,
+  type MoveStatusRequest,
   type CloseDayRequest,
   type CreateClientReply,
   createClientReplySchema,
@@ -111,6 +112,11 @@ import {
   type ProductDoc,
   productDocSchema,
   productRoutes,
+  type CountRequest,
+  type StockFigures,
+  stockFiguresSchema,
+  type StockReply,
+  stockReplySchema,
   type OperatorMeReply,
   type OperatorItem,
   operatorListReplySchema,
@@ -149,9 +155,13 @@ import {
   deleteClientReplySchema,
   rootPasswordRoute,
   type SetRootPasswordRequest,
+  clientFlowReplySchema,
+  clientFlowRoute,
+  type ClientFlowReply,
   clientSettingsShownReplySchema,
   clientSettingsShownRoute,
   type ClientSettingsShownReply,
+  type SaveClientFlowRequest,
   type SaveClientSettingsShownRequest,
   clientSignInMethodsReplySchema,
   clientPictureRoute,
@@ -302,6 +312,10 @@ const PHOTO_SEND_MS = 20_000;
  * already): a 409 is a result, and the page reads the day again. */
 export type CloseDayResult = { kind: 'closed'; reconciliation: Reconciliation } | { kind: 'moved' };
 
+/** A count made, with the product's stock as it now stands, or the figures it met (the version moved): a conflict is a result. */
+export type CountResult =
+  { kind: 'counted'; reply: StockReply } | { kind: 'moved'; current: StockFigures };
+
 /** A staff setup or a person saved, or the version moved: a conflict is a result, not an error. */
 export type SaveStaffSetupResult = { kind: 'saved'; doc: StaffSetupDoc } | { kind: 'conflict' };
 /** A client's staff setup saved by the operator, or the version moved: a conflict is a result, and the page reads the setup anew. */
@@ -327,6 +341,10 @@ export type SaveClientSignInMethodsResult =
 export type SaveSettingsShownResult =
   | { kind: 'saved'; doc: ClientSettingsShownReply }
   | { kind: 'conflict'; current: ClientSettingsShownReply };
+/** A company's statuses and rules saved by the operator, or the tag moved: a conflict is a result and
+ * holds the config as it is now. */
+export type SaveFlowResult =
+  { kind: 'saved'; doc: ClientFlowReply } | { kind: 'conflict'; current: ClientFlowReply };
 /** A customer or a product as a write left it, with how the write moved its list: what the list's copy
  * here takes. */
 type Written<Doc> = { doc: Doc; copy: CopyMoved };
@@ -534,8 +552,10 @@ export function createApi({
 
   /** A write over a version that has moved, read from its 409. */
   async function movedOf<Doc>(response: Response, schema: Schema<Doc>): Promise<Moved<Doc>> {
+    // A 409 that carries no record refuses what was asked (a rule of the company's), with what it marked.
+    const refusal = response.clone();
     const current = await currentOf(response, schema);
-    if (!current) throw new ApiError(response.status);
+    if (!current) throw await marked(refusal);
     return { kind: 'conflict', current };
   }
 
@@ -1100,6 +1120,27 @@ export function createApi({
       return { kind: 'saved', doc: await read(response, clientSettingsShownReplySchema) };
     },
 
+    /** A client's statuses, moves and rules, whole (the default where it saved none), with their tag
+     * (`null`: never saved). */
+    async getFlow(code: string): Promise<ClientFlowReply> {
+      const response = await send('GET', clientFlowRoute(code), undefined, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, clientFlowReplySchema);
+    },
+
+    /** The operator's save of a client's statuses and rules over the tag read; a config the server
+     * refuses is a 400. */
+    async setFlow(code: string, request: SaveClientFlowRequest): Promise<SaveFlowResult> {
+      const response = await send('PUT', clientFlowRoute(code), request, 'operator');
+      if (response.status === 409) {
+        const current = await currentOf(response, clientFlowReplySchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'conflict', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, clientFlowReplySchema) };
+    },
+
     /** A client's settings (its brand and languages) as the company is served them, for the operator to take away as a file. */
     async getClientSettings(code: string): Promise<ConfigDoc> {
       const response = await send('GET', clientSettingsRoute(code), undefined, 'operator');
@@ -1219,6 +1260,25 @@ export function createApi({
       if (response.status === 409) return { kind: 'conflict' };
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
+    },
+
+    /** The company's own statuses, which may follow which, and its rules, whole (the default where it saved none), with their version (`null`: never saved), which the root alone reads. A config the check refuses that is already held is given as held, with its reason, so that a save can mend it. */
+    async getFlowSetup(): Promise<ClientFlowReply> {
+      const response = await send('GET', ROUTES.flowSetup);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, clientFlowReplySchema);
+    },
+
+    /** The root's save of the config over the version read; a config the server refuses is a 400, a version that has moved a conflict holding the config now. */
+    async saveFlowSetup(request: SaveClientFlowRequest): Promise<SaveFlowResult> {
+      const response = await send('PUT', ROUTES.flowSetup, request);
+      if (response.status === 409) {
+        const current = await currentOf(response, clientFlowReplySchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'conflict', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, clientFlowReplySchema) };
     },
 
     /** A client's staff setup as credo's operator reads it: the setup and its version as the company is served them, with the working people in each unit as counts. */
@@ -1480,6 +1540,17 @@ export function createApi({
       return await orderWrite('POST', orderRoutes.cancel(id), request);
     },
 
+    /** An order moved to another of the company's statuses inside its stage; a 409 that carries the order is a
+     * version that moved, one that carries none is a move the company's map does not allow. */
+    async moveOrderStatus(id: string, request: MoveStatusRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.status(id), request);
+    },
+
+    /** A delivery moved the same way, by its own driver or the office. */
+    async moveDeliveryStatus(id: string, request: MoveStatusRequest): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.status(id), request);
+    },
+
     async cancelDelivery(id: string, request: CancelRequest): Promise<DeliveryResult> {
       return await deliveryWrite(deliveryRoutes.cancel(id), request);
     },
@@ -1528,6 +1599,25 @@ export function createApi({
       const response = await send('GET', deliveryRoutes.photo(id));
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, photoAddressReplySchema);
+    },
+
+    /** A product's two figures and its changes of the last days. */
+    async getStock(id: string): Promise<StockReply> {
+      const response = await send('GET', productRoutes.stock(id));
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, stockReplySchema);
+    },
+
+    /** What was counted on the shelf, over the version read; a 409 carries the figures as they are now. */
+    async countStock(id: string, request: CountRequest): Promise<CountResult> {
+      const response = await send('POST', productRoutes.count(id), request);
+      if (response.status === 409) {
+        const current = await currentOf(response, stockFiguresSchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'moved', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'counted', reply: await read(response, stockReplySchema) };
     },
 
     /** A driver's day closed with the requests the page showed and the cash handed in. */

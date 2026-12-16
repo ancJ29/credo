@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { sameValue } from './equal';
 import { extraInputSchema, extraSchema } from './extra';
 import { dayIsValid } from './fields';
+import { flowKeySchema } from './flow-config';
 import { filedIdSchema, idSchema } from './ids';
 import {
   type Customer,
@@ -170,6 +171,10 @@ export const orderSchema = z.strictObject({
   number: orderNumberSchema,
   day: daySchema,
   state: orderStateSchema,
+  /** The company's own status inside the state; none is the state's own. */
+  status: flowKeySchema.optional(),
+  /** Where the order's goods are when its company keeps stock: set aside or gone; none is nothing done. Written by the flow alone. */
+  goods: z.enum(['held', 'out']).optional(),
   customer: customerSchema,
   lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
   total: z.number().int().min(1).max(TOTAL_MAX),
@@ -193,6 +198,7 @@ export const deliveryRequestSchema = z
     number: requestNumberSchema,
     day: daySchema,
     state: requestStateSchema,
+    status: flowKeySchema.optional(),
     driver: driverSchema,
     order: z.strictObject({
       id: filedIdSchema('orders'),
@@ -317,6 +323,13 @@ export type SendOrderRequest = z.infer<typeof sendOrderRequestSchema>;
 /** Cancelling an order or a request over the version read. */
 export const cancelRequestSchema = z.strictObject({ version: tagSchema });
 export type CancelRequest = z.infer<typeof cancelRequestSchema>;
+
+/** An order or a delivery moved to another of the company's statuses inside its stage, over the version read. */
+export const moveStatusRequestSchema = z.strictObject({
+  version: tagSchema,
+  status: flowKeySchema,
+});
+export type MoveStatusRequest = z.infer<typeof moveStatusRequestSchema>;
 
 /** A waiting delivery's day changed, over the version read: the one write of the delivery alone. */
 export const moveDeliveryRequestSchema = z.strictObject({ version: tagSchema, day: daySchema });

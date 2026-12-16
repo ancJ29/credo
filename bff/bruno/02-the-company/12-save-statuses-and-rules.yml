@@ -1,0 +1,26 @@
+info:
+  name: Save the statuses and rules
+  type: http
+  seq: 12
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/flow-setup"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      { "flow": {{flow}}, "version": {{flowVersion}} }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Send "The statuses and rules" first: it keeps the config and its version, and this request sends them back. Without it the body is not valid.
+  The root's alone. A config the check refuses is a 400 naming why, and the last good one stays. A version that has moved, by the root or by credo's operator, is a 409 holding the config as it is now.

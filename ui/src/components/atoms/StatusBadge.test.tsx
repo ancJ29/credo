@@ -51,6 +51,23 @@ describe('StatusBadge', () => {
     expect(badge?.getAttribute('style')).toContain(`--mantine-color-${TONES.info}-`);
   });
 
+  it('own-statuses#12: says the company’s own word in the status’s tone, and the state’s own word where it gives none', () => {
+    const { rerender } = render(
+      <Providers colour="#2f7d6d" language="en" test>
+        <StatusBadge status="confirmed" word="Đang giao" />
+      </Providers>,
+    );
+    const badge = screen.getByText('Đang giao').closest('[data-status]');
+    expect(badge?.getAttribute('data-status')).toBe('confirmed');
+    expect(badge?.getAttribute('style')).toContain(`--mantine-color-${TONES.warning}-`);
+    rerender(
+      <Providers colour="#2f7d6d" language="en" test>
+        <StatusBadge status="confirmed" word={undefined} />
+      </Providers>,
+    );
+    expect(screen.getByText(en.orders.state.confirmed)).toBeTruthy();
+  });
+
   it('its contract’s states name each status and the tone the part draws it at', () => {
     const states = GUIDELINE.contracts.find((contract) => contract.part === 'StatusBadge')!.states;
     expect(states.map((state) => state.name)).toEqual([...STATUSES]);

@@ -50,8 +50,10 @@ import { registerOwnPasskeyRoutes } from './routes/own-passkeys';
 import { registerPersonHistory } from './routes/person-history';
 import { registerPictureRoutes } from './routes/pictures';
 import { registerReconciliationRoutes } from './routes/reconciliations';
+import { registerStockRoutes } from './routes/stock';
 import { type Handed, type SignedIn, userViewOf, type Who } from './routes/request';
 import { registerRootPasswordRoutes } from './routes/root-password';
+import { registerFlowRoutes, registerFlowSetupRoutes } from './routes/flow';
 import { registerSettingsShownRoutes } from './routes/settings-shown';
 import { registerSignInRoutes } from './routes/sign-in';
 import { registerSignInMethodsRoutes } from './routes/sign-in-methods';
@@ -130,8 +132,15 @@ async function rootViewOf(
         root: true,
         permissions: resolvePermissions([], true),
         employeeId: owner.id,
+        code: owner.code,
       }
-    : { name, root: true, permissions: resolvePermissions([], true), employeeId: null };
+    : {
+        name,
+        root: true,
+        permissions: resolvePermissions([], true),
+        employeeId: null,
+        code: null,
+      };
 }
 
 /** Who a sign-in record names, as the app shows and checks them: the root, or a person who is
@@ -163,6 +172,7 @@ async function viewOf(
       }),
     ),
     employeeId: person.id,
+    code: person.code,
     setup: read,
   };
 }
@@ -399,6 +409,7 @@ export function buildApp({
   registerStaffSwitchesRoutes(app, { storage, storeOfLine });
   registerSignInMethodsRoutes(app, { storage, storeOfLine });
   registerSettingsShownRoutes(app, { storage, storeOfLine });
+  registerFlowRoutes(app, { storage, storeOfLine });
   registerClientSettingsRoutes(app, { storage, storeOfLine, readConfig });
   registerClientStaffSetupRoutes(app, { storage, storeOfLine });
   registerClientListSetupRoutes(app, { storage, storeOfLine });
@@ -409,6 +420,7 @@ export function buildApp({
   registerClientRoutes(app, { storage, boxes, boxStorage, now, build });
 
   registerListSetupRoutes(app, { build });
+  registerFlowSetupRoutes(app);
   registerStaffRoutes(app, { now });
   registerFirstSetupRoutes(app);
   registerStaffNames(app);
@@ -419,9 +431,10 @@ export function buildApp({
   registerListRoutes(app);
   registerOrderRoutes(app, { now, dateNow: signUpNow });
   registerOrderHistory(app, { activity });
-  registerDeliveryRoutes(app, { now });
+  registerDeliveryRoutes(app, { now, dateNow: signUpNow });
   registerDeliveryPhotoRoutes(app, { now, photoStore });
   registerReconciliationRoutes(app, { now, dateNow: signUpNow });
+  registerStockRoutes(app, { now, dateNow: signUpNow });
   registerTunnelRoutes(app, tunnel);
 
   return app;

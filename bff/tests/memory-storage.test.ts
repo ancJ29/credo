@@ -66,4 +66,34 @@ describe('c-storage and its stand-in in memory', () => {
       expect(await store.tags(['a.'])).not.toEqual(list);
     },
   );
+
+  it.each(stores)(
+    'in %s, several writes land together and renew each list once over, or a moved record writes none of them',
+    async (_name, open) => {
+      const store = await open();
+      const read = await put(store, 'a.1', { n: 1 });
+      const [orders] = await store.tags(['a.']);
+
+      const refused = await store.putRecords([
+        { key: 'b.1', data: { n: 9 }, ifTag: null },
+        { key: 'a.1', data: { n: 9 }, ifTag: '0000000000ABCDEFGHJKMNPQRS' },
+      ]);
+      expect(refused).toBe('moved');
+      expect(await store.getRecord('b.1')).toBeNull();
+      expect(await store.tags(['a.', 'b.'])).toEqual([orders, '']);
+
+      const landed = await store.putRecords([
+        { key: 'b.1', data: { n: 2 }, ifTag: null },
+        { key: 'a.1', data: { n: 2 }, ifTag: read },
+      ]);
+      if (landed === 'moved') throw new Error('the call was refused');
+      expect(landed.tags).toHaveLength(2);
+      expect(landed.tags[0]).toMatch(ULID);
+      expect(await store.getRecord('b.1')).toEqual({ data: { n: 2 }, tag: landed.tags[0] });
+      expect(await store.getRecord('a.1')).toEqual({ data: { n: 2 }, tag: landed.tags[1] });
+      const [listA, listB] = await store.tags(['a.', 'b.']);
+      expect(listA).not.toBe(orders);
+      expect(listB).toMatch(ULID);
+    },
+  );
 });

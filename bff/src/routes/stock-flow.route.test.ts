@@ -1,0 +1,334 @@
+import {
+  closeRequestFor,
+  CStorageError,
+  driverDay,
+  reconciliationRoutes,
+  type CStorageClient,
+  deliveryRoutes,
+  orderRoutes,
+  productRoutes,
+  storedStockMovesSchema,
+  storedStockSchema,
+} from '@credo/shared';
+import {
+  DEMO_OWN_STATUSES,
+  DEMO_PREPARED,
+  OWN_STOCK_QUANTITY,
+  OWN_STOCK_START,
+  OWN_STOCK_STORIES,
+} from '@credo/shared/demo';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { DAY, PHOTO_ASK, ordersTenant } from '../../tests/orders';
+import { putPart } from '../../tests/settings';
+import { tenantStorage } from '../records/records';
+import { STOCK_LIST } from '../records/stock';
+import { change } from '../records/whole';
+
+let cs: RunningCStorage;
+beforeAll(async () => {
+  cs = await startCStorage(inject('cStorageBinary'));
+});
+afterAll(async () => {
+  await cs.stop();
+});
+
+/** The day the test clock starts on (`tests/tenant.ts`). */
+const TODAY = '2026-10-28';
+
+/** A client that fails the write of a chosen key, or its read, while its plan names it. */
+function flaky() {
+  const plan: {
+    write?: (key: string) => 'throw' | 'moved' | null | Promise<'throw' | 'moved' | null>;
+    read?: (key: string) => boolean;
+  } = {};
+  const wrap = (client: CStorageClient): CStorageClient => ({
+    ...client,
+    async getRecord(key) {
+      if (plan.read?.(key)) throw new CStorageError(null, 'c-storage did not answer');
+      return await client.getRecord(key);
+    },
+    async tags(names) {
+      if (names.some((name) => plan.read?.(name))) throw new CStorageError(null, 'no answer');
+      return await client.tags(names);
+    },
+    async putRecords(writes) {
+      let what: 'throw' | 'moved' | null = null;
+      for (const { key } of writes) {
+        what = (await plan.write?.(key)) ?? null;
+        if (what) break;
+      }
+      if (what === 'throw') throw new CStorageError(503, 'down');
+      if (what === 'moved') return 'moved';
+      return await client.putRecords(writes);
+    },
+  });
+  return { plan, wrap };
+}
+
+/** A company that keeps 10 of the cement in its warehouse, an order of 3 of it and a driver. */
+async function stockTenant(
+  config = DEMO_OWN_STATUSES,
+  wrap?: (client: CStorageClient) => CStorageClient,
+) {
+  const w = await ordersTenant(cs, wrap ? { wrap } : {});
+  const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
+  await putPart(w.t.client, w.t.id, 'flow', config);
+  const asking = { storage: tenantStorage(w.t.client, w.t.id), log: { info: () => undefined } };
+  await change(asking, STOCK_LIST, () => ({
+    put: [
+      { id: w.ids.cement, hand: OWN_STOCK_START.hand * 1000, held: OWN_STOCK_START.held * 1000 },
+    ],
+    answer: null,
+  }));
+  const figures = async () => {
+    const held = await w.t.client.getRecord(w.t.keys.stock);
+    const record = held
+      ? storedStockSchema.parse(held.data).records.find(({ record }) => record.id === w.ids.cement)
+      : undefined;
+    return [(record?.record.hand ?? 0) / 1000, (record?.record.held ?? 0) / 1000];
+  };
+  const moves = async (day = TODAY) => {
+    const held = await w.t.client.getRecord(w.t.keys.stockMoves(day));
+    return held ? storedStockMovesSchema.parse(held.data).records.map(({ record }) => record) : [];
+  };
+  const draft = () =>
+    w.made({ lines: [{ productId: w.ids.cement, quantity: OWN_STOCK_QUANTITY }] });
+  const deliver = async (id: string) => {
+    await driver.call.send('POST', deliveryRoutes.photoAddress(id), PHOTO_ASK);
+    const doc = await w.requestDoc(id);
+    return await driver.call.send('POST', deliveryRoutes.deliver(id), { version: doc.v });
+  };
+  const orderV = async (id: string) =>
+    (await w.ordersOn(DAY)).records.find(({ record }) => record.id === id)!.v;
+  return { w, driver, figures, moves, draft, deliver, orderV };
+}
+
+describe('An order’s goods under a company’s table', () => {
+  it.each(Object.entries(OWN_STOCK_STORIES))(
+    'own-stock#S3: %s, the two figures standing as the table says after each press, each change naming the order',
+    async (_name, { company, steps }) => {
+      const s = await stockTenant(company === 'own' ? DEMO_OWN_STATUSES : DEMO_PREPARED);
+      const order = await s.w.confirmed(await s.draft(), s.driver);
+      const id = order.record.request!.id;
+      const orderId = order.record.id;
+      for (const { press, hand, held } of steps) {
+        if (press !== 'confirm') {
+          const dv = (await s.w.requestDoc(id)).v;
+          const reply =
+            press === 'deliver'
+              ? await s.deliver(id)
+              : press === 'cancel-order'
+                ? await s.w.office.call.send('POST', orderRoutes.cancel(orderId), {
+                    version: await s.orderV(orderId),
+                  })
+                : press === 'cancel-delivery'
+                  ? await s.w.office.call.send('POST', deliveryRoutes.cancel(id), { version: dv })
+                  : press.startsWith('move-order:')
+                    ? await s.w.office.call.send('POST', orderRoutes.status(orderId), {
+                        version: await s.orderV(orderId),
+                        status: press.slice('move-order:'.length),
+                      })
+                    : await s.driver.call.send('POST', deliveryRoutes.status(id), {
+                        version: dv,
+                        status: press.slice('move-delivery:'.length),
+                      });
+          expect(reply.statusCode, press).toBe(200);
+        }
+        expect(await s.figures(), press).toEqual([hand, held]);
+      }
+      const filed = await s.moves();
+      for (const move of filed) {
+        expect(move.cause).toMatchObject({ kind: 'order', id: orderId });
+        expect(move.by.name).toBeTruthy();
+      }
+      // the last change leaves the figures as they stand
+      const last = steps.at(-1)!;
+      if (filed.length > 0) {
+        expect(filed.at(-1)!.items.at(-1)).toMatchObject({
+          handNow: last.hand * 1000,
+          heldNow: last.held * 1000,
+        });
+      }
+    },
+  );
+
+  it('own-stock#1: counted as the box asks while the goods are on a truck (the shelf and the loaded together), then delivered: the figure is the shelf’s', async () => {
+    const s = await stockTenant(DEMO_OWN_STATUSES);
+    const order = await s.w.confirmed(await s.draft(), s.driver);
+    const id = order.record.request!.id;
+    const loaded = await s.driver.call.send('POST', deliveryRoutes.status(id), {
+      version: (await s.w.requestDoc(id)).v,
+      status: 'picked-up',
+    });
+    expect(loaded.statusCode).toBe(200);
+    // on the way, the goods are still held: 10 in the warehouse, 3 of them held, 7 on the shelf
+    expect(await s.figures()).toEqual([10, 3]);
+    const read = await s.w.t.rootCall.get(productRoutes.stock(s.w.ids.cement));
+    expect(read.statusCode).toBe(200);
+    const counted = await s.w.t.rootCall.send('POST', productRoutes.count(s.w.ids.cement), {
+      counted: 10_000,
+      version: read.json<{ version: string }>().version,
+    });
+    expect(counted.statusCode).toBe(200);
+    expect(await s.figures()).toEqual([10, 3]);
+    expect((await s.deliver(id)).statusCode).toBe(200);
+    expect(await s.figures()).toEqual([7, 0]);
+  });
+
+  it('own-stock#S2: a company that sets nothing writes neither list, and its orders carry no word', async () => {
+    const s = await stockTenant({
+      ...DEMO_OWN_STATUSES,
+      kinds: { order: { statuses: [], moves: [] }, request: { statuses: [], moves: [] } },
+      rules: DEMO_OWN_STATUSES.rules.filter(
+        (r) => r.key.endsWith('fulfils') || r.key.endsWith('frees'),
+      ),
+    });
+    const order = await s.w.confirmed(await s.draft(), s.driver);
+    expect((await s.deliver(order.record.request!.id)).statusCode).toBe(200);
+    expect(await s.figures()).toEqual([10, 0]);
+    expect(await s.moves()).toEqual([]);
+    expect(await s.w.storedOrder(order.record.id)).not.toHaveProperty('goods');
+  });
+});
+
+describe('The change a press files', () => {
+  it('own-stock#S3: names who pressed: a person by their record, the root by its sign-in name with no record', async () => {
+    const s = await stockTenant();
+    const mine = await s.w.confirmed(await s.draft(), s.driver);
+    const rooted = await s.w.t.rootCall.send('POST', orderRoutes.cancel(mine.record.id), {
+      version: await s.orderV(mine.record.id),
+    });
+    expect(rooted.statusCode).toBe(200);
+    const [held, back] = await s.moves();
+    const { id, code, name } = s.w.office.employee;
+    expect(held.by).toEqual({ id, code, name });
+    expect(back.by).toMatchObject({ id: null, code: null });
+    expect(back.by.name).toBeTruthy();
+  });
+});
+
+describe('An order’s goods when the store does not do as asked', () => {
+  it('own-stock#S5: the store refusing the one write leaves the delivery, its order, the figures and the changes as they stood', async () => {
+    const f = flaky();
+    const s = await stockTenant(DEMO_OWN_STATUSES, f.wrap);
+    const order = await s.w.confirmed(await s.draft(), s.driver);
+    const id = order.record.request!.id;
+    f.plan.write = (key) => (key.includes('.stock') ? 'throw' : null);
+    expect((await s.deliver(id)).statusCode).toBe(503);
+    f.plan.write = undefined;
+    expect((await s.w.requestDoc(id)).record.state).toBe('waiting');
+    expect((await s.w.storedOrder(order.record.id)).state).toBe('confirmed');
+    expect(await s.figures()).toEqual([10, 3]);
+    expect((await s.moves()).map(({ to }) => to)).toEqual(['held']);
+  });
+
+  it('own-stock#S6: figures the store does not give stop the press: a 503, nothing written, never a delivery without its deduct', async () => {
+    const f = flaky();
+    const s = await stockTenant(DEMO_OWN_STATUSES, f.wrap);
+    const order = await s.w.confirmed(await s.draft(), s.driver);
+    const id = order.record.request!.id;
+    f.plan.read = (key) => key.endsWith('.stock.list') || key.includes('.stock.list');
+    expect((await s.deliver(id)).statusCode).toBe(503);
+    f.plan.read = undefined;
+    expect((await s.w.requestDoc(id)).record.state).toBe('waiting');
+    expect(await s.figures()).toEqual([10, 3]);
+  });
+
+  it('own-stock#S7: a press sent again after a lost answer moves the figures once, and a delivery cancelled then another delivered is deducted once', async () => {
+    const s = await stockTenant();
+    const order = await s.w.confirmed(await s.draft(), s.driver);
+    const id = order.record.request!.id;
+    const doc = await s.w.requestDoc(id);
+    await s.driver.call.send('POST', deliveryRoutes.photoAddress(id), PHOTO_ASK);
+    expect(
+      (await s.driver.call.send('POST', deliveryRoutes.deliver(id), { version: doc.v })).statusCode,
+    ).toBe(200);
+    const again = await s.driver.call.send('POST', deliveryRoutes.deliver(id), { version: doc.v });
+    expect(again.statusCode).toBeLessThan(500);
+    expect(await s.figures()).toEqual([7, 0]);
+    expect((await s.moves()).filter(({ to }) => to === 'out')).toHaveLength(1);
+    // a cancelled first delivery, the order sent again, its second delivered: deducted once
+    const second = await stockTenant();
+    const o = await second.w.confirmed(await second.draft(), second.driver);
+    const first = o.record.request!.id;
+    expect(
+      (
+        await second.w.office.call.send('POST', deliveryRoutes.cancel(first), {
+          version: (await second.w.requestDoc(first)).v,
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(await second.figures()).toEqual([10, 3]);
+    const fresh = await second.w.read(DAY, o.record.id);
+    const resent = await second.w.office.call.send(
+      'POST',
+      orderRoutes.send(o.record.id),
+      second.w.sendBody(fresh, second.driver),
+    );
+    expect(resent.statusCode).toBe(200);
+    const next = second.w.orderDoc(resent).request!.record.id;
+    expect((await second.deliver(next)).statusCode).toBe(200);
+    expect(await second.figures()).toEqual([7, 0]);
+  });
+
+  it('own-stock#S8: another press moving the list between the read and the write is counted with this one', async () => {
+    const f = flaky();
+    const s = await stockTenant(DEMO_OWN_STATUSES, f.wrap);
+    const order = await s.w.confirmed(await s.draft(), s.driver);
+    const id = order.record.request!.id;
+    const asking = {
+      storage: tenantStorage(s.w.t.client, s.w.t.id),
+      log: { info: () => undefined },
+    };
+    let forced = false;
+    f.plan.write = async (key) => {
+      if (forced || !key.includes('.stock')) return null;
+      forced = true;
+      // another press lands on the same product first, and is waited for: the write finds the list moved
+      await change(asking, STOCK_LIST, (list) => ({
+        put: list.records.map(({ record }) => ({ ...record, hand: record.hand - 1000 })),
+        answer: null,
+      }));
+      return 'moved';
+    };
+    expect((await s.deliver(id)).statusCode).toBe(200);
+    f.plan.write = undefined;
+    expect(await s.figures()).toEqual([6, 0]);
+  });
+});
+
+describe('A day closed over several orders of one product', () => {
+  it('own-stock#S11: one write gives the held goods of each cancelled delivery back, a change each, the figure each left right in turn', async () => {
+    const s = await stockTenant(DEMO_PREPARED);
+    const orders = [await s.w.confirmed(await s.draft(), s.driver)];
+    orders.push(await s.w.confirmed(await s.draft(), s.driver));
+    for (const order of orders) {
+      const sent = await s.w.office.call.send('POST', orderRoutes.status(order.record.id), {
+        version: await s.orderV(order.record.id),
+        status: 'prepared',
+      });
+      expect(sent.statusCode).toBe(200);
+    }
+    expect(await s.figures()).toEqual([10, 6]);
+    const asked = closeRequestFor(
+      driverDay(
+        (await s.w.dueOn(DAY)).map(({ record }) => record),
+        s.driver.employee.id,
+      ),
+      0,
+    );
+    const reply = await s.w.office.call.send(
+      'POST',
+      reconciliationRoutes.close(DAY, s.driver.employee.id),
+      asked,
+    );
+    expect(reply.statusCode).toBe(200);
+    expect(await s.figures()).toEqual([10, 0]);
+    const gave = (await s.moves()).filter(({ to }) => to === 'free');
+    expect(gave.map(({ cause }) => cause.kind === 'order' && cause.id).sort()).toEqual(
+      orders.map(({ record }) => record.id).sort(),
+    );
+    expect(gave.flatMap(({ items }) => items.map(({ heldNow }) => heldNow))).toEqual([3000, 0]);
+  });
+});

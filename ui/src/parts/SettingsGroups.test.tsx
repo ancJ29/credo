@@ -96,7 +96,7 @@ const cards = () => {
 const typeName = (text: string) => user.type(screen.getByLabelText(new RegExp(words.name)), text);
 
 describe('the one list of groups', () => {
-  it('holds the seven groups in order, the first two ready under Company, Staff, Customers and Products keeping their own records, and the last two coming under Operations', () => {
+  it('holds the eight groups in order, the first two ready under Company, Staff, Customers, Products and Statuses keeping their own records, and the two before them coming under Operations', () => {
     expect(GROUPS.map((group) => [group.id, group.section, group.status])).toEqual([
       ['branding', 'company', 'ready'],
       ['languages', 'company', 'ready'],
@@ -105,6 +105,7 @@ describe('the one list of groups', () => {
       ['orders', 'business', 'coming'],
       ['deliveries', 'business', 'coming'],
       ['products', 'business', 'apart'],
+      ['flow', 'business', 'apart'],
     ]);
   });
 
@@ -225,6 +226,8 @@ describe('the landing', () => {
     expect(products.textContent).toBe(
       `${words.group.products.name}${words.group.products.purpose}`,
     );
+    const flow = cards().find((one) => one.getAttribute('href') === '/settings/flow')!;
+    expect(flow.textContent).toBe(`${words.group.flow.name}${words.group.flow.purpose}`);
     unmount();
 
     // an office person who may edit the settings is given no Staff card
@@ -235,6 +238,18 @@ describe('the landing', () => {
     expect(cards().some((one) => one.getAttribute('href') === '/settings/staff')).toBe(false);
     expect(cards().some((one) => one.getAttribute('href') === '/settings/customers')).toBe(false);
     expect(cards().some((one) => one.getAttribute('href') === '/settings/products')).toBe(false);
+    expect(cards().some((one) => one.getAttribute('href') === '/settings/flow')).toBe(false);
+  });
+
+  it('keeps the statuses’ card for the root when credo hides every group it can hide: it is read only and has no tick', () => {
+    page({
+      group: null,
+      apart: pageProps(ROOT),
+      shown: { branding: false, languages: false, staff: false, customers: false, products: false },
+    });
+
+    expect(cards().map((one) => one.getAttribute('href'))).toEqual(['/settings/flow']);
+    expect(screen.queryByText(words.noneShown)).toBeNull();
   });
 });
 

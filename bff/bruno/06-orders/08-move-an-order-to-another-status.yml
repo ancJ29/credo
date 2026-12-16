@@ -1,22 +1,22 @@
 info:
-  name: Delete a product
+  name: Move an order to another status
   type: http
-  seq: 5
+  seq: 8
 
 http:
-  method: DELETE
-  url: "{{baseUrl}}/api/products/:id"
+  method: POST
+  url: "{{baseUrl}}/api/orders/:id/status"
   headers:
     - name: Content-Type
       value: application/json
   params:
     - name: id
-      value: "{{productId}}"
+      value: "{{orderId}}"
       type: path
   body:
     type: json
     data: |-
-      { "version": "{{version}}" }
+      { "version": "{{version}}", "status": "on-the-way" }
 
 settings:
   encodeUrl: true
@@ -24,6 +24,3 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
-
-docs: |-
-  Deletes.
