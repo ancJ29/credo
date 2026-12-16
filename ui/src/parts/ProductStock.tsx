@@ -1,0 +1,206 @@
+import {
+  type Language,
+  readNumberText,
+  STOCK_MAX,
+  type StockLine,
+  type StockReply,
+} from '@credo/shared';
+import { Group, Stack, Text, TextInput } from '@mantine/core';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { TYPE } from '../design-system/tokens';
+import { dayOf, minuteOf } from '../day';
+import { numberOf } from '../number';
+import { type PageProps, useLoad } from '../page';
+
+/** A figure in thousandths as the language writes it in units: 10000 is 10. */
+const unitsOf = (thousandths: number, language: string) => numberOf(thousandths / 1000, language);
+/** A difference with its sign: a rise says `+`, a fall carries the language's own minus. */
+const signedOf = (thousandths: number, language: string) =>
+  `${thousandths > 0 ? '+' : ''}${unitsOf(thousandths, language)}`;
+
+/** What a count asks of the page that holds it: counted in thousandths; the answer says whether it was
+ * kept, met a figure that moved meanwhile (the page then holds the new one) or failed. */
+export type CountAnswer = 'counted' | 'moved' | 'failed';
+
+/**
+ * A product's two figures, the one in the warehouse and the one held for orders, the button that counts what
+ * is on the shelf and the changes of the last days, each naming what moved the figures, who and when. The
+ * count is typed in units over the figures as the page read them: a figure that moved meanwhile says so and
+ * shows the new one, and what was typed stays for the next press. Nothing is worked out here: the figures
+ * and the lines are the server's, and a shortage is shown as it is, a figure below zero too. `reply` is none
+ * while it is read, and `'failed'` where the read failed. `opened`, `typed` and `said` begin the box open,
+ * with its text and with its message, for the gallery's states.
+ */
+export function ProductStock({
+  reply,
+  unit,
+  canCount,
+  onCount,
+  opened = false,
+  typed = '',
+  said = null,
+}: {
+  reply: StockReply | 'failed' | null;
+  unit: string;
+  canCount: boolean;
+  onCount: (thousandths: number, version: string) => Promise<CountAnswer>;
+  opened?: boolean;
+  typed?: string;
+  said?: 'moved' | 'failed' | null;
+}) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
+  const [open, setOpen] = useState(opened);
+  const [text, setText] = useState(typed);
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<'moved' | 'failed' | null>(said);
+  if (reply === null) return <Text {...TYPE.caption}>{t('lists.stock.reading')}</Text>;
+  if (reply === 'failed') {
+    return (
+      <FormMessage kind="error" standing>
+        {t('lists.stock.readFailed')}
+      </FormMessage>
+    );
+  }
+  const read = readNumberText(text, language, { minus: false, decimals: 3 });
+  const counted = read.kind === 'bad' ? null : read.kind === 'none' ? null : read.value;
+  const thousandths = counted === null ? null : Math.round(counted * 1000);
+  const fits = thousandths !== null && thousandths <= STOCK_MAX;
+  const close = () => {
+    setOpen(false);
+    setText('');
+    setTried(false);
+    setMessage(null);
+  };
+  const press = async () => {
+    setTried(true);
+    if (!fits) return;
+    setBusy(true);
+    const answer = await onCount(thousandths, reply.version);
+    setBusy(false);
+    if (answer === 'counted') close();
+    else setMessage(answer);
+  };
+  const figure = (label: string, value: number) => (
+    <Stack gap={2}>
+      <Text {...TYPE.fieldLabel}>{label}</Text>
+      <Text {...TYPE.bodyStrong} data-testid="stock-figure">
+        {`${unitsOf(value, language)} ${unit}`}
+      </Text>
+    </Stack>
+  );
+  const whenOf = (line: StockLine) => `${dayOf(line.at, language)} ${minuteOf(line.at, language)}`;
+  const causeOf = (line: StockLine) =>
+    line.cause.kind === 'count'
+      ? t('lists.stock.byCount')
+      : t('lists.stock.byOrder', { number: line.cause.number });
+  const changeOf = (line: StockLine) =>
+    [
+      line.hand !== 0 || line.held === 0
+        ? t('lists.stock.handChange', {
+            diff: signedOf(line.hand, language),
+            now: unitsOf(line.handNow, language),
+          })
+        : null,
+      line.held !== 0
+        ? t('lists.stock.heldChange', {
+            diff: signedOf(line.held, language),
+            now: unitsOf(line.heldNow, language),
+          })
+        : null,
+    ]
+      .filter((part) => part !== null)
+      .join(' · ');
+  return (
+    <Stack gap="sm">
+      <Group gap="xl" align="flex-start">
+        {figure(t('lists.stock.hand'), reply.hand)}
+        {figure(t('lists.stock.held'), reply.held)}
+      </Group>
+      {canCount && !open ? (
+        <ActionButton meaning="other" onClick={() => setOpen(true)}>
+          {t('lists.stock.count')}
+        </ActionButton>
+      ) : null}
+      {open ? (
+        <Stack gap="xs">
+          <TextInput
+            label={t('lists.stock.counted')}
+            description={t('lists.stock.countedLine', { unit })}
+            inputMode="decimal"
+            autoComplete="off"
+            w={180}
+            value={text}
+            error={tried && !fits ? t('lists.stock.bad') : undefined}
+            onChange={(event) => setText(event.currentTarget.value)}
+          />
+          {message === 'moved' ? (
+            <FormMessage kind="warning" standing>
+              {t('lists.stock.moved', { value: unitsOf(reply.hand, language), unit })}
+            </FormMessage>
+          ) : null}
+          {message === 'failed' ? (
+            <FormMessage kind="error" standing>
+              {t('lists.stock.countFailed')}
+            </FormMessage>
+          ) : null}
+          <Group gap="xs">
+            <ActionButton meaning="main" busy={busy} onClick={() => void press()}>
+              {t('lists.stock.save')}
+            </ActionButton>
+            <ActionButton meaning="quiet" onClick={close}>
+              {t('lists.stock.cancel')}
+            </ActionButton>
+          </Group>
+        </Stack>
+      ) : null}
+      {reply.moves.length === 0 ? (
+        <Text {...TYPE.caption}>{t('lists.stock.noChanges')}</Text>
+      ) : (
+        <Stack gap={4}>
+          <Text {...TYPE.fieldLabel}>{t('lists.stock.changes')}</Text>
+          {reply.moves.map((line, at) => (
+            <Text key={`${line.id}-${at}`} {...TYPE.caption} data-testid="stock-line">
+              {t('lists.stock.line', {
+                when: whenOf(line),
+                cause: causeOf(line),
+                name: line.by.name,
+                change: changeOf(line),
+              })}
+            </Text>
+          ))}
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+
+/**
+ * The stock card's figures for one product, read from the back end when the page opens: where it is
+ * counted the box answers a count over the version read, a conflict puts the new figures into the card.
+ */
+export function ProductStockOf({ page, id, unit }: { page: PageProps; id: string; unit: string }) {
+  const { api, user } = page;
+  const loaded = useLoad(['product-stock', id], () => api.getStock(id), page);
+  const canCount = user.root || user.permissions['products.canEdit'] === true;
+  const reply =
+    loaded.status === 'ready' ? loaded.data : loaded.status === 'failed' ? 'failed' : null;
+  const count = async (thousandths: number, version: string): Promise<CountAnswer> => {
+    try {
+      const answer = await api.countStock(id, { counted: thousandths, version });
+      if (answer.kind === 'counted') {
+        loaded.put(answer.reply);
+        return 'counted';
+      }
+      await loaded.check();
+      return 'moved';
+    } catch {
+      return 'failed';
+    }
+  };
+  return <ProductStock reply={reply} unit={unit} canCount={canCount} onCount={count} />;
+}
