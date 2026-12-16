@@ -648,4 +648,27 @@ describe('a list whose kind has a second form', () => {
     await save();
     expect(c.asked.filter((one) => one === 'put')).toHaveLength(puts);
   });
+
+  it('own-statuses#2: lets a step read the list of another part, and refuses a list that is no part of the write', async () => {
+    const c = company();
+    await c.theirs(thing('a', 'held'));
+    let read = '';
+    const [, second] = await changeAll(c.asking, [
+      part(OTHERS, (_list, lookup) => {
+        read = lookup(THINGS).records[0].record.text;
+        return { put: [thing('z')], answer: null };
+      }),
+      part(THINGS, () => ({ answer: 1 })),
+    ]);
+    expect([read, second.answer]).toEqual(['held', 1]);
+
+    await expect(
+      changeAll(c.asking, [
+        part(OTHERS, (_list, lookup) => {
+          lookup({ ...THINGS, key: () => 'elsewhere' });
+          return { answer: 1 };
+        }),
+      ]),
+    ).rejects.toThrow('no part of the write');
+  });
 });

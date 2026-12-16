@@ -4,6 +4,7 @@ import {
   cancelRequestSchema,
   DAY_CLOSED,
   dayCopy,
+  DEFAULT_FLOW,
   type CopyMoved,
   type DeliveryRequest,
   type Driver,
@@ -34,7 +35,8 @@ import { entered, pressedAgain } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right } from '../guard';
 import { closedDayOf } from '../records/closed-days';
-import { cancelledRequest, findRequest } from '../records/deliveries';
+import { findRequest } from '../records/deliveries';
+import { flowAct } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { readOwnerId } from '../records/owner';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
@@ -49,7 +51,6 @@ import {
   movedOf,
   mustFind,
   mustHold,
-  part,
   readWhole,
   saveOver,
   type Step,
@@ -321,17 +322,33 @@ export function registerOrderRoutes(
     const confirmed: Order = { ...order, state: 'confirmed', request: link };
     // The order and its request are one write: both stand, or neither, and a list moved since is read
     // again with both steps asked again.
-    const [second, first] = await changeAll(request, [
-      part(listOf('deliveries', body.id), ({ records }) => {
+    const act = flowAct(
+      DEFAULT_FLOW,
+      [
+        { kind: 'request', of: listOf('deliveries', body.id) },
+        { kind: 'order', of: listOf('orders', id), pressed: id },
+      ],
+      (lookup) => {
         // The id is no other delivery's, so the order is never linked to a record that is not its own.
-        if (records.some(({ record }) => record.id === body.id)) throw conflict(held);
-        return { put: [made], answer: null };
-      }),
-      part(listOf('orders', id), (list) => {
-        mustHold(list, id, body.version);
-        return { put: [confirmed], answer: null };
-      }),
-    ]);
+        if (
+          lookup(listOf('deliveries', body.id)).records.some(({ record }) => record.id === body.id)
+        ) {
+          throw conflict(held);
+        }
+        mustHold(lookup(listOf('orders', id)), id, body.version);
+        return [
+          {
+            kind: 'order',
+            id,
+            button: confirming ? 'confirm' : 'send',
+            next: confirmed,
+            made: [{ kind: 'request', record: made }],
+          },
+        ];
+      },
+    );
+    const [second, first] = await changeAll(request, act.parts, act.fresh);
+    entry.flowed(act.flowed());
     entry.saved(order, confirmed);
     return {
       ...first.put[0],
@@ -375,17 +392,26 @@ export function registerOrderRoutes(
       cancelling({ records: [held] });
       // The request is cancelled with the order, in one write: one delivered stands, and so does its order.
       const link = held.record.request;
-      const withdrawing = (list: Whole<DeliveryRequest>) => {
-        const live = list.records.find(({ record }) => record.id === link?.id)?.record;
-        if (live?.state === 'delivered') throw conflict(held);
-        return { put: live?.state === 'waiting' ? [cancelledRequest(live)] : [], answer: null };
-      };
-      const [withdrawn, saved] = link
-        ? await changeAll(request, [
-            part(listOf('deliveries', link.id), withdrawing),
-            part(listOf('orders', id), cancelling),
-          ])
-        : [null, await change(request, listOf('orders', id), cancelling)];
+      const act = flowAct(
+        DEFAULT_FLOW,
+        [
+          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
+          { kind: 'order', of: listOf('orders', id), pressed: id },
+        ],
+        (lookup) => {
+          const step = cancelling(lookup(listOf('orders', id)));
+          const live = link
+            ? lookup(listOf('deliveries', link.id)).records.find(
+                ({ record }) => record.id === link.id,
+              )?.record
+            : undefined;
+          if (live?.state === 'delivered') throw conflict(held);
+          return step.put ? [{ kind: 'order', id, button: 'cancel', next: step.put[0] }] : [];
+        },
+      );
+      const done = await changeAll(request, act.parts, act.fresh);
+      entry.flowed(act.flowed());
+      const [withdrawn, saved] = link ? done : [null, done[0]];
       return {
         ...entered(request, entry, saved),
         request: withdrawn && movedOf(withdrawn),

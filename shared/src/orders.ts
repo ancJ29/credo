@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { sameValue } from './equal';
 import { extraInputSchema, extraSchema } from './extra';
 import { dayIsValid } from './fields';
+import { flowKeySchema } from './flow-config';
 import { filedIdSchema, idSchema } from './ids';
 import {
   type Customer,
@@ -170,6 +171,8 @@ export const orderSchema = z.strictObject({
   number: orderNumberSchema,
   day: daySchema,
   state: orderStateSchema,
+  /** The company's own status inside the state; none is the state's own. */
+  status: flowKeySchema.optional(),
   customer: customerSchema,
   lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
   total: z.number().int().min(1).max(TOTAL_MAX),
@@ -193,6 +196,7 @@ export const deliveryRequestSchema = z
     number: requestNumberSchema,
     day: daySchema,
     state: requestStateSchema,
+    status: flowKeySchema.optional(),
     driver: driverSchema,
     order: z.strictObject({
       id: filedIdSchema('orders'),

@@ -3,6 +3,7 @@ import {
   cancelRequestSchema,
   DAY_CLOSED,
   dayCopy,
+  DEFAULT_FLOW,
   type DeliveryRequest,
   deliverSentRequestSchema,
   deliveryRoutes,
@@ -20,13 +21,13 @@ import { closedDayOf } from '../records/closed-days';
 import { cancelledRequest, deliveriesOf } from '../records/deliveries';
 import { findFiled, listOf } from '../records/filed';
 import { CUSTOMER_LIST } from '../records/lists';
-import { freeOrders, fulfilOrders } from '../records/orders';
+import { flowAct } from '../records/flow-act';
+import { ordersOf } from '../records/orders';
 import {
   change,
   changeAll,
   movedOf,
   mustFind,
-  part,
   readWhole,
   saveOver,
   type Step,
@@ -96,10 +97,16 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
       const closed = await closedDayOf(storage, day, driverId);
       const fills = can(who, 'customers.canView') && can(who, 'customers.canEdit');
       const customers = fills ? (await readWhole(storage, CUSTOMER_LIST)).records : [];
-      // The delivery and its order are one write: both are delivered and fulfilled, or neither.
-      let after!: DeliveryRequest;
-      const [saved, fulfilled] = await changeAll(request, [
-        part(listOf('deliveries', id), (list) => {
+      // The delivery and its order are one write: both are delivered and fulfilled, or neither. The
+      // engine's rules say what Delivered does to the order.
+      const act = flowAct(
+        DEFAULT_FLOW,
+        [
+          { kind: 'request', of: listOf('deliveries', id), pressed: id },
+          { kind: 'order', of: ordersOf(linked.day) },
+        ],
+        (lookup) => {
+          const list = lookup(listOf('deliveries', id));
           const found = mustFind(list, id).record;
           if (found.driver.id !== driverId) throw forbidden();
           if (closed && found.state === 'waiting') {
@@ -117,11 +124,11 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
           if (!photo) {
             throw new HttpError(400, 'Bad request', { details: 'photo: no address was asked for' });
           }
-          after = step.put?.[0] ?? found;
-          return step;
-        }),
-        fulfilOrders(linked.day, () => [after]),
-      ]);
+          return step.put ? [{ kind: 'request', id, button: 'deliver', next: step.put[0] }] : [];
+        },
+      );
+      const [saved, fulfilled] = await changeAll(request, act.parts, act.fresh);
+      entry.flowed(act.flowed());
       return { ...entered(request, entry, saved), order: movedOf(fulfilled) };
     },
   );
@@ -168,15 +175,24 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
       const id = filedIdOf(request, 'deliveries');
       const { order: linked } = (await findFiled(request.storage, 'deliveries', id)).record;
       // The request and its order are one write: it is cancelled and the order freed, or neither.
-      let after!: DeliveryRequest;
-      const [saved, freed] = await changeAll(request, [
-        part(listOf('deliveries', id), (list) => {
-          const step = settled(list, id, body.version, cancelledRequest);
-          after = step.put?.[0] ?? mustFind(list, id).record;
-          return step;
-        }),
-        freeOrders(linked.day, () => [after]),
-      ]);
+      const act = flowAct(
+        DEFAULT_FLOW,
+        [
+          { kind: 'request', of: listOf('deliveries', id), pressed: id },
+          { kind: 'order', of: ordersOf(linked.day) },
+        ],
+        (lookup) => {
+          const step = settled(
+            lookup(listOf('deliveries', id)),
+            id,
+            body.version,
+            cancelledRequest,
+          );
+          return step.put ? [{ kind: 'request', id, button: 'cancel', next: step.put[0] }] : [];
+        },
+      );
+      const [saved, freed] = await changeAll(request, act.parts, act.fresh);
+      entry.flowed(act.flowed());
       return { ...entered(request, entry, saved), order: movedOf(freed) };
     },
   );

@@ -119,6 +119,10 @@ export function mustHold<R extends { id: string }>(list: Whole<R>, id: string, v
 export const movedOf = <R>({ put: [doc], copy }: Changed<R, unknown>) =>
   doc ? { ...doc, copy } : null;
 
+/** The list of a part of the same act, as it was read: a step may read what another list holds, never
+ * change it. */
+export type Lookup = <S extends { id: string }>(of: WholeList<S>) => Whole<S>;
+
 /** What one act does to a list: the records it puts, each in the place of the one of its id or after
  * the last; or the one it takes out, by its id; the last numbers given, once
  * it has drawn one; and what the act answers. With nothing of the first three, nothing is written. */
@@ -267,7 +271,8 @@ export type Part<R extends { id: string }, A> = {
     tag: string | null;
     records: number;
     bytes: number;
-    plan: () => Plan<R, A> & {
+    list: Whole<R>;
+    plan: (lookup: Lookup) => Plan<R, A> & {
       /** The tag the list holds now where this plan's write landed, else null (or the list unreadable). */
       stands: () => Promise<string | null>;
     };
@@ -277,7 +282,7 @@ export type Part<R extends { id: string }, A> = {
 /** A list of {@link changeAll} and the step over it, as {@link change} takes them. */
 export const part = <R extends { id: string }, A>(
   of: WholeList<R>,
-  step: (list: Whole<R>) => Step<R, A>,
+  step: (list: Whole<R>, lookup: Lookup) => Step<R, A>,
 ): Part<R, A> => ({
   name: of.name,
   key: of.key,
@@ -287,8 +292,9 @@ export const part = <R extends { id: string }, A>(
       tag: read.tag,
       records: read.list.records.length,
       bytes: sizeOf(read.list),
-      plan: () => {
-        const plan = planned(of, read, step);
+      list: read.list,
+      plan: (lookup) => {
+        const plan = planned(of, read, (list) => step(list, lookup));
         return {
           ...plan,
           stands: async () => {
@@ -336,7 +342,13 @@ export async function changeAll<const P extends readonly Part<{ id: string }, un
         records: reads.reduce((all, one) => all + one.records, 0),
         bytes: reads.reduce((all, one) => all + one.bytes, 0),
       };
-      const plans = reads.map((read) => read.plan());
+      const lists = new Map(keys.map((key, at) => [key, reads[at].list]));
+      const lookup: Lookup = <S extends { id: string }>(of: WholeList<S>) => {
+        const list = lists.get(of.key(storage.tenantId));
+        if (!list) throw new Error('a list is read that is no part of the write');
+        return list as unknown as Whole<S>;
+      };
+      const plans = reads.map((read) => read.plan(lookup));
       const written = plans.flatMap((plan, at) => (plan.next ? [{ plan, at }] : []));
       const answers = plans.map(({ done }) => done) as ChangedAll<P>;
       if (written.length === 0) return answers;

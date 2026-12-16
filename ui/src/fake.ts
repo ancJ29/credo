@@ -81,7 +81,6 @@ import {
   sameOperatorName,
   nextCode,
   numberText,
-  type MovedOrder,
   type Order,
   ORDER_PREFIX,
   orderSchema,
@@ -162,6 +161,15 @@ import {
   withCodeName,
   nameStaffRequestSchema,
   notNamed,
+  type CopyMoved,
+  DEFAULT_FLOW,
+  FLOW_KINDS,
+  type FlowConfig,
+  type FlowMoved,
+  type FlowPress,
+  type FlowRecord,
+  flowKey,
+  run,
 } from '@credo/shared';
 import {
   DEMO_BOXES,
@@ -347,6 +355,8 @@ type Options = {
   /** The week's waiting request of the second driver was delivered without its picture: the driver
    * asked where to send it and never sent, so its address leads nowhere. */
   photoLost?: boolean;
+  /** The company's statuses and rules for orders and deliveries: the default where none is given. */
+  flow?: FlowConfig;
   /** Where the operator's saved staff switches are kept, so a save in the console reaches the
    * company's app in the same tab; the fake's own memory when none is given. */
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
@@ -439,6 +449,7 @@ export function createFakeApi({
   firstSetup: firstSetupAsked,
   noQr = false,
   photoLost = false,
+  flow = DEFAULT_FLOW,
   storage: tabStorage = memoryStore(),
 }: Options): Api {
   // A company opened as new is made now: what the tab kept of the demo company (its switches, sign-in
@@ -1031,28 +1042,55 @@ export function createFakeApi({
     state: 'delivered',
     deliveredAt: found.deliveredAt ?? Date.now(),
   });
-  /** The order of a cancelled request freed of it, or that of a delivered one fulfilled, as the BFF writes
-   * it after the request: only while it is confirmed and names the request. */
-  const writeOrder = (
-    { id, order }: DeliveryRequest,
-    change: (record: Order) => Partial<Order>,
-  ): MovedOrder | null => {
-    const { record } = orderAt(order.day, order.id);
-    if (record.state !== 'confirmed' || record.request?.id !== id) return null;
-    return putIn(ordersAt(order.day), { ...record, ...change(record) });
+  /** The presses an act makes, run through the shared engine over the lists they touch, and every record
+   * it gives written, each list in one put, as the BFF writes them in one call. Each record written is
+   * answered as its list holds it, by its id; what the engine moved besides is entered with the act. */
+  const flowing = (presses: FlowPress[], orderDays: string[], requestDays: string[]) => {
+    const world = new Map<string, { kind: string; record: FlowRecord }>();
+    for (const day of new Set(orderDays)) {
+      for (const record of ordersAt(day).records()) {
+        world.set(flowKey('order', record.id), { kind: 'order', record: record });
+      }
+    }
+    for (const day of new Set(requestDays)) {
+      for (const record of dayAt(day).records()) {
+        world.set(flowKey('request', record.id), { kind: 'request', record: record });
+      }
+    }
+    const out = run(FLOW_KINDS, flow, world, presses);
+    if ('refused' in out) throw new ApiError(409, true);
+    const docs = new Map<string, { v: string; record: unknown; copy: CopyMoved }>();
+    const lists = new Map<string, { put: (records: never[]) => unknown; records: FlowRecord[] }>();
+    for (const { kind, record } of out.writes) {
+      const day = madeOn(record.id)!;
+      const key = `${kind}/${day}`;
+      const list = lists.get(key) ?? {
+        put: (kind === 'order' ? ordersAt(day) : dayAt(day)).put,
+        records: [],
+      };
+      list.records.push(record);
+      lists.set(key, list);
+    }
+    for (const list of lists.values()) {
+      const { docs: made, copy } = list.put(list.records as never[]) as {
+        docs: { v: string; record: { id: string } }[];
+        copy: CopyMoved;
+      };
+      for (const doc of made) docs.set(doc.record.id, { ...doc, copy });
+    }
+    return { docs, moved: out.moved, passed: out.passed };
   };
-  const freeOrder = (request: DeliveryRequest) => writeOrder(request, () => ({ request: null }));
-  /** A delivered request's order is fulfilled, its link's day written for the last time as the request's own. */
-  const fulfilOrder = (request: DeliveryRequest) =>
-    writeOrder(request, ({ request: link }) => ({
-      state: 'fulfilled',
-      request: link && { ...link, day: request.day },
-    }));
+  /** The entry's memo gains what the press moved besides its own record, and the rules it passed. */
+  const flowed = ({ moved, passed }: { moved: FlowMoved[]; passed: string[] }) =>
+    moved.length || passed.length ? { moved, passed } : {};
   /** A waiting request marked delivered by a driver the page is not, with the photo held for it, if any. */
   const deliverRequest = (found: DeliveryRequest, photo: string | null) => {
     if (photo !== null) proofs.set(found.id, photo);
-    dayAt(madeOn(found.id)!).put([delivered(found)]);
-    fulfilOrder(found);
+    flowing(
+      [{ kind: 'request', id: found.id, button: 'deliver', next: delivered(found) }],
+      [found.order.day],
+      [madeOn(found.id)!],
+    );
   };
   // The walk's request delivered with no picture sent, as the stack's walk has its driver do.
   if (photoLost) {
@@ -1093,11 +1131,23 @@ export function createFakeApi({
     const live = request && requestAt(request.id).record;
     const open = record.state === 'draft' || record.state === 'confirmed';
     if (found.v !== version || !open || live?.state === 'delivered') return metIn(list, id);
-    const dropped =
-      live?.state === 'waiting' ? putIn(dayAt(madeOn(live.id)!), cancelled(live)) : null;
-    const saved = putIn(list, { ...record, state: 'cancelled', request: null });
-    enter('order.cancel', id, null, { number: record.number, day });
-    return { kind: 'done', doc: { ...saved, request: dropped } };
+    const { docs, moved, passed } = flowing(
+      [
+        {
+          kind: 'order',
+          id,
+          button: 'cancel',
+          next: { ...record, state: 'cancelled', request: null },
+        },
+      ],
+      [day],
+      request ? [madeOn(request.id)!] : [],
+    );
+    enter('order.cancel', id, null, { number: record.number, day }, flowed({ moved, passed }));
+    return {
+      kind: 'done',
+      doc: { ...docs.get(id)!, request: (request && docs.get(request.id)) ?? null } as never,
+    };
   };
   /** Confirming a draft and sending a confirmed order again make a request the same way. An order that
    * moved and is already sent to that driver for that day is answered as it stands, nothing written. */
@@ -1154,36 +1204,60 @@ export function createFakeApi({
       extra: {},
     };
     const link = { id: made.id, number: made.number, day: made.day, driver };
-    const saved = putIn(ordersAt(day), { ...found, state: 'confirmed', request: link });
-    const sent = putIn(dayAt(madeOn(made.id)!), made);
-    enter(confirming ? 'order.confirm' : 'order.send', found.id, null, {
-      number: found.number,
-      day: found.day,
-      request: { id: made.id, driver },
-    });
-    return { kind: 'done', doc: { ...saved, request: sent } };
+    const { docs, moved, passed } = flowing(
+      [
+        {
+          kind: 'order',
+          id: found.id,
+          button: confirming ? 'confirm' : 'send',
+          next: { ...found, state: 'confirmed', request: link },
+          made: [{ kind: 'request', record: made }],
+        },
+      ],
+      [day],
+      [madeOn(made.id)!],
+    );
+    enter(
+      confirming ? 'order.confirm' : 'order.send',
+      found.id,
+      null,
+      { number: found.number, day: found.day, request: { id: made.id, driver } },
+      flowed({ moved, passed }),
+    );
+    return {
+      kind: 'done',
+      doc: { ...docs.get(found.id)!, request: docs.get(made.id)! } as never,
+    };
   };
   /** A waiting request taken to what `next` makes of it over the version read, as the BFF takes it: one
-   * that no longer waits, or that moved, is a conflict, unless it already stands as this act leaves it. Its
-   * order is written after it (`then`). */
+   * that no longer waits, or that moved, is a conflict, unless it already stands as this act leaves it.
+   * The press runs through the engine, which writes its order. */
   const settle = (
     action: ActionId,
     id: string,
     version: string,
     next: (found: DeliveryRequest) => DeliveryRequest,
-    then: (saved: DeliveryRequest) => MovedOrder | null,
+    button: 'deliver' | 'cancel',
   ): DeliveryResult => {
     const list = dayAt(madeOn(id)!);
     const found = requestAt(id);
     const { record } = found;
     if (found.v !== version) {
       if (!sameWhateverTheKeyOrder(next(record), record)) return metIn(list, id);
-      return { kind: 'done', doc: { ...standing(list, id), order: then(record) } };
+      return { kind: 'done', doc: { ...standing(list, id), order: null } };
     }
     if (record.state !== 'waiting') return metIn(list, id);
-    const saved = putIn(list, next(record));
-    enter(action, id, null, { number: record.number, day: record.day });
-    return { kind: 'done', doc: { ...saved, order: then(saved.record) } };
+    const { docs, moved, passed } = flowing(
+      [{ kind: 'request', id, button, next: next(record) }],
+      [record.order.day],
+      [madeOn(id)!],
+    );
+    enter(action, id, null, { number: record.number, day: record.day }, flowed({ moved, passed }));
+    return {
+      kind: 'done',
+      // the engine wrote the order too: a waiting request's order names it
+      doc: { ...docs.get(id)!, order: docs.get(record.order.id) } as never,
+    };
   };
   /** The requests for a delivery day, from every list they may have been made in (`madeDaysFor`). */
   const dueOn = (day: string) =>
@@ -1225,10 +1299,19 @@ export function createFakeApi({
     }
     if (seen.tooLarge) throw new ApiError(400);
     // Three steps, as the BFF takes them: cancel the waiting, count from a read made after, close.
-    for (const list of lists) {
-      const mine = list.records().filter((one) => seen.waiting.some(({ id }) => id === one.id));
-      if (mine.length > 0) list.put(mine.map(cancelled));
-    }
+    const mine = lists.flatMap((list) =>
+      list.records().filter((one) => seen.waiting.some(({ id }) => id === one.id)),
+    );
+    const { moved, passed } = flowing(
+      mine.map((one) => ({
+        kind: 'request',
+        id: one.id,
+        button: 'cancel',
+        next: cancelled(one),
+      })),
+      mine.map(({ order }) => order.day),
+      mine.map(({ id }) => madeOn(id)!),
+    );
     const now = driverDay(dueOn(day), driverId);
     const by = actor() ?? null;
     const made: Reconciliation = {
@@ -1245,8 +1328,13 @@ export function createFakeApi({
       closedAt: Date.now(),
     };
     closedAt(day).put([made]);
-    for (const one of seen.waiting) freeOrder(one);
-    enter('reconciliation.close', made.driver.id, null, { day: made.day, driver: made.driver });
+    enter(
+      'reconciliation.close',
+      made.driver.id,
+      null,
+      { day: made.day, driver: made.driver },
+      flowed({ moved, passed }),
+    );
     return { kind: 'closed', reconciliation: structuredClone(made) };
   };
   /** Rows read into a list as the BFF reads them, against the list in hand: a row the add would refuse
@@ -1462,6 +1550,7 @@ export function createFakeApi({
     targetId: string | null,
     before: unknown = null,
     after: unknown = null,
+    flows: object = {},
   ) => {
     const by = actor();
     logged.push({
@@ -1470,7 +1559,7 @@ export function createFakeApi({
       actorId: by ? personActorId(by.id) : 'root',
       action,
       targetId,
-      memo: { by: by?.name ?? ROOT.name, before, after, outcome: 'saved' },
+      memo: { by: by?.name ?? ROOT.name, before, after, outcome: 'saved', ...flows },
       // Counted minutes on the data set's day, so a scene reads the same each time it is drawn.
       createdAt: new Date(
         Date.parse(`${DEMO_TODAY}T09:00:00Z`) + logged.length * 60_000,
@@ -2791,7 +2880,7 @@ export function createFakeApi({
             customer: filledFrom(one.customer, record),
           });
           const { version } = request;
-          const done = settle('delivery.deliver', id, version, deliver, fulfilOrder);
+          const done = settle('delivery.deliver', id, version, deliver, 'deliver');
           const photo = sent.get(id);
           if (done.kind === 'done' && photo) proofs.set(id, photo);
           return done;
@@ -2837,7 +2926,7 @@ export function createFakeApi({
         'cancelDelivery',
         () => {
           mayOnly('deliveries.canDelete');
-          return settle('delivery.cancel', id, request.version, cancelled, freeOrder);
+          return settle('delivery.cancel', id, request.version, cancelled, 'cancel');
         },
         () => metIn(dayAt(madeOn(id)!), id),
       ),

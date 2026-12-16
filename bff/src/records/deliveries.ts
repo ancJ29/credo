@@ -8,7 +8,7 @@ import {
   storedDeliveriesSchema,
 } from '@credo/shared';
 import type { TenantStorage } from './records';
-import { part, readWhole, type WholeList } from './whole';
+import { readWhole, type Whole, type WholeList } from './whole';
 
 /** The delivery requests made on one day, kept whole (`whole.ts`): the day they were made, not the day they are
  * for. A delivery is found from its id alone, which says that day. */
@@ -60,34 +60,27 @@ export async function deliveriesFor(storage: TenantStorage, day: string, today: 
   return requests.filter((one) => one.day === day);
 }
 
-/** The part of a made-day's list that cancels the driver's waiting requests the page named, each only
- * if it still waits for this day and driver when the list is written, so what another act settled
- * meanwhile stays as that act left it. It leaves the requests it cancelled in `into`, for the orders'
- * parts that follow it (`freeOrders`). */
-export const cancellingWaiting = (
-  madeDay: string,
+/** The driver's waiting requests of a made-day's list that the page named, each only if it still waits for
+ * this day and driver, as a cancel leaves them: what another act settled meanwhile stays as that act left it. */
+export const waitingToCancel = (
+  { records }: Whole<DeliveryRequest>,
   day: string,
   driverId: string,
   named: readonly string[],
-  into: DeliveryRequest[],
 ) =>
-  part(deliveriesOf(madeDay), ({ records }) => {
-    const put = records
-      .map(({ record }) => record)
-      .filter(
-        (one) =>
-          named.includes(one.id) &&
-          one.state === 'waiting' &&
-          one.day === day &&
-          one.driver.id === driverId,
-      )
-      .map(cancelledRequest);
-    into.push(...put);
-    return { put, answer: null };
-  });
+  records
+    .map(({ record }) => record)
+    .filter(
+      (one) =>
+        named.includes(one.id) &&
+        one.state === 'waiting' &&
+        one.day === day &&
+        one.driver.id === driverId,
+    )
+    .map(cancelledRequest);
 
 /** A waiting request as a cancel leaves it, whoever cancels it: the office, its order's own cancel or the
- * close of its driver's day. Its order is freed after it (`freeOrders`, `orders.ts`). */
+ * close of its driver's day. Its order is freed with it, by the flow's rules and the link dropped. */
 export const cancelledRequest = (request: DeliveryRequest): DeliveryRequest => ({
   ...request,
   state: 'cancelled',

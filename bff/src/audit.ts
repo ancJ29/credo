@@ -1,4 +1,4 @@
-import { type ActionId, type ActivityEntry, personActorId } from '@credo/shared';
+import { type ActionId, type ActivityEntry, type FlowMoved, personActorId } from '@credo/shared';
 import type { FastifyRequest } from 'fastify';
 import { conflict } from './errors';
 import type { Changed, Doc } from './records/whole';
@@ -57,6 +57,8 @@ export type Entry = {
   /** The change landed: the record before it (none for a create) and after. A memo never holds a
    * password, a hash or a photo's bytes: those routes pass none. */
   saved: (before: unknown, after: unknown) => void;
+  /** The records a press moved besides its own and the rules it passed, in the press's entry. */
+  flowed: (flow: { moved: FlowMoved[]; passed: string[] }) => void;
   /** An import landed: one entry for each record it created, in place of the call's own. */
   created: (records: { id: string }[]) => void;
   /** A change to many records landed: one entry for each, in place of the call's own, each with the
@@ -85,6 +87,7 @@ export function declare(
     memo: { by: actor.by, before: null, outcome: 'refused' },
   };
   request.audit = [entry];
+  let flowed: Record<string, unknown> = {};
   const many = (changes: Change[]) => {
     request.audit = changes.map(({ id, before, after, action: own = action }) => ({
       ...entry,
@@ -98,7 +101,11 @@ export function declare(
       entry.targetId = id;
     },
     saved: (before, after) => {
-      entry.memo = { by: actor.by, before, after, outcome: 'saved' };
+      entry.memo = { by: actor.by, before, after, outcome: 'saved', ...flowed };
+    },
+    flowed: ({ moved, passed }) => {
+      flowed = moved.length || passed.length ? { moved, passed } : {};
+      if (entry.memo.outcome === 'saved') entry.memo = { ...entry.memo, ...flowed };
     },
     created: (records) =>
       many(records.map((record) => ({ id: record.id, before: null, after: record }))),

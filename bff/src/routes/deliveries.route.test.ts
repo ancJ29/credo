@@ -450,6 +450,64 @@ describe('Row 14: the order is fulfilled only while it is confirmed and names th
   });
 });
 
+describe('The press and what it moved', () => {
+  const saved = (logged: ActivityEntry[], action: string) =>
+    logged.filter((one) => one.action === action && one.memo.outcome === 'saved');
+
+  it('own-statuses#15: Delivered enters the order it fulfilled and the rule that did it, and the cancel of a waiting request moves nothing', async () => {
+    const logged: ActivityEntry[] = [];
+    const d = await deliveryTenant({ activity: logTo(logged) });
+    const done = await d.delivered();
+    const [entry] = saved(logged, 'delivery.deliver');
+    expect(entry.memo.moved).toEqual([
+      {
+        kind: 'order',
+        id: done.order.record.id,
+        from: 'confirmed',
+        to: 'fulfilled',
+        rule: 'delivered-fulfils',
+      },
+    ]);
+    expect(entry.memo.passed).toEqual([]);
+    const todo = await d.sentTo();
+    await d.w.office.call.send('POST', deliveryRoutes.cancel(todo.request.record.id), {
+      version: todo.request.v,
+    });
+    expect(saved(logged, 'delivery.cancel')[0].memo).not.toHaveProperty('moved');
+  });
+
+  it('own-statuses#15: an order cancelled with its waiting delivery enters the delivery it cancelled and the rule it passed', async () => {
+    const logged: ActivityEntry[] = [];
+    const d = await deliveryTenant({ activity: logTo(logged) });
+    const todo = await d.sentTo();
+    await d.w.office.call.send('POST', orderRoutes.cancel(todo.order.record.id), {
+      version: todo.order.v,
+    });
+    const [entry] = saved(logged, 'order.cancel');
+    expect(entry.memo.moved).toEqual([
+      {
+        kind: 'request',
+        id: todo.request.record.id,
+        from: 'waiting',
+        to: 'cancelled',
+        rule: null,
+      },
+    ]);
+    expect(entry.memo.passed).toEqual(['cancelled-frees']);
+  });
+
+  it('own-statuses#13: Delivered pressed again after its answer was lost is one press: one entry, the order moved once', async () => {
+    const logged: ActivityEntry[] = [];
+    const d = await deliveryTenant({ activity: logTo(logged) });
+    const todo = await d.sentTo();
+    const first = await d.deliver(d.tung, todo.request.record.id, todo.request.v);
+    const again = await d.deliver(d.tung, todo.request.record.id, todo.request.v);
+    expect([first.statusCode, again.statusCode]).toEqual([200, 200]);
+    expect(saved(logged, 'delivery.deliver')).toHaveLength(1);
+    expect((await d.w.storedOrder(todo.order.record.id)).state).toBe('fulfilled');
+  });
+});
+
 describe('Row 8: the office cancelled it first', () => {
   it('A request the office cancelled before Delivered was sent tells the driver so (409 with the request as it is), and nothing is delivered', async () => {
     const d = await deliveryTenant();
@@ -564,7 +622,7 @@ describe('A request’s cancel', () => {
     expect((await cancel(cancelled.v)).statusCode).toBe(409);
   });
 
-  it('A cancel pressed again after its answer was lost writes no request, frees an order that still names it and enters nothing more', async () => {
+  it('A cancel pressed again after its answer was lost writes nothing and enters nothing more, whatever an order made by hand still names', async () => {
     const logged: ActivityEntry[] = [];
     const d = await deliveryTenant({ activity: logTo(logged) });
     const todo = await d.sentTo();
@@ -573,13 +631,15 @@ describe('A request’s cancel', () => {
       d.w.office.call.send('POST', deliveryRoutes.cancel(id), { version: todo.request.v });
     expect((await cancel()).statusCode).toBe(200);
     const entries = logged.length;
-    // a pair written before one-save: the request cancelled, its order still naming it
+    // a pair made by hand: the request cancelled, its order still naming it (no press writes one since one-save)
     await d.w.alterOrder(todo.order.record.id, { request: todo.order.record.request });
 
     const again = await cancel();
 
     expect(again.statusCode).toBe(200);
-    expect(await d.w.storedOrder(todo.order.record.id)).toMatchObject({ request: null });
+    expect(await d.w.storedOrder(todo.order.record.id)).toMatchObject({
+      request: todo.order.record.request,
+    });
     expect(logged).toHaveLength(entries);
   });
 });
