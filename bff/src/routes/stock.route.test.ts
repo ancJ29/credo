@@ -1,6 +1,7 @@
 import {
   type ActivityEntry,
   type CStorageClient,
+  newFiledId,
   type Product,
   productRoutes,
   RECORD_DELETED,
@@ -16,7 +17,7 @@ import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { docIn } from '../../tests/lists';
 import { DAY, logTo, ordersTenant } from '../../tests/orders';
 import { tenantStorage } from '../records/records';
-import { STOCK_LIST } from '../records/stock';
+import { STOCK_LIST, stockMovesOf } from '../records/stock';
 import { change } from '../records/whole';
 
 let cs: RunningCStorage;
@@ -261,6 +262,64 @@ describe('A count of a product’s stock', () => {
     expect((await s.read('nope')).statusCode).toBe(404);
     expect((await s.count('nope', 1_000, '')).statusCode).toBe(404);
     expect(await s.stored()).toEqual([]);
+  });
+});
+
+describe('Who reads an order in a product’s changes', () => {
+  it('own-stock#2: a viewer with products and no orders reads that an order moved the figures, with no number and no id, in the page and in the count’s answer; one who may open orders reads both', async () => {
+    const s = await stockTenant();
+    const { cement } = s.w.ids;
+    const order = newFiledId('orders', TODAY, '01ARYZ6S41TSV4RRFFQ69G5FAV');
+    const asking = {
+      storage: tenantStorage(s.w.t.client, s.w.t.id),
+      log: { info: () => undefined },
+    };
+    await s.put(cement, 10_000, 3_000);
+    await change(asking, stockMovesOf(TODAY), () => ({
+      put: [
+        {
+          id: newFiledId('stockMoves', TODAY, '01ARYZ6S41TSV4RRFFQ69G5FAW'),
+          cause: { kind: 'order' as const, id: order, number: 'DH-00042' },
+          by: { id: s.w.office.employee.id, code: 'OFFICE', name: s.w.office.employee.name },
+          at: Date.UTC(2026, 9, 28, 8, 0, 0),
+          from: 'free',
+          to: 'held',
+          items: [{ product: cement, hand: 0, held: 3_000, handNow: 10_000, heldNow: 3_000 }],
+        },
+      ],
+      answer: null,
+    }));
+    const stockman = await s.w.t.staff('STOCKMAN', {
+      department: { 'products.canView': true, 'products.canEdit': true },
+    });
+    const text = (reply: { statusCode: number; body: string }) => {
+      expect(reply.statusCode).toBe(200);
+      return reply.body;
+    };
+
+    const read = text(await s.read(cement, stockman.call));
+    expect(read).not.toContain('DH-00042');
+    expect(read).not.toContain(order);
+    const lines = stockReplySchema.parse(JSON.parse(read)).moves;
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      cause: { kind: 'order' },
+      held: 3_000,
+      by: { code: 'OFFICE' },
+    });
+
+    const figures = stockReplySchema.parse(JSON.parse(read));
+    const counted = text(await s.count(cement, 12_000, figures.version, stockman.call));
+    expect(counted).not.toContain('DH-00042');
+    expect(counted).not.toContain(order);
+    expect(stockReplySchema.parse(JSON.parse(counted)).moves).toHaveLength(2);
+
+    const seen = await s.reply(cement);
+    expect(seen.moves.map(({ cause }) => cause)).toContainEqual({
+      kind: 'order',
+      id: order,
+      number: 'DH-00042',
+    });
   });
 });
 

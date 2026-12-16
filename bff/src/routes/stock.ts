@@ -9,7 +9,7 @@ import {
   type StockFigures,
   type StockItem,
 } from '@credo/shared';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { newId } from '../ids';
@@ -18,7 +18,7 @@ import type { TenantStorage } from '../records/records';
 import { readEmployee } from '../records/staff-list';
 import { recentMoves, STOCK_LIST, stockMovesOf } from '../records/stock';
 import { changeAll, type Doc, mustFind, part, readWhole } from '../records/whole';
-import { type Deps, idOf } from './request';
+import { type Deps, idOf, type Who } from './request';
 
 /** A product's figures as they stand: none yet is 0 and 0, over the version `''`. */
 const figuresOf = (kept: boolean, id: string, doc: Doc<Stock> | undefined): StockFigures => ({
@@ -28,6 +28,9 @@ const figuresOf = (kept: boolean, id: string, doc: Doc<Stock> | undefined): Stoc
   hand: doc?.record.hand ?? 0,
   held: doc?.record.held ?? 0,
 });
+
+/** Whether the caller may open an order's page: only then a line names the order. */
+const seesOrders = (who: Who) => who.root || who.permissions['orders.canView'] === true;
 
 /** The day a time falls on, as the server reads it. */
 const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
@@ -40,22 +43,29 @@ const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
  * count leaves it (the count pressed again after its answer was lost: answered as it stands, nothing
  * written, nothing entered). The figures and the change that says why are one write.
  */
-export function registerStockRoutes(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
+export function registerStockRoutes(
+  app: FastifyInstance,
+  { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
+) {
   const productOf = async (storage: TenantStorage, id: string) =>
     mustFind(await readWhole(storage, PRODUCT_LIST), id).record;
   const standing = async (storage: TenantStorage, id: string) =>
     (await readWhole(storage, STOCK_LIST)).records.find(({ record }) => record.id === id);
   /** A product's figures with its changes of the last days, as its page reads them. */
-  const replyOf = async (storage: TenantStorage, id: string, figures: StockFigures) => ({
+  const replyOf = async (request: FastifyRequest, id: string, figures: StockFigures) => ({
     ...figures,
-    moves: movesOfProduct(await recentMoves(storage, dayOf(now())), id),
+    moves: movesOfProduct(
+      await recentMoves(request.storage, dayOf(dateNow())),
+      id,
+      seesOrders(whoOf(request)),
+    ),
   });
 
   app.get(productRoutes.stock(':id'), guarded(right('products.canView')), async (request) => {
     const id = idOf(request);
     const { storage } = request;
     const product = await productOf(storage, id);
-    return replyOf(storage, id, figuresOf(product.stocked, id, await standing(storage, id)));
+    return replyOf(request, id, figuresOf(product.stocked, id, await standing(storage, id)));
   });
 
   app.post(
@@ -74,7 +84,7 @@ export function registerStockRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
       const person = who.employeeId ? await readEmployee(storage, who.employeeId) : null;
       if (who.employeeId && !person) throw new HttpError(401, 'Unauthorized');
       const at = now();
-      const day = dayOf(at);
+      const day = dayOf(dateNow());
       const by = person
         ? { id: person.id, code: person.code, name: person.name }
         : { id: null, code: null, name: who.name };
@@ -124,14 +134,14 @@ export function registerStockRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
       const [doc] = stock.put;
       if (!doc) {
         request.audit = []; // nothing was written
-        return replyOf(storage, id, { ...stock.answer, kept: true });
+        return replyOf(request, id, { ...stock.answer, kept: true });
       }
       const was = { code: product.code, name: product.name, hand: stock.answer.hand };
       entry.saved(
         { ...was, held: doc.record.held },
         { ...was, hand: doc.record.hand, held: doc.record.held },
       );
-      return replyOf(storage, id, figuresOf(true, id, doc));
+      return replyOf(request, id, figuresOf(true, id, doc));
     },
   );
 }

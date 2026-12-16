@@ -13,7 +13,7 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { TYPE } from '../design-system/tokens';
 import { dayOf, minuteOf } from '../day';
 import { numberOf } from '../number';
-import { type PageProps, useLoad } from '../page';
+import { type PageProps, refusal, useLoad } from '../page';
 
 /** A figure in thousandths as the language writes it in units: 10000 is 10. */
 const unitsOf = (thousandths: number, language: string) => numberOf(thousandths / 1000, language);
@@ -97,7 +97,9 @@ export function ProductStock({
   const causeOf = (line: StockLine) =>
     line.cause.kind === 'count'
       ? t('lists.stock.byCount')
-      : t('lists.stock.byOrder', { number: line.cause.number });
+      : 'number' in line.cause
+        ? t('lists.stock.byOrder', { number: line.cause.number })
+        : t('lists.stock.byOrderHidden');
   const changeOf = (line: StockLine) =>
     [
       line.hand !== 0 || line.held === 0
@@ -130,7 +132,11 @@ export function ProductStock({
         <Stack gap="xs">
           <TextInput
             label={t('lists.stock.counted')}
-            description={t('lists.stock.countedLine', { unit })}
+            description={
+              reply.held > 0
+                ? t('lists.stock.heldLine', { held: unitsOf(reply.held, language), unit })
+                : t('lists.stock.countedLine', { unit })
+            }
             inputMode="decimal"
             autoComplete="off"
             w={180}
@@ -196,9 +202,12 @@ export function ProductStockOf({ page, id, unit }: { page: PageProps; id: string
         loaded.put(answer.reply);
         return 'counted';
       }
+      // The conflict's own figures are drawn first; the read that follows may fail and leave them.
+      loaded.put({ ...answer.current, moves: (reply as StockReply).moves });
       await loaded.check();
       return 'moved';
-    } catch {
+    } catch (error) {
+      refusal(error, page);
       return 'failed';
     }
   };

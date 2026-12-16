@@ -85,6 +85,38 @@ describe('A product’s stock', () => {
     expect(lines[1]).toContain('warehouse +10, now 10');
   });
 
+  it('own-stock#1: the open box over a held figure says how many are held and that they belong in the number; with nothing held it reads as before', async () => {
+    drawn({ reply: reply({ hand: 10_000, held: 2_500 }) });
+    await user.click(screen.getByRole('button', { name: words.count }));
+
+    expect(
+      screen.getByText(words.heldLine.replace('{{held}}', '2.5').replace('{{unit}}', 'bao')),
+    ).toBeTruthy();
+    expect(screen.queryByText(words.countedLine.replace('{{unit}}', 'bao'))).toBeNull();
+  });
+
+  it('own-stock#1: the open box over nothing held reads as today', async () => {
+    drawn({ reply: reply({ hand: 10_000 }) });
+    await user.click(screen.getByRole('button', { name: words.count }));
+
+    expect(screen.getByText(words.countedLine.replace('{{unit}}', 'bao'))).toBeTruthy();
+    expect(screen.queryByText(/held for orders belong/)).toBeNull();
+  });
+
+  it('own-stock#2: a line whose order is not named says an order moved the figures, with no number', () => {
+    drawn({
+      reply: reply({
+        hand: 10_000,
+        held: 3_000,
+        moves: [line({ cause: { kind: 'order' }, held: 3_000, heldNow: 3_000, handNow: 10_000 })],
+      }),
+    });
+
+    const text = screen.getByTestId('stock-line').textContent ?? '';
+    expect(text).toContain(words.byOrderHidden);
+    expect(text).not.toContain('DH-');
+  });
+
   it('own-stock#15: shows a figure below zero as it is, and a count that changed nothing as a line of no difference', () => {
     drawn({
       reply: reply({

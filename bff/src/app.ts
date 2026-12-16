@@ -132,8 +132,15 @@ async function rootViewOf(
         root: true,
         permissions: resolvePermissions([], true),
         employeeId: owner.id,
+        code: owner.code,
       }
-    : { name, root: true, permissions: resolvePermissions([], true), employeeId: null };
+    : {
+        name,
+        root: true,
+        permissions: resolvePermissions([], true),
+        employeeId: null,
+        code: null,
+      };
 }
 
 /** Who a sign-in record names, as the app shows and checks them: the root, or a person who is
@@ -165,6 +172,7 @@ async function viewOf(
       }),
     ),
     employeeId: person.id,
+    code: person.code,
     setup: read,
   };
 }
@@ -425,7 +433,7 @@ export function buildApp({
   registerDeliveryRoutes(app, { now, dateNow: signUpNow });
   registerDeliveryPhotoRoutes(app, { now, photoStore });
   registerReconciliationRoutes(app, { now, dateNow: signUpNow });
-  registerStockRoutes(app, { now });
+  registerStockRoutes(app, { now, dateNow: signUpNow });
   registerTunnelRoutes(app, tunnel);
 
   return app;

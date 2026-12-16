@@ -115,6 +115,7 @@ import {
   DEMO_OWN_STATUSES,
   DEMO_PREPARED,
   OWN_STATUSES_STORIES,
+  OWN_STOCK_QUANTITY,
   OWN_STOCK_STORIES,
   DEMO_PRODUCTS,
   DEMO_TODAY,
@@ -5105,7 +5106,7 @@ describe('the fake Api’s deliveries', () => {
     });
 
     it.each(Object.entries(OWN_STOCK_STORIES))(
-      'own-stock#S3: %s, the order and the delivery standing as the table says after each press (the figures are read through the product card)',
+      'own-stock#S3: %s, the order and the delivery standing as the table says after each press, and the product’s two figures with them',
       async (_name, { company, steps }) => {
         const held = { client: office.client };
         const api = createFakeApi({
@@ -5113,10 +5114,35 @@ describe('the fake Api’s deliveries', () => {
           cue: null,
           flow: company === 'own' ? DEMO_OWN_STATUSES : DEMO_PREPARED,
         });
-        for (const { press, order, delivery } of steps) {
+        // an order of its own, made and confirmed after the table: the seeded ones were confirmed before it
+        const product = DEMO_PRODUCTS[0].id;
+        const made = await firstMade(
+          api.createOrder({
+            id: newFiledId('orders', DEMO_TODAY, newId()),
+            customerId: DEMO_CUSTOMERS[0].id,
+            lines: [{ productId: product, quantity: OWN_STOCK_QUANTITY }],
+            extra: {},
+          }),
+        );
+        const tungId = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id;
+        await api.confirmOrder(made.record.id, {
+          id: deliveryId(),
+          version: made.v,
+          driverId: tungId,
+          day: DEMO_TODAY,
+        });
+        const mine = (await requestsOn(api, DEMO_TODAY)).find(
+          (one) => one.order.id === made.record.id,
+        )!;
+        const figures = async () => {
+          held.client = office.client;
+          const reply = await api.getStock(product);
+          return [reply.hand / 1000, reply.held / 1000];
+        };
+        for (const { press, order, delivery, hand, held: setAside } of steps) {
           const now = {
-            order: await orderAt(api, waiting.order.day, waiting.order.id),
-            delivery: await deliveryAt(api, DEMO_TODAY, waiting.id),
+            order: await orderAt(api, mine.order.day, mine.order.id),
+            delivery: await deliveryAt(api, DEMO_TODAY, mine.id),
           };
           if (press !== 'confirm') {
             held.client =
@@ -5126,33 +5152,71 @@ describe('the fake Api’s deliveries', () => {
             const done =
               press === 'deliver'
                 ? await (async () => {
-                    await sendPhoto(api, waiting.id);
-                    return await api.deliver(waiting.id, { version: now.delivery.v });
+                    await sendPhoto(api, mine.id);
+                    return await api.deliver(mine.id, { version: now.delivery.v });
                   })()
                 : press === 'cancel-order'
-                  ? await api.cancelOrder(waiting.order.id, { version: now.order.v })
+                  ? await api.cancelOrder(mine.order.id, { version: now.order.v })
                   : press === 'cancel-delivery'
-                    ? await api.cancelDelivery(waiting.id, { version: now.delivery.v })
+                    ? await api.cancelDelivery(mine.id, { version: now.delivery.v })
                     : press.startsWith('move-order:')
-                      ? await api.moveOrderStatus(waiting.order.id, {
+                      ? await api.moveOrderStatus(mine.order.id, {
                           version: now.order.v,
                           status: press.slice('move-order:'.length),
                         })
-                      : await api.moveDeliveryStatus(waiting.id, {
+                      : await api.moveDeliveryStatus(mine.id, {
                           version: now.delivery.v,
                           status: press.slice('move-delivery:'.length),
                         });
             expect(done, press).toMatchObject({ kind: 'done' });
           }
+          held.client = office.client;
           const after = {
-            order: await orderAt(api, waiting.order.day, waiting.order.id),
-            delivery: await deliveryAt(api, DEMO_TODAY, waiting.id),
+            order: await orderAt(api, mine.order.day, mine.order.id),
+            delivery: await deliveryAt(api, DEMO_TODAY, mine.id),
           };
           expect(standingOf(after.order.record), `${press}: the order`).toBe(order);
           expect(standingOf(after.delivery.record), `${press}: the delivery`).toBe(delivery);
+          expect(await figures(), `${press}: the figures`).toEqual([hand, setAside]);
         }
       },
     );
+
+    it('own-stock#4: a press is filed under the person who pressed, and a count made after it stands first', async () => {
+      const held = { client: office.client };
+      const api = createFakeApi({
+        device: { authId: () => held.client, operatorAuthId: () => null },
+        cue: null,
+        flow: DEMO_OWN_STATUSES,
+      });
+      const product = DEMO_PRODUCTS.find((one) => one.stocked)!.id;
+      const made = await firstMade(
+        api.createOrder({
+          id: newFiledId('orders', DEMO_TODAY, newId()),
+          customerId: DEMO_CUSTOMERS[0].id,
+          lines: [{ productId: product, quantity: OWN_STOCK_QUANTITY }],
+          extra: {},
+        }),
+      );
+      const person = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0001')!;
+      await api.confirmOrder(made.record.id, {
+        id: deliveryId(),
+        version: made.v,
+        driverId: DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id,
+        day: DEMO_TODAY,
+      });
+      const first = await api.getStock(product);
+      expect(first.moves).toHaveLength(1);
+      expect(first.moves[0]).toMatchObject({
+        by: { id: person.id, code: person.code, name: person.name },
+        cause: { kind: 'order', number: expect.any(String) as string },
+      });
+      const counted = await api.countStock(product, { counted: 12_000, version: first.version });
+      expect(counted).toMatchObject({ kind: 'counted' });
+      const lines = (await api.getStock(product)).moves;
+      expect(lines.map(({ cause }) => cause.kind)).toEqual(['count', 'order']);
+      expect(lines[0].at).toBeGreaterThan(lines[1].at);
+    });
 
     it('own-stock#S3: the second company is the tab’s own-statuses=prepared', () => {
       expect(fakeParts('?fake&own-statuses=prepared', memory())).not.toBeNull();
