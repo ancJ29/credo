@@ -167,6 +167,38 @@ describe('Settings › Statuses and rules', () => {
     expect(screen.queryByRole('textbox', { name: words.setup.ownNameVi })).toBeNull();
   });
 
+  it('flow-editor#13: goes over the version the form was drawn from: a second press after a conflict, before the reload, still goes over the old one, and after the reload over theirs', async () => {
+    const { api } = openApp(PATH, {
+      override: (spied) => {
+        spied.saveFlowSetup.mockResolvedValue({
+          kind: 'conflict',
+          current: { flow: DEMO_OWN_STATUSES, version: 'v9' },
+        });
+      },
+    });
+    await ready();
+    await press(words.person.edit);
+    await addInOrders();
+    await nameIt('Đã soạn hàng');
+    await press(words.settings.save);
+    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
+
+    // pressed again before the reload: over the old version, and a conflict again
+    await press(words.settings.save);
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalledTimes(2));
+    expect(api.saveFlowSetup.mock.calls[1][0].version).toBeNull();
+    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
+
+    // after the reload, changed and saved: over theirs
+    await press(words.setup.conflictReload);
+    await waitFor(() => expect(screen.queryByText(words.setup.conflict)).toBeNull());
+    await addInOrders();
+    await nameIt('Đóng gói');
+    await press(words.settings.save);
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalledTimes(3));
+    expect(api.saveFlowSetup.mock.calls[2][0].version).toBe('v9');
+  });
+
   it('flow-editor#13: goes back to credo’s default as a draft, saved only at the save and undone by “Undo”', async () => {
     const { api } = openApp(PATH, { ownStatuses: true });
     await ready();

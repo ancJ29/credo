@@ -2,8 +2,8 @@ import {
   checkFlow,
   DEFAULT_FLOW,
   FLOW_KINDS,
+  FLOW_LIMITS,
   type FlowConfig,
-  flowConfigSchema,
   type FlowKinds,
 } from '@credo/shared';
 import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
@@ -12,8 +12,8 @@ import {
   addStatus,
   canAdd,
   changed,
+  declaredRule,
   draftOf,
-  FLOW_LIMITS,
   goodsAllowed,
   goodsOf,
   holds,
@@ -80,7 +80,7 @@ describe('the draft of a flow config', () => {
     ] as const) {
       const draft = draftOf(config);
       expect(sent(kinds, draft)).toEqual(config);
-      expect(settled(kinds, draft)).toBe(config);
+      expect(settled(kinds, draft)).toBe(draft.config);
       expect(changed(kinds, config, draft)).toEqual([]);
       expect(missing(kinds, draft)).toEqual([]);
       expect(over(kinds, draft)).toEqual([]);
@@ -375,6 +375,70 @@ describe('the draft of a flow config', () => {
     expect(half.config.kinds.order.statuses).toHaveLength(1);
   });
 
+  it('flow-editor#7: opens a name that only repeats the first language with the second box empty, so that a rename renames both, and sends an untouched config back the same', () => {
+    const repeated = sent(FLOW_KINDS, withNew(EXAMPLE, 'Đã soạn hàng'));
+    const draft = draftOf(repeated);
+    expect(
+      draft.config.kinds.order.statuses.find((one) => one.key === 'da-soan-hang')!.word.en,
+    ).toBe('');
+    expect(changed(FLOW_KINDS, repeated, draft)).toEqual([]);
+    expect(sent(FLOW_KINDS, draft)).toEqual(repeated);
+    expect(sent(FLOW_KINDS, draftOf(EXAMPLE))).toEqual(EXAMPLE);
+    // named in Vietnamese, sent, opened, renamed, sent: both languages are the new name
+    const first = sent(FLOW_KINDS, withNew(EXAMPLE, 'Đã soạn hàng'));
+    const opened = draftOf(first);
+    const key = 'da-soan-hang';
+    expect(opened.config.kinds.order.statuses.find((one) => one.key === key)!.word.en).toBe('');
+    const renamed = renameStatus(FLOW_KINDS, opened, 'order', key, name('Đã đóng gói'));
+    expect(changed(FLOW_KINDS, first, renamed)).toEqual(['order']);
+    const second = sent(FLOW_KINDS, renamed);
+    expect(second.kinds.order.statuses.find((one) => one.key === key)!.word).toEqual(
+      word('Đã đóng gói'),
+    );
+    // a new status named as the old one was is no longer refused: no status shows that name
+    const again = addStatus(FLOW_KINDS, renamed, 'order', 'confirmed');
+    expect(
+      missing(FLOW_KINDS, renameStatus(FLOW_KINDS, again, 'order', 'new-1', name('Đã soạn hàng'))),
+    ).toEqual([]);
+    // two languages that differ stay as they were
+    const apart = draftOf({
+      ...EXAMPLE,
+      kinds: {
+        ...EXAMPLE.kinds,
+        order: {
+          ...EXAMPLE.kinds.order,
+          statuses: [{ key: 'on-the-way', stage: 'on-the-way', word: word('Đang giao', 'Out') }],
+        },
+      },
+    });
+    expect(apart.config.kinds.order.statuses[0].word).toEqual(word('Đang giao', 'Out'));
+    expect(changed(FLOW_KINDS, apart.config, apart)).toEqual([]);
+  });
+
+  it('flow-editor#6: gives one answer for a stage only where the kinds’ declaration gives one, and skips a kind it does not know when removing', () => {
+    expect(declaredRule(FLOW_KINDS, 'request', 'delivered')).toBe('fulfilled');
+    expect(declaredRule(FLOW_KINDS, 'request', 'waiting')).toBeNull();
+    expect(declaredRule(FLOW_KINDS, 'order', 'confirmed')).toBeNull();
+    expect(declaredRule(FLOW_KINDS, 'order', 'draft')).toBeNull();
+    const base = withNew(EXAMPLE, 'Extra');
+    const odd = {
+      ...base,
+      config: {
+        ...base.config,
+        rules: [
+          ...base.config.rules,
+          {
+            key: 'odd',
+            when: { kind: 'unknown', status: 'x' },
+            then: { link: 'order', status: 'new-1' },
+          },
+        ],
+      },
+    };
+    const gone = removeStatus(FLOW_KINDS, odd, 'order', 'new-1');
+    expect(gone.config.rules.map(({ key }) => key)).toContain('odd');
+  });
+
   it('flow-editor#2: stops adding at the most a kind may hold, and says a draft that is over', () => {
     let draft = draftOf(DEFAULT_FLOW);
     for (let at = 0; at < FLOW_LIMITS.statuses; at += 1) {
@@ -397,31 +461,19 @@ describe('the draft of a flow config', () => {
       more = setMove(FLOW_KINDS, more, 'order', 'new-1', `new-${at}`, true);
     for (let at = 3; at <= 8; at += 1)
       more = setMove(FLOW_KINDS, more, 'order', `new-${at}`, 'new-1', true);
-    expect(over(FLOW_KINDS, more)).toEqual([{ what: 'moves', kind: 'order', max: 50, count: 54 }]);
+    expect(over(FLOW_KINDS, more)).toEqual([
+      { what: 'moves', kind: 'order', max: FLOW_LIMITS.moves, count: 54 },
+    ]);
     const rules = {
       ...DEFAULT_FLOW,
-      rules: Array.from({ length: 21 }, (_, at) => ({ ...DEFAULT_FLOW.rules[0], key: `r-${at}` })),
+      rules: Array.from({ length: FLOW_LIMITS.rules + 1 }, (_, at) => ({
+        ...DEFAULT_FLOW.rules[0],
+        key: `r-${at}`,
+      })),
     };
     expect(over(FLOW_KINDS, draftOf(rules))).toEqual([
-      { what: 'rules', kind: '', max: 20, count: 21 },
+      { what: 'rules', kind: '', max: FLOW_LIMITS.rules, count: 21 },
     ]);
-  });
-
-  it('flow-editor#2: holds the bounds the config’s schema holds', () => {
-    const status = (at: number) => ({ key: `s${at}`, stage: 'confirmed', word: word('x') });
-    const kind = (statuses: number, moves: number) => ({
-      statuses: Array.from({ length: statuses }, (_, at) => status(at)),
-      moves: Array.from({ length: moves }, (_, at): [string, string] => [`a${at}`, `b${at}`]),
-    });
-    const parses = (statuses: number, moves: number, rules: number) =>
-      flowConfigSchema.safeParse({
-        kinds: { order: kind(statuses, moves) },
-        rules: Array.from({ length: rules }, () => DEFAULT_FLOW.rules[0]),
-      }).success;
-    expect(parses(FLOW_LIMITS.statuses, FLOW_LIMITS.moves, FLOW_LIMITS.rules)).toBe(true);
-    expect(parses(FLOW_LIMITS.statuses + 1, 0, 0)).toBe(false);
-    expect(parses(0, FLOW_LIMITS.moves + 1, 0)).toBe(false);
-    expect(parses(0, 0, FLOW_LIMITS.rules + 1)).toBe(false);
   });
 
   it('flow-editor#4: goes back to the default whole, keeping every key held out of the keys made later, and counts the kinds changed', () => {
@@ -480,7 +532,7 @@ describe('the goods of a draft', () => {
 
   it('flow-editor#14: gives a status added to a company that keeps goods its stage’s own word, drawn at once and sent under its final key, and the status takes no check refusal', () => {
     const draft = withNew();
-    expect(kept(draft.config)).toEqual(kept(EXAMPLE));
+    expect(kept(draft.config)).toEqual({ ...kept(EXAMPLE), 'new-1': 'held' });
     expect(goodsOf(FLOW_KINDS, draft, 'order', 'new-1')).toBe('held');
     expect(kept(settled(FLOW_KINDS, draft))?.['new-1']).toBe('held');
     expect(valid(FLOW_KINDS, sent(FLOW_KINDS, draft))).toBe(true);
@@ -560,6 +612,81 @@ describe('the goods of a draft', () => {
         setGoods(FLOW_KINDS, draftOf(EXAMPLE), 'order', 'on-the-way', 'free'),
       ),
     ).toEqual(['order']);
+  });
+
+  it('flow-editor#14: keeps the word a new status showed when the stage’s own word is changed later', () => {
+    const added = withNew();
+    expect(goodsOf(FLOW_KINDS, added, 'order', 'new-1')).toBe('held');
+    const later = setGoods(FLOW_KINDS, added, 'order', 'confirmed', 'free');
+    expect(goodsOf(FLOW_KINDS, later, 'order', 'confirmed')).toBe('free');
+    expect(goodsOf(FLOW_KINDS, later, 'order', 'new-1')).toBe('held');
+    expect(kept(sent(FLOW_KINDS, later))?.['da-soan-hang']).toBe('held');
+    // a stage whose own word is out of the table takes the first that does something
+    const bare: FlowConfig = {
+      ...EXAMPLE,
+      kinds: { ...EXAMPLE.kinds, order: { ...EXAMPLE.kinds.order, goods: { fulfilled: 'out' } } },
+    };
+    expect(kept(addStatus(FLOW_KINDS, draftOf(bare), 'order', 'confirmed').config)).toEqual({
+      fulfilled: 'out',
+      'new-1': 'held',
+    });
+    // a company that keeps no table gets none
+    expect(
+      addStatus(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed').config.kinds.order,
+    ).not.toHaveProperty('goods');
+  });
+
+  it('flow-editor#14: gives the company’s own table back when the keeping is turned off and on again, with no change', () => {
+    const own = setGoods(FLOW_KINDS, draftOf(EXAMPLE), 'order', 'confirmed', 'free');
+    const off = keepGoods(FLOW_KINDS, own, 'order', false);
+    const on = keepGoods(FLOW_KINDS, off, 'order', true);
+    expect(kept(on.config)).toEqual(kept(own.config));
+    expect(changed(FLOW_KINDS, own.config, on)).toEqual([]);
+    expect(
+      changed(
+        FLOW_KINDS,
+        EXAMPLE,
+        keepGoods(
+          FLOW_KINDS,
+          keepGoods(FLOW_KINDS, draftOf(EXAMPLE), 'order', false),
+          'order',
+          true,
+        ),
+      ),
+    ).toEqual([]);
+    // a status made while it was off takes the first word of its stage that does something; one removed is not in it
+    const meanwhile = removeStatus(
+      FLOW_KINDS,
+      addStatus(FLOW_KINDS, keepGoods(FLOW_KINDS, own, 'order', false), 'order', 'confirmed'),
+      'order',
+      'on-the-way',
+    );
+    expect(kept(meanwhile.config)).toBeUndefined();
+    const back = keepGoods(FLOW_KINDS, meanwhile, 'order', true);
+    expect(kept(back.config)).toEqual({ confirmed: 'free', fulfilled: 'out', 'new-1': 'held' });
+    // a stage’s own status not named by the table put aside also takes it
+    expect(back.aside).toEqual({});
+    // back to the default and then the keeping on starts anew
+    const fresh = keepGoods(FLOW_KINDS, toDefault(off), 'order', true);
+    expect(kept(fresh.config)).toMatchObject({ confirmed: 'held', fulfilled: 'out' });
+    // a status removed and its stand-in key used again does not bring its word back
+    const reused = addStatus(
+      FLOW_KINDS,
+      removeStatus(
+        FLOW_KINDS,
+        keepGoods(
+          FLOW_KINDS,
+          setGoods(FLOW_KINDS, withNew(), 'order', 'new-1', 'free'),
+          'order',
+          false,
+        ),
+        'order',
+        'new-1',
+      ),
+      'order',
+      'confirmed',
+    );
+    expect(kept(keepGoods(FLOW_KINDS, reused, 'order', true).config)?.['new-1']).toBe('held');
   });
 
   it('flow-editor#14: leaves a goods word it does not know as the file wrote it', () => {

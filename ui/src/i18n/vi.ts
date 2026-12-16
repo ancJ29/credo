@@ -1707,6 +1707,9 @@ export const vi: Dictionary = {
       goodsFixed: 'Hàng của đơn: {{word}}. Việc này credo luôn làm.',
       goodsOff:
         'Không giữ hàng nữa: hàng đang giữ sẽ được trả lại ở lần bấm tiếp theo của mỗi đơn, hàng đã xuất kho vẫn ở ngoài.',
+      goodsOn:
+        'Từ nay hàng được giữ. Hãy kiểm đếm tồn kho khi các đơn đang trên đường giao đã được giao xong.',
+      defaultOwn: 'Hồ sơ đang ở trạng thái riêng của công ty sẽ đọc là trạng thái gốc của bước đó.',
       refused: 'Trạng thái và quy tắc bị từ chối. Kiểm tra tên và các lựa chọn rồi lưu lại.',
       over: {
         statuses: 'Nhiều nhất {{max}} trạng thái trong “{{kind}}”; đang có {{count}}.',

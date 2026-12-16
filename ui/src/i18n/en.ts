@@ -1711,6 +1711,9 @@ export const en = {
       goodsFixed: 'The order’s goods: {{word}}. credo always does this.',
       goodsOff:
         'Goods are no longer kept: what is held is given back at each order’s next press, and what has left the warehouse stays out.',
+      goodsOn:
+        'Goods are kept from now on. Count the stock once the orders already on the road are delivered.',
+      defaultOwn: 'Records at your own statuses will read as their stage’s own.',
       refused:
         'The statuses and rules were refused. Check the names and the choices, then save again.',
       over: {

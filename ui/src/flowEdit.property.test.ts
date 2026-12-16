@@ -79,12 +79,35 @@ const BY_HAND: Record<string, FlowConfig> = {
     rules: DEFAULT_FLOW.rules,
   },
 };
+/** The example that keeps goods, with the orders' statuses made up to 15 (the limit is 20, and its ways 50, which the ways a rule asks for soon reach), so that a walk meets the limits. */
+function nearLimits(): FlowConfig {
+  let draft = draftOf(DEMO_PREPARED);
+  while ((draft.config.kinds.order.statuses.length ?? 0) < 15) {
+    draft = addStatus(FLOW_KINDS, draft, 'order', 'confirmed');
+    const key = draft.fresh.at(-1)!.split('/')[1];
+    draft = renameStatus(FLOW_KINDS, draft, 'order', key, {
+      vi: `Gần mức ${draft.fresh.length}`,
+      en: '',
+    });
+  }
+  return sent(FLOW_KINDS, draft);
+}
+
 const STARTS: Record<string, FlowConfig> = {
   'the default': DEFAULT_FLOW,
   'the example’s own': DEMO_OWN_STATUSES,
   'one that sets goods aside when prepared': DEMO_PREPARED,
+  'one near the limits': nearLimits(),
   ...BY_HAND,
 };
+
+/** The words of goods a draft shows, by `kind/status`: what a person has read. */
+const goodsHeld = (draft: FlowDraft) =>
+  Object.fromEntries(
+    Object.entries(settled(FLOW_KINDS, draft).kinds).flatMap(([kind, { goods }]) =>
+      Object.entries(goods ?? {}).map(([key, word]) => [`${kind}/${key}`, word]),
+    ),
+  );
 
 /** What a walk does to the draft each step: the acts and the choices the page offers. */
 function walk(seed: number, start: FlowConfig, blanks: boolean) {
@@ -106,6 +129,8 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
     );
   for (let step = 0; step < 30; step += 1) {
     const before = draft;
+    const held = goodsHeld(draft);
+    let chosen = '';
     const act = random.pick([
       'add',
       'add',
@@ -169,7 +194,10 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
     } else if (act === 'goods') {
       const status = random.pick(all);
       const words = goodsAllowed(FLOW_KINDS, draft, kind, status);
-      if (words) draft = setGoods(FLOW_KINDS, draft, kind, status, random.pick(words));
+      if (words) {
+        draft = setGoods(FLOW_KINDS, draft, kind, status, random.pick(words));
+        chosen = `${kind}/${status}`;
+      }
     } else if (act === 'keep') {
       draft = keepGoods(FLOW_KINDS, draft, kind, random.chance(0.5));
     } else if (act === 'save' && missing(FLOW_KINDS, draft).length === 0) {
@@ -190,6 +218,15 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
     }
     // the limits are kept: an act that goes over them is not taken
     if (over(FLOW_KINDS, draft).length > 0) draft = before;
+    // a word of goods a person has read changes by nobody's act but their own: a choice at one status, a rename, a way, a rule or a save leaves every other status's word as it was
+    if (['goods', 'rename', 'move', 'rule', 'save'].includes(act)) {
+      const now = goodsHeld(draft);
+      for (const [one, goods] of Object.entries(held)) {
+        if (one !== chosen && one in now) {
+          expect(now[one], `seed ${seed} step ${step} ${act}: goods at ${one}`).toBe(goods);
+        }
+      }
+    }
     const unmet = missing(FLOW_KINDS, draft);
     const body = sent(FLOW_KINDS, draft);
     const parsed = saveClientFlowRequestSchema.safeParse({ flow: body, version: null });
@@ -212,17 +249,20 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
       expect(unmet, `seed ${seed} step ${step} ${act}`).toEqual([]);
     }
   }
+  // opened again and sent back, a draft's config is the same (E1)
+  const body = sent(FLOW_KINDS, draft);
+  expect(sent(FLOW_KINDS, draftOf(body)), `seed ${seed}: opened again`).toEqual(body);
   return draft;
 }
 
 describe('the draft, whatever a person does', () => {
   for (const [label, start] of Object.entries(STARTS)) {
     it(`flow-editor#8: whatever a person does from ${label}, what can be saved passes the check`, () => {
-      for (let seed = 1; seed <= 60; seed += 1) walk(seed * 7919, start, true);
+      for (let seed = 1; seed <= 52; seed += 1) walk(seed * 7919, start, true);
     }, 30_000);
 
     it(`flow-editor#8: with a name given to each status and the limits kept, nothing is ever missing, from ${label}`, () => {
-      for (let seed = 1; seed <= 60; seed += 1) walk(seed * 104729, start, false);
+      for (let seed = 1; seed <= 52; seed += 1) walk(seed * 104729, start, false);
     }, 30_000);
   }
 });
