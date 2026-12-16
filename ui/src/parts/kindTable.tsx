@@ -1,0 +1,108 @@
+import type { CustomField, Language } from '@credo/shared';
+import type { TFunction } from 'i18next';
+import { ValueBadge } from '../components/atoms/ValueBadge';
+import type { ListColumn } from '../listColumns';
+import { type ColumnKey, type ListKind, type Shown } from '../listSheet';
+import { ownValueShown } from '../ownValue';
+import { ownColumnWidth, OWN_LEAST } from './ownFields';
+
+/** The key of a company's own field as a column of a customers' or products' table: the key the widths a device kept are under. */
+export const ownKindKey = (field: Pick<CustomField, 'key'>) => `own:${field.key}`;
+
+/** What a column needs once more than the default is shown (`sizedColumns`), in px: a text of any length may be cut but never under 140; a phone, a unit, a price and a yes or no stand whole on one line. */
+const FIT = { text: 140, phone: 115, unit: 115, price: 130, stocked: 140 } as const;
+
+/** The columns each kind's table holds beside the name, in order: the fixed ones the kind has, each with its start width as the table has always drawn it (none: it takes what the table leaves), whether it is drawn while nobody chose, and what it needs. A kind added to `LISTS` without an entry is a type error. */
+const FIXED: Record<
+  ListKind,
+  {
+    id: ColumnKey;
+    byDefault: boolean;
+    width?: number;
+    number?: boolean;
+    oneLine?: boolean;
+    fit: number;
+    whole: boolean;
+    /** What the search reads in the column beside what it reads in every list of the kind: only a column it does not read already. */
+    searched?: boolean;
+  }[]
+> = {
+  customers: [
+    { id: 'phone', byDefault: true, width: 115, oneLine: true, fit: FIT.phone, whole: true },
+    { id: 'address', byDefault: true, fit: FIT.text, whole: false },
+    { id: 'note', byDefault: false, fit: FIT.text, whole: false, searched: true },
+  ],
+  products: [
+    { id: 'unit', byDefault: true, width: 115, oneLine: true, fit: FIT.unit, whole: true },
+    {
+      id: 'price',
+      byDefault: true,
+      number: true,
+      oneLine: true,
+      fit: FIT.price,
+      whole: true,
+    },
+    { id: 'stocked', byDefault: true, oneLine: true, fit: FIT.stocked, whole: true },
+    { id: 'note', byDefault: false, fit: FIT.text, whole: false, searched: true },
+  ],
+};
+
+/** A customers' or products' table's every column a person may be offered, declared once as data: the kind's own facts (in their order), then each of the company's own fields (those it marks "shown in the list" are on while nobody chose). The table's headings, its cells, the ticks of the choice and the words the search reads are all read from this; with no choice kept it draws what the table always drew. */
+export function kindTable({
+  kind,
+  fields,
+  language,
+  t,
+}: {
+  kind: ListKind;
+  /** Every own field the company holds for the kind. */
+  fields: readonly CustomField[];
+  language: Language;
+  t: TFunction;
+}) {
+  const groups = [
+    { key: 'basic', label: t('person.basic') },
+    { key: 'own', label: t('person.ownFields') },
+  ];
+  const inList = fields.filter(({ inList: shown }) => shown).length;
+  const own = ownColumnWidth(Math.max(1, inList));
+  const fixed = FIXED[kind].map(
+    ({ id, byDefault, width, number, oneLine, fit, whole, searched }): ListColumn<Shown> => ({
+      key: id,
+      label: t(`lists.columns.${id}`),
+      group: 'basic',
+      byDefault,
+      width,
+      number,
+      oneLine,
+      fit,
+      whole,
+      // A fixed fact the search reads already (the phone, the address, the unit) adds nothing here.
+      words: (row) => (searched ? [row[id] ?? ''] : []),
+      // A fact off by default says "—" where it is empty; the default ones are as they have always been.
+      cell: (row) => (byDefault ? row[id]! : row[id] || '—'),
+    }),
+  );
+  const columns: ListColumn<Shown>[] = [
+    ...fixed,
+    ...fields.map((field): ListColumn<Shown> => ({
+      key: ownKindKey(field),
+      label: field.label[language],
+      group: 'own',
+      byDefault: field.inList,
+      // The company's own columns give way: the room the fixed ones leave at 1200, shared, never under 80.
+      width: own,
+      // Shown with more beside them: a day whole, a text never under 140, a number or a choice never under its start width.
+      fit: field.kind === 'date' ? 110 : field.kind === 'text' ? FIT.text : own,
+      whole: field.kind === 'date',
+      least: OWN_LEAST,
+      give: true,
+      words: (row) => [ownValueShown(field, row.own[field.key], language)],
+      cell: (row) => {
+        const shown = ownValueShown(field, row.own[field.key], language);
+        return field.kind === 'choice' && shown ? <ValueBadge value={shown} /> : shown || '—';
+      },
+    })),
+  ];
+  return { columns, groups };
+}

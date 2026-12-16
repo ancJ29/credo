@@ -1,41 +1,31 @@
-import type { CustomField, Language } from '@credo/shared';
 import type { TFunction } from 'i18next';
 import { IconExternalLink, IconPencil, IconPhone } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { ValueBadge } from '../components/atoms/ValueBadge';
 import { ColumnMenu } from '../components/molecules/ColumnMenu';
 import { RecordList, type RecordItem, type RecordGroup } from '../components/organisms/RecordList';
 import { ICON_SIZES } from '../design-system/tokens';
-import { type ColumnKey, type ListKind, type Shown, textIn } from '../listSheet';
-import { ownValueShown } from '../ownValue';
+import { type ListColumn, sizedColumns } from '../listColumns';
+import { type ListKind, type Shown, textIn } from '../listSheet';
 import { callHref } from '../staffNames';
-import { ownColumnWidth, OWN_LEAST } from './ownFields';
 
-/** What each kind shows: its columns from 1200 beside the name (the first on a row's grey line too, a number's set at the right), and the grey line of a tablet's row and of a phone's, each from the cells the list holds. A kind added to `LISTS` without an entry is a type error. */
+/** What each kind shows besides the columns it is given: the word of its "⋯" act, and the grey line of a tablet's row and of a phone's, each from the cells the list holds. A kind added to `LISTS` without an entry is a type error. */
 const KINDS: Record<
   ListKind,
   {
     /** The word of the "⋯" act that opens the record's page: a customer's is a person's, the rest say the page. */
     opening: 'staff.openProfile' | 'parts.openPage';
-    columns: { id: ColumnKey; oneLine?: boolean; number?: boolean; width?: number }[];
     tablet: (row: Shown, t: TFunction) => string;
     phone: (row: Shown, t: TFunction) => string;
   }
 > = {
   customers: {
     opening: 'staff.openProfile',
-    columns: [{ id: 'phone', oneLine: true, width: 115 }, { id: 'address' }],
     tablet: (row) => [row.code, row.phone, row.address].filter(Boolean).join(' · '),
     phone: (row) => [row.code, row.phone].filter(Boolean).join(' · '),
   },
   products: {
     opening: 'parts.openPage',
-    columns: [
-      { id: 'unit', oneLine: true, width: 115 },
-      { id: 'price', number: true, oneLine: true },
-      { id: 'stocked', oneLine: true },
-    ],
     // Unit and price apart read badly on one line: the code and the price per unit, at both widths.
     tablet: (row, t) => `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}`,
     phone: (row, t) => `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}`,
@@ -63,7 +53,7 @@ export function KindRecords({
   widths,
   onWidths,
   onOpen,
-  fields = [],
+  columns,
 }: {
   kind: ListKind;
   rows: readonly Shown[];
@@ -73,18 +63,16 @@ export function KindRecords({
   widths?: () => Record<string, number>;
   onWidths?: (widths: Record<string, number>) => void;
   onOpen?: (id: string) => void;
-  /** The company's own fields the list shows as columns after the fixed ones (those marked "Show in list"). */
-  fields?: readonly CustomField[];
+  /** The columns from 1200 beside the name, in order: those drawn of the kind's table (`kindTable`), each with its heading, cell and width. */
+  columns: readonly ListColumn<Shown>[];
 }) {
-  const { t, i18n } = useTranslation();
-  const language = i18n.language as Language;
+  const { t } = useTranslation();
   const navigate = useNavigate();
-  const column = (key: ColumnKey) => t(`lists.columns.${key}`);
+  const name = t('lists.columns.name');
   const open = (id: string, edit?: boolean) =>
     void navigate(`/${kind}/${id}`, edit ? { state: { edit: true } } : undefined);
   const itemOf = (row: Shown): RecordItem => {
-    const { columns, tablet, phone, opening: openingWord } = KINDS[kind];
-    const cells = columns.map(({ id }) => row[id]!);
+    const { tablet, phone, opening: openingWord } = KINDS[kind];
     const call = callHref(textIn(row.phone));
     const opening = {
       label: t(openingWord),
@@ -103,13 +91,7 @@ export function KindRecords({
       ...(onOpen ? { onOpen: () => onOpen(row.id) } : {}),
       subtitle: row.code,
       line: tablet(row, t),
-      cells: [
-        ...cells,
-        ...fields.map((field) => {
-          const shown = ownValueShown(field, row.own[field.key], language);
-          return field.kind === 'choice' && shown ? <ValueBadge value={shown} /> : shown || '—';
-        }),
-      ],
+      cells: columns.map(({ cell }) => cell(row)),
       quick: [],
       call,
       // The name opens the page; the menu holds the other act, so a reader has no "⋯".
@@ -143,25 +125,19 @@ export function KindRecords({
       widths={widths}
       onWidths={onWidths}
       words={{
-        name: column('name'),
+        name,
         status: t('staff.colStatus'),
         acts: t('staff.colActs'),
         menu: t('person.moreActs'),
         call: t('staff.call'),
       }}
       nameWidth={NAME_WIDTH}
-      nameControl={<ColumnMenu column={column('name')} sort={sort} onSort={onSort} />}
-      columns={[
-        ...KINDS[kind].columns.map((one) => ({ ...one, heading: column(one.id) })),
-        ...fields.map((field) => ({
-          id: `own:${field.key}`,
-          heading: field.label[language],
-          // The company's own columns give way: the room the fixed ones leave at 1200, shared, never under 80.
-          width: ownColumnWidth(fields.length),
-          least: OWN_LEAST,
-          give: true,
-        })),
-      ]}
+      nameControl={<ColumnMenu column={name} sort={sort} onSort={onSort} />}
+      columns={sizedColumns(columns).map(({ key, label, ...sized }) => ({
+        id: key,
+        heading: label,
+        ...sized,
+      }))}
       items={rows.map(itemOf)}
       groups={groups}
     />

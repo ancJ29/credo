@@ -89,6 +89,8 @@ import { priceOf, useMoney } from '../number';
 import { RecordLines } from '../components/organisms/RecordLines';
 import { useEditingLines, useSampleLines } from './LinesStates';
 import { KindRecords } from '../parts/KindRecords';
+import { kindTable } from '../parts/kindTable';
+import { drawnColumns } from '../listColumns';
 import { PasskeyList } from '../parts/PasskeyList';
 import { BrandingPreview } from '../parts/BrandingPreview';
 import { BrandPreview } from '../parts/BrandPreview';
@@ -442,6 +444,9 @@ function ListState({
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const own =
+    state === 'own' ? (kind === 'products' ? SAMPLE_PRODUCT_FIELDS : SAMPLE_OWN_FIELDS) : [];
+  const { columns } = kindTable({ kind, fields: own, language, t });
   return (
     <Stack p="md">
       <PageShell
@@ -467,13 +472,7 @@ function ListState({
             mayEdit
             sort={null}
             onSort={NOTHING}
-            fields={
-              state === 'own'
-                ? (kind === 'products' ? SAMPLE_PRODUCT_FIELDS : SAMPLE_OWN_FIELDS).filter(
-                    (field) => field.inList,
-                  )
-                : []
-            }
+            columns={drawnColumns(columns, {}, [])}
           />
         )}
       </PageShell>

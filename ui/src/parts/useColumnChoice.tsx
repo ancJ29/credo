@@ -42,7 +42,11 @@ export function useColumnChoice<Row>({ keep, table, held, wide }: Given<Row>) {
       groups={ticksOf(table.columns, table.groups, drawn)}
       onTick={(key, ticked) => {
         change(
-          choiceAfter(choice, table.columns.find((column) => column.key === key)!, ticked),
+          choiceAfter(
+            choice,
+            table.columns.find((column) => column.key === key)!,
+            ticked,
+          ),
         );
         if (!ticked) off?.(key);
       }}
