@@ -245,6 +245,19 @@ describe('the customers’ and the products’ columns are each person’s to ch
     expect([...bare.store.kept.keys()]).toEqual(['credo.client']);
   });
 
+  it('with a column beyond the default ticked the name stays in sight while the table scrolls sideways, on both lists', async () => {
+    for (const kind of ['customers', 'products'] as const) {
+      const shown = drawn(kind, root, memory({ [keyOf('p-root', kind)]: '{"note":true}' }));
+      await headings();
+      const sticky = [...document.querySelectorAll('th, td')].filter((cell) =>
+        cell.className.includes('first'),
+      );
+      expect(sticky[0].tagName, kind).toBe('TH');
+      expect(sticky.length, kind).toBeGreaterThan(1);
+      shown.unmount();
+    }
+  });
+
   it('an empty list draws no button', async () => {
     drawn('customers', root, memory(), true);
 

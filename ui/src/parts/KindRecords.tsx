@@ -39,7 +39,7 @@ const NAME_WIDTH = 300;
  * A kind's list as the staff list is drawn, on `RecordList`: the name (a link to the record's page) with its code under it, the kind's own
  * columns from 1200 (a customer's phone and address, a product's unit, price at the right and stock), one framed row a record from 768
  * (a customer's code, phone and address in one grey line, the address wrapping where it is long; a product's code and its price per unit)
- * and plain rows on a phone (the same line, a customer's call on a left swipe). The name's heading
+ * and plain rows on a phone (the same line, a customer's call on a left swipe). The name stays in sight while the table scrolls sideways (more columns than the room holds). The name's heading
  * holds the sort; `sort` is the order it is in and `onSort` hears a press. Whoever may edit has "⋯" beside each record, with "Mở hồ sơ"
  * and "Sửa thông tin" (the page then opens editing); a reader has none from 768, the name being the one act, and on a phone "⋯" only
  * where the record has a number to call too. Given `onOpen`, a plain press on the name hands it the record's id (the page opens the quick view) and a press with Ctrl, Cmd, Shift or Alt still follows the link; a phone's press is the row's, the page. `widths` and `onWidths` are the table's widths this device kept and its way to keep them.
@@ -132,6 +132,7 @@ export function KindRecords({
         call: t('staff.call'),
       }}
       nameWidth={NAME_WIDTH}
+      stickyName
       nameControl={<ColumnMenu column={name} sort={sort} onSort={onSort} />}
       columns={sizedColumns(columns).map(({ key, label, ...sized }) => ({
         id: key,
