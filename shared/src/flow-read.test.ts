@@ -53,6 +53,29 @@ describe('the moves a person may make', () => {
     expect(movesFrom(DEMO_OWN_STATUSES, 'order', order('fulfilled'), office, 'vi')).toEqual([]);
   });
 
+  it('flow-ux#18: gives the next statuses in the path’s order (the stage’s own first, then the config’s list), not in the order the ways were written', () => {
+    const flow = {
+      kinds: {
+        order: {
+          statuses: [
+            { key: 'a', stage: 'confirmed', word: { vi: 'A', en: 'A' } },
+            { key: 'b', stage: 'confirmed', word: { vi: 'B', en: 'B' } },
+            { key: 'c', stage: 'confirmed', word: { vi: 'C', en: 'C' } },
+          ],
+          moves: [
+            ['b', 'c'],
+            ['b', 'a'],
+            ['b', 'confirmed'],
+          ] as [string, string][],
+        },
+      },
+      rules: [],
+    };
+    expect(
+      movesFrom(flow, 'order', order('confirmed', 'b'), office, 'vi').map(({ key }) => key),
+    ).toEqual(['confirmed', 'a', 'c']);
+  });
+
   it('own-statuses#16: a config that holds nothing for a kind offers no move for it', () => {
     expect(movesFrom({ kinds: {}, rules: [] }, 'order', order('confirmed'), office, 'vi')).toEqual(
       [],

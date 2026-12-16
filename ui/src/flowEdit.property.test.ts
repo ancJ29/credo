@@ -9,11 +9,14 @@ import { describe, expect, it } from 'vitest';
 import {
   addStatus,
   canAdd,
+  canMove,
+  changed,
   draftOf,
   type FlowDraft,
   goodsAllowed,
   keepGoods,
   missing,
+  moveStatus,
   offered,
   over,
   removeStatus,
@@ -24,6 +27,7 @@ import {
   setRule,
   settled,
   toDefault,
+  wayBack,
 } from './flowEdit';
 
 /** A small seeded generator, so a counterexample is the same every run. */
@@ -79,10 +83,10 @@ const BY_HAND: Record<string, FlowConfig> = {
     rules: DEFAULT_FLOW.rules,
   },
 };
-/** The example that keeps goods, with the orders' statuses made up to 15 (the limit is 20, and its ways 50, which the ways a rule asks for soon reach), so that a walk meets the limits. */
+/** The example that keeps goods, with the orders' statuses made up to 19 (the limit is 20, and its ways 420), so that a walk meets the limits. */
 function nearLimits(): FlowConfig {
   let draft = draftOf(DEMO_PREPARED);
-  while ((draft.config.kinds.order.statuses.length ?? 0) < 15) {
+  while ((draft.config.kinds.order.statuses.length ?? 0) < 19) {
     draft = addStatus(FLOW_KINDS, draft, 'order', 'confirmed');
     const key = draft.fresh.at(-1)!.split('/')[1];
     draft = renameStatus(FLOW_KINDS, draft, 'order', key, {
@@ -138,8 +142,11 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
       'remove',
       'move',
       'move',
+      'up',
+      'down',
       'rule',
       'rule',
+      'back',
       'save',
       'default',
       'goods',
@@ -155,7 +162,19 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
     if (act === 'add') {
       const stage = random.pick(stages);
       if (canAdd(FLOW_KINDS, draft, kind, stage)) {
-        draft = addStatus(FLOW_KINDS, draft, kind, stage);
+        const at = [
+          stage,
+          ...(config.kinds[kind]?.statuses ?? [])
+            .filter((one) => one.stage === stage)
+            .map(({ key }) => key),
+        ];
+        draft = addStatus(
+          FLOW_KINDS,
+          draft,
+          kind,
+          stage,
+          random.chance(0.2) ? undefined : random.pick(at),
+        );
         const key = draft.fresh.at(-1)!.split('/')[1];
         draft = renameStatus(FLOW_KINDS, draft, kind, key, {
           vi: blanks && random.chance(0.3) ? '' : fresh(),
@@ -184,12 +203,40 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
         random.pick(all),
         random.chance(0.5),
       );
+    } else if (act === 'up' || act === 'down') {
+      const key = random.pick(all);
+      const room = canMove(FLOW_KINDS, draft, kind, key, act);
+      const moved = moveStatus(FLOW_KINDS, draft, kind, key, act);
+      expect(room, `seed ${seed} step ${step} ${act}: ${kind}/${key}`).toBe(moved !== draft);
+      draft = moved;
+      // a move touches no way and no word: what is sent differs only in the order
+      expect(settled(FLOW_KINDS, moved).kinds[kind]?.moves ?? []).toEqual(
+        settled(FLOW_KINDS, before).kinds[kind]?.moves ?? [],
+      );
+      // and moving it back puts the config back (no change is seen by the page)
+      if (room) {
+        const back = moveStatus(FLOW_KINDS, moved, kind, key, act === 'up' ? 'down' : 'up');
+        expect(changed(FLOW_KINDS, before.config, back), `seed ${seed} step ${step}: back`).toEqual(
+          changed(FLOW_KINDS, before.config, before),
+        );
+      }
     } else if (act === 'rule') {
       const status = random.pick(all);
       const offer = offered(FLOW_KINDS, draft, kind, status);
       if (offer) {
         const choices = offer.choices.filter(({ circle }) => !circle);
         draft = setRule(FLOW_KINDS, draft, kind, status, random.pick(choices).to);
+      }
+    } else if (act === 'back') {
+      // the press of the way back forgotten: where it is said, it gives the rule it names, and the line goes
+      const status = random.pick(all);
+      const said = wayBack(FLOW_KINDS, draft, kind, status);
+      if (said) {
+        draft = setRule(FLOW_KINDS, draft, kind, status, said.to);
+        expect(
+          wayBack(FLOW_KINDS, draft, kind, status),
+          `seed ${seed} step ${step}: back`,
+        ).toBeNull();
       }
     } else if (act === 'goods') {
       const status = random.pick(all);
@@ -219,7 +266,7 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
     // the limits are kept: an act that goes over them is not taken
     if (over(FLOW_KINDS, draft).length > 0) draft = before;
     // a word of goods a person has read changes by nobody's act but their own: a choice at one status, a rename, a way, a rule or a save leaves every other status's word as it was
-    if (['goods', 'rename', 'move', 'rule', 'save'].includes(act)) {
+    if (['goods', 'rename', 'move', 'up', 'down', 'rule', 'back', 'save'].includes(act)) {
       const now = goodsHeld(draft);
       for (const [one, goods] of Object.entries(held)) {
         if (one !== chosen && one in now) {

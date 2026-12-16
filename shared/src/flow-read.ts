@@ -1,5 +1,5 @@
 import type { Language } from './config';
-import type { FlowConfig, FlowRecord } from './flow-config';
+import type { FlowConfig, FlowKinds, FlowRecord } from './flow-config';
 import { statusOf } from './flow';
 import { FLOW_KINDS } from './kinds';
 import { can, type PermissionLayer } from './permissions';
@@ -48,7 +48,13 @@ export function movesFrom(
 ): { key: string; word: string | undefined }[] {
   if (!mayMove(kind, record, who)) return [];
   const from = statusOf(FLOW_KINDS, flow, kind, record);
+  // the path's order: the stage's own first, then the config's list (a way written in another order does not reorder the buttons)
+  const listed = (flow.kinds[kind]?.statuses ?? []).map(({ key }) => key);
+  const own = (key: string) => Object.hasOwn((FLOW_KINDS as FlowKinds)[kind]?.stands ?? {}, key);
+  const rank = (key: string) => (own(key) || !listed.includes(key) ? 0 : listed.indexOf(key) + 1);
   return (flow.kinds[kind]?.moves ?? [])
     .filter(([one]) => one === from)
-    .map(([, to]) => ({ key: to, word: statusWord(flow, kind, to, language) }));
+    .map(([, to]) => to)
+    .sort((one, other) => rank(one) - rank(other))
+    .map((to) => ({ key: to, word: statusWord(flow, kind, to, language) }));
 }

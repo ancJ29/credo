@@ -1,7 +1,7 @@
 import { DEFAULT_FLOW, FLOW_KINDS, type FlowKinds } from '@credo/shared';
 import { DEMO_OWN_STATUSES, DEMO_PREPARED } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
-import { flowRows, flowRules, stageOf } from './flowView';
+import { flowPath, flowRows, stageOf } from './flowView';
 
 const shape = (rows: ReturnType<typeof flowRows>) =>
   rows.map(({ key, stage, first, inStage, named, end, moves, buttons }) => [
@@ -65,10 +65,6 @@ describe('flowRows', () => {
       ['packed', 'packed', true, 1, false, false, [], ['post>sent']],
       ['sent', 'sent', true, 1, false, true, [], []],
     ]);
-    expect(flowRules(toy, { kinds: {}, rules: [] })).toEqual({
-      rules: [],
-      fixed: [{ kind: 'parcel', stage: 'sent' }],
-    });
   });
 });
 
@@ -114,32 +110,168 @@ describe('flowRows and the goods', () => {
   });
 });
 
-describe('flowRules', () => {
-  it('own-statuses#flow-screen: names no fixed line for a kind whose code does nothing on entering a stage', () => {
-    const { enter: _enter, ...bare } = FLOW_KINDS.order;
-    expect(flowRules({ order: bare }, DEFAULT_FLOW).fixed).toEqual([]);
-  });
-
-  it('own-statuses#flow-screen: lists the company’s rules in its order as a kind’s status and the linked kind’s, then what the code always does', () => {
-    const { rules, fixed } = flowRules(FLOW_KINDS, DEMO_OWN_STATUSES);
-    expect(rules.map(({ key, when, then }) => [key, when, then])).toEqual(
-      DEMO_OWN_STATUSES.rules.map(({ key, when, then }) => [
-        key,
-        when,
-        { kind: then.link, status: then.status },
-      ]),
-    );
-    expect(fixed).toEqual([
-      { kind: 'order', stage: 'cancelled' },
-      { kind: 'request', stage: 'cancelled' },
-    ]);
-  });
-});
-
 describe('stageOf', () => {
   it('own-statuses#flow-screen: gives the stage a status stands in, the status itself where the config does not name it', () => {
     expect(stageOf(FLOW_KINDS, DEMO_OWN_STATUSES, 'order', 'on-the-way')).toBe('confirmed');
     expect(stageOf(FLOW_KINDS, DEFAULT_FLOW, 'order', 'draft')).toBe('draft');
     expect(stageOf(FLOW_KINDS, DEFAULT_FLOW, 'order', 'gone')).toBe('gone');
+  });
+});
+
+describe('flowPath', () => {
+  /** A step as a line: its number, key, how it is reached, what it does, the goods word. */
+  const line = (step: ReturnType<typeof flowPath>['steps'][number]) =>
+    [
+      step.number,
+      step.key,
+      step.how.buttons.map(({ button, anywhere }) => `${button}${anywhere ? '*' : ''}`),
+      step.how.rules.map(({ kind, status }) => `${kind}/${status}`),
+      step.then.map(({ kind, status }) => `${kind}/${status}`),
+      step.always,
+      step.goods,
+      step.goes,
+    ] as const;
+
+  it('flow-ux#2: reads a company that set nothing as numbered steps ending with the first end, the other end an exit, how each is reached and what the code always does', () => {
+    const order = flowPath(FLOW_KINDS, DEFAULT_FLOW, 'order');
+    expect(order.steps.map(line)).toEqual([
+      [1, 'draft', [], [], [], null, null, null],
+      [2, 'confirmed', ['confirm'], ['request/cancelled'], [], null, null, null],
+      [3, 'fulfilled', [], ['request/delivered'], [], null, null, null],
+    ]);
+    expect(order.exits.map(line)).toEqual([
+      [null, 'cancelled', ['cancel*'], [], [], 'cancelled', null, null],
+    ]);
+    expect(order.free).toEqual([]);
+    const request = flowPath(FLOW_KINDS, DEFAULT_FLOW, 'request');
+    expect(request.steps.map(line)).toEqual([
+      [1, 'waiting', [], [], [], null, null, null],
+      [2, 'delivered', ['deliver'], [], ['order/fulfilled'], null, null, null],
+    ]);
+    expect(request.exits.map(line)).toEqual([
+      [null, 'cancelled', ['cancel'], [], ['order/confirmed'], 'cancelled', null, null],
+    ]);
+  });
+
+  it('flow-ux#3/#4/#5/#6: reads the second config: the free stage said once with its numbers, each rule at the step that starts it, the goods only where held or out', () => {
+    const order = flowPath(FLOW_KINDS, DEMO_OWN_STATUSES, 'order');
+    expect(order.steps.map(line)).toEqual([
+      [1, 'draft', [], [], [], null, null, null],
+      [
+        2,
+        'confirmed',
+        ['confirm'],
+        ['request/cancelled', 'request/waiting'],
+        [],
+        null,
+        'held',
+        null,
+      ],
+      [3, 'on-the-way', [], ['request/picked-up'], [], null, 'held', null],
+      [4, 'fulfilled', [], ['request/delivered'], [], null, 'out', null],
+    ]);
+    expect(order.free).toEqual([[2, 3]]);
+    const request = flowPath(FLOW_KINDS, DEMO_OWN_STATUSES, 'request');
+    expect(request.steps.map(line)).toEqual([
+      [1, 'waiting', [], [], ['order/confirmed'], null, null, null],
+      [2, 'picked-up', [], [], ['order/on-the-way'], null, null, null],
+      [3, 'delivered', ['deliver'], [], ['order/fulfilled'], null, null, null],
+    ]);
+    expect(request.exits.map(line)).toEqual([
+      [null, 'cancelled', ['cancel'], [], ['order/confirmed'], 'cancelled', null, null],
+    ]);
+    expect(request.free).toEqual([[1, 2]]);
+    expect(
+      flowPath(FLOW_KINDS, DEMO_PREPARED, 'order').steps.map(({ key, goods }) => `${key}:${goods}`),
+    ).toEqual(['draft:null', 'confirmed:null', 'prepared:held', 'on-the-way:out', 'fulfilled:out']);
+  });
+
+  it('flow-ux#6: says where each status may be pressed to in a stage with a way missing, and no free line for it', () => {
+    const limited = {
+      ...DEMO_PREPARED,
+      kinds: {
+        ...DEMO_PREPARED.kinds,
+        order: {
+          ...DEMO_PREPARED.kinds.order,
+          moves: DEMO_PREPARED.kinds.order.moves.filter(
+            ([from, to]) => !(from === 'prepared' && to === 'confirmed'),
+          ),
+        },
+      },
+    };
+    const order = flowPath(FLOW_KINDS, limited, 'order');
+    expect(order.free).toEqual([]);
+    const goes = Object.fromEntries(order.steps.map(({ key, goes: to }) => [key, to]));
+    expect(goes.draft).toBeNull();
+    expect(goes.fulfilled).toBeNull();
+    expect(goes.prepared).not.toContain('confirmed');
+    expect(goes.confirmed).toEqual(expect.arrayContaining(['prepared']));
+    // none to press to: said as an empty list
+    const none = {
+      ...limited,
+      kinds: { ...limited.kinds, order: { ...limited.kinds.order, moves: [] } },
+    };
+    expect(
+      flowPath(FLOW_KINDS, none, 'order').steps.find(({ key }) => key === 'prepared')?.goes,
+    ).toEqual([]);
+  });
+
+  it('flow-ux#2/#3: reads two toy kinds from data alone: two exits, a button pressed at every stage before the end, a rule-only button, and no rule leading from a kind it does not know', () => {
+    const toy: FlowKinds = {
+      parcel: {
+        starts: ['packed'],
+        ends: ['sent', 'lost', 'returned'],
+        stands: { packed: null, checked: null, sent: null, lost: null, returned: null },
+        buttons: {
+          check: { from: ['packed'], to: 'checked' },
+          post: { from: ['checked'], to: 'sent' },
+          hold: { from: ['packed'], to: 'packed' },
+          drop: { from: ['packed', 'checked'], to: 'lost' },
+          back: { from: ['checked'], to: 'returned' },
+          auto: { from: ['packed'], to: 'sent', rule: ['x'] },
+        },
+        link: { kind: 'parcel', idOf: () => null, live: () => false },
+        enter: { lost: () => [] },
+      },
+    };
+    const path = flowPath(toy, { kinds: {}, rules: [] }, 'parcel');
+    expect(path.steps.map(line)).toEqual([
+      [1, 'packed', [], [], [], null, null, null],
+      [2, 'checked', ['check'], [], [], null, null, null],
+      [3, 'sent', ['post'], [], [], null, null, null],
+    ]);
+    expect(path.exits.map(line)).toEqual([
+      [null, 'lost', ['drop*'], [], [], 'lost', null, null],
+      [null, 'returned', ['back'], [], [], null, null, null],
+    ]);
+    const ruled = flowPath(
+      toy,
+      {
+        kinds: {},
+        rules: [
+          {
+            key: 'a',
+            when: { kind: 'parcel', status: 'sent' },
+            then: { link: 'parcel', status: 'checked' },
+          },
+          {
+            key: 'b',
+            when: { kind: 'ghost', status: 'x' },
+            then: { link: 'parcel', status: 'checked' },
+          },
+        ],
+      },
+      'parcel',
+    );
+    expect(ruled.steps[1].how.rules).toEqual([{ kind: 'parcel', status: 'sent' }]);
+    expect(ruled.steps[2].then).toEqual([{ kind: 'parcel', status: 'checked' }]);
+    // a kind that declares no end has no exit and every stage in its path
+    const open = flowPath(
+      { loop: { ...toy.parcel, ends: [], enter: undefined } },
+      { kinds: {}, rules: [] },
+      'loop',
+    );
+    expect(open.exits).toEqual([]);
+    expect(open.steps).toHaveLength(5);
   });
 });

@@ -102,6 +102,19 @@ describe('the check of a flow config', () => {
     expect(flowConfigSchema.safeParse(DEFAULT_FLOW).success).toBe(true);
   });
 
+  it('flow-ux#11: passes 20 statuses of a stage with every way between them and its own (420 ways), and refuses one way more', () => {
+    const keys = Array.from({ length: 20 }, (_, at) => `s-${at}`);
+    const all = ['todo', ...keys];
+    const moves = all.flatMap((from) =>
+      all.filter((to) => to !== from).map((to): [string, string] => [from, to]),
+    );
+    expect(moves).toHaveLength(420);
+    const config = (ways: [string, string][]) =>
+      with_({ kinds: { task: { statuses: keys.map((key) => status(key, 'todo')), moves: ways } } });
+    expect(problemOf(TOYS, config(moves))).toBe('valid');
+    expect(problemOf(TOYS, config([...moves, ['s-0', 's-1']]))).toBe('shape kinds.task.moves');
+  });
+
   it('own-statuses#9: refuses a shape the schema refuses, naming where', () => {
     expect(problemOf(TOYS, { kinds: {}, rules: 'x' })).toBe('shape rules');
     expect(

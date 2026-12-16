@@ -6,6 +6,7 @@ import {
   type FlowKinds,
   GOODS,
   type GoodsWord,
+  type Language,
   statusStages,
 } from '@credo/shared';
 import { optionValueFor } from './parts/optionValue';
@@ -54,6 +55,14 @@ const without = <T>(table: Record<string, T>, key: string): Record<string, T> =>
 const hasWay = (moves: readonly Way[], from: string, to: string) =>
   moves.some(([one, two]) => one === from && two === to);
 
+/** The statuses of a stage in the path's order: the stage's own first (a button lands there), then the company's in the config's own list. */
+const stageOrder = (kinds: FlowKinds, config: FlowConfig, kind: string, stage: string) => [
+  stage,
+  ...kindOf(config, kind)
+    .statuses.filter((one) => one.stage === stage && one.key !== stage)
+    .map(({ key }) => key),
+];
+
 /** The draft of a config as it was read: nothing made, nothing removed. A second language that only repeats the first opens empty (the save fills it again), so that renaming the first renames both. */
 export function draftOf(config: FlowConfig): FlowDraft {
   const repeats = ({ word }: KindConfig['statuses'][number]) => word.en === word.vi;
@@ -97,8 +106,14 @@ export function canAdd(kinds: FlowKinds, draft: FlowDraft, kind: string, stage: 
   );
 }
 
-/** A status added at the foot of its stage, under a stand-in key, with a way from the stage's own and one back (a wrong press can be undone). */
-export function addStatus(kinds: FlowKinds, draft: FlowDraft, kind: string, stage: string) {
+/** A status added in a stage under a stand-in key, right after `after` (a status of that stage; none: at the foot), with a way to and from every other status of its stage, so that a wrong press can always be undone and a company that wants less limits it. */
+export function addStatus(
+  kinds: FlowKinds,
+  draft: FlowDraft,
+  kind: string,
+  stage: string,
+  after?: string,
+) {
   if (!canAdd(kinds, draft, kind, stage)) return draft;
   const held = new Set([
     ...Object.keys(kinds[kind].stands),
@@ -111,15 +126,82 @@ export function addStatus(kinds: FlowKinds, draft: FlowDraft, kind: string, stag
   while (held.has(`new-${at}`)) at += 1;
   const key = `new-${at}`;
   const said = goodsWordAt(kinds, draft.config, kind, stage);
+  const here = stageOrder(kinds, draft.config, kind, stage);
+  // the status that follows the new one in its stage, if any: the new one is listed just before it
+  const place = after === undefined ? -1 : here.indexOf(after);
+  const next = place < 0 ? undefined : here[place + 1];
+  return {
+    ...draft,
+    config: withKind(draft.config, kind, (one) => {
+      const made = { key, stage, word: { vi: '', en: '' } };
+      const listed =
+        next === undefined ? -1 : one.statuses.findIndex((other) => other.key === next);
+      return {
+        ...one,
+        statuses:
+          listed < 0
+            ? [...one.statuses, made]
+            : [...one.statuses.slice(0, listed), made, ...one.statuses.slice(listed)],
+        moves: [
+          ...one.moves,
+          ...here.flatMap((other): Way[] => [
+            [other, key],
+            [key, other],
+          ]),
+        ],
+        ...(one.goods && said !== null ? { goods: { ...one.goods, [key]: said } } : {}),
+      };
+    }),
+    fresh: [...draft.fresh, `${kind}/${key}`],
+  };
+}
+
+/** The neighbour a status trades places with, going up or down: one of the company's own statuses of the same stage. None for a stage's own status (it stands first and stays), or at the end of its room. */
+function neighbour(
+  kinds: FlowKinds,
+  config: FlowConfig,
+  kind: string,
+  key: string,
+  way: 'up' | 'down',
+): string | null {
+  if (isOwn(kinds, kind, key)) return null;
+  const was = kindOf(config, kind).statuses.find((one) => one.key === key);
+  if (!was) return null;
+  const room = stageOrder(kinds, config, kind, was.stage).slice(1);
+  return room[room.indexOf(key) + (way === 'up' ? -1 : 1)] ?? null;
+}
+
+/** Whether a status may be moved up or down in its stage: not a stage's own status, not past the end of its room. */
+export const canMove = (
+  kinds: FlowKinds,
+  draft: FlowDraft,
+  kind: string,
+  key: string,
+  way: 'up' | 'down',
+) => neighbour(kinds, draft.config, kind, key, way) !== null;
+
+/** A status traded with the neighbour above or below it in its stage; the config's own list is the order, and the stage's own status stays first. */
+export function moveStatus(
+  kinds: FlowKinds,
+  draft: FlowDraft,
+  kind: string,
+  key: string,
+  way: 'up' | 'down',
+) {
+  const other = neighbour(kinds, draft.config, kind, key, way);
+  if (other === null) return draft;
   return {
     ...draft,
     config: withKind(draft.config, kind, (one) => ({
       ...one,
-      statuses: [...one.statuses, { key, stage, word: { vi: '', en: '' } }],
-      moves: [...one.moves, [stage, key], [key, stage]],
-      ...(one.goods && said !== null ? { goods: { ...one.goods, [key]: said } } : {}),
+      statuses: one.statuses.map((status) =>
+        status.key === key
+          ? one.statuses.find((their) => their.key === other)!
+          : status.key === other
+            ? one.statuses.find((their) => their.key === key)!
+            : status,
+      ),
     })),
-    fresh: [...draft.fresh, `${kind}/${key}`],
   };
 }
 
@@ -420,16 +502,22 @@ const mended = (word: { vi: string; en: string }) => ({
 });
 const sameName = (one: string, other: string) => one.toLowerCase() === other.toLowerCase();
 
-/** What the person has still to give: every status of the company's with no name, and a name another status of the kind already has (two equal buttons could not be told apart). */
-export function missing(kinds: FlowKinds, draft: FlowDraft): Missing[] {
+/** What the person has still to give: every status of the company's with no name, and a name another status of the kind already has (two equal buttons could not be told apart). Only the languages the page shows are compared: a name the company never reads is no reason to refuse. */
+export function missing(
+  kinds: FlowKinds,
+  draft: FlowDraft,
+  languages: readonly Language[] = ['vi', 'en'],
+): Missing[] {
   return Object.entries(draft.config.kinds).flatMap(([kind, { statuses }]) =>
     kinds[kind]
       ? statuses.flatMap(({ key, word }, at): Missing[] => {
           const one = mended(word);
-          if (one.vi === '') return [{ kind, key, why: 'name' }];
+          if (languages.every((language) => one[language] === '')) {
+            return [{ kind, key, why: 'name' }];
+          }
           const twice = statuses.slice(0, at).some((other) => {
             const them = mended(other.word);
-            return sameName(them.vi, one.vi) || sameName(them.en, one.en);
+            return languages.some((language) => sameName(them[language], one[language]));
           });
           return twice ? [{ kind, key, why: 'twice' }] : [];
         })
@@ -561,7 +649,7 @@ export function declaredRule(kinds: FlowKinds, kind: string, stage: string): str
   return choices.length === 1 && choices[0].to !== null ? choices[0].to : null;
 }
 
-/** The kinds whose map or rules the draft changes from the config it was read as, by what is held and not by how often it was touched. */
+/** The kinds whose map or rules the draft changes from the config it was read as, by what is held and not by how often it was touched. The order of each stage's statuses counts (the stage's own left out: a rename puts it last in the list). */
 export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft): string[] {
   const now = settled(kinds, draft);
   const sorted = <T>(of: readonly T[], by: (one: T) => string) =>
@@ -571,6 +659,9 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
       statuses: sorted(
         kindOf(config, kind).statuses.map((status) => ({ ...status, word: mended(status.word) })),
         ({ key }) => key,
+      ),
+      order: Object.keys(kinds[kind].stands).map((stage) =>
+        stageOrder(kinds, config, kind, stage).slice(1),
       ),
       moves: sorted(kindOf(config, kind).moves, (way) => way.join('>')),
       rules: sorted(
@@ -583,4 +674,34 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
       kept: kindOf(config, kind).goods !== undefined,
     });
   return Object.keys(kinds).filter((kind) => read(original, kind) !== read(now, kind));
+}
+
+/** Whether a status of a kind starts a rule: the draft holds one at it, or credo's own default does (the choice is then drawn open). Where a status has none, the choice stays quiet behind a press, so that a rule support wrote is never lost from view. */
+export const startsRule = (draft: FlowDraft, kind: string, status: string) =>
+  [...draft.config.rules, ...DEFAULT_FLOW.rules].some(
+    ({ when }) => when.kind === kind && when.status === status,
+  );
+
+/** The way back a person forgot, at an open status with no rule: a later status of its stage that has a rule may be moved back to this one, and the linked record would stay where that rule put it. The one press that mends it gives this status a rule to the linked kind's own status of that stage. None where this status has a rule, where the linked record's status is the stage's own already, or where that rule is not offered (a circle, no record to find). */
+export function wayBack(
+  kinds: FlowKinds,
+  draft: FlowDraft,
+  kind: string,
+  key: string,
+): { link: string; stays: string; to: string } | null {
+  const offer = offered(kinds, draft, kind, key);
+  if (!offer || offer.now !== null) return null;
+  const stage = statusStages(kinds, draft.config, kind).get(key)!;
+  const config = settled(kinds, draft);
+  const order = stageOrder(kinds, config, kind, stage);
+  for (const later of order.slice(order.indexOf(key) + 1)) {
+    const rule = config.rules.find(({ when }) => when.kind === kind && when.status === later);
+    if (!rule || !hasWay(kindOf(config, kind).moves, later, key)) continue;
+    const own = statusStages(kinds, config, rule.then.link).get(rule.then.status);
+    if (own === undefined || own === rule.then.status) continue;
+    if (offer.choices.some(({ to, circle }) => to === own && !circle)) {
+      return { link: rule.then.link, stays: rule.then.status, to: own };
+    }
+  }
+  return null;
 }
