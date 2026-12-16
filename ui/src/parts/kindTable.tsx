@@ -78,7 +78,7 @@ export function kindTable({
       fit,
       whole,
       // A fixed fact the search reads already (the phone, the address, the unit) adds nothing here.
-      words: (row) => (searched ? [row[id] ?? ''] : []),
+      words: (row) => (searched ? [row[id]!] : []),
       // A fact off by default says "—" where it is empty; the default ones are as they have always been.
       cell: (row) => (byDefault ? row[id]! : row[id] || '—'),
     }),

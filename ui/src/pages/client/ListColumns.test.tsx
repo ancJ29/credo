@@ -34,7 +34,13 @@ const memory = (initial: Record<string, string> = {}) => {
 };
 
 /** A list drawn for `who` on a device, as the app binds the choice to the signed-in person. */
-function drawn(kind: ListKind, who: UserView = root, store = memory(), empty = false) {
+function drawn(
+  kind: ListKind,
+  who: UserView = root,
+  store = memory(),
+  empty = false,
+  keeps = true,
+) {
   const device = createDeviceStore(store);
   const { api, shrink } = sceneParts({ language: 'vi', empty });
   return {
@@ -49,7 +55,7 @@ function drawn(kind: ListKind, who: UserView = root, store = memory(), empty = f
         today={() => ''}
         shrink={shrink}
         columnWidths={device.columnWidths}
-        shownColumns={(table) => device.shownColumns(table, who.person!)}
+        shownColumns={keeps ? (table) => device.shownColumns(table, who.person!) : undefined}
       />,
       'vi',
       `/${kind}`,
@@ -228,6 +234,15 @@ describe('the customers’ and the products’ columns are each person’s to ch
     expect(await screen.findByText('Cô Hạnh, sửa nhà')).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.column.pickName })).toBeNull();
     expect(screen.queryByRole('columnheader')).toBeNull();
+  });
+
+  it('a device that keeps nothing still lets the choice last the visit', async () => {
+    const bare = drawn('customers', root, memory(), false, false);
+    await headings();
+    await user.click(choose());
+    await tick(words.lists.columns.note);
+    expect(await has(words.lists.columns.note)).toBe(true);
+    expect([...bare.store.kept.keys()]).toEqual(['credo.client']);
   });
 
   it('an empty list draws no button', async () => {
