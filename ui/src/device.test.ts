@@ -339,3 +339,58 @@ describe('a table’s column widths', () => {
     expect(() => columns.keep({ phone: 200 })).not.toThrow();
   });
 });
+
+describe('a person’s choice of a table’s columns', () => {
+  const key = 'credo.shown-columns.operator.p1.staff';
+
+  it('is kept by the company, the person and the table, and none left removes the entry', () => {
+    const storage = memory();
+    const device = createDeviceStore(storage);
+    device.shownColumns('staff', 'p1').keep({ phone: false, email: true });
+    expect(storage.getItem(key)).toBe('{"phone":false,"email":true}');
+    expect(device.shownColumns('staff', 'p1').choice()).toEqual({ phone: false, email: true });
+    expect(device.shownColumns('staff', 'p2').choice()).toEqual({});
+    expect(device.shownColumns('customers', 'p1').choice()).toEqual({});
+
+    device.setClientCode('minh-phat');
+    expect(device.shownColumns('staff', 'p1').choice()).toEqual({});
+    device.shownColumns('staff', 'p1').keep({ note: true });
+    expect(storage.getItem('credo.shown-columns.minh-phat.p1.staff')).toBe('{"note":true}');
+    device.shownColumns('staff', 'p1').keep({});
+    expect(storage.getItem('credo.shown-columns.minh-phat.p1.staff')).toBeNull();
+  });
+
+  it('survives a sign-out, which holds no data of anybody', () => {
+    const storage = memory();
+    const device = createDeviceStore(storage);
+    device.shownColumns('staff', 'p1').keep({ note: true });
+    device.forgetLists('p1');
+    expect(device.shownColumns('staff', 'p1').choice()).toEqual({ note: true });
+  });
+
+  it('ignores a word that is not true or false, and a stored value that is not a choice', () => {
+    const storage = memory();
+    const device = createDeviceStore(storage);
+    storage.setItem(key, JSON.stringify({ a: true, b: 'yes', c: 1, d: false, e: null }));
+    expect(device.shownColumns('staff', 'p1').choice()).toEqual({ a: true, d: false });
+    for (const stored of ['null', '5', '{not json']) {
+      storage.setItem(key, stored);
+      expect(device.shownColumns('staff', 'p1').choice()).toEqual({});
+    }
+  });
+
+  it('lasts this visit only where the storage is denied or full', () => {
+    const refusing = {
+      getItem: () => {
+        throw new Error('denied');
+      },
+      setItem: () => {
+        throw new Error('full');
+      },
+      removeItem: () => undefined,
+    };
+    const shown = createDeviceStore(refusing).shownColumns('staff', 'p1');
+    expect(shown.choice()).toEqual({});
+    expect(() => shown.keep({ note: true })).not.toThrow();
+  });
+});

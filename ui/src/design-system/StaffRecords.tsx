@@ -21,10 +21,12 @@ import { StatusSwitch } from '../components/atoms/StatusSwitch';
 import { Tooltip } from '../components/atoms/Tooltip';
 import { UnitWords } from '../components/atoms/UnitWords';
 import { RecordList, type RecordItem } from '../components/organisms/RecordList';
+import { ColumnChoice } from '../components/molecules/ColumnChoice';
 import { ColumnMenu } from '../components/molecules/ColumnMenu';
 import { FilterBar, type BarFilter } from '../components/molecules/FilterBar';
 import { SearchBox } from '../components/atoms/SearchBox';
 import { Sheet } from '../components/organisms/Sheet';
+import { choiceAfter, choiceDiffers, type Chosen, ticksOf } from '../listColumns';
 import { contractOf } from './Contract';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { ICON_SIZES, WEIGHTS } from './tokens';
@@ -475,6 +477,64 @@ export const ColumnMenuStates: State[] = contractOf('ColumnMenu')!.states.map(({
   pc: true as const,
 }));
 
+/** The columns’ button with the ticks the staff list offers, drawn by the part itself; the second state starts with the email ticked, which is not the default, so “Back to default” stands at the foot. A press on a tick applies at once, as the staff list does. */
+function ColumnChoiceSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const column = (key: string, label: string, group: string, byDefault: boolean) => ({
+    key,
+    label,
+    group,
+    byDefault,
+  });
+  const columns = [
+    column('unit', t('staff.colDepartmentPosition'), 'basic', true),
+    column('phone', t('staff.colPhone'), 'contacts', true),
+    column('email', t('person.emailTitle'), 'contacts', false),
+    column('note', t('person.note'), 'note', false),
+    column('contract', CONTRACT_COLUMN.label[language], 'own', true),
+  ];
+  const groups = [
+    { key: 'basic', label: t('person.basic') },
+    { key: 'contacts', label: t('person.contacts') },
+    { key: 'note', label: t('person.note') },
+    { key: 'own', label: t('person.ownFields') },
+  ];
+  const [choice, setChoice] = useState<Chosen>(name === 'Back to default' ? { email: true } : {});
+  const drawn = columns.filter(({ key, byDefault }) => choice[key] ?? byDefault);
+  return (
+    <Box mih={440} w={420} maw="100%">
+      <Group justify="flex-end">
+        <ColumnChoice
+          words={{
+            button: t('column.pick'),
+            name: t('column.pickName'),
+            reset: t('column.pickReset'),
+          }}
+          groups={ticksOf(columns, groups, drawn)}
+          onTick={(key, ticked) =>
+            setChoice(
+              choiceAfter(
+                choice,
+                columns.find((one) => one.key === key)!,
+                ticked,
+              ),
+            )
+          }
+          onReset={choiceDiffers(columns, choice) ? () => setChoice({}) : undefined}
+        />
+      </Group>
+    </Box>
+  );
+}
+
+/** The column choice at each state its contract names. */
+export const ColumnChoiceStates = contractOf('ColumnChoice')!.states.map(({ name }) => ({
+  name,
+  node: <ColumnChoiceSample name={name} />,
+  pc: true as const,
+}));
+
 /** The filter bar as a tablet draws it: the search, the status, the department, then "More" holding the position and a contract type, one of them set so the badge counts it and the clear button ends the row (it takes the department's room, so the department sits in "More" too). Its own values: NOTHING of the data set is imported. */
 function FilterBarSample({ name }: { name: string }) {
   const { t } = useTranslation();
@@ -557,6 +617,7 @@ function FilterBarSample({ name }: { name: string }) {
           />
         }
         filters={filters}
+        columns={name === 'With columns' ? <ColumnChoiceSample name="The button" /> : undefined}
         // The sample is narrowed (the position is set), so the clear button is drawn; a press unsets what the sample holds.
         clear={
           filters.some(({ set }) => set)
@@ -575,5 +636,5 @@ function FilterBarSample({ name }: { name: string }) {
 export const FilterBarStates = contractOf('FilterBar')!.states.map(({ name }) => ({
   name,
   node: <FilterBarSample name={name} />,
-  tablet: true as const,
+  ...(name === 'With columns' ? { pc: true as const } : { tablet: true as const }),
 }));

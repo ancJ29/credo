@@ -78,6 +78,35 @@ describe('DataTable', () => {
     expect(document.querySelector('tfoot')).toBeNull();
   });
 
+  it('given `stickyFirst` the first column’s heading and cells are the sticky ones, and with none no column is', () => {
+    const { unmount } = draw(<DataTable columns={columns} rows={rows} stickyFirst />);
+    const sticky = () =>
+      [...document.querySelectorAll('th, td')].filter((cell) => cell.className.includes('first'));
+    expect(sticky().map((cell) => cell.textContent)).toEqual([
+      'Product',
+      'Sticky rice',
+      'Jasmine tea',
+    ]);
+    unmount();
+
+    draw(<DataTable columns={columns} rows={rows} />);
+    expect(sticky()).toHaveLength(0);
+  });
+
+  it('a sticky first column keeps its place when widths are kept: it is sticky, not relative, so its grip is still placed by it', () => {
+    draw(
+      <DataTable
+        columns={columns}
+        rows={rows}
+        stickyFirst
+        widths={() => ({})}
+        onWidths={() => undefined}
+      />,
+    );
+    expect(screen.getByRole('columnheader', { name: /Product/ }).style.position).toBe('sticky');
+    expect(screen.getByRole('columnheader', { name: /Quantity/ }).style.position).toBe('relative');
+  });
+
   it('given a label the table is named for a reader, and with none it is unnamed', () => {
     const { unmount } = draw(<DataTable columns={columns} rows={rows} label="Day figures" />);
     expect(screen.getByRole('table', { name: 'Day figures' })).toBeTruthy();
@@ -315,6 +344,41 @@ describe('DataTable', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
 
       expect(widthOf('Product')).toBe(dragged);
+    });
+
+    it('a width kept for a column that is hidden now is kept when another column is resized, and the column has it when it comes back', () => {
+      window.localStorage.setItem(KEY, JSON.stringify({ phone: 200, hidden: 300 }));
+      const { unmount } = draw(<Kept columns={two} rows={body} />);
+      fireEvent.keyDown(grip('Product'), { key: 'ArrowRight' });
+      const saved = JSON.parse(window.localStorage.getItem(KEY)!) as Record<string, number>;
+      expect(saved).toMatchObject({ phone: 200, hidden: 300 });
+      expect(Object.keys(saved)).toHaveLength(3);
+      unmount();
+
+      draw(
+        <Kept
+          columns={[...two, { heading: 'Back', id: 'hidden' }]}
+          rows={[{ key: 'a', cells: ['x', 'y', 'z'] }]}
+        />,
+      );
+      expect(widthOf('Back')).toBe('300px');
+    });
+
+    it('a firm column is never drawn under its start width until it is dragged, and the drag may take it down to its least', () => {
+      const given = [
+        { heading: 'Product', width: 210, least: 80, firm: true },
+        { heading: 'Phone number', id: 'phone', width: 120, least: 80 },
+      ];
+      draw(<Kept columns={given} rows={body} />);
+      const head = (name: string) => screen.getByRole('columnheader', { name: new RegExp(name) });
+      expect(head('Product').style.minWidth).toBe('210px');
+      expect(head('Phone number').style.minWidth).toBe('80px');
+      const edge = grip('Product');
+      fireEvent.pointerDown(edge, { clientX: 300, pointerId: 1 });
+      fireEvent.pointerMove(edge, { clientX: 0, pointerId: 1 });
+      fireEvent.pointerUp(edge, { pointerId: 1 });
+      expect(head('Product').style.width).toBe('80px');
+      expect(head('Product').style.minWidth).toBe('80px');
     });
 
     it('widths are read on load by the column’s id, one for a column that is gone is ignored, and a broken or full storage gives the defaults', () => {

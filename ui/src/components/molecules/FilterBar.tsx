@@ -8,14 +8,16 @@ import { ActionButton } from '../atoms/ActionButton';
 import { IconAction } from '../atoms/IconAction';
 import classes from './FilterBar.module.css';
 
-/** A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, `SIZES.searchLeast`), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”,. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first. */
+/** A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, `SIZES.searchLeast`), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `columns` (the button that chooses the table’s columns), that button after “More”, drawn from a PC’s width alone, where the list is a table; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”,. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first. */
 export function FilterBar({
   search,
   filters: given,
+  columns,
   clear,
 }: {
   search: ReactNode;
   filters: BarFilter[];
+  columns?: ReactNode;
   clear?: () => void;
 }) {
   const { t } = useTranslation();
@@ -108,6 +110,7 @@ export function FilterBar({
           </Popover>
         </Box>
       )}
+      {columns && wide && <Box className={classes.columns}>{columns}</Box>}
       {clear && (
         <Box className={classes.clear}>
           <IconAction

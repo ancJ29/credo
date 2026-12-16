@@ -12,9 +12,9 @@ import {
 import { readState, textOf, writeState } from './addressState';
 import { DEFAULT_NUMBER_LANGUAGE } from './ownColumns';
 import { formulaHolds, parseFormula } from './formula';
+import type { ListColumn } from './listColumns';
 import { inOrder } from './order';
 import { holdsTyped } from './listSearch';
-import { ownValueShown } from './ownValue';
 import { PAGE_SIZE, type PageSize } from './design-system/tokens';
 import { pageOf, sizeOf } from './paging';
 import { phoneOf, unitName } from './staffNames';
@@ -127,14 +127,16 @@ export function paramsOf(criteria: Criteria) {
 export type Shown = {
   setup: StaffSetup;
   language: Language;
-  /** The company's own fields the list shows. */
+  /** The company's own fields the list shows: those drawn as columns on a PC, those the company ticks and those a filter holds elsewhere. */
   columns: readonly CustomField[];
+  /** The columns the table draws, whose words the search reads besides the facts it always reads. */
+  drawn: readonly Pick<ListColumn<Employee>, 'words'>[];
 };
 
 /** Every word the list shows for a person: name, short name (sent only while the company keeps it),
- * code, department, position, phone and the company's own fields it shows, a choice by its name in
- * the language. */
-export function wordsShown(person: Employee, { setup, language, columns }: Shown) {
+ * code, department, position and phone, which the search always reads, then what each column drawn says of them (the company's own fields, a choice by its name in
+ * the language, and any other fact the person chose to show). */
+export function wordsShown(person: Employee, { setup, drawn }: Shown) {
   return [
     person.name,
     person.shortName ?? '',
@@ -142,7 +144,7 @@ export function wordsShown(person: Employee, { setup, language, columns }: Shown
     unitName(person.department, setup.departments) ?? '',
     unitName(person.position, setup.positions) ?? '',
     phoneOf(person),
-    ...columns.map((field) => ownValueShown(field, person.extra[field.key], language)),
+    ...drawn.flatMap(({ words }) => words(person)),
   ];
 }
 
@@ -185,8 +187,8 @@ export function matches(person: Employee, criteria: Criteria, shown: Shown) {
 export const takesValues = (field: CustomField) => field.kind === 'choice' || field.kind === 'text';
 
 /** The criteria less any the page cannot show: a department or position since removed, a value
- * or formula of a field that is not shown or not of that kind, an option the field lacks, a formula
- * that is not understood. */
+ * or formula of a field the company no longer has or not of that kind, an option the field lacks, a formula
+ * that is not understood. `columns` are the company's own fields, every one: a filter on a field the person does not show draws that field's column while it is set. */
 export function known(
   criteria: Criteria,
   setup: StaffSetup,

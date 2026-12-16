@@ -1,4 +1,5 @@
 import { type Language, LANGUAGES, signUpSecretSchema } from '@credo/shared';
+import type { Chosen } from './listColumns';
 import { createListKeep, forgetLists, sweepLists, type ListKeep } from './listKeep';
 
 const KEYS = {
@@ -47,6 +48,37 @@ function writeWidths(storage: Store, key: string, widths: Record<string, number>
     else storage.setItem(key, JSON.stringify(widths));
   } catch {
     // the widths last this visit only
+  }
+}
+
+/** What a person's choice of a table's columns on this device is: the way to read it (by the column's key, true or false; read from the device at each call), and the way to keep it again. */
+export type ShownColumns = {
+  choice: () => Chosen;
+  keep: (choice: Chosen) => void;
+};
+
+/** The choice kept under `key`: a word that is not true or false is ignored; storage that is broken or denied gives none. */
+function readChoice(storage: Store, key: string): Chosen {
+  try {
+    const stored: unknown = JSON.parse(storage.getItem(key) ?? '{}');
+    if (typeof stored !== 'object' || stored === null) return {};
+    return Object.fromEntries(
+      Object.entries(stored).filter(
+        (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/** Keeps the choice under `key`; none left removes the entry. A storage that refuses is not an error: the choice lasts this visit only. */
+function writeChoice(storage: Store, key: string, choice: Chosen) {
+  try {
+    if (Object.keys(choice).length === 0) storage.removeItem(key);
+    else storage.setItem(key, JSON.stringify(choice));
+  } catch {
+    // the choice lasts this visit only
   }
 }
 
@@ -134,6 +166,20 @@ export function createDeviceStore(
       return {
         widths: () => readWidths(storage, key),
         keep: (widths) => writeWidths(storage, key, widths),
+      };
+    },
+    /** One person's choice of a table's columns on this device: by the company's code, the person and the table. It holds only keys and true or false, no data of anybody, so a sign-out keeps it; nothing is sent. */
+    shownColumns: (table: string, person: string): ShownColumns => {
+      let company: string | null = null;
+      try {
+        company = storage.getItem(KEYS.client);
+      } catch {
+        // storage that is denied leaves the operator's key; the choice is then not read either
+      }
+      const key = `credo.shown-columns.${company ?? 'operator'}.${person}.${table}`;
+      return {
+        choice: () => readChoice(storage, key),
+        keep: (choice) => writeChoice(storage, key, choice),
       };
     },
     /** Whether the side menu shows on a PC: it does, until a person hides it. */

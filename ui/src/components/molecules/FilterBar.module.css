@@ -22,6 +22,11 @@
   flex: 0 0 auto;
 }
 
+/* The columns' button, from a PC's width, before the clear button. */
+.columns {
+  flex: 0 0 auto;
+}
+
 /* The clear button ends the row, outside "Thêm". */
 .clear {
   flex: 0 0 auto;

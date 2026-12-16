@@ -15,13 +15,14 @@ import classes from './DataTable.module.css';
 // What an arrow key moves a column's edge by.
 const STEP = 16;
 
-/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader; `least` replaces its least width. It takes its words as props. */
+/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; given `stickyFirst`, the first column stays in sight while the table scrolls sideways; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader; `least` replaces its least width. It takes its words as props. */
 export function DataTable({
   columns,
   rows,
   total,
   widths: kept,
   onWidths,
+  stickyFirst,
   label,
   least: tableLeast,
 }: {
@@ -30,14 +31,15 @@ export function DataTable({
   total?: ReactNode[];
   widths?: () => Record<string, number>;
   onWidths?: (widths: Record<string, number>) => void;
+  /** The first column stays in sight while the table scrolls sideways: its ground is opaque, so what scrolls under it is hidden, and the row’s lit ground is kept. */
+  stickyFirst?: boolean;
   label?: string;
   least?: number;
 }) {
   const { t } = useTranslation();
   const ids = columns.map(({ id, heading }) => id ?? heading);
-  const [widths, setWidths] = useState(() =>
-    Object.fromEntries(Object.entries(kept?.() ?? {}).filter(([id]) => ids.includes(id))),
-  );
+  // Every width kept, a hidden column's too: the next drag writes the others back with it, never away; a width for no column is never read.
+  const [widths, setWidths] = useState(() => kept?.() ?? {});
   // The drag in hand: the column, where the pointer started and the width then; and the widths as the drag ends.
   const drag = useRef<{ id: string; x: number; from: number } | null>(null);
   const latest = useRef(widths);
@@ -107,19 +109,20 @@ export function DataTable({
       <Table highlightOnHover aria-label={label}>
         <Table.Thead>
           <Table.Tr>
-            {columns.map(({ heading, number, oneLine, control, width, give, silent }, at) => (
+            {columns.map(({ heading, number, oneLine, control, width, give, silent, firm }, at) => (
               <Table.Th
                 key={ids[at]}
                 ta={number ? 'right' : undefined}
+                className={stickyFirst && at === 0 ? classes.first : undefined}
                 style={{
                   ...lineOf(oneLine),
                   ...(onWidths
                     ? {
-                        position: 'relative',
+                        position: stickyFirst && at === 0 ? 'sticky' : 'relative',
                         ...(widths[ids[at]] !== undefined
                           ? { width: widths[ids[at]], minWidth: widths[ids[at]] }
                           : width !== undefined
-                            ? { width, minWidth: least(at) }
+                            ? { width, minWidth: firm ? width : least(at) }
                             : {}),
                       }
                     : {}),
@@ -144,6 +147,7 @@ export function DataTable({
                 <Table.Td
                   key={ids[index]}
                   ta={side(index)}
+                  className={stickyFirst && index === 0 ? classes.first : undefined}
                   style={columns[index].give ? GIVING : line(index)}
                   title={columns[index].give && typeof cell === 'string' ? cell : undefined}
                 >
@@ -185,6 +189,8 @@ export type Column = {
   give?: boolean;
   /** The heading is said to a reader alone, the column holding only a mark or an icon (a cross to take a line away): its place is the cell's own width. */
   silent?: boolean;
+  /** The column is never drawn narrower than its start width until a person drags it (its least still bounds the drag), so a table of many such columns scrolls in its frame instead of squeezing them. */
+  firm?: boolean;
 };
 
 /** A heading with a control: each part between “ · ” stays whole on one line, the separator ending the part before it, and the control follows the last word, so it never starts a line of its own. */

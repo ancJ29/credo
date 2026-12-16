@@ -1545,6 +1545,11 @@ export const GUIDELINE: {
           line: 'How the page keeps the widths once a drag ends; none leaves the columns unresizable.',
         },
         {
+          prop: 'stickyFirst',
+          is: 'meaning',
+          line: 'Keeps the first column in sight while the table scrolls sideways; a list of many columns asks for it.',
+        },
+        {
           prop: 'label',
           is: 'content',
           line: 'The table’s name for a reader (a screen reader, a test); none leaves it unnamed.',
@@ -1572,6 +1577,7 @@ export const GUIDELINE: {
         'A column with a control keeps each part of its heading, between “ · ”, whole on one line, and the control follows the last word.',
         'Its rows under the pointer: every row lit, at the theme’s colour.',
         'Its table sits in `TableScroll`, which writes the least width; no screen writes one.',
+        'Given `stickyFirst`, the first column’s heading and cells stay at the left edge while the rest scrolls under them: their ground is opaque, and a lit row lights them too.',
       ],
       states: [
         {
@@ -1579,6 +1585,10 @@ export const GUIDELINE: {
           line: 'An order’s lines, their numbers and a total line at the right.',
         },
         { name: 'A list', line: 'A list whose name opens its quick view or its page.' },
+        {
+          name: 'Many columns',
+          line: 'A table wider than its frame: it scrolls sideways and the first column stays in sight.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/DataTable.test.tsx' },
@@ -3195,6 +3205,11 @@ export const GUIDELINE: {
           line: 'How the page keeps the widths once a drag ends; none leaves the columns unresizable.',
         },
         {
+          prop: 'stickyName',
+          is: 'meaning',
+          line: 'Keeps the table’s name column in sight while the table scrolls sideways; a list of many columns asks for it.',
+        },
+        {
           prop: 'items',
           is: 'content',
           line: 'The records: each its lead, title (and what pressing it does, or the address of the app it links to, or both: a link whose plain press does it; none leaving the title plain words), tags, code, line, table cells, status (none in any record leaves the table no status column), quick acts (one may be the main act, drawn filled), call address and menu (none draws no “⋯”, and a list in which no record has an act has no acts column), and its own phone row where that says other than the rest.',
@@ -4445,6 +4460,11 @@ export const GUIDELINE: {
           line: 'The filters, each its key, its name, the control that draws it, whether it is set, and where it sits: always in the row, in the row from a PC and in “More” below it, in the row unless the clear button is drawn (then as the one from a PC), or in “More” only.',
         },
         {
+          prop: 'columns',
+          is: 'content',
+          line: 'The button that chooses the table’s columns (`ColumnChoice`), drawn after “More” from a PC’s width alone, where the list is a table; none draws none.',
+        },
+        {
           prop: 'clear',
           is: 'content',
           line: 'What the clear button does; given only while something narrows, and without it the button is not drawn.',
@@ -4470,6 +4490,7 @@ export const GUIDELINE: {
         'The popover stacks the left-over filters, each under its name, full width; a change applies at once; a press outside or Escape closes it and the focus goes back to “More”.',
         'Below 1200 every press in the row and the popover is at least 44 px.',
         'The clear button (a filter-off icon, named and tipped “Clear filters”) ends the row, outside “More”, and is drawn only while the list passes `clear`.',
+        'The columns’ button, where the list gives it, stands after “More” and before the clear button, from 1200 alone: a tablet’s and a phone’s list is not a table.',
       ],
       states: [
         {
@@ -4480,9 +4501,70 @@ export const GUIDELINE: {
           name: 'Many filters',
           line: 'A narrow row: the search at its least width, one filter set, the badge counting it.',
         },
+        {
+          name: 'With columns',
+          line: 'The row of a PC’s table: the search, the filters and the columns’ button at its end.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/FilterBar.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'ColumnChoice',
+      takes: [
+        {
+          prop: 'words',
+          is: 'content',
+          line: 'The button’s word, its name for a reader of the screen and the foot’s “back to default”.',
+        },
+        {
+          prop: 'groups',
+          is: 'content',
+          line: 'The ticks under their groups’ small headings: each group its key and its words, each tick its key, its words and whether its column is drawn.',
+        },
+        {
+          prop: 'onTick',
+          is: 'content',
+          line: 'What a press on a tick does, by its key and whether it is ticked now.',
+        },
+        {
+          prop: 'onReset',
+          is: 'content',
+          line: 'What “back to default” does; given only while the choice differs from the default, and without it the button is not drawn.',
+        },
+      ],
+      decides: [
+        { what: 'A group’s heading.', from: [{ table: 'TYPE', key: 'fieldLabel' }] },
+        {
+          what: 'The gap between the ticks and between the groups.',
+          from: [
+            { table: 'SPACING', key: 'xs' },
+            { table: 'SPACING', key: 'md' },
+          ],
+        },
+        { what: 'The button’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+      ],
+      fixes: [
+        'One button, an icon and the word, named for a reader of the screen; it opens a popover about 280 wide that scrolls inside where the ticks are many.',
+        'The ticks stand under their groups’ small headings in the order given; a tick is a square box, since any number of columns may stand.',
+        'A press on a tick applies at once and the popover stays open; “Back to default” stands at the foot only while the screen gives it a press.',
+        'A press outside or Escape closes it and the focus goes back to the button.',
+        'It knows no record: the screen gives its words, its groups and what a tick does.',
+      ],
+      states: [
+        {
+          name: 'The button',
+          line: 'The button alone; a press opens the ticks under their groups.',
+        },
+        {
+          name: 'Back to default',
+          line: 'The choice differs from the default: “Back to default” stands at the foot of the ticks.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/ColumnChoice.test.tsx' },
       followed: 'yes',
       used: true,
     },

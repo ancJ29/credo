@@ -20,6 +20,7 @@ import { PageShell } from '../../parts/PageShell';
 import { PersonActDialog } from '../../parts/PersonActDialog';
 import { QuickView } from '../../parts/QuickView';
 import { SetupReminder } from '../../parts/SetupReminder';
+import { useColumnChoice } from '../../parts/useColumnChoice';
 import {
   anySet,
   barFilters,
@@ -30,6 +31,7 @@ import {
   staffFilters,
 } from '../../parts/staffFilters';
 import { staffColumns, staffRow } from '../../parts/staffRow';
+import { ownColumnKey, staffTable } from '../../parts/staffTable';
 import { StaffAge, StaffFoot, StaffNobody, StaffNoMatch, StaffSide } from '../../parts/StaffStates';
 import { useQuick } from '../../quick';
 import type { PersonAct } from '../../staffActs';
@@ -71,7 +73,10 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const [noticeShut, setNoticeShut] = useState(false);
   const { setup, people: docs } = loaded.data ?? NOTHING_YET;
   const everyone = docs.map((doc) => doc.employee);
-  const columns = staffConfig(setup).customFields.filter((field) => field.inList);
+  const { customFields } = staffConfig(setup);
+  // The table's columns are the person's to choose, from a PC's width alone: the company's ticks are where they start, and a filter or a sort set always has its column.
+  const wide = useWide();
+  const table = staffTable({ user, setup, language, t });
   // A criterion the page cannot show (a department or a field since removed, an option the field
   // lacks, a formula not understood) narrows nothing and is dropped at the next write; before the
   // setup is read, all stand.
@@ -81,14 +86,30 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     criteriaOf,
     paramsOf,
     stateOf,
-    shown: (read) => (loaded.data ? known(read, setup, columns, language) : read),
+    shown: (read) => (loaded.data ? known(read, setup, customFields, language) : read),
   });
   const { criteria, narrow, rowsShown } = state;
+  const held = [
+    ...Object.keys({ ...criteria.values, ...criteria.formulas }).map((key) =>
+      ownColumnKey({ key }),
+    ),
+    ...(criteria.sort?.by === 'unit' ? ['unit'] : []),
+  ];
+  const { drawn, button } = useColumnChoice({
+    keep: page.shownColumns?.('staff'),
+    table,
+    held,
+    wide,
+  });
+  // The company's own fields the list shows: the columns drawn that are its own, in its order.
+  const columns = customFields.filter((field) =>
+    drawn.some(({ key }) => key === ownColumnKey(field)),
+  );
   // The table's column widths this device kept (read by the table when it is drawn).
   const widthKeep = page.columnWidths?.('staff');
   // In the given-name order with no sort chosen, or the column sorted (ties in the given-name order); under "all" the people
   // who left come last, each group in that order.
-  const shownBy = { setup, language, columns };
+  const shownBy = { setup, language, columns, drawn };
   // On a phone the list is two sides, working and locked; a PC's "all" in the address reads as working there, the address left as it is.
   const onPhone = usePhone();
   const seen: Criteria =
@@ -113,7 +134,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const openAct = (id: string, act: PersonAct) => setDialog({ act, id });
 
   // From 1200 the table's headings hold the sort and the filters of the company's own fields.
-  const wide = useWide();
   const filters = staffFilters(seen, everyone, shownBy, t);
   const filtered = anySet(filters);
   // Above a phone: the clear button by the filters is drawn while the search or a filter narrows (never the status or the sort).
@@ -194,13 +214,13 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         call: t('staff.call'),
       }}
       nameControl={<SortHeading by="name" sort={criteria.sort} narrow={narrow} />}
-      columns={staffColumns({ setup, filters, sort: criteria.sort, narrow, t })}
+      stickyName
+      columns={staffColumns({ drawn, filters, sort: criteria.sort, narrow })}
       items={rows.map((person) =>
         staffRow(person, {
           user,
           setup,
-          columns,
-          language,
+          drawn,
           t,
           onQuick: quick.open,
           onOpen: openPage,
@@ -237,10 +257,20 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       {copyAge && (rowsShown < people.length ? copyAge : <StaffAge>{copyAge}</StaffAge>)}
     </Stack>
   );
+  // Unticking a column takes its filter with it, and the sort where it is the department's.
+  const columnChoice = button((key) => {
+    const off =
+      key === 'unit'
+        ? criteria.sort?.by === 'unit'
+          ? { sort: null }
+          : undefined
+        : filters.find((filter) => filter.key === key)?.choose([]);
+    if (off) narrow(off);
+  });
   const wideBody = (
     <>
       <Stack gap="xs">
-        {narrowing.bar(barFilters(filters, wide, narrow))}
+        {narrowing.bar(barFilters(filters, wide, narrow), columnChoice)}
         {!wide && <StaffFilterChips filters={filters} sort={criteria.sort} narrow={narrow} />}
       </Stack>
       {people.length > 0 ? (
