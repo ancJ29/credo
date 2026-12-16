@@ -40,7 +40,7 @@ const closedRequestSchema = z.strictObject({
 
 /** Who closed a day: a person (id, code and name), or the root, which holds no person (no id, no
  * code, its sign-in name). */
-const closerSchema = z.strictObject({
+export const closerSchema = z.strictObject({
   id: idSchema.nullable(),
   code: codeSchema.nullable(),
   name: nameSchema,

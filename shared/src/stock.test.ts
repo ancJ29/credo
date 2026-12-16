@@ -1,0 +1,177 @@
+import { describe, expect, it } from 'vitest';
+import { newFiledId } from './ids';
+import { stamped } from './schema-forms';
+import {
+  countRequestSchema,
+  movesOfProduct,
+  STOCK_KIND,
+  STOCK_MAX,
+  STOCK_MOVE_KIND,
+  type StockMove,
+  stockAfter,
+  stockMoveSchema,
+  stockReplySchema,
+  stockSchema,
+  storedStockMovesSchema,
+  storedStockSchema,
+} from './stock';
+
+const A = '01ARYZ6S41TSV4RRFFQ69G5FAV';
+const B = '01BX5ZZKBKACTAV9WEVGEMMVRY';
+const by = { id: A, code: 'OFFICE', name: 'An' };
+const move = (at: number, items: StockMove['items'], over: Partial<StockMove> = {}): StockMove => ({
+  id: newFiledId('stockMoves', '2026-12-16', at.toString(32).toUpperCase().padStart(26, '0')),
+  cause: { kind: 'count' },
+  by,
+  at,
+  from: null,
+  to: null,
+  items,
+  ...over,
+});
+
+describe('The figures a list of changes leaves', () => {
+  it('own-stock#1: a product with no record starts at 0 and 0, and the change is each figure’s difference with the figures it left', () => {
+    const { stock, items } = stockAfter([], [{ product: A, hand: 10_000, held: 0 }]);
+    expect(stock).toEqual([{ id: A, hand: 10_000, held: 0 }]);
+    expect(items).toEqual([{ product: A, hand: 10_000, held: 0, handNow: 10_000, heldNow: 0 }]);
+  });
+
+  it('own-stock#1: works from the record held, leaves the records a change does not name out, and never moves a figure it was not told to', () => {
+    const records = [
+      { id: A, hand: 10_000, held: 3_000 },
+      { id: B, hand: 5_000, held: 0 },
+    ];
+    const { stock, items } = stockAfter(records, [{ product: A, hand: 0, held: -3_000 }]);
+    expect(stock).toEqual([{ id: A, hand: 10_000, held: 0 }]);
+    expect(items).toEqual([{ product: A, hand: 0, held: -3_000, handNow: 10_000, heldNow: 0 }]);
+    expect(records[0]).toEqual({ id: A, hand: 10_000, held: 3_000 });
+  });
+
+  it('own-stock#11: two changes of one product fold in turn, so the second leaves the figure after the first, and one record is left for it', () => {
+    const { stock, items } = stockAfter(
+      [{ id: A, hand: 10_000, held: 0 }],
+      [
+        { product: A, hand: -3_000, held: 0 },
+        { product: B, hand: 0, held: 2_000 },
+        { product: A, hand: -2_000, held: 1_000 },
+      ],
+    );
+    expect(items.map(({ handNow, heldNow }) => [handNow, heldNow])).toEqual([
+      [7_000, 0],
+      [0, 2_000],
+      [5_000, 1_000],
+    ]);
+    expect(stock).toEqual([
+      { id: A, hand: 5_000, held: 1_000 },
+      { id: B, hand: 0, held: 2_000 },
+    ]);
+  });
+
+  it('own-stock#1: leaves a figure below zero as it is, a shortage refusing nothing', () => {
+    const { items } = stockAfter(
+      [{ id: A, hand: 1_000, held: 0 }],
+      [{ product: A, hand: -4_000, held: 2_000 }],
+    );
+    expect(items[0]).toMatchObject({ handNow: -3_000, heldNow: 2_000 });
+  });
+
+  it('own-stock#1: leaves nothing for no change', () => {
+    expect(stockAfter([{ id: A, hand: 1, held: 1 }], [])).toEqual({ stock: [], items: [] });
+  });
+});
+
+describe('A product’s changes', () => {
+  it('own-stock#15: are the items that name it, each with its change’s cause, person and time, the newest first, the same instant by id', () => {
+    const early = move(1_000, [
+      { product: A, hand: 10_000, held: 0, handNow: 10_000, heldNow: 0 },
+      { product: B, hand: 1_000, held: 0, handNow: 1_000, heldNow: 0 },
+    ]);
+    const late = move(2_000, [{ product: A, hand: -1_000, held: 0, handNow: 9_000, heldNow: 0 }]);
+    const tie = move(2_000, [{ product: A, hand: 500, held: 0, handNow: 9_500, heldNow: 0 }]);
+    const lines = movesOfProduct([early, late, tie], A);
+    expect(lines.map(({ at, hand }) => [at, hand])).toEqual(
+      [late, tie]
+        .sort((a, b) => b.id.localeCompare(a.id))
+        .map((one) => [2_000, one.items[0].hand])
+        .concat([[1_000, 10_000]]),
+    );
+    expect(lines[2]).toEqual({
+      id: early.id,
+      cause: { kind: 'count' },
+      by,
+      at: 1_000,
+      from: null,
+      to: null,
+      hand: 10_000,
+      held: 0,
+      handNow: 10_000,
+      heldNow: 0,
+    });
+    expect(movesOfProduct([early], B)).toHaveLength(1);
+    expect(movesOfProduct([early], '01CCCCCCCCCCCCCCCCCCCCCCCC')).toEqual([]);
+  });
+});
+
+describe('The records and what a page sends and reads', () => {
+  const order = newFiledId('orders', '2026-12-16', A);
+  const written = move(5, [{ product: A, hand: -3_000, held: 0, handNow: 7_000, heldNow: 0 }], {
+    cause: { kind: 'order', id: order, number: 'DH-00001' },
+    from: 'held',
+    to: 'out',
+  });
+
+  it('own-stock#1: read a figure that is whole, within the most, in the strict shape', () => {
+    expect(stockSchema.safeParse({ id: A, hand: -5, held: 0 }).success).toBe(true);
+    expect(stockSchema.safeParse({ id: A, hand: 0.5, held: 0 }).success).toBe(false);
+    expect(stockSchema.safeParse({ id: A, hand: STOCK_MAX + 1, held: 0 }).success).toBe(false);
+    expect(stockSchema.safeParse({ id: A, hand: 0, held: 0, more: 1 }).success).toBe(false);
+  });
+
+  it('own-stock#1: read a change by its filed id, its cause of an order or a count, and an item at least', () => {
+    expect(stockMoveSchema.safeParse(written).success).toBe(true);
+    expect(stockMoveSchema.safeParse(move(1, written.items)).success).toBe(true);
+    expect(stockMoveSchema.safeParse({ ...written, items: [] }).success).toBe(false);
+    expect(stockMoveSchema.safeParse({ ...written, id: order }).success).toBe(false);
+    expect(
+      stockMoveSchema.safeParse({ ...written, cause: { kind: 'order', id: A, number: 'x' } })
+        .success,
+    ).toBe(false);
+    expect(stockMoveSchema.safeParse({ ...written, cause: { kind: 'other' } }).success).toBe(false);
+  });
+
+  it('own-stock#1: read the two lists as they are stored, a record of the first form as it is and a stamped one by its form', () => {
+    const stock = { id: A, hand: 1, held: 0 };
+    const list = storedStockSchema.parse({ records: [{ v: B, record: stock }] });
+    expect(list.records[0].record).toEqual(stock);
+    expect(stamped(STOCK_KIND, stock)).toEqual({
+      ...stock,
+      schemaVersion: STOCK_KIND.forms[0].version,
+    });
+    const stampedStock = { ...stock, schemaVersion: STOCK_KIND.forms[0].version };
+    expect(
+      storedStockSchema.parse({ records: [{ v: B, record: stampedStock }] }).records[0].record,
+    ).toEqual(stampedStock);
+    const moves = storedStockMovesSchema.parse({
+      records: [{ v: B, record: stamped(STOCK_MOVE_KIND, written) }],
+    });
+    expect(moves.records[0].record.schemaVersion).toBe(STOCK_MOVE_KIND.forms[0].version);
+  });
+
+  it('own-stock#13: read a count as a whole figure from 0 over a version, and a reply with its figures and lines', () => {
+    expect(countRequestSchema.safeParse({ counted: 0, version: '' }).success).toBe(true);
+    expect(countRequestSchema.safeParse({ counted: -1, version: '' }).success).toBe(false);
+    expect(countRequestSchema.safeParse({ counted: 1.5, version: '' }).success).toBe(false);
+    expect(countRequestSchema.safeParse({ counted: 1, version: '', x: 1 }).success).toBe(false);
+    expect(
+      stockReplySchema.safeParse({
+        id: A,
+        kept: true,
+        version: '',
+        hand: 0,
+        held: 0,
+        moves: movesOfProduct([written], A),
+      }).success,
+    ).toBe(true);
+  });
+});

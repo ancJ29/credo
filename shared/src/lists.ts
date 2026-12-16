@@ -45,7 +45,8 @@ export const productSchema = z.strictObject({
   name: nameSchema,
   unit: unitSchema,
   price: priceSchema,
-  /** Whether its stock is kept (Quản lý tồn kho): typed, since the stock piece's BFF relies on it. */
+  /** Whether its stock is kept (Quản lý tồn kho): what the tick says is whether its two figures are shown and
+   * counted; they are kept for every product an order names, ticked or not (`stock.ts`). */
   stocked: z.boolean(),
   extra: extraSchema,
   schemaVersion: schemaVersionSchema.optional(),

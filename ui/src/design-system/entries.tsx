@@ -95,6 +95,7 @@ import {
   MenuPageStates,
   PhonePageStates,
 } from './Pages';
+import { FlowViewStates } from './FlowViewStates';
 import { TicksPageStates } from './TicksPageStates';
 import { PagerStates } from './PagerStates';
 import { LinesStates } from './LinesStates';
@@ -966,6 +967,24 @@ export const ENTRIES: Entry[] = [
       'A page that draws no age but needs the failure line: that is `CopyFailed`, no age.',
     ],
     states: CopyAgeStates,
+  },
+  {
+    group: 'Pages',
+    name: 'FlowView',
+    kind: 'Text',
+    description:
+      'A company’s statuses, which may follow which, and its rules, read only: a section a kind (orders, delivery requests) with a table of its statuses (their stage, the status in the stage’s colour, what the company’s map lets follow it, the buttons that leave the stage and where each lands), then one section of the rules, a line each, and the two things the code always does, said to be fixed. A company that set nothing is told it uses credo’s default. From 768 each table is a DataTable; on a phone each status is a block of its own, nothing scrolls sideways. It knows no kind or status by name: it walks the kinds the engine is told of and the config it is given.',
+    props: 'config: FlowConfig · keys?: boolean',
+    useWhen: [
+      'A page shows what statuses a company has and what moves a record from one to another, with nothing to change.',
+      'The console shows the same, with each status’s key beside its word, for the one who writes the file.',
+    ],
+    dontUseWhen: [
+      'A page where a person moves one record to a status: that is MoveRow’s.',
+      'One status on its own: that is StatusBadge’s.',
+    ],
+    instead: 'MoveRow',
+    states: FlowViewStates,
   },
   {
     group: 'Pages',

@@ -33,7 +33,7 @@ describe('one company’s settings, for the operator', () => {
     ).toBe('/operator/clients');
   });
 
-  it('draws six headings in order, “Brand and languages” first holding the groups shown, Branding, Languages and the settings file, and eleven cards, “Departments and positions” first under Staff, each linking to its page', async () => {
+  it('draws six headings in order, “Brand and languages” first holding the groups shown, Branding, Languages and the settings file, and twelve cards, “Departments and positions” first under Staff, each linking to its page', async () => {
     open();
     await card(words.operator.methodsButton);
 
@@ -52,6 +52,7 @@ describe('one company’s settings, for the operator', () => {
       [words.settings.group.branding.name, null, 'branding'],
       [words.settings.group.languages.name, null, 'languages'],
       [words.operator.settingsFile, words.operator.settingsFilePurpose, 'settings-file'],
+      [words.settings.group.flow.name, words.settings.group.flow.purpose, 'flow'],
       [words.operator.methodsButton, null, 'sign-in-methods'],
       [words.operator.rootPassword, words.operator.rootPurpose, 'root-password'],
       [words.operator.staffSetup, words.settings.group.staff.purpose, 'staff-setup'],

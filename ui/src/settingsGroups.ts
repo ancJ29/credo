@@ -9,6 +9,7 @@ import {
   IconAddressBook,
   IconBox,
   IconBuilding,
+  IconArrowsSplit,
   IconClipboardList,
   IconLanguage,
   IconTruckDelivery,
@@ -21,6 +22,7 @@ import type { GroupPageProps } from './groupPage';
 import { LANGUAGE_NAMES } from './i18n';
 import type { PageProps } from './page';
 import { BrandingPage } from './parts/BrandingPage';
+import { FlowSettings } from './parts/FlowSettings';
 import { CustomerSettings, ProductSettings } from './parts/ListSetupPage';
 import { LanguagesPage } from './parts/LanguagesPage';
 import { StaffSettings } from './parts/StaffSettings';
@@ -145,6 +147,15 @@ export const GROUPS = [
     status: 'apart',
     page: ProductSettings,
     // The own fields of the products are set by the root alone, as the customers' are.
+    allowed: (user) => user.root,
+  },
+  {
+    id: 'flow',
+    section: 'business',
+    icon: IconArrowsSplit,
+    status: 'apart',
+    page: FlowSettings,
+    // The company's map of statuses is read by the root alone, as the lists' own fields are set.
     allowed: (user) => user.root,
   },
 ] as const satisfies readonly (ReadyGroup | ApartGroup | ComingGroup)[];
