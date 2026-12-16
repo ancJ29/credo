@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { GoodsKind, GoodsWord } from './flow-goods';
 
 /** A record as the engine sees it: its id, its stage (`state`) and, where it is not its stage's own,
  * its status. Every other field is the kind's. */
@@ -41,6 +42,8 @@ export type FlowKind = {
       get: (kind: string, id: string) => FlowRecord | undefined,
     ) => FlowEffect[]
   >;
+  /** What a record of this kind carries that a company may set aside or send out; none, a kind with no goods. */
+  goods?: GoodsKind;
 };
 export type FlowKinds = Record<string, FlowKind>;
 
@@ -55,6 +58,8 @@ export const flowStatusSchema = z.strictObject({
 const kindConfigSchema = z.strictObject({
   statuses: z.array(flowStatusSchema).max(20),
   moves: z.array(z.tuple([flowKeySchema, flowKeySchema])).max(50),
+  /** At each status, where the goods of a record are: a word of `GOODS`, which the check reads. */
+  goods: z.record(flowKeySchema, z.string().max(20)).optional(),
 });
 export const flowRuleSchema = z.strictObject({
   key: flowKeySchema,
@@ -84,7 +89,11 @@ export type FlowProblem =
   | 'no-way'
   | 'no-button'
   | 'unentered'
-  | 'loop';
+  | 'loop'
+  | 'goods-kind'
+  | 'goods-status'
+  | 'goods-word'
+  | 'goods-unsaid';
 export type FlowChecked = { flow: FlowConfig } | { problem: FlowProblem; at: string };
 
 /** Every status of a kind and its stage: each stage's own (its key is the stage's name), then the company's. */
@@ -107,7 +116,7 @@ export function checkFlow(kinds: FlowKinds, input: unknown): FlowChecked {
  * strict shape a request is read by. */
 export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecked {
   const bad = (problem: FlowProblem, at: string) => ({ problem, at });
-  for (const [kind, { statuses, moves }] of Object.entries(flow.kinds)) {
+  for (const [kind, { statuses, moves, goods }] of Object.entries(flow.kinds)) {
     if (!Object.hasOwn(kinds, kind)) return bad('unknown-kind', kind);
     const { stands, ends } = kinds[kind];
     const seen = new Set<string>();
@@ -137,6 +146,18 @@ export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecke
         }
       }
       if (!reached.has(key)) return bad('unreachable', `${kind}/${key}`);
+    }
+    if (goods) {
+      const at = kinds[kind].goods?.at;
+      if (!at) return bad('goods-kind', kind);
+      for (const [key, word] of Object.entries(goods)) {
+        const allowed = at[all.get(key) ?? ''];
+        if (!allowed) return bad('goods-status', `${kind}/${key}`);
+        if (!allowed.includes(word as GoodsWord)) return bad('goods-word', `${kind}/${key}`);
+      }
+      for (const [key, stage] of all) {
+        if (at[stage] && !Object.hasOwn(goods, key)) return bad('goods-unsaid', `${kind}/${key}`);
+      }
     }
   }
   const held = (kind: string) => statusStages(kinds, flow, kind);

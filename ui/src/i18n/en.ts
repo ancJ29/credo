@@ -209,6 +209,11 @@ export const en = {
         'no-button': 'no button a rule may press leads there',
         unentered: 'a stage that nothing leads to',
         loop: 'the rules lead back to where they began',
+        'goods-kind': 'goods are set for a kind of record that holds none',
+        'goods-status':
+          'goods are set at a status that is not the kind’s, or whose stage holds none',
+        'goods-word': 'goods are set with a word that stage does not allow',
+        'goods-unsaid': 'a status where goods are held or taken out has no word for them',
       },
       partInvalid: '{{part}}: must be a JSON object.',
       partList: '{{part}}: must be a list.',

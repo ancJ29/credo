@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { DEMO_OWN_STATUSES, DEMO_PREPARED } from './demo';
+import { DEFAULT_FLOW } from './orders-flow';
+import { GOODS, type GoodsWord, goodsAt, goodsDifference, isGoodsWord } from './flow-goods';
+import { FLOW_KINDS } from './kinds';
+
+const WORDS = Object.keys(GOODS) as GoodsWord[];
+const LINES = [
+  { item: 'a', quantity: 3 },
+  { item: 'b', quantity: 0.25 },
+];
+
+describe('the three words of goods', () => {
+  it('own-stock#S1: each word to each other gives its difference per item in thousandths, a word to itself none', () => {
+    for (const from of WORDS) {
+      for (const to of WORDS) {
+        const items = goodsDifference(from, LINES, to, LINES);
+        if (from === to) {
+          expect(items).toEqual([]);
+          continue;
+        }
+        const hand = GOODS[to].hand - GOODS[from].hand;
+        const held = GOODS[to].held - GOODS[from].held;
+        expect(items, `${from} to ${to}`).toEqual([
+          { item: 'a', hand: hand * 3000, held: held * 3000 },
+          { item: 'b', hand: hand * 250, held: held * 250 },
+        ]);
+      }
+    }
+    expect(goodsDifference('free', [], 'held', [{ item: 'a', quantity: 0.001 }])).toEqual([
+      { item: 'a', hand: 0, held: 1 },
+    ]);
+  });
+
+  it('own-stock#S1: lines that change with the word are the new over the new less the old over the old, and a line twice adds', () => {
+    expect(
+      goodsDifference('held', [{ item: 'a', quantity: 2 }], 'out', [
+        { item: 'a', quantity: 1 },
+        { item: 'a', quantity: 1 },
+        { item: 'c', quantity: 1 },
+      ]),
+    ).toEqual([
+      { item: 'a', hand: -2000, held: -2000 },
+      { item: 'c', hand: -1000, held: 0 },
+    ]);
+  });
+
+  it('own-stock#S1: tells its words from anything else', () => {
+    expect(WORDS.every((word) => isGoodsWord(word))).toBe(true);
+    for (const other of ['in', 'toString', '', 1, null, undefined])
+      expect(isGoodsWord(other)).toBe(false);
+  });
+
+  it('own-stock#S1: places an order at each status as the company chose, and free where it chose nothing or the stage holds none', () => {
+    const at = (config: typeof DEMO_PREPARED, status: string) =>
+      goodsAt(FLOW_KINDS, config, 'order', status);
+    expect(
+      ['draft', 'confirmed', 'on-the-way', 'fulfilled', 'cancelled'].map((s) =>
+        at(DEMO_OWN_STATUSES, s),
+      ),
+    ).toEqual(['free', 'held', 'held', 'out', 'free']);
+    expect(
+      ['confirmed', 'prepared', 'on-the-way', 'fulfilled'].map((s) => at(DEMO_PREPARED, s)),
+    ).toEqual(['free', 'held', 'out', 'out']);
+    expect(at(DEFAULT_FLOW, 'confirmed')).toBe('free');
+    expect(at(DEFAULT_FLOW, 'nowhere')).toBe('free');
+    // a word the stage does not allow, or none this version knows, is free
+    const odd = {
+      ...DEMO_PREPARED,
+      kinds: {
+        ...DEMO_PREPARED.kinds,
+        order: { ...DEMO_PREPARED.kinds.order, goods: { fulfilled: 'free', confirmed: 'in' } },
+      },
+    };
+    expect([at(odd, 'fulfilled'), at(odd, 'confirmed')]).toEqual(['free', 'free']);
+    // a delivery declares no goods
+    expect(goodsAt(FLOW_KINDS, DEMO_PREPARED, 'request', 'waiting')).toBe('free');
+  });
+});

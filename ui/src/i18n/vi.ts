@@ -211,6 +211,11 @@ export const vi: Dictionary = {
         'no-button': 'không có nút nào mà quy tắc được bấm dẫn đến đó',
         unentered: 'một giai đoạn không có gì dẫn đến',
         loop: 'các quy tắc dẫn quay về chỗ bắt đầu',
+        'goods-kind': 'hàng được khai cho một loại bản ghi không giữ hàng',
+        'goods-status':
+          'hàng được khai ở một trạng thái không thuộc loại bản ghi, hoặc giai đoạn của nó không giữ hàng',
+        'goods-word': 'hàng được khai bằng một từ mà giai đoạn đó không cho phép',
+        'goods-unsaid': 'một trạng thái có giữ hoặc xuất hàng chưa được khai hàng',
       },
       partInvalid: '{{part}}: phải là một khối JSON.',
       partList: '{{part}}: phải là một danh sách.',

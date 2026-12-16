@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_OWN_STATUSES } from './demo';
+import { DEMO_OWN_STATUSES, DEMO_PREPARED } from './demo';
 import { checkFlow, type FlowConfig, type FlowKinds, flowConfigSchema } from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import { DEFAULT_FLOW } from './orders-flow';
@@ -39,6 +39,62 @@ const problemOf = (kinds: FlowKinds, config: unknown) => {
 };
 
 describe('the check of a flow config', () => {
+  it('own-stock#S4: passes the two companies that keep goods, and refuses each bad table with its reason', () => {
+    expect(problemOf(FLOW_KINDS, DEMO_PREPARED)).toBe('valid');
+    const table = (goods: Record<string, string>, kind = 'order'): FlowConfig => ({
+      ...DEMO_OWN_STATUSES,
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        [kind]: { ...DEMO_OWN_STATUSES.kinds[kind], goods },
+      },
+    });
+    const good = { confirmed: 'held', 'on-the-way': 'out', fulfilled: 'out' };
+    expect(problemOf(FLOW_KINDS, table(good))).toBe('valid');
+    // goods said of a delivery, which declares none
+    expect(problemOf(FLOW_KINDS, table({ waiting: 'held' }, 'request'))).toBe('goods-kind request');
+    // a status that is not the kind's, or stands in a stage with no goods
+    expect(problemOf(FLOW_KINDS, table({ ...good, nowhere: 'held' }))).toBe(
+      'goods-status order/nowhere',
+    );
+    expect(problemOf(FLOW_KINDS, table({ ...good, draft: 'held' }))).toBe(
+      'goods-status order/draft',
+    );
+    expect(problemOf(FLOW_KINDS, table({ ...good, cancelled: 'free' }))).toBe(
+      'goods-status order/cancelled',
+    );
+    // held or free at "fulfilled", or a word that is none of the three
+    expect(problemOf(FLOW_KINDS, table({ ...good, fulfilled: 'held' }))).toBe(
+      'goods-word order/fulfilled',
+    );
+    expect(problemOf(FLOW_KINDS, table({ ...good, fulfilled: 'free' }))).toBe(
+      'goods-word order/fulfilled',
+    );
+    expect(problemOf(FLOW_KINDS, table({ ...good, confirmed: 'in' }))).toBe(
+      'goods-word order/confirmed',
+    );
+    // a status of "confirmed" or "fulfilled" left out: the old app's forgotten label
+    expect(problemOf(FLOW_KINDS, table({ confirmed: 'held', fulfilled: 'out' }))).toBe(
+      'goods-unsaid order/on-the-way',
+    );
+    expect(problemOf(FLOW_KINDS, table({ confirmed: 'held', 'on-the-way': 'held' }))).toBe(
+      'goods-unsaid order/fulfilled',
+    );
+    expect(problemOf(FLOW_KINDS, table({}))).toBe('goods-unsaid order/confirmed');
+    // a word named like what every object inherits is no word
+    expect(problemOf(FLOW_KINDS, table({ ...good, confirmed: 'toString' }))).toBe(
+      'goods-word order/confirmed',
+    );
+    expect(problemOf(FLOW_KINDS, table({ ...good, constructor: 'held' }))).toBe(
+      'goods-status order/constructor',
+    );
+    expect(
+      problemOf(FLOW_KINDS, {
+        kinds: { order: { statuses: [], moves: [], goods: { confirmed: 9 } } },
+        rules: [],
+      }),
+    ).toBe('shape kinds.order.goods.confirmed');
+  });
+
   it('own-statuses#9: passes the default, the second config and a toy one', () => {
     expect(problemOf(FLOW_KINDS, DEFAULT_FLOW)).toBe('valid');
     expect(problemOf(FLOW_KINDS, DEMO_OWN_STATUSES)).toBe('valid');
