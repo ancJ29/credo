@@ -912,3 +912,67 @@ describe('A customer or a product deleted: past orders read as before, a draft t
     expect((await w.deliveriesOn(DAY)).records).toEqual([]);
   });
 });
+
+describe('A cancel that meets a Delivered between the two lists it reads', () => {
+  it('is a 409 that carries the order as it now stands, and writes nothing', async () => {
+    const reads = { orders: 0, armed: false };
+    let ordersRead!: () => void;
+    const bothRead = new Promise<void>((resolve) => {
+      ordersRead = resolve;
+    });
+    let delivering: (() => Promise<unknown>) | null = null;
+    let standing: unknown[] = [];
+    const w = await ordersTenant(cs, {
+      wrap: (client): CStorageClient => ({
+        ...client,
+        async getRecord(key) {
+          if (!reads.armed) return await client.getRecord(key);
+          if (key.endsWith(`.orders.${DAY}.list`)) {
+            // The cancel's own look is the first read; the one of its write is the second.
+            const found = await client.getRecord(key);
+            reads.orders += 1;
+            if (reads.orders === 2) ordersRead();
+            return found;
+          }
+          if (key.endsWith(`.deliveries.${DAY}.list`) && delivering) {
+            // The order is read, still confirmed; then the driver's Delivered lands; then this list is read.
+            await bothRead;
+            reads.armed = false;
+            await delivering();
+            delivering = null;
+            standing = await Promise.all([
+              client.getRecord(key),
+              client.getRecord(key.replace('.deliveries.', '.orders.')),
+            ]);
+          }
+          return await client.getRecord(key);
+        },
+      }),
+    });
+    const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
+    const sent = await w.confirmed(await w.made(), driver);
+    const request = await w.requestDoc(sent.record.request!.id, driver.call);
+    delivering = async () =>
+      expect((await deliverWithPhoto(driver.call, request.record.id, request.v)).statusCode).toBe(
+        200,
+      );
+    reads.armed = true;
+
+    const reply = await w.office.call.send('POST', orderRoutes.cancel(sent.record.id), {
+      version: sent.v,
+    });
+
+    expect(reply.statusCode).toBe(409);
+    const { current } = reply.json<{ current: { record: { state: string; request: unknown } } }>();
+    const now = await w.storedOrder(sent.record.id);
+    expect(current.record).toEqual(now);
+    expect(now.state).not.toBe('confirmed');
+    expect(standing).toHaveLength(2);
+    expect(
+      await Promise.all([
+        w.t.client.getRecord(w.t.keys.deliveries(DAY)),
+        w.t.client.getRecord(w.t.keys.orders(DAY)),
+      ]),
+    ).toEqual(standing);
+  });
+});
