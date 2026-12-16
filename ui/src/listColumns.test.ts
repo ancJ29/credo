@@ -106,4 +106,14 @@ describe('a list’s columns as data', () => {
       },
     ]);
   });
+
+  it('a number’s column stays at the right and a column with no start width has none until more is shown', () => {
+    const open: ListColumn<Row> = { ...column('p', 'one', true), width: undefined, number: true };
+    expect(sizedColumns([open])[0]).toMatchObject({ width: undefined, number: true });
+    expect(sizedColumns([open, column('q', 'two', false)])[0]).toMatchObject({
+      width: 140,
+      number: true,
+      firm: true,
+    });
+  });
 });

@@ -6,9 +6,12 @@ export type ListColumn<Row> = {
   label: string;
   group: string;
   byDefault: boolean;
-  /** The width (px) the column starts at and the least it may be drawn or resized to. */
-  width: number;
+  /** The width (px) the column starts at; none where the column takes what the table leaves it. */
+  width?: number;
+  /** The least (px) it may be drawn or resized to. */
   least?: number;
+  /** The column holds numbers: its cells and heading stand at the right. */
+  number?: boolean;
   /** The column gives way where the table is short of room, and cuts a long value (`DataTable`'s `give`). */
   give?: boolean;
   /** The column's cells stay on one line. */
@@ -71,8 +74,9 @@ export function ticksOf(
 type Sized = {
   key: string;
   label: string;
-  width: number;
+  width?: number;
   least?: number;
+  number?: boolean;
   give?: boolean;
   oneLine?: boolean;
   firm?: boolean;
@@ -81,17 +85,18 @@ type Sized = {
 /** The columns drawn, sized. With the default view (every column drawn is one the list draws by default) each is as declared: its start width, its least, the room the table gives. As soon as one beyond the default is drawn, no column goes under the width it needs and the table scrolls inside its frame: each starts at its `fit` and is firm, a value of a fixed form whole on one line and never cut, any other still cut with an ellipsis; a width the person dragged is theirs, down to the least it had. */
 export function sizedColumns<Row>(drawn: readonly ListColumn<Row>[]): Sized[] {
   const more = drawn.some(({ byDefault }) => !byDefault);
-  return drawn.map(({ key, label, width, least, give, oneLine, fit, whole }) =>
+  return drawn.map(({ key, label, width, least, number, give, oneLine, fit, whole }) =>
     more
       ? {
           key,
           label,
           width: fit,
           least,
+          number,
           give: whole ? undefined : give,
           oneLine: whole ? true : oneLine,
           firm: true,
         }
-      : { key, label, width, least, give, oneLine },
+      : { key, label, width, least, number, give, oneLine },
   );
 }
