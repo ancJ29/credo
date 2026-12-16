@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_OWN_STATUSES } from './demo';
+import {
+  DEMO_OWN_STATUSES,
+  DEMO_PREPARED,
+  OWN_STOCK_QUANTITY,
+  OWN_STOCK_START,
+  OWN_STOCK_STORIES,
+} from './demo';
 import { type FlowPress, type FlowResult, flowKey, run, statusOf } from './flow';
 import { checkFlow, type FlowConfig, type FlowKinds, type FlowRecord } from './flow-config';
+import type { GoodsChange } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
 import { DEFAULT_FLOW } from './orders-flow';
 
@@ -19,11 +26,13 @@ const after = (world: World, result: FlowResult): World => {
 };
 const recordOf = (world: World, kind: string, id: string) => world.get(flowKey(kind, id))!.record;
 
+const LINES = [{ productId: 'P1', quantity: 3 }];
 const order = (state: string, request: string | null = 'D1', status?: string): FlowRecord => ({
   id: 'O1',
   state,
   ...(status ? { status } : {}),
   request: request ? { id: request, day: '2026-12-01' } : null,
+  lines: LINES,
 });
 const delivery = (state: string, status?: string): FlowRecord => ({
   id: 'D1',
@@ -64,6 +73,7 @@ describe('the flow engine on the default config', () => {
       id: 'O1',
       state: 'fulfilled',
       request: { id: 'D1', day: '2026-12-02' },
+      lines: LINES,
     });
     expect(result).toMatchObject({
       moved: [
@@ -77,7 +87,12 @@ describe('the flow engine on the default config', () => {
     const world = pair('confirmed', 'waiting');
     const result = run(FLOW_KINDS, DEFAULT_FLOW, world, [cancelDelivery(world)]);
     const next = after(world, result);
-    expect(recordOf(next, 'order', 'O1')).toEqual({ id: 'O1', state: 'confirmed', request: null });
+    expect(recordOf(next, 'order', 'O1')).toEqual({
+      id: 'O1',
+      state: 'confirmed',
+      request: null,
+      lines: LINES,
+    });
     expect(recordOf(next, 'request', 'D1').state).toBe('cancelled');
     expect(result).toMatchObject({ moved: [], passed: [] });
   });
@@ -86,7 +101,12 @@ describe('the flow engine on the default config', () => {
     const world = pair('confirmed', 'waiting');
     const result = run(FLOW_KINDS, DEFAULT_FLOW, world, [cancelOrder(world)]);
     const next = after(world, result);
-    expect(recordOf(next, 'order', 'O1')).toEqual({ id: 'O1', state: 'cancelled', request: null });
+    expect(recordOf(next, 'order', 'O1')).toEqual({
+      id: 'O1',
+      state: 'cancelled',
+      request: null,
+      lines: LINES,
+    });
     expect(recordOf(next, 'request', 'D1').state).toBe('cancelled');
     expect(result).toMatchObject({
       moved: [{ kind: 'request', id: 'D1', from: 'waiting', to: 'cancelled', rule: null }],
@@ -150,7 +170,13 @@ describe("the flow engine on a company's own statuses", () => {
     expect(done).toMatchObject({ moved: [{ id: 'O1', from: 'on-the-way', to: 'fulfilled' }] });
 
     const back = after(onTheWay, own(onTheWay, cancelDelivery(onTheWay)));
-    expect(recordOf(back, 'order', 'O1')).toEqual({ id: 'O1', state: 'confirmed', request: null });
+    expect(recordOf(back, 'order', 'O1')).toEqual({
+      id: 'O1',
+      state: 'confirmed',
+      request: null,
+      lines: LINES,
+      goods: 'held',
+    });
   });
 
   it('own-statuses#8: a move back to waiting puts the order back to "Chờ giao"', () => {
@@ -437,5 +463,197 @@ describe('the flow engine knows no kind', () => {
       { kind: 'link', id: 'a', button: 'finish', next: link('a', 'open', 'b') },
     ]);
     expect(result).toMatchObject({ moved: [{ id: 'b' }], passed: ['cascade'] });
+  });
+});
+
+const THREE = [{ productId: 'P1', quantity: 3 }];
+/** The two figures after changes, from where they stand (in thousandths). */
+const figures = (changes: GoodsChange[], from = { hand: 10_000, held: 0 }) =>
+  changes
+    .flatMap(({ items }) => items)
+    .reduce((sum, one) => ({ hand: sum.hand + one.hand, held: sum.held + one.held }), from);
+const goodsOf = (result: FlowResult) => ('goods' in result ? result.goods : []);
+
+describe("the flow engine on a company's goods", () => {
+  it('own-stock#S2: a company that sets nothing gains no word and no difference', () => {
+    const world = pair('confirmed', 'waiting');
+    for (const press of [deliver(world), cancelDelivery(world), cancelOrder(world)]) {
+      const result = run(FLOW_KINDS, DEFAULT_FLOW, world, [press]);
+      expect(goodsOf(result)).toEqual([]);
+      for (const { record } of 'writes' in result ? result.writes : [])
+        expect('goods' in record).toBe(false);
+    }
+  });
+
+  it('own-stock#S3: companies A and B move the two figures at the steps they chose, and a cancel gives everything back', () => {
+    expect(OWN_STOCK_START).toEqual({ hand: 10, held: 0 });
+    for (const [name, { company, steps }] of Object.entries(OWN_STOCK_STORIES)) {
+      const config = company === 'own' ? DEMO_OWN_STATUSES : DEMO_PREPARED;
+      expect(checkFlow(FLOW_KINDS, config), name).toHaveProperty('flow');
+      let world = worldOf(['order', { ...order('draft', null), lines: THREE }]);
+      let total = { hand: 10_000, held: 0 };
+      for (const step of steps) {
+        const [kind, id] = step.press.startsWith('move-order')
+          ? ['order', 'O1']
+          : ['request', 'D1'];
+        const to = step.press.split(':')[1];
+        const press: FlowPress =
+          step.press === 'confirm'
+            ? {
+                kind: 'order',
+                id: 'O1',
+                button: 'confirm',
+                next: {
+                  ...recordOf(world, 'order', 'O1'),
+                  request: { id: 'D1', day: '2026-12-02' },
+                },
+                made: [{ kind: 'request', record: delivery('waiting') }],
+              }
+            : step.press === 'deliver'
+              ? deliver(world)
+              : step.press === 'cancel-order'
+                ? cancelOrder(world)
+                : step.press === 'cancel-delivery'
+                  ? cancelDelivery(world)
+                  : { kind, id, move: to };
+        const result = run(FLOW_KINDS, config, world, [press]);
+        world = after(world, result);
+        total = figures(goodsOf(result), total);
+        expect(
+          [
+            statusOf(FLOW_KINDS, config, 'order', recordOf(world, 'order', 'O1')),
+            statusOf(FLOW_KINDS, config, 'request', recordOf(world, 'request', 'D1')),
+            total.hand / 1000,
+            total.held / 1000,
+          ],
+          `${name}: ${step.press}`,
+        ).toEqual([step.order, step.delivery, step.hand, step.held]);
+        for (const change of goodsOf(result))
+          expect(change).toMatchObject({ kind: 'order', id: 'O1' });
+      }
+    }
+    expect(OWN_STOCK_QUANTITY).toBe(3);
+  });
+
+  it("own-stock#S9: a config changed, or its table taken out, while an order holds settles at the order's next press", () => {
+    const held = worldOf(
+      ['order', { ...order('confirmed', 'D1', 'on-the-way'), lines: THREE, goods: 'held' }],
+      ['request', delivery('waiting', 'picked-up')],
+    );
+    // the table taken out: what is held is given back at the next press
+    const noTable: FlowConfig = {
+      ...DEMO_OWN_STATUSES,
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: { ...DEMO_OWN_STATUSES.kinds.order, goods: undefined },
+      },
+    };
+    const back = run(FLOW_KINDS, noTable, held, [{ kind: 'order', id: 'O1', move: 'confirmed' }]);
+    expect(figures(goodsOf(back), { hand: 0, held: 3000 })).toEqual({ hand: 0, held: 0 });
+    expect('goods' in recordOf(after(held, back), 'order', 'O1')).toBe(false);
+    // goods that are out stay out with no table, until a cancel
+    const out = worldOf(
+      ['order', { ...order('confirmed', 'D1', 'on-the-way'), lines: THREE, goods: 'out' }],
+      ['request', delivery('waiting', 'picked-up')],
+    );
+    const stays = run(FLOW_KINDS, noTable, out, [{ kind: 'order', id: 'O1', move: 'confirmed' }]);
+    expect(goodsOf(stays)).toEqual([]);
+    expect(recordOf(after(out, stays), 'order', 'O1')).toMatchObject({ goods: 'out' });
+    const gone = run(FLOW_KINDS, noTable, out, [cancelOrder(out)]);
+    expect(figures(goodsOf(gone), { hand: 7000, held: 0 })).toEqual({ hand: 10_000, held: 0 });
+    // the table changed: the order settles from the word it carries
+    const other = run(FLOW_KINDS, DEMO_PREPARED, held, [
+      { kind: 'order', id: 'O1', move: 'prepared' },
+    ]);
+    expect(recordOf(after(held, other), 'order', 'O1')).toMatchObject({ goods: 'held' });
+    expect(goodsOf(other)).toEqual([]);
+    const waiting = worldOf(
+      ['order', { ...order('confirmed'), lines: THREE, goods: 'held' }],
+      ['request', delivery('waiting')],
+    );
+    const taken = run(FLOW_KINDS, DEMO_PREPARED, waiting, [
+      { kind: 'order', id: 'O1', move: 'on-the-way' },
+    ]);
+    expect(figures(goodsOf(taken))).toEqual({ hand: 7000, held: -3000 });
+  });
+
+  it('own-stock#S10: an order confirmed before the table is deducted at its delivery and never shown as held', () => {
+    const early = pair('confirmed', 'waiting');
+    const world = worldOf(
+      ['order', { ...recordOf(early, 'order', 'O1'), lines: THREE }],
+      ['request', recordOf(early, 'request', 'D1')],
+    );
+    const done = run(FLOW_KINDS, DEMO_OWN_STATUSES, world, [deliver(world)]);
+    expect(goodsOf(done)).toEqual([
+      {
+        kind: 'order',
+        id: 'O1',
+        from: 'free',
+        to: 'out',
+        items: [{ item: 'P1', hand: -3000, held: 0 }],
+      },
+    ]);
+    expect(recordOf(after(world, done), 'order', 'O1')).toMatchObject({
+      state: 'fulfilled',
+      goods: 'out',
+    });
+  });
+
+  it('own-stock#S4: a record that carries a word this version does not know refuses the press whole', () => {
+    const odd = worldOf(
+      ['order', { ...order('confirmed'), lines: THREE, goods: 'in' }],
+      ['request', delivery('waiting')],
+    );
+    expect(run(FLOW_KINDS, DEMO_OWN_STATUSES, odd, [deliver(odd)])).toEqual({
+      refused: { reason: 'goods-word', at: 'order/O1' },
+    });
+  });
+
+  it('own-stock#S1: a kind of the engine never heard of carries goods by its own lines and stages', () => {
+    const sack: FlowKinds = {
+      sack: {
+        starts: ['open'],
+        ends: ['shut'],
+        stands: { open: null, shut: null },
+        buttons: { shut: { from: ['open'], to: 'shut' } },
+        link: { kind: 'sack', idOf: () => null, live: () => true },
+        goods: {
+          lines: (record) => record.items as { item: string; quantity: number }[],
+          at: { open: ['free', 'held'], shut: ['out'] },
+        },
+      },
+    };
+    const config: FlowConfig = {
+      kinds: { sack: { statuses: [], moves: [], goods: { open: 'held', shut: 'out' } } },
+      rules: [],
+    };
+    const items = [{ item: 'x', quantity: 0.25 }];
+    const world = worldOf(['sack', { id: 's', state: 'open', items }]);
+    const result = run(sack, config, world, [
+      {
+        kind: 'sack',
+        id: 's',
+        button: 'shut',
+        next: { id: 's', state: 'open', items },
+        // a record the press makes has no stored word: it starts from none
+        made: [{ kind: 'sack', record: { id: 'm', state: 'shut', items } }],
+      },
+    ]);
+    expect(goodsOf(result)).toEqual([
+      {
+        kind: 'sack',
+        id: 'm',
+        from: 'free',
+        to: 'out',
+        items: [{ item: 'x', hand: -250, held: 0 }],
+      },
+      {
+        kind: 'sack',
+        id: 's',
+        from: 'free',
+        to: 'out',
+        items: [{ item: 'x', hand: -250, held: 0 }],
+      },
+    ]);
   });
 });

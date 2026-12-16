@@ -113,7 +113,9 @@ import {
   DEMO_SIGN_UPS,
   DEMO_ORDERS,
   DEMO_OWN_STATUSES,
+  DEMO_PREPARED,
   OWN_STATUSES_STORIES,
+  OWN_STOCK_STORIES,
   DEMO_PRODUCTS,
   DEMO_TODAY,
   DEMO_PHOTOS,
@@ -5100,6 +5102,61 @@ describe('the fake Api’s deliveries', () => {
         expect(standingOf(after.order.record), `${press}: the order`).toBe(order);
         expect(standingOf(after.delivery.record), `${press}: the delivery`).toBe(delivery);
       }
+    });
+
+    it.each(Object.entries(OWN_STOCK_STORIES))(
+      'own-stock#S3: %s, the order and the delivery standing as the table says after each press (the figures are read through the product card)',
+      async (_name, { company, steps }) => {
+        const held = { client: office.client };
+        const api = createFakeApi({
+          device: { authId: () => held.client, operatorAuthId: () => null },
+          cue: null,
+          flow: company === 'own' ? DEMO_OWN_STATUSES : DEMO_PREPARED,
+        });
+        for (const { press, order, delivery } of steps) {
+          const now = {
+            order: await orderAt(api, waiting.order.day, waiting.order.id),
+            delivery: await deliveryAt(api, DEMO_TODAY, waiting.id),
+          };
+          if (press !== 'confirm') {
+            held.client =
+              press === 'deliver' || press.startsWith('move-delivery')
+                ? tung.client
+                : office.client;
+            const done =
+              press === 'deliver'
+                ? await (async () => {
+                    await sendPhoto(api, waiting.id);
+                    return await api.deliver(waiting.id, { version: now.delivery.v });
+                  })()
+                : press === 'cancel-order'
+                  ? await api.cancelOrder(waiting.order.id, { version: now.order.v })
+                  : press === 'cancel-delivery'
+                    ? await api.cancelDelivery(waiting.id, { version: now.delivery.v })
+                    : press.startsWith('move-order:')
+                      ? await api.moveOrderStatus(waiting.order.id, {
+                          version: now.order.v,
+                          status: press.slice('move-order:'.length),
+                        })
+                      : await api.moveDeliveryStatus(waiting.id, {
+                          version: now.delivery.v,
+                          status: press.slice('move-delivery:'.length),
+                        });
+            expect(done, press).toMatchObject({ kind: 'done' });
+          }
+          const after = {
+            order: await orderAt(api, waiting.order.day, waiting.order.id),
+            delivery: await deliveryAt(api, DEMO_TODAY, waiting.id),
+          };
+          expect(standingOf(after.order.record), `${press}: the order`).toBe(order);
+          expect(standingOf(after.delivery.record), `${press}: the delivery`).toBe(delivery);
+        }
+      },
+    );
+
+    it('own-stock#S3: the second company is the tab’s own-statuses=prepared', () => {
+      expect(fakeParts('?fake&own-statuses=prepared', memory())).not.toBeNull();
+      expect(fakeParts('?fake&own-statuses', memory())).not.toBeNull();
     });
 
     it('own-statuses#16: refuses a move the map lacks (409, nothing written), a move by anyone but the delivery’s own driver or the office (403), and answers one already made as it stands', async () => {

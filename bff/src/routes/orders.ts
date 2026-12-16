@@ -35,11 +35,11 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { entered, pressedAgain } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
-import { entryOf, guarded, right } from '../guard';
+import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf } from '../records/closed-days';
 import { findRequest } from '../records/deliveries';
 import { readFlow } from '../records/flow';
-import { flowAct } from '../records/flow-act';
+import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { readOwnerId } from '../records/owner';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
@@ -349,6 +349,7 @@ export function registerOrderRoutes(
           },
         ];
       },
+      stampOf(whoOf(request), now(), dateNow()),
     );
     const [second, first] = await changeAll(request, act.parts, act.fresh);
     entry.flowed(act.flowed());
@@ -405,6 +406,7 @@ export function registerOrderRoutes(
           const step = cancelling(lookup(listOf('orders', id)));
           return step.put ? [{ kind: 'order', id, button: 'cancel', next: step.put[0] }] : [];
         },
+        stampOf(whoOf(request), now(), dateNow()),
       );
       const done = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
@@ -444,6 +446,7 @@ export function registerOrderRoutes(
           }
           return [{ kind: 'order', id, move: body.status }];
         },
+        stampOf(whoOf(request), now(), dateNow()),
       );
       const done = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());

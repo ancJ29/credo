@@ -4051,6 +4051,7 @@ export const GUIDELINE: {
         'A status’s colour is its stage’s; the company’s word stands where it gave one, today’s word where it gave none.',
         'A status with nothing after it says a dash, a finished one says it is the end: never an empty cell.',
         'From 768 a table, on a phone one block a status with the same four facts, never a sideways scroll.',
+        'Where a kind keeps goods, each status says where an order’s goods are (set aside, gone, not touched) as the engine places them; with no table one quiet line says none are held or deducted; the delivery says nothing of it.',
         'Read only: it draws no press that changes anything.',
       ],
       states: [

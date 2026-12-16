@@ -2,15 +2,23 @@ import {
   type FlowConfig,
   type FlowKinds,
   FLOW_KINDS,
-  type FlowMoved,
   type FlowPress,
   type FlowRecord,
+  type FlowResult,
   flowKey,
   madeOn,
+  newFiledId,
   run,
+  type Stock,
+  type StockChange,
+  type StockMove,
+  stockAfter,
 } from '@credo/shared';
 import { HttpError } from '../errors';
+import { newId } from '../ids';
+import type { Who } from '../routes/request';
 import { listOf } from './filed';
+import { STOCK_LIST, stockMovesOf } from './stock';
 import { type Doc, type Lookup, part, type WholeList } from './whole';
 
 const FILED = { order: 'orders', request: 'deliveries' } as const;
@@ -22,21 +30,33 @@ export type FlowTarget = {
   pressed?: string;
 };
 
+/** Who pressed and when: what a change of the figures is filed under (`day` is the server's own date). */
+export type Stamp = { by: StockMove['by']; at: number; day: string };
+
+/** The stamp of a press by this person, at `at`, on the day `today` (the server's date clock) says. */
+export const stampOf = (who: Who, at: number, today: number): Stamp => ({
+  by: { id: who.employeeId ?? null, code: null, name: who.name },
+  at,
+  day: new Date(today).toISOString().slice(0, 10),
+});
+
 /**
  * The parts of a {@link changeAll} that run one press through the flow engine: the lists of the act are
  * read together, `presses` makes the person's press from them (its own checks stay there), the engine
  * sets the statuses and runs the company's rules, and each part puts the records of its list that the
  * engine wrote. What the engine refuses is a 409 `flow:<reason>` and nothing is written. Pass `fresh` to
- * `changeAll`: each try asks the engine again.
+ * `changeAll`: each try asks the engine again. Two parts come after the act's own, so that no caller's
+ * answers move: the company's stock list and the day's changes of it; what the engine says its records'
+ * goods did is folded into the figures and filed as one change a record, in the same write.
  */
 export function flowAct(
   config: FlowConfig,
   targets: FlowTarget[],
   presses: (lookup: Lookup) => FlowPress[],
+  stamp: Stamp,
 ) {
-  let ran:
-    | { writes: { kind: string; record: FlowRecord }[]; moved: FlowMoved[]; passed: string[] }
-    | undefined;
+  let ran: Extract<FlowResult, { writes: unknown }> | undefined;
+  let stock: { stock: Stock[]; moves: StockMove[] } | undefined;
   const result = (lookup: Lookup) => {
     if (ran) return ran;
     const world = new Map<string, { kind: string; record: FlowRecord }>();
@@ -75,6 +95,37 @@ export function flowAct(
     ran = out;
     return out;
   };
+  /** The figures after what the press did to the goods, and the changes to file: once a try. */
+  const stocked = (lookup: Lookup) => {
+    if (stock) return stock;
+    const out = result(lookup);
+    const orders = new Map(
+      out.writes.map(({ kind, record }) => [flowKey(kind, record.id), record]),
+    );
+    const changes: StockChange[] = out.goods.flatMap(({ items }) =>
+      items.map(({ item, hand, held }) => ({ product: item, hand, held })),
+    );
+    const now = stockAfter(
+      lookup(STOCK_LIST).records.map(({ record }) => record),
+      changes,
+    );
+    let at = 0;
+    const moves = out.goods.map((one): StockMove => {
+      const items = now.items.slice(at, (at += one.items.length));
+      const order = orders.get(flowKey(one.kind, one.id))!;
+      return {
+        id: newFiledId('stockMoves', stamp.day, newId()),
+        cause: { kind: 'order', id: one.id, number: String(order.number) },
+        by: stamp.by,
+        at: stamp.at,
+        from: one.from,
+        to: one.to,
+        items,
+      };
+    });
+    stock = { stock: now.stock, moves };
+    return stock;
+  };
   const parts = targets.map(({ kind, of, pressed }) =>
     part(of, (list, lookup) => ({
       put: result(lookup)
@@ -84,10 +135,18 @@ export function flowAct(
       answer: list.records.find(({ record }) => record.id === pressed) as Doc<{ id: string }>,
     })),
   );
+  const extra = [
+    part(STOCK_LIST, (_list, lookup) => ({ put: stocked(lookup).stock, answer: undefined })),
+    part(stockMovesOf(stamp.day), (_list, lookup) => ({
+      put: stocked(lookup).moves,
+      answer: undefined,
+    })),
+  ] as unknown as typeof parts;
   return {
-    parts,
+    parts: [...parts, ...extra],
     fresh: () => {
       ran = undefined;
+      stock = undefined;
     },
     /** What the last try moved and passed, for the press's entry. */
     flowed: () => ({ moved: ran!.moved, passed: ran!.passed }),

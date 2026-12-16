@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flowKey, run, statusOf } from './flow';
-import { checkFlow, type FlowConfig, type FlowRecord } from './flow-config';
+import { checkFlow, type FlowConfig, type FlowRecord, statusStages } from './flow-config';
+import { type GoodsChange, type GoodsWord, goodsAt } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
 
 /** A small seeded generator, so a counterexample is the same every run. */
@@ -92,9 +93,21 @@ function configOf(random: Random): FlowConfig {
       then: { link: 'request', status: target },
     });
   }
+  // a table for the goods: a word at each status of the stage that holds them, the finished one out
+  const goods: Record<string, GoodsWord> | undefined = random.chance(0.7)
+    ? {
+        ...Object.fromEntries(
+          orderKeys.map((key): [string, GoodsWord] => [
+            key,
+            random.pick<GoodsWord>(['free', 'held', 'out']),
+          ]),
+        ),
+        fulfilled: 'out',
+      }
+    : undefined;
   const config = {
     kinds: {
-      order: { statuses: statuses.order, moves: moves.order },
+      order: { statuses: statuses.order, moves: moves.order, ...(goods ? { goods } : {}) },
       request: { statuses: statuses.request, moves: moves.request },
     },
     rules,
@@ -105,6 +118,19 @@ function configOf(random: Random): FlowConfig {
     ? { ...config, rules: rules.filter(({ key }) => key !== 'r-push') }
     : config;
 }
+
+const PRODUCTS = ['P1', 'P2', 'P3'];
+const COUNT = 100_000;
+/** A draft of one to three lines, each of its own product and a quantity in thousandths. */
+const draftOf = (id: string, random: Random): FlowRecord => ({
+  id,
+  state: 'draft',
+  request: null,
+  lines: PRODUCTS.filter(() => random.chance(0.6))
+    .concat(random.pick(PRODUCTS))
+    .filter((product, at, all) => all.indexOf(product) === at)
+    .map((productId) => ({ productId, quantity: random.pick([1, 2, 3, 0.5, 0.125, 7.25]) })),
+});
 
 type World = Map<string, { kind: string; record: FlowRecord }>;
 const DAY = '2026-12-01';
@@ -170,7 +196,12 @@ function problemsOf(world: World, config: FlowConfig): string[] {
   const get = (kind: string, id: string) => world.get(flowKey(kind, id))?.record;
   for (const { kind, record } of world.values()) {
     const own = statusOf(FLOW_KINDS, config, kind, record);
-    if (record.status !== undefined && record.status !== own)
+    // a status a changed config no longer holds is stale, and settles at the record's next press
+    const held =
+      record.status === undefined
+        ? undefined
+        : statusStages(FLOW_KINDS, config, kind).get(record.status);
+    if (held !== undefined && record.status !== own)
       found.push(`${kind}/${record.id} holds a status that is not its stage's`);
     if (kind === 'order') {
       const link = record.request as { id: string } | null;
@@ -197,29 +228,91 @@ function problemsOf(world: World, config: FlowConfig): string[] {
   return found;
 }
 
+type Figures = Record<string, { hand: number; held: number }>;
+const thousandths = (quantity: number) => Math.round(quantity * 1000);
+
+/** The two figures worked out from the orders alone: the counts, less what is out, and what is held. */
+function figuresOf(world: World): Figures {
+  const found: Figures = Object.fromEntries(PRODUCTS.map((one) => [one, { hand: COUNT, held: 0 }]));
+  for (const { kind, record } of world.values()) {
+    if (kind !== 'order') continue;
+    for (const { productId, quantity } of record.lines as {
+      productId: string;
+      quantity: number;
+    }[]) {
+      if (record.goods === 'out') found[productId].hand -= thousandths(quantity);
+      if (record.goods === 'held') found[productId].held += thousandths(quantity);
+    }
+  }
+  return found;
+}
+
+/** What holds of the goods after every press: no draft or cancelled order has a word, no finished one holds,
+ * every order a press wrote has the word its status gives (or, with no table, keeps one that is out), and
+ * each difference names an order that is there. */
+function goodsProblems(
+  world: World,
+  config: FlowConfig,
+  written: FlowRecord[],
+  changes: GoodsChange[],
+) {
+  const found: string[] = [];
+  for (const { kind, record } of world.values()) {
+    if (kind !== 'order') continue;
+    if (['draft', 'cancelled'].includes(record.state) && record.goods !== undefined)
+      found.push(`${record.id} is ${record.state} and has a word`);
+    if (record.state === 'fulfilled' && record.goods === 'held')
+      found.push(`${record.id} is done and holds`);
+    if (record.goods !== undefined && !['held', 'out'].includes(record.goods as string))
+      found.push(`${record.id} has a word that is none`);
+  }
+  for (const record of written) {
+    const status = statusOf(FLOW_KINDS, config, 'order', record);
+    const word = config.kinds.order.goods
+      ? goodsAt(FLOW_KINDS, config, 'order', status)
+      : record.goods === 'out'
+        ? 'out'
+        : 'free';
+    if ((record.goods ?? 'free') !== word)
+      found.push(`${record.id} holds ${String(record.goods)}, not ${word}`);
+  }
+  for (const { kind, id, items } of changes) {
+    if (kind !== 'order' || !world.has(flowKey(kind, id)))
+      found.push(`a change names ${kind}/${id}`);
+    if (items.length === 0) found.push(`a change of ${id} says nothing`);
+  }
+  return found;
+}
+
 describe('the flow engine under random configs and presses', () => {
-  it("own-statuses#14: keeps what holds today after every press and refuses no person's press for a rule", () => {
+  it("own-statuses#14 and own-stock#S12: keeps what holds today and of the goods after every press, over configs and tables that change between presses, and refuses no person's press for a rule", () => {
     const random = generator(20261216);
     let pressed = 0;
     for (let at = 0; at < 300; at += 1) {
-      const config = configOf(random);
+      let config = configOf(random);
       const checked = checkFlow(FLOW_KINDS, config);
       expect('flow' in checked, JSON.stringify(checked)).toBe(true);
       const world: World = new Map(
         [1, 2, 3, 4].map((n) => [
           flowKey('order', `O${n}`),
-          { kind: 'order', record: { id: `O${n}`, state: 'draft', request: null } },
+          { kind: 'order', record: draftOf(`O${n}`, random) },
         ]),
       );
       const serial = { n: 0 };
+      // the figures as the changes fold them, from the counts
+      const folded: Figures = Object.fromEntries(
+        PRODUCTS.map((one) => [one, { hand: COUNT, held: 0 }]),
+      );
       for (let step = 0; step < 40; step += 1) {
+        // the company changes its settings between presses, the table too
+        if (random.chance(0.1)) config = configOf(random);
         const press = presses(world, config, random, serial);
         if (!press) {
           // everything is finished: a new order is drafted
           serial.n += 1;
           world.set(flowKey('order', `O${serial.n + 10}`), {
             kind: 'order',
-            record: { id: `O${serial.n + 10}`, state: 'draft', request: null },
+            record: draftOf(`O${serial.n + 10}`, random),
           });
           pressed += 1;
           continue;
@@ -230,7 +323,20 @@ describe('the flow engine under random configs and presses', () => {
         for (const { kind, record } of result.writes)
           world.set(flowKey(kind, record.id), { kind, record });
         pressed += 1;
-        expect(problemsOf(world, config), JSON.stringify({ config, press })).toEqual([]);
+        const label = JSON.stringify({ config, press });
+        expect(problemsOf(world, config), label).toEqual([]);
+        for (const { items } of result.goods) {
+          for (const { item, hand, held } of items) {
+            folded[item] = { hand: folded[item].hand + hand, held: folded[item].held + held };
+          }
+        }
+        const written = result.writes
+          .filter(({ kind }) => kind === 'order')
+          .map(({ record }) => record);
+        expect(goodsProblems(world, config, written, result.goods), label).toEqual([]);
+        // held is never below zero and equals the orders that hold; hand is the counts less the orders that are out
+        expect(folded, label).toEqual(figuresOf(world));
+        for (const { held } of Object.values(folded)) expect(held, label).toBeGreaterThanOrEqual(0);
       }
     }
     expect(pressed).toBe(300 * 40);

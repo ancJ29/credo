@@ -422,7 +422,7 @@ export function buildApp({
   registerListRoutes(app);
   registerOrderRoutes(app, { now, dateNow: signUpNow });
   registerOrderHistory(app, { activity });
-  registerDeliveryRoutes(app, { now });
+  registerDeliveryRoutes(app, { now, dateNow: signUpNow });
   registerDeliveryPhotoRoutes(app, { now, photoStore });
   registerReconciliationRoutes(app, { now, dateNow: signUpNow });
   registerStockRoutes(app, { now });

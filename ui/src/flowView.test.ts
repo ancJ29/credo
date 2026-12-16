@@ -1,5 +1,5 @@
 import { DEFAULT_FLOW, FLOW_KINDS, type FlowKinds } from '@credo/shared';
-import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
+import { DEMO_OWN_STATUSES, DEMO_PREPARED } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { flowRows, flowRules, stageOf } from './flowView';
 
@@ -69,6 +69,48 @@ describe('flowRows', () => {
       rules: [],
       fixed: [{ kind: 'parcel', stage: 'sent' }],
     });
+  });
+});
+
+describe('flowRows and the goods', () => {
+  const goodsOf = (config: Parameters<typeof flowRows>[1], kind = 'order') =>
+    flowRows(FLOW_KINDS, config, kind).map(({ key, goods }) => `${key}:${goods}`);
+
+  it('own-stock#S17: says for companies A and B at which status goods are set aside and gone, as the engine places them', () => {
+    expect(goodsOf(DEMO_OWN_STATUSES)).toEqual([
+      'draft:free',
+      'confirmed:held',
+      'on-the-way:held',
+      'fulfilled:out',
+      'cancelled:free',
+    ]);
+    expect(goodsOf(DEMO_PREPARED)).toEqual([
+      'draft:free',
+      'confirmed:free',
+      'prepared:held',
+      'on-the-way:out',
+      'fulfilled:out',
+      'cancelled:free',
+    ]);
+  });
+
+  it('own-stock#S17: reads a company with no table as not touching, the delivery as saying nothing, and a word this version does not know as written', () => {
+    expect(goodsOf(DEFAULT_FLOW)).toEqual([
+      'draft:free',
+      'confirmed:free',
+      'fulfilled:free',
+      'cancelled:free',
+    ]);
+    expect(goodsOf(DEMO_OWN_STATUSES, 'request').every((one) => one.endsWith(':null'))).toBe(true);
+    const odd = {
+      ...DEMO_OWN_STATUSES,
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: { ...DEMO_OWN_STATUSES.kinds.order, goods: { confirmed: 'in', fulfilled: 'out' } },
+      },
+    };
+    expect(goodsOf(odd)).toContain('confirmed:in');
+    expect(goodsOf(odd)).toContain('on-the-way:free');
   });
 });
 

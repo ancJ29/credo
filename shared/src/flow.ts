@@ -5,6 +5,7 @@ import {
   type FlowRecord,
   statusStages,
 } from './flow-config';
+import { type GoodsChange, settleGoods } from './flow-goods';
 
 /** The most records a press may set off one after another. */
 export const FLOW_DEPTH = 8;
@@ -22,11 +23,17 @@ export type FlowPress =
   | { kind: string; id: string; move: string };
 
 export type FlowRefusal =
-  'missing' | 'unknown-button' | 'stage' | 'no-move' | 'no-button' | 'too-deep';
+  'missing' | 'unknown-button' | 'stage' | 'no-move' | 'no-button' | 'too-deep' | 'goods-word';
 /** A record another record's press moved, and by which rule (`null`: the kind's own code). */
 export type FlowMoved = { kind: string; id: string; from: string; to: string; rule: string | null };
 export type FlowResult =
-  | { writes: { kind: string; record: FlowRecord }[]; moved: FlowMoved[]; passed: string[] }
+  | {
+      writes: { kind: string; record: FlowRecord }[];
+      moved: FlowMoved[];
+      passed: string[];
+      /** What each written record's goods did to its items, per record, once a press, after all rules. */
+      goods: GoodsChange[];
+    }
   | { refused: { reason: FlowRefusal; at: string } };
 
 /** The key a record stands under in a world. */
@@ -70,6 +77,7 @@ export function run(
   const stirred = new Set<string>();
   const moved: FlowMoved[] = [];
   const passed: string[] = [];
+  const goods: GoodsChange[] = [];
   const queue: { kind: string; id: string; before: FlowRecord; depth: number }[] = [];
   const get = (kind: string, id: string) =>
     (work.get(flowKey(kind, id)) ?? world.get(flowKey(kind, id)))?.record;
@@ -175,9 +183,24 @@ export function run(
       }
       fire(kind, now, before, depth);
     }
+    // goods: once a record a run, after every rule, so the order of the rules cannot matter
+    for (const [at, { kind, record }] of [...work]) {
+      if (!kinds[kind].goods) continue;
+      const settled = settleGoods(
+        kinds,
+        config,
+        kind,
+        record,
+        statusIn(kind, record),
+        world.get(at)?.record,
+      );
+      if (!settled) throw new Refused('goods-word', at);
+      work.set(at, { kind, record: settled.record });
+      if (settled.change) goods.push(settled.change);
+    }
   } catch (error) {
     if (error instanceof Refused) return { refused: { reason: error.reason, at: error.at } };
     throw error;
   }
-  return { writes: [...work.values()], moved, passed };
+  return { writes: [...work.values()], moved, passed, goods };
 }

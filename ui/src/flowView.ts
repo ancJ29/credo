@@ -1,4 +1,4 @@
-import { type FlowConfig, type FlowKinds, statusStages } from '@credo/shared';
+import { type FlowConfig, type FlowKinds, goodsAt, isGoodsWord, statusStages } from '@credo/shared';
 
 /** A button of a kind that a person presses and that leaves the stage: its name in the kind's declaration, and the status of the stage it lands on. */
 type FlowButtonLine = { button: string; lands: string };
@@ -19,6 +19,8 @@ export type FlowRow = {
   moves: string[];
   /** The buttons that leave this status's stage, with where each lands. */
   buttons: FlowButtonLine[];
+  /** Where the goods of a record at this status are, as the engine places them (`goodsAt`): a word of `GOODS`, or the word as written where this version does not know it; none where the kind declares no goods. */
+  goods: string | null;
 };
 
 /** A rule of the company's as a line: when a kind reaches a status, the kind it is linked to goes to another. */
@@ -30,6 +32,14 @@ export type FlowRuleLine = {
 
 /** What the code does whatever a company's config says: a kind entering a stage does something to the record it is linked to. */
 export type FlowFixedLine = { kind: string; stage: string };
+
+/** Where a status puts the goods, the engine's own answer, or the word as the file wrote it where this version does not know it. */
+const goodsWordOf = (kinds: FlowKinds, config: FlowConfig, kind: string, status: string) => {
+  const written = config.kinds[kind]?.goods?.[status];
+  return written !== undefined && !isGoodsWord(written)
+    ? written
+    : goodsAt(kinds, config, kind, status);
+};
 
 /** The statuses of one kind, a stage after another in the order the kind declares them, each stage's own status first and the company's after it. */
 export function flowRows(kinds: FlowKinds, config: FlowConfig, kind: string): FlowRow[] {
@@ -54,6 +64,7 @@ export function flowRows(kinds: FlowKinds, config: FlowConfig, kind: string): Fl
       end: ends.includes(stage),
       moves: company.moves.filter(([from]) => from === key).map(([, to]) => to),
       buttons: leaving,
+      goods: kinds[kind].goods ? goodsWordOf(kinds, config, kind, key) : null,
     }));
   });
 }
