@@ -70,6 +70,10 @@ export const customerRoutes = {
 /** A product's own route, under `ROUTES.products`. */
 export const productRoutes = {
   one: (id: string) => `${ROUTES.products}/${id}`,
+  /** The product's two figures and the changes of the last days. */
+  stock: (id: string) => `${ROUTES.products}/${id}/stock`,
+  /** What was counted on the shelf. */
+  count: (id: string) => `${ROUTES.products}/${id}/count`,
 };
 
 /** An order's own routes, under `ROUTES.orders`: the id alone finds it, since it says the day it was made. */

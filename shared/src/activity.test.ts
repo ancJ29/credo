@@ -791,6 +791,21 @@ describe('what a person did', () => {
     }
   });
 
+  it('own-stock#13: reads a count as the person’s own act on the product, carrying its code to a viewer who may open products', () => {
+    expect(ACTIONS['product.count']).toBe('product counted');
+    const counted = entry(
+      'product.count',
+      { by: 'Lan', before: { code: 'VT-1', hand: 0 }, after: { code: 'VT-1', hand: 10_000 } },
+      'rec-1',
+    );
+    expect(ownLineOf(counted, { ...viewer, opens: () => true })).toEqual({
+      id: 'e1',
+      action: 'product.count',
+      at: '2026-11-28T10:00:00.000Z',
+      ref: { kind: 'product', id: 'rec-1', code: 'VT-1' },
+    });
+  });
+
   it('links a record only for who may open that kind: a viewer who sees customers and not orders gets the customer’s code and the order’s act alone', () => {
     const day = '2026-11-04';
     const sees = { ...viewer, opens: (kind: string) => kind === 'customer' };

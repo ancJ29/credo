@@ -22,7 +22,7 @@ export const tokensFrom = (make: () => string) => ({
 /** The kinds of transaction filed by the day they were made, each with the letter its id starts with. A
  * kind added here is checked by the generator's walk of every stored record with no new test, and
  * wants its list in `bff/src/records/filed.ts`. */
-export const FILED = { orders: 'O', deliveries: 'D' } as const;
+export const FILED = { orders: 'O', deliveries: 'D', stockMoves: 'S' } as const;
 export type FiledKind = keyof typeof FILED;
 
 const DAY_DIGITS = /^(\d{4})(\d{2})(\d{2})$/;

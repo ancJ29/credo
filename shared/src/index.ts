@@ -36,6 +36,7 @@ export * from './signins';
 export * from './signups';
 export * from './staff';
 export * from './staff-names';
+export * from './stock';
 export * from './stored';
 export * from './tunnel';
 export * from './widths';
