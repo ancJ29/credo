@@ -7,9 +7,11 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import type { QuickAct } from '../components/atoms/QuickActs';
 import { Tag } from '../components/atoms/Tag';
 import { DetailField } from '../components/molecules/DetailField';
+import { type Move, MoveRow } from '../components/molecules/MoveRow';
 import { RecordActs } from '../components/molecules/RecordActs';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
+import { FormMessage } from '../components/molecules/FormMessage';
 import { NewVersion } from '../components/organisms/NewVersion';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
@@ -82,6 +84,45 @@ export const RecordActsStates: State[] = [
   { name: 'A person’s acts', node: <RecordActsSample state="A person’s acts" /> },
   { name: 'Editing', node: <RecordActsSample state="Editing" /> },
   { name: 'A locked person', node: <RecordActsSample state="A locked person" /> },
+];
+
+/** The moves a company's own map allows from where a record stands, as the company words them. */
+const SAMPLE_MOVES: Record<'one' | 'three', Move[]> = {
+  one: [{ key: 'on-the-way', word: 'Đang giao' }],
+  three: [
+    { key: 'on-the-way', word: 'Đang giao' },
+    { key: 'at-the-door', word: 'Đã đến nơi' },
+    { key: 'confirmed', word: 'Chờ giao' },
+  ],
+};
+
+/** The moves row in one of its states: none (it draws nothing), one, three, busy, or a move refused. */
+function MoveRowSample({ state }: { state: 'none' | 'one' | 'three' | 'busy' | 'refused' }) {
+  const { t } = useTranslation();
+  const moves = state === 'none' ? [] : SAMPLE_MOVES[state === 'one' ? 'one' : 'three'];
+  return (
+    <Box w={480} maw="100%">
+      <MoveRow
+        label={t('orders.statusMoveTo')}
+        moves={moves}
+        busy={state === 'busy'}
+        onMove={NOTHING}
+        says={
+          state === 'refused' ? (
+            <FormMessage kind="error">{t('orders.statusMoveRefused')}</FormMessage>
+          ) : undefined
+        }
+      />
+    </Box>
+  );
+}
+
+export const MoveRowStates: State[] = [
+  { name: 'No move', node: <MoveRowSample state="none" /> },
+  { name: 'One move', node: <MoveRowSample state="one" /> },
+  { name: 'Three moves', node: <MoveRowSample state="three" /> },
+  { name: 'Busy', node: <MoveRowSample state="busy" /> },
+  { name: 'Refused', node: <MoveRowSample state="refused" /> },
 ];
 
 /** What a save left, one outcome a state, in the words of the person's page. */

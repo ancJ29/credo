@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
+import { useStatusWords } from '../../flow';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import type { PageProps } from '../../page';
 import { TYPE, WEIGHTS } from '../../design-system/tokens';
@@ -28,7 +29,11 @@ export function MyDeliveriesPage(page: PageProps) {
   const { earlier, today: rows, made, ...copies } = useCarried(page);
   // A phone's press goes to the page at once.
   const codes = useCodesNow(page, ['customers', 'products']);
-  const quick = useDeliveryQuick([...earlier, ...rows], codes, { own: true });
+  const words = useStatusWords(page);
+  const quick = useDeliveryQuick([...earlier, ...rows], codes, {
+    own: true,
+    word: (request) => words.of('request', request),
+  });
   const phone = usePhone();
   const shown = (one: string) => shownDay(one, i18n.language as Language);
 
@@ -46,7 +51,7 @@ export function MyDeliveriesPage(page: PageProps) {
       <Stack gap={4}>
         <Group justify="space-between">
           <Text fw={WEIGHTS.title}>{request.number}</Text>
-          <StatusBadge status={request.state} />
+          <StatusBadge status={request.state} word={words.of('request', request)} />
         </Group>
         {request.day !== day && (
           <Text {...TYPE.caption}>{t('myDeliveries.since', { day: shown(request.day) })}</Text>

@@ -1,5 +1,11 @@
 import type { Language } from '@credo/shared';
-import { DEMO_CODE, DEMO_EMPLOYEES, DEMO_SERVICES, DEMO_TODAY } from '@credo/shared/demo';
+import {
+  DEMO_CODE,
+  DEMO_EMPLOYEES,
+  DEMO_OWN_STATUSES,
+  DEMO_SERVICES,
+  DEMO_TODAY,
+} from '@credo/shared/demo';
 import { createDeviceStore } from './device';
 import { createFakeApi, createFakePasskeys, parseCue } from './fake';
 
@@ -38,6 +44,8 @@ type SceneOptions = {
   noQr?: boolean;
   /** A delivered request whose picture never arrived. */
   photoLost?: boolean;
+  /** The company runs the second config: its own statuses and the rule between an order and its delivery. */
+  ownStatuses?: boolean;
   language: Language;
 };
 
@@ -69,6 +77,7 @@ export function sceneParts({
   firstSetup,
   noQr,
   photoLost,
+  ownStatuses,
   language,
 }: SceneOptions) {
   const found = as === undefined ? null : DEMO_EMPLOYEES.find((person) => person.code === as);
@@ -93,6 +102,7 @@ export function sceneParts({
       firstSetup,
       noQr,
       photoLost,
+      ...(ownStatuses ? { flow: DEMO_OWN_STATUSES } : {}),
     }),
     device,
     passkeys: createFakePasskeys({ cue: parsed }),

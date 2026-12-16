@@ -1,0 +1,26 @@
+info:
+  name: Move a delivery to another status
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/deliveries/:id/status"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{deliveryId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "status": "picked-up" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

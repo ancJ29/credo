@@ -322,6 +322,13 @@ export type SendOrderRequest = z.infer<typeof sendOrderRequestSchema>;
 export const cancelRequestSchema = z.strictObject({ version: tagSchema });
 export type CancelRequest = z.infer<typeof cancelRequestSchema>;
 
+/** An order or a delivery moved to another of the company's statuses inside its stage, over the version read. */
+export const moveStatusRequestSchema = z.strictObject({
+  version: tagSchema,
+  status: flowKeySchema,
+});
+export type MoveStatusRequest = z.infer<typeof moveStatusRequestSchema>;
+
 /** A waiting delivery's day changed, over the version read: the one write of the delivery alone. */
 export const moveDeliveryRequestSchema = z.strictObject({ version: tagSchema, day: daySchema });
 export type MoveDeliveryRequest = z.infer<typeof moveDeliveryRequestSchema>;

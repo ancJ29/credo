@@ -63,6 +63,7 @@ import {
   deliveryRoutes,
   type CancelRequest,
   type MoveDeliveryRequest,
+  type MoveStatusRequest,
   type CloseDayRequest,
   type CreateClientReply,
   createClientReplySchema,
@@ -542,8 +543,10 @@ export function createApi({
 
   /** A write over a version that has moved, read from its 409. */
   async function movedOf<Doc>(response: Response, schema: Schema<Doc>): Promise<Moved<Doc>> {
+    // A 409 that carries no record refuses what was asked (a rule of the company's), with what it marked.
+    const refusal = response.clone();
     const current = await currentOf(response, schema);
-    if (!current) throw new ApiError(response.status);
+    if (!current) throw await marked(refusal);
     return { kind: 'conflict', current };
   }
 
@@ -1507,6 +1510,17 @@ export function createApi({
 
     async cancelOrder(id: string, request: CancelRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.cancel(id), request);
+    },
+
+    /** An order moved to another of the company's statuses inside its stage; a 409 that carries the order is a
+     * version that moved, one that carries none is a move the company's map does not allow. */
+    async moveOrderStatus(id: string, request: MoveStatusRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.status(id), request);
+    },
+
+    /** A delivery moved the same way, by its own driver or the office. */
+    async moveDeliveryStatus(id: string, request: MoveStatusRequest): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.status(id), request);
     },
 
     async cancelDelivery(id: string, request: CancelRequest): Promise<DeliveryResult> {

@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { DEMO_OWN_STATUSES } from './demo';
+import { mayMove, movesFrom, statusWord, statusWordOf } from './flow-read';
+import { DEFAULT_FLOW } from './orders-flow';
+
+const order = (state: string, status?: string) => ({
+  id: 'O1',
+  state,
+  ...(status ? { status } : {}),
+});
+const delivery = (state: string, status?: string) => ({
+  id: 'D1',
+  state,
+  ...(status ? { status } : {}),
+  driver: { id: 'P1' },
+});
+const office = { root: false, permissions: { 'orders.canEdit': true } as const };
+const driver = { root: false, permissions: {}, employeeId: 'P1' };
+const other = { root: false, permissions: {}, employeeId: 'P2' };
+
+describe('the company words on the read side', () => {
+  it('own-statuses#12: a record reads in the company word of its status, in each language', () => {
+    expect(statusWordOf(DEMO_OWN_STATUSES, 'order', order('confirmed', 'on-the-way'), 'vi')).toBe(
+      'Đang giao',
+    );
+    expect(statusWordOf(DEMO_OWN_STATUSES, 'order', order('confirmed', 'on-the-way'), 'en')).toBe(
+      'On its way',
+    );
+    expect(statusWordOf(DEMO_OWN_STATUSES, 'order', order('confirmed'), 'vi')).toBe('Chờ giao');
+  });
+
+  it('own-statuses#12: a removed status reads as its stage’s own, and a company with no word gives none', () => {
+    expect(statusWordOf(DEMO_OWN_STATUSES, 'order', order('confirmed', 'gone'), 'vi')).toBe(
+      'Chờ giao',
+    );
+    expect(statusWordOf(DEFAULT_FLOW, 'order', order('confirmed'), 'vi')).toBeUndefined();
+    expect(statusWord(DEMO_OWN_STATUSES, 'nothing', 'x', 'vi')).toBeUndefined();
+  });
+});
+
+describe('the moves a person may make', () => {
+  it('own-statuses#16: gives the statuses the map allows from where the record stands, with the company word', () => {
+    expect(movesFrom(DEMO_OWN_STATUSES, 'order', order('confirmed'), office, 'vi')).toEqual([
+      { key: 'on-the-way', word: 'Đang giao' },
+    ]);
+    expect(
+      movesFrom(DEMO_OWN_STATUSES, 'order', order('confirmed', 'on-the-way'), office, 'en'),
+    ).toEqual([{ key: 'confirmed', word: 'To deliver' }]);
+  });
+
+  it('own-statuses#16: a company that sets nothing, or a record with no move from here, offers none', () => {
+    expect(movesFrom(DEFAULT_FLOW, 'order', order('confirmed'), office, 'vi')).toEqual([]);
+    expect(movesFrom(DEMO_OWN_STATUSES, 'order', order('fulfilled'), office, 'vi')).toEqual([]);
+  });
+
+  it('own-statuses#16: a config that holds nothing for a kind offers no move for it', () => {
+    expect(movesFrom({ kinds: {}, rules: [] }, 'order', order('confirmed'), office, 'vi')).toEqual(
+      [],
+    );
+  });
+
+  it('own-statuses#16: an order is moved by whoever edits orders, a delivery by its own driver or whoever edits deliveries', () => {
+    expect(mayMove('order', order('confirmed'), office)).toBe(true);
+    expect(mayMove('order', order('confirmed'), driver)).toBe(false);
+    expect(mayMove('request', delivery('waiting'), driver)).toBe(true);
+    expect(mayMove('request', delivery('waiting'), other)).toBe(false);
+    expect(mayMove('request', delivery('waiting'), { root: false, permissions: {} })).toBe(false);
+    expect(
+      mayMove('request', delivery('waiting'), {
+        root: false,
+        permissions: { 'deliveries.canEdit': true },
+      }),
+    ).toBe(true);
+    expect(movesFrom(DEMO_OWN_STATUSES, 'request', delivery('waiting'), other, 'vi')).toEqual([]);
+    expect(movesFrom(DEMO_OWN_STATUSES, 'request', delivery('waiting'), driver, 'vi')).toEqual([
+      { key: 'picked-up', word: 'Đang giao' },
+    ]);
+  });
+});

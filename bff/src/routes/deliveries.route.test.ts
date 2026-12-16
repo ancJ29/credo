@@ -3,6 +3,7 @@ import {
   type ActivityEntry,
   CStorageError,
   type CopiesReply,
+  DEFAULT_FLOW,
   COPIES_ROUTE,
   copyRoute,
   customerRoutes,
@@ -15,7 +16,7 @@ import {
   orderRoutes,
   savedDeliverySchema,
 } from '@credo/shared';
-import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
+import { DEMO_OWN_STATUSES, OWN_STATUSES_STORIES } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -568,6 +569,215 @@ describe('The company’s own rules at the press', () => {
     );
     expect(cancelled.statusCode).toBe(500);
     expect((await d.w.requestDoc(todo.request.record.id)).record.state).toBe('waiting');
+  });
+});
+
+describe('Moves inside a stage, under the second config', () => {
+  const standingOf = (record: { state: string; status?: string }) => record.status ?? record.state;
+  const saved = (logged: ActivityEntry[], action: string) =>
+    logged.filter((one) => one.action === action && one.memo.outcome === 'saved');
+
+  /** A delivery waiting on its driver, under the second config. */
+  async function moving(logged: ActivityEntry[] = []) {
+    const d = await deliveryTenant({ activity: logTo(logged) });
+    await putPart(d.w.t.client, d.w.t.id, 'flow', DEMO_OWN_STATUSES);
+    return { d, todo: await d.sentTo() };
+  }
+
+  it.each(Object.entries(OWN_STATUSES_STORIES))(
+    'own-statuses#8: %s, the order and the delivery standing as the one table says after each press',
+    async (_name, story) => {
+      const d = await deliveryTenant();
+      await putPart(d.w.t.client, d.w.t.id, 'flow', DEMO_OWN_STATUSES);
+      const order = await d.w.confirmed(await d.w.made(), d.tung);
+      const id = order.record.request!.id;
+      const orderId = order.record.id;
+      const read = async () => ({
+        order: await d.w.storedOrder(orderId),
+        delivery: (await d.w.requestDoc(id)).record,
+        orderV: (await d.w.ordersOn(DAY)).records.find(({ record }) => record.id === orderId)!.v,
+        deliveryV: (await d.w.requestDoc(id)).v,
+      });
+      for (const { press, order: wantOrder, delivery: wantDelivery } of story) {
+        if (press !== 'confirm') {
+          const now = await read();
+          const reply =
+            press === 'deliver'
+              ? await d.deliver(d.tung, id, now.deliveryV)
+              : press === 'cancel-order'
+                ? await d.w.office.call.send('POST', orderRoutes.cancel(orderId), {
+                    version: now.orderV,
+                  })
+                : press === 'cancel-delivery'
+                  ? await d.w.office.call.send('POST', deliveryRoutes.cancel(id), {
+                      version: now.deliveryV,
+                    })
+                  : await d.tung.call.send('POST', deliveryRoutes.status(id), {
+                      version: now.deliveryV,
+                      status: press.slice('move-delivery:'.length),
+                    });
+          expect(reply.statusCode, press).toBe(200);
+        }
+        const after = await read();
+        expect(standingOf(after.order), `${press}: the order`).toBe(wantOrder);
+        expect(standingOf(after.delivery), `${press}: the delivery`).toBe(wantDelivery);
+      }
+    },
+  );
+
+  it('own-statuses#8: the driver’s move answers the delivery as it stands and the order the rule moved, and enters the rule', async () => {
+    const logged: ActivityEntry[] = [];
+    const { d, todo } = await moving(logged);
+    const reply = await d.tung.call.send('POST', deliveryRoutes.status(todo.request.record.id), {
+      version: todo.request.v,
+      status: 'picked-up',
+    });
+    expect(reply.statusCode).toBe(200);
+    const answer = savedDeliverySchema.parse(reply.json());
+    expect(answer.record.status).toBe('picked-up');
+    expect(answer.order?.record).toMatchObject({ state: 'confirmed', status: 'on-the-way' });
+    const [entry] = saved(logged, 'delivery.status');
+    expect(entry.memo.moved).toEqual([
+      {
+        kind: 'order',
+        id: todo.order.record.id,
+        from: 'confirmed',
+        to: 'on-the-way',
+        rule: 'on-its-way',
+      },
+    ]);
+  });
+
+  it('own-statuses#16: a move the map lacks, to a status of another stage or none at all, is refused with its reason and writes nothing', async () => {
+    const { d, todo } = await moving();
+    const id = todo.request.record.id;
+    for (const status of ['delivered', 'nothing-like-it', 'waiting']) {
+      const reply = await d.tung.call.send('POST', deliveryRoutes.status(id), {
+        version: todo.request.v,
+        status,
+      });
+      expect(reply.statusCode, status).toBe(409);
+      expect(reply.json<{ details: string }>().details, status).toBe('flow:no-move');
+    }
+    expect((await d.w.requestDoc(id)).v).toBe(todo.request.v);
+    expect(await d.w.storedOrder(todo.order.record.id)).not.toHaveProperty('status');
+  });
+
+  it('own-statuses#16: a company that sets nothing has no move, so every one is refused', async () => {
+    const d = await deliveryTenant();
+    const todo = await d.sentTo();
+    const reply = await d.tung.call.send('POST', deliveryRoutes.status(todo.request.record.id), {
+      version: todo.request.v,
+      status: 'waiting',
+    });
+    expect(reply.statusCode).toBe(409);
+    const order = await d.w.office.call.send('POST', orderRoutes.status(todo.order.record.id), {
+      version: todo.order.v,
+      status: 'confirmed',
+    });
+    expect(order.statusCode).toBe(409);
+  });
+
+  it('own-statuses#16: a delivery is moved by its own driver or whoever edits deliveries, and by nobody else', async () => {
+    const { d, todo } = await moving();
+    const id = todo.request.record.id;
+    const body = { version: todo.request.v, status: 'picked-up' };
+    for (const other of [d.nam, d.w.someone, d.w.viewer]) {
+      const reply = await other.call.send('POST', deliveryRoutes.status(id), body);
+      expect(reply.statusCode).toBe(403);
+    }
+    expect((await d.w.requestDoc(id)).v).toBe(todo.request.v);
+    const office = await d.w.office.call.send('POST', deliveryRoutes.status(id), body);
+    expect(office.statusCode).toBe(200);
+  });
+
+  it('own-statuses#16: an order is moved by whoever edits orders, and by nobody else', async () => {
+    const d = await deliveryTenant();
+    await putPart(d.w.t.client, d.w.t.id, 'flow', DEMO_OWN_STATUSES);
+    const order = await d.w.confirmed(await d.w.made(), d.tung);
+    const body = { version: order.v, status: 'on-the-way' };
+    for (const other of [d.tung, d.w.viewer]) {
+      const reply = await other.call.send('POST', orderRoutes.status(order.record.id), body);
+      expect(reply.statusCode).toBe(403);
+    }
+    expect((await d.w.storedOrder(order.record.id)).state).toBe('confirmed');
+    const reply = await d.w.office.call.send('POST', orderRoutes.status(order.record.id), body);
+    expect(reply.statusCode).toBe(200);
+    expect(await d.w.storedOrder(order.record.id)).toMatchObject({ status: 'on-the-way' });
+    // pressed again after its answer was lost: answered as it stands; to another status, a conflict with the order as it is
+    const again = await d.w.office.call.send('POST', orderRoutes.status(order.record.id), body);
+    expect(again.statusCode).toBe(200);
+    const stale = await d.w.office.call.send('POST', orderRoutes.status(order.record.id), {
+      version: order.v,
+      status: 'confirmed',
+    });
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json<{ current: { record: { status: string } } }>().current.record.status).toBe(
+      'on-the-way',
+    );
+  });
+
+  it('own-statuses#8: an order moved by the office answers the order and, where its delivery stays, none', async () => {
+    const logged: ActivityEntry[] = [];
+    const d = await deliveryTenant({ activity: logTo(logged) });
+    await putPart(d.w.t.client, d.w.t.id, 'flow', DEMO_OWN_STATUSES);
+    const order = await d.w.confirmed(await d.w.made(), d.tung);
+    const reply = await d.w.office.call.send('POST', orderRoutes.status(order.record.id), {
+      version: order.v,
+      status: 'on-the-way',
+    });
+    expect(reply.statusCode).toBe(200);
+    expect(reply.json<{ request: unknown }>().request).toBeNull();
+    const [entry] = saved(logged, 'order.status');
+    expect(entry.memo.after).toMatchObject({ state: 'confirmed', status: 'on-the-way' });
+    expect(entry.memo).not.toHaveProperty('moved');
+  });
+
+  it('own-statuses#8: a draft order, which has no delivery yet, is moved inside its stage the same way', async () => {
+    const d = await deliveryTenant();
+    await putPart(d.w.t.client, d.w.t.id, 'flow', {
+      ...DEFAULT_FLOW,
+      kinds: {
+        ...DEFAULT_FLOW.kinds,
+        order: {
+          statuses: [{ key: 'checked', stage: 'draft', word: { vi: 'Đã kiểm', en: 'Checked' } }],
+          moves: [
+            ['draft', 'checked'],
+            ['checked', 'draft'],
+          ],
+        },
+      },
+    });
+    const draft = await d.w.made();
+    const reply = await d.w.office.call.send('POST', orderRoutes.status(draft.record.id), {
+      version: draft.v,
+      status: 'checked',
+    });
+    expect(reply.statusCode).toBe(200);
+    expect(reply.json<{ request: unknown }>().request).toBeNull();
+    expect(await d.w.storedOrder(draft.record.id)).toMatchObject({
+      state: 'draft',
+      status: 'checked',
+    });
+  });
+
+  it('own-statuses#13: a move pressed again after its answer was lost is answered as it stands, with one entry; any other version is a 409 with the record', async () => {
+    const logged: ActivityEntry[] = [];
+    const { d, todo } = await moving(logged);
+    const id = todo.request.record.id;
+    const body = { version: todo.request.v, status: 'picked-up' };
+    const first = await d.tung.call.send('POST', deliveryRoutes.status(id), body);
+    const again = await d.tung.call.send('POST', deliveryRoutes.status(id), body);
+    expect([first.statusCode, again.statusCode]).toEqual([200, 200]);
+    expect(saved(logged, 'delivery.status')).toHaveLength(1);
+    const stale = await d.tung.call.send('POST', deliveryRoutes.status(id), {
+      ...body,
+      status: 'waiting',
+    });
+    expect(stale.statusCode).toBe(409);
+    expect(deliveryDocSchema.parse(stale.json<{ current: unknown }>().current).record.status).toBe(
+      'picked-up',
+    );
   });
 });
 

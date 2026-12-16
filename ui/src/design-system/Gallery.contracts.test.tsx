@@ -198,7 +198,12 @@ describe('Gallery', () => {
 
   it('the entry of StatusBadge draws each status of the records in its word, a built part’s panel saying it is in use', () => {
     open(`${BASE}/atoms/status-badge`);
-    expect(stateNames()).toEqual(['An order', 'A delivery request', 'A person']);
+    expect(stateNames()).toEqual([
+      'An order',
+      'A delivery request',
+      'A person',
+      'With the company’s own word',
+    ]);
     const chips = [...document.querySelectorAll('[data-status]')];
     expect(chips.map((chip) => chip.getAttribute('data-status'))).toEqual([
       'draft',
@@ -210,6 +215,9 @@ describe('Gallery', () => {
       'cancelled',
       'active',
       'inactive',
+      'confirmed',
+      'waiting',
+      'fulfilled',
     ]);
     const { state } = DICTIONARIES.vi.orders;
     expect(chips.map((chip) => chip.textContent)).toEqual([
@@ -222,6 +230,10 @@ describe('Gallery', () => {
       state.cancelled,
       DICTIONARIES.vi.staff.chipActive,
       DICTIONARIES.vi.staff.chipInactive,
+      // the company's own words, in the colours of the states they stand for
+      'Đang giao',
+      'Chờ lấy hàng',
+      'Hoàn tất',
     ]);
     expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
   });

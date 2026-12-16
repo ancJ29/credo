@@ -48,6 +48,7 @@ import { PhoneInputStates, PhoneTextStates } from './PhoneStates';
 import {
   CardStates,
   FieldActStates,
+  MoveRowStates,
   RecordActsStates,
   RegisterStates,
   SaveMessageStates,
@@ -201,11 +202,17 @@ function HeaderLogoSample({ logo, logoOnColour }: { logo?: string; logoOnColour?
 }
 
 /** Each status of a row, as the person reads it: the part draws its words from the stage's dictionary. */
-function StatusRow({ statuses }: { statuses: Status[] }) {
+function StatusRow({
+  statuses,
+  words = {},
+}: {
+  statuses: Status[];
+  words?: Partial<Record<Status, string>>;
+}) {
   return (
     <Group>
       {statuses.map((status) => (
-        <StatusBadge key={status} status={status} />
+        <StatusBadge key={status} status={status} word={words[status]} />
       ))}
     </Group>
   );
@@ -909,7 +916,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The shell of a page: a way back above, its heading with the record’s status chip and what acts on it beside, then its body, drawn only when its data is ready. Given `card` and a way back, a record’s page on a phone draws the title row with the edit over its card, as PageHeader does.',
     props:
-      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · subtitle?: ReactNode · lead?: ReactNode · head?: ReactNode · card?: RecordCard · level?: 'list' | 'page' · children: ReactNode",
+      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · recordWord?: string | undefined · subtitle?: ReactNode · lead?: ReactNode · head?: ReactNode · card?: RecordCard · level?: 'list' | 'page' · children: ReactNode",
     useWhen: ['A signed-in page loads its data and shows it under its title.'],
     dontUseWhen: [
       'A page before sign-in: that is DoorCard’s.',
@@ -1612,8 +1619,8 @@ export const ENTRIES: Entry[] = [
     name: 'StatusBadge',
     kind: 'Marks',
     description:
-      'A status as a chip: the part decides its tone and its word, in the language of the person reading. It is never cut: its word stays whole at every width, as a tag’s.',
-    props: 'status: Status',
+      'A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. It is never cut: its word stays whole at every width, as a tag’s.',
+    props: 'status: Status · word?: string | undefined',
     useWhen: ['A record’s status is shown as a chip beside its name or in its row.'],
     dontUseWhen: [
       'A message to the person: that is FormMessage’s.',
@@ -1630,6 +1637,15 @@ export const ENTRIES: Entry[] = [
         node: <StatusRow statuses={['waiting', 'delivered', 'cancelled']} />,
       },
       { name: 'A person', node: <StatusRow statuses={['active', 'inactive']} /> },
+      {
+        name: 'With the company’s own word',
+        node: (
+          <StatusRow
+            statuses={['confirmed', 'waiting', 'fulfilled']}
+            words={{ confirmed: 'Đang giao', waiting: 'Chờ lấy hàng', fulfilled: 'Hoàn tất' }}
+          />
+        ),
+      },
     ],
   },
   {
@@ -2702,6 +2718,24 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Molecules',
+    name: 'MoveRow',
+    kind: 'Buttons',
+    description:
+      'The moves a record allows from where it stands: its label (“Chuyển sang”) and one button for each status the company’s map allows, a press moving at once and asking nothing. Busy while a move is made, it takes no second press; what the move left (a refusal, a newer record) is `says`, drawn under the buttons. With no move to offer it draws nothing, so a company that sets none has no row.',
+    props:
+      'label: string · moves: readonly Move[] · busy: boolean · onMove: (key: string) => void · says?: ReactNode',
+    useWhen: [
+      'A record’s page offers the statuses its company allows it to move to inside its stage.',
+    ],
+    dontUseWhen: [
+      'A step that asks a question first (a cancel, a send): that is the page’s Panel.',
+      'One act on its own: that is ActionButton’s.',
+    ],
+    instead: 'ActionButton',
+    states: MoveRowStates,
+  },
+  {
+    group: 'Molecules',
     name: 'RecordActs',
     kind: 'Buttons',
     description:
@@ -2904,7 +2938,7 @@ export const ENTRIES: Entry[] = [
     description:
       "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
     props:
-      "title: string · actions?: ReactNode · status?: Status · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · level?: 'list' | 'page' · phoneBack?: TitleBack",
+      "title: string · actions?: ReactNode · status?: Status · statusWord?: string | undefined · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · level?: 'list' | 'page' · phoneBack?: TitleBack",
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
     dontUseWhen: [
       "A section inside the page: that is SectionTitle's.",

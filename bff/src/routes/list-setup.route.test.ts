@@ -8,6 +8,7 @@ import {
   listFieldsCopySchema,
   listSetupDocSchema,
 } from '@credo/shared';
+import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { recordingActivity } from '../../tests/audit';
@@ -240,6 +241,22 @@ describe('Everybody who signs in gets the definitions as the copy `list-fields`'
     await t.save([TAX], saved.version);
     const sent = await clerk.call.send('POST', COPIES_ROUTE, { held });
     expect(Object.keys(copiesReplySchema.parse(sent.json()).moved)).toEqual(['list-fields']);
+  });
+
+  it('own-statuses#9: carries the company’s statuses and rules once it has saved some, to a clerk who has no right to see settings; a company that saved none is sent none', async () => {
+    const t = await tenant(LISTS[0]);
+    const clerk = await t.staff('CLERK', { own: { 'orders.canView': true } });
+    const read = async () => {
+      const copy = listFieldsCopySchema.parse(
+        (await clerk.call.get(copyRoute('list-fields'))).json(),
+      );
+      if (!copy.changed) throw new Error('a copy held at no version is sent');
+      return copy;
+    };
+    expect((await read()).data).not.toHaveProperty('flow');
+    await putPart(t.client, t.id, 'flow', DEMO_OWN_STATUSES);
+    const after = await read();
+    expect(after.data.flow).toEqual(DEMO_OWN_STATUSES);
   });
 });
 

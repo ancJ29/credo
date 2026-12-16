@@ -21,6 +21,7 @@ import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
+import { useStatusWords } from '../../flow';
 import type { PageProps } from '../../page';
 import { DAYS_KEPT } from '../../copies';
 import { useCodesNow } from '../../codeNow';
@@ -62,6 +63,7 @@ export function OrdersPage(page: PageProps) {
   const navigate = useNavigate();
   const phone = usePhone();
   const loaded = useOrders(page, weeks);
+  const words = useStatusWords(page);
   const rows: Order[] = loaded.data ?? [];
   // The order whose quick view is open, found among all the orders read (every week on screen), so a search or a page changed under it never closes it.
   const quick = useQuick(rows, ({ id }) => id);
@@ -94,6 +96,7 @@ export function OrdersPage(page: PageProps) {
         phoneText,
         order.request?.driver.name ?? '',
         t(`orders.state.${order.state}`),
+        words.of('order', order) ?? '',
       ],
       phoneText,
     );
@@ -126,7 +129,7 @@ export function OrdersPage(page: PageProps) {
         key: order.id,
         name: `${order.number} · ${order.customer.name}`,
         line: [money(order.total), order.request?.driver.name].filter(Boolean).join(' · '),
-        tag: <StatusBadge status={order.state} />,
+        tag: <StatusBadge status={order.state} word={words.of('order', order)} />,
         onOpen: () => void navigate(`/orders/${order.id}`),
       })),
     }));
@@ -198,7 +201,7 @@ export function OrdersPage(page: PageProps) {
                     {money(order.total)}
                   </Table.Td>
                   <Table.Td style={ONE_LINE}>
-                    <StatusBadge status={order.state} />
+                    <StatusBadge status={order.state} word={words.of('order', order)} />
                   </Table.Td>
                   <Table.Td>{order.request?.driver.name ?? ''}</Table.Td>
                 </Table.Tr>
@@ -258,6 +261,7 @@ export function OrdersPage(page: PageProps) {
         <OrderSheet
           codes={codes}
           order={quick.shown}
+          word={words.of('order', quick.shown)}
           mayEdit={can(page.user, 'orders.canEdit')}
           onClose={quick.close}
           onAct={(act) => {

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ReadEntry } from './activity';
-import { deliveryIdsOf, orderHistoryReplySchema, orderActOf, orderActsOf } from './order-history';
+import {
+  deliveryIdsOf,
+  orderHistoryReplySchema,
+  orderActOf,
+  orderActsOf,
+  ruleActsOf,
+} from './order-history';
 import { orderRoutes } from './wire';
 
 let counter = 0;
@@ -70,6 +76,68 @@ describe('One entry of an order or its delivery is one line of who did what', ()
       day: '2026-12-16',
     });
     expect(orderActOf(entry({ action: 'delivery.day' }))).toBeNull();
+  });
+
+  it('own-statuses#8: a move to another status names the status the record stands at after it', () => {
+    const own = entry({
+      action: 'order.status',
+      memo: {
+        by: 'Tuấn',
+        before: null,
+        after: { state: 'confirmed', status: 'on-the-way' },
+        outcome: 'saved',
+      },
+    });
+    expect(orderActOf(own)).toMatchObject({ action: 'order.status', status: 'on-the-way' });
+    const back = entry({
+      action: 'delivery.status',
+      memo: { by: 'Tuấn', before: null, after: { state: 'waiting' }, outcome: 'saved' },
+    });
+    expect(orderActOf(back)).toMatchObject({ action: 'delivery.status', status: 'waiting' });
+    expect(
+      orderActOf(entry({ action: 'order.status', memo: { by: 'Tuấn', after: 3 } })),
+    ).toBeNull();
+  });
+
+  it('own-statuses#15: a press’s rule gives a line for the order it moved, in the press’s person and time, and none for a delivery or the kind’s own code', () => {
+    const press = entry({
+      action: 'delivery.deliver',
+      memo: {
+        by: 'Tuấn',
+        before: null,
+        after: { state: 'delivered' },
+        outcome: 'saved',
+        moved: [
+          {
+            kind: 'order',
+            id: 'o1',
+            from: 'confirmed',
+            to: 'fulfilled',
+            rule: 'delivered-fulfils',
+          },
+          { kind: 'request', id: 'd2', from: 'waiting', to: 'cancelled', rule: 'x' },
+          { kind: 'order', id: 'o2', from: 'draft', to: 'cancelled', rule: null },
+        ],
+        passed: [],
+      },
+    });
+    expect(ruleActsOf(press)).toEqual([
+      {
+        id: `${press.id}:delivered-fulfils`,
+        action: 'delivery.deliver',
+        at: '2026-12-13T09:00:00.000Z',
+        by: 'Tuấn',
+        ruled: { status: 'fulfilled', rule: 'delivered-fulfils' },
+      },
+    ]);
+    expect(orderActsOf([press]).map((line) => line.ruled?.rule ?? line.action)).toEqual([
+      'delivered-fulfils',
+      'delivery.deliver',
+    ]);
+    expect(ruleActsOf({ ...press, actorId: 'root' })[0].by).toBeNull();
+    expect(ruleActsOf(entry({ action: 'order.create' }))).toEqual([]);
+    expect(ruleActsOf(entry({ action: 'customer.save' }))).toEqual([]);
+    expect(ruleActsOf(entry({ memo: 'x' }))).toEqual([]);
   });
 
   it('reads the owner’s acts as no name', () => {

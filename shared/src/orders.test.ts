@@ -25,6 +25,7 @@ import {
   goneOf,
   goneProduct,
   newestOrdersFirst,
+  moveStatusRequestSchema,
   numberText,
   ORDER_STATES,
   type Order,
@@ -49,6 +50,8 @@ import { orderRoutes, deliveryRoutes } from './wire';
 const cement = DEMO_PRODUCTS.find((one) => one.code === 'VT-001')!;
 const sand = DEMO_PRODUCTS.find((one) => one.code === 'VT-002')!;
 const fee = DEMO_PRODUCTS.find((one) => one.code === 'DV-001')!;
+
+const TAG = '01JABCDEFGHJKMNPQRSTVWXYZ0';
 
 describe('an order’s day', () => {
   it('An order’s day is the page’s, a real date; a request’s is on or after it', () => {
@@ -314,10 +317,24 @@ describe('the lists and the routes', () => {
     expect(orderRoutes.send('a')).toBe('/api/orders/a/send');
     expect(orderRoutes.cancel('a')).toBe('/api/orders/a/cancel');
     expect(deliveryRoutes.cancel('b')).toBe('/api/deliveries/b/cancel');
+    expect(orderRoutes.status('a')).toBe('/api/orders/a/status');
+    expect(deliveryRoutes.status('b')).toBe('/api/deliveries/b/status');
     expect(deliveryRoutes.deliver('b')).toBe('/api/deliveries/b/deliver');
     expect(deliveryRoutes.day('b')).toBe('/api/deliveries/b/day');
     expect(deliveryRoutes.photo('b')).toBe('/api/deliveries/b/photo');
     expect(deliveryRoutes.photoAddress('b')).toBe('/api/deliveries/b/photo-address');
+  });
+
+  it('own-statuses#16: a move carries the version read and a status key, and nothing else', () => {
+    expect(moveStatusRequestSchema.safeParse({ version: TAG, status: 'on-the-way' }).success).toBe(
+      true,
+    );
+    expect(moveStatusRequestSchema.safeParse({ version: TAG, status: 'On The Way' }).success).toBe(
+      false,
+    );
+    expect(
+      moveStatusRequestSchema.safeParse({ version: TAG, status: 'x', day: '2026-12-01' }).success,
+    ).toBe(false);
   });
 
   it('A confirm and a send carry the version read, the driver and the day, and nothing else', () => {

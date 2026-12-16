@@ -823,6 +823,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Which state the record is in: an order’s, a delivery request’s, or a person’s working or left (archived).',
         },
+        {
+          prop: 'word',
+          is: 'content',
+          line: 'The company’s own word for where the record stands, in the person’s language; none draws the state’s own word. The colour stays the state’s.',
+        },
       ],
       decides: [
         {
@@ -836,7 +841,7 @@ export const GUIDELINE: {
         },
       ],
       fixes: [
-        'Its word, the dictionary’s for the status, in the person’s language.',
+        'Its word, the dictionary’s for the status, in the person’s language, unless the company’s own word is given.',
         'Its look: Mantine’s light badge.',
         'Its word is never cut: whole at every width, as a tag’s (a delivery request’s “waiting” at 768 too).',
       ],
@@ -879,6 +884,11 @@ export const GUIDELINE: {
           prop: 'recordStatus',
           is: 'meaning',
           line: 'The status of the record the page shows (an order’s, a request’s or a person’s); none draws none.',
+        },
+        {
+          prop: 'recordWord',
+          is: 'content',
+          line: 'The company’s own word for where the record stands, said in the chip in the status’s colour; none says the status’s own word.',
         },
         {
           prop: 'subtitle',
@@ -951,6 +961,11 @@ export const GUIDELINE: {
           prop: 'status',
           is: 'meaning',
           line: 'The status of the record the page shows, a chip beside the title; none draws none.',
+        },
+        {
+          prop: 'statusWord',
+          is: 'content',
+          line: 'The company’s own word for where the record stands, said in the chip in the status’s colour; none says the status’s own word.',
         },
         {
           prop: 'subtitle',
@@ -4007,6 +4022,53 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/QuickActs.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'MoveRow',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The row’s words, “Chuyển sang”.' },
+        {
+          prop: 'moves',
+          is: 'content',
+          line: 'The statuses the company’s map allows from where the record stands, each its key and the word its button says; none draws no row.',
+        },
+        {
+          prop: 'busy',
+          is: 'meaning',
+          line: 'Whether a move is being made: every button is busy and takes no second press.',
+        },
+        { prop: 'onMove', is: 'content', line: 'What a press does, given the status’s key.' },
+        {
+          prop: 'says',
+          is: 'content',
+          line: 'What the last move left, drawn under the buttons: a refusal, or a newer record.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The gap between the label, the buttons and the line.',
+          from: [{ table: 'SPACING', key: 'xs' }],
+        },
+      ],
+      fixes: [
+        'One button for each move, in the order the company’s map lists them, each an ActionButton of another meaning than the main.',
+        'A press moves at once: no question is asked.',
+        'With no move there is no row, not an empty one.',
+      ],
+      states: [
+        { name: 'No move', line: 'Nothing is drawn.' },
+        { name: 'One move', line: 'The label and one button.' },
+        {
+          name: 'Three moves',
+          line: 'The label and three buttons side by side, wrapping where the width ends.',
+        },
+        { name: 'Busy', line: 'Every button busy.' },
+        { name: 'Refused', line: 'The buttons and, under them, an error line that says why.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/MoveRow.test.tsx' },
       followed: 'yes',
       used: true,
     },

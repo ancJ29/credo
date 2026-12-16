@@ -11,12 +11,15 @@ import { LinesTable } from './OrderParts';
 /** A delivery's quick view over a list of deliveries, drawn from the request the list already holds, with no call of its own: its number, its state's badge, the customer and the day, no act, the driver, the order it was made from and for a delivered one the time, the customer's code as it is today, phone and address as the delivery itself kept them (a phone the page fills from the customer's record is the page's), the goods as rows with the money to collect last, and at its foot the full page. For the driver's own list (`own`) a waiting delivery's foot is "Open to deliver", which leads to the page where the photo and the press are. Its photo and its way to the order stay on the page. */
 export function DeliverySheet({
   request,
+  word,
   own,
   codes,
   onClose,
   onOpen,
 }: {
   request: DeliveryRequest;
+  /** The company's own word for where the delivery stands, where it has one. */
+  word?: string | undefined;
   own?: boolean;
   /** The customer's and the goods' codes as they are today (`useCodesNow`). */
   codes: CodesNow;
@@ -32,7 +35,7 @@ export function DeliverySheet({
       opened
       onClose={onClose}
       title={t('orders.requestTitle', { number: request.number })}
-      tags={<StatusBadge status={request.state} />}
+      tags={<StatusBadge status={request.state} word={word} />}
       line={`${customer.name} · ${shownDay(request.day, language)}`}
       acts={[]}
       sections={[
