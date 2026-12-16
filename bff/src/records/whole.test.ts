@@ -76,15 +76,24 @@ function company() {
   const at: {
     put?: (store: RecordStore, ...put: Parameters<RecordStore['putRecord']>) => unknown;
     get?: () => unknown;
+    /** Run after a list is read, before it is handed back. */
+    after?: () => unknown;
+    tags?: () => unknown;
     many?: (store: RecordStore, ...put: Parameters<RecordStore['putRecords']>) => unknown;
   } = {};
   const through: RecordStore = {
     ...store,
-    tags: (names) => (asked.push('tags'), store.tags(names)),
+    tags: async (names) => {
+      asked.push('tags');
+      await at.tags?.();
+      return await store.tags(names);
+    },
     getRecord: async (key) => {
       asked.push('get');
       await at.get?.();
-      return await store.getRecord(key);
+      const got = await store.getRecord(key);
+      await at.after?.();
+      return got;
     },
     putRecord: async (...put) => {
       asked.push('put');
@@ -438,12 +447,12 @@ describe('two lists changed together', () => {
     ).rejects.toThrow('a list is named twice');
   });
 
-  it('asks a step that throws again where a list has moved since it was read, and ends with its throw where none moved, where the lists keep moving, or where they cannot be read again', async () => {
+  it('asks a step that throws again where a list has moved since it was read, and ends with its throw where none moved (asking no second read), where the lists keep moving, or where the tags cannot be read', async () => {
     const c = company();
     let reads = 0;
-    c.at.get = async () => {
+    c.at.after = async () => {
       reads += 1;
-      if (reads === 2) await c.theirs(thing('b', 'theirs'));
+      if (reads === 1) await c.theirs(thing('b', 'theirs'));
     };
     const asked: number[] = [];
 
@@ -458,8 +467,10 @@ describe('two lists changed together', () => {
     expect(answer[0].answer).toBe(1);
     expect(asked).toEqual([0, 1]);
 
-    // none moved: the throw stands after one try
+    // none moved: the throw stands after one try, and the list was read once
     const quiet = company();
+    await quiet.theirs(thing('a'));
+    quiet.asked.length = 0;
     let tries = 0;
     await expect(
       changeAll(quiet.asking, [
@@ -470,11 +481,12 @@ describe('two lists changed together', () => {
       ]),
     ).rejects.toThrow('still');
     expect(tries).toBe(1);
+    expect(quiet.asked.filter((one) => one === 'get')).toHaveLength(1);
 
     // always moving: ATTEMPTS tries, then the throw
     const busy = company();
     let n = 0;
-    busy.at.get = async () => void (await busy.theirs(thing('x', `t${(n += 1)}`)));
+    busy.at.after = async () => void (await busy.theirs(thing('x', `t${(n += 1)}`)));
     let steps = 0;
     await expect(
       changeAll(busy.asking, [
@@ -486,12 +498,10 @@ describe('two lists changed together', () => {
     ).rejects.toThrow('always');
     expect(steps).toBe(ATTEMPTS);
 
-    // the lists cannot be read again: the throw stands
+    // the tags cannot be read: the throw stands
     const down = company();
-    let seen = 0;
-    down.at.get = () => {
-      seen += 1;
-      if (seen > 1) throw new Error('store down');
+    down.at.tags = () => {
+      throw new Error('store down');
     };
     await expect(
       changeAll(down.asking, [

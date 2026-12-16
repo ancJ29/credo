@@ -19,9 +19,7 @@ export function MoveRow({
   label: string;
   moves: readonly Move[];
   busy: boolean;
-  /** Every button waits: the record cannot be moved yet. */
   disabled?: boolean;
-  /** A line under the buttons, when they cannot be pressed yet. */
   hint?: string;
   onMove: (key: string) => void;
   says?: ReactNode;

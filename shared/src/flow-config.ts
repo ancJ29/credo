@@ -108,14 +108,14 @@ export function checkFlow(kinds: FlowKinds, input: unknown): FlowChecked {
 export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecked {
   const bad = (problem: FlowProblem, at: string) => ({ problem, at });
   for (const [kind, { statuses, moves }] of Object.entries(flow.kinds)) {
-    if (!kinds[kind]) return bad('unknown-kind', kind);
+    if (!Object.hasOwn(kinds, kind)) return bad('unknown-kind', kind);
     const { stands, ends } = kinds[kind];
     const seen = new Set<string>();
     for (const { key, stage } of statuses) {
-      if (!(stage in stands)) return bad('unknown-stage', `${kind}/${key}`);
+      if (!Object.hasOwn(stands, stage)) return bad('unknown-stage', `${kind}/${key}`);
       if (seen.has(key)) return bad('duplicate-status', `${kind}/${key}`);
       seen.add(key);
-      if (key in stands && key !== stage) return bad('wrong-stage', `${kind}/${key}`);
+      if (Object.hasOwn(stands, key) && key !== stage) return bad('wrong-stage', `${kind}/${key}`);
       if (ends.includes(stage) && key !== stage) return bad('finished-status', `${kind}/${key}`);
     }
     const all = statusStages(kinds, flow, kind);
@@ -149,8 +149,8 @@ export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecke
   const keys = new Set<string>();
   const edges = new Map<string, string[]>();
   for (const { key, when, then } of flow.rules) {
+    if (!Object.hasOwn(kinds, when.kind)) return bad('unknown-kind', key);
     const kind = kinds[when.kind];
-    if (!kind) return bad('unknown-kind', key);
     if (then.link !== kind.link.kind) return bad('no-link', key);
     const from = held(when.kind).get(when.status);
     const to = held(then.link).get(then.status);

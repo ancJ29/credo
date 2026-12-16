@@ -56,6 +56,30 @@ describe('the check of a flow config', () => {
     ).toBe('shape kinds.task.statuses.0.key');
   });
 
+  it('own-statuses#9: finds no kind or stage in the words every object inherits', () => {
+    const own = (word: string) => ({ kinds: { [word]: { statuses: [], moves: [] } } });
+    expect(problemOf(TOYS, with_(own('constructor')))).toBe('unknown-kind constructor');
+    expect(
+      problemOf(
+        TOYS,
+        with_({
+          kinds: {
+            task: {
+              statuses: [{ key: 'later', stage: 'constructor', word: { vi: 'a', en: 'a' } }],
+              moves: [],
+            },
+          },
+        }),
+      ),
+    ).toBe('unknown-stage task/later');
+    expect(
+      problemOf(
+        TOYS,
+        with_({ rules: [{ ...CLOSES, when: { kind: 'constructor', status: 'x' } }] }),
+      ),
+    ).toBe('unknown-kind closes');
+  });
+
   it('own-statuses#9: refuses an unknown kind, stage or status', () => {
     expect(problemOf(TOYS, with_({ kinds: { nope: { statuses: [], moves: [] } } }))).toBe(
       'unknown-kind nope',

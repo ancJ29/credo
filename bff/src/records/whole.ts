@@ -354,9 +354,10 @@ export async function changeAll<const P extends readonly Part<{ id: string }, un
         plans = reads.map((read) => read.plan(lookup));
       } catch (error) {
         // The lists are read side by side, not as one picture: a step that refuses over a list moved since
-        // another was read is asked again over lists read anew, and what it says then is the answer.
-        const again = await Promise.all(parts.map(({ read }) => read(storage))).catch(() => null);
-        const moved = again?.some((now, at) => now.tag !== reads[at].tag);
+        // another was read is asked again over lists read anew, and what it says then is the answer. Only
+        // the tags are asked, so a refusal over lists that stand is thrown at once.
+        const now = await storage.tags(keys).catch(() => null);
+        const moved = now?.some((tag, at) => tag !== (reads[at].tag ?? ''));
         if (!moved || tries >= ATTEMPTS) throw error;
         continue;
       }

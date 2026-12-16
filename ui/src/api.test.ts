@@ -2087,6 +2087,26 @@ describe('the API client', () => {
       );
     });
 
+    it('own-statuses#8: moves an order to another status with a POST to its own route, and a move the map refuses is an error with its status', async () => {
+      const { calls, api } = fake(json(sent), json({}, 409));
+
+      expect(await api.moveOrderStatus(order.id, { version, status: 'on-the-way' })).toEqual({
+        kind: 'done',
+        doc: sent,
+      });
+      await expect(
+        api.moveOrderStatus(order.id, { version, status: 'on-the-way' }),
+      ).rejects.toMatchObject({ status: 409 });
+      expect([calls[0]?.init.method, calls[0]?.path]).toEqual([
+        'POST',
+        `/api/orders/${order.id}/status`,
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({
+        version,
+        status: 'on-the-way',
+      });
+    });
+
     it('makes an order with a POST, and saves, confirms, sends again and cancels one over the version read, each to its own route', async () => {
       const { calls, api } = fake(
         json(saved, 201),
@@ -2194,6 +2214,19 @@ describe('the API client', () => {
       for (const step of ['confirmOrder', 'sendOrder'] as const) {
         await expect(api[step](order.id, send)).rejects.toMatchObject({ status: 409 });
       }
+    });
+
+    it('own-statuses#8: moves a delivery to another status with a POST to its own route', async () => {
+      const { calls, api } = fake(json(cancelled));
+
+      expect(await api.moveDeliveryStatus(request.id, { version, status: 'picked-up' })).toEqual({
+        kind: 'done',
+        doc: cancelled,
+      });
+      expect([calls[0]?.init.method, calls[0]?.path]).toEqual([
+        'POST',
+        `/api/deliveries/${request.id}/status`,
+      ]);
     });
 
     it('reads a day’s copy at the version held and cancels a request over the version read (a 409 being a conflict)', async () => {

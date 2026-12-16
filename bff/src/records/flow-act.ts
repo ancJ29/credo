@@ -1,10 +1,12 @@
 import {
   type FlowConfig,
+  type FlowKinds,
   FLOW_KINDS,
   type FlowMoved,
   type FlowPress,
   type FlowRecord,
   flowKey,
+  madeOn,
   run,
 } from '@credo/shared';
 import { HttpError } from '../errors';
@@ -43,7 +45,21 @@ export function flowAct(
         world.set(flowKey(kind, record.id), { kind, record: record as FlowRecord });
       }
     }
-    const out = run(FLOW_KINDS, config, world, presses(lookup));
+    const pressed = presses(lookup);
+    for (const { kind, id } of pressed) {
+      const record = world.get(flowKey(kind, id))?.record;
+      const { link } = (FLOW_KINDS as FlowKinds)[kind];
+      const other = record ? link.idOf(record) : null;
+      // The engine skips a linked record that is absent: that is right for a record gone or an id that names no day, never for a list left out.
+      if (
+        other !== null &&
+        madeOn(other) !== null &&
+        !targets.some((one) => one.kind === link.kind && belongs(one.of, link.kind, other))
+      ) {
+        throw new Error('the pressed record is linked to a list that is no part of the write');
+      }
+    }
+    const out = run(FLOW_KINDS, config, world, pressed);
     if ('refused' in out) {
       throw new HttpError(409, 'Conflict', {
         details: `flow:${out.refused.reason}`,

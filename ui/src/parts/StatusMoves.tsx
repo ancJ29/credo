@@ -2,7 +2,6 @@ import {
   type DeliveryDoc,
   type FlowRecord,
   type Language,
-  movesFrom,
   type OrderDoc,
   type SavedDelivery,
   type SavedOrder,
@@ -12,6 +11,7 @@ import { MoveRow } from '../components/molecules/MoveRow';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { useFlow, useStateWord } from '../flow';
 import type { PageProps } from '../page';
+import { movesFor } from '../sees';
 import { useSave } from '../useSave';
 
 const REFUSED = 'flow:';
@@ -44,13 +44,9 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   const stateWord = useStateWord();
   const save = useSave<Doc>(page);
   const { user } = page;
-  const moves = movesFrom(
-    flow,
-    kind,
-    doc.record,
-    { root: user.root, permissions: user.permissions, employeeId: user.person },
-    i18n.language as Language,
-  ).map(({ key, word }) => ({ key, word: word ?? stateWord(key) }));
+  const moves = movesFor(user, flow, kind, doc.record, i18n.language as Language).map(
+    ({ key, word }) => ({ key, word: word ?? stateWord(key) }),
+  );
   const { outcome } = save;
   const refused = save.detail?.startsWith(REFUSED);
   return (

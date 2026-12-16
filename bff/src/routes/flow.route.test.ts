@@ -234,4 +234,18 @@ describe('A stored config that does not read is a fault, one the check refuses i
     expect(mended.statusCode).toBe(200);
     expect((await t.read()).flow).toEqual(DEMO_OWN_STATUSES);
   });
+
+  it('own-statuses#9: reads a stored config with a field this version does not know as it is held, with no problem; a save must leave the field out, and the stored config then has none', async () => {
+    const t = await setup();
+    const later = { ...clone(DEFAULT_FLOW), later: 'a field a later version adds' };
+    const v = await putPart(t.client, t.id, 'flow', later);
+
+    const held = await t.call('GET');
+
+    expect(held.json()).toEqual({ flow: later, version: v });
+    expect((await t.save(later, v)).statusCode).toBe(400);
+    const saved = await t.save(DEFAULT_FLOW, v);
+    expect(saved.statusCode).toBe(200);
+    expect((await partOf(t.client, t.id, 'flow'))?.record).toEqual(DEFAULT_FLOW);
+  });
 });

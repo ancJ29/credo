@@ -5124,6 +5124,27 @@ describe('the fake Api’s deliveries', () => {
       ).toMatchObject({ kind: 'conflict', current: { record: { status: 'picked-up' } } });
     });
 
+    it('own-statuses#16: a cue of 409 on a move answers the record as it stands, for an order and for a delivery', async () => {
+      const held = { client: office.client };
+      const cued = (call: string) =>
+        createFakeApi({
+          device: { authId: () => held.client, operatorAuthId: () => null },
+          cue: { call, status: 409 },
+          flow: DEMO_OWN_STATUSES,
+        });
+      const orders = cued('moveOrderStatus');
+      const { v } = await orderAt(orders, waiting.order.day, waiting.order.id);
+      expect(
+        await orders.moveOrderStatus(waiting.order.id, { version: v, status: 'on-the-way' }),
+      ).toMatchObject({ kind: 'conflict', current: { record: { id: waiting.order.id } } });
+      held.client = tung.client;
+      const deliveries = cued('moveDeliveryStatus');
+      const version = await versionAt(deliveries, DEMO_TODAY, waiting.id);
+      expect(
+        await deliveries.moveDeliveryStatus(waiting.id, { version, status: 'picked-up' }),
+      ).toMatchObject({ kind: 'conflict', current: { record: { id: waiting.id } } });
+    });
+
     it('own-statuses#16: an order is moved by whoever edits orders, over the version read, and the company that sets nothing has no move to make', async () => {
       const held = { client: office.client };
       const api = createFakeApi({

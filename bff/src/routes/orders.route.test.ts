@@ -1118,3 +1118,36 @@ describe('The log’s record of a confirm', () => {
     expect((entry?.memo as { after: { status?: string } }).after.status).toBeUndefined();
   });
 });
+
+describe('A stored config with a field this version does not know', () => {
+  it('runs a confirm and a cancel, and opens the list-fields copy, with the flow in it', async () => {
+    const w = await ordersTenant(cs);
+    const later = { ...DEFAULT_FLOW, later: 'a field a later version adds' };
+    await putPart(w.t.client, w.t.id, 'flow', later);
+
+    const sent = await w.confirmed(await w.made());
+    const cancelled = await w.cancelled(sent);
+    const copy = await w.t.rootCall.get(copyRoute('list-fields'));
+
+    expect(cancelled.record.state).toBe('cancelled');
+    expect(copy.statusCode).toBe(200);
+    expect(copy.json<{ data: { flow: unknown } }>().data.flow).toEqual(later);
+  });
+});
+
+describe('A confirm whose delivery id is another order’s delivery', () => {
+  it('is a 409 that carries the order as it stands, and writes nothing', async () => {
+    const w = await ordersTenant(cs);
+    const taken = (await w.confirmed(await w.made())).record.request!.id;
+    const draft = await w.made();
+
+    const reply = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
+      ...w.sendBody(draft),
+      id: taken,
+    });
+
+    expect(reply.statusCode).toBe(409);
+    expect(reply.json<{ current: unknown }>().current).toEqual(await w.read(DAY, draft.record.id));
+    expect((await w.read(DAY, draft.record.id)).record.state).toBe('draft');
+  });
+});
