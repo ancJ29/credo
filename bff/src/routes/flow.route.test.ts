@@ -1,0 +1,219 @@
+import {
+  type ClientFlowReply,
+  clientFlowReplySchema,
+  DEFAULT_FLOW,
+  type FlowConfig,
+  recordKeys,
+  ULID,
+} from '@credo/shared';
+import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newVersion } from '../ids';
+import { recordingActivity } from '../../tests/audit';
+import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { joinedOperator } from '../../tests/operator';
+import { partOf, putPart } from '../../tests/settings';
+import { staffTenant } from '../../tests/staff';
+import { withAuth } from '../../tests/tenant';
+
+let cs: RunningCStorage;
+beforeAll(async () => {
+  cs = await startCStorage(inject('cStorageBinary'));
+});
+afterAll(async () => {
+  await cs.stop();
+});
+
+type Options = Parameters<typeof staffTenant>[1];
+
+/** A company with its root signed in, an operator signed in, and the calls to its statuses and rules. */
+async function setup(options: Options = {}) {
+  const t = await staffTenant(cs, options);
+  const op = await joinedOperator({ ...t, app: t.app.app });
+  const call = (
+    method: 'GET' | 'PUT',
+    { code = t.code, headers = withAuth(op.authId), payload }: Record<string, unknown> = {},
+  ) =>
+    t.app.app.inject({
+      method,
+      url: `/api/operator/clients/${code as string}/flow`,
+      headers: headers as Record<string, string>,
+      payload: payload as object,
+    });
+  const read = async () => clientFlowReplySchema.parse((await call('GET')).json());
+  const save = (flow: unknown, version: string | null) =>
+    call('PUT', { payload: { flow, version } });
+  const records = async () =>
+    (await t.client.listRecords(`tenant.${t.id}.`)).records.map((r) => `${r.key}@${r.tag}`).sort();
+  return { ...t, op, call, read, save, records };
+}
+
+const clone = (flow: FlowConfig): FlowConfig => structuredClone(flow);
+const withRules = (rules: unknown[]) => ({ ...clone(DEFAULT_FLOW), rules });
+const [FULFILS, FREES] = DEFAULT_FLOW.rules;
+
+/** Each way a config is refused at its save, with the reason the answer names (the memo's test 6 among them). */
+const REFUSED: [string, unknown, string][] = [
+  ['a shape the schema refuses', { kinds: {}, rules: 'x' }, 'flow.rules'],
+  [
+    'an unknown kind',
+    { kinds: { nope: { statuses: [], moves: [] } }, rules: [FULFILS] },
+    'unknown-kind at nope',
+  ],
+  [
+    'an unknown status in a rule',
+    withRules([FULFILS, { ...FREES, then: { link: 'order', status: 'nope' } }]),
+    'unknown-status',
+  ],
+  [
+    'a rule on a link its kind lacks',
+    withRules([FULFILS, { ...FREES, then: { link: 'customer', status: 'confirmed' } }]),
+    'no-link',
+  ],
+  [
+    'a loop in the rules',
+    withRules([
+      FULFILS,
+      {
+        key: 'a',
+        when: { kind: 'order', status: 'confirmed' },
+        then: { link: 'request', status: 'waiting' },
+      },
+      {
+        key: 'b',
+        when: { kind: 'request', status: 'waiting' },
+        then: { link: 'order', status: 'confirmed' },
+      },
+    ]),
+    'loop',
+  ],
+  ['a stage nothing enters', withRules([FREES]), 'unentered'],
+];
+
+describe('credo’s operator reads and saves a company’s statuses and rules', () => {
+  it('reads a company with none saved as the default whole, with no tag', async () => {
+    const t = await setup();
+    expect(await t.read()).toEqual({ flow: DEFAULT_FLOW, version: null });
+    expect(await partOf(t.client, t.id, 'flow')).toBeUndefined();
+  });
+
+  it('saves the second config, reads it back with its tag and saves over its own tag again', async () => {
+    const t = await setup();
+
+    const saved = await t.save(DEMO_OWN_STATUSES, null);
+
+    expect(saved.statusCode).toBe(200);
+    const doc = clientFlowReplySchema.parse(saved.json());
+    expect(doc.flow).toEqual(DEMO_OWN_STATUSES);
+    expect(doc.version).toMatch(ULID);
+    expect(await t.read()).toEqual(doc);
+    expect((await partOf(t.client, t.id, 'flow'))?.record).toEqual(DEMO_OWN_STATUSES);
+
+    const again = await t.save(DEFAULT_FLOW, doc.version);
+    expect(again.statusCode).toBe(200);
+    expect(clientFlowReplySchema.parse(again.json()).flow).toEqual(DEFAULT_FLOW);
+  });
+
+  it.each(REFUSED)(
+    'own-statuses#9: refuses %s with its reason, and the last good config stays',
+    async (_name, flow, reason) => {
+      const t = await setup();
+      const good = clientFlowReplySchema.parse((await t.save(DEMO_OWN_STATUSES, null)).json());
+      const recordsBefore = await t.records();
+
+      const refused = await t.save(flow, good.version);
+
+      expect(refused.statusCode).toBe(400);
+      expect(refused.json<{ details: string }>().details).toContain(reason);
+      expect(await t.read()).toEqual(good);
+      expect(await t.records()).toEqual(recordsBefore);
+    },
+  );
+
+  it('answers 409 with the config as it is now to a save over an old tag, or none where one is kept, and stores nothing', async () => {
+    const t = await setup();
+    const first = clientFlowReplySchema.parse((await t.save(DEMO_OWN_STATUSES, null)).json());
+    const second = clientFlowReplySchema.parse((await t.save(DEFAULT_FLOW, first.version)).json());
+    const recordsBefore = await t.records();
+
+    for (const version of [first.version, null]) {
+      const stale = await t.save(DEMO_OWN_STATUSES, version);
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json<{ current: ClientFlowReply }>().current).toEqual(second);
+    }
+    const fresh = await setup();
+    const early = await fresh.save(DEMO_OWN_STATUSES, newVersion());
+    expect(early.statusCode).toBe(409);
+    expect(early.json<{ current: unknown }>().current).toEqual({
+      flow: DEFAULT_FLOW,
+      version: null,
+    });
+    expect(await t.records()).toEqual(recordsBefore);
+  });
+
+  it('is a 401 without an operator’s session or with a client root’s, a 400 for a bad code or body, a 404 for an unknown client', async () => {
+    const t = await setup();
+    const recordsBefore = await t.records();
+    for (const headers of [{}, withAuth('not-a-handle'), withAuth(t.root)]) {
+      expect((await t.call('GET', { headers })).statusCode).toBe(401);
+      expect(
+        (await t.call('PUT', { headers, payload: { flow: DEFAULT_FLOW, version: null } }))
+          .statusCode,
+      ).toBe(401);
+    }
+    expect((await t.call('GET', { code: 'Not A Code' })).statusCode).toBe(400);
+    expect((await t.call('GET', { code: 'nobody-here' })).statusCode).toBe(404);
+    for (const payload of [
+      { flow: DEFAULT_FLOW, version: 'v1' },
+      { flow: DEFAULT_FLOW },
+      { version: null },
+      { flow: DEFAULT_FLOW, version: null, more: 1 },
+    ]) {
+      expect((await t.call('PUT', { payload })).statusCode, JSON.stringify(payload)).toBe(400);
+    }
+    expect(await t.records()).toEqual(recordsBefore);
+  });
+
+  it('is a 409 while the company moves, before the body is read, and writes nothing', async () => {
+    const t = await setup();
+    const line = await t.client.getRecord(recordKeys.client(t.code));
+    await t.client.putRecord(
+      recordKeys.client(t.code),
+      { ...(line?.data as object), move: { form: 'copying', to: 'zz', markedAt: 1 } },
+      line?.tag ?? null,
+    );
+    const recordsBefore = await t.records();
+
+    expect((await t.call('GET')).statusCode).toBe(409);
+    expect((await t.call('PUT', { payload: { nonsense: true } })).statusCode).toBe(409);
+    expect(await t.records()).toEqual(recordsBefore);
+  });
+
+  it('logs each save with the config before and after, and a refused one as refused with none', async () => {
+    const { entries, client: activity } = recordingActivity();
+    const t = await setup({ activity });
+    entries.length = 0;
+
+    const first = clientFlowReplySchema.parse((await t.save(DEMO_OWN_STATUSES, null)).json());
+    await t.save(DEFAULT_FLOW, first.version);
+    await t.save(DEFAULT_FLOW, newVersion());
+
+    const saves = entries.filter((entry) => entry.action === 'client.flow');
+    expect(saves.map((entry) => entry.memo)).toMatchObject([
+      { outcome: 'saved', before: DEFAULT_FLOW, after: DEMO_OWN_STATUSES },
+      { outcome: 'saved', before: DEMO_OWN_STATUSES, after: DEFAULT_FLOW },
+      { outcome: 'refused', before: null },
+    ]);
+    expect(saves[0]).toMatchObject({ clientId: t.id, targetId: t.id });
+  });
+});
+
+describe('A stored config that does not read is a fault', () => {
+  it('answers 500 to the operator, naming the part, and never reads it as the default', async () => {
+    const t = await setup();
+    for (const bad of ['broken', { kinds: {}, rules: [] }]) {
+      await putPart(t.client, t.id, 'flow', bad);
+      expect((await t.call('GET')).statusCode).toBe(500);
+    }
+  });
+});

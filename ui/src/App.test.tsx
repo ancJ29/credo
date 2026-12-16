@@ -92,6 +92,8 @@ function setup(
     setClientSignInMethods: vi.fn(() => Promise.reject(new ApiError(null))),
     getSettingsShown: vi.fn(() => Promise.reject(new ApiError(null))),
     setSettingsShown: vi.fn(() => Promise.reject(new ApiError(null))),
+    getFlow: vi.fn(() => Promise.reject(new ApiError(null))),
+    setFlow: vi.fn(() => Promise.reject(new ApiError(null))),
     getClientSettings: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientSettings: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientPicture: vi.fn(() => Promise.reject(new ApiError(null))),

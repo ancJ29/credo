@@ -4,7 +4,6 @@ import {
   cancelRequestSchema,
   DAY_CLOSED,
   dayCopy,
-  DEFAULT_FLOW,
   type CopyMoved,
   type DeliveryRequest,
   type Driver,
@@ -36,6 +35,7 @@ import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right } from '../guard';
 import { closedDayOf } from '../records/closed-days';
 import { findRequest } from '../records/deliveries';
+import { readFlow } from '../records/flow';
 import { flowAct } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { readOwnerId } from '../records/owner';
@@ -323,7 +323,7 @@ export function registerOrderRoutes(
     // The order and its request are one write: both stand, or neither, and a list moved since is read
     // again with both steps asked again.
     const act = flowAct(
-      DEFAULT_FLOW,
+      await readFlow(request.storage),
       [
         { kind: 'request', of: listOf('deliveries', body.id) },
         { kind: 'order', of: listOf('orders', id), pressed: id },
@@ -393,7 +393,7 @@ export function registerOrderRoutes(
       // The request is cancelled with the order, in one write: one delivered stands, and so does its order.
       const link = held.record.request;
       const act = flowAct(
-        DEFAULT_FLOW,
+        await readFlow(request.storage),
         [
           ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
           { kind: 'order', of: listOf('orders', id), pressed: id },

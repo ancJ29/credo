@@ -3,7 +3,6 @@ import {
   cancelRequestSchema,
   DAY_CLOSED,
   dayCopy,
-  DEFAULT_FLOW,
   type DeliveryRequest,
   deliverSentRequestSchema,
   deliveryRoutes,
@@ -21,6 +20,7 @@ import { closedDayOf } from '../records/closed-days';
 import { cancelledRequest, deliveriesOf } from '../records/deliveries';
 import { findFiled, listOf } from '../records/filed';
 import { CUSTOMER_LIST } from '../records/lists';
+import { readFlow } from '../records/flow';
 import { flowAct } from '../records/flow-act';
 import { ordersOf } from '../records/orders';
 import {
@@ -100,7 +100,7 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
       // The delivery and its order are one write: both are delivered and fulfilled, or neither. The
       // engine's rules say what Delivered does to the order.
       const act = flowAct(
-        DEFAULT_FLOW,
+        await readFlow(storage),
         [
           { kind: 'request', of: listOf('deliveries', id), pressed: id },
           { kind: 'order', of: ordersOf(linked.day) },
@@ -176,7 +176,7 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
       const { order: linked } = (await findFiled(request.storage, 'deliveries', id)).record;
       // The request and its order are one write: it is cancelled and the order freed, or neither.
       const act = flowAct(
-        DEFAULT_FLOW,
+        await readFlow(request.storage),
         [
           { kind: 'request', of: listOf('deliveries', id), pressed: id },
           { kind: 'order', of: ordersOf(linked.day) },

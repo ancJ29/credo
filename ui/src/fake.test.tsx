@@ -73,7 +73,9 @@ import {
   clientStaffSetupReplySchema,
   staffSetupDocSchema,
   staffSwitchesReplySchema,
+  clientFlowReplySchema,
   clientSettingsShownReplySchema,
+  DEFAULT_FLOW,
   clientSignInMethodsReplySchema,
   CREDO_COLOUR,
   NO_FIELDS,
@@ -705,6 +707,10 @@ describe('the fake Api', () => {
       clientSettingsShownReplySchema,
       shownSet.kind === 'saved' ? shownSet.doc : null,
     );
+    const flowNow = await api.getFlow('hoa-sen');
+    parses('getFlow', clientFlowReplySchema, flowNow);
+    const flowSet = await api.setFlow('hoa-sen', { flow: flowNow.flow, version: flowNow.version });
+    parses('setFlow', clientFlowReplySchema, flowSet.kind === 'saved' ? flowSet.doc : null);
     parses(
       'deleteClient',
       deleteClientReplySchema,
@@ -820,6 +826,8 @@ describe('the fake Api', () => {
         'setClientSignInMethods',
         'getSettingsShown',
         'setSettingsShown',
+        'getFlow',
+        'setFlow',
         'deleteClient',
         'moveClient',
         'listOperators',
@@ -3403,6 +3411,88 @@ describe('the sign-in methods in the fake', () => {
   });
 });
 
+describe('the statuses and rules in the fake', () => {
+  const KEY = `credo.fake.flow.${DEMO_CODE}`;
+  const withStorage = (storage = memory()) => ({
+    storage,
+    api: createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => 'fake.operator' },
+      cue: null,
+      storage,
+    }),
+  });
+
+  it('own-statuses#17: reads the default whole with no tag, saves a config over the tag read, and answers the old tags and none as conflicts holding the config now', async () => {
+    const { api } = withStorage();
+    expect(await api.getFlow(DEMO_CODE)).toEqual({ flow: DEFAULT_FLOW, version: null });
+    await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa');
+    expect(await api.getFlow('another-one')).toEqual({ flow: DEFAULT_FLOW, version: null });
+
+    const saved = await api.setFlow(DEMO_CODE, { flow: DEMO_OWN_STATUSES, version: null });
+    const doc = saved.kind === 'saved' ? saved.doc : null;
+    expect(doc?.flow).toEqual(DEMO_OWN_STATUSES);
+    expect(doc?.version).toMatch(ULID);
+    expect(await api.getFlow(DEMO_CODE)).toEqual(doc);
+    const again = await api.setFlow(DEMO_CODE, { flow: DEFAULT_FLOW, version: doc!.version });
+    expect(again.kind === 'saved' && again.doc.version).not.toBe(doc!.version);
+    for (const version of [doc!.version, null]) {
+      expect(await api.setFlow(DEMO_CODE, { flow: DEMO_OWN_STATUSES, version })).toEqual({
+        kind: 'conflict',
+        current: again.kind === 'saved' ? again.doc : null,
+      });
+    }
+  });
+
+  it('own-statuses#9: refuses as the BFF does: 401 without the operator, 404 for an unknown client, 400 for a malformed save or a config the check refuses', async () => {
+    const noOperator = createFakeApi({
+      device: { authId: () => null, operatorAuthId: () => null },
+      cue: null,
+    });
+    const { api } = withStorage();
+    const save = (flow: unknown, version: string | null = null) =>
+      api.setFlow(DEMO_CODE, { flow, version } as never);
+
+    expect(await status(noOperator.getFlow(DEMO_CODE))).toBe(401);
+    expect(await status(noOperator.setFlow(DEMO_CODE, { flow: DEFAULT_FLOW, version: null }))).toBe(
+      401,
+    );
+    expect(await status(api.getFlow('nobody'))).toBe(404);
+    expect(await status(api.setFlow('nobody', { flow: DEFAULT_FLOW, version: null }))).toBe(404);
+    expect(await status(save(DEFAULT_FLOW, 'v1'))).toBe(400);
+    expect(await status(save({ kinds: {}, rules: [] }))).toBe(400);
+    expect(await status(save('x'))).toBe(400);
+    expect((await api.getFlow(DEMO_CODE)).version).toBeNull();
+  });
+
+  it('answers a save the cue stops with the config now, as a conflict', async () => {
+    const api = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => 'fake.operator' },
+      cue: parseCue('setFlow:409'),
+    });
+    expect(await api.setFlow(DEMO_CODE, { flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+      kind: 'conflict',
+      current: { flow: DEFAULT_FLOW, version: null },
+    });
+  });
+
+  it('follows a reload of the tab, and drops a value that does not read', async () => {
+    const storage = memory();
+    const saved = await withStorage(storage).api.setFlow(DEMO_CODE, {
+      flow: DEMO_OWN_STATUSES,
+      version: null,
+    });
+    expect((await withStorage(storage).api.getFlow(DEMO_CODE)).flow).toEqual(DEMO_OWN_STATUSES);
+    expect(saved.kind).toBe('saved');
+    for (const bad of ['not json', '{"flow":{"kinds":1,"rules":[]},"version":"x"}']) {
+      storage.setItem(KEY, bad);
+      expect(await withStorage(storage).api.getFlow(DEMO_CODE), bad).toEqual({
+        flow: DEFAULT_FLOW,
+        version: null,
+      });
+    }
+  });
+});
+
 describe('the groups shown in the fake', () => {
   const ALL = { branding: true, languages: true, staff: true, customers: true, products: true };
   const NO_STAFF = {
@@ -4886,6 +4976,37 @@ describe('the fake Api’s deliveries', () => {
       doc: { record: { state: 'cancelled' } },
     });
     expect(await dayOf(api, DEMO_TODAY)).toEqual(cancelled);
+  });
+
+  it('own-statuses#9: runs the config the operator saved in the tab, where the fake was made with none: a cancelled delivery sends its order to the status the saved rule names', async () => {
+    const storage = memory();
+    const device = { authId: () => as('EMP-0001').client, operatorAuthId: () => 'fake.operator' };
+    const api = createFakeApi({ device, cue: null, storage });
+    const flow = {
+      ...DEMO_OWN_STATUSES,
+      rules: DEMO_OWN_STATUSES.rules.map((rule) =>
+        rule.key === 'cancelled-frees'
+          ? { ...rule, then: { ...rule.then, status: 'on-the-way' } }
+          : rule,
+      ),
+    };
+    await api.setFlow(DEMO_CODE, { flow, version: null });
+
+    const cancelled = await api.cancelDelivery(waiting.id, {
+      version: await versionAt(api, DEMO_TODAY, waiting.id),
+    });
+
+    expect(cancelled).toMatchObject({
+      kind: 'done',
+      doc: { order: { record: { state: 'confirmed', status: 'on-the-way' } } },
+    });
+    // the default, where none was saved, leaves the order at its stage's own status
+    const plain = createFakeApi({ device, cue: null, storage: memory() });
+    expect(
+      await plain.cancelDelivery(waiting.id, {
+        version: await versionAt(plain, DEMO_TODAY, waiting.id),
+      }),
+    ).toMatchObject({ kind: 'done', doc: { order: { record: { state: 'confirmed' } } } });
   });
 
   it('own-statuses#8: runs the company’s config through the one engine: Delivered fulfils the order as before, and a rule that cannot run is a 409 with nothing written', async () => {

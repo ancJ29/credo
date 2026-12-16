@@ -21,6 +21,8 @@ import {
   type Numbering,
   type StaffSwitches,
 } from './fields';
+import { checkFlow, type FlowConfig, flowConfigSchema, type FlowProblem } from './flow-config';
+import { FLOW_KINDS } from './kinds';
 import { type SetupList } from './list-setup';
 import { PERMISSIONS, permissionLayerSchema, type PermissionLayer } from './permissions';
 import { clientCodeSchema } from './records';
@@ -38,7 +40,9 @@ import { type ConfigDoc, type PictureView, pictureAddress, pictureOfAddress } fr
 /** The name a settings file gives its own kind, so another file is never read as one. */
 export const SETTINGS_FILE_FORMAT = 'credo-settings';
 /** The version of the settings file's shape, the one that is read. */
-export const SETTINGS_FILE_VERSION = 3;
+export const SETTINGS_FILE_VERSION = 4;
+/** The versions of the file's shape that are read: version 3 is the same without the statuses and rules, which a file leaves out. */
+const READ_VERSIONS: readonly unknown[] = [3, SETTINGS_FILE_VERSION];
 
 /** A department or position as the file carries it: its name and what it may do, never its id, `extra` or a person. */
 export type FileUnit = { name: string; permissions: PermissionLayer };
@@ -59,6 +63,8 @@ export type ClientConfiguration = {
   numbering: Numbering;
   customerFields: CustomField[];
   productFields: CustomField[];
+  /** The company's statuses, moves and rules, whole: the default for a company that set none. */
+  flow: FlowConfig;
   pictures: FilePictures;
 };
 /** The name of one part of the file. */
@@ -75,6 +81,7 @@ export const FILE_PARTS = [
   'numbering',
   'customerFields',
   'productFields',
+  'flow',
   'pictures',
 ] as const satisfies readonly FilePart[];
 
@@ -181,6 +188,7 @@ export function settingsFileOf(parts: Partial<ClientConfiguration>, company: str
     const held = parts[part];
     if (held) file[part] = customFieldsSchema.parse(held);
   }
+  if (parts.flow) file.flow = flowConfigSchema.parse(parts.flow);
   if (parts.pictures) {
     const held = parts.pictures;
     file.pictures = Object.fromEntries(
@@ -196,7 +204,7 @@ export const settingsFileName = (company: string): string => `${company}-setting
 /** The largest settings file the import reads, in bytes: far above what the parts make (`MAX_CUSTOM_FIELDS` own fields with their options are the most). */
 export const SETTINGS_FILE_MAX_BYTES = 256 * 1024;
 
-/** What is wrong with a file, one problem to tell. `missing` and `invalid` name the part and its item, a setting, a group, a method or a staff record's item (an `invalid` with no item is a part that is no object; an `invalid` text setting whose value is no text at all says `notText`); `unknown` names the key that is none and the part it is in, none for a key beside the parts; `item` is the entry of a list part (a unit or an own field), counted from 1, that its schema refuses, or the one past the most a list may hold; `twice` a name (a key, for own fields) that a list holds more than once; `numbering` a numbering the save would refuse; `picture` a picture's line that is no address in credo for its own kind (an outside URL, a host, another kind's path, no version); `pictureGone` a picture the file names that the client it names no longer holds at that version (found by the page, never by the file's own read); `fieldKey` an own field whose key the app keeps for itself; `storedTwice` a name that a file's unit would match in a list where the client holds it twice, `heldTwice` a name the client holds twice that the file does not name (the save's staff step would refuse it), and `fieldsMost` the own fields the file would make with the client's, over the most a save takes (both found by the page against the client's setup); `methodsNone` is every sign-in method off; `version` holds what the file says its version is, as text. */
+/** What is wrong with a file, one problem to tell. `missing` and `invalid` name the part and its item, a setting, a group, a method or a staff record's item (an `invalid` with no item is a part that is no object; an `invalid` text setting whose value is no text at all says `notText`); `unknown` names the key that is none and the part it is in, none for a key beside the parts; `item` is the entry of a list part (a unit or an own field), counted from 1, that its schema refuses, or the one past the most a list may hold; `twice` a name (a key, for own fields) that a list holds more than once; `numbering` a numbering the save would refuse; `picture` a picture's line that is no address in credo for its own kind (an outside URL, a host, another kind's path, no version); `pictureGone` a picture the file names that the client it names no longer holds at that version (found by the page, never by the file's own read); `fieldKey` an own field whose key the app keeps for itself; `storedTwice` a name that a file's unit would match in a list where the client holds it twice, `heldTwice` a name the client holds twice that the file does not name (the save's staff step would refuse it), and `fieldsMost` the own fields the file would make with the client's, over the most a save takes (both found by the page against the client's setup); `methodsNone` is every sign-in method off; `flow` the statuses and rules that the check refuses, with its reason and where; `version` holds what the file says its version is, as text. */
 export type SettingsFileProblem =
   | { kind: 'not-json' }
   | { kind: 'not-settings' }
@@ -213,7 +221,8 @@ export type SettingsFileProblem =
   | { kind: 'storedTwice'; part: FilePart; name: string }
   | { kind: 'heldTwice'; part: FilePart; name: string }
   | { kind: 'fieldsMost'; count: number; most: number; part?: FilePart }
-  | { kind: 'methodsNone' };
+  | { kind: 'methodsNone' }
+  | { kind: 'flow'; problem: FlowProblem; at: string };
 
 /** A file read: the code of the company it was copied from and the parts it holds, as the saves' own schemas read them (a part left out is not held); or every problem it holds. */
 export type SettingsFileRead =
@@ -328,6 +337,14 @@ function readPictures(value: unknown): { data?: FilePictures; problems: Settings
   return problems.length > 0 ? { problems } : { data, problems };
 }
 
+/** The statuses and rules part read by the check the operator's save makes: the config, or the one thing it refuses and where. */
+function readFlow(value: unknown): { data?: FlowConfig; problems: SettingsFileProblem[] } {
+  const checked = checkFlow(FLOW_KINDS, value);
+  return 'problem' in checked
+    ? { problems: [{ kind: 'flow', problem: checked.problem, at: checked.at }] }
+    : { data: checked.flow, problems: [] };
+}
+
 /** The keys a file may hold. */
 const FILE_KEYS: readonly string[] = ['format', 'version', 'company', ...FILE_PARTS];
 
@@ -397,7 +414,7 @@ export function readSettingsFile(text: string): SettingsFileRead {
   ) {
     return refused({ kind: 'not-settings' });
   }
-  if (file.version !== SETTINGS_FILE_VERSION) {
+  if (!READ_VERSIONS.includes(file.version)) {
     return refused({ kind: 'version', version: JSON.stringify(file.version) });
   }
   const problems: SettingsFileProblem[] = [];
@@ -416,9 +433,11 @@ export function readSettingsFile(text: string): SettingsFileRead {
             )
           : part === 'pictures'
             ? readPictures(file[part])
-            : part in LIST_FIELD_PARTS
-              ? readOwnFields(part, file[part])
-              : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part]);
+            : part === 'flow'
+              ? readFlow(file[part])
+              : part in LIST_FIELD_PARTS
+                ? readOwnFields(part, file[part])
+                : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part]);
     problems.push(...read.problems);
     if (read.data !== undefined) {
       // A group the file does not name is no answer of the file's: the schema's default for it is dropped.

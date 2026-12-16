@@ -1,0 +1,30 @@
+import { checkFlow, DEFAULT_FLOW, type FlowConfig, FLOW_KINDS } from '@credo/shared';
+import type { TenantStorage } from './records';
+import { readSettings, writePart } from './settings';
+
+/** The company's statuses, moves and rules as it saved them, whole, with the version they were read at;
+ * the default and no version for a company that saved none. A part that does not parse, or that the
+ * check refuses, is a fault naming the part, never the default: a press must not run another company's
+ * rules than the ones it set. */
+export async function readFlowPart(
+  storage: TenantStorage,
+): Promise<{ flow: FlowConfig; version: string | null }> {
+  const held = (await readSettings(storage))?.part('flow');
+  if (!held) return { flow: DEFAULT_FLOW, version: null };
+  const checked = checkFlow(FLOW_KINDS, held.record);
+  if ('problem' in checked) {
+    throw new Error(`the statuses and rules are refused: ${checked.problem} at ${checked.at}`);
+  }
+  return { flow: checked.flow, version: held.v };
+}
+
+/** The config a press runs under. */
+export async function readFlow(storage: TenantStorage): Promise<FlowConfig> {
+  return (await readFlowPart(storage)).flow;
+}
+
+/** The operator's save of the config over the version read (`null`: none saved yet): `moved` where it
+ * has changed since. The route has checked it. */
+export async function writeFlow(storage: TenantStorage, flow: FlowConfig, version: string | null) {
+  return await writePart(storage, 'flow', flow, version);
+}

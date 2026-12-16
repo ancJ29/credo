@@ -149,9 +149,13 @@ import {
   deleteClientReplySchema,
   rootPasswordRoute,
   type SetRootPasswordRequest,
+  clientFlowReplySchema,
+  clientFlowRoute,
+  type ClientFlowReply,
   clientSettingsShownReplySchema,
   clientSettingsShownRoute,
   type ClientSettingsShownReply,
+  type SaveClientFlowRequest,
   type SaveClientSettingsShownRequest,
   clientSignInMethodsReplySchema,
   clientPictureRoute,
@@ -327,6 +331,10 @@ export type SaveClientSignInMethodsResult =
 export type SaveSettingsShownResult =
   | { kind: 'saved'; doc: ClientSettingsShownReply }
   | { kind: 'conflict'; current: ClientSettingsShownReply };
+/** A company's statuses and rules saved by the operator, or the tag moved: a conflict is a result and
+ * holds the config as it is now. */
+export type SaveFlowResult =
+  { kind: 'saved'; doc: ClientFlowReply } | { kind: 'conflict'; current: ClientFlowReply };
 /** A customer or a product as a write left it, with how the write moved its list: what the list's copy
  * here takes. */
 type Written<Doc> = { doc: Doc; copy: CopyMoved };
@@ -1098,6 +1106,27 @@ export function createApi({
       }
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, clientSettingsShownReplySchema) };
+    },
+
+    /** A client's statuses, moves and rules, whole (the default where it saved none), with their tag
+     * (`null`: never saved). */
+    async getFlow(code: string): Promise<ClientFlowReply> {
+      const response = await send('GET', clientFlowRoute(code), undefined, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, clientFlowReplySchema);
+    },
+
+    /** The operator's save of a client's statuses and rules over the tag read; a config the server
+     * refuses is a 400. */
+    async setFlow(code: string, request: SaveClientFlowRequest): Promise<SaveFlowResult> {
+      const response = await send('PUT', clientFlowRoute(code), request, 'operator');
+      if (response.status === 409) {
+        const current = await currentOf(response, clientFlowReplySchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'conflict', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, clientFlowReplySchema) };
     },
 
     /** A client's settings (its brand and languages) as the company is served them, for the operator to take away as a file. */

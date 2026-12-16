@@ -127,8 +127,11 @@ import {
   sendableOn,
   saveConfigRequestSchema,
   saveStaffSwitchesRequestSchema,
+  clientFlowReplySchema,
+  type ClientFlowReply,
   clientSettingsShownReplySchema,
   type ClientSettingsShownReply,
+  saveClientFlowRequestSchema,
   saveClientSettingsShownRequestSchema,
   settingsShownOf,
   type CustomField,
@@ -216,6 +219,7 @@ import {
   type PhotoAddressResult,
   type OrderResult,
   type SaveClientSignInMethodsResult,
+  type SaveFlowResult,
   type SaveSettingsShownResult,
   type PictureResult,
   type SaveClientSettingsResult,
@@ -371,6 +375,9 @@ const METHODS_KEY = 'credo.fake.signInMethods';
 /** The key under which the tab keeps the groups of its Settings the operator chose to show, with the
  * company's code after it: the answer the operator's read gives, as the tab's own JSON. */
 const SHOWN_KEY = 'credo.fake.settingsShown';
+/** The key under which the tab keeps the statuses and rules the operator saved, with the company's code
+ * after it: the answer the operator's read gives, as the tab's own JSON. */
+const FLOW_KEY = 'credo.fake.flow';
 
 /** What a stored text holds: null for none, and for text that is not JSON. */
 const jsonOf = (raw: string | null): unknown => {
@@ -457,7 +464,7 @@ export function createFakeApi({
   const visit = memoryStore();
   const ofDemo = (key: string) =>
     key.endsWith(`.${DEMO_CODE}`) &&
-    [SWITCHES_KEY, METHODS_KEY, SHOWN_KEY].some((one) => key.startsWith(one));
+    [SWITCHES_KEY, METHODS_KEY, SHOWN_KEY, FLOW_KEY].some((one) => key.startsWith(one));
   const storage: typeof tabStorage = {
     getItem: (key) =>
       (firstSetupAsked !== undefined && ofDemo(key) ? visit : tabStorage).getItem(key),
@@ -567,6 +574,12 @@ export function createFakeApi({
     return kept.success && kept.data.version !== null
       ? kept.data
       : { shown: settingsShownOf(), version: null };
+  };
+  /** A company's statuses and rules and their tag: the operator's save as the tab keeps it (a value that
+   * does not read is dropped), else the config the fake was made with, with no tag. */
+  const flowOf = (code: string): ClientFlowReply => {
+    const kept = clientFlowReplySchema.safeParse(jsonOf(storage.getItem(`${FLOW_KEY}.${code}`)));
+    return kept.success && kept.data.version !== null ? kept.data : { flow, version: null };
   };
   /** The groups the demo company's own app is shown: those the operator saved, none before. */
   const shownNow = () => {
@@ -1057,7 +1070,7 @@ export function createFakeApi({
         world.set(flowKey('request', record.id), { kind: 'request', record: record });
       }
     }
-    const out = run(FLOW_KINDS, flow, world, presses);
+    const out = run(FLOW_KINDS, flowOf(DEMO_CODE).flow, world, presses);
     if ('refused' in out) throw new ApiError(409, true);
     const docs = new Map<string, { v: string; record: unknown; copy: CopyMoved }>();
     const lists = new Map<string, { put: (records: never[]) => unknown; records: FlowRecord[] }>();
@@ -2227,6 +2240,30 @@ export function createFakeApi({
           return { kind: 'saved', doc };
         },
         (): SaveSettingsShownResult => ({ kind: 'conflict', current: shownOf(code) }),
+      ),
+
+    getFlow: (code) =>
+      call('getFlow', () => {
+        if (!device.operatorAuthId()) throw signedOut();
+        if (!clients.has(code)) throw notFound();
+        return structuredClone(flowOf(code));
+      }),
+
+    setFlow: (code, request) =>
+      call(
+        'setFlow',
+        (): SaveFlowResult => {
+          if (!device.operatorAuthId()) throw signedOut();
+          if (!clients.has(code)) throw notFound();
+          const parsed = saveClientFlowRequestSchema.safeParse(request);
+          if (!parsed.success) throw new ApiError(400, true);
+          const now = flowOf(code);
+          if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
+          const doc = { flow: parsed.data.flow, version: newVersion() };
+          storage.setItem(`${FLOW_KEY}.${code}`, JSON.stringify(doc));
+          return { kind: 'saved', doc };
+        },
+        (): SaveFlowResult => ({ kind: 'conflict', current: flowOf(code) }),
       ),
 
     getClientSettings: (code) =>
