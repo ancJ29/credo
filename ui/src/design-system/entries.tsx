@@ -993,9 +993,9 @@ export const ENTRIES: Entry[] = [
     name: 'FlowEditor',
     kind: 'Text',
     description:
-      'A company’s statuses, which may follow which, and what each does to the linked record, changed in place: a section a kind, under a small heading a stage, a row a status that opens to its two names, where it is reached from, a tick for each other status of its stage that may follow it and, where a record could be found, a choice of where the linked record goes when this one is reached. What the check asks for is added and held: a way a rule needs stays ticked and says why, a choice that would make the rules run in a circle is greyed, and one answer alone is a line. Where a kind declares goods, a tick at the head of its section keeps them and each status says where they are (a choice of the words its stage allows, one word alone a line). Nothing is saved here: the page holds the draft and its save bar. It knows no kind or status by name.',
+      'A company’s statuses changed in place over the same path FlowView reads: each kind a numbered path, every step where it was with a pencil, and a “+” after each step of a stage where work goes on that adds a step exactly there. A step opens in place, one at a time, to its name (one box where the company uses one language, two where it uses both), where its goods are (a switch of the words its stage allows, one word alone a line), where it sends the other kind (drawn where credo’s default or the draft has a rule, else a quiet press; a choice that would make the rules run in a circle says so in its own line and stays off), the ways a press moves it (one line, every other step of its stage unless limited; “Limit” opens the ticks, a way a rule holds is a line with its reason), a warning with one press where a way back was forgotten, and Up, Down and Remove. Where a kind declares goods, a tick under its head keeps them. Nothing is saved here: the page holds the draft and its save bar. It knows no kind or status by name.',
     props:
-      'draft: FlowDraft · onChange: (draft: FlowDraft) => void · open: string | null · onOpen: (row: string | null) => void · asked?: readonly string[]',
+      'draft: FlowDraft · onChange: (draft: FlowDraft) => void · open: string | null · onOpen: (row: string | null) => void · asked?: readonly string[] · languages?: readonly Language[] · request?: { row: string } | null',
     useWhen: [
       'A page lets the root change a company’s statuses, the ways between them and the rules that move the linked record.',
     ],
@@ -2977,7 +2977,7 @@ export const ENTRIES: Entry[] = [
     description:
       "The bar a form shows while it holds unsaved changes: how many (the count alone: the boxes show which), why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
     props:
-      'fields: readonly string[] · problem: string | null · busy: boolean · onUndo: () => void',
+      'fields: readonly string[] · problem: string | null · problemAct?: { label: string; name: string; onPress: () => void } · busy: boolean · onUndo: () => void',
     useWhen: [
       'A form is edited in place and its changes are saved together: a settings group, a person’s profile.',
     ],

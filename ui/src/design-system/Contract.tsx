@@ -1081,14 +1081,21 @@ function PageTabsSample({ name }: { name: string }) {
 /** The tabs open on the first and on a later one. */
 export const PageTabsStates = platesOf('PageTabs', ({ name }) => <PageTabsSample name={name} />);
 
-/** The save bar at each state, in a form: counting changes, and holding the save back for a problem. */
+/** The save bar at each state, in a form: counting changes, holding the save back for a problem, and a problem with a press to the step it names. */
 function SaveBarSample({ name }: { name: string }) {
   const { t } = useTranslation();
   return (
     <Stack w={640} maw="100%">
       <SaveBar
         fields={[t('person.phone'), t('person.note')]}
-        problem={name === 'A problem' ? t('fields.invalidDate') : null}
+        problem={
+          name === 'A problem' || name === 'A problem at a step' ? t('fields.invalidDate') : null
+        }
+        problemAct={
+          name === 'A problem at a step'
+            ? { label: t('flow.edit.open'), name: t('flow.edit.open'), onPress: NOTHING }
+            : undefined
+        }
         busy={false}
         onUndo={NOTHING}
       />

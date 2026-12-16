@@ -38,19 +38,19 @@ describe('a client’s statuses and rules, for the operator', () => {
     open();
 
     expect(await screen.findByText(words.flow.default)).toBeTruthy();
-    expect(screen.getByRole('table', { name: words.flow.kind.order })).toBeTruthy();
+    expect(screen.getByRole('list', { name: words.flow.kind.order })).toBeTruthy();
     expect(screen.getAllByText('draft').length).toBeGreaterThan(0);
   });
 
   it('own-statuses#flow-screen: shows the company’s own statuses with each status’s key beside its word, the file’s', async () => {
     open({ ownStatuses: true });
 
-    const orders = await screen.findByRole('table', { name: words.flow.kind.order });
+    const orders = await screen.findByRole('list', { name: words.flow.kind.order });
     expect(screen.queryByText(words.flow.default)).toBeNull();
     expect(within(orders).getAllByText('on-the-way').length).toBeGreaterThan(0);
     expect(within(orders).getAllByText('On its way').length).toBeGreaterThan(0);
     expect(
-      within(screen.getByRole('table', { name: words.flow.kind.request })).getAllByText('picked-up')
+      within(screen.getByRole('list', { name: words.flow.kind.request })).getAllByText('picked-up')
         .length,
     ).toBeGreaterThan(0);
   });
@@ -72,7 +72,7 @@ describe('a client’s statuses and rules, for the operator', () => {
         .replace('{{why}}', words.settings.file.flowWhy.unentered)
         .replace('{{at}}', 'order/fulfilled'),
     );
-    expect(screen.getByRole('table', { name: words.flow.kind.order })).toBeTruthy();
+    expect(screen.getByRole('list', { name: words.flow.kind.order })).toBeTruthy();
   });
 
   it('own-statuses#flow-screen: says a reason it has no word for as it is written, and a place that is not named as none', async () => {
@@ -90,10 +90,10 @@ describe('a client’s statuses and rules, for the operator', () => {
 
   it('flow-editor#13: adds a status for the company in the root’s place, saved over the version read and the client’s code, and read again with its key', async () => {
     const { api } = open();
-    await screen.findByRole('table', { name: words.flow.kind.order });
+    await screen.findByRole('list', { name: words.flow.kind.order });
 
     await user.click(screen.getByRole('button', { name: words.person.edit }));
-    await user.click((await screen.findAllByRole('button', { name: edit.add }))[1]);
+    await user.click((await screen.findAllByRole('button', { name: /^Add a step after/ }))[1]);
     await user.type(
       await screen.findByRole('textbox', { name: words.setup.ownNameVi }),
       'Đã soạn hàng',
@@ -106,7 +106,7 @@ describe('a client’s statuses and rules, for the operator', () => {
     expect(code).toBe(DEMO_CODE);
     expect(request.version).toBeNull();
     expect(request.flow.kinds.order.statuses.map(({ key }) => key)).toContain('da-soan-hang');
-    const orders = await screen.findByRole('table', { name: words.flow.kind.order });
+    const orders = await screen.findByRole('list', { name: words.flow.kind.order });
     expect(within(orders).getAllByText('da-soan-hang').length).toBeGreaterThan(0);
   });
 
@@ -119,9 +119,9 @@ describe('a client’s statuses and rules, for the operator', () => {
         });
       },
     });
-    await screen.findByRole('table', { name: words.flow.kind.order });
+    await screen.findByRole('list', { name: words.flow.kind.order });
     await user.click(screen.getByRole('button', { name: words.person.edit }));
-    await user.click((await screen.findAllByRole('button', { name: edit.add }))[1]);
+    await user.click((await screen.findAllByRole('button', { name: /^Add a step after/ }))[1]);
     await user.type(
       await screen.findByRole('textbox', { name: words.setup.ownNameVi }),
       'Đã soạn hàng',

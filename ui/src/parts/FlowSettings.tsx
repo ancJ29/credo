@@ -25,6 +25,7 @@ export function FlowSettings(page: PageProps) {
           <FlowSetup
             head={head}
             doc={doc}
+            languages={page.languages}
             page={page}
             save={(request) => api.saveFlowSetup(request)}
             put={loaded.put}

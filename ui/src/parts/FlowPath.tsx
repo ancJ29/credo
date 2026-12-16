@@ -18,8 +18,10 @@ import { flowKindIcon } from '../nav';
 import { useMatches } from '../useMatches';
 import classes from './FlowPath.module.css';
 
-/** What the editor puts into the places the path leaves open: the end of a step's line (the pencil), the panel that opens under it, and what stands between it and the next step (the "+"). The path draws no more or less for it. */
+/** What the editor puts into the places the path leaves open: under the card's head, the end of a step's line (the pencil), the panel that opens under it, and what stands between it and the next step (the "+"). The path draws no more or less for it. */
 export type PathFill = {
+  /** Under the card's head, over the steps (the goods tick). */
+  head?: ReactNode;
   aside: (step: FlowStep) => ReactNode;
   panel: (step: FlowStep) => ReactNode;
   after: (step: FlowStep) => ReactNode;
@@ -182,7 +184,7 @@ export function FlowPath({
           </div>
         </li>
         {after !== null && (
-          <li className={classes.item} data-add="true" data-last={last ? 'true' : undefined}>
+          <li className={classes.item} data-add="true">
             <span className={classes.dot}>{after}</span>
           </li>
         )}
@@ -196,6 +198,7 @@ export function FlowPath({
       icon={Icon && <Icon size={icons.field} aria-hidden />}
       record={phone}
     >
+      {fill?.head}
       <ol className={classes.path} aria-label={t(`flow.kind.${kind}`, { defaultValue: kind })}>
         {steps.map((step, at) => one(step, at === steps.length - 1))}
         {exits.map((step, at) => one(step, true, at === 0))}
