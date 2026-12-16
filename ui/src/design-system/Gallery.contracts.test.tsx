@@ -275,6 +275,7 @@ describe('Gallery', () => {
       'FieldPair',
       'CopyAge',
       'FlowView',
+      'ProductStock',
       'MadeDays',
       'The list page',
       'The form page',

@@ -1,6 +1,7 @@
 import { firstMade } from '../tests/made';
 import { driversIn, employeesOf, personOf, versionOf } from '../tests/staff';
 import {
+  stockReplySchema,
   dayCopy,
   sha256Hex,
   assignColourSlot,
@@ -712,6 +713,9 @@ describe('the fake Api', () => {
     );
     const flowNow = await api.getFlow('hoa-sen');
     parses('getFlow', clientFlowReplySchema, flowNow);
+    parses('getStock', stockReplySchema, await api.getStock(DEMO_PRODUCTS[1].id));
+    const counted = await api.countStock(DEMO_PRODUCTS[1].id, { counted: 1_000, version: '' });
+    parses('countStock', stockReplySchema, counted.kind === 'counted' ? counted.reply : null);
     const flowSet = await api.setFlow('hoa-sen', { flow: flowNow.flow, version: flowNow.version });
     parses('setFlow', clientFlowReplySchema, flowSet.kind === 'saved' ? flowSet.doc : null);
     parses(
@@ -724,6 +728,8 @@ describe('the fake Api', () => {
     // a method with no check above would answer unchecked
     expect(Object.keys(api).sort()).toEqual(
       [
+        'getStock',
+        'countStock',
         'getConfig',
         'getClientSettings',
         'setClientSettings',
@@ -6426,5 +6432,85 @@ describe('a client’s customers’ own fields in the fake', () => {
         '',
       ),
     ).toEqual({ kind: 'conflict' });
+  });
+});
+
+describe('the fake Api’s stock figures', () => {
+  const product = DEMO_PRODUCTS[1];
+  const fee = DEMO_PRODUCTS[0];
+  const root = () => fake('', { client: 'fake.session' });
+
+  it('own-stock#13: counts as the BFF does: none yet is 0 and 0, a count sets the warehouse’s figure and leaves a line and an entry, the same number is a count too, a stale version meets the figure now, a stale one that already stands is answered as it stands', async () => {
+    const api = root();
+    const none = await api.getStock(product.id);
+    expect(none).toEqual({
+      id: product.id,
+      kept: true,
+      version: '',
+      hand: 0,
+      held: 0,
+      moves: [],
+    });
+
+    const first = await api.countStock(product.id, { counted: 10_000, version: '' });
+    expect(first.kind).toBe('counted');
+    if (first.kind !== 'counted') return;
+    expect(first.reply).toMatchObject({ hand: 10_000, held: 0 });
+    expect(first.reply.moves).toHaveLength(1);
+    expect(first.reply.moves[0]).toMatchObject({
+      cause: { kind: 'count' },
+      hand: 10_000,
+      handNow: 10_000,
+    });
+    expect(await api.getStock(product.id)).toEqual(first.reply);
+
+    const again = await api.countStock(product.id, {
+      counted: 10_000,
+      version: first.reply.version,
+    });
+    expect(again.kind === 'counted' && again.reply.moves).toHaveLength(2);
+
+    const late = await api.countStock(product.id, {
+      counted: 12_000,
+      version: first.reply.version,
+    });
+    expect(late).toMatchObject({ kind: 'moved', current: { hand: 10_000, held: 0 } });
+    // the count pressed again after its answer was lost stands, and adds no line
+    const lost = await api.countStock(product.id, {
+      counted: 10_000,
+      version: first.reply.version,
+    });
+    expect(lost.kind === 'counted' && lost.reply.moves).toHaveLength(2);
+    expect(await api.getStock(product.id)).toMatchObject({ hand: 10_000 });
+  });
+
+  it('own-stock#13: refuses one who may not count (403), a product that is gone (404) and one whose stock is not kept (400); a cue 409 answers the figures now', async () => {
+    const root = fake('', { client: 'fake.session' });
+    const driver = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
+    const tung = fake('', { client: `fake.session.${driver.id}` });
+    expect(await status(tung.countStock(product.id, { counted: 1_000, version: '' }))).toBe(403);
+    expect(await status(tung.getStock(product.id))).toBe(403);
+    expect(await status(root.getStock('01ZZZZZZZZZZZZZZZZZZZZZZZZ'))).toBe(404);
+    expect(
+      await status(root.countStock('01ZZZZZZZZZZZZZZZZZZZZZZZZ', { counted: 1_000, version: '' })),
+    ).toBe(404);
+    expect(await status(root.countStock(fee.id, { counted: 1_000, version: '' }))).toBe(400);
+    expect(await root.getStock(fee.id)).toMatchObject({ kept: false });
+
+    const cued = fake('countStock:409', { client: 'fake.session' });
+    expect(await cued.countStock(product.id, { counted: 1_000, version: '' })).toMatchObject({
+      kind: 'moved',
+      current: { hand: 0, held: 0 },
+    });
+  });
+
+  it('own-stock#13: enters the count under the person, and the log of what the person did reads it', async () => {
+    const lan = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0001')!;
+    const api = fake('', { client: `fake.session.${lan.id}` });
+    await api.countStock(product.id, { counted: 5_000, version: '' });
+    const done = await api.personHistoryBy(lan.id);
+    expect(done.lines.map((one) => one.action)).toContain('product.count');
+    const counted = (await api.getStock(product.id)).moves[0];
+    expect(counted.by).toEqual({ id: lan.id, code: lan.code, name: lan.name });
   });
 });

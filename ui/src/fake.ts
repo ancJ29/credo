@@ -1,4 +1,10 @@
 import {
+  movesOfProduct,
+  newFiledId,
+  type Stock,
+  type StockFigures,
+  stockAfter,
+  type StockMove,
   type ConfigDoc,
   changesHiddenGroup,
   CREDO_COLOUR,
@@ -175,10 +181,7 @@ import {
   type FlowPress,
   type FlowRecord,
   flowKey,
-  newFiledId,
   run,
-  type StockMove,
-  stockAfter,
 } from '@credo/shared';
 import {
   DEMO_BOXES,
@@ -700,6 +703,22 @@ export function createFakeApi({
   const ready = new Set(
     DEMO_EMPLOYEES.filter((person) => person.code !== 'EMP-0007').map((p) => p.id),
   );
+  /** A product's figures as they stand: none yet is 0 and 0 over the version `''`. */
+  const stockFiguresOf = (id: string, kept: boolean): StockFigures => {
+    const doc = stock.at(id);
+    return {
+      id,
+      kept,
+      version: doc?.v ?? '',
+      hand: doc?.record.hand ?? 0,
+      held: doc?.record.held ?? 0,
+    };
+  };
+  /** A product's figures with the changes that moved them, as its page reads them. */
+  const stockReplyOf = (id: string, kept: boolean) => ({
+    ...stockFiguresOf(id, kept),
+    moves: movesOfProduct(stockMoves, id),
+  });
   /** The company's customers and products, read through the shared schemas as the BFF reads its
    * lists. */
   const seededCustomers = empty ? [] : DEMO_CUSTOMERS;
@@ -707,14 +726,14 @@ export function createFakeApi({
   const seededOrders = empty ? [] : DEMO_ORDERS;
   const customers = wholeList(seededCustomers.map((one) => customerSchema.parse(one)));
   const products = wholeList(seededProducts.map((one) => productSchema.parse(one)));
-  /** The figures of the products a company's orders name, and each change of them, as the BFF keeps them: a company with a
+  /** The company's stock figures, one record a product the orders or a count named, and the changes that moved them, oldest first. A company with a
    * table of goods starts with its first three products counted, ten in the warehouse of each. */
-  const goodsFigures = new Map<string, { hand: number; held: number }>(
+  const stock = wholeList<Stock>(
     flow.kinds.order?.goods
-      ? seededProducts.slice(0, 3).map((one) => [one.id, { hand: 10_000, held: 0 }])
+      ? seededProducts.slice(0, 3).map((one) => ({ id: one.id, hand: 10_000, held: 0 }))
       : [],
   );
-  const goodsMoves: StockMove[] = [];
+  const stockMoves: StockMove[] = [];
   /** The lists' own fields as the root saved them (the demo's two of each, none for a company with
    * nothing; each list's `setupVersion` `''` until it has saved), and the copy every page reads, at a version of its own that each save
    * moves. */
@@ -1097,18 +1116,18 @@ export function createFakeApi({
     if ('refused' in out) throw new ApiError(409, true, null, `flow:${out.refused.reason}`);
     // what the goods did to the figures, in the same act: folded, and one change filed a record
     const folded = stockAfter(
-      [...goodsFigures].map(([id, figures]) => ({ id, ...figures })),
+      stock.records(),
       out.goods.flatMap(({ items }) =>
         items.map(({ item, hand, held }) => ({ product: item, hand, held })),
       ),
     );
-    for (const { id, hand, held } of folded.stock) goodsFigures.set(id, { hand, held });
+    if (folded.stock.length > 0) stock.put(folded.stock);
     let taken = 0;
     for (const one of out.goods) {
       const order = out.writes.find(
         ({ kind, record }) => kind === one.kind && record.id === one.id,
       )!;
-      goodsMoves.push({
+      stockMoves.push({
         id: newFiledId('stockMoves', DEMO_TODAY, newId()),
         cause: { kind: 'order', id: one.id, number: String(order.record.number) },
         by: { id: null, code: null, name: DEMO_ROOT_NAME },
@@ -2834,6 +2853,56 @@ export function createFakeApi({
           );
         },
         () => metIn(products, id),
+      ),
+
+    getStock: (id) =>
+      call('getStock', () => {
+        mayOnly('products.canView');
+        const product = products.at(id);
+        if (!product) throw notFound();
+        return stockReplyOf(id, product.record.stocked);
+      }),
+
+    countStock: (id, request) =>
+      call(
+        'countStock',
+        () => {
+          mayOnly('products.canEdit');
+          const product = products.at(id);
+          if (!product) throw notFound();
+          // Stock is kept for the product, or there is nothing to count.
+          if (!product.record.stocked) throw new ApiError(400);
+          const was = stockFiguresOf(id, true);
+          if (was.version === request.version) {
+            const after = stockAfter(stock.records(), [
+              { product: id, hand: request.counted - was.hand, held: 0 },
+            ]);
+            stock.put(after.stock);
+            const by = actor();
+            stockMoves.push({
+              id: newFiledId('stockMoves', DEMO_TODAY, newId()),
+              cause: { kind: 'count' },
+              by: by
+                ? { id: by.id, code: by.code, name: by.name }
+                : { id: null, code: null, name: ROOT.name },
+              at: Date.parse(`${DEMO_TODAY}T09:00:00Z`) + stockMoves.length * 60_000,
+              from: null,
+              to: null,
+              items: after.items,
+            });
+            const named = { code: product.record.code, name: product.record.name };
+            enter(
+              'product.count',
+              id,
+              { ...named, hand: was.hand, held: was.held },
+              { ...named, hand: request.counted, held: was.held },
+            );
+          } else if (stock.at(id)?.record.hand !== request.counted) {
+            return { kind: 'moved' as const, current: was };
+          }
+          return { kind: 'counted' as const, reply: stockReplyOf(id, true) };
+        },
+        () => ({ kind: 'moved' as const, current: stockFiguresOf(id, true) }),
       ),
 
     deleteProduct: (id, version) =>

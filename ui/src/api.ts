@@ -112,6 +112,11 @@ import {
   type ProductDoc,
   productDocSchema,
   productRoutes,
+  type CountRequest,
+  type StockFigures,
+  stockFiguresSchema,
+  type StockReply,
+  stockReplySchema,
   type OperatorMeReply,
   type OperatorItem,
   operatorListReplySchema,
@@ -306,6 +311,10 @@ const PHOTO_SEND_MS = 20_000;
 /** A driver's day closed, or the day moved under the page (another set of requests, or closed
  * already): a 409 is a result, and the page reads the day again. */
 export type CloseDayResult = { kind: 'closed'; reconciliation: Reconciliation } | { kind: 'moved' };
+
+/** A count made, with the product's stock as it now stands, or the figures it met (the version moved): a conflict is a result. */
+export type CountResult =
+  { kind: 'counted'; reply: StockReply } | { kind: 'moved'; current: StockFigures };
 
 /** A staff setup or a person saved, or the version moved: a conflict is a result, not an error. */
 export type SaveStaffSetupResult = { kind: 'saved'; doc: StaffSetupDoc } | { kind: 'conflict' };
@@ -1571,6 +1580,25 @@ export function createApi({
       const response = await send('GET', deliveryRoutes.photo(id));
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, photoAddressReplySchema);
+    },
+
+    /** A product's two figures and its changes of the last days. */
+    async getStock(id: string): Promise<StockReply> {
+      const response = await send('GET', productRoutes.stock(id));
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, stockReplySchema);
+    },
+
+    /** What was counted on the shelf, over the version read; a 409 carries the figures as they are now. */
+    async countStock(id: string, request: CountRequest): Promise<CountResult> {
+      const response = await send('POST', productRoutes.count(id), request);
+      if (response.status === 409) {
+        const current = await currentOf(response, stockFiguresSchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'moved', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'counted', reply: await read(response, stockReplySchema) };
     },
 
     /** A driver's day closed with the requests the page showed and the cash handed in. */
