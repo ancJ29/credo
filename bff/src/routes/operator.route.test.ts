@@ -505,6 +505,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       ├── /sign-in-methods (GET, HEAD, PUT)',
         '│       ├── /settings (GET, HEAD, PUT)',
         '│       │   └── -shown (GET, HEAD, PUT)',
+        '│       ├── /flow (GET, HEAD, PUT)',
         '│       ├── /pictures/:kind (PUT)',
         '│       ├── /product-setup (GET, HEAD, PUT)',
         '│       ├── /customer-setup (GET, HEAD, PUT)',

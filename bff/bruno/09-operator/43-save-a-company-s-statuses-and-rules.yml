@@ -1,0 +1,26 @@
+info:
+  name: Save a company's statuses and rules
+  type: http
+  seq: 43
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/operator/clients/:code/flow"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: code
+      value: "{{clientCode}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "flow": { "kinds": { "order": { "statuses": [], "moves": [] }, "request": { "statuses": [], "moves": [] } }, "rules": [ { "key": "delivered-fulfils", "when": { "kind": "request", "status": "delivered" }, "then": { "link": "order", "status": "fulfilled" } }, { "key": "cancelled-frees", "when": { "kind": "request", "status": "cancelled" }, "then": { "link": "order", "status": "confirmed" } } ] }, "version": null }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

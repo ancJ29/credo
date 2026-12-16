@@ -2,7 +2,6 @@ import {
   CLOSED_DAY_KIND,
   closeDayRequestSchema,
   dayCopy,
-  DEFAULT_FLOW,
   type DeliveryRequest,
   driverDay,
   gapOf,
@@ -18,6 +17,7 @@ import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf, closedDaysOf } from '../records/closed-days';
 import { deliveriesFor, deliveriesOf, latestMadeDay, waitingToCancel } from '../records/deliveries';
+import { readFlow } from '../records/flow';
 import { flowAct } from '../records/flow-act';
 import { orderDaysOf, ordersOf } from '../records/orders';
 import { readEmployee } from '../records/staff-list';
@@ -112,7 +112,7 @@ export function registerReconciliationRoutes(
       const shown = first.filter(({ id }) => seen.shown.waiting.includes(id));
       const madeDays = [...new Set(shown.map(({ id }) => madeOn(id) as string))];
       const act = flowAct(
-        DEFAULT_FLOW,
+        await readFlow(request.storage),
         [
           ...madeDays.map((madeDay) => ({ kind: 'request' as const, of: deliveriesOf(madeDay) })),
           ...orderDaysOf(shown).map((orderDay) => ({

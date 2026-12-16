@@ -2,6 +2,7 @@ import {
   addDays,
   CALL_WAIT_MS,
   CLOSED_DAY_KIND,
+  DEFAULT_FLOW,
   newestOf,
   HELD_COPIES_MAX,
   LIST_FULL,
@@ -19,6 +20,7 @@ import {
 import {
   DEMO_DELIVERIES,
   DEMO_ORDERS,
+  DEMO_OWN_STATUSES,
   DEMO_RECONCILIATIONS,
   DEMO_WALK_PROOF,
   demoId,
@@ -350,6 +352,45 @@ describe('the API client', () => {
     expect(calls[1]?.init.method).toBe('PUT');
     expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
       shown: { ...some, staff: false },
+      version: null,
+    });
+    expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
+    expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
+  });
+
+  it('A client’s statuses and rules are read and saved with the operator’s handle and no client code; a 409 is a result holding the config as now, and a refusal or a wrong shape is an error', async () => {
+    const tag = demoId(99);
+    const { calls, api } = fake(
+      json({ flow: DEFAULT_FLOW, version: null }),
+      json({ flow: DEMO_OWN_STATUSES, version: tag }),
+      json({ error: 'Conflict', current: { flow: DEFAULT_FLOW, version: null } }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 400),
+      json({ flow: { kinds: 1, rules: [] }, version: null }),
+      json({}, 404),
+    );
+
+    expect(await api.getFlow('binh-an')).toEqual({ flow: DEFAULT_FLOW, version: null });
+    expect(await api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+      kind: 'saved',
+      doc: { flow: DEMO_OWN_STATUSES, version: tag },
+    });
+    expect(await api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+      kind: 'conflict',
+      current: { flow: DEFAULT_FLOW, version: null },
+    });
+    await expect(
+      api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: null }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: tag }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(api.getFlow('binh-an')).rejects.toMatchObject({ status: null });
+    await expect(api.getFlow('nobody')).rejects.toMatchObject({ status: 404 });
+    expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/flow');
+    expect(calls[1]?.init.method).toBe('PUT');
+    expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
+      flow: DEMO_OWN_STATUSES,
       version: null,
     });
     expect(headersOf(calls[0]).has('x-client-code')).toBe(false);

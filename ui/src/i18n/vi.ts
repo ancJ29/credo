@@ -189,6 +189,29 @@ export const vi: Dictionary = {
       colPart: 'Phần',
       notHeld: 'Tệp không có: {{parts}}. Những phần này giữ nguyên.',
       methodsNone: 'Phương thức đăng nhập: phải bật ít nhất một phương thức.',
+      flow: 'Trạng thái và quy tắc: {{why}} (tại {{at}}).',
+      flowSummary: '{{statuses}} trạng thái, {{moves}} bước chuyển, {{rules}} quy tắc',
+      flowWhy: {
+        shape: 'nội dung không đúng dạng của trạng thái, bước chuyển và quy tắc',
+        'unknown-kind': 'nêu một loại bản ghi chưa có trạng thái',
+        'unknown-stage': 'nêu một giai đoạn mà loại bản ghi không có',
+        'unknown-status': 'nêu một trạng thái chưa được khai báo',
+        'duplicate-status':
+          'một trạng thái khai báo hai lần, hoặc một quy tắc lặp lại quy tắc khác',
+        'wrong-stage': 'một trạng thái đặt tên như một giai đoạn nhưng nằm ở giai đoạn khác',
+        'finished-status': 'giai đoạn đã kết thúc chỉ giữ trạng thái gốc của nó',
+        'bad-move': 'một bước chuyển đi giữa hai giai đoạn, hoặc về chính nó',
+        unreachable:
+          'không có bước chuyển nào đi từ trạng thái gốc của giai đoạn đến một trạng thái',
+        'duplicate-rule': 'hai quy tắc cùng tác động lên một trạng thái ở cùng một mối quan hệ',
+        'no-link': 'một quy tắc tác động lên mối quan hệ mà loại bản ghi không có',
+        'never-found': 'một quy tắc không bao giờ tìm thấy bản ghi của nó',
+        'no-way':
+          'một quy tắc dẫn đến trạng thái mà trạng thái khác cùng giai đoạn không chuyển tới được',
+        'no-button': 'không có nút nào mà quy tắc được bấm dẫn đến đó',
+        unentered: 'một giai đoạn không có gì dẫn đến',
+        loop: 'các quy tắc dẫn quay về chỗ bắt đầu',
+      },
       partInvalid: '{{part}}: phải là một khối JSON.',
       partList: '{{part}}: phải là một danh sách.',
       item: '{{part}}, mục {{at}}: không đọc được (hoặc có quá nhiều mục).',
@@ -421,6 +444,7 @@ export const vi: Dictionary = {
     shown: 'Nhóm hiện trong Cài đặt',
     shownPurpose: 'Nhóm công ty thấy trong Cài đặt',
     shownTitle: '{{name}} › Nhóm hiện trong Cài đặt',
+    flow: 'Trạng thái và quy tắc',
     shownIntro:
       'Bỏ chọn một nhóm để {{name}} không thấy nhóm đó trong Cài đặt của mình. Credo vẫn đặt được nhóm đó ở đây.',
     shownConflict:

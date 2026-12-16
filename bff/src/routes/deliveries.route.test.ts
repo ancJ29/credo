@@ -15,10 +15,12 @@ import {
   orderRoutes,
   savedDeliverySchema,
 } from '@credo/shared';
+import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { docIn } from '../../tests/lists';
+import { putPart } from '../../tests/settings';
 import { DAY, logTo, ordersTenant, PHOTO_ASK } from '../../tests/orders';
 
 let cs: RunningCStorage;
@@ -505,6 +507,67 @@ describe('The press and what it moved', () => {
     expect([first.statusCode, again.statusCode]).toEqual([200, 200]);
     expect(saved(logged, 'delivery.deliver')).toHaveLength(1);
     expect((await d.w.storedOrder(todo.order.record.id)).state).toBe('fulfilled');
+  });
+});
+
+/** The second config, but a cancelled delivery sends its order to "Đang giao", not back to its own. */
+const CANCEL_SENDS_ON = {
+  ...DEMO_OWN_STATUSES,
+  rules: DEMO_OWN_STATUSES.rules.map((rule) =>
+    rule.key === 'cancelled-frees'
+      ? { ...rule, then: { ...rule.then, status: 'on-the-way' } }
+      : rule,
+  ),
+};
+
+describe('The company’s own rules at the press', () => {
+  it('own-statuses#9: a rule the company saved runs at the cancel and at Delivered, where the default would not', async () => {
+    const logged: ActivityEntry[] = [];
+    const d = await deliveryTenant({ activity: logTo(logged) });
+    await putPart(d.w.t.client, d.w.t.id, 'flow', CANCEL_SENDS_ON);
+    const todo = await d.sentTo();
+    const cancelled = await d.w.office.call.send(
+      'POST',
+      deliveryRoutes.cancel(todo.request.record.id),
+      { version: todo.request.v },
+    );
+    expect(cancelled.statusCode).toBe(200);
+    expect(await d.w.storedOrder(todo.order.record.id)).toMatchObject({
+      state: 'confirmed',
+      status: 'on-the-way',
+      request: null,
+    });
+    const [entry] = logged.filter(
+      (one) => one.action === 'delivery.cancel' && one.memo.outcome === 'saved',
+    );
+    expect(entry.memo.moved).toEqual([
+      {
+        kind: 'order',
+        id: todo.order.record.id,
+        from: 'confirmed',
+        to: 'on-the-way',
+        rule: 'cancelled-frees',
+      },
+    ]);
+
+    const second = await d.sentTo();
+    expect((await d.deliver(d.tung, second.request.record.id, second.request.v)).statusCode).toBe(
+      200,
+    );
+    expect(await d.w.storedOrder(second.order.record.id)).toMatchObject({ state: 'fulfilled' });
+  });
+
+  it('own-statuses#9: a stored config the check refuses is a fault at the press, and nothing is written', async () => {
+    const d = await deliveryTenant();
+    const todo = await d.sentTo();
+    await putPart(d.w.t.client, d.w.t.id, 'flow', { kinds: {}, rules: [] });
+    const cancelled = await d.w.office.call.send(
+      'POST',
+      deliveryRoutes.cancel(todo.request.record.id),
+      { version: todo.request.v },
+    );
+    expect(cancelled.statusCode).toBe(500);
+    expect((await d.w.requestDoc(todo.request.record.id)).record.state).toBe('waiting');
   });
 });
 
