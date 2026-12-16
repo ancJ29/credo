@@ -379,6 +379,7 @@ export function registerOrderRoutes(
       const body = parse(cancelRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
+      const delivered = new Error('the order’s request was delivered since the order was read');
       /** A draft or a confirmed order cancelled over the version read. */
       const cancelling = (list: Whole<Order>): Step<Order, Doc<Order>> => {
         const found = mustFind(list, id);
@@ -408,11 +409,15 @@ export function registerOrderRoutes(
                 ({ record }) => record.id === link.id,
               )?.record
             : undefined;
-          if (live?.state === 'delivered') throw conflict(held);
+          // Delivered between the two reads: the order read is no longer the order, so it is read again.
+          if (live?.state === 'delivered') throw delivered;
           return step.put ? [{ kind: 'order', id, button: 'cancel', next: step.put[0] }] : [];
         },
       );
-      const done = await changeAll(request, act.parts, act.fresh);
+      const done = await changeAll(request, act.parts, act.fresh).catch(async (error: unknown) => {
+        if (error !== delivered) throw error;
+        throw conflict(await findFiled(request.storage, 'orders', id));
+      });
       entry.flowed(act.flowed());
       const [withdrawn, saved] = link ? done : [null, done[0]];
       return {

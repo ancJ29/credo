@@ -123,7 +123,11 @@ describe('the staff copy kept in the browser', () => {
     await screen.findByText('VT-001');
     await waitFor(() =>
       expect(
-        [...store.held.keys()].filter((k) => k.startsWith('copy/')).map((k) => k.split('/').at(-1)),
+        // Each copy is kept as it lands, so the order they land in says nothing.
+        [...store.held.keys()]
+          .filter((k) => k.startsWith('copy/'))
+          .map((k) => k.split('/').at(-1))
+          .sort(),
       ).toEqual(['customers', 'list-fields', 'products']),
     );
 
