@@ -109,6 +109,7 @@ import {
   DEMO_PERSON_PASSKEYS,
   DEMO_SIGN_UPS,
   DEMO_ORDERS,
+  DEMO_OWN_STATUSES,
   DEMO_PRODUCTS,
   DEMO_TODAY,
   DEMO_PHOTOS,
@@ -4885,6 +4886,42 @@ describe('the fake Api’s deliveries', () => {
       doc: { record: { state: 'cancelled' } },
     });
     expect(await dayOf(api, DEMO_TODAY)).toEqual(cancelled);
+  });
+
+  it('own-statuses#8: runs the company’s config through the one engine: Delivered fulfils the order as before, and a rule that cannot run is a 409 with nothing written', async () => {
+    const held = { client: tung.client };
+    const api = createFakeApi({
+      device: { authId: () => held.client, operatorAuthId: () => null },
+      cue: null,
+      flow: DEMO_OWN_STATUSES,
+    });
+    await sendPhoto(api, waiting.id);
+    const done = await api.deliver(waiting.id, {
+      version: await versionAt(api, DEMO_TODAY, waiting.id),
+    });
+    expect(done).toMatchObject({
+      kind: 'done',
+      doc: { record: { state: 'delivered' }, order: { record: { state: 'fulfilled' } } },
+    });
+
+    const refusing = createFakeApi({
+      device: { authId: () => held.client, operatorAuthId: () => null },
+      cue: null,
+      flow: {
+        kinds: {},
+        rules: [
+          {
+            key: 'stuck',
+            when: { kind: 'request', status: 'delivered' },
+            then: { link: 'order', status: 'cancelled' },
+          },
+        ],
+      },
+    });
+    await sendPhoto(refusing, waiting.id);
+    const version = await versionAt(refusing, DEMO_TODAY, waiting.id);
+    expect(await status(refusing.deliver(waiting.id, { version }))).toBe(409);
+    expect(await versionAt(refusing, DEMO_TODAY, waiting.id)).toBe(version);
   });
 
   it('Only someone allowed to deliver, never the root, has deliveries: anyone else is a 403', async () => {

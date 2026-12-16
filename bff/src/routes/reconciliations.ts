@@ -2,6 +2,7 @@ import {
   CLOSED_DAY_KIND,
   closeDayRequestSchema,
   dayCopy,
+  DEFAULT_FLOW,
   type DeliveryRequest,
   driverDay,
   gapOf,
@@ -16,8 +17,9 @@ import type { FastifyInstance } from 'fastify';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf, closedDaysOf } from '../records/closed-days';
-import { cancellingWaiting, deliveriesFor, latestMadeDay } from '../records/deliveries';
-import { freeOrders, orderDaysOf } from '../records/orders';
+import { deliveriesFor, deliveriesOf, latestMadeDay, waitingToCancel } from '../records/deliveries';
+import { flowAct } from '../records/flow-act';
+import { orderDaysOf, ordersOf } from '../records/orders';
 import { readEmployee } from '../records/staff-list';
 import { change, changeAll } from '../records/whole';
 import { registerListCopy } from './copies';
@@ -109,21 +111,35 @@ export function registerReconciliationRoutes(
       const cancelled: DeliveryRequest[] = [];
       const shown = first.filter(({ id }) => seen.shown.waiting.includes(id));
       const madeDays = [...new Set(shown.map(({ id }) => madeOn(id) as string))];
-      await changeAll(
-        request,
+      const act = flowAct(
+        DEFAULT_FLOW,
         [
-          ...madeDays.map((madeDay) =>
-            cancellingWaiting(madeDay, day, driverId, seen.shown.waiting, cancelled),
-          ),
-          ...orderDaysOf(shown).map((orderDay) => freeOrders(orderDay, () => cancelled)),
+          ...madeDays.map((madeDay) => ({ kind: 'request' as const, of: deliveriesOf(madeDay) })),
+          ...orderDaysOf(shown).map((orderDay) => ({
+            kind: 'order' as const,
+            of: ordersOf(orderDay),
+          })),
         ],
-        () => {
+        (lookup) => {
           cancelled.length = 0;
+          for (const madeDay of madeDays) {
+            cancelled.push(
+              ...waitingToCancel(lookup(deliveriesOf(madeDay)), day, driverId, seen.shown.waiting),
+            );
+          }
+          return cancelled.map((next) => ({
+            kind: 'request',
+            id: next.id,
+            button: 'cancel',
+            next,
+          }));
         },
       );
+      await changeAll(request, act.parts, act.fresh);
       const states = (state: string) => cancelled.map(({ id }) => ({ id, state }));
       if (cancelled.length > 0) {
         entry.saved({ cancelled: states('waiting') }, { cancelled: states('cancelled') });
+        entry.flowed(act.flowed());
       }
 
       // 2. Count, from a read made after the cancels.

@@ -101,7 +101,9 @@ export function run(
   };
   const effect = ({ kind, id, stage, patch }: FlowEffect, depth: number) => {
     const target = get(kind, id);
-    if (patch && target) work.set(flowKey(kind, id), { kind, record: patch(target) });
+    const changed = target && patch?.(target);
+    // a record the patch leaves as it is is no write
+    if (changed && changed !== target) work.set(flowKey(kind, id), { kind, record: changed });
     if (stage && !stirred.has(flowKey(kind, id))) {
       land(kind, settled({ ...need(kind, id), state: stage }, stage), null, depth);
     }
@@ -114,8 +116,8 @@ export function run(
     for (const { key, when, then } of config.rules) {
       if (when.kind !== kind || when.status !== status) continue;
       const other = world.get(flowKey(link.kind, otherId))?.record;
-      if (!other) throw new Refused('missing', flowKey(link.kind, otherId));
-      if (!link.live(before, other)) continue;
+      // a link to a record that is not there is no live link
+      if (!other || !link.live(before, other)) continue;
       if (stirred.has(flowKey(link.kind, otherId))) {
         passed.push(key);
         continue;

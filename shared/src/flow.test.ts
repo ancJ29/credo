@@ -259,13 +259,8 @@ describe('the flow engine refuses a whole press', () => {
     ).toEqual({ reason: 'no-move', at: 'request/D1' });
   });
 
-  it('own-statuses#10: a rule whose record, move or button is not there refuses the press and writes nothing', () => {
+  it('own-statuses#10: a rule whose move or button is not there refuses the press and writes nothing', () => {
     const world = pair('confirmed', 'waiting');
-    const alone = worldOf(['request', delivery('waiting')]);
-    expect(refused(run(FLOW_KINDS, DEFAULT_FLOW, alone, [deliver(alone)]))).toEqual({
-      reason: 'missing',
-      at: 'order/O1',
-    });
     const into: FlowConfig = {
       kinds: {
         order: {
@@ -301,8 +296,9 @@ describe('the flow engine refuses a whole press', () => {
     });
   });
 
-  it('own-statuses#10: a delivery whose order no longer names it, or does not stand live, moves no order', () => {
+  it('own-statuses#10: a delivery whose order is gone, no longer names it or does not stand live moves no order', () => {
     for (const held of [
+      worldOf(['request', delivery('waiting')]),
       worldOf(['order', order('confirmed', 'D2')], ['request', delivery('waiting')]),
       worldOf(['order', order('cancelled', 'D1')], ['request', delivery('waiting')]),
     ]) {
@@ -311,6 +307,13 @@ describe('the flow engine refuses a whole press', () => {
         passed: [],
       });
     }
+  });
+
+  it('own-statuses#10: a cancelled delivery that its order does not name leaves the order unwritten', () => {
+    const held = worldOf(['order', order('confirmed', 'D2')], ['request', delivery('waiting')]);
+    const result = run(FLOW_KINDS, DEFAULT_FLOW, held, [cancelDelivery(held)]);
+    expect(result).toMatchObject({ writes: [{ kind: 'request' }], moved: [], passed: [] });
+    expect('writes' in result && result.writes).toHaveLength(1);
   });
 
   it('own-statuses#10: a press on a kind it was not told is a fault of the caller, not a refusal', () => {
