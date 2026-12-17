@@ -9,7 +9,8 @@ import {
   TOTAL_MAX,
 } from './orders';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
-import { codeSchema, nameSchema } from './staff';
+import { nameSchema } from './records';
+import { codeSchema } from './staff';
 import { storedOf } from './stored';
 import { copyReplyOf, recordDocOf, storedListOf } from './wire';
 

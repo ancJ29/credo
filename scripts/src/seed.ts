@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { ROOT_NAME } from '@credo/bff/clients';
 import {
   AUTH_HEADER,
+  CALL_WAIT_MS,
   CLIENT_HEADER,
   clientCodeSchema,
   DEVICE_HEADER,
@@ -23,10 +25,11 @@ export type SeedIo = {
   /** The checkbox question of the areas: the values ticked, in the items' order. */
   pick: (items: readonly PickItem[]) => Promise<string[]>;
   fetch?: typeof fetch;
-  /** Called once the sign-in has answered: the caller then starts to listen for Ctrl-C (before it, Ctrl-C ends the run at once). */
-  signedIn?: () => void;
-  /** Aborted by Ctrl-C after the sign-in: the next call is not made, the session is signed out and the run ends `stopped`. */
-  interrupt?: AbortSignal;
+  /** Called once the sign-in has answered with `stop`: the caller then listens for Ctrl-C and calls `stop` on it (before the
+   * sign-in, Ctrl-C ends the run at once). After `stop` the next call is not made, the session is signed out and the run ends `stopped`. */
+  listen?: (stop: () => void) => void;
+  /** Called when the run ends, whatever ended it: the prompt gives the terminal back. */
+  close?: () => void;
 };
 
 /** The areas, in the order a run adds them, whatever order `--areas` names them. */
@@ -98,6 +101,7 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
     return 2;
   }
   const tally: SeedCtx['tally'] = {};
+  const interrupt = new AbortController();
   try {
     let named = args.areas;
     if (named === null) {
@@ -118,7 +122,7 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
 
     const device = `seed-${randomUUID()}`;
     const call: SeedCtx['call'] = async (method, path, auth, body) => {
-      if (io.interrupt?.aborted && path !== ROUTES.signOut) throw new Stop('stopped', 130);
+      if (interrupt.signal.aborted && path !== ROUTES.signOut) throw new Stop('stopped', 130);
       const headers: [string, string][] = [
         [CLIENT_HEADER, code],
         [DEVICE_HEADER, device],
@@ -133,7 +137,7 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
           path,
           body === undefined ? '' : JSON.stringify(body),
           headers,
-          AbortSignal.timeout(20_000),
+          AbortSignal.timeout(CALL_WAIT_MS),
         );
       } catch {
         throw new Stop(`${method} ${path}: the app could not be reached`, 1);
@@ -163,11 +167,11 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
 
     const session = read(
       sessionReplySchema,
-      await call('POST', ROUTES.signIn, null, { name: 'root', password }),
+      await call('POST', ROUTES.signIn, null, { name: ROOT_NAME, password }),
       'the sign-in',
     );
     io.out(`signed in as the root of ${code}`);
-    io.signedIn?.();
+    io.listen?.(() => interrupt.abort());
     const auth = session.authId;
     try {
       const ctx: SeedCtx = { call, read, auth, out: io.out, check: args.check, tally };
@@ -178,7 +182,7 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
       return 0;
     } finally {
       await call('POST', ROUTES.signOut, auth).catch(() =>
-        io.err("the root's session was not closed; it ends by itself in 7 days"),
+        io.err("the root's session was not closed; it ends by itself"),
       );
     }
   } catch (error) {
@@ -191,5 +195,7 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
       );
     }
     return error.status;
+  } finally {
+    io.close?.();
   }
 }

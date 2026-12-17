@@ -1,4 +1,4 @@
-import { can, type PermissionId, type PermissionLayer } from '@credo/shared';
+import { can, FLOW_KINDS, type PermissionId, type PermissionLayer } from '@credo/shared';
 import {
   IconAddressBook,
   IconClipboardList,
@@ -202,11 +202,14 @@ export const pagesOf = (user: Person): readonly Page[] => {
 };
 
 /** The menu page each kind of the flow lives in, whose icon the statuses and rules page draws beside the kind's name. */
-const FLOW_PAGES: Record<string, string> = { order: 'orders', request: 'deliveries' };
+const FLOW_PAGES = { order: 'orders', request: 'deliveries' } as const satisfies Record<
+  keyof typeof FLOW_KINDS,
+  Page['id']
+>;
 
 /** The icon a kind of the flow has in the menu, drawn at a size; none for a kind the menu has no page for. */
 export const flowKindIcon = (kind: string, size: number): ReactNode => {
-  const page = PAGES.find((one) => one.id === FLOW_PAGES[kind]);
+  const page = PAGES.find((one) => one.id === FLOW_PAGES[kind as keyof typeof FLOW_PAGES]);
   return page ? createElement(page.icon, { size, 'aria-hidden': true }) : null;
 };
 

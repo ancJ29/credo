@@ -6,6 +6,7 @@ import { PageHeader } from '../components/organisms/PageHeader';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { settingsAddress } from '../settingsGroups';
+import { SETUP_CALLS } from '../setupCalls';
 import { useSave } from '../useSave';
 import { ListSettings, type ListOutcome } from './ListSettings';
 
@@ -14,11 +15,7 @@ import { ListSettings, type ListOutcome } from './ListSettings';
 function ListSetupPage({ list, ...page }: PageProps & { list: SetupList }) {
   const { api } = page;
   const { t } = useTranslation();
-  const loaded = useLoad(
-    [`${list}-setup-doc`],
-    () => (list === 'customers' ? api.getCustomerSetup() : api.getProductSetup()),
-    page,
-  );
+  const loaded = useLoad([`${list}-setup-doc`], () => SETUP_CALLS[list].get(api), page);
   const write = useSave<undefined>(page, { refusedOn400: true });
   /** What the form itself or a saved write says; a failed one is `write`'s. */
   const [said, setSaid] = useState<ListOutcome>(null);
@@ -36,11 +33,7 @@ function ListSetupPage({ list, ...page }: PageProps & { list: SetupList }) {
 
   async function save(setup: SaveListSetupRequest['setup'], version: string) {
     setSaid(null);
-    const result = await write.run(() =>
-      list === 'customers'
-        ? api.saveCustomerSetup(setup, version)
-        : api.saveProductSetup(setup, version),
-    );
+    const result = await write.run(() => SETUP_CALLS[list].save(api, setup, version));
     if (result) {
       loaded.put(result.doc);
       setSaid('saved');

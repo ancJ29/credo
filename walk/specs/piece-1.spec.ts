@@ -125,15 +125,18 @@ test.afterEach(async ({ request }) => {
   }
   // The company the sign-up screens sent for approval is refused by the operator, so the next test of
   // this stack meets its address free: a code no request holds is a 404, which is as good.
-  const refused = await request.fetch(`/api/operator/sign-ups/${SIGN_UP_CODE}`, {
+  expect([204, 404]).toContain((await refuseSignUp(request)).status());
+});
+
+/** The operator's refusal of the sign-up the walk sent: 204 while it waits, 404 once nothing holds it. */
+const refuseSignUp = (request: APIRequestContext) =>
+  request.fetch(`/api/operator/sign-ups/${SIGN_UP_CODE}`, {
     method: 'DELETE',
     headers: {
       [DEVICE_HEADER]: SEED_DEVICE,
       [AUTH_HEADER]: required(STACK_ENV.CREDO_OPERATOR_HANDLE),
     },
   });
-  expect([204, 404]).toContain(refused.status());
-});
 
 /** The address a head link of the page names. */
 const linked = async (page: Page, rel: string) =>
@@ -214,7 +217,7 @@ async function openGroup(
   page: Page,
   words: (typeof DICTIONARIES)[Language],
   width: number,
-  id: 'branding' | 'staff' | 'orders',
+  id: 'branding' | 'staff' | 'orders' | 'flow' | 'customers',
 ) {
   await openSettings(page, words, width, true);
   await page.locator(`a[href="/settings/${id}"]`).click();
@@ -340,6 +343,16 @@ async function walk(page: Page, language: Language, width: number) {
     page.getByRole('group', { name: words.setup.edit.replace('{{name}}', 'Kho'), exact: true }),
   ).toHaveCount(0);
   await at('27-settings-position');
+
+  // 28. Statuses and rules: the order's and the delivery request's paths, read; nothing is edited.
+  await openGroup(page, words, width, 'flow');
+  await expect(page.getByRole('list', { name: words.flow.kind.order, exact: true })).toBeVisible();
+  await at('28-settings-flow');
+
+  // 29. Customers: the own fields of the list, read; nothing is added.
+  await openGroup(page, words, width, 'customers');
+  await expect(page.getByRole('heading', { level: 3, name: words.lists.ownTitle })).toBeVisible();
+  await at('29-settings-customers');
   await openGroup(page, words, width, 'branding');
 
   // 7. A save that failed, what was typed kept.
@@ -620,6 +633,14 @@ async function walk(page: Page, language: Language, width: number) {
     page.getByRole('heading', { level: 2, name: words.signUp.waitingTitle }),
   ).toBeVisible();
   await at('20-address-waiting');
+
+  // 30. The operator refuses the request screen 19 sent: the phone that made it, on its company's address, is told so.
+  expect((await refuseSignUp(page.request)).status()).toBe(204);
+  await page.goto(`/login?client-code=${SIGN_UP_CODE}`);
+  await expect(
+    page.getByRole('heading', { level: 2, name: words.signUp.refusedTitle }),
+  ).toBeVisible();
+  await at('30-sign-up-refused');
 }
 
 for (const [device, width] of Object.entries(WIDTHS)) {

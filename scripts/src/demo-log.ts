@@ -1,4 +1,10 @@
-import type { ActivityEntry, Customer, Employee, Product } from '@credo/shared';
+import {
+  type ActivityEntry,
+  type Customer,
+  type Employee,
+  type Product,
+  ROOT_ACTOR,
+} from '@credo/shared';
 import {
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
@@ -63,7 +69,7 @@ export function demoLogEntries({
   made,
 }: DemoLogInput): ActivityEntry[] {
   const person = (code: string) => people.find((one) => one.code === code)!;
-  const root = { actorId: 'root', name: 'root' };
+  const root = { actorId: ROOT_ACTOR, name: 'root' };
   const actor = (code: string) => ({
     actorId: `employee.${person(code).id}`,
     name: person(code).name,

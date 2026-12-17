@@ -34,8 +34,11 @@ const label = z.strictObject({
   en: z.string().trim().min(1).max(200),
 }) satisfies z.ZodType<Record<Language, string>>;
 
+/** The most letters, digits, "_" and "-" an option's value holds. */
+export const OPTION_VALUE_MAX = 64;
+
 const optionSchema = z.strictObject({
-  value: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+  value: z.string().regex(new RegExp(`^[A-Za-z0-9_-]{1,${OPTION_VALUE_MAX}}$`)),
   label,
 });
 

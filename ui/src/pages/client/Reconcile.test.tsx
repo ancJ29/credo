@@ -3,6 +3,7 @@ import { DEMO_DELIVERIES, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { deliveriesAddress } from './DeliveriesPage';
 import { daysRead, holdRequests, wholeLine, windowFor } from '../../../tests/deliveries';
 import { changeCodes } from '../../../tests/codes';
 import { openApp, person, type Spied } from '../../../tests/open';
@@ -61,7 +62,7 @@ describe('the day’s end in Delivery requests', () => {
     drawn.unmount();
 
     // yesterday's, closed by the data set: the gap beside it
-    openApp(`/deliveries?day=${YESTERDAY}`, { as: LAN });
+    openApp(deliveriesAddress(YESTERDAY), { as: LAN });
     expect(await screen.findByText(figures(money(2_560_000), 1, 1))).toBeTruthy();
     expect(
       screen.getByText(words.reconcile.dayClosedGap.replace('{{gap}}', short(20_000))),
@@ -118,7 +119,7 @@ describe('the closed days are their own copy', () => {
   });
 
   it('A day with two drivers’ days closed reads both, in the drivers’ code order', async () => {
-    openApp(`/deliveries?day=${addDays(DEMO_TODAY, -6)}`, { as: LAN });
+    openApp(deliveriesAddress(addDays(DEMO_TODAY, -6)), { as: LAN });
 
     expect(await screen.findAllByText(/^Reconciled · /)).toHaveLength(2);
   });
@@ -181,7 +182,7 @@ describe('a driver’s day opened', () => {
       screen.getByRole('heading', { level: 3, name: words.reconcile.waitingTitle }),
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: words.reconcile.back }).getAttribute('href')).toBe(
-      `/deliveries?day=${DEMO_TODAY}`,
+      deliveriesAddress(DEMO_TODAY),
     );
     document.body.innerHTML = '';
 
@@ -525,7 +526,7 @@ describe('who may do what', () => {
     const allSum = words.reconcile.bringBack.replace('{{total}}', money(2_560_000 + 1_234_000));
 
     atWidth('wide');
-    openApp(`/deliveries?day=${YESTERDAY}`, { as: LAN, override: addBeside });
+    openApp(deliveriesAddress(YESTERDAY), { as: LAN, override: addBeside });
     await wholeLine();
     expect(await screen.findByText(figures(money(2_560_000), 2, 2))).toBeTruthy();
     expect(screen.queryByText(new RegExp(allSum))).toBeNull();

@@ -66,6 +66,15 @@ describe('a scene’s parts', () => {
     expect((await api.getConfig()).config.name).toBe('Minh Phát');
   });
 
+  it('hold the key of a refused sign-up on the phone, and answer its address as one nobody holds', async () => {
+    const { api, device } = sceneParts({ refusedSignUp: 'gach-men-phu-quy', language: 'en' });
+    device.setClientCode('gach-men-phu-quy');
+
+    await expect(api.getConfig()).rejects.toMatchObject({ status: 404 });
+    expect(device.signUpKey('gach-men-phu-quy')).not.toBeNull();
+    expect(sceneParts({ language: 'en' }).device.signUpKey('gach-men-phu-quy')).toBeNull();
+  });
+
   it('make each call a fake of its own, so one scene’s changes are another’s no more', async () => {
     const first = sceneParts({ language: 'en' }).api;
     const second = sceneParts({ language: 'en' }).api;

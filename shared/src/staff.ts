@@ -15,7 +15,7 @@ import {
 } from './fields';
 import { idSchema } from './ids';
 import { PERMISSIONS, permissionLayerSchema } from './permissions';
-import { emailSchema } from './records';
+import { emailSchema, nameSchema } from './records';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { storedOf } from './stored';
 import {
@@ -60,12 +60,6 @@ export const PASSWORD_CHECKS = [
   { key: 'digit', met: (password: string) => /\d/.test(password) },
   { key: 'special', met: (password: string) => /[@$!%*?&]/.test(password) },
 ] as const;
-
-/** The most characters a name holds. */
-export const NAME_MAX = 200;
-
-/** A name as a record keeps it: 1 to `NAME_MAX` characters, trimmed. */
-export const nameSchema = z.string().trim().min(1).max(NAME_MAX);
 
 /** A department or position as a person names it: the minted id, and the name as it was saved,
  * which shows when the unit has since been removed. */

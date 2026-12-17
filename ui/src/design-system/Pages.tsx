@@ -35,7 +35,7 @@ import {
   IconTruck,
   IconUser,
 } from '@tabler/icons-react';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   avatarLetters,
@@ -50,6 +50,7 @@ import {
   staffConfig,
 } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { deliveriesAddress } from '../pages/client/DeliveriesPage';
 import { DayBox } from '../parts/DayBox';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { AddAct } from '../components/molecules/AddAct';
@@ -84,7 +85,7 @@ import { PageState } from '../components/organisms/PageState';
 import { Panel } from '../components/organisms/Panel';
 import { shownDay } from '../day';
 import { LANGUAGE_NAMES } from '../i18n';
-import { cellsOf, textIn } from '../listSheet';
+import { cellsOf, type ListKind, type Shown, textIn } from '../listSheet';
 import { priceOf, useMoney } from '../number';
 import { RecordLines } from '../components/organisms/RecordLines';
 import { useEditingLines, useSampleLines } from './LinesStates';
@@ -418,7 +419,7 @@ function productsOf(language: 'vi' | 'en') {
 }
 
 /** The acts beside a list's title: the import the other, the add the main, unless the page's empty state holds the add. */
-function ListActs({ kind, add }: { kind: 'customers' | 'products'; add: boolean }) {
+function ListActs({ kind, add }: { kind: ListKind; add: boolean }) {
   const { t } = useTranslation();
   return (
     <ActionRow>
@@ -440,12 +441,11 @@ function ListState({
   kind = 'customers',
 }: {
   state: 'list' | 'own' | 'empty' | 'loading' | 'failed';
-  kind?: 'customers' | 'products';
+  kind?: ListKind;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const own =
-    state === 'own' ? (kind === 'products' ? SAMPLE_PRODUCT_FIELDS : SAMPLE_OWN_FIELDS) : [];
+  const own = state === 'own' ? KIND_SAMPLES[kind].fields : [];
   const { columns } = kindTable({ kind, fields: own, language, t });
   return (
     <Stack p="md">
@@ -468,7 +468,7 @@ function ListState({
         ) : (
           <KindRecords
             kind={kind}
-            rows={kind === 'products' ? productsOf(language) : customersOf(language)}
+            rows={KIND_SAMPLES[kind].rows(language)}
             mayEdit
             sort={null}
             onSort={NOTHING}
@@ -664,6 +664,64 @@ const SAMPLE_PRODUCT_OWN: ProductDoc = {
   record: { ...SAMPLE_PRODUCT.record, extra: { ...SAMPLE_PRODUCT.record.extra, brand: 'Dulux' } },
 };
 
+/** What the list and record samples differ by in each list kind, one record keyed by the kind: the rows and the company's own fields of its list, the record its page reads, the subtitle under the name, whether the page has the call, and the form drawn for it. A kind added to `LISTS` without an entry is a type error. */
+const KIND_SAMPLES: Record<
+  ListKind,
+  {
+    rows: (language: 'vi' | 'en') => Shown[];
+    fields: CustomField[];
+    record: { code: string; name: string };
+    subtitle: string;
+    calls: boolean;
+    form: (given: {
+      editing: boolean;
+      reader?: boolean;
+      own?: boolean;
+      danger: ReactNode;
+      onUndo: () => void;
+    }) => ReactNode;
+  }
+> = {
+  customers: {
+    rows: customersOf,
+    fields: SAMPLE_OWN_FIELDS,
+    record: SAMPLE_CUSTOMER.record,
+    subtitle: `${SAMPLE_CUSTOMER.record.code} · ${phoneShown(textIn(SAMPLE_CUSTOMER.record.extra['phone']))}`,
+    calls: true,
+    form: ({ editing, reader, danger, onUndo }) => (
+      <CustomerForm
+        key={String(editing)}
+        doc={SAMPLE_CUSTOMER}
+        fields={SAMPLE_OWN_FIELDS}
+        editing={editing && !reader}
+        saving={false}
+        danger={danger}
+        onUndo={onUndo}
+        onSave={NOTHING}
+      />
+    ),
+  },
+  products: {
+    rows: productsOf,
+    fields: SAMPLE_PRODUCT_FIELDS,
+    record: SAMPLE_PRODUCT.record,
+    subtitle: SAMPLE_PRODUCT.record.code,
+    calls: false,
+    form: ({ editing, reader, own, danger, onUndo }) => (
+      <ProductForm
+        key={String(editing)}
+        doc={own ? SAMPLE_PRODUCT_OWN : SAMPLE_PRODUCT}
+        fields={own ? SAMPLE_PRODUCT_FIELDS : []}
+        editing={editing && !reader}
+        saving={false}
+        danger={danger}
+        onUndo={onUndo}
+        onSave={NOTHING}
+      />
+    ),
+  },
+};
+
 /** A customer's or a product's page as the app draws it, from the forms themselves: the staff's page, read first at every width, "Sửa" beside the name (the pencil on a phone, with a customer's call under the card), the note and the danger zone at the side, boxes only after "Sửa" and its undo "Hủy"; one who may not change the record reads it with no "Sửa". The pencil and "Hủy" work. */
 function RecordListSample({
   kind,
@@ -672,7 +730,7 @@ function RecordListSample({
   reader,
   own,
 }: {
-  kind: 'customers' | 'products';
+  kind: ListKind;
   /** A product with the company's own fields after its note. */
   own?: boolean;
   editing: boolean;
@@ -684,8 +742,8 @@ function RecordListSample({
   const { t } = useTranslation();
   const phone = usePhone();
   const [editing, setEditing] = useState(start);
-  const head = kind === 'customers' ? SAMPLE_CUSTOMER.record : SAMPLE_PRODUCT.record;
-  const customer = kind === 'customers';
+  const sample = KIND_SAMPLES[kind];
+  const head = sample.record;
   const edit: EditAct = {
     editing,
     edit: t('person.edit'),
@@ -722,43 +780,23 @@ function RecordListSample({
     <Stack p="md" maw={960}>
       <PageShell
         title={head.name}
-        subtitle={
-          customer
-            ? `${head.code} · ${phoneShown(textIn(SAMPLE_CUSTOMER.record.extra['phone']))}`
-            : head.code
-        }
-        actions={reader ? undefined : <RecordActs acts={customer ? [call] : []} edit={edit} />}
+        subtitle={sample.subtitle}
+        actions={reader ? undefined : <RecordActs acts={sample.calls ? [call] : []} edit={edit} />}
         back={{ href: '#', children: t(`lists.${kind}.back`) }}
         card={card}
         status="ready"
       >
-        {phone && customer && !editing && (
+        {phone && sample.calls && !editing && (
           <QuickActs label={t('lists.customers.acts')} acts={[call]} />
         )}
         <RecordSections editing={editing} nothing={t('person.nothingYet')}>
-          {customer ? (
-            <CustomerForm
-              key={String(editing)}
-              doc={SAMPLE_CUSTOMER}
-              fields={SAMPLE_OWN_FIELDS}
-              editing={editing && !reader}
-              saving={false}
-              danger={editing ? undefined : zone}
-              onUndo={() => setEditing(false)}
-              onSave={NOTHING}
-            />
-          ) : (
-            <ProductForm
-              key={String(editing)}
-              doc={own ? SAMPLE_PRODUCT_OWN : SAMPLE_PRODUCT}
-              fields={own ? SAMPLE_PRODUCT_FIELDS : []}
-              editing={editing && !reader}
-              saving={false}
-              danger={editing ? undefined : zone}
-              onUndo={() => setEditing(false)}
-              onSave={NOTHING}
-            />
-          )}
+          {sample.form({
+            editing,
+            reader,
+            own,
+            danger: editing ? undefined : zone,
+            onUndo: () => setEditing(false),
+          })}
         </RecordSections>
       </PageShell>
     </Stack>
@@ -1063,7 +1101,7 @@ function OneDay() {
       <PageShell
         title={phone ? t('reconcile.open') : t('reconcile.title', { name: words.people[0].name })}
         subtitle={day}
-        back={{ href: `/deliveries?day=${DAY}`, children: t('reconcile.back') }}
+        back={{ href: deliveriesAddress(DAY), children: t('reconcile.back') }}
         card={{ words: `${words.people[0].name} · ${day}`, parent: t('nav.short.deliveries') }}
         status="ready"
       >
@@ -1130,7 +1168,7 @@ function ClosedDay() {
       <PageShell
         title={phone ? t('reconcile.open') : t('reconcile.title', { name: words.people[0].name })}
         subtitle={day}
-        back={{ href: `/deliveries?day=${DAY}`, children: t('reconcile.back') }}
+        back={{ href: deliveriesAddress(DAY), children: t('reconcile.back') }}
         card={{ words: `${words.people[0].name} · ${day}`, parent: t('nav.short.deliveries') }}
         status="ready"
       >

@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
+import { deliveriesAddress } from './DeliveriesPage';
 import { putDelivery, putDoc } from '../../copies';
 import { useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
@@ -143,7 +144,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       ) : (
         <PageShell
           title={t('orders.requestTitle', { number: request.number })}
-          back={{ href: `/deliveries?day=${request.day}`, children: t('reconcile.back') }}
+          back={{ href: deliveriesAddress(request.day), children: t('reconcile.back') }}
           card={{
             words: t('orders.forDay', { day: shownDay(request.day, language) }),
             parent: t('nav.short.deliveries'),

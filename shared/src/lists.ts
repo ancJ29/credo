@@ -5,7 +5,8 @@ import { type Numbering } from './fields';
 import { idSchema } from './ids';
 import { importRefusedSchema } from './import';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
-import { codeSchema, employeeCodeIsValid, nameSchema, normaliseEmployeeCode } from './staff';
+import { nameSchema } from './records';
+import { codeSchema, employeeCodeIsValid, normaliseEmployeeCode } from './staff';
 import { storedOf } from './stored';
 import { copyMovedSchema, copyReplyOf, recordDocOf, storedListOf, tagSchema } from './wire';
 

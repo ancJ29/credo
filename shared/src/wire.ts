@@ -10,7 +10,13 @@ import { TAGS_PER_CALL } from './c-storage';
 import { dayIsValid, numbersGivenSchema, staffSwitchesSchema } from './fields';
 import { idSchema, ULID } from './ids';
 import { permissionLayerSchema } from './permissions';
-import { boxNameSchema, clientCodeSchema, KEPT_CODES, passkeyNameSchema } from './records';
+import {
+  boxNameSchema,
+  clientCodeSchema,
+  KEPT_CODES,
+  nameSchema,
+  passkeyNameSchema,
+} from './records';
 
 export const ROUTES = {
   config: '/api/config',
@@ -113,6 +119,9 @@ export const reconciliationRoutes = {
 /** The client's code, on every call of a client's: it scopes the call to a tenant and proves
  * nothing, as the handle does. The operator's routes never read it. */
 export const CLIENT_HEADER = 'x-client-code';
+
+/** The header the front door sends its key in, on every call it passes on. */
+export const FRONT_DOOR_HEADER = 'x-front-door-key';
 
 /** The session handle, on every call after sign-in. */
 export const AUTH_HEADER = 'x-auth-id';
@@ -460,10 +469,9 @@ export type OperatorMeReplyBody = z.input<typeof operatorMeReplySchema>;
 export const createClientRequestSchema = z.strictObject({
   code: clientCodeSchema,
   /** The company's name as made, which is also its first settings' name. */
-  name: z.string().trim().min(1).max(200),
-  /** The owner's full name: she is the company's first person. Under `nameSchema`'s rule, written out
-   * here because `staff.ts` imports this page. */
-  ownerName: z.string().trim().min(1).max(200),
+  name: nameSchema,
+  /** The owner's full name: she is the company's first person, under `nameSchema`'s rule. */
+  ownerName: nameSchema,
   /** The box the company's records sit on; absent is the home box. */
   box: boxNameSchema.optional(),
 });

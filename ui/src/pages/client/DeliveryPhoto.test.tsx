@@ -27,7 +27,7 @@ describe('the photo and its buttons on one screen', () => {
     await userEvent.upload(await screen.findByLabelText(words.myDeliveries.photoField), picture());
 
     const image = await screen.findByRole('img', { name: words.myDeliveries.photoAlt });
-    expect(image.getAttribute('style')).toContain('max-height: calc(17.5rem');
+    expect(image.getAttribute('style')).toContain('max-height: min(280px, 50dvh)');
     expect(image.getAttribute('style')).toContain('contain');
     expect(image.getAttribute('style')).toContain('align-self: center');
     const heading = screen.getByRole('heading', { level: 3, name: words.myDeliveries.photoTitle });

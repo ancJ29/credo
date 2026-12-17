@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ReadEntry } from './activity';
+import { ROOT_ACTOR, type ReadEntry } from './activity';
 import {
   deliveryIdsOf,
   orderHistoryReplySchema,
@@ -142,7 +142,7 @@ describe('One entry of an order or its delivery is one line of who did what', ()
       'x',
       'delivery.deliver',
     ]);
-    expect(ruleActsOf({ ...press, actorId: 'root' })[0].by).toBeNull();
+    expect(ruleActsOf({ ...press, actorId: ROOT_ACTOR })[0].by).toBeNull();
     expect(ruleActsOf(entry({ action: 'order.create' }))).toEqual([]);
     expect(ruleActsOf(entry({ action: 'customer.save' }))).toEqual([]);
     expect(ruleActsOf(entry({ memo: 'x' }))).toEqual([]);
@@ -189,7 +189,7 @@ describe('One entry of an order or its delivery is one line of who did what', ()
   });
 
   it('reads the owner’s acts as no name', () => {
-    expect(orderActOf(entry({ actorId: 'root' }))?.by).toBeNull();
+    expect(orderActOf(entry({ actorId: ROOT_ACTOR }))?.by).toBeNull();
   });
 
   it('gives a given order with no driver in its memo as the act alone', () => {
