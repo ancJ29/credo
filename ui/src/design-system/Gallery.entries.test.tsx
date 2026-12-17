@@ -25,7 +25,7 @@ import {
   about,
   stateNames,
   drawn,
-} from './Gallery.support';
+} from '../../tests/gallery';
 
 // The side list remembers its folds in the browser: none carries over to the next test.
 afterEach(() => {
@@ -90,7 +90,7 @@ describe('Gallery', () => {
     const molecules = found.filter((file) => file.level === 'molecules').map(({ name }) => name);
     expect(molecules.length).toBeGreaterThan(5);
     const bare = molecules.filter(
-      (name) => !holdsAtom(String(SOURCES[`../components/molecules/${name}.tsx`])),
+      (name) => !holdsAtom(String(SOURCES[`../src/components/molecules/${name}.tsx`])),
     );
     expect(bare).toEqual(NO_ATOM);
   });

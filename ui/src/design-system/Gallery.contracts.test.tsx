@@ -26,7 +26,7 @@ import {
   stateNames,
   framed,
   drawn,
-} from './Gallery.support';
+} from '../../tests/gallery';
 
 // The side list remembers its folds in the browser: none carries over to the next test.
 afterEach(() => {

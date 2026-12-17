@@ -3,17 +3,17 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { CREDO_COLOUR } from '@credo/shared';
-import { atWidth, type Width } from '../../tests/width';
-import { DICTIONARIES } from '../i18n';
-import { Gallery, Part } from './Gallery';
-import { type Entry } from './entries';
-import { CredoMantine } from './CredoMantine';
+import { atWidth, type Width } from './width';
+import { DICTIONARIES } from '../src/i18n';
+import { Gallery, Part } from '../src/design-system/Gallery';
+import { type Entry } from '../src/design-system/entries';
+import { CredoMantine } from '../src/design-system/CredoMantine';
 
 export const priceMoved = new RegExp(`^${DICTIONARIES.vi.orders.priceMoved.split('{{')[0]}`);
 
 // Every component file of the three folders, by level and name: the list must hold each.
 const FILES = Object.keys(
-  import.meta.glob(['../components/*/*.tsx', '!../components/*/*.test.tsx']),
+  import.meta.glob(['../src/components/*/*.tsx', '!../src/components/*/*.test.tsx']),
 );
 export const found = FILES.map((path) => path.split('/').slice(-2)).map(([level, file]) => ({
   level: level,
@@ -21,18 +21,21 @@ export const found = FILES.map((path) => path.split('/').slice(-2)).map(([level,
 }));
 
 // The files of `parts/` read as text: the entries outside the three levels name exports of them.
-export const PARTS = import.meta.glob(['../parts/*.tsx', '!../parts/*.test.tsx'], {
+export const PARTS = import.meta.glob(['../src/parts/*.tsx', '!../src/parts/*.test.tsx'], {
   query: '?raw',
   import: 'default',
   eager: true,
 });
 
 // The same files read as text: each one's doc comment and props.
-export const SOURCES = import.meta.glob(['../components/*/*.tsx', '!../components/*/*.test.tsx'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-});
+export const SOURCES = import.meta.glob(
+  ['../src/components/*/*.tsx', '!../src/components/*/*.test.tsx'],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+);
 
 export const HEADINGS: Record<string, string> = {
   atoms: 'Atoms',
