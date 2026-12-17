@@ -3,6 +3,7 @@ import {
   movesOfProduct,
   newFiledId,
   productRoutes,
+  serverDay,
   type Stock,
   STOCK_NOT_KEPT,
   stockAfter,
@@ -13,9 +14,9 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { newId } from '../ids';
+import { actorOf } from '../records/actor';
 import { PRODUCT_LIST } from '../records/lists';
 import type { TenantStorage } from '../records/records';
-import { readEmployee } from '../records/staff-list';
 import { recentMoves, STOCK_LIST, stockMovesOf } from '../records/stock';
 import { changeAll, type Doc, mustFind, part, readWhole } from '../records/whole';
 import { registerListCopy } from './copies';
@@ -32,9 +33,6 @@ const figuresOf = (kept: boolean, id: string, doc: Doc<Stock> | undefined): Stoc
 
 /** Whether the caller may open an order's page: only then a line names the order. */
 const seesOrders = (who: Who) => who.root || who.permissions['orders.canView'] === true;
-
-/** The day a time falls on, as the server reads it. */
-const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
 
 /**
  * A product's two figures and what moved them, and the count. The figures are kept for every product an
@@ -56,7 +54,7 @@ export function registerStockRoutes(
   const replyOf = async (request: FastifyRequest, id: string, figures: StockFigures) => ({
     ...figures,
     moves: movesOfProduct(
-      await recentMoves(request.storage, dayOf(dateNow())),
+      await recentMoves(request.storage, serverDay(dateNow())),
       id,
       seesOrders(whoOf(request)),
     ),
@@ -76,22 +74,16 @@ export function registerStockRoutes(
     productRoutes.count(':id'),
     guarded(right('products.canEdit'), { audit: 'product.count', target: ':id' }),
     async (request) => {
-      const who = whoOf(request);
       const entry = entryOf(request);
       const id = idOf(request);
       const body = parse(countRequestSchema, request.body);
       const { storage } = request;
       const product = await productOf(storage, id);
       if (!product.stocked) throw new HttpError(400, 'Bad request', { details: STOCK_NOT_KEPT });
-      // The counter is read before the write: a person whose record has gone since the sign-in counts
-      // nothing (the root alone has no record).
-      const person = who.employeeId ? await readEmployee(storage, who.employeeId) : null;
-      if (who.employeeId && !person) throw new HttpError(401, 'Unauthorized');
+      // The counter is read before the write: a person whose record has gone since the sign-in counts nothing.
+      const by = await actorOf(request);
       const at = now();
-      const day = dayOf(dateNow());
-      const by = person
-        ? { id: person.id, code: person.code, name: person.name }
-        : { id: null, code: null, name: who.name };
+      const day = serverDay(dateNow());
 
       /** What the stock part left, for the part that writes the change: none where nothing was put. */
       let item: StockItem | null = null;

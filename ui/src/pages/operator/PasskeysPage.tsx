@@ -9,6 +9,7 @@ import { usePhone } from '../../usePhone';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ICON_SIZES } from '../../design-system/tokens';
+import { useMoreWay } from '../../frame/moreWay';
 import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { PageShell } from '../../parts/PageShell';
 import { PasskeyList } from '../../parts/PasskeyList';
@@ -32,6 +33,8 @@ export function PasskeysPage({
 }: OperatorPageProps & { passkeys: Passkeys }) {
   const { t } = useTranslation();
   const onPhone = usePhone();
+  // Opened from More's list, a phone's title row starts with the way back to it, as the activity page's does.
+  const more = useMoreWay();
   const columns = columnWidths?.('passkeys');
   const loaded = useLoad(['operator-passkeys'], () => api.operatorPasskeys(), { onSignedOut });
   const [changed, setChanged] = useState<PasskeyItem[] | null>(null);
@@ -86,6 +89,7 @@ export function PasskeysPage({
         onPhone ? (
           <ListTitleRow
             title={t('passkey.title')}
+            back={more}
             add={{
               label: t('passkey.add'),
               // the filled button is busy while a touch runs; the icon has no such state, so it does nothing then

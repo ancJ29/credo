@@ -88,15 +88,16 @@ const photoStorePair = {
  * so a deploy cannot go plain by omission. */
 const encodingShape = { BODY_ENCODING: bodyEncodingSchema.default('off') };
 
+const instant = z.iso
+  .datetime()
+  .optional()
+  .transform((value) => (value === undefined ? undefined : Date.parse(value)));
+
 /** The one instant the sign-up route stamps a company with, instead of the clock: a local stack's
- * (a walk's) setting, so a picture of an approved company shows the same day on every run. Only a
- * listener reads it; the Lambda's environment refuses it by name (`readLambdaEnv`). */
-const fixedTimeShape = {
-  SIGN_UP_FIXED_TIME: z.iso
-    .datetime()
-    .optional()
-    .transform((value) => (value === undefined ? undefined : Date.parse(value))),
-};
+ * (a walk's) setting, so a picture of an approved company shows the same day on every run. And
+ * `TODAY_FIXED_TIME`, its own name for the day the orders, deliveries, closes and stock read. Only a
+ * listener reads them; the Lambda's environment refuses both by name (`readLambdaEnv`). */
+const fixedTimeShape = { SIGN_UP_FIXED_TIME: instant, TODAY_FIXED_TIME: instant };
 
 const envSchema = z
   .object({
@@ -143,8 +144,8 @@ export function readEnv(env: Record<string, string | undefined>) {
  * listener, since API Gateway is the listener. Errors as `readEnv` does. */
 export function readLambdaEnv(env: Record<string, string | undefined>): BffEnv {
   // A held day is a local stack's: a deployment that carries it does not start.
-  if (env.SIGN_UP_FIXED_TIME !== undefined)
-    throw new Error('invalid environment: SIGN_UP_FIXED_TIME');
+  for (const name of ['SIGN_UP_FIXED_TIME', 'TODAY_FIXED_TIME'])
+    if (env[name] !== undefined) throw new Error(`invalid environment: ${name}`);
   const parsed = z
     .object({
       ...storageShape,

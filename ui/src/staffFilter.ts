@@ -58,7 +58,7 @@ const SORTS: Record<string, Sort> = {
 const sortOf = (name: string | undefined): Sort | null =>
   name !== undefined && Object.hasOwn(SORTS, name) ? SORTS[name] : null;
 
-/** The status an address names; anything else is Active. */
+/** The status an address names (in `f`, else an old link's plain `status` key); anything else is Active. */
 const statusOf = (value: string | undefined): Status =>
   value === 'inactive' || value === 'all' ? value : 'active';
 
@@ -91,7 +91,7 @@ export function criteriaOf(params: URLSearchParams): Criteria {
     q: textOf(state.q) ?? '',
     department: textOf(state.d) ?? '',
     position: textOf(state.p) ?? '',
-    status: statusOf(textOf(state.s)),
+    status: statusOf(textOf(state.s) ?? params.get('status') ?? undefined),
     values,
     formulas: Object.fromEntries(
       entriesOf(state.c).filter(

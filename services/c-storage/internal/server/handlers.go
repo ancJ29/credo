@@ -192,7 +192,7 @@ type putManyBody struct {
 	} `json:"writes"`
 }
 
-const putManyRule = "writes is 1 to 64 records, each with a distinct non-empty key, data an object and ifTag a record's tag or null"
+var putManyRule = fmt.Sprintf("writes is 1 to %d records, each with a distinct non-empty key, data an object and ifTag a record's tag or null", store.MaxWrites)
 
 // putMany writes 1 to MaxWrites records in one transaction: every precondition holds and every
 // record lands, or the answer is 412 and none does.

@@ -363,6 +363,8 @@ describe('the row that adds a person', () => {
 });
 
 describe('a window over a window, on a phone', () => {
+  afterEach(() => vi.useRealTimers());
+
   it('Escape closes the window on top alone, and the window under it is still open with its cross again', async () => {
     await draft('phone');
     const under = await screen.findByRole('dialog', { name: words.orders.confirm });
@@ -399,6 +401,7 @@ describe('a window over a window, on a phone', () => {
   });
 
   it('keeps the unsaved lines of a draft from 768, chooses the person, and "Giao" still says to save first', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     await draft('wide');
     await user.type(await productBox(), 'Xi');
     await user.click(await optionNamed(starting('Xi măng')));
@@ -418,18 +421,14 @@ describe('a window over a window, on a phone', () => {
     expect((await give()).hasAttribute('disabled')).toBe(true);
     expect((await productBox()).value).toBe('Xi măng');
     // the focus is not taken into the driver's box, whose list would open over the day for nothing: where the closed window leaves it, and no list is open
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 150));
-    });
+    await act(() => vi.advanceTimersByTimeAsync(150));
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(document.activeElement).not.toBe(await driverBox());
 
     // the save is the page's own new version: Hùng is still in the box after it
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 150));
-    });
+    await act(() => vi.advanceTimersByTimeAsync(150));
     expect((await driverBox()).value).toBe('Hùng');
     expect(screen.queryByText(words.orders.saveFirst)).toBeNull();
     expect((await give()).hasAttribute('disabled')).toBe(false);

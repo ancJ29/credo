@@ -7,6 +7,7 @@ import {
   RECORD_DELETED,
   type RecordKind,
   stamped,
+  WRITES_PER_CALL,
 } from '@credo/shared';
 import type { z } from 'zod';
 import { conflict, HttpError } from '../errors';
@@ -30,6 +31,9 @@ export type WholeList<R extends { id: string }> = {
   key: (tenantId: string) => string;
   schema: z.ZodType<Whole<R>>;
 };
+
+/** How many lists are read from the store side by side. */
+export const READ_TOGETHER = 8;
 
 /** The largest list a record may still be added to, as text: under what one write to the store takes
  * (10 MiB), so that the records a full list holds can still be changed. */
@@ -319,7 +323,8 @@ export type ChangedAll<P extends readonly Part<{ id: string }, unknown>[]> = {
  * the tag read, so that all of them land or none does. A list moved meanwhile is read again and every
  * step asked again, {@link ATTEMPTS} times at most, then a 503 (a step that throws while a list has moved since
  * it was read is asked again so too); the writes together past what the store
- * takes are a 413 as one list full is. What a step throws ends the act with nothing written.
+ * takes in bytes are a 413 as one list full is, and more lists to write than {@link WRITES_PER_CALL} are
+ * refused by name, for the caller to write in batches. What a step throws ends the act with nothing written.
  *
  * A call whose answer was lost is looked for in every list it wrote: it landed where each holds a version
  * made for it (or no longer the record taken out), else the failure stands.
@@ -364,6 +369,11 @@ export async function changeAll<const P extends readonly Part<{ id: string }, un
       const written = plans.flatMap((plan, at) => (plan.next ? [{ plan, at }] : []));
       const answers = plans.map(({ done }) => done) as ChangedAll<P>;
       if (written.length === 0) return answers;
+      if (written.length > WRITES_PER_CALL) {
+        throw new Error(
+          `a write of ${written.length} lists is past the ${WRITES_PER_CALL} one call to the store takes`,
+        );
+      }
       const writes = written.map(({ plan, at }) => ({
         key: keys[at],
         data: plan.next,

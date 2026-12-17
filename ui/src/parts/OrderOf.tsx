@@ -1,0 +1,256 @@
+import {
+  can,
+  dayCopy,
+  type EmployeeDoc,
+  type OrderDoc,
+  type SavedOrder,
+  type SaveOrderRequest,
+} from '@credo/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router';
+import { failedWords } from '../failedWords';
+import { Loaded } from '../frame/Loaded';
+import { type SendChoice, useSendChoice } from './OrderParts';
+import { AddPersonDialog } from './AddPersonDialog';
+import { Editor } from './OrderForm';
+import { type Done, OrderActions, OrderQuick, useSteps } from './OrderSteps';
+import { putDoc, putOrder } from '../copies';
+import { useStatusWords } from '../flow';
+import { OpenToDeliver } from './OpenToDeliver';
+import { OrderMoves } from './StatusMoves';
+import { type OrderResult } from '../api';
+import { useOrder } from '../orders';
+import { NotThere } from './NotThere';
+import { useBefore } from '../useBefore';
+import { useRecordEdit } from '../useRecordEdit';
+import { SaveMessage, type RecordOutcome } from '../components/organisms/SaveMessage';
+import type { EditAct } from '../components/molecules/RecordActs';
+import type { PageProps } from '../page';
+import { CopyFailed } from './CopyAge';
+import { PageShell } from './PageShell';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { RecordSections } from '../components/organisms/SectionCard';
+import { usePhone } from '../usePhone';
+import { usePullMark } from '../usePull';
+import { OrderView } from './OrderView';
+
+/** What a draft's save left, said once: saved, failed (a deleted record named), not allowed, or over someone else's newer order, which its act shows. */
+export function SaveSays({
+  outcome,
+  detail,
+  onReload,
+}: {
+  outcome: RecordOutcome;
+  detail: string | null;
+  onReload: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <SaveMessage
+      outcome={outcome}
+      words={{
+        saved: t('orders.done.saved'),
+        failed: failedWords(t, t('orders.saveFailed'), detail),
+        forbidden: t('orders.saveForbidden'),
+        conflict: t('orders.conflict'),
+        reload: t('orders.showTheirs'),
+      }}
+      onReload={onReload}
+    />
+  );
+}
+
+/** The window that adds a person, drawn once by the order's page whatever the card or the dialog under it: the window's number is held by the draw its press was made in, so an answer that lands after the window closed chooses nobody. */
+function AddingPerson({ page, choice }: { page: PageProps; choice: SendChoice }) {
+  const { t } = useTranslation();
+  const { adding } = choice;
+  if (!adding) return null;
+  return (
+    <AddPersonDialog
+      page={page}
+      start={adding.typed}
+      onClose={() => choice.closeAdding(adding.window)}
+      over={{
+        back: t('orders.toOrder'),
+        onAdded: (added: EmployeeDoc, already) =>
+          choice.add(adding.window, added.employee.id, added.employee.name, already),
+      }}
+    />
+  );
+}
+
+/** The page of an order whose id is one, its day read from it. */
+export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const copy = useOrder(page, id);
+  const { doc } = copy;
+  const [done, setDone] = useState<Done | null>(null);
+  const editor = can(page.user, 'orders.canEdit');
+  const canceller = can(page.user, 'orders.canDelete');
+  const words = useStatusWords(page);
+  const phone = usePhone();
+  // A draft opens editing where the address's state says so (the quick view's "Sửa"); from 768 its form is open anyway.
+  const routed = useLocation().state as { edit?: unknown } | null;
+  const record = useRecordEdit(page, doc, { editing: routed?.edit === true });
+  // An add pressed again that met its earlier press opened this page: said until the order is saved here.
+  const { before, drop } = useBefore();
+  const drafting = doc?.record.state === 'draft' && editor;
+  // The form holds typed changes not saved yet: it stays drawn, as a phone's edit, if the window narrows.
+  const [typed, setTyped] = useState(false);
+  const editing = record.editing || (phone && typed);
+  // A pull from the page's top reads the order again while it is read, never over a draft's boxes.
+  const pulling = usePullMark(copy.check, phone && !editing, t('common.copyRefresh'));
+
+  const onDoc = (saved: SavedOrder, what: Done) => {
+    record.clear();
+    putOrder(client, saved);
+    setDone(what);
+  };
+  // What the steps hold (the driver and the day chosen, a step's busy and its message) is the page's,
+  // since the card or dialog that shows it is drawn by the window's width, which can change under a
+  // person's hand; it starts fresh when the order does (a new version, a write's answer or a newer one).
+  const steps = useSteps(page, onDoc);
+  const choice = useSendChoice(page, doc?.record.day ?? '');
+  const stepsOf = doc ? `${doc.record.id}:${doc.v}` : '';
+  const [stepsFor, setStepsFor] = useState(stepsOf);
+  // The version this page's own save made: the driver and the day chosen go on through it (a person added, then "save first", comes back to the same choice); a version from elsewhere forgets them.
+  const [ownSave, setOwnSave] = useState<string | null>(null);
+  if (stepsFor !== stepsOf) {
+    setStepsFor(stepsOf);
+    steps.clear();
+    if (ownSave !== stepsOf) choice.reset();
+  }
+  /** Their newer order, as the refusal carried it, is shown and the form drawn again from it. Its request may
+   * have moved with it, so both are checked. */
+  const onTheirs = (current: OrderDoc) => {
+    putDoc(client, dayCopy('orders', day), current);
+    void copy.check();
+    setDone(null);
+    steps.clear();
+    choice.reset();
+    record.clear();
+    record.restart();
+  };
+  const save = (request: SaveOrderRequest, changed: string[]) =>
+    void record.save<Extract<OrderResult, { kind: 'done' }>>(
+      () => page.api.saveOrder(id, request),
+      // `typed` goes false with the record the save took, so a phone draws the read at once, not one more form
+      {
+        put: (_order, { doc: saved }) => {
+          setTyped(false);
+          setOwnSave(`${saved.record.id}:${saved.v}`);
+          putOrder(client, saved);
+          drop();
+        },
+        sections: changed,
+      },
+    );
+
+  const edit: EditAct | undefined = drafting
+    ? {
+        editing,
+        edit: t('person.edit'),
+        stop: t('person.stopEdit'),
+        onEdit: () => record.edit(true),
+        onStop: () => record.edit(false),
+      }
+    : undefined;
+
+  return (
+    <Loaded status={copy.status} onRetry={copy.reload}>
+      {doc === null ? (
+        <NotThere back={{ href: '/orders', children: t('orders.back') }}>
+          {t('orders.orderNotThere')}
+        </NotThere>
+      ) : (
+        <PageShell
+          title={t('orders.orderTitle', { number: doc.record.number })}
+          recordStatus={doc.record.state}
+          recordWord={words.of('order', doc.record)}
+          back={{ href: '/orders', children: t('orders.back') }}
+          card={{ words: doc.record.customer.name, parent: t('nav.orders'), edit }}
+          status="ready"
+          onRetry={copy.reload}
+        >
+          {pulling}
+          <CopyFailed failed={copy.checkFailed} />
+          {done && (
+            <FormMessage kind="success">
+              {t(`orders.done.${done}`, { number: doc.record.request?.number })}
+            </FormMessage>
+          )}
+          {before && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}
+          <SaveSays
+            outcome={record.outcome}
+            detail={record.detail}
+            onReload={() => record.theirs && onTheirs(record.theirs)}
+          />
+          {steps.refusal && <FormMessage kind="error">{t(steps.refusal)}</FormMessage>}
+          {doc.record.state === 'confirmed' && doc.record.request && (
+            <OpenToDeliver page={page} request={{ ...doc.record.request, state: 'waiting' }} />
+          )}
+          <OrderMoves
+            key={`moves:${doc.v}`}
+            page={page}
+            doc={doc}
+            unsaved={typed}
+            onDone={(saved) => putOrder(client, saved)}
+            onTheirs={onTheirs}
+          />
+          {drafting && (!phone || editing) ? (
+            <RecordSections editing nothing={t('person.nothingYet')}>
+              <Editor
+                key={`${doc.record.id}:${record.formKey}`}
+                page={page}
+                existing={{ doc, steps, choice, onTheirs, mayCancel: canceller, onDirty: setTyped }}
+                saving={record.saving}
+                onSave={save}
+              />
+            </RecordSections>
+          ) : (
+            <OrderView
+              doc={doc}
+              mayOpenRequest={can(page.user, 'deliveries.canView')}
+              page={phone && drafting ? page : undefined}
+              viewer={page}
+              keptOpen={phone ? record.keptOpen : []}
+              quick={
+                phone && (
+                  <OrderQuick
+                    key={`quick:${doc.v}`}
+                    page={page}
+                    doc={doc}
+                    may={editor}
+                    steps={steps}
+                    choice={choice}
+                    onTheirs={onTheirs}
+                  />
+                )
+              }
+              steps={
+                (editor || canceller) &&
+                (doc.record.state === 'confirmed' || doc.record.state === 'draft') && (
+                  <OrderActions
+                    key={`steps:${doc.v}`}
+                    page={page}
+                    doc={doc}
+                    steps={steps}
+                    choice={choice}
+                    unsaved={false}
+                    mayEdit={editor}
+                    mayCancel={canceller}
+                    onTheirs={onTheirs}
+                  />
+                )
+              }
+            />
+          )}
+          <AddingPerson page={page} choice={choice} />
+        </PageShell>
+      )}
+    </Loaded>
+  );
+}

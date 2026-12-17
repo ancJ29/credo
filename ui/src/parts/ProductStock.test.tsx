@@ -1,8 +1,10 @@
 import { newFiledId, type StockLine, type StockReply } from '@credo/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
+import { atWidth } from '../../tests/width';
+import { stockDays, stockRows } from '../../tests/stockChanges';
 import { DICTIONARIES } from '../i18n';
 import { type CountAnswer, ProductStock } from './ProductStock';
 
@@ -46,6 +48,12 @@ const drawn = (
 };
 
 describe('A product’s stock', () => {
+  // The days read against today: today is fixed (only the clock's date, the timers run), four days after the lines.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 20, 12) });
+  });
+  afterEach(() => vi.useRealTimers());
+
   it('own-stock#15: says nothing yet is 0 and 0 with no change, and offers the count', () => {
     drawn({});
 
@@ -75,14 +83,19 @@ describe('A product’s stock', () => {
     });
 
     expect(figures()).toEqual(['10 bao', '2.5 bao']);
-    const lines = screen.getAllByTestId('stock-line').map((one) => one.textContent ?? '');
+    const lines = stockRows();
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toContain('Order DH-00012');
+    expect(lines[0]).toContain('DH-00012');
     expect(lines[0]).toContain('Lan');
     expect(lines[0]).toContain('2.5 more held, 2.5 held now');
     expect(lines[0]).not.toContain('warehouse');
-    expect(lines[1]).toContain('Counted');
     expect(lines[1]).toContain('counted 10 (+10)');
+    expect(lines[1]).toContain('Lan');
+    // the order's code is a link to its page; both rows are of the one day, under one grey heading
+    expect(screen.getByRole('link', { name: 'DH-00012' }).getAttribute('href')).toBe(
+      `/orders/${order}`,
+    );
+    expect(stockDays()).toEqual(['16 Dec 2026']);
   });
 
   it('own-stock#1: the open box over a held figure is described by the line under it: how many are held and that they belong in the number', async () => {
@@ -96,6 +109,34 @@ describe('A product’s stock', () => {
     expect(document.getElementById(described)).toBe(line);
     // the line stands under the box
     expect(box.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('scr 12: the open count ends with its main act: Cancel, then Save the count', async () => {
+    drawn({ reply: reply({ hand: 10_000 }) });
+    await user.click(screen.getByRole('button', { name: words.count }));
+
+    const foot = [words.cancel, words.save].map((name) => screen.getByRole('button', { name }));
+    expect(
+      foot[0].compareDocumentPosition(foot[1]) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('scr 10: the small labels (the two figures and the changes) are capitals from 768 and plain words on a phone', () => {
+    const moves = [line({ hand: 10_000, handNow: 10_000 })];
+    atWidth('wide');
+    const wide = draw(
+      <ProductStock reply={reply({ moves })} unit="bao" canCount onCount={vi.fn()} />,
+    );
+    for (const label of [words.hand, words.held, words.changes]) {
+      expect(screen.getByText(label).getAttribute('style')).toContain('uppercase');
+    }
+    wide.unmount();
+
+    atWidth('phone');
+    draw(<ProductStock reply={reply({ moves })} unit="bao" canCount onCount={vi.fn()} />);
+    for (const label of [words.hand, words.held, words.changes]) {
+      expect(screen.getByText(label).getAttribute('style') ?? '').not.toContain('uppercase');
+    }
   });
 
   it('own-stock#1: the open box over nothing held has no description, and names its unit', async () => {
@@ -116,7 +157,7 @@ describe('A product’s stock', () => {
       }),
     });
 
-    const text = screen.getByTestId('stock-line').textContent ?? '';
+    const text = stockRows()[0];
     expect(text).toContain(words.byOrderHidden);
     expect(text).not.toContain('DH-');
   });
@@ -131,8 +172,8 @@ describe('A product’s stock', () => {
     });
 
     expect(figures()).toEqual(['-2 bao', '5 bao']);
-    expect(screen.getByTestId('stock-line').textContent).toContain('counted -2');
-    expect(screen.getByTestId('stock-line').textContent).not.toContain('(');
+    expect(stockRows()[0]).toContain('counted -2');
+    expect(stockRows()[0]).not.toContain('(');
     // words-details#17: below zero in the danger tone with its minus; any other figure plain
     const [hand, held] = screen.getAllByTestId('stock-figure');
     expect(hand.getAttribute('style')).toContain('danger');
@@ -169,7 +210,7 @@ describe('A product’s stock', () => {
       }),
     });
 
-    const said = screen.getAllByTestId('stock-line').map((one) => one.textContent?.split(': ')[1]);
+    const said = screen.getAllByRole('heading', { level: 5 }).map((one) => one.textContent);
     expect(said).toEqual([
       '2 released, 0 held now',
       '2 back, 10 in the warehouse',

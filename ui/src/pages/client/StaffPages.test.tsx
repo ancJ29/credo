@@ -1563,7 +1563,8 @@ describe('a person’s page', () => {
 
     expect(screen.getByRole('button', { name: words.person.openQr })).toBeTruthy();
     expect(screen.getByRole('button', { name: words.person.openPassword })).toBeTruthy();
-    expect(screen.getByText(words.staff.chipActive)).toBeTruthy();
+    // a working person shows no tag: only a locked one does
+    expect(screen.queryByText(words.staff.chipActive)).toBeNull();
     await user.click(screen.getByRole('button', { name: words.person.moreActs }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       words.person.emailAdd,
@@ -1684,7 +1685,7 @@ describe('a person’s page', () => {
     expect(await screen.findByRole('button', { name: words.person.switchOff })).toBeTruthy();
     expect(api.restoreEmployee).toHaveBeenCalledOnce();
     expect(screen.queryByText(words.staff.chipInactive)).toBeNull();
-    expect(screen.getByText(words.staff.chipActive)).toBeTruthy();
+    expect(screen.queryByText(words.staff.chipActive)).toBeNull();
     expect(screen.queryByText(words.person.archived)).toBeNull();
     expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.switchOn })).toBeNull();

@@ -749,15 +749,24 @@ func TestAListTagMovesWithWritesUnderItsList(t *testing.T) {
 	}
 }
 
-// A read of tags names 1 to 64, each a text with something in it.
-func TestAReadOfTagsNamesOneToSixtyFour(t *testing.T) {
+// A read of tags names 1 to store.MaxTags, each a text with something in it.
+func TestAReadOfTagsNamesOneToMaxTags(t *testing.T) {
 	s, _ := build(t)
-	names := strings.Split(strings.Repeat("a", 65), "")
-	if got := tagsOf(t, s, names[:64]...); len(got) != 64 {
-		t.Errorf("64 names answer %d tags", len(got))
+	names := strings.Split(strings.Repeat("a", store.MaxTags+1), "")
+	if got := tagsOf(t, s, names[:store.MaxTags]...); len(got) != store.MaxTags {
+		t.Errorf("%d names answer %d tags", store.MaxTags, len(got))
 	}
-	for _, query := range []string{"", "?of=", "?of=a&of=", "?of=%ff", "?prefix=a.", "?" + url.Values{"of": names}.Encode()} {
-		call(t, s, "GET", "/api/tags/svc"+query, "", http.StatusBadRequest)
+	for name, query := range map[string]string{
+		"no name":                 "",
+		"an empty name":           "?of=",
+		"an empty name after one": "?of=a&of=",
+		"a name of no text":       "?of=%ff",
+		"no of, a prefix":         "?prefix=a.",
+		"one name past the most":  "?" + url.Values{"of": names}.Encode(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			call(t, s, "GET", "/api/tags/svc"+query, "", http.StatusBadRequest)
+		})
 	}
 }
 
