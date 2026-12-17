@@ -263,7 +263,7 @@ export const GUIDELINE: {
         followed: 'yes',
       },
       {
-        says: 'A part sits in a level and imports only from the levels below it, never from its own level, with two exceptions the lint names: an atom may draw `Tooltip` and `BottomSheet` (the act sheet is drawn in the bottom sheet’s frame), and every component imports its own stylesheet alone, never a sibling’s. An atom holds no other part of ours (but those two), a molecule holds at least one atom of ours, an organism is a block of a page. That is the one test of a level; a part that holds only Mantine’s pieces is an atom. A page’s whole frame (the door’s) is a template, and `DoorPage` is the doors’ template, filed as an organism.',
+        says: 'A part sits in a level and imports only from the levels below it, never from its own level, with two exceptions the lint names: an atom may draw `Tooltip` and `BottomSheet` (the act sheet is drawn in the bottom sheet’s frame), and every component imports its own stylesheet alone, never a sibling’s. An organism is a block of a page, whatever it holds; below that the content test stands: an atom holds no other part of ours (but those two), a molecule holds at least one atom of ours. A part that holds only Mantine’s pieces is an atom. A page’s whole frame (the door’s) is a template, and `DoorPage` is the doors’ template, filed as an organism.',
         why: 'The levels keep a part’s weight in view, and a part that reaches upward, or sideways, cannot be used on its own. One test, by what a part contains, puts parts of the same shape at the same level whoever builds them.',
         heldBy: { check: 'eslint.config.js' },
         followed: 'yes',
