@@ -598,6 +598,29 @@ describe('the customers’ and the products’ copies are the staff copy’s own
     expect(client.getQueryData(COPIES['list-fields'].key)).toEqual({ version: VERSION, ...data });
   });
 
+  it('Reads the figures as a list of its own: held as the answer gave it, under its key, each record in the order of its id', async () => {
+    const { client, page, wrapper } = lists();
+    const doc = (id: string) => ({
+      v: `v${id}`,
+      record: { id, hand: 2_500, held: 0 },
+    });
+    const data = { records: [doc('b'), doc('a')] };
+    const stockCopy = vi.fn((): Promise<Awaited<ReturnType<Api['stockCopy']>>> =>
+      Promise.resolve({ changed: true, version: VERSION, data }),
+    );
+    Object.assign(page.api, { stockCopy });
+
+    const { result } = renderHook(() => useCopy('stock', page), { wrapper });
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(stockCopy).toHaveBeenCalledExactlyOnceWith('');
+    expect(client.getQueryData(COPIES.stock.key)).toEqual({
+      version: VERSION,
+      records: [doc('a'), doc('b')],
+    });
+    expect(COPIES.stock.recordOf(doc('a'))).toEqual(doc('a').record);
+  });
+
   it('A write that found the list at the version held leaves the copy at the one it made, so the next check brings nothing; one that found another leaves it blank, so it brings everything', async () => {
     const { client, page, wrapper, customersCopy } = lists();
     const { result } = renderHook(() => useCopy('customers', page), { wrapper });

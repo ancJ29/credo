@@ -2570,7 +2570,7 @@ export function createFakeApi({
           const { kind, day } = copyPartsOf(name);
           if (kind === 'staff') return people;
           if (kind === 'list-fields') return listFields.copy('');
-          if (day === undefined) return { customers, products }[kind].copy('');
+          if (day === undefined) return { customers, products, stock }[kind].copy('');
           const lists = { orders: ordersAt, deliveries: dayAt, 'closed-days': closedAt };
           return lists[kind](day).copy('');
         };
@@ -2747,6 +2747,8 @@ export function createFakeApi({
     customersCopy: (held) => call('customersCopy', () => customers.copy(held)),
 
     productsCopy: (held) => call('productsCopy', () => products.copy(held)),
+
+    stockCopy: (held) => call('stockCopy', () => stock.copy(held)),
 
     listFieldsCopy: (held) => call('listFieldsCopy', () => listFields.copy(held)),
 
