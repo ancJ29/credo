@@ -138,8 +138,8 @@ export function RecordPicker({
       }
       onChange={(next) => {
         if (next === ADD) {
-          // The typed words go to the window the row opens: the box is left empty, as it was.
-          setSearch('');
+          // The typed words go to the window the row opens: the box is left as it was, empty, or with the chosen record's name (the library empties a box whose own text it did not hold).
+          setSearch(chosen ? chosen.name : '');
           setLeft(false);
           onText?.('');
           return add?.onAdd(typed);

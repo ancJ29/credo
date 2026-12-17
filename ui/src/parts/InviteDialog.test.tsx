@@ -6,7 +6,7 @@ import { draw } from '../../tests/render';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
 import type { PageProps } from '../page';
-import { InviteDialog } from './InviteDialog';
+import { InviteDialog, type InviteAdded } from './InviteDialog';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -20,7 +20,7 @@ const MESSAGE = `${SENTENCE}\n${ADDRESS}`;
 
 function setup(
   issueInvite = vi.fn(() => Promise.resolve({ link: LINK, expiresAt: Date.now() + 1000 })),
-  added?: { signInName: string; password: string; onAnother: () => void },
+  added?: InviteAdded,
   person: typeof tuan = tuan,
 ) {
   const page = {
@@ -208,14 +208,58 @@ describe('InviteDialog', () => {
   });
 
   it('after an add it says the person is added, keeps the password sign-in in a fold, and adds another beside the act', async () => {
-    const onAnother = vi.fn();
-    setup(undefined, { signInName: 'emp-0001', password: 'Aa1!aaaa', onAnother });
+    const onClick = vi.fn();
+    setup(undefined, {
+      signInName: 'emp-0001',
+      password: 'Aa1!aaaa',
+      next: { label: words.addPerson.another, onClick },
+    });
     await box();
 
     expect(screen.getByRole('dialog', { name: /Đã thêm Tuấn/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: new RegExp(words.invite.byPassword) })).toBeTruthy();
     expect(screen.queryByText(/sẽ bị đăng xuất khỏi các thiết bị khác/)).toBeNull();
     await user.click(await button(words.addPerson.another));
-    expect(onAnother).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
+
+  it('draws the caller’s next act in place of "add another", and no fold where there is no password', async () => {
+    const onClick = vi.fn();
+    setup(undefined, {
+      signInName: 'emp-0001',
+      password: null,
+      next: { label: words.orders.toOrder, onClick },
+    });
+    await box();
+
+    expect(screen.queryByRole('button', { name: words.addPerson.another })).toBeNull();
+    expect(screen.queryByRole('button', { name: new RegExp(words.invite.byPassword) })).toBeNull();
+    await user.click(await button(words.orders.toOrder));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, true])(
+    'offers "Thử lại" as its main act where the invitation could not be made (the share sheet %s), and the press makes it again',
+    async (shared) => {
+      if (shared) withShare(vi.fn());
+      const issueInvite = vi
+        .fn()
+        .mockRejectedValueOnce(new ApiError(500))
+        .mockResolvedValue({ link: LINK, expiresAt: 1 });
+      setup(issueInvite, {
+        signInName: 'emp-0001',
+        password: 'Aa1!aaaa',
+        next: { label: words.orders.toOrder, onClick: vi.fn() },
+      });
+      await screen.findByText(words.invite.failed);
+
+      expect(screen.queryByRole('button', { name: words.invite.send })).toBeNull();
+      expect(screen.queryByRole('button', { name: words.invite.copy })).toBeNull();
+      expect(screen.getByRole('button', { name: words.orders.toOrder })).toBeTruthy();
+      await user.click(screen.getByRole('button', { name: words.common.retry }));
+
+      expect((await box()).value).toBe(MESSAGE);
+      expect(issueInvite).toHaveBeenCalledTimes(2);
+    },
+  );
 });

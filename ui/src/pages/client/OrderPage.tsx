@@ -2,6 +2,7 @@ import {
   can,
   type Language,
   dayCopy,
+  type EmployeeDoc,
   filedKindOf,
   madeOn,
   newFiledId,
@@ -27,8 +28,10 @@ import {
   movedOf,
   useLineHeadings,
   useLineRow,
+  type SendChoice,
   useSendChoice,
 } from '../../parts/OrderParts';
+import { AddPersonDialog } from '../../parts/AddPersonDialog';
 import { Editor } from '../../parts/OrderForm';
 import { OrderHistory } from '../../parts/OrderHistory';
 import { DeliveredBody, OrderCustomer } from '../../parts/DeliveredOrder';
@@ -357,6 +360,25 @@ export function OrderPage(page: PageProps) {
   );
 }
 
+/** The window that adds a person, drawn once by the order's page whatever the card or the dialog under it: the window's number is held by the draw its press was made in, so an answer that lands after the window closed chooses nobody. */
+function AddingPerson({ page, choice }: { page: PageProps; choice: SendChoice }) {
+  const { t } = useTranslation();
+  const { adding } = choice;
+  if (!adding) return null;
+  return (
+    <AddPersonDialog
+      page={page}
+      start={adding.typed}
+      onClose={choice.closeAdding}
+      over={{
+        back: t('orders.toOrder'),
+        onAdded: (added: EmployeeDoc, already) =>
+          choice.add(adding.window, added.employee.id, added.employee.name, already),
+      }}
+    />
+  );
+}
+
 /** The page of an order whose id is one, its day read from it. */
 function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }) {
   const { t } = useTranslation();
@@ -521,6 +543,7 @@ function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }
               }
             />
           )}
+          <AddingPerson page={page} choice={choice} />
         </PageShell>
       )}
     </Loaded>
