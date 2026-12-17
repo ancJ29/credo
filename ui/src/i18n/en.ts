@@ -895,8 +895,6 @@ export const en = {
     office: 'Office',
     warehouse: 'Warehouse',
     delivery: 'Delivery',
-    notCounting: 'Not counting you',
-    countingNew: 'Counting new people only',
     departmentName: 'Department name',
     number: 'Number of staff',
     numberWide: 'Number of staff, not counting you',

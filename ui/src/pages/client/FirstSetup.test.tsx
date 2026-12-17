@@ -793,8 +793,6 @@ describe.each(WIDTHS)('the first setup with people already there, at %s', (_name
 
     const sentence = words.youWith.replace('{{staff}}', '2 nhân viên');
     expect(screen.getAllByText(sentence)).not.toHaveLength(0);
-    expect(screen.queryByText(words.notCounting)).toBeNull();
-    expect(screen.getAllByText(words.countingNew)).not.toHaveLength(0);
     await typeCount(width, 0, '4');
     expect(
       screen.getByText(
@@ -876,6 +874,5 @@ describe('the setup page follows the staff copy until she has touched anything',
     await act(() => vi.advanceTimersByTimeAsync(CHECK_EVERY_MS));
 
     expect(screen.queryByText(sentence)).toBeNull();
-    expect(screen.getAllByText(words.notCounting)).not.toHaveLength(0);
   });
 });
