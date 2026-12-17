@@ -194,6 +194,14 @@ export const FieldPairStates = [
 /** When a copy was last checked, and the re-read's failure on its own. */
 export const CopyAgeStates = [
   {
+    name: 'Just checked',
+    node: (
+      <Sample>
+        <CopyAge checkedAt={Date.now()} failed={false} checking={false} onRefresh={NOTHING} />
+      </Sample>
+    ),
+  },
+  {
     name: 'Checked a while ago',
     node: (
       <Sample>

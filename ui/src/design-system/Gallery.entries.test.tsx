@@ -333,8 +333,13 @@ describe('Gallery', () => {
 
   it('the re-read’s age has an entry whose failure is a state of its own', () => {
     open(`${BASE}/pages/copy-age`);
-    expect(stateNames()).toEqual(['Checked a while ago', 'The check failed', 'The failure alone']);
-    expect(part().getAllByTestId('copy-age')).toHaveLength(2);
+    expect(stateNames()).toEqual([
+      'Just checked',
+      'Checked a while ago',
+      'The check failed',
+      'The failure alone',
+    ]);
+    expect(part().getAllByTestId('copy-age')).toHaveLength(3);
     expect(part().getAllByText(new RegExp(DICTIONARIES.vi.common.copyFailed))).toHaveLength(2);
     expect(part().getAllByTestId('copy-failed')).toHaveLength(1);
   });

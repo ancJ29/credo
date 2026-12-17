@@ -25,18 +25,19 @@ const shown = (ago: number, over: Partial<Parameters<typeof CopyAge>[0]> = {}) =
   );
 
 describe('the age of the copy', () => {
-  it('Says just now under a minute, then minutes, hours and days, with the number', () => {
+  it('Says nothing under a minute, with the icon alone, then minutes, hours and days, with the number', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
     for (const [ago, text] of [
-      [0, words.copyNow],
-      [59_000, words.copyNow],
+      [0, ''],
+      [59_000, ''],
       [3 * MINUTE, words.copyMinutes.replace('{{count}}', '3')],
       [2 * 60 * MINUTE + 5, words.copyHours.replace('{{count}}', '2')],
       [3 * 24 * 60 * MINUTE, words.copyDays.replace('{{count}}', '3')],
-      [-5000, words.copyNow],
+      [-5000, ''],
     ] as const) {
       const drawn = shown(ago);
       expect(screen.getByTestId('copy-age').textContent, String(ago)).toBe(text);
+      expect(screen.getByRole('button', { name: words.copyRefresh }), String(ago)).toBeDefined();
       drawn.unmount();
     }
   });
@@ -62,7 +63,7 @@ describe('the age of the copy', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
     const refresh = vi.fn();
     shown(0, { onRefresh: refresh });
-    expect(screen.getByTestId('copy-age').textContent).toBe(words.copyNow);
+    expect(screen.getByTestId('copy-age').textContent).toBe('');
 
     vi.setSystemTime(NOW + 3 * MINUTE);
     act(() => {

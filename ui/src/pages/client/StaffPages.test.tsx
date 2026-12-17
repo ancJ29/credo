@@ -863,7 +863,7 @@ describe('the staff copy on the list', () => {
   it('Says beside the title when the list was last checked, and the refresh icon checks again with the version held and keeps the list', async () => {
     const { api } = openApp('/staff');
     await rowOf('Nguyễn Thị Lan');
-    expect(screen.getByTestId('copy-age').textContent).toBe(words.common.copyNow);
+    expect(screen.getByTestId('copy-age').textContent).toBe('');
     expect(api.staffCopy).toHaveBeenCalledExactlyOnceWith('');
     const whole = await (api.staffCopy.mock.results[0]?.value as ReturnType<typeof api.staffCopy>);
 

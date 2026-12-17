@@ -1491,7 +1491,7 @@ describe('the lists open from a copy the browser keeps', () => {
     const drawn = openApp('/customers');
     await screen.findByText('KH-001');
     const age = screen.getByTestId('copy-age');
-    expect(age.textContent).toBe(words.common.copyNow);
+    expect(age.textContent).toBe('');
     expect(drawn.api.customersCopy).toHaveBeenCalledExactlyOnceWith('');
     const toolbar = age.parentElement as HTMLElement;
     expect(within(toolbar).getByRole('link', { name: words.lists.import })).toBeTruthy();

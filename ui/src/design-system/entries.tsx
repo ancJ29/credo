@@ -959,7 +959,7 @@ export const ENTRIES: Entry[] = [
     name: 'CopyAge',
     kind: 'Text',
     description:
-      'When a copy was last checked, in words that grow with the age, with the icon that checks it now; a check that failed says so, and a phone’s pull to refresh draws the words alone. The failure alone is `CopyFailed`.',
+      'The icon that checks a copy now and, once the copy is a minute old or more, when it was last checked in words that grow with the age; a fresh copy says nothing. A check that failed says so, and a phone’s pull to refresh draws the words alone. The failure alone is `CopyFailed`.',
     props:
       'checkedAt: number · failed: boolean · checking: boolean · onRefresh: () => void · quiet?: boolean',
     useWhen: [

@@ -10,8 +10,7 @@ const DAY = 24 * HOUR;
 /** How often the words are read again: a minute's change shows within this. */
 const TICK_MS = 15_000;
 
-/** When a copy was last checked, in words that grow with the age, and the icon that checks it now.
- * A check that failed says so: the copy drawn is the one before it. */
+/** The icon that checks a copy now, and, once the copy is a minute old or more, when it was last checked in words that grow with the age: a fresh copy says nothing. A check that failed says so: the copy drawn is the one before it. */
 export function CopyAge({
   checkedAt,
   failed,
@@ -24,7 +23,7 @@ export function CopyAge({
   failed: boolean;
   checking: boolean;
   onRefresh: () => void;
-  /** Where the page refreshes by a pull (a phone): the words alone, and only when they tell something (a copy a minute old or more, or a check that failed); no icon. */
+  /** Where the page refreshes by a pull (a phone): the words alone, with no icon. */
   quiet?: boolean;
 }) {
   const { t } = useTranslation();
@@ -47,12 +46,14 @@ export function CopyAge({
       {failed ? `${words}. ${t('common.copyFailed')}` : words}
     </Text>
   );
+  // Words only when they tell something: a copy a minute old or more, or a check that failed.
+  const tells = failed || age >= MINUTE;
   if (quiet) {
-    return failed || age >= MINUTE ? <div data-testid="copy-age">{said}</div> : null;
+    return tells ? <div data-testid="copy-age">{said}</div> : null;
   }
   return (
     <Group gap={4} wrap="nowrap" data-testid="copy-age">
-      {said}
+      {tells && said}
       <ActionIcon
         variant="subtle"
         color={TONES.info}

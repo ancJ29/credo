@@ -1233,7 +1233,7 @@ export const GUIDELINE: {
         {
           prop: 'quiet',
           is: 'meaning',
-          line: 'Where the page refreshes by a pull (a phone): the words alone, and only when they tell something.',
+          line: 'Where the page refreshes by a pull (a phone): the words alone, with no icon.',
         },
       ],
       decides: [
@@ -1242,10 +1242,11 @@ export const GUIDELINE: {
         { what: 'The check icon’s colour.', from: [{ table: 'TONES', key: 'info' }] },
       ],
       fixes: [
-        'Its words: “just now”, then minutes, hours and days, read again every 15 seconds.',
+        'Its words: shown only once the copy is a minute old or more (or a check failed), then minutes, hours and days, read again every 15 seconds; a copy under a minute old shows the icon alone, from 768 as on a phone.',
         'Its failure: the age, then the failure line, in the danger colour; `CopyFailed` says the failure alone, nothing while reads succeed.',
       ],
       states: [
+        { name: 'Just checked', tone: 'info', line: 'The icon that checks now, and no words.' },
         {
           name: 'Checked a while ago',
           tone: 'info',
