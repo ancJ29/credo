@@ -21,7 +21,7 @@ import {
   type Numbering,
   type StaffSwitches,
 } from './fields';
-import { checkFlow, type FlowConfig, flowConfigSchema, type FlowProblem } from './flow-config';
+import { checkFlow, type FlowConfig, type FlowProblem } from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import { type SetupList } from './list-setup';
 import { PERMISSIONS, permissionLayerSchema, type PermissionLayer } from './permissions';
@@ -188,7 +188,12 @@ export function settingsFileOf(parts: Partial<ClientConfiguration>, company: str
     const held = parts[part];
     if (held) file[part] = customFieldsSchema.parse(held);
   }
-  if (parts.flow) file.flow = flowConfigSchema.parse(parts.flow);
+  if (parts.flow) {
+    // As held, a field or a goods word this version does not know with it (the strict schema would throw on it, and the
+    // file would not open after a release is taken back); the import's own check refuses it, naming what it does not know.
+    const { kinds, rules, ...unknown } = parts.flow;
+    file.flow = { kinds, rules, ...unknown };
+  }
   if (parts.pictures) {
     const held = parts.pictures;
     file.pictures = Object.fromEntries(
