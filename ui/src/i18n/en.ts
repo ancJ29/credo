@@ -1858,7 +1858,7 @@ export const en = {
     code: 'Web address',
     codeHint: 'Lowercase letters, numbers, and hyphens.',
     contactPhone: 'Your phone number',
-    phoneHint: 'Credo calls this number to confirm. You also sign in with it.',
+    phoneHint: 'You sign in with this number.',
     password: 'Password',
     submit: 'Sign up',
     taken: 'That address is already taken. Please choose another.',

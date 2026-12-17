@@ -1852,7 +1852,7 @@ export const vi: Dictionary = {
     code: 'Đường dẫn',
     codeHint: 'Chữ thường, số và dấu gạch ngang.',
     contactPhone: 'Số điện thoại của bạn',
-    phoneHint: 'Credo gọi số này để xác nhận. Bạn cũng đăng nhập bằng số này.',
+    phoneHint: 'Bạn đăng nhập bằng số này.',
     password: 'Mật khẩu',
     submit: 'Đăng ký',
     taken: 'Đường dẫn này đã có người dùng. Hãy chọn đường dẫn khác.',
