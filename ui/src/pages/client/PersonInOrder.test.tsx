@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { PageProps } from '../../page';
 import { useSendChoice } from '../../parts/OrderParts';
+import { choose } from '../../../tests/choose';
 import { changeSetup, openApp, person, type Spied } from '../../../tests/open';
 import { orderDocsOn } from '../../../tests/orders';
 import { boxDay, typeDay } from '../../../tests/typeDay';
@@ -256,6 +257,59 @@ const hasRow = async () => {
   return row !== null;
 };
 
+describe('a company whose layers do not give the right to deliver', () => {
+  it('chooses the person added with the department that gives it, in the same window, and says nothing', async () => {
+    const unit = {
+      id: 'dept-delivery',
+      name: 'Giao hàng',
+      colourSlot: 1,
+      permissions: {},
+      extra: {},
+    };
+    await draft('wide', {
+      override: (spied, original) => {
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          base: { ...setup.base, 'deliveries.canDeliver': false },
+          departments: [
+            { ...unit, permissions: { 'deliveries.canDeliver': true } },
+          ] as typeof setup.departments,
+        }));
+        // the fake's own setup holds no such department: the person comes back linked to it
+        spied.addEmployee.mockImplementation(async (request) => {
+          const added = await original.addEmployee(request);
+          if (added.kind !== 'added') return added;
+          const { employee } = added.reply.employee;
+          return {
+            ...added,
+            reply: {
+              ...added.reply,
+              employee: {
+                ...added.reply.employee,
+                employee: { ...employee, department: { id: unit.id, name: unit.name } },
+              },
+            },
+          };
+        });
+      },
+    });
+
+    const adding = await openAdd();
+    await user.type(nameIn(adding), 'Hùng');
+    await choose(
+      user,
+      adding.getByRole('combobox', { name: words.addPerson.department }),
+      unit.name,
+    );
+    await user.click(addButton(adding));
+    await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
+
+    await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
+    expect(screen.queryByText(words.orders.mayNotDeliver.replace('{{name}}', 'Hùng'))).toBeNull();
+    expect((await give()).hasAttribute('disabled')).toBe(false);
+  });
+});
+
 describe('a lost answer pressed again', () => {
   it('chooses the one person, and with another name says what was saved before', async () => {
     const drawn = await draft('phone', {
@@ -341,9 +395,11 @@ describe('a window over a window, on a phone', () => {
     await draft('wide');
     await user.type(await productBox(), 'Xi');
     await user.click(await optionNamed(starting('Xi măng')));
-    await user.type(screen.getByLabelText<HTMLInputElement>(words.orders.quantity), '2');
+    // the form moves the focus to the quantity 60 ms after a product is chosen: the next press waits for it, else it closes the list the press opens
+    const quantity = screen.getByLabelText<HTMLInputElement>(words.orders.quantity);
+    await waitFor(() => expect(document.activeElement).toBe(quantity));
+    await user.type(quantity, '2');
     expect(await screen.findByText(words.orders.saveFirst)).toBeTruthy();
-    await user.click(document.body);
 
     const adding = await openAdd();
     await user.type(nameIn(adding), 'Hùng');
