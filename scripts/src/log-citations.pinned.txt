@@ -1,7 +1,5 @@
 docs/client-readiness.md	logs/2026-11-08-171042-stack-ridge.log
-docs/client-readiness.md	logs/2026-11-08-171042-stack-ridge.log
 docs/client-readiness.md	logs/20261108-1715-ridge-box-fence-receipt.log
-docs/client-readiness.md	logs/20261108-1809-ridge-access-log-read.log
 docs/open-items.md	2026-11-10-local-stop.log
 docs/open-items.md	2026-11-10-ui-shape-picture-run.log
 docs/open-items.md	20261101-1353-staff-test-split-red-nokey.log
