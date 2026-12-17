@@ -59,9 +59,11 @@ export async function openRecord(
   await expect(panel).toHaveCount(0);
 }
 
-/** The table row or the row that holds a record's name, for the acts beside it. */
+/** The table row or the row that holds a record's name, for the acts beside it. A phone's row is the one button that names the record, and its line and its tag are drawn inside it (a plain row has no `tr` and no `record` element around it). */
 export const rowOf = (page: Page, text: string): Locator =>
-  page.locator('tr, [data-testid="record"]').filter({ has: recordWith(page, text) });
+  onPhone(page)
+    ? recordWith(page, text)
+    : page.locator('tr, [data-testid="record"]').filter({ has: recordWith(page, text) });
 
 /** One match for each record a list draws at this width: the record's ⋯ from 768, its plain row's button on a phone (a row of a group, a `section` of `GroupedList`). */
 export const recordsListed = (page: Page, moreActs: string): Locator =>
