@@ -78,8 +78,16 @@ describe('the staff list’s search and filters', () => {
   });
 
   it('An address without an f is a list with nothing set, whatever else it holds', () => {
-    const others = 'q=lan&department=d1&status=all&f.contract=permanent&sort=-unit&page=2&left=1';
+    const others = 'q=lan&department=d1&f.contract=permanent&sort=-unit&page=2&left=1';
     expect(criteriaOf(new URLSearchParams(others))).toEqual(none);
+  });
+
+  it('An old link’s plain status key still opens that status, and the address’s own f wins over it', () => {
+    expect(criteriaOf(new URLSearchParams('status=inactive')).status).toBe('inactive');
+    expect(criteriaOf(new URLSearchParams('status=all')).status).toBe('all');
+    expect(criteriaOf(new URLSearchParams('status=nonsense')).status).toBe('active');
+    const both = new URLSearchParams({ status: 'inactive', f: encodeState({ s: 'all' }) });
+    expect(criteriaOf(both).status).toBe('all');
   });
 
   it('A bad f reads as nothing set, and a bad part inside a good f drops that part alone', () => {
