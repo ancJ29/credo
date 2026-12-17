@@ -226,10 +226,10 @@ function SendDialog({
 }) {
   const { t } = useTranslation();
   const boxes = useSendBoxes(page, minDay, false, choice);
-  const { loaded, drivers, driverId, day, ready, held } = boxes;
-  // Decided once, as the boxes are first ready: where the driver is held the window opens on its main act, not on a box whose list would open over the day. Never again: a later change would move the focus under her hands.
+  const { loaded, drivers, driverId, day, ready } = boxes;
+  // Decided once, as the boxes are first ready: wherever "Giao" can be pressed at the opening (the driver held or chosen) the window opens on it, not on a box whose list would open over the day. Never again: a later change would move the focus under her hands (and `Dialog` keeps to it).
   const [mainFirst, setMainFirst] = useState<boolean | null>(null);
-  if (mainFirst === null && ready) setMainFirst(held);
+  if (mainFirst === null && ready) setMainFirst(true);
   return (
     <Dialog
       opened

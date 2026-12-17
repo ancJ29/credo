@@ -311,7 +311,9 @@ export function useSendChoice(page: PageProps, minDay: string) {
       openWindow.current = windows.current;
       setAdding({ typed, window: windows.current });
     },
-    closeAdding: () => {
+    /** Closes the window `window`: one that is no longer the one open closes nothing (an answer that lands late must not close a newer window). */
+    closeAdding: (window: number) => {
+      if (openWindow.current !== window) return;
       openWindow.current = null;
       setAdding(null);
     },
@@ -409,18 +411,26 @@ export function SendForm({
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const open = add?.open ?? false;
+  const chosenName = drivers.find((one) => one.id === driverId)?.name;
   const wasOpen = useRef(open);
-  // Once the window over the boxes has closed (60 ms later, as `focusSoon` of the order's form), the focus is on the main act of the form this stands in where it can be pressed, else in the driver's box.
+  const line = useRef<HTMLDivElement>(null);
+  const lacks = added != null && !drivers.some((one) => one.id === added.id);
+  const stands = useRef({ lacks, chosen: driverId !== '' });
+  useEffect(() => {
+    stands.current = { lacks, chosen: driverId !== '' };
+  });
+  // Once the window over the boxes has closed (60 ms later, as `focusSoon` of the order's form), the focus is on the main act of the form this stands in where it can be pressed; else on the way to the page of the person added where she may not deliver (the line that says why stands beside it, and no list opens over it); else, with nobody chosen, in the driver's box. A driver chosen with only the save lacking (a draft's unsaved lines) leaves the focus where the closed window left it: the save is the form's, out of this part's reach, and the driver's box would open its list over the day for nothing.
   useEffect(() => {
     const closed = wasOpen.current && !open;
     wasOpen.current = open;
     if (!closed) return;
     const timer = window.setTimeout(() => {
-      const form = box.current?.closest('form');
-      (
-        form?.querySelector<HTMLElement>('[type=submit]:not([disabled])') ??
-        box.current?.querySelector<HTMLElement>('input')
-      )?.focus();
+      const main = box.current
+        ?.closest('form')
+        ?.querySelector<HTMLElement>('[type=submit]:not([disabled])');
+      if (main) main.focus();
+      else if (stands.current.lacks) line.current?.querySelector<HTMLElement>('a')?.focus();
+      else if (!stands.current.chosen) box.current?.querySelector<HTMLElement>('input')?.focus();
     }, 60);
     return () => window.clearTimeout(timer);
   }, [open]);
@@ -450,12 +460,14 @@ export function SendForm({
           }))}
           value={driverId}
           onChange={onDriver}
+          // Typing in the box is a touch: what is typed, not a name chosen, is what the box holds, so nobody is held in its place.
+          onText={(text) => text !== '' && text !== chosenName && onDriver('')}
           add={add && { bare: t('staff.add'), onAdd: add.onAdd }}
           noMatch={t('staff.noMatch')}
         />
       </Box>
       {added && !drivers.some((one) => one.id === added.id) && (
-        <Stack gap="xs" align="flex-start">
+        <Stack ref={line} gap="xs" align="flex-start">
           <FormMessage kind="warning">
             {t('orders.mayNotDeliver', { name: added.name })}
           </FormMessage>
@@ -465,7 +477,9 @@ export function SendForm({
         </Stack>
       )}
       {added?.already && (
-        <FormMessage kind="warning">{t('orders.savedBefore', { name: added.name })}</FormMessage>
+        <FormMessage kind="warning">
+          {t('orders.personSavedBefore', { name: added.name })}
+        </FormMessage>
       )}
       <DayBox
         label={t('orders.sendDay')}
