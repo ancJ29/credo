@@ -46,7 +46,7 @@ import { codeOf, deviceOf, paramsOf } from './request';
 import { BEFORE_SIGN_IN, type SignInDeps } from './sign-in';
 
 const ADDS_OWN =
-  'each person adds a passkey of their own, the session of the last ten minutes asked in the handler';
+  'each person adds a passkey of their own, the session of the last `ADD_FRESH_MS` asked in the handler';
 const KEEPS_OWN = 'each person keeps the passkeys they hold, and none else’s';
 
 /** How long after its issue a session may still add a passkey: a first passkey has nothing to
@@ -66,7 +66,7 @@ const itemOf = (current: string | null) => (passkey: StoredPasskey) => ({
 /**
  * A company's person adds their own passkey: the options, then the add, both behind a session and
  * the company's switch (404 where passkeys are off, the root's too). The add takes a session issued
- * in the last ten minutes, else a 403. The ceremony is checked against the company's own address,
+ * in the last `ADD_FRESH_MS`, else a 403. The ceremony is checked against the company's own address,
  * made from `APP_ORIGIN` and the code the call names, never the request's host. A person's passkeys
  * are one record under their id (the company's own for the root).
  */

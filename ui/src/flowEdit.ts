@@ -535,7 +535,7 @@ export function over(kinds: FlowKinds, draft: FlowDraft): Over[] {
   ];
 }
 
-/** What a save sends: the settled draft, each status made here under the key its name gives (`optionValueFor`: at most 32, a letter first, never one held, a stage's name or one removed in this edit), each word mended and trimmed. */
+/** What a save sends: the settled draft, each status made here under the key its name gives (`optionValueFor`: at most `OPTION_VALUE_MAX`, a letter first, never one held, a stage's name or one removed in this edit), each word mended and trimmed. */
 export function sent(kinds: FlowKinds, draft: FlowDraft): FlowConfig {
   const config = settled(kinds, draft);
   const keys = new Map<string, string>();

@@ -1213,7 +1213,7 @@ describe('Gallery', () => {
     ];
     for (const [lines, own] of numbers) {
       for (const [name, line] of Object.entries(lines)) {
-        const number = own[name]!;
+        const number = own[name];
         expect(line, name).not.toContain(number.includes('px') ? number : `${number} px`);
       }
     }

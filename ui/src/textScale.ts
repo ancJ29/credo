@@ -49,7 +49,7 @@ export function useKeptTextSize(): TextSize {
   }, keptTextSize);
 }
 
-/** The scale a size draws: 1, 1.15 or 1.3. */
+/** The scale a size draws: its `TEXT_SIZES` value over 100. */
 export const scaleOf = (size: TextSize): number => TEXT_SIZES[size] / 100;
 
 /** Draws a size on the root of a window: on a phone above the default, the root's font size and the scale; otherwise neither, so a tablet and a PC are never touched, whatever is kept. */
@@ -63,7 +63,7 @@ export function drawTextSize(element: HTMLElement, size: TextSize, phone: boolea
   }
 }
 
-/** The scale the text size draws on the window the app is in: 1.15 or 1.3 on a phone at a larger size, else 1. */
+/** The scale the text size draws on the window the app is in: `scaleOf` the kept size on a phone, else 1. */
 export function useTextScale(): number {
   const phone = useMatches(null, PHONE_QUERY);
   const size = useKeptTextSize();

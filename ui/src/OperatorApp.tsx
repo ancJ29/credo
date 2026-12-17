@@ -114,7 +114,7 @@ function ConsoleBody({ api, device, passkeys, build, test, pageIsOld, outside }:
   const [attempt, setAttempt] = useState(0);
   /** Which part of the service failed, when the console says it is unavailable. */
   const [hop, setHop] = useState<Hop | undefined>();
-  /** The site serves another page than this one: offered only to a signed-in operator, asked when the page is shown again and every 5 minutes. */
+  /** The site serves another page than this one: offered only to a signed-in operator, asked when the page is shown again and every `ASK_EVERY_MS`. */
   const offered = useServedAnother(phase === 'signedIn' ? pageIsOld : undefined);
   /** What the pages read is held in one cache for the operator signed in and the console's round,
    * dropped when either changes, at sign-out and at a 401. */

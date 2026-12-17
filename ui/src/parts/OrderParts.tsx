@@ -353,7 +353,7 @@ export function useSendBoxes(
     : drivers.some((one) => one.id === choice.driverId)
       ? choice.driverId!
       : '';
-  // A delivery is for the order's day or later, at most 60 days after the day it is made (today) and 29 before it:
+  // A delivery is for the order's day or later, at most `SEND_AHEAD_DAYS` after the day it is made (today) and `SEND_BEHIND_DAYS` before it:
   // one function judges it on the server (`sendableOn`), and the box takes no day outside it.
   const today = page.today();
   const least = addDays(today, -SEND_BEHIND_DAYS);
@@ -397,7 +397,7 @@ export function SendForm({
   day: string;
   /** The order's own day: a request is for it or a later one. */
   minDay: string;
-  /** The last day a request may be for: 60 days after the day it is made. */
+  /** The last day a request may be for: `SEND_AHEAD_DAYS` after the day it is made. */
   maxDay: string;
   /** A line under the boxes, when the step cannot be pressed yet. */
   hint?: string;
@@ -421,7 +421,7 @@ export function SendForm({
   useEffect(() => {
     stands.current = { lacks, chosen: driverId !== '' };
   });
-  // Once the window over the boxes has closed (60 ms later, as `focusSoon` of the order's form), the focus is on the main act of the form this stands in where it can be pressed; else on the way to the page of the person added where she may not deliver (the line that says why stands beside it, and no list opens over it); else, with nobody chosen, in the driver's box. A driver chosen with only the save lacking (a draft's unsaved lines) leaves the focus where the closed window left it: the save is the form's, out of this part's reach, and the driver's box would open its list over the day for nothing.
+  // Once the window over the boxes has closed (a moment later, as `focusSoon` of the order's form), the focus is on the main act of the form this stands in where it can be pressed; else on the way to the page of the person added where she may not deliver (the line that says why stands beside it, and no list opens over it); else, with nobody chosen, in the driver's box. A driver chosen with only the save lacking (a draft's unsaved lines) leaves the focus where the closed window left it: the save is the form's, out of this part's reach, and the driver's box would open its list over the day for nothing.
   useEffect(() => {
     const closed = wasOpen.current && !open;
     wasOpen.current = open;

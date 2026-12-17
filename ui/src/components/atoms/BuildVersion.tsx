@@ -2,7 +2,7 @@ import { CopyButton, Text, UnstyledButton } from '@mantine/core';
 import { PRESS, PRESS_QUERY } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 
-/** The running version in quiet text; a press copies the whole value and the text says the copied word for a moment after. The press is 44 px tall below 1200. It holds no words: the screen gives them. */
+/** See its gallery entry. */
 export function BuildVersion({
   value,
   label,

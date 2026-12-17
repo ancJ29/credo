@@ -92,7 +92,7 @@ export function RecordList({
   words: RecordWords;
   columns: Column[];
   nameControl?: ReactNode;
-  /** The table's name column starts at this width (px); none: 200, room for a person's name beside an avatar. */
+  /** The table's name column starts at this width (px); none: `PERSON_WIDTH`, room for a person's name beside an avatar. */
   nameWidth?: number;
   groups?: RecordGroup[];
   widths?: () => Record<string, number>;

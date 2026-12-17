@@ -1630,7 +1630,7 @@ export const ENTRIES: Entry[] = [
     name: 'BuildVersion',
     kind: 'Marks',
     description:
-      'The running version in quiet text; a press copies the whole value and the text says the copied word for a moment after. The press is 44 px tall below 1200. It holds no words: the screen gives them.',
+      'The running version in quiet text; a press copies the whole value and the text says the copied word for a moment after. The press is `PRESS` tall below the wide break (`PRESS_QUERY`). It holds no words: the screen gives them.',
     props: 'value: string · label: string · copied: string',
     useWhen: ['The foot of the user’s menu and of More says which version of the app is running.'],
     dontUseWhen: [
@@ -1712,7 +1712,7 @@ export const ENTRIES: Entry[] = [
     name: 'CountBox',
     kind: 'Fields',
     description:
-      'A number she gives by pressing, or by typing in the box between the two presses: a minus, a box and a plus. An empty box is none (`null`) and shows a dash; the minus stops at none, and the plus from none gives one. What is typed is only figures, and the number keyboard opens on a phone. A press is 44 px below 1200 and the height of a small input from 1200, as every press.',
+      'A number she gives by pressing, or by typing in the box between the two presses: a minus, a box and a plus. An empty box is none (`null`) and shows a dash; the minus stops at none, and the plus from none gives one. What is typed is only figures, and the number keyboard opens on a phone. A press is `PRESS` below the wide break (`PRESS_QUERY`) and the height of a small input from it, as every press.',
     props:
       'value: number | null · onChange: (value: number | null) => void · label: string · lessLabel: string · moreLabel: string · invalid?: boolean · disabled?: boolean',
     useWhen: [
@@ -1871,7 +1871,7 @@ export const ENTRIES: Entry[] = [
     name: 'RecordCode',
     kind: 'Marks',
     description:
-      "A record's code as people read it (an order's number, a customer's code) in the code face, the link to the record's page inside the app where there is one, else the code alone. On a tablet the link is a press of 44 px, its extra height padding that a margin of the same size takes back, so the words stay where they are; on a phone the code is no link, the row it sits in is the press, and the code stays in the brand's text colour.",
+      "A record's code as people read it (an order's number, a customer's code) in the code face, the link to the record's page inside the app where there is one, else the code alone. On a tablet the link is a press of `PRESS`, its extra height padding that a margin of the same size takes back, so the words stay where they are; on a phone the code is no link, the row it sits in is the press, and the code stays in the brand's text colour.",
     props: 'code: string · to?: string',
     useWhen: [
       'A record’s code is shown in a line, and a person may open the record’s page from it.',
@@ -2235,7 +2235,7 @@ export const ENTRIES: Entry[] = [
     name: 'CopyText',
     kind: 'Buttons',
     description:
-      'A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of the theme’s `lg`), a row: the label over the value, large (20, semibold) in the code face, and the button at the row’s end (a press of 44 px below 1200, Mantine’s `sm` from 1200) with its own whole width, so its word is never cut; a long value (past 20 characters) wraps whole under itself, never cut, and on a phone (below 768) takes the row’s whole width with the button standing under it, as wide as the row; `CopyCard` draws several rows in one card, the credentials after adding a person.',
+      'A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of `RADII.lg`), a row: the label over the value, large in `TYPE.credential`’s style, and the button at the row’s end (a press of `PRESS` below the wide break, Mantine’s `sm` from it) with its own whole width, so its word is never cut; a long value (past `LONG_VALUE` characters) wraps whole under itself, never cut, and on a phone takes the row’s whole width with the button standing under it, as wide as the row; `CopyCard` draws several rows in one card, the credentials after adding a person.',
     props: 'value: string · label: string · about: string · field?: string',
     useWhen: [
       'A page shows a link or a password once, to be sent on: give the button the value and the field’s label.',
@@ -2737,7 +2737,7 @@ export const ENTRIES: Entry[] = [
     name: 'SearchRow',
     kind: 'Fields',
     description:
-      'A phone list’s search row, under its title row: the list’s search box (`children`) taking the row’s width and, given `end`, what stands at its end (the filter button), both 44 px. The row sticks under the app bar while the list scrolls, on the page’s own ground, and keeps the room round it that every phone list shares: 8 px from the title row and 10 px to the first row. It draws no box of its own: the screen gives it the one `SearchBox` it draws.',
+      'A phone list’s search row, under its title row: the list’s search box (`children`) taking the row’s width and, given `end`, what stands at its end (the filter button), both `PRESS` tall. The row sticks under the app bar while the list scrolls, on the page’s own ground, and keeps the room round it that every phone list shares: the space of a phone list’s own, `SPACING.xs` from the title row and a step more to the first row. It draws no box of its own: the screen gives it the one `SearchBox` it draws.',
     props: 'children?: ReactNode · end?: ReactNode',
     useWhen: [
       'A phone list with records: its search box in a row under the title row, always shown, on the customers, the products, the orders and the staff.',
@@ -2880,7 +2880,7 @@ export const ENTRIES: Entry[] = [
     name: 'FilterDrawer',
     kind: 'Overlays',
     description:
-      'A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon at 16 and its words at 15, 44 px, in the brand’s tint and line with the number of filters set in a small brand-coloured count (12) beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name (small, grey, 14 at 600) over its choices as chips that wrap (44 px, one chosen at a time, the chosen one filled with the company’s colour, its words in the ink that colour takes; a department’s chip begins with a dot of its colour, the department words’ and the avatars’), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does.',
+      'A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon at `ICON_SIZES.field` and its words in `TYPE.filterButton`, `PRESS` tall, in the brand’s tint and line with the number of filters set in a small brand-coloured count beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both `PRESS` tall. The drawer has a grab handle, its title with a close, then one section a filter, each its name (`TYPE.fieldLabelPhone`, at `WEIGHTS.emphasis`) over its choices as chips that wrap (`PRESS` tall, one chosen at a time, the chosen one filled with the company’s colour, its words in the ink that colour takes; a department’s chip begins with a dot of its colour, the department words’ and the avatars’), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does.',
     props:
       'words: FilterWords · groups: FilterGroup[] · /** How many filters are set now (a view that is only a default does not count). */ · set: number · /** What stands before the button in its row and takes the room left: the list’s search box. */ · lead?: ReactNode · /** How many records the filters of a draft keep. */ · countOf: (draft: Record<string, string>) => number · onApply: (draft: Record<string, string>) => void',
     useWhen: [
@@ -2951,7 +2951,7 @@ export const ENTRIES: Entry[] = [
     description:
       "The records of a list at every width: from 1200 a table (the name, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 plain rows (`GroupedList`), one a record, under the headers of `groups` where it is given them (none: one group with no header). A row of the tablet keeps the first quick act, the others joining the top of the menu. A phone's row says the record's lead, its title, its first line and its tag (else its status), a mark and never a control (a switch there would sit inside the row's button: a record that has a switch gives its own `row`); a record with a press opens on it, its quick acts and its call on a left swipe, and one with none opens on a press its acts (the quick acts, then the menu, the dangers last in their tone) in a bottom sheet. A record's own `row` says its phone row where it says other than that. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the name's being `nameControl`, a table whose columns are `firm` is at least as wide as their start widths and scrolls in its frame, a list given `stickyName` keeps the name in sight while the table scrolls sideways, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them.",
     props:
-      "words: RecordWords · columns: Column[] · nameControl?: ReactNode · /** The table's name column starts at this width (px); none: 200, room for a person's name beside an avatar. */ · nameWidth?: number · groups?: RecordGroup[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · /** The table’s name column stays in sight while the table scrolls sideways, as a list of many columns asks. */ · stickyName?: boolean · items: RecordItem[] · note?: string[]",
+      "words: RecordWords · columns: Column[] · nameControl?: ReactNode · /** The table's name column starts at this width (px); none: `PERSON_WIDTH`, room for a person's name beside an avatar. */ · nameWidth?: number · groups?: RecordGroup[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · /** The table’s name column stays in sight while the table scrolls sideways, as a list of many columns asks. */ · stickyName?: boolean · items: RecordItem[] · note?: string[]",
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view, links to the record’s page, or both: a link whose plain press opens the quick view.',
     ],
@@ -3066,7 +3066,7 @@ export const ENTRIES: Entry[] = [
     name: 'PageState',
     kind: 'States',
     description:
-      "What a whole page shows in the place of its body when its data is not a list or a record: loading, failed with a retry, forbidden, nothing, empty with an add and, under it, a hint of words and one link, or not found. Nothing and empty are drawn centred: the title over its grey line, then the add and the hint; given a `mark` (a list with nobody yet: the list’s icon) the empty state begins with it in a round pale mark of 64 px. On a phone the centred block has 48 px above and below and 28 at the sides, its title in `TYPE.stateTitle` in the text's ink, 12 under the mark, its words 6 under the title in `TYPE.caption` and its acts 18 under them. A failed load is an error message with a default-look retry under it, the rest a title over words, spoken as a status; the loader is named and with a least height.",
+      "What a whole page shows in the place of its body when its data is not a list or a record: loading, failed with a retry, forbidden, nothing, empty with an add and, under it, a hint of words and one link, or not found. Nothing and empty are drawn centred: the title over its grey line, then the add and the hint; given a `mark` (a list with nobody yet: the list’s icon) the empty state begins with it in a round pale mark. On a phone the centred block has room above and below and at the sides, its title in `TYPE.stateTitle` in the text's ink under the mark, its words under the title in `TYPE.caption` and its acts under them. A failed load is an error message with a default-look retry under it, the rest a title over words, spoken as a status; the loader is named and with a least height.",
     props:
       "state: 'loading' | 'failed' | 'forbidden' | 'nothing' | 'empty' | 'notFound' · title?: string · onRetry?: () => void · add?: ReactNode · hint?: PageHint · mark?: ReactNode · children?: string",
     useWhen: [

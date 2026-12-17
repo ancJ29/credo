@@ -64,7 +64,7 @@ export function useDialogOpen(doc: Document = document) {
 export const ASK_EVERY_MS = 5 * 60_000;
 
 /**
- * Whether the site serves another page than this one, for the page that has no call each minute naming the build: asked when the page is shown again and every 5 minutes while it is in view (a hidden page asks nothing); once the answer is yes it stops asking. Given no `pageIsOld`, no ask is made.
+ * Whether the site serves another page than this one, for the page that has no call each minute naming the build: asked when the page is shown again and every `ASK_EVERY_MS` while it is in view (a hidden page asks nothing); once the answer is yes it stops asking. Given no `pageIsOld`, no ask is made.
  */
 export function useServedAnother(pageIsOld?: () => Promise<boolean>, doc: Document = document) {
   const [another, setAnother] = useState(false);

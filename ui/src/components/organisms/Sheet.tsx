@@ -57,7 +57,7 @@ export function Sheet({
   const { t } = useTranslation();
   const [node, watch] = useState<HTMLSpanElement | null>(null);
   const phone = useMatches(node, PHONE_QUERY);
-  // From 768: 480 px or 30 % of the screen, the larger, and never wider than the screen.
+  // From the phone's break: `WIDTHS.sheet` or `TOKENS.sheetShare` of the screen, the larger, and never wider than the screen.
   const width = `min(max(${WIDTHS.sheet}px, ${TOKENS.sheetShare}), 100%)`;
   // What held the focus as it opened (the name that was pressed), which Mantine gives back only to a drawer drawn before it opened.
   const before = useRef<HTMLElement | null>(null);

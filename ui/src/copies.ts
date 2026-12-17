@@ -520,10 +520,10 @@ export type MadeKind = keyof typeof MADE_WINDOW;
 export const DAYS_A_BATCH = 5;
 
 /** The lists of one kind filed by the day they were made, read for a day a page draws: the window of
- * `MADE_WINDOW`, the 90 days that end today (and one day more, as the server's date may be a day on) or 29
- * days after the day, five days at a time, the newest first, each batch once every day of the one before is
+ * `MADE_WINDOW`, the `MADE_DAYS` that end today (and one day more, as the server's date may be a day on) or `SEND_BEHIND_DAYS`
+ * after the day, `DAYS_A_BATCH` days at a time, the newest first, each batch once every day of the one before is
  * held. What the device keeps of those days is read first, all together, and put into the app's memory in one
- * go with the time each was last checked (`restore`); only then do the reads start, for the days not held, five
+ * go with the time each was last checked (`restore`); only then do the reads start, for the days not held, `DAYS_A_BATCH`
  * missing days a batch. The days held and not checked in the last minute, or checked before they were over, are
  * checked at the opening in one ask, never one call each. A day that cannot be read stops the reading there, and
  * the minute's ask tries it by itself.

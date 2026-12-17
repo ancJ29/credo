@@ -216,7 +216,7 @@ export function useClientBoot({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, device, linked, copyStore, attempt]);
 
-  // A company that waits is asked again every 20 seconds while the page is in view, and at once when
+  // A company that waits is asked again every `WAITING_ASK_MS` while the page is in view, and at once when
   // she comes back to it; a failed ask changes nothing on the screen. Hidden, nothing is asked.
   useEffect(() => {
     if (phase !== 'waiting' || doc) return;
