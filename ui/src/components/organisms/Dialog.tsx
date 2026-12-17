@@ -19,7 +19,7 @@ export type DialogActs = { main: DialogAct; others?: DialogAct[]; danger?: boole
 // What a confirm says about what will happen: the tile in a tone with its icon, which starts the header, and the lines.
 export type DialogConfirm = { tone: keyof typeof TONES; icon: ReactNode; lines: string[] };
 
-/** The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size) and the subject under it, what it holds, an optional problem and a foot of acts (on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has. */
+/** The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size) and the subject under it, what it holds, an optional problem and a foot of acts (on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has; given `mainFirst` it opens with its main act focused in place of its first box (for a dialog whose boxes come filled in). */
 export function Dialog({
   opened,
   onClose,
@@ -31,6 +31,7 @@ export function Dialog({
   sheet,
   wide,
   hold,
+  mainFirst,
   children,
 }: {
   opened: boolean;
@@ -43,6 +44,7 @@ export function Dialog({
   sheet?: boolean;
   wide?: boolean;
   hold?: boolean;
+  mainFirst?: boolean;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -116,13 +118,14 @@ export function Dialog({
     titled
   );
   const asSheet = phone && sheet;
-  // A dialog with a box to type in opens with its first box focused, never the close X: Mantine's focus trap takes the element marked `data-autofocus`.
+  // A dialog with a box to type in opens with its first box focused (given `mainFirst`, with its main act, where that can be pressed), never the close X: Mantine's focus trap takes the element marked `data-autofocus`.
   // The boxes may come after the dialog opens (the add dialog draws its form once the setup is read, by which time the trap has settled on the X), so the first box is looked for after every draw; the draw that finds it unmarked marks it and moves the focus there.
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const form = formRef.current;
     // A read-only value (the credentials after adding a person) is never the first focus: a text box always shows its focus, and the value would look chosen. A dialog holding only such values opens on its main act; the value and its copy act are still reached by Tab.
     const box =
+      (mainFirst ? form?.querySelector<HTMLElement>('[type=submit]:not([disabled])') : null) ??
       form?.querySelector<HTMLElement>(
         'input:not([type=hidden],[type=radio],[type=checkbox],[type=file],[type=button],[disabled],[readonly]), textarea:not([disabled],[readonly])',
       ) ??

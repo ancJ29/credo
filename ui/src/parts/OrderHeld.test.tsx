@@ -1,0 +1,93 @@
+import { act, renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { DEMO_TODAY } from '@credo/shared/demo';
+import type { PageProps } from '../page';
+import { useSendBoxes, useSendChoice } from './OrderParts';
+
+type Driver = { id: string; code: string; name: string };
+const held = vi.hoisted(() => ({ drivers: [] as Driver[] }));
+vi.mock('../sees', async (original) => ({
+  ...(await original<typeof import('../sees')>()),
+  useDrivers: () => ({ status: 'ready', reload: () => {}, drivers: held.drivers }),
+}));
+
+const ann: Driver = { id: 'a', code: 'EMP-0001', name: 'An' };
+const binh: Driver = { id: 'b', code: 'EMP-0002', name: 'Bình' };
+const page = {
+  today: () => DEMO_TODAY,
+  user: { root: true, permissions: {} },
+} as unknown as PageProps;
+
+/** The two hooks as a card or a dialog calls them, over the drivers `held` names at each draw. */
+const draw = (drivers: Driver[]) => {
+  held.drivers = drivers;
+  return renderHook(() => {
+    const choice = useSendChoice(page, DEMO_TODAY);
+    return { choice, boxes: useSendBoxes(page, DEMO_TODAY, false, choice) };
+  });
+};
+const now = (drivers: Driver[], view: ReturnType<typeof draw>) => {
+  held.drivers = drivers;
+  view.rerender();
+  return view.result.current.boxes;
+};
+
+describe('who delivers, held where only one person can', () => {
+  it('holds the one person who can, for the box and for the press', () => {
+    const boxes = draw([ann]).result.current.boxes;
+
+    expect(boxes.driverId).toBe('a');
+    expect(boxes.held).toBe(true);
+    expect(boxes.ready).toBe(true);
+  });
+
+  it('holds nobody where two can, and nobody where none can', () => {
+    const two = draw([ann, binh]).result.current.boxes;
+    const none = draw([]).result.current.boxes;
+
+    expect([two.driverId, two.held, two.ready]).toEqual(['', false, false]);
+    expect([none.driverId, none.held, none.ready]).toEqual(['', false, false]);
+  });
+
+  it('lets the held name go for good once it is typed over or emptied by hand, and does not put it back', () => {
+    const view = draw([ann]);
+
+    act(() => view.result.current.choice.onDriver(''));
+    const boxes = now([ann], view);
+
+    expect([boxes.driverId, boxes.held, boxes.ready]).toEqual(['', false, false]);
+    expect(now([ann], view).driverId).toBe('');
+  });
+
+  it('holds nobody any more when a second person who can deliver arrives while the box is untouched', () => {
+    const view = draw([ann]);
+    expect(view.result.current.boxes.driverId).toBe('a');
+
+    const boxes = now([ann, binh], view);
+
+    expect([boxes.driverId, boxes.held, boxes.ready]).toEqual(['', false, false]);
+  });
+
+  it('empties the box where the person chosen can no longer deliver, and does not hold the one left in her place', () => {
+    const view = draw([ann, binh]);
+    act(() => view.result.current.choice.onDriver('b'));
+    expect(view.result.current.boxes.driverId).toBe('b');
+    expect(view.result.current.boxes.held).toBe(false);
+
+    const boxes = now([ann], view);
+
+    expect([boxes.driverId, boxes.held, boxes.ready]).toEqual(['', false, false]);
+  });
+
+  it('keeps a choice made among the people who can, and holds the one again after a reset', () => {
+    const view = draw([ann]);
+    act(() => view.result.current.choice.onDriver('a'));
+    expect(view.result.current.boxes.held).toBe(false);
+    expect(view.result.current.boxes.driverId).toBe('a');
+
+    act(() => view.result.current.choice.reset());
+
+    expect(view.result.current.boxes.held).toBe(true);
+    expect(view.result.current.boxes.driverId).toBe('a');
+  });
+});
