@@ -1,11 +1,13 @@
-/** The longest value an option may hold: the schema's rule (`optionSchema`, 64 letters, digits, "_" and "-"). */
-const LONGEST = 64;
+import { OPTION_VALUE_MAX } from '@credo/shared';
 
-/** How long a value may be and what stands where a name leaves nothing: an option's (64, "option"), or a key that must start with a letter (`letterFirst`, as a status's). */
+/** How long a value may be and what stands where a name leaves nothing: an option's (`OPTION_VALUE_MAX`, "option"), or a key that must start with a letter (`letterFirst`, as a status's). */
 export type ValueShape = { longest?: number; word?: string; letterFirst?: boolean };
 
 /** What a name leaves of itself as a value: accents taken off, lower case, runs of anything else one "-", none at the ends; the word where nothing is left, and before a name that starts with a digit where a letter must come first. */
-function baseOf(name: string, { longest = LONGEST, word = 'option', letterFirst }: ValueShape) {
+function baseOf(
+  name: string,
+  { longest = OPTION_VALUE_MAX, word = 'option', letterFirst }: ValueShape,
+) {
   const letters = name
     .replaceAll('đ', 'd')
     .replaceAll('Đ', 'D')

@@ -18,6 +18,7 @@ import {
   DEVICE_HEADER,
   IMPORT_CALL_ROWS,
   dayCopy,
+  FRONT_DOOR_HEADER,
   type HeldCopies,
   type ImportCustomerRow,
   type ImportCustomersReply,
@@ -40,7 +41,7 @@ import {
   storedClientSchema,
 } from '@credo/shared';
 import { driverFor } from './demo/apply';
-import { vietnamToday } from './demo/days';
+import { atMinute, vietnamToday } from './demo/days';
 import { newKey } from './local-store';
 import { sealedFetch } from './ridge-seal';
 import { FORGETTING_SINK } from './running/photo-store';
@@ -233,7 +234,7 @@ async function ordersAdder(stack: RunningStack) {
   return {
     add: async (day: string, body: object) => {
       if (open !== day) {
-        await driver.open(Date.parse(`${day}T05:00:00Z`));
+        await driver.open(atMinute(day, 12 * 60));
         open = day;
       }
       const reply = await driver.send('POST', ROUTES.orders, body);
@@ -318,7 +319,7 @@ async function measureOn(
     },
   );
   try {
-    const door: [string, string][] = [['x-front-door-key', doorKey]];
+    const door: [string, string][] = [[FRONT_DOOR_HEADER, doorKey]];
     await waitUntilUp(
       `${url}${ROUTES.manifest}/${COMPANY.code}`,
       bff,

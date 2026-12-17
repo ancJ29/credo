@@ -6,6 +6,15 @@ import { WORDS } from './words';
 
 const TEMPLATE = readFileSync(join(import.meta.dirname, 'index.html'), 'utf8');
 const BODY = TEMPLATE.slice(TEMPLATE.indexOf('<body>') + 6, TEMPLATE.indexOf('<script>'));
+/** The page's own stylesheet, which the frame's sizes are read from. */
+const PAGE_STYLE = [...TEMPLATE.matchAll(/<style>([\s\S]*?)<\/style>/g)][1][1];
+/** Puts the page's stylesheet in the document, as the page has it, until the test ends. */
+const withPageStyle = () => {
+  const style = document.createElement('style');
+  style.textContent = PAGE_STYLE;
+  document.head.append(style);
+  return style;
+};
 
 const walk = (id: string, person: string, part: string, screens: string[]) => ({
   id,
@@ -151,6 +160,7 @@ beforeEach(() => {
   } as unknown as typeof ResizeObserver;
 });
 afterEach(() => {
+  document.head.querySelectorAll('style').forEach((style) => style.remove());
   for (const [target, type, listener] of added.splice(0))
     target.removeEventListener(type, listener);
   vi.useRealTimers();
@@ -962,7 +972,23 @@ describe('the walks page', () => {
     expect(document.body.classList.contains('list-folded')).toBe(false);
   });
 
+  it('fits a tablet’s and a phone’s frame to the room less what the stylesheet says the frame takes of the width', async () => {
+    withPageStyle();
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+    await load({ name: 'p1' });
+    $('pic').style.paddingLeft = '0px';
+    click(card('office-a'));
+    const picture = () => $('frame-wrap').querySelector('iframe')!;
+    // the PC: the window's two edges of 2 px; a tablet: two bands of 3, two bezels of 20 and a key of 3 outside; a phone: two bands of 3, two bezels of 11 and a key of 3 on each side
+    expect(picture().style.transform).toBe(`scale(${(400 - 4) / 1280})`);
+    press('w');
+    expect(picture().style.transform).toBe(`scale(${400 / (768 + 6 + 40 + 3)})`);
+    press('w');
+    expect(picture().style.transform).toBe(`scale(${400 / (390 + 6 + 22 + 6)})`);
+  });
+
   it('fits the frame to the room the picture has, and grows it to what the screen draws', async () => {
+    withPageStyle();
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(640);
     await load({ name: 'p1' });
     $('pic').style.paddingLeft = '20px';
@@ -1482,11 +1508,13 @@ describe('the device frames and the link', () => {
     });
 
     it('scales the frame with the screen and reads again when the view changes', async () => {
+      withPageStyle();
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
       const data = makeData();
       data.captures['driver-c/c2/vi'] =
         '<div style="background-color:rgb(255,0,0)"><p>c2</p></div>';
       await load({ data, name: 'p1' });
+      $('pic').style.paddingLeft = '0px';
       click(card('driver-c'));
       expect($('device').style.getPropertyValue('--s')).toBe(String(200 / (390 + 34)));
       press('ArrowRight');

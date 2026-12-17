@@ -3,7 +3,7 @@ import { sameValue } from './equal';
 import { extraInputSchema, extraSchema } from './extra';
 import { dayIsValid } from './fields';
 import { flowKeySchema } from './flow-config';
-import { filedIdSchema, idSchema } from './ids';
+import { DAY_MS, filedIdSchema, idSchema } from './ids';
 import {
   type Customer,
   CUSTOMER_KIND,
@@ -15,15 +15,14 @@ import {
 import { can, layersOf, resolvePermissions } from './permissions';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { storedOf } from './stored';
-import { byCode, codeSchema, type Employee, nameSchema, type StaffSetup } from './staff';
+import { nameSchema } from './records';
+import { byCode, codeSchema, type Employee, type StaffSetup } from './staff';
 import { copyMovedSchema, copyReplyOf, recordDocOf, storedListOf, tagSchema } from './wire';
 
 /** A day as an order and a request name it: a real `YYYY-MM-DD`, the office's own calendar day,
  * never an instant. */
 export const daySchema = z.string().refine(dayIsValid, 'a real day');
 
-/** A day in milliseconds. */
-export const DAY_MS = 24 * 60 * 60 * 1000;
 /** The day `count` days after (or before, when negative) `day`. */
 export const addDays = (day: string, count: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + count * DAY_MS).toISOString().slice(0, 10);

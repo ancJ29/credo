@@ -26,7 +26,7 @@ export const FILED = { orders: 'O', deliveries: 'D', stockMoves: 'S' } as const;
 export type FiledKind = keyof typeof FILED;
 
 const DAY_DIGITS = /^(\d{4})(\d{2})(\d{2})$/;
-const FILED_ID = /^([A-Z])(\d{8})([0-7][0-9A-HJKMNP-TV-Z]{25})$/;
+const FILED_ID = new RegExp(`^([A-Z])(\\d{8})(${ULID.source.slice(1, -1)})$`);
 
 /** A filed id's day as `YYYY-MM-DD`, or none where the text is no filed id (a day that does not exist
  * is none too). Whatever reads the day of an id reads it here. */
@@ -57,7 +57,8 @@ export const newFiledId = (kind: FiledKind, day: string, ulid: string) =>
 /** What a 400 for an id made on a wrong date carries in its `details`: the page says the device's date is wrong. */
 export const WRONG_DATE = 'wrong-date';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** A day in milliseconds. */
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Whether the day in an id is more than one day from `today` (`YYYY-MM-DD`), either way: the date of the device that
  * made it is wrong. No company keeps a time zone, and a device's date is a day off for a few hours; the BFF holds

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_OWN_STATUSES, DEMO_PREPARED } from './demo';
 import { DEFAULT_FLOW } from './orders-flow';
-import { GOODS, type GoodsWord, goodsAt, goodsDifference, isGoodsWord } from './flow-goods';
+import { GOODS, type GoodsWord } from './flow-config';
+import { goodsAt, goodsDifference, goodsWordIsValid } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
 
 const WORDS = Object.keys(GOODS) as GoodsWord[];
@@ -46,9 +47,9 @@ describe('the three words of goods', () => {
   });
 
   it('own-stock#S1: tells its words from anything else', () => {
-    expect(WORDS.every((word) => isGoodsWord(word))).toBe(true);
+    expect(WORDS.every((word) => goodsWordIsValid(word))).toBe(true);
     for (const other of ['in', 'toString', '', 1, null, undefined])
-      expect(isGoodsWord(other)).toBe(false);
+      expect(goodsWordIsValid(other)).toBe(false);
   });
 
   it('own-stock#S1: places an order at each status as the company chose, and free where it chose nothing or the stage holds none', () => {

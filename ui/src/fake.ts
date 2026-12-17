@@ -372,6 +372,8 @@ type Options = {
   /** The week's waiting request of the second driver was delivered without its picture: the driver
    * asked where to send it and never sent, so its address leads nowhere. */
   photoLost?: boolean;
+  /** The addresses of sign-up requests an operator refused before the page opened: nobody is there, and the address is unknown. */
+  refused?: string[];
   /** The company's statuses and rules for orders and deliveries: the default where none is given. */
   flow?: FlowConfig;
   /** Where the operator's saved staff switches are kept, so a save in the console reaches the
@@ -469,6 +471,7 @@ export function createFakeApi({
   firstSetup: firstSetupAsked,
   noQr = false,
   photoLost = false,
+  refused = [],
   flow = DEFAULT_FLOW,
   storage: tabStorage = memoryStore(),
 }: Options): Api {
@@ -937,7 +940,7 @@ export function createFakeApi({
   /** The key an approved company holds, by its code, until it is traded once or its 7 days end. */
   const approvedKeys = new Map<string, { hash: string; until: number }>();
   /** The addresses of requests an operator refused: nobody is there now, and the address is unknown. */
-  const refusedCodes = new Set<string>();
+  const refusedCodes = new Set<string>(refused);
 
   /** Another client's settings, held for the tab's life: read as credo starts a client, under its name. */
   const otherSettings = new Map<string, ConfigDoc>();

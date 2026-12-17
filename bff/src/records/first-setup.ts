@@ -1,4 +1,5 @@
 import {
+  DEFAULT_NUMBERING,
   employeeSchema,
   type Employee,
   type FirstSetupPart,
@@ -22,7 +23,7 @@ import { newId } from '../ids';
 import { counting, ROOT_CODE } from './codes';
 import { readSettings, type Settings, writeParts } from './settings';
 import { linkTo } from './staff-adds';
-import { readSetup } from './staff-records';
+import { emptySetup, readSetup } from './staff-records';
 import { readStaff, STAFF_LIST } from './staff-list';
 import type { TenantStorage } from './records';
 import { type Asking, change } from './whole';
@@ -82,7 +83,7 @@ async function firstSetupOf(
   }
   if (put) return view(false);
   const shown = settingsShownOf(settings.part('settings-shown')?.record).staff;
-  const setup = settings.part('staff-setup')?.record ?? { departments: [] };
+  const setup = settings.part('staff-setup')?.record ?? emptySetup();
   return view(
     shown && maySetUp(setup) && alone((await readStaff(storage)).map(({ record }) => record)),
   );
@@ -150,11 +151,7 @@ async function begin(
       return { answer: { kind: 'begun', begun: made, lines: [], found: true, put } };
     }
     if (!plan) throw new HttpError(400, 'Bad request', { details: 'first-setup: no plan' });
-    const stored: StoredStaffSetup = held.part('staff-setup')?.record ?? {
-      departments: [],
-      positions: [],
-      extra: {},
-    };
+    const stored: StoredStaffSetup = held.part('staff-setup')?.record ?? emptySetup();
     const people = (await readStaff(storage)).map(({ record }) => record);
     if (!maySetUp(stored)) return { answer: { kind: 'refused' } };
     const owner = people.find((one) => one.id === ownerId && !isDeleted(one));
@@ -235,8 +232,7 @@ async function makePeople(
       every.add(wanted.to);
       top = Math.max(top, numberIn(wanted.to, prefix));
       // The number she leaves is never given again, under the prefix she was made with.
-      const was = wanted.from.replace(/\d+$/, '');
-      numbers = counting(numbers, { prefix: was, digits: 1 }, wanted.from);
+      numbers = counting(numbers, DEFAULT_NUMBERING, wanted.from);
     }
     const created: Employee[] = [];
     for (const planned of begun.people) {

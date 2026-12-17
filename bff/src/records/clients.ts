@@ -93,6 +93,9 @@ type NewClient = {
    * and no position, written as its staff setup: the operator's create and a sign-up's approval
    * say so, the data set, the demo and the terminal's making do not. */
   base?: boolean;
+  /** Whether the owner is asked the first setup when she signs in: the operator's create and a
+   * sign-up's approval say so, the data set, the demo and the terminal's making do not. */
+  firstSetup?: boolean;
   /** The phone number of a company that signed itself up, kept as its owner's sign-in name, in a
    * record of its own: the approval hands it, nothing else does. */
   ownerPhone?: string;
@@ -120,7 +123,8 @@ async function writeClient(
     box,
     methods = EVERY_SIGN_IN_METHOD,
     base,
-    switches = base ? STARTING_SWITCHES : NO_SWITCHES,
+    firstSetup,
+    switches = NO_SWITCHES,
     ownerPhone,
     signUpKey,
     owner,
@@ -163,13 +167,9 @@ async function writeClient(
       config,
       'signin-methods': methods,
       'staff-switches': switches,
-      ...(base
-        ? {
-            'staff-setup': baseSetup(),
-            // The first setup is asked of the owner of a company made so, never of the data set's or the terminal's.
-            'first-setup': { made: { state: 'open' as const }, quiet: [] },
-          }
-        : {}),
+      ...(base ? { 'staff-setup': baseSetup() } : {}),
+      // The first setup is asked of the owner of a company made so, never of the data set's or the terminal's.
+      ...(firstSetup ? { 'first-setup': { made: { state: 'open' as const }, quiet: [] } } : {}),
     }),
   );
   // Her person, then the root's with the link: she signs in by the root's record, and no sign-in is
@@ -219,7 +219,13 @@ export async function createClientFromSignUp(
   passwordHash: string,
 ): Promise<{ id: string } | 'taken'> {
   // Only the approval of a sign-up makes a company this way: it starts with code + password alone.
-  const started = { ...client, methods: STARTING_SIGN_IN_METHODS, base: true };
+  const started = {
+    ...client,
+    methods: STARTING_SIGN_IN_METHODS,
+    base: true,
+    switches: STARTING_SWITCHES,
+    firstSetup: true,
+  };
   return await writeClient(storage, started, () => Promise.resolve(passwordHash), true);
 }
 

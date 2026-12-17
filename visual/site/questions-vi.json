@@ -201,5 +201,10 @@
   "Is this the first thing a new owner should meet, and would she know what to press?": "Đây có phải là điều đầu tiên chủ công ty mới nên gặp không, và chị có biết cần bấm gì không?",
   "Is it clear that she is not counted, and what the codes will be?": "Có rõ là chị không được tính vào số nhân viên, và các mã sẽ là gì không?",
   "Does it look ready, and not like test data?": "Trông có sẵn sàng để dùng, không giống dữ liệu thử không?",
-  "Is this how you would name ten people?": "Đây có phải cách bạn sẽ đặt tên cho mười người không?"
+  "Is this how you would name ten people?": "Đây có phải cách bạn sẽ đặt tên cho mười người không?",
+  "Can the admin read each status and where it moves next, and find Edit to change them?": "Quản trị có đọc được từng trạng thái và nơi nó chuyển tiếp, và thấy nút Sửa để đổi không?",
+  "Would the admin know where to add a field every customer carries, and what each one is?": "Quản trị có biết thêm trường mà mọi khách hàng đều có ở đâu, và mỗi trường là gì không?",
+  "Does it say plainly that credo did not open the company, and how to sign up again?": "Màn hình có nói rõ Credo chưa mở công ty này, và cách đăng ký lại không?",
+  "Would you know these are that company’s own statuses, saved in its root’s place?": "Bạn có biết đây là trạng thái riêng của công ty đó, được lưu thay cho tài khoản root của công ty không?",
+  "Would you know this is the form the company’s root sees, saved in the root’s place?": "Bạn có biết đây là biểu mẫu mà tài khoản root của công ty thấy, được lưu thay cho tài khoản root không?"
 }

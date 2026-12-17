@@ -169,7 +169,9 @@ describe('the import page for the customers', () => {
       'KH-008',
       'KH-009',
     ]);
-    await userEvent.click(onPage().getByRole('link', { name: words.lists.customers.back }));
+    await userEvent.click(
+      onPage().getAllByRole('link', { name: words.lists.customers.back }).at(0)!,
+    );
     expect(await screen.findByText('KH-009')).toBeTruthy();
     expect(screen.getByText('Công ty TNHH Gia Khang')).toBeTruthy();
   });
@@ -202,7 +204,9 @@ describe('the import page for the customers', () => {
     expect(busy.getAllByRole('row')).toHaveLength(2);
 
     // the same file, sent again from a page opened afresh, finds its codes in the list
-    await userEvent.click(onPage().getByRole('link', { name: words.lists.customers.back }));
+    await userEvent.click(
+      onPage().getAllByRole('link', { name: words.lists.customers.back }).at(0)!,
+    );
     await screen.findByText('KH-009');
     await userEvent.click(screen.getByRole('link', { name: words.lists.import }));
     await chooseAndRead(await demoImportFile('en', 'customers'));
@@ -462,9 +466,9 @@ describe('the import page for the customers', () => {
       screen.getByRole('button', { name: words.lists.customers.add.replace('{{count}}', '3') }),
     );
     await screen.findByRole('heading', { level: 2, name: words.lists.customers.doneTitle });
-    expect(onPage().getByRole('link', { name: words.nav.customers }).getAttribute('href')).toBe(
-      '/customers',
-    );
+    // the way back stays at the title's start beside the button that opens the list
+    const ways = onPage().getAllByRole('link', { name: words.nav.customers });
+    expect(ways.map((way) => way.getAttribute('href'))).toEqual(['/customers', '/customers']);
   });
 
   it('below a PC an import stands under a note with its list’s way back, the page staying mounted', async () => {
@@ -588,7 +592,9 @@ describe('the import page for the products', () => {
     expect(vi.mocked(api.importProducts).mock.calls[0]?.[0].map((row) => row.price)).toEqual([
       88000, 180000, 72000,
     ]);
-    await userEvent.click(onPage().getByRole('link', { name: words.lists.products.back }));
+    await userEvent.click(
+      onPage().getAllByRole('link', { name: words.lists.products.back }).at(0)!,
+    );
     expect(await screen.findByText('VT-009')).toBeTruthy();
     expect(screen.getByText('72,000')).toBeTruthy();
   });
