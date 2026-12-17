@@ -2,9 +2,13 @@ import {
   newFiledId,
   type ActivityClient,
   ActivityError,
+  closeRequestFor,
   deliveryRoutes,
+  driverDay,
+  employeeRoutes,
   orderHistoryReplySchema,
   orderRoutes,
+  reconciliationRoutes,
 } from '@credo/shared';
 import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -85,7 +89,11 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       'order.confirm',
       'order.create',
     ]);
-    expect(lines[0]?.ruled).toEqual({ status: 'fulfilled', rule: 'delivered-fulfils' });
+    expect(lines[0]?.ruled).toEqual({
+      status: 'fulfilled',
+      rule: 'delivered-fulfils',
+      kind: 'order',
+    });
     expect(lines[1]?.ruled).toBeUndefined();
     expect(lines.map((line) => line.to)).toEqual([
       undefined,
@@ -100,6 +108,38 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       driver.employee.name,
     ]);
     expect(lines[5]?.by).toBe(w.office.employee.name);
+  });
+
+  it('words-details#23: a driver’s day closed over two waiting deliveries of two orders says, in each order’s history, its own cancel by the closer, and the closer’s own page holds the close’s one line; pressed again nothing shows twice', async () => {
+    const w = await setup();
+    const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
+    const orders = [
+      await w.confirmed(await w.made(), driver),
+      await w.confirmed(await w.made(), driver),
+    ];
+    const requests = (await w.dueOn(DAY)).map(({ record }) => record);
+    const body = closeRequestFor(driverDay(requests, driver.employee.id), 0);
+    const close = () =>
+      w.office.call.send('POST', reconciliationRoutes.close(DAY, driver.employee.id), body);
+    expect((await close()).statusCode).toBe(200);
+    expect((await close()).statusCode).toBe(200);
+
+    for (const order of orders) {
+      const { lines } = orderHistoryReplySchema.parse(
+        (await history(w.office.call, order.record)).json(),
+      );
+      const cancels = lines.filter((line) => line.action === 'delivery.cancel');
+      expect(cancels).toHaveLength(1);
+      expect(cancels[0]).toMatchObject({ byClose: true, by: w.office.employee.name });
+      expect(lines.map((line) => line.action)).toEqual(
+        expect.arrayContaining(['order.create', 'order.confirm']),
+      );
+    }
+    const by = await w.t.rootCall.get(employeeRoutes.historyBy(w.office.employee.id));
+    expect(by.statusCode).toBe(200);
+    const mine = by.json<{ lines: { action: string }[] }>().lines.map((line) => line.action);
+    expect(mine.filter((action) => action === 'reconciliation.close')).toHaveLength(1);
+    expect(mine).not.toContain('delivery.cancel');
   });
 
   it('own-statuses#15: reads a delivery’s move to another status, and the rule that moved the order after it, as two lines of the order', async () => {

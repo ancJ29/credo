@@ -1125,6 +1125,8 @@ export const en = {
       moved: 'Delivery day changed to {{day}}',
       movedTo: 'Moved to {{word}}',
       ruled: '{{word}}, automatically {{after}}',
+      ruledRequest: 'Delivery moved to “{{word}}”, automatically following the order',
+      closed: 'Delivery cancelled as the driver’s day was closed',
       after: {
         delivered: 'after delivery',
         cancelled: 'after the delivery was cancelled',

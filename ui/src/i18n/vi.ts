@@ -1124,6 +1124,8 @@ export const vi: Dictionary = {
       moved: 'Đổi ngày giao sang {{day}}',
       movedTo: 'Chuyển sang {{word}}',
       ruled: '{{word}}, tự động {{after}}',
+      ruledRequest: 'Giao hàng chuyển sang “{{word}}”, tự động theo đơn hàng',
+      closed: 'Hủy lượt giao hàng, do chốt sổ ngày của tài xế',
       after: {
         delivered: 'sau khi giao',
         cancelled: 'sau khi hủy giao',

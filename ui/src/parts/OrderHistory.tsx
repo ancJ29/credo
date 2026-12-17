@@ -11,7 +11,7 @@ import { shownDay } from '../day';
 import { ICON_SIZES } from '../design-system/tokens';
 import { type PageProps, useLoad } from '../page';
 import { usePhone } from '../usePhone';
-import { useStateWord, useStatusWords } from '../flow';
+import { isState, useStateWord, useStatusWords } from '../flow';
 import { Named, useStamp } from './PersonHistory';
 
 /** What each act reads as where it names no driver: the words the person's history already has. */
@@ -57,23 +57,37 @@ function useLines(page: PageProps) {
     acts.flatMap((act) => {
       const word = known[act.action];
       if (word === undefined) return [];
+      // The line of a rule that moved the order is for a status the company gave a word: a status that is only
+      // credo's own state says nothing the press's own line has not said. A key that is neither (a step since
+      // removed) is said as written. The line of a delivery the order's rule moved is always drawn.
+      if (
+        act.ruled?.kind === 'order' &&
+        words.named('order', act.ruled.status) === undefined &&
+        isState(act.ruled.status)
+      ) {
+        return [];
+      }
       const { day, time } = stamp(act.at);
       const title = act.ruled
-        ? t('history.order.ruled', {
-            word: said('order', act.ruled.status),
-            after: after(act.action),
-          })
-        : act.status !== undefined
-          ? t('history.order.movedTo', {
-              word: said(act.action === 'order.status' ? 'order' : 'request', act.status),
+        ? act.ruled.kind === 'request'
+          ? t('history.order.ruledRequest', { word: said('request', act.ruled.status) })
+          : t('history.order.ruled', {
+              word: said('order', act.ruled.status),
+              after: after(act.action),
             })
-          : act.to !== undefined && act.action === 'order.confirm'
-            ? t('history.order.given', { name: act.to })
-            : act.to !== undefined && act.action === 'order.send'
-              ? t('history.order.givenAgain', { name: act.to })
-              : act.day !== undefined && act.action === 'delivery.day'
-                ? t('history.order.moved', { day: shownDay(act.day, language) })
-                : t(word);
+        : act.byClose
+          ? t('history.order.closed')
+          : act.status !== undefined
+            ? t('history.order.movedTo', {
+                word: said(act.action === 'order.status' ? 'order' : 'request', act.status),
+              })
+            : act.to !== undefined && act.action === 'order.confirm'
+              ? t('history.order.given', { name: act.to })
+              : act.to !== undefined && act.action === 'order.send'
+                ? t('history.order.givenAgain', { name: act.to })
+                : act.day !== undefined && act.action === 'delivery.day'
+                  ? t('history.order.moved', { day: shownDay(act.day, language) })
+                  : t(word);
       return [
         {
           id: act.id,

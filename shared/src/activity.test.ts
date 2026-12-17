@@ -843,6 +843,21 @@ describe('what a person did', () => {
     expect(withMemo('staff.setup', { code: 'x' })).not.toHaveProperty('ref');
   });
 
+  it('words-details#12: leaves out the cancel a day’s close wrote for each delivery, since the close’s own line says it, and keeps a cancel by hand', () => {
+    const cancel = { by: 'Lan', before: null, after: { number: 'GH-1', day: '2026-11-04' } };
+    expect(
+      ownLineOf(entry('delivery.cancel', { ...cancel, byClose: true }, 'd1'), viewer),
+    ).toBeNull();
+    expect(ownLineOf(entry('delivery.cancel', cancel, 'd1'), viewer)).toEqual({
+      id: 'e1',
+      action: 'delivery.cancel',
+      at: '2026-11-28T10:00:00.000Z',
+    });
+    expect(ownLineOf(entry('reconciliation.close', cancel, 'd1'), viewer)).toMatchObject({
+      action: 'reconciliation.close',
+    });
+  });
+
   it('drops a refused attempt and a memo in no known shape', () => {
     expect(ownLineOf(entry('customer.save', { ...memo, outcome: 'refused' }), viewer)).toBeNull();
     expect(ownLineOf(entry('customer.save', 'odd'), viewer)).toBeNull();

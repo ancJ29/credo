@@ -38,10 +38,13 @@ export function useStatusWords(page: PageProps) {
 
 const STATES: readonly string[] = [...ORDER_STATES, ...REQUEST_STATES];
 
+/** Whether a status key is one of the states (an order's or a delivery's own), not a step a company made or one since removed. */
+export const isState = (key: string) => STATES.includes(key);
+
 /** The dictionary's word for a status that is one of the states (an order's or a delivery's own), else the
  * status as it is written: what a company's removed status, or one a newer release made, reads as. */
 export function useStateWord() {
   const { t } = useTranslation();
   return (key: string): string =>
-    STATES.includes(key) ? t(`orders.state.${key as OrderState | RequestState}`) : key;
+    isState(key) ? t(`orders.state.${key as OrderState | RequestState}`) : key;
 }
