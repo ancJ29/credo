@@ -59,6 +59,7 @@ export const GUARDS: Record<string, Rule> = {
   'GET /api/copies/staff': 'person',
   'GET /api/copies/customers': 'person',
   'GET /api/copies/products': 'person',
+  'GET /api/copies/stock': 'person',
   'GET /api/copies/list-fields': 'person',
   'GET /api/copies/orders/:day': 'person',
   'GET /api/copies/deliveries/:day': 'person',

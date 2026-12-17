@@ -21,6 +21,7 @@ import {
   ROUTES,
   savedOrderSchema,
   signInRoutes,
+  stockCopySchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
@@ -28,6 +29,9 @@ import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { docIn, docsIn } from '../../tests/lists';
 import { DAY, deliverWithPhoto } from '../../tests/orders';
 import { personCalls } from '../../tests/staff';
+import { tenantStorage } from '../records/records';
+import { STOCK_LIST } from '../records/stock';
+import { change } from '../records/whole';
 import { bffOn, scoped, seedEmployee, seedTenant, signIn, withAuth } from '../../tests/tenant';
 
 let cs: RunningCStorage;
@@ -218,6 +222,29 @@ describe('Orders: a second company cannot reach the first one’s', () => {
     const day = (await w.alpha.get(copyRoute(dayCopy('orders', DAY)))).json<object>();
     const kept = { v: doc.v, record: doc.record };
     expect(day).toMatchObject({ data: { records: expect.arrayContaining([kept]) as unknown } });
+  });
+});
+
+describe('The stock: a second company cannot reach the first one’s figures', () => {
+  it('stock-columns#1: sends company beta its own empty list, whatever version of company alpha’s it sends, and alpha its figures', async () => {
+    const w = await twoCompanies();
+    const asking = { storage: tenantStorage(w.client, w.alphaId), log: { info: () => undefined } };
+    await change(asking, STOCK_LIST, () => ({
+      put: [{ id: w.productId, hand: 5_000, held: 1_000 }],
+      answer: null,
+    }));
+    const alone = stockCopySchema.parse((await w.alpha.get(copyRoute('stock'))).json());
+    if (!alone.changed) throw new Error('a call with no version is answered whole');
+    expect(alone.data.records.map(({ record }) => [record.id, record.hand])).toEqual([
+      [w.productId, 5_000],
+    ]);
+
+    const read = await w.beta.get(`${copyRoute('stock')}?version=${alone.version}`);
+    expect(stockCopySchema.parse(read.json())).toMatchObject({
+      changed: true,
+      version: '',
+      data: { records: [] },
+    });
   });
 });
 
@@ -423,7 +450,7 @@ describe('The customer and product lists: a second company cannot reach the firs
     },
   );
 
-  it.each(['customers', 'products'] as const)(
+  it.each(['customers', 'products', 'stock'] as const)(
     'answers 401 to a session of company alpha that asks company beta’s copy of the %s',
     async (kind) => {
       const w = await twoCompanies();

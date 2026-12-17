@@ -6,7 +6,11 @@ import {
   type CStorageClient,
   deliveryRoutes,
   orderRoutes,
+  COPIES_ROUTE,
+  copiesReplySchema,
+  copyRoute,
   productRoutes,
+  stockCopySchema,
   storedStockMovesSchema,
   storedStockSchema,
 } from '@credo/shared';
@@ -189,6 +193,70 @@ describe('An order’s goods under a company’s table', () => {
     expect(await s.figures()).toEqual([10, 0]);
     expect(await s.moves()).toEqual([]);
     expect(await s.w.storedOrder(order.record.id)).not.toHaveProperty('goods');
+  });
+});
+
+describe('The stock as a copy a device keeps', () => {
+  it('stock-columns#1: is the figures whole, says no change at the version held, and moves after a confirm and after a count, alone in the one ask', async () => {
+    const s = await stockTenant();
+    const call = s.w.t.rootCall;
+    const read = async (version = '') => {
+      const got = await call.get(`${copyRoute('stock')}${version ? `?version=${version}` : ''}`);
+      expect(got.statusCode).toBe(200);
+      return stockCopySchema.parse(got.json());
+    };
+    const whole = await read();
+    if (!whole.changed) throw new Error('a read with no version is answered whole');
+    expect(whole.data.records.map(({ record }) => [record.id, record.hand, record.held])).toEqual([
+      [s.w.ids.cement, 10_000, 0],
+    ]);
+    expect(await read(whole.version)).toEqual({ changed: false, version: whole.version });
+
+    const ask = async (version: string) => {
+      const got = await call.send('POST', COPIES_ROUTE, { held: { stock: version } });
+      expect(got.statusCode).toBe(200);
+      return copiesReplySchema.parse(got.json());
+    };
+    expect((await ask(whole.version)).moved).toEqual({});
+
+    await s.w.confirmed(await s.draft(), s.driver);
+    const confirmed = await ask(whole.version);
+    expect(Object.keys(confirmed.moved)).toEqual(['stock']);
+    const sent = confirmed.moved.stock!;
+    expect(sent.version).not.toBe(whole.version);
+    const sentData = stockCopySchema.parse({ changed: true, ...sent });
+    if (!sentData.changed) throw new Error('moved is whole');
+    expect(sentData.data.records.map(({ record }) => [record.hand, record.held])).toEqual([
+      [10_000, 3_000],
+    ]);
+
+    const after = confirmed.moved.stock!.version;
+    const figure = (await call.get(productRoutes.stock(s.w.ids.cement))).json<{
+      version: string;
+    }>();
+    const counted = await call.send('POST', productRoutes.count(s.w.ids.cement), {
+      counted: 8_000,
+      version: figure.version,
+    });
+    expect(counted.statusCode).toBe(200);
+    const last = await read(after);
+    expect(last.changed).toBe(true);
+    if (last.changed) {
+      expect(last.data.records.map(({ record }) => [record.hand, record.held])).toEqual([
+        [8_000, 3_000],
+      ]);
+    }
+  });
+
+  it('stock-columns#1: a company that has no figure yet is answered an empty list, at the version none', async () => {
+    const w = await ordersTenant(cs, {});
+    const got = await w.t.rootCall.get(copyRoute('stock'));
+    expect(got.statusCode).toBe(200);
+    expect(stockCopySchema.parse(got.json())).toMatchObject({
+      changed: true,
+      version: '',
+      data: { records: [] },
+    });
   });
 });
 

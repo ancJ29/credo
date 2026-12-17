@@ -18,6 +18,7 @@ import type { TenantStorage } from '../records/records';
 import { readEmployee } from '../records/staff-list';
 import { recentMoves, STOCK_LIST, stockMovesOf } from '../records/stock';
 import { changeAll, type Doc, mustFind, part, readWhole } from '../records/whole';
+import { registerListCopy } from './copies';
 import { type Deps, idOf, type Who } from './request';
 
 /** A product's figures as they stand: none yet is 0 and 0, over the version `''`. */
@@ -60,6 +61,9 @@ export function registerStockRoutes(
       seesOrders(whoOf(request)),
     ),
   });
+
+  /** The figures of every product, whole, as the product list's copy is: the product list draws them as columns. */
+  registerListCopy(app, 'stock', () => STOCK_LIST);
 
   app.get(productRoutes.stock(':id'), guarded(right('products.canView')), async (request) => {
     const id = idOf(request);

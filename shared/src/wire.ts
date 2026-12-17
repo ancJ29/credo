@@ -275,8 +275,8 @@ export const DAY_CLOSED = 'day-closed';
  * apart by it from a body too large for the call. */
 export const LIST_FULL = 'list-full';
 
-/** The copies a browser keeps, each whole: the lists, and `list-fields`, the own fields of the lists. */
-export const LIST_COPIES = ['staff', 'customers', 'products', 'list-fields'] as const;
+/** The copies a browser keeps, each whole: the lists, `stock`, the products' two figures, and `list-fields`, the own fields of the lists. */
+export const LIST_COPIES = ['staff', 'customers', 'products', 'stock', 'list-fields'] as const;
 type ListCopy = (typeof LIST_COPIES)[number];
 /** The lists kept a day at a time: a copy of each day. */
 export const DAY_COPIES = ['orders', 'deliveries', 'closed-days'] as const;

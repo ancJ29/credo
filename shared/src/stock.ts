@@ -5,7 +5,7 @@ import { filedIdSchema, idSchema, newFiledId } from './ids';
 import { closerSchema } from './reconciliations';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { storedOf } from './stored';
-import { recordDocOf, storedListOf } from './wire';
+import { copyReplyOf, recordDocOf, storedListOf } from './wire';
 
 /** The forms a product's stock figures have had (`schema-forms.ts`, `kinds.ts`). */
 export const STOCK_KIND: RecordKind = {
@@ -77,6 +77,9 @@ export type StockMove = z.infer<typeof stockMoveSchema>;
 export const stockDocSchema = recordDocOf(storedRecordOf(STOCK_KIND, stockSchema));
 export const storedStockSchema = storedOf(storedListOf(stockDocSchema));
 export type StoredStock = z.infer<typeof storedStockSchema>;
+/** The figures as a copy a browser keeps: the list as it is stored, the same for everybody of the company. */
+export const stockCopySchema = copyReplyOf(storedStockSchema);
+export type StockCopy = z.infer<typeof stockCopySchema>;
 export const stockMoveDocSchema = recordDocOf(storedRecordOf(STOCK_MOVE_KIND, stockMoveSchema));
 export const storedStockMovesSchema = storedOf(storedListOf(stockMoveDocSchema));
 export type StoredStockMoves = z.infer<typeof storedStockMovesSchema>;
