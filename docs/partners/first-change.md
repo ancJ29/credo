@@ -20,11 +20,11 @@ Open `registerListRoutes` in `bff/src/routes/lists.ts`, and the customers' `appl
 
 Nothing changes in the [BFF](words.md#bff). The email is stored and returned with the rest of `extra`. That is the lesson of the step: a value kept in `extra` costs the back end no code. [The BFF's code](../memo/bff-code.md) holds the steps for a change that does need a route.
 
-You see it worked: `bff/src/routes/lists.route.test.ts` already has a case ("stores the name, phone, address and note over the version read") that saves an `extra` with a key the form does not know and gets it back whole. You add no test here.
+You see it worked: `bff/src/routes/lists.route.test.ts`'s "stores every value sent over the one read, keeps its id, its code and its place, and answers it with its new version" already saves an `extra` with a key the form does not know and gets it back whole. You add no test here.
 
 ## 3. Draw the box on the screen
 
-Open `CustomerForm` in `ui/src/parts/CustomerForm.tsx`. The phone, the address and the note each have their places: a value read from `customer.extra` into `first`, a state, a place in `dirty` and `cancel`, and a key in the `mergeExtra` call of `submit`. A box for the email takes the same places, and a section card (or a box in the contacts card) to hold it.
+Open `CustomerForm` in `ui/src/parts/CustomerForm.tsx`. The phone, the address and the note each have their places: a value read from `customer.extra` into `first`, a state, a place in `ui/src/parts/CustomerForm.tsx`'s `changed` and in what its `onUndo` puts back, and a key in the `mergeExtra` call of `submit`. A box for the email takes the same places, and a section card (or a box in the contacts card) to hold it.
 
 The form starts from the stored `extra`, so a key it does not show survives a save, and an emptied box removes its own key.
 
