@@ -375,7 +375,7 @@ export const vi: Dictionary = {
     methodEmail: 'Email và mật khẩu',
     methodEmailLine: 'Email do root cấp, dùng làm tên đăng nhập phụ.',
     methodQr: 'Mã QR',
-    methodQrLine: 'Mã QR có hiệu lực 15 phút, lời mời 3 ngày; chỉ dùng 1 lần.',
+    methodQrLine: 'Hiệu lực 15 phút (lời mời 3 ngày), dùng 1 lần.',
     methodPasskey: 'Khóa truy cập',
     methodsNoWayIn: 'Bật ít nhất một phương thức, nếu không không ai đăng nhập được.',
     methodsConflict:

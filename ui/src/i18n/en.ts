@@ -375,7 +375,7 @@ export const en = {
     methodEmail: 'Email and password',
     methodEmailLine: 'An email set by root, used as a second sign-in name.',
     methodQr: 'QR code',
-    methodQrLine: 'QR code valid for 15 minutes, invitation for 3 days; single use.',
+    methodQrLine: 'Valid 15 minutes (invitation 3 days), single use.',
     methodPasskey: 'Passkey',
     methodsNoWayIn: 'Turn on at least one method, or nobody can sign in.',
     methodsConflict:
