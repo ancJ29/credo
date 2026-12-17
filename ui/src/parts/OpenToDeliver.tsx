@@ -8,10 +8,16 @@ import { usePhone } from '../usePhone';
 import { deliveryPath } from './DayDeliveries';
 
 /**
- * The one press from the office's page of a waiting delivery to the driver's own page, so that the link
+ * The one press from the page of a waiting delivery, or of the confirmed order that names it, to the driver's own page, so that the link
  * to the delivery is no dead end for the person it was given to; nobody else is drawn it.
  */
-export function OpenToDeliver({ page, request }: { page: PageProps; request: DeliveryRequest }) {
+export function OpenToDeliver({
+  page,
+  request,
+}: {
+  page: PageProps;
+  request: Pick<DeliveryRequest, 'id' | 'driver' | 'state'>;
+}) {
   const { t } = useTranslation();
   const phone = usePhone();
   const { user } = page;

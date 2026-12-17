@@ -99,7 +99,7 @@ export const mineOf = <Row extends { employee: { id: string } }>(
 
 /** Whether this person carries a delivery request: a device holds a day's whole, and a driver's own pages
  * draw what its driver is named on. The server refuses an act on any other by itself. */
-export const carries = (user: UserView, request: DeliveryRequest) =>
+export const carries = (user: UserView, request: Pick<DeliveryRequest, 'driver'>) =>
   request.driver.id === user.person;
 
 /** The statuses this person may move a record to from where it stands, by the company's map: the engine's
