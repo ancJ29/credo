@@ -233,6 +233,6 @@ describe('a driver’s list opened on the day after the days kept, the newest da
     expect((await screen.findAllByText(waiting.number)).length).toBeGreaterThan(0);
     expect(await screen.findByText(words.madeDays.stoppedNone)).toBeTruthy();
     expect(screen.queryByText(words.myDeliveries.none)).toBeNull();
-    expect(screen.queryByText(words.madeDays.whole.split('{{')[0], { exact: false })).toBeNull();
+    expect(document.querySelector('[data-made-days="whole"]')).toBeNull();
   }, 30_000);
 });

@@ -1757,7 +1757,6 @@ export const vi: Dictionary = {
     stopped: 'Chưa tải hết: mới có {{noun}} lập từ {{day}}.',
     growingNone: 'Đang tải tiếp: danh sách chưa đủ.',
     stoppedNone: 'Chưa tải hết danh sách.',
-    whole: 'Gồm {{noun}} lập từ {{from}} đến {{to}}.',
   },
   myDeliveries: {
     forDay: 'Đơn hàng cần giao ngày {{day}}',

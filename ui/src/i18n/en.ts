@@ -1763,7 +1763,6 @@ export const en = {
     stopped: 'Not all loaded: so far only {{noun}} made from {{day}}.',
     growingNone: 'Loading more: the list is not complete yet.',
     stoppedNone: 'Not all loaded: the list is not complete.',
-    whole: 'Covers {{noun}} made from {{from}} to {{to}}.',
   },
   myDeliveries: {
     forDay: 'Your assigned deliveries for {{day}}',

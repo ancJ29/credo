@@ -343,7 +343,7 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: '/deliveries' });
   await expect(numbered(page, waiting.number)).toBeVisible();
   // The list says how far it is read until every day of the last 90 is: the picture is of the whole.
-  await expect(allDaysRead(page, words)).toBeVisible();
+  await allDaysRead(page);
   await at('orders-5-requests');
 
   // 6. A delivery request opened.
