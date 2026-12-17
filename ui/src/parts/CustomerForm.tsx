@@ -20,7 +20,6 @@ import { textIn } from '../listSheet';
 import { usePhone } from '../usePhone';
 import { useCodeBox } from './useCodeBox';
 import { DetailColumns, FieldPair } from './DetailCards';
-import { NothingYet } from './NothingYet';
 
 import { FormMessage } from '../components/molecules/FormMessage';
 import { mergeExtra, ownStored, ownTextsOf, refusedFields } from '../ownTexts';
@@ -134,15 +133,11 @@ export function CustomerForm({
 
   const [noteFirst = '', ...noteRest] = note.trim().split('\n');
   const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
-  // Read on a phone, a section with nothing says so in words; from 768 its place is kept and a dash stands in it.
+  // Read on a phone, a section with nothing is left out; from 768 its place is kept and a dash stands in it.
   const lean = phoneWidth && !editing;
   const text = (value: string) =>
     value === '' ? (
-      lean ? (
-        <NothingYet />
-      ) : (
-        <Text size="sm">—</Text>
-      )
+      <Text size="sm">—</Text>
     ) : (
       <Text {...(phoneWidth ? TYPE.fieldValuePhone : { size: 'sm' })}>{value}</Text>
     );
@@ -182,72 +177,73 @@ export function CustomerForm({
       </FieldPair>
     </SectionCard>
   );
-  const contacts = (
-    <SectionCard
-      fold="contacts"
-      once
-      icon={<IconAddressBook size={ICON_SIZES.inline} />}
-      title={t('lists.customers.contacts')}
-      line={phoneShown(phone)}
-    >
-      {editing ? (
-        <PhoneInput
-          label={t('lists.columns.phone')}
-          value={phone}
-          onChange={setPhone}
-          showError={tried}
-        />
-      ) : lean && phone === '' ? (
-        <NothingYet />
-      ) : (
-        <DetailField label={t('lists.columns.phone')}>
-          <PhoneText phone={phone} />
-        </DetailField>
-      )}
-    </SectionCard>
-  );
-  const where = (
-    <SectionCard
-      fold="address"
-      once
-      icon={<IconMapPin size={ICON_SIZES.inline} />}
-      title={t('lists.customers.address')}
-      line={address}
-    >
-      {editing ? (
-        <TextInput
-          aria-label={t('lists.columns.address')}
-          value={address}
-          onChange={(event) => setAddress(event.currentTarget.value)}
-        />
-      ) : (
-        // the section's title says it is the address: its text stands under it with no label of its own
-        text(address)
-      )}
-    </SectionCard>
-  );
-  const notes = (
-    <SectionCard
-      fold="note"
-      once
-      icon={<IconNote size={ICON_SIZES.inline} />}
-      title={t('lists.customers.note')}
-      line={noteLine}
-    >
-      {editing ? (
-        <Textarea
-          aria-label={t('lists.customers.note')}
-          rows={4}
-          value={note}
-          onChange={(event) => setNote(event.currentTarget.value)}
-        />
-      ) : (
-        text(note)
-      )}
-    </SectionCard>
-  );
+  const contacts =
+    lean && phone === '' ? null : (
+      <SectionCard
+        fold="contacts"
+        once
+        icon={<IconAddressBook size={ICON_SIZES.inline} />}
+        title={t('lists.customers.contacts')}
+        line={phoneShown(phone)}
+      >
+        {editing ? (
+          <PhoneInput
+            label={t('lists.columns.phone')}
+            value={phone}
+            onChange={setPhone}
+            showError={tried}
+          />
+        ) : (
+          <DetailField label={t('lists.columns.phone')}>
+            <PhoneText phone={phone} />
+          </DetailField>
+        )}
+      </SectionCard>
+    );
+  const where =
+    lean && address === '' ? null : (
+      <SectionCard
+        fold="address"
+        once
+        icon={<IconMapPin size={ICON_SIZES.inline} />}
+        title={t('lists.customers.address')}
+        line={address}
+      >
+        {editing ? (
+          <TextInput
+            aria-label={t('lists.columns.address')}
+            value={address}
+            onChange={(event) => setAddress(event.currentTarget.value)}
+          />
+        ) : (
+          // the section's title says it is the address: its text stands under it with no label of its own
+          text(address)
+        )}
+      </SectionCard>
+    );
+  const notes =
+    lean && note === '' ? null : (
+      <SectionCard
+        fold="note"
+        once
+        icon={<IconNote size={ICON_SIZES.inline} />}
+        title={t('lists.customers.note')}
+        line={noteLine}
+      >
+        {editing ? (
+          <Textarea
+            aria-label={t('lists.customers.note')}
+            rows={4}
+            value={note}
+            onChange={(event) => setNote(event.currentTarget.value)}
+          />
+        ) : (
+          text(note)
+        )}
+      </SectionCard>
+    );
 
-  const ownCard = fields.length > 0 && (
+  const ownCard = fields.length > 0 && !(lean && fields.every(({ key }) => !own[key])) && (
     <OwnFieldsCard
       title={t('person.ownFields')}
       fields={fields}

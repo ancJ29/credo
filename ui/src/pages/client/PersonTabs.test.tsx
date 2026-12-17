@@ -34,7 +34,8 @@ describe('a person’s page, read first', () => {
     const header =
       title.closest('div')!.parentElement!.parentElement!.parentElement!.parentElement!;
     expect(within(header).getByText('H')).toBeTruthy();
-    expect(within(header).getByText(words.staff.chipActive)).toBeTruthy();
+    // a working person shows no status tag
+    expect(within(header).queryByText(words.staff.chipActive)).toBeNull();
     // the short name and the code are words, the department and the position badges after them
     expect(
       within(header).getByText([hung.shortName, hung.code, '0903-111-002'].join(' · ')),
