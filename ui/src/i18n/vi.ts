@@ -1823,7 +1823,7 @@ export const vi: Dictionary = {
     closeWaiting:
       'Còn {{count}} yêu cầu đang chờ giao. Chốt ngày sẽ hủy các yêu cầu này để điều phối lại.',
     closeNoWaiting: 'Tất cả đơn giao trong ngày đã hoàn tất.',
-    closeConfirm: 'Đồng ý, chốt sổ',
+    closeConfirm: 'Chốt sổ',
     keepOpen: 'Giữ sổ mở',
     tooLarge: 'Tổng số tiền vượt quá hạn mức giao dịch trong ngày nên không thể chốt.',
     closedNow: 'Đã chốt sổ ngày thành công.',
