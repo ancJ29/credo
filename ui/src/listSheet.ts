@@ -41,6 +41,8 @@ export type Shown = Cells & {
   /** What the record holds under its company's own fields' keys: apart from the cells, so a field keyed
    * `name` or `code` never meets a built-in cell. */
   own: Record<string, unknown>;
+  /** The two figures a product list draws as columns, written as its page writes them: put on a row by the page that reads the stock; none while they are not known. */
+  figures?: { hand: string; held: string };
 };
 export type ListRequest = ImportCustomerRow | ImportProductRow;
 

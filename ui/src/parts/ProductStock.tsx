@@ -16,7 +16,8 @@ import { numberOf } from '../number';
 import { type PageProps, refusal, useLoad } from '../page';
 
 /** A figure in thousandths as the language writes it in units: 10000 is 10. */
-const unitsOf = (thousandths: number, language: string) => numberOf(thousandths / 1000, language);
+export const unitsOf = (thousandths: number, language: string) =>
+  numberOf(thousandths / 1000, language);
 /** A difference with its sign: a rise says `+`, a fall carries the language's own minus. */
 const signedOf = (thousandths: number, language: string) =>
   `${thousandths > 0 ? '+' : ''}${unitsOf(thousandths, language)}`;
