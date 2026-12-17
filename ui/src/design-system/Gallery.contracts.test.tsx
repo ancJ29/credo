@@ -903,7 +903,9 @@ describe('Gallery', () => {
     // 2. A change: what will happen first, the code to type, a main press that is not red.
     const change = figure('A change');
     expect(change.queryByRole('note')).toBeNull();
-    expect(change.getByText(/Everyone signed in is signed out at once/)).toBeDefined();
+    expect(
+      change.getByText(/The root account is signed out of every device at once/),
+    ).toBeDefined();
     expect(change.getByRole('textbox', { name: /Type client code to confirm/ })).toBeDefined();
     const update = change.getByRole('button', { name: 'Set password' });
     expect(update.getAttribute('style') ?? '').not.toContain(`--mantine-color-${TONES.danger}-`);

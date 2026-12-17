@@ -342,7 +342,7 @@ export const en = {
     rootPassword: 'New root password',
     rootTitle: '{{name}} › New root password',
     rootIntro:
-      'Everyone signed in is signed out at once. Send the password through a secure channel.',
+      'The root account is signed out of every device at once. Send the password through a secure channel.',
     rootCodeLabel: 'Type client code to confirm',
     rootCodeHint: 'Client code: {{code}}',
     rootCodeWrong: 'Incorrect client code.',

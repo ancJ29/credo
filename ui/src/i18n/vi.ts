@@ -342,7 +342,7 @@ export const vi: Dictionary = {
     ownerNameInvalid: 'Vui lòng nhập họ và tên chủ công ty.',
     rootPassword: 'Mật khẩu mới cho tài khoản root',
     rootTitle: '{{name}} › Mật khẩu mới cho tài khoản root',
-    rootIntro: 'Mọi người đang đăng nhập sẽ bị đăng xuất ngay. Gửi mật khẩu qua kênh an toàn.',
+    rootIntro: 'Tài khoản root bị đăng xuất khỏi mọi thiết bị ngay. Gửi mật khẩu qua kênh an toàn.',
     rootCodeLabel: 'Nhập mã công ty để xác nhận',
     rootCodeHint: 'Mã công ty: {{code}}',
     rootCodeWrong: 'Mã công ty không chính xác.',
