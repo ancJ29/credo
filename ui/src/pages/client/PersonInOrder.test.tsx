@@ -1,3 +1,4 @@
+import { addDays } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -5,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import type { PageProps } from '../../page';
 import { useSendChoice } from '../../parts/OrderParts';
 import { changeSetup, openApp, person, type Spied } from '../../../tests/open';
+import { orderDocsOn } from '../../../tests/orders';
+import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth, type Width } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -74,7 +77,11 @@ async function openAdd(typed?: string) {
     await user.clear(box);
     await user.type(box, typed);
   }
-  await user.click(await optionNamed(typed === undefined ? words.staff.add : adds(typed)));
+  await user.click(
+    await screen.findByRole('option', {
+      name: typed === undefined ? words.staff.add : adds(typed),
+    }),
+  );
   return await dialogOf(words.addPerson.title);
 }
 const addButton = (window: Awaited<ReturnType<typeof dialogOf>>) =>
@@ -390,5 +397,40 @@ describe('the choice a page holds', () => {
     act(() => result.current.reset());
     expect(result.current.driverId).toBeNull();
     expect(result.current.added).toBeNull();
+  });
+});
+
+describe.each(['phone', 'wide'] as const)('the whole way, at %s (390 and 1280)', (width) => {
+  it('a new company’s draft is given to somebody added on the way: "Giao đơn này", "Thêm “Hùng”", added, the message, "Về đơn hàng", Hùng in the box, another day kept, "Giao", and the order names Hùng', async () => {
+    const drawn = await draft(width);
+    const dayBox = () => screen.getByLabelText<HTMLInputElement>(words.orders.sendDay);
+    const later = addDays(DEMO_TODAY, 2);
+    typeDay(dayBox(), later);
+    expect(dayBox().value).toBe(boxDay(later));
+
+    // the row with "Hùng" typed: the window starts with the name and the add is one press
+    const adding = await openAdd('Hùng');
+    expect(nameIn(adding).value).toBe('Hùng');
+    await user.click(addButton(adding));
+    expect(await screen.findByRole('dialog', { name: starting('Đã thêm Hùng') })).toBeTruthy();
+    expect(screen.getByRole('button', { name: new RegExp(words.invite.byPassword) })).toBeTruthy();
+
+    // back in the same order: Hùng chosen, the day kept, the focus on "Giao"
+    await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
+    await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
+    expect(dayBox().value).toBe(boxDay(later));
+    await waitFor(async () => expect(document.activeElement).toBe(await give()));
+    expect(screen.queryByText(words.orders.mayNotDeliver.replace('{{name}}', 'Hùng'))).toBeNull();
+
+    await user.click(await give());
+    await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
+    const [, request] = drawn.api.confirmOrder.mock.calls[0];
+    expect(request.day).toBe(later);
+
+    // the order names Hùng, as the person it is given to
+    const [order] = await orderDocsOn(drawn.api, DEMO_TODAY);
+    expect(order.record.state).toBe('confirmed');
+    expect(order.record.request?.driver.name).toBe('Hùng');
+    expect(drawn.api.addEmployee).toHaveBeenCalledOnce();
   });
 });
