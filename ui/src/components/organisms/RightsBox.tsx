@@ -3,6 +3,7 @@ import { Checkbox, Group, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { IconMinus } from '@tabler/icons-react';
 import { useId } from 'react';
 import { PHONE_QUERY, TONES, TYPE } from '../../design-system/tokens';
+import { useIconSizes } from '../../iconSizes';
 import { useMatches } from '../../useMatches';
 import classes from './RightsBox.module.css';
 
@@ -137,12 +138,13 @@ export function RightsBox({
 
 /** The one line above the boxes that says what the marks mean: the dash (a position's right that depends on the department, where `depends` is given) and the orange dot (`differs`). */
 export function RightsKey({ depends, differs }: { depends?: string; differs: string }) {
+  const icons = useIconSizes();
   return (
     <Group gap="lg" className={classes.key}>
       {depends !== undefined && (
         <Group gap={4} wrap="nowrap">
           <span className={classes.keyBox} aria-hidden>
-            <IconMinus size={12} />
+            <IconMinus size={icons.inline} />
           </span>
           <Text {...TYPE.caption}>{depends}</Text>
         </Group>

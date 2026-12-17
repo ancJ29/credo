@@ -15,8 +15,9 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { TONES, TYPE } from '../design-system/tokens';
 import { localToday } from '../day';
 import { numberOf } from '../number';
-import { type PageProps, refusal, useLoad } from '../page';
+import { type PageProps, useLoad } from '../page';
 import { usePhone } from '../usePhone';
+import { useSave } from '../useSave';
 import { Named, useStamp } from './PersonHistory';
 
 /** A figure in thousandths as the language writes it in units: 10000 is 10. */
@@ -226,21 +227,20 @@ export function ProductStockOf({ page, id, unit }: { page: PageProps; id: string
   const canCount = user.root || user.permissions['products.canEdit'] === true;
   const reply =
     loaded.status === 'ready' ? loaded.data : loaded.status === 'failed' ? 'failed' : null;
+  const write = useSave<null>(page);
   const count = async (thousandths: number, version: string): Promise<CountAnswer> => {
-    try {
+    const done = await write.run(async () => {
       const answer = await api.countStock(id, { counted: thousandths, version });
       if (answer.kind === 'counted') {
         loaded.put(answer.reply);
-        return 'counted';
+        return { kind: 'counted' as const };
       }
       // The conflict's own figures are drawn first; the read that follows may fail and leave them.
       loaded.put({ ...answer.current, moves: (reply as StockReply).moves });
       await loaded.check();
-      return 'moved';
-    } catch (error) {
-      refusal(error, page);
-      return 'failed';
-    }
+      return { kind: 'moved' as const };
+    });
+    return done?.kind ?? 'failed';
   };
   return <ProductStock reply={reply} unit={unit} canCount={canCount} onCount={count} />;
 }

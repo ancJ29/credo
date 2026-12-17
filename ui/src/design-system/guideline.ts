@@ -463,7 +463,7 @@ export const GUIDELINE: {
       },
       {
         about: 'icons',
-        text: 'An icon size is named by where the icon sits, never a number. Not yet: of 45 icons, 30 are written as 14 px, 7 as 18, 3 as 16, 2 as 36, 2 as 20 and 1 as 22 (the two 20 px icons, a fingerprint on a button, are the button’s 18); open item 651 moves them.',
+        text: 'An icon size is named by where the icon sits, never a number. Not yet: the sign-in, the scan page, the gallery’s own samples and a few parts still write the size as a number; open item 651 moves them.',
       },
     ],
   },

@@ -9,11 +9,12 @@ import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageFoot } from '../../components/organisms/PageFoot';
 import { SectionCard } from '../../components/organisms/SectionCard';
 import { WEIGHTS } from '../../design-system/tokens';
-import { type PageProps, refusal } from '../../page';
+import { type PageProps } from '../../page';
 import { PageShell } from '../../parts/PageShell';
 import { useStaff } from '../../sees';
 import { stillToName, unitOf } from '../../staffNames';
 import { usePhone } from '../../usePhone';
+import { useSave } from '../../useSave';
 
 /** The people the page offers: not left (locked), not named and not the owner, in code order, the first
  * `STAFF_NAMES_MAX`; the rest come back on the page once these are named. */
@@ -79,7 +80,7 @@ export function StaffNamesPage(page: PageProps) {
   // Until the first character is typed the rows follow the copy (a cold opening reads the device's old one first, the new people come a moment later); from then on they are those she is typing in, so a save's emptied copy, a lost line or a colleague's naming leaves the boxes as they are.
   const read = held ?? live;
   const [typed, setTyped] = useState<Record<string, string>>({});
-  const [outcome, setOutcome] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const write = useSave<null>(page);
   const setup = read?.setup;
   const people = read?.people ?? [];
   const names = people.flatMap(({ id }) => {
@@ -89,14 +90,11 @@ export function StaffNamesPage(page: PageProps) {
   const count = names.length;
 
   async function save() {
-    setOutcome('busy');
-    try {
-      const saved = await page.api.nameStaff(names);
-      void navigate('/staff', { state: { saved } });
-    } catch (error) {
-      refusal(error, page);
-      setOutcome('failed');
-    }
+    const done = await write.run(async () => ({
+      kind: 'saved' as const,
+      saved: await page.api.nameStaff(names),
+    }));
+    if (done) void navigate('/staff', { state: { saved: done.saved } });
   }
 
   const rows = setup && (
@@ -107,7 +105,7 @@ export function StaffNamesPage(page: PageProps) {
           person={person}
           setup={setup}
           value={typed[person.id] ?? ''}
-          locked={outcome === 'busy'}
+          locked={write.busy}
           onChange={(value) => {
             setHeld((was) => was ?? read);
             setTyped((kept) => ({ ...kept, [person.id]: value }));
@@ -120,14 +118,12 @@ export function StaffNamesPage(page: PageProps) {
   const foot = (
     <PageFoot
       message={
-        outcome === 'failed' ? (
-          <FormMessage kind="error">{t('person.saveFailed')}</FormMessage>
-        ) : null
+        write.outcome ? <FormMessage kind="error">{t('person.saveFailed')}</FormMessage> : null
       }
       main={
         <ActionButton
           meaning="main"
-          busy={outcome === 'busy'}
+          busy={write.busy}
           disabled={count === 0}
           onClick={() => void save()}
         >
