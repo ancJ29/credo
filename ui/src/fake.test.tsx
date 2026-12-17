@@ -5895,6 +5895,47 @@ describe('the fake Api’s days settled', () => {
     expect(mine).not.toContain('delivery.cancel');
   });
 
+  it('words-details#11: a close that frees an order standing at a step of its own enters the rule that moved it with that order’s cancel alone: the order’s history has the rule’s line and the close’s, and the other order of the day neither’s', async () => {
+    const api = createFakeApi({
+      device: { authId: () => office.client, operatorAuthId: () => null },
+      cue: null,
+      flow: DEMO_PREPARED,
+    });
+    const [first, second] = DEMO_ORDERS.filter((one) => one.state === 'draft').slice(0, 2);
+    for (const draft of [first, second]) {
+      const confirmed = await api.confirmOrder(draft.id, {
+        id: deliveryId(),
+        version: (await orderAt(api, draft.day, draft.id)).v,
+        driverId: nam.id,
+        day: DEMO_TODAY,
+      });
+      if (confirmed.kind !== 'done') throw new Error('the draft is confirmed');
+    }
+    // the first order stands at a step of its own when its driver's day is closed
+    const moved = await api.moveOrderStatus(first.id, {
+      version: (await orderAt(api, first.day, first.id)).v,
+      status: 'prepared',
+    });
+    expect(moved.kind).toBe('done');
+
+    expect((await api.closeDay(DEMO_TODAY, nam.id, await askFor(api, nam.id, 0))).kind).toBe(
+      'closed',
+    );
+
+    const linesOf = async (id: string) => (await api.orderHistory(id)).lines;
+    const mine = await linesOf(first.id);
+    expect(mine.filter((line) => line.byClose)).toHaveLength(1);
+    expect(mine.filter((line) => line.ruled)).toMatchObject([
+      {
+        action: 'delivery.cancel',
+        ruled: { status: 'confirmed', rule: 'cancelled-frees', kind: 'order' },
+      },
+    ]);
+    const other = await linesOf(second.id);
+    expect(other.filter((line) => line.byClose)).toHaveLength(1);
+    expect(other.filter((line) => line.ruled)).toEqual([]);
+  });
+
   it('Anyone who may not change delivery requests is refused the close; a driver with no request that day is a 404, and cash that is no whole đồng a 400', async () => {
     const request = { delivered: [], waiting: [], handedIn: 0 };
     const warehouse = fake('', as('EMP-0004'));
