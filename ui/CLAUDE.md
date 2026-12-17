@@ -58,7 +58,7 @@ a directory of your own making is not on this list and is not a directory (vites
   `ui/src/components/organisms/SectionCard.tsx`'s `SectionCard`). A level is set by what a piece
   contains: an atom holds no part of ours, a molecule at least one atom of ours, an organism is a block of
   a page (`ui/src/components/organisms/DoorPage.tsx`'s `DoorPage` is the doors' template); a piece imports
-  only from the levels below, never its own. Every look a screen needs gets its part and gallery entry
+  only from the levels below, never its own, but an atom may draw `Tooltip` and `BottomSheet` (the lint names both). Every look a screen needs gets its part and gallery entry
   first, even at its first use: the rules are in the guideline.
 - **`i18n/`**: the dictionary (`ui/src/i18n/en.ts`'s `en`).
 - **`mock/`**: the standalone harness that draws a screen on fake data
@@ -138,3 +138,4 @@ by these headings.
 Revised 2026-12-06, the human's words "thank you, all as recommended" to the UI code review's item 8 (a save has one way, `useSave`, and a record's page edits through `useRecordEdit`). Revised 2026-12-03, the human's words "all yes" to the week's review (`useCopy` is the way a kept list is read, a part asks its width with `useMatches`, a bound only the UI reads stays in `ui/`, the typing test is a rule held by eslint, no new test reads a stylesheet).
 Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review (the read rule names `useLoads`, R19; the icon strip's stylesheet fact is dropped, no test has read it since 12-03, R20; a screen that writes its own save moves onto `useSave` in the piece that next changes it, whatever for, R21; a lint holds a stylesheet read as text and a test's name, R25).
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: "A word" says an interpolated sentence is found as `t(key, values)`, or as `words.<key>` with its `{{…}}` filled, never typed whole, and a test never checks a dictionary's value (R20).
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the `components/` line says an atom may draw `Tooltip` and `BottomSheet`, which the lint names (R23, with finding 77).
