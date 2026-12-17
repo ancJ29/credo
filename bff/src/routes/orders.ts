@@ -1,6 +1,5 @@
 import {
   asShown,
-  ATTEMPTS,
   cancelRequestSchema,
   DAY_CLOSED,
   dayCopy,
@@ -8,8 +7,6 @@ import {
   type DeliveryRequest,
   type Driver,
   driversOf,
-  documentNumberingSchema,
-  GIVEN_MAX,
   madeOn,
   ORDER_PREFIX,
   orderAddedAs,
@@ -19,7 +16,6 @@ import {
   goneProduct,
   priceLines,
   moveStatusRequestSchema,
-  recordKeys,
   REQUEST_PREFIX,
   ROUTES,
   numberText,
@@ -43,8 +39,9 @@ import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { readOwnerId } from '../records/owner';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
+import { nextNumber } from '../records/numbering';
 import { ordersOf } from '../records/orders';
-import { parsed, type TenantStorage } from '../records/records';
+import type { TenantStorage } from '../records/records';
 import { asOwner, readEmployee } from '../records/staff-list';
 import { readSetup } from '../records/staff-records';
 import {
@@ -61,42 +58,6 @@ import {
 } from '../records/whole';
 import { registerListCopy } from './copies';
 import { dayOf, filedIdOf, type Deps } from './request';
-
-/** The numbering record as it stands, and the tag it was read at (none before the first number). */
-async function readNumbering(storage: TenantStorage) {
-  const key = recordKeys.tenant(storage.tenantId).documentNumbering;
-  const found = await storage.getRecord(key);
-  const held = found
-    ? parsed(documentNumberingSchema, 'the numbering', found)
-    : { orders: 0, requests: 0 };
-  return { key, tag: found?.tag ?? null, held };
-}
-
-/** The next number of a kind, raised in the numbering record over the tag it was read at before
- * any record carries it; a record that moved is read again, a few times at most (503). A number
- * lost to a failed write is never given again. An order's add has the number it was given kept with its
- * id and day, in the same write, the last `GIVEN_MAX` of them: so one id has one number for good, and an
- * id seen again, by a retry or by a press at the same moment, is given what it was. */
-async function nextNumber(
-  storage: TenantStorage,
-  kind: 'orders' | 'requests',
-  add?: { id: string; day: string },
-) {
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const { key, tag, held } = await readNumbering(storage);
-    const standing = add && held.given?.find(({ id }) => id === add.id);
-    if (standing) return standing;
-    const number = held[kind] + 1;
-    const given = add && [...(held.given ?? []), { ...add, number }].slice(-GIVEN_MAX);
-    const saved = await storage.putRecord(
-      key,
-      { ...held, [kind]: number, ...(given ? { given } : {}) },
-      tag,
-    );
-    if (saved !== 'moved') return { number };
-  }
-  throw new HttpError(503, 'Service unavailable');
-}
 
 /** The customer of this id in the company's list as it stands, or none. */
 async function customerOf(storage: TenantStorage, id: string) {
