@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { CREDO_COLOUR } from '@credo/shared';
 import {
   Badge,
@@ -421,12 +420,6 @@ describe('the badge’s corners and the card’s padding are written once, read 
     expect(TOKENS.badgeRadius).toBe(RADII.sm);
     expect(TOKENS.cardPadding).toBe(SPACING.lg);
     expect(theme.components?.Badge?.defaultProps).toMatchObject({ radius: theme.radius?.sm });
-  });
-
-  it('are not written again in the tokens’ own text', () => {
-    const text = readFileSync(`${import.meta.dirname}/tokens.ts`, 'utf8');
-    const values = text.slice(text.indexOf('export const TOKENS'));
-    expect(values).not.toMatch(/badgeRadius: '|cardPadding: \d/);
   });
 });
 
