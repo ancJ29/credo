@@ -573,6 +573,9 @@ export function ProofPhoto({
             alt={t('orders.proofAlt')}
             radius="md"
             maw={bare && !phone ? PROOF_WIDTH : undefined}
+            // On a phone the proof is drawn whole at no more than half the screen's height, so what follows it is in reach.
+            mah={phone ? '50dvh' : undefined}
+            fit={phone ? 'contain' : undefined}
             onError={() => setMissing(true)}
           />
         ))}

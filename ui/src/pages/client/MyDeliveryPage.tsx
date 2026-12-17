@@ -225,12 +225,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   <Title order={3} {...TYPE.rowTitle}>
                     {t('myDeliveries.photoTitle')}
                   </Title>
-                  {/* Whole, never cropped, at most 280 px high, centred. */}
+                  {/* Whole, never cropped, at most 280 px or half the screen's height (a short screen's), centred. */}
                   <Image
                     src={photo}
                     alt={t('myDeliveries.photoAlt')}
                     radius="md"
-                    mah={280}
+                    mah="min(280px, 50dvh)"
                     maw="100%"
                     w="auto"
                     fit="contain"
