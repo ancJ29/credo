@@ -8,13 +8,13 @@ Credo is a small order-and-delivery program for very small companies, about ten 
 
 It runs on a phone, a tablet or a computer, in Vietnamese and English, in a recent Chrome or Safari (an iPhone needs iOS 16.4 or newer; older devices are told so).
 
-**Where it stands.** No real company works in it yet. The shared test copy, [ridge](words.md#ridge), holds invented companies. Built but not yet on that copy: a company's own steps and rules and their page, the stock, an order and its delivery saved together, the choice of list columns, and the newest wording.
+**Where it stands.** No real company works in it yet. The shared test copy, [ridge](words.md#ridge), holds invented companies. Built but not yet on that copy: a company's own steps and rules and their page, the stock, an order and its delivery saved together, the choice of list columns, the first order straight from the first screen, and the newest wording.
 
 ## 2. Who uses it
 
 | Who | Comes to | On | May not |
 | --- | --- | --- | --- |
-| The company's owner | Everything in the company, and what only she may do: passwords, QR codes, invitations, departments, rights, the first setup, Excel imports, own steps and fields, deleting a person | Phone or computer; Excel imports on a computer | Change what only credo's people change (part 5) |
+| The company's owner | Everything in the company, and what only she may do: passwords, QR codes, invitations, departments, rights, the first setup or first order, Excel imports, own steps and fields, deleting a person | Phone or computer; Excel imports on a computer | Change what only credo's people change (part 5) |
 | The office: anyone the owner gives rights | Orders, customers, products and deliveries as their rights go: write a draft, give an order to a driver, change a day, cancel, count stock, close a driver's day | Computer, tablet or phone | Anything their rights leave out, and never the owner's own acts |
 | Whoever delivers | "Đơn giao của tôi" (my deliveries): their own requests, a call button, photo, "Báo đã giao" (delivered) | Phone | Deliver another's request, deliver without the photo, or on a closed day |
 | Credo's own people (operators) | The console: approve, refuse or add companies, give an owner a new password, move or delete a company, set what only credo sets | Computer or phone | The console has no page for a company's orders or deliveries |
@@ -23,19 +23,21 @@ It runs on a phone, a tablet or a computer, in Vietnamese and English, in a rece
 
 1. **It asks.** A company opens the sign-up page and gives its name, the owner's full name, a phone number and a password.
 2. **Credo approves.** A credo person calls to confirm, then approves or refuses. An operator can also add a company and hand over its sign-in link and a first password, shown once.
-3. **The owner's first minute.** The owner is the company's first person, code USR-0001. She is asked once to set up: departments (suggested "Văn phòng", "Kho", "Giao nhận"), how many people each has, and how a staff code looks. Credo then makes the people, named only by their code ("Chưa đặt tên"). She may press "Để sau" (later) and set up from the staff list.
+3. **The owner's first minute.** The owner is the company's first person, code USR-0001. Her first screen, shown while she is alone and the company has no department, offers two ways.
+   - **The setup.** Departments (suggested "Văn phòng", "Kho", "Giao nhận"), people in each, the staff code's look. Credo makes the people, named only by code ("Chưa đặt tên"). She presses the main button once.
+   - **"Tạo đơn hàng luôn"** (make an order at once) opens a new order, a real one, and the app does not open on the setup again. She writes it as in part 4. While she alone may deliver, her name already stands in the box; she presses "Giao" and may deliver it herself ("Mở để giao hàng", then the photo).
+   - **Adding a person while giving an order.** Only the owner sees "Thêm nhân viên" in the list of who delivers; a name is enough. Credo shows the message to send (step 4's invitation), and "Về đơn hàng" brings her back to the same order with that person chosen. If the person may not deliver, she is added anyway and the page says so.
+   - **Back to the setup.** After she adds people, a grey line on the staff list, "Chưa có phòng ban.", leads back to it until a department exists or she presses "Không hiện lại". There the second button reads "Để sau" (later) and leads to the staff list. People already there stay as they are; the numbers she types are further people.
 4. **The people invited.** She names each person and sends an invitation: a link, shared from her phone, that signs that person in once within 3 days. Credo sends no email or text.
 
 A new company starts in Vietnamese only, with sign-in by code and password and by QR or invitation, and with every person holding every right until the owner narrows them. Customers, products and staff can also be loaded from Excel or CSV.
-
-**The first minute is being changed this week:** a second way will lead straight to the first order, with staff added on the way. It is written here once it lands.
 
 ## 4. The life of an order
 
 | Step | Who | What credo does by itself | Can it go back? |
 | --- | --- | --- | --- |
 | 1. Write it | The office types the customer and lines; a new customer or product can be added right in the order. "Lưu nháp" saves a draft | Numbers it DH-00001, takes each product's price as it is now, works out each line and the total | Yes. A draft can be changed and saved again, or cancelled |
-| 2. Give it | The office presses "Giao đơn này" and chooses a driver (the owner always qualifies) and a day | Makes the delivery request GH-00001 for that driver and day; the order becomes "Đã xác nhận". Where the company keeps stock, goods are set aside | The lines can no longer change. The day can move. The request can be cancelled, freeing the order to be given again. Cancelling the order cancels its waiting request |
+| 2. Give it | The office presses "Giao đơn này" and chooses a driver (the owner always qualifies; she may add a person here, part 3) and a day | Makes the delivery request GH-00001 for that driver and day; the order becomes "Đã xác nhận". Where the company keeps stock, goods are set aside | The lines can no longer change. The day can move. The request can be cancelled, freeing the order to be given again. Cancelling the order cancels its waiting request |
 | 3. Deliver | The driver calls the customer, takes the photo, presses "Báo đã giao" | Saves the request as delivered and the order as "Đã giao hàng" together. Where stock is kept, goods leave the warehouse | No. A delivered order and its request cannot be cancelled or reopened |
 | 4. Close the day | The office types the cash handed in and presses "Chốt sổ ngày" | Cancels that driver's requests still waiting that day, frees their orders, and writes the closed day with who closed it | No |
 
@@ -92,7 +94,7 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 - Marking a delivery delivered before its day is allowed for now, to be settled.
 - Before the first real company: alarms for inside failures, longer copies, a restore tried once.
 
-**Put aside by the owner's word:** showing where a driver is on a map; a trial order kept apart from real ones; design for weak phones.
+**Put aside by the owner's word:** showing where a driver is on a map; a trial order kept apart from real ones (the first order is a real one, kept like any other); design for weak phones.
 
 **Named, not decided:**
 
