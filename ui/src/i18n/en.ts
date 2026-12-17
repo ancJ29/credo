@@ -405,7 +405,7 @@ export const en = {
       'The client workspace will be temporarily unavailable during migration. All records will be preserved once migration completes.',
     moveBox: 'Target server',
     moveBoxHint: 'Select the server to transfer records to.',
-    moveNoBox: 'No alternative server available for migration.',
+    moveNoBox: 'There is no other server to move to.',
     moveMake: 'Start migration',
     moveWait: 'Workspace paused for migration. Next phase in {{count}}s. Keep this page open.',
     moveSwitched:

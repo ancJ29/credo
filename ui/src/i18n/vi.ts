@@ -405,7 +405,7 @@ export const vi: Dictionary = {
       'Không gian làm việc của công ty sẽ tạm ngưng trong lúc chuyển đổi. Toàn bộ dữ liệu được giữ nguyên sau khi hoàn tất.',
     moveBox: 'Máy chủ đích',
     moveBoxHint: 'Chọn máy chủ để chuyển dữ liệu sang.',
-    moveNoBox: 'Không có máy chủ thay thế nào khả dụng để chuyển đổi.',
+    moveNoBox: 'Không có máy chủ nào khác để chuyển sang.',
     moveMake: 'Bắt đầu chuyển đổi',
     moveWait:
       'Tạm ngưng hệ thống để chuyển đổi. Bước tiếp theo sau {{count}} giây. Vui lòng giữ trang này mở.',
