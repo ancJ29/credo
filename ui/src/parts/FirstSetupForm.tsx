@@ -62,6 +62,7 @@ export function FirstSetupForm({
   onDraft,
   owner,
   was,
+  held,
   outcome,
   onPress,
   toOrder,
@@ -71,6 +72,8 @@ export function FirstSetupForm({
   onDraft: (draft: Draft) => void;
   owner: { name: string; code: string };
   was: Numbering;
+  /** The codes of the people already there besides her: they stay as they are, and the numbers typed are further people. */
+  held: readonly string[];
   outcome: Outcome;
   onPress: (draft: Draft) => void;
   /** She came by the app's opening: the second button goes straight to an order, not "later". */
@@ -87,7 +90,8 @@ export function FirstSetupForm({
   const focusKey = useRef<string | null>(null);
   const [typedDigits, setTypedDigits] = useState<string | null>(null);
   const [open, setOpen] = useState(draft.letters !== was.prefix || draft.digits !== was.digits);
-  const read = check(draft, was, owner.code);
+  const read = check(draft, was, owner.code, held);
+  const there = held.length > 0;
   const dots = dotsOf(draft);
   const locked = outcome === 'busy';
 
@@ -102,7 +106,7 @@ export function FirstSetupForm({
   function press() {
     const next = leaveAll(draft);
     onDraft(next);
-    const now = check(next, was, owner.code);
+    const now = check(next, was, owner.code, held);
     // The button waits while an error is said, so what blocks here is an empty name not yet said: its box.
     if (now.blocked)
       return focus(`[data-key="${Object.keys(now.names).find((key) => now.names[key])}"]`);
@@ -259,7 +263,7 @@ export function FirstSetupForm({
     <DataTable
       columns={[
         { heading: t('firstSetup.departmentName'), id: 'name' },
-        { heading: t('firstSetup.numberWide'), id: 'count' },
+        { heading: t(there ? 'firstSetup.numberWideNew' : 'firstSetup.numberWide'), id: 'count' },
         { heading: t('firstSetup.remove'), id: 'remove', silent: true },
       ]}
       rows={shownRows}
@@ -267,7 +271,10 @@ export function FirstSetupForm({
     />
   );
 
-  const youLine = t('firstSetup.you', { code: read.codes?.owner ?? owner.code });
+  const staffWords = (people: number) => t('firstSetup.staffOf', { count: people });
+  const youLine = there
+    ? t('firstSetup.youWith', { staff: staffWords(held.length) })
+    : t('firstSetup.you', { code: read.codes?.owner ?? owner.code });
   const youRow = (
     <Group wrap="nowrap" py="sm" gap="sm" style={{ borderBlock: 'var(--credo-bar-line)' }}>
       <PersonAvatar
@@ -285,10 +292,11 @@ export function FirstSetupForm({
     </Group>
   );
 
-  const staffWords = (people: number) => t('firstSetup.staffOf', { count: people });
   const sum = (
     <Text fw={WEIGHTS.emphasis}>
-      {t(wide ? 'firstSetup.totalWide' : 'firstSetup.total', { staff: staffWords(read.people) })}
+      {t(wide ? 'firstSetup.totalWide' : there ? 'firstSetup.totalNew' : 'firstSetup.total', {
+        staff: staffWords(read.people),
+      })}
     </Text>
   );
   const overSaid = read.over && (
@@ -405,7 +413,7 @@ export function FirstSetupForm({
                 {t('setup.departments')}
               </Text>
               <Text size="sm" c="dimmed">
-                {t('firstSetup.notCounting')}
+                {t(there ? 'firstSetup.countingNew' : 'firstSetup.notCounting')}
               </Text>
             </Group>
             {none}
@@ -441,7 +449,7 @@ export function FirstSetupForm({
           <SectionCard title={t('setup.departments')}>
             <Stack gap="xs">
               <Text size="sm" c="dimmed">
-                {t('firstSetup.notCounting')}
+                {t(there ? 'firstSetup.countingNew' : 'firstSetup.notCounting')}
               </Text>
               {none}
               {table}
@@ -459,7 +467,9 @@ export function FirstSetupForm({
                 {t('firstSetup.youCard', { code: read.codes?.owner ?? owner.code })}
               </Text>
               <Text size="sm" c="dimmed">
-                {t('firstSetup.youNote')}
+                {there
+                  ? t('firstSetup.youWith', { staff: staffWords(held.length) })
+                  : t('firstSetup.youNote')}
               </Text>
             </Stack>
           </SectionCard>

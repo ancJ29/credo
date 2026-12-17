@@ -177,8 +177,13 @@ export type Check = {
 };
 
 /** The draft read: the counts, each refusal and the codes. `was` is the format the company has now and
- * `ownerCode` her code, which decide whether hers follows the new letters. */
-export function check(draft: Draft, was: Numbering, ownerCode: string): Check {
+ * `ownerCode` her code, which decide whether hers follows the new letters; `held` is the codes of the people already there, besides her, whom the press leaves as they are. */
+export function check(
+  draft: Draft,
+  was: Numbering,
+  ownerCode: string,
+  held: readonly string[],
+): Check {
   const people = draft.rows.reduce((sum, { count }) => sum + (count ?? 0), 0);
   const twice = new Set(alike(draft.rows.map(({ name }) => name)));
   const names = Object.fromEntries(
@@ -190,11 +195,11 @@ export function check(draft: Draft, was: Numbering, ownerCode: string): Check {
   const letters = !LETTERS.test(draft.letters);
   const oneChar = !letters && draft.letters.length + draft.digits < 2;
   const numbering = { prefix: draft.letters, digits: draft.digits };
-  const codes = letters || oneChar ? null : codesFor(numbering, was, ownerCode, people);
+  const codes = letters || oneChar ? null : codesFor(numbering, was, ownerCode, people, held);
   const line = codes
     ? numberIn(codes.owner, draft.letters) > 0
       ? codes.owner
-      : (codes.first ?? nextCode(numbering, [codes.owner]))
+      : (codes.first ?? nextCode(numbering, [codes.owner, ...held]))
     : null;
   const last = codes && people > 0 ? numberIn(codes.last!, draft.letters) : 0;
   const digits = codes && !codes.fits ? { digits: String(last).length, count: last } : null;

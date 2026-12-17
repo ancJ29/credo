@@ -1,8 +1,8 @@
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
-import { describe, expect, it } from 'vitest';
-import { openApp } from '../../tests/open';
+import { describe, expect, it, vi } from 'vitest';
+import { changeCopy, openApp } from '../../tests/open';
 import { atWidth, type Width } from '../../tests/width';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
@@ -141,6 +141,118 @@ describe('the reminders on the staff list', () => {
     await goStaff();
     await screen.findByRole('heading', { name: DICTIONARIES.vi.staff.title });
     expect(namesLine(2)).toBeNull();
+  });
+});
+
+describe('the setup reminder with people there', () => {
+  const departmentsLine = () => screen.queryByText(words.reminderDepartments);
+
+  it('on a phone, "Tạo đơn hàng luôn", two people added, the list says there are no departments, the setup counts four further people, and the two stay as they are', async () => {
+    atWidth('phone');
+    const { api } = openApp('/orders', { language: 'vi', firstSetup: 'open', beside: <Go /> });
+    await user.click(await screen.findByRole('button', { name: words.toOrder }));
+    await api.addEmployee({ name: 'Một', extra: {} });
+    await api.addEmployee({ name: 'Hai', extra: {} });
+    // the app checks its copy of the staff a minute after the last: ten minutes pass
+    const now = Date.now();
+    const later = vi.spyOn(Date, 'now').mockImplementation(() => now + 10 * 60_000);
+    await goStaff();
+
+    expect(await screen.findByText(words.reminderDepartments)).toBeTruthy();
+    expect(setupLine()).toBeNull();
+    await user.click(screen.getByRole('link', { name: words.reminderSetupAct }));
+    expect(await screen.findByText(words.youWith.replace('{{staff}}', '2 nhân viên'))).toBeTruthy();
+    const counts = await screen.findAllByRole('textbox', { name: words.number });
+    await user.type(counts[0], '4');
+    expect(screen.getByText(words.totalNew.replace('{{staff}}', '4 nhân viên'))).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.create.replace('{{count}}', '4') }));
+
+    expect(await screen.findByText('Đã tạo 3 phòng ban và 4 nhân viên.')).toBeTruthy();
+    const kept = await api.staffCopy('');
+    if (!kept.changed) throw new Error('changed');
+    const codes = kept.data.people.map(({ employee }) => [employee.name, employee.code]);
+    expect(codes).toEqual(
+      expect.arrayContaining([
+        ['Một', 'USR-0002'],
+        ['Hai', 'USR-0003'],
+      ]),
+    );
+    expect(codes).toHaveLength(7);
+    later.mockRestore();
+  });
+
+  /** The staff copy as it is when somebody else is there besides her, the opening told what the server tells then. */
+  const crowded = (
+    view: { ask: boolean; quiet: ('ask' | 'setup' | 'names')[] },
+    { name = 'Người Hai', department = false } = {},
+  ) => ({
+    override: (
+      spied: Parameters<NonNullable<Parameters<typeof openApp>[1]>['override'] & object>[0],
+      original: Parameters<NonNullable<Parameters<typeof openApp>[1]>['override'] & object>[1],
+    ) => {
+      changeCopy(spied, original, (data) => ({
+        ...data,
+        setup: department
+          ? {
+              ...data.setup,
+              departments: [
+                { id: 'd'.repeat(26), name: 'Kho', colourSlot: 1, permissions: {}, extra: {} },
+              ],
+            }
+          : data.setup,
+        people: [
+          ...data.people,
+          {
+            ...data.people[0],
+            employee: {
+              ...data.people[0].employee,
+              id: 'x'.repeat(26),
+              code: 'USR-0002',
+              owner: undefined,
+              name,
+            },
+          },
+        ],
+      }));
+      spied.me.mockImplementation(async () => {
+        const told = await original.me();
+        return { ...told, firstSetup: { state: 'open' as const, ...view } };
+      });
+    },
+  });
+
+  it('says the second sentence once anybody else is there, the first while she is alone, and "Không hiện lại" silences both for good', async () => {
+    await listed('phone');
+    expect(await screen.findByText(words.reminderSetup)).toBeTruthy();
+    expect(departmentsLine()).toBeNull();
+    cleanup();
+
+    const { api } = await listed('phone', crowded({ ask: false, quiet: [] }));
+    expect(await screen.findByText(words.reminderDepartments)).toBeTruthy();
+    expect(setupLine()).toBeNull();
+    expect(screen.getByRole('link', { name: words.reminderSetupAct }).getAttribute('href')).toBe(
+      '/first-setup',
+    );
+    await user.click(quietButton());
+    expect(departmentsLine()).toBeNull();
+    expect(api.quietFirstSetup).toHaveBeenCalledWith('setup');
+  });
+
+  it('is not drawn where a department stands', async () => {
+    await listed('phone', crowded({ ask: false, quiet: [] }, { department: true }));
+    await screen.findAllByText('Người Hai');
+    expect(departmentsLine()).toBeNull();
+    expect(setupLine()).toBeNull();
+  });
+
+  it('shows the line on departments before the one on names, and the names once it is silenced', async () => {
+    await listed('phone', crowded({ ask: false, quiet: [] }, { name: 'USR-0002' }));
+    expect(await screen.findByText(words.reminderDepartments)).toBeTruthy();
+    expect(namesLine(1)).toBeNull();
+
+    await user.click(quietButton());
+
+    expect(await screen.findByText(words.reminderNamesOne.replace('{{count}}', '1'))).toBeTruthy();
   });
 });
 

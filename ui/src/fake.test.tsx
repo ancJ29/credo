@@ -2883,9 +2883,45 @@ describe('the fake Api’s first setup', () => {
     );
   });
 
-  it('is told nothing was made where the company has a second person, and is refused where the company holds no first setup or the caller is no owner', async () => {
+  it('makes the setup around the people already there, who keep their codes and no department, the new ones going on after every code held', async () => {
     const api = fresh('open');
     await api.addEmployee({ name: 'Một', extra: {} });
+    await api.addEmployee({ name: 'Hai', extra: {} });
+    expect((await api.me()).firstSetup?.ask).toBe(false);
+
+    expect(await api.firstSetup(plan(2, 'NV-', 3))).toEqual({
+      made: { departments: 2, people: 2 },
+    });
+
+    const { people } = await staffOf(api);
+    expect(people.map(({ employee }) => employee.code)).toEqual([
+      'NV-001',
+      'USR-0002',
+      'USR-0003',
+      'NV-002',
+      'NV-003',
+    ]);
+    expect(people[1].employee.department).toBeNull();
+    expect(people[1].employee.name).toBe('Một');
+  });
+
+  it('leaves her code as it is where a colleague holds the one meant for her', async () => {
+    const api = fresh('open');
+    await api.addEmployee({ name: 'Một', code: 'NV-001', extra: {} });
+
+    await api.firstSetup(plan(1, 'NV-', 3));
+
+    const { people } = await staffOf(api);
+    expect(people.map(({ employee }) => employee.code)).toEqual(['USR-0001', 'NV-001', 'NV-002']);
+  });
+
+  it('is told nothing was made where the company has a department, and is refused where the company holds no first setup or the caller is no owner', async () => {
+    const api = fresh('open');
+    const read = await api.getStaffSetup();
+    await api.saveStaffSetup(
+      { ...read.setup, departments: [{ id: newId(), name: 'Kho', permissions: {}, extra: {} }] },
+      read.version,
+    );
     expect(await api.firstSetup(plan(1))).toEqual({ made: null });
     expect(await status(fake('', { client: 'fake.session' }).firstSetup({}))).toBe(403);
     expect(await status(fake('', { client: 'fake.session' }).quietFirstSetup('ask'))).toBe(403);
@@ -2895,6 +2931,26 @@ describe('the fake Api’s first setup', () => {
       firstSetup: 'open',
     });
     expect(await status(colleague.firstSetup({}))).toBe(403);
+  });
+
+  it('a setup begun and put off asks again while nobody was added by hand since, and ends with nobody made once somebody was', async () => {
+    const asked = fresh('begun');
+    await asked.addEmployee({ name: 'Một', extra: {} });
+    await asked.quietFirstSetup('ask');
+    // the person came before the setup began, so it counts for nothing "since"
+    expect((await asked.me()).firstSetup?.ask).toBe(false);
+
+    const cut = fresh('begun');
+    await cut.quietFirstSetup('ask');
+    expect((await cut.me()).firstSetup?.ask).toBe(true);
+    expect(await cut.firstSetup({})).toEqual({ made: { departments: 3, people: 10 } });
+
+    const added = fresh('begun');
+    await added.quietFirstSetup('ask');
+    await added.addEmployee({ name: 'Một', extra: {} });
+    expect((await added.me()).firstSetup?.ask).toBe(false);
+    expect(await added.firstSetup({})).toEqual({ made: { departments: 3, people: 0 } });
+    expect((await staffOf(added)).people).toHaveLength(2);
   });
 
   it('answers the cue once, and the press after it makes', async () => {

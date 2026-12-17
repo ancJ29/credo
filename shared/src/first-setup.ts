@@ -28,30 +28,38 @@ export type PlannedCodes = {
 };
 
 /** The codes a plan comes to: the owner's, the first person's and the last's, and whether the digits
- * hold them. Numbers go on after hers; one over the digits is `fits: false`, and the codes are still said. */
+ * hold them. `held` is the codes of everybody else not deleted: they keep theirs, whatever the new
+ * format, and the new people go on after the highest number held under the format, hers included. A
+ * colleague who already holds the code meant for her leaves hers as it is. Numbers go on after those;
+ * one over the digits is `fits: false`, and the codes are still said. */
 export function codesFor(
   numbering: Numbering,
   was: Numbering,
   ownerCode: string,
   people: number,
+  held: readonly string[],
 ): PlannedCodes {
   const heldAs = numberIn(ownerCode, was.prefix) || numberIn(ownerCode, DEFAULT_NUMBERING.prefix);
-  const owner = heldAs > 0 ? coded(numbering, heldAs) : ownerCode;
+  const meant = heldAs > 0 ? coded(numbering, heldAs) : ownerCode;
+  const owner = meant !== ownerCode && held.includes(meant) ? ownerCode : meant;
   const base = numberIn(owner, numbering.prefix);
+  const top =
+    people > 0 ? Math.max(base, ...held.map((code) => numberIn(code, numbering.prefix))) : base;
   return {
     owner,
-    first: people > 0 ? nextCode(numbering, [owner]) : null,
-    last: people > 0 ? coded(numbering, base + people) : null,
-    fits: base + people < 10 ** numbering.digits,
+    first: people > 0 ? nextCode(numbering, [owner, ...held]) : null,
+    last: people > 0 ? coded(numbering, top + people) : null,
+    fits: top + people < 10 ** numbering.digits,
   };
 }
 
-/** Whether a company may be set up: it holds no department, and nobody besides its owner who is not
- * deleted. The one reading the screen's ask, the press and the fake share. */
-export const maySetUp = (
-  setup: Pick<StaffSetup, 'departments'>,
-  people: readonly { extra: Record<string, unknown> }[],
-) => setup.departments.length === 0 && people.filter((person) => !isDeleted(person)).length <= 1;
+/** Whether a company may be set up: it holds no department. The press and the grey line read it. */
+export const maySetUp = (setup: Pick<StaffSetup, 'departments'>) => setup.departments.length === 0;
+
+/** Whether the owner is alone: nobody besides her who is not deleted (the list holds her). The
+ * question at the opening asks it beside `maySetUp`; the press does not. */
+export const alone = (people: readonly { extra: Record<string, unknown> }[]) =>
+  people.filter((person) => !isDeleted(person)).length <= 1;
 
 /** One department of a plan: its name and how many people it holds. */
 const plannedDepartmentSchema = z.strictObject({
@@ -80,8 +88,8 @@ export type FirstSetupPlan = z.infer<typeof firstSetupPlanSchema>;
 export const firstSetupRequestSchema = z.strictObject({ plan: firstSetupPlanSchema.optional() });
 export type FirstSetupRequest = z.input<typeof firstSetupRequestSchema>;
 
-/** What was made, as the owner is told it. `null`: the company had a department or a second person
- * already, and nothing was written. */
+/** What was made, as the owner is told it. `null`: the company had a department already, and
+ * nothing was written. */
 export const firstSetupReplySchema = z.strictObject({
   made: z.strictObject({ departments: z.number().int(), people: z.number().int() }).nullable(),
 });
@@ -102,6 +110,8 @@ export const firstSetupPartSchema = z.strictObject({
       state: z.literal('begun'),
       departments: z.number().int().min(0),
       people: z.array(z.strictObject({ id: idSchema, departmentId: idSchema.nullable() })),
+      /** How many people besides her stood in the list when it began (a setup begun before this reads as none). */
+      others: z.number().int().min(0).default(0),
       ownerCode: z.strictObject({ from: z.string(), to: z.string() }).optional(),
     }),
     z.strictObject({
