@@ -7,7 +7,7 @@ import { DoorHeading } from '../components/atoms/DoorHeading';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { DoorCard } from '../components/organisms/DoorCard';
 import { SAMPLES, useLanguage } from './samples';
-import { RADII, SPACING } from './tokens';
+import { ICON_SIZES, RADII, SPACING } from './tokens';
 
 /** The scan page's six states after its first view, in drawing order. */
 export type ScanState =
@@ -92,7 +92,11 @@ export function ScanCard({ state }: { state: ScanState }) {
         )}
         {state === 'signedIn' && (
           <Stack gap="sm" align="center" p={SPACING.md}>
-            <IconCircleCheck size={48} color="var(--mantine-color-success-filled)" aria-hidden />
+            <IconCircleCheck
+              size={ICON_SIZES.mark}
+              color="var(--mantine-color-success-filled)"
+              aria-hidden
+            />
             <FormMessage kind="success">{t('qrScan.signedIn')}</FormMessage>
           </Stack>
         )}
