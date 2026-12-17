@@ -5,7 +5,6 @@ import {
   copyPictureRequestSchema,
   pictureAddress,
   type PictureKind,
-  pictureKindSchema,
   saveConfigRequestSchema,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -17,6 +16,7 @@ import { writeConfig } from '../records/config';
 import { readPicture, savePicture, storedPictureOf } from '../records/pictures';
 import type { TenantStorage } from '../records/records';
 import type { OperatorDeps } from './client-setting';
+import { pictureBodyOf, pictureKindOf } from './request';
 
 type Deps = OperatorDeps & {
   /** The settings' doc as the company is served it: the settings, their version and the pictures. */
@@ -112,23 +112,19 @@ export function registerClientSettingsRoutes(
       const entry = declare(request, operatorOf(operator), request.params.kind, id);
       const copy = copyPictureRequestSchema.safeParse(request.body);
       if (copy.success) {
-        const kind = pictureKindSchema.safeParse(request.params.kind);
-        if (!kind.success) throw new HttpError(404, 'Not found');
-        const source = await sourceOf(request, copy.data.from.code, kind.data);
+        const kind = pictureKindOf(request.params.kind);
+        const source = await sourceOf(request, copy.data.from.code, kind);
         if (source.record.tag !== copy.data.from.version) throw new HttpError(400, 'Bad request');
         const stored = { data: storedPictureOf(source.record.data) };
-        await savePicture(
-          held,
-          request.params.code,
-          kind.data,
-          { ...stored.data, version: copy.data.version },
-          readConfig,
-        );
+        const body = pictureBodyOf(kind, { ...stored.data, version: copy.data.version });
+        await savePicture(held, request.params.code, kind, body, readConfig);
         entry.saved(null, {
-          from: pictureAddress(copy.data.from.code, kind.data, source.record.tag),
+          from: pictureAddress(copy.data.from.code, kind, source.record.tag),
         });
       } else {
-        await savePicture(held, request.params.code, request.params.kind, request.body, readConfig);
+        const kind = pictureKindOf(request.params.kind);
+        const body = pictureBodyOf(kind, request.body);
+        await savePicture(held, request.params.code, kind, body, readConfig);
         entry.saved(null, null);
       }
       // The company may have no settings stored at all: then there is nothing to answer with.
