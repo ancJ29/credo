@@ -44,6 +44,14 @@ describe('StatusBadge', () => {
     }
   });
 
+  it('draws plain case at every width, never small capitals', () => {
+    draw('active');
+
+    expect(screen.getByText(WORD.active).closest('[data-status]')?.getAttribute('style')).toMatch(
+      /text-transform:\s*none/,
+    );
+  });
+
   it('draws a state it has no word for as the state itself, in the quiet tone', () => {
     draw('sent-on' as Status);
     const badge = screen.getByText('sent-on').closest('[data-status]');

@@ -842,7 +842,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its word, the dictionary’s for the status, in the person’s language, unless the company’s own word is given.',
-        'Its look: Mantine’s light badge.',
+        'Its look: Mantine’s light badge, in plain case at every width.',
         'Its word is never cut: whole at every width, as a tag’s (a delivery request’s “waiting” at 768 too).',
       ],
       states: [
@@ -1946,7 +1946,7 @@ export const GUIDELINE: {
         {
           prop: 'value',
           is: 'content',
-          line: 'A value that goes with the words (a colour’s code): data, kept in its own case at every width; none draws none.',
+          line: 'A value that goes with the words (a colour’s code): data, kept in its own case; none draws none.',
         },
       ],
       decides: [
@@ -1962,7 +1962,7 @@ export const GUIDELINE: {
         },
       ],
       fixes: [
-        'Its look: Mantine’s light badge, in the client’s colour where it has no meaning.',
+        'Its look: Mantine’s light badge, in the client’s colour where it has no meaning, in plain case at every width.',
         'Its words: whole, never cut with an ellipsis and never squeezed by its row; a row too tight wraps it under what it follows.',
         'Not yet drawn by a screen: four screens draw a light badge of their own until open item 651 moves them to this one.',
       ],

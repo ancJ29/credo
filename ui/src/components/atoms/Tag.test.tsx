@@ -34,14 +34,21 @@ describe('Tag', () => {
       expect(style(name).getAttribute('style'), name).toContain(`--mantine-color-${tone}-`);
   });
 
-  it('draws a value apart from its words, in a span that keeps its own case', () => {
+  it('draws plain case at every width, never small capitals', () => {
+    draw(<Tag>Choice list</Tag>);
+
+    expect(
+      screen.getByText('Choice list').closest('.mantine-Badge-root')!.getAttribute('style'),
+    ).toMatch(/text-transform:\s*none/);
+  });
+
+  it('draws a value after its words, in the same tag', () => {
     draw(
       <Tag meaning="info" value="#2f7d6d">
         Own colour
       </Tag>,
     );
 
-    const value = screen.getByText('#2f7d6d');
-    expect(value.closest('.mantine-Badge-root')!.textContent).toBe('Own colour #2f7d6d');
+    expect(screen.getByText('Own colour #2f7d6d').closest('.mantine-Badge-root')).not.toBeNull();
   });
 });
