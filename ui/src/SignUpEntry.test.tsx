@@ -98,14 +98,14 @@ async function open(
 
 /** Twenty seconds pass in a page that is in view. */
 const later = (ms = 20_000) => act(() => vi.advanceTimersByTimeAsync(ms));
-/** What a page does in the end: read again every 10 ms of the real clock (the held interval does not move) until it holds. */
+/** What a page does in the end: read again after each turn of the event loop (the held interval does not move) until it holds. */
 async function seen(check: () => void) {
   for (let tries = 0; ; tries += 1) {
     try {
       return check();
     } catch (error) {
       if (tries >= 300) throw error;
-      await act(() => new Promise((done) => setTimeout(done, 10)));
+      await act(() => new Promise((done) => setImmediate(done)));
     }
   }
 }
