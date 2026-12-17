@@ -13,7 +13,7 @@ beforeAll(async () => {
 afterAll(() => rm(join(folder, '..'), { recursive: true, force: true }));
 
 describe('pnpm demo-files', () => {
-  it('row 11: writes a customers’ and a products’ file for each scenario in each language, and the import page reads each as 8 rows that hold, 1 whose code a fresh copy has, 1 refused', async () => {
+  it('writes a customers’ and a products’ file for each scenario in each language, and the import page reads each as 8 rows that hold, 1 whose code a fresh copy has, 1 refused', async () => {
     const lines: string[] = [];
 
     const written = await writeDemoFiles(folder, (line) => lines.push(line));

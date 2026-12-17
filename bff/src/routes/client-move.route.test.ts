@@ -202,7 +202,7 @@ async function switched(t: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('An operator moves a company between boxes', { timeout: 60_000 }, () => {
-  it('case 1: from the mark to the switch, every call of the company answers 503 from the next one', async () => {
+  it('from the mark to the switch, every call of the company answers 503 from the next one', async () => {
     const t = await setup({ n: 3 });
     expect(await t.companyCall()).toBe(200);
     const marked = await t.begin();
@@ -215,7 +215,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     expect(await t.companyCall()).toBe(503);
   });
 
-  it('case 2: while the line carries a move, the operator’s delete and root password answer 409 and write nothing', async () => {
+  it('while the line carries a move, the operator’s delete and root password answer 409 and write nothing', async () => {
     const t = await setup({ n: 3 });
     const act = async (name: 'delete-client' | 'root-password') => {
       const confirm = await touchFor(t, t.op.authId, t.op.authenticator, name);
@@ -254,7 +254,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     expect((await act('root-password')).statusCode).toBe(200);
   });
 
-  it('case 3: the beginning needs a fresh touch and refuses a box not held, the company’s own, a line already moving and a target not answering, writing nothing', async () => {
+  it('the beginning needs a fresh touch and refuses a box not held, the company’s own, a line already moving and a target not answering, writing nothing', async () => {
     const t = await setup({ n: 3 });
     const untouched = async (statusCode: number, answer: { statusCode: number }) => {
       expect(answer.statusCode).toBe(statusCode);
@@ -279,7 +279,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     expect(t.wrote.home).toEqual([]);
   });
 
-  it('case 4: a press in the first wait copies nothing and says the seconds left', async () => {
+  it('a press in the first wait copies nothing and says the seconds left', async () => {
     const t = await setup({ n: 3 });
     const marked = t.reply(await t.begin());
     expect(marked).toEqual({ phase: 'waiting', seconds: 15 });
@@ -289,7 +289,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     expect(t.wrote.b2).toEqual([]);
   });
 
-  it('case 5: a press makes at most 200 changes and the next goes on from its key; one cut off before its key is written leaves the next press nothing to change, and the move ends equal', async () => {
+  it('a press makes at most 200 changes and the next goes on from its key; one cut off before its key is written leaves the next press nothing to change, and the move ends equal', async () => {
     const t = await setup({ n: 250 });
     await t.begin();
     t.advance(WAIT);
@@ -310,7 +310,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     ).toMatchObject({ differ: 0 });
   });
 
-  it('case 6: the switch is refused unless the compare is 0; a save landing on the old box after its copy is copied first', async () => {
+  it('the switch is refused unless the compare is 0; a save landing on the old box after its copy is copied first', async () => {
     const t = await setup({ n: 5 });
     await t.begin();
     t.advance(WAIT);
@@ -325,7 +325,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     expect((await t.line()).box).toBe('b2');
   });
 
-  it('case 7: after the switch the company answers 503 until sweepAt, then every call reaches the new box', async () => {
+  it('after the switch the company answers 503 until sweepAt, then every call reaches the new box', async () => {
     const t = await setup({ n: 3 });
     await switched(t);
     expect((await t.line()).box).toBe('b2');
@@ -338,7 +338,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     expect((await t.records(t.home)).some((entry) => entry.includes('.session.'))).toBe(false);
   });
 
-  it('case 8: a press begun before the switch and run on after it, and a press finding the line sweeping, change nothing on the new box', async () => {
+  it('a press begun before the switch and run on after it, and a press finding the line sweeping, change nothing on the new box', async () => {
     const t = await setup({ n: 3 });
     await t.begin();
     t.advance(WAIT);
@@ -367,7 +367,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     expect(await t.records(t.second)).toEqual(whole);
   });
 
-  it('case 9: the old box is swept in presses until it holds none of the company’s records, and the line then carries no move', async () => {
+  it('the old box is swept in presses until it holds none of the company’s records, and the line then carries no move', async () => {
     const t = await setup({ n: 250 });
     await switched(t);
     t.advance(WAIT);
@@ -380,7 +380,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     expect((await t.press()).statusCode).toBe(409);
   });
 
-  it('case 10: a stop before the switch serves the company at once from its old box and sweeps the part copy from sweepAt; after the switch a stop is refused', async () => {
+  it('a stop before the switch serves the company at once from its old box and sweeps the part copy from sweepAt; after the switch a stop is refused', async () => {
     const t = await setup({ n: 250 });
     await t.begin();
     t.advance(WAIT);
@@ -410,7 +410,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     expect((await t.stop()).statusCode).toBe(409);
   });
 
-  it('case 11: every other company on both boxes is unchanged by a move, one whose id begins with the moved one’s included', async () => {
+  it('every other company on both boxes is unchanged by a move, one whose id begins with the moved one’s included', async () => {
     const t = await setup({ n: 30 });
     const neighbour = `${t.id}x`;
     const stranger = newId();
@@ -431,7 +431,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     expect(before.map((list) => list.length)).toEqual([20, 25, 20, 25]);
   });
 
-  it('case 12: the mark, the switch and a stop each leave one client.move entry naming the company and both boxes, and no other press leaves one', async () => {
+  it('the mark, the switch and a stop each leave one client.move entry naming the company and both boxes, and no other press leaves one', async () => {
     const t = await setup({ n: 250 });
     await t.begin();
     expect(t.entries.map((entry) => entry.action)).toEqual(['client.move']);
@@ -463,7 +463,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     expect(t.entries.length).toBe(count);
   });
 
-  it('case 13: the clients list names each company’s box and its mark in either form, and never the key', async () => {
+  it('the clients list names each company’s box and its mark in either form, and never the key', async () => {
     const t = await setup({ n: 250 });
     expect(await t.listed()).toMatchObject({ code: CODE });
     expect((await t.listed()).move).toBeUndefined();
@@ -607,7 +607,7 @@ describe(
 );
 
 describe('The delete refuses a company that is moving, whatever store it is handed', () => {
-  it('case 2: throws by name and writes nothing, with the box handed or not, in either form of the mark', async () => {
+  it('throws by name and writes nothing, with the box handed or not, in either form of the mark', async () => {
     const t = await setup({ n: 3 });
     await t.begin();
     const before = [await t.records(t.home), await t.records(t.second), (await t.line()).tag];

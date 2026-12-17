@@ -33,7 +33,7 @@ const rowOf = (name: string) =>
   screen.getAllByRole('row').find((row) => within(row).queryByText(name) !== null)!;
 
 describe('the operators of the console', () => {
-  it('B1 row 1: lists everyone who may sign in, the last added first: name with who added them and when, passkeys, last sign-in, state as a tag; the reader tagged “you”', async () => {
+  it('lists everyone who may sign in, the last added first: name with who added them and when, passkeys, last sign-in, state as a tag; the reader tagged “you”', async () => {
     const { api } = open();
 
     expect(
@@ -94,7 +94,7 @@ describe('the operators of the console', () => {
     expect(screen.queryByText(new RegExp(`${words.team.colPasskeys}: \\d`))).toBeNull();
   });
 
-  it('B1 row 1: says it in Vietnamese, the days as the day first', async () => {
+  it('says it in Vietnamese, the days as the day first', async () => {
     open({ language: 'vi' });
 
     expect(
@@ -110,7 +110,7 @@ describe('the operators of the console', () => {
     expect(rows()[2]?.[0]).toBe(`operator${wordsVi.team.you}` + addedOn('05/10/2026', 'vi'));
   });
 
-  it('B1 row 1: a new link is offered to one invited as the row’s quick act, to one who has joined (a lost passkey) in the menu above the delete, never to the reader; each one’s delete waits in the menu, in the danger tone, the reader’s menu leading to their passkeys', async () => {
+  it('a new link is offered to one invited as the row’s quick act, to one who has joined (a lost passkey) in the menu above the delete, never to the reader; each one’s delete waits in the menu, in the danger tone, the reader’s menu leading to their passkeys', async () => {
     open();
     await screen.findAllByRole('row');
 
@@ -135,7 +135,7 @@ describe('the operators of the console', () => {
     ).toBeTruthy();
   });
 
-  it('B1 row 1: the new link of one invited opens its confirm over the list', async () => {
+  it('the new link of one invited opens its confirm over the list', async () => {
     open();
     await screen.findAllByRole('row');
     await userEvent.click(
@@ -149,7 +149,7 @@ describe('the operators of the console', () => {
     ).toBeTruthy();
   });
 
-  it('B1 row 1: the new link of one who has joined, from the menu, opens its confirm for a lost passkey', async () => {
+  it('the new link of one who has joined, from the menu, opens its confirm for a lost passkey', async () => {
     open();
     await screen.findAllByRole('row');
     await userEvent.click(within(rowOf('Minh Quân')).getByRole('button', { name: moreActs }));
@@ -162,7 +162,7 @@ describe('the operators of the console', () => {
     ).toBeTruthy();
   });
 
-  it('B1 row 1: the reader’s own menu leads to their passkeys', async () => {
+  it('the reader’s own menu leads to their passkeys', async () => {
     open();
     await screen.findAllByRole('row');
     await userEvent.click(within(rowOf('operator')).getByRole('button', { name: moreActs }));
@@ -172,7 +172,7 @@ describe('the operators of the console', () => {
     ).toBeTruthy();
   });
 
-  it('B1 row 1: the menu’s Operators opens it, and Add an operator leads to the create page', async () => {
+  it('the menu’s Operators opens it, and Add an operator leads to the create page', async () => {
     openApp('/operator/clients', { operator: true });
     await userEvent.click(
       within((await screen.findAllByRole('navigation', { name: words.nav.menu }))[0]).getByRole(
@@ -190,7 +190,7 @@ describe('the operators of the console', () => {
     ).toBeTruthy();
   });
 
-  it('B1: a list that cannot be loaded offers another try', async () => {
+  it('a list that cannot be loaded offers another try', async () => {
     open({ cue: 'listOperators:503' });
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.common.loadFailed);
@@ -199,7 +199,7 @@ describe('the operators of the console', () => {
     expect(await screen.findByText('Minh Quân')).toBeTruthy();
   });
 
-  it('B1: a 401 on the list opens the sign-in prompt over the page', async () => {
+  it('a 401 on the list opens the sign-in prompt over the page', async () => {
     open({ cue: 'listOperators:401' });
 
     expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();

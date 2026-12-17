@@ -30,7 +30,7 @@ async function fill() {
 }
 
 describe('NewClient, the list of boxes', () => {
-  it('C9: The form lists each box with its free disk and its companies, the home box chosen', () => {
+  it('The form lists each box with its free disk and its companies, the home box chosen', () => {
     draw(<NewClient status="idle" boxes={TWO} onSubmit={vi.fn()} />);
 
     const home = screen.getByRole<HTMLInputElement>('radio', {
@@ -43,7 +43,7 @@ describe('NewClient, the list of boxes', () => {
     expect(second.checked).toBe(false);
   });
 
-  it('C9: The home box chosen sends no box, and another box picked is sent with the form', async () => {
+  it('The home box chosen sends no box, and another box picked is sent with the form', async () => {
     const onSubmit = vi.fn();
     draw(<NewClient status="idle" boxes={TWO} onSubmit={onSubmit} />);
     await fill();
@@ -60,7 +60,7 @@ describe('NewClient, the list of boxes', () => {
     expect(onSubmit).toHaveBeenLastCalledWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
   });
 
-  it('C9: A box that did not answer is shown so and cannot be chosen', () => {
+  it('A box that did not answer is shown so and cannot be chosen', () => {
     draw(
       <NewClient
         status="idle"
@@ -75,7 +75,7 @@ describe('NewClient, the list of boxes', () => {
     expect(down.disabled).toBe(true);
   });
 
-  it('C9: With one box or none there is nothing to choose, so no list is drawn', () => {
+  it('With one box or none there is nothing to choose, so no list is drawn', () => {
     const { unmount } = draw(<NewClient status="idle" boxes={[TWO[0]]} onSubmit={vi.fn()} />);
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     unmount();

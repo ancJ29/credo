@@ -65,7 +65,7 @@ const picture = () => new File(['x'], 'code.png', { type: 'image/png' });
 const fileInput = () => document.querySelector<HTMLInputElement>('input[type=file]')!;
 
 describe('the walk spec’s phone scan screens 3 to 6, replayed on the real router', () => {
-  it('WK6: the page opens on its two choices, a pasted code signs in with the tick, a used one is refused, and no camera is told', async () => {
+  it('the page opens on its two choices, a pasted code signs in with the tick, a used one is refused, and no camera is told', async () => {
     const choice = openApp('/login/qr', { out: true });
     expect(await screen.findByRole('heading', { level: 2, name: words.qrScan.title })).toBeTruthy();
     choice.unmount();

@@ -64,7 +64,7 @@ const waitingRecord = async (t: T, code = OK.code) => {
   return found ? storedSignUpSchema.parse(found.data) : null;
 };
 
-describe('1: a sign-up writes one waiting request and nothing of a company', () => {
+describe('a sign-up writes one waiting request and nothing of a company', () => {
   it('answers 201 with the address asked for, and keeps one record: no index line, settings or root', async () => {
     const t = await counted();
     t.time.advance(5);
@@ -89,7 +89,7 @@ describe('1: a sign-up writes one waiting request and nothing of a company', () 
   });
 });
 
-describe('2: a waiting company’s address answers every company call 404 marked waiting', () => {
+describe('a waiting company’s address answers every company call 404 marked waiting', () => {
   it('marks the 404 of any company call at that address, which signs no one in, and leaves an unknown address unmarked', async () => {
     const t = await counted();
     await signUp(t);
@@ -119,7 +119,7 @@ describe('2: a waiting company’s address answers every company call 404 marked
   });
 });
 
-describe('5: an address kept, taken, being deleted or already waiting is a 409 that writes nothing', () => {
+describe('an address kept, taken, being deleted or already waiting is a 409 that writes nothing', () => {
   it('refuses each, and the first waiting request stands', async () => {
     const t = await counted();
     await seedTenant(t.client, 'taken-co');
@@ -145,7 +145,7 @@ describe('5: an address kept, taken, being deleted or already waiting is a 409 t
   });
 });
 
-describe('6: two sign-ups of one code at once leave one request', () => {
+describe('two sign-ups of one code at once leave one request', () => {
   it('answers 201 to one and 409 to the other, and keeps the winner’s name', async () => {
     const t = await counted();
 
@@ -161,7 +161,7 @@ describe('6: two sign-ups of one code at once leave one request', () => {
   });
 });
 
-describe('6: a rival that writes the code between the look-up and the write wins', () => {
+describe('a rival that writes the code between the look-up and the write wins', () => {
   it('answers 409 to the loser, and the rival’s request stands', async () => {
     const rival = {
       name: 'Rival',
@@ -192,7 +192,7 @@ describe('6: a rival that writes the code between the look-up and the write wins
   });
 });
 
-describe('7: with 20 requests waiting a sign-up is a 503 that writes nothing', () => {
+describe('with 20 requests waiting a sign-up is a 503 that writes nothing', () => {
   it('takes the twentieth and refuses the twenty-first, until one is gone', async () => {
     const t = await counted();
     const stored = { name: 'x', contactName: 'y', contactPhone: '0', passwordHash: 'h', sentAt: 1 };
@@ -238,7 +238,7 @@ describe('7: with 20 requests waiting a sign-up is a 503 that writes nothing', (
   });
 });
 
-describe('8: a field past its bound, or a refused password, is a 400 that writes nothing', () => {
+describe('a field past its bound, or a refused password, is a 400 that writes nothing', () => {
   const bad: [string, object][] = [
     ['a code no company may have', { code: 'Phu Quy' }],
     ['a code too short', { code: 'a' }],
@@ -280,7 +280,7 @@ describe('8: a field past its bound, or a refused password, is a 400 that writes
   });
 });
 
-describe('9: the request keeps the password as its hash alone', () => {
+describe('the request keeps the password as its hash alone', () => {
   it('stores a hash that is not the password, and no answer carries either', async () => {
     const t = await counted();
 
@@ -295,7 +295,7 @@ describe('9: the request keeps the password as its hash alone', () => {
   });
 });
 
-describe('12: an operator’s own add refuses a code that is waiting', () => {
+describe('an operator’s own add refuses a code that is waiting', () => {
   it('answers taken and writes nothing of a company, the request standing', async () => {
     const t = await counted();
     await signUp(t);
@@ -310,7 +310,7 @@ describe('12: an operator’s own add refuses a code that is waiting', () => {
   });
 });
 
-describe('6b: the address is made from the name where she chose none', () => {
+describe('the address is made from the name where she chose none', () => {
   const NAMED = {
     name: 'Công ty TNHH Gạch Men Phú Quý',
     contactName: 'Hoa',

@@ -1,6 +1,4 @@
 import { AN_ID } from '../../../tests/made';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   DEMO_CUSTOMER_FIELDS,
   DEMO_CUSTOMERS,
@@ -1083,14 +1081,6 @@ describe('the customers and the products', () => {
     expect(note().getByText('—')).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(reader.container.querySelectorAll('.mantine-Grid-col')).toHaveLength(2);
-  });
-
-  it('The product’s cards are still the shared SectionCard, none a bordered paper of its own', () => {
-    // The markup spans the product's form and the record page both kinds share.
-    for (const file of ['../../parts/ProductForm.tsx', 'RecordPage.tsx']) {
-      const source = readFileSync(join(import.meta.dirname, file), 'utf8');
-      expect(source.match(/withBorder/g)).toBeNull();
-    }
   });
 
   it('The product’s page says so, and offers another try, when the product cannot be read', async () => {

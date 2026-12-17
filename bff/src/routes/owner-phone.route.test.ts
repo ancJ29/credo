@@ -62,7 +62,7 @@ async function stack() {
   return { ...t, op, lines, ask, approve, door, enter, approved };
 }
 
-describe('6a-1: the owner of a company that signed itself up signs in by her phone number', () => {
+describe('the owner of a company that signed itself up signs in by her phone number', () => {
   it('opens the company in any form of the number, as the owner, with the password she chose', async () => {
     const t = await stack();
     await t.approved();
@@ -153,8 +153,8 @@ describe('6a-1: the owner of a company that signed itself up signs in by her pho
   });
 });
 
-describe('6a-1, the security points', () => {
-  it('S1: wrong tries by the number and by "root" count under one name, so a second name gives no extra tries', async () => {
+describe('the security points', () => {
+  it('wrong tries by the number and by "root" count under one name, so a second name gives no extra tries', async () => {
     const t = await stack();
     await t.approved();
 
@@ -172,7 +172,7 @@ describe('6a-1, the security points', () => {
     expect((await t.enter(PHONE)).status).toBe(200);
   });
 
-  it('S2: the number wins over a person whose code is the same digits, so nobody can shut her out', async () => {
+  it('the number wins over a person whose code is the same digits, so nobody can shut her out', async () => {
     const t = await staffTenant(cs);
     await t.client.putRecord(t.keys.ownerPhone, { phone: PHONE }, null);
     const person = await t.staff(PHONE, {}, {}, { signedIn: false });
@@ -190,7 +190,7 @@ describe('6a-1, the security points', () => {
     expect(them.response.statusCode).toBe(401);
   });
 
-  it('S3: a company credo made has no such name, and its door is unchanged', async () => {
+  it('a company credo made has no such name, and its door is unchanged', async () => {
     const t = await staffTenant(cs);
 
     expect(await t.client.getRecord(t.keys.ownerPhone)).toBeNull();
@@ -211,7 +211,7 @@ describe('6a-1, the security points', () => {
     ).toBe(200);
   });
 
-  it('S4: the public answer on sign-in methods says yes for a company that signed itself up and never holds the number', async () => {
+  it('the public answer on sign-in methods says yes for a company that signed itself up and never holds the number', async () => {
     const t = await stack();
     await t.approved();
 
@@ -237,7 +237,7 @@ describe('6a-1, the security points', () => {
     expect(config.body).not.toContain('901234567');
   });
 
-  it('S5: the number is in no log line of the sign-up, the approval or a sign-in, right or wrong', async () => {
+  it('the number is in no log line of the sign-up, the approval or a sign-in, right or wrong', async () => {
     const t = await stack();
     await t.approved();
     await t.enter(PHONE, WRONG);
@@ -250,7 +250,7 @@ describe('6a-1, the security points', () => {
   });
 });
 
-describe('6a-3: credo is told by one fixed log line when a request is saved', () => {
+describe('credo is told by one fixed log line when a request is saved', () => {
   const told = (lines: Record<string, unknown>[]) =>
     lines.filter((line) => line.msg === SIGN_UP_LOG_MESSAGE);
 

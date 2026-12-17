@@ -27,7 +27,7 @@ describe('only a 409 or a 404 is a skip', () => {
     return { storage, copy, next: addDays(day, 1) };
   };
 
-  it('row 18: a write that fails on a hire stops the run red', async () => {
+  it('a write that fails on a hire stops the run red', async () => {
     const { storage, copy, next } = await armed('hire');
     const breaking = hooked(storage, {
       beforePut: (key) => (isStaffList(key) ? Promise.reject(down()) : Promise.resolve()),
@@ -37,7 +37,7 @@ describe('only a 409 or a 404 is a skip', () => {
     );
   });
 
-  it('row 18: a write that fails on a leaver’s archive stops the run red', async () => {
+  it('a write that fails on a leaver’s archive stops the run red', async () => {
     const { storage, copy, next } = await armed('leave');
     const breaking = hooked(storage, {
       beforePut: (key) => (isStaffList(key) ? Promise.reject(down()) : Promise.resolve()),
@@ -45,7 +45,7 @@ describe('only a 409 or a 404 is a skip', () => {
     await expect(applyCopy(breaking, copy, next)).rejects.toThrow(/archive answered 5\d\d/);
   });
 
-  it('row 18: a read that fails stops the run red, and its session is ended', async () => {
+  it('a read that fails stops the run red, and its session is ended', async () => {
     const { storage, copy, next } = await armed('hire');
     let broken = false;
     const breaking = hooked(storage, {

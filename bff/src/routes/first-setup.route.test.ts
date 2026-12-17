@@ -1420,7 +1420,7 @@ describe('The press over people already there', () => {
     expect(new Set(people.map((person) => person.code)).size).toBe(people.length);
   });
 
-  it('S10: a setup begun stored with no others reads as none, is asked, and finishes as today', async () => {
+  it('a setup begun stored with no others reads as none, is asked, and finishes as today', async () => {
     const t = await company();
     const id = newId();
     await putPart(t.client, t.id, 'first-setup', {
@@ -1434,7 +1434,7 @@ describe('The press over people already there', () => {
     expect(madeOf(await t.press())).toEqual({ departments: 0, people: 0 });
   });
 
-  it('S10: the same stored with no others and nobody added: the planned person is made', async () => {
+  it('the same stored with no others and nobody added: the planned person is made', async () => {
     const t = await company();
     const id = newId();
     await putPart(t.client, t.id, 'first-setup', {

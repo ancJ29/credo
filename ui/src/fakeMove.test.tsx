@@ -28,7 +28,7 @@ const status = async (answer: Promise<unknown>) =>
   );
 
 describe('the fake’s move of a company', () => {
-  it('C14: A move answers a wait, two copy presses, the switch’s wait and a sweep, each in the route’s shape, and the boxes then count it on the new one', async () => {
+  it('A move answers a wait, two copy presses, the switch’s wait and a sweep, each in the route’s shape, and the boxes then count it on the new one', async () => {
     const api = fake();
     const begun = await api.moveClient('hoa-sen', { to: 'b2', confirm: CONFIRM });
     const answers = [begun];
@@ -51,7 +51,7 @@ describe('the fake’s move of a company', () => {
     expect(listed.find((one) => one.code === 'hoa-sen')?.move).toBeUndefined();
   });
 
-  it('C14: The list shows the mark while it goes, copying to the new box and sweeping the old one after the switch', async () => {
+  it('The list shows the mark while it goes, copying to the new box and sweeping the old one after the switch', async () => {
     const api = fake();
     await api.moveClient('hoa-sen', { to: 'b2', confirm: CONFIRM });
     const mark = async () => (await api.listClients()).find((one) => one.code === 'hoa-sen');
@@ -62,7 +62,7 @@ describe('the fake’s move of a company', () => {
     expect(await mark()).toMatchObject({ box: 'b2', move: { form: 'sweeping', box: 'home' } });
   });
 
-  it('C14: A stop before the switch keeps the company on its old box and sweeps the new one; after it a stop is refused', async () => {
+  it('A stop before the switch keeps the company on its old box and sweeps the new one; after it a stop is refused', async () => {
     const api = fake();
     await api.moveClient('hoa-sen', { to: 'b2', confirm: CONFIRM });
     expect(await api.moveClient('hoa-sen', { stop: true })).toMatchObject({ phase: 'stopped' });
@@ -79,7 +79,7 @@ describe('the fake’s move of a company', () => {
     expect(await status(api.moveClient('binh-an', { stop: true }))).toBe(409);
   });
 
-  it('C14: A move back to the home box leaves the company on no box of its own', async () => {
+  it('A move back to the home box leaves the company on no box of its own', async () => {
     const api = fake();
     await api.moveClient('hoa-sen', { to: 'b2', confirm: CONFIRM });
     for (let n = 0; n < 4; n += 1) await api.moveClient('hoa-sen', {});
@@ -89,7 +89,7 @@ describe('the fake’s move of a company', () => {
     expect((await api.operatorBoxes())[1].companies).toBe(0);
   });
 
-  it('C14: The beginning refuses no operator, an unknown company, a bad body, a box not held, its own box and a move already begun; a press with no move is a 404', async () => {
+  it('The beginning refuses no operator, an unknown company, a bad body, a box not held, its own box and a move already begun; a press with no move is a 404', async () => {
     expect(await status(fake('', null).moveClient('hoa-sen', {}))).toBe(401);
     const api = fake();
     expect(await status(api.moveClient('nobody', {}))).toBe(404);
@@ -101,7 +101,7 @@ describe('the fake’s move of a company', () => {
     expect(await status(api.moveClient('hoa-sen', { to: 'b2', confirm: CONFIRM }))).toBe(409);
   });
 
-  it('C14: A cue makes a press fail once, and the move goes on from where it was', async () => {
+  it('A cue makes a press fail once, and the move goes on from where it was', async () => {
     const api = fake('moveClient:503');
     expect(await status(api.moveClient('hoa-sen', { to: 'b2', confirm: CONFIRM }))).toBe(503);
     expect(await api.moveClient('hoa-sen', { to: 'b2', confirm: CONFIRM })).toMatchObject({

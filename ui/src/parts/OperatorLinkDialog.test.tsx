@@ -27,7 +27,7 @@ const press = (dialog: HTMLElement, name = words.team.linkMake) =>
   userEvent.click(within(dialog).getByRole('button', { name }));
 
 describe('a new link for a colleague, asked over the list', () => {
-  it('B2 row 1: the confirm says what the link does to an active colleague and that the passkey will be asked; a touch made for this act then shows the link once with a copy button', async () => {
+  it('the confirm says what the link does to an active colleague and that the passkey will be asked; a touch made for this act then shows the link once with a copy button', async () => {
     const { api } = open();
     const dialog = await askActive();
 
@@ -51,7 +51,7 @@ describe('a new link for a colleague, asked over the list', () => {
     expect(within(made).getByRole('button', { name: `Copy: ${words.team.link}` })).toBeTruthy();
   });
 
-  it('B2 row 5: for an invited colleague, from the row’s own act, it says the old link stops, and the link is made the same way', async () => {
+  it('for an invited colleague, from the row’s own act, it says the old link stops, and the link is made the same way', async () => {
     const { api } = open();
     await screen.findAllByRole('row');
     await userEvent.click(
@@ -65,7 +65,7 @@ describe('a new link for a colleague, asked over the list', () => {
     expect(api.newOperatorLink).toHaveBeenCalledOnce();
   });
 
-  it('B2 row 1: the link is held in the dialog alone: gone once it is closed', async () => {
+  it('the link is held in the dialog alone: gone once it is closed', async () => {
     open();
     await press(await askActive());
     const made = await screen.findByRole('dialog', { name: words.team.linkMadeTitle });
@@ -109,7 +109,7 @@ describe('a new link for a colleague, asked over the list', () => {
     expect(await screen.findByLabelText(words.team.link)).toBeTruthy();
   });
 
-  it('B2 row 2: Cancel makes no link and asks for no touch', async () => {
+  it('Cancel makes no link and asks for no touch', async () => {
     const { api } = open();
     await press(await askActive(), words.parts.cancel);
 
@@ -118,7 +118,7 @@ describe('a new link for a colleague, asked over the list', () => {
     expect(api.newOperatorLink).not.toHaveBeenCalled();
   });
 
-  it('B2 row 4: a touch not given makes no link; the confirm stays for another try', async () => {
+  it('a touch not given makes no link; the confirm stays for another try', async () => {
     const { api } = open({ cue: 'passkey:notGiven' });
     const dialog = await askActive();
     await press(dialog);
@@ -128,7 +128,7 @@ describe('a new link for a colleague, asked over the list', () => {
     expect(within(dialog).getByRole('button', { name: words.team.linkMake })).toBeTruthy();
   });
 
-  it('B2 row 5: a failure says so inside the confirm', async () => {
+  it('a failure says so inside the confirm', async () => {
     open({ cue: 'newOperatorLink:503' });
     const dialog = await askActive();
     await press(dialog);
@@ -136,7 +136,7 @@ describe('a new link for a colleague, asked over the list', () => {
     expect((await within(dialog).findByRole('alert')).textContent).toBe(words.team.linkFailed);
   });
 
-  it('B2 row 3: a colleague already deleted answers 404: the confirm closes and the list is read again', async () => {
+  it('a colleague already deleted answers 404: the confirm closes and the list is read again', async () => {
     const { api } = open({ cue: 'newOperatorLink:404' });
     await press(await askActive());
 
@@ -144,7 +144,7 @@ describe('a new link for a colleague, asked over the list', () => {
     expect(api.listOperators).toHaveBeenCalledTimes(2);
   });
 
-  it('B2 row 4: a 401 opens the prompt over the page', async () => {
+  it('a 401 opens the prompt over the page', async () => {
     const { api } = open();
     const dialog = await askActive();
     api.newOperatorLink.mockRejectedValueOnce(new ApiError(401));
@@ -153,7 +153,7 @@ describe('a new link for a colleague, asked over the list', () => {
     expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
   });
 
-  it('B2: says it all in Vietnamese', async () => {
+  it('says it all in Vietnamese', async () => {
     const vi = DICTIONARIES.vi;
     open({ language: 'vi' });
     await press(await askActive('Minh Quân', vi), vi.team.linkMake);

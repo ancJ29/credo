@@ -11,7 +11,7 @@ const fake = (cue = '', operator: string | null = 'fake.operator') =>
   });
 
 describe('the fake’s boxes', () => {
-  it('C9: The fake answers two boxes in the shape the route will, the home box holding the data set’s companies', async () => {
+  it('The fake answers two boxes in the shape the route will, the home box holding the data set’s companies', async () => {
     const api = fake();
     const { boxes } = { boxes: await api.operatorBoxes() };
 
@@ -22,7 +22,7 @@ describe('the fake’s boxes', () => {
     expect(boxes[1].freeBytes).toBeGreaterThan(boxes[0].freeBytes!);
   });
 
-  it('C9: A company made on the second box is counted there, one made on the home box or with none there', async () => {
+  it('A company made on the second box is counted there, one made on the home box or with none there', async () => {
     const api = fake();
     const before = await api.operatorBoxes();
 
@@ -35,7 +35,7 @@ describe('the fake’s boxes', () => {
     expect(after[0].companies).toBe(before[0].companies + 2);
   });
 
-  it('C9: No operator signed in is a 401, and a cue answers its status once', async () => {
+  it('No operator signed in is a 401, and a cue answers its status once', async () => {
     await expect(fake('', null).operatorBoxes()).rejects.toMatchObject({ status: 401 });
     const down = fake('operatorBoxes:503');
     await expect(down.operatorBoxes()).rejects.toBeInstanceOf(ApiError);

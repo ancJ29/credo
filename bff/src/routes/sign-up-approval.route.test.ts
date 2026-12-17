@@ -80,7 +80,7 @@ async function operators() {
   return { ...t, op, operator: as(op.authId), as, ask, companyWrites, activity };
 }
 
-describe('18: a stack that holds the sign-up day stamps the request and the company with it, and nothing else', () => {
+describe('a stack that holds the sign-up day stamps the request and the company with it, and nothing else', () => {
   it('stamps the request and the company at the held instant while the operator’s session runs on the clock', async () => {
     const HELD = Date.UTC(2026, 10, 4, 3, 0, 0);
     const t = await bffOn(cs, { signUpNow: () => HELD });
@@ -167,7 +167,7 @@ describe('The operator lists the waiting requests, oldest first, with no passwor
   });
 });
 
-describe('3: an approval makes the company with the root’s chosen password, and the request is gone', () => {
+describe('an approval makes the company with the root’s chosen password, and the request is gone', () => {
   it('makes the index line, the settings and the root; the root signs in by the chosen password; no request is left', async () => {
     const t = await operators();
     await t.ask();
@@ -221,7 +221,7 @@ describe('3: an approval makes the company with the root’s chosen password, an
   });
 });
 
-describe('4: a refusal removes the request and frees the address, and nothing of a company was written', () => {
+describe('a refusal removes the request and frees the address, and nothing of a company was written', () => {
   it('answers 204, leaves no request and no company, and the address may ask again', async () => {
     const t = await operators();
     await t.ask();
@@ -275,7 +275,7 @@ describe('A code that is not a company code is a 400 before any record key is ma
   });
 });
 
-describe('10: only a signed-in operator lists, approves or refuses', () => {
+describe('only a signed-in operator lists, approves or refuses', () => {
   it('answers 401 with no session, and to a company’s root, and leaves the request as it was', async () => {
     const t = await operators();
     await t.ask();
@@ -294,7 +294,7 @@ describe('10: only a signed-in operator lists, approves or refuses', () => {
   });
 });
 
-describe('11: an approval of a code made meanwhile is a 409, and the request stays', () => {
+describe('an approval of a code made meanwhile is a 409, and the request stays', () => {
   it('answers 409 and keeps the request for a refusal', async () => {
     const t = await operators();
     await t.ask();
@@ -313,7 +313,7 @@ describe('11: an approval of a code made meanwhile is a 409, and the request sta
   });
 });
 
-describe('13: the approval is written in the company’s activity as "client made"', () => {
+describe('the approval is written in the company’s activity as "client made"', () => {
   it('writes one client.create entry, the new company as target, naming no password', async () => {
     const t = await operators();
     await t.ask();

@@ -105,7 +105,7 @@ by these headings.
 - **The winner, named**: a form reporting a refusal; a screen reaching its data other than by
   `PageProps`; a part asking its width, which it does with `useMatches(node, query)`, since
   `useMediaQuery` reads the page's window, not the frame's.
-- **A stylesheet and a test's name**: a test that reads a stylesheet as text, or is named after a bare number or before a bracketed review tag; an eslint `no-restricted-syntax` in test files holds both: a `readFileSync` of a `.css` path, and an `it` or `test` name that starts with a digit or ends with a bracketed review tag.
+- **A stylesheet and a test's name**: a test that reads a stylesheet as text, or is named after a bare number or before a bracketed review tag; an eslint `no-restricted-syntax` in test files holds both: a `readFileSync` of a `.css` path, and an `it`, `test` or `describe` name that starts with a digit, a review's tag (`C14:`) or `row N:`, or ends with a bracketed review tag.
 - **A typing test**: a test that types, which sets up `userEvent.setup({ delay: null })`, since a bare
   `userEvent.type` fails under load; an eslint `no-restricted-syntax` rule on a bare `userEvent.type` call holds
   it (open item 27).

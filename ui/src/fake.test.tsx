@@ -917,7 +917,7 @@ describe('the fake Api', () => {
     });
   });
 
-  it('B1: The fake lists the data set’s operators with the reader marked, and adds one by a name, invited, the name taken refused whatever its capitals', async () => {
+  it('The fake lists the data set’s operators with the reader marked, and adds one by a name, invited, the name taken refused whatever its capitals', async () => {
     const api = fake('', { operator: 'fake.operator' });
     const first = await api.listOperators();
     expect(first.map((one) => [one.name, one.state, one.you])).toEqual([
@@ -947,7 +947,7 @@ describe('the fake Api', () => {
     expect(await status(fake().addOperator({ name: 'Zed', confirm: CONFIRM }))).toBe(401);
   });
 
-  it('B2 row 9: The fake makes a colleague’s new link, the same for an invited one, and deletes one: gone from the roster, the ones they added reading no adder, their name free; never oneself, never one not there', async () => {
+  it('The fake makes a colleague’s new link, the same for an invited one, and deletes one: gone from the roster, the ones they added reading no adder, their name free; never oneself, never one not there', async () => {
     const api = fake('', { operator: 'fake.operator' });
     const invited = demoId(202);
     const first = await api.newOperatorLink(DEMO_COLLEAGUE_ID, { confirm: CONFIRM });
@@ -972,7 +972,7 @@ describe('the fake Api', () => {
     });
   });
 
-  it('B2 row 2: the operators an operator deleted added read no adder; the fake’s joined operator deletes the data set’s first, whom Lan Anh was added by', async () => {
+  it('the operators an operator deleted added read no adder; the fake’s joined operator deletes the data set’s first, whom Lan Anh was added by', async () => {
     const api = fake('', { operator: 'fake.operator.joined' });
     // the joined operator is Lan Anh: never their own link or delete, a colleague's yes
     expect(await status(api.newOperatorLink(demoId(202), { confirm: CONFIRM }))).toBe(403);
@@ -988,7 +988,7 @@ describe('the fake Api', () => {
     });
   });
 
-  it('B1: A cue makes the roster’s calls answer once as asked, then the fake goes on; the joined operator reads active, themselves', async () => {
+  it('A cue makes the roster’s calls answer once as asked, then the fake goes on; the joined operator reads active, themselves', async () => {
     for (const cue of ['listOperators:401', 'listOperators:503']) {
       const cued = fake(cue, { operator: 'fake.operator' });
       expect(await status(cued.listOperators())).toBe(Number(cue.split(':')[1]));

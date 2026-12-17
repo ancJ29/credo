@@ -272,7 +272,7 @@ describe('the demo operator', () => {
     expect(DEMO_INVITED_NAME).not.toBe(OPERATOR_NAME);
   });
 
-  it('B1: The roster holds the operator, a colleague whose adder is deleted and the invited one, each a line the roster’s schema parses, at noon UTC', () => {
+  it('The roster holds the operator, a colleague whose adder is deleted and the invited one, each a line the roster’s schema parses, at noon UTC', () => {
     expect(DEMO_TEAM.map((one) => [one.name, one.state, one.passkeys])).toEqual([
       [OPERATOR_NAME, 'active', DEMO_PASSKEYS.length],
       ['Minh Quân', 'active', 1],

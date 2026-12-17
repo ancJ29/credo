@@ -136,7 +136,7 @@ async function dayEnd(options: Parameters<typeof ordersTenant>[1] = {}) {
   return { w, tung, nam, sentTo, deliver, requests, asked, close, closed, listed, keys, sendNow };
 }
 
-describe('Row 1: the closed days', () => {
+describe('the closed days', () => {
   it('A delivery day’s closed days are their own copy, each as it was closed, the same for everybody of the company whatever they may do, and the day’s deliveries hold none', async () => {
     const d = await dayEnd();
     await d.deliver(d.nam);
@@ -468,7 +468,7 @@ describe('Rows 5 and 17: a closed day is final', () => {
   });
 });
 
-describe('Row 6: who may close', () => {
+describe('who may close', () => {
   it('Those who may make and send orders close a driver’s day; those who may only see orders, the driver and anyone else are refused, and an unsigned call is a 401', async () => {
     const d = await dayEnd();
     await d.deliver();
@@ -553,7 +553,7 @@ describe('Rows 7, 14 and 15: the figures are the app’s', () => {
   });
 });
 
-describe('Row 16: the close’s writes', () => {
+describe('the close’s writes', () => {
   it('is two writes: the waiting requests cancelled with their orders freed in one call, then the closed day in its own list', async () => {
     const f = flaky();
     const d = await dayEnd({ wrap: f.wrap });

@@ -70,7 +70,7 @@ describe('the stream and the days', () => {
 });
 
 describe('the scenarios', () => {
-  it('row 3: S1 is building materials with drivers on class C, S2 drinks wholesale with routes and vans', () => {
+  it('S1 is building materials with drivers on class C, S2 drinks wholesale with routes and vans', () => {
     const s1 = staffAsOf('A', 'S1', FIRST_FILL);
     const s2 = staffAsOf('B', 'S2', FIRST_FILL);
     expect(new Set(s1.map((p) => p.department))).toEqual(
@@ -96,7 +96,7 @@ describe('the scenarios', () => {
     expect(live(s2)).toBeLessThanOrEqual(66);
   });
 
-  it('row 4: a copy starts as its people stood, start dates spread over the years before, and a week of days after', () => {
+  it('a copy starts as its people stood, start dates spread over the years before, and a week of days after', () => {
     const people = staffAsOf('A', 'S1', FIRST_FILL);
     const started = people.map((p) => String(p.extra.started)).sort();
     expect(started[0] < addDays(ANCHOR, -365 * 3)).toBe(true);
@@ -109,7 +109,7 @@ describe('the scenarios', () => {
     expect(week.length).toBeLessThanOrEqual(7);
   });
 
-  it('row 4: the last week of events falls inside the first fill, without a Sunday', () => {
+  it('the last week of events falls inside the first fill, without a Sunday', () => {
     const days = daysBetween(ANCHOR, addDays(ANCHOR, 120));
     for (const scenario of SCENARIO_IDS) {
       const events = days.flatMap((d) => dayEvents('A', scenario, d).map((e) => ({ d, e })));
@@ -138,7 +138,7 @@ describe('the scenarios', () => {
     expect(leavers).toBeGreaterThan(5);
   });
 
-  it('row 3: leavers go on past the first year, hires among them, and headcount stays near its size', () => {
+  it('leavers go on past the first year, hires among them, and headcount stays near its size', () => {
     const second = daysBetween(addDays(ANCHOR, 365), addDays(ANCHOR, 730));
     for (const [client, scenario] of [
       ['A', 'S1'],
@@ -158,7 +158,7 @@ describe('the scenarios', () => {
     }
   });
 
-  it('row 3: standing staff stay within a quarter of the size, every week for three years', () => {
+  it('standing staff stay within a quarter of the size, every week for three years', () => {
     for (const [client, scenario] of [
       ['A', 'S1'],
       ['B', 'S2'],
@@ -174,7 +174,7 @@ describe('the scenarios', () => {
     }
   });
 
-  it('row 2: the fill as of the next morning is the fill as of this one with this day applied, every day for two years', () => {
+  it('the fill as of the next morning is the fill as of this one with this day applied, every day for two years', () => {
     for (const [client, scenario] of [
       ['A', 'S1'],
       ['B', 'S2'],
@@ -193,7 +193,7 @@ describe('the scenarios', () => {
     }
   });
 
-  it('row 3: a hire leaves at most once, on a working day, after its tenure, and is archived in a fill made after', () => {
+  it('a hire leaves at most once, on a working day, after its tenure, and is archived in a fill made after', () => {
     const days = daysBetween(ANCHOR, addDays(ANCHOR, 900));
     const hires = new Map<string, string>();
     const leaves = new Map<string, string>();
@@ -230,7 +230,7 @@ describe('the scenarios', () => {
 });
 
 describe('determinism', () => {
-  it('row 12: the same client, scenario and day give the same events, another day or client others', () => {
+  it('the same client, scenario and day give the same events, another day or client others', () => {
     const day = (client: string, scenario: 'S1' | 'S2', date: string) =>
       JSON.stringify(dayEvents(client, scenario, date));
     const days = daysBetween(ANCHOR, addDays(ANCHOR, 60));
@@ -253,7 +253,7 @@ describe('determinism', () => {
     );
   });
 
-  it('row 2: a company is a function of its client, never of a copy', () => {
+  it('a company is a function of its client, never of a copy', () => {
     expect(companyConfig('A', CLIENTS.A.company)).toEqual(companyConfig('A', CLIENTS.A.company));
     expect(companyConfig('A', 'Vật liệu Quảng Tín Đạt').colour).toBe(
       companyConfig('A', 'Vật liệu Khác').colour,
@@ -269,7 +269,7 @@ describe('determinism', () => {
 });
 
 describe('the schemas', () => {
-  it('row 13: every scenario, 365 days, parses under the schemas the BFF reads it with', () => {
+  it('every scenario, 365 days, parses under the schemas the BFF reads it with', () => {
     for (const scenario of SCENARIO_IDS) {
       const config = companyConfig('A', 'Vật liệu Quảng Tín Đạt');
       expect(tenantConfigSchema.safeParse(config).success).toBe(true);
@@ -320,7 +320,7 @@ describe('the schemas', () => {
     }
   });
 
-  it('row 15: no list passes 500 records within 365 days, and codes are never repeated', () => {
+  it('no list passes 500 records within 365 days, and codes are never repeated', () => {
     for (const scenario of SCENARIO_IDS) {
       const people = everyone('B', scenario);
       expect(people.length).toBeLessThan(500);
@@ -330,7 +330,7 @@ describe('the schemas', () => {
 });
 
 describe('invented data only', () => {
-  it('row 9: phones in one invented range, plates in a province that does not exist, no email', () => {
+  it('phones in one invented range, plates in a province that does not exist, no email', () => {
     for (const scenario of SCENARIO_IDS) {
       for (const person of everyone('A', scenario)) {
         expect(String(person.extra.phone)).toMatch(/^0600 \d{3} \d{3}$/);
@@ -345,7 +345,7 @@ describe('invented data only', () => {
 });
 
 describe('the mapping', () => {
-  it('row 14: codes are valid and unique, each scenario named exists, labels follow the walks rule', () => {
+  it('codes are valid and unique, each scenario named exists, labels follow the walks rule', () => {
     const copies = allCopies();
     expect(copies).toHaveLength(6);
     expect(new Set(copies.map((c) => c.code)).size).toBe(copies.length);
@@ -363,7 +363,7 @@ describe('the mapping', () => {
     expect(PARTNER_LABEL.test('a'.repeat(21))).toBe(false);
   });
 
-  it('row 10: a code never shows a partner label, and is the company without marks and a number', () => {
+  it('a code never shows a partner label, and is the company without marks and a number', () => {
     const labels = allCopies().map((c) => c.partner);
     const slug = (name: string) =>
       name
@@ -379,7 +379,7 @@ describe('the mapping', () => {
     }
   });
 
-  it('row 1: two partners naming one client hold two copies of the same company', () => {
+  it('two partners naming one client hold two copies of the same company', () => {
     const a = allCopies().filter((c) => c.client === 'A');
     expect(a).toHaveLength(3);
     expect(new Set(a.map((c) => c.code)).size).toBe(3);
@@ -387,7 +387,7 @@ describe('the mapping', () => {
     expect(new Set(a.map((c) => c.scenario)).size).toBe(1);
   });
 
-  it('row 21: a ledger naming another scenario than the mapping is refused, never switched', () => {
+  it('a ledger naming another scenario than the mapping is refused, never switched', () => {
     expect(copyOfCode('vat-lieu-quang-tin-dat-1')?.scenario).toBe('S1');
     expect(copyOfCode('acme')).toBeUndefined();
     expect(() => assertLedgerScenario('vat-lieu-quang-tin-dat-1', 'S1')).not.toThrow();

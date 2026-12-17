@@ -29,7 +29,7 @@ import {
 useCStorage();
 
 describe('a copy brought up to yesterday', () => {
-  it('row 5: a new copy holds its company and its staff as they stand, each day to yesterday applied, none after it', async () => {
+  it('a new copy holds its company and its staff as they stand, each day to yesterday applied, none after it', async () => {
     const storage = await fresh();
     await make(storage, B1);
     const lines: string[] = [];
@@ -54,7 +54,7 @@ describe('a copy brought up to yesterday', () => {
     expect(lines.some((line) => line.includes('filled as of 2026-10-08'))).toBe(true);
   });
 
-  it('row 16: each event is written with the BFF’s clock at its time, and no date is after yesterday', async () => {
+  it('each event is written with the BFF’s clock at its time, and no date is after yesterday', async () => {
     const storage = await fresh();
     await make(storage, B1);
     const { day, event } = firstEvent(B1, 'hire');
@@ -73,7 +73,7 @@ describe('a copy brought up to yesterday', () => {
     expect((await readLedger(storage, id))!.ledger.lastDay).toBe(yesterday);
   });
 
-  it('row 16: the first fill is written with the BFF’s clock at the morning of its first day', async () => {
+  it('the first fill is written with the BFF’s clock at the morning of its first day', async () => {
     const storage = await fresh();
     await make(storage, B1);
 
@@ -88,7 +88,7 @@ describe('a copy brought up to yesterday', () => {
     );
   });
 
-  it('row 17: a second run adds nothing, and a run after k missed days adds those k, in order', async () => {
+  it('a second run adds nothing, and a run after k missed days adds those k, in order', async () => {
     const storage = await fresh();
     await make(storage, B1);
     await applyCopy(storage, B1, TODAY);
@@ -105,7 +105,7 @@ describe('a copy brought up to yesterday', () => {
     expect(read(await staffOf(storage, B1.code))).toEqual(standing(B1, addDays(TODAY, 3)));
   });
 
-  it('row 17: a run cut on the second of three missed days leaves the ledger on the first, and the next run applies the other two', async () => {
+  it('a run cut on the second of three missed days leaves the ledger on the first, and the next run applies the other two', async () => {
     const storage = await fresh();
     await make(storage, B1);
     await applyCopy(storage, B1, TODAY);
@@ -128,7 +128,7 @@ describe('a copy brought up to yesterday', () => {
     expect(report.days).toEqual([addDays(TODAY, 1), addDays(TODAY, 2)]);
   });
 
-  it('row 1: two partners’ copies of one client are two clients, so what one does never shows in the other', async () => {
+  it('two partners’ copies of one client are two clients, so what one does never shows in the other', async () => {
     const storage = await fresh();
     const one = await make(storage, A1);
     await make(storage, A2);

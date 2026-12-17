@@ -282,7 +282,7 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     ).toBe(401);
   });
 
-  it('Case 4: Delivered with no address asked for that request is a 400 naming the photo, and the request stays waiting', async () => {
+  it('Delivered with no address asked for that request is a 400 naming the photo, and the request stays waiting', async () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
     const id = todo.request.record.id;
@@ -432,7 +432,7 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
   });
 });
 
-describe('Row 14: the order is fulfilled only while it is confirmed and names the request', () => {
+describe('the order is fulfilled only while it is confirmed and names the request', () => {
   it('leaves an order that is no longer confirmed, no longer names the request, or is gone, as it is', async () => {
     const d = await deliveryTenant();
     const moved = await d.sentTo();
@@ -781,7 +781,7 @@ describe('Moves inside a stage, under the second config', () => {
   });
 });
 
-describe('Row 8: the office cancelled it first', () => {
+describe('the office cancelled it first', () => {
   it('A request the office cancelled before Delivered was sent tells the driver so (409 with the request as it is), and nothing is delivered', async () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
@@ -843,7 +843,7 @@ describe('Rows 7 and 17: who reads a request’s photo', () => {
   });
 });
 
-describe('Row 15: an order’s request is shown while it waits or is delivered', () => {
+describe('an order’s request is shown while it waits or is delivered', () => {
   it('shows a waiting and a delivered request on its order, and none once the request is cancelled', async () => {
     const d = await deliveryTenant();
     const waiting = await d.sentTo();
@@ -918,7 +918,7 @@ describe('A request’s cancel', () => {
 });
 
 describe('Cases 6 to 11 and 13: the photo’s address', () => {
-  it('Case 6: only the request’s own driver is given an address to send to; the root, the office and another driver are refused with a 403 and nothing is written', async () => {
+  it('only the request’s own driver is given an address to send to; the root, the office and another driver are refused with a 403 and nothing is written', async () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
     const id = todo.request.record.id;
@@ -939,7 +939,7 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     expect((await d.ask(d.tung, id)).statusCode).toBe(200);
   });
 
-  it('Case 7: a request already delivered or cancelled gets no address, a 409 carrying it as it is now, and a request that is not there a 404', async () => {
+  it('a request already delivered or cancelled gets no address, a 409 carrying it as it is now, and a request that is not there a 404', async () => {
     const d = await deliveryTenant();
     const done = await d.delivered();
     const cancelled = await d.sentTo();
@@ -1010,7 +1010,7 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     );
   });
 
-  it('Case 8: a read address goes to those who may read the request, only once it is delivered, and lives five minutes', async () => {
+  it('a read address goes to those who may read the request, only once it is delivered, and lives five minutes', async () => {
     const d = await deliveryTenant();
     const done = await d.delivered();
     const id = done.request.record.id;
@@ -1027,7 +1027,7 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     ).toBe(404);
   });
 
-  it('Case 13: with no photo store set, asking an address is a 503 and nothing is written, so no driver can deliver (the delivered mark is a 400), a read address is a 503 and every other route runs', async () => {
+  it('with no photo store set, asking an address is a 503 and nothing is written, so no driver can deliver (the delivered mark is a 400), a read address is a 503 and every other route runs', async () => {
     const d = await deliveryTenant({ photoStore: null });
     const todo = await d.sentTo();
     const id = todo.request.record.id;

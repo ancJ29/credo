@@ -85,7 +85,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     id = await tenantOf(storage, A1.code);
   });
 
-  it('row 13: the week holds each day’s planned orders, none on a Sunday, most sent, a few left drafts, a few cancelled', async () => {
+  it('the week holds each day’s planned orders, none on a Sunday, most sent, a few left drafts, a few cancelled', async () => {
     let drafts = 0;
     let cancelled = 0;
     let sent = 0;
@@ -111,7 +111,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     ).toBe(true);
   });
 
-  it('row 9: every request of a past day was delivered or cancelled, the delivered with a photo under 10 KB and their orders fulfilled; the requests for today wait', async () => {
+  it('every request of a past day was delivered or cancelled, the delivered with a photo under 10 KB and their orders fulfilled; the requests for today wait', async () => {
     const keys = recordKeys.tenant(id);
     let delivered = 0;
     for (const day of PAST) {
@@ -146,7 +146,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     ).toBe(true);
   });
 
-  it('row 9: every past driver’s day with a request was closed by the office’s manager, with the cash the scenario’s odds hand in, and today’s are open', async () => {
+  it('every past driver’s day with a request was closed by the office’s manager, with the cash the scenario’s odds hand in, and today’s are open', async () => {
     const closer = SCENARIOS.S1.reconciliation.closer;
     const manager = staffAsOf(A1.client, A1.scenario, ANCHOR).find(
       (one) => one.department === closer && one.position === MANAGER,
@@ -171,7 +171,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     expect(await closedOf(root, TODAY)).toEqual([]);
   });
 
-  it('row 28: the ledger names the blocks, and a copy filled without them keeps its staff’s days and gets no order', async () => {
+  it('the ledger names the blocks, and a copy filled without them keeps its staff’s days and gets no order', async () => {
     expect((await readLedger(storage, id))!.ledger.blocks).toEqual([...SEED_BLOCKS]);
     const other = await fresh();
     const made = await make(other, A2);
@@ -199,7 +199,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     expect((await readLedger(other, otherId))!.ledger.blocks).toBeUndefined();
   });
 
-  it('row 27: a day applied again finds its orders there, its requests delivered and its days closed, and writes none twice', async () => {
+  it('a day applied again finds its orders there, its requests delivered and its days closed, and writes none twice', async () => {
     const before = (await everything(storage, A1.code)).filter(
       ({ key }) => !key.includes('.session.'),
     );
@@ -227,7 +227,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     );
   });
 
-  it('row 24: a request whose driver was archived by its users is left waiting and named, its driver’s day left open', async () => {
+  it('a request whose driver was archived by its users is left waiting and named, its driver’s day left open', async () => {
     const other = await fresh();
     const made = await make(other, A1);
     const otherRoot = await asRoot(other, A1.code, made.password);
@@ -259,7 +259,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     expect((await readLedger(other, otherId))!.ledger.lastDay).toBe(TODAY);
   });
 
-  it('row 24: a driver with no sign-in record stops the run, an office manager with none leaves the days open and named', async () => {
+  it('a driver with no sign-in record stops the run, an office manager with none leaves the days open and named', async () => {
     const closer = staffAsOf(A1.client, A1.scenario, ANCHOR).find(
       (one) => one.department === SCENARIOS.S1.reconciliation.closer && one.position === MANAGER,
     )!;
@@ -293,7 +293,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     );
   });
 
-  it('row 24: a refusal of a driver’s session that is not the driver leaving stops the run, never a skip', async () => {
+  it('a refusal of a driver’s session that is not the driver leaving stops the run, never a skip', async () => {
     const other = await fresh();
     await make(other, A1);
     const broken: CStorageClient = {
@@ -308,7 +308,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     await expect(applyCopy(broken, A1, TODAY)).rejects.toThrow(/answered 401/);
   });
 
-  it('row 27: an order or request changed by its users before the seed’s next call is left, named, and only a 404 or a 409 is a skip', async () => {
+  it('an order or request changed by its users before the seed’s next call is left, named, and only a 404 or a 409 is a skip', async () => {
     const other = await fresh();
     await make(other, A1);
     let confirms = 0;
@@ -388,7 +388,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     ).toBe(true);
   });
 
-  it('row 27: a refusal of a call that is not a 404 or a 409 stops the run red, never a skip', async () => {
+  it('a refusal of a call that is not a 404 or a 409 stops the run red, never a skip', async () => {
     const other = await fresh();
     await make(other, A1);
     const failing = hooked(other, {
@@ -402,7 +402,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     await expect(applyCopy(failing, A1, TODAY)).rejects.toThrow(/POST .*\/deliver answered 5\d\d/);
   });
 
-  it('row 27: a driver whose day its users closed is sent nothing more by the seed, the order goes to another driver and the run goes on green', async () => {
+  it('a driver whose day its users closed is sent nothing more by the seed, the order goes to another driver and the run goes on green', async () => {
     const other = await fresh();
     const made = await make(other, A1);
     await applyCopy(other, A1, addDays(TODAY, -1));
@@ -460,7 +460,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     expect(lines).toContain(`${A1.code}: ${drawn.code}'s ${first.sendFor} is closed, sent nothing`);
   });
 
-  it('row 27: a copy with no drivers who deliver leaves its sent orders drafts, a copy with no customers or products leaves its orders, each named', async () => {
+  it('a copy with no drivers who deliver leaves its sent orders drafts, a copy with no customers or products leaves its orders, each named', async () => {
     const noDrivers = await fresh();
     const made = await make(noDrivers, A1);
     const noDriversRoot = await asRoot(noDrivers, A1.code, made.password);

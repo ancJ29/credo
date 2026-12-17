@@ -16,7 +16,7 @@ afterEach(() => vi.restoreAllMocks());
 // These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
 beforeEach(hideByWidthNow);
 
-describe('19: the add-a-passkey page', () => {
+describe('the add-a-passkey page', () => {
   it('asks its options as it opens, says what a passkey is and that the password stays, and one press adds the passkey and says how to use it', async () => {
     const { api } = openApp('/passkey', { as: person('EMP-0002').code });
 

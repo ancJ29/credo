@@ -345,7 +345,7 @@ describe('a company’s own address', () => {
   });
 });
 
-describe('3: the address a company is opened at, from any host that reaches the sign-up page', () => {
+describe('the address a company is opened at, from any host that reaches the sign-up page', () => {
   it('is the code under the rest of a host of three parts or more, and today’s link where the host names no company’s place', () => {
     expect(companyOwnAddress('https://www.ridge.example.test', 'phu-quy')).toBe(
       'https://phu-quy.ridge.example.test/login',
@@ -506,7 +506,7 @@ describe('the operator’s passkey ceremonies', () => {
     expect(passkeyRemoveRequestSchema.safeParse({ confirm, more: 1 }).success).toBe(false);
   });
 
-  it('B2 row 4: A colleague’s new link and delete are each a touch named for the act and nothing more, at the routes under the operators’, the link answering its path once', () => {
+  it('A colleague’s new link and delete are each a touch named for the act and nothing more, at the routes under the operators’, the link answering its path once', () => {
     const confirm = { token: 't.s', response: credential };
     const id = demoId(203);
     expect(operatorRoutes.one(id)).toBe(`/api/operator/operators/${id}`);
@@ -633,7 +633,7 @@ describe('the operator’s passkey ceremonies', () => {
   });
 });
 
-describe('B1: the operators of the console', () => {
+describe('the operators of the console', () => {
   const ID = demoId(201);
   const item = (name: string, addedAt: number) => ({
     id: ID,

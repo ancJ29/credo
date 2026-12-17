@@ -657,7 +657,7 @@ describe('the API client', () => {
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
   });
 
-  it('B1: The operators are read with the operator’s handle and no client code, as answered; a refusal or a reply of the wrong shape is an error', async () => {
+  it('The operators are read with the operator’s handle and no client code, as answered; a refusal or a reply of the wrong shape is an error', async () => {
     const operators = [
       {
         id: demoId(201),
@@ -686,7 +686,7 @@ describe('the API client', () => {
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
   });
 
-  it('B1: An operator is added by POST of a name and the touch; the id and link come back, a 409 is a result, any other refusal or a wrong shape an error', async () => {
+  it('An operator is added by POST of a name and the touch; the id and link come back, a 409 is a result, any other refusal or a wrong shape an error', async () => {
     const id = demoId(301);
     const { calls, api } = fake(
       json({ id, link: '/operator/join#abc' }, 201),
@@ -711,7 +711,7 @@ describe('the API client', () => {
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
   });
 
-  it('B2: A colleague’s new link is a POST of the touch to their link route and answers the path once; their delete is a DELETE of the touch to their route; any refusal, a 404 included, or a wrong shape an error', async () => {
+  it('A colleague’s new link is a POST of the touch to their link route and answers the path once; their delete is a DELETE of the touch to their route; any refusal, a 404 included, or a wrong shape an error', async () => {
     const id = demoId(203);
     const { calls, api } = fake(
       json({ link: '/operator/join#abc' }, 201),

@@ -346,7 +346,7 @@ describe('Staff: a second company cannot reach the first one’s', () => {
 });
 
 describe('A person’s passkeys: a second company’s root cannot count or remove the first one’s', () => {
-  it('row 9: answers 404 to company beta counting or removing company alpha’s person’s passkeys, writes nothing, and the passkeys stay', async () => {
+  it('answers 404 to company beta counting or removing company alpha’s person’s passkeys, writes nothing, and the passkeys stay', async () => {
     const w = await twoCompanies();
     const key = recordKeys.tenant(w.alphaId).passkeys(w.personId);
     const held = {

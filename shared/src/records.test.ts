@@ -220,7 +220,7 @@ describe('a device id', () => {
 });
 
 describe('the seed ledger key', () => {
-  it('row 20: is built by recordKeys and sits outside every prefix the BFF lists', () => {
+  it('is built by recordKeys and sits outside every prefix the BFF lists', () => {
     const tenant = recordKeys.tenant(demoId(1));
     const listed = [tenant.session(''), tenant.user('')];
     for (const prefix of listed) expect(tenant.seed.startsWith(prefix)).toBe(false);

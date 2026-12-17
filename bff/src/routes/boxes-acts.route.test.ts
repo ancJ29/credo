@@ -120,7 +120,7 @@ describe('A delete and a root password act on the company’s own box', () => {
   });
 });
 
-describe('Case 6: a delete whose box holds nothing of the company stops and removes nothing, the line included', () => {
+describe('a delete whose box holds nothing of the company stops and removes nothing, the line included', () => {
   it('answers 409 and leaves the line, the home box’s records and the second box as they were', async () => {
     const t = await setup();
     const id = await seedTenant(t.client, 'wrongline');
@@ -199,7 +199,7 @@ describe('Case 6, after the groups shown were saved on the wrong box', () => {
   });
 });
 
-describe('Case 10: on a line naming the wrong box a signed-in call is refused and nothing is written there', () => {
+describe('on a line naming the wrong box a signed-in call is refused and nothing is written there', () => {
   it('refuses a handle minted when the company was on home, writing nothing on b2, and a sign-in finds nobody', async () => {
     const t = await setup();
     const id = await seedTenant(t.client, 'moved');

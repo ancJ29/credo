@@ -20,7 +20,7 @@ function fake(...answers: Response[]) {
 }
 
 describe('the boxes calls', () => {
-  it('C9: The boxes are read from the operator’s route with the operator’s handle', async () => {
+  it('The boxes are read from the operator’s route with the operator’s handle', async () => {
     const boxes = [{ name: 'home', companies: 2, freeBytes: 5 }];
     const { api, calls } = fake(json({ boxes }));
 
@@ -29,13 +29,13 @@ describe('the boxes calls', () => {
     expect(calls[0]?.init.method).toBe('GET');
   });
 
-  it('C9: A refused read is an error with its status', async () => {
+  it('A refused read is an error with its status', async () => {
     const { api } = fake(json({ error: 'x' }, 503));
 
     await expect(api.operatorBoxes()).rejects.toEqual(new ApiError(503));
   });
 
-  it('C9: A company made sends its box only when one is given', async () => {
+  it('A company made sends its box only when one is given', async () => {
     const made = { link: '/l', rootName: 'root', password: 'p' };
     const { api, calls } = fake(json(made, 201), json(made, 201));
 

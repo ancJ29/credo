@@ -32,7 +32,7 @@ afterAll(async () => {
   await cs.stop();
 });
 
-describe('Row 1: the permissions to see orders, to make and send them, and to deliver are set as piece 2’s', () => {
+describe('the permissions to see orders, to make and send them, and to deliver are set as piece 2’s', () => {
   it('lets whoever may only see orders read the day and write nothing', async () => {
     const w = await ordersTenant(cs);
     const draft = await w.made();
@@ -92,7 +92,7 @@ describe('Row 1: the permissions to see orders, to make and send them, and to de
   });
 });
 
-describe('Row 2: a day’s orders are one copy, the same for everybody of the company', () => {
+describe('a day’s orders are one copy, the same for everybody of the company', () => {
   it('is the day’s list as it is stored, in the order added, and empty for a day nothing was ordered on', async () => {
     const w = await ordersTenant(cs);
     const first = await w.made();
@@ -135,7 +135,7 @@ describe('Row 2: a day’s orders are one copy, the same for everybody of the co
   });
 });
 
-describe('Row 3 and 4: a new order is priced by the app, and a confirmed one keeps its prices and customer', () => {
+describe('a new order is priced by the app, and a confirmed one keeps its prices and customer', () => {
   it('prices each line at the product’s price and sums the total, with the unit and the amount of each line', async () => {
     const w = await ordersTenant(cs);
 
@@ -226,7 +226,7 @@ describe('Row 3 and 4: a new order is priced by the app, and a confirmed one kee
   });
 });
 
-describe('Row 5: a draft is saved and changed again, or confirmed; a confirmed order is not changed', () => {
+describe('a draft is saved and changed again, or confirmed; a confirmed order is not changed', () => {
   it('changes a draft over its version, repricing it, and keeps its number', async () => {
     const w = await ordersTenant(cs);
     const draft = await w.made();
@@ -260,7 +260,7 @@ describe('Row 5: a draft is saved and changed again, or confirmed; a confirmed o
   });
 });
 
-describe('Row 6: each order and each request has a number that is never given twice', () => {
+describe('each order and each request has a number that is never given twice', () => {
   it('numbers orders DH- and requests GH-, counting past a cancelled one’s', async () => {
     const w = await ordersTenant(cs);
     const one = await w.made();
@@ -293,7 +293,7 @@ describe('Row 6: each order and each request has a number that is never given tw
   });
 });
 
-describe('Row 7: Confirm names a driver and a day, and makes the order confirmed with its request', () => {
+describe('Confirm names a driver and a day, and makes the order confirmed with its request', () => {
   it('confirms a draft to a driver on a day, and the order shows the request’s number, driver and day', async () => {
     const w = await ordersTenant(cs);
     const draft = await w.made();
@@ -348,7 +348,7 @@ describe('Row 7: Confirm names a driver and a day, and makes the order confirmed
   });
 });
 
-describe('Row 8: a request carries the order’s number, customer, lines and total, and an order has one at a time', () => {
+describe('a request carries the order’s number, customer, lines and total, and an order has one at a time', () => {
   it('makes the request with the order’s number, its customer as at the order, the lines and the total to collect', async () => {
     const w = await ordersTenant(cs);
     const sent = await w.confirmed(await w.made());
@@ -390,7 +390,7 @@ describe('Row 8: a request carries the order’s number, customer, lines and tot
   });
 });
 
-describe('Row 9: a day holds the requests sent for it', () => {
+describe('a day holds the requests sent for it', () => {
   it('holds each request in the list of the day it was made, in the order it was sent, and those for a day in whichever list they sit, and no other day’s', async () => {
     const w = await ordersTenant(cs);
     await w.confirmed(await w.made(), w.driverTwo);
@@ -418,7 +418,7 @@ describe('Row 9: a day holds the requests sent for it', () => {
   });
 });
 
-describe('Row 10: the office cancels a waiting request, and its order offers to send it again', () => {
+describe('the office cancels a waiting request, and its order offers to send it again', () => {
   it('cancels the request, leaves the order confirmed with no request, and sends it again as a new request with a new number', async () => {
     const w = await ordersTenant(cs);
     const sent = await w.confirmed(await w.made());
@@ -466,7 +466,7 @@ describe('Row 10: the office cancels a waiting request, and its order offers to 
   });
 });
 
-describe('Row 11: the office cancels a draft, or a confirmed order whose request waits', () => {
+describe('the office cancels a draft, or a confirmed order whose request waits', () => {
   it('cancels a draft, which stays in the list as cancelled under its number', async () => {
     const w = await ordersTenant(cs);
     const draft = await w.made();
@@ -499,7 +499,7 @@ describe('Row 11: the office cancels a draft, or a confirmed order whose request
   });
 });
 
-describe('Row 12: a save or a confirm over someone else’s newer one is refused and offers theirs', () => {
+describe('a save or a confirm over someone else’s newer one is refused and offers theirs', () => {
   it('answers 409 with the current order to a save over a version that moved, and to a confirm over one, and changes nothing', async () => {
     const w = await ordersTenant(cs);
     const draft = await w.made();
@@ -721,7 +721,7 @@ describe('Edit row 7: a save reprices every line at the products’ prices as th
   });
 });
 
-describe('Row 3 and 4: a save is priced from the two lists as they stand', () => {
+describe('a save is priced from the two lists as they stand', () => {
   it('asks each list’s version and reads neither again while it stands, and refuses a customer or a product the company lacks, 400', async () => {
     const reads: string[] = [];
     const w = await ordersTenant(cs, {
@@ -755,7 +755,7 @@ describe('Row 3 and 4: a save is priced from the two lists as they stand', () =>
   });
 });
 
-describe('Row 13: each act of an order and of a request asks its own right', () => {
+describe('each act of an order and of a request asks its own right', () => {
   it('lets who changes orders confirm and not cancel, and who cancels orders cancel and not confirm; a request’s cancel and a day’s close each ask their own; making a draft asks its own', async () => {
     const w = await ordersTenant(cs);
     const changer = await w.t.staff('CHANGER', {
