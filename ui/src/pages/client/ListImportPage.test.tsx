@@ -125,7 +125,7 @@ describe('the import page for the customers', () => {
   it('reads the fields fresh each time the page opens: while the new read is out, the page holds back the last visit’s fields instead of drawing them', async () => {
     const { api } = openApp('/customers/import', { language: 'en' });
     await screen.findByRole('button', { name: words.import.template });
-    await userEvent.click(onPage().getByRole('link', { name: words.lists.customers.back }));
+    await userEvent.click(onPage().getByRole('link', { name: words.lists.customers.toList }));
     const link = await screen.findByRole('link', { name: words.lists.import });
     vi.mocked(api.listFieldsCopy).mockImplementation(() => new Promise(() => undefined));
     const reads = vi.mocked(api.listFieldsCopy).mock.calls.length;
@@ -169,9 +169,7 @@ describe('the import page for the customers', () => {
       'KH-008',
       'KH-009',
     ]);
-    await userEvent.click(
-      onPage().getAllByRole('link', { name: words.lists.customers.back }).at(0)!,
-    );
+    await userEvent.click(onPage().getByRole('link', { name: words.nav.customers }));
     expect(await screen.findByText('KH-009')).toBeTruthy();
     expect(screen.getByText('Công ty TNHH Gia Khang')).toBeTruthy();
   });
@@ -204,9 +202,7 @@ describe('the import page for the customers', () => {
     expect(busy.getAllByRole('row')).toHaveLength(2);
 
     // the same file, sent again from a page opened afresh, finds its codes in the list
-    await userEvent.click(
-      onPage().getAllByRole('link', { name: words.lists.customers.back }).at(0)!,
-    );
+    await userEvent.click(onPage().getByRole('link', { name: words.nav.customers }));
     await screen.findByText('KH-009');
     await userEvent.click(screen.getByRole('link', { name: words.lists.import }));
     await chooseAndRead(await demoImportFile('en', 'customers'));
@@ -447,7 +443,7 @@ describe('the import page for the customers', () => {
   it('a way back to the list stands above the title while a file is to be chosen', async () => {
     openApp('/customers/import');
     const back = await within(await screen.findByTestId('pc-only-page')).findByRole('link', {
-      name: words.lists.customers.back,
+      name: words.lists.customers.toList,
     });
     expect(back.getAttribute('href')).toBe('/customers');
     // it draws the list's name, the full words being the link's own name
@@ -459,7 +455,7 @@ describe('the import page for the customers', () => {
     await chooseAndRead(await demoImportFile('en', 'customers'));
     await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
 
-    expect(onPage().getByRole('link', { name: words.lists.customers.back }).textContent).toBe(
+    expect(onPage().getByRole('link', { name: words.lists.customers.toList }).textContent).toBe(
       words.nav.customers,
     );
     await userEvent.click(
@@ -467,8 +463,12 @@ describe('the import page for the customers', () => {
     );
     await screen.findByRole('heading', { level: 2, name: words.lists.customers.doneTitle });
     // the way back stays at the title's start beside the button that opens the list
-    const ways = onPage().getAllByRole('link', { name: words.nav.customers });
-    expect(ways.map((way) => way.getAttribute('href'))).toEqual(['/customers', '/customers']);
+    const way = onPage().getByRole('link', { name: words.nav.customers });
+    const open = onPage().getByRole('link', { name: words.lists.customers.toList });
+    expect([way, open].map((one) => one.getAttribute('href'))).toEqual([
+      '/customers',
+      '/customers',
+    ]);
   });
 
   it('below a PC an import stands under a note with its list’s way back, the page staying mounted', async () => {
@@ -479,9 +479,9 @@ describe('the import page for the customers', () => {
         note.getByRole('heading', { level: 2, name: wordsVi.lists[kind].importTitle }),
       ).toBeTruthy();
       expect(note.getByText(wordsVi.import.pcOnly)).toBeTruthy();
-      expect(note.getByRole('link', { name: wordsVi.lists[kind].back }).getAttribute('href')).toBe(
-        `/${kind}`,
-      );
+      expect(
+        note.getByRole('link', { name: wordsVi.lists[kind].toList }).getAttribute('href'),
+      ).toBe(`/${kind}`);
       expect(screen.getByTestId('pc-only-note').className).toContain('mantine-hidden-from-lg');
       expect(screen.getByTestId('pc-only-page').className).toContain('mantine-visible-from-lg');
       drawn.unmount();
@@ -592,9 +592,7 @@ describe('the import page for the products', () => {
     expect(vi.mocked(api.importProducts).mock.calls[0]?.[0].map((row) => row.price)).toEqual([
       88000, 180000, 72000,
     ]);
-    await userEvent.click(
-      onPage().getAllByRole('link', { name: words.lists.products.back }).at(0)!,
-    );
+    await userEvent.click(onPage().getByRole('link', { name: words.nav.products }));
     expect(await screen.findByText('VT-009')).toBeTruthy();
     expect(screen.getByText('72,000')).toBeTruthy();
   });

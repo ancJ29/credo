@@ -21,8 +21,15 @@ describe('seed: the arguments', () => {
       ['--areas', 'staff', '--check', 'extra'],
     ]) {
       const state = app();
-      const { status, err, asked, shown, out } = await run(state, {}, argv);
+      let closed = 0;
+      const { status, err, asked, shown, out } = await run(
+        state,
+        { close: () => (closed += 1) },
+        argv,
+      );
       expect(status).toBe(2);
+      // the prompt listens on the terminal from the start: a usage error gives it back, or the command hangs
+      expect(closed).toBe(1);
       expect(err).toEqual([
         'usage: pnpm seed [--areas staff,customers] [--check] (without --areas it asks what to add; --check adds nothing)',
       ]);

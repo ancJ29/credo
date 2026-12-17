@@ -6,7 +6,7 @@ import type { Step } from './walks';
  * still after a step, and the longest it is waited on for that. Tests shorten them. */
 export type Limits = { findFor: number; stillFor: number; stillAtMost: number };
 export const LIMITS: Limits = { findFor: 3000, stillFor: 40, stillAtMost: 3000 };
-const LOOK_EVERY = 15;
+export const LOOK_EVERY = 15;
 
 /** The longest a scene's steps can take: the first settle, then for each step its find and its settle. */
 export const sceneBudget = (steps: readonly Step[], { findFor, stillAtMost }: Limits) =>

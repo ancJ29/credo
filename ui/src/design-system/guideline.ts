@@ -1621,7 +1621,7 @@ export const GUIDELINE: {
         {
           prop: 'rows',
           is: 'content',
-          line: 'Draws the phone’s ruled list at every width, for goods in a narrow place such as a quick view’s panel (480 px).',
+          line: 'Draws the phone’s ruled list at every width, for goods in a narrow place such as a quick view’s panel (`WIDTHS.sheet`).',
         },
       ],
       decides: [
@@ -1653,7 +1653,7 @@ export const GUIDELINE: {
         },
         {
           name: 'In a narrow panel',
-          line: 'From 768, the goods as the phone’s ruled list in a panel 480 px wide, the total last.',
+          line: 'From 768, the goods as the phone’s ruled list in a panel `WIDTHS.sheet` wide, the total last.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -3354,7 +3354,7 @@ export const GUIDELINE: {
         { what: 'The gap between its sections.', from: [{ table: 'SPACING', key: 'sm' }] },
       ],
       fixes: [
-        'Its place: from the right edge of the screen from 768, 480 px wide or 30% of the screen’s width, the larger, whatever it holds, and never wider than the screen, from the bottom on a phone (`PHONE_QUERY`), drawn where it stands, never in a portal.',
+        'Its place: from the right edge of the screen from 768, `WIDTHS.sheet` wide or `TOKENS.sheetShare` of the screen’s width, the larger, whatever it holds, and never wider than the screen, from the bottom on a phone (`PHONE_QUERY`), drawn where it stands, never in a portal.',
         'Its sections: two fields a row from 768, one on a phone.',
         'Its acts: given none, it draws no row of acts.',
         'Its focus: it remembers what held the focus as it opens and gives it back when the cross, Escape or a press outside closes it, not when an act or the foot leads away.',

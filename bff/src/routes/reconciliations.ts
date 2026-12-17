@@ -15,6 +15,7 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { conflict, HttpError, parse } from '../errors';
+import type { Entry } from '../audit';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf, closedDaysOf } from '../records/closed-days';
 import { deliveriesFor, deliveriesOf, latestMadeDay, waitingToCancel } from '../records/deliveries';
@@ -27,6 +28,39 @@ import { registerListCopy } from './copies';
 import { dayOf, type Deps, paramsOf } from './request';
 
 const notFound = () => new HttpError(404, 'Not found');
+
+const statesOf = (cancelled: DeliveryRequest[], state: string) =>
+  cancelled.map(({ id }) => ({ id, state }));
+
+/** The entries over the cancels made so far: the close's own, and beside it one for each request cancelled, as
+ * a cancel by hand writes it, marked as the close's, so that the order's history finds it where it already
+ * looks. Said after each batch of cancels, they go with the cancels whatever comes after (a batch that fails, a
+ * close refused at the second look); what is said again replaces what was said before, never twice. */
+function enterCancels(
+  entry: Entry,
+  first: DeliveryRequest[],
+  cancelled: DeliveryRequest[],
+  moved: FlowMoved[],
+  passed: string[],
+) {
+  entry.saved(
+    { cancelled: statesOf(cancelled, 'waiting') },
+    { cancelled: statesOf(cancelled, 'cancelled') },
+  );
+  entry.flowed({ moved, passed });
+  entry.beside(
+    cancelled.map((next) => {
+      const freed = moved.filter(({ kind, id }) => kind === 'order' && id === next.order.id);
+      return {
+        id: next.id,
+        action: 'delivery.cancel' as const,
+        before: first.find(({ id }) => id === next.id),
+        after: next,
+        extra: { byClose: true, ...(freed.length > 0 ? { moved: freed, passed: [] } : {}) },
+      };
+    }),
+  );
+}
 
 /** The drivers' days closed. A day is closed once per driver, in three steps, because its count is read
  * after the cancels have landed (the cancels are one write of every list, the close another). The page names the requests it
@@ -151,28 +185,11 @@ export function registerReconciliationRoutes(
         cancelled.push(...batch);
         moved.push(...act.flowed().moved);
         passed.push(...act.flowed().passed);
+        // The entries over the cancels so far, after each batch: a batch that fails leaves the ones before it
+        // entered (the audit hook sends the declared entry on an error reply too), and what is said again
+        // replaces what was said before, never twice.
+        if (cancelled.length > 0) enterCancels(entry, first, cancelled, moved, passed);
       }
-      const states = (state: string) => cancelled.map(({ id }) => ({ id, state }));
-      if (cancelled.length > 0) {
-        entry.saved({ cancelled: states('waiting') }, { cancelled: states('cancelled') });
-        entry.flowed({ moved, passed });
-        // Beside it, one entry for each request cancelled, as a cancel by hand writes it, marked as the close's:
-        // the order's history finds it where it already looks. They go with the cancels, whatever comes after (a
-        // close refused at the second look leaves them), and a close pressed again cancels none of these twice.
-        entry.beside(
-          cancelled.map((next) => {
-            const freed = moved.filter(({ kind, id }) => kind === 'order' && id === next.order.id);
-            return {
-              id: next.id,
-              action: 'delivery.cancel' as const,
-              before: first.find(({ id }) => id === next.id),
-              after: next,
-              extra: { byClose: true, ...(freed.length > 0 ? { moved: freed, passed: [] } : {}) },
-            };
-          }),
-        );
-      }
-
       // 2. Count, from a read made after the cancels.
       const counted = figuresOf(await deliveriesFor(storage, day, latestMadeDay(dateNow())));
       if (!sameIds(body.delivered, counted.shown.delivered) || counted.shown.waiting.length > 0) {
@@ -201,8 +218,8 @@ export function registerReconciliationRoutes(
         // The cancelled waiting requests ride in the memo, each with its state before and after: the
         // close cancels them and frees their orders, and no other entry names them.
         entry.saved(
-          { cancelled: states('waiting') },
-          { ...written.answer, cancelled: states('cancelled') },
+          { cancelled: statesOf(cancelled, 'waiting') },
+          { ...written.answer, cancelled: statesOf(cancelled, 'cancelled') },
         );
       } else if (cancelled.length === 0) {
         request.audit = []; // nothing was written

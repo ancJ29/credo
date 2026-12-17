@@ -662,7 +662,9 @@ describe('Gallery', () => {
       'wide',
       'Staff, quick view open, at the PC’s width',
     );
-    expect(quick.getByRole('dialog', { name: SAMPLES.vi.person })).toBeDefined();
+    const sheet = quick.getByRole('dialog', { name: SAMPLES.vi.person });
+    // a working person is drawn with no status tag, as the app's quick view draws it: only a locked one carries it
+    expect(within(sheet).queryByText(en.staff.chipActive)).toBeNull();
     const phone = framed('At the phone', 'phone', 'At the phone, at the phone’s width');
     expect(phone.queryByRole('table')).toBeNull();
     // the phone's parts: one title row with its search and add, the chips (the status the last), the groups
@@ -901,7 +903,9 @@ describe('Gallery', () => {
     // 2. A change: what will happen first, the code to type, a main press that is not red.
     const change = figure('A change');
     expect(change.queryByRole('note')).toBeNull();
-    expect(change.getByText(/Everyone signed in is signed out at once/)).toBeDefined();
+    expect(
+      change.getByText(/The root account is signed out of every device at once/),
+    ).toBeDefined();
     expect(change.getByRole('textbox', { name: /Type client code to confirm/ })).toBeDefined();
     const update = change.getByRole('button', { name: 'Set password' });
     expect(update.getAttribute('style') ?? '').not.toContain(`--mantine-color-${TONES.danger}-`);

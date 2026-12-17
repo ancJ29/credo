@@ -1908,7 +1908,7 @@ function RecordPage({ state }: { state: RecordState }) {
         }
         back={{ href: '#', children: t('staff.back') }}
         card={card}
-        recordStatus={locked ? 'inactive' : 'active'}
+        recordStatus={locked ? 'inactive' : undefined}
         subtitle={line}
         lead={
           <PersonAvatar

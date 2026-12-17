@@ -14,7 +14,6 @@ import { ButtonPopover } from '../components/atoms/ButtonPopover';
 import { IconAction } from '../components/atoms/IconAction';
 import { RemovableChips } from '../components/atoms/RemovableChips';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
-import { StatusBadge } from '../components/atoms/StatusBadge';
 import { StatusSwitch } from '../components/atoms/StatusSwitch';
 import { Tooltip } from '../components/atoms/Tooltip';
 import { UnitWords } from '../components/atoms/UnitWords';
@@ -118,7 +117,7 @@ export function StaffRecords({ plain, links }: { plain?: boolean; links?: boolea
   );
 }
 
-/** The quick view of the first sample person, opened by a press (or open from the start where a page's state draws it open), as the staff list's quick view draws it: the avatar, name, short name and status, the acts, the sections and the foot. */
+/** The quick view of the first sample person, opened by a press (or open from the start where a page's state draws it open), as the staff list's quick view draws it: the avatar, name and short name, the acts, the sections and the foot. */
 export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNode {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
@@ -143,7 +142,6 @@ export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNo
           />
         }
         title={words.person}
-        tags={<StatusBadge status="active" />}
         line={
           <UnitWords
             before={`${words.shortNameTwo} · NV-001`}

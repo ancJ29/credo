@@ -810,6 +810,8 @@ describe('Gallery', () => {
         'filled',
       );
       expect(read.getAllByRole('tab')).toHaveLength(4);
+      // a working person's head draws no status chip, as the person's page does: only a locked one carries it
+      expect(read.queryByText(en.staff.chipActive)).toBeNull();
     });
 
     it('edits in place with boxes, the bar counting the one change and Cancel quiet', () => {
