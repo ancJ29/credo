@@ -1,6 +1,6 @@
 import { DEFAULT_FLOW, FLOW_KINDS, type FlowConfig, type Language } from '@credo/shared';
 import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -135,6 +135,29 @@ describe('FlowEditor', () => {
     for (let at = 0; at < 20; at += 1) full = addStatus(FLOW_KINDS, full, 'order', 'confirmed');
     show(full);
     expect(screen.getAllByRole('button', { name: /^Thêm bước sau/ })).toHaveLength(1);
+  });
+
+  it('flow-ux#14: draws every press of the steps line 44 px on a phone: the pencils, the “+” rings and a step’s move arrows, and a small input’s height from 1200', async () => {
+    const size = (button: HTMLElement) => button.getAttribute('style') ?? '';
+    atWidth('phone');
+    show(DEMO_OWN_STATUSES);
+    await plusAfter('Chờ giao');
+    const phone = [
+      screen.getAllByRole('button', { name: pencilName('Chờ giao') })[0],
+      screen.getAllByRole('button', { name: plusName('Chờ giao') })[0],
+      screen.getByRole('button', { name: edit.down }),
+    ];
+    for (const button of phone) expect(size(button)).toContain('--ai-size: var(--credo-press)');
+    cleanup();
+    atWidth('wide');
+    show(DEMO_OWN_STATUSES);
+    await plusAfter('Chờ giao');
+    for (const button of [
+      screen.getAllByRole('button', { name: pencilName('Chờ giao') })[0],
+      screen.getAllByRole('button', { name: plusName('Chờ giao') })[0],
+      screen.getByRole('button', { name: edit.down }),
+    ])
+      expect(size(button)).toContain('input-sm');
   });
 
   it('flow-ux#10: moves a step up and down in its stage with the cursor staying on the button pressed, says the new place, and offers no move to a stage’s own step or past the end', async () => {
