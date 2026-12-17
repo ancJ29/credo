@@ -1,5 +1,5 @@
 import type { StaffSwitches, StaffSwitchesReply } from '@credo/shared';
-import { Checkbox, Stack, Text } from '@mantine/core';
+import { Checkbox, Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { TickGroup } from '../../components/molecules/TickGroup';
