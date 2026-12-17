@@ -580,7 +580,7 @@ export const WALKS: Walk[] = [
         scene: { path: '/sign-up', steps: SIGN_UP_FILLED },
         sentence: {
           en: 'A company asks to start: four boxes filled and the address made from the name, in credo’s own card',
-          vi: 'Một công ty xin mở: bốn ô đã điền và địa chỉ làm từ tên, trong thẻ riêng của credo',
+          vi: 'Một công ty xin mở: bốn ô đã điền và địa chỉ làm từ tên, trong thẻ riêng của Credo',
         },
         question: 'Would a company know what to fill in, and that an operator checks it first?',
       },
@@ -703,7 +703,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Settings › Staff: credo’s choices in one line, each department with its people, and a department that still has people shows its removal held, with the reason',
-          vi: 'Cài đặt › Nhân viên: lựa chọn của credo trong một dòng, mỗi phòng ban kèm số người, phòng ban còn người thì nút Xóa bị khóa, kèm lý do',
+          vi: 'Cài đặt › Nhân viên: lựa chọn của Credo trong một dòng, mỗi phòng ban kèm số người, phòng ban còn người thì nút Xóa bị khóa, kèm lý do',
         },
         question:
           'Does it read right that departments, positions and own fields are the company’s to set here, with credo’s choice in one line?',
@@ -1067,7 +1067,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A company’s page: what credo sets for it and what its root sets, in ten cards under five headings, each saying what is set now, the delete last in red',
-          vi: 'Trang của một công ty: những gì credo đặt cho công ty và những gì tài khoản root đặt, trong mười thẻ dưới năm đề mục, mỗi thẻ nói đang đặt gì, thẻ xóa ở cuối màu đỏ',
+          vi: 'Trang của một công ty: những gì Credo đặt cho công ty và những gì tài khoản root đặt, trong mười thẻ dưới năm đề mục, mỗi thẻ nói đang đặt gì, thẻ xóa ở cuối màu đỏ',
         },
         question:
           'Does it read as that one company’s settings, credo’s and its root’s, with the delete last and in red?',
@@ -1135,7 +1135,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A company’s Branding, set from credo’s console on its root’s own page: its name, colour, layout and pictures, with the preview',
-          vi: 'Thương hiệu của một công ty, đặt từ bảng điều khiển của credo trên chính trang của tài khoản root: tên, màu, bố cục và hình ảnh, cùng bản xem trước',
+          vi: 'Thương hiệu của một công ty, đặt từ bảng điều khiển của Credo trên chính trang của tài khoản root: tên, màu, bố cục và hình ảnh, cùng bản xem trước',
         },
         question: 'Would you know this is that company’s own Branding, saved in its root’s place?',
       },
@@ -1180,7 +1180,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Which groups of its Settings a company sees: Branding, Languages and Staff, each ticked or not; credo sees them all',
-          vi: 'Những nhóm công ty thấy trong Cài đặt: Thương hiệu, Ngôn ngữ và Nhân viên, mỗi nhóm có chọn hoặc không; credo thấy tất cả',
+          vi: 'Những nhóm công ty thấy trong Cài đặt: Thương hiệu, Ngôn ngữ và Nhân viên, mỗi nhóm có chọn hoặc không; Credo thấy tất cả',
         },
         question: 'Would you know unticking a group hides it from the company and not from credo?',
       },
@@ -1199,7 +1199,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A company’s department opened on credo’s page: every right a tick in its feature’s box, ticked as its root would tick them',
-          vi: 'Một phòng ban của công ty được mở trên trang của credo: mỗi quyền của công ty là một ô tick trong khung của tính năng, được chọn như tài khoản root sẽ chọn',
+          vi: 'Một phòng ban của công ty được mở trên trang của Credo: mỗi quyền của công ty là một ô tick trong khung của tính năng, được chọn như tài khoản root sẽ chọn',
         },
         question: 'Is it clear these are the company’s ticks, set in its root’s place?',
       },
@@ -1213,7 +1213,7 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'firstSetup.title' }],
         },
         sentence: {
-          en: 'The first thing the owner of a company Credo just made meets: the three suggested departments, her own row, the staff code, and the two ways on: make the departments, or go straight to an order',
+          en: 'The first thing the owner of a company credo just made meets: the three suggested departments, her own row, the staff code, and the two ways on: make the departments, or go straight to an order',
           vi: 'Điều đầu tiên chủ một công ty Credo vừa tạo gặp: ba phòng ban gợi ý, dòng của chính chị, mã nhân viên và hai lối đi tiếp: tạo phòng ban, hoặc tạo đơn hàng luôn',
         },
         question:
