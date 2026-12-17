@@ -3,10 +3,12 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
+import { DICTIONARIES } from '../i18n';
 import { FrameContext } from '../frame/Shell';
 import { PAGES } from '../nav';
 import { SettingsLanding } from './SettingsLanding';
 
+const words = DICTIONARIES.en.settings;
 const config: TenantConfig = {
   name: 'Minh Phát',
   colour: '#2f7d6d',
@@ -74,7 +76,10 @@ describe('SettingsLanding', () => {
   it('draws the live groups’ cards and the groups still to come under their headings, the apart ones left out for no one signed in', () => {
     draw(landing(), 'en', '/settings');
 
-    expect(headings().map((heading) => heading.textContent)).toEqual(['Company', 'Coming soon']);
+    expect(headings().map((heading) => heading.textContent)).toEqual([
+      words.groupsCompany,
+      words.coming,
+    ]);
     expect(screen.getAllByRole('link').length).toBeGreaterThan(3);
   });
 

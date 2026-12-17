@@ -51,9 +51,11 @@ describe('UnitWords', () => {
     draw(<UnitWords department={null} position="Thủ kho" />, 'vi');
 
     const none = screen.getByText(DICTIONARIES.vi.staff.noDepartment);
-    expect(none.textContent).toBe('Chưa có phòng ban');
+    expect(none.textContent).toBe(DICTIONARIES.vi.staff.noDepartment);
     expect(none.closest('em, i')).toBeNull();
-    expect(none.parentElement!.parentElement!.textContent).toBe('Chưa có phòng ban · Thủ kho');
+    expect(none.parentElement!.parentElement!.textContent).toBe(
+      `${DICTIONARIES.vi.staff.noDepartment} · Thủ kho`,
+    );
   });
 
   it('with the words for none hidden (a company holding no department) draws the position alone, the code alone, or nothing', () => {

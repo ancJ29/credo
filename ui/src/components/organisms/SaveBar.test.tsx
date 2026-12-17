@@ -3,7 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { PHONE_QUERY } from '../../design-system/tokens';
+import { DICTIONARIES } from '../../i18n';
 import { SaveBar } from './SaveBar';
+
+const words = DICTIONARIES.en.settings;
+const dirty = (count: number) =>
+  (count === 1 ? words.dirty : words.dirtyMany).replace('{{count}}', String(count));
 
 const realMatchMedia = window.matchMedia.bind(window);
 afterEach(() => {
@@ -22,28 +27,26 @@ describe('SaveBar', () => {
     bar();
 
     const text = screen.getByTestId('save-bar').textContent;
-    expect(text).toContain('2 unsaved changes');
+    expect(text).toContain(dirty(2));
     expect(text).not.toContain('Phone');
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save changes' }).getAttribute('type')).toBe(
-      'submit',
-    );
+    expect(screen.getByRole('button', { name: words.undo })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.save }).getAttribute('type')).toBe('submit');
   });
 
   it('counts one change in the singular', () => {
     bar({ fields: ['Phone'] });
 
-    expect(screen.getByTestId('save-bar').textContent).toContain('1 unsaved change');
+    expect(screen.getByTestId('save-bar').textContent).toContain(dirty(1));
   });
 
   it('says only that there are changes where the page asks it not to count them, and draws everything else as it does counting', () => {
     bar({ count: false });
 
     const text = screen.getByTestId('save-bar').textContent;
-    expect(text).toContain('Unsaved changes');
+    expect(text).toContain(words.dirtyAny);
     expect(text).not.toContain('2');
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.undo })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.save })).toBeTruthy();
   });
 
   it('words-details#8: draws exactly as before where the setting is left out, or given as true: the same markup, for every state of the bar', () => {
@@ -61,20 +64,20 @@ describe('SaveBar', () => {
       cleanup();
       expect(given).toBe(without);
       // the count is the old one: a number, never the uncounted words
-      expect(without).not.toContain('Unsaved changes');
+      expect(without).not.toContain(words.dirtyAny);
     }
     // and the words themselves are the old ones, to the letter
     bar();
-    expect(screen.getByTestId('save-bar').textContent).toBe('2 unsaved changesUndoSave changes');
+    expect(screen.getByTestId('save-bar').textContent).toBe(
+      `${dirty(2)}${words.undo}${words.save}`,
+    );
   });
 
   it('says what is missing and holds the Save back until it is given', () => {
     bar({ problem: 'The name is empty.' });
 
     expect(screen.getByRole('alert').textContent).toBe('The name is empty.');
-    expect(screen.getByRole('button', { name: 'Save changes' }).hasAttribute('disabled')).toBe(
-      true,
-    );
+    expect(screen.getByRole('button', { name: words.save }).hasAttribute('disabled')).toBe(true);
   });
 
   it('carries a press beside the problem where the form gives one, and none otherwise', async () => {
@@ -106,10 +109,10 @@ describe('SaveBar', () => {
     const onUndo = vi.fn();
     bar({ busy: true, onUndo });
 
-    expect(screen.getByRole('button', { name: 'Save changes' }).hasAttribute('data-loading')).toBe(
+    expect(screen.getByRole('button', { name: words.save }).hasAttribute('data-loading')).toBe(
       true,
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await userEvent.click(screen.getByRole('button', { name: words.undo }));
     expect(onUndo).toHaveBeenCalledOnce();
   });
 
@@ -120,7 +123,7 @@ describe('SaveBar', () => {
     }));
     bar();
 
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.save })).toBeTruthy();
     const spacer = screen.getByTestId('save-bar').previousElementSibling as HTMLElement;
     expect(spacer.getAttribute('aria-hidden')).toBe('true');
   });

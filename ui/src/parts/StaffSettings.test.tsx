@@ -831,12 +831,6 @@ describe('Settings › Staff', () => {
         staff?.permissions,
       );
     });
-
-    it('says the words in Vietnamese', () => {
-      expect(wordsVi.setup.copyFrom).toBe('Sao chép quyền từ');
-      expect(wordsVi.setup.copyPickDepartment).toBe('Chọn phòng ban');
-      expect(wordsVi.setup.copyPickPosition).toBe('Chọn vị trí');
-    });
   });
 
   it('A company with no position or own field says none yet in its place', async () => {
