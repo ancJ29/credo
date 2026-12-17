@@ -1867,8 +1867,7 @@ export const en = {
       'Some of the information you entered was invalid. Please check each field and try again.',
     waitingTitle: 'Waiting for approval',
     waitingText: 'This company has signed up and will open once a Credo operator approves it.',
-    waitingOwn:
-      'A Credo operator will call you. Once approved, this page opens by itself. You can close it and come back later.',
+    waitingOwn: 'Credo will call you. Once approved, this page opens by itself.',
     waitingElsewhere: 'On another device, sign in with your phone number and password.',
     copyAddress: 'Copy the web address',
     refusedTitle: 'Sign-up not approved',

@@ -1860,8 +1860,7 @@ export const vi: Dictionary = {
     refused: 'Một số thông tin bị từ chối. Hãy kiểm tra từng ô rồi thử lại.',
     waitingTitle: 'Đang chờ duyệt',
     waitingText: 'Công ty này đã đăng ký và sẽ mở khi nhân viên Credo duyệt.',
-    waitingOwn:
-      'Nhân viên Credo sẽ gọi cho bạn. Khi được duyệt, trang này tự mở. Bạn có thể đóng trang và mở lại sau.',
+    waitingOwn: 'Credo sẽ gọi bạn. Được duyệt thì trang này tự mở.',
     waitingElsewhere: 'Trên máy khác, đăng nhập bằng số điện thoại và mật khẩu của bạn.',
     copyAddress: 'Sao chép đường dẫn',
     refusedTitle: 'Đăng ký không được duyệt',
