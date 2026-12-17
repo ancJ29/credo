@@ -2246,6 +2246,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'A quiet press beside the problem that takes the person to what is missing (its words, the name a screen reader hears, what it does); none draws none.',
         },
+        {
+          prop: 'count',
+          is: 'content',
+          line: 'Whether the bar says how many changes there are (the default); false says only that there are some, for a page whose fields are cards that each hold many.',
+        },
         { prop: 'busy', is: 'meaning', line: 'Whether the save is under way.' },
         { prop: 'onUndo', is: 'content', line: 'What Undo does.' },
       ],
@@ -2263,6 +2268,11 @@ export const GUIDELINE: {
           name: 'Changes',
           tone: 'warning',
           line: 'The count, Undo and Save.',
+        },
+        {
+          name: 'Changes, not counted',
+          tone: 'warning',
+          line: 'The words “Có thay đổi chưa lưu” in place of the number, Undo and Save.',
         },
         {
           name: 'A problem',
@@ -4227,12 +4237,13 @@ export const GUIDELINE: {
           ],
         },
         { what: 'A figure’s value.', from: [{ table: 'TYPE', key: 'bodyStrong' }] },
+        { what: 'A figure below zero.', from: [{ table: 'TONES', key: 'danger' }] },
       ],
       fixes: [
         'The warehouse’s figure first and the held one beside it, each in the product’s unit.',
-        'A figure below zero is drawn as it is: a shortage refuses nothing.',
+        'A figure below zero is drawn as it is, in the danger tone with its minus kept: a shortage refuses nothing.',
         'A count that met a figure that moved says the new one and keeps what was typed.',
-        'A line of change names what moved it (an order by its number only for one who may open orders), who and when, and the difference with the figure left.',
+        'A line of change names what moved it (an order by its number only for one who may open orders), who and when, and what it did in words: goods out, back, held or let go, or what was counted, with the figure left.',
       ],
       states: [
         { name: 'None yet', line: 'Two figures of 0 and the words that nothing has changed.' },
@@ -4240,12 +4251,15 @@ export const GUIDELINE: {
           name: 'Two figures and what moved them',
           line: 'The figures, and a line for the count and one for the order that holds goods.',
         },
-        { name: 'Below zero', line: 'The warehouse’s figure below 0, as it is.' },
+        {
+          name: 'Below zero',
+          line: 'The warehouse’s figure below 0, as it is, in the danger tone.',
+        },
         { name: 'One who may not count', line: 'The figures and lines, with no button.' },
         { name: 'The count open', line: 'The box with what was typed, and save and cancel.' },
         {
           name: 'The count open over goods held for orders',
-          line: 'The box says how many are held and that they belong in the number, on the shelf or already loaded.',
+          line: 'The box’s own description, under it and at the card’s width (the box alone is 180 wide), says how many are held and that they belong in the number, loaded ones too.',
         },
         {
           name: 'A line whose order is not named',

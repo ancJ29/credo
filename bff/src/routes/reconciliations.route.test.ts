@@ -17,6 +17,8 @@ import { CStorageError, type CStorageClient } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { recordingActivity } from '../../tests/audit';
+import { putPart } from '../../tests/settings';
+import { DEMO_PREPARED } from '@credo/shared/demo';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, deliverWithPhoto, ordersTenant, PHOTO_ASK } from '../../tests/orders';
 
@@ -199,7 +201,12 @@ describe('Rows 4, 11 and 12: the close', () => {
     const reply = await d.close(d.tung, await d.asked(d.tung, 0));
 
     expect(reply.statusCode).toBe(200);
-    expect(entries).toHaveLength(1);
+    // the close's own entry and one beside it for each request it cancelled
+    expect(entries.map(({ action }) => action)).toEqual([
+      'reconciliation.close',
+      'delivery.cancel',
+      'delivery.cancel',
+    ]);
     const memo = entries[0]?.memo as {
       before: { cancelled: { id: string; state: string }[] };
       after: { cancelled: { id: string; state: string }[] };
@@ -214,6 +221,87 @@ describe('Rows 4, 11 and 12: the close', () => {
       [a]: 'cancelled',
       [b]: 'cancelled',
     });
+  });
+
+  it('words-details#11: Close the day enters, for each request it cancelled, the cancel as a cancel by hand is entered, by the closer and marked as the close’s, with the order it freed by a rule and none other', async () => {
+    const recorded = recordingActivity();
+    const { entries } = recorded;
+    const d = await dayEnd({ activity: recorded.client });
+    await d.deliver();
+    const first = await d.sentTo();
+    const second = await d.sentTo();
+    entries.length = 0;
+
+    const reply = await d.close(d.tung, await d.asked(d.tung, 0));
+
+    expect(reply.statusCode).toBe(200);
+    const [close, ...beside] = entries;
+    expect(close?.targetId).toBe(d.tung.employee.id);
+    expect(beside.map(({ targetId }) => targetId).sort()).toEqual(
+      [first, second].map((one) => one.request.record.id).sort(),
+    );
+    for (const one of beside) {
+      const own = [first, second].find((todo) => todo.request.record.id === one.targetId)!;
+      expect(one).toMatchObject({
+        actorId: close?.actorId,
+        action: 'delivery.cancel',
+        clientId: close?.clientId,
+        memo: {
+          by: close?.memo.by,
+          outcome: 'saved',
+          byClose: true,
+          before: { id: own.request.record.id, state: 'waiting' },
+          after: { id: own.request.record.id, state: 'cancelled' },
+        },
+      });
+      // the order it freed, and no other order, as the entry of a cancel by hand holds it
+      // nothing moved the order: it stood where a freed order stands
+      expect(one.memo).not.toHaveProperty('moved');
+    }
+    // a close with nothing to cancel enters its own alone
+    entries.length = 0;
+    const clear = await d.deliver(d.nam);
+    expect(clear.request.record.id).toBeTruthy();
+    entries.length = 0;
+    const alone = await d.close(d.nam, await d.asked(d.nam, 0));
+    expect(alone.statusCode).toBe(200);
+    expect(entries.map(({ action }) => action)).toEqual(['reconciliation.close']);
+  });
+
+  it('words-details#11: the cancel entered for a request holds the order its rule moved, that order alone', async () => {
+    const recorded = recordingActivity();
+    const d = await dayEnd({ activity: recorded.client });
+    await putPart(d.w.t.client, d.w.t.id, 'flow', DEMO_PREPARED);
+    const prepared = await d.sentTo();
+    const other = await d.sentTo();
+    const moved = await d.w.office.call.send('POST', orderRoutes.status(prepared.order.record.id), {
+      version: (await d.w.read(DAY, prepared.order.record.id)).v,
+      status: 'prepared',
+    });
+    expect(moved.statusCode).toBe(200);
+    recorded.entries.length = 0;
+
+    expect((await d.close(d.tung, await d.asked(d.tung, 0))).statusCode).toBe(200);
+
+    const cancel = (todo: typeof prepared) =>
+      recorded.entries.find(
+        ({ action, targetId }) =>
+          action === 'delivery.cancel' && targetId === todo.request.record.id,
+      )?.memo;
+    expect(cancel(prepared)).toMatchObject({
+      byClose: true,
+      moved: [
+        {
+          kind: 'order',
+          id: prepared.order.record.id,
+          from: 'prepared',
+          to: 'confirmed',
+          rule: 'cancelled-frees',
+        },
+      ],
+    });
+    // the other order stood where a freed one stands: no move is its
+    expect(cancel(other)).not.toHaveProperty('moved');
   });
 
   it('The root closes without a person: its sign-in name stands in, with no id and no code', async () => {
@@ -631,12 +719,19 @@ describe('Row 16: the close’s writes', () => {
   });
 
   it('An order that no longer names the request is left as it is when the request is cancelled', async () => {
-    const d = await dayEnd();
+    const recorded = recordingActivity();
+    const d = await dayEnd({ activity: recorded.client });
     const waiting = await d.sentTo();
     await d.w.alterOrder(waiting.order.record.id, { request: null });
     const elsewhere = await d.w.ordersOn(DAY);
+    recorded.entries.length = 0;
 
     expect((await d.close(d.tung, await d.asked(d.tung, 0))).statusCode).toBe(200);
+
+    // the cancel is entered all the same, with no order moved by it
+    const cancel = recorded.entries.find(({ action }) => action === 'delivery.cancel');
+    expect(cancel?.memo).toMatchObject({ byClose: true });
+    expect(cancel?.memo).not.toHaveProperty('moved');
 
     expect((await d.w.requestDoc(waiting.request.record.id)).record.state).toBe('cancelled');
     expect(await d.w.ordersOn(DAY)).toEqual(elsewhere);
@@ -690,9 +785,18 @@ describe('The race table: what lands while a driver’s day is closing', () => {
       outcome: 'saved',
       after: { cancelled: [{ id: other.request.record.id, state: 'cancelled' }] },
     });
+    // and the cancel the close made is entered for the request itself, though the close stopped
+    const cancelsOf = () =>
+      recorded.entries.filter(
+        ({ action, targetId }) =>
+          action === 'delivery.cancel' && targetId === other.request.record.id,
+      );
+    expect(cancelsOf()).toHaveLength(1);
 
     const again = await d.close(d.tung, await d.asked(d.tung, 0));
     expect(again.statusCode).toBe(200);
+    // pressed again it cancels nothing more: that request's cancel stands entered once
+    expect(cancelsOf()).toHaveLength(1);
     const record = reconciliationSchema.parse(again.json());
     expect(record.requests.map(({ id }) => id)).toEqual(
       [first, late].map((one) => one.request.record.id),

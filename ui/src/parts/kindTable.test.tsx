@@ -83,7 +83,9 @@ describe('the customers’ and the products’ columns, declared once', () => {
     const { columns } = tableOf('customers');
     const cell = (key: string, shown: Shown) => columns.find((one) => one.key === key)!.cell(shown);
     expect(cell('phone', row())).toBe('0900 000 001');
-    expect(cell('phone', row({ phone: '' }))).toBe('');
+    // an empty fact says "—" in every column, the ones drawn while nobody chose too
+    expect(cell('phone', row({ phone: '' }))).toBe('—');
+    expect(cell('address', row({ address: '' }))).toBe('—');
     expect(cell('note', row())).toBe('—');
     expect(cell('note', row({ note: 'Quen' }))).toBe('Quen');
     expect(cell('own:zone', row({}, { zone: 'Bắc' }))).toBe('Bắc');
@@ -195,5 +197,21 @@ describe('the customers’ and the products’ columns, declared once', () => {
     const known = row({ figures: { hand: '2,5', held: '—' } });
     expect([hand.cell(known), held.cell(known)]).toEqual(['2,5', '—']);
     expect([hand.words(known), held.words(known)]).toEqual([[], []]);
+  });
+
+  it('words-details#30: a figure below zero is in the danger tone with its minus kept, and one at zero or unknown is plain text', () => {
+    const [hand, held] = kindTable({
+      kind: 'products',
+      fields: [],
+      language: 'vi',
+      t,
+      stock: true,
+    }).columns.filter(({ key }) => key === 'hand' || key === 'held');
+    const short = row({ figures: { hand: '-3', held: '0' }, below: { hand: true, held: false } });
+    expect(hand.cell(short)).not.toBe('-3');
+    draw(<>{hand.cell(short)}</>, 'vi');
+    const minus = screen.getByText('-3');
+    expect(minus.getAttribute('style')).toContain('danger');
+    expect(held.cell(short)).toBe('0');
   });
 });

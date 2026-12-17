@@ -1452,6 +1452,15 @@ export function createFakeApi({
       { day: made.day, driver: made.driver },
       flowed({ moved, passed }),
     );
+    // Beside it, the cancel of each request, as a cancel by hand is entered, marked as the close's, with the
+    // order it freed by a rule and none other: the order's history finds it where it looks.
+    for (const one of mine) {
+      const freed = moved.filter(({ kind, id }) => kind === 'order' && id === one.order.id);
+      enter('delivery.cancel', one.id, structuredClone(one), cancelled(one), {
+        byClose: true,
+        ...flowed({ moved: freed, passed: [] }),
+      });
+    }
     return { kind: 'closed', reconciliation: structuredClone(made) };
   };
   /** Rows read into a list as the BFF reads them, against the list in hand: a row the add would refuse

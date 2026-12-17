@@ -87,7 +87,7 @@ describe('Settings › Statuses and rules', () => {
     await press(words.person.edit);
     await addInOrders();
     await nameIt('Đã soạn hàng');
-    expect(await screen.findByText(words.settings.dirty.replace('{{count}}', '1'))).toBeTruthy();
+    expect(await screen.findByText(words.settings.dirtyAny)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
 
     await press(words.person.stopEdit);
@@ -204,9 +204,7 @@ describe('Settings › Statuses and rules', () => {
     await press(words.person.edit);
 
     await press(edit.default);
-    expect(
-      await screen.findByText(words.settings.dirtyMany.replace('{{count}}', '2')),
-    ).toBeTruthy();
+    expect(await screen.findByText(words.settings.dirtyAny)).toBeTruthy();
     expect(api.saveFlowSetup).not.toHaveBeenCalled();
     await press(words.settings.undo);
     await ready();
@@ -263,8 +261,10 @@ describe('Settings › Statuses and rules', () => {
     );
 
     // the new step has every way both ways, said as one line, and what is unsaved is counted
-    expect(screen.getByText(vi.flow.edit.waysAll)).toBeTruthy();
-    expect(within(screen.getByTestId('save-bar')).getByText('1 thay đổi chưa lưu')).toBeTruthy();
+    expect(
+      screen.getByText(vi.flow.edit.waysAll.replace('{{names}}', 'Chờ giao, Đang giao')),
+    ).toBeTruthy();
+    expect(within(screen.getByTestId('save-bar')).getByText(vi.settings.dirtyAny)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: vi.settings.save }));
     expect(await screen.findByText(vi.setup.saved)).toBeTruthy();
 

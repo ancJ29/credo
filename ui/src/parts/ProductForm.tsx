@@ -63,7 +63,7 @@ export function ProductForm({
   saving: boolean;
   /** The danger zone, last of the side (and of a phone's list); none while editing or for one who may not delete. */
   danger?: ReactNode;
-  /** The product's figures (`ProductStock`), drawn in the stock card while it is read and its stock is kept; none where the page has none (the gallery draws its own states). */
+  /** The product's figures (`ProductStock`), drawn in the stock card while it is read and its stock is kept, and then standing in place of the card's “Có”, which the figures already say; none where the page has none (the gallery draws its own states), and then the card says its word. */
   stock?: ReactNode;
   /** The save bar's undo: the page reads again, what was typed is dropped. */
   onUndo: () => void;
@@ -255,9 +255,11 @@ export function ProductForm({
       ) : (
         // Read, the value alone stands under the title, as the address does.
         <Stack gap="sm">
-          <Text {...(phoneWidth ? TYPE.fieldValuePhone : { size: 'sm' })}>
-            {t(product.stocked ? 'lists.yes' : 'lists.no')}
-          </Text>
+          {product.stocked && figures ? null : (
+            <Text {...(phoneWidth ? TYPE.fieldValuePhone : { size: 'sm' })}>
+              {t(product.stocked ? 'lists.yes' : 'lists.no')}
+            </Text>
+          )}
           {product.stocked ? figures : null}
         </Stack>
       )}

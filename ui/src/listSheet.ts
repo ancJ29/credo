@@ -43,6 +43,8 @@ export type Shown = Cells & {
   own: Record<string, unknown>;
   /** The two figures a product list draws as columns, written as its page writes them: put on a row by the page that reads the stock; none while they are not known. */
   figures?: { hand: string; held: string };
+  /** Which of the two figures is below zero, drawn in the danger tone with its minus kept; set with `figures`, none where they are "—" or not known. */
+  below?: { hand: boolean; held: boolean };
 };
 export type ListRequest = ImportCustomerRow | ImportProductRow;
 

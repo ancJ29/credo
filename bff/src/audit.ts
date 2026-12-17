@@ -50,6 +50,10 @@ export const operatorOf = (operator: { id: string; name: string }) => ({
   by: SYSTEM,
 });
 
+/** The most entries one call of the audit service takes (its `MaxBatchSize`): the call's own entry and those
+ * written beside it are one call, so a route that writes more than this leaves the rest out. */
+export const ENTRIES_MAX = 1000;
+
 /** The entry a route declares, as it stands now. */
 export type Entry = {
   /** The record the change is to, once the route knows it (a create mints its id late). */
@@ -64,7 +68,15 @@ export type Entry = {
   /** A change to many records landed: one entry for each, in place of the call's own, each with the
    * record before it and after, and its own action where it is not the route's. */
   many: (changes: Change[]) => void;
+  /** Entries beside the call's own, one for each record the call changed besides, each under its own action
+   * and target, in the call's person, with what its record was before and after and the memo's `extra` (the
+   * rest of the call's entry is not repeated). At most `ENTRIES_MAX - 1`, so that the call's own is one of
+   * the call. Said again, they replace those said before: never twice. */
+  beside: (changes: Beside[]) => void;
 };
+
+/** One record's own entry beside a call's: what `many` gives a record, with the memo's extra marks. */
+type Beside = Change & { action: ActionId; extra?: Record<string, unknown> };
 
 /** One record's part in a change to many: the entry it is given. */
 export type Change = { id: string; before: unknown; after: unknown; action?: ActionId };
@@ -110,6 +122,17 @@ export function declare(
     created: (records) =>
       many(records.map((record) => ({ id: record.id, before: null, after: record }))),
     many,
+    beside: (changes) => {
+      request.audit = [
+        entry,
+        ...changes.slice(0, ENTRIES_MAX - 1).map(({ id, before, after, action: own, extra }) => ({
+          ...entry,
+          action: own,
+          targetId: id,
+          memo: { by: actor.by, before, after, outcome: 'saved' as const, ...extra },
+        })),
+      ];
+    },
   };
 }
 

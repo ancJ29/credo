@@ -100,7 +100,9 @@ describe('FlowEditor', () => {
     }
     // the new step is marked as new, and says its ways as one line
     expect(screen.getByText(edit.newMark)).toBeTruthy();
-    expect(panel('Đã soạn hàng').getByText(edit.waysAll)).toBeTruthy();
+    expect(
+      panel('Đã soạn hàng').getByText(edit.waysAll.replace('{{names}}', 'Chờ giao, Đang giao')),
+    ).toBeTruthy();
     // its goods word is its stage's own
     expect(sentNow().kinds.order.goods?.['da-soan-hang']).toBe('held');
   });
@@ -162,7 +164,9 @@ describe('FlowEditor', () => {
   it('flow-ux#12: says the ways as one line, opens the ticks at “Giới hạn”, and a way a rule holds is no tick but a line with its reason', async () => {
     show(DEMO_OWN_STATUSES);
     await openRow('Đang giao');
-    expect(panel('Đang giao').getByText(edit.waysAll)).toBeTruthy();
+    expect(
+      panel('Đang giao').getByText(edit.waysAll.replace('{{names}}', 'Chờ giao')),
+    ).toBeTruthy();
     await user.click(panel('Đang giao').getByRole('button', { name: edit.limit }));
     expect(panel('Đang giao').queryByRole('checkbox')).toBeNull();
     expect(
@@ -481,7 +485,7 @@ describe('FlowEditor', () => {
 
     expect(
       screen.getByText(
-        /Đã bỏ “Đang giao” cùng 2 bước chuyển và 1 quy tắc\. Hồ sơ đang ở đó sẽ đọc là “Chờ giao”\./,
+        /Đã xóa bước “Đang giao” và quy tắc của bước này\. Đơn hàng đang ở đây sẽ hiện là “Chờ giao”\./,
       ),
     ).toBeTruthy();
     expect(screen.getAllByRole('button', { name: pencilName('Đang giao') })).toHaveLength(1);
@@ -498,7 +502,17 @@ describe('FlowEditor', () => {
       screen.getByRole('button', { name: pencilName('Chờ giao') }),
     );
     await user.click(screen.getByRole('button', { name: words.parts.close }));
-    expect(screen.queryByText(/Đã bỏ/)).toBeNull();
+    expect(screen.queryByText(/Đã xóa bước/)).toBeNull();
+  });
+
+  it('words-details#15: a removed step with no rule at it says “và quy tắc của bước này” nowhere', async () => {
+    show({ ...DEMO_OWN_STATUSES, rules: [] });
+    await openRow('Đang giao');
+    await user.click(screen.getByRole('button', { name: `${words.setup.remove} Đang giao` }));
+
+    expect(
+      screen.getByText('Đã xóa bước “Đang giao”. Đơn hàng đang ở đây sẽ hiện là “Chờ giao”.'),
+    ).toBeTruthy();
   });
 
   it('flow-ux#17: goes through add, name, move and remove with the keyboard, the cursor never lost to the page’s top', async () => {
@@ -547,9 +561,9 @@ describe('FlowEditor', () => {
     await user.click(screen.getByRole('button', { name: `${words.setup.remove} Đang giao` }));
 
     expect(screen.getByRole('button', { name: edit.remove })).toBeTruthy();
-    expect(screen.queryByText(/Đã bỏ/)).toBeNull();
+    expect(screen.queryByText(/Đã xóa bước/)).toBeNull();
     await user.click(screen.getByRole('button', { name: edit.remove }));
-    expect(screen.getByText(/Đã bỏ “Đang giao”/)).toBeTruthy();
+    expect(screen.getByText(/Đã xóa bước “Đang giao”/)).toBeTruthy();
   });
 
   it('flow-ux#15: keeps and deducts the order’s goods by a tick under the card’s head: on, each step takes its stage’s word; off, the table goes with one line', async () => {

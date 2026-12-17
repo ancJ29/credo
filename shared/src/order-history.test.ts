@@ -99,7 +99,7 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     ).toBeNull();
   });
 
-  it('own-statuses#15: a press’s rule gives a line for the order it moved, in the press’s person and time, and none for a delivery or the kind’s own code', () => {
+  it('own-statuses#15: a press’s rule gives a line for the order it moved, in the press’s person and time, and one for the delivery it moved too, saying which kind, and none for what the kind’s own code moved', () => {
     const press = entry({
       action: 'delivery.deliver',
       memo: {
@@ -127,17 +127,65 @@ describe('One entry of an order or its delivery is one line of who did what', ()
         action: 'delivery.deliver',
         at: '2026-12-13T09:00:00.000Z',
         by: 'Tuấn',
-        ruled: { status: 'fulfilled', rule: 'delivered-fulfils' },
+        ruled: { status: 'fulfilled', rule: 'delivered-fulfils', kind: 'order' },
+      },
+      {
+        id: `${press.id}:x`,
+        action: 'delivery.deliver',
+        at: '2026-12-13T09:00:00.000Z',
+        by: 'Tuấn',
+        ruled: { status: 'cancelled', rule: 'x', kind: 'request' },
       },
     ]);
     expect(orderActsOf([press]).map((line) => line.ruled?.rule ?? line.action)).toEqual([
       'delivered-fulfils',
+      'x',
       'delivery.deliver',
     ]);
     expect(ruleActsOf({ ...press, actorId: 'root' })[0].by).toBeNull();
     expect(ruleActsOf(entry({ action: 'order.create' }))).toEqual([]);
     expect(ruleActsOf(entry({ action: 'customer.save' }))).toEqual([]);
     expect(ruleActsOf(entry({ memo: 'x' }))).toEqual([]);
+  });
+
+  it('words-details#23: a delivery cancelled as a day was closed says so, and one cancelled by hand does not', () => {
+    const cancel = (memo: object) =>
+      entry({
+        action: 'delivery.cancel',
+        targetId: 'd1',
+        memo: { by: 'Tuấn', before: null, after: { number: 'GH-1' }, outcome: 'saved', ...memo },
+      });
+    expect(orderActOf(cancel({ byClose: true }))).toMatchObject({
+      action: 'delivery.cancel',
+      byClose: true,
+    });
+    expect(orderActOf(cancel({}))).not.toHaveProperty('byClose');
+    // the order it freed by a rule is a line of its own, in the closer’s name
+    const closed = cancel({
+      byClose: true,
+      moved: [{ kind: 'order', id: 'o1', from: 'prepared', to: 'confirmed', rule: 'back' }],
+      passed: [],
+    });
+    expect(orderActsOf([closed]).map((line) => line.ruled?.rule ?? line.action)).toEqual([
+      'back',
+      'delivery.cancel',
+    ]);
+  });
+
+  it('reads a line from an older back end, which has no kind, as the order’s', () => {
+    expect(
+      orderHistoryReplySchema.parse({
+        lines: [
+          {
+            id: 'a',
+            action: 'delivery.deliver',
+            at: '2026-12-13T09:00:00.000Z',
+            by: null,
+            ruled: { status: 'fulfilled', rule: 'r' },
+          },
+        ],
+      }).lines[0].ruled,
+    ).toEqual({ status: 'fulfilled', rule: 'r', kind: 'order' });
   });
 
   it('reads the owner’s acts as no name', () => {

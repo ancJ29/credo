@@ -8,17 +8,19 @@ import classes from './SaveBar.module.css';
 /** A press beside a problem: its words, the name a reader of the screen hears for it, and what it does. */
 type ProblemAct = { label: string; name: string; onPress: () => void };
 
-/** The bar a form shows while it holds unsaved changes: how many (the count alone: the boxes show which), why it cannot be saved yet if so (with a press, `problemAct`, that goes to what is missing where the form can take the person there), Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box. */
+/** The bar a form shows while it holds unsaved changes: how many (the count alone: the boxes show which; given `count` false, only that there are some, for a page whose fields are cards that each hold many changes), why it cannot be saved yet if so (with a press, `problemAct`, that goes to what is missing where the form can take the person there), Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box. */
 export function SaveBar({
   fields,
   problem,
   problemAct,
+  count = true,
   busy,
   onUndo,
 }: {
   fields: readonly string[];
   problem: string | null;
   problemAct?: ProblemAct;
+  count?: boolean;
   busy: boolean;
   onUndo: () => void;
 }) {
@@ -36,9 +38,11 @@ export function SaveBar({
             </ThemeIcon>
             <div>
               <Text>
-                {t(fields.length === 1 ? 'settings.dirty' : 'settings.dirtyMany', {
-                  count: fields.length,
-                })}
+                {count
+                  ? t(fields.length === 1 ? 'settings.dirty' : 'settings.dirtyMany', {
+                      count: fields.length,
+                    })
+                  : t('settings.dirtyAny')}
               </Text>
               {problem && !problemAct && (
                 <Text size="sm" c={TONES.danger} role="alert">

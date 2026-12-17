@@ -40,7 +40,10 @@ describe('a product’s figures follow its orders, company B', () => {
     );
     await screen.findAllByTestId('stock-figure');
     await user.click(screen.getByRole('button', { name: stock.count }));
-    await user.type(screen.getByRole('textbox', { name: stock.counted }), '10');
+    await user.type(
+      screen.getByRole('textbox', { name: stock.counted.replace('{{unit}}', product.unit) }),
+      '10',
+    );
     await user.click(screen.getByRole('button', { name: stock.save }));
     const unit = product.unit;
     await waitFor(() => expect(figures()).toEqual([`10 ${unit}`, `0 ${unit}`]));

@@ -168,7 +168,7 @@ describe('the staff table’s columns, declared once', () => {
     expect(cellOf('email', { ...tung, email: 'tung@example.vn' })).toBe('tung@example.vn');
     expect(cellOf('email', tung)).toBe('—');
     expect(cellOf('personalPhone', person('EMP-0004'))).toBe('0903-222-004');
-    expect(cellOf('personalPhone', tung)).toBe('');
+    expect(cellOf('personalPhone', tung)).toBe('—');
     expect(cellOf('idCard', tung)).toBe('000 100 000 005');
     expect(cellOf('birthDate', tung, 'vi')).toBe(shownDay('1985-01-30', 'vi'));
     expect(cellOf('licenceExpires', tung)).toBe(shownDay('2029-08-21', 'en'));

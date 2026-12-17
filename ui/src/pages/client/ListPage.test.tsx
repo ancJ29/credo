@@ -195,7 +195,7 @@ describe('the customers and the products', () => {
     );
   });
 
-  it('A customer’s phone and address are empty in the list when the record keeps none', async () => {
+  it('A customer’s phone and address are a dash in the list when the record keeps none', async () => {
     openApp('/customers', {
       override: (spied, original) => {
         customersOnce(spied, original, () => [
@@ -208,8 +208,8 @@ describe('the customers and the products', () => {
     });
 
     await screen.findByText('Chỉ có tên');
-    // the group column is the demo's, a dash where the record holds none
-    expect(cells()[1]).toEqual(['Chỉ có tênKH-9', '', '', '—', '']);
+    // every column says a dash where the record holds none, the group column the demo's too
+    expect(cells()[1]).toEqual(['Chỉ có tênKH-9', '—', '—', '—', '']);
   });
 
   it('says there is nothing yet while a list is empty, and offers another try when it cannot be read', async () => {
@@ -719,9 +719,13 @@ describe('the customers and the products', () => {
     expect(
       unit.getByText(new RegExp(new Intl.NumberFormat('en').format(noted.price))),
     ).toBeTruthy();
-    expect(
-      card(words.lists.products.stock).getByText(noted.stocked ? words.lists.yes : words.lists.no),
-    ).toBeTruthy();
+    // a product kept in stock draws its figures, which already say so: no “Có” beside them
+    if (noted.stocked) {
+      expect(card(words.lists.products.stock).queryByText(words.lists.yes)).toBeNull();
+      expect(card(words.lists.products.stock).queryByText(words.lists.no)).toBeNull();
+    } else {
+      expect(card(words.lists.products.stock).getByText(words.lists.no)).toBeTruthy();
+    }
     expect(card(words.lists.products.note).getByText(noted.extra['note'] as string)).toBeTruthy();
     expect(drawn.api.productsCopy).toHaveBeenCalledOnce();
 
@@ -1939,7 +1943,9 @@ describe('the customers and the products on a phone', () => {
       // the open stock row holds the one fact its line said: it is said once, under its label
       expect(rowOf(words.lists.products.stock).getAttribute('aria-describedby')).toBeNull();
       const stock = within(rowOf(words.lists.products.stock).closest('section')!);
-      expect(stock.getAllByText(one.stocked ? words.lists.no : words.lists.yes)).toHaveLength(1);
+      // a product now kept in stock draws its figures, which say so; one no longer kept says “Không”
+      if (one.stocked) expect(stock.getAllByText(words.lists.no)).toHaveLength(1);
+      else expect(stock.queryByText(words.lists.yes)).toBeNull();
       // the section's title names the fact: the value stands under it with no label of its own
       expect(stock.queryByText(words.lists.columns.stocked)).toBeNull();
       expect(rowOf(words.lists.products.unitPrice).getAttribute('aria-expanded')).toBe('false');

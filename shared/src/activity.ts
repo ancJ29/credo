@@ -274,6 +274,8 @@ const printedMemoSchema = z.looseObject({
   before: z.unknown().optional(),
   after: z.unknown().optional(),
   outcome: z.enum(['saved', 'refused']).optional(),
+  /** Set on the cancel of each delivery that a driver's day closed made, beside the close's own entry. */
+  byClose: z.boolean().optional(),
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -628,6 +630,9 @@ export function ownLineOf(
   const memo = printedMemoSchema.safeParse(entry.memo);
   if (!action.success || !memo.success || memo.data.outcome === 'refused') return null;
   if (!shown(action.data, viewer)) return null;
+  // The close wrote a cancel for each delivery so that the order's history can say it; the person's own page
+  // has the close's line, which says the same once.
+  if (memo.data.byClose === true) return null;
   const line: OwnLine = { id: entry.id, action: action.data, at: entry.createdAt };
   if (!action.data.startsWith('employee.')) {
     const ref = refOf(entry, memo.data);

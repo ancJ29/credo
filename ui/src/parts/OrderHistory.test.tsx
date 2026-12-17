@@ -69,13 +69,13 @@ describe('the history of an order, on a phone', () => {
         act({
           id: 'x5',
           action: 'delivery.deliver',
-          ruled: { status: 'fulfilled', rule: 'delivered-fulfils' },
+          ruled: { status: 'fulfilled', rule: 'delivered-fulfils', kind: 'order' },
         }),
         act({ id: 'x4', action: 'delivery.status', status: 'picked-up' }),
         act({
           id: 'x3',
           action: 'delivery.status',
-          ruled: { status: 'on-the-way', rule: 'on-its-way' },
+          ruled: { status: 'on-the-way', rule: 'on-its-way', kind: 'order' },
         }),
         act({ id: 'x2', action: 'order.status', status: 'confirmed' }),
         act({ id: 'x1', action: 'order.status', status: 'on-the-way' }),
@@ -87,38 +87,74 @@ describe('the history of an order, on a phone', () => {
     expect(titles.map((one) => one.textContent)).toEqual([
       'Hoàn tất, tự động sau khi giao',
       'Chuyển sang Đang giao',
-      'Đang giao, tự động sau khi giao hàng chuyển bước',
+      'Đang giao, tự động theo yêu cầu giao hàng',
       'Chuyển sang Chờ giao',
       'Chuyển sang Đang giao',
     ]);
   });
 
-  it('own-statuses#15: a company that sets nothing reads the rule’s line in the state’s own word, the cancel and any other act’s in theirs, and a status it no longer holds as written', async () => {
+  it('words-details#22: a company that sets nothing reads no rule’s line for a status that is only credo’s own state, the order delivered and the delivery cancelled alike, and a status it no longer holds as written', async () => {
     openApp(at, {
       language: 'vi',
       override: reading([
         act({
           id: 'y4',
           action: 'delivery.deliver',
-          ruled: { status: 'fulfilled', rule: 'delivered-fulfils' },
+          ruled: { status: 'fulfilled', rule: 'delivered-fulfils', kind: 'order' },
         }),
+        act({ id: 'y4b', action: 'delivery.deliver' }),
         act({
           id: 'y3',
           action: 'delivery.cancel',
-          ruled: { status: 'confirmed', rule: 'cancelled-frees' },
+          ruled: { status: 'confirmed', rule: 'cancelled-frees', kind: 'order' },
         }),
-        act({ id: 'y2', action: 'order.save', ruled: { status: 'gone-for-good', rule: 'old' } }),
+        act({ id: 'y3b', action: 'delivery.cancel' }),
+        act({
+          id: 'y2',
+          action: 'order.save',
+          ruled: { status: 'gone-for-good', rule: 'old', kind: 'order' },
+        }),
         act({ id: 'y1', action: 'order.status', status: 'gone-for-good' }),
       ]),
     });
     await user.click(await fold());
 
-    const titles = await screen.findAllByRole('heading', { name: /Chuyển sang|tự động/ });
+    const titles = await screen.findAllByRole('heading', {
+      name: /Chuyển sang|tự động|Đã giao hàng|Hủy lượt/,
+    });
     expect(titles.map((one) => one.textContent)).toEqual([
-      `${vi.orders.state.fulfilled}, tự động sau khi giao`,
-      `${vi.orders.state.confirmed}, tự động sau khi hủy giao`,
+      vi.history.order.delivered,
+      vi.history.by.deliveryCancel,
       'gone-for-good, tự động sau một bước khác',
       'Chuyển sang gone-for-good',
+    ]);
+  });
+
+  it('words-details#23: a delivery moved by the order’s rule is a line of its own, always drawn, in the delivery’s word, and a delivery cancelled as a day was closed says so', async () => {
+    openApp(at, {
+      language: 'vi',
+      ownStatuses: true,
+      override: reading([
+        act({ id: 'z3', action: 'delivery.cancel', byClose: true }),
+        act({
+          id: 'z2',
+          action: 'order.status',
+          ruled: { status: 'picked-up', rule: 'follows-the-order', kind: 'request' },
+        }),
+        act({
+          id: 'z1',
+          action: 'order.confirm',
+          ruled: { status: 'waiting', rule: 'follows', kind: 'request' },
+        }),
+      ]),
+    });
+    await user.click(await fold());
+
+    const titles = await screen.findAllByRole('heading', { name: /Giao hàng chuyển|Hủy lượt/ });
+    expect(titles.map((one) => one.textContent)).toEqual([
+      vi.history.order.closed,
+      'Giao hàng chuyển sang “Đang giao”, tự động theo đơn hàng',
+      'Giao hàng chuyển sang “Chờ lấy hàng”, tự động theo đơn hàng',
     ]);
   });
 

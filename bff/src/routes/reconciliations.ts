@@ -141,6 +141,22 @@ export function registerReconciliationRoutes(
       if (cancelled.length > 0) {
         entry.saved({ cancelled: states('waiting') }, { cancelled: states('cancelled') });
         entry.flowed(act.flowed());
+        // Beside it, one entry for each request cancelled, as a cancel by hand writes it, marked as the close's:
+        // the order's history finds it where it already looks. They go with the cancels, whatever comes after (a
+        // close refused at the second look leaves them), and a close pressed again cancels none of these twice.
+        const { moved } = act.flowed();
+        entry.beside(
+          cancelled.map((next) => {
+            const freed = moved.filter(({ kind, id }) => kind === 'order' && id === next.order.id);
+            return {
+              id: next.id,
+              action: 'delivery.cancel' as const,
+              before: first.find(({ id }) => id === next.id),
+              after: next,
+              extra: { byClose: true, ...(freed.length > 0 ? { moved: freed, passed: [] } : {}) },
+            };
+          }),
+        );
       }
 
       // 2. Count, from a read made after the cancels.

@@ -5864,6 +5864,37 @@ describe('the fake Api’s days settled', () => {
     });
   });
 
+  it('words-details#13: a close enters the cancel of each request it made, as the order’s history reads it: by the closer, marked, once, and the closer’s own page keeps the close’s line alone', async () => {
+    const api = fake('', office);
+    const drafts = DEMO_ORDERS.filter((one) => one.state === 'draft').slice(0, 2);
+    const sent = [];
+    for (const draft of drafts) {
+      const confirmed = await api.confirmOrder(draft.id, {
+        id: deliveryId(),
+        version: (await orderAt(api, draft.day, draft.id)).v,
+        driverId: nam.id,
+        day: DEMO_TODAY,
+      });
+      if (confirmed.kind !== 'done') throw new Error('the draft is confirmed');
+      sent.push(draft);
+    }
+    const ask = await askFor(api, nam.id, 0);
+
+    expect((await api.closeDay(DEMO_TODAY, nam.id, ask)).kind).toBe('closed');
+    // pressed again it writes nothing more
+    expect((await api.closeDay(DEMO_TODAY, nam.id, ask)).kind).toBe('closed');
+
+    for (const draft of sent) {
+      const { lines } = await api.orderHistory(draft.id);
+      const cancels = lines.filter((line) => line.action === 'delivery.cancel');
+      expect(cancels).toHaveLength(1);
+      expect(cancels[0]).toMatchObject({ byClose: true, by: DEMO_EMPLOYEES[0].name });
+    }
+    const mine = (await api.personHistoryBy(DEMO_EMPLOYEES[0].id)).lines.map((line) => line.action);
+    expect(mine.filter((action) => action === 'reconciliation.close')).toHaveLength(1);
+    expect(mine).not.toContain('delivery.cancel');
+  });
+
   it('Anyone who may not change delivery requests is refused the close; a driver with no request that day is a 404, and cash that is no whole đồng a 400', async () => {
     const request = { delivered: [], waiting: [], handedIn: 0 };
     const warehouse = fake('', as('EMP-0004'));

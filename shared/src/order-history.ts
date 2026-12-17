@@ -40,9 +40,18 @@ export const orderActSchema = z.strictObject({
   day: daySchema.optional(),
   /** For a move to another status, the status the record was moved to. */
   status: z.string().optional(),
-  /** For the line a company's rule gives: the status it moved the order to, and the rule's key; the act is the
+  /** For the line a company's rule gives: the status it moved a record to, the rule's key and which kind it
+   * moved (the order, or its delivery; a line from a back end that does not say is the order's); the act is the
    * press that set it off. */
-  ruled: z.strictObject({ status: z.string(), rule: z.string() }).optional(),
+  ruled: z
+    .strictObject({
+      status: z.string(),
+      rule: z.string(),
+      kind: z.enum(['order', 'request']).default('order'),
+    })
+    .optional(),
+  /** For the cancel of a delivery that a driver's day closed made: that it was the close, not a press. */
+  byClose: z.literal(true).optional(),
 });
 export type OrderAct = z.infer<typeof orderActSchema>;
 
@@ -57,6 +66,8 @@ const memoSchema = z.looseObject({
   by: z.string(),
   after: z.unknown().optional(),
   outcome: z.enum(['saved', 'refused']).optional(),
+  /** Set on the cancel of each delivery a driver's day closed made: the memo says that it was the close. */
+  byClose: z.boolean().optional(),
 });
 
 const givenSchema = z.looseObject({
@@ -130,25 +141,29 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     ...(to === undefined ? {} : { to }),
     ...(day === undefined ? {} : { day }),
     ...(status === undefined ? {} : { status }),
+    ...(action.data === 'delivery.cancel' && memo.byClose === true
+      ? { byClose: true as const }
+      : {}),
   };
 }
 
-/** The lines the company's rules give an entry: one for each order the press moved by a rule, in the entry's
- * person and time, so that the history says which rule moved the order and after whose press. */
+/** The lines the company's rules give an entry: one for each record (the order, or its delivery) the press
+ * moved by a rule, in the entry's person and time, so that the history says which rule moved it and after
+ * whose press. What the code moves by itself (no rule) gives none. */
 export function ruleActsOf(entry: ReadEntry): OrderAct[] {
   const action = orderActionSchema.safeParse(entry.action);
   const memo = stoodOf(entry);
   const ruled = ruledSchema.safeParse(memo);
   if (!action.success || memo === null || !ruled.success) return [];
   return ruled.data.moved.flatMap(({ kind, to, rule }) =>
-    kind === 'order' && rule !== null
+    (kind === 'order' || kind === 'request') && rule !== null
       ? [
           {
             id: `${entry.id}:${rule}`,
             action: action.data,
             at: entry.createdAt,
             by: entry.actorId === OWNER_ACTOR ? null : memo.by,
-            ruled: { status: to, rule },
+            ruled: { status: to, rule, kind },
           },
         ]
       : [],
