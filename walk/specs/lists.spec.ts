@@ -295,6 +295,11 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('heading', { level: 3, name: words.lists.products.note }),
   ).toBeVisible();
+  // From 768 the stock card is open and its figures come by a call of their own after the page ("Đang tải tồn kho" first):
+  // wait for the "in the warehouse" line before the picture. A phone's card is a closed fold row, so nothing to wait for.
+  if (width >= WIDTHS.tablet) {
+    await expect(page.getByText(words.lists.stock.hand, { exact: true })).toBeVisible();
+  }
   await at('lists-12-product');
 
   // 13. A product with no note, being edited: the page is read first at every width, so "Sửa" is pressed and the Note card's box is there, empty, to write one into.
