@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TAGS_PER_CALL } from './c-storage';
 import { newFiledId } from './ids';
 import { stamped } from './schema-forms';
 import {
@@ -12,6 +13,7 @@ import {
   stockAfter,
   stockMoveSchema,
   stockReplySchema,
+  STOCK_DAYS,
   stockSchema,
   storedStockMovesSchema,
   storedStockSchema,
@@ -266,5 +268,11 @@ describe('The records and what a page sends and reads', () => {
         moves: movesOfProduct([written], A, true),
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('the days of changes one read asks for', () => {
+  it('are no more than one call of tags takes, so that the days are asked in one call', () => {
+    expect(STOCK_DAYS).toBeLessThanOrEqual(TAGS_PER_CALL);
   });
 });

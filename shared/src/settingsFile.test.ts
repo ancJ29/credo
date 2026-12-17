@@ -871,6 +871,25 @@ describe('the statuses and rules part', () => {
     ]);
   });
 
+  it('own-stock#14: a held config with a field this version does not know is written as held, and an import of it is refused naming where, dropping nothing', () => {
+    const odd = {
+      ...DEMO_OWN_STATUSES,
+      next: 'later',
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: {
+          ...DEMO_OWN_STATUSES.kinds.order,
+          goods: { confirmed: 'in', fulfilled: 'out' },
+          colour: 'red',
+        },
+      },
+    };
+    const written = JSON.parse(settingsFileOf({ flow: odd }, 'minh-phat')) as { flow: object };
+    expect(written.flow).toEqual(odd);
+    expect(Object.keys(written.flow)).toEqual(['kinds', 'rules', 'next']);
+    expect(refusedWith(v4(odd))).toEqual([{ kind: 'flow', problem: 'shape', at: 'kinds.order' }]);
+  });
+
   it('own-statuses#17: a file without the part leaves the company’s as it is', () => {
     expect(readSettingsFile(text({ ...good, version: 4 }))).toEqual({
       kind: 'read',

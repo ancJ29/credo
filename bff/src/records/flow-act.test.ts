@@ -1,9 +1,9 @@
-import { DEFAULT_FLOW, type FlowRecord, newFiledId } from '@credo/shared';
+import { DEFAULT_FLOW, type FlowRecord, newFiledId, WRITES_PER_CALL } from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { memoryStorage } from '../../tests/memory-storage';
 import { newId } from '../ids';
-import { flowAct, stampOf } from './flow-act';
+import { flowAct, madeDayBatches, stampOf } from './flow-act';
 import { ordersOf } from './orders';
 import { tenantStorage } from './records';
 import { change, changeAll } from './whole';
@@ -94,5 +94,36 @@ describe('the stamp of a press', () => {
       code: null,
       name: 'root',
     });
+  });
+});
+
+describe('the made-days of an act in batches that fit one call of writes', () => {
+  const day = (n: number) => `2026-01-${String(n).padStart(2, '0')}`;
+  const days = (count: number, orderDays: (n: number) => string[]) =>
+    Array.from({ length: count }, (_, n) => ({ madeDay: day(n + 1), orderDays: orderDays(n) }));
+
+  it('keeps few days in one batch, and counts a day of orders shared by two made-days once', () => {
+    expect(madeDayBatches([])).toEqual([]);
+    expect(madeDayBatches(days(3, () => ['2026-02-01']))).toEqual([[day(1), day(2), day(3)]]);
+  });
+
+  it('cuts where the made-days, the orders days and the stock’s two lists pass what one call takes, never losing or twice naming a day', () => {
+    // a made-day and its own order day: two lists each, and two more for the stock
+    const batches = madeDayBatches(days(WRITES_PER_CALL, (n) => [`2026-03-${n}`]));
+
+    expect(batches.length).toBeGreaterThan(1);
+    expect(batches.flat()).toEqual(days(WRITES_PER_CALL, () => []).map(({ madeDay }) => madeDay));
+    for (const batch of batches) expect(batch.length * 2 + 2).toBeLessThanOrEqual(WRITES_PER_CALL);
+    expect(batches[0]).toHaveLength((WRITES_PER_CALL - 2) / 2);
+  });
+
+  it('gives a made-day that fills a batch alone a batch alone', () => {
+    const wide = Array.from({ length: WRITES_PER_CALL }, (_, n) => `2026-04-${n}`);
+    expect(
+      madeDayBatches([
+        { madeDay: day(1), orderDays: wide },
+        { madeDay: day(2), orderDays: [] },
+      ]),
+    ).toEqual([[day(1)], [day(2)]]);
   });
 });

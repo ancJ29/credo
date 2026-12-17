@@ -4,6 +4,7 @@ import {
   createCStorageClient,
   registerCStorageService,
   rekeyCStorageService,
+  TAGS_PER_CALL,
 } from './c-storage';
 import { recordKeys } from './records';
 
@@ -248,6 +249,18 @@ describe('the c-storage client reading many tags', () => {
     );
     expect(calls[0]?.init.method).toBe('GET');
     expect(headersOf(calls[0]).get('x-access-key')).toBe('service-key');
+  });
+
+  it('cuts more names than one call takes into calls of TAGS_PER_CALL, and gives the tags in the order of the names', async () => {
+    const names = Array.from({ length: TAGS_PER_CALL + 1 }, (_, n) => `p.${n}`);
+    const { calls, call } = fake(
+      tags(...names.slice(0, TAGS_PER_CALL).map((name) => `T${name}`)),
+      tags('Tlast'),
+    );
+    const read = await connect(call).tags(names);
+    expect(calls.map(({ url }) => url.split('of=').length - 1)).toEqual([TAGS_PER_CALL, 1]);
+    expect(read).toEqual([...names.slice(0, TAGS_PER_CALL).map((name) => `T${name}`), 'Tlast']);
+    expect(await connect(fake().call).tags([])).toEqual([]);
   });
 
   it('reads any refusal, fewer or more tags than names, an answer in no known shape and no answer as an error', async () => {

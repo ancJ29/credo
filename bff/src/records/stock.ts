@@ -30,7 +30,7 @@ export const stockMovesOf = (day: string): WholeList<StockMove> => ({
 });
 
 /** The changes of the last `STOCK_DAYS` days up to `today`, in the order they landed (the oldest day first, each day's list as it was written): the days' versions are asked
- * in one call, and only the lists that exist (and that this process does not hold at that version) are
+ * in one call (`STOCK_DAYS` is held under `TAGS_PER_CALL`, so the client's cut never splits it), and only the lists that exist (and that this process does not hold at that version) are
  * read, side by side (`readWhole`). */
 export async function recentMoves(storage: TenantStorage, today: string): Promise<StockMove[]> {
   const lists = Array.from({ length: STOCK_DAYS }, (_, back) =>

@@ -5,10 +5,11 @@ import {
   madeOn,
   recordKeys,
   REQUEST_KIND,
+  serverDay,
   storedDeliveriesSchema,
 } from '@credo/shared';
 import type { TenantStorage } from './records';
-import { readWhole, type Whole, type WholeList } from './whole';
+import { READ_TOGETHER, readWhole, type Whole, type WholeList } from './whole';
 
 /** The delivery requests made on one day, kept whole (`whole.ts`): the day they were made, not the day they are
  * for. A delivery is found from its id alone, which says that day. */
@@ -30,25 +31,16 @@ export async function findRequest(storage: TenantStorage, id: string) {
 
 /** The newest day a delivery may have been made on, as the server reads it: its own date and one day (a
  * device's date is a day off for a few hours, `mustBeToday`). */
-export const latestMadeDay = (now: number) => addDays(new Date(now).toISOString().slice(0, 10), 1);
-
-/** How many lists' versions one call to the store asks, and how many lists are read side by side. */
-const VERSIONS_AT_A_TIME = 64;
-const READ_TOGETHER = 8;
+export const latestMadeDay = (now: number) => addDays(serverDay(now), 1);
 
 /** Every delivery request for a delivery day, read now: the deliveries are filed by the day they were made,
  * so those for this day are in the lists of `madeDaysFor` (`today` being the latest made-day,
- * `latestMadeDay`). The versions of the lists are asked 64 at a time, and only the lists that exist and
- * that this process does not hold at that version are read, 8 side by side (`readWhole`). */
+ * `latestMadeDay`). The versions of the lists are asked together (the store's client asks them as many at
+ * a time as the store takes), and only the lists that exist and that this process does not hold at that
+ * version are read, {@link READ_TOGETHER} side by side (`readWhole`). */
 export async function deliveriesFor(storage: TenantStorage, day: string, today: string) {
   const lists = madeDaysFor(day, today).map(deliveriesOf);
-  const tags: string[] = [];
-  for (let at = 0; at < lists.length; at += VERSIONS_AT_A_TIME) {
-    const names = lists
-      .slice(at, at + VERSIONS_AT_A_TIME)
-      .map((list) => list.key(storage.tenantId));
-    tags.push(...(await storage.tags(names)));
-  }
+  const tags = await storage.tags(lists.map((list) => list.key(storage.tenantId)));
   const there = lists.flatMap((list, n) => (tags[n] === '' ? [] : [{ list, tag: tags[n] }]));
   const requests: DeliveryRequest[] = [];
   for (let at = 0; at < there.length; at += READ_TOGETHER) {

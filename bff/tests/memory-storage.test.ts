@@ -1,4 +1,4 @@
-import { type CStorageClient, ULID } from '@credo/shared';
+import { type CStorageClient, TAGS_PER_CALL, ULID, WRITES_PER_CALL } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { freshTenant, type RunningCStorage, startCStorage } from './c-storage';
 import { memoryStorage } from './memory-storage';
@@ -94,6 +94,41 @@ describe('c-storage and its stand-in in memory', () => {
       const [listA, listB] = await store.tags(['a.', 'b.']);
       expect(listA).not.toBe(orders);
       expect(listB).toMatch(ULID);
+    },
+  );
+
+  it.each(stores)(
+    'in %s, the tags of as many names as one call takes and one more are read whole, in the order of the names',
+    async (_name, open) => {
+      const store = await open();
+      const names = Array.from({ length: TAGS_PER_CALL + 1 }, (_, n) => `a.${n}`);
+      const first = await put(store, names[0], { n: 0 });
+      const last = await put(store, names[TAGS_PER_CALL], { n: 1 });
+
+      const tags = await store.tags(names);
+
+      expect(tags).toHaveLength(TAGS_PER_CALL + 1);
+      expect([tags[0], tags[TAGS_PER_CALL]]).toEqual([first, last]);
+      expect(tags.slice(1, TAGS_PER_CALL).every((tag) => tag === '')).toBe(true);
+    },
+  );
+
+  it.each(stores)(
+    'in %s, a call of more writes than one call takes, or of none, is refused with a 400 and writes nothing',
+    async (_name, open) => {
+      const store = await open();
+      const writes = Array.from({ length: WRITES_PER_CALL + 1 }, (_, n) => ({
+        key: `a.${n}`,
+        data: { n },
+        ifTag: null,
+      }));
+
+      for (const refused of [writes, []]) {
+        const error = await store.putRecords(refused).catch((e: unknown) => e);
+        expect(error).toMatchObject({ status: 400 });
+      }
+      expect(await store.putRecords(writes.slice(0, WRITES_PER_CALL))).not.toBe('moved');
+      expect(await store.getRecord(`a.${WRITES_PER_CALL}`)).toBeNull();
     },
   );
 });

@@ -116,6 +116,49 @@ describe('a client’s settings as a file, for the operator', () => {
     expect(await blob.text()).toBe(await storedText(api));
   });
 
+  it('own-stock#S16: a held config with a goods word and a field this version does not know opens, the file carries both, and an import of it is refused naming where, dropping nothing', async () => {
+    const odd = {
+      ...DEMO_OWN_STATUSES,
+      next: 'later',
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: {
+          ...DEMO_OWN_STATUSES.kinds.order,
+          goods: { confirmed: 'sold' },
+          colour: 'red',
+        },
+      },
+    };
+    const { api } = open({
+      override: (spied) => {
+        spied.getFlow.mockResolvedValue({
+          flow: odd,
+          version: 'v1',
+          problem: 'shape at kinds.order',
+        });
+      },
+    });
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: words.settings.file.download }),
+    );
+
+    expect(saveAs).toHaveBeenCalledOnce();
+    const [blob] = vi.mocked(saveAs).mock.calls[0];
+    const written = await blob.text();
+    expect(written).toBe(await storedText(api));
+    expect((JSON.parse(written) as { flow: unknown }).flow).toEqual(odd);
+
+    await choose(textFile(written));
+
+    expect(
+      await screen.findByText(
+        file.flow.replace('{{why}}', file.flowWhy.shape).replace('{{at}}', 'kinds.order'),
+      ),
+    ).toBeTruthy();
+    expect(api.setFlow).not.toHaveBeenCalled();
+  });
+
   it('“Copy” puts the same text on the clipboard and says “Copied!”', async () => {
     const { api } = open();
     const user = userEvent.setup();
