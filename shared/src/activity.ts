@@ -9,6 +9,14 @@ import { employeeSchema, PERSON_KIND, PERSONAL_ITEMS, type StaffSetup, staffConf
  * the entry as lost: the one bound, read by every call of the client. */
 export const AUDIT_TIMEOUT_MS = 600;
 
+/** The most entries one call of the audit service takes (its `MaxBatchSize`, which a test against the real
+ * service holds to this number): the call's own entry and those written beside it are one call, so a route
+ * that writes more than this leaves the rest out. */
+export const ENTRIES_MAX = 1000;
+
+/** The actor an entry names for the company's owner, who has no person's id. */
+export const ROOT_ACTOR = 'root';
+
 /** How long a read of the audit service may take: a read answers a person who waits, where a write
  * is never allowed to hold the change it records. */
 export const AUDIT_READ_TIMEOUT_MS = 5_000;

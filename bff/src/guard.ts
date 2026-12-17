@@ -4,7 +4,7 @@ import { declare, type Entry, personOf } from './audit';
 import type { OperatorOn } from './calling/operator-sessions';
 import { forbidden } from './errors';
 import { refuseBehind } from './page-forms';
-import type { SignedIn } from './routes/request';
+import { paramsOf, type SignedIn } from './routes/request';
 
 /** Who may call a route, as the route's own line says it. */
 export type Guard =
@@ -99,7 +99,7 @@ const listOf = <T>(held: T | T[] | undefined): T[] =>
 function targetOf(target: string | undefined, request: FastifyRequest, who: SignedIn) {
   if (target === undefined) return undefined;
   if (target === 'self') return who.employeeId ?? undefined;
-  if (target.startsWith(':')) return (request.params as Record<string, string>)[target.slice(1)];
+  if (target.startsWith(':')) return paramsOf(request)[target.slice(1)];
   return target;
 }
 
