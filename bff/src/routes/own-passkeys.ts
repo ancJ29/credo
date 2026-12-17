@@ -28,7 +28,7 @@ import {
   verifiedAuthentication,
   verifiedRegistration,
 } from '../calling/passkeys';
-import { HttpError, parse, unauthorized } from '../errors';
+import { forbidden, HttpError, parse, unauthorized } from '../errors';
 import { anyPerson, entryOf, guarded, openInCompany, whoOf } from '../guard';
 import { ROOT_NAME } from '../records/clients';
 import { readConfig } from '../records/config';
@@ -202,7 +202,7 @@ export function registerOwnPasskeyRoutes(
       const who = whoOf(request);
       const entry = entryOf(request);
       await mustBeOn(request);
-      if (now() - who.issuedAt > ADD_FRESH_MS) throw new HttpError(403, 'Forbidden');
+      if (now() - who.issuedAt > ADD_FRESH_MS) throw forbidden();
       const handle = passkeyHandle(who, request.tenantId);
       const body = parse(ownPasskeyAddRequestSchema, request.body);
       const challenge = challenges.open(body.token, 'own-add', `${request.tenantId}.${handle}`);

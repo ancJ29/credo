@@ -12,12 +12,12 @@ import {
   SMALL_SIDE,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { HttpError } from '../errors';
+import { forbidden, HttpError } from '../errors';
 import { entryOf, guarded, open, right } from '../guard';
 import { readPicture, savePicture, storedPictureOf } from '../records/pictures';
 import type { TenantStorage } from '../records/records';
 import { groupIsShown } from '../records/settings-shown';
-import { codeOf, paramsOf } from './request';
+import { codeOf, paramsOf, pictureBodyOf, pictureKindOf } from './request';
 
 /** What the picture routes need of the app besides the checks every route has: the settings' doc
  * as it stands (the reply of a save, and a conflict's current), and a company by its code. */
@@ -87,9 +87,11 @@ export function registerPictureRoutes(app: FastifyInstance, deps: PictureDeps) {
     async (request) => {
       const entry = entryOf(request);
       // The pictures are Branding's: refused while credo does not show the company that group.
-      if (!(await groupIsShown(request.storage, 'branding'))) throw new HttpError(403, 'Forbidden');
+      if (!(await groupIsShown(request.storage, 'branding'))) throw forbidden();
       const code = codeOf(request);
-      await savePicture(request.storage, code, paramsOf(request).kind, request.body, readConfig);
+      const kind = pictureKindOf(paramsOf(request).kind);
+      const body = pictureBodyOf(kind, request.body);
+      await savePicture(request.storage, code, kind, body, readConfig);
       entry.saved(null, null);
       const doc = await readConfig(request.storage, code);
       if (!doc) throw new HttpError(404, 'Not set up');

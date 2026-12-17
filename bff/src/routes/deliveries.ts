@@ -10,7 +10,6 @@ import {
   madeOn,
   moveDeliveryRequestSchema,
   moveStatusRequestSchema,
-  recordKeys,
   sendableOn,
   FLOW_KINDS,
   mayMove,
@@ -18,10 +17,11 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { type Entry, entered } from '../audit';
-import { conflict, HttpError, parse } from '../errors';
+import { conflict, forbidden, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf } from '../records/closed-days';
 import { cancelledRequest, deliveriesOf } from '../records/deliveries';
+import { hasPhotoRecord } from '../records/delivery-photos';
 import { findFiled, listOf } from '../records/filed';
 import { CUSTOMER_LIST } from '../records/lists';
 import { readFlow } from '../records/flow';
@@ -39,8 +39,6 @@ import {
 } from '../records/whole';
 import { registerListCopy } from './copies';
 import { dayOf, filedIdOf, type Deps } from './request';
-
-export const forbidden = () => new HttpError(403, 'Forbidden');
 
 /** The signed-in driver, who the guard has found allowed to deliver, and a person (a root with no
  * person holds none, so it is a 403; the owner is a root with one, and delivers). */
@@ -99,7 +97,7 @@ export function registerDeliveryRoutes(
       // request stays waiting. A driver who may see and change customers fixes where the delivery went:
       // its copy's empty phone and address are filled from the customer's record as it is now. Any other
       // driver's is written as is.
-      const photo = await storage.getRecord(recordKeys.tenant(storage.tenantId).deliveryPhoto(id));
+      const photo = await hasPhotoRecord(storage, id);
       // A waiting request of a day closed for its driver is delivered by nobody: the office moves it or cancels it.
       const closed = await closedDayOf(storage, day, driverId);
       const fills = can(who, 'customers.canView') && can(who, 'customers.canEdit');
