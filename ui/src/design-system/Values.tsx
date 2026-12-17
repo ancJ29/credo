@@ -1,3 +1,4 @@
+import { COLOUR_SLOTS } from '@credo/shared';
 import type { ReactNode } from 'react';
 import {
   Group,
@@ -161,15 +162,16 @@ export function Roles() {
   );
 }
 
-/** The nine department colours of the chosen colour, each a swatch of its variable (`--credo-dept-<slot>`) with its slot number: a department keeps its slot, so the first nine never share a colour. */
+/** The department colours of the chosen colour (`COLOUR_SLOTS` of them), each a swatch of its variable (`--credo-dept-<slot>`) with its slot number: a department keeps its slot, so the first slots never share a colour. */
 export function Departments() {
   return (
     <Stack gap={4}>
       <Text size="sm">
-        Nine colours made from the company's colour, one a department by its slot, 1 to 9.
+        {COLOUR_SLOTS} colours made from the company's colour, one a department by its slot, 1 to{' '}
+        {COLOUR_SLOTS}.
       </Text>
       <Group gap="xs">
-        {Array.from({ length: 9 }, (_, at) => (
+        {Array.from({ length: COLOUR_SLOTS }, (_, at) => (
           <Stack key={at} gap={2} align="center">
             <Paper w={40} h={40} bg={deptColour(at + 1)} style={{ flex: 'none' }} />
             <Text size="sm">{at + 1}</Text>

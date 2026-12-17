@@ -10,6 +10,7 @@ import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
+const wordsVi = DICTIONARIES.vi;
 const actsFor = (name: string) => words.parts.rowActs.replace('{{name}}', name);
 const user = userEvent.setup({ delay: null });
 
@@ -33,6 +34,9 @@ const filterButton = () =>
 const drawer = async () =>
   within(await screen.findByRole('dialog', { name: words.staff.filterDrawerTitle }));
 const sheet = async () => within(await screen.findByRole('dialog'));
+/** Any "show N" button of the drawer, whatever the count. */
+const showAny = new RegExp(`^${words.staff.filterShow.split(' {{')[0]}`);
+const filterButtonVi = new RegExp(`^${wordsVi.staff.filterButton}`);
 const shown = (count: number) => words.staff.filterShow.replace('{{count}}', String(count));
 /** Opens the drawer, picks each choice of each section by name, applies, and waits for the drawer to close. */
 const pickIn = async (picks: [string, string][], count: number) => {
@@ -57,7 +61,7 @@ const phone = async (path: string, over: Parameters<typeof openApp>[1] = {}) => 
 const phoneVi = async (path: string) => {
   atWidth('phone');
   openApp(path, { language: 'vi' });
-  await screen.findByRole('button', { name: /^Lọc/ });
+  await screen.findByRole('button', { name: filterButtonVi });
 };
 
 describe('the staff list on a phone', () => {
@@ -324,7 +328,7 @@ describe('the staff list on a phone', () => {
     expect(formula.getAllByRole('radio')[1].getAttribute('aria-checked')).toBe('true');
     // the one row pressed changes nothing
     await user.click(formula.getAllByRole('radio')[1]);
-    await user.click(inside.getByRole('button', { name: /^Show/ }));
+    await user.click(inside.getByRole('button', { name: showAny }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.click(filterButton());
     inside = await drawer();
@@ -334,7 +338,7 @@ describe('the staff list on a phone', () => {
         name: words.staff.pickAll,
       }),
     );
-    await user.click(inside.getByRole('button', { name: /^Show/ }));
+    await user.click(inside.getByRole('button', { name: showAny }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.click(filterButton());
     expect((await drawer()).queryByRole('radiogroup', { name: 'Contract date' })).toBeNull();
@@ -359,7 +363,7 @@ describe('the staff list on a phone', () => {
     const plate = within(inside.getByRole('radiogroup', { name: 'Vehicle plate' }));
     expect(plate.getAllByRole('radio')[1].textContent).toBe('51A-12345');
     await user.click(plate.getByRole('radio', { name: words.staff.pickAll }));
-    await user.click(inside.getByRole('button', { name: /^Show/ }));
+    await user.click(inside.getByRole('button', { name: showAny }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.click(filterButton());
     expect((await drawer()).queryByRole('radiogroup', { name: 'Vehicle plate' })).toBeNull();
@@ -383,7 +387,7 @@ describe('the staff list on a phone', () => {
         { name: words.staff.pickAll, checked: true },
       ),
     ).toBeTruthy();
-    await user.click(inside.getByRole('button', { name: /^Show/ }));
+    await user.click(inside.getByRole('button', { name: showAny }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(filterButton().textContent).toBe(`${words.staff.filterButton}1`);
     expect(people()).toHaveLength(1);
@@ -392,48 +396,69 @@ describe('the staff list on a phone', () => {
   it('a search that finds no one says the words searched and what to try, and its “Bỏ tìm kiếm” empties the box and gives the people back, the status and filters kept', async () => {
     await phoneVi(staffAt({ q: ' zzzz ', status: 'inactive' }));
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Không tìm thấy “zzzz”' })).toBeTruthy();
-    expect(screen.getByText('Thử tìm theo mã nhân viên hoặc số điện thoại.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Bỏ lọc' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Bỏ tìm kiếm' }));
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: wordsVi.staff.noMatchSearch.replace('{{q}}', 'zzzz'),
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText(wordsVi.staff.noMatchSearchTip)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: wordsVi.staff.filtersClear })).toBeNull();
+    await user.click(screen.getByRole('button', { name: wordsVi.staff.searchOff }));
 
     await waitFor(() => expect(people().length).toBeGreaterThan(0));
     expect(
-      screen.getByRole<HTMLInputElement>('textbox', { name: DICTIONARIES.vi.staff.search }).value,
+      screen.getByRole<HTMLInputElement>('textbox', { name: wordsVi.staff.search }).value,
     ).toBe('');
-    expect(screen.getByRole('button', { name: /^Lọc/ }).textContent).toBe(`${'Lọc'}1`);
+    expect(screen.getByRole('button', { name: filterButtonVi }).textContent).toBe(
+      `${wordsVi.staff.filterButton}1`,
+    );
   });
 
   it('a search that finds no one here but finds a locked person says how many, and its act shows the locked side with the search kept', async () => {
     await phoneVi(staffAt({ q: 'Huy' }));
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Không tìm thấy “Huy”' })).toBeTruthy();
-    expect(screen.getByText('1 nhân viên đã khóa khớp tìm kiếm này.')).toBeTruthy();
-    expect(screen.queryByText('Thử tìm theo mã nhân viên hoặc số điện thoại.')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Bỏ tìm kiếm' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Xem nhân viên đã khóa' }));
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: wordsVi.staff.noMatchSearch.replace('{{q}}', 'Huy'),
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText(wordsVi.staff.otherLocked.replace('{{count}}', '1'))).toBeTruthy();
+    expect(screen.queryByText(wordsVi.staff.noMatchSearchTip)).toBeNull();
+    expect(screen.queryByRole('button', { name: wordsVi.staff.searchOff })).toBeNull();
+    await user.click(screen.getByRole('button', { name: wordsVi.staff.showLocked }));
 
     await waitFor(() => expect(people()).toHaveLength(1));
     expect(people()[0]).toContain('Hoàng Gia Huy');
     expect(
-      screen.getByRole<HTMLInputElement>('textbox', { name: DICTIONARIES.vi.staff.search }).value,
+      screen.getByRole<HTMLInputElement>('textbox', { name: wordsVi.staff.search }).value,
     ).toBe('Huy');
-    expect(screen.getByRole('button', { name: /^Lọc/ }).textContent).toBe('Lọc1');
+    expect(screen.getByRole('button', { name: filterButtonVi }).textContent).toBe(
+      `${wordsVi.staff.filterButton}1`,
+    );
   });
 
   it('a search that finds no one on the locked side but finds a working person says how many, and its act shows the working side with the search kept', async () => {
     await phoneVi(staffAt({ q: 'Lan', status: 'inactive' }));
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Không tìm thấy “Lan”' })).toBeTruthy();
-    expect(screen.getByText('1 nhân viên hoạt động khớp tìm kiếm này.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Xem nhân viên hoạt động' }));
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: wordsVi.staff.noMatchSearch.replace('{{q}}', 'Lan'),
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText(wordsVi.staff.otherWorking.replace('{{count}}', '1'))).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: wordsVi.staff.showWorking }));
 
     await waitFor(() => expect(people()).toHaveLength(1));
     expect(people()[0]).toContain('Nguyễn Thị Lan');
     expect(
-      screen.getByRole<HTMLInputElement>('textbox', { name: DICTIONARIES.vi.staff.search }).value,
+      screen.getByRole<HTMLInputElement>('textbox', { name: wordsVi.staff.search }).value,
     ).toBe('Lan');
-    expect(screen.getByRole('button', { name: /^Lọc/ }).textContent).toBe('Lọc');
+    expect(screen.getByRole('button', { name: filterButtonVi }).textContent).toBe(
+      wordsVi.staff.filterButton,
+    );
   });
 
   it('the other side’s line counts in English with the plural of the count, and nothing is said when the other side has no match either', async () => {
@@ -446,22 +471,29 @@ describe('the staff list on a phone', () => {
     expect(await screen.findByText(/^[2-9] active staff match this search\.$/)).toBeTruthy();
     cleanup();
     await phoneVi(staffAt({ q: 'zzzz' }));
-    expect(screen.getByText('Thử tìm theo mã nhân viên hoặc số điện thoại.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Xem nhân viên đã khóa' })).toBeNull();
+    expect(screen.getByText(wordsVi.staff.noMatchSearchTip)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: wordsVi.staff.showLocked })).toBeNull();
   });
 
   it('a search with a filter set says the words searched over the filters’ line, and its “Bỏ lọc” clears the box and the filters, never the status', async () => {
     await phoneVi(staffAt({ q: 'zzzz', department: DEMO_STAFF_SETUP.departments[1].id }));
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Không tìm thấy “zzzz”' })).toBeTruthy();
-    expect(screen.getByText('Bỏ bớt bộ lọc để xem thêm nhân viên.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Bỏ tìm kiếm' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: wordsVi.staff.noMatchSearch.replace('{{q}}', 'zzzz'),
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText(wordsVi.staff.noMatchFiltersTip)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: wordsVi.staff.searchOff })).toBeNull();
+    await user.click(screen.getByRole('button', { name: wordsVi.staff.filtersClear }));
 
     await waitFor(() => expect(people()).toHaveLength(7));
-    expect(screen.getByRole('button', { name: /^Lọc/ }).textContent).toBe('Lọc');
+    expect(screen.getByRole('button', { name: filterButtonVi }).textContent).toBe(
+      wordsVi.staff.filterButton,
+    );
     expect(
-      screen.getByRole<HTMLInputElement>('textbox', { name: DICTIONARIES.vi.staff.search }).value,
+      screen.getByRole<HTMLInputElement>('textbox', { name: wordsVi.staff.search }).value,
     ).toBe('');
   });
 
@@ -469,14 +501,16 @@ describe('the staff list on a phone', () => {
     await phoneVi(staffAt({ status: 'inactive', department: DEMO_STAFF_SETUP.departments[1].id }));
 
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Không có nhân viên phù hợp' }),
+      screen.getByRole('heading', { level: 2, name: wordsVi.staff.noMatchFilters }),
     ).toBeTruthy();
-    expect(screen.getByText('Bỏ bớt bộ lọc để xem thêm nhân viên.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Bỏ tìm kiếm' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
+    expect(screen.getByText(wordsVi.staff.noMatchFiltersTip)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: wordsVi.staff.searchOff })).toBeNull();
+    await user.click(screen.getByRole('button', { name: wordsVi.staff.filtersClear }));
 
     await waitFor(() => expect(people()).toHaveLength(1));
-    expect(screen.getByRole('button', { name: /^Lọc/ }).textContent).toBe('Lọc1');
+    expect(screen.getByRole('button', { name: filterButtonVi }).textContent).toBe(
+      `${wordsVi.staff.filterButton}1`,
+    );
   });
 
   it('a company field keyed “department” has a section of its own: its own choices, never the department’s', async () => {
@@ -807,12 +841,12 @@ describe('the staff list on a phone', () => {
     atWidth('phone');
     openApp(staffAt({ department: '~' }), { language: 'vi' });
 
-    await user.click(await screen.findByRole('button', { name: /^Lọc/ }));
+    await user.click(await screen.findByRole('button', { name: filterButtonVi }));
     expect(
-      await screen.findByRole('dialog', { name: DICTIONARIES.vi.staff.filterDrawerTitle }),
+      await screen.findByRole('dialog', { name: wordsVi.staff.filterDrawerTitle }),
     ).toBeTruthy();
     expect(
-      screen.getByRole('radio', { name: DICTIONARIES.vi.staff.noDepartment, checked: true }),
+      screen.getByRole('radio', { name: wordsVi.staff.noDepartment, checked: true }),
     ).toBeTruthy();
   });
 

@@ -13,6 +13,10 @@ import { DICTIONARIES } from '../../i18n';
 import { toName } from './StaffNamesPage';
 
 const words = DICTIONARIES.vi;
+const names = words.staffNames;
+const saveOf = (count: number) => names.save.replace('{{count}}', String(count));
+const savedOf = (count: number) => names.saved.replace('{{count}}', String(count));
+const skippedOf = (count: number) => names.skipped.replace('{{count}}', String(count));
 const user = userEvent.setup({ delay: null });
 
 /** People added with their code as their name, as a setup makes them, before the page first reads the staff. */
@@ -79,7 +83,7 @@ describe('the quick naming page', () => {
       screen.getByRole('button', { name: words.staffNames.save.replace('{{count}}', '2') }),
     );
 
-    expect(await screen.findByText('Đã lưu tên 2 người.')).toBeTruthy();
+    expect(await screen.findByText(savedOf(2))).toBeTruthy();
     expect(await screen.findAllByText('Lê Minh Châu')).not.toHaveLength(0);
     expect(screen.getAllByText('Võ Thanh Tùng')).not.toHaveLength(0);
     expect(screen.queryByText(words.staffNames.skipped.replace('{{count}}', '0'))).toBeNull();
@@ -103,7 +107,7 @@ describe('the quick naming page', () => {
 
     await user.type(await box('USR-0102'), '  Đặng Hoài Nam  ');
 
-    expect(screen.getByRole('button', { name: 'Lưu tên 1 người' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: saveOf(1) })).toBeTruthy();
     await user.clear(await box('USR-0102'));
     expect(screen.getByRole('button', { name: words.staffNames.saveNone })).toBeTruthy();
   });
@@ -118,14 +122,14 @@ describe('the quick naming page', () => {
     });
 
     await user.type(await box('USR-0101'), 'Ngô Lan');
-    await user.click(screen.getByRole('button', { name: 'Lưu tên 1 người' }));
+    await user.click(screen.getByRole('button', { name: saveOf(1) }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.person.saveFailed);
     expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('Ngô Lan');
 
-    await user.click(screen.getByRole('button', { name: 'Lưu tên 1 người' }));
+    await user.click(screen.getByRole('button', { name: saveOf(1) }));
 
-    expect(await screen.findByText('Đã lưu tên 1 người.')).toBeTruthy();
+    expect(await screen.findByText(savedOf(1))).toBeTruthy();
     expect(api.nameStaff).toHaveBeenCalledTimes(2);
   });
 
@@ -140,12 +144,10 @@ describe('the quick naming page', () => {
 
     await user.type(await box('USR-0101'), 'Ngô Lan');
     await user.type(await box('USR-0102'), 'Tạ Phúc');
-    await user.click(screen.getByRole('button', { name: 'Lưu tên 2 người' }));
+    await user.click(screen.getByRole('button', { name: saveOf(2) }));
 
-    expect(await screen.findByText('Đã lưu tên 1 người.')).toBeTruthy();
-    expect(
-      screen.getByText('1 người đã được đặt tên hoặc đã xóa ở nơi khác nên giữ nguyên.'),
-    ).toBeTruthy();
+    expect(await screen.findByText(savedOf(1))).toBeTruthy();
+    expect(screen.getByText(skippedOf(1))).toBeTruthy();
   });
 
   it('says only the skipped where nobody was named', async () => {
@@ -158,12 +160,10 @@ describe('the quick naming page', () => {
     });
 
     await user.type(await box('USR-0101'), 'Ngô Lan');
-    await user.click(screen.getByRole('button', { name: 'Lưu tên 1 người' }));
+    await user.click(screen.getByRole('button', { name: saveOf(1) }));
 
-    expect(
-      await screen.findByText('2 người đã được đặt tên hoặc đã xóa ở nơi khác nên giữ nguyên.'),
-    ).toBeTruthy();
-    expect(screen.queryByText(/Đã lưu tên/)).toBeNull();
+    expect(await screen.findByText(skippedOf(2))).toBeTruthy();
+    expect(screen.queryByText(new RegExp(`^${names.saved.split(' {{')[0]}`))).toBeNull();
   });
 
   it('on a wide screen draws the rows in one card and goes back to the list by Hủy', async () => {
@@ -214,7 +214,7 @@ describe('the saving', () => {
     });
 
     await user.type(await box('USR-0101'), 'Ngô Lan');
-    await user.click(screen.getByRole('button', { name: 'Lưu tên 1 người' }));
+    await user.click(screen.getByRole('button', { name: saveOf(1) }));
 
     expect((await box('USR-0101')).hasAttribute('disabled')).toBe(true);
     act(() => fail(new ApiError(null)));
@@ -241,19 +241,19 @@ describe('the page keeps the people it first read', () => {
     await user.type(await box('USR-0101'), 'Ngô Lan');
     await user.type(await box('USR-0102'), 'Tạ Phúc');
     api.staffCopy.mockRejectedValue(new ApiError(null));
-    await user.click(screen.getByRole('button', { name: 'Lưu tên 2 người' }));
+    await user.click(screen.getByRole('button', { name: saveOf(2) }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.person.saveFailed);
     expect(((await box('USR-0101')) as HTMLTextAreaElement).value).toBe('Ngô Lan');
     expect(((await box('USR-0102')) as HTMLTextAreaElement).value).toBe('Tạ Phúc');
 
     onlineManager.setOnline(false);
-    await user.click(screen.getByRole('button', { name: 'Lưu tên 2 người' }));
+    await user.click(screen.getByRole('button', { name: saveOf(2) }));
 
     await waitFor(() => expect(api.nameStaff).toHaveBeenCalledTimes(2));
     expect((await screen.findByRole('alert')).textContent).toBe(words.person.saveFailed);
     expect(((await box('USR-0101')) as HTMLTextAreaElement).value).toBe('Ngô Lan');
-    expect(screen.getByRole('button', { name: 'Lưu tên 2 người' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: saveOf(2) })).toBeTruthy();
     expect(api.nameStaff).toHaveBeenLastCalledWith([
       expect.objectContaining({ name: 'Ngô Lan' }),
       expect.objectContaining({ name: 'Tạ Phúc' }),
@@ -277,15 +277,13 @@ describe('the page keeps the people it first read', () => {
     if (!read.changed) throw new Error('the copy was read whole');
     const one = read.data.people.find(({ employee }) => employee.code === 'USR-0101')!;
     await beside.nameStaff([{ id: one.employee.id, name: 'Người khác' }]);
-    await user.click(screen.getByRole('button', { name: 'Lưu tên 2 người' }));
+    await user.click(screen.getByRole('button', { name: saveOf(2) }));
     await screen.findByRole('alert');
     expect(((await box('USR-0101')) as HTMLTextAreaElement).value).toBe('Ngô Lan');
 
-    await user.click(screen.getByRole('button', { name: 'Lưu tên 2 người' }));
+    await user.click(screen.getByRole('button', { name: saveOf(2) }));
 
-    expect(
-      await screen.findByText('1 người đã được đặt tên hoặc đã xóa ở nơi khác nên giữ nguyên.'),
-    ).toBeTruthy();
+    expect(await screen.findByText(skippedOf(1))).toBeTruthy();
     expect(api.nameStaff).toHaveBeenLastCalledWith([
       expect.objectContaining({ name: 'Ngô Lan' }),
       expect.objectContaining({ name: 'Tạ Phúc' }),
@@ -336,7 +334,7 @@ describe('the rows follow the copy until the first character is typed', () => {
     if (!read.changed) throw new Error('the copy was read whole');
     const one = read.data.people.find(({ employee }) => employee.code === 'USR-0102')!;
     await beside.nameStaff([{ id: one.employee.id, name: 'Người khác' }]);
-    await user.click(screen.getByRole('button', { name: 'Lưu tên 1 người' }));
+    await user.click(screen.getByRole('button', { name: saveOf(1) }));
     await screen.findByRole('alert');
 
     expect(await box('USR-0101')).toBeTruthy();

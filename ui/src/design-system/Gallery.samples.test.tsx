@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { RIGHTS_BOXES } from '../../tests/rights';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { Gallery } from './Gallery';
@@ -87,7 +88,11 @@ describe('Gallery, the samples', () => {
       person.getByRole<HTMLInputElement>('checkbox', { name: permissions.staff_canView }).checked,
     ).toBe(false);
     expect(person.getAllByText(permissions.differsPerson).length).toBeGreaterThan(0);
-    expect(figure('The customers’ box').getAllByRole('checkbox')).toHaveLength(5);
+    // the customers' rights and the tick of the whole box
+    const customers = RIGHTS_BOXES.find((one) => one.area === 'customers')!;
+    expect(figure('The customers’ box').getAllByRole('checkbox')).toHaveLength(
+      customers.first.length + customers.second.length + 1,
+    );
   });
 
   it('RightsBox’s samples show the tick of a whole box ticked, empty, read only and pale, and a press changes the box; a box of one right has none', async () => {

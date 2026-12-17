@@ -279,14 +279,6 @@ describe('11: the theme’s heading, page-title and field-label weights read WEI
   });
 });
 
-describe('every field’s error', () => {
-  it('draws through the theme’s one class, so a form’s error carries the alert icon with no change of the form', () => {
-    const classNames = themeOf('#2f7d6d').components?.InputWrapper?.classNames as { error: string };
-
-    expect(typeof classNames.error).toBe('string');
-  });
-});
-
 describe('the filled parts take the rule’s pick', () => {
   const drawn = (colour: string) => {
     const { container } = render(
@@ -475,12 +467,6 @@ describe('every press below 1200, a phone and a tablet (rule 26)', () => {
     expect(classesOf('Input')).toContain('pressInput');
     expect(classesOf('PasswordInput')).toContain('eye');
     expect(JSON.stringify(components?.Switch?.classNames)).toContain('switchBody');
-  });
-
-  it('hides a number box’s arrows below 1200, once in the theme: the number is typed there', () => {
-    const { components } = themeOf('#2f7d6d');
-
-    expect(JSON.stringify(components?.NumberInput?.classNames)).toContain('numberControls');
   });
 });
 

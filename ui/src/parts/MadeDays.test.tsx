@@ -26,9 +26,6 @@ describe('the line over a list read in days', () => {
     expect(line.textContent).toBe(
       vi_.growing.replace('{{noun}}', vi_.noun.deliveries).replace('{{day}}', '03/11/2026'),
     );
-    expect(line.textContent).toBe(
-      'Đang tải tiếp: mới có đơn giao lập từ 03/11/2026, danh sách chưa đủ.',
-    );
   });
 
   it('names no day where no day is read from the newest without a gap, in English: the line says only that the list is not complete', () => {
@@ -79,7 +76,11 @@ describe('the line over a list read in days', () => {
       'vi',
     );
 
-    expect(screen.getByText('Chưa tải hết: mới có đơn giao lập từ 03/11/2026.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        vi_.stopped.replace('{{noun}}', vi_.noun.deliveries).replace('{{day}}', '03/11/2026'),
+      ),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: DICTIONARIES.vi.common.retry }));
     expect(retry).toHaveBeenCalledTimes(1);
   });

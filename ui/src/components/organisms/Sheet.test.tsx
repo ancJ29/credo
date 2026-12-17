@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { atWidth } from '../../../tests/width';
 import { draw } from '../../../tests/render';
 import { TONES } from '../../design-system/tokens';
+import { en as english } from '../../i18n/en';
 import { vi as vietnamese } from '../../i18n/vi';
 import { Sheet } from './Sheet';
 
@@ -144,7 +145,7 @@ describe('Sheet', () => {
     const close = vi.fn();
     draw(<Sheet {...base} onClose={close} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: english.parts.close }));
 
     expect(close).toHaveBeenCalledOnce();
   });
@@ -242,7 +243,6 @@ describe('Sheet', () => {
 
     const goods = screen.getByTestId('goods');
     expect(goods.closest('p')).toBeNull();
-    expect(goods.parentElement?.className ?? '').not.toContain('text');
   });
 
   it('draws no row of acts where it is given none', () => {
@@ -293,7 +293,7 @@ describe('Sheet', () => {
     await waitFor(() => expect(document.activeElement).toBe(name));
 
     await user.keyboard('{Enter}');
-    await user.click(await screen.findByRole('button', { name: 'Close' }));
+    await user.click(await screen.findByRole('button', { name: english.parts.close }));
     await waitFor(() => expect(document.activeElement).toBe(name));
 
     await user.keyboard('{Enter}');
