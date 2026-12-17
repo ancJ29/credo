@@ -302,18 +302,25 @@ type Vars = Record<string, string | number | boolean>;
       bar.classList.toggle('on-dark', ground.dark);
     }
   }
-  // What the frame takes of the width: the PC window's edge, fixed; a phone's or a tablet's band and
-  // bezel (and a side button), in screen pixels, scaled with the screen.
-  const FRAME_FIXED: Record<string, number> = { pc: 4 };
-  const FRAME_SCALED: Record<string, number> = { phone: 34, tablet: 49 };
+  // What the frame takes of the width, read from the stylesheet's own names on the frame (`index.html`'s `.device`
+  // rules): the PC window's two edges, fixed; a phone's or a tablet's two bands, two bezels and the side keys that
+  // stand outside, in screen pixels, scaled with the screen.
+  const frameSize = (device: Element) => {
+    const style = getComputedStyle(device);
+    const of = (name: string) => parseFloat(style.getPropertyValue(name)) || 0;
+    return {
+      fixed: 2 * of('--edge'),
+      scaled: 2 * of('--band') + 2 * of('--bezel') + of('--key-l') + of('--key-r'),
+    };
+  };
   function fit() {
     if (!frame || !state.at || state.view !== 'walk') return;
     const device = deviceFor(walkOf(state.at.walk));
     const pic = $('pic');
     const pad = parseFloat(getComputedStyle(pic).paddingLeft) || 0;
-    const room = pic.clientWidth - pad * 2 - (FRAME_FIXED[device.id] ?? 0);
-    const scale =
-      room > 0 ? Math.min(1, room / (device.width + (FRAME_SCALED[device.id] ?? 0))) : 1;
+    const frameTakes = frameSize($('device'));
+    const room = pic.clientWidth - pad * 2 - frameTakes.fixed;
+    const scale = room > 0 ? Math.min(1, room / (device.width + frameTakes.scaled)) : 1;
     $('device').style.setProperty('--s', String(scale));
     frame.style.transform = `scale(${scale})`;
     const wrap = $('frame-wrap');

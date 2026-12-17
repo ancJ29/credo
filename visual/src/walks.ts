@@ -89,6 +89,8 @@ export type Scene = {
   noQr?: true;
   /** No one is allowed to deliver yet: the data set's drivers' departments lack the right. */
   noDrivers?: true;
+  /** The address of a company's sign-up that an operator refused: this phone made it, holds its key, and meets its refusal. */
+  refusedSignUp?: string;
   /** A delivered request whose picture never arrived: the driver asked where to send it and delivered. */
   photoLost?: true;
   /** A company as it is made, its owner alone in it and the first setup in this state: it speaks Vietnamese alone, so its scene and its steps are in Vietnamese whatever language the page draws. */
@@ -151,6 +153,8 @@ export const PARTS: Part[] = [
 const personAt = (code: string) => `/staff/${DEMO_EMPLOYEES.find((p) => p.code === code)!.id}`;
 
 /** A company's name as its asker types it, which makes the address the data set does not hold. */
+/** The address of the sign-up the refused-sign-up scene's operator refused. */
+const REFUSED_SIGN_UP = 'gach-men-phu-quy';
 const SIGN_UP_NAME: Step = { fill: 'signUp.name', text: 'Gạch Men Phú Quý' };
 
 /** The other three boxes of a company's sign-up: her own name, the phone and the password. */
@@ -725,6 +729,47 @@ export const WALKS: Walk[] = [
         },
         question: 'Are the dash and the orange dot clear?',
       },
+      {
+        id: '28-settings-flow',
+        number: 28,
+        path: 'main',
+        scene: { path: '/settings/flow', steps: [{ see: 'flow.kind.order' }] },
+        sentence: {
+          en: 'Settings › Statuses and rules: the order’s and the delivery request’s statuses, each kind a numbered path with where it can move next',
+          vi: 'Cài đặt › Trạng thái và quy tắc: trạng thái của đơn hàng và của yêu cầu giao hàng, mỗi loại là một đường đi có đánh số, kèm nơi nó có thể chuyển tiếp',
+        },
+        question:
+          'Can the admin read each status and where it moves next, and find Edit to change them?',
+      },
+      {
+        id: '29-settings-customers',
+        number: 29,
+        path: 'main',
+        scene: { path: '/settings/customers', steps: [{ see: 'lists.ownTitle' }] },
+        sentence: {
+          en: 'Settings › Customers: the customers’ own fields, each a name and a kind, opened to its code, names and options',
+          vi: 'Cài đặt › Khách hàng: các trường tùy chỉnh của khách hàng, mỗi trường một tên và một loại, mở ra để xem mã, tên và lựa chọn',
+        },
+        question:
+          'Would the admin know where to add a field every customer carries, and what each one is?',
+      },
+      {
+        id: '30-sign-up-refused',
+        number: 30,
+        path: 'wrong',
+        scene: {
+          path: `/login?client-code=${REFUSED_SIGN_UP}`,
+          out: true,
+          refusedSignUp: REFUSED_SIGN_UP,
+          steps: [{ see: 'signUp.refusedTitle' }],
+        },
+        sentence: {
+          en: 'The phone of a company credo did not open: one sentence saying so, and the way to sign up again',
+          vi: 'Điện thoại của công ty mà Credo chưa mở: một câu nói rõ điều đó, và nút đăng ký lại',
+        },
+        question:
+          'Does it say plainly that credo did not open the company, and how to sign up again?',
+      },
     ],
   },
   {
@@ -1291,6 +1336,38 @@ export const WALKS: Walk[] = [
           vi: 'Trang đặt tên nhanh: mỗi người một dòng với mã và một ô tên, ô đầu đã điền, nút lưu ở dưới',
         },
         question: 'Is this how you would name ten people?',
+      },
+      {
+        id: 'op-34-client-flow',
+        number: 34,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo/flow',
+          operator: true,
+          steps: [{ see: 'flow.kind.order' }],
+        },
+        sentence: {
+          en: 'A company’s statuses and rules, set from credo’s console in its root’s place: each status with its key beside its word',
+          vi: 'Trạng thái và quy tắc của một công ty, đặt từ bảng điều khiển của Credo thay tài khoản root: mỗi trạng thái kèm mã của nó cạnh tên',
+        },
+        question:
+          'Would you know these are that company’s own statuses, saved in its root’s place?',
+      },
+      {
+        id: 'op-35-client-customer-setup',
+        number: 35,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo/customer-setup',
+          operator: true,
+          steps: [{ see: 'lists.ownTitle' }],
+        },
+        sentence: {
+          en: 'A company’s own customer fields, set from credo’s console in its root’s place: the form its root sees',
+          vi: 'Trường tùy chỉnh của khách hàng một công ty, đặt từ bảng điều khiển của Credo thay tài khoản root: cùng biểu mẫu mà tài khoản root thấy',
+        },
+        question:
+          'Would you know this is the form the company’s root sees, saved in the root’s place?',
       },
     ],
   },
@@ -2616,7 +2693,14 @@ export const WALKS: Walk[] = [
         id: 'lists-11-customer-no-note',
         number: 11,
         path: 'main',
-        scene: { path: `/customers/${PLAIN_CUSTOMER.id}`, steps: [{ press: 'person.edit' }] },
+        scene: {
+          path: `/customers/${PLAIN_CUSTOMER.id}`,
+          steps: [
+            { press: 'person.edit' },
+            // The press opens the form; its empty note box is waited for by filling nothing into it.
+            { fill: 'lists.customers.note', text: '' },
+          ],
+        },
         sentence: {
           en: 'A customer with no note, being edited: an empty note box to write one into',
           vi: 'Khách hàng chưa có ghi chú, đang sửa: ô ghi chú còn trống để viết vào',
@@ -2638,7 +2722,14 @@ export const WALKS: Walk[] = [
         id: 'lists-13-product-no-note',
         number: 13,
         path: 'main',
-        scene: { path: `/products/${PLAIN_PRODUCT.id}`, steps: [{ press: 'person.edit' }] },
+        scene: {
+          path: `/products/${PLAIN_PRODUCT.id}`,
+          steps: [
+            { press: 'person.edit' },
+            // The press opens the form; its empty note box is waited for by filling nothing into it.
+            { fill: 'lists.products.note', text: '' },
+          ],
+        },
         sentence: {
           en: 'A product with no note, being edited: an empty note box to write one into',
           vi: 'Sản phẩm chưa có ghi chú, đang sửa: ô ghi chú còn trống để viết vào',

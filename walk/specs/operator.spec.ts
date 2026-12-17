@@ -299,6 +299,16 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeChecked();
   await at('op-29-client-staff-unit');
 
+  // 34 and 35. The company's statuses and its customers' own fields, each opened at its own address and read, none
+  // saved: the root's own pages, drawn over the company's stored setting.
+  await open(page, language, { path: '/operator/clients/demo/flow', operator: true });
+  await expect(page.getByRole('list', { name: words.flow.kind.order, exact: true })).toBeVisible();
+  await at('op-34-client-flow');
+
+  await open(page, language, { path: '/operator/clients/demo/customer-setup', operator: true });
+  await expect(page.getByRole('heading', { level: 3, name: words.lists.ownTitle })).toBeVisible();
+  await at('op-35-client-customer-setup');
+
   // 14. A company's staff details: what the operator has switched on for Minh Phát's people.
   await open(page, language, { path: '/operator/clients/demo/staff', operator: true });
   await expect(page.getByRole('checkbox', { name: words.setup.fieldPhoto })).toBeChecked();
