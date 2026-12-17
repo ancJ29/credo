@@ -98,6 +98,16 @@ describe('A product’s stock', () => {
     expect(box.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('scr 12: the open count ends with its main act: Cancel, then Save the count', async () => {
+    drawn({ reply: reply({ hand: 10_000 }) });
+    await user.click(screen.getByRole('button', { name: words.count }));
+
+    const foot = [words.cancel, words.save].map((name) => screen.getByRole('button', { name }));
+    expect(
+      foot[0].compareDocumentPosition(foot[1]) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('own-stock#1: the open box over nothing held has no description, and names its unit', async () => {
     drawn({ reply: reply({ hand: 10_000 }) });
     await user.click(screen.getByRole('button', { name: words.count }));

@@ -167,11 +167,11 @@ export function ProductStock({
             </FormMessage>
           ) : null}
           <Group gap="xs">
-            <ActionButton meaning="main" busy={busy} onClick={() => void press()}>
-              {t('lists.stock.save')}
-            </ActionButton>
             <ActionButton meaning="quiet" onClick={close}>
               {t('lists.stock.cancel')}
+            </ActionButton>
+            <ActionButton meaning="main" busy={busy} onClick={() => void press()}>
+              {t('lists.stock.save')}
             </ActionButton>
           </Group>
         </Stack>
