@@ -639,7 +639,8 @@ describe('Gallery', () => {
       en.staff.colStatus,
       en.staff.colActs,
     ]);
-    expect(table.getAllByRole('switch')).toHaveLength(2);
+    // The sample is drawn as the staff list draws it: the root may switch every person, the one who left included.
+    expect(table.getAllByRole('switch')).toHaveLength(3);
     expect(table.getByText(en.staff.noteLeftLast)).toBeDefined();
     const tablet = framed('Staff, rows', 'rows', 'Staff, rows, at the tablet’s width');
     expect(tablet.queryByRole('table')).toBeNull();

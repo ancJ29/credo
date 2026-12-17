@@ -1,9 +1,12 @@
-import { avatarLetters } from '@credo/shared';
+import {
+  avatarLetters,
+  type Employee,
+  STARTING_SWITCHES,
+  type StaffSetup,
+  type UserView,
+} from '@credo/shared';
 import {
   IconCheck,
-  IconEye,
-  IconKey,
-  IconMail,
   IconPencil,
   IconPhone,
   IconPlus,
@@ -27,130 +30,82 @@ import { ColumnMenu } from '../components/molecules/ColumnMenu';
 import { FilterBar, type BarFilter } from '../components/molecules/FilterBar';
 import { SearchBox } from '../components/atoms/SearchBox';
 import { Sheet } from '../components/organisms/Sheet';
+import { staffColumns, staffRow } from '../parts/staffRow';
+import { staffTable } from '../parts/staffTable';
+import { SortHeading } from '../parts/staffFilters';
 import { choiceAfter, choiceDiffers, type Chosen, ticksOf } from '../listColumns';
 import { contractOf } from './Contract';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { ICON_SIZES, WEIGHTS } from './tokens';
 
-/** The people the staff list's samples hold, as the list gives them to `RecordList`: their avatar letters, name with a short name for the first, code, department and position, phone, a switch (the last has left, so shows the chip), the QR code and password as quick acts and a menu. Every act does NOTHING. */
-function useSampleRecords(plain?: boolean, links?: boolean): RecordItem[] {
+/** A ULID-shaped id for a sample's own record, by its number: the sample is built from the shapes the staff list's rows are read from. */
+const sampleId = (number: number) => `0${String(number).padStart(25, '0')}`;
+
+/** The people the staff list's samples hold, built as the staff list builds its rows (`staffRow`) from a sample person, setup and user: the root, who may do every act, in a company that keeps the avatar, the short name, the email and the QR code. The first person has a short name, the last has left. Every act does NOTHING. */
+function useSampleRecords(plain?: boolean, links?: boolean) {
   const { t } = useTranslation();
-  const words = SAMPLES[useLanguage()];
-  const records = words.people.map((person, at) => {
-    const code = `NV-00${at + 1}`;
-    const left = at === words.people.length - 1;
-    // The short name leads the dimmed line (as the staff list draws it, where it says more than the given name).
-    const short = at === 0 ? words.shortNameTwo : undefined;
-    const quick = [
-      {
-        label: t('person.openQr'),
-        icon: <IconQrcode size={ICON_SIZES.button} />,
-        onClick: NOTHING,
-      },
-      {
-        label: t('person.openPassword'),
-        icon: <IconKey size={ICON_SIZES.button} />,
-        onClick: NOTHING,
-      },
-    ];
-    return {
-      key: code,
-      lead: (
-        <PersonAvatar
-          name={person.name}
-          letters={avatarLetters(person.name)}
-          slot={SAMPLE_SLOT}
-          locked={left}
-          place="row"
-        />
-      ),
-      title: person.name,
+  const language = useLanguage();
+  const words = SAMPLES[language];
+  const user: UserView = { name: words.person, root: true, permissions: {} };
+  const department = {
+    id: sampleId(1),
+    name: words.departmentValue,
+    colourSlot: SAMPLE_SLOT,
+    permissions: {},
+    extra: {},
+  };
+  const position = { id: sampleId(2), name: words.staffMember, permissions: {}, extra: {} };
+  const setup: StaffSetup = {
+    departments: [department],
+    positions: [position],
+    fields: { ...STARTING_SWITCHES, shortName: true, email: true, qr: true, passkey: false },
+    extra: {},
+  };
+  const people: Employee[] = words.people.map(({ name, phone }, at) => ({
+    id: sampleId(10 + at),
+    code: `NV-00${at + 1}`,
+    name,
+    department: { id: department.id, name: department.name },
+    position: { id: position.id, name: position.name },
+    ...(at === 0 ? { shortName: words.shortNameTwo } : {}),
+    permissions: {},
+    archived: at === words.people.length - 1,
+    extra: { phone },
+  }));
+  const drawn = staffTable({ user, setup, language, t }).columns.filter(
+    ({ byDefault }) => byDefault,
+  );
+  const records = people.map((person) =>
+    staffRow(person, {
+      user,
+      setup,
+      drawn,
+      t,
+      onQuick: NOTHING,
       onOpen: NOTHING,
-      subtitle: [short, code].filter(Boolean).join(' · '),
-      line: [short, code, words.departmentValue, words.staffMember].filter(Boolean).join(' · '),
-      cells: [
-        <UnitWords
-          key="units"
-          department={words.departmentValue}
-          slot={SAMPLE_SLOT}
-          position={words.staffMember}
-          locked={left}
-        />,
-        person.phone,
-      ],
-      status: left ? (
-        <StatusBadge status="inactive" />
-      ) : (
-        <StatusSwitch name={person.name} on onPress={NOTHING} />
-      ),
-      quick,
-      call: `tel:${person.phone.replace(/\s/g, '')}`,
-      // The phone's row, as the staff list gives it: the status switch is never its tag (a switch inside the row's button), a press opens the person, a left swipe shows the QR code and the call.
-      row: {
-        lead: (
-          <PersonAvatar
-            name={person.name}
-            letters={avatarLetters(person.name)}
-            slot={SAMPLE_SLOT}
-            locked={left}
-            place="list"
-          />
-        ),
-        line: (
-          <UnitWords
-            department={words.departmentValue}
-            slot={SAMPLE_SLOT}
-            position={words.staffMember}
-            locked={left}
-          />
-        ),
-        acts: [
-          quick[0],
-          {
-            label: t('staff.call'),
-            icon: <IconPhone size={ICON_SIZES.button} />,
-            href: `tel:${person.phone.replace(/\s/g, '')}`,
-          },
-        ],
-        onOpen: NOTHING,
-      },
-      menu: [
-        {
-          label: t('staff.viewQuick'),
-          icon: <IconEye size={ICON_SIZES.field} />,
-          onClick: NOTHING,
-        },
-        {
-          label: t('staff.editInfo'),
-          icon: <IconPencil size={ICON_SIZES.field} />,
-          onClick: NOTHING,
-        },
-        {
-          label: t('person.emailChange'),
-          icon: <IconMail size={ICON_SIZES.field} />,
-          onClick: NOTHING,
-        },
-      ],
-    };
-  });
+      onAct: NOTHING,
+    }),
+  );
+  const columns = staffColumns({ drawn, filters: [], sort: null, narrow: NOTHING });
   // Names as links: the title is a link to the record's page and the record has no act, so no "⋯" and no acts column.
-  if (links)
-    return records.map(({ onOpen: _press, status: _status, row: _row, ...rest }, at) => ({
-      ...rest,
-      to: `#${at + 1}`,
-      quick: [],
-      menu: [],
-    }));
-  // Plain titles: no press on a title and no status, as a list that only reads draws its records.
-  return plain
-    ? records.map(({ onOpen: _press, status: _status, row: _row, ...rest }) => ({ ...rest }))
-    : records;
+  const items: RecordItem[] = links
+    ? records.map(({ onOpen: _press, status: _status, row: _row, ...rest }, at) => ({
+        ...rest,
+        to: `#${at + 1}`,
+        quick: [],
+        menu: [],
+      }))
+    : // Plain titles: no press on a title and no status, as a list that only reads draws its records.
+      plain
+      ? records.map(({ onOpen: _press, status: _status, row: _row, ...rest }) => ({ ...rest }))
+      : records;
+  return { items, columns };
 }
 
 /** The staff list's records at the width the window gives, as the staff list draws them from a tablet up, with the note under them. */
 export function StaffRecords({ plain, links }: { plain?: boolean; links?: boolean }) {
   const { t } = useTranslation();
-  const items = useSampleRecords(plain, links);
+  const { items, columns } = useSampleRecords(plain, links);
   return (
     <RecordList
       words={{
@@ -160,10 +115,9 @@ export function StaffRecords({ plain, links }: { plain?: boolean; links?: boolea
         menu: t('person.moreActs'),
         call: t('staff.call'),
       }}
-      columns={[
-        { heading: t('staff.colDepartmentPosition') },
-        { heading: t('staff.colPhone'), oneLine: true },
-      ]}
+      nameControl={<SortHeading by="name" sort={null} narrow={NOTHING} />}
+      stickyName
+      columns={columns}
       items={items}
       note={[t('staff.noteLeftLast')]}
     />
