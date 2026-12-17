@@ -7,12 +7,16 @@ import {
   type FiledKind,
   filedIdSchema,
   idSchema,
+  pictureIsValid,
+  pictureKindSchema,
+  type PictureKind,
+  savePictureRequestSchema,
   type PermissionId,
   type StoredUser,
   type UserView,
 } from '@credo/shared';
 import type { FastifyRequest } from 'fastify';
-import { HttpError } from '../errors';
+import { HttpError, parse } from '../errors';
 import type { readSetup } from '../records/staff-records';
 
 type SetupRead = Awaited<ReturnType<typeof readSetup>>;
@@ -90,3 +94,24 @@ export const userViewOf = ({ name, root, permissions, employeeId }: Who): UserVi
   permissions,
   ...(employeeId ? { person: employeeId } : {}),
 });
+
+/** A picture's kind from the URL, or a 404 where it is none of them. */
+export function pictureKindOf(kindParam: string | undefined): PictureKind {
+  const kind = pictureKindSchema.safeParse(kindParam);
+  if (!kind.success) throw new HttpError(404, 'Not found');
+  return kind.data;
+}
+
+/** A picture's save body under its schema (400), and the picture's own check: an icon is a PNG of its
+ * kind's side, the phone-app icon with its smaller size beside it, and a size beside a removal is
+ * refused (400). */
+export function pictureBodyOf(kind: PictureKind, raw: unknown) {
+  const body = parse(savePictureRequestSchema, raw);
+  if (
+    body.picture === null
+      ? body.small !== undefined
+      : !pictureIsValid(kind, body.picture, body.small)
+  )
+    throw new HttpError(400, 'Bad request');
+  return body;
+}

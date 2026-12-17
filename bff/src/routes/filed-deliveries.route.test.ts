@@ -24,7 +24,7 @@ afterAll(async () => {
 /** The server’s own date, which a delivery’s id is held against, moved by the test where it needs. */
 async function started() {
   const date = { now: Date.UTC(2026, 9, 28, 9, 0, 0) };
-  const w = await ordersTenant(cs, { signUpNow: () => date.now });
+  const w = await ordersTenant(cs, { today: () => date.now });
   const idOn = (day: string) => newFiledId('deliveries', day, newId());
   const confirm = async (draft: Awaited<ReturnType<typeof w.made>>, over: object = {}) =>
     await w.office.call.send(

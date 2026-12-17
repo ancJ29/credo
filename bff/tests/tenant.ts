@@ -184,6 +184,8 @@ export async function bffOn(
     now?: () => number;
     /** The sign-up route's own clock, as a local stack holds it with `SIGN_UP_FIXED_TIME`. */
     signUpNow?: () => number;
+    /** The clock the orders, deliveries, closes and stock read the day from, as a local stack holds it with `TODAY_FIXED_TIME`. */
+    today?: () => number;
     wrap?: (client: CStorageClient) => CStorageClient;
     /** Other boxes, each by name, as `STORAGE_BOXES` hands them in. */
     boxes?: Record<string, CStorageClient>;
@@ -210,6 +212,7 @@ export async function bffOn(
     photoStore: options.photoStore === undefined ? TEST_PHOTO_STORE : options.photoStore,
     now: options.now ?? time.now,
     ...(options.signUpNow === undefined ? {} : { signUpNow: options.signUpNow }),
+    ...(options.today === undefined ? {} : { today: options.today }),
     origin: options.origin ?? ORIGIN,
     serviceKey: service.accessKey,
     logger: options.logger ?? forgottenEntryFails,

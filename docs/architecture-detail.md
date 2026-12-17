@@ -134,9 +134,9 @@ words, is that the variables the BFF reads are "the only ones it is given": as a
 eight — `PORT`, `HOST`, the four for c-storage, `APP_ORIGIN` and `FRONT_DOOR_KEYS`, all supplied by the local stack
 ([`envSchema` in `bff/src/env.ts`](../bff/src/env.ts),
 [the environment `scripts/src/stack.ts` hands the back end](../scripts/src/stack.ts)), and it may take `BODY_ENCODING`
-(default `off`) and `SIGN_UP_FIXED_TIME` — and as a Lambda seven, the same set without the listener's two and with
+(default `off`), `SIGN_UP_FIXED_TIME` and `TODAY_FIXED_TIME` — and as a Lambda seven, the same set without the listener's two and with
 `BODY_ENCODING`, which has no default there so that a deploy cannot go plain by omission, since API Gateway is the
-listener; a Lambda refuses `SIGN_UP_FIXED_TIME` by name
+listener; a Lambda refuses both days by name
 ([`readLambdaEnv` in `bff/src/env.ts`](../bff/src/env.ts)). Both may take `STORAGE_BOXES`, the optional audit pair and
 the photo store's three. The whole list is `bff/src/env.ts`'s `BFF_ENV_KEYS`.
 

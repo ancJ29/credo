@@ -29,7 +29,7 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { type Entry, pressedAgain } from '../audit';
-import { conflict, HttpError, parse } from '../errors';
+import { conflict, forbidden, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, rootOnly, whoOf } from '../guard';
 import { mustNotBeOwner, readOwnerId } from '../records/owner';
 import { parsed, type TenantStorage } from '../records/records';
@@ -41,7 +41,6 @@ import { addPeople, linkTo } from '../records/staff-adds';
 import {
   type ChangedPerson,
   changePerson,
-  deletePerson,
   docOf,
   mustFindPerson,
   type Person,
@@ -97,7 +96,7 @@ export function mustClaim(claim: Claim) {
 /** Personal items are taken only from who sees them, whatever the app draws. */
 function mustSeePersonal(who: Who, body: { personal?: unknown }) {
   const sees = who.permissions['staff.canSeePersonal'];
-  if (body.personal !== undefined && !sees) throw new HttpError(403, 'Forbidden');
+  if (body.personal !== undefined && !sees) throw forbidden();
   return sees;
 }
 
@@ -114,7 +113,7 @@ function registerStaffSetup(app: FastifyInstance) {
     async (request) => {
       const entry = entryOf(request);
       // The staff setup is the Staff group's: refused while credo does not show the company that group.
-      if (!(await groupIsShown(request.storage, 'staff'))) throw new HttpError(403, 'Forbidden');
+      if (!(await groupIsShown(request.storage, 'staff'))) throw forbidden();
       const body = parse(saveStaffSetupRequestSchema, request.body);
       const { before, after, served } = await saveSetup(request.storage, body);
       entry.saved(before, after);
@@ -135,7 +134,7 @@ function registerStaffAdds(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
       const body = parse(addEmployeeRequestSchema, request.body);
       // Only the root gives a department, a position or a sign-in.
       if (!who.root && (body.departmentId != null || body.positionId != null)) {
-        throw new HttpError(403, 'Forbidden');
+        throw forbidden();
       }
       const sees = mustSeePersonal(who, body);
       const { setup } = who.setup ?? (await readSetup(request.storage));
@@ -218,7 +217,7 @@ function registerStaffChanges(app: FastifyInstance, { now }: Pick<Deps, 'now'>) 
       ) => {
         if (sent === undefined || sent === (kept?.id ?? null)) return kept;
         // Whoever is not the root changes a person's details alone.
-        if (!who.root) throw new HttpError(403, 'Forbidden');
+        if (!who.root) throw forbidden();
         const linked = linkTo(units, sent);
         if (linked === undefined) {
           throw new HttpError(400, 'Bad request', { details: 'no such department or position' });
@@ -230,7 +229,7 @@ function registerStaffChanges(app: FastifyInstance, { now }: Pick<Deps, 'now'>) 
         if (sent === undefined || PERMISSIONS.every((right) => sent[right] === held[right])) {
           return held;
         }
-        if (!who.root) throw new HttpError(403, 'Forbidden');
+        if (!who.root) throw forbidden();
         return sent;
       };
       const { numbering } = staffConfig(setup);
@@ -245,7 +244,7 @@ function registerStaffChanges(app: FastifyInstance, { now }: Pick<Deps, 'now'>) 
         (found) => {
           const { shortName: _name, personal: _personal, ...base } = found;
           const code = body.code === undefined ? found.code : normaliseEmployeeCode(body.code);
-          if (code !== found.code && found.id === ownerId) throw new HttpError(403, 'Forbidden');
+          if (code !== found.code && found.id === ownerId) throw forbidden();
           return {
             ...base,
             code,
@@ -288,24 +287,6 @@ function registerStaffChanges(app: FastifyInstance, { now }: Pick<Deps, 'now'>) 
     );
   }
 
-  /** A person deleted, the root's alone: their record, its history, its code and its email stay, and
-   * every read and act then answers 404. A second delete's 404 carries `RECORD_DELETED`, which the app
-   * reads as the end the delete wanted. */
-  app.post(
-    employeeRoutes.delete(':id'),
-    guarded(rootOnly, { audit: 'employee.delete', target: ':id' }),
-    async (request) => {
-      const entry = entryOf(request);
-      const id = idOf(request);
-      const { version } = parse(archiveEmployeeRequestSchema, request.body);
-      await mustNotBeOwner(request.storage, id);
-      const { was, now: deleted, copy } = await deletePerson(request, id, version);
-      entry.saved(was, deleted.record);
-      await endSessionsOf(request.storage, was);
-      return { copy };
-    },
-  );
-
   app.put(
     employeeRoutes.password(':id'),
     guarded(rootOnly, { audit: 'employee.password', target: ':id' }),
@@ -338,7 +319,7 @@ function registerStaffPhotos(app: FastifyInstance) {
    * the QR's routes are. */
   async function mustKeepPhotos(storage: TenantStorage, who: Who) {
     const read = who.setup ?? (await readSetup(storage));
-    if (!staffConfig(read.setup).fields.avatar) throw new HttpError(403, 'Forbidden');
+    if (!staffConfig(read.setup).fields.avatar) throw forbidden();
   }
 
   app.get(employeeRoutes.photo(':id'), guarded(right('staff.canView')), async (request) => {

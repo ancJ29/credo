@@ -220,3 +220,31 @@ export async function readQr(
   if (!found) return null;
   return { qr: parsed(storedSignInQrSchema, 'a QR', found), tag: found.tag };
 }
+
+/** An email's record removed over the tag it was read at, so a claim made since is never removed. */
+export async function removeEmailClaim(storage: TenantStorage, email: string, tag: string) {
+  await storage.removeRecord(recordKeys.tenant(storage.tenantId).signInEmail(email), tag);
+}
+
+/** A person's one-time sign-in written over the one they held, over the tag it was read at: a record
+ * that moved is read again, {@link ATTEMPTS} times at most, then a fault (a 503). */
+export async function replaceQr(storage: TenantStorage, employeeId: string, record: object) {
+  await rewrite(
+    storage,
+    recordKeys.tenant(storage.tenantId).signInQr(employeeId),
+    () => readQr(storage, employeeId),
+    () => ({ next: record, answer: undefined }),
+    'the QR record moved on every attempt to be replaced',
+  );
+}
+
+/** A person's one-time sign-in spent: its record removed over the tag it was read at, so two phones
+ * holding one secret sign in one. `moved` is the other's. */
+export async function spendQr(storage: TenantStorage, employeeId: string, tag: string) {
+  return (await storage.removeRecord(
+    recordKeys.tenant(storage.tenantId).signInQr(employeeId),
+    tag,
+  )) === 'moved'
+    ? 'moved'
+    : 'spent';
+}
