@@ -1,18 +1,11 @@
-import {
-  ATTEMPTS,
-  can,
-  deliveryPhotoRecordSchema,
-  deliveryRoutes,
-  photoAddressRequestSchema,
-  recordKeys,
-} from '@credo/shared';
+import { can, deliveryRoutes, photoAddressRequestSchema } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { conflict, HttpError, parse } from '../errors';
+import { conflict, forbidden, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { photoAddress, type PhotoStore } from '../photo-store';
-import { parsed, type TenantStorage } from '../records/records';
 import { findRequest } from '../records/deliveries';
-import { forbidden, mustBeDriver } from './deliveries';
+import { readPhotoName, writePhotoName } from '../records/delivery-photos';
+import { mustBeDriver } from './deliveries';
 import { filedIdOf, type Deps } from './request';
 
 /** The routes of a delivery's photo: the driver asks where to send it, the office and the driver
@@ -26,18 +19,6 @@ export function registerDeliveryPhotoRoutes(
     const found = await findRequest(request.storage, filedIdOf(request, 'deliveries'));
     if (!found) throw new HttpError(404, 'Not found');
     return found;
-  }
-
-  /** The photo's record, its object's name, written over any an earlier try left: a record that moved
-   * is read again, a few times. */
-  async function writeName(storage: TenantStorage, id: string) {
-    const key = recordKeys.tenant(storage.tenantId).deliveryPhoto(id);
-    const name = recordKeys.tenant(storage.tenantId).deliveryPhotoObject(id);
-    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      const held = await storage.getRecord(key);
-      if ((await storage.putRecord(key, { name }, held?.tag ?? null)) !== 'moved') return name;
-    }
-    throw new HttpError(503, 'Service unavailable');
   }
 
   app.post(
@@ -55,7 +36,7 @@ export function registerDeliveryPhotoRoutes(
       if (driver.id !== driverId) throw forbidden();
       if (state !== 'waiting') throw conflict(found);
       if (!photoStore) throw new HttpError(503, 'Service unavailable');
-      const name = await writeName(request.storage, id);
+      const name = await writePhotoName(request.storage, id);
       // The request as it stands, so the line can name its number: the memo holds neither the photo's
       // name nor its address.
       entry.saved(found.record, found.record);
@@ -73,16 +54,11 @@ export function registerDeliveryPhotoRoutes(
       const office = can(who, 'deliveries.canView');
       const { record: found } = await mustFindRequest(request);
       if (!office && found.driver.id !== who.employeeId) throw forbidden();
-      const stored =
-        found.state === 'delivered'
-          ? await request.storage.getRecord(
-              recordKeys.tenant(request.tenantId).deliveryPhoto(found.id),
-            )
-          : null;
-      if (!stored) throw new HttpError(404, 'Not found');
-      const record = parsed(deliveryPhotoRecordSchema, 'a delivery photo', stored);
+      const name =
+        found.state === 'delivered' ? await readPhotoName(request.storage, found.id) : null;
+      if (!name) throw new HttpError(404, 'Not found');
       if (!photoStore) throw new HttpError(503, 'Service unavailable');
-      return { url: photoAddress(photoStore, record.name, now()) };
+      return { url: photoAddress(photoStore, name, now()) };
     },
   );
 }

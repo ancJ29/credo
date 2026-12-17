@@ -5,7 +5,6 @@ import {
   type MeReplyBody,
   normaliseSignInName,
   phoneOfName,
-  recordKeys,
   ROOT_NAME,
   ROUTES,
   type SessionReplyBody,
@@ -31,7 +30,7 @@ import { readOwnerPhone } from '../records/owner-phone';
 import type { TenantStorage } from '../records/records';
 import { readSignInMethods } from '../records/sign-in-methods';
 import { clearWait, countTry, waitKeyFrom } from '../records/sign-in-wait';
-import { readSignUpKey } from '../records/sign-up-key';
+import { readSignUpKey, spendSignUpKey } from '../records/sign-up-key';
 import { readEmployee, readStaff } from '../records/staff-list';
 import {
   readEmailClaim,
@@ -39,6 +38,7 @@ import {
   readSetup,
   readPersonSignIn,
   readRootSignIn,
+  spendQr,
   startGeneration,
 } from '../records/staff-records';
 import { deviceOf, type Handed, type SignedIn, userViewOf, type Who } from './request';
@@ -226,7 +226,7 @@ export function registerSignInRoutes(
     async (request): Promise<SessionReplyBody> => {
       const device = deviceOf(request);
       const body = parse(signInQrRequestSchema, request.body);
-      const { tenantId, storage } = request;
+      const { storage } = request;
       const held = await readQr(storage, body.id);
       const opened = held ? await sha256Hex(body.secret) : '';
       const person = held ? await readEmployee(storage, body.id) : null;
@@ -251,12 +251,7 @@ export function registerSignInRoutes(
       // An invitation opens only while the sign-in record is as it was when it was made: a new
       // password, a lock or removed passkeys have changed it: a new code does not, the record being the person's. One made with none opens nothing.
       if (held.qr.invite && held.qr.generation !== found.user.generation) throw unauthorized();
-      if (
-        (await storage.removeRecord(recordKeys.tenant(tenantId).signInQr(body.id), held.tag)) ===
-        'moved'
-      ) {
-        throw unauthorized();
-      }
+      if ((await spendQr(storage, body.id, held.tag)) === 'moved') throw unauthorized();
       const signed = held.qr.invite ? await startGeneration(storage, person.id) : found.user;
       return await signInAs(request, device, {
         name: person.id,
@@ -278,7 +273,7 @@ export function registerSignInRoutes(
     async (request): Promise<SessionReplyBody> => {
       const device = deviceOf(request);
       const body = parse(signUpKeyRequestSchema, request.body);
-      const { tenantId, storage } = request;
+      const { storage } = request;
       const held = await readSignUpKey(storage);
       const opened = held ? await sha256Hex(body.secret) : '';
       const found = held ? await readRootSignIn(storage) : null;
@@ -292,11 +287,7 @@ export function registerSignInRoutes(
         throw unauthorized();
       }
       const view = await rootViewOf(storage, ROOT_NAME, found.user);
-      if (
-        (await storage.removeRecord(recordKeys.tenant(tenantId).signUpKey, held.tag)) === 'moved'
-      ) {
-        throw unauthorized();
-      }
+      if ((await spendSignUpKey(storage, held.tag)) === 'moved') throw unauthorized();
       const { generation } = found.user;
       return await signInAs(request, device, { name: ROOT_NAME, generation, view });
     },

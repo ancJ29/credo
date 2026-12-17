@@ -17,6 +17,11 @@ export type BffOptions = {
   deadline?: DeadlineOptions;
 };
 
+/** A clock that stands at the instant a local stack holds, or `now` where it holds none. */
+export function clockHeldAt(held: number | undefined, now: () => number) {
+  return held === undefined ? now : () => held;
+}
+
 /** The BFF's app on its c-storage: the one build a listener and a Lambda share. */
 export function buildBff(
   config: BffEnv,
@@ -58,8 +63,8 @@ export function buildBff(
     activity,
     photoStore,
     now,
-    signUpNow:
-      config.SIGN_UP_FIXED_TIME === undefined ? now : () => config.SIGN_UP_FIXED_TIME as number,
+    signUpNow: clockHeldAt(config.SIGN_UP_FIXED_TIME, now),
+    today: clockHeldAt(config.TODAY_FIXED_TIME, now),
     origin: config.APP_ORIGIN,
     serviceKey: config.SERVICE_ACCESS_KEY,
     logger,

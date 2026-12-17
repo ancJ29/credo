@@ -1,13 +1,11 @@
 import {
   type ConfigDoc,
-  pictureIsValid,
-  pictureKindSchema,
   type PictureKind,
   recordKeys,
-  savePictureRequestSchema,
+  type SavePictureRequest,
   storedPictureSchema,
 } from '@credo/shared';
-import { conflict, HttpError, parse } from '../errors';
+import { conflict } from '../errors';
 import { parsed, type TenantStorage } from './records';
 
 /** A picture as stored: the bytes as a data URL, and the phone-app icon's smaller size beside it. */
@@ -42,38 +40,28 @@ export function storedPictureOf(data: unknown) {
 }
 
 /**
- * One picture's save or removal, the steps after the caller's check, for the company's own route
- * and the operator's: the kind (404 if unknown), the body (400), the picture's own check (an icon
- * is a PNG of its kind's side, the phone-app icon with its smaller size beside it; a size beside
- * a removal is refused), then one write or removal over the tag read; a tag that has moved is a
- * 409 holding the settings as they are now, and nothing is written.
+ * One picture's save or removal, the steps after the caller's checks, for the company's own route
+ * and the operator's: the kind and the body are parsed and judged by the caller (a 404, a 400), then
+ * one write or removal over the tag read; a tag that has moved is a 409 holding the settings as
+ * they are now, and nothing is written.
  */
 export async function savePicture(
   storage: TenantStorage,
   code: string,
-  kindParam: string | undefined,
-  rawBody: unknown,
+  kind: PictureKind,
+  body: SavePictureRequest,
   readConfig: (storage: TenantStorage, code: string) => Promise<ConfigDoc | null>,
 ) {
-  const kind = pictureKindSchema.safeParse(kindParam);
-  if (!kind.success) throw new HttpError(404, 'Not found');
-  const body = parse(savePictureRequestSchema, rawBody);
-  if (
-    body.picture === null
-      ? body.small !== undefined
-      : !pictureIsValid(kind.data, body.picture, body.small)
-  )
-    throw new HttpError(400, 'Bad request');
   const moved =
     body.picture !== null
       ? (await writePicture(
           storage,
-          kind.data,
+          kind,
           { picture: body.picture, ...(body.small === undefined ? {} : { small: body.small }) },
           body.version,
         )) === 'moved'
       : body.version === null
-        ? (await readPicture(storage, kind.data)) !== null
-        : (await removePicture(storage, kind.data, body.version)) === 'moved';
+        ? (await readPicture(storage, kind)) !== null
+        : (await removePicture(storage, kind, body.version)) === 'moved';
   if (moved) throw conflict(await readConfig(storage, code));
 }

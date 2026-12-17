@@ -1,6 +1,5 @@
 import {
   asShown,
-  ATTEMPTS,
   cancelRequestSchema,
   DAY_CLOSED,
   dayCopy,
@@ -8,8 +7,6 @@ import {
   type DeliveryRequest,
   type Driver,
   driversOf,
-  documentNumberingSchema,
-  GIVEN_MAX,
   madeOn,
   ORDER_PREFIX,
   orderAddedAs,
@@ -18,8 +15,6 @@ import {
   GONE_CUSTOMER,
   goneProduct,
   priceLines,
-  moveStatusRequestSchema,
-  recordKeys,
   REQUEST_PREFIX,
   ROUTES,
   numberText,
@@ -28,8 +23,6 @@ import {
   saveOrderRequestSchema,
   sendableOn,
   sendOrderRequestSchema,
-  statusOf,
-  FLOW_KINDS,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -43,8 +36,9 @@ import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { readOwnerId } from '../records/owner';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
+import { nextNumber } from '../records/numbering';
 import { ordersOf } from '../records/orders';
-import { parsed, type TenantStorage } from '../records/records';
+import type { TenantStorage } from '../records/records';
 import { asOwner, readEmployee } from '../records/staff-list';
 import { readSetup } from '../records/staff-records';
 import {
@@ -61,42 +55,6 @@ import {
 } from '../records/whole';
 import { registerListCopy } from './copies';
 import { dayOf, filedIdOf, type Deps } from './request';
-
-/** The numbering record as it stands, and the tag it was read at (none before the first number). */
-async function readNumbering(storage: TenantStorage) {
-  const key = recordKeys.tenant(storage.tenantId).documentNumbering;
-  const found = await storage.getRecord(key);
-  const held = found
-    ? parsed(documentNumberingSchema, 'the numbering', found)
-    : { orders: 0, requests: 0 };
-  return { key, tag: found?.tag ?? null, held };
-}
-
-/** The next number of a kind, raised in the numbering record over the tag it was read at before
- * any record carries it; a record that moved is read again, a few times at most (503). A number
- * lost to a failed write is never given again. An order's add has the number it was given kept with its
- * id and day, in the same write, the last `GIVEN_MAX` of them: so one id has one number for good, and an
- * id seen again, by a retry or by a press at the same moment, is given what it was. */
-async function nextNumber(
-  storage: TenantStorage,
-  kind: 'orders' | 'requests',
-  add?: { id: string; day: string },
-) {
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const { key, tag, held } = await readNumbering(storage);
-    const standing = add && held.given?.find(({ id }) => id === add.id);
-    if (standing) return standing;
-    const number = held[kind] + 1;
-    const given = add && [...(held.given ?? []), { ...add, number }].slice(-GIVEN_MAX);
-    const saved = await storage.putRecord(
-      key,
-      { ...held, [kind]: number, ...(given ? { given } : {}) },
-      tag,
-    );
-    if (saved !== 'moved') return { number };
-  }
-  throw new HttpError(503, 'Service unavailable');
-}
 
 /** The customer of this id in the company's list as it stands, or none. */
 async function customerOf(storage: TenantStorage, id: string) {
@@ -405,46 +363,6 @@ export function registerOrderRoutes(
         (lookup) => {
           const step = cancelling(lookup(listOf('orders', id)));
           return step.put ? [{ kind: 'order', id, button: 'cancel', next: step.put[0] }] : [];
-        },
-        stampOf(whoOf(request), now(), dateNow()),
-      );
-      const done = await changeAll(request, act.parts, act.fresh);
-      entry.flowed(act.flowed());
-      const [withdrawn, saved] = link ? done : [null, done[0]];
-      return {
-        ...entered(request, entry, saved),
-        request: withdrawn && movedOf(withdrawn),
-      };
-    },
-  );
-
-  /** An order moved to another of the company's statuses inside its stage (`orders.canEdit`), over the version
-   * read: the engine says whether the company's map allows it, and what the move sets off (a rule of the
-   * company's on the delivery) is written with it. A move pressed again after its answer was lost, the order
-   * already standing there, is answered as it stands. */
-  app.post(
-    orderRoutes.status(':id'),
-    guarded(right('orders.canEdit'), { audit: 'order.status', target: ':id' }),
-    async (request) => {
-      const entry = entryOf(request);
-      const body = parse(moveStatusRequestSchema, request.body);
-      const id = filedIdOf(request, 'orders');
-      const held = await findFiled(request.storage, 'orders', id);
-      const flow = await readFlow(request.storage);
-      const link = held.record.request;
-      const act = flowAct(
-        flow,
-        [
-          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
-          { kind: 'order', of: listOf('orders', id), pressed: id },
-        ],
-        (lookup) => {
-          const found = mustFind(lookup(listOf('orders', id)), id);
-          if (found.v !== body.version) {
-            if (statusOf(FLOW_KINDS, flow, 'order', found.record) === body.status) return [];
-            throw conflict(found);
-          }
-          return [{ kind: 'order', id, move: body.status }];
         },
         stampOf(whoOf(request), now(), dateNow()),
       );

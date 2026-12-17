@@ -42,3 +42,15 @@ export async function addSignUp(
     ? 'taken'
     : 'sent';
 }
+
+/** Whether the request under a code is this very one: it parses and holds this key's hash. The same
+ * boxes pressed twice send the same hash. */
+export async function sentBefore(
+  storage: CStorageClient,
+  code: string,
+  keyHash: string,
+): Promise<boolean> {
+  const held = await storage.getRecord(recordKeys.signUp(code));
+  const read = held ? storedSignUpSchema.safeParse(held.data) : null;
+  return read?.success === true && read.data.keyHash === keyHash;
+}
