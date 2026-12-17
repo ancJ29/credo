@@ -2,9 +2,18 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import config from '../vite.config';
+import config, { TARGET } from '../vite.config';
+import { DICTIONARIES } from './i18n';
+import { iosFloor, UNSUPPORTED_MARK, unsupportedPage } from '../unsupportedPage';
 
-const HTML = readFileSync(`${import.meta.dirname}/../index.html`, 'utf8');
+const SOURCE = readFileSync(`${import.meta.dirname}/../index.html`, 'utf8');
+
+const { target } = config({ command: 'build', mode: 'production' }).build!;
+
+/** The page as the build ships it: the old-browser page written where the source keeps its mark. */
+const HTML = SOURCE.replace(UNSUPPORTED_MARK, () =>
+  unsupportedPage(DICTIONARIES.vi, DICTIONARIES.en, iosFloor(TARGET)),
+);
 
 /** The page's one classic script, as it ships: what asks whether this browser can run the app. */
 const CHECK = /<script>([^]*?)<\/script>/.exec(HTML)!;
@@ -100,12 +109,13 @@ describe('a browser too old for the app', () => {
     },
   );
 
-  it('reads what to do in Vietnamese, then in English, under credo’s name', () => {
+  it('reads what to do in Vietnamese, then in English, under credo’s name, with the build’s iOS floor', () => {
     const { page } = open({});
     const lines = [...page.querySelectorAll('.unsupported :is(h1, h2, p)')].map((line) => [
       line.closest('[lang]')!.getAttribute('lang'),
       line.textContent.trim().replace(/\s+/g, ' '),
     ]);
+    const ios = iosFloor(TARGET);
 
     expect(lines).toEqual([
       ['vi', 'Credo'],
@@ -113,7 +123,7 @@ describe('a browser too old for the app', () => {
       ['vi', 'Trình duyệt trên máy này đã cũ, nên Credo không chạy được.'],
       [
         'vi',
-        'Hãy cập nhật Chrome hoặc Safari lên bản mới nhất rồi mở lại. iPhone cần iOS 16.4 trở lên (iPhone 8 trở về sau).',
+        `Hãy cập nhật Chrome hoặc Safari lên bản mới nhất rồi mở lại. iPhone cần iOS ${ios} trở lên (iPhone 8 trở về sau).`,
       ],
       ['vi', 'Nếu bạn mở từ Zalo, hãy mở đường dẫn này bằng Chrome.'],
       ['vi', 'Nếu máy không cập nhật được, hãy mở Credo trên điện thoại hoặc máy tính khác.'],
@@ -121,7 +131,7 @@ describe('a browser too old for the app', () => {
       ['en', 'The browser on this device is too old to run Credo.'],
       [
         'en',
-        'Update Chrome or Safari to the latest version and open Credo again. An iPhone needs iOS 16.4 or later (iPhone 8 and newer).',
+        `Update Chrome or Safari to the latest version and open Credo again. An iPhone needs iOS ${ios} or later (iPhone 8 and newer).`,
       ],
       ['en', 'If you opened this from Zalo, open this link in Chrome.'],
       ['en', 'If this device cannot be updated, open Credo on another phone or computer.'],
@@ -216,8 +226,7 @@ describe('a browser that can run the app', () => {
 });
 
 describe('the least browser', () => {
-  it('is one floor in the build’s target, the page’s check and the page’s words: move one, move all three', () => {
-    const { target } = config({ command: 'build', mode: 'production' }).build!;
+  it('is one floor in the build’s target and the page’s check; the page’s words are written from the target', () => {
     const asked = [...CHECK[1].matchAll(/crypto\.\w+|'\w+' in window|color-mix/g)];
 
     expect({ target, asked: [...new Set(asked.map(([name]) => name))] }).toEqual({
@@ -230,9 +239,36 @@ describe('the least browser', () => {
         'color-mix',
       ],
     });
-    expect(HTML.match(/iOS\s+[\d.]+\d/g)?.map((name) => name.replace(/\s+/, ' '))).toEqual([
-      'iOS 16.4',
-      'iOS 16.4',
-    ]);
+    expect(SOURCE).toContain(UNSUPPORTED_MARK);
+    expect(SOURCE).not.toMatch(/iOS\s+\d/);
+  });
+
+  it('is read from the target’s iOS name, and a target with none is refused', () => {
+    expect(iosFloor(['chrome111', 'ios17.2'])).toBe('17.2');
+    expect(() => iosFloor(['chrome111'])).toThrow('no iOS floor');
+  });
+
+  it('is written into the page by the build’s own step, where the source keeps its mark', () => {
+    const step = config({ command: 'build', mode: 'production' })
+      .plugins!.flat()
+      .find(
+        (plugin) => plugin && 'name' in plugin && plugin.name === 'credo-unsupported-page',
+      ) as unknown as {
+      transformIndexHtml: (html: string) => string;
+    };
+
+    expect(step.transformIndexHtml(SOURCE)).toBe(HTML);
+    expect(step.transformIndexHtml('<p>no mark</p>')).toBe('<p>no mark</p>');
+  });
+
+  it('writes its words as text, never as markup', () => {
+    const words = { ...DICTIONARIES.en.unsupported, old: 'a < b & c > d' };
+    const page = unsupportedPage(
+      DICTIONARIES.vi,
+      { ...DICTIONARIES.en, unsupported: words },
+      '16.4',
+    );
+
+    expect(page).toContain('<p>a &lt; b &amp; c &gt; d</p>');
   });
 });
