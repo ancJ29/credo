@@ -2,8 +2,7 @@ import { ActionIcon, Avatar, Box } from '@mantine/core';
 import { IconCamera, IconLock, IconUser } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { colourSlotOfName } from '@credo/shared';
-import { deptColour } from '../../design-system/cssVariables';
-import { ICON_SIZES, PHONE_QUERY, SIZES, WEIGHTS } from '../../design-system/tokens';
+import { deptColour, ICON_SIZES, PHONE_QUERY, SIZES, WEIGHTS } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import classes from './PersonAvatar.module.css';
 

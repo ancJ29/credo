@@ -18,11 +18,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { SCALE_VAR } from '../textScale';
 import { typeDay } from '../../tests/typeDay';
 import { buildPalette, contrast, tenOf } from './brandPalette';
-import { credoVariables, deptColour } from './cssVariables';
+import { credoVariables } from './cssVariables';
 import { PALETTES, paletteOfColour } from './palettes';
 import { BRAND_GRADIENT, HEADER_GROUND, themeOf } from './appTheme';
 import classes from './theme.module.css';
-import { FRAME_VALUES, RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
+import { deptColour, FRAME_VALUES, RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
 
 const user = userEvent.setup({ delay: null });
 

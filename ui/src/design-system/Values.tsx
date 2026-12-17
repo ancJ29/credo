@@ -12,7 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { dayOf, timeOf } from '../day';
 import { marksOf, priceOf } from '../number';
-import { credoVariables, deptColour } from './cssVariables';
+import { credoVariables } from './cssVariables';
 import { useLanguage } from './samples';
 import {
   GUIDELINE,
@@ -24,6 +24,7 @@ import {
 import { IconBuilding } from '@tabler/icons-react';
 import {
   HEADER_WASHES,
+  deptColour,
   ICON_SIZES,
   MENU_WASHES,
   ON_BRAND,

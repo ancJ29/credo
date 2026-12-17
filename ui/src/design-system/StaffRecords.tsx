@@ -5,13 +5,7 @@ import {
   type StaffSetup,
   type UserView,
 } from '@credo/shared';
-import {
-  IconCheck,
-  IconPencil,
-  IconPhone,
-  IconPlus,
-  IconQrcode,
-} from '@tabler/icons-react';
+import { IconCheck, IconPencil, IconPhone, IconPlus, IconQrcode } from '@tabler/icons-react';
 import { ActionIcon, Box, Group, MultiSelect, Select, Stack, Text } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';

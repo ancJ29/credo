@@ -11,8 +11,7 @@ import { DataTable } from '../components/molecules/DataTable';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { PageFoot } from '../components/organisms/PageFoot';
 import { SectionCard } from '../components/organisms/SectionCard';
-import { deptColour } from '../design-system/cssVariables';
-import { PRESS, PRESS_QUERY, TONES, WEIGHTS, WIDTHS } from '../design-system/tokens';
+import { deptColour, PRESS, PRESS_QUERY, TONES, WEIGHTS, WIDTHS } from '../design-system/tokens';
 import {
   addRow,
   check,

@@ -4,6 +4,7 @@ import { beforeOf, gradientOf, groundOf, onBrand, onWhite } from './onBrand';
 import {
   ANGLES,
   BRAND_TEXT_FROM,
+  deptName,
   FRAME_VALUES,
   HEADER_WASHES,
   MENU_WASHES,
@@ -39,12 +40,6 @@ const wash = (hex: string, percent: number) => {
   const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
   return `rgba(${r}, ${g}, ${b}, ${percent / 100})`;
 };
-
-/** The name of a department's colour variable (without its `--credo-`), by its slot, 1 to 9: the one place the name is built. */
-const deptName = (slot: number) => `dept-${slot}`;
-
-/** A department's colour as a CSS value (`var(--credo-dept-<slot>)`), by its slot, 1 to 9: what every part that draws a department in its colour reads, beside the writer of the variable below. */
-export const deptColour = (slot: number) => `var(--credo-${deptName(slot)})`;
 
 /**
  * Writes the roles (`tokens.ts`) and the frame's values, which Mantine has no slot for, as

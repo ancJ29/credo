@@ -3,8 +3,7 @@ import { IconPencil } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { Tag } from '../atoms/Tag';
 import classes from './OpenableRow.module.css';
-import { deptColour } from '../../design-system/cssVariables';
-import { ICON_SIZES, ROLES, SPACING, TYPE } from '../../design-system/tokens';
+import { deptColour, ICON_SIZES, ROLES, SPACING, TYPE } from '../../design-system/tokens';
 
 // A tick at the end of a row: its name for a screen reader, the words it shows on a phone (the list above it holds them as a column head from 768), whether it is ticked, and what ticking does.
 type Tick = {
