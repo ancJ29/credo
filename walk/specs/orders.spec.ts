@@ -29,11 +29,11 @@ import {
 } from '../support';
 
 /**
- * An order, sent to a driver: the office's walk of sixteen screens and a warehouse person's four, each in Vietnamese and in English at
- * the three widths (20 × 2 × 3 = 120). The `orders-fake` project runs it on `pnpm fake -- …` and the
+ * An order, sent to a driver: the office's walk of sixteen screens and a warehouse person's five, each in Vietnamese and in English at
+ * the three widths (21 × 2 × 3 = 126, less orders-21, which is shot from 768 only: 124). The `orders-fake` project runs it on `pnpm fake -- …` and the
  * `orders-full` project on the stack (`pnpm stack -- …`); both write their pictures for `walk/run.sh`
  * to compare, raw. Each screen opens on a client of its own, signed in as the office's manager of the
- * data set (the last four as a person of the warehouse, who sees products, orders and delivery requests and changes none), and the browser's clock is fixed at the data set's today, so the day an order is filed
+ * data set (the last five as a person of the warehouse, who sees products, orders and delivery requests and changes none), and the browser's clock is fixed at the data set's today, so the day an order is filed
  * under is the same on both. Words come from the app's own dictionaries.
  */
 
@@ -521,7 +521,7 @@ async function walk(page: Page, language: Language, width: number) {
   await absent(page.getByRole('button', { name: words.lists.products.newButton, exact: true }));
   await at('orders-17-products-read');
 
-  // 18. A product's page opened from the list: read, with no "Sửa", no Save and no danger zone.
+  // 18. A product's page opened from the list: read, with no "Sửa", no Save, no count and no danger zone.
   await open(page, language, { path: '/products', as: WAREHOUSE });
   await openRecord(page, readProduct.name, words.parts.openPage);
   await expect(title(readProduct.name)).toBeVisible();
@@ -529,6 +529,12 @@ async function walk(page: Page, language: Language, width: number) {
   await absent(page.getByRole('button', { name: words.settings.save, exact: true }));
   await absent(page.getByRole('button', { name: words.lists.products.delete, exact: true }));
   await absent(page.getByText(words.parts.dangerZone, { exact: true }));
+  // The stock's two figures come by a call of their own after the page: wait for the "in the warehouse" line from 768,
+  // and this person may not count, so no "Kiểm đếm" button.
+  if (width >= WIDTHS.tablet) {
+    await expect(page.getByText(words.lists.stock.hand, { exact: true })).toBeVisible();
+  }
+  await absent(page.getByRole('button', { name: words.lists.stock.count, exact: true }));
   await at('orders-18-product-read');
 
   // 19. A confirmed order: its state and its request as a link (a phone's request sits in a fold, closed when the page

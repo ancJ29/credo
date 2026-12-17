@@ -31,6 +31,11 @@ const OWN_CUSTOMER = "an operator's client";
 const KEPT: { term: string; at: string; why: string }[] = [
   {
     term: OWN_CUSTOMER,
+    at: 'walks.op-28-settings-shown.sentence',
+    why: "a company's own customers, the name of a settings group",
+  },
+  {
+    term: OWN_CUSTOMER,
     at: 'walks.admin-lists.title',
     why: "a company's own customers, the walk of their list and import",
   },

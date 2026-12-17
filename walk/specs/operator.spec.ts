@@ -464,6 +464,10 @@ async function walk(page: Page, language: Language, width: number) {
   await ownerPress(vi.auth.submit);
   await expect(page.getByRole('heading', { level: 2, name: vi.firstSetup.title })).toBeVisible();
   await expect(box(vi.firstSetup.departmentName)).toHaveCount(3);
+  // The owner came by the app's opening, which marks the entry, so the second button reads "Tạo đơn hàng luôn".
+  await expect(
+    page.getByRole('button', { name: vi.firstSetup.toOrder, exact: true }),
+  ).toBeVisible();
   await ownerUnfocus();
   await at('op-30-first-setup');
 
