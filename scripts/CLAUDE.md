@@ -37,7 +37,7 @@ directory not on this list is not a directory, and a file with no sentence stays
 
 - **SC3. A command is `run<Name>` in `<name>.ts` and returns its exit status;** the entry sets `process.exitCode` from it, and `process.exit` is called nowhere outside a test. `walksCommand` and `writeDemoFiles` (`scripts/src/demo-files.ts`, which returns the files written and sets no status) are the other spellings, and `scripts/src/cli.ts` is outside this rule: its commands (`runBuild`, `runStack`, `runFake`, `runDemo`) are a lifecycle, not a verb table; the next file takes `run`.
 - **SC4. What a command reads from or writes to the process arrives as a parameter:** argv, env, `out`, `err`, stdin. `console.`, `process.argv` and `process.stdin` appear in no file but an entry.
-- **SC5. Exit 0 done, 1 a failure, 2 refused before anything was acted on or a call that cannot be read,** stated once in the dispatch's doc comment (`runRidge`, `walksCommand`). It is the 2 every `ops/` script uses. `runRidge` exits 1 on an unknown verb: the one slip, and the next file exits 2.
+- **SC5. Exit 0 done, 1 a failure, 2 refused before anything was acted on or a call that cannot be read, 130 a run stopped by a signal or at a prompt,** stated once in the dispatch's doc comment (`runRidge`, `walksCommand`). It is the 2 every `ops/` script uses. `runRidge` exits 1 on an unknown verb: the one slip, and the next file exits 2.
 - **SC6. A verb command keeps one `USAGE` constant naming every verb,** printed for a verb it does not know.
 - **SC7. A new entry is reachable:** a `package.json` script `scripts.<name>` running `node --import tsx src/<name>-main.ts`, or, when only a shell script calls it, a line in `knip.json`'s `workspaces.scripts.entry`.
 - **SC8. A new entry is excluded from coverage** in `vitest.config.ts`'s `coverage.exclude`, with an `elsewhere:` comment naming the test that runs its function in this process. Every entry is.
@@ -59,3 +59,4 @@ directory not on this list is not a directory, and a file with no sentence stays
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), TypeScript on Node with the same `*-main.ts` entry shape.
 
 Revised 2026-12-03, the human's words "all yes" to the week's review (`local-main.ts` is the third exception to C13).
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review (SC5 adds 130, a run stopped by a signal or at a prompt, R31).
