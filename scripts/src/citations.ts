@@ -47,12 +47,15 @@ const LIVING: { show: string; test: RegExp }[] = [
 type Span = { text: string; start: number; end: number };
 type Citation =
   | { kind: 'name'; line: number; file: string; name: string }
+  | { kind: 'case'; line: number; file: string; name: string }
   | { kind: 'line'; line: number; file: string | null; text: string }
   | { kind: 'file'; line: number; file: string };
 
 const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const FILE = /^([\w@./-]+\.[A-Za-z0-9]+|\.[\w.-]+)((?:#L\d+(?:-L?\d+)?)*)$/;
 const LINE_ONLY = /^#L\d+(?:-L?\d+)?$/;
+// A test file: its quoted title after it names a case; after any other file it is only words.
+const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const NAME = /^[A-Za-z_$][\w$]*$/;
 const DOTTED = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/;
 // logs/ is the credo root's folder of run receipts, outside the repository: no tracked file is there.
@@ -78,6 +81,12 @@ function citationsOf(text: string): Citation[] {
       }
       const next = spans[at + 1];
       const file = FILE.exec(span.text);
+      const quoted =
+        file && TEST_FILE.test(file[1]) ? /^'s "([^"]+)"/.exec(raw.slice(span.end)) : null;
+      if (file && quoted) {
+        found.push({ kind: 'case', line, file: file[1], name: quoted[1] });
+        return;
+      }
       if (file && next && raw.slice(span.end, next.start) === "'s ") {
         used.add(at + 1);
         found.push({ kind: 'name', line, file: file[1], name: next.text });
@@ -116,6 +125,19 @@ function locate(tracked: Set<string>, doc: string, file: string): string | null 
 /** The lines of `text` that match any of `patterns`, counted once each. */
 const lines = (text: string, patterns: RegExp[]) =>
   text.split('\n').filter((row) => patterns.some((pattern) => pattern.test(row))).length;
+
+/** How many tests or groups of a test file carry exactly `name` as their title (`it`, `test`, `describe`, with any `.only`-like suffix). */
+function titled(text: string, name: string): number {
+  const quotes = ['"', "'", '`'];
+  return quotes.reduce((total, quote) => {
+    const written = quote === "'" ? name.replace(/'/g, "\\'") : name;
+    const opener = new RegExp(
+      `\\b(?:it|test|describe)(?:\\.\\w+)*\\(\\s*${quote}${escapeRe(written)}${quote}`,
+      'g',
+    );
+    return total + (text.match(opener)?.length ?? 0);
+  }, 0);
+}
 
 /** How many times `name` is DECLARED in a file of this kind (a use is not a declaration). */
 export function declared(path: string, text: string, name: string): number {
@@ -220,7 +242,12 @@ export function checkCitations(tracked: string[], read: (path: string) => string
       const file =
         cite.kind === 'line' && cite.file === null ? null : (cite as { file: string }).file;
       if (file === null) continue;
-      const shown = cite.kind === 'name' ? `${file}'s ${cite.name}` : file;
+      const shown =
+        cite.kind === 'name'
+          ? `${file}'s ${cite.name}`
+          : cite.kind === 'case'
+            ? `${file}'s "${cite.name}"`
+            : file;
       const path = locate(set, doc, file);
       if (path === null) {
         // A line citation to a bare file name is left to its conversion; any other citation to a
@@ -232,9 +259,12 @@ export function checkCitations(tracked: string[], read: (path: string) => string
         findings.push({ doc, line: cite.line, cite: shown, why });
         continue;
       }
-      if (cite.kind !== 'name') continue;
+      if (cite.kind === 'line' || cite.kind === 'file') continue;
       names.set(doc, names.get(doc)! + 1);
-      const count = declared(path, read(path), cite.name);
+      const count =
+        cite.kind === 'case'
+          ? titled(read(path), cite.name)
+          : declared(path, read(path), cite.name);
       if (count === 0)
         findings.push({ doc, line: cite.line, cite: shown, why: 'declared nowhere in that file' });
       if (count > 1)
@@ -261,7 +291,7 @@ export function describeRun(report: Report): string {
     'citations: the living documents',
     `  path set: ${LIVING.map((one) => one.show).join(' | ')}`,
     `  documents found: ${report.documents.length}`,
-    '  checked: a file and its symbol, key or quoted fragment, a symbol "in" a file, a file path alone;',
+    '  checked: a file and its symbol, key or quoted fragment, a symbol "in" a file, a test file and the title of a case in quotes, a file path alone;',
     '  counted only: line citations (path#L12), whose line is never checked and which convert when a piece touches them; a line citation whose file has gone is red;',
     '  not covered: Markdown links and heading anchors, and any document outside the set;',
     `  markdown outside the set (folder count): ${outside}`,

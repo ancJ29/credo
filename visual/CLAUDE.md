@@ -23,7 +23,7 @@ None: flat is the answer, and the package's real problem is not its directories 
 - **A walk:** the entry with `id: 'operator-delete-client'` in `WALKS`, four screens, each a scene.
 - **A step:** a `Step`, named by a key of the app's dictionaries.
 - **A question in Vietnamese:** a line of `visual/site/questions-vi.json`, keyed by the English text.
-- **A walk's test:** `walks.test.ts`'s "puts the client delete walk last".
+- **A walk's test:** `walks.test.ts`'s "puts the client delete walk last: four screens, each a scene for the operator on the delete page, the page and the deleted list on the main path, the wrong code and the failure on the wrong one".
 - **A test that needs the credo root:** `visual/src/home.test.ts`, which makes one, a bare repository
   and a worktree, through `visual/tests/repo.ts`'s `makeRoot`.
 

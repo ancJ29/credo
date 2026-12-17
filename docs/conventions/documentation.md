@@ -157,7 +157,7 @@ to rot, because the change that breaks it touches no line there.
 **A living document cites a file and a symbol in it, never a line number.** *Why:* a line moves with
 every edit above it and fails nothing when it does, so the citation rots in silence; a symbol
 survives every edit and reformat, a rename is a real change worth noticing, and one grep checks it
-where a line number never can. Three forms, in this order of preference:
+where a line number never can. A test's case is cited by its title in quotes after its test file, `` `bff/src/routes/lists.route.test.ts`'s "the case's title" ``, and a symbol in prose in the `` `file`'s `symbol` `` form, never bare; `scripts/src/citations.ts` reads a quoted title after a test file and is red on one it does not find in a `it`, `test` or `describe` there (its test). Three forms, in this order of preference:
 
 1. **A file and a symbol** is the default: `bff/src/errors.ts`'s `replyFor`.
 2. **A key or resource name the file itself contains**, for config and shell, where there is no code
