@@ -150,7 +150,7 @@ describe('the import page for the customers', () => {
     const text = screen.getByRole('table').textContent ?? '';
     expect(text).toContain(words.lists.refusedCodeTaken.replace('{{code}}', 'KH-002'));
     expect(text).toContain(words.lists.refusedName);
-    expect(text).toContain('0909 330 007');
+    expect(text).toContain('0909-330-007');
 
     await userEvent.click(
       screen.getByRole('button', { name: words.lists.customers.add.replace('{{count}}', '3') }),
