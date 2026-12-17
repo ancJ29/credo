@@ -144,7 +144,7 @@ function failingWrite(keyOf: (key: string) => boolean): Fetch {
 }
 
 describe('ridge_cli root-password', () => {
-  it('row 1: it gives each named copy’s root the typed password, names each company first, and leaves a copy not named as it was', async () => {
+  it('it gives each named copy’s root the typed password, names each company first, and leaves a copy not named as it was', async () => {
     const { storage, run, make } = await ridge();
     const [one, two, three] = [await make(0), await make(1), await make(2)];
 
@@ -168,7 +168,7 @@ describe('ridge_cli root-password', () => {
     expect(await status(storage, three, NEW)).toBe(401);
   });
 
-  it('row 1: a code typed in capitals, with spaces around it, names the same copy', async () => {
+  it('a code typed in capitals, with spaces around it, names the same copy', async () => {
     const { storage, run, make } = await ridge();
     const one = await make(0);
 
@@ -178,7 +178,7 @@ describe('ridge_cli root-password', () => {
     expect(await status(storage, one, NEW)).toBe(200);
   });
 
-  it('row 2: a password that breaks the rule is refused, status 2, naming the rule and never the password, and nothing changed', async () => {
+  it('a password that breaks the rule is refused, status 2, naming the rule and never the password, and nothing changed', async () => {
     const { storage, run, make } = await ridge();
     const one = await make(0);
     const before = await recordsOf(storage, one);
@@ -202,7 +202,7 @@ describe('ridge_cli root-password', () => {
     expect(await status(storage, one, one.password)).toBe(200);
   });
 
-  it('row 2: a run given no input at all is a password that breaks the rule', async () => {
+  it('a run given no input at all is a password that breaks the rule', async () => {
     const { run, make } = await ridge();
     const one = await make(0);
 
@@ -212,7 +212,7 @@ describe('ridge_cli root-password', () => {
     expect(result.err.join('\n')).toContain('the password breaks the rule');
   });
 
-  it('row 10: --check reads one line and needs no connection: the rule and each code, status 0, or status 2 naming why', async () => {
+  it('--check reads one line and needs no connection: the rule and each code, status 0, or status 2 naming why', async () => {
     const { run } = await ridge();
     const code = copies[0].code;
     const check = (argv: string[], stdin = `${NEW}\n`) =>
@@ -244,7 +244,7 @@ describe('ridge_cli root-password', () => {
     );
   });
 
-  it('row 6: a code outside the six demo copies is refused, status 2, and a copy named beside it keeps its password', async () => {
+  it('a code outside the six demo copies is refused, status 2, and a copy named beside it keeps its password', async () => {
     const { storage, run, make } = await ridge();
     const one = await make(0);
     const client = await createClient(storage, { code: 'a-real-client', name: 'Real', madeAt: 1 });
@@ -265,7 +265,7 @@ describe('ridge_cli root-password', () => {
     expect((root!.data as { passwordHash: string }).passwordHash).not.toBe('');
   });
 
-  it('row 4: every session of that root ends: one issued before is a 401 at ROUTES.me, the old password a 401, the new one a 200', async () => {
+  it('every session of that root ends: one issued before is a 401 at ROUTES.me, the old password a 401, the new one a 200', async () => {
     const { storage, run, make } = await ridge();
     const one = await make(0);
     const before = await signIn(storage, one, one.password);
@@ -283,7 +283,7 @@ describe('ridge_cli root-password', () => {
     expect(await after.me()).toBe(200);
   });
 
-  it('row 5: nothing else of the copy changes: its records differ in the root’s sign-in alone, the read-back’s session gone', async () => {
+  it('nothing else of the copy changes: its records differ in the root’s sign-in alone, the read-back’s session gone', async () => {
     const { storage, run, make } = await ridge();
     const one = await make(0);
     expect((await applyCopy(storage, copies[0], vietnamToday(MORNING))).status).toBe('ok');
@@ -302,7 +302,7 @@ describe('ridge_cli root-password', () => {
     );
   });
 
-  it('row 11: every code is read before the first write: a code with no client, an index or a root that is wrong, is status 2 and nothing is written', async () => {
+  it('every code is read before the first write: a code with no client, an index or a root that is wrong, is status 2 and nothing is written', async () => {
     const { storage, run, make } = await ridge();
     const [one, two, three, four] = [await make(0), await make(1), await make(2), await make(3)];
     await storage.putRecord(
@@ -336,7 +336,7 @@ describe('ridge_cli root-password', () => {
     expect(await status(storage, one, one.password)).toBe(200);
   });
 
-  it('row 7 and 11: a run that stops part-way names the roots it set and the roots it did not reach, which keep their password; the same run again ends in the same state', async () => {
+  it('a run that stops part-way names the roots it set and the roots it did not reach, which keep their password; the same run again ends in the same state', async () => {
     const { storage, run, make } = await ridge();
     const [one, two, three] = [await make(0), await make(1), await make(2)];
     const argv = ['root-password', one.code, two.code, three.code];
@@ -366,7 +366,7 @@ describe('ridge_cli root-password', () => {
       expect(await status(storage, copy, NEW), copy.code).toBe(200);
   });
 
-  it('row 7: a first root whose write fails names none set, and a last root set but not read back names none left', async () => {
+  it('a first root whose write fails names none set, and a last root set but not read back names none left', async () => {
     const { storage, run, make } = await ridge();
     const [one, two] = [await make(0), await make(1)];
 
@@ -388,7 +388,7 @@ describe('ridge_cli root-password', () => {
     expect(await status(storage, one, one.password)).toBe(200);
   });
 
-  it('row 7: a root that stops being a root between the read and the write is named, not written', async () => {
+  it('a root that stops being a root between the read and the write is named, not written', async () => {
     const { storage, run, make } = await ridge();
     const [one, two] = [await make(0), await make(1)];
     const hashBefore = (await storage.getRecord(two.keys.user(ROOT_NAME)))!.data as {
@@ -424,7 +424,7 @@ describe('ridge_cli root-password', () => {
     expect(kept.passwordHash).toBe(hashBefore.passwordHash);
   });
 
-  it('row 11: a root set that does not sign in when read back ends the run red, naming it among the roots set', async () => {
+  it('a root set that does not sign in when read back ends the run red, naming it among the roots set', async () => {
     const { storage, run, make } = await ridge();
     const [one, two] = [await make(0), await make(1)];
 
@@ -439,7 +439,7 @@ describe('ridge_cli root-password', () => {
     expect(await status(storage, two, two.password)).toBe(200);
   });
 
-  it('row 13: the sign-in it reads back is ended: no session record is left', async () => {
+  it('the sign-in it reads back is ended: no session record is left', async () => {
     const { storage, run, make } = await ridge();
     const one = await make(0);
 
@@ -451,7 +451,7 @@ describe('ridge_cli root-password', () => {
     expect(left).toEqual([]);
   });
 
-  it('row 14: no line it prints holds the password, the old one or a hash, a failed write’s included', async () => {
+  it('no line it prints holds the password, the old one or a hash, a failed write’s included', async () => {
     const { storage, run, make } = await ridge();
     const [one, two] = [await make(0), await make(1)];
     const hashes = () =>

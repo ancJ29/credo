@@ -23,7 +23,7 @@ async function typeName(name: string) {
 }
 
 describe('adding an operator', () => {
-  it('B1 row 2: a name and a fresh touch made for this act add one, and the join link is shown once with a copy button', async () => {
+  it('a name and a fresh touch made for this act add one, and the join link is shown once with a copy button', async () => {
     const { api } = open();
     await typeName('  Thu Hà ');
     await userEvent.click(makeButton());
@@ -50,7 +50,7 @@ describe('adding an operator', () => {
     ).toBeNull();
   });
 
-  it('B1 row 2: the new operator is listed, invited, added by the one reading; the link is gone once the page is left', async () => {
+  it('the new operator is listed, invited, added by the one reading; the link is gone once the page is left', async () => {
     open();
     await typeName('Thu Hà');
     await userEvent.click(makeButton());
@@ -64,7 +64,7 @@ describe('adding an operator', () => {
     expect(document.body.innerHTML).not.toContain('fake-join-link');
   });
 
-  it('B1 row 2: Add another comes back to an empty form', async () => {
+  it('Add another comes back to an empty form', async () => {
     open();
     await typeName('Thu Hà');
     await userEvent.click(makeButton());
@@ -73,7 +73,7 @@ describe('adding an operator', () => {
     expect((await nameBox()).value).toBe('');
   });
 
-  it('B1 row 3: a name already there, in other capitals and with spaces, is refused and says so; what was typed is kept and nothing is added', async () => {
+  it('a name already there, in other capitals and with spaces, is refused and says so; what was typed is kept and nothing is added', async () => {
     const { api } = open();
     await typeName(' LAN anh ');
     await userEvent.click(makeButton());
@@ -96,7 +96,7 @@ describe('adding an operator', () => {
     expect(cancel.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('B1 row 3: a 409 the service answers is the same refusal', async () => {
+  it('a 409 the service answers is the same refusal', async () => {
     open({ cue: 'addOperator:409' });
     await typeName('Thu Hà');
     await userEvent.click(makeButton());
@@ -104,7 +104,7 @@ describe('adding an operator', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(words.team.taken);
   });
 
-  it('B1 row 5: an empty name, or one past 60 characters, is refused on the form before the touch is asked', async () => {
+  it('an empty name, or one past 60 characters, is refused on the form before the touch is asked', async () => {
     const { api } = open();
     await typeName('   ');
     await userEvent.click(makeButton());
@@ -119,7 +119,7 @@ describe('adding an operator', () => {
     expect(api.addOperator).not.toHaveBeenCalled();
   });
 
-  it('B1 row 7: a touch not given adds no one and keeps the name', async () => {
+  it('a touch not given adds no one and keeps the name', async () => {
     const { api } = open({ cue: 'passkey:notGiven' });
     await typeName('Thu Hà');
     await userEvent.click(makeButton());
@@ -129,7 +129,7 @@ describe('adding an operator', () => {
     expect((await nameBox()).value).toBe('Thu Hà');
   });
 
-  it('B1 row 7: only a touch not given reads “not given”: any other failure of the device says the operator was not added', async () => {
+  it('only a touch not given reads “not given”: any other failure of the device says the operator was not added', async () => {
     const { passkeys } = open();
     vi.spyOn(passkeys, 'authenticate').mockRejectedValueOnce(new Error('the device broke'));
     await typeName('Thu Hà');
@@ -138,7 +138,7 @@ describe('adding an operator', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(words.team.failed);
   });
 
-  it('B1 row 8: a service that fails says no one was added, and keeps the name', async () => {
+  it('a service that fails says no one was added, and keeps the name', async () => {
     open({ cue: 'addOperator:503' });
     await typeName('Thu Hà');
     await userEvent.click(makeButton());
@@ -148,7 +148,7 @@ describe('adding an operator', () => {
     expect(screen.queryByRole('heading', { name: words.team.addedTitle })).toBeNull();
   });
 
-  it('B1 row 7: a 401 opens the prompt over the page, the name kept', async () => {
+  it('a 401 opens the prompt over the page, the name kept', async () => {
     const { api } = open();
     await typeName('Thu Hà');
     api.addOperator.mockRejectedValueOnce(new ApiError(401));
@@ -162,7 +162,7 @@ describe('adding an operator', () => {
     );
   });
 
-  it('B1: says it all in Vietnamese', async () => {
+  it('says it all in Vietnamese', async () => {
     open({ language: 'vi' });
 
     expect(

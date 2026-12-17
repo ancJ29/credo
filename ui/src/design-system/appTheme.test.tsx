@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { CREDO_COLOUR } from '@credo/shared';
 import {
   Badge,
@@ -233,7 +232,7 @@ describe('every colour is made from the tenant’s colour', () => {
   });
 });
 
-describe('11: the app’s theme is the design system’s, for every company’s colour', () => {
+describe('the app’s theme is the design system’s, for every company’s colour', () => {
   // A mixed colour and a stock palette's shade 7: case 1 holds over both.
   it.each(['#2f7d6d', '#9E2D20'])(
     'draws %s at shade 7, a 4-px badge, a pale row hover and a centred dialog',
@@ -265,7 +264,7 @@ describe('every Tabs of the app', () => {
   });
 });
 
-describe('11: the theme’s heading, page-title and field-label weights read WEIGHTS', () => {
+describe('the theme’s heading, page-title and field-label weights read WEIGHTS', () => {
   it('draws every heading at emphasis, the page title at title, a field’s label at emphasis (600)', () => {
     const { headings, components } = themeOf('#2f7d6d');
     const label = components?.InputWrapper?.styles as { label: { fontWeight: number } };
@@ -413,7 +412,7 @@ describe('the design system’s gradient button and divider', () => {
   });
 });
 
-describe('12: the badge’s corners and the card’s padding are written once, read from the theme', () => {
+describe('the badge’s corners and the card’s padding are written once, read from the theme', () => {
   it('are the theme’s own sm radius and lg spacing, handed to Mantine as the one table', () => {
     const theme = themeOf('#2f7d6d');
     expect(theme.radius).toBe(RADII);
@@ -421,12 +420,6 @@ describe('12: the badge’s corners and the card’s padding are written once, r
     expect(TOKENS.badgeRadius).toBe(RADII.sm);
     expect(TOKENS.cardPadding).toBe(SPACING.lg);
     expect(theme.components?.Badge?.defaultProps).toMatchObject({ radius: theme.radius?.sm });
-  });
-
-  it('are not written again in the tokens’ own text', () => {
-    const text = readFileSync(`${import.meta.dirname}/tokens.ts`, 'utf8');
-    const values = text.slice(text.indexOf('export const TOKENS'));
-    expect(values).not.toMatch(/badgeRadius: '|cardPadding: \d/);
   });
 });
 

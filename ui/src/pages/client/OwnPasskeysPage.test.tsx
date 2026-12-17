@@ -27,7 +27,7 @@ afterEach(() => vi.restoreAllMocks());
 // These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
 beforeEach(hideByWidthNow);
 
-describe('14: the passkey list', () => {
+describe('the passkey list', () => {
   it('draws each passkey of the person with its name, day added and day last used or never, and a menu of Rename and Remove', async () => {
     const { api } = openApp('/passkeys', { as: lan });
 
@@ -103,7 +103,7 @@ describe('14: the passkey list', () => {
   });
 });
 
-describe('16: renaming a passkey', () => {
+describe('renaming a passkey', () => {
   const nameBox = () =>
     screen.getByRole('textbox', { name: new RegExp(words.passkey.renameLabel) });
 
@@ -165,7 +165,7 @@ describe('16: renaming a passkey', () => {
   });
 });
 
-describe('15: removing a passkey', () => {
+describe('removing a passkey', () => {
   it('asks first: Keep it keeps every row, and nothing is sent', async () => {
     const { api } = openApp('/passkeys', { as: lan });
     await screen.findByRole('table');

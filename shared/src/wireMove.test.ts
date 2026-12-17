@@ -19,12 +19,12 @@ const confirm = {
 };
 
 describe('a company moved between boxes, on the wire', () => {
-  it('C14: The move has its own path under the client’s and its own touch act', () => {
+  it('The move has its own path under the client’s and its own touch act', () => {
     expect(moveClientRoute('acme-vn')).toBe('/api/operator/clients/acme-vn/move');
     expect(confirmActSchema.safeParse('move-client').success).toBe(true);
   });
 
-  it('C14: A press is a beginning with a box and a touch, a stop, or nothing; anything else is refused', () => {
+  it('A press is a beginning with a box and a touch, a stop, or nothing; anything else is refused', () => {
     expect(moveClientRequestSchema.safeParse({ to: 'b2', confirm }).success).toBe(true);
     expect(moveClientRequestSchema.safeParse({ stop: true }).success).toBe(true);
     expect(moveClientRequestSchema.safeParse({}).success).toBe(true);
@@ -39,7 +39,7 @@ describe('a company moved between boxes, on the wire', () => {
     }
   });
 
-  it('C14: An answer says where the move is, a wait with seconds, a copy or a sweep with what is left, or done', () => {
+  it('An answer says where the move is, a wait with seconds, a copy or a sweep with what is left, or done', () => {
     for (const good of [
       { phase: 'waiting', seconds: 15 },
       { phase: 'copying', left: 0 },
@@ -61,7 +61,7 @@ describe('a company moved between boxes, on the wire', () => {
     }
   });
 
-  it('C15: A list item may name its box and its mark in either form, and one written before still parses', () => {
+  it('A list item may name its box and its mark in either form, and one written before still parses', () => {
     const item = { code: 'acme-vn', name: 'Acme', madeAt: null, link: '/login' };
     expect(clientListItemSchema.safeParse(item).success).toBe(true);
     for (const form of ['copying', 'sweeping']) {

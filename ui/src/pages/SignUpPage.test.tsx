@@ -29,7 +29,7 @@ async function fill(name = ` ${NAME} `, phone = '0901 234 567', password = GOOD)
 const send = () => userEvent.click(screen.getByRole('button', { name: words.signUp.submit }));
 const metRules = (container: HTMLElement) => container.querySelectorAll('[data-met="true"]').length;
 
-describe('15: the sign-up page opens at any address, before any company’s boot', () => {
+describe('the sign-up page opens at any address, before any company’s boot', () => {
   it('draws four boxes on credo’s own card at /sign-up, her own full name among them and no box for an address, and asks no company anything', async () => {
     const { api } = openApp('/sign-up', { out: true });
 
@@ -464,7 +464,7 @@ describe('the sign-up page sends the form and goes to her own address', () => {
 });
 
 describe('the walk spec’s sign-up screens, replayed on the real router', () => {
-  it('WK6: the walk’s link that names no company shows the unknown screen titled at level 2', async () => {
+  it('the walk’s link that names no company shows the unknown screen titled at level 2', async () => {
     openApp('/login?client-code=no-such-company', {
       out: true,
       override: (spied) => {
@@ -478,7 +478,7 @@ describe('the walk spec’s sign-up screens, replayed on the real router', () =>
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Credo');
   });
 
-  it('WK6: the address of a company waiting shows its screen, for anybody who holds no key', async () => {
+  it('the address of a company waiting shows its screen, for anybody who holds no key', async () => {
     openApp('/login?client-code=son-ha', { out: true });
 
     expect(
@@ -489,7 +489,7 @@ describe('the walk spec’s sign-up screens, replayed on the real router', () =>
   });
 });
 
-describe('16: the boot draws the waiting screen where the 404 says waiting, and the unknown one otherwise', () => {
+describe('the boot draws the waiting screen where the 404 says waiting, and the unknown one otherwise', () => {
   it('draws "waiting for approval" with no form and no link where the settings answer 404 marked waiting', async () => {
     openApp('/', {
       out: true,

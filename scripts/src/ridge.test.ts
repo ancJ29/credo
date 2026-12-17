@@ -559,7 +559,7 @@ describe('what the ops scripts ask of ridge', () => {
     const tenant = (call: typeof fetch, code: string) => run(['tenant', code, 'Co'], KEYS, call);
     const sweep = (call: typeof fetch) => run(['clear-checks'], KEYS, call, () => NOW);
 
-    it('row 1: deletes a check client older than two hours whole, and a line names it', async () => {
+    it('deletes a check client older than two hours whole, and a line names it', async () => {
       const { records, call } = memoryCStorage();
       await tenant(call, OLD);
       await tenant(call, OLD_TOO);
@@ -578,7 +578,7 @@ describe('what the ops scripts ask of ridge', () => {
       expect(records.size).toBe(0);
     });
 
-    it('row 2: leaves a check client younger than two hours, or exactly two, with all its records', async () => {
+    it('leaves a check client younger than two hours, or exactly two, with all its records', async () => {
       const { records, call } = memoryCStorage();
       await tenant(call, YOUNG);
       await tenant(call, EDGE);
@@ -589,7 +589,7 @@ describe('what the ops scripts ask of ridge', () => {
       expect(records.size).toBe(6);
     });
 
-    it('row 3: never selects a real client’s code, however old', async () => {
+    it('never selects a real client’s code, however old', async () => {
       const { records, call } = memoryCStorage();
       for (const code of [
         'acme',
@@ -606,7 +606,7 @@ describe('what the ops scripts ask of ridge', () => {
       expect(records.size).toBe(12);
     });
 
-    it('row 4: leaves a code whose stamp is not a real moment', async () => {
+    it('leaves a code whose stamp is not a real moment', async () => {
       const { records, call } = memoryCStorage();
       for (const code of [
         'check-20261307t000000z',
@@ -621,7 +621,7 @@ describe('what the ops scripts ask of ridge', () => {
       expect(records.size).toBe(9);
     });
 
-    it('row 5: reports a delete that fails, still runs the rest, and exits 1', async () => {
+    it('reports a delete that fails, still runs the rest, and exits 1', async () => {
       const { records, call } = memoryCStorage();
       await tenant(call, OLD);
       await tenant(call, OLD_TOO);

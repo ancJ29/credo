@@ -308,7 +308,7 @@ describe('an email on a person', () => {
 });
 
 describe('the walk spec’s email sign-in, replayed on the real router', () => {
-  it('WK6: The root gives a person an email on the default switches, signs out, and the email typed in the one box signs that person in', async () => {
+  it('The root gives a person an email on the default switches, signs out, and the email typed in the one box signs that person in', async () => {
     const { api, device } = openApp(at('EMP-0002'));
     await toSignIn();
     const give = await openEmail();
@@ -336,7 +336,7 @@ describe('the walk spec’s email sign-in, replayed on the real router', () => {
 describe('the walk spec’s passkey scenes, replayed on the real router', () => {
   const HUNG = 'Trần Văn Hùng';
 
-  it('WK6: A person opens the add page, adds a passkey, signs out, and the passkey button signs them in as themselves', async () => {
+  it('A person opens the add page, adds a passkey, signs out, and the passkey button signs them in as themselves', async () => {
     openApp('/passkey', { as: 'EMP-0002' });
     expect(
       await screen.findByRole('heading', { level: 2, name: words.ownPasskey.title }),
@@ -355,7 +355,7 @@ describe('the walk spec’s passkey scenes, replayed on the real router', () => 
     expect(screen.queryByRole('button', { name: words.auth.passkey })).toBeNull();
   });
 
-  it('WK6: The door’s passkey button tells a device that gives none, and a passkey that opens nothing here', async () => {
+  it('The door’s passkey button tells a device that gives none, and a passkey that opens nothing here', async () => {
     const notGiven = openApp('/staff', { out: true, cue: 'passkey:notGiven' });
     await userEvent.click(await screen.findByRole('button', { name: words.auth.passkey }));
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.notGiven);
@@ -368,7 +368,7 @@ describe('the walk spec’s passkey scenes, replayed on the real router', () => 
 });
 
 describe('the walk spec’s own-passkey and person-passkey scenes, replayed on the real router', () => {
-  it('WK6: The office’s manager sees her two passkeys, is asked before the PC’s goes, and one row is left with the message', async () => {
+  it('The office’s manager sees her two passkeys, is asked before the PC’s goes, and one row is left with the message', async () => {
     openApp('/passkeys', { as: 'EMP-0001' });
     expect(
       await screen.findByRole('heading', { level: 2, name: words.ownPasskeys.title }),
@@ -393,13 +393,13 @@ describe('the walk spec’s own-passkey and person-passkey scenes, replayed on t
     expect(screen.getByRole('cell', { name: 'iPhone · Safari' })).toBeTruthy();
   });
 
-  it('WK6: A person with no passkey is told so, with the way to add one', async () => {
+  it('A person with no passkey is told so, with the way to add one', async () => {
     openApp('/passkeys', { as: 'EMP-0002' });
     expect(await screen.findByText(words.ownPasskeys.none)).toBeTruthy();
     expect(screen.getByRole('link', { name: words.ownPasskey.submit })).toBeTruthy();
   });
 
-  it('WK6: The root sees the manager hold two passkeys, is asked, and removes them with the person signed out said by name', async () => {
+  it('The root sees the manager hold two passkeys, is asked, and removes them with the person signed out said by name', async () => {
     openApp(`/staff/${person('EMP-0001').id}`);
     await toSignIn();
     expect(
@@ -426,7 +426,7 @@ const passkeysOff = (spied: Spied, original: Api) =>
     return { ...data, setup: { ...data.setup, fields } };
   });
 
-describe('16: the passkeys panel on a person’s page', () => {
+describe('the passkeys panel on a person’s page', () => {
   const lan = person('EMP-0001');
   const lanSpoken = spokenName(lan);
   const heldWords = words.person.passkeysCount;

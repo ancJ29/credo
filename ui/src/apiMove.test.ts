@@ -20,7 +20,7 @@ function fake(...answers: Response[]) {
 }
 
 describe('the move call', () => {
-  it('C14: A press is a POST on the client’s move path with the operator’s handle, and the answer is read by its schema', async () => {
+  it('A press is a POST on the client’s move path with the operator’s handle, and the answer is read by its schema', async () => {
     const { api, calls } = fake(json({ phase: 'waiting', seconds: 15 }), json({ phase: 'done' }));
 
     expect(await api.moveClient('acme-vn', { stop: true })).toEqual({
@@ -33,7 +33,7 @@ describe('the move call', () => {
     expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ stop: true });
   });
 
-  it('C14: A refused press is an error with its status', async () => {
+  it('A refused press is an error with its status', async () => {
     const { api } = fake(json({ error: 'x' }, 409));
 
     await expect(api.moveClient('acme-vn', {})).rejects.toEqual(new ApiError(409));

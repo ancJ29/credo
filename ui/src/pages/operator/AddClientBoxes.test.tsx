@@ -41,7 +41,7 @@ async function fillAndMake() {
 }
 
 describe('AddClientPage, the boxes', () => {
-  it('C9: The page reads the boxes and a company is made on the one picked', async () => {
+  it('The page reads the boxes and a company is made on the one picked', async () => {
     const makeClient = page(() => Promise.resolve(TWO));
     await userEvent.click(await screen.findByRole('radio', { name: /^b2/ }));
 
@@ -58,7 +58,7 @@ describe('AddClientPage, the boxes', () => {
     );
   });
 
-  it('C9: With the home box left chosen no box is sent', async () => {
+  it('With the home box left chosen no box is sent', async () => {
     const makeClient = page(() => Promise.resolve(TWO));
     await screen.findByRole('radio', { name: /^home/ });
 
@@ -70,7 +70,7 @@ describe('AddClientPage, the boxes', () => {
     expect(makeClient).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
   });
 
-  it('C9: A list that does not come leaves the form with no choice, and a company is made on the home box', async () => {
+  it('A list that does not come leaves the form with no choice, and a company is made on the home box', async () => {
     const makeClient = page(() => Promise.reject(new ApiError(503)));
 
     await fillAndMake();

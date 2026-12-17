@@ -33,7 +33,7 @@ const putAddress = (name: string, at = NOW, bytes = BYTES.length, store = settin
 const put = (address: string, body: Buffer = BYTES, headers: Record<string, string> = {}) =>
   fetch(address, { method: 'PUT', headers: { 'content-type': 'image/jpeg', ...headers }, body });
 
-describe('Case 14: the stand-in for the photo bucket', () => {
+describe('the stand-in for the photo bucket', () => {
   it('keeps a picture sent to a signed address and gives it back at a signed read address, with its type', async () => {
     const sent = await put(putAddress('one/a b.jpg'));
     expect(sent.status).toBe(200);

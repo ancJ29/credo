@@ -31,7 +31,7 @@ import {
 useCStorage();
 
 describe('which clients are touched', () => {
-  it('row 8: a client with a code outside the mapping, one someone used first, and one not made are left', async () => {
+  it('a client with a code outside the mapping, one someone used first, and one not made are left', async () => {
     const storage = await fresh();
     await createClient(storage, {
       code: 'check-1700000000',
@@ -61,7 +61,7 @@ describe('which clients are touched', () => {
     expect(lines.join('\n')).not.toContain('check-1700000000');
   });
 
-  it('row 8: a copy whose root only signed in before the first fill is still filled, and a week on, its session long expired, is still kept up', async () => {
+  it('a copy whose root only signed in before the first fill is still filled, and a week on, its session long expired, is still kept up', async () => {
     const storage = await fresh();
     const made = await make(storage, A1);
     await asRoot(storage, A1.code, made.password);
@@ -78,7 +78,7 @@ describe('which clients are touched', () => {
     expect((await applyCopy(storage, A1, addDays(TODAY, 9))).status).toBe('ok');
   });
 
-  it('row 8: a copy whose only extra record is a sign-in wait, left by a wrong name typed into it, is still filled', async () => {
+  it('a copy whose only extra record is a sign-in wait, left by a wrong name typed into it, is still filled', async () => {
     const storage = await fresh();
     await make(storage, A1);
     const app = buildApp({
@@ -104,7 +104,7 @@ describe('which clients are touched', () => {
     expect((await applyCopy(storage, A1, TODAY)).status).toBe('ok');
   });
 
-  it('row 8: a copy whose name, colour, languages or default language its users changed before the first fill is refused, never overwritten', async () => {
+  it('a copy whose name, colour, languages or default language its users changed before the first fill is refused, never overwritten', async () => {
     const changes = {
       name: 'Tên khách tự đặt',
       colour: '#112233',
@@ -162,7 +162,7 @@ describe('which clients are touched', () => {
     }
   });
 
-  it('row 13: a copy whose stored settings do not parse is not fresh, so it is refused', async () => {
+  it('a copy whose stored settings do not parse is not fresh, so it is refused', async () => {
     const storage = await fresh();
     await make(storage, A1);
     const id = await tenantOf(storage, A1.code);
@@ -172,7 +172,7 @@ describe('which clients are touched', () => {
     expect((await applyCopy(storage, A1, TODAY)).status).toBe('refused');
   });
 
-  it('row 13: the seed’s monogram is a picture saved through the route, its settings holding no logo', async () => {
+  it('the seed’s monogram is a picture saved through the route, its settings holding no logo', async () => {
     const storage = await fresh();
     await make(storage, B1);
 
@@ -189,7 +189,7 @@ describe('which clients are touched', () => {
     expect((await applyCopy(storage, B1, TODAY)).status).toBe('ok');
   });
 
-  it('row 8: a list that has more past what was read is not a new client', async () => {
+  it('a list that has more past what was read is not a new client', async () => {
     const storage = await fresh();
     await make(storage, A1);
     const prefix = recordKeys.tenant(await tenantOf(storage, A1.code)).all;
@@ -204,7 +204,7 @@ describe('which clients are touched', () => {
     expect((await applyCopy(long, A1, TODAY)).status).toBe('refused');
   });
 
-  it('row 21: a ledger naming another scenario than the mapping is refused, never switched', async () => {
+  it('a ledger naming another scenario than the mapping is refused, never switched', async () => {
     const storage = await fresh();
     await make(storage, A1);
     const id = await tenantOf(storage, A1.code);
@@ -225,7 +225,7 @@ describe('which clients are touched', () => {
     expect(JSON.stringify(await everything(storage, A1.code))).toBe(before);
   });
 
-  it('row 21: a ledger naming another client than the mapping is refused, never switched', async () => {
+  it('a ledger naming another client than the mapping is refused, never switched', async () => {
     const storage = await fresh();
     await make(storage, A1);
     await applyCopy(storage, A1, '2026-10-28');

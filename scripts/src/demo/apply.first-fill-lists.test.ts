@@ -54,7 +54,7 @@ describe('the copy’s customers and products, written by the first fill', () =>
   };
   const byCode = (a: { code: string }, b: { code: string }) => (a.code < b.code ? -1 : 1);
 
-  it('row 22: the first fill writes the copy’s customers and products through the import routes, every record parsing, and the same client gives the same lists', async () => {
+  it('the first fill writes the copy’s customers and products through the import routes, every record parsing, and the same client gives the same lists', async () => {
     const storage = await fresh();
     await make(storage, B1);
     const lines: string[] = [];
@@ -81,7 +81,7 @@ describe('the copy’s customers and products, written by the first fill', () =>
     expect(lines).toContain(`${B1.code}: 251 products added`);
   });
 
-  it('row 22: a copy of the same scenario holds the same lists, since they follow the client', async () => {
+  it('a copy of the same scenario holds the same lists, since they follow the client', async () => {
     const one = await fresh();
     const other = await fresh();
     await make(one, A1);
@@ -99,7 +99,7 @@ describe('the copy’s customers and products, written by the first fill', () =>
     );
   });
 
-  it('row 22: a fill cut after the people finishes on the next run, a code already there skipped and named, the rest added', async () => {
+  it('a fill cut after the people finishes on the next run, a code already there skipped and named, the rest added', async () => {
     const storage = await fresh();
     const made = await make(storage, A1);
     const root = await asRoot(storage, A1.code, made.password);
@@ -191,7 +191,7 @@ describe('the copy’s customers and products, written by the first fill', () =>
     expect(await held(A2.code)).toEqual(kept);
   });
 
-  it('row 22: a refusal other than a code already there stops the run red, naming the list and the code', async () => {
+  it('a refusal other than a code already there stops the run red, naming the list and the code', async () => {
     const storage = await fresh();
     await make(storage, A1);
     const breaking = hooked(storage, {

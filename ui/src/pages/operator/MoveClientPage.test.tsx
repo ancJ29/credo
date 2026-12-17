@@ -98,7 +98,7 @@ describe('the page that moves a company to another box', () => {
     ]);
   });
 
-  it('C14: It names the company and its box, lists only the other boxes with free disk and companies, and moves nothing until a box is picked', async () => {
+  it('It names the company and its box, lists only the other boxes with free disk and companies, and moves nothing until a box is picked', async () => {
     page();
 
     expect(
@@ -117,7 +117,7 @@ describe('the page that moves a company to another box', () => {
     );
   });
 
-  it('C14: With a touch it presses on through the waits, the copy and the sweep, saying what is left each time, and comes back to the company’s page', async () => {
+  it('With a touch it presses on through the waits, the copy and the sweep, saying what is left each time, and comes back to the company’s page', async () => {
     const { api, wait, original } = page();
     const held: (() => void)[] = [];
     let calls = 0;
@@ -143,7 +143,7 @@ describe('the page that moves a company to another box', () => {
     expect(wait.mock.calls).toEqual([[2000], [2000]]);
   });
 
-  it('C14: While a wait runs the page says the company is closed and for how long', async () => {
+  it('While a wait runs the page says the company is closed and for how long', async () => {
     const { api, wait } = page();
     sequence(api, [{ phase: 'waiting', seconds: 15 }, { phase: 'done' }]);
     wait.mockImplementationOnce(async () => {
@@ -158,7 +158,7 @@ describe('the page that moves a company to another box', () => {
     expect(wait).toHaveBeenCalledExactlyOnceWith(15000);
   });
 
-  it('C14: A failed press says the company is still on its old box and offers to go on, which carries the move to its end', async () => {
+  it('A failed press says the company is still on its old box and offers to go on, which carries the move to its end', async () => {
     const { api } = page();
     sequence(api, [
       { phase: 'waiting', seconds: 1 },
@@ -177,7 +177,7 @@ describe('the page that moves a company to another box', () => {
     expect(api.moveClient).toHaveBeenCalledTimes(5);
   });
 
-  it('C14: A failed press may be answered by a stop, which puts the company back and sweeps the part copy', async () => {
+  it('A failed press may be answered by a stop, which puts the company back and sweeps the part copy', async () => {
     const { api } = page();
     sequence(api, [
       { phase: 'waiting', seconds: 1 },
@@ -193,7 +193,7 @@ describe('the page that moves a company to another box', () => {
     expect(api.moveClient.mock.calls[2]?.[1]).toEqual({ stop: true });
   });
 
-  it('C14: A press that fails after the switch says the company works on its new box and offers no stop', async () => {
+  it('A press that fails after the switch says the company works on its new box and offers no stop', async () => {
     const { api } = page();
     sequence(api, [
       { phase: 'waiting', seconds: 1 },
@@ -209,7 +209,7 @@ describe('the page that moves a company to another box', () => {
     expect(screen.queryByRole('button', { name: words.moveStop })).toBeNull();
   });
 
-  it('C14: A press that fails after a stop says the company works on its old box and the new one is being cleared', async () => {
+  it('A press that fails after a stop says the company works on its old box and the new one is being cleared', async () => {
     const { api } = page();
     sequence(api, [
       { phase: 'waiting', seconds: 1 },
@@ -225,7 +225,7 @@ describe('the page that moves a company to another box', () => {
     expect(screen.queryByRole('button', { name: words.moveStop })).toBeNull();
   });
 
-  it('C14: A beginning that fails leaves the form to try again', async () => {
+  it('A beginning that fails leaves the form to try again', async () => {
     const { api } = page({ cue: 'moveClient:503' });
     await choose();
 
@@ -234,7 +234,7 @@ describe('the page that moves a company to another box', () => {
     expect(api.moveClient).toHaveBeenCalledTimes(1);
   });
 
-  it('C14: A touch not given moves nothing', async () => {
+  it('A touch not given moves nothing', async () => {
     const { api } = page({ cue: 'passkey:notGiven' });
     await choose();
 
@@ -242,7 +242,7 @@ describe('the page that moves a company to another box', () => {
     expect(api.moveClient).not.toHaveBeenCalled();
   });
 
-  it('C14: A touch that fails to start moves nothing and says the step failed', async () => {
+  it('A touch that fails to start moves nothing and says the step failed', async () => {
     const { api } = page({
       before: (api) => api.operatorPasskeyConfirmOptions.mockRejectedValueOnce(new ApiError(503)),
     });
@@ -267,7 +267,7 @@ describe('the page that moves a company to another box', () => {
     ).toBeTruthy();
   });
 
-  it('C14: A form sent with no box picked moves nothing', async () => {
+  it('A form sent with no box picked moves nothing', async () => {
     const { api } = page();
     const make = await screen.findByRole('button', { name: words.moveMake });
     fireEvent.submit(make.closest('form')!);
@@ -276,7 +276,7 @@ describe('the page that moves a company to another box', () => {
     expect(api.moveClient).not.toHaveBeenCalled();
   });
 
-  it('C14: A press the session no longer allows (401) opens the sign-in prompt', async () => {
+  it('A press the session no longer allows (401) opens the sign-in prompt', async () => {
     openApp('/operator/clients/hoa-sen/move', {
       operator: true,
       override: (spied) => spied.moveClient.mockRejectedValueOnce(new ApiError(401)),
@@ -295,7 +295,7 @@ describe('the page that moves a company to another box', () => {
     expect(screen.queryByRole('radio')).toBeNull();
   });
 
-  it('C14: A back end with one box has nothing to move to', async () => {
+  it('A back end with one box has nothing to move to', async () => {
     page({
       before: (api) =>
         api.operatorBoxes.mockResolvedValue([{ name: 'home', companies: 3, freeBytes: 1 }]),
@@ -311,7 +311,7 @@ describe('the page that moves a company to another box', () => {
     );
   });
 
-  it('C15: A page opened mid-copy offers to go on or to stop, and does nothing until one is pressed', async () => {
+  it('A page opened mid-copy offers to go on or to stop, and does nothing until one is pressed', async () => {
     const { api } = page({
       before: (api) => {
         carrying('copying', 'b2')(api);
@@ -333,7 +333,7 @@ describe('the page that moves a company to another box', () => {
     expect(api.operatorPasskeyConfirmOptions).not.toHaveBeenCalled();
   });
 
-  it('C15: A page opened mid-copy may stop the move instead', async () => {
+  it('A page opened mid-copy may stop the move instead', async () => {
     const { api } = page({
       before: (api) => {
         carrying('copying', 'b2')(api);
@@ -346,7 +346,7 @@ describe('the page that moves a company to another box', () => {
     expect(api.moveClient.mock.calls[0]?.[1]).toEqual({ stop: true });
   });
 
-  it('C15: A page opened on an unfinished sweep presses it on to its end, with no touch and no choice', async () => {
+  it('A page opened on an unfinished sweep presses it on to its end, with no touch and no choice', async () => {
     const { api } = page({
       before: (api) => {
         carrying('sweeping', 'home')(api);
@@ -359,7 +359,7 @@ describe('the page that moves a company to another box', () => {
     expect(api.operatorPasskeyConfirmOptions).not.toHaveBeenCalled();
   });
 
-  it('C15: A sweep pressed on from an opened page that fails offers to go on, and no stop', async () => {
+  it('A sweep pressed on from an opened page that fails offers to go on, and no stop', async () => {
     page({
       before: (api) => {
         carrying('sweeping', 'home')(api);
@@ -374,7 +374,7 @@ describe('the page that moves a company to another box', () => {
     expect(screen.getByRole('button', { name: words.moveGoOn })).toBeTruthy();
   });
 
-  it('C14: In the app the route opens the page, and the page waits the seconds an answer names', async () => {
+  it('In the app the route opens the page, and the page waits the seconds an answer names', async () => {
     const { api } = openApp('/operator/clients/hoa-sen/move', {
       operator: true,
       override: (spied) => {

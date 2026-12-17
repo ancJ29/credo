@@ -25,7 +25,7 @@ import {
 useCStorage();
 
 describe('what its users changed, after a cut or a rename', () => {
-  it('row 6: a fill cut between a former person’s add and archive is finished by the next run, that person archived', async () => {
+  it('a fill cut between a former person’s add and archive is finished by the next run, that person archived', async () => {
     const storage = await fresh();
     await make(storage, A1);
     let cut = false;
@@ -87,7 +87,7 @@ describe('what its users changed, after a cut or a rename', () => {
     },
   );
 
-  it('row 6: a staff setup its users changed before a cut fill is finished is kept, never saved over', async () => {
+  it('a staff setup its users changed before a cut fill is finished is kept, never saved over', async () => {
     const storage = await fresh();
     const made = await make(storage, A1);
     const root = await asRoot(storage, A1.code, made.password);

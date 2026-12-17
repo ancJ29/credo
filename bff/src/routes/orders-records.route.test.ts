@@ -107,7 +107,7 @@ function flaky() {
   return { plan, wrap };
 }
 
-describe('Row 22: every route answers 401 unsigned and 403 without its permission', () => {
+describe('every route answers 401 unsigned and 403 without its permission', () => {
   it('answers 401 to every route with no handle, and 403 to a person who holds none of the permissions', async () => {
     const w = await ordersTenant(cs);
     const draft = await w.made();
@@ -267,7 +267,7 @@ describe('Rows 17 and 23: a save names ids and quantities, and a day is a real o
   });
 });
 
-describe('Row 18: a number is raised over its tag before its record is written', () => {
+describe('a number is raised over its tag before its record is written', () => {
   it('reads the numbering again when it moved and gives the next number, and gives up with 503 after three tries, writing no order', async () => {
     const f = flaky();
     const w = await ordersTenant(cs, { wrap: f.wrap });
@@ -613,7 +613,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
   });
 });
 
-describe('Row 21: the driver must be active and hold the right when the request is made', () => {
+describe('the driver must be active and hold the right when the request is made', () => {
   it('answers the people who deliver by their department, position or own layer, and not one who left or whose own layer refuses', async () => {
     const w = await ordersTenant(cs);
     await w.t.staff('BY-POS', { position: { 'deliveries.canDeliver': true } });

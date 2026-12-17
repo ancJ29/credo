@@ -62,7 +62,7 @@ beforeEach(hideByWidthNow);
 const dots = () => document.querySelectorAll('[data-dotted]');
 
 describe('the staff list', () => {
-  it('F11: at 1200 with the side menu open (a table about 920 px wide) the columns start within the table, the company’s own ones giving way, so no column is cut', async () => {
+  it('at 1200 with the side menu open (a table about 920 px wide) the columns start within the table, the company’s own ones giving way, so no column is cut', async () => {
     openApp('/staff');
     await rowOf('Nguyễn Thị Lan');
 
@@ -964,7 +964,7 @@ describe('a person added', () => {
     expect(fold.textContent).toBe(words.addPerson.more);
   });
 
-  it('F19: the department and position selects say what the list says for no one, not “none”', async () => {
+  it('the department and position selects say what the list says for no one, not “none”', async () => {
     openApp('/staff/new');
 
     const form = within(await screen.findByRole('dialog'));
@@ -975,7 +975,7 @@ describe('a person added', () => {
     expect((await optionsAt(words.addPerson.position))[0]).toBe(words.staff.noPosition);
   });
 
-  it('F18: the fold holds one frame, the personal information plain inside it, not a card inside a card', async () => {
+  it('the fold holds one frame, the personal information plain inside it, not a card inside a card', async () => {
     openApp('/staff/new');
     const dialog = within(await screen.findByRole('dialog'));
     await dialog.findByRole('button', { name: new RegExp(words.addPerson.more) });

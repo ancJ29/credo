@@ -17,7 +17,7 @@ import {
 useCStorage();
 
 describe('what pnpm demo makes', () => {
-  it('row 22: the mapped copies are made by the operator’s create, filled to four days ago, then run three days', async () => {
+  it('the mapped copies are made by the operator’s create, filled to four days ago, then run three days', async () => {
     const storage = await fresh();
 
     const copies = await startDemo(storage, TODAY, 'p1');
@@ -37,7 +37,7 @@ describe('what pnpm demo makes', () => {
     await expect(startDemo(storage, TODAY, 'nobody')).rejects.toThrow('no copy in the mapping');
   });
 
-  it('row 22: a copy whose run is refused stops the start', async () => {
+  it('a copy whose run is refused stops the start', async () => {
     const storage = await fresh();
     const rival = hooked(storage, {
       beforePut: async (key, _data, ifTag) => {

@@ -19,7 +19,7 @@ const build = () => Promise.resolve(artifacts);
 const NOW = () => Date.parse('2026-10-29T03:00:00Z');
 
 describe('pnpm demo', () => {
-  it('row 22: a command reads each copy’s staff count through the API, and it is the count the generator says', async () => {
+  it('a command reads each copy’s staff count through the API, and it is the count the generator says', async () => {
     const file = join(dir, 'counts.json');
     const script = `
       const env = process.env;

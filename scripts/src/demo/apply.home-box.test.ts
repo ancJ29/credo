@@ -27,7 +27,7 @@ async function onAnotherBox() {
   return { storage, writes, id: made.id };
 }
 
-describe('Case 11: the demo fill and the root password script serve a home-box copy and refuse one on another box by name, writing nothing', () => {
+describe('the demo fill and the root password script serve a home-box copy and refuse one on another box by name, writing nothing', () => {
   it('the fill leaves a copy whose line names b2, says which box, and writes nothing', async () => {
     const t = await onAnotherBox();
     const report = await applyCopy(t.storage, A1, TODAY);

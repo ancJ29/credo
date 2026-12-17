@@ -491,7 +491,7 @@ describe('the walks', () => {
     expect(spec).toContain('status: 503');
   });
 
-  it('B1: puts the operators walk last: six screens numbered 1 to 6, each a scene for the operator, the list, the form, the link once, a colleague’s new link and their delete on the main path, the name taken on the wrong one', () => {
+  it('puts the operators walk last: six screens numbered 1 to 6, each a scene for the operator, the list, the form, the link once, a colleague’s new link and their delete on the main path, the name taken on the wrong one', () => {
     const walk = WALKS[13];
 
     expect(walk.id).toBe('operator-team');

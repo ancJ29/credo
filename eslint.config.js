@@ -92,15 +92,58 @@ const credo = {
   },
 };
 
-// A test's name is its case's sentence (qa.md rule 4). The calls that name a test: `it`, `test` and their modifiers, `it.each(...)`.
+// A test's name is its case's sentence (qa.md rule 4). The calls that name a test or its group: `it`, `test`, `describe` and their modifiers, `it.each(...)`.
 const TEST_CALL =
-  'CallExpression:matches([callee.name=/^(it|test)$/], [callee.object.name=/^(it|test)$/][callee.property.name=/^(skip|only|concurrent|todo)$/], [callee.callee.object.name=/^(it|test)$/])';
+  'CallExpression:matches([callee.name=/^(it|test|describe)$/], [callee.object.name=/^(it|test|describe)$/][callee.property.name=/^(skip|only|concurrent|todo)$/], [callee.callee.object.name=/^(it|test|describe)$/])';
+// A name that starts with a review's tag (`C14:`, `B2 row 9:`) or with `row|case|item|step N:`; the plan's slug before `#N:` is no tag.
+const LEADING_TAG = String.raw`^\s*(?:[A-Z]{1,2}[0-9]+[a-z]?(?: row [0-9]+)?|(?:[Rr]ow|[Cc]ase|[Ii]tem|[Ss]tep) [0-9]+[a-z]?(?:(?: and |, )[0-9]+)*)\s*:`;
+// Which files may name or draw a thing is a lint with its allowed files, never a test that reads the sources (qa.md rule 3).
+// What a person is drawn is decided in one file (`sees.ts`; the fake stands for the server): no other file of the app reads
+// the staff's copy itself, a person's personal items, or which requests a driver carries.
+const SEES_COPY = {
+  selector: "CallExpression[callee.name='useCopy'][arguments.0.value='staff']",
+  message: "The staff's copy is read in `sees.ts` alone.",
+};
+const SEES_PERSONAL = {
+  selector:
+    "MemberExpression[property.name='personal'][object.name=/^(employee|person|one|found|record|doc)$/]",
+  message:
+    "A person's personal items are read in `sees.ts` alone: a form holds its own texts (`personalTextsOf`).",
+};
+const SEES_PERSON = {
+  selector: "MemberExpression[object.name='user'][property.name='person']",
+  message:
+    "Which requests are a driver's own is asked by `carries` alone; the menu (`nav.ts`) asks only whether there is a person.",
+};
+const SEES_CAN = {
+  selector: ":matches(Identifier[name='canSeePersonal'], Literal[value='canSeePersonal'])",
+  message:
+    'The right to see the personal items is named by the dictionaries and `permissionLabels.ts` alone.',
+};
+const SEES_RULES = [SEES_COPY, SEES_PERSONAL, SEES_PERSON, SEES_CAN];
+// A bordered paper of its own is refused where the shared SectionCard draws the cards (the product's form and the record page).
+const BORDER_RULE = {
+  selector: "JSXAttribute[name.name='withBorder']",
+  message: 'The cards are the shared SectionCard, none a bordered paper of its own.',
+};
+// The tokens' own values are written once, in their tables, never again where `TOKENS` is built.
+const TOKENS_RULE = {
+  selector:
+    "VariableDeclarator[id.name='TOKENS'] :matches(Property[key.name='badgeRadius'][value.type='Literal'], Property[key.name='cardPadding'][value.type='Literal'])",
+  message:
+    "The badge's corners and the card's padding are read from their tables, never written again in `TOKENS`.",
+};
 const TEST_FILES = ['**/*.test.{ts,tsx}', '**/*.spec.ts'];
 const TEST_RULES = [
   {
     selector: String.raw`${TEST_CALL}[arguments.0.type='Literal'][arguments.0.value=/^\s*[0-9]/], ${TEST_CALL}[arguments.0.type='TemplateLiteral'][arguments.0.quasis.0.value.raw=/^\s*[0-9]/]`,
     message:
       "A test is named by its case's sentence, never after a bare number: `slug#row:` before the sentence where its plan is named (qa.md rule 4).",
+  },
+  {
+    selector: String.raw`${TEST_CALL}[arguments.0.type='Literal'][arguments.0.value=/${LEADING_TAG}/], ${TEST_CALL}[arguments.0.type='TemplateLiteral'][arguments.0.quasis.0.value.raw=/${LEADING_TAG}/]`,
+    message:
+      "A test's name starts with no review's tag (`C14:`, `B2 row 9:`) and no `row N:`, `case N:`, `item N:` or `step N:`: the sentence alone, or `slug#row:` where its plan is named (qa.md rule 4).",
   },
   {
     selector: String.raw`${TEST_CALL}[arguments.0.type='Literal'][arguments.0.value=/\((?:(?:[Ll]ater|[Bb]reak|[Ii]tem|[Rr]ow|[Cc]ase|[Ff]inding|[Pp]oint|[Ss]tep)[ -][0-9]+|[A-Z]{1,2}[0-9]+)\)[.\s]*$/], ${TEST_CALL} > TemplateLiteral.arguments:first-child > TemplateElement.quasis[tail=true][value.raw=/\((?:(?:[Ll]ater|[Bb]reak|[Ii]tem|[Rr]ow|[Cc]ase|[Ff]inding|[Pp]oint|[Ss]tep)[ -][0-9]+|[A-Z]{1,2}[0-9]+)\)[.\s]*$/]`,
@@ -224,29 +267,93 @@ export default defineConfig(
     files: ['ui/src/**/*.{ts,tsx}'],
     ignores: ['ui/src/design-system/**', 'ui/src/mock/**', '**/*.test.{ts,tsx}'],
     rules: {
-      'no-restricted-syntax': ['error', ...COLOUR_RULES, ...WIDTH_RULES, ...TOOLTIP_RULES],
+      'no-restricted-syntax': [
+        'error',
+        ...COLOUR_RULES,
+        ...WIDTH_RULES,
+        ...TOOLTIP_RULES,
+        ...SEES_RULES,
+      ],
     },
   },
   // The width rule alone over the two folders the block above leaves out: the gallery's own home, where a frame matters most, and the mock harness.
   {
     files: ['ui/src/design-system/**/*.{ts,tsx}', 'ui/src/mock/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}'],
-    rules: { 'no-restricted-syntax': ['error', ...WIDTH_RULES, ...TOOLTIP_RULES] },
+    rules: { 'no-restricted-syntax': ['error', ...WIDTH_RULES, ...TOOLTIP_RULES, ...SEES_RULES] },
   },
   // The one place Mantine's tooltip is drawn: the app's own, which keeps the colour rules.
   {
     files: ['ui/src/components/atoms/Tooltip.tsx'],
-    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...WIDTH_RULES] },
+    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...WIDTH_RULES, ...SEES_RULES] },
   },
   // The one place a width is asked of a window: only the two width rules are off there.
   {
     files: ['ui/src/useMatches.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...TOOLTIP_RULES] },
+    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...TOOLTIP_RULES, ...SEES_RULES] },
   },
   // The first draw of a load (`startTextSize`) asks the page's own width before React draws, so no hook can.
   {
     files: ['ui/src/textScale.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...TOOLTIP_RULES] },
+    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...TOOLTIP_RULES, ...SEES_RULES] },
+  },
+  // The files that may name what the lint above refuses elsewhere, and the one place a bordered paper or the tokens' tables are checked.
+  {
+    files: ['ui/src/sees.ts', 'ui/src/fake.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...WIDTH_RULES, ...TOOLTIP_RULES] },
+  },
+  {
+    files: ['ui/src/nav.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...COLOUR_RULES,
+        ...WIDTH_RULES,
+        ...TOOLTIP_RULES,
+        SEES_COPY,
+        SEES_PERSONAL,
+        SEES_CAN,
+      ],
+    },
+  },
+  {
+    files: ['ui/src/i18n/en.ts', 'ui/src/i18n/vi.ts', 'ui/src/permissionLabels.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...COLOUR_RULES,
+        ...WIDTH_RULES,
+        ...TOOLTIP_RULES,
+        SEES_COPY,
+        SEES_PERSONAL,
+        SEES_PERSON,
+      ],
+    },
+  },
+  {
+    files: ['ui/src/parts/ProductForm.tsx', 'ui/src/pages/client/RecordPage.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...COLOUR_RULES,
+        ...WIDTH_RULES,
+        ...TOOLTIP_RULES,
+        ...SEES_RULES,
+        BORDER_RULE,
+      ],
+    },
+  },
+  {
+    files: ['ui/src/design-system/tokens.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...WIDTH_RULES,
+        ...TOOLTIP_RULES,
+        ...SEES_RULES,
+        TOKENS_RULE,
+      ],
+    },
   },
   { files: ['ui/**/*.{ts,tsx}'], extends: [reactHooks.configs.flat['recommended-latest']] },
   // What a test file may not do (qa.md rules 3 and 4): read a stylesheet as text, name a test after a bare number, or
