@@ -87,7 +87,7 @@ describe('the history of an order, on a phone', () => {
     expect(titles.map((one) => one.textContent)).toEqual([
       'Hoàn tất, tự động sau khi giao',
       'Chuyển sang Đang giao',
-      'Đang giao, tự động sau khi giao hàng chuyển bước',
+      'Đang giao, tự động theo yêu cầu giao hàng',
       'Chuyển sang Chờ giao',
       'Chuyển sang Đang giao',
     ]);

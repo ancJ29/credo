@@ -91,6 +91,7 @@ export const TERMS: Term[] = [
   { thing: 'delete', use: 'xóa', variants: [/xoá/i] },
   { thing: 'lock', use: 'khóa', variants: [/khoá/i] },
   { thing: 'cancel', use: 'hủy', variants: [/huỷ/i] },
+  { thing: "the product's name", use: 'Credo', variants: [/\bcredo\b/] },
   {
     thing: 'a button that opens a dialog',
     use: 'its words with no trailing "…" (real truncation ends in one)',

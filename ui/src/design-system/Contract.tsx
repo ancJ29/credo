@@ -1118,6 +1118,7 @@ function SaveBarSample({ name }: { name: string }) {
             ? { label: t('flow.edit.open'), name: t('flow.edit.open'), onPress: NOTHING }
             : undefined
         }
+        count={name !== 'Changes, not counted'}
         busy={false}
         onUndo={NOTHING}
       />

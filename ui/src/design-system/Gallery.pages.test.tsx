@@ -294,12 +294,21 @@ describe('Gallery', () => {
   it('the save bar says its changes, and a problem says its refusal and disables Save', () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/organisms/save-bar`);
-    expect(stateNames()).toEqual(['Changes', 'A problem', 'A problem at a step']);
+    expect(stateNames()).toEqual([
+      'Changes',
+      'Changes, not counted',
+      'A problem',
+      'A problem at a step',
+    ]);
     const changes = barIn('Changes');
     expect(changes.getByTestId('save-bar').textContent).toContain(
       words.settings.dirtyMany.replace('{{count}}', '2'),
     );
     expect(changes.getByTestId('save-bar').textContent).not.toContain(words.person.phone);
+    // the uncounted bar says the words in place of the number
+    const uncounted = barIn('Changes, not counted').getByTestId('save-bar').textContent;
+    expect(uncounted).toContain(words.settings.dirtyAny);
+    expect(uncounted).not.toContain('2');
     const problem = barIn('A problem');
     expect(problem.getByText(words.fields.invalidDate)).toBeDefined();
     expect(

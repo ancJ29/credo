@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
@@ -34,6 +34,38 @@ describe('SaveBar', () => {
     bar({ fields: ['Phone'] });
 
     expect(screen.getByTestId('save-bar').textContent).toContain('1 unsaved change');
+  });
+
+  it('says only that there are changes where the page asks it not to count them, and draws everything else as it does counting', () => {
+    bar({ count: false });
+
+    const text = screen.getByTestId('save-bar').textContent;
+    expect(text).toContain('Unsaved changes');
+    expect(text).not.toContain('2');
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+  });
+
+  it('words-details#8: draws exactly as before where the setting is left out, or given as true: the same markup, for every state of the bar', () => {
+    const states: Partial<Parameters<typeof SaveBar>[0]>[] = [
+      {},
+      { fields: ['Phone'] },
+      { problem: 'The name is empty.' },
+      { problem: 'Twice.', problemAct: { label: 'Open', name: 'Open “Second”', onPress: vi.fn() } },
+      { busy: true },
+    ];
+    for (const state of states) {
+      const without = bar(state).container.innerHTML;
+      cleanup();
+      const given = bar({ ...state, count: true }).container.innerHTML;
+      cleanup();
+      expect(given).toBe(without);
+      // the count is the old one: a number, never the uncounted words
+      expect(without).not.toContain('Unsaved changes');
+    }
+    // and the words themselves are the old ones, to the letter
+    bar();
+    expect(screen.getByTestId('save-bar').textContent).toBe('2 unsaved changesUndoSave changes');
   });
 
   it('says what is missing and holds the Save back until it is given', () => {

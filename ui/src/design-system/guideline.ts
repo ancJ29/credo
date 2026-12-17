@@ -2246,6 +2246,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'A quiet press beside the problem that takes the person to what is missing (its words, the name a screen reader hears, what it does); none draws none.',
         },
+        {
+          prop: 'count',
+          is: 'content',
+          line: 'Whether the bar says how many changes there are (the default); false says only that there are some, for a page whose fields are cards that each hold many.',
+        },
         { prop: 'busy', is: 'meaning', line: 'Whether the save is under way.' },
         { prop: 'onUndo', is: 'content', line: 'What Undo does.' },
       ],
@@ -2263,6 +2268,11 @@ export const GUIDELINE: {
           name: 'Changes',
           tone: 'warning',
           line: 'The count, Undo and Save.',
+        },
+        {
+          name: 'Changes, not counted',
+          tone: 'warning',
+          line: 'The words “Có thay đổi chưa lưu” in place of the number, Undo and Save.',
         },
         {
           name: 'A problem',

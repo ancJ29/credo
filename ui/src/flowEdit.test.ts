@@ -175,11 +175,8 @@ describe('the draft of a flow config', () => {
     expect(addStatus(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'nothing', 'confirmed').fresh).toEqual([]);
   });
 
-  it('flow-editor#3: takes a removed status’s ways and rules with it, says how many, and gives a way to one it cut off', () => {
-    expect(toll(FLOW_KINDS, draftOf(EXAMPLE), 'order', 'on-the-way')).toEqual({
-      moves: 2,
-      rules: 1,
-    });
+  it('flow-editor#3: takes a removed status’s ways and rules with it, counts the rules, and gives a way to one it cut off', () => {
+    expect(toll(draftOf(EXAMPLE), 'order', 'on-the-way')).toBe(1);
     const gone = removeStatus(FLOW_KINDS, draftOf(EXAMPLE), 'order', 'on-the-way');
     expect(gone.gone).toEqual(['order/on-the-way']);
     expect(movesOf(gone.config, 'order')).toEqual([]);
@@ -199,11 +196,8 @@ describe('the draft of a flow config', () => {
   });
 
   it('flow-editor#3: counts the rules a status is the cause of too, and none for a kind the config does not hold', () => {
-    expect(toll(FLOW_KINDS, draftOf(EXAMPLE), 'request', 'picked-up')).toEqual({
-      moves: 2,
-      rules: 1,
-    });
-    expect(toll(FLOW_KINDS, draftOf(EXAMPLE), 'nothing', 'x')).toEqual({ moves: 0, rules: 0 });
+    expect(toll(draftOf(EXAMPLE), 'request', 'picked-up')).toBe(1);
+    expect(toll(draftOf(EXAMPLE), 'nothing', 'x')).toBe(0);
     expect(renameStatus(FLOW_KINDS, draftOf(EXAMPLE), 'nothing', 'x', name('y')).config).toBe(
       EXAMPLE,
     );

@@ -50,7 +50,7 @@ describe('FlowView', () => {
     expect(confirmed.getByText(`Khi bấm “${flow.button.order.confirm}”`)).toBeTruthy();
     // the delivery cancelled leaves the order where a confirmed order stands: said at that step, with the delivery's icon before it
     expect(confirmed.getByText(/Tự động, khi/)).toBeTruthy();
-    expect(confirmed.getByText(`yêu cầu giao hàng sang “${states.cancelled}”`)).toBeTruthy();
+    expect(confirmed.getByText(`yêu cầu giao hàng chuyển sang “${states.cancelled}”`)).toBeTruthy();
     // a button that may be pressed at every step before the end says so
     const cancelled = stepOf(pathOf('order'), states.cancelled);
     expect(
@@ -66,7 +66,7 @@ describe('FlowView', () => {
 
     const delivery = pathOf('request');
     const picked = stepOf(delivery, 'Đang giao');
-    expect(picked.getByText(/đơn hàng sang/)).toBeTruthy();
+    expect(picked.getByText(/đơn hàng chuyển sang/)).toBeTruthy();
     const badge = picked
       .getAllByText('Đang giao')
       .map((one) => one.closest('[data-status]'))
@@ -80,7 +80,7 @@ describe('FlowView', () => {
   it('flow-ux#6: says the free moves of a stage once at the foot with the numbers of its steps, and draws no key unless asked', () => {
     draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
 
-    expect(screen.getByText('Có thể bấm chuyển qua lại giữa các bước 2 và 3.')).toBeTruthy();
+    expect(screen.getByText('Các bước 2 và 3 chuyển qua lại được với nhau.')).toBeTruthy();
     expect(screen.queryByText('on-the-way')).toBeNull();
     // the company's word stands in its stage's colour
     expect(
@@ -93,7 +93,7 @@ describe('FlowView', () => {
 
   it('flow-ux#6: lists three free steps with “và” before the last, and, where a way is missing, says at each step where it may go and no free line', () => {
     draw(<FlowView config={DEMO_PREPARED} />, 'vi');
-    expect(screen.getByText('Có thể bấm chuyển qua lại giữa các bước 2, 3 và 4.')).toBeTruthy();
+    expect(screen.getByText('Các bước 2, 3 và 4 chuyển qua lại được với nhau.')).toBeTruthy();
   });
 
   it('flow-ux#6: a stage with a way missing says no free line, and each of its steps where a press moves it', () => {
@@ -110,9 +110,9 @@ describe('FlowView', () => {
       },
     };
     draw(<FlowView config={limited} />, 'vi');
-    expect(screen.queryByText(/Có thể bấm chuyển qua lại giữa các bước 2/)).toBeNull();
+    expect(screen.queryByText(/Các bước 2.* chuyển qua lại được với nhau/)).toBeNull();
     const prepared = stepOf(pathOf('order'), 'Đã soạn hàng');
-    expect(prepared.getByText(/Bấm chuyển sang: /)).toBeTruthy();
+    expect(prepared.getByText(/Chuyển được sang: /)).toBeTruthy();
     expect(prepared.queryByText(/Đã xác nhận/)).toBeNull();
   });
 
@@ -211,7 +211,17 @@ describe('FlowPath', () => {
         .map((one) => one.textContent?.slice(0, 1)),
     ).toEqual(['1', '2', '×']);
     expect(within(list).getByText('Khi bấm “post”')).toBeTruthy();
-    expect(within(list).getByText('parcel sang “sent”')).toBeTruthy();
+    expect(within(list).getByText('parcel chuyển sang “sent”')).toBeTruthy();
     expect(within(list).getByText('sent')).toBeTruthy();
+  });
+
+  it('words-details#1: each button the page names is worded as the button the screen draws, in both languages', () => {
+    for (const language of ['vi', 'en'] as const) {
+      const dictionary = DICTIONARIES[language];
+      expect(dictionary.flow.button).toEqual({
+        order: { confirm: dictionary.orders.confirm, cancel: dictionary.orders.cancelOrder },
+        request: { deliver: dictionary.myDeliveries.send, cancel: dictionary.orders.cancelRequest },
+      });
+    }
   });
 });

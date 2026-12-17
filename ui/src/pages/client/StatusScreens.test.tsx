@@ -332,7 +332,7 @@ describe('the story of an order and its delivery, on a phone', () => {
     expect(titles.map((one) => one.textContent)).toEqual([
       'Hoàn tất, tự động sau khi giao',
       vi.history.order.delivered,
-      'Đang giao, tự động sau khi giao hàng chuyển bước',
+      'Đang giao, tự động theo yêu cầu giao hàng',
       'Chuyển sang Đang giao',
     ]);
   });

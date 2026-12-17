@@ -2994,9 +2994,9 @@ export const ENTRIES: Entry[] = [
     name: 'SaveBar',
     kind: 'Overlays',
     description:
-      "The bar a form shows while it holds unsaved changes: how many (the count alone: the boxes show which), why it cannot be saved yet if so (with a press, `problemAct`, that goes to what is missing where the form can take the person there), Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
+      "The bar a form shows while it holds unsaved changes: how many (the count alone: the boxes show which; given `count` false, only that there are some, for a page whose fields are cards that each hold many changes), why it cannot be saved yet if so (with a press, `problemAct`, that goes to what is missing where the form can take the person there), Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
     props:
-      'fields: readonly string[] · problem: string | null · problemAct?: ProblemAct · busy: boolean · onUndo: () => void',
+      'fields: readonly string[] · problem: string | null · problemAct?: ProblemAct · count?: boolean · busy: boolean · onUndo: () => void',
     useWhen: [
       'A form is edited in place and its changes are saved together: a settings group, a person’s profile.',
     ],

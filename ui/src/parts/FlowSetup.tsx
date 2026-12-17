@@ -133,6 +133,7 @@ function FlowEdit({
                   }
                 : undefined
             }
+            count={false}
             busy={busy}
             onUndo={onUndo}
           />

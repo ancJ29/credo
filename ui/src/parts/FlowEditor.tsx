@@ -161,9 +161,14 @@ function StatusPanel({
     );
   };
 
+  // the path's order, which is how the step cards above read
+  const pathKeys = flowPath(FLOW_KINDS, config, kind)
+    .steps.concat(flowPath(FLOW_KINDS, config, kind).exits)
+    .map((one) => one.key);
   const others = [...statusStages(FLOW_KINDS, config, kind)]
     .filter(([other, stage]) => stage === step.stage && other !== key)
-    .map(([other]) => other);
+    .map(([other]) => other)
+    .sort((one, two) => pathKeys.indexOf(one) - pathKeys.indexOf(two));
   const ways = config.kinds[kind]?.moves ?? [];
   const goesTo = others.filter((other) => ways.some(([from, to]) => from === key && to === other));
   const comesFrom = others.filter((other) =>
@@ -264,7 +269,7 @@ function StatusPanel({
         <Stack gap="xs">
           <Text>
             {goesTo.length === others.length && comesFrom.length === others.length
-              ? t('flow.edit.waysAll')
+              ? t('flow.edit.waysAll', { names: names(others) })
               : t('flow.edit.waysSome', {
                   to: goesTo.length > 0 ? names(goesTo) : t('flow.edit.waysNone'),
                   from: comesFrom.length > 0 ? names(comesFrom) : t('flow.edit.waysNone'),
@@ -420,7 +425,7 @@ export function FlowEditor({
   };
   const remove = (kind: string, key: string) => {
     const was = draft.fresh.includes(rowOf(kind, key));
-    const gone = toll(FLOW_KINDS, draft, kind, key);
+    const rules = toll(draft, kind, key);
     const stage = statusStages(FLOW_KINDS, config, kind).get(key)!;
     const name = nameOf(kind, key);
     const path = flowPath(FLOW_KINDS, config, kind);
@@ -429,7 +434,11 @@ export function FlowEditor({
     setSaid([
       was
         ? t('flow.edit.removedNew', { name })
-        : t('flow.edit.removed', { name, ...gone, to: nameOf(kind, stage) }),
+        : t(rules > 0 ? 'flow.edit.removed' : 'flow.edit.removedPlain', {
+            name,
+            kind: t(`flow.kind.${kind}`, { defaultValue: kind }),
+            to: nameOf(kind, stage),
+          }),
     ]);
     onChange(removeStatus(FLOW_KINDS, draft, kind, key));
     onOpen(null);

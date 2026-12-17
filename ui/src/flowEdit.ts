@@ -265,16 +265,12 @@ export function removeStatus(kinds: FlowKinds, draft: FlowDraft, kind: string, k
   };
 }
 
-/** What taking a status away takes with it: the ways that leave or reach it, and the rules that name it. */
-export function toll(kinds: FlowKinds, draft: FlowDraft, kind: string, key: string) {
-  const moves = settled(kinds, draft).kinds[kind]?.moves ?? [];
-  return {
-    moves: moves.filter(([from, to]) => from === key || to === key).length,
-    rules: draft.config.rules.filter(
-      ({ when, then }) =>
-        (when.kind === kind && when.status === key) || (then.link === kind && then.status === key),
-    ).length,
-  };
+/** How many rules taking a status away takes with it: those that name it as the cause or as the target. */
+export function toll(draft: FlowDraft, kind: string, key: string) {
+  return draft.config.rules.filter(
+    ({ when, then }) =>
+      (when.kind === kind && when.status === key) || (then.link === kind && then.status === key),
+  ).length;
 }
 
 /** A way between two statuses of one stage ticked or unticked; a pair of another stage is no way. */
