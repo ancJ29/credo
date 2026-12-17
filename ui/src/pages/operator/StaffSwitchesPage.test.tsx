@@ -57,12 +57,11 @@ describe('what credo switches on for a company’s people', () => {
     expect(bar()).toBeNull();
   });
 
-  it('says in Vietnamese that the company has fields of its own, and leads by a link to them, outside what the save bar saves', async () => {
+  it('leads by a link of its own words to the company’s own fields, outside what the save bar saves', async () => {
     const vi_ = DICTIONARIES.vi;
     open({ language: 'vi' });
     await screen.findByRole('checkbox', { name: new RegExp(`^${vi_.setup.fieldPhoto}`) });
 
-    expect(screen.getByText(vi_.operator.switchesOwnLine)).toBeTruthy();
     const link = screen.getByRole('link', { name: vi_.setup.ownTitle });
     expect(link.getAttribute('href')).toBe(`/operator/clients/${DEMO_CODE}/staff-setup#own`);
     expect(bar()).toBeNull();

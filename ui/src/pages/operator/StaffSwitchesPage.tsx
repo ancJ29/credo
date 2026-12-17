@@ -53,9 +53,6 @@ function SwitchesForm({ api, client, doc, onSignedOut }: ClientFormProps<StaffSw
           onChange={(key, ticked) => tick(key as keyof StaffSwitches, ticked)}
         />
         <Stack gap="xs" align="flex-start">
-          <Text size="sm" c="dimmed">
-            {t('operator.switchesOwnLine')}
-          </Text>
           <ActionButton meaning="other" to={`${companyAddress(client.code, 'staff-setup')}#own`}>
             {t('setup.ownTitle')}
           </ActionButton>

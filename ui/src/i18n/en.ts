@@ -362,7 +362,6 @@ export const en = {
     switchesTitle: '{{name}} › Staff record fields',
     switchesIntro: 'Turning an item off hides it; the data already entered is kept.',
     switchesPhotoLine: 'A square photo; without one, an initial is shown.',
-    switchesOwnLine: 'The company can also have fields of its own.',
     switchesShortNameLine: 'For example, “Lan” or “Hung K.”',
     switchesFailed: 'Could not save. Try again.',
     switchesConflict:
