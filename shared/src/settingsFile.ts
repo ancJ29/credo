@@ -25,10 +25,9 @@ import { checkFlow, type FlowConfig, type FlowProblem } from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import { type SetupList } from './list-setup';
 import { PERMISSIONS, permissionLayerSchema, type PermissionLayer } from './permissions';
-import { clientCodeSchema } from './records';
+import { clientCodeSchema, nameSchema } from './records';
 import { signInMethodsIsValid, signInMethodsSchema, type SignInMethods } from './sign-in-methods';
 import {
-  nameSchema,
   namesHeldTwice,
   staffConfig,
   type SaveStaffSetupRequest,
