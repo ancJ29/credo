@@ -72,6 +72,7 @@ The table [at a glance](#at-a-glance) says who reads what.
   corrected in a single day, which is this rejection coming true rather than an argument for the
   summary. *Hazard no gate catches:* the two drift apart. *Guard:* a change to a rule changes its
   line in the human version in the same commit, and [QA](qa.md)'s rule 5 reviewer reads both.
+- **A partner page's human version is its opener, "This page is for … After it you …", and its heading stays.** A page under `docs/partners/` has no `## At a glance`: the opener names the reader and what they can do after it, and a heading above it would say the same twice. *Rejected:* a `## At a glance` heading on each partner page.
 - **A README lets a newcomer grasp the project in 30 minutes**: what it is in three plain
   sentences, then a tested "try it in 10 minutes"; internals last.
 - **A diagram is drawn from committed code and names the files it is drawn from.** A change to
