@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runDemo } from './cli';
 import { staffAsOf } from './demo/staff';
 import { type Artifacts, buildArtifacts } from './stack';
+import { until } from './until-support';
 
 let dir: string;
 let artifacts: Artifacts;
@@ -86,9 +87,7 @@ describe('pnpm demo', () => {
       partner: 'p3',
       now: NOW,
     });
-    while (!printed.some((line) => line.includes('Ctrl-C'))) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
+    await until(() => printed.some((line) => line.includes('Ctrl-C')));
 
     process.emit('SIGINT');
 

@@ -20,6 +20,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { online } from '../tests/network';
+import { turns } from '../tests/turn';
 import { type Api, ApiError } from './api';
 import type { PageProps } from './page';
 import { makeQueryClient } from './queries';
@@ -368,7 +369,7 @@ describe('a sign-out while a check is out', () => {
     await waitFor(() => expect(made.staffCopy).toHaveBeenCalledOnce());
     return { ...made, kv, answer: () => finish(whole(VERSION, doc(1))) };
   };
-  const later = () => new Promise((resolve) => setTimeout(resolve, 50));
+  const later = () => turns(5);
 
   it('Leaves nothing in the browser when the copies were ended and cleared and the check then comes back', async () => {
     const { client, kv, answer } = await during();

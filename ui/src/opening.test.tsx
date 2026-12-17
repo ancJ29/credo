@@ -21,7 +21,7 @@ import type { KeyValue } from './copies';
 /** A browser that keeps nothing yet, and answers each read in a turn of its own, as IndexedDB does. */
 function empty(held = new Map<string, string>()): KeyValue {
   const later = <T,>(answer: () => T) =>
-    new Promise<T>((resolve) => setTimeout(() => resolve(answer()), 1));
+    new Promise<T>((resolve) => setImmediate(() => resolve(answer())));
   return {
     get: (key) => later(() => held.get(key)),
     set: (key, value) => later(() => held.set(key, value)),

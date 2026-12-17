@@ -22,6 +22,7 @@ import { choose, optionsOf } from '../../../tests/choose';
 import { draw } from '../../../tests/render';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
+import { turns } from '../../../tests/turn';
 import { App } from '../../App';
 import { sceneParts } from '../../scene';
 import { StaffListPage } from './StaffListPage';
@@ -1322,7 +1323,7 @@ describe('the list and its address', () => {
     setValue.call(search, 'phong');
     search.dispatchEvent(new Event('input', { bubbles: true }));
     option.click();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await turns(5);
     global.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => {});
 
@@ -1351,7 +1352,7 @@ describe('the list and its address', () => {
       setValue.call(search, text);
       search.dispatchEvent(new Event('input', { bubbles: true }));
     }
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await turns(5);
     global.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => {});
     expect(search.value).toBe('a');
@@ -1604,7 +1605,7 @@ describe('the list and its address', () => {
     first.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     second.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     third.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await turns(5);
     global.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => {});
 

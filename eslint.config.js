@@ -113,6 +113,11 @@ const TEST_RULES = [
     message:
       'No test reads a stylesheet as text: it goes red on a reformat and stays green when a rule is overridden elsewhere (qa.md rule 3). The walk and the pins hold a look.',
   },
+  {
+    selector: "NewExpression[callee.name='Promise'] CallExpression[callee.name='setTimeout']",
+    message:
+      "No test waits a fixed time (qa.md rule 6): hold the clock past the latest moment with fake timers, release a stand-in's held call on a promise the test resolves, or poll a real process through the package's one `until`.",
+  },
 ];
 
 export default defineConfig(

@@ -1,5 +1,5 @@
 import { type CStorageClient, CStorageError, servicesReplySchema } from '@credo/shared';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
 import { bffOn, withAuth } from '../../tests/tenant';
@@ -56,15 +56,20 @@ describe('The Services status page shows the BFF, c-storage and their builds', (
   });
 
   it('times c-storage’s read, in whole milliseconds', async () => {
-    const slow = healthBy(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 40));
-      return { buildVersion: 'c0ffee1' };
-    });
-    const t = await signedIn({ wrap: slow.wrap });
-    const reply = servicesReplySchema.parse((await t.services()).json());
-    expect(reply.storage.build).toBe('c0ffee1');
-    expect(reply.storage.ms).toBeGreaterThanOrEqual(35);
-    expect(reply.storage.ms).toBeLessThan(2000);
+    let clock = 1000;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    try {
+      const slow = healthBy(() => {
+        clock += 40.4;
+        return Promise.resolve({ buildVersion: 'c0ffee1' });
+      });
+      const t = await signedIn({ wrap: slow.wrap });
+      const reply = servicesReplySchema.parse((await t.services()).json());
+      expect(reply.storage.build).toBe('c0ffee1');
+      expect(reply.storage.ms).toBe(40);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

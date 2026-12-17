@@ -1,7 +1,7 @@
 import { Stage } from '@credo/ui/mock';
 import { DICTIONARIES } from '@credo/ui/words';
 import { render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SceneView } from './scene';
 import type { Scene } from './walks';
 
@@ -15,6 +15,8 @@ const scene = (view: Scene, language: 'vi' | 'en' = 'en', quick = QUICK) =>
     </Stage>,
   );
 /** How long a test waits for a scene to end: the machine's load decides, not the scene. */
+afterEach(() => vi.useRealTimers());
+
 const ENDS = { timeout: 20_000 };
 const phase = (container: HTMLElement) =>
   container.querySelector('[data-scene]')!.getAttribute('data-scene');
@@ -120,11 +122,13 @@ describe('a scene on the walks page', () => {
 
   it('draws nothing more once it is gone, whether its steps ended or failed', async () => {
     for (const steps of [[], [{ press: 'staff.empty' }]]) {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
       const { container, unmount } = scene({ path: '/staff', steps });
       expect(phase(container)).toBe('running');
       unmount();
 
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await vi.advanceTimersByTimeAsync(300);
+      vi.useRealTimers();
 
       expect(document.body.textContent).toBe('');
     }

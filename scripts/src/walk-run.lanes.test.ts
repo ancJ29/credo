@@ -29,6 +29,7 @@ import {
   held,
 } from './walk-run-support';
 import { describe, expect, it } from 'vitest';
+import { until } from './until-support';
 
 useStandIns();
 
@@ -360,7 +361,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       let out = '';
       child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
       const ended = new Promise<number | null>((resolve) => child.on('close', resolve));
-      while (s.pids().length < 3) await new Promise((resolve) => setTimeout(resolve, 100));
+      await until(() => s.pids().length >= 3, 100);
 
       // as the terminal does: the signal goes to the script's whole process group
       process.kill(-(child.pid ?? 0), 'SIGINT');

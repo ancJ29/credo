@@ -28,6 +28,7 @@ import { changeOrders, holdOrders, orderDaysRead } from '../../../tests/orders';
 import { openRecordPage } from '../../../tests/record';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
+import { turns } from '../../../tests/turn';
 import { type Api, ApiError } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
@@ -709,7 +710,7 @@ describe('an order opened a second time', () => {
     const typed = rows().length;
     release();
     await waitFor(() => expect(draftReads(drawn.api)).toBe(2));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await turns(5);
 
     expect(rows()).toHaveLength(typed);
     await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));

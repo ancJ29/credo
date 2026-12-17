@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startProcess } from './processes';
+import { until } from '../until-support';
 
 let dir: string;
 beforeAll(async () => {
@@ -20,8 +21,6 @@ const alive = (pid: number) => {
     return false;
   }
 };
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Runs `code` as a process of its own and answers what it printed once it has exited. */
 const runToExit = (code: string) =>
@@ -75,13 +74,13 @@ describe('a child that outlives the process that started it', () => {
     } finally {
       process.kill(pid, 'SIGKILL');
     }
-    for (let waited = 0; alive(pid) && waited < 2000; waited += 25) await sleep(25);
+    await until(() => !alive(pid));
     expect(alive(pid)).toBe(false);
   });
 
   it('is killed with its starter by default, which keepOnExit alone changes', async () => {
     const pid = await startAndLeave(false);
-    for (let waited = 0; alive(pid) && waited < 2000; waited += 25) await sleep(25);
+    await until(() => !alive(pid));
     try {
       expect(alive(pid)).toBe(false);
     } finally {
