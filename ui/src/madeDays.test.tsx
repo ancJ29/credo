@@ -213,10 +213,11 @@ describe('the lists of the days they were made, read five days at a time', () =>
 
   it('waits where the device is off the network and goes on when the line is back', async () => {
     onlineManager.setOnline(false);
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const held = device();
     const { result } = held.open();
 
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await act(() => vi.advanceTimersByTimeAsync(30));
     expect(result.current.status).toBe('loading');
     expect(held.deliveriesCopy).not.toHaveBeenCalled();
 
@@ -422,6 +423,7 @@ describe('the lists of the days they were made, read five days at a time', () =>
   });
 
   it('says the newest day it covers is the day of the window’s end where the delivery day is an old one, and leaves the device’s own list alone once the page is gone', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const held = device();
     const old = '2026-06-01';
     const { result, unmount } = renderHook(() => useMadeDays('deliveries', old, held.page), {
@@ -432,7 +434,7 @@ describe('the lists of the days they were made, read five days at a time', () =>
     expect(result.current.line.to).toBe(addDays(old, 29));
     expect(result.current.line.from).toBe(addDays(old, 29 - (MADE_DAYS - 1)));
     unmount();
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await act(() => vi.advanceTimersByTimeAsync(10));
   });
 
   it('reads the days again from the first when it is reloaded', async () => {

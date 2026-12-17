@@ -338,8 +338,11 @@ describe('a window closed before its answer chooses nothing', () => {
     return { held, release };
   };
 
+  afterEach(() => vi.useRealTimers());
+
   it('customer: the added one is in the list, the chosen one stays and the focus is not moved', async () => {
     const user = userEvent.setup({ delay: null });
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     atWidth('phone');
     const slow = gate();
     openApp('/orders/new', {
@@ -368,7 +371,7 @@ describe('a window closed before its answer chooses nothing', () => {
     await user.click(quantity);
 
     act(() => slow.release());
-    await new Promise((done) => setTimeout(done, 150));
+    await act(() => vi.advanceTimersByTimeAsync(150));
 
     expect(box.value).toBe(FIRST);
     expect(document.activeElement).toBe(quantity);
@@ -378,6 +381,7 @@ describe('a window closed before its answer chooses nothing', () => {
 
   it('product: the added one is in the list, the product in hand stays', async () => {
     const user = userEvent.setup({ delay: null });
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     atWidth('phone');
     const slow = gate();
     openApp('/orders/new', {
@@ -409,7 +413,7 @@ describe('a window closed before its answer chooses nothing', () => {
     await choose(user, box, named(PRODUCT));
 
     act(() => slow.release());
-    await new Promise((done) => setTimeout(done, 150));
+    await act(() => vi.advanceTimersByTimeAsync(150));
 
     expect(box.value).toBe(PRODUCT);
     await choose(user, box, named('Cát vàng'));
