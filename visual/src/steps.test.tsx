@@ -157,6 +157,7 @@ const draw = (props: { later?: boolean } = {}) => {
 const out = (id = 'out') => host.querySelector(`[data-testid=${id}]`)!.textContent;
 
 afterEach(() => {
+  vi.useRealTimers();
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   host.remove();
 });
@@ -396,6 +397,7 @@ describe('a scene’s steps', () => {
   });
 
   it('wait for a control that the page draws late, and press nothing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     draw({ later: true });
     const began = Date.now();
 
@@ -510,6 +512,7 @@ describe('a scene’s steps', () => {
   });
 
   it('let the page settle before the first step, and give up on a page that never does', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const root = draw();
     const began = Date.now();
 
@@ -522,6 +525,7 @@ describe('a scene’s steps', () => {
   });
 
   it('count a change of the page as not still: a button that shows late is met by a page that moved', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     draw({ later: true });
     const began = Date.now();
 
@@ -533,12 +537,12 @@ describe('a scene’s steps', () => {
   });
 
   it('count a machine busy for longer than the stillness as not still: the work that waited its turn is let come', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const root = draw();
-    // the thread is blocked for 100 ms (far past stillFor) at 20 ms; the page's own change is queued only behind it
+    // the thread is blocked for 100 ms (far past stillFor) at 20 ms, the clock moving by that much; the page's own change is queued only behind it
     let changedAt = 0;
     setTimeout(() => {
-      const until = Date.now() + 100;
-      while (Date.now() < until);
+      vi.setSystemTime(Date.now() + 100);
       setTimeout(() => {
         document.body.appendChild(document.createElement('p'));
         changedAt = Date.now();

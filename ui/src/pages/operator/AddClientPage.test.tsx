@@ -37,7 +37,6 @@ describe('AddClientPage', () => {
     const writeText = vi.spyOn(navigator.clipboard, 'writeText');
     page(vi.fn<Api['makeClient']>());
 
-    expect(screen.getByText(words.operator.signUpLink)).toBeTruthy();
     await userEvent.click(
       screen.getByRole('button', { name: new RegExp(words.operator.copySignUpLink) }),
     );

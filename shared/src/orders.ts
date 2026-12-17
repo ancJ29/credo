@@ -28,6 +28,9 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 export const addDays = (day: string, count: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + count * DAY_MS).toISOString().slice(0, 10);
 
+/** The day a time falls on, as the server reads it: its own calendar date, never a device's. */
+export const serverDay = (now: number) => new Date(now).toISOString().slice(0, 10);
+
 /** The days the orders' page reads at a time, and the latest days every device asks about: a week. */
 export const ORDER_LIST_DAYS = 7;
 /** The largest a quantity, a number of lines and a total are. */

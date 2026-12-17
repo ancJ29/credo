@@ -1332,12 +1332,13 @@ describe('the days of a list kept by day', () => {
 
   it('A page that draws more days than the browser keeps leaves the oldest of them out of it, 100 of the deliveries’ days staying', async () => {
     const kv = memory();
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const { page, wrapper } = device(kv);
     const days = Array.from({ length: DAYS_KEPT.deliveries + 3 }, (_, count) => back(count));
     const { result } = renderHook(() => useCopies(days.map(named), page), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('ready'));
     await waitFor(() => expect(daysIn(kv)).toHaveLength(DAYS_KEPT.deliveries));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await act(() => vi.advanceTimersByTimeAsync(50));
     expect(daysIn(kv).sort()).toEqual(days.slice(0, DAYS_KEPT.deliveries).sort());
   }, 30_000);
 
@@ -1379,9 +1380,10 @@ describe('the days of a list kept by day', () => {
 
     endCopies(again.client);
     await clearCopies(kv);
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     renderHook(() => useCopy(named(back(1)), again.page), { wrapper: again.wrapper });
     await waitFor(() => expect(again.deliveriesCopy).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await act(() => vi.advanceTimersByTimeAsync(50));
     expect(kv.held.size).toBe(0);
   });
 });

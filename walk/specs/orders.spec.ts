@@ -75,6 +75,10 @@ const CLOCK = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
 const exactly = (label: string) =>
   new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\*?$`);
 
+/** An option by its whole name: the name alone or the name and the grey line after it (never a longer name that begins with it, as `visual/src/steps.ts`' `option`). */
+const optionNamed = (name: string) =>
+  new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`);
+
 /** What the stack's seed door answers: a client made from the data set, with its first passwords. */
 type Seeded = { code: string; rootPassword: string; people: Record<string, string> };
 
@@ -252,7 +256,7 @@ async function walk(page: Page, language: Language, width: number) {
   const choose = async (label: string, option: string) => {
     await page.getByRole('combobox', { name: exactly(label) }).click();
     // An option is its name, and a grey line after it (a record's phone and code, a product's price, unit and code).
-    await page.getByRole('option', { name: option }).first().click();
+    await page.getByRole('option', { name: optionNamed(option) }).click();
   };
   /** The order form's product line: the product chosen, its quantity typed, and the line added. */
   const line = async (option: string, quantity: string) => {
@@ -343,7 +347,7 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: '/deliveries' });
   await expect(numbered(page, waiting.number)).toBeVisible();
   // The list says how far it is read until every day of the last 90 is: the picture is of the whole.
-  await expect(allDaysRead(page, words)).toBeVisible();
+  await allDaysRead(page);
   await at('orders-5-requests');
 
   // 6. A delivery request opened.

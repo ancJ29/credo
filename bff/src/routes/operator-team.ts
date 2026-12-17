@@ -16,7 +16,7 @@ import {
   ROUTES,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
-import { HttpError, parse } from '../errors';
+import { forbidden, HttpError, parse, unauthorized } from '../errors';
 import {
   createOperator,
   deleteOperator,
@@ -113,7 +113,7 @@ export function registerOperatorTeamRoutes(
     async (request, reply): Promise<OperatorLinkReply> => {
       const operator = operatorOn(request);
       const body = parse(operatorLinkRequestSchema, request.body);
-      if (request.params.id === operator.id) throw new HttpError(403, 'Forbidden');
+      if (request.params.id === operator.id) throw forbidden();
       await confirmed(operator, 'operator-link', body.confirm);
       const line = (await readRoster(storage)).roster.operators.find(
         (one) => one.id === request.params.id,
@@ -140,13 +140,13 @@ export function registerOperatorTeamRoutes(
     async (request, reply) => {
       const operator = operatorOn(request);
       const body = parse(deleteOperatorRequestSchema, request.body);
-      if (request.params.id === operator.id) throw new HttpError(403, 'Forbidden');
+      if (request.params.id === operator.id) throw forbidden();
       await confirmed(operator, 'delete-operator', body.confirm);
       const outcome = await deleteOperator(storage, {
         actorId: operator.id,
         targetId: request.params.id,
       });
-      if (outcome === 'actor') throw new HttpError(401, 'Unauthorized');
+      if (outcome === 'actor') throw unauthorized();
       if (outcome === 'target') throw new HttpError(404, 'Not found');
       return await reply.status(204).send();
     },

@@ -219,7 +219,11 @@ export function bffEnvironment(settings: {
     STORAGE_BOXES: JSON.stringify(settings.boxes ?? {}),
     ...(settings.signUpFixedTime === undefined
       ? {}
-      : { SIGN_UP_FIXED_TIME: settings.signUpFixedTime }),
+      : // The one day a walk holds, by the sign-up's name and by the orders' own.
+        {
+          SIGN_UP_FIXED_TIME: settings.signUpFixedTime,
+          TODAY_FIXED_TIME: settings.signUpFixedTime,
+        }),
     ...(settings.photoStore
       ? {
           PHOTO_STORE_URL: settings.photoStore.url,

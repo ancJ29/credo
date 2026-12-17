@@ -4,7 +4,7 @@ import {
   HOME_BOX,
   normaliseClientCode,
 } from '@credo/shared';
-import { Stack, Text, TextInput } from '@mantine/core';
+import { Stack, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
@@ -120,14 +120,7 @@ export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
       </form>
       {signUpLink && (
         <Stack gap="xs" align="flex-start">
-          <Text size="sm" c="dimmed">
-            {t('operator.signUpLink')}
-          </Text>
-          <CopyText
-            value={signUpLink}
-            label={t('operator.copySignUpLink')}
-            about={t('operator.signUpLink')}
-          />
+          <CopyText value={signUpLink} label={t('operator.copySignUpLink')} about={signUpLink} />
         </Stack>
       )}
     </PageShell>

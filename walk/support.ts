@@ -60,7 +60,7 @@ export async function openRecord(
 }
 
 /** The table row or the row that holds a record's name, for the acts beside it. */
-const rowOf = (page: Page, text: string): Locator =>
+export const rowOf = (page: Page, text: string): Locator =>
   page.locator('tr, [data-testid="record"]').filter({ has: recordWith(page, text) });
 
 /** One match for each record a list draws at this width: the record's ⋯ from 768, its plain row's button on a phone (a row of a group, a `section` of `GroupedList`). */
@@ -391,16 +391,10 @@ export async function reachedPath(page: Page, path: string) {
     .toBe(path);
 }
 
-/** The line a list of the deliveries draws once every one of the last 90 days is read (`MadeDays`, "Covers deliveries made from … to …"): found by its words up to the first day, as a person reads it. A picture of such a list is taken after it, since until then the list is drawn short and says so. */
-export const allDaysRead = (
-  page: Page,
-  words: { madeDays: { whole: string; noun: { deliveries: string } } },
-): Locator => {
-  const start = words.madeDays.whole
-    .replace('{{noun}}', words.madeDays.noun.deliveries)
-    .split('{{from}}')[0];
-  return page.getByText(new RegExp(`^${start.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
-};
+/** Waits until a list of the deliveries is read whole: the line over it (`MadeDays`) says how far it is read until every one of the last 90 days is held, and a whole list draws no line but a hidden mark. A picture of such a list is taken after it, since until then the list is drawn short and says so. */
+export async function allDaysRead(page: Page): Promise<void> {
+  await expect(page.locator('[data-made-days="whole"]')).toBeAttached();
+}
 
 /** The delivery requests made on a day (the day their ids say, not the day they are for), each with its version, as the copy answers them to whoever is signed in. */
 export async function deliveriesOf(

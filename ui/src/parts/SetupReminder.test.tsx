@@ -16,6 +16,7 @@ const namesLine = (count: number) =>
 /** The clock of a test that moves it: put back after the test, whether it passed or not. */
 const clock: { later?: MockInstance } = {};
 afterEach(() => {
+  vi.useRealTimers();
   clock.later?.mockRestore();
   clock.later = undefined;
 });
@@ -77,6 +78,7 @@ describe('the reminders on the staff list', () => {
   });
 
   it('is not drawn while credo does not show the company the Staff settings: the grey line would lead to a page that is not there', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const { api } = await listed('phone', {
       override: (spied, original) =>
         spied.getConfig.mockImplementation(async () => ({
@@ -91,9 +93,7 @@ describe('the reminders on the staff list', () => {
         })),
     });
     await waitFor(() => expect(api.getConfig).toHaveBeenCalled());
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
+    await act(() => vi.advanceTimersByTimeAsync(100));
 
     expect(setupLine()).toBeNull();
     expect(screen.queryByRole('link', { name: words.reminderSetupAct })).toBeNull();

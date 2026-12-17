@@ -18,9 +18,9 @@ import {
   madeOn,
   newFiledId,
 } from '@credo/shared';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { daysRead, deliveryAt } from '../../../tests/deliveries';
 import { choose, named, optionsOf } from '../../../tests/choose';
 import { openApp, type Spied } from '../../../tests/open';
@@ -85,6 +85,8 @@ const field = (label: string) =>
   screen.getByLabelText(starting(label), { selector: 'input, select, textarea' });
 
 describe('the orders list', () => {
+  afterEach(() => vi.useRealTimers());
+
   it('Someone who may see orders lands on them after signing in: the last 7 days’, newest first, each with its number, day, customer, total, state, and the driver of one sent; the 7 days before are one click away', async () => {
     const drawn = openApp('/', { as: LAN });
 
@@ -186,6 +188,10 @@ describe('the orders list', () => {
     });
 
     expect(await screen.findByText(wordsVi.orders.empty)).toBeTruthy();
+    // an empty list says nothing of the days it covers
+    expect(
+      screen.queryByText(wordsVi.orders.since.split('{{day}}')[0], { exact: false }),
+    ).toBeNull();
     expect(screen.queryByRole('link', { name: wordsVi.orders.new })).toBeNull();
   });
 
@@ -226,6 +232,7 @@ describe('the orders list', () => {
   });
 
   it('an empty page speaks only for the days it has read: the week before is pressed, and 7 days stay said until its days have answered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     let release = () => {};
     const slow = new Promise<void>((done) => {
       release = done;
@@ -247,7 +254,7 @@ describe('the orders list', () => {
     expect(said(ORDER_LIST_DAYS)).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.earlier }));
-    await new Promise((done) => setTimeout(done, 50));
+    await act(() => vi.advanceTimersByTimeAsync(50));
     expect(said(2 * ORDER_LIST_DAYS)).toBeNull();
     expect(said(ORDER_LIST_DAYS)).toBeTruthy();
 

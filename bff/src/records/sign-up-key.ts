@@ -13,3 +13,12 @@ export async function readSignUpKey(
     ? { key: parsed(storedSignUpKeySchema, 'sign-up key', found), tag: found.tag }
     : null;
 }
+
+/** The key's one trade: its record removed over the tag it was read at. `moved` is another phone's
+ * trade that got there first. */
+export async function spendSignUpKey(storage: TenantStorage, tag: string) {
+  return (await storage.removeRecord(recordKeys.tenant(storage.tenantId).signUpKey, tag)) ===
+    'moved'
+    ? 'moved'
+    : 'spent';
+}

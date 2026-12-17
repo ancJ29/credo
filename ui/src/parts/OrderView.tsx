@@ -1,0 +1,226 @@
+import { type Language, type OrderDoc, type Product } from '@credo/shared';
+import { Anchor, Stack, Text } from '@mantine/core';
+import { IconListDetails, IconPackage, IconTruck } from '@tabler/icons-react';
+import { type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { shownDay } from '../day';
+import { useMoney } from '../number';
+import { LinesTable, linesLine, movedOf, useLineHeadings, useLineRow } from './OrderParts';
+import { OrderHistory } from './OrderHistory';
+import { DeliveredBody, OrderCustomer } from './DeliveredOrder';
+import { useCopy } from '../copies';
+import { RecordLines } from '../components/organisms/RecordLines';
+import type { PageProps } from '../page';
+import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
+import { DetailField } from '../components/molecules/DetailField';
+import { MenuRow } from '../components/atoms/MenuRow';
+import { usePhone } from '../usePhone';
+import { ICON_SIZES } from '../design-system/tokens';
+import { type CodesNow, useCodesNow } from '../codeNow';
+
+/** The phone's goods row of an order read, open where a price moved so a confirm is never made blind. */
+function GoodsRow({
+  doc,
+  products,
+  codes,
+  keptOpen,
+}: {
+  doc: OrderDoc;
+  products: readonly Product[] | null;
+  /** Each product's code as it is today. */
+  codes: CodesNow;
+  keptOpen: readonly string[];
+}) {
+  const { t } = useTranslation();
+  const money = useMoney();
+  const headings = useLineHeadings();
+  const lineRow = useLineRow();
+  const { record: order } = doc;
+  const moved = movedOf(doc, products);
+  return (
+    <RecordSections
+      // drawn again, open, once the products' copy shows a price moved
+      key={moved.size > 0 ? 'moved' : 'plain'}
+      editing={false}
+      keptOpen={moved.size > 0 ? [...keptOpen, 'lines'] : keptOpen}
+      nothing={t('person.nothingYet')}
+    >
+      <SectionCard
+        fold="lines"
+        icon={<IconPackage size={ICON_SIZES.inline} />}
+        title={t('orders.lines')}
+        line={linesLine(t, order.lines.length, money(order.total))}
+      >
+        <RecordLines
+          headings={headings}
+          lines={order.lines.map((line) =>
+            lineRow(line, {
+              moved: moved.get(line.productId),
+              code: codes('products', { id: line.productId, code: line.code }),
+            }),
+          )}
+          total={{ label: t('orders.total'), amount: money(order.total) }}
+        />
+      </SectionCard>
+    </RecordSections>
+  );
+}
+
+/** A draft's goods row, read with the products' copy (checked at every open) beside it. */
+function DraftGoodsRow({
+  page,
+  doc,
+  codes,
+  keptOpen,
+}: {
+  page: PageProps;
+  doc: OrderDoc;
+  codes: CodesNow;
+  keptOpen: readonly string[];
+}) {
+  const products = useCopy('products', page, { every: true });
+  return (
+    <GoodsRow
+      doc={doc}
+      codes={codes}
+      keptOpen={keptOpen}
+      products={products.data ? products.data.records.map(({ record }) => record) : null}
+    />
+  );
+}
+
+/** An order read: from 768 one column at every width, its customer, lines and total, then its request, then the steps
+ * its state allows (`steps`, none when there are none). On a phone it is the register: the quick acts, then
+ * three folded rows (the day and the customer, the goods, the request), then the steps. */
+export function OrderView({
+  doc,
+  page,
+  viewer,
+  quick,
+  steps,
+  keptOpen,
+  mayOpenRequest,
+}: {
+  doc: OrderDoc;
+  /** The request is a link only for whoever may open delivery requests; others read its number as words. */
+  mayOpenRequest: boolean;
+  /** Given for a draft read by whoever may edit it: its goods row then says a price that moved. */
+  page?: PageProps;
+  /** The page's own props: what the customer's block and a delivered order's row read. */
+  viewer: PageProps;
+  quick: ReactNode;
+  steps: ReactNode;
+  /** The rows (by their ids) a save changed, drawn open on a phone. */
+  keptOpen: readonly string[];
+}) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
+  const phone = usePhone();
+  const { record: order } = doc;
+  const { request } = order;
+  const codes = useCodesNow(viewer, ['products']);
+  const none = t(order.state === 'confirmed' ? 'orders.notSent' : 'orders.noRequest');
+  const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
+  const customer = <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} />;
+  // A delivered order says so in its request row, open on a phone, for whoever may see deliveries.
+  const delivered = order.state === 'fulfilled' && request !== null && mayOpenRequest;
+  const sentOnPhone = request ? (
+    mayOpenRequest ? (
+      <MenuRow
+        inset
+        to={`/deliveries/${request.id}`}
+        line={t('orders.forDay', { day: shownDay(request.day, language) })}
+      >
+        {`${request.number} · ${request.driver.name}`}
+      </MenuRow>
+    ) : (
+      <Text>
+        {request.number}
+        {' · '}
+        {t('orders.byDriver', { name: request.driver.name })}
+        {' · '}
+        {t('orders.forDay', { day: shownDay(request.day, language) })}
+      </Text>
+    )
+  ) : (
+    <Text c="dimmed">{none}</Text>
+  );
+  const sentWide = request ? (
+    <Text>
+      {mayOpenRequest ? (
+        <Anchor component={Link} to={`/deliveries/${request.id}`}>
+          {request.number}
+        </Anchor>
+      ) : (
+        request.number
+      )}
+      {' · '}
+      {t('orders.byDriver', { name: request.driver.name })}
+      {' · '}
+      {t('orders.forDay', { day: shownDay(request.day, language) })}
+    </Text>
+  ) : (
+    <Text c="dimmed">{none}</Text>
+  );
+  if (phone) {
+    return (
+      <>
+        {quick}
+        <RecordSections
+          editing={false}
+          keptOpen={delivered ? [...keptOpen, 'request'] : keptOpen}
+          nothing={t('person.nothingYet')}
+        >
+          <Stack gap={0}>
+            <SectionCard
+              fold="details"
+              icon={<IconListDetails size={ICON_SIZES.inline} />}
+              title={t('orders.details')}
+              line={shownDay(order.day, language)}
+            >
+              <DetailField label={t('orders.day')} value={shownDay(order.day, language)} />
+              {customer}
+            </SectionCard>
+            {page ? (
+              <DraftGoodsRow page={page} doc={doc} codes={codes} keptOpen={keptOpen} />
+            ) : (
+              <GoodsRow doc={doc} products={null} codes={codes} keptOpen={keptOpen} />
+            )}
+            <SectionCard
+              fold="request"
+              icon={<IconTruck size={ICON_SIZES.inline} />}
+              title={t('orders.sentTitle')}
+              line={request ? t('orders.byDriver', { name: request.driver.name }) : none}
+            >
+              {delivered ? (
+                <DeliveredBody page={viewer} order={order} fallback={sentOnPhone} />
+              ) : (
+                sentOnPhone
+              )}
+            </SectionCard>
+            {history}
+          </Stack>
+        </RecordSections>
+        {steps}
+      </>
+    );
+  }
+  // One column at every width from 768: the details, the goods, the request, then the steps.
+  return (
+    <Stack gap="lg">
+      <SectionCard icon={<IconListDetails size={ICON_SIZES.inline} />} title={t('orders.details')}>
+        <Text>{t('orders.onDay', { day: shownDay(order.day, language) })}</Text>
+        {customer}
+      </SectionCard>
+      <SectionCard icon={<IconPackage size={ICON_SIZES.inline} />} title={t('orders.lines')}>
+        <LinesTable lines={order.lines} total={order.total} codes={codes} />
+      </SectionCard>
+      <SectionCard icon={<IconTruck size={ICON_SIZES.inline} />} title={t('orders.sentTitle')}>
+        {delivered ? <DeliveredBody page={viewer} order={order} fallback={sentWide} /> : sentWide}
+      </SectionCard>
+      {history}
+      {steps}
+    </Stack>
+  );
+}

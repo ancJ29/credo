@@ -88,7 +88,7 @@ function RootPasswordForm({
   ) : (
     <PageShell
       title={t('operator.rootTitle', { name: client.name })}
-      subtitle={t('operator.rootIntro', { name: client.name })}
+      subtitle={t('operator.rootIntro')}
       back={backLink}
       status="ready"
     >

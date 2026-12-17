@@ -3068,7 +3068,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A confirmed order’s number pressed in the list, for the same person: a panel over the list with its customer, its goods as rows, the total and its request, and the full page one press away',
-          vi: 'Bấm mã đơn hàng đã xác nhận trong danh sách, với chính người đó: một bảng trượt phủ danh sách có khách hàng, hàng hóa dạng dòng, tổng tiền và yêu cầu giao hàng, trang đầy đủ cách một lần bấm',
+          vi: 'Bấm mã đơn hàng đã xác nhận trong danh sách, với chính người đó: một bảng trượt phủ danh sách có khách hàng, sản phẩm dạng dòng, tổng tiền và yêu cầu giao hàng, trang đầy đủ cách một lần bấm',
         },
         question:
           'Is it clear what the order holds at a glance, and that the page is one press more?',
@@ -3102,7 +3102,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A request opened: customer, phone, address, goods, money to collect',
-          vi: 'Một yêu cầu: khách hàng, điện thoại, địa chỉ, hàng hóa, số tiền cần thu',
+          vi: 'Một yêu cầu: khách hàng, điện thoại, địa chỉ, sản phẩm, số tiền cần thu',
         },
         question: 'Would the driver know what to hand over and what to collect?',
       },

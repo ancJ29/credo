@@ -58,9 +58,15 @@ export const TERMS: Term[] = [
     variants: [/người vận hành/i, /quản trị viên (hệ thống|console)/i],
   },
   {
+    thing: 'the money a delivery is to collect',
+    use: 'tiền cần thu',
+    variants: [/tiền cần nộp/i, /\bCOD\b/],
+  },
+  { thing: 'a product', use: 'sản phẩm', variants: [/hàng hóa/i] },
+  {
     thing: 'a web address',
     use: 'đường dẫn',
-    variants: [/liên kết/i],
+    variants: [/liên kết/i, /sao chép địa chỉ/i, /địa chỉ này đã có người/i],
     kept: [
       {
         at: 'auth.passkeyRefused',

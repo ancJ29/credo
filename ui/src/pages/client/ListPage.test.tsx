@@ -31,6 +31,9 @@ import { DICTIONARIES } from '../../i18n';
 const user = userEvent.setup({ delay: null });
 
 const words = DICTIONARIES.en;
+/** A way back to the list: the menu names the same list, so the link of the page is the one outside the navigation. */
+const backLink = async (name: string) =>
+  (await screen.findAllByRole('link', { name })).find((link) => !link.closest('nav'))!;
 const wordsVi = DICTIONARIES.vi;
 /** A word at the start of a label, the star of a required field allowed after it. */
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
@@ -273,7 +276,7 @@ describe('the customers and the products', () => {
       await screen.findByRole('heading', { level: 3, name: words.lists.customers.basic }),
     ).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
-    await userEvent.click(screen.getByRole('link', { name: words.lists.customers.back }));
+    await userEvent.click(await backLink(words.lists.customers.back));
     expect(
       await screen.findByRole('heading', { level: 2, name: words.nav.customers }),
     ).toBeTruthy();
@@ -643,7 +646,7 @@ describe('the customers and the products', () => {
     openApp(`/customers/${demoId(999)}`);
 
     expect(await screen.findByText(words.lists.customers.notThere)).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.lists.customers.back })).toBeTruthy();
+    expect(await backLink(words.lists.customers.back)).toBeTruthy();
     expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
     expect(screen.queryByRole('textbox')).toBeNull();
   });
@@ -655,7 +658,7 @@ describe('the customers and the products', () => {
       },
     });
 
-    expect(await screen.findByRole('link', { name: words.lists.customers.back })).toBeTruthy();
+    expect(await backLink(words.lists.customers.back)).toBeTruthy();
     expect(screen.getByLabelText(words.common.loading)).toBeTruthy();
   });
 
@@ -669,10 +672,10 @@ describe('the customers and the products', () => {
 
     // The way back is there when the record fails to load, not only once it is shown.
     const retry = await screen.findByRole('button', { name: words.common.retry });
-    expect(screen.getByRole('link', { name: words.lists.customers.back })).toBeTruthy();
+    expect(await backLink(words.lists.customers.back)).toBeTruthy();
     await userEvent.click(retry);
     expect(await screen.findByRole('heading', { level: 2, name: first.name })).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.lists.customers.back })).toBeTruthy();
+    expect(await backLink(words.lists.customers.back)).toBeTruthy();
   });
 
   it('The product’s name in the list is a link whose plain press opens its quick view, the foot opens the page, and the page’s link goes back to the list', async () => {
@@ -685,7 +688,7 @@ describe('the customers and the products', () => {
       await screen.findByRole('heading', { level: 3, name: words.lists.products.basic }),
     ).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
-    await userEvent.click(screen.getByRole('link', { name: words.lists.products.back }));
+    await userEvent.click(await backLink(words.lists.products.back));
     expect(await screen.findByRole('heading', { level: 2, name: words.nav.products })).toBeTruthy();
     // the heading is outside the list's load; the table waits for it
     expect(await screen.findByRole('table')).toBeTruthy();
@@ -1034,7 +1037,7 @@ describe('the customers and the products', () => {
     openApp(`/products/${demoId(999)}`);
 
     expect(await screen.findByText(words.lists.products.notThere)).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.lists.products.back })).toBeTruthy();
+    expect(await backLink(words.lists.products.back)).toBeTruthy();
     expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
     expect(screen.queryByRole('textbox')).toBeNull();
   });
@@ -1100,10 +1103,10 @@ describe('the customers and the products', () => {
 
     // The way back is there when the record fails to load, not only once it is shown.
     const retry = await screen.findByRole('button', { name: words.common.retry });
-    expect(screen.getByRole('link', { name: words.lists.products.back })).toBeTruthy();
+    expect(await backLink(words.lists.products.back)).toBeTruthy();
     await userEvent.click(retry);
     expect(await screen.findByRole('heading', { level: 2, name: first.name })).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.lists.products.back })).toBeTruthy();
+    expect(await backLink(words.lists.products.back)).toBeTruthy();
   });
 
   // Adding: the same record the import would put in, from the same two schemas (case-table 7 to 11)
@@ -1525,7 +1528,7 @@ describe('the lists open from a copy the browser keeps', () => {
       await user.type(boxOf(words.lists.columns.name), 'Tên mới');
       await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
       expect((await screen.findByRole('status')).textContent).toBe(words.lists[kind].saved);
-      await userEvent.click(screen.getByRole('link', { name: back }));
+      await userEvent.click(await backLink(back));
 
       expect(await screen.findByText('Tên mới')).toBeTruthy();
       expect(screen.queryByLabelText(words.common.loading)).toBeNull();
@@ -1550,7 +1553,7 @@ describe('the lists open from a copy the browser keeps', () => {
       if (kind === 'products') await user.type(boxOf(words.lists.columns.price), '5000');
       await userEvent.click(screen.getByRole('button', { name: words.lists[kind].create }));
       await screen.findByRole('heading', { level: 2, name: 'Mới thêm' });
-      await userEvent.click(screen.getByRole('link', { name: back }));
+      await userEvent.click(await backLink(back));
 
       expect(await screen.findByText('ZZ-90')).toBeTruthy();
       expect(
@@ -1755,7 +1758,7 @@ describe('the customers and the products on a phone', () => {
       expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
     });
 
-    it('a customer with no phone has no call and says nothing yet in the row; with no note, an editor still has the note row', async () => {
+    it('a customer with no phone has no call and no phone row; with no note, the note row is left out too', async () => {
       atWidth('phone');
       const one = DEMO_CUSTOMERS[0];
       openApp(`/customers/${one.id}`, {
@@ -1770,11 +1773,11 @@ describe('the customers and the products on a phone', () => {
 
       await screen.findByRole('heading', { level: 2, name: one.name });
       expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
-      expect(lineOf(words.lists.customers.contacts)).toBe(words.person.nothingYet);
-      expect(lineOf(words.lists.customers.note)).toBe(words.person.nothingYet);
+      noArrow([words.lists.customers.contacts, words.lists.customers.note]);
+      expect(lineOf(words.lists.customers.address)).toBe('Số 5');
     });
 
-    it('a reader has no pencil and no call to edit with, and the note row, where the note is empty, says nothing yet', async () => {
+    it('a reader has no pencil and no call to edit with, and the note row, where the note is empty, is left out', async () => {
       atWidth('phone');
       const one = DEMO_CUSTOMERS[0];
       openApp(`/customers/${one.id}`, {
@@ -1791,7 +1794,7 @@ describe('the customers and the products on a phone', () => {
 
       await screen.findByRole('heading', { level: 2, name: one.name });
       expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
-      expect(lineOf(words.lists.customers.note)).toBe(words.person.nothingYet);
+      noArrow([words.lists.customers.note]);
       expect(rowOf(words.lists.customers.contacts)).toBeTruthy();
     });
 

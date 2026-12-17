@@ -412,14 +412,10 @@ describe('a customer’s page, read first', () => {
       expect(textboxes()).toHaveLength(0);
       expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
       if (width === 'phone') {
-        // folded rows: the address row says nothing yet
+        // folded rows: the address row holds nothing, so it is left out
         expect(
-          screen.getByRole('button', { name: new RegExp(`^${words.lists.customers.address}`) }),
-        ).toBeTruthy();
-        await user.click(
-          screen.getByRole('button', { name: new RegExp(`^${words.lists.customers.address}`) }),
-        );
-        expect(screen.getAllByText(words.person.nothingYet).length).toBeGreaterThan(0);
+          screen.queryByRole('button', { name: new RegExp(`^${words.lists.customers.address}`) }),
+        ).toBeNull();
       } else {
         expect(section(words.lists.customers.address).getByText('—')).toBeTruthy();
         expect(
@@ -874,7 +870,7 @@ describe('a customer’s own fields, on their page', () => {
     expect(screen.queryByText(TAX.label.vi)).toBeNull();
   });
 
-  it('on a phone says nothing yet in a section where no field has a value', async () => {
+  it('on a phone leaves a section out where no field has a value', async () => {
     atWidth('phone');
     openApp(`/customers/${first.id}`, {
       language: 'vi',
@@ -882,10 +878,8 @@ describe('a customer’s own fields, on their page', () => {
     });
 
     await screen.findByRole('heading', { level: 2, name: first.name });
-    await user.click(await screen.findByRole('button', { name: new RegExp(`^${ownTitle}`) }));
-
+    expect(screen.queryByRole('button', { name: new RegExp(`^${ownTitle}`) })).toBeNull();
     expect(screen.queryByText(TAX.label.vi)).toBeNull();
-    expect(screen.getAllByText(words.person.nothingYet).length).toBeGreaterThan(0);
   });
 
   it('edits each as a box, counts a change to one as a change in the bar, and saves it beside the values the form does not show', async () => {

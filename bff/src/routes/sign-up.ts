@@ -24,7 +24,12 @@ import { hashPassword } from '../calling/password';
 import { HttpError, parse } from '../errors';
 import { createClientFromSignUp } from '../records/clients';
 import { every } from '../records/records';
-import { addSignUp, codeIsHeld, countSignUps } from '../records/sign-ups';
+import {
+  addSignUp,
+  codeIsHeld,
+  countSignUps,
+  sentBefore as wasSentBefore,
+} from '../records/sign-ups';
 import { SIGN_UP_LOG_MESSAGE } from '../sign-up-log';
 
 type Deps = {
@@ -69,11 +74,7 @@ export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Dep
       if (proposal === null) throw new HttpError(400, 'Bad request');
       // Her own address is tried alone; one made from the name is tried at `-2` to `-9` after it.
       const tried = body.code === undefined ? codeCandidates(proposal) : [proposal];
-      const sentBefore = async (code: string) => {
-        const held = await storage.getRecord(recordKeys.signUp(code));
-        const read = held ? storedSignUpSchema.safeParse(held.data) : null;
-        return read?.success === true && read.data.keyHash === body.keyHash;
-      };
+      const sentBefore = (code: string) => wasSentBefore(storage, code, body.keyHash);
       // The same boxes pressed twice send the same hash: that is one request, and it keeps its address. It is answered with its own address before the queue is counted:
       // the twentieth to wait is not told it is full.
       for (const code of tried) {

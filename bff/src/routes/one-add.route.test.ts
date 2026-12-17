@@ -366,12 +366,12 @@ describe('An order add pressed again is one order', () => {
     }
   });
 
-  it('holds the id’s day against the clock a stack hands for dates (`signUpNow`), as the walk’s browser stands at its own day before a real server', async () => {
+  it('holds the id’s day against the clock a stack hands for dates (`today`), as the walk’s browser stands at its own day before a real server', async () => {
     const WALK_DAY = '2026-11-04';
     const recorded = recordingActivity();
     const w = await ordersTenant(cs, {
       activity: recorded.client,
-      signUpNow: () => Date.UTC(2026, 10, 4, 3, 0, 0),
+      today: () => Date.UTC(2026, 10, 4, 3, 0, 0),
     });
     const add = (day: string) =>
       w.office.call.send('POST', ROUTES.orders, w.body({ id: orderId(day) }));

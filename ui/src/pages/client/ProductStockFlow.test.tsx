@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { stockRows } from '../../../tests/stockChanges';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
@@ -77,7 +78,7 @@ describe('a product’s figures follow its orders, company B', () => {
     );
     const left = 10 - line.quantity;
     await waitFor(() => expect(figures()).toEqual([`${left} ${unit}`, `0 ${unit}`]));
-    const lines = screen.getAllByTestId('stock-line').map((one) => one.textContent ?? '');
+    const lines = stockRows();
     // the count, the order set aside, the order taken out: each names the order
     expect(lines).toHaveLength(3);
     expect(lines.filter((one) => one.includes(mine.order.number))).toHaveLength(2);

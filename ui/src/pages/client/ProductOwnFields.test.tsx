@@ -172,7 +172,7 @@ describe('a product’s own fields, on its page', () => {
     expect(screen.queryByText(WEIGHT.label.vi)).toBeNull();
   });
 
-  it('says nothing yet on a phone where no field has a value', async () => {
+  it('leaves the section out on a phone where no field has a value', async () => {
     atWidth('phone');
     openApp(`/products/${product.id}`, {
       language: 'vi',
@@ -180,10 +180,8 @@ describe('a product’s own fields, on its page', () => {
     });
     await heading();
 
-    await user.click(await screen.findByRole('button', { name: new RegExp(`^${ownTitle}`) }));
-
+    expect(screen.queryByRole('button', { name: new RegExp(`^${ownTitle}`) })).toBeNull();
     expect(screen.queryByText(WEIGHT.label.vi)).toBeNull();
-    expect(screen.getAllByText(words.person.nothingYet).length).toBeGreaterThan(0);
   });
 
   it('refuses a value that does not fit its kind, under its box, and sends nothing', async () => {

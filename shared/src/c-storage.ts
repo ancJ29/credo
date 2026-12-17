@@ -27,6 +27,11 @@ export const DEFAULT_TIMEOUT_MS = 5000;
 /** How often a write over a record that moved is read again and tried again before the call gives
  * up: the one bound every back-end retry loop reads, beside how long one call to storage waits. */
 export const ATTEMPTS = 3;
+/** The most names one call to c-storage's tags reads, as the service bounds it (`store.MaxTags`): the client cuts
+ * a longer list into calls of this many. */
+export const TAGS_PER_CALL = 64;
+/** The most records one call of several writes holds, as the service bounds it (`store.MaxWrites`). */
+export const WRITES_PER_CALL = 64;
 /** How long the services status waits for c-storage's `/health` (the plan's row 38). */
 const HEALTH_TIMEOUT_MS = 3000;
 
@@ -123,12 +128,12 @@ export type CStorageClient = {
    * answered is the one a read gives until the next write, which moves it whatever it writes. */
   putRecord(key: string, data: unknown, ifTag?: string | null): Promise<Put>;
   removeRecord(key: string, ifTag?: string): Promise<'removed' | 'moved'>;
-  /** 1 to 64 records, each with a distinct key, written in one call: every record lands or none
+  /** 1 to {@link WRITES_PER_CALL} records, each with a distinct key, written in one call: every record lands or none
    * does. Each write names the tag its caller read, or null for none there; one record moved since
    * is 'moved' and nothing is written, no record and no list's tag. */
   putRecords(writes: RecordWrite[]): Promise<PutMany>;
-  /** The tags of 1 to 64 names in one call, in the order of the names, with no record
-   * read. A name that ends with a dot is a list, whose tag changes with every write or removal of a
+  /** The tags of any number of names, in the order of the names, with no record read: {@link TAGS_PER_CALL}
+   * at a time, one call each. A name that ends with a dot is a list, whose tag changes with every write or removal of a
    * record one segment under it; any other is a record's key. "" is no such record, or a list no
    * write has touched. */
   tags(names: string[]): Promise<string[]>;
@@ -148,6 +153,18 @@ export function createCStorageClient(
   const preconditionHeaders = (ifTag: string | null | undefined): Record<string, string> => {
     if (ifTag === undefined) return {};
     return ifTag === null ? { 'if-none-match': '*' } : { 'if-match': ifTag };
+  };
+
+  const tagsOf = async (names: string[]) => {
+    const of = names.map((name) => `of=${encodeURIComponent(name)}`).join('&');
+    const path = `/api/tags/${encodeURIComponent(connection.serviceCode)}?${of}`;
+    const what = 'GET the tags';
+    const response = await send(connection, path, { method: 'GET', headers: keyed }, what);
+    if (response.status !== 200) throw refused(response, what);
+    const parsed = tagsReplySchema.safeParse(await response.json().catch(() => null));
+    if (!parsed.success || parsed.data.tags.length !== names.length)
+      throw new CStorageError(null, 'c-storage sent tags in no known shape');
+    return parsed.data.tags;
   };
 
   return {
@@ -175,15 +192,11 @@ export function createCStorageClient(
     },
 
     async tags(names) {
-      const of = names.map((name) => `of=${encodeURIComponent(name)}`).join('&');
-      const path = `/api/tags/${encodeURIComponent(connection.serviceCode)}?${of}`;
-      const what = 'GET the tags';
-      const response = await send(connection, path, { method: 'GET', headers: keyed }, what);
-      if (response.status !== 200) throw refused(response, what);
-      const parsed = tagsReplySchema.safeParse(await response.json().catch(() => null));
-      if (!parsed.success || parsed.data.tags.length !== names.length)
-        throw new CStorageError(null, 'c-storage sent tags in no known shape');
-      return parsed.data.tags;
+      const tags: string[] = [];
+      for (let at = 0; at < names.length; at += TAGS_PER_CALL) {
+        tags.push(...(await tagsOf(names.slice(at, at + TAGS_PER_CALL))));
+      }
+      return tags;
     },
 
     async putRecord(key, data, ifTag) {

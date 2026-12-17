@@ -22,6 +22,7 @@ import {
 } from '../../listSheet';
 import { INVALID } from '../../ownTexts';
 import { type PageProps, useLoad } from '../../page';
+import { PhoneText } from '../../components/molecules/PhoneText';
 import { ExcelImport } from '../../parts/ExcelImport';
 import { PageShell } from '../../parts/PageShell';
 import { saveAs } from '../../saveAs';
@@ -132,9 +133,14 @@ export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }
       columns={(['code', 'name', ...LISTS[kind].preview] as const).map((key) => ({
         heading: headingOf(key, language),
         cell: (row) =>
-          key === 'stocked' && row.stocked !== null
-            ? t(row.stocked ? 'lists.yes' : 'lists.no')
-            : row.cells[key],
+          key === 'stocked' && row.stocked !== null ? (
+            t(row.stocked ? 'lists.yes' : 'lists.no')
+          ) : key === 'phone' ? (
+            // A phone is read as everywhere else, `0901-000-001` (the reader gives every column's cell, empty where the file lacks it).
+            <PhoneText phone={row.cells.phone as string} />
+          ) : (
+            row.cells[key]
+          ),
       }))}
       send={async (rows) =>
         (await LISTS[kind].send(api, rows)).results.map((result) =>

@@ -5,7 +5,7 @@ import {
   MADE_DAYS,
   ORDER_LIST_DAYS,
 } from '@credo/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
@@ -57,6 +57,7 @@ function overFetch(spied: Spied, original: Api, asks = false) {
 
 /** The app open on a page that reads no copy, by a person who then goes to the orders. */
 async function toOrders(as: string, weeks: number) {
+  vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
   let calls: HeldCopies[] = [];
   const { device } = openApp('/password', {
     as,
@@ -76,7 +77,7 @@ async function toOrders(as: string, weeks: number) {
   await waitFor(() => expect(days()).toHaveLength(weeks * ORDER_LIST_DAYS + 1));
   await screen.findAllByText(/^DH-/);
   // what the orders drawn name is read after them
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  await act(() => vi.advanceTimersByTimeAsync(200));
   return calls;
 }
 
@@ -89,6 +90,7 @@ describe('the orders opened for the first time, nothing kept on the device', () 
   });
   afterEach(() => {
     driver.permissions = first;
+    vi.useRealTimers();
   });
 
   it.each([
@@ -126,7 +128,7 @@ describe('the deliveries opened from what the device holds', () => {
     later: number,
     forget: (store: Map<string, string>) => void = () => undefined,
   ) {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const store = new Map<string, string>();
     atWidth('wide');
     const first = openApp('/deliveries', {
@@ -158,7 +160,7 @@ describe('the deliveries opened from what the device holds', () => {
       },
     });
     await wholeLine();
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await act(() => vi.advanceTimersByTimeAsync(200));
     watch.disconnect();
     const days = calls.map((held) =>
       Object.keys(held).filter((name) => name.startsWith('deliveries/')),
@@ -233,6 +235,6 @@ describe('a driver’s list opened on the day after the days kept, the newest da
     expect((await screen.findAllByText(waiting.number)).length).toBeGreaterThan(0);
     expect(await screen.findByText(words.madeDays.stoppedNone)).toBeTruthy();
     expect(screen.queryByText(words.myDeliveries.none)).toBeNull();
-    expect(screen.queryByText(words.madeDays.whole.split('{{')[0], { exact: false })).toBeNull();
+    expect(document.querySelector('[data-made-days="whole"]')).toBeNull();
   }, 30_000);
 });

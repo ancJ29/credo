@@ -25,7 +25,6 @@ import { marksOf, useMoney } from '../number';
 import { usePhone } from '../usePhone';
 import { useCodeBox } from './useCodeBox';
 import { DetailColumns, FieldPair } from './DetailCards';
-import { NothingYet } from './NothingYet';
 
 import { FormMessage } from '../components/molecules/FormMessage';
 import { mergeExtra, ownStored, ownTextsOf, refusedFields } from '../ownTexts';
@@ -154,7 +153,7 @@ export function ProductForm({
 
   const [noteFirst = '', ...noteRest] = note.trim().split('\n');
   const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
-  // Read on a phone, a section with nothing says so in words; from 768 its place is kept and a dash stands in it.
+  // Read on a phone, a section with nothing is left out; from 768 its place is kept and a dash stands in it.
   const lean = phoneWidth && !editing;
 
   const basic = (
@@ -265,34 +264,31 @@ export function ProductForm({
       )}
     </SectionCard>
   );
-  const notes = (
-    <SectionCard
-      fold="note"
-      once
-      icon={<IconNote size={ICON_SIZES.inline} />}
-      title={t('lists.products.note')}
-      line={noteLine}
-    >
-      {editing ? (
-        <Textarea
-          aria-label={t('lists.products.note')}
-          rows={4}
-          value={note}
-          onChange={(event) => setNote(event.currentTarget.value)}
-        />
-      ) : note === '' ? (
-        lean ? (
-          <NothingYet />
-        ) : (
+  const notes =
+    lean && note === '' ? null : (
+      <SectionCard
+        fold="note"
+        once
+        icon={<IconNote size={ICON_SIZES.inline} />}
+        title={t('lists.products.note')}
+        line={noteLine}
+      >
+        {editing ? (
+          <Textarea
+            aria-label={t('lists.products.note')}
+            rows={4}
+            value={note}
+            onChange={(event) => setNote(event.currentTarget.value)}
+          />
+        ) : note === '' ? (
           <Text size="sm">—</Text>
-        )
-      ) : (
-        <Text {...(phoneWidth ? TYPE.fieldValuePhone : { size: 'sm' })}>{note}</Text>
-      )}
-    </SectionCard>
-  );
+        ) : (
+          <Text {...(phoneWidth ? TYPE.fieldValuePhone : { size: 'sm' })}>{note}</Text>
+        )}
+      </SectionCard>
+    );
 
-  const ownCard = fields.length > 0 && (
+  const ownCard = fields.length > 0 && !(lean && fields.every(({ key }) => !own[key])) && (
     <OwnFieldsCard
       title={t('person.ownFields')}
       fields={fields}

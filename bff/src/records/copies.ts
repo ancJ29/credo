@@ -15,7 +15,7 @@ import { ordersOf } from './orders';
 import { STOCK_LIST } from './stock';
 import { STAFF_LIST, staffPeople } from './staff-list';
 import { readSetup } from './staff-records';
-import { readWhole, sizeOf, type WholeList } from './whole';
+import { READ_TOGETHER, readWhole, sizeOf, type WholeList } from './whole';
 
 /** The setup's read, once for a copy's version and its data: where the call has read it already (the
  * guard's own for a staff member) that one, else one read of the settings record. */
@@ -105,8 +105,6 @@ export async function copyNow(
 /** The most text of copies one answer holds: what a Lambda may send is 6 MB, and the text is sealed and
  * written in base64 even where it is not made smaller first. */
 export const ANSWER_MAX_BYTES = 3 * 1024 * 1024;
-/** How many copies are read from the store side by side. */
-const READ_TOGETHER = 8;
 
 /** The copies among `held` that no longer stand at the version held, each with its version now and its
  * data, as {@link copyNow} reads one: every tag they are made from is read in one call, and only the

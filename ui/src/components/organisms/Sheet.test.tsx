@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { atWidth } from '../../../tests/width';
 import { draw } from '../../../tests/render';
 import { TONES } from '../../design-system/tokens';
@@ -19,6 +19,8 @@ const base = {
 };
 
 describe('Sheet', () => {
+  afterEach(() => vi.useRealTimers());
+
   it('draws its head (the lead, the title, the tags and the line under them), its acts, its sections of fields and its foot, as a dialog named by its title, where it stands and not in a portal', () => {
     const press = vi.fn();
     const { container } = draw(
@@ -253,6 +255,7 @@ describe('Sheet', () => {
   });
 
   it('gives the focus back to what held it when a keyboard opened it and Escape or the cross closes it, but not when the foot leads away', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const user = userEvent.setup({ delay: null });
     const away = vi.fn();
     function Page() {
@@ -296,7 +299,7 @@ describe('Sheet', () => {
     await user.keyboard('{Enter}');
     await user.click(await screen.findByRole('button', { name: 'Open full profile' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await new Promise((done) => setTimeout(done, 20));
+    await vi.advanceTimersByTimeAsync(20);
     expect(away).toHaveBeenCalledOnce();
     expect(document.activeElement).not.toBe(name);
   });

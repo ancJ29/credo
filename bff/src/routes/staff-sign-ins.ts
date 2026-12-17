@@ -1,28 +1,31 @@
 import { randomBytes } from 'node:crypto';
 import {
-  ATTEMPTS,
   clientCodeSchema,
   CLIENT_HEADER,
-  CStorageError,
   DAY_MS,
   INVITE_DAYS,
   inviteLink,
   QR_MINUTES,
   qrLink,
-  recordKeys,
   setEmailRequestSchema,
   sha256Hex,
   signInRoutes,
   staffConfig,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { conflict, HttpError, parse } from '../errors';
+import { conflict, forbidden, HttpError, parse } from '../errors';
 import { entryOf, guarded, rootOnly } from '../guard';
 import { mustNotBeOwner } from '../records/owner';
 import { readOwnPasskeys, removeAllOwnPasskeys } from '../records/passkeys';
 import { claimEmail } from '../records/sign-ins';
 import { changePerson, docOf, mustFindPerson } from '../records/staff-list';
-import { readEmailClaim, readPersonSignIn, readQr, readSetup } from '../records/staff-records';
+import {
+  readEmailClaim,
+  readPersonSignIn,
+  readSetup,
+  removeEmailClaim,
+  replaceQr,
+} from '../records/staff-records';
 import { type Deps, idOf } from './request';
 import { answered, endSessionsOf, mustClaim, unchanged } from './staff';
 
@@ -43,12 +46,11 @@ export function registerStaffSignIns(app: FastifyInstance, { now }: Pick<Deps, '
       const { storage } = request;
       const found = await mustFindPerson(storage, id);
       if (!staffConfig((await readSetup(storage)).setup).fields.email) {
-        throw new HttpError(403, 'Forbidden');
+        throw forbidden();
       }
       const before = found.record.email ?? null;
       if (body.email === before) return await unchanged(request, entry, id);
       if (body.version !== found.v) throw conflict(await docOf(storage, found));
-      const keyOf = recordKeys.tenant(request.tenantId).signInEmail;
       // The old email's record, read before the new one is claimed: it is removed over this tag
       // alone, so a claim of the same email made since (a change back) is never removed.
       const old = before === null ? null : await readEmailClaim(storage, before);
@@ -58,12 +60,12 @@ export function registerStaffSignIns(app: FastifyInstance, { now }: Pick<Deps, '
         body.email === null ? person : { ...person, email: body.email },
       ).catch(async (error: unknown) => {
         if (claim && error instanceof HttpError) {
-          await storage.removeRecord(keyOf(body.email!), claim.tag);
+          await removeEmailClaim(storage, body.email!, claim.tag);
         }
         throw error;
       });
       const answer = await answered(request, entry, changed);
-      if (old?.claim.employeeId === id) await storage.removeRecord(keyOf(before!), old.tag);
+      if (old?.claim.employeeId === id) await removeEmailClaim(storage, before!, old.tag);
       return answer;
     },
   );
@@ -78,9 +80,8 @@ export function registerStaffSignIns(app: FastifyInstance, { now }: Pick<Deps, '
     await mustNotBeOwner(request.storage, id);
     await mustFindPerson(request.storage, id);
     if (!staffConfig((await readSetup(request.storage)).setup).fields.qr) {
-      throw new HttpError(403, 'Forbidden');
+      throw forbidden();
     }
-    const key = recordKeys.tenant(request.tenantId).signInQr(id);
     const secret = randomBytes(32).toString('base64url');
     const expiresAt = now() + (invite ? INVITE_DAYS * DAY_MS : QR_MINUTES * 60_000);
     const hash = await sha256Hex(secret);
@@ -95,17 +96,12 @@ export function registerStaffSignIns(app: FastifyInstance, { now }: Pick<Deps, '
           generation: (await readPersonSignIn(request.storage, id)).user.generation,
         }
       : { hash, expiresAt };
-    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      const last = await readQr(request.storage, id);
-      if ((await request.storage.putRecord(key, record, last ? last.tag : null)) !== 'moved') {
-        // The act alone: neither the secret nor its hash is in the memo.
-        entry.saved(null, null);
-        const code = clientCodeSchema.parse(request.headers[CLIENT_HEADER]);
-        const link = invite ? inviteLink(code, id, secret) : qrLink(code, id, secret);
-        return { link, expiresAt };
-      }
-    }
-    throw new CStorageError(412, 'the QR record moved on every attempt to be replaced');
+    await replaceQr(request.storage, id, record);
+    // The act alone: neither the secret nor its hash is in the memo.
+    entry.saved(null, null);
+    const code = clientCodeSchema.parse(request.headers[CLIENT_HEADER]);
+    const link = invite ? inviteLink(code, id, secret) : qrLink(code, id, secret);
+    return { link, expiresAt };
   }
 
   app.post(

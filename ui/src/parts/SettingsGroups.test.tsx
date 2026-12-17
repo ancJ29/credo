@@ -329,6 +329,8 @@ describe('a group’s page', () => {
         name: words.group.orders.name,
       }),
     ).toBeTruthy();
+    // The empty state of a page that holds nothing yet: the bold title, then the grey line.
+    expect(screen.getByRole('heading', { level: 2, name: words.coming })).toBeTruthy();
     expect(screen.getByText(words.comingText)).toBeTruthy();
     expect(screen.getAllByRole('link', { name: words.title })).toHaveLength(1);
     expect(screen.queryByTestId('save-bar')).toBeNull();

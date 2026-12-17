@@ -240,7 +240,9 @@ export function OrdersPage(page: PageProps) {
         />
       )}
       {!phone && failed}
-      {!phone && <Text c="dimmed">{t('orders.since', { day: shownDay(from, language) })}</Text>}
+      {!phone && !nobody && (
+        <Text c="dimmed">{t('orders.since', { day: shownDay(from, language) })}</Text>
+      )}
       {!phone && !nobody && narrowing.bar()}
       {!phone && list}
       {!phone && found.length > 0 && pager}

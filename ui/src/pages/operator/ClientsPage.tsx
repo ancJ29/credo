@@ -111,11 +111,13 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
   };
   const waitingItem = (one: WaitingSignUp): RecordItem => {
     const asked = dayOf(one.sentAt, language);
+    // The number in the line never breaks at its dashes: a word joiner (no width) follows each, so it wraps before the number or not at all.
+    const whole = phoneShown(one.contactPhone).replaceAll('-', '-\u2060');
     return {
       key: one.code,
       title: one.name,
       subtitle: one.code,
-      line: [one.code, one.contactName, phoneShown(one.contactPhone)].join(' · '),
+      line: [one.code, one.contactName, whole].join(' · '),
       cells: [[one.contactName, phoneShown(one.contactPhone)], asked],
       call: `tel:${normalisePhone(one.contactPhone)}`,
       quick: [
@@ -250,6 +252,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       {approved && (
         <Dialog
           opened
+          sheet
           onClose={() => setAsking(null)}
           title={t('operator.approveTitle', { name: approved.name })}
           subject={approved.code}
@@ -274,6 +277,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       {refused && (
         <Dialog
           opened
+          sheet
           onClose={() => setAsking(null)}
           title={t('operator.refuseTitle', { name: refused.name })}
           subject={refused.code}

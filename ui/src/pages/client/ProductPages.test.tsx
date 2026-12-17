@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { readable } from '../../../tests/address';
 import { openApp, type Spied } from '../../../tests/open';
 import { draw } from '../../../tests/render';
+import { stockRows } from '../../../tests/stockChanges';
 import { atWidth, hideByWidthNow, type Width } from '../../../tests/width';
 import { ApiError, type Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -256,10 +257,10 @@ describe('a product’s page, read first', () => {
       expect(screen.queryByRole('switch')).toBeNull();
       expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
       if (width === 'phone') {
-        await user.click(
-          screen.getByRole('button', { name: new RegExp(`^${words.lists.products.note}`) }),
-        );
-        expect(screen.getAllByText(words.person.nothingYet).length).toBeGreaterThan(0);
+        // a section holding nothing is left out of a phone's record
+        expect(
+          screen.queryByRole('button', { name: new RegExp(`^${words.lists.products.note}`) }),
+        ).toBeNull();
       } else {
         expect(section(words.lists.products.note).getByText('—')).toBeTruthy();
         expect(
@@ -740,10 +741,9 @@ describe('a product’s stock, counted on a phone', () => {
     expect(
       screen.queryByRole('textbox', { name: stock.counted.replace('{{unit}}', unit) }),
     ).toBeNull();
-    const lines = screen.getAllByTestId('stock-line');
+    const lines = stockRows();
     expect(lines).toHaveLength(1);
-    expect(lines[0].textContent).toContain(stock.byCount);
-    expect(lines[0].textContent).toContain('đếm được 10 (+10)');
+    expect(lines[0]).toContain('đếm được 10 (+10)');
     expect(drawn.api.countStock).toHaveBeenCalledWith(second.id, {
       counted: 10_000,
       version: '',
@@ -770,7 +770,7 @@ describe('a product’s stock, counted on a phone', () => {
     await user.click(screen.getByRole('button', { name: stock.save }));
 
     await waitFor(() => expect(figures()).toEqual([`12 ${unit}`, `0 ${unit}`]));
-    expect(screen.getAllByTestId('stock-line')).toHaveLength(3);
+    expect(stockRows()).toHaveLength(3);
     expect(
       screen.queryByRole('textbox', { name: stock.counted.replace('{{unit}}', unit) }),
     ).toBeNull();

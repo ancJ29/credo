@@ -7,7 +7,7 @@ import {
   type SetupList,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
-import { HttpError, parse } from '../errors';
+import { forbidden, parse } from '../errors';
 import { copyNow } from '../records/copies';
 import { registerCopy } from './copies';
 import { entryOf, guarded, rootOnly } from '../guard';
@@ -49,7 +49,7 @@ export function registerListSetupRoutes(app: FastifyInstance, { build }: { build
 
     app.put(route, guarded(rootOnly, { audit: own, target: 'setup' }), async (request) => {
       const entry = entryOf(request);
-      if (!(await groupIsShown(request.storage, list))) throw new HttpError(403, 'Forbidden');
+      if (!(await groupIsShown(request.storage, list))) throw forbidden();
       const body = parse(saveListSetupRequestSchema, request.body);
       const { before, after, served } = await saveListSetup(request.storage, list, body);
       entry.saved(before, after);

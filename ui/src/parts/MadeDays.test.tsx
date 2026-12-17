@@ -6,7 +6,7 @@ import { MadeDays } from './MadeDays';
 
 const vi_ = DICTIONARIES.vi.madeDays;
 const en = DICTIONARIES.en.madeDays;
-const days = { from: '2026-09-17', to: '2026-12-15' };
+const days = { to: '2026-12-15' };
 
 describe('the line over a list read in days', () => {
   it('says how far back the list is read and that it is not complete, as a status', () => {
@@ -84,11 +84,11 @@ describe('the line over a list read in days', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it('says the days it covers once every one is held, and no press', () => {
-    draw(
+  it('draws nothing once every day is held: a whole list is no news, and has no press', () => {
+    const drawn = draw(
       <MadeDays
         kind="deliveries"
-        readFrom={days.from}
+        readFrom="2026-09-17"
         {...days}
         whole
         stopped={false}
@@ -97,7 +97,8 @@ describe('the line over a list read in days', () => {
       'vi',
     );
 
-    expect(screen.getByText('Gồm đơn giao lập từ 17/09/2026 đến 15/12/2026.')).toBeTruthy();
+    expect(drawn.queryByText(/./)).toBeNull();
+    expect(drawn.container.querySelector('[data-made-days="whole"]')).not.toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
   });

@@ -126,6 +126,18 @@ describe('the operator’s own passkeys', () => {
     await waitFor(() => expect(api.operatorPasskeyAdd).toHaveBeenCalledOnce());
   });
 
+  it('on a phone its title row starts with the way back to More, as the activity page’s does', async () => {
+    atWidth('phone');
+    open();
+
+    await screen.findByRole('heading', { level: 2, name: words.passkey.title });
+    expect(
+      within(document.querySelector('main')!)
+        .getByRole('link', { name: words.nav.more })
+        .getAttribute('href'),
+    ).toBe('/operator/more');
+  });
+
   it('review later 5: on a phone a second press of the “+” while the first touch runs starts no second touch', async () => {
     atWidth('phone');
     const { api } = open();

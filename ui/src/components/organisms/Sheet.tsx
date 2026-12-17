@@ -139,7 +139,7 @@ export function Sheet({
               )}
               {drawn.map(({ heading, held, body }) => (
                 <Stack key={heading} gap={SPACING.sm}>
-                  <Title order={3} {...TYPE.sectionLabel}>
+                  <Title order={3} {...TYPE.sectionLabel} tt="none" lts={0}>
                     {heading}
                   </Title>
                   {body ? (
