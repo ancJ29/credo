@@ -72,6 +72,8 @@ Run this light check before you hand a change in. It is what the project asks of
 
 Do not run the [gate](words.md#gate) (`pnpm check`) or a whole package's tests to hand a change in. The whole of it is the project's, in a batch.
 
+**In short, what the project's way of working changes:** a piece merges into `pre-merge` once its coder's light check is green; `pre-merge` is checked in batches, the pins and then the whole gate; the long check and the walk run before `main` moves, and `main` moves only to a green batch's commit, at the human's ask; a piece has one plan page and no recap. The page that holds this way is the machine's, kept in a local repository and not on GitHub.
+
 **The rest is the project's.** The merge into [pre-merge](words.md#pre-merge), the batch's whole gate, and the move of [main](words.md#main) are done by us, as [QA's note on the way of working in force](../conventions/qa.md) says. To hand a change in, you need access: ask us. The answer goes on [the questions page](questions.md).
 
 If a step here does not match what you find in the code, tell us. The code is the truth and this page is read against it.
