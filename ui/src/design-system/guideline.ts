@@ -2305,7 +2305,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The oldest day read from the newest without a gap; none before the first.',
         },
-        { prop: 'from', is: 'content', line: 'The oldest day the list covers.' },
         { prop: 'to', is: 'content', line: 'The newest day the list covers.' },
         { prop: 'whole', is: 'meaning', line: 'Every day of the list is held.' },
         { prop: 'stopped', is: 'meaning', line: 'The reading stopped at a day it could not read.' },

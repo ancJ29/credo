@@ -1033,7 +1033,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The line over a list read in days, five days at a time, newest first: how far back it is read and that it is not complete yet, the stop at a day that could not be read with a press to try again, and, once every day is held, the days it covers. Until it says whole, the page draws no count, no sum and no “there is none”.',
     props:
-      'kind: MadeKind · readFrom: string | null · from: string · to: string · whole: boolean · stopped: boolean · onRetry: () => void',
+      'kind: MadeKind · readFrom: string | null · to: string · whole: boolean · stopped: boolean · onRetry: () => void',
     useWhen: [
       'A page draws a list that is read in days (the deliveries of a day, made in the last 90) and may still be missing days.',
     ],
