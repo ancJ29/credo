@@ -9,8 +9,9 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { OwnHead } from '../../parts/OwnHead';
 import { Loaded } from '../../frame/Loaded';
-import { type PageProps, refusal, useLoad } from '../../page';
+import { type PageProps, useLoad } from '../../page';
 import { PasskeyList } from '../../parts/PasskeyList';
+import { useSave } from '../../useSave';
 
 type Props = PageProps & {
   /** The session that replaces the one held: a removal signs the person's other devices out. */
@@ -42,34 +43,34 @@ export function OwnPasskeysPage(props: Props) {
     props,
   );
   const [left, setLeft] = useState<PasskeyItem[] | null>(null);
-  const [outcome, setOutcome] = useState<'removed' | 'failed' | null>(null);
-  const [busy, setBusy] = useState(false);
+  const removal = useSave<null>(props);
+  const renaming = useSave<null>(props);
+  const [removed, setRemoved] = useState(false);
+  const { busy } = removal;
   const list = left ?? loaded.data ?? [];
   /** The add is offered once the list is read, where the company has passkeys on. */
   const add = loaded.status === 'ready' && loaded.data !== null;
 
   async function remove(id: string) {
-    setBusy(true);
-    setOutcome(null);
-    try {
-      const done = await api.ownPasskeyRemove(id);
-      setLeft(done.passkeys);
-      setOutcome('removed');
-      onSession(done.session);
-    } catch (error) {
-      refusal(error, props);
-      setOutcome('failed');
-    }
-    setBusy(false);
+    setRemoved(false);
+    const done = await removal.run(async () => ({
+      kind: 'removed' as const,
+      ...(await api.ownPasskeyRemove(id)),
+    }));
+    if (!done) return;
+    setLeft(done.passkeys);
+    setRemoved(true);
+    onSession(done.session);
   }
 
+  /** The dialog says the rename failed where this throws. */
   async function rename(passkey: PasskeyItem, name: string) {
-    try {
-      setLeft(await api.ownPasskeyRename(passkey.id, name));
-    } catch (error) {
-      refusal(error, props);
-      throw error;
-    }
+    const done = await renaming.run(async () => ({
+      kind: 'renamed' as const,
+      passkeys: await api.ownPasskeyRename(passkey.id, name),
+    }));
+    if (!done) throw new Error('The passkey was not renamed.');
+    setLeft(done.passkeys);
   }
 
   return (
@@ -91,10 +92,10 @@ export function OwnPasskeysPage(props: Props) {
         ) : (
           <>
             <Text c="dimmed">{t('ownPasskeys.text')}</Text>
-            {outcome === 'removed' && (
+            {removed && removal.outcome === null && (
               <FormMessage kind="success">{t('ownPasskeys.removed')}</FormMessage>
             )}
-            {outcome === 'failed' && (
+            {removal.outcome !== null && (
               <FormMessage kind="error">{t('passkey.removeFailed')}</FormMessage>
             )}
             {list.length === 0 ? (

@@ -2,12 +2,15 @@ import { clientAddress, signUpAddress, type BoxItem, type CreateClientReply } fr
 import { useState } from 'react';
 import { ClientMade } from '../../parts/ClientMade';
 import { NewClient } from '../../parts/NewClient';
-import { refusal, useLoad, type OperatorPageProps } from '../../page';
+import { useLoad, type OperatorPageProps } from '../../page';
+import { useSave } from '../../useSave';
 
 /** Adding a client: the form, then the answer once. The answer lives in this page's state alone,
  * so a reload or a step away loses it and the password is never shown twice. */
 export function AddClientPage({ api, onSignedOut }: OperatorPageProps) {
-  const [status, setStatus] = useState<'idle' | 'busy' | 'failed' | 'taken'>('idle');
+  const { busy, outcome, run, clear } = useSave<null>({ onSignedOut });
+  const [taken, setTaken] = useState(false);
+  const status = busy ? 'busy' : taken ? 'taken' : outcome ? 'failed' : 'idle';
   const [made, setMade] = useState<(CreateClientReply & { address: string }) | null>(null);
 
   /** The list the operator picks a box from. A list that does not come leaves the form without a
@@ -16,21 +19,14 @@ export function AddClientPage({ api, onSignedOut }: OperatorPageProps) {
     useLoad(['operatorBoxes'], () => api.operatorBoxes(), { onSignedOut }).data ?? [];
 
   async function submit(code: string, name: string, ownerName: string, box?: string) {
-    setStatus('busy');
-    try {
-      const result = await api.makeClient(
-        code,
-        name,
-        ownerName,
-        ...(box === undefined ? [] : [box]),
-      );
-      if (result.kind === 'taken') return setStatus('taken');
-      setStatus('idle');
-      setMade({ ...result.client, address: clientAddress(window.location.origin, code) });
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      setStatus('failed');
-    }
+    setTaken(false);
+    clear();
+    const result = await run(() =>
+      api.makeClient(code, name, ownerName, ...(box === undefined ? [] : [box])),
+    );
+    if (result === null) return;
+    if (result.kind === 'taken') return setTaken(true);
+    setMade({ ...result.client, address: clientAddress(window.location.origin, code) });
   }
 
   return made ? (

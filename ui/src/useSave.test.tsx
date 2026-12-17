@@ -4,7 +4,7 @@ import { ApiError } from './api';
 import { PasskeyNotGiven } from './passkeys';
 import { useSave } from './useSave';
 
-const setup = (options?: { refusedOn400?: boolean }) => {
+const setup = (options?: { refusedOn400?: boolean; refusedOn409?: boolean }) => {
   const page = { onSignedOut: vi.fn(), onForbidden: vi.fn() };
   const hook = renderHook(() => useSave<{ n: number }>(page, options));
   return { page, hook };
@@ -81,6 +81,19 @@ describe('a save is one state', () => {
       );
     });
     expect(asked.hook.result.current.outcome).toEqual({ kind: 'failed', detail: 'marked' });
+  });
+
+  it('a 409 is refused only where the screen asks, as the route refusing before it changed anything', async () => {
+    const plain = setup();
+    await act(async () => {
+      await plain.hook.result.current.run(() => Promise.reject(new ApiError(409)));
+    });
+    expect(plain.hook.result.current.outcome).toEqual({ kind: 'failed', detail: null });
+    const asked = setup({ refusedOn409: true });
+    await act(async () => {
+      await asked.hook.result.current.run(() => Promise.reject(new ApiError(409)));
+    });
+    expect(asked.hook.result.current.outcome).toEqual({ kind: 'refused' });
   });
 
   it('a failure says why where it is a passkey not given or a record gone, and keeps what the BFF marked', async () => {

@@ -7,11 +7,12 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageFoot } from '../../components/organisms/PageFoot';
 import { planOf, startDraft } from '../../firstSetupDraft';
-import { type PageProps, refusal } from '../../page';
+import { type PageProps } from '../../page';
 import { FirstSetupForm, type Outcome } from '../../parts/FirstSetupForm';
 import { PageShell } from '../../parts/PageShell';
 import { mineOf, useStaff } from '../../sees';
 import { useAskedHere, useFirstSetupHeld } from '../../useFirstSetup';
+import { useSave } from '../../useSave';
 
 /** What the page reads of the staff until she touches anything, and holds after: the press empties the staff copy, and the form must not go with it. */
 type Held = {
@@ -42,7 +43,8 @@ export function FirstSetupPage(page: PageProps) {
   const { view } = held;
   const loaded = useStaff(page);
   const [read, setRead] = useState<Held | null>(null);
-  const [outcome, setOutcome] = useState<Outcome>('idle');
+  const write = useSave<null>(page);
+  const outcome: Outcome = write.busy ? 'busy' : write.outcome ? 'failed' : 'idle';
   const finishing = useRef(false);
   /** Whether the page is still the one on screen: an answer that lands after she left settles what the app holds and goes nowhere. */
   const here = useRef(true);
@@ -72,13 +74,11 @@ export function FirstSetupPage(page: PageProps) {
   }
 
   async function send(request: Parameters<typeof page.api.firstSetup>[0]) {
-    setOutcome('busy');
-    try {
-      land((await page.api.firstSetup(request)).made);
-    } catch (error) {
-      refusal(error, page);
-      setOutcome('failed');
-    }
+    const done = await write.run(async () => ({
+      kind: 'made' as const,
+      made: (await page.api.firstSetup(request)).made,
+    }));
+    if (done) land(done.made);
   }
 
   // A setup begun is work she ordered: it is finished as the page opens, asking nothing.

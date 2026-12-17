@@ -5,9 +5,10 @@ import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CopyText } from '../../components/molecules/CopyText';
 import { companyAddress } from '../../companyGroups';
-import { type ClientFormProps, type OperatorPageProps, refusal } from '../../page';
-import { PasskeyNotGiven, type Passkeys } from '../../passkeys';
+import { type ClientFormProps, type OperatorPageProps } from '../../page';
+import { type Passkeys } from '../../passkeys';
 import { touch } from '../../touch';
+import { useSave } from '../../useSave';
 import { TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -34,32 +35,37 @@ function RootPasswordForm({
   const { t } = useTranslation();
   const { code } = client;
   const [typed, setTyped] = useState({ code: '', first: '', again: '' });
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
+  /** What is wrong with what was typed, before anything is sent. */
+  const [typedWrong, setTypedWrong] = useState<'code' | 'invalid' | 'mismatch' | null>(null);
+  const { busy, outcome, run, clear } = useSave<null>({ onSignedOut });
+  const problem: Problem | null =
+    typedWrong ??
+    (outcome === null
+      ? null
+      : outcome.kind === 'failed' && outcome.why === 'notGiven'
+        ? 'notGiven'
+        : 'failed');
   /** Set once the act went through: the password the app made, or null for a typed one. */
   const [done, setDone] = useState<{ made: string | null } | null>(null);
 
   async function give(password: string | null) {
-    setBusy(true);
-    try {
+    const reply = await run(async () => {
       const confirm = await touch(api, passkeys, 'root-password');
-      const reply = await api.setRootPassword(code, { password, confirm });
-      setTyped({ code: '', first: '', again: '' });
-      setDone(reply);
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      setProblem(error instanceof PasskeyNotGiven ? 'notGiven' : 'failed');
-    }
-    setBusy(false);
+      return { kind: 'set' as const, ...(await api.setRootPassword(code, { password, confirm })) };
+    });
+    if (!reply) return;
+    setTyped({ code: '', first: '', again: '' });
+    setDone({ made: reply.made });
   }
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    setProblem(null);
+    setTypedWrong(null);
+    clear();
     const none = typed.first === '' && typed.again === '';
-    if (normaliseClientCode(typed.code) !== code) return setProblem('code');
-    if (!none && !passwordIsValid(typed.first)) return setProblem('invalid');
-    if (typed.first !== typed.again) return setProblem('mismatch');
+    if (normaliseClientCode(typed.code) !== code) return setTypedWrong('code');
+    if (!none && !passwordIsValid(typed.first)) return setTypedWrong('invalid');
+    if (typed.first !== typed.again) return setTypedWrong('mismatch');
     void give(none ? null : typed.first);
   };
 
