@@ -441,13 +441,12 @@ describe('"Giao" beside a draft', () => {
     await user.click(button(words.orders.addLine));
     await user.click(button(words.orders.saveDraft));
     await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalled());
-    // the page is drawn again over the new version, and the driver is asked again
+    // the page is drawn again over the new version, which is its own save: the driver stays chosen
     await waitFor(() =>
       expect(
         screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.driver }).value,
-      ).toBe(''),
+      ).toBe(DRIVER),
     );
-    await choose(user, screen.getByRole('combobox', { name: words.orders.driver }), named(DRIVER));
     expect(button(words.orders.confirmSubmit).disabled).toBe(false);
   });
 });
