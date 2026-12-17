@@ -12,7 +12,7 @@ A second area is for the [operator](words.md#operator), the person who runs cred
 
 Pick the line that describes you, and open that page first. Each one tells you what to read and why.
 
-- **You decide what credo does.** Open [For the product owner](product-owner.md). It lists what to read and how to ask for a change.
+- **You decide what credo does.** Open [For the product owner](product-owner.md). It says what credo does for a business today, what it does not do yet, and how to ask for a change.
 - **You show credo to others.** Open [For the sales partner](sales.md). It says what you can show and where your link comes from.
 - **You keep credo running.** Open [For the operator](operator.md). It says whom to ask and which guide sections to open.
 - **You join the code.** Open [For a new developer](developer.md). It gives the path to your first change.
