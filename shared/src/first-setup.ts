@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { DEFAULT_NUMBERING, type Numbering, nextCode, numberIn, numberingSchema } from './fields';
 import { idSchema } from './ids';
-import { isDeleted, nameSchema, namesHeldTwice, type StaffSetup } from './staff';
+import { nameSchema } from './records';
+import { isDeleted, namesHeldTwice, type StaffSetup } from './staff';
 import { FIRST_SETUP_QUIET } from './wire';
 
 /** The most people one press of the first setup makes, the owner not counted: one call's rows, which

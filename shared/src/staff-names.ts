@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { idSchema } from './ids';
 import { IMPORT_CALL_ROWS } from './import';
-import { nameSchema } from './staff';
+import { nameSchema } from './records';
+import { ROUTES } from './wire';
 
 /** The quick naming's route, under the employees. */
-export const STAFF_NAMES_ROUTE = '/api/employees/names';
+export const STAFF_NAMES_ROUTE = `${ROUTES.employees}/names`;
 
 /** The most people one call names. */
 export const STAFF_NAMES_MAX = IMPORT_CALL_ROWS;

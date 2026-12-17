@@ -49,7 +49,7 @@ const originShape = {
     return url?.origin === value && (url.protocol === 'https:' || url.hostname === 'localhost');
   }),
 };
-/** The keys the front door sends as `x-front-door-key`: one, or two while a key is replaced. A
+/** The keys the front door sends as `FRONT_DOOR_HEADER`: one, or two while a key is replaced. A
  * call without one of them is refused before anything is read. */
 const frontDoorShape = {
   FRONT_DOOR_KEYS: z.string().regex(/^[^,\s]+(,[^,\s]+)?$/),

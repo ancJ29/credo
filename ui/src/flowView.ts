@@ -1,4 +1,10 @@
-import { type FlowConfig, type FlowKinds, goodsAt, isGoodsWord, statusStages } from '@credo/shared';
+import {
+  type FlowConfig,
+  type FlowKinds,
+  goodsAt,
+  goodsWordIsValid,
+  statusStages,
+} from '@credo/shared';
 
 /** A button of a kind that a person presses and that leaves the stage: its name in the kind's declaration, and the status of the stage it lands on. */
 type FlowButtonLine = { button: string; lands: string };
@@ -26,7 +32,7 @@ export type FlowRow = {
 /** Where a status puts the goods, the engine's own answer, or the word as the file wrote it where this version does not know it. */
 const goodsWordOf = (kinds: FlowKinds, config: FlowConfig, kind: string, status: string) => {
   const written = config.kinds[kind]?.goods?.[status];
-  return written !== undefined && !isGoodsWord(written)
+  return written !== undefined && !goodsWordIsValid(written)
     ? written
     : goodsAt(kinds, config, kind, status);
 };

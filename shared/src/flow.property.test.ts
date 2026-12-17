@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { flowKey, run, statusOf } from './flow';
-import { checkFlow, type FlowConfig, type FlowRecord, statusStages } from './flow-config';
-import { type GoodsChange, type GoodsWord, goodsAt } from './flow-goods';
+import {
+  checkFlow,
+  type FlowConfig,
+  type FlowRecord,
+  type GoodsWord,
+  statusStages,
+} from './flow-config';
+import { type GoodsChange, goodsAt } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
 
 /** A small seeded generator, so a counterexample is the same every run. */
