@@ -54,6 +54,9 @@ export async function writeSetup(storage: TenantStorage, setup: StoredStaffSetup
   );
 }
 
+/** The staff setup of a company that has never saved one: no department, no position, nothing extra. */
+export const emptySetup = (): StoredStaffSetup => ({ departments: [], positions: [], extra: {} });
+
 /**
  * The setup as the company has it, read from its one settings record: `setup` is what every reader
  * shows or checks, the operator's switches and sign-in methods over the root's own; `version` is the
@@ -68,7 +71,7 @@ export async function readSetup(storage: TenantStorage) {
   const methods = settings.part('signin-methods');
   if (!methods) throw new Error('the sign-in methods do not parse');
   const found = settings.part('staff-setup');
-  const stored: StoredStaffSetup = found?.record ?? { departments: [], positions: [], extra: {} };
+  const stored: StoredStaffSetup = found?.record ?? emptySetup();
   return {
     setup: servedSetupOf(stored, switches.record, methods.record),
     version: found ? found.v : NO_SETUP_VERSION,

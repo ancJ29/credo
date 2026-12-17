@@ -9,6 +9,7 @@ import {
   ROUTES,
   type ServicesReply,
   STARTING_SIGN_IN_METHODS,
+  STARTING_SWITCHES,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { declare, operatorOf } from '../audit';
@@ -86,6 +87,8 @@ export function registerClientRoutes(
         box: { name: box, storage: held },
         methods: STARTING_SIGN_IN_METHODS,
         base: true,
+        switches: STARTING_SWITCHES,
+        firstSetup: true,
         owner: { name: body.ownerName },
       });
       if (made === 'taken') throw new HttpError(409, 'That code is taken');

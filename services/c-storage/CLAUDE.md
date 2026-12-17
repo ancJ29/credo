@@ -2,7 +2,7 @@
 Stack: Go (the floor and the toolchain are in `go.mod`; [the root page](../../CLAUDE.md) says which), modernc.org/sqlite, oklog/ulid · Gate: make check · Ship: `ops/release.sh`
 
 Key-value records for the BFF, each under its own service: one Go binary, one SQLite file, one
-listener. Nine routes, registered through `func (s *Server) handle(` in `services/c-storage/internal/server/server.go`, `/health`
+listener. The routes `Build` registers (`everyRoute` in its server test lists them), through `func (s *Server) handle(` in `services/c-storage/internal/server/server.go`, `/health`
 before the gates. Their first callers are in [the app frame](../../docs/plans/2026-10-27-app-frame.md) and
 [the employee list](../../docs/plans/2026-10-29-employee-list.md#the-records).
 Why it is built so: [the memo](docs/memo/c-storage.md), one section per decision or hazard.

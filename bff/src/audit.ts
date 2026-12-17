@@ -1,4 +1,11 @@
-import { type ActionId, type ActivityEntry, type FlowMoved, personActorId } from '@credo/shared';
+import {
+  type ActionId,
+  type ActivityEntry,
+  ENTRIES_MAX,
+  type FlowMoved,
+  personActorId,
+  ROOT_ACTOR,
+} from '@credo/shared';
 import type { FastifyRequest } from 'fastify';
 import { conflict } from './errors';
 import type { Changed, Doc } from './records/whole';
@@ -31,7 +38,7 @@ export const LOST_ENTRY_MESSAGES = {
 /** Who an entry names: `employee.<id>`, or `root` (the root has no employee id). Three kinds
  * cannot collide, `operator.<id>` being the third. */
 const actorOf = (who: { employeeId?: string | null }) =>
-  who.employeeId ? personActorId(who.employeeId) : 'root';
+  who.employeeId ? personActorId(who.employeeId) : ROOT_ACTOR;
 
 /** A person signed in to a client: the entry's actor, and the name as shown now. */
 export const personOf = (who: { employeeId?: string | null; name: string }) => ({
@@ -50,10 +57,6 @@ export const operatorOf = (operator: { id: string; name: string }) => ({
   by: SYSTEM,
 });
 
-/** The most entries one call of the audit service takes (its `MaxBatchSize`): the call's own entry and those
- * written beside it are one call, so a route that writes more than this leaves the rest out. */
-export const ENTRIES_MAX = 1000;
-
 /** The entry a route declares, as it stands now. */
 export type Entry = {
   /** The record the change is to, once the route knows it (a create mints its id late). */
@@ -66,12 +69,14 @@ export type Entry = {
   /** An import landed: one entry for each record it created, in place of the call's own. */
   created: (records: { id: string }[]) => void;
   /** A change to many records landed: one entry for each, in place of the call's own, each with the
-   * record before it and after, and its own action where it is not the route's. */
+   * record before it and after, and its own action where it is not the route's. It keeps what `beside`
+   * said, in either order; said again, it replaces what `many` or `created` said before. */
   many: (changes: Change[]) => void;
   /** Entries beside the call's own, one for each record the call changed besides, each under its own action
    * and target, in the call's person, with what its record was before and after and the memo's `extra` (the
-   * rest of the call's entry is not repeated). At most `ENTRIES_MAX - 1`, so that the call's own is one of
-   * the call. Said again, they replace those said before: never twice. */
+   * rest of the call's entry is not repeated). They are added to the call's own entry, or to the ones `many`
+   * or `created` gave in its place, in either order; the whole call holds at most `ENTRIES_MAX`, and one line
+   * of the log says how many were left out. Said again, they replace those `beside` said before: never twice. */
   beside: (changes: Beside[]) => void;
 };
 
@@ -100,13 +105,20 @@ export function declare(
   };
   request.audit = [entry];
   let flowed: Record<string, unknown> = {};
+  // The call's own entry (or what `many` gave in its place) and what `beside` gave, written together.
+  let main: Declared[] = [entry];
+  let besides: Declared[] = [];
+  const write = () => {
+    request.audit = [...main, ...besides];
+  };
   const many = (changes: Change[]) => {
-    request.audit = changes.map(({ id, before, after, action: own = action }) => ({
+    main = changes.map(({ id, before, after, action: own = action }) => ({
       ...entry,
       action: own,
       targetId: id,
       memo: { by: actor.by, before, after, outcome: 'saved' },
     }));
+    write();
   };
   return {
     target: (id) => {
@@ -123,15 +135,20 @@ export function declare(
       many(records.map((record) => ({ id: record.id, before: null, after: record }))),
     many,
     beside: (changes) => {
-      request.audit = [
-        entry,
-        ...changes.slice(0, ENTRIES_MAX - 1).map(({ id, before, after, action: own, extra }) => ({
-          ...entry,
-          action: own,
-          targetId: id,
-          memo: { by: actor.by, before, after, outcome: 'saved' as const, ...extra },
-        })),
-      ];
+      const room = Math.max(ENTRIES_MAX - main.length, 0);
+      if (changes.length > room) {
+        request.log.warn(
+          { action, left: changes.length - room },
+          'audit entries over the one call left out',
+        );
+      }
+      besides = changes.slice(0, room).map(({ id, before, after, action: own, extra }) => ({
+        ...entry,
+        action: own,
+        targetId: id,
+        memo: { by: actor.by, before, after, outcome: 'saved' as const, ...extra },
+      }));
+      write();
     },
   };
 }
