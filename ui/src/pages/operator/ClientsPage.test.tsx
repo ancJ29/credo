@@ -418,8 +418,27 @@ describe('17: the waiting companies above the list', () => {
     await screen.findByRole('heading', { level: 3, name: words.operator.waitingTitle });
 
     expect(
-      screen.getByText(`${waiting.code} · ${waiting.contactName} · 0903-555-012`),
+      screen.getByText(`${waiting.code} · ${waiting.contactName} · 0903-\u2060555-\u2060012`),
     ).toBeTruthy();
+  });
+
+  it('on a phone the approval and the refusal are asked in a bottom sheet sized to what they hold, not a full screen', async () => {
+    atWidth('phone');
+    apiOf();
+    await screen.findByText(waiting.name);
+
+    await userEvent.click(screen.getByRole('button', { name: waiting.name }));
+    await userEvent.click(await screen.findByRole('button', { name: words.operator.approve }));
+    const approving = await screen.findByRole('dialog');
+    expect(approving.closest('.mantine-Drawer-content')).not.toBeNull();
+    await userEvent.click(
+      within(approving).getByRole('button', { name: words.operator.approveCancel }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await userEvent.click(screen.getByRole('button', { name: waiting.name }));
+    await userEvent.click(await screen.findByRole('button', { name: words.operator.refuse }));
+    expect((await screen.findByRole('dialog')).closest('.mantine-Drawer-content')).not.toBeNull();
   });
 
   it('shows no block where none waits, and none where the list cannot be read', async () => {

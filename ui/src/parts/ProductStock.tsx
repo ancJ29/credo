@@ -9,11 +9,15 @@ import { Group, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { type ActLine, ActList } from '../components/atoms/ActList';
+import { RecordCode } from '../components/atoms/RecordCode';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { TONES, TYPE } from '../design-system/tokens';
-import { dayOf, minuteOf } from '../day';
+import { localToday } from '../day';
 import { numberOf } from '../number';
 import { type PageProps, refusal, useLoad } from '../page';
+import { usePhone } from '../usePhone';
+import { Named, useStamp } from './PersonHistory';
 
 /** A figure in thousandths as the language writes it in units: 10000 is 10. */
 export const unitsOf = (thousandths: number, language: string) =>
@@ -59,6 +63,8 @@ export function ProductStock({
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<'moved' | 'failed' | null>(said);
+  const stamp = useStamp(localToday());
+  const phone = usePhone();
   if (reply === null) return <Text {...TYPE.caption}>{t('lists.stock.reading')}</Text>;
   if (reply === 'failed') {
     return (
@@ -86,9 +92,11 @@ export function ProductStock({
     if (answer === 'counted') close();
     else setMessage(answer);
   };
+  // The small labels are capitals from 768 and plain words on a phone, as every field's label is.
+  const labelLook = phone ? TYPE.fieldLabelPhone : TYPE.fieldLabel;
   const figure = (label: string, value: number) => (
     <Stack gap={2}>
-      <Text {...TYPE.fieldLabel}>{label}</Text>
+      <Text {...labelLook}>{label}</Text>
       <Text
         {...TYPE.bodyStrong}
         // A figure below zero (more went out than was counted) is in the danger tone, its minus kept.
@@ -99,13 +107,6 @@ export function ProductStock({
       </Text>
     </Stack>
   );
-  const whenOf = (line: StockLine) => `${dayOf(line.at, language)} ${minuteOf(line.at, language)}`;
-  const causeOf = (line: StockLine) =>
-    line.cause.kind === 'count'
-      ? t('lists.stock.byCount')
-      : 'number' in line.cause
-        ? t('lists.stock.byOrder', { number: line.cause.number })
-        : t('lists.stock.byOrderHidden');
   /** What a change did, said by what moved: a count says what was counted (and, where the figure changed, by how much); goods out, back or held say how many and the figure now, and the held figure too where it moved in the same press. */
   const changeOf = (line: StockLine) => {
     const now = unitsOf(line.handNow, language);
@@ -126,6 +127,33 @@ export function ProductStock({
       now,
     });
     return line.held === 0 ? goods : `${goods}, ${t('lists.stock.lineHeldNow', { now: heldNow })}`;
+  };
+  /** A change as a row of the history list: what it did in words, the order that moved it (its code a link where the person may open orders), who and when, under the day's grey heading. */
+  const rowOf = (line: StockLine, at: number): ActLine => {
+    const { day, time } = stamp(new Date(line.at).toISOString());
+    const order = line.cause.kind === 'order';
+    // An order is named (its number and page) to one who may open orders, else only that it was one.
+    const named = 'number' in line.cause ? line.cause : null;
+    const number = named === null ? null : String(named.number);
+    const to = named === null ? undefined : `/orders/${String(named.id)}`;
+    return {
+      id: `${line.id}-${at}`,
+      kind: order ? 'order' : 'product',
+      title: changeOf(line),
+      object: (
+        <>
+          {number !== null ? (
+            <RecordCode code={number} to={to} />
+          ) : order ? (
+            <Text {...TYPE.caption}>{t('lists.stock.byOrderHidden')}</Text>
+          ) : null}
+          <Named word={t('history.byWho')} name={line.by.name} />
+        </>
+      ),
+      at: time,
+      day,
+      to,
+    };
   };
   return (
     <Stack gap="sm">
@@ -167,11 +195,11 @@ export function ProductStock({
             </FormMessage>
           ) : null}
           <Group gap="xs">
-            <ActionButton meaning="main" busy={busy} onClick={() => void press()}>
-              {t('lists.stock.save')}
-            </ActionButton>
             <ActionButton meaning="quiet" onClick={close}>
               {t('lists.stock.cancel')}
+            </ActionButton>
+            <ActionButton meaning="main" busy={busy} onClick={() => void press()}>
+              {t('lists.stock.save')}
             </ActionButton>
           </Group>
         </Stack>
@@ -179,18 +207,9 @@ export function ProductStock({
       {reply.moves.length === 0 ? (
         <Text {...TYPE.caption}>{t('lists.stock.noChanges')}</Text>
       ) : (
-        <Stack gap={4}>
-          <Text {...TYPE.fieldLabel}>{t('lists.stock.changes')}</Text>
-          {reply.moves.map((line, at) => (
-            <Text key={`${line.id}-${at}`} {...TYPE.caption} data-testid="stock-line">
-              {t('lists.stock.line', {
-                when: whenOf(line),
-                cause: causeOf(line),
-                name: line.by.name,
-                change: changeOf(line),
-              })}
-            </Text>
-          ))}
+        <Stack gap="xs" data-testid="stock-changes">
+          <Text {...labelLook}>{t('lists.stock.changes')}</Text>
+          <ActList acts={reply.moves.map(rowOf)} />
         </Stack>
       )}
     </Stack>

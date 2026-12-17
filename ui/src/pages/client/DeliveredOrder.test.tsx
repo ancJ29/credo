@@ -170,10 +170,13 @@ describe('the order reads delivered', () => {
       const link = screen.getByRole('link', { name: new RegExp(delivered.number) });
       expect(link.getAttribute('href')).toBe(`/deliveries/${delivered.id}`);
       expect(daysRead(drawn.api)).toEqual([delivered.day]);
+      const proof = screen.getByRole('img', { name: words.orders.proofAlt });
       if (width === 'wide') {
-        expect(screen.getByRole('img', { name: words.orders.proofAlt }).style.maxWidth).toContain(
-          '26.25rem',
-        );
+        expect(proof.style.maxWidth).toContain('26.25rem');
+        expect(proof.style.maxHeight).toBe('');
+      } else {
+        // a phone draws it whole at no more than half the screen's height
+        expect(proof.style.maxHeight).toContain('50dvh');
       }
     },
   );

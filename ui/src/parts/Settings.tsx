@@ -273,7 +273,9 @@ function SettingsForm({
       {isSaved(found) ? (
         savedPage(found)
       ) : (
-        <PageState state="empty">{t('settings.comingText')}</PageState>
+        <PageState state="empty" title={t('settings.coming')}>
+          {t('settings.comingText')}
+        </PageState>
       )}
     </Stack>
   );

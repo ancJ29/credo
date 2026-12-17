@@ -1,6 +1,7 @@
 import { act, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { addDays, SEND_AHEAD_DAYS, sendableOn } from '@credo/shared';
 import { DEMO_TODAY } from '@credo/shared/demo';
 import type { PageProps } from '../page';
 import { draw as drawScreen } from '../../tests/render';
@@ -44,6 +45,25 @@ describe('who delivers, held where only one person can', () => {
     expect(boxes.driverId).toBe('a');
     expect(boxes.held).toBe(true);
     expect(boxes.ready).toBe(true);
+  });
+
+  it('pages 9: the press is ready where the server’s own judge, `sendableOn`, says the day may be sent: both edges ready, a day outside each not', () => {
+    held.drivers = [ann];
+    const orderDay = addDays(DEMO_TODAY, -3);
+    const readyOn = (day: string) =>
+      renderHook(() => {
+        const choice = useSendChoice(page, orderDay);
+        return useSendBoxes(page, orderDay, false, { ...choice, day });
+      }).result.current.ready;
+    const edges = [
+      addDays(orderDay, -1),
+      orderDay,
+      addDays(DEMO_TODAY, SEND_AHEAD_DAYS),
+      addDays(DEMO_TODAY, SEND_AHEAD_DAYS + 1),
+    ];
+
+    expect(edges.map(readyOn)).toEqual([false, true, true, false]);
+    expect(edges.map(readyOn)).toEqual(edges.map((day) => sendableOn(orderDay, DEMO_TODAY, day)));
   });
 
   it('holds nobody where two can, and nobody where none can', () => {

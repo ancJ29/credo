@@ -442,6 +442,8 @@ describe('Delivered', () => {
     // the picture is shown, with Send and a way to take another
     const preview = await take();
     expect(preview.getAttribute('src')).toBe(DEMO_WALK_PROOF);
+    // drawn whole, at most 280 px or half the screen's height
+    expect(preview.style.maxHeight).toContain('50dvh');
     expect(
       screen.getByRole('heading', { level: 3, name: words.myDeliveries.photoTitle }),
     ).toBeTruthy();

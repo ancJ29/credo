@@ -14,6 +14,7 @@ import { TONES, TYPE } from '../design-system/tokens';
 import { failedWords } from '../failedWords';
 import { NotUtf8Error, readFirstSheet } from '../importFile';
 import type { ReadResult, Table as Sheet } from '../importSheet';
+import { useParentName } from '../frame/moreWay';
 import { isRefused, type PageProps } from '../page';
 import { useSave } from '../useSave';
 
@@ -85,7 +86,7 @@ type ImportProps<Row extends SheetRow> = {
   list: () => Promise<{ code: string; name?: string }[]>;
   /** The codes no row may be given: those the list held when the page opened. */
   taken: ReadonlySet<string>;
-  /** The preview stands in a card, the way back above it (the staff's); without it the preview is bare, with no way back. */
+  /** The preview stands in a card (the staff's); without it the preview is bare. */
   framed?: boolean;
 };
 
@@ -121,6 +122,23 @@ export function ExcelImport<Row extends SheetRow>({
     failedWords(t, answered.length > 0 ? words.failedPart : words.failed, save.detail);
   const held = rows?.filter((row) => row.request !== null) ?? [];
   const rest = held.filter((row) => !answered.some((one) => one.row === row && !isBusy(one)));
+  // The way back at the start of every step's title: the list's name drawn, its full words the link's name.
+  const parent = useParentName(listPath);
+  /* v8 ignore next -- every list an import returns to is a menu page with a name; the full words stand where one is not */
+  const drawn = parent ?? words.back;
+  const back = (
+    <BackLink
+      href={listPath}
+      // Once the result is shown, the full words are the button's at the page's foot: a second link of the same name would be no help to a reader of the screen.
+      label={answered.length > 0 ? undefined : words.back}
+      // Leaving while the import is sent loses its result.
+      onClick={(event) => {
+        if (save.busy) event.preventDefault();
+      }}
+    >
+      {drawn}
+    </BackLink>
+  );
 
   /** Sends the rows not answered yet and those the system was busy on, a call's worth at a time, keeping
    * each call's results: a row answered again has its last answer alone. */
@@ -172,15 +190,18 @@ export function ExcelImport<Row extends SheetRow>({
 
   if (answered.length > 0) {
     return (
-      <Done
-        words={words}
-        listPath={listPath}
-        answered={answered}
-        rest={rest.length}
-        failure={failure}
-        busy={save.busy}
-        onRest={() => void sendRest()}
-      />
+      <Stack gap="lg">
+        {back}
+        <Done
+          words={words}
+          listPath={listPath}
+          answered={answered}
+          rest={rest.length}
+          failure={failure}
+          busy={save.busy}
+          onRest={() => void sendRest()}
+        />
+      </Stack>
     );
   }
 
@@ -203,17 +224,7 @@ export function ExcelImport<Row extends SheetRow>({
   );
   return (
     <Stack gap="lg" data-open-form={rows ? true : undefined}>
-      {(!rows || framed) && (
-        <BackLink
-          href={listPath}
-          // Leaving while the import is sent loses its result.
-          onClick={(event) => {
-            if (save.busy) event.preventDefault();
-          }}
-        >
-          {words.back}
-        </BackLink>
-      )}
+      {back}
       <div>
         <PageHeader title={rows ? t('import.previewTitle') : words.title} />
         {!rows && <Text c="dimmed">{words.intro}</Text>}
