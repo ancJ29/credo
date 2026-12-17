@@ -39,6 +39,7 @@ import {
   startStack,
   withStack,
 } from './stack';
+import { until } from './until-support';
 
 let dir: string;
 let artifacts: Artifacts;
@@ -749,9 +750,7 @@ describe('pnpm stack -- <command>', () => {
       require('fs').writeFileSync(${JSON.stringify(ready)}, 'up');
       setTimeout(() => process.exit(0), 8000);`;
     const running = runStack(['--', process.execPath, '-e', script], build, out);
-    while (!(await readFile(ready, 'utf8').catch(() => ''))) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
+    await until(async () => Boolean(await readFile(ready, 'utf8').catch(() => '')));
 
     process.emit('SIGTERM');
 
@@ -788,9 +787,7 @@ describe('pnpm stack -- <command>', () => {
   it('with no command prints the root’s sign-in once and waits for Ctrl-C, and on an `on` stack prints a plain key that opens a plain call', async () => {
     printed.length = 0;
     const running = runStack([], build, out, { bodyEncoding: 'on' });
-    while (!printed.some((line) => line.includes('Ctrl-C'))) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
+    await until(() => printed.some((line) => line.includes('Ctrl-C')));
     const origin = /(http:\/\/localhost:\d+)\/login\?client-code=demo$/.exec(
       printed.find((line) => /\/login\?client-code=demo$/.test(line)) ?? '',
     )?.[1];
@@ -827,9 +824,7 @@ describe('pnpm stack -- <command>', () => {
     for (const signals of [['SIGTERM'], ['SIGHUP', 'SIGINT']] as const) {
       printed.length = 0;
       const running = runStack([], build, out);
-      while (!printed.some((line) => line.includes('Ctrl-C'))) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
+      await until(() => printed.some((line) => line.includes('Ctrl-C')));
 
       expect(printed.filter((line) => line.includes('plain key'))).toEqual([]);
       for (const signal of signals) process.emit(signal);

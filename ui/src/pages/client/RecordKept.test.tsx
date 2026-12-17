@@ -23,9 +23,15 @@ const turnTo = (width: 'wide' | 'phone') => {
     atWidth(width);
   });
 };
+/** The clock held from here on: what the page timed after this point runs when the clock is moved past it. */
+const holdClock = () =>
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    shouldAdvanceTime: true,
+  });
 const pause = (ms: number) =>
   act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, ms));
+    await vi.advanceTimersByTimeAsync(ms);
   });
 const box = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
 /** A name box, its star (a required box's) allowed after the label. */
@@ -63,6 +69,7 @@ describe('what was typed on a customer’s page and not saved stays when the wid
     turnTo('wide');
     expect(box(words.lists.columns.phone).value).toBe(typed);
 
+    holdClock();
     turnTo('phone');
     await pause(150);
     turnTo('wide');
@@ -160,7 +167,10 @@ describe('what was typed on a customer’s page and not saved stays when the wid
     });
     await screen.findByRole('link', { name: customer.name });
     // the list's copy is a minute old by the time its row is pressed, so the record's page checks it as it opens
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+      shouldAdvanceTime: true,
+    });
     vi.setSystemTime(Date.now() + 61_000);
     await openRecordPage(customer.name, words.staff.openFull, user);
     await screen.findByRole('heading', { level: 3, name: words.lists.customers.basic });
@@ -233,6 +243,7 @@ describe('what was typed on a product’s page and not saved stays when the widt
     turnTo('wide');
     expect(nameBox().value).toBe(typed);
 
+    holdClock();
     turnTo('phone');
     await pause(150);
     turnTo('wide');

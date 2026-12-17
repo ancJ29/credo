@@ -20,6 +20,7 @@ import { choose, optionsOf } from '../../../tests/choose';
 import { ApiError, type Api } from '../../api';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
+import { turns } from '../../../tests/turn';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -833,26 +834,25 @@ describe('a 403 or a 401 on a page', () => {
 describe('a page left before it is read', () => {
   it('A page closed before its read ends draws nothing and fails nothing', async () => {
     for (const ends of ['answers', 'fails'] as const) {
+      let release = () => Promise.resolve();
       const drawn = openApp('/staff', {
         override: (api, original) => {
           vi.mocked(api.staffCopy).mockImplementation(
             (version) =>
-              new Promise((resolve, reject) =>
-                setTimeout(
-                  () =>
-                    ends === 'answers'
-                      ? void original.staffCopy(version).then(resolve)
-                      : reject(new ApiError(503)),
-                  150,
-                ),
-              ),
+              new Promise((resolve, reject) => {
+                release = () =>
+                  ends === 'answers'
+                    ? original.staffCopy(version).then(resolve)
+                    : Promise.resolve(reject(new ApiError(503)));
+              }),
           );
         },
       });
       await waitFor(() => expect(drawn.api.staffCopy).toHaveBeenCalled());
       drawn.unmount();
 
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await release();
+      await turns(5);
 
       expect(document.body.textContent, ends).toBe('');
     }

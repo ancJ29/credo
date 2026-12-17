@@ -3,7 +3,7 @@ import { addDays, DAY_CLOSED } from '@credo/shared';
 import { act, screen, waitFor } from '@testing-library/react';
 import { useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { changeCodes } from '../../../tests/codes';
 import { openApp, type Spied } from '../../../tests/open';
@@ -12,6 +12,10 @@ import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const words = DICTIONARIES.vi;
 const DRIVER = 'Võ Thanh Tùng';
@@ -30,9 +34,15 @@ const turnTo = (width: 'wide' | 'phone') => {
     atWidth(width);
   });
 };
+/** The clock held from here on: what the page timed after this point runs when the clock is moved past it. */
+const holdClock = () =>
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    shouldAdvanceTime: true,
+  });
 const pause = (ms: number) =>
   act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, ms));
+    await vi.advanceTimersByTimeAsync(ms);
   });
 const tomorrow = addDays(DEMO_TODAY, 1);
 
@@ -67,6 +77,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
   it('keeps them when the width stays a phone’s for a while', async () => {
     await chosen();
+    holdClock();
 
     turnTo('phone');
     await pause(150);
@@ -211,6 +222,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
       named(added.name),
     );
     await user.click(screen.getByRole('button', { name: words.orders.addLine }));
+    holdClock();
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
 

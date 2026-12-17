@@ -7,6 +7,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runFake } from './cli';
 import { buildFake, type FakeArtifacts, withFake } from './fake';
+import { until } from './until-support';
 
 const UI_DIR = fileURLToPath(new URL('../../ui/', import.meta.url));
 
@@ -136,9 +137,7 @@ describe('pnpm fake', () => {
       () => Promise.resolve(fake),
       (line) => void printed.push(line),
     );
-    while (!printed.some((line) => line.includes('Ctrl-C'))) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
+    await until(() => printed.some((line) => line.includes('Ctrl-C')));
 
     process.emit('SIGINT');
 

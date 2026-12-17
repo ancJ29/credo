@@ -15,6 +15,14 @@ const words = DICTIONARIES.en;
 const bao = person('EMP-0004');
 const LINK = `https://demo.example.test/login?client-code=${DEMO_CODE}&qr=${bao.id}.${DEMO_QR_SECRET}`;
 const READ = { timeout: 3000 };
+/** Waits until the camera's loop has read `count` more frames: its own beat, never a time. */
+const frames = (count: number) => {
+  const from = vi.mocked(readQr).mock.calls.length;
+  return waitFor(
+    () => expect(vi.mocked(readQr).mock.calls.length).toBeGreaterThanOrEqual(from + count),
+    READ,
+  );
+};
 const stop = vi.fn();
 const getUserMedia = vi.fn();
 
@@ -195,11 +203,14 @@ describe('the QR scan page', () => {
     const { unmount } = scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
     await screen.findByText(words.qrScan.scanning);
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    const asked = size.mock.calls.length;
+    await waitFor(() => expect(size.mock.calls.length).toBeGreaterThanOrEqual(asked + 2), READ);
     expect(readQr).not.toHaveBeenCalled();
     size.mockReturnValue(2);
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null);
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    const context = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockImplementation(() => null);
+    await waitFor(() => expect(context.mock.calls.length).toBeGreaterThanOrEqual(2), READ);
     expect(readQr).not.toHaveBeenCalled();
     unmount();
   });
@@ -217,7 +228,7 @@ describe('the QR scan page', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
     await waitFor(() => expect(api.signInQr).toHaveBeenCalled(), READ);
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    await frames(3);
     expect(api.signInQr).toHaveBeenCalledOnce();
     finish();
     expect(await screen.findByText(words.qrScan.signedIn)).toBeTruthy();
@@ -232,18 +243,18 @@ describe('the QR scan page', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
     await waitFor(() => expect(api.signInQr).toHaveBeenCalled(), READ);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await frames(3);
     expect(api.signInQr).toHaveBeenCalledOnce();
     expect(screen.getByText(words.qrSignIn.refusedText)).toBeTruthy();
 
     vi.mocked(readQr).mockResolvedValue(other);
     await waitFor(() => expect(api.signInQr).toHaveBeenCalledTimes(2), READ);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await frames(3);
     expect(api.signInQr).toHaveBeenCalledTimes(2);
     expect(api.signInQr).toHaveBeenLastCalledWith(bao.id, 'other-code-for-the-camera');
 
     vi.mocked(readQr).mockResolvedValue(null);
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await frames(2);
     vi.mocked(readQr).mockResolvedValue(other);
     await waitFor(() => expect(api.signInQr).toHaveBeenCalledTimes(3), READ);
   });

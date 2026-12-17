@@ -72,6 +72,10 @@ export default defineConfig({
       // elsewhere: src/demo/apply-support.ts is what the ten src/demo/apply.*.test.ts files share, the
       // helpers that used to sit at the top of one test file (which this list leaves out already). Its
       // guards ('taken', a sort's other side) are the test's own and only a failing setup reaches them.
+      //
+      // elsewhere: src/until-support.ts is the one wait of the package's tests (qa.md rule 6): it asks a
+      // condition of a real process or file again until it holds. Its loop is the cases' own, and only a
+      // process that never answers leaves it.
       exclude: [
         'src/walks-main.ts',
         'src/**/*.test.ts',
@@ -89,6 +93,7 @@ export default defineConfig({
         'src/seed-support.ts',
         'src/demo/apply-support.ts',
         'src/walk-run-support.ts',
+        'src/until-support.ts',
       ],
       reporter: [['text', { skipFull: true }]],
       // A shard on GitHub (SCRIPTS_SHARD set by the workflow) sees a third of the files, so it holds no

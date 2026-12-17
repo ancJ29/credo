@@ -144,7 +144,7 @@ The map of walks. A dash is a part of the day not built yet.
    green is no verdict. A rerun gone green teaches a session to rerun past a real red, and with
    several worktrees running at once, load is the normal case. *Rejected:* a retry setting,
    which greens the real red too; a longer timeout, which hides the cause.
-   No test waits a fixed time for something to finish: it awaits the thing itself, or holds the clock.
+   No test waits a fixed time, for an end or to hold a call open; a test of "nothing more happens" holds the clock past the latest moment; a stand-in holds a call on a promise the test releases; a poll of a real process goes through the package's one `until`. A lint refuses a `setTimeout` inside a `new Promise` in a test file.
 
    **Run what can change a conclusion:** nothing for a read-only task; while iterating, whatever
    answers the session's question (a typecheck, one test), which is not the gate and is never
@@ -456,4 +456,4 @@ a finished piece lands on `pre-merge`, the whole check runs there at most every 
 Revised 2026-12-03, the human's words "all yes" to the week's review: rule 3 holds that a look jsdom cannot compute is the walk's and the pins' picture and no
 new test reads a stylesheet (R32); rule 4 names a test by its sentence alone or after its plan's slug and row (R33);
 rule 7 and its "Rejected" line carry the 1,000 px tolerance between two passes (R35); rule 9 minted for a count or
-position read from the code (R36). Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: the count of rules reads nine (R23), rule 6 says no test waits a fixed time (R24), and rules 3 and 4 are held by a lint in test files (R25).
+position read from the code (R36). Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: the count of rules reads nine (R23), rule 6 says no test waits a fixed time (R24), and rules 3 and 4 are held by a lint in test files (R25). Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: rule 6 names the three shapes of a wait that is none (the clock held, a promise released, the package's one `until`) and a lint refuses a `setTimeout` inside a `new Promise` in a test file (R10).

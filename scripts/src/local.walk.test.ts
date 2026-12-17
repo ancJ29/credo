@@ -27,6 +27,7 @@ import {
 } from './local';
 import { freePorts } from './running/processes';
 import { buildArtifacts, startStack } from './stack';
+import { until } from './until-support';
 
 let root: string;
 let paths: LocalPaths;
@@ -37,7 +38,6 @@ beforeAll(async () => {
 });
 afterAll(() => rm(root, { recursive: true, force: true }));
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const exists = (path: string) =>
   stat(path).then(
     () => true,
@@ -100,7 +100,7 @@ describe('the local environment, whole', () => {
     };
     const keeping = runLocal(['keep'], io).finally(() => (keeperEnded = true));
     try {
-      while (!(await exists(paths.handle)) && !keeperEnded) await sleep(50);
+      await until(async () => (await exists(paths.handle)) || keeperEnded);
       expect(errors).toEqual([]);
 
       const say = async (...argv: string[]) => {

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { goBuildEnv } from '@credo/bff/tests/build';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { until } from './until-support';
 
 const SCRIPTS = fileURLToPath(new URL('..', import.meta.url));
 
@@ -14,7 +15,6 @@ beforeAll(async () => {
 });
 afterAll(() => rm(temp, { recursive: true, force: true }));
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const portIn = async (file: string) =>
   Number((/127\.0\.0\.1:(\d+)/.exec(await readFile(file, 'utf8')) ?? [])[1]);
 const alive = (pid: number) => {
@@ -53,11 +53,11 @@ describe('pnpm stack as a process', () => {
     );
     let commandPid = 0;
     try {
-      while (!output.includes('the stack is up')) {
+      await until(() => {
         if (stack.exitCode !== null) throw new Error(`the stack exited early: ${output}`);
-        await sleep(100);
-      }
-      while (!(await readFile(pidFile, 'utf8').catch(() => ''))) await sleep(50);
+        return output.includes('the stack is up');
+      }, 100);
+      await until(async () => Boolean(await readFile(pidFile, 'utf8').catch(() => '')));
       commandPid = Number(await readFile(pidFile, 'utf8'));
       const [running] = (await readdir(stackTemp)).filter(
         (name) => name.startsWith('credo-stack-') && !name.startsWith('credo-stack-build-'),

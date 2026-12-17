@@ -29,6 +29,7 @@ import {
 import { freePort, freePorts, type Started, startProcess } from './running/processes';
 import { seedDemo } from './generator';
 import type { StartedStack } from './stack';
+import { until } from './until-support';
 
 // Root ignores a folder's permission bits (act runs as root), so a removal that must fail is refused
 // here, at the one path the case names, and passes through for every other.
@@ -177,9 +178,7 @@ describe('local keep', () => {
     let ask!: () => void;
     const stopped = new Promise<void>((resolve) => (ask = resolve));
     const running = runLocal(['keep'], baseIo(said, { start, stopped }));
-    while (!said.out.some((line) => line.startsWith('listening'))) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
+    await until(() => said.out.some((line) => line.startsWith('listening')), 5);
 
     expect(stop).not.toHaveBeenCalled();
     expect(start).toHaveBeenCalledWith(

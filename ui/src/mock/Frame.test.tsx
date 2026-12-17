@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { DICTIONARIES } from '../i18n';
 import { MemoryRouter } from 'react-router';
 import { Frame, Stage, Viewport } from './Frame';
+import { turn } from '../../tests/turn';
 
 const frame = (language: 'vi' | 'en' = 'en') =>
   render(
@@ -154,7 +155,7 @@ describe('Frame', () => {
   /** Lets the inner page's own load event, which jsdom fires after the frame's, pass first. */
   const later = () =>
     act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await turn();
     });
 
   it('measures again when the fonts are ready', async () => {
@@ -232,7 +233,7 @@ describe('Frame', () => {
     const settle = async () => {
       for (let i = 0; i < 10; i++) {
         await act(async () => {
-          await new Promise((resolve) => setTimeout(resolve, 0));
+          await turn();
         });
       }
     };

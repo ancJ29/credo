@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { turns } from '../../../tests/turn';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import type { KeyValue } from '../../copies';
@@ -57,7 +58,7 @@ describe('the staff copy kept in the browser', () => {
     await screen.findByLabelText(words.auth.username);
 
     answer();
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await turns(5);
 
     expect([...store.held.keys()]).toEqual([]);
   });
