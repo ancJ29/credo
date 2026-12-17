@@ -389,7 +389,7 @@ export const vi: Dictionary = {
     deleteClientCodeLabel: 'Nhập mã công ty để xác nhận xóa',
     deleteClientCodeHint: 'Mã công ty: {{code}}',
     undoneTitle: 'Thao tác này không thể hoàn tác',
-    deleteClientMake: 'Xóa vĩnh viễn công ty và toàn bộ dữ liệu',
+    deleteClientMake: 'Xóa công ty',
     deleteClientLeft: 'Đang xóa… còn {{count}} bản ghi. Vui lòng giữ trang này mở.',
     deleteClientFailed:
       'Quá trình xóa bị tạm dừng trước khi hoàn tất. Bấm Tiếp tục xóa để xóa an toàn từ điểm đã dừng.',

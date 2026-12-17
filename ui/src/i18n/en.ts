@@ -389,7 +389,7 @@ export const en = {
     deleteClientCodeLabel: 'Type client code to confirm deletion',
     deleteClientCodeHint: 'Client code: {{code}}',
     undoneTitle: 'This cannot be undone',
-    deleteClientMake: 'Delete client and all data',
+    deleteClientMake: 'Delete client',
     deleteClientLeft: 'Deleting… {{count}} records remaining. Please keep this page open.',
     deleteClientFailed:
       'Deletion paused before completion. Click Resume deletion to continue safely from where it stopped.',
