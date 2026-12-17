@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
+import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { type CountAnswer, ProductStock } from './ProductStock';
 
@@ -106,6 +107,24 @@ describe('A product’s stock', () => {
     expect(
       foot[0].compareDocumentPosition(foot[1]) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('scr 10: the small labels (the two figures and the changes) are capitals from 768 and plain words on a phone', () => {
+    const moves = [line({ hand: 10_000, handNow: 10_000 })];
+    atWidth('wide');
+    const wide = draw(
+      <ProductStock reply={reply({ moves })} unit="bao" canCount onCount={vi.fn()} />,
+    );
+    for (const label of [words.hand, words.held, words.changes]) {
+      expect(screen.getByText(label).getAttribute('style')).toContain('uppercase');
+    }
+    wide.unmount();
+
+    atWidth('phone');
+    draw(<ProductStock reply={reply({ moves })} unit="bao" canCount onCount={vi.fn()} />);
+    for (const label of [words.hand, words.held, words.changes]) {
+      expect(screen.getByText(label).getAttribute('style') ?? '').not.toContain('uppercase');
+    }
   });
 
   it('own-stock#1: the open box over nothing held has no description, and names its unit', async () => {

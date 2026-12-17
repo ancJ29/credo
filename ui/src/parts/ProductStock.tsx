@@ -14,6 +14,7 @@ import { TONES, TYPE } from '../design-system/tokens';
 import { dayOf, minuteOf } from '../day';
 import { numberOf } from '../number';
 import { type PageProps, refusal, useLoad } from '../page';
+import { usePhone } from '../usePhone';
 
 /** A figure in thousandths as the language writes it in units: 10000 is 10. */
 export const unitsOf = (thousandths: number, language: string) =>
@@ -59,6 +60,7 @@ export function ProductStock({
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<'moved' | 'failed' | null>(said);
+  const phone = usePhone();
   if (reply === null) return <Text {...TYPE.caption}>{t('lists.stock.reading')}</Text>;
   if (reply === 'failed') {
     return (
@@ -86,9 +88,11 @@ export function ProductStock({
     if (answer === 'counted') close();
     else setMessage(answer);
   };
+  // The small labels are capitals from 768 and plain words on a phone, as every field's label is.
+  const labelLook = phone ? TYPE.fieldLabelPhone : TYPE.fieldLabel;
   const figure = (label: string, value: number) => (
     <Stack gap={2}>
-      <Text {...TYPE.fieldLabel}>{label}</Text>
+      <Text {...labelLook}>{label}</Text>
       <Text
         {...TYPE.bodyStrong}
         // A figure below zero (more went out than was counted) is in the danger tone, its minus kept.
@@ -180,7 +184,7 @@ export function ProductStock({
         <Text {...TYPE.caption}>{t('lists.stock.noChanges')}</Text>
       ) : (
         <Stack gap={4}>
-          <Text {...TYPE.fieldLabel}>{t('lists.stock.changes')}</Text>
+          <Text {...labelLook}>{t('lists.stock.changes')}</Text>
           {reply.moves.map((line, at) => (
             <Text key={`${line.id}-${at}`} {...TYPE.caption} data-testid="stock-line">
               {t('lists.stock.line', {
