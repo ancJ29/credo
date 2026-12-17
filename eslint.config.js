@@ -106,17 +106,20 @@ const SEES_COPY = {
 };
 const SEES_PERSONAL = {
   selector:
-    "MemberExpression[property.name='personal'][object.name=/^(employee|person|one|found|record|doc)$/]",
+    "MemberExpression[property.name='personal']:matches([object.name=/^(employee|person|one|found|record|doc)$/], [object.property.name=/^(employee|person|one|found|record|doc)$/])",
   message:
     "A person's personal items are read in `sees.ts` alone: a form holds its own texts (`personalTextsOf`).",
 };
 const SEES_PERSON = {
-  selector: "MemberExpression[object.name='user'][property.name='person']",
+  selector:
+    "MemberExpression[property.name='person']:matches([object.name='user'], [object.property.name='user'])",
   message:
     "Which requests are a driver's own is asked by `carries` alone; the menu (`nav.ts`) asks only whether there is a person.",
 };
 const SEES_CAN = {
-  selector: ":matches(Identifier[name='canSeePersonal'], Literal[value='canSeePersonal'])",
+  // The right is spelled `staff.canSeePersonal` in code: any name, string or template text that holds it.
+  selector:
+    ':matches(Identifier[name=/canSeePersonal/], Literal[value=/canSeePersonal/], TemplateElement[value.raw=/canSeePersonal/])',
   message:
     'The right to see the personal items is named by the dictionaries and `permissionLabels.ts` alone.',
 };
