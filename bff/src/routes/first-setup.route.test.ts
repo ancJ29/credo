@@ -1061,19 +1061,17 @@ describe('The press, and the cuts and races of its three writes', () => {
     expect((await t.part()).made.state).toBe('done');
   });
 
-  it('row: somebody added from her other tab before begin: they are kept, nothing is made, and the answer says so', async () => {
+  it('row: somebody added from her other tab before begin: they are kept and so is everything planned, the codes one later than the screen said', async () => {
     const t = await company();
-    // the add is the press's own check of the list: a second person is somebody added
     const added = await t.addPerson({ name: 'Bình' });
     expect(added.statusCode).toBe(201);
 
     const reply = await t.press(PLAN);
 
-    expect(madeOf(reply)).toBeNull();
-    expect(await t.people()).toHaveLength(2);
-    expect((await t.operatorSetup()).setup.departments).toEqual([]);
-    expect((await t.part()).made.state).toBe('open');
-    expect(t.activity.entries.map((one) => one.action)).toEqual(['employee.create']);
+    expect(madeOf(reply)).toEqual({ departments: 2, people: 5 });
+    expect(await t.people()).toHaveLength(7);
+    expect((await t.operatorSetup()).setup.departments).toHaveLength(2);
+    expect((await t.part()).made).toMatchObject({ state: 'done', people: 5 });
   });
 
   it('row: somebody added between begin and people: they are kept, the codes come after theirs, and one person more is there', async () => {
@@ -1169,6 +1167,283 @@ describe('The press, and the cuts and races of its three writes', () => {
     const people = await t.people();
     expect(people.find((one) => one.name === HER)?.code).toBe('NV-001');
     expect(people.filter((one) => one.code === 'NV-001')).toHaveLength(2);
+  });
+});
+
+/** `count` people added by hand, each with the code the list gives; their ids and versions. */
+async function addedThere(t: Co, count: number) {
+  const there: { id: string; version: string; code: string }[] = [];
+  for (let at = 0; at < count; at += 1) {
+    const added = await t.addPerson({ name: `Có sẵn ${at + 1}` });
+    expect(added.statusCode).toBe(201);
+    const { employee } = added.json<{ employee: { employee: Employee; version: string } }>();
+    there.push({
+      id: employee.employee.id,
+      version: employee.version,
+      code: employee.employee.code,
+    });
+  }
+  return there;
+}
+
+describe('The press over people already there', () => {
+  it('row: two people there, then the press: they stay as they are, the departments and the planned people come, the codes after every code held', async () => {
+    const t = await company();
+    const there = await addedThere(t, 2);
+    expect(there.map((one) => one.code)).toEqual(['USR-0002', 'USR-0003']);
+    expect((await t.me()).firstSetup?.ask).toBe(false);
+
+    const reply = await t.press(PLAN);
+
+    expect(madeOf(reply)).toEqual({ departments: 2, people: 5 });
+    const people = await t.people();
+    expect(codes(people)).toEqual([
+      'NV-001',
+      'NV-002',
+      'NV-003',
+      'NV-004',
+      'NV-005',
+      'NV-006',
+      'USR-0002',
+      'USR-0003',
+    ]);
+    for (const one of there) {
+      const kept = people.find((person) => person.id === one.id)!;
+      expect([kept.code, kept.department]).toEqual([one.code, null]);
+    }
+    expect(people.find((one) => one.name === HER)!.code).toBe('NV-001');
+    expect((await t.operatorSetup()).setup.departments).toHaveLength(2);
+    expect((await t.part()).made).toEqual({ state: 'done', departments: 2, people: 5 });
+    expect(t.activity.entries.filter((one) => one.action === 'employee.create')).toHaveLength(7);
+  });
+
+  it('row: ten people imported, then the press of an older page: both, twenty in all, the answer says the ten made', async () => {
+    const t = await company();
+    await addedThere(t, 10);
+
+    const reply = await t.press({
+      departments: [{ name: 'Kho', people: 10 }],
+      numbering: { prefix: 'NV-', digits: 3 },
+    });
+
+    expect(madeOf(reply)).toEqual({ departments: 1, people: 10 });
+    expect(await t.people()).toHaveLength(21);
+  });
+
+  it('row: somebody there deleted before the press: their number is not given again', async () => {
+    const t = await company();
+    const [gone] = await addedThere(t, 1);
+    const deleted = await t.call(
+      'POST',
+      `${ROUTES.employees}/${gone.id}/delete`,
+      t.own.body.authId,
+      { version: gone.version },
+    );
+    expect(deleted.statusCode).toBe(200);
+    await addedThere(t, 1);
+
+    expect(madeOf(await t.press(PLAN))).toEqual({ departments: 2, people: 5 });
+
+    const live = (await t.people()).filter((one) => !isDeleted(one));
+    expect(live.filter((one) => one.code === gone.code)).toHaveLength(0);
+    expect(codes(live)).toEqual([
+      'NV-001',
+      'NV-002',
+      'NV-003',
+      'NV-004',
+      'NV-005',
+      'NV-006',
+      'USR-0003',
+    ]);
+  });
+
+  it('row: two people there, put off, cut after begin: the departments, the ids and others 2 are kept; "Thử lại", another device and the next opening each make the planned people once', async () => {
+    const t = await company();
+    await addedThere(t, 2);
+    hooks.arm();
+    hooks.cut = (key, nth) => key === t.keys.employees && nth === 1;
+    expect((await t.press(PLAN)).statusCode).toBe(503);
+    hooks.arm();
+    expect((await t.putOff()).statusCode).toBe(204);
+
+    const kept = (await t.part()).made as unknown as { others: number; people: { id: string }[] };
+    expect(kept.others).toBe(2);
+    expect(kept.people).toHaveLength(5);
+    expect((await t.operatorSetup()).setup.departments).toHaveLength(2);
+    const next = await signIn(t.door, { name: ROOT_NAME, password: t.password });
+    expect(sessionReplySchema.parse(next.response.json()).firstSetup).toEqual({
+      state: 'begun',
+      ask: true,
+      quiet: ['ask'],
+    });
+    expect(madeOf(await t.press(undefined, next.body.authId))).toEqual({
+      departments: 2,
+      people: 5,
+    });
+    expect(await t.people()).toHaveLength(8);
+    expect(madeOf(await t.press(PLAN))).toEqual({ departments: 2, people: 5 });
+    expect(await t.people()).toHaveLength(8);
+  });
+
+  it('row: the same cut put off, "Thử lại" with the plan again makes the planned people once', async () => {
+    const t = await company();
+    await addedThere(t, 2);
+    hooks.arm();
+    hooks.cut = (key, nth) => key === t.keys.employees && nth === 1;
+    expect((await t.press(PLAN)).statusCode).toBe(503);
+    hooks.arm();
+    await t.putOff();
+
+    expect(madeOf(await t.press(PLAN))).toEqual({ departments: 2, people: 5 });
+    expect(await t.people()).toHaveLength(8);
+  });
+
+  it('row: two people there, put off, cut after people: everybody is there, and the next press writes nobody and ends it', async () => {
+    const t = await company();
+    await addedThere(t, 2);
+    hooks.arm();
+    hooks.cut = (key, nth) => key === t.keys.settings && nth === 2;
+    expect((await t.press(PLAN)).statusCode).toBe(503);
+    hooks.arm();
+    await t.putOff();
+    expect(await t.people()).toHaveLength(8);
+    const kept = await t.client.getRecord(t.keys.employees);
+
+    expect(madeOf(await t.press())).toEqual({ departments: 2, people: 5 });
+
+    expect(await t.people()).toHaveLength(8);
+    expect((await t.client.getRecord(t.keys.employees))?.tag).toBe(kept?.tag);
+    expect((await t.part()).made).toEqual({ state: 'done', departments: 2, people: 5 });
+  });
+
+  it('row: the same cut after begin, then somebody added by hand: nobody planned is made, the departments are', async () => {
+    const t = await company();
+    await addedThere(t, 2);
+    hooks.arm();
+    hooks.cut = (key, nth) => key === t.keys.employees && nth === 1;
+    expect((await t.press(PLAN)).statusCode).toBe(503);
+    hooks.arm();
+    await t.putOff();
+    expect((await t.addPerson({ name: 'Thêm tay' })).statusCode).toBe(201);
+    expect((await t.me()).firstSetup?.ask).toBe(false);
+
+    expect(madeOf(await t.press())).toEqual({ departments: 2, people: 0 });
+
+    expect(await t.people()).toHaveLength(4);
+    expect((await t.part()).made).toEqual({ state: 'done', departments: 2, people: 0 });
+  });
+
+  it('row: the same, and somebody of before deleted too: the count is as it was, so the planned people are made', async () => {
+    const t = await company();
+    const there = await addedThere(t, 2);
+    hooks.arm();
+    hooks.cut = (key, nth) => key === t.keys.employees && nth === 1;
+    expect((await t.press(PLAN)).statusCode).toBe(503);
+    hooks.arm();
+    await t.putOff();
+    expect((await t.addPerson({ name: 'Thêm tay' })).statusCode).toBe(201);
+    const deleted = await t.call(
+      'POST',
+      `${ROUTES.employees}/${there[0].id}/delete`,
+      t.own.body.authId,
+      { version: there[0].version },
+    );
+    expect(deleted.statusCode).toBe(200);
+    expect((await t.me()).firstSetup?.ask).toBe(true);
+
+    expect(madeOf(await t.press())).toEqual({ departments: 2, people: 5 });
+
+    expect((await t.people()).filter((one) => !isDeleted(one))).toHaveLength(8);
+  });
+
+  it('row: a colleague holds the code meant for her as it begins: hers stays and no code line is said', async () => {
+    const t = await company();
+    expect((await t.addPerson({ name: 'Bình', code: 'NV-001' })).statusCode).toBe(201);
+
+    expect(madeOf(await t.press(PLAN))).toEqual({ departments: 2, people: 5 });
+
+    const people = await t.people();
+    expect(people.find((one) => one.name === HER)!.code).toBe('USR-0001');
+    expect(codes(people)).toEqual([
+      'NV-001',
+      'NV-002',
+      'NV-003',
+      'NV-004',
+      'NV-005',
+      'NV-006',
+      'USR-0001',
+    ]);
+    expect(t.activity.entries.map((one) => one.action)).not.toContain('employee.code');
+    expect((await t.part()).made).toMatchObject({ state: 'done' });
+  });
+
+  it('row: departments saved before begin, by the operator, with people there: those stay, nothing is made, and the answer says so', async () => {
+    const t = await company();
+    await addedThere(t, 2);
+    expect(
+      (await t.operatorSaves({ departments: [{ name: 'Kho', permissions: {}, extra: {} }] }))
+        .statusCode,
+    ).toBe(200);
+
+    expect(madeOf(await t.press(PLAN))).toBeNull();
+
+    expect(await t.people()).toHaveLength(3);
+    expect((await t.operatorSetup()).setup.departments.map((one) => one.name)).toEqual(['Kho']);
+    expect((await t.part()).made.state).toBe('open');
+  });
+
+  it('row: two devices press at once with other boxes, two people there: the first begin wins and both open the list with the same numbers', async () => {
+    const t = await company();
+    await addedThere(t, 2);
+    const other = await signIn(
+      t.door,
+      { name: ROOT_NAME, password: t.password },
+      'device-bbbb-0002',
+    );
+
+    const [one, two] = await Promise.all([
+      t.press(PLAN),
+      t.press(
+        {
+          departments: [{ name: 'Giao hàng', people: 4 }],
+          numbering: { prefix: 'GH-', digits: 2 },
+        },
+        other.body.authId,
+        OTHER_DEVICE,
+      ),
+    ]);
+
+    expect([one.statusCode, two.statusCode]).toEqual([200, 200]);
+    expect(madeOf(one)).toEqual(madeOf(two));
+    const people = await t.people();
+    expect(people).toHaveLength(3 + madeOf(one)!.people);
+    expect(new Set(people.map((person) => person.code)).size).toBe(people.length);
+  });
+
+  it('S10: a setup begun stored with no others reads as none, is asked, and finishes as today', async () => {
+    const t = await company();
+    const id = newId();
+    await putPart(t.client, t.id, 'first-setup', {
+      made: { state: 'begun', departments: 0, people: [{ id, departmentId: null }] },
+      quiet: ['ask'],
+    });
+    expect((await t.me()).firstSetup).toEqual({ state: 'begun', ask: true, quiet: ['ask'] });
+    expect((await t.addPerson({ name: 'Thêm tay' })).statusCode).toBe(201);
+    expect((await t.me()).firstSetup?.ask).toBe(false);
+
+    expect(madeOf(await t.press())).toEqual({ departments: 0, people: 0 });
+  });
+
+  it('S10: the same stored with no others and nobody added: the planned person is made', async () => {
+    const t = await company();
+    const id = newId();
+    await putPart(t.client, t.id, 'first-setup', {
+      made: { state: 'begun', departments: 0, people: [{ id, departmentId: null }] },
+      quiet: ['ask'],
+    });
+
+    expect(madeOf(await t.press())).toEqual({ departments: 0, people: 1 });
+    expect((await t.people()).some((one) => one.id === id)).toBe(true);
   });
 });
 
