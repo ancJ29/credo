@@ -95,14 +95,15 @@ function addressOf(typed: string): string {
  * whatever ended the run). The first refusal stops the run and says how many of each area were added.
  */
 export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
-  const args = parseArgs(argv);
-  if (args === null) {
-    io.err(USAGE);
-    return 2;
-  }
   const tally: SeedCtx['tally'] = {};
   const interrupt = new AbortController();
+  // The prompt is open before this runs (it listens on the terminal from the start): every way out gives it back, a usage error too.
   try {
+    const args = parseArgs(argv);
+    if (args === null) {
+      io.err(USAGE);
+      return 2;
+    }
     let named = args.areas;
     if (named === null) {
       const picked = await io.pick(
