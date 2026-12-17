@@ -19,13 +19,13 @@ describe('WaitingClient', () => {
     expect(screen.queryByText(words.signUp.waitingOwn)).toBeNull();
   });
 
-  it('on the phone that made the sign-up, says what happens next in three sentences and gives the address to copy, with nothing else to press', () => {
+  it('on the phone that made the sign-up, says what happens next in two sentences and gives the address to copy, with nothing else to press', () => {
     const address = 'https://phu-quy.example.test/login';
     const { container } = draw(<WaitingClient address={address} />);
 
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(words.signUp.waitingTitle);
     const own = screen.getByText(words.signUp.waitingOwn);
-    expect(own.textContent?.match(/\./g)).toHaveLength(3);
+    expect(own.textContent?.match(/\./g)).toHaveLength(2);
     expect(screen.queryByText(words.signUp.waitingText)).toBeNull();
     expect(screen.getByDisplayValue(address)).toBeTruthy();
     expect(container.querySelectorAll('[data-sent-address]')).toHaveLength(1);
