@@ -12,7 +12,7 @@ import {
   SMALL_SIDE,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { HttpError } from '../errors';
+import { forbidden, HttpError } from '../errors';
 import { entryOf, guarded, open, right } from '../guard';
 import { readPicture, savePicture, storedPictureOf } from '../records/pictures';
 import type { TenantStorage } from '../records/records';
@@ -87,7 +87,7 @@ export function registerPictureRoutes(app: FastifyInstance, deps: PictureDeps) {
     async (request) => {
       const entry = entryOf(request);
       // The pictures are Branding's: refused while credo does not show the company that group.
-      if (!(await groupIsShown(request.storage, 'branding'))) throw new HttpError(403, 'Forbidden');
+      if (!(await groupIsShown(request.storage, 'branding'))) throw forbidden();
       const code = codeOf(request);
       const kind = pictureKindOf(paramsOf(request).kind);
       const body = pictureBodyOf(kind, request.body);
