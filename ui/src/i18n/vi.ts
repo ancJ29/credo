@@ -1863,4 +1863,12 @@ export const vi: Dictionary = {
     refusedText: 'Credo chưa mở công ty này. Nếu có nhầm lẫn, hãy đăng ký lại.',
     again: 'Đăng ký lại',
   },
+  unsupported: {
+    title: 'Thiết bị này chưa dùng được Credo',
+    old: 'Trình duyệt trên máy này đã cũ, nên Credo không chạy được.',
+    update:
+      'Hãy cập nhật Chrome hoặc Safari lên bản mới nhất rồi mở lại. iPhone cần iOS {{ios}} trở lên (iPhone 8 trở về sau).',
+    zalo: 'Nếu bạn mở từ Zalo, hãy mở đường dẫn này bằng Chrome.',
+    other: 'Nếu máy không cập nhật được, hãy mở Credo trên điện thoại hoặc máy tính khác.',
+  },
 };

@@ -25,6 +25,7 @@ import {
   wholeLine,
   windowFor,
 } from '../../../tests/deliveries';
+import { deliveriesAddress } from './DeliveriesPage';
 import { choose, named } from '../../../tests/choose';
 import { DAYS_A_BATCH } from '../../copies';
 import { openApp } from '../../../tests/open';
@@ -142,13 +143,13 @@ describe('the delivery requests', () => {
   });
 
   it('says there are none on a day with none, takes the day from the address, and falls back to today for a day that is no date', async () => {
-    const drawn = openApp(`/deliveries?day=${addDays(DEMO_TODAY, 5)}`, { as: LAN });
+    const drawn = openApp(deliveriesAddress(addDays(DEMO_TODAY, 5)), { as: LAN });
 
     expect(await screen.findByText(words.orders.noRequests)).toBeTruthy();
     expect([...new Set(daysRead(drawn.api))].sort()).toEqual(windowFor(addDays(DEMO_TODAY, 5)));
     drawn.unmount();
 
-    const bad = openApp('/deliveries?day=2026-02-30', { as: LAN, language: 'vi' });
+    const bad = openApp(deliveriesAddress('2026-02-30'), { as: LAN, language: 'vi' });
     expect(await screen.findByRole('table', { name: 'Võ Thanh Tùng' })).toBeTruthy();
     await wholeLine('vi');
     expect([...new Set(daysRead(bad.api))].sort()).toEqual(windowFor(DEMO_TODAY));
@@ -302,7 +303,7 @@ describe('a delivery request opened on a phone', () => {
 
     expect(await heading(title(waiting))).toBeTruthy();
     expect(screen.getByRole('link', { name: words.reconcile.back }).getAttribute('href')).toBe(
-      `/deliveries?day=${waiting.day}`,
+      deliveriesAddress(waiting.day),
     );
     const acts = screen.getByRole('group', { name: words.orders.requestActs });
     expect(within(acts).getByRole('link', { name: words.staff.call }).getAttribute('href')).toMatch(
@@ -372,7 +373,7 @@ describe('a delivery request opened on a PC', () => {
       await heading(words.orders.requestTitle.replace('{{number}}', waiting.number)),
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: words.reconcile.back }).getAttribute('href')).toBe(
-      `/deliveries?day=${waiting.day}`,
+      deliveriesAddress(waiting.day),
     );
     expect(screen.queryByRole('button', { name: words.orders.customer })).toBeNull();
   });

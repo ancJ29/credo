@@ -49,11 +49,17 @@ const FIXED: Record<
   ],
 };
 
-/** The two figures of a product, the columns that follow its tick of the stock: where each stands on a row and the words of its heading (the product page's own). */
-const FIGURES = [
-  { id: 'hand', word: 'lists.stock.hand' },
-  { id: 'held', word: 'lists.stock.held' },
-] as const;
+/** The figures of a kind's records, the columns that follow its tick of the stock: where each stands on a row and the words of its heading (the product page's own). A kind with none has an empty row. */
+const FIGURES: Record<
+  ListKind,
+  readonly { id: 'hand' | 'held'; word: 'lists.stock.hand' | 'lists.stock.held' }[]
+> = {
+  customers: [],
+  products: [
+    { id: 'hand', word: 'lists.stock.hand' },
+    { id: 'held', word: 'lists.stock.held' },
+  ],
+};
 
 /** A customers' or products' table's every column a person may be offered, declared once as data: the kind's own facts (in their order), then each of the company's own fields (those it marks "shown in the list" are on while nobody chose). The table's headings, its cells, the ticks of the choice and the words the search reads are all read from this; with no choice kept it draws what the table always drew. */
 export function kindTable({
@@ -95,31 +101,29 @@ export function kindTable({
     }),
   );
   // The figures stand after the tick of the stock, "—" where the product keeps none and nothing where they are not known yet.
-  const figures = (kind === 'products' && stock ? FIGURES : []).map(
-    ({ id, word }): ListColumn<Shown> => ({
-      key: id,
-      label: t(word),
-      group: 'basic',
-      byDefault: false,
-      number: true,
-      oneLine: true,
-      width: FIT.figure,
-      fit: FIT.figure,
-      whole: true,
-      words: () => [],
-      // Below zero it stands in the danger tone, its minus kept: the colour is never the only sign.
-      cell: (row) => {
-        const figure = row.figures?.[id] ?? '';
-        return row.below?.[id] ? (
-          <Text span c={TONES.danger}>
-            {figure}
-          </Text>
-        ) : (
-          figure
-        );
-      },
-    }),
-  );
+  const figures = (stock ? FIGURES[kind] : []).map(({ id, word }): ListColumn<Shown> => ({
+    key: id,
+    label: t(word),
+    group: 'basic',
+    byDefault: false,
+    number: true,
+    oneLine: true,
+    width: FIT.figure,
+    fit: FIT.figure,
+    whole: true,
+    words: () => [],
+    // Below zero it stands in the danger tone, its minus kept: the colour is never the only sign.
+    cell: (row) => {
+      const figure = row.figures?.[id] ?? '';
+      return row.below?.[id] ? (
+        <Text span c={TONES.danger}>
+          {figure}
+        </Text>
+      ) : (
+        figure
+      );
+    },
+  }));
   const beforeNote = fixed.findIndex(({ key }) => key === 'note');
   const columns: ListColumn<Shown>[] = [
     ...(figures.length > 0

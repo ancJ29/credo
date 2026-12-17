@@ -11,6 +11,7 @@ import {
 } from '@credo/shared';
 import { NumberInput, Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { deliveriesAddress } from './DeliveriesPage';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -179,7 +180,7 @@ export function DriverDayPage(page: PageProps) {
         <PageShell
           title={phone ? t('reconcile.open') : t('reconcile.title', { name: driver.name })}
           subtitle={t('orders.forDay', { day: shownDay(day, language) })}
-          back={{ href: `/deliveries?day=${day}`, children: t('reconcile.back') }}
+          back={{ href: deliveriesAddress(day), children: t('reconcile.back') }}
           card={{
             words: `${driver.name} · ${t('orders.forDay', { day: shownDay(day, language) })}`,
             parent: t('nav.short.deliveries'),

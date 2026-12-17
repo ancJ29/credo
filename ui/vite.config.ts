@@ -2,11 +2,18 @@ import { BREAK_QUERIES } from '../shared/src/widths.ts';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { breakNames } from './breakNames.mjs';
+import { en } from './src/i18n/en.ts';
+import { vi } from './src/i18n/vi.ts';
+import { unsupportedPagePlugin } from './unsupportedPage.ts';
+
+/** The least browser, Vite's own default written out so that an upgrade cannot move it. The check
+ * in `index.html` tells an older browser so, and the page it shows is written from this floor. */
+export const TARGET = ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'];
 
 /** The app as the local front serves it; `/api` is the front's, so the UI knows no host. The fake
  * build (`--mode fake`) is the same app with `?fake` compiled in, in a folder of its own. */
 export default defineConfig(({ mode }) => ({
-  plugins: [breakNames(BREAK_QUERIES), react()],
+  plugins: [breakNames(BREAK_QUERIES), unsupportedPagePlugin(vi, en, TARGET), react()],
   // The commit the build was made from (`ops/app.sh` gives it), `dev` for any other build: the
   // Services status page shows it and compares it with the BFF's and c-storage's.
   define: {
@@ -17,9 +24,7 @@ export default defineConfig(({ mode }) => ({
     'import.meta.env.VITE_CREDO_DOCS_URL': JSON.stringify(process.env['CREDO_DOCS_URL'] ?? ''),
   },
   build: {
-    // The least browser, Vite's own default written out so that an upgrade cannot move it. The check
-    // in `index.html`, which tells an older browser so, is the same floor: the two move together.
-    target: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],
+    target: TARGET,
     outDir: mode === 'fake' ? 'dist/fake' : 'dist/app',
     // One entry of React and Mantine, past this limit already; the gallery and the spreadsheet
     // readers are split off, and any heavy page after them is.
