@@ -261,7 +261,10 @@ describe('6a-3: credo is told by one fixed log line when a request is saved', ()
 
     const lines = told(t.lines);
     expect(lines).toHaveLength(1);
-    const text = JSON.stringify(lines[0]);
+    // the logger's own time, pid and host may hold any digits, so '901' is read without them;
+    // the keys are pinned below, so nothing else can carry a value
+    const { time: _time, pid: _pid, hostname: _host, ...own } = lines[0] ?? {};
+    const text = JSON.stringify(own);
     for (const shown of [ASKED.code, 'Gạch', '901', ASKED.password, ASKED.keyHash]) {
       expect(text).not.toContain(shown);
     }
