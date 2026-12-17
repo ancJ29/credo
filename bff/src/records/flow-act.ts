@@ -1,4 +1,5 @@
 import {
+  type FiledKind,
   type FlowConfig,
   type FlowKinds,
   FLOW_KINDS,
@@ -8,22 +9,29 @@ import {
   flowKey,
   madeOn,
   run,
+  serverDay,
   type Stock,
   type StockMove,
   type StockStamp,
+  WRITES_PER_CALL,
   foldGoods,
 } from '@credo/shared';
 import { HttpError } from '../errors';
 import { newId } from '../ids';
 import type { Who } from '../routes/request';
+import { actorFrom } from './actor';
 import { listOf } from './filed';
 import { STOCK_LIST, stockMovesOf } from './stock';
 import { type Doc, type Lookup, part, type WholeList } from './whole';
 
-const FILED = { order: 'orders', request: 'deliveries' } as const;
+/** The filed kind each flow kind's records are kept under: a flow kind added to `FLOW_KINDS` does not compile until answered here. */
+const FLOW_FILED = { order: 'orders', request: 'deliveries' } as const satisfies Record<
+  keyof typeof FLOW_KINDS,
+  FiledKind
+>;
 /** A list an act writes, and the kind of record it holds. */
 export type FlowTarget = {
-  kind: keyof typeof FILED;
+  kind: keyof typeof FLOW_FILED;
   of: WholeList<{ id: string }>;
   /** The record the person presses, whose list answers with it as it was read. */
   pressed?: string;
@@ -34,9 +42,9 @@ export type Stamp = StockStamp;
 
 /** The stamp of a press by this person, at `at`, on the day `today` (the server's date clock) says. */
 export const stampOf = (who: Who, at: number, today: number): Stamp => ({
-  by: { id: who.employeeId ?? null, code: who.code ?? null, name: who.name },
+  by: actorFrom(who),
   at,
-  day: new Date(today).toISOString().slice(0, 10),
+  day: serverDay(today),
 });
 
 /**
@@ -132,5 +140,33 @@ export function flowAct(
   };
 }
 
-const belongs = (of: WholeList<{ id: string }>, kind: keyof typeof FILED, id: string) =>
-  listOf(FILED[kind], id).key('') === of.key('');
+/** The lists of the stock's own that every act writes besides its targets: the company's stock and the day's changes of it. */
+const STOCK_LISTS = 2;
+
+/**
+ * The made-days of an act cut into batches that each fit one call of writes to the store
+ * ({@link WRITES_PER_CALL}): a batch's lists are its made-days', the days of the orders they free (a day
+ * shared by two made-days counts once) and the stock's two. A made-day that fills a batch alone is a batch
+ * alone, and `changeAll` refuses it by name.
+ */
+export function madeDayBatches(days: { madeDay: string; orderDays: string[] }[]): string[][] {
+  const batches: string[][] = [];
+  let made: string[] = [];
+  let orders = new Set<string>();
+  for (const { madeDay, orderDays } of days) {
+    const joined = new Set([...orders, ...orderDays]);
+    if (made.length > 0 && made.length + 1 + joined.size + STOCK_LISTS > WRITES_PER_CALL) {
+      batches.push(made);
+      made = [];
+      orders = new Set(orderDays);
+    } else {
+      orders = joined;
+    }
+    made.push(madeDay);
+  }
+  if (made.length > 0) batches.push(made);
+  return batches;
+}
+
+const belongs = (of: WholeList<{ id: string }>, kind: keyof typeof FLOW_FILED, id: string) =>
+  listOf(FLOW_FILED[kind], id).key('') === of.key('');
