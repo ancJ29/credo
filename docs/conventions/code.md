@@ -44,8 +44,8 @@ places, with nothing failing when a copy is missed.
 | `check` | following the rule makes a check: a command in [the gate](../../CLAUDE.md#the-gate) goes red on a breach |
 | `reader` | nothing goes red. A reviewer reading the diff is the guard, and for C1, C4, C5, C6 and C7 `pnpm counts` also shows the drift without stopping it |
 
-Thirty-one rules stand in the sections below, and the glance table above is a view of them, marked the
-same way. **Each carries an id, `C1` to `C31`, in the order the sections hold them, minted once and
+The rules stand in the sections below, and the glance table above is a view of them, marked the
+same way. **Each carries an id, `C1` onward, in the order the sections hold them, minted once and
 never renumbered or reused**, the discipline [`open-items.md`](../open-items.md) keeps for its items.
 A table that reports on the rules is read against the ids, and a rule that is retired leaves its id
 unused.
@@ -56,13 +56,13 @@ unused.
 typed into this file.** It prints each count with its blind spot beside it, never reds, and ends with
 the table of the living documents' citations. Beside them it names the files under `ui/src/pages/` and `ui/src/parts/` that call `refusal(` by hand, outside `useSave` and the read hooks (C1's third bullet, `scripts/src/counts.ts`).
 
-**Three of the thirty carry the mark `check`, and two mechanisms hold them**: the registration function that appends a
+**The rules marked `check` are held by mechanisms** (`pnpm counts` and the gate show which): the registration function that appends a
 route's pattern to the list a test reads (`Server.handle` in `services/c-storage/internal/server/server.go`, held by
 `TestEveryRegisteredRouteIsListed`), written before the review. C15 names it as a shape to copy. C2
-makes it a rule, `next copy`, so nothing fails anywhere but that one place. The second is a lint: C18's `no-restricted-syntax` rules in `eslint.config.js` (`WIDTH_RULES`), in the gate's first row, go red on a `useMediaQuery` or a bare `matchMedia`.
+makes it a rule, `next copy`, so nothing fails anywhere but that one place. Another is a lint: C18's `no-restricted-syntax` rules in `eslint.config.js` (`WIDTH_RULES`), in the gate's first row, go red on a `useMediaQuery` or a bare `matchMedia`.
 
-**The other twenty-seven carry the
-mark `reader`; five of them are also counted**. Making them checks is what the structure review's own open item exists to do, one check at a time
+**Every other rule carries the
+mark `reader`; some of them are also counted by `pnpm counts`**. Making them checks is what the structure review's own open item exists to do, one check at a time
 ([open item 160](../open-items.md)).
 
 ## Where a new thing goes
@@ -368,3 +368,5 @@ Revised 2026-12-17, the human's words "on the questions, all yeses" to the week'
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C22 puts a hand-written loop on `rewrite` when a piece changes its body or moves it, and a write of several lists through `changeAll` (R6).
 
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C31 says `Filed` is derived from `FILED_LISTS`, so "and nothing else" holds (R7).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the page states no count of its rules or of those marked `check` (R13).
