@@ -10,7 +10,7 @@ import { type Io, RULES, type Rules, repoIo, runCounts } from './counts';
  * `runCounts` on a repository whose answers the test controls, so the test pins the command's
  * shape (what each count says, what stands beside it, what the exit is) and not today's numbers,
  * which move every time someone writes a screen. One run over this repository checks only that the
- * command runs and prints all five counts.
+ * command runs and prints all six counts.
  */
 
 const FIXTURE: Rules = {
@@ -40,6 +40,7 @@ const FIXTURE: Rules = {
     registration: /^\s*app\.(get|post)\(/,
     writes: [/\.status\(4\d\d\)/],
   },
+  refusals: { where: /^r\/[^/]+\.tsx$/, call: /\brefusal\(/ },
 };
 
 const FILES: Record<string, string> = {
@@ -66,6 +67,9 @@ const FILES: Record<string, string> = {
   'u/a.tsx': "import { x } from './api';",
   'u/b.tsx': 'const b = 1;',
   'u/c.test.tsx': "import { x } from './api';",
+  'r/page.tsx': 'const out = refusal(error, props);',
+  'r/note.tsx': '// refusal(error, props) is named in a comment\nconst b = 1;',
+  'r/page.test.tsx': 'refusal(error, props);',
 };
 
 function run(argv: string[], files: Record<string, string> = FILES, rules: Rules = FIXTURE) {
@@ -112,12 +116,20 @@ describe('counts, on a repository the test controls', () => {
       '      route registrations counted: 2, as a line that starts with <name>.get|put|post|delete|patch( in bff/src, tests left out',
       '      error replies written in a route: s/routes.ts:4',
       '      blind spot: …',
+      'C1 refusal  1 of 2  pages and parts leave a refusal to `useSave` and the read hooks',
+      '      calling it by hand: r/page.tsx',
+      '      blind spot: …',
     ]);
+  });
+
+  it('says "none" when no page or part calls refusal by hand', () => {
+    const { 'r/page.tsx': _calling, ...files } = FILES;
+    expect(run(['rules'], files).out).toContain('      calling it by hand: none');
   });
 
   it('prints a blind spot beside every count, and names what each cannot see', () => {
     const blind = run(['rules']).out.filter((line) => line.includes('blind spot: '));
-    expect(blind).toHaveLength(5);
+    expect(blind).toHaveLength(6);
     expect(blind.join('\n')).toMatch(/by not holding the old copy/);
     expect(blind.join('\n')).toMatch(/only through a wrapper or only as a type/);
     expect(blind.join('\n')).toMatch(/can never fire/);
@@ -127,6 +139,7 @@ describe('counts, on a repository the test controls', () => {
     expect(blind.join('\n')).toMatch(/moving a call behind a wrapper/);
     expect(blind.join('\n')).toMatch(/is not importing the client/);
     expect(blind.join('\n')).toMatch(/zero here can sit beside two/);
+    expect(blind.join('\n')).toMatch(/call made through a wrapper under another name/);
   });
 
   it('sees a method the client gains, because the calls are read from its type', () => {
@@ -268,7 +281,7 @@ describe('counts, over a made-up git repository', () => {
 });
 
 describe('counts, over this repository', () => {
-  it('runs and prints the five counts and the citation table, whatever their numbers', () => {
+  it('runs and prints the six counts and the citation table, whatever their numbers', () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
     const out: string[] = [];
     const code = runCounts(
@@ -278,7 +291,7 @@ describe('counts, over this repository', () => {
     );
     expect(code).toBe(0);
     const text = out.join('\n');
-    for (const id of ['C1', 'C4', 'C5', 'C6', 'C7']) {
+    for (const id of ['C1', 'C4', 'C5', 'C6', 'C7', 'C1 refusal']) {
       expect(text).toMatch(new RegExp(`^${id}  \\d+ of \\d+  `, 'm'));
     }
     expect(text).toContain('path set:');

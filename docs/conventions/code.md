@@ -54,7 +54,7 @@ unused.
 
 **How much of the code follows C1, C4, C5, C6 and C7 is read by running `pnpm counts`, never
 typed into this file.** It prints each count with its blind spot beside it, never reds, and ends with
-the table of the living documents' citations.
+the table of the living documents' citations. Beside them it names the files under `ui/src/pages/` and `ui/src/parts/` that call `refusal(` by hand, outside `useSave` and the read hooks (C1's third bullet, `scripts/src/counts.ts`).
 
 **Three of the thirty carry the mark `check`, and two mechanisms hold them**: the registration function that appends a
 route's pattern to the list a test reads (`Server.handle` in `services/c-storage/internal/server/server.go`, held by
@@ -357,3 +357,5 @@ Revised 2026-12-13, the human's words "yes to both, as recommended" to the eight
 Revised 2026-12-15, the human's words "all code (staff, product, employee) is for human readabily, right? / plz check and make suer that / - user can update anytime without any trouble / - make this a rule for the whole app": C30 minted, with its row in the glance table and the three places that do not follow it yet.
 
 Revised 2026-12-15, the human's words "all ID should be kept by creation date, so, in case we need, can get exactly that record by ID" and "yes, get it by batch, let say, 5d each, until we got all": C31 minted, with its row in the glance table.
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: `pnpm counts` names the pages and parts that call `refusal(` outside `useSave` and the read hooks (R18).

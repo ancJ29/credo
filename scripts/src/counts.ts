@@ -4,7 +4,7 @@ import { checkCitations, declared, describeRun } from './citations';
 
 /**
  * `pnpm counts`: how much of the code follows each of `docs/conventions/code.md`'s counted rules
- * (C1, C4, C5, C6, C7), and where the living documents' citations stand. It counts and never reds:
+ * (C1, C4, C5, C6, C7, and C1's refusal count), and where the living documents' citations stand. It counts and never reds:
  * a rule marked `next copy` binds the next file and fixes none of the existing ones, so a count that
  * failed would block every piece on counter-examples nobody agreed to fix. The gate keeps the true
  * reds (`src/citations.test.ts` among them); this is read when someone asks.
@@ -44,6 +44,8 @@ export type Rules = {
   screens: { where: RegExp; direct: RegExp };
   /** C7: route registrations, and the idioms that write an error reply in the route itself. */
   errors: { where: RegExp; registration: RegExp; writes: RegExp[] };
+  /** C1's `refusal`: the pages and parts, where a call to it is a page answering a refusal by hand. */
+  refusals: { where: RegExp; call: RegExp };
 };
 
 /** The code of a file: its lines but the comments, which may name an old copy without being one. */
@@ -126,6 +128,7 @@ export const RULES: Rules = {
     registration: /^\s*\w+\.(get|put|post|delete|patch)\(/,
     writes: [/\.(status|code)\(\s*[45]\d\d\s*\)/, /statusCode\s*=\s*[45]\d\d/],
   },
+  refusals: { where: /^ui\/src\/(pages|parts)\/.+\.tsx?$/, call: /\brefusal\(/ },
 };
 
 const USAGE = 'usage: counts [rules|citations]';
@@ -290,6 +293,21 @@ function countErrors(io: Io, tracked: string[], rules: Rules): Count {
   };
 }
 
+/** C1's `refusal`: the pages and parts that answer a refusal by hand, not through `useSave` or a read hook. */
+function countRefusals(io: Io, tracked: string[], rules: Rules): Count {
+  const files = tracked.filter((path) => rules.refusals.where.test(path) && !isTest(path));
+  const calling = files.filter((path) => rules.refusals.call.test(codeOf(io.read(path))));
+  return {
+    id: 'C1 refusal',
+    followed: files.length - calling.length,
+    total: files.length,
+    what: 'pages and parts leave a refusal to `useSave` and the read hooks',
+    notes: [`calling it by hand: ${calling.length ? calling.join(', ') : 'none'}`],
+    blind:
+      'scope is the non-test `.ts` and `.tsx` files under ui/src/pages and ui/src/parts; `useSave` and the read hooks sit outside it, so they are never counted. A file is taken to call it by a `refusal(` in its code, comments left out, so a call made through a wrapper under another name is not seen, and a file that calls it for an act no hook covers (an import, a dialog) counts as a breach though it may be right.',
+  };
+}
+
 /** The citation check's table, which a passing test does not print. */
 function citationTable(io: Io, tracked: string[]): string[] {
   const report = checkCitations(tracked, io.read);
@@ -316,6 +334,7 @@ export function runCounts(argv: string[], io: Io, rules: Rules = RULES): number 
         countStorage(io, tracked, rules),
         countScreens(io, tracked, rules),
         countErrors(io, tracked, rules),
+        countRefusals(io, tracked, rules),
       ]) {
         for (const line of show(count)) io.out(line);
       }
