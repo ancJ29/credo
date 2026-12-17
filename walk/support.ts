@@ -60,7 +60,7 @@ export async function openRecord(
 }
 
 /** The table row or the row that holds a record's name, for the acts beside it. */
-const rowOf = (page: Page, text: string): Locator =>
+export const rowOf = (page: Page, text: string): Locator =>
   page.locator('tr, [data-testid="record"]').filter({ has: recordWith(page, text) });
 
 /** One match for each record a list draws at this width: the record's ⋯ from 768, its plain row's button on a phone (a row of a group, a `section` of `GroupedList`). */
