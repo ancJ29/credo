@@ -13,6 +13,9 @@ beforeAll(async () => {
 });
 afterAll(() => rm(dir, { recursive: true, force: true }));
 
+/** Far under the 15 s the child lives on its own, so a child no hook killed is found by the wait. */
+const KILLED_WITHIN_MS = 5000;
+
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
@@ -80,8 +83,9 @@ describe('a child that outlives the process that started it', () => {
 
   it('is killed with its starter by default, which keepOnExit alone changes', async () => {
     const pid = await startAndLeave(false);
-    await until(() => !alive(pid));
+    // the child ends on its own after 15 s: a kill that does not come must fail here, not pass late
     try {
+      await until(() => !alive(pid), 25, KILLED_WITHIN_MS);
       expect(alive(pid)).toBe(false);
     } finally {
       if (alive(pid)) process.kill(pid, 'SIGKILL');
