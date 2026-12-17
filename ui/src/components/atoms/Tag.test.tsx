@@ -42,13 +42,14 @@ describe('Tag', () => {
     ).toMatch(/text-transform:\s*none/);
   });
 
-  it('draws a value after its words, in the same tag', () => {
+  it('draws a value apart from its words, in a span of its own', () => {
     draw(
       <Tag meaning="info" value="#2f7d6d">
         Own colour
       </Tag>,
     );
 
-    expect(screen.getByText('Own colour #2f7d6d').closest('.mantine-Badge-root')).not.toBeNull();
+    const value = screen.getByText('#2f7d6d');
+    expect(value.closest('.mantine-Badge-root')!.textContent).toBe('Own colour #2f7d6d');
   });
 });

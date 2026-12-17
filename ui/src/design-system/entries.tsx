@@ -1677,7 +1677,7 @@ export const ENTRIES: Entry[] = [
     name: 'StatusBadge',
     kind: 'Marks',
     description:
-      'A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. It is never cut: its word stays whole at every width, as a tag’s.',
+      'A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.',
     props: 'status: Status · word?: string | undefined',
     useWhen: ['A record’s status is shown as a chip beside its name or in its row.'],
     dontUseWhen: [

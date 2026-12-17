@@ -23,7 +23,12 @@ export function Tag({
       classNames={{ root: classes.root, label: classes.label }}
     >
       {children}
-      {value !== undefined && ` ${value}`}
+      {value !== undefined && (
+        <>
+          {' '}
+          <span>{value}</span>
+        </>
+      )}
     </Badge>
   );
 }
