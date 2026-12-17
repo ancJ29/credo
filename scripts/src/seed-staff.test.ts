@@ -282,19 +282,17 @@ describe('seed: the staff area', () => {
     const failing = app({ refuse: { 'POST /api/auth/sign-out': { status: 500, body: 'text' } } });
     const failed = await run(failing);
     expect(failed.status).toBe(0);
-    expect(failed.err).toEqual(["the root's session was not closed; it ends by itself in 7 days"]);
+    expect(failed.err).toEqual(["the root's session was not closed; it ends by itself"]);
     expect((await run(state)).err).toEqual([]);
   });
 
   it('Ctrl-C after the sign-in signs out before it ends, with 130 and no further call', async () => {
     const state = app();
-    const interrupt = new AbortController();
     let heard = 0;
     const stopped = await run(state, {
-      interrupt: interrupt.signal,
-      signedIn: () => {
+      listen: (stop) => {
         heard += 1;
-        interrupt.abort();
+        stop();
       },
     });
     expect(heard).toBe(1);
@@ -307,16 +305,21 @@ describe('seed: the staff area', () => {
 
   it('a Ctrl-C whose sign-out fails says so in one line, after the stop is read', async () => {
     const state = app({ refuse: { 'POST /api/auth/sign-out': { status: 500, body: 'text' } } });
-    const interrupt = new AbortController();
-    const stopped = await run(state, {
-      interrupt: interrupt.signal,
-      signedIn: () => interrupt.abort(),
-    });
+    const stopped = await run(state, { listen: (stop) => stop() });
     expect(stopped.status).toBe(130);
     expect(stopped.err).toEqual([
-      "the root's session was not closed; it ends by itself in 7 days",
+      "the root's session was not closed; it ends by itself",
       'stopped',
     ]);
+  });
+
+  it('gives the prompt back when the run ends, done or stopped', async () => {
+    let closed = 0;
+    const close = () => (closed += 1);
+    await run(app(), { close });
+    await run(app(), { close, listen: (stop) => stop() });
+    await run(app(), { close, password: 'wrong-Pass-1!' });
+    expect(closed).toBe(3);
   });
 
   it('a failed sign-in is never signed out', async () => {
