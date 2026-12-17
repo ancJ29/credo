@@ -100,7 +100,7 @@ and prose between the commands hides the next one.
 
 ```text
 code comment   the rule in ≤ 3 sentences, timeless (no dates, no history); names the test that enforces it
-docs/memo/     the argument: one decision, hazard or recipe per file, under one Last amended line
+docs/memo/     the argument: one decision, hazard or recipe per file
 CLAUDE.md      a one-line pointer to the memo; line 2 is  Stack · Gate · Ship
 ```
 
@@ -124,7 +124,7 @@ to rot, because the change that breaks it touches no line there.
 - **A comment or doc states the rule that holds here, never how the old code got it wrong.**
 - **Before writing a WHY, grep a distinctive phrase of it.** If a home exists, extend it there.
   Delete any comment whose loss costs nothing.
-- **A convention or memo carries one `Last amended` line, and no changelog inside it.** The line
+- **A convention carries one `Last amended` line, and no changelog inside it; a memo carries none.** The line
   names the date and where the change came from — a correction, a review, the piece that found
   it — and its date is read from `date` in the same command that writes it, never typed from
   memory. Not a stamp per rule amended, and not a sentence kept to record what a rule used to
@@ -135,6 +135,7 @@ to rot, because the change that breaks it touches no line there.
   Seven of them went into one principles memo's header, one per rule the piece had touched, and
   the human cut the block on sight: there are always exceptions, and logging each one is not
   worth the reader's attention in a memo of principles.
+  One exception, two lines. A rule page (`qa.md`, `code.md`) keeps a "Revised" line per change the human said yes to, quoting the human's words and the reason: those lines are read there every week, and are not a log of the file's passage. A memo carries no `Last amended` line, since `git log -1` gives its date and a test reading git dates fails on a shallow checkout; a convention keeps its one line, on its last change.
 - **A part whose behaviour a caller can be surprised by has a behaviour memo at
   `docs/memo/<part>.md` (a service's, in its own `docs/memo/`), one section per claim and each section titled as its claim, so a reader
   scanning the headings reads a list of promises; and a new service arrives with one.** It is the
