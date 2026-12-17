@@ -889,8 +889,13 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   if (width >= WIDTHS.tablet) {
     // 39. A row's menu, opened on the first person's row of the old order, Lan's.
     await open(page, language, { path: '/staff' });
-    // The list is drawn and its check has ended (the age line reads "just now", its icon spins no more) before the press.
-    await expect(page.getByTestId('copy-age')).toContainText(words.common.copyNow);
+    // The list is drawn and its check has ended (the refresh icon is there and spins no more) before the press. A fresh copy
+    // says no age (the words come once it is a minute old), so the icon is what shows the check ended.
+    await expect(
+      page
+        .getByTestId('copy-age')
+        .getByRole('button', { name: words.common.copyRefresh, exact: true }),
+    ).toBeVisible();
     await expect(page.locator('.mantine-ActionIcon-loader')).toHaveCount(0);
     // The page is at its top before the press, so the press scrolls nothing and the menu is placed once, for the page the
     // picture shows (a click that scrolled the button into view placed it for that scroll, and the picture's own scroll to the

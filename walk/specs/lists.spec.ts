@@ -273,12 +273,15 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('lists-10-customer');
 
-  // 11. A customer with no note, being edited: the page is read first at every width, so "Sửa" is pressed and the Note card's box is there, empty, to write one into.
+  // 11. A customer with no note, being edited: the page is read first at every width, so "Sửa" is pressed and the Note card's box is there, empty, to write one into (a phone's record has no Note card until then).
   await openCustomer(PLAIN_CUSTOMER.name);
   await expect(title(PLAIN_CUSTOMER.name)).toBeVisible();
-  await expect(
-    page.getByRole('heading', { level: 3, name: words.lists.customers.note }),
-  ).toBeVisible();
+  // A phone's record leaves out a section that holds nothing (03f13598e), so the Note card's heading is read from 768 up; the box is there in the edit at every width.
+  if (!phone) {
+    await expect(
+      page.getByRole('heading', { level: 3, name: words.lists.customers.note }),
+    ).toBeVisible();
+  }
   await press(words.person.edit);
   await expect(page.getByRole('textbox', { name: words.lists.customers.note })).toHaveValue('');
   await at('lists-11-customer-no-note');
@@ -305,12 +308,15 @@ async function walk(page: Page, language: Language, width: number) {
   }
   await at('lists-12-product');
 
-  // 13. A product with no note, being edited: the page is read first at every width, so "Sửa" is pressed and the Note card's box is there, empty, to write one into.
+  // 13. A product with no note, being edited: the page is read first at every width, so "Sửa" is pressed and the Note card's box is there, empty, to write one into (a phone's record has no Note card until then).
   await openProduct(PLAIN_PRODUCT.name);
   await expect(title(PLAIN_PRODUCT.name)).toBeVisible();
-  await expect(
-    page.getByRole('heading', { level: 3, name: words.lists.products.note }),
-  ).toBeVisible();
+  // A phone's record leaves out a section that holds nothing (03f13598e), so the Note card's heading is read from 768 up; the box is there in the edit at every width.
+  if (!phone) {
+    await expect(
+      page.getByRole('heading', { level: 3, name: words.lists.products.note }),
+    ).toBeVisible();
+  }
   await press(words.person.edit);
   await expect(page.getByRole('textbox', { name: words.lists.products.note })).toHaveValue('');
   await at('lists-13-product-no-note');
