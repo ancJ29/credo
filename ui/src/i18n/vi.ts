@@ -893,7 +893,7 @@ export const vi: Dictionary = {
   },
   firstSetup: {
     title: 'Thiết lập công ty',
-    hint: 'Bạn có thể làm bước này sau, hoặc sửa lại trong Cài đặt.',
+    hint: 'Sửa lại được trong Cài đặt.',
     you: 'Bạn · {{code}} · đã có trong danh sách, không tính vào số nhân viên',
     youCard: 'Bạn · Chủ công ty · {{code}}',
     youNote: 'Đã có trong danh sách, không tính vào số nhân viên.',

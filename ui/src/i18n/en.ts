@@ -889,7 +889,7 @@ export const en = {
   },
   firstSetup: {
     title: 'Set up your company',
-    hint: 'You can do this later, or change it in Settings.',
+    hint: 'You can change it in Settings.',
     you: 'You · {{code}} · already in the list, not counted in the number of staff',
     youCard: 'You · Company owner · {{code}}',
     youNote: 'Already in the list, not counted in the number of staff.',
