@@ -416,7 +416,7 @@ describe('17: the waiting companies above the list', () => {
     await screen.findByRole('heading', { level: 3, name: words.operator.waitingTitle });
 
     expect(
-      screen.getByText(`${waiting.code} · ${waiting.contactName} · 0903-555-012`),
+      screen.getByText(`${waiting.code} · ${waiting.contactName} · 0903-\u2060555-\u2060012`),
     ).toBeTruthy();
   });
 
