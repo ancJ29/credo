@@ -27,7 +27,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | the BFF and the UI, when GitHub Actions is down or a key changed on the box | `ops/app.sh <env> [<sha>]` ([the app](#the-app)) | about 5 minutes by hand, 2 in the job |
 | one of the four keys replaced (the front door's, the store's internal key or super-admin key, the back end's own service key) | `ops/keys.sh <env> <key>` ([the keys](#the-keys)) | under a minute; the front door's about 5 minutes |
 | the operator and their join link on ridge | `ops/operator.sh ridge [--replace] [<name>]` ([the operator](#the-operator)) | about a minute |
-| the plain key, which lets a call to the back end go plain JSON where the body encoding is on (shown on your terminal once) | `ops/plain-key.sh <env>` | under a minute |
+| the plain key, which lets a call to the back end go plain JSON where the body encoding is on (shown on your terminal once) | `ops/plain-key.sh <env>` ([the plain key](#the-plain-key)) | under a minute |
 | ridge destroyed, from your terminal | `ops/destroy.sh ridge`, then type `ridge` ([ridge down and back](#ridge-down-and-back)) | about 5 minutes |
 | ridge made again from `main`, and its workflow turned on (with `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN` in the environment where ridge had a domain; a new box stops at the check until its photo store's file is written) | `ops/remake.sh ridge`, then `ops/operator.sh ridge` ([ridge down and back](#ridge-down-and-back), [the photo store's file](#the-photo-stores-file)) | about 15 minutes |
 | ridge's box put to sleep or woken at any hour, by hand | `ops/night.sh ridge stop`, then `ops/night.sh ridge start` ([ridge asleep at night](#ridge-asleep-at-night)) | about 2 minutes each |
@@ -384,6 +384,14 @@ or `service`:
    then ends red, and the mend is `ops/app.sh <env>`. Otherwise the deploy follows a replaced key on its own: it
    reads the box's files and the distribution at each run. After a key run nothing else is owed; run
    `ops/check.sh <env>` to read the whole environment.
+
+## The plain key
+
+Use this when a person or a test needs to call the back end of a deployed environment in plain JSON, where its body encoding is on and a plain call is otherwise refused.
+
+Run `ops/plain-key.sh <env>` by hand in a terminal, from a worktree whose `ops/` is `origin/main`'s and where `pnpm install` is done; it refuses GitHub's job and a run without a terminal. It reads the environment's internal key from the box, works the plain key out from it, and writes nothing. It prints its steps (`main, and the terminal`, `the box's internal key`, `the plain key`), then the key itself, 64 hexadecimal characters on one line, and the line `shown once on the terminal; it is in no log (searched for at the end of this run)`. The key is in no log and appears only on the terminal, once: copy it then, because a second run shows the same key but nothing else holds it.
+
+Put the key in the page's local storage under the name `credo.plainKey` (browser tools, Application, Local Storage), or in Bruno as the variable `plainKey`. It opens the plain calls and nothing else: the sign-in, the rights and the door are checked as before. A renewed internal key (`ops/keys.sh <env> internal`) makes a new plain key, and the old one stops working.
 
 ## The operator
 
