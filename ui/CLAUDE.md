@@ -44,7 +44,7 @@ a directory of your own making is not on this list and is not a directory (vites
   `DetailColumns`); it never imports `pages/`. A piece that only draws a look is a component, and a module
   with no screen goes to the top level.
 - **`design-system/`**: the look in one place: a token, the app's own theme and the six palettes
-  (every colour is made from the company's one, `ui/src/design-system/brandPalette.ts`'s `buildPalette`; `ui/src/design-system/appTheme.ts`'s `themeOf`, `ui/src/design-system/palettes.ts`'s `PALETTES`,
+  (every colour but the warning dot's fixed orange and the white on a tip is made from the company's one, `ui/src/design-system/brandPalette.ts`'s `buildPalette`; `ui/src/design-system/appTheme.ts`'s `themeOf`, `ui/src/design-system/palettes.ts`'s `PALETTES`,
   `ui/src/design-system/tokens.ts`'s `ROLES`, the text on a colour in `ui/src/design-system/onBrand.ts`'s
   `onBrand`), and the gallery page that shows the parts (`ui/src/design-system/Gallery.tsx`'s `Gallery`,
   served at `/48b74d079/gallery`; each part's entry is a row of `ui/src/design-system/entries.tsx`'s
@@ -139,3 +139,4 @@ Revised 2026-12-06, the human's words "thank you, all as recommended" to the UI 
 Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review (the read rule names `useLoads`, R19; the icon strip's stylesheet fact is dropped, no test has read it since 12-03, R20; a screen that writes its own save moves onto `useSave` in the piece that next changes it, whatever for, R21; a lint holds a stylesheet read as text and a test's name, R25).
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: "A word" says an interpolated sentence is found as `t(key, values)`, or as `words.<key>` with its `{{…}}` filled, never typed whole, and a test never checks a dictionary's value (R20).
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the `components/` line says an atom may draw `Tooltip` and `BottomSheet`, which the lint names (R23, with finding 77).
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the `design-system/` line says every colour but the warning dot's fixed orange and the white on a tip is made from the company's one (R24).
