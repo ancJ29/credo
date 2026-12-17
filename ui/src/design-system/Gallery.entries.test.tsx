@@ -35,6 +35,9 @@ import {
   drawn,
 } from '../../tests/gallery';
 
+/** What a part's doc comment says once its description is written in the gallery's row alone. */
+const SEE_ENTRY = 'See its gallery entry.';
+
 // The side list remembers its folds in the browser: none carries over to the next test.
 afterEach(() => {
   window.localStorage.removeItem('credo-gallery-folds');
@@ -215,7 +218,8 @@ describe('Gallery', () => {
         // A description of more than a sentence shows its first, the whole behind "More".
         const more = part().queryByRole('button', { name: 'More' });
         if (more !== null) await user.click(more);
-        expect(part().getByText(doc)).toBeDefined();
+        // A doc comment that says `See its gallery entry.` holds no description: the entry's row is the one copy.
+        if (doc !== SEE_ENTRY) expect(part().getByText(doc)).toBeDefined();
         expect(part().getByText(props)).toBeDefined();
       }
     },
