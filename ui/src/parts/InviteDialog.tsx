@@ -11,14 +11,14 @@ import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { type PageProps, useLoad } from '../page';
 import { personLine, spokenName } from '../staffNames';
 
-/** What a person who has just been added is also given: the sign-in name and first password, folded, and the way to add another. */
+/** What a person who has just been added is also given: the sign-in name and first password, folded (none where the password was shown by an earlier press: no fold is drawn), and the act that goes on, given by the caller ("Add another" from the staff list, "Back to the order" from an order). */
 export type InviteAdded = {
   signInName: string;
-  password: string;
-  onAnother: () => void;
+  password: string | null;
+  next: { label: string; onClick: () => void };
 };
 
-/** The invitation to one person, in a dialog: the link is made as it opens (the press was the ask), since Safari refuses the share sheet when a call to the server stands between the press and it. It holds the message in a read-only box, the line on its life and its two ways out: the share sheet (`navigator.share`, the sentence as `text` and the link as `url`, so an app that keeps only one keeps the link) where the browser has one, and the copy, which is the main button where it has none (many computers, any plain http address). Where the browser cannot copy either, the box is selected for the person to copy by hand. Closing the share sheet says nothing; any other failure points to the copy. Given `added`, it stands in place of the add's answer: the title says the person is added, the sign-in name and password are in a fold, and "add another" is beside the act. The link is held in this state alone. */
+/** The invitation to one person, in a dialog: the link is made as it opens (the press was the ask), since Safari refuses the share sheet when a call to the server stands between the press and it. It holds the message in a read-only box, the line on its life and its two ways out: the share sheet (`navigator.share`, the sentence as `text` and the link as `url`, so an app that keeps only one keeps the link) where the browser has one, and the copy, which is the main button where it has none (many computers, any plain http address). Where the browser cannot copy either, the box is selected for the person to copy by hand. Closing the share sheet says nothing; any other failure points to the copy. Given `added`, it stands in place of the add's answer: the title says the person is added, the sign-in name and password are in a fold, and the caller's next act is beside the main one. Where the link could not be made the main act reads "Try again" in place of a button that cannot be pressed. The link is held in this state alone. */
 export function InviteDialog({
   page,
   person,
@@ -76,13 +76,15 @@ export function InviteDialog({
     else byHand();
   };
 
+  const failed = invite.status === 'failed';
   const copyAct = {
     label: copied ? t('operator.copied') : t('invite.copy'),
     onClick: copy,
     disabled: link === null,
   };
   const sendAct = { label: t('invite.send'), onClick: share, disabled: link === null };
-  const another = added ? [{ label: t('addPerson.another'), onClick: added.onAnother }] : [];
+  const next = added ? [added.next] : [];
+  const retryAct = { label: t('common.retry'), onClick: invite.reload };
   return (
     <Dialog
       opened
@@ -98,8 +100,8 @@ export function InviteDialog({
             : undefined
       }
       acts={{
-        main: shares ? sendAct : copyAct,
-        others: [...(shares ? [copyAct] : []), ...another],
+        main: failed ? retryAct : shares ? sendAct : copyAct,
+        others: [...(shares && !failed ? [copyAct] : []), ...next],
       }}
     >
       <Stack>
@@ -125,7 +127,7 @@ export function InviteDialog({
             </Group>
           </>
         )}
-        {added && (
+        {added?.password != null && (
           <Fold title={t('invite.byPassword')}>
             <CopyCard
               rows={[

@@ -1541,6 +1541,8 @@ export const en = {
     },
   },
   orders: {
+    toOrder: 'Back to the order',
+    mayNotDeliver: '{{name}} is not allowed to deliver yet.',
     savedBefore:
       '“{{name}}” was already saved by an earlier press, with what was typed then. To change it, open its own page after saving the order.',
     money: '{{amount}} VND',

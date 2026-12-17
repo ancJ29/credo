@@ -41,8 +41,20 @@ const EMPTY = {
   position: '',
 };
 
-/** Adding a person, in a dialog over the list. Whoever may add gives a name, a code (left empty, the next number) and a phone, and, folded under “More information”, a short name, a second phone, personal information, the company’s own fields and a note, each only while the company keeps it; only the root also gives a department and a position, and is then shown the sign-in name and first password once, with a copy button each, and the way to open the person or add another. Anyone else goes to the person’s page. */
-export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: () => void }) {
+/** Adding a person, in a dialog over the list. Whoever may add gives a name, a code (left empty, the next number) and a phone, and, folded under “More information”, a short name, a second phone, personal information, the company’s own fields and a note, each only while the company keeps it; only the root also gives a department and a position, and is then shown the sign-in name and first password once, with a copy button each, and the way to open the person or add another. Anyone else goes to the person’s page. Given `over` it hands the person to the page that waits and never navigates: the message or the sign-in name and password closes with the page's own words, and where there is nothing to show it closes by itself. */
+export function AddPersonDialog({
+  page,
+  onClose,
+  start = '',
+  over,
+}: {
+  page: PageProps;
+  onClose: () => void;
+  /** What the name box starts with: the words typed where the window was opened from. */
+  start?: string;
+  /** The window stands over a page that waits for the person (an order): it never navigates. `onAdded` is told once the person is in the staff's copy (`already`: saved by an earlier press with other content); `back` is the words of the one act that leaves, once the person is made. Given none, the window is the staff list's, to the letter. */
+  over?: { back: string; onAdded: (doc: EmployeeDoc, already: boolean) => void };
+}) {
   const { api, user } = page;
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -55,7 +67,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     async () => (reads ? (await api.getStaffSetup()).setup : null),
     page,
   );
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState({ ...EMPTY, name: start });
   /** The add's own id, made as the form opens and sent at every press: a press again after a lost answer is the same person. "Add another" makes a new one. */
   const [id, setId] = useState(newId);
   /** The department box: none until one is chosen. */
@@ -67,7 +79,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
   const [taken, setTaken] = useState(false);
   const [tried, setTried] = useState(false);
   /** Held in this state alone: the password is shown once and kept nowhere else. */
-  const [made, setMade] = useState<{ employee: EmployeeDoc; password: string } | null>(null);
+  const [made, setMade] = useState<{ employee: EmployeeDoc; password: string | null } | null>(null);
   const change = (next: Partial<typeof form>) => setForm((was) => ({ ...was, ...next }));
   const setup = loaded.data;
   const { fields, customFields } = staffConfig(setup ?? {});
@@ -95,6 +107,14 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
         undefined,
         i18n.language,
       ));
+
+  // A message or the credentials are shown where the company gives them; otherwise the window has nothing to say and closes by itself, the person already handed over.
+  const invites = held && fields.qr && user.root;
+  function overAdded(employee: EmployeeDoc, password: string | null, already: boolean) {
+    over!.onAdded(employee, already);
+    if (invites || password !== null) setMade({ employee, password });
+    else onClose();
+  }
 
   async function submit() {
     setTried(true);
@@ -138,16 +158,19 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     else if (done?.kind === 'already') {
       // Saved by an earlier press with other content: the copy takes the person as they are, and their page says so.
       putDoc(client, 'staff', done.current);
-      void navigate(
-        `/staff/${done.current.employee.id}`,
-        beforeState(user.root ? 'both' : 'saved'),
-      );
+      if (over) overAdded(done.current, null, true);
+      else
+        void navigate(
+          `/staff/${done.current.employee.id}`,
+          beforeState(user.root ? 'both' : 'saved'),
+        );
     } else if (done) {
       const { employee, password, copy } = done.reply;
       // The staff copy takes the person in, so the list shows them at its next visit without a read.
       putDoc(client, 'staff', employee, copy);
       // The root's add answers a password: none is this press meeting its own earlier one, whose password was shown once.
-      if (password === null) {
+      if (over) overAdded(employee, password, false);
+      else if (password === null) {
         void navigate(
           `/staff/${employee.employee.id}`,
           user.root ? beforeState('password') : undefined,
@@ -167,7 +190,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
   };
 
   // A company that holds the layer, with the QR switch on: the owner is given the message to send, in place of the answer.
-  if (made && held && fields.qr && user.root) {
+  if (made && invites) {
     return (
       <InviteDialog
         page={page}
@@ -175,7 +198,9 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
         added={{
           signInName: made.employee.signIn.name,
           password: made.password,
-          onAnother: another,
+          next: over
+            ? { label: over.back, onClick: onClose }
+            : { label: t('addPerson.another'), onClick: another },
         }}
         onClose={onClose}
       />
@@ -188,18 +213,17 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
         opened
         onClose={onClose}
         title={t('addPerson.madeTitle')}
-        acts={{
-          main: {
-            label: t('addPerson.open'),
-            onClick: () => void navigate(`/staff/${made.employee.employee.id}`),
-          },
-          others: [
-            {
-              label: t('addPerson.another'),
-              onClick: another,
-            },
-          ],
-        }}
+        acts={
+          over
+            ? { main: { label: over.back, onClick: onClose } }
+            : {
+                main: {
+                  label: t('addPerson.open'),
+                  onClick: () => void navigate(`/staff/${made.employee.employee.id}`),
+                },
+                others: [{ label: t('addPerson.another'), onClick: another }],
+              }
+        }
       >
         <Stack>
           <Text>{t('addPerson.madeIntro')}</Text>
@@ -212,7 +236,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
                 field: t('addPerson.signInName'),
               },
               {
-                value: made.password,
+                value: made.password!,
                 label: t('operator.copy'),
                 about: t('addPerson.firstPassword'),
                 field: t('addPerson.firstPassword'),
