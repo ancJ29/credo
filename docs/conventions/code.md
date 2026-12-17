@@ -164,7 +164,7 @@ a red and not a green — the model is the registration in [the patterns to
 copy](#the-patterns-to-copy). `[next copy · check]` The one place the shape exists is held by a
 test; everywhere else nothing fails.
 
-**C3 · Parameterise a second kind rather than copy its screens.** `[next copy · reader]`
+**C3 · Parameterise a second kind rather than copy its screens: the kind as data down to what differs.** `[next copy · reader]` A per-kind entry holds the boxes, and the add's flow (its id, the code box, the own fields, the save, what follows) is written once.
 The customer's and the product's pages were the same page shell written twice, and their add
 screens the same again; a third kind would have paid it a third time, and changing how a conflict is
 offered was an edit in two files nothing made you find. They are now one page for each job, with
@@ -374,3 +374,5 @@ Revised 2026-12-17, the human's words "on the questions, all yeses" to the week'
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C25 covers a bound worked out from another (`moves = 420`) as well as a time (R12).
 
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C19 reaches a screen, a part or an app file past about 400 lines (R14).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C3 says the kind is data down to what differs: a per-kind entry holds the boxes, and the add's flow is written once (R15).
