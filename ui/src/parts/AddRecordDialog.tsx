@@ -1,0 +1,371 @@
+import {
+  addCustomerRequestSchema,
+  addProductRequestSchema,
+  type CustomerDoc,
+  extraIsValid,
+  nameSchema,
+  normalisePhone,
+  PRICE_MAX,
+  phoneIsValid,
+  phoneKept,
+  phoneTyped,
+  priceSchema,
+  type ProductDoc,
+  unitSchema,
+} from '@credo/shared';
+import { NumberInput, Stack, Switch, Textarea, TextInput } from '@mantine/core';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import type { Api } from '../api';
+import { Fold } from '../components/atoms/Fold';
+import { PhoneInput } from '../components/atoms/PhoneInput';
+import { Dialog } from '../components/organisms/Dialog';
+import { putDoc } from '../copies';
+import { failedWords } from '../failedWords';
+import { newId } from '../ids';
+import { useListFields } from '../listFields';
+import type { ListKind } from '../listSheet';
+import { marksOf } from '../number';
+import { mergeExtra, type OwnTexts, ownStored, refusedFields } from '../ownTexts';
+import type { PageProps } from '../page';
+import { beforeState } from '../useBefore';
+import { useSave } from '../useSave';
+import { OwnFieldInput } from './ownFields';
+
+/** Every box of either kind's add, as the window holds them. */
+const EMPTY = {
+  name: '',
+  code: '',
+  note: '',
+  phone: '',
+  address: '',
+  unit: '',
+  stocked: true,
+};
+type Form = typeof EMPTY;
+
+/** What a text typed in the order's box starts: a phone number starts the phone box, anything else the name. */
+function customerStart(typed: string): Form {
+  const text = typed.trim();
+  const phone = /^[+()\-.\d\s]+$/.test(text) && phoneIsValid(normalisePhone(text));
+  return phone ? { ...EMPTY, phone: phoneTyped(text) } : { ...EMPTY, name: text };
+}
+
+/** What a kind's own boxes need of the window. */
+type KindBoxes = {
+  form: Form;
+  change: (next: Partial<Form>) => void;
+  /** A press was tried: a box that is wrong says so. */
+  tried: boolean;
+  wrong: Wrong;
+  price: number | string;
+  onPrice: (price: number | string) => void;
+};
+
+type Wrong = { name: boolean; phone?: boolean; unit?: boolean; price?: boolean };
+
+/** What the window reads of a kind's boxes: which are wrong, the kind's own part of the `extra`, and the call that adds. */
+type Reading = {
+  wrong: Wrong;
+  extra: Record<string, string | undefined>;
+  add: (
+    api: Api,
+    given: { id: string; code: string; extra: Record<string, unknown> },
+  ) => ReturnType<Api['addCustomer']> | ReturnType<Api['addProduct']>;
+};
+
+const codeOf = (code: string) => (code ? { code } : {});
+
+function ProductBoxes({ form, change, tried, wrong, price, onPrice }: KindBoxes) {
+  const { t, i18n } = useTranslation();
+  const { group, decimal } = marksOf(i18n.language);
+  return (
+    <>
+      <NumberInput
+        label={t('lists.columns.price')}
+        withAsterisk
+        aria-required
+        hideControls
+        inputMode="numeric"
+        // Nothing is cut or clamped by the box: what is typed or pasted stays as it is,
+        // and the shared schema refuses a minus, a decimal or a size out of range.
+        allowDecimal
+        allowNegative
+        clampBehavior="none"
+        min={1}
+        max={PRICE_MAX}
+        thousandSeparator={group}
+        decimalSeparator={decimal}
+        allowedDecimalSeparators={[decimal]}
+        value={price}
+        error={tried && wrong.price ? t('lists.products.priceInvalid') : undefined}
+        onChange={onPrice}
+      />
+      <TextInput
+        label={t('lists.columns.unit')}
+        withAsterisk
+        aria-required
+        value={form.unit}
+        error={tried && wrong.unit ? t('lists.products.unitNeeded') : undefined}
+        onChange={(event) => change({ unit: event.currentTarget.value })}
+      />
+    </>
+  );
+}
+
+function CustomerBoxes({ form, change, tried }: KindBoxes) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <PhoneInput
+        label={t('lists.columns.phone')}
+        value={form.phone}
+        onChange={(phone) => change({ phone })}
+        showError={tried}
+      />
+      <TextInput
+        label={t('lists.columns.address')}
+        value={form.address}
+        onChange={(event) => change({ address: event.currentTarget.value })}
+      />
+    </>
+  );
+}
+
+/** What each kind's add differs by, one entry each: the code's schema, how the boxes start, what they read as, the boxes after the name and, in the fold, the boxes after the code. A kind added to `LISTS` without an entry is a type error. */
+const KINDS: Record<
+  ListKind,
+  {
+    code: typeof addCustomerRequestSchema.shape.code;
+    start: (typed: string, unit: string) => Form;
+    read: (form: Form, price: number | string) => Reading;
+    Boxes: (boxes: KindBoxes) => React.JSX.Element;
+    Folded: (boxes: KindBoxes) => React.JSX.Element | null;
+  }
+> = {
+  customers: {
+    code: addCustomerRequestSchema.shape.code,
+    start: customerStart,
+    read: (form) => ({
+      wrong: {
+        name: !form.name.trim(),
+        phone: form.phone !== '' && !phoneIsValid(form.phone),
+      },
+      extra: {
+        phone: phoneKept(form.phone, '').trim() || undefined,
+        address: form.address.trim() || undefined,
+        note: form.note.trim() || undefined,
+      },
+      add: (api, { id, code, extra }) =>
+        api.addCustomer({ id, ...codeOf(code), name: form.name.trim(), extra }),
+    }),
+    Boxes: CustomerBoxes,
+    Folded: () => null,
+  },
+  products: {
+    code: addProductRequestSchema.shape.code,
+    start: (typed, unit) => ({ ...EMPTY, name: typed.trim(), unit }),
+    read: (form, price) => {
+      return {
+        wrong: {
+          name: !nameSchema.safeParse(form.name).success,
+          unit: !unitSchema.safeParse(form.unit).success,
+          price: !priceSchema.safeParse(price).success,
+        },
+        extra: { note: form.note.trim() || undefined },
+        add: (api, { id, code, extra }) =>
+          api.addProduct({
+            id,
+            ...codeOf(code),
+            name: nameSchema.parse(form.name),
+            unit: unitSchema.parse(form.unit),
+            price: priceSchema.parse(price),
+            stocked: form.stocked,
+            extra,
+          }),
+      };
+    },
+    Boxes: ProductBoxes,
+    Folded: ({ form, change }) => <ProductStock form={form} change={change} />,
+  },
+};
+
+function ProductStock({ form, change }: Pick<KindBoxes, 'form' | 'change'>) {
+  const { t } = useTranslation();
+  return (
+    <Switch
+      label={t('lists.columns.stocked')}
+      checked={form.stocked}
+      onChange={(event) => change({ stocked: event.currentTarget.checked })}
+    />
+  );
+}
+
+type Props = {
+  page: PageProps;
+  onClose: () => void;
+  /** What the order's box held when the window was opened: a phone number starts a customer's phone box, anything else the name. */
+  start?: string;
+} & (
+  | {
+      kind: 'customers';
+      /** `already`: the customer was saved by an earlier press of this window, with other content than this press sent. */
+      onAdded?: (doc: CustomerDoc, already: boolean) => void;
+    }
+  | {
+      kind: 'products';
+      /** The unit the box starts with: none, the words' first unit. */
+      unit?: string;
+      /** `already`: the product was saved by an earlier press of this window, with other content than this press sent. */
+      onAdded?: (doc: ProductDoc, already: boolean) => void;
+    }
+);
+
+/**
+ * Adding a customer or a product, in a dialog over its list or over an order, as `AddPersonDialog` adds a person; the boxes are the kind's entry and the add is written once. Whoever may add gives a name, which a product's price and unit join (the unit filled with `unit`, the last one used, else the words' first unit); folded under “More information” are the code (left empty, the server makes it; 2 to 20 letters, digits or dashes where typed), a product's stock switch (on at first, as an import reads a blank stock cell), the company's own fields and a note. A code the list already holds is said at its box, the fold opened, every box kept as typed. A failed or forbidden add is the dialog's own line. Added, the record goes into the list's copy and is handed to `onAdded`, or, with none, its page opens (one saved by an earlier press says so there).
+ */
+export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Props) {
+  const { api } = page;
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const entry = KINDS[kind];
+  const { busy, outcome, detail, run } = useSave<null>(page);
+  const firstUnit = t('lists.products.firstUnit');
+  const startUnit = ('unit' in rest ? rest.unit : undefined) ?? firstUnit;
+  const [form, setForm] = useState(() => entry.start(start, startUnit));
+  /** The add's own id, made as the window opens: the same one is sent at every press, so an add whose answer was lost, pressed again, is one record. */
+  const [id] = useState(newId);
+  const [price, setPrice] = useState<number | string>('');
+  const [tried, setTried] = useState(false);
+  /** The company's own fields of the list, which the window shows as they arrive. */
+  const { fields } = useListFields(kind, page);
+  const [own, setOwn] = useState<OwnTexts>({});
+  /** The bag the add would send is past the most `extra` may hold. */
+  const [tooLong, setTooLong] = useState(false);
+  // A value refused after a try is said at its field until it fits.
+  const refusedOwn = tried ? refusedFields(i18n.language, fields, own) : [];
+  /** The code typed is one the list already holds. */
+  const [taken, setTaken] = useState(false);
+  const codeBox = useRef<HTMLInputElement>(null);
+  const change = (next: Partial<Form>) => {
+    setForm((was) => ({ ...was, ...next }));
+    if (next.code !== undefined) setTaken(false);
+  };
+  // A taken code is read at its box, which takes the focus so that a screen reader says it.
+  useEffect(() => {
+    if (taken) codeBox.current?.focus();
+  }, [taken]);
+  // The rules live in the shared schemas, the BFF's authority too: the form only asks them.
+  const reading = entry.read(form, price);
+  // An empty code is the next number, which the BFF makes.
+  const codeValue = entry.code.safeParse(form.code.trim() || undefined);
+  const codeError = taken
+    ? t(`lists.${kind}.codeTaken`)
+    : tried && !codeValue.success
+      ? t(`lists.${kind}.codeInvalid`)
+      : undefined;
+
+  // The fold of the code and the note opens at a problem with the code and stays open, whatever is typed after.
+  const [moreOpen, setMoreOpen] = useState(false);
+  if ((codeError !== undefined || refusedOwn.length > 0) && !moreOpen) setMoreOpen(true);
+
+  async function submit() {
+    setTried(true);
+    setTaken(false);
+    setTooLong(false);
+    if (
+      Object.values(reading.wrong).some(Boolean) ||
+      !codeValue.success ||
+      refusedFields(i18n.language, fields, own).length > 0
+    ) {
+      return;
+    }
+    const kept = ownStored(i18n.language, fields, own) as Record<string, string | number | null>;
+    const extra = mergeExtra({}, { ...reading.extra, ...kept });
+    // Thirty long texts pass the bag's bound: said here, where the add would only say it failed.
+    if (!extraIsValid(extra)) {
+      setMoreOpen(true);
+      return setTooLong(true);
+    }
+    const done = await run(() => reading.add(api, { id, code: form.code.trim(), extra }));
+    if (done?.kind === 'taken') setTaken(true);
+    else if (done) {
+      // The list's copy takes the record in, so the list shows it at once; one saved by an earlier press is taken as it is.
+      const already = done.kind === 'already';
+      const doc = already ? done.current : done.doc;
+      putDoc(client, kind, doc, already ? null : done.copy);
+      if (rest.onAdded) (rest.onAdded as (doc: unknown, already: boolean) => void)(doc, already);
+      else {
+        void navigate(`/${kind}/${doc.record.id}`, already ? beforeState('saved') : undefined);
+      }
+    }
+  }
+
+  const boxes: KindBoxes = { form, change, tried, wrong: reading.wrong, price, onPrice: setPrice };
+  return (
+    <Dialog
+      opened
+      onClose={onClose}
+      title={t(`lists.${kind}.newTitle`)}
+      subject={t(`lists.${kind}.newIntro`)}
+      problem={
+        tooLong
+          ? t('lists.tooLong')
+          : outcome === null
+            ? undefined
+            : outcome.kind === 'forbidden'
+              ? t(`lists.${kind}.createForbidden`)
+              : failedWords(t, t(`lists.${kind}.createFailed`), detail)
+      }
+      acts={{
+        main: { label: t(`lists.${kind}.create`), onClick: () => void submit(), busy },
+        others: [{ label: t('parts.cancel'), onClick: onClose }],
+      }}
+    >
+      <Stack>
+        <TextInput
+          label={t('lists.columns.name')}
+          withAsterisk
+          aria-required
+          value={form.name}
+          error={tried && reading.wrong.name ? t(`lists.${kind}.nameNeeded`) : undefined}
+          onChange={(event) => change({ name: event.currentTarget.value })}
+        />
+        <entry.Boxes {...boxes} />
+        <Fold key={String(moreOpen)} title={t('lists.more')} startOpen={moreOpen}>
+          <Stack>
+            <TextInput
+              ref={codeBox}
+              label={t('lists.columns.code')}
+              description={t('lists.codeHint')}
+              autoCapitalize="characters"
+              autoComplete="off"
+              value={form.code}
+              error={codeError}
+              onChange={(event) => change({ code: event.currentTarget.value })}
+            />
+            <entry.Folded {...boxes} />
+            {fields.map((field) => (
+              <OwnFieldInput
+                key={field.key}
+                field={field}
+                value={own[field.key] ?? ''}
+                refused={refusedOwn.includes(field.key)}
+                readOnly={false}
+                onChange={(value) => setOwn({ ...own, [field.key]: value })}
+              />
+            ))}
+            <Textarea
+              label={t(`lists.${kind}.note`)}
+              value={form.note}
+              onChange={(event) => change({ note: event.currentTarget.value })}
+            />
+          </Stack>
+        </Fold>
+      </Stack>
+    </Dialog>
+  );
+}

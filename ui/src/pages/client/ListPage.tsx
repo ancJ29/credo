@@ -17,8 +17,7 @@ import { useDeletedName } from '../../useDeletedName';
 import { useListState } from '../../useListState';
 import type { PageProps } from '../../page';
 import { CopyAge } from '../../parts/CopyAge';
-import { AddCustomerDialog } from '../../parts/AddCustomerDialog';
-import { AddProductDialog } from '../../parts/AddProductDialog';
+import { AddRecordDialog } from '../../parts/AddRecordDialog';
 import { KindRecords } from '../../parts/KindRecords';
 import { kindTable } from '../../parts/kindTable';
 import { unitsOf } from '../../parts/ProductStock';
@@ -34,12 +33,6 @@ import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { usePhone } from '../../usePhone';
 import { useWide } from '../../useWide';
 import { usePullMark } from '../../usePull';
-
-/** The window that adds a record over its list (`/<kind>/new`), for each kind. A kind added to `LISTS` without an entry is a type error. */
-const ADD: Record<ListKind, typeof AddCustomerDialog | typeof AddProductDialog> = {
-  customers: AddCustomerDialog,
-  products: AddProductDialog,
-};
 
 /** The rows of the products with their two figures as the product's page writes them: "—" where the product keeps no stock, the figure where it has a record, 0 where it has none yet, and none while the copy of the figures is not known. */
 function withFigures(
@@ -88,7 +81,6 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const list = LISTS[kind];
-  const Add = ADD[kind];
   const navigate = useNavigate();
   const { search } = useLocation();
   const wide = useWide();
@@ -107,7 +99,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
     fields,
     language,
     t,
-    stock: kind === 'products' && can(page.user, 'products.canView'),
+    stock: can(page.user, `${kind}.canView`),
   });
   const { drawn: columns, button: columnChoice } = useColumnChoice({
     keep: page.shownColumns?.(kind),
@@ -297,7 +289,13 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
           }}
         />
       )}
-      {adding && <Add page={page} onClose={() => void navigate(`/${kind}${search}`)} />}
+      {adding && (
+        <AddRecordDialog
+          kind={kind}
+          page={page}
+          onClose={() => void navigate(`/${kind}${search}`)}
+        />
+      )}
     </>
   );
 }

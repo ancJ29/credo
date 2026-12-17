@@ -30,8 +30,7 @@ import { usePhone } from '../usePhone';
 import { OrderActions, type Steps } from './OrderSteps';
 import { linesLine, movedOf, type SendChoice, useLineHeadings, useLineRow } from './OrderParts';
 import { ICON_SIZES } from '../design-system/tokens';
-import { AddCustomerDialog } from './AddCustomerDialog';
-import { AddProductDialog } from './AddProductDialog';
+import { AddRecordDialog } from './AddRecordDialog';
 import { QuantityBox } from './QuantityBox';
 import { type Pickable, RecordPicker } from './RecordPicker';
 
@@ -392,7 +391,8 @@ function FormFields({
       {phone ? <Stack gap={0}>{sections}</Stack> : sections}
       {phone ? submit : <ActionRow>{submit}</ActionRow>}
       {adding?.kind === 'customer' && (
-        <AddCustomerDialog
+        <AddRecordDialog
+          kind="customers"
           page={page}
           start={adding.typed}
           onClose={close}
@@ -406,7 +406,8 @@ function FormFields({
         />
       )}
       {adding?.kind === 'product' && (
-        <AddProductDialog
+        <AddRecordDialog
+          kind="products"
           page={page}
           start={adding.typed}
           unit={startUnit}
