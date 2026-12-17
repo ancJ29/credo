@@ -192,7 +192,7 @@ the photo store's three. The whole list is `bff/src/env.ts`'s `BFF_ENV_KEYS`.
 - **The screens send the code; the back end never reads the address.** On a company's own address
   (`shared/src/wire.ts`'s `companyOfAddress`, handed to the app by `ui/src/main.tsx`) the screens take
   the code from the address's first part, ahead of the link and the device; elsewhere
-  `ui/src/ClientApp.tsx`'s `linkedCode` reads the link's `?client-code=` (made by `shared/src/wire.ts`'s
+  `ui/src/useClientBoot.ts`'s `linkedCode` reads the link's `?client-code=` (made by `shared/src/wire.ts`'s
   `clientLinkPath`) and `boot` falls back to the code the device keeps. The distribution forwards
   every viewer header to the back end but `Host` (the `/api/*` behaviour's `OriginRequestPolicyId` in `ops/env.yml` is AWS's
   managed all-viewer-except-Host policy; its name is in [`ops/README.md`](../ops/README.md#the-templates-long-notes), "The template's long notes"),

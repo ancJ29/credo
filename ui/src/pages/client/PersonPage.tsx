@@ -13,12 +13,11 @@ import {
   type StaffSetup,
   staffConfig,
   notNamed,
-  phoneKept,
   phoneShown,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { type SubmitEvent, useEffect, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -44,7 +43,7 @@ import { dropDoc, putDoc, putPerson, useSought } from '../../copies';
 import { PERSONAL_BOXES, personSeen, seesPersonal, useStaff } from '../../sees';
 import { PasskeysDialog } from '../../parts/PasskeysDialog';
 import { DeleteStaffDialog } from '../../parts/DeleteStaffDialog';
-import { mergeExtra, ownStored, refusedFields } from '../../ownTexts';
+import { refusedFields } from '../../ownTexts';
 import { PageShell } from '../../parts/PageShell';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
@@ -54,18 +53,18 @@ import { PersonPermissions } from '../../parts/PersonPermissions';
 import { HistoryView } from '../../parts/PersonHistory';
 import { PersonProfile } from '../../parts/PersonProfile';
 import { PersonSignIn } from '../../parts/PersonSignIn';
-import { useCodeBox } from '../../parts/useCodeBox';
+import { personRequest } from './personRequest';
+import { codeHolder, usePersonCode } from './usePersonCode';
 import { PersonActDialog } from '../../parts/PersonActDialog';
 import { PhotoDialog } from '../../parts/PhotoDialog';
 import { type Draft, draftOf, flatOf, sectionOf, staffDraftRefused } from '../../profileDraft';
 import { type ActKey, actsOf, isPersonAct, type PersonAct, personActs } from '../../staffActs';
-import { personalToSend, refusedPersonal } from '../../personalTexts';
+import { refusedPersonal } from '../../personalTexts';
 import { sameWhateverTheKeyOrder } from '../../rightsParent';
 import {
   codeOrNotNamed,
   departmentOf,
   movedFields,
-  personalPhoneOf,
   phoneOf,
   shortNameShown,
   spokenName,
@@ -178,14 +177,6 @@ function PersonForm({
   const first = draftOf(drawn, customFields, i18n.language);
   const [draft, setDraft] = useState<Draft>(first);
   const [tried, setTried] = useState(false);
-  // The code is a box beside the name; a refusal of it is said there, and the box takes the focus.
-  const codeBox = useCodeBox({
-    first: drawn.employee.code,
-    kind: 'person',
-    tried,
-    taken,
-    holderOf,
-  });
   const [own, setOwn] = useState(drawn.employee.permissions);
   // The dialog a header act opened over the page, if one is.
   const [dialog, setDialog] = useState<PersonAct | 'photo' | 'delete' | 'passkeys' | null>(null);
@@ -196,11 +187,16 @@ function PersonForm({
   const refusedOwn = tried ? refusedFields(i18n.language, customFields, draft.own, first.own) : [];
   const refusedDates = tried && sees ? refusedPersonal(fields, draft.personal, first.personal) : [];
   const moved = movedFields(flatOf(first), flatOf(draft));
-  // The code, a box of its own, comes after the name in the bar.
-  const afterName = moved.indexOf('name') + 1;
-  const changed = codeBox.differs
-    ? [...moved.slice(0, afterName), 'code', ...moved.slice(afterName)]
-    : moved;
+  // The code is a box beside the name; a refusal of it is said there, and the box takes the focus.
+  const { codeBox, changed, newCode } = usePersonCode({
+    drawn,
+    current: employee,
+    tried,
+    taken,
+    holderOf,
+    moved,
+    onTab,
+  });
   const names = (keys: string[]) =>
     keys.map((key) =>
       key.startsWith('own.')
@@ -212,9 +208,6 @@ function PersonForm({
 
   // What a newer save of the person holds, for each box it moved since the form was drawn.
   const newest = flatOf(draftOf(doc, customFields, i18n.language));
-  // A colleague's new code is no field of the draft, so it is read from the person itself.
-  const newCode: [string, string][] =
-    employee.code === drawn.employee.code ? [] : [['code', employee.code]];
   const newer = Object.fromEntries([
     ...newCode,
     ...movedFields(flatOf(first), newest).map((key) => {
@@ -263,43 +256,25 @@ function PersonForm({
     // removes its own.
     const sections = [...new Set(moved.map(sectionOf).filter((section) => section !== null))];
     actions.onSave(
-      {
-        name: draft.name,
+      personRequest({
+        draft,
+        first,
+        drawn,
+        fields,
+        customFields,
+        sees,
+        root: user.root,
+        language: i18n.language,
         code: codeBox.normal,
-        extra: mergeExtra(drawn.employee.extra, {
-          phone: phoneKept(draft.phone, phoneOf(drawn.employee)).trim() || undefined,
-          // a second phone the form drew and the person emptied is sent null, which empties it; one
-          // it never drew is left out, so the stored one stays
-          ...(fields.personalPhone
-            ? {
-                personalPhone:
-                  phoneKept(draft.personalPhone, personalPhoneOf(drawn.employee)).trim() ||
-                  (first.personalPhone ? null : undefined),
-              }
-            : {}),
-          note: draft.note.trim() || undefined,
-          ...ownStored(i18n.language, customFields, draft.own, {
-            was: first.own,
-            extra: drawn.employee.extra,
-          }),
-        }),
-        // an emptied short name is sent empty; personal items only from who sees them
-        ...(fields.shortName ? { shortName: draft.shortName.trim() || null } : {}),
-        ...(sees ? { personal: personalToSend(fields, draft.personal, first.personal) } : {}),
-        ...(user.root
-          ? {
-              departmentId: draft.department || null,
-              positionId: draft.position || null,
-              // the rights go only where the rights, the department or the position moved: left out,
-              // the server keeps the stored layer, with any right this page does not know
-              ...(permissionsChanged ||
-              draft.department !== first.department ||
-              draft.position !== first.position
-                ? { permissions: stored(own) }
-                : {}),
-            }
-          : {}),
-      },
+        // the rights go only where the rights, the department or the position moved: left out,
+        // the server keeps the stored layer, with any right this page does not know
+        permissions:
+          permissionsChanged ||
+          draft.department !== first.department ||
+          draft.position !== first.position
+            ? stored(own)
+            : undefined,
+      }),
       sections,
     );
     return true;
@@ -330,12 +305,6 @@ function PersonForm({
   /** The email's change as an act beside its value. */
   const fieldAct = (key: 'email'): FieldAct | undefined =>
     acts(key).map(({ label }) => ({ words: t(label), onPress: () => setDialog(key) }))[0];
-  // A refusal of the code met from another tab opens the profile, where the box says it and takes the focus.
-  useEffect(() => {
-    if (taken) onTab('profile');
-    // only a new refusal moves the tab
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taken]);
   // The dangerous acts are the zone's alone, on the profile tab, and not while the details are boxes:
   // every passkey where the person holds one, the lock of a person working, the delete, locked person or not.
   const dangerRows = acts(
@@ -716,13 +685,7 @@ export function PersonPage(page: PageProps) {
           nameOf={(other) =>
             copy.data!.people.find((one) => one.employee.id === other)?.employee ?? null
           }
-          holderOf={(code) => {
-            const holder = copy.data!.people.find(
-              (one) => one.employee.id !== id && one.employee.code === code,
-            )?.employee;
-            // Somebody not named yet has their code for a name: the plain words say it better.
-            return holder && !notNamed(holder) ? holder.name : null;
-          }}
+          holderOf={(code) => codeHolder(copy.data!.people, id, code)}
           onEmailChanged={(next) => {
             putPerson(client, next);
             record.redraw((was) => ownChange(was, personSeen(next, page.user, setup)));
