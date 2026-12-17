@@ -203,9 +203,7 @@ written again.
 | C8 · a command dispatches and fails | one dispatch with one catch, the exit codes stated once | — | `scripts/src/ridge.ts`'s `runRidge` is one chain of `if (command === …)` arms under one catch that turns a new failure into exit 1; `scripts/src/walks.ts`'s `walksCommand` is a chain of arms, some with a catch and a prefix of their own. `scripts/src/cli.ts` is outside this rule: its commands (`runBuild`, `runStack`, `runFake`, `runDemo`) are a lifecycle, not a verb table |
 
 **C9 · A handler's steps run in this order — resolve the caller, authorise, parse the body, then touch
-storage** (`bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)`). `[holds · reader]` *Why:* every route registration keeps it (`pnpm counts` counts them under C7).
-Nothing holds them to it, so a route that parses before it authorises passes every check in the
-repo.
+storage** (`bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)`). `[holds · check]` for the first two steps, `[holds · reader]` for the third. *Why:* `bff/src/guard.ts`'s `guardRoutes` gives every route the steps its guard names before its body is read, and a route that names no guard makes the app refuse to start, so a route cannot skip resolving the caller or authorising (the one exception is `anyPerson` with `renews`, which reads the body to ask whether the session is made longer, and then asks the person). Nothing holds the third step: a route that touches storage before it parses passes every check in the repo.
 
 **C10 · The next route added to `bff/src/routes/staff.ts` or `bff/src/routes/orders.ts` goes in its own module**, as the
 five smaller modules already do. `[next copy · reader]` *Why:* `bff/src/routes/staff.ts`'s
@@ -359,3 +357,5 @@ Revised 2026-12-15, the human's words "all code (staff, product, employee) is fo
 Revised 2026-12-15, the human's words "all ID should be kept by creation date, so, in case we need, can get exactly that record by ID" and "yes, get it by batch, let say, 5d each, until we got all": C31 minted, with its row in the glance table.
 
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: `pnpm counts` names the pages and parts that call `refusal(` outside `useSave` and the read hooks (R18).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C9 holds as a check for its first two steps, resolve and authorise, since `guardRoutes` refuses a route with no guard (the one exception `anyPerson` with `renews`); parsing before storage stays a reader's (R1).
