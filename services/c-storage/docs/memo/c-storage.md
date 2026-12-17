@@ -224,7 +224,7 @@ made as a record's is (`renewTag`), and a read renews nothing (`TestAWriteRenews
 `TestAListTagMovesWithWritesUnderItsList`, `TestOnlyAChangeUnderTheListMovesItsTag`). A write refused 412, and a removal
 of a record that is not there, change no row and move nothing. The tag `""` means that no write under that list has
 touched it since the table began, never that the list is empty. The BFF builds its copies' versions on it
-(`bff/src/records/copies.ts`'s `copyNow` and `listVersionOf`).
+(`bff/src/records/copies.ts`'s `copyNow`, which reads the tags of every name a copy is made of in one call).
 
 - *Why random:* a counter would repeat a number a caller already holds once a file is restored or copied; fresh
   random text cannot. *Price of the choice:* a row per list, written inside every write.
@@ -242,7 +242,7 @@ with a dot is a list, any other a record's key; `""` is no such record, or a lis
 record's data is read. The BFF reads its copies' versions so.
 
 - *Rejected:* a route for a list's tag beside one for a record's, as the list's was until 2026-12-13
-  (`/api/list-tags`). A device's whole ask names both, and one call answers it.
+  (`GET /api/list-tags`, now gone). A device's whole ask names both, and one call answers it.
 - *Price of the choice:* the tags are read one after another, not at one moment, since a read in a transaction takes the
   write lock ([one writer](#one-writer-at-a-time)). A caller reads the tags before the data, so a write between the two
   is seen at its next ask.
