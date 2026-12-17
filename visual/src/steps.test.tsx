@@ -2,7 +2,7 @@ import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actNow } from './act';
-import { LIMITS, runSteps, sceneBudget, StepError, stepLabel } from './steps';
+import { LIMITS, LOOK_EVERY, runSteps, sceneBudget, StepError, stepLabel } from './steps';
 
 /** Short waits, so a step that finds nothing fails in a moment. */
 const QUICK = { findFor: 120, stillFor: 10, stillAtMost: 100 };
@@ -539,14 +539,16 @@ describe('a scene’s steps', () => {
   it('count a machine busy for longer than the stillness as not still: the work that waited its turn is let come', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const root = draw();
-    // the thread is blocked for 100 ms (far past stillFor) at 20 ms, the clock moving by that much; the page's own change is queued only behind it
+    // the thread is blocked for 100 ms (far past stillFor) at 20 ms, the clock moving by that much (and with it
+    // every pending timer, the settle's next look too); the page's own change is queued a look after the block, so the
+    // look comes first and a settle that counts the clock alone would end before the change
     let changedAt = 0;
     setTimeout(() => {
       vi.setSystemTime(Date.now() + 100);
       setTimeout(() => {
         document.body.appendChild(document.createElement('p'));
         changedAt = Date.now();
-      }, 0);
+      }, LOOK_EVERY);
     }, 20);
 
     await runSteps(document.body, [], WORDS, { findFor: 50, stillFor: 40, stillAtMost: 3000 });
