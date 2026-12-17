@@ -1,6 +1,6 @@
 import { AN_ID } from '../../../tests/made';
 import { personOf } from '../../../tests/staff';
-import { colourSlotOfName, LIST_FULL, PERMISSIONS, staffConfig } from '@credo/shared';
+import { colourSlotOfName, LIST_FULL, staffConfig } from '@credo/shared';
 import { DEMO_STAFF_SETUP, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -22,6 +22,7 @@ import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { turns } from '../../../tests/turn';
 import { DICTIONARIES } from '../../i18n';
+import { RIGHT_TICKS } from '../../../tests/rights';
 
 const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
@@ -1395,8 +1396,10 @@ describe('a person’s page', () => {
       screen.getAllByRole<HTMLInputElement>('checkbox').filter((one) => one.checked);
     // the warehouse allows seeing and the three records it reads: four ticks, none with a dot, every other right of the catalogue unticked
     expect(tick(words.permissions.staff_canView).checked).toBe(true);
-    expect(ticked()).toHaveLength(4);
-    expect(screen.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length + 5);
+    expect(ticked()).toHaveLength(
+      Object.values(DEMO_STAFF_SETUP.departments[0].permissions).filter(Boolean).length,
+    );
+    expect(screen.getAllByRole('checkbox')).toHaveLength(RIGHT_TICKS);
     expect(dots()).toHaveLength(0);
 
     // the person's own: allow archiving, which nothing above allows; seeing refused and then pressed back to what the department gives, which stores nothing

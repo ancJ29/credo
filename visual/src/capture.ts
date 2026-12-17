@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { BREAK_QUERIES, type Language } from '@credo/shared';
+import { BREAK_QUERIES, type Language, ULID } from '@credo/shared';
 import { breakNames } from '@credo/ui/break-names';
 import { SCREENS } from '@credo/ui/mock';
 import { DICTIONARIES } from '@credo/ui/words';
@@ -99,6 +99,12 @@ export async function pageScript() {
   return outputOf(built).find((file) => file.fileName.endsWith('.js'))!.code!;
 }
 
+/** A generated React id (`_r_5p_`, group 1) or a record's id, each standing alone between other characters. */
+const STEADIED_IDS = new RegExp(
+  `(?<![0-9A-Za-z])_r_([0-9a-z]+)_(?![0-9A-Za-z])|(?<![0-9A-Za-z])${ULID.source.slice(1, -1)}(?![0-9A-Za-z])`,
+  'g',
+);
+
 /** What a build draws that is not the screen's: React's and Mantine's generated ids and the
  * records' random ids, renumbered in the order they appear, and the shell's resizing flag, which
  * is there only while a frame is in flight. Two builds of one commit then hold the same markup. */
@@ -113,10 +119,8 @@ export function steadied(markup: string) {
       .replaceAll(' data-resizing="true"', '')
       // React's `useId` in a class or a selector Mantine builds from it (`_r_5p_`), and the
       // records' ids, wherever they stand.
-      .replace(
-        /(?<![0-9A-Za-z])_r_([0-9a-z]+)_(?![0-9A-Za-z])|(?<![0-9A-Za-z])[0-7][0-9A-HJKMNP-TV-Z]{25}(?![0-9A-Za-z])/g,
-        (found, underscores: string | undefined) =>
-          renumbered(underscores === undefined ? found : `:r${underscores}:`),
+      .replace(STEADIED_IDS, (found, underscores: string | undefined) =>
+        renumbered(underscores === undefined ? found : `:r${underscores}:`),
       )
       // React's own id (`:r5p:`) and Mantine's (`mantine-` and up to nine random base-36 digits)
       // in any attribute but the class, or a class such as `mantine-visible-from-md` would be taken

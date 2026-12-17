@@ -1,5 +1,5 @@
 import type { UserView } from '@credo/shared';
-import { DEMO_CODE } from '@credo/shared/demo';
+import { DEMO_CODE, DEMO_CUSTOM_FIELDS } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -81,16 +81,17 @@ describe('the staff list’s columns are each person’s to choose', () => {
     drawn(root);
 
     const found = await headings();
-    expect(found).toHaveLength(7);
-    [
+    // the fixed columns around the company's own fields that are shown in the list
+    const starts = [
       words.staff.colPerson,
-      'Phòng',
-      'Số',
-      'Loại',
-      'Ngày',
+      words.staff.colDepartmentPosition,
+      words.staff.colPhone,
+      ...DEMO_CUSTOM_FIELDS.filter((field) => field.inList).map((field) => field.label.vi),
       words.staff.colStatus,
       words.staff.colActs,
-    ].forEach((start, at) => expect(found[at].startsWith(start), start).toBe(true));
+    ].map((word) => word.split(' ')[0]);
+    expect(found).toHaveLength(starts.length);
+    starts.forEach((start, at) => expect(found[at].startsWith(start), start).toBe(true));
     expect(found[1]).toContain(words.staff.colDepartmentPosition);
     expect(found[3]).toContain(CONTRACT);
     expect(await has(PLATE)).toBe(false);

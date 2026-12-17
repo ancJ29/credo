@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { CREDO_COLOUR } from '@credo/shared';
+import { COLOUR_SLOTS, CREDO_COLOUR } from '@credo/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { atWidth, backToWide, hideByWidthNow, type Width } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
@@ -540,37 +540,49 @@ describe('Gallery', () => {
     expect(cards[0].textContent).toContain('GH-0001');
     expect(pressesOf(0)).toHaveLength(0);
     // 2. One request: the customer's call, the goods, the money in bold under them, one main press.
-    expect(at(1).getByRole('link', { name: 'Call 0901-234-567' }).getAttribute('href')).toBe(
-      'tel:0901234567',
-    );
+    expect(
+      at(1)
+        .getByRole('link', {
+          name: DICTIONARIES.en.phone.call.replace('{{phone}}', '0901-234-567'),
+        })
+        .getAttribute('href'),
+    ).toBe('tel:0901234567');
     expect(at(1).getAllByRole('row')).toHaveLength(5);
-    const collect = at(1).getByText('Amount to collect: 945,000 VND');
+    const collect = at(1).getByText(
+      DICTIONARIES.en.orders.collect.replace('{{total}}', '945,000 VND'),
+    );
     expect(collect.style.fontWeight).toBe('600');
     expect(
       at(1).getByRole('table').compareDocumentPosition(collect) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(pressesOf(1).map((press) => press.textContent)).toEqual(['Take the delivery photo']);
+    expect(pressesOf(1).map((press) => press.textContent)).toEqual([
+      DICTIONARIES.en.myDeliveries.deliver,
+    ]);
     // 3. The photo taken: Mark as delivered the main, Retake the other under it.
-    expect(at(2).getByRole('img', { name: 'Captured delivery photo' })).toBeDefined();
+    expect(at(2).getByRole('img', { name: DICTIONARIES.en.myDeliveries.photoAlt })).toBeDefined();
     expect(pressesOf(2).map((press) => press.textContent)).toEqual([
-      'Mark as delivered',
-      'Retake photo',
+      DICTIONARIES.en.myDeliveries.send,
+      DICTIONARIES.en.myDeliveries.again,
     ]);
     expect(pressesOf(2)[0].getAttribute('data-variant')).toBe('filled');
     expect(pressesOf(2)[1].getAttribute('data-variant')).toBe('default');
     // 4. Delivered: the proof, no press.
-    expect(at(3).getByRole('status').textContent).toBe('Delivered successfully. Thank you!');
-    expect(at(3).getByRole('img', { name: 'Delivery verification photo' })).toBeDefined();
+    expect(at(3).getByRole('status').textContent).toBe(DICTIONARIES.en.myDeliveries.done);
+    expect(at(3).getByRole('img', { name: DICTIONARIES.en.orders.proofAlt })).toBeDefined();
     expect(pressesOf(3)).toHaveLength(0);
     // 5. A send that failed: the message, the photo kept, Mark as delivered again.
-    expect(at(4).getByRole('alert').textContent).toContain('Couldn’t send the photo');
-    expect(at(4).getByRole('img', { name: 'Captured delivery photo' })).toBeDefined();
+    expect(at(4).getByRole('alert').textContent).toContain(
+      DICTIONARIES.en.myDeliveries.sendFailed.split('.')[0],
+    );
+    expect(at(4).getByRole('img', { name: DICTIONARIES.en.myDeliveries.photoAlt })).toBeDefined();
     expect(pressesOf(4).map((press) => press.textContent)).toEqual([
-      'Mark as delivered',
-      'Retake photo',
+      DICTIONARIES.en.myDeliveries.send,
+      DICTIONARIES.en.myDeliveries.again,
     ]);
     // 6. Cancelled by the office: told so, nothing to press.
-    expect(at(5).getByRole('alert').textContent).toContain('cancelled by dispatch');
+    expect(at(5).getByRole('alert').textContent).toContain(
+      DICTIONARIES.en.myDeliveries.cancelled.split('.')[0],
+    );
     expect(pressesOf(5)).toHaveLength(0);
     // Every press is ActionButton's, at the one size that stands at least 36 px.
     for (let index = 0; index < 6; index += 1) {
@@ -736,7 +748,9 @@ describe('Gallery', () => {
     const figure = (name: string) => within(part().getByRole('figure', { name }));
     // 1. The day's drivers: the day in its field, a titled panel a driver, no close asked.
     const drivers = figure('The day’s drivers');
-    expect(drivers.getByLabelText<HTMLInputElement>('Delivery date').value).toBe('23/11/2026');
+    expect(drivers.getByLabelText<HTMLInputElement>(DICTIONARIES.en.orders.sendDay).value).toBe(
+      '23/11/2026',
+    );
     expect(
       drivers.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([SAMPLES.vi.people[0].name, SAMPLES.vi.people[1].name]);
@@ -1409,16 +1423,16 @@ describe('Gallery', () => {
     expect(photo.getAllByRole('img', { hidden: true })).toHaveLength(3);
     expect(photo.queryByRole('button')).toBeNull();
     // Each department's avatar stands beside its words; none is a dashed ring, a locked one a padlock, at each place.
-    expect(plate('A department').getAllByText('A')).toHaveLength(9);
-    // The nine departments are named as a person names them, and each avatar and words pair is one of the nine colours, no two alike.
+    expect(plate('A department').getAllByText('A')).toHaveLength(COLOUR_SLOTS);
+    // The departments are named as a person names them, and each avatar and words pair is one of the colours, no two alike.
     const departments = plate('A department')
       .getAllByText(/^[A-ZÀ-Ỹ][\p{L} ]+$/u)
       .filter((each) => !['A', 'A department', SAMPLES.vi.person].includes(each.textContent));
-    expect(departments).toHaveLength(9);
+    expect(departments).toHaveLength(COLOUR_SLOTS);
     const slotOf = (style: string | null, from: string) =>
       Number(new RegExp(`${from} var\\(--credo-dept-(\\d)\\)`).exec(style ?? '')?.[1]);
     const badges = departments.map((each) => slotOf(each.getAttribute('style'), 'color:'));
-    expect([...badges].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect([...badges].sort()).toEqual(Array.from({ length: COLOUR_SLOTS }, (_, at) => at + 1));
     const avatars = [...plate('A department').getAllByText('A')].map((each) =>
       slotOf(each.closest('.mantine-Avatar-root')!.getAttribute('style'), '--avatar-bg:'),
     );

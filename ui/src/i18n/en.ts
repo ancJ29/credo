@@ -1871,6 +1871,14 @@ export const en = {
     refusedText: 'Credo has not opened this company. If this is a mistake, sign up again.',
     again: 'Sign up again',
   },
+  unsupported: {
+    title: 'Credo does not work on this device',
+    old: 'The browser on this device is too old to run Credo.',
+    update:
+      'Update Chrome or Safari to the latest version and open Credo again. An iPhone needs iOS {{ios}} or later (iPhone 8 and newer).',
+    zalo: 'If you opened this from Zalo, open this link in Chrome.',
+    other: 'If this device cannot be updated, open Credo on another phone or computer.',
+  },
 };
 
 type Words<T> = { [K in keyof T]: T[K] extends string ? string : Words<T[K]> };

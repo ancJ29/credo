@@ -78,19 +78,16 @@ describe('DataTable', () => {
     expect(document.querySelector('tfoot')).toBeNull();
   });
 
-  it('given `stickyFirst` the first column’s heading and cells are the sticky ones, and with none no column is', () => {
-    const { unmount } = draw(<DataTable columns={columns} rows={rows} stickyFirst />);
-    const sticky = () =>
-      [...document.querySelectorAll('th, td')].filter((cell) => cell.className.includes('first'));
-    expect(sticky().map((cell) => cell.textContent)).toEqual([
-      'Product',
-      'Sticky rice',
-      'Jasmine tea',
-    ]);
+  it('given `stickyFirst` only the first column’s heading is the sticky one, and with none no column is (the cells’ ground is the pins’)', () => {
+    const positions = () => screen.getAllByRole('columnheader').map((cell) => cell.style.position);
+    const kept = { widths: () => ({}), onWidths: () => undefined };
+    const { unmount } = draw(<DataTable columns={columns} rows={rows} stickyFirst {...kept} />);
+    expect(positions()[0]).toBe('sticky');
+    expect(positions().slice(1).includes('sticky')).toBe(false);
     unmount();
 
-    draw(<DataTable columns={columns} rows={rows} />);
-    expect(sticky()).toHaveLength(0);
+    draw(<DataTable columns={columns} rows={rows} {...kept} />);
+    expect(positions().includes('sticky')).toBe(false);
   });
 
   it('a sticky first column keeps its place when widths are kept: it is sticky, not relative, so its grip is still placed by it', () => {

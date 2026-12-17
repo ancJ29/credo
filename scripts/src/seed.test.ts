@@ -62,7 +62,7 @@ describe('seed: the question', () => {
       'chosen: customers; the same run without the question: pnpm seed --areas customers',
     );
     expect(state.employees).toEqual([]);
-    expect(state.customers).toHaveLength(6);
+    expect(state.customers).toHaveLength(DEMO_CUSTOMERS.length);
     const both = await run(app(), { picked: ['customers', 'staff'] }, ['--check']);
     expect(both.out[0]).toBe(
       'chosen: staff, customers; the same run without the question: pnpm seed --areas staff,customers --check',

@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import {
   type BodyEncoding,
+  FRONT_DOOR_HEADER,
   PLAIN_KEY_HEADER,
   PLAIN_ROUTES,
   ROUTES,
@@ -116,7 +117,7 @@ export function registerTunnelRoutes(app: FastifyInstance, { mark }: Pick<Tunnel
       // What the door and the audit read of the outer call goes inside with it: the door's key, and
       // the browser's name, which names a passkey's device.
       const carried = Object.fromEntries(
-        ['x-front-door-key', 'user-agent'].flatMap((name) => {
+        [FRONT_DOOR_HEADER, 'user-agent'].flatMap((name) => {
           const value = request.headers[name];
           return typeof value === 'string' ? [[name, value]] : [];
         }),

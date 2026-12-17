@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { clientCodeSchema } from './records';
+import { CLIENT_CODE_MAX, clientCodeSchema, nameSchema } from './records';
 import { normalisePhone, phoneIsValid } from './phone';
 import { folded } from './search';
-import { nameSchema, passwordIsValid } from './staff';
+import { passwordIsValid } from './staff';
 
 // A company's own sign-up: someone with no company asks for an address and a root, and the company
 // opens only once a credo operator approves it. A request is one record beside the client index
@@ -98,9 +98,6 @@ const LEGAL_FORMS = [
   ['ho', 'kinh', 'doanh'],
 ];
 
-/** The most characters of a company's code. */
-const CODE_MAX = 32;
-
 const hasLetter = (word: string) => /[a-z]/.test(word);
 
 /** The words of `words` that fit in `room` characters joined by hyphens: words leave from the front,
@@ -112,7 +109,7 @@ function fitted(words: string[], room: number) {
 }
 
 /** The address proposed for a company's name: accents off, words joined by hyphens, a legal form at
- * the start gone, the front words dropped past 32 characters, `cty-` before a name that starts with a
+ * the start gone, the front words dropped past `CLIENT_CODE_MAX` characters, `cty-` before a name that starts with a
  * digit or is too short. Null where the name holds no Latin letter. */
 export function codeFromName(name: string): string | null {
   const words = folded(name)
@@ -127,8 +124,8 @@ export function codeFromName(name: string): string | null {
   }
   const proper = words.slice(start);
   const kept = proper.some(hasLetter) ? proper : words;
-  let code = fitted(kept, CODE_MAX);
-  if (!/^[a-z]/.test(code) || code.length < 3) code = `cty-${fitted(kept, CODE_MAX - 4)}`;
+  let code = fitted(kept, CLIENT_CODE_MAX);
+  if (!/^[a-z]/.test(code) || code.length < 3) code = `cty-${fitted(kept, CLIENT_CODE_MAX - 4)}`;
   return code;
 }
 
@@ -140,7 +137,7 @@ export const codeCandidates = (base: string): string[] => [
   base,
   ...Array.from({ length: CODE_TRIES - 1 }, (_, at) => {
     const suffix = `-${at + 2}`;
-    return `${base.slice(0, CODE_MAX - suffix.length).replace(/-+$/, '')}${suffix}`;
+    return `${base.slice(0, CLIENT_CODE_MAX - suffix.length).replace(/-+$/, '')}${suffix}`;
   }),
 ];
 

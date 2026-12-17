@@ -508,7 +508,10 @@ describe('FlowEditor', () => {
 
     expect(
       screen.getByText(
-        /Đã xóa bước “Đang giao” và quy tắc của bước này\. Đơn hàng đang ở đây sẽ hiện là “Chờ giao”\./,
+        edit.removed
+          .replace('{{name}}', 'Đang giao')
+          .replace('{{kind}}', words.flow.kind.order)
+          .replace('{{to}}', 'Chờ giao'),
       ),
     ).toBeTruthy();
     expect(screen.getAllByRole('button', { name: pencilName('Đang giao') })).toHaveLength(1);

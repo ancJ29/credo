@@ -275,13 +275,16 @@ body.list-folded .walk-list, body.look .walk-list { display: none; }
 .device .frame-wrap { box-shadow: none; border-radius: 0; margin: 0; }
 .device .bezel, .device .display { display: block; }
 .device .sbar, .device .hbar, .device .cam, .device .key { display: none; }
-.device.pc { border: 2px solid #c9ccd3; border-radius: 10px; background: #e8eaee; overflow: hidden; }
-.device.phone, .device.tablet { padding: calc(3 * var(--u)); background: linear-gradient(135deg, #d9dbe0, #8e9199 45%, #c6c8ce 70%, #7d8088); }
+/* What the frame takes of a screen's width is named here once, in screen pixels (scaled with the screen, the PC's edge aside), and the rules below draw from it; `page.ts` reads the same names to fit the frame. */
+.device.pc { --edge: 2; border: calc(var(--edge) * 1px) solid #c9ccd3; border-radius: 10px; background: #e8eaee; overflow: hidden; }
+.device.phone { --band: 3; --bezel: 11; --key-l: 3; --key-r: 3; }
+.device.tablet { --band: 3; --bezel: 20; --key-l: 0; --key-r: 3; }
+.device.phone, .device.tablet { padding: calc(var(--band) * var(--u)); background: linear-gradient(135deg, #d9dbe0, #8e9199 45%, #c6c8ce 70%, #7d8088); }
 .device.phone { border-radius: calc(55 * var(--u)); }
 .device.tablet { border-radius: calc(41 * var(--u)); }
 .device.phone .bezel, .device.tablet .bezel { background: #0b0b0d; }
-.device.phone .bezel { padding: calc(11 * var(--u)); border-radius: calc(52 * var(--u)); }
-.device.tablet .bezel { padding: calc(20 * var(--u)); border-radius: calc(38 * var(--u)); position: relative; }
+.device.phone .bezel { padding: calc(var(--bezel) * var(--u)); border-radius: calc(52 * var(--u)); }
+.device.tablet .bezel { padding: calc(var(--bezel) * var(--u)); border-radius: calc(38 * var(--u)); position: relative; }
 .device.phone .display, .device.tablet .display { overflow: hidden; background: #fff; }
 .device.phone .display { border-radius: calc(41 * var(--u)); }
 .device.tablet .display { border-radius: calc(18 * var(--u)); }
@@ -303,12 +306,12 @@ body.list-folded .walk-list, body.look .walk-list { display: none; }
 .device.tablet .cam { display: block; position: absolute; top: calc(6 * var(--u)); left: 50%; width: calc(8 * var(--u)); height: calc(8 * var(--u)); margin-left: calc(-4 * var(--u)); border-radius: 50%; background: radial-gradient(circle at 35% 35%, #4a5568, #0b0b0d 60%); }
 .device .key { position: absolute; background: linear-gradient(90deg, #8e9199, #d9dbe0, #8e9199); pointer-events: none; }
 .device.phone .key.l, .device.tablet .key.l { display: none; }
-.device.phone .key.l { display: block; left: calc(-3 * var(--u)); width: calc(3 * var(--u)); border-radius: calc(2 * var(--u)) 0 0 calc(2 * var(--u)); }
+.device.phone .key.l { display: block; left: calc(-1 * var(--key-l) * var(--u)); width: calc(var(--key-l) * var(--u)); border-radius: calc(2 * var(--u)) 0 0 calc(2 * var(--u)); }
 .device.phone .key.l1 { top: calc(110 * var(--u)); height: calc(30 * var(--u)); }
 .device.phone .key.l2 { top: calc(165 * var(--u)); height: calc(54 * var(--u)); }
 .device.phone .key.l3 { top: calc(230 * var(--u)); height: calc(54 * var(--u)); }
 .device.phone .key.r1, .device.tablet .key.r1, .device.tablet .key.r2, .device.tablet .key.t1 { display: block; }
-.device .key.r1, .device .key.r2 { right: calc(-3 * var(--u)); width: calc(3 * var(--u)); border-radius: 0 calc(2 * var(--u)) calc(2 * var(--u)) 0; }
+.device .key.r1, .device .key.r2 { right: calc(-1 * var(--key-r) * var(--u)); width: calc(var(--key-r) * var(--u)); border-radius: 0 calc(2 * var(--u)) calc(2 * var(--u)) 0; }
 .device.phone .key.r1 { top: calc(190 * var(--u)); height: calc(90 * var(--u)); }
 .device.tablet .key.r1 { top: calc(110 * var(--u)); height: calc(40 * var(--u)); }
 .device.tablet .key.r2 { top: calc(165 * var(--u)); height: calc(40 * var(--u)); }

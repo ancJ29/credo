@@ -21,6 +21,11 @@ import { MadeDays } from '../../parts/MadeDays';
 import { useStatusWords } from '../../flow';
 import { DeliveryTable, useDeliveryQuick, useDeliveryRow } from '../../parts/DayDeliveries';
 
+/** The key the page's address holds its day under, and the address of one day's page: the page reads
+ * the key, and every page that links back writes the address. */
+const DAY_KEY = 'day';
+export const deliveriesAddress = (day: string) => `/deliveries?${DAY_KEY}=${day}`;
+
 /** The delivery requests of one day, today unless another is picked, one group for each driver,
  * each request with its number, customer, address, order number, total and state; the office opens
  * one to read it. On a phone the group's first row is the driver's day (the cash to bring back, or
@@ -29,7 +34,7 @@ export function DeliveriesPage(page: PageProps) {
   const { t } = useTranslation();
   const money = useMoney();
   const [params, setParams] = useSearchParams();
-  const asked = daySchema.safeParse(params.get('day'));
+  const asked = daySchema.safeParse(params.get(DAY_KEY));
   const day = asked.success ? asked.data : page.today();
   const gapText = useGapText();
   const navigate = useNavigate();
@@ -60,7 +65,7 @@ export function DeliveriesPage(page: PageProps) {
         clearable={false}
         value={day}
         // A box that cannot be cleared gives a day, never null.
-        onChange={(next) => setParams({ day: next as string }, { replace: true })}
+        onChange={(next) => setParams({ [DAY_KEY]: next as string }, { replace: true })}
       />
       <CopyFailed failed={copy.checkFailed || closedCopy.checkFailed} />
       <Loaded

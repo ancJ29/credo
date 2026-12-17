@@ -16,6 +16,7 @@ import {
   listImportRoute,
   nextCode,
   normaliseEmployeeCode,
+  numberIn,
   type Numbering,
   PRODUCT_NUMBERING,
   type PermissionId,
@@ -183,7 +184,7 @@ export function registerListRoutes(app: FastifyInstance) {
         let code = row.data.code && normaliseEmployeeCode(row.data.code);
         if (code === undefined) {
           code = nextCode(kind.numbering, [...codes, `${prefix}${numbering?.[prefix] ?? 0}`]);
-          numbering = { ...numbering, [prefix]: Number(code.slice(prefix.length)) };
+          numbering = { ...numbering, [prefix]: numberIn(code, prefix) };
         }
         if (codes.has(code)) return { kind: 'refused', reason: 'taken' };
         codes.add(code);

@@ -87,9 +87,13 @@ describe('A product’s stock', () => {
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain('DH-00012');
     expect(lines[0]).toContain('Lan');
-    expect(lines[0]).toContain('2.5 more held, 2.5 held now');
-    expect(lines[0]).not.toContain('warehouse');
-    expect(lines[1]).toContain('counted 10 (+10)');
+    expect(lines[0]).toContain(
+      words.lineHeldMore.replace('{{n}}', '2.5').replace('{{now}}', '2.5'),
+    );
+    expect(lines[0]).not.toContain(words.lineOut.split('{{now}}')[1]);
+    expect(lines[1]).toContain(
+      words.lineCounted.replace('{{now}}', '10').replace('{{diff}}', '+10'),
+    );
     expect(lines[1]).toContain('Lan');
     // the order's code is a link to its page; both rows are of the one day, under one grey heading
     expect(screen.getByRole('link', { name: 'DH-00012' }).getAttribute('href')).toBe(
@@ -172,7 +176,7 @@ describe('A product’s stock', () => {
     });
 
     expect(figures()).toEqual(['-2 bao', '5 bao']);
-    expect(stockRows()[0]).toContain('counted -2');
+    expect(stockRows()[0]).toContain(words.lineSame.replace('{{now}}', '-2'));
     expect(stockRows()[0]).not.toContain('(');
     // words-details#17: below zero in the danger tone with its minus; any other figure plain
     const [hand, held] = screen.getAllByTestId('stock-figure');

@@ -14,6 +14,10 @@ import { DICTIONARIES } from '../i18n';
 
 const user = userEvent.setup({ delay: null });
 const vi = DICTIONARIES.vi;
+const moveTo = (word: string) => vi.history.order.movedTo.replace('{{word}}', word);
+const ruled = (word: string, after: string) =>
+  vi.history.order.ruled.replace('{{word}}', word).replace('{{after}}', after);
+const given = (name: string) => vi.history.order.given.replace('{{name}}', name);
 const sent = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'confirmed')!;
 const at = `/orders/${sent.id}`;
 const NOW = `${DEMO_TODAY}T09:00:00.000Z`;
@@ -44,12 +48,12 @@ describe('the history of an order, on a phone', () => {
 
     const titles = await screen.findAllByRole('heading', {
       name: new RegExp(
-        `^(${vi.history.order.delivered}|Giao cho Bình|${vi.history.by.orderCreate})$`,
+        `^(${vi.history.order.delivered}|${given('Bình')}|${vi.history.by.orderCreate})$`,
       ),
     });
     expect(titles.map((one) => one.textContent)).toEqual([
       vi.history.order.delivered,
-      'Giao cho Bình',
+      given('Bình'),
       vi.history.by.orderCreate,
     ]);
     expect(api.orderHistory).toHaveBeenCalledExactlyOnceWith(sent.id);
@@ -85,11 +89,11 @@ describe('the history of an order, on a phone', () => {
 
     const titles = await screen.findAllByRole('heading', { name: /Chuyển sang|tự động/ });
     expect(titles.map((one) => one.textContent)).toEqual([
-      'Hoàn tất, tự động sau khi giao',
-      'Chuyển sang Đang giao',
-      'Đang giao, tự động theo yêu cầu giao hàng',
-      'Chuyển sang Chờ giao',
-      'Chuyển sang Đang giao',
+      ruled('Hoàn tất', vi.history.order.after.delivered),
+      moveTo('Đang giao'),
+      ruled('Đang giao', vi.history.order.after.moved),
+      moveTo('Chờ giao'),
+      moveTo('Đang giao'),
     ]);
   });
 
@@ -125,8 +129,8 @@ describe('the history of an order, on a phone', () => {
     expect(titles.map((one) => one.textContent)).toEqual([
       vi.history.order.delivered,
       vi.history.by.deliveryCancel,
-      'gone-for-good, tự động sau một bước khác',
-      'Chuyển sang gone-for-good',
+      ruled('gone-for-good', vi.history.order.after.other),
+      moveTo('gone-for-good'),
     ]);
   });
 
@@ -153,8 +157,8 @@ describe('the history of an order, on a phone', () => {
     const titles = await screen.findAllByRole('heading', { name: /Giao hàng chuyển|Hủy lượt/ });
     expect(titles.map((one) => one.textContent)).toEqual([
       vi.history.order.closed,
-      'Giao hàng chuyển sang “Đang giao”, tự động theo đơn hàng',
-      'Giao hàng chuyển sang “Chờ lấy hàng”, tự động theo đơn hàng',
+      vi.history.order.ruledRequest.replace('{{word}}', 'Đang giao'),
+      vi.history.order.ruledRequest.replace('{{word}}', 'Chờ lấy hàng'),
     ]);
   });
 
@@ -182,7 +186,7 @@ describe('the history of an order, on a phone', () => {
     });
     await user.click(await fold());
 
-    await screen.findByText('Giao lại cho Cường');
+    await screen.findByText(vi.history.order.givenAgain.replace('{{name}}', 'Cường'));
     for (const word of [
       vi.history.by.deliveryCancel,
       vi.history.by.orderCancel,
@@ -204,7 +208,9 @@ describe('the history of an order, on a phone', () => {
     await user.click(await fold());
 
     expect(
-      await screen.findByRole('heading', { name: 'Đổi ngày giao sang 07/11/2026' }),
+      await screen.findByRole('heading', {
+        name: vi.history.order.moved.replace('{{day}}', '07/11/2026'),
+      }),
     ).toBeTruthy();
     expect(screen.getByRole('heading', { name: vi.history.by.deliveryDay })).toBeTruthy();
   });
@@ -248,7 +254,7 @@ describe('the history of an order, on a phone', () => {
     expect(screen.getAllByText(sent.customer.name, { exact: false }).length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: vi.history.open }));
 
-    expect(await screen.findByText('Giao cho Bình')).toBeTruthy();
+    expect(await screen.findByText(given('Bình'))).toBeTruthy();
     expect(screen.queryByText(vi.history.failed)).toBeNull();
     expect(api.orderHistory).toHaveBeenCalledTimes(2);
   });
@@ -265,7 +271,7 @@ describe('the history of an order, from 768', () => {
 
     await user.click(within(card).getByRole('button', { name: vi.history.open }));
 
-    expect(await within(card).findByText('Giao cho Bình')).toBeTruthy();
+    expect(await within(card).findByText(given('Bình'))).toBeTruthy();
     expect(api.orderHistory).toHaveBeenCalledExactlyOnceWith(sent.id);
   });
 

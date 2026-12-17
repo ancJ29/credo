@@ -179,8 +179,7 @@ jobs:
   # The app's own gate, one job a package, so the longest job is the slowest package (the scripts tests, about
   # 15 minutes on GitHub's runner) and not their sum (about 24 minutes, measured on 11-13): each job runs
   # `pnpm --filter @credo/<package> check`, that package's typecheck and tests at 100 % and the repository-wide
-  # eslint, prettier and knip, all through ops/gate.sh; the scripts package's is split in three kinds of job, below. Each is capped at three times its longest measured time, to a whole minute and never under 15: the shards at 28
-  # (9.2 minutes measured), every other package job at 15 (none over 4.6), `ops` at 20 (6.4 measured; its guards step at 15, 4.9 measured). The job `app` below waits on every package job and is the name the deploy waits on.
+  # eslint, prettier and knip, all through ops/gate.sh; the scripts package's is split in three kinds of job, below. Each job's cap is its own `timeout-minutes`, which says why where it differs from its neighbours. The job `app` below waits on every package job and is the name the deploy waits on.
   # Go is set up in the BFF's job and the scripts' alone: the one `go build` the tests make is bff/tests/build.ts, reached
   # by the BFF's route tests and the scripts' stack tests. `--fail-if-no-match` makes a package name that matches nothing a red, not a green no-op.
   # The BFF's tests build the real c-storage, hence Go. The Lambda bundle's test runs the bundle in
@@ -513,8 +512,7 @@ jobs:
 
   app-ui:
     runs-on: ubuntu-24.04
-    # 28 minutes, as scripts-shard: ui took 9.6, 11.0, 14.0 and 14.8 minutes on the last four releases and was stopped
-    # at 15 on run 49118418501 (304 test files, 22 more than before), no test red; visual takes as long beside it.
+    # The same cap as scripts-shard: ui was stopped at its old cap on run 49118418501, no test red; visual takes as long beside it.
     timeout-minutes: 28
     permissions:
       contents: read
@@ -558,8 +556,7 @@ jobs:
 
   app-visual:
     runs-on: ubuntu-24.04
-    # 28 minutes, as scripts-shard: ui took 9.6, 11.0, 14.0 and 14.8 minutes on the last four releases and was stopped
-    # at 15 on run 49118418501 (304 test files, 22 more than before), no test red; visual takes as long beside it.
+    # The same cap as scripts-shard: ui was stopped at its old cap on run 49118418501, no test red; visual takes as long beside it.
     timeout-minutes: 28
     permissions:
       contents: read

@@ -9,6 +9,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { addDays, driverDay } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
+import { deliveriesAddress } from './DeliveriesPage';
 import { changeRequests, wholeLine } from '../../../tests/deliveries';
 import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
@@ -79,7 +80,7 @@ describe('the office’s tables on a phone', () => {
     atWidth('phone');
     const yesterday = addDays(DEMO_TODAY, -1);
     const driverName = DEMO_DELIVERIES.find((one) => one.day === yesterday)!.driver.name;
-    openApp(`/deliveries?day=${yesterday}`, { as: LAN });
+    openApp(deliveriesAddress(yesterday), { as: LAN });
 
     const group = await screen.findByRole('region', { name: new RegExp(`^${driverName} · \\d+$`) });
     const first = within(group).getAllByRole('button')[0];

@@ -1,4 +1,5 @@
 import {
+  can,
   countRequestSchema,
   movesOfProduct,
   newFiledId,
@@ -32,7 +33,7 @@ const figuresOf = (kept: boolean, id: string, doc: Doc<Stock> | undefined): Stoc
 });
 
 /** Whether the caller may open an order's page: only then a line names the order. */
-const seesOrders = (who: Who) => who.root || who.permissions['orders.canView'] === true;
+const seesOrders = (who: Who) => can(who, 'orders.canView');
 
 /**
  * A product's two figures and what moved them, and the count. The figures are kept for every product an

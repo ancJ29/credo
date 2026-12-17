@@ -1,3 +1,4 @@
+import { COLOUR_SLOTS } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { buildPalette, contrast, greysOf, neutralOf, onTint, oklch, tenOf } from './brandPalette';
 
@@ -451,16 +452,16 @@ describe('buildPalette: the memo, value for value', () => {
     expect(contrast(buildPalette('#ea580c').brand, WHITE)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('draws nine departments, all different', () => {
+  it('draws every department colour, all different', () => {
     const { departments } = buildPalette('#3e618c');
-    expect(departments).toHaveLength(9);
-    expect(new Set(departments).size).toBe(9);
+    expect(departments).toHaveLength(COLOUR_SLOTS);
+    expect(new Set(departments).size).toBe(COLOUR_SLOTS);
   });
 
   it('makes a palette of white, black and a grey without a hue', () => {
     for (const colour of ['#ffffff', '#000000', '#808080']) {
       const p = buildPalette(colour);
-      expect(p.departments).toHaveLength(9);
+      expect(p.departments).toHaveLength(COLOUR_SLOTS);
       expect(contrast(p.text, WHITE)).toBeGreaterThan(4.5);
     }
   });

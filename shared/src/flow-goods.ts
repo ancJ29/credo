@@ -1,25 +1,16 @@
-import { type FlowConfig, type FlowKinds, type FlowRecord, statusStages } from './flow-config';
+import {
+  type FlowConfig,
+  type FlowKinds,
+  type FlowRecord,
+  GOODS,
+  type GoodsLine,
+  type GoodsWord,
+  statusStages,
+} from './flow-config';
 
-/** The three words of where an order's goods are, each what one unit does to the two figures of an item: how
- * many are in the warehouse (`hand`) and how many of those are set aside for orders (`held`). */
-export const GOODS = {
-  free: { hand: 0, held: 0 }, // nothing is done
-  held: { hand: 0, held: 1 }, // set aside, still in the warehouse
-  out: { hand: -1, held: 0 }, // gone from the warehouse
-  // goods received will be one more row: in: { hand: 1, held: 0 }
-} as const;
-export type GoodsWord = keyof typeof GOODS;
-export const isGoodsWord = (word: unknown): word is GoodsWord =>
+export const goodsWordIsValid = (word: unknown): word is GoodsWord =>
   typeof word === 'string' && Object.hasOwn(GOODS, word);
 
-/** One item a record carries and how much, in the item's own unit. */
-export type GoodsLine = { item: string; quantity: number };
-/** What a kind says of its goods: the lines it carries, and for each stage where a company may place them the
- * words it may use there. A stage not named holds `free` always. */
-export type GoodsKind = {
-  lines: (record: FlowRecord) => GoodsLine[];
-  at: Record<string, readonly GoodsWord[]>;
-};
 /** What a record's goods did to one item's figures, in thousandths of its unit. */
 export type GoodsItem = { item: string; hand: number; held: number };
 /** One record's goods moving from a word to another, and what it did to each item. */
@@ -40,7 +31,7 @@ export function goodsAt(kinds: FlowKinds, config: FlowConfig, kind: string, stat
   const allowed = stage === undefined ? undefined : kinds[kind].goods?.at[stage];
   const table = config.kinds[kind]?.goods;
   const word = table && Object.hasOwn(table, status) ? table[status] : undefined;
-  return allowed && isGoodsWord(word) && allowed.includes(word) ? word : ('free' as const);
+  return allowed && goodsWordIsValid(word) && allowed.includes(word) ? word : ('free' as const);
 }
 
 /** What moving goods of these lines from a word to another does to each item: the new word over the new
@@ -80,7 +71,7 @@ export function settleGoods(
 ): { record: FlowRecord; change: GoodsChange | null } | null {
   const goods = kinds[kind].goods!;
   const stored = prior?.goods ?? 'free';
-  if (!isGoodsWord(stored)) return null;
+  if (!goodsWordIsValid(stored)) return null;
   const table = config.kinds[kind]?.goods;
   const to = table
     ? goodsAt(kinds, config, kind, status)

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { GoodsKind, GoodsWord } from './flow-goods';
 
 /** A record as the engine sees it: its id, its stage (`state`) and, where it is not its stage's own,
  * its status. Every other field is the kind's. */
@@ -47,6 +46,24 @@ export type FlowKind = {
   goods?: GoodsKind;
 };
 export type FlowKinds = Record<string, FlowKind>;
+
+/** The three words of where an order's goods are, each what one unit does to the two figures of an item: how
+ * many are in the warehouse (`hand`) and how many of those are set aside for orders (`held`). */
+export const GOODS = {
+  free: { hand: 0, held: 0 }, // nothing is done
+  held: { hand: 0, held: 1 }, // set aside, still in the warehouse
+  out: { hand: -1, held: 0 }, // gone from the warehouse
+  // goods received will be one more row: in: { hand: 1, held: 0 }
+} as const;
+export type GoodsWord = keyof typeof GOODS;
+/** One item a record carries and how much, in the item's own unit. */
+export type GoodsLine = { item: string; quantity: number };
+/** What a kind says of its goods: the lines it carries, and for each stage where a company may place them the
+ * words it may use there. A stage not named holds `free` always. */
+export type GoodsKind = {
+  lines: (record: FlowRecord) => GoodsLine[];
+  at: Record<string, readonly GoodsWord[]>;
+};
 
 /** The bounds the config's schema holds: a kind's statuses and ways, the rules in all, a status's name, a key's length. The ways are 420: 20 statuses and the stage's own, each with a way to every other (21 x 20), so that a stage left free never meets the limit. */
 export const FLOW_LIMITS = { statuses: 20, moves: 420, rules: 20, name: 40, key: 32 } as const;

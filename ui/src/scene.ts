@@ -22,6 +22,9 @@ const memory = (initial: Record<string, string>) => {
   };
 };
 
+/** The secret a refused sign-up's phone holds: the shape a sign-up makes one in. */
+const REFUSED_SIGN_UP_SECRET = 'fake-sign-up-secret-0001';
+
 type SceneOptions = {
   /** The data-set person already signed in, by code: the root when it names none. */
   as?: string;
@@ -45,6 +48,8 @@ type SceneOptions = {
   noQr?: boolean;
   /** A delivered request whose picture never arrived. */
   photoLost?: boolean;
+  /** The address of a company's sign-up that an operator refused: this phone made it, holds its key, and meets its refusal. */
+  refusedSignUp?: string;
   /** The company runs the second config: its own statuses and the rule between an order and its delivery. */
   ownStatuses?: boolean | 'prepared';
   language: Language;
@@ -78,6 +83,7 @@ export function sceneParts({
   firstSetup,
   noQr,
   photoLost,
+  refusedSignUp,
   ownStatuses,
   language,
 }: SceneOptions) {
@@ -91,6 +97,8 @@ export function sceneParts({
       ...(operator ? { 'credo.operator': 'fake.operator' } : {}),
     }),
   );
+  // The phone that asked holds the secret its sign-up was sent with.
+  if (refusedSignUp !== undefined) device.setSignUpKey(refusedSignUp, REFUSED_SIGN_UP_SECRET);
   const parsed = parseCue(cue ?? null);
   return {
     api: createFakeApi({
@@ -103,6 +111,7 @@ export function sceneParts({
       firstSetup,
       noQr,
       photoLost,
+      refused: refusedSignUp === undefined ? [] : [refusedSignUp],
       ...(ownStatuses
         ? { flow: ownStatuses === 'prepared' ? DEMO_PREPARED : DEMO_OWN_STATUSES }
         : {}),

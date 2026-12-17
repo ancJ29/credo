@@ -11,14 +11,6 @@ describe('seed: the customers area', () => {
     const { status, out, err } = await run(state, {}, AREAS);
     expect(status).toBe(0);
     expect(err).toEqual([]);
-    expect(DEMO_CUSTOMERS.map((one) => one.code)).toEqual([
-      'KH-001',
-      'KH-002',
-      'KH-003',
-      'KH-004',
-      'KH-005',
-      'KH-006',
-    ]);
     // the company has set no own field: the customers go without the demo's values of them, and it is said once
     const plain = ({ group: _group, taxId: _taxId, ...extra }: Record<string, unknown>) => extra;
     expect(state.customers.map((one) => [one.code, one.name, one.extra])).toEqual(
@@ -28,7 +20,7 @@ describe('seed: the customers area', () => {
       "left out: the demo's own fields of customers (the company does not have them)",
     ]);
     expect(out).toContain(`added ${DEMO_CUSTOMERS[0].code} ${DEMO_CUSTOMERS[0].name}`);
-    expect(out.at(-1)).toBe('customers: 6 added, 0 already there');
+    expect(out.at(-1)).toBe(`customers: ${DEMO_CUSTOMERS.length} added, 0 already there`);
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
       'GET /api/copies/customers',
@@ -71,9 +63,9 @@ describe('seed: the customers area', () => {
     const before = state.calls.length;
     const { status, out } = await run(state, {}, AREAS);
     expect(status).toBe(0);
-    expect(out.at(-1)).toBe('nothing to add: all 6 customers are there');
+    expect(out.at(-1)).toBe(`nothing to add: all ${DEMO_CUSTOMERS.length} customers are there`);
     expect(state.calls.slice(before).filter((call) => call.startsWith('POST /api/c'))).toEqual([]);
-    expect(state.customers).toHaveLength(6);
+    expect(state.customers).toHaveLength(DEMO_CUSTOMERS.length);
   });
 
   it('adds only what is missing, a customer held by its code alone whatever its name', async () => {
@@ -149,7 +141,7 @@ describe('seed: the customers area', () => {
     expect(out.filter((line) => line.startsWith('would add '))).toEqual(
       DEMO_CUSTOMERS.map((one) => `would add ${one.code} ${one.name}`),
     );
-    expect(out.at(-2)).toBe('customers: 6 would be added, 0 already there');
+    expect(out.at(-2)).toBe(`customers: ${DEMO_CUSTOMERS.length} would be added, 0 already there`);
     expect(out.at(-1)).toBe('check: nothing was added');
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',

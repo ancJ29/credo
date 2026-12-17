@@ -3,6 +3,7 @@ import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { deliveriesAddress } from './DeliveriesPage';
 import { growingLine, wholeLine, windowFor } from '../../../tests/deliveries';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
@@ -36,7 +37,7 @@ function held(spied: Spied, original: Api, rest: 'late' | 'failed') {
 describe('the office’s deliveries while the days are read five at a time', () => {
   it('a day’s list with one batch held says it is not whole: no “there is none”, and no count nor sum, until the last day is read', async () => {
     let letGo = () => undefined as void;
-    const drawn = openApp(`/deliveries?day=${EMPTY}`, {
+    const drawn = openApp(deliveriesAddress(EMPTY), {
       as: LAN,
       override: (spied, original) => {
         letGo = held(spied, original, 'late');

@@ -2626,6 +2626,10 @@ fi
 
 echo "== the workflow's deploy job (a push to main or a press of ci on main only, never under act, one at a time, the account id masked; the app's gate and ship: rows 28 and 34)"
 WORKFLOW=$REPO_DIR/.github/workflows/ci.yml
+# The eslint heap is one fact, the gate's: the workflow's value is held to it, and no case here spells the number.
+HEAP_RE='--max-old-space-size=[0-9][0-9]*'
+GATE_HEAP=$(sed -n "s/^run_step eslint env NODE_OPTIONS=.*\(--max-old-space-size=[0-9][0-9]*\).*/\1/p" "$OPS_DIR/gate.sh")
+[ -n "$GATE_HEAP" ] || die "ops/gate.sh gives eslint no heap"
 deploy_block() { # <workflow>: the lines of the job deploy, up to the next job
   awk '/^  deploy:$/ {f = 1; next} f && /^  [A-Za-z_-]+:/ {exit} f' "$1"
 }
@@ -2863,7 +2867,7 @@ scripts_guards() {
   grep -qxF -- "        run: pnpm --filter @credo/scripts run typecheck" <<<"$b" || missing="${missing}[stages: typecheck] "
   grep -qxF -- "        run: pnpm exec eslint ." <<<"$b" || missing="${missing}[stages: eslint] "
   # the Eslint step alone has the larger heap, as ops/gate.sh gives it: the tree outgrew Node's default
-  [ "$(awk '/^      - name: /{s=$0} /^          NODE_OPTIONS: --max-old-space-size=6144$/{print s}' <<<"$b")" = "      - name: Eslint" ] || missing="${missing}[stages: eslint's 6144 MB heap] "
+  [ "$(awk -v heap="$GATE_HEAP" '/^      - name: /{s=$0} $0 == "          NODE_OPTIONS: " heap {print s}' <<<"$b")" = "      - name: Eslint" ] || missing="${missing}[stages: eslint's heap, the gate's] "
   [ "$(grep -c 'NODE_OPTIONS' <<<"$b")" = 1 ] || missing="${missing}[stages: NODE_OPTIONS on eslint alone] "
   grep -qxF -- "        run: pnpm exec prettier --check ." <<<"$b" || missing="${missing}[stages: prettier] "
   grep -qxF -- "        run: pnpm exec knip" <<<"$b" || missing="${missing}[stages: knip] "
@@ -2897,8 +2901,10 @@ scripts_guards() {
 passes "the scripts' gate is three shards, the four other stages once, and the merge that holds the thresholds (piece 140)" scripts_guards "$WORKFLOW"
 sed 's#shard: \[1, 2, 3\]#shard: [1, 2]#' "$WORKFLOW" >"$WORK/wf-2shards.yml"
 refuses "  a scripts gate with two shards, the third third of the files run nowhere, is refused" "three shards" scripts_guards "$WORK/wf-2shards.yml"
-sed '/^          NODE_OPTIONS: --max-old-space-size=6144$/d' "$WORKFLOW" >"$WORK/wf-noheap.yml"
-refuses "  a scripts gate whose eslint step lacks the 6144 MB heap is refused" "eslint's 6144 MB heap" scripts_guards "$WORK/wf-noheap.yml"
+sed "/^          NODE_OPTIONS: $HEAP_RE\$/d" "$WORKFLOW" >"$WORK/wf-noheap.yml"
+refuses "  a scripts gate whose eslint step lacks the gate's heap is refused" "eslint's heap, the gate's" scripts_guards "$WORK/wf-noheap.yml"
+sed "s/^\(          NODE_OPTIONS: --max-old-space-size=\)[0-9]*\$/\1$(( ${GATE_HEAP#*=} + 1 ))/" "$WORKFLOW" >"$WORK/wf-otherheap.yml"
+refuses "  and one whose heap is not the gate's is refused" "eslint's heap, the gate's" scripts_guards "$WORK/wf-otherheap.yml"
 sed 's#^        run: pnpm exec knip$#        run: true#' "$WORKFLOW" >"$WORK/wf-noknip.yml"
 refuses "  a scripts gate whose stages job drops knip is refused" "stages: knip" scripts_guards "$WORK/wf-noknip.yml"
 sed 's#^    needs: \[scripts-shard, scripts-stages\]$#    needs: [scripts-shard]#' "$WORKFLOW" >"$WORK/wf-oneneed.yml"
@@ -6982,10 +6988,10 @@ check "case 6: eslint ran once" 1 "$(hits "$GCALLS" 'exec eslint')"
 check "  and prettier once" 1 "$(hits "$GCALLS" 'exec prettier')"
 check "  and knip once" 1 "$(hits "$GCALLS" 'exec knip')"
 # eslint alone gets the larger heap (the tree outgrew Node's default); no other step does, and a NODE_OPTIONS already set stays
-check "  and eslint's step has the 6144 MB heap" 1 "$(hits "$GCALLS.node" 'exec eslint .|--max-old-space-size=6144')"
+check "  and eslint's step has the gate's heap, the one the workflow is held to" 1 "$(hits "$GCALLS.node" "exec eslint .|$GATE_HEAP")"
 check "  and no other step has it" 1 "$(hits "$GCALLS.node" 'max-old-space-size')"
 gate_run NODE_OPTIONS=--trace-warnings -- shared
-check "  and a NODE_OPTIONS already set stays beside it" 1 "$(hits "$GCALLS.node" 'exec eslint .|--trace-warnings --max-old-space-size=6144')"
+check "  and a NODE_OPTIONS already set stays beside it" 1 "$(hits "$GCALLS.node" "exec eslint .|--trace-warnings $GATE_HEAP")"
 
 # cases 2 and 3: a red step stops nothing, and the exit line is 1, in each of the five positions
 for pos in "typecheck|run typecheck" "eslint|exec eslint" "prettier|exec prettier" "test|run test" "knip|exec knip"; do

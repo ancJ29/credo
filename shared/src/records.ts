@@ -104,15 +104,26 @@ export const recordKeys = {
  * its first dot. */
 export const kindOfKey = (key: string) => key.replace(/^tenant\.[^.]*\./, '').split('.')[0];
 
+/** The most characters a name holds. */
+export const NAME_MAX = 200;
+
+/** A name as a record keeps it: 1 to `NAME_MAX` characters, trimmed. */
+export const nameSchema = z.string().trim().min(1).max(NAME_MAX);
+
 /** The first box, which holds the list of companies and every company whose line names no box. */
 export const HOME_BOX = 'home';
 /** A box's name: a few lowercase letters and digits, as it is told to the back end and kept in a
  * company's line. */
 export const boxNameSchema = z.string().regex(/^[a-z][a-z0-9]{0,15}$/);
 
-/** A client's code: 3 to 32 lowercase letters, digits and hyphens, a letter first and a letter
- * or digit last. The BFF takes this exact form alone. */
-export const clientCodeSchema = z.string().regex(/^[a-z][a-z0-9-]{1,30}[a-z0-9]$/);
+/** The most characters of a client's code. */
+export const CLIENT_CODE_MAX = 32;
+
+/** A client's code: 3 to `CLIENT_CODE_MAX` lowercase letters, digits and hyphens, a letter first and a
+ * letter or digit last. The BFF takes this exact form alone. */
+export const clientCodeSchema = z
+  .string()
+  .regex(new RegExp(`^[a-z][a-z0-9-]{1,${CLIENT_CODE_MAX - 2}}[a-z0-9]$`));
 
 /** The codes kept back from companies, since each is a name of the app's own on the one domain:
  * `operator` is the operator's address and `www` the one a visitor guesses. */

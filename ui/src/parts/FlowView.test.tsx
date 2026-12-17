@@ -80,7 +80,9 @@ describe('FlowView', () => {
   it('flow-ux#6: says the free moves of a stage once at the foot with the numbers of its steps, and draws no key unless asked', () => {
     draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
 
-    expect(screen.getByText('Các bước 2 và 3 chuyển qua lại được với nhau.')).toBeTruthy();
+    expect(
+      screen.getByText(flow.path.free.replace('{{steps}}', `2 ${flow.path.and} 3`)),
+    ).toBeTruthy();
     expect(screen.queryByText('on-the-way')).toBeNull();
     // the company's word stands in its stage's colour
     expect(
@@ -93,7 +95,9 @@ describe('FlowView', () => {
 
   it('flow-ux#6: lists three free steps with “và” before the last, and, where a way is missing, says at each step where it may go and no free line', () => {
     draw(<FlowView config={DEMO_PREPARED} />, 'vi');
-    expect(screen.getByText('Các bước 2, 3 và 4 chuyển qua lại được với nhau.')).toBeTruthy();
+    expect(
+      screen.getByText(flow.path.free.replace('{{steps}}', `2, 3 ${flow.path.and} 4`)),
+    ).toBeTruthy();
   });
 
   it('flow-ux#6: a stage with a way missing says no free line, and each of its steps where a press moves it', () => {
@@ -110,9 +114,11 @@ describe('FlowView', () => {
       },
     };
     draw(<FlowView config={limited} />, 'vi');
-    expect(screen.queryByText(/Các bước 2.* chuyển qua lại được với nhau/)).toBeNull();
+    expect(screen.queryByText(new RegExp(flow.path.free.replace('{{steps}}', '2.*')))).toBeNull();
     const prepared = stepOf(pathOf('order'), 'Đã soạn hàng');
-    expect(prepared.getByText(/Chuyển được sang: /)).toBeTruthy();
+    expect(
+      prepared.getByText(new RegExp(`^${flow.path.goes.replace('{{names}}', '')}`)),
+    ).toBeTruthy();
     expect(prepared.queryByText(/Đã xác nhận/)).toBeNull();
   });
 

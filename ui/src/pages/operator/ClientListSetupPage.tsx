@@ -5,6 +5,7 @@ import { companyAddress } from '../../companyGroups';
 import type { ClientFormProps, OperatorPageProps } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
 import { ListSettings, type ListOutcome } from '../../parts/ListSettings';
+import { SETUP_CALLS } from '../../setupCalls';
 import { useSave } from '../../useSave';
 
 /** The root's own form of a list's own fields, drawn over a client's: a save goes by the operator's call, in the root's place. */
@@ -25,9 +26,7 @@ function ClientListSetupForm({
   async function send(setup: SaveListSetupRequest['setup']) {
     setSaid(null);
     const done = await save.run(() =>
-      list === 'customers'
-        ? api.setClientCustomerSetup(client.code, setup, doc.version)
-        : api.setClientProductSetup(client.code, setup, doc.version),
+      SETUP_CALLS[list].saveFor(api, client.code, setup, doc.version),
     );
     if (done) {
       put(done.doc);
@@ -78,9 +77,7 @@ export function ClientListSetupPage({
       api={api}
       onSignedOut={onSignedOut}
       readKey={`client-${list}-setup`}
-      read={(code) =>
-        list === 'customers' ? api.getClientCustomerSetup(code) : api.getClientProductSetup(code)
-      }
+      read={(code) => SETUP_CALLS[list].getFor(api, code)}
       form={(props) => <ClientListSetupForm list={list} {...props} />}
     />
   );

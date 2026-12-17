@@ -2,7 +2,7 @@ import { versionOf } from '../../../tests/staff';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { PERMISSION_AREAS, PERMISSIONS, staffConfig } from '@credo/shared';
+import { PERMISSION_AREAS, staffConfig } from '@credo/shared';
 import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import {
   changePeople,
@@ -15,6 +15,7 @@ import {
 import { DICTIONARIES } from '../../i18n';
 import { atWidth } from '../../../tests/width';
 import { choose } from '../../../tests/choose';
+import { RIGHT_TICKS } from '../../../tests/rights';
 
 const words = DICTIONARIES.en;
 const user = userEvent.setup({ delay: null });
@@ -158,7 +159,7 @@ describe('a person’s permissions tab', () => {
     expect(
       screen.getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent),
     ).toEqual(PERMISSION_AREAS.map((area) => words.permissions.area[area]));
-    expect(screen.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length + 5);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(RIGHT_TICKS);
     expect(screen.queryByRole('table')).toBeNull();
     const tick = () =>
       screen.getByRole<HTMLInputElement>('checkbox', { name: words.permissions.staff_canDelete });
