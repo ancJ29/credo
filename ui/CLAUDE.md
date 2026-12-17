@@ -70,7 +70,7 @@ A test sits beside its subject, and beside the app where the subject is the app
 `ui/src/pages/operator/OperatorWalk.test.tsx`) sits in the directory of the screens it walks, and one
 that walks the frame or the dictionary sits in `frame/` or `i18n/` (`ui/src/i18n/words.test.tsx`). A
 stylesheet sits with the one directory that imports it (`ui/src/components/molecules/FilterBar.module.css`),
-or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.css`).
+or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.css`). A helper that tests share lives in `ui/tests/`, never under `src/`; a test file sits beside its subject.
 
 ## The file to copy
 
@@ -140,3 +140,4 @@ Revised 2026-12-17, the human's words "on the questions, all yeses" to the week'
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the `components/` line says an atom may draw `Tooltip` and `BottomSheet`, which the lint names (R23, with finding 77).
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the `design-system/` line says every colour but the warning dot's fixed orange and the white on a tip is made from the company's one (R24).
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the `components/` line says an organism is a block of a page, whatever it holds, and below that the content test stands (R25).
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the directories say a helper that tests share lives in `ui/tests/`, never under `src/`, and a test file sits beside its subject (R26).
