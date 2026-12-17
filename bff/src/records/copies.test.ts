@@ -6,6 +6,8 @@ import { newId } from '../ids';
 import { ANSWER_MAX_BYTES, copyNow, movedOf } from './copies';
 import { readSetup } from './staff-records';
 import { type RecordStore, tenantStorage } from './records';
+import { STOCK_LIST } from './stock';
+import { change } from './whole';
 
 const TAG = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
@@ -262,5 +264,33 @@ describe('the copy of the lists’ own fields', () => {
     expect([...products.faults]).toEqual([
       ['list-fields', new Error('the product setup does not parse')],
     ]);
+  });
+});
+
+describe('the copy of the stock', () => {
+  it('is the stock list’s tag, whole, moved by a figure put and by nothing else, and is none while no figure was put', async () => {
+    const { storage, store, id } = await madeCompany();
+    const none = await copyNow(storage, 'stock', 'b1');
+    expect(none.version).toBe('');
+    expect(await none.data()).toMatchObject({ records: [] });
+
+    const asking = { storage, log: { info: () => undefined } };
+    await change(asking, STOCK_LIST, () => ({
+      put: [{ id: 'p1', hand: 2_500, held: 0 }],
+      answer: null,
+    }));
+    const now = await copyNow(storage, 'stock', 'b2');
+    expect(now.version).toMatch(TAG);
+    const data = (await now.data()) as { records: { record: unknown }[] };
+    expect(data.records.map(({ record }) => record)).toMatchObject([
+      { id: 'p1', hand: 2_500, held: 0 },
+    ]);
+    // a product saved or a setting changed leaves it where it stood
+    await putPart(store, id, 'config', { name: 'A new colour' });
+    expect((await copyNow(storage, 'stock', 'b3')).version).toBe(now.version);
+
+    const held = { stock: now.version, products: null };
+    const { moved } = await movedOf(storage, held, 'b1');
+    expect(Object.keys(moved)).toEqual(['products']);
   });
 });

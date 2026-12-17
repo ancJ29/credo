@@ -12,6 +12,7 @@ import type { TenantStorage } from './records';
 import { readListFields } from './list-setup';
 import { CUSTOMER_LIST, PRODUCT_LIST } from './lists';
 import { ordersOf } from './orders';
+import { STOCK_LIST } from './stock';
 import { STAFF_LIST, staffPeople } from './staff-list';
 import { readSetup } from './staff-records';
 import { readWhole, sizeOf, type WholeList } from './whole';
@@ -62,6 +63,7 @@ const WHOLE = {
   staff: STAFF,
   customers: whole(CUSTOMER_LIST),
   products: whole(PRODUCT_LIST),
+  stock: whole(STOCK_LIST),
   'list-fields': LIST_FIELDS,
 };
 const DAYS: Record<DayCopy, (day: string) => Versioned> = {

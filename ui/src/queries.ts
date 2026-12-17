@@ -43,8 +43,8 @@ const OPERATORS: QueryKey[] = [['operators']];
 /** A call that makes no read stale: a read, or a write whose answer no other screen holds. */
 const NOTHING: QueryKey[] = [];
 
-/** What an act that can move an order's goods leaves stale: the days, and the figures of a product, which the page of a product reads again at its next visit. */
-const MOVES_GOODS: QueryKey[] = [...DAYS, ['product-stock']];
+/** What an act that can move an order's goods leaves stale: the days, and the figures of a product, which the page of a product reads again at its next visit, and the copy of the figures, which the product list reads again at its next visit. */
+const MOVES_GOODS: QueryKey[] = [...DAYS, ['product-stock'], ['stock']];
 
 /** Which reads a call makes stale, by the call's name: what another screen shows after it. Every call
  * of the api is here, so a new one left off does not compile. */
@@ -79,7 +79,7 @@ const STALE_AFTER = {
   moveDelivery: DAYS,
   deliver: MOVES_GOODS,
   closeDay: MOVES_GOODS,
-  countStock: [['product-stock']],
+  countStock: [['product-stock'], ['stock']],
   putPhoto: [['delivery-photo']],
   ownPasskeyAdd: [['own-passkeys']],
   ownPasskeyRemove: [['own-passkeys']],
@@ -154,6 +154,7 @@ const STALE_AFTER = {
   staffCopy: NOTHING,
   customersCopy: NOTHING,
   productsCopy: NOTHING,
+  stockCopy: NOTHING,
   listFieldsCopy: NOTHING,
   saveCustomer: NOTHING,
   deleteCustomer: LIST_CODES,

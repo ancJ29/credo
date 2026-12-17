@@ -213,6 +213,8 @@ import {
   type StaffSetupDoc,
   type ProductsCopy,
   productsCopySchema,
+  type StockCopy,
+  stockCopySchema,
   type StaffCopy,
   type SchemaOf,
   staffCopySchema,
@@ -1392,6 +1394,11 @@ export function createApi({
     /** The products' copy, as the customers' is. */
     async productsCopy(version: string): Promise<ProductsCopy> {
       return await copyOf('products', version, productsCopySchema);
+    },
+
+    /** The products' two figures, as the customers' copy is. */
+    async stockCopy(version: string): Promise<StockCopy> {
+      return await copyOf('stock', version, stockCopySchema);
     },
 
     /** The own fields of the lists, as the customers' copy is. */

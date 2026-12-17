@@ -10,7 +10,7 @@ import { ownColumnWidth, OWN_LEAST } from './ownFields';
 export const ownKindKey = (field: Pick<CustomField, 'key'>) => `own:${field.key}`;
 
 /** What a column needs once more than the default is shown (`sizedColumns`), in px: a text of any length may be cut but never under 140; a phone, a unit, a price and a yes or no stand whole on one line. */
-const FIT = { text: 140, phone: 115, unit: 115, price: 130, stocked: 140 } as const;
+const FIT = { text: 140, phone: 115, unit: 115, price: 130, stocked: 140, figure: 150 } as const;
 
 /** The columns each kind's table holds beside the name, in order: the fixed ones the kind has, each with its start width as the table has always drawn it (none: it takes what the table leaves), whether it is drawn while nobody chose, and what it needs. A kind added to `LISTS` without an entry is a type error. */
 const FIXED: Record<
@@ -47,18 +47,27 @@ const FIXED: Record<
   ],
 };
 
+/** The two figures of a product, the columns that follow its tick of the stock: where each stands on a row and the words of its heading (the product page's own). */
+const FIGURES = [
+  { id: 'hand', word: 'lists.stock.hand' },
+  { id: 'held', word: 'lists.stock.held' },
+] as const;
+
 /** A customers' or products' table's every column a person may be offered, declared once as data: the kind's own facts (in their order), then each of the company's own fields (those it marks "shown in the list" are on while nobody chose). The table's headings, its cells, the ticks of the choice and the words the search reads are all read from this; with no choice kept it draws what the table always drew. */
 export function kindTable({
   kind,
   fields,
   language,
   t,
+  stock = false,
 }: {
   kind: ListKind;
   /** Every own field the company holds for the kind. */
   fields: readonly CustomField[];
   language: Language;
   t: TFunction;
+  /** Offer the two figures of a product as columns, off while nobody chose, after the tick of the stock (the products' list on a computer). The rows then carry them (`Shown.figures`); without it the table is what it was. */
+  stock?: boolean;
 }) {
   const groups = [
     { key: 'basic', label: t('person.basic') },
@@ -83,8 +92,27 @@ export function kindTable({
       cell: (row) => (byDefault ? row[id]! : row[id] || '—'),
     }),
   );
+  // The figures stand after the tick of the stock, "—" where the product keeps none and nothing where they are not known yet.
+  const figures = (kind === 'products' && stock ? FIGURES : []).map(
+    ({ id, word }): ListColumn<Shown> => ({
+      key: id,
+      label: t(word),
+      group: 'basic',
+      byDefault: false,
+      number: true,
+      oneLine: true,
+      width: FIT.figure,
+      fit: FIT.figure,
+      whole: true,
+      words: () => [],
+      cell: (row) => row.figures?.[id] ?? '',
+    }),
+  );
+  const beforeNote = fixed.findIndex(({ key }) => key === 'note');
   const columns: ListColumn<Shown>[] = [
-    ...fixed,
+    ...(figures.length > 0
+      ? [...fixed.slice(0, beforeNote), ...figures, ...fixed.slice(beforeNote)]
+      : fixed),
     ...fields.map((field): ListColumn<Shown> => ({
       key: ownKindKey(field),
       label: field.label[language],

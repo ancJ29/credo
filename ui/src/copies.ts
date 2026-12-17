@@ -40,6 +40,8 @@ import {
   storedDeliveriesSchema,
   type StoredProducts,
   storedProductsSchema,
+  type StoredStock,
+  storedStockSchema,
   toBase64,
   unscramble,
   type UserView,
@@ -63,18 +65,23 @@ export type CopyData = {
   staff: { version: string; setup: StaffSetup; people: EmployeeDoc[] };
   customers: { version: string } & StoredCustomers;
   products: { version: string } & StoredProducts;
+  /** The products' two figures, one record a product the company's orders or counts have named. */
+  stock: { version: string } & StoredStock;
   orders: { version: string } & StoredOrders;
   deliveries: { version: string } & StoredDeliveries;
   'closed-days': { version: string } & StoredClosedDays;
   /** The own fields of the lists: a copy that is no list, so no record of it is ever written. */
   'list-fields': { version: string } & ListFieldsData;
 };
+/** A product's figures as the list keeps them. */
+type StockDoc = StoredStock['records'][number];
 /** A closed day as its day's list keeps it. */
 type ClosedDoc = StoredClosedDays['records'][number];
 type Doc = {
   staff: EmployeeDoc;
   customers: CustomerDoc;
   products: ProductDoc;
+  stock: StockDoc;
   orders: OrderDoc;
   deliveries: DeliveryDoc;
   'closed-days': ClosedDoc;
@@ -119,6 +126,15 @@ export const COPIES = {
     list: 'records',
     recordOf: (doc: ProductDoc) => doc.record,
     order: codeOrder((doc: ProductDoc) => doc.record),
+  },
+  stock: {
+    key: ['stock'] as const,
+    call: (api: Api, version: string): Promise<Reply> => api.stockCopy(version),
+    schema: storedStockSchema,
+    list: 'records',
+    recordOf: (doc: StockDoc) => doc.record,
+    /** By the product's id: a stable order, which no page draws. */
+    order: ({ record: a }: StockDoc, { record: b }: StockDoc) => a.id.localeCompare(b.id),
   },
   'list-fields': {
     key: ['list-fields'] as const,

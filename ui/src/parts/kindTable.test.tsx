@@ -132,4 +132,68 @@ describe('the customers’ and the products’ columns, declared once', () => {
     const [own] = columns.filter(({ group }) => group === 'own');
     expect(own.width).toBe(200);
   });
+
+  it('the two figures are offered only where the table is asked for them, after the tick of the stock, off while nobody chose, at the right, and the table without the ask is what it was', () => {
+    const plain = kindTable({ kind: 'products', fields, language: 'vi', t });
+    const asked = kindTable({ kind: 'products', fields, language: 'vi', t, stock: true });
+    expect(keys(plain.columns)).toEqual([
+      'unit',
+      'price',
+      'stocked',
+      'note',
+      'own:zone',
+      'own:since',
+      'own:grade',
+    ]);
+    expect(keys(asked.columns)).toEqual([
+      'unit',
+      'price',
+      'stocked',
+      'hand',
+      'held',
+      'note',
+      'own:zone',
+      'own:since',
+      'own:grade',
+    ]);
+    // the ask for the customers' table adds nothing, and the rest of the answer is the same
+    expect(
+      kindTable({ kind: 'customers', fields, language: 'vi', t, stock: true }).columns,
+    ).toHaveLength(tableOf('customers').columns.length);
+    expect(asked.groups).toEqual(plain.groups);
+    expect(keys(drawnColumns(asked.columns, {}, []))).toEqual(
+      keys(drawnColumns(plain.columns, {}, [])),
+    );
+    const [hand, held] = asked.columns.filter(({ key }) => key === 'hand' || key === 'held');
+    expect([hand.label, held.label]).toEqual(['lists.stock.hand', 'lists.stock.held']);
+    expect([hand.byDefault, hand.number, hand.oneLine, hand.whole, hand.fit]).toEqual([
+      false,
+      true,
+      true,
+      true,
+      150,
+    ]);
+    expect(
+      keys(
+        sizedColumns(drawnColumns(asked.columns, { hand: true, held: true }, [])).filter(
+          ({ number }) => number,
+        ),
+      ),
+    ).toEqual(['price', 'hand', 'held']);
+  });
+
+  it('a figure cell says nothing until the figures are known, what the row carries after, and the search reads none', () => {
+    const [hand, held] = kindTable({
+      kind: 'products',
+      fields: [],
+      language: 'vi',
+      t,
+      stock: true,
+    }).columns.filter(({ key }) => key === 'hand' || key === 'held');
+    const unknown = row();
+    expect([hand.cell(unknown), held.cell(unknown)]).toEqual(['', '']);
+    const known = row({ figures: { hand: '2,5', held: '—' } });
+    expect([hand.cell(known), held.cell(known)]).toEqual(['2,5', '—']);
+    expect([hand.words(known), held.words(known)]).toEqual([[], []]);
+  });
 });

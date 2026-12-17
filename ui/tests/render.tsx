@@ -26,6 +26,7 @@ export function draw(screen: ReactNode, language: Language = 'en', path = '/sett
   const drawn = render(inApp(screen, language, path, client));
   return {
     ...drawn,
+    client,
     rerender: (next: ReactNode) => drawn.rerender(inApp(next, language, path, client)),
   };
 }

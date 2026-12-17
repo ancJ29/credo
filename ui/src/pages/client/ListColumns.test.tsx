@@ -1,11 +1,23 @@
-import type { UserView } from '@credo/shared';
-import { DEMO_CODE } from '@credo/shared/demo';
+import { newFiledId, type UserView } from '@credo/shared';
+import {
+  DEMO_CODE,
+  DEMO_CUSTOMERS,
+  DEMO_EMPLOYEES,
+  DEMO_PRODUCTS,
+  DEMO_TODAY,
+} from '@credo/shared/demo';
+import { useQueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { useMemo } from 'react';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { firstMade } from '../../../tests/made';
 import { draw } from '../../../tests/render';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
+import type { Api } from '../../api';
 import { createDeviceStore } from '../../device';
+import { newId } from '../../ids';
+import { withStaleMarks } from '../../queries';
 import { DICTIONARIES } from '../../i18n';
 import type { ListKind } from '../../listSheet';
 import { sceneParts } from '../../scene';
@@ -265,3 +277,193 @@ describe('the customers’ and the products’ columns are each person’s to ch
     expect(screen.queryByRole('button', { name: words.column.pickName })).toBeNull();
   });
 });
+
+describe('the products’ list offers the stock as two columns', () => {
+  beforeEach(hideByWidthNow);
+
+  const HAND = words.lists.stock.hand;
+  const HELD = words.lists.stock.held;
+  const keyed = (choice: string) => memory({ [keyOf('p-root', 'products')]: choice });
+
+  /** The products' list of a company that keeps goods (two products counted, ten of each), its api's stock copy watched, and its writes marking the copies stale as the app's do. */
+  function stocked(
+    who: UserView = root,
+    store = memory(),
+    reading?: (spy: Mock<Api['stockCopy']>) => void,
+  ) {
+    const device = createDeviceStore(store);
+    const { api, shrink } = sceneParts({ language: 'vi', ownStatuses: true });
+    const stockCopy = vi.spyOn(api, 'stockCopy');
+    reading?.(stockCopy);
+    const Marked = () => {
+      const client = useQueryClient();
+      const marked = useMemo(() => withStaleMarks(api, client), [client]);
+      return (
+        <ListPage
+          kind="products"
+          api={marked}
+          user={who}
+          onSignedOut={() => {}}
+          onForbidden={() => {}}
+          today={() => ''}
+          shrink={shrink}
+          columnWidths={device.columnWidths}
+          shownColumns={(table) => device.shownColumns(table, who.person!)}
+        />
+      );
+    };
+    return { api, stockCopy, store, shown: draw(<Marked />, 'vi', '/products'), Marked };
+  }
+  /** A cell of a product's row, by the heading of its column. */
+  const cellOf = async (product: string, column: string) => {
+    const heads = await headings();
+    const at = heads.findIndex((one) => one.startsWith(column));
+    const cells = [...(await screen.findByText(product)).closest('tr')!.querySelectorAll('th, td')];
+    return cells[at]?.textContent;
+  };
+
+  it('with no tick no call for the figures is made, and the headings are today’s', async () => {
+    const { stockCopy } = stocked();
+    expect(await has(words.lists.columns.stocked)).toBe(true);
+    expect(await has(HAND)).toBe(false);
+    expect(await has(HELD)).toBe(false);
+    await user.click(choose());
+    // both are offered, and neither is on
+    expect(await screen.findByRole('checkbox', { name: HAND })).toHaveProperty('checked', false);
+    expect(screen.getByRole('checkbox', { name: HELD })).toHaveProperty('checked', false);
+    expect(stockCopy).not.toHaveBeenCalled();
+  });
+
+  it('the root ticks both and reads, a product a row: the figure where its stock is kept and counted, 0 where kept with none yet, “—” where not kept; kept for the next visit', async () => {
+    const first = stocked();
+    await headings();
+    await user.click(choose());
+    await tick(HAND);
+    await tick(HELD);
+
+    await waitFor(async () => expect(await cellOf('Xi măng PCB40', HAND)).toBe('10'));
+    expect(await cellOf('Xi măng PCB40', HELD)).toBe('0');
+    expect(await cellOf('Cát xây tô', HAND)).toBe('10');
+    // kept, no record yet
+    expect([await cellOf('Đá 1x2', HAND), await cellOf('Đá 1x2', HELD)]).toEqual(['0', '0']);
+    // not kept, whatever the copy holds
+    const fee = DEMO_PRODUCTS.find((one) => !one.stocked)!;
+    expect([await cellOf(fee.name, HAND), await cellOf(fee.name, HELD)]).toEqual(['—', '—']);
+    expect(head(HAND).getAttribute('style')).toContain('text-align: right');
+    expect(head(HELD).style.minWidth).toBe('150px');
+    expect(first.stockCopy).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(first.store.kept.get(keyOf('p-root', 'products'))!)).toEqual({
+      hand: true,
+      held: true,
+    });
+    first.shown.unmount();
+
+    const second = stocked(root, first.store);
+    expect(await has(HAND)).toBe(true);
+    await waitFor(async () => expect(await cellOf('Xi măng PCB40', HAND)).toBe('10'));
+    second.shown.unmount();
+  });
+
+  it('writes a figure as the product’s page does: a fraction with the language’s comma', async () => {
+    const { api, shown, Marked } = stocked(root, keyed('{"hand":true,"held":true}'));
+    const cement = DEMO_PRODUCTS[1];
+    await waitFor(async () => expect(await cellOf(cement.name, HAND)).toBe('10'));
+    const marked = withStaleMarks(api, shown.client);
+    const read = await marked.getStock(cement.id);
+    await marked.countStock(cement.id, { counted: 2_500, version: read.version });
+    shown.rerender(<span />);
+    shown.rerender(<Marked />);
+
+    await waitFor(async () => expect(await cellOf(cement.name, HAND)).toBe('2,5'));
+  });
+
+  it('the figures are not known yet: nothing in the cells of a product that keeps stock, never a 0', async () => {
+    const { stockCopy } = stocked(root, keyed('{"hand":true}'), (spy) =>
+      spy.mockImplementation(() => new Promise(() => undefined)),
+    );
+    await headings();
+    await waitFor(() => expect(stockCopy).toHaveBeenCalled());
+    expect(await cellOf('Xi măng PCB40', HAND)).toBe('');
+    expect(await cellOf('Đá 1x2', HAND)).toBe('');
+    const fee = DEMO_PRODUCTS.find((one) => !one.stocked)!;
+    expect(await cellOf(fee.name, HAND)).toBe('—');
+  });
+
+  it('the figures cannot be read and the device holds none: nothing in the cells and one quiet line above the table', async () => {
+    stocked(root, keyed('{"held":true}'), (spy) => spy.mockRejectedValue(new Error('down')));
+    expect(await screen.findByText(words.lists.stock.readFailed)).toBeTruthy();
+    expect(await cellOf('Xi măng PCB40', HELD)).toBe('');
+    expect(screen.queryByText('0', { selector: 'td' })).toBeNull();
+  });
+
+  it('a count or an order confirmed marks the figures stale, so the list read again at its next visit shows them moved', async () => {
+    const { api, shown, Marked, stockCopy } = stocked(root, keyed('{"hand":true,"held":true}'));
+    const cement = DEMO_PRODUCTS[1];
+    await waitFor(async () => expect(await cellOf(cement.name, HELD)).toBe('0'));
+    expect(stockCopy).toHaveBeenCalledTimes(1);
+
+    // an order confirmed by another screen holds three of the cement
+    const marked = withStaleMarks(api, shown.client);
+    const made = await firstMade(
+      marked.createOrder({
+        id: newFiledId('orders', DEMO_TODAY, newId()),
+        customerId: DEMO_CUSTOMERS[0].id,
+        lines: [{ productId: cement.id, quantity: 3 }],
+        extra: {},
+      }),
+    );
+    await marked.confirmOrder(made.record.id, {
+      id: newFiledId('deliveries', DEMO_TODAY, newId()),
+      version: made.v,
+      driverId: DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id,
+      day: DEMO_TODAY,
+    });
+    shown.rerender(<span />);
+    shown.rerender(<Marked />);
+
+    await waitFor(async () => expect(await cellOf(cement.name, HELD)).toBe('3'));
+    expect(stockCopy.mock.calls.length).toBeGreaterThan(1);
+    expect(await cellOf(cement.name, HAND)).toBe('10');
+  });
+
+  it('the list’s “check now” checks the figures with the list while a column is drawn', async () => {
+    const { stockCopy, api } = stocked(root, keyed('{"hand":true}'));
+    const productsCopy = vi.spyOn(api, 'productsCopy');
+    await waitFor(async () => expect(await cellOf('Xi măng PCB40', HAND)).toBe('10'));
+    const before = [stockCopy.mock.calls.length, productsCopy.mock.calls.length];
+    await user.click(await screen.findByRole('button', { name: words.common.copyRefresh }));
+    await waitFor(() => expect(stockCopy.mock.calls.length).toBe(before[0] + 1));
+    expect(productsCopy.mock.calls.length).toBe(before[1] + 1);
+  });
+
+  it('a tablet and a phone draw none and ask for none, whatever the choice kept', async () => {
+    for (const width of ['rows', 'phone'] as const) {
+      atWidth(width);
+      const { stockCopy, shown } = stocked(root, keyed('{"hand":true,"held":true}'));
+      expect(await screen.findByText('Xi măng PCB40'), width).toBeTruthy();
+      expect(screen.queryByRole('columnheader'), width).toBeNull();
+      expect(stockCopy, width).not.toHaveBeenCalled();
+      shown.unmount();
+    }
+  });
+
+  it('the customers’ list has no figure to offer and asks for none', async () => {
+    const { api } = sceneParts({ language: 'vi', ownStatuses: true });
+    const stockCopy = vi.spyOn(api, 'stockCopy');
+    drawn('customers', root, keyedCustomers());
+    await headings();
+    expect(await has(HAND)).toBe(false);
+    expect(stockCopy).not.toHaveBeenCalled();
+  });
+
+  it('a person who may not see the products is offered none: their choice names a column that is not there', async () => {
+    const reader: UserView = { name: 'reader', root: false, permissions: {}, person: 'p-reader' };
+    const device = memory({ [keyOf('p-reader', 'products')]: '{"hand":true}' });
+    const { stockCopy } = stocked(reader, device);
+    expect(await has(words.lists.columns.unit)).toBe(true);
+    expect(await has(HAND)).toBe(false);
+    expect(stockCopy).not.toHaveBeenCalled();
+  });
+});
+
+const keyedCustomers = () => memory({ [keyOf('p-root', 'customers')]: '{"hand":true}' });

@@ -1,5 +1,5 @@
-import { can, type Language } from '@credo/shared';
-import { Stack } from '@mantine/core';
+import { can, type Language, type Stock } from '@credo/shared';
+import { Stack, Text } from '@mantine/core';
 import { useLocation, useNavigate } from 'react-router';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { SearchRow } from '../../components/atoms/SearchRow';
@@ -7,7 +7,7 @@ import { PageState } from '../../components/organisms/PageState';
 import { RemovableChips } from '../../components/atoms/RemovableChips';
 import { useTranslation } from 'react-i18next';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { cellsOf, type ColumnKey, LISTS, type ListKind } from '../../listSheet';
+import { cellsOf, type ColumnKey, LISTS, type ListKind, type Shown } from '../../listSheet';
 import { useCopy } from '../../copies';
 import { useListFields } from '../../listFields';
 import { inOrder } from '../../order';
@@ -21,6 +21,8 @@ import { AddCustomerDialog } from '../../parts/AddCustomerDialog';
 import { AddProductDialog } from '../../parts/AddProductDialog';
 import { KindRecords } from '../../parts/KindRecords';
 import { kindTable } from '../../parts/kindTable';
+import { unitsOf } from '../../parts/ProductStock';
+import { TYPE } from '../../design-system/tokens';
 import { KindSheet } from '../../parts/KindSheet';
 import { useColumnChoice } from '../../parts/useColumnChoice';
 import { useQuick } from '../../quick';
@@ -38,6 +40,31 @@ const ADD: Record<ListKind, typeof AddCustomerDialog | typeof AddProductDialog> 
   customers: AddCustomerDialog,
   products: AddProductDialog,
 };
+
+/** The rows of the products with their two figures as the product's page writes them: "—" where the product keeps no stock, the figure where it has a record, 0 where it has none yet, and none while the copy of the figures is not known. */
+function withFigures(
+  rows: Shown[],
+  products: { records: { record: { id: string; stocked?: boolean } }[] },
+  copy: { records: { record: Stock }[] } | null,
+  language: Language,
+): Shown[] {
+  const kept = new Set(
+    products.records.filter(({ record }) => record.stocked).map(({ record }) => record.id),
+  );
+  const at = copy ? new Map(copy.records.map(({ record }) => [record.id, record])) : null;
+  return rows.map((row) => {
+    if (!kept.has(row.id)) return { ...row, figures: { hand: '—', held: '—' } };
+    if (!at) return row;
+    const now = at.get(row.id);
+    return {
+      ...row,
+      figures: {
+        hand: unitsOf(now?.hand ?? 0, language),
+        held: unitsOf(now?.held ?? 0, language),
+      },
+    };
+  });
+}
 
 /**
  * The company's customers or products as the browser's copy of the list holds them, in code order,
@@ -69,20 +96,32 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   const deleted = useDeletedName();
   // The company's own fields the list shows as columns and searches; they come when they come.
   const fields = useListFields(kind, page).fields;
-  const all = loaded.data ? cellsOf(kind, loaded.data, language) : [];
   const onPhone = usePhone();
   // The customers' and the products' lists are opened by a row of the More page where the bar has no room for them.
   const more = useMoreWay();
-  // The record whose quick view is open, found among all the records read, so a search or a page changed under it never closes it.
-  const quick = useQuick(all, ({ id }) => id);
   // The table's columns are the person's to choose, from a PC's width alone: the company's ticks and the kind's own are where they start.
-  const table = kindTable({ kind, fields, language, t });
+  // The products' two figures are columns a person may tick, for whoever may see the products.
+  const table = kindTable({
+    kind,
+    fields,
+    language,
+    t,
+    stock: kind === 'products' && can(page.user, 'products.canView'),
+  });
   const { drawn: columns, button: columnChoice } = useColumnChoice({
     keep: page.shownColumns?.(kind),
     table,
     held: [],
     wide,
   });
+  // The figures are read, as a copy of their own, only while one of their columns is drawn: a person who never ticks them costs nothing.
+  const stockDrawn = columns.some(({ key }) => key === 'hand' || key === 'held');
+  const figures = useCopy('stock', page, { enabled: stockDrawn });
+  const cells = loaded.data ? cellsOf(kind, loaded.data, language) : [];
+  const all =
+    stockDrawn && loaded.data ? withFigures(cells, loaded.data, figures.data, language) : cells;
+  // The record whose quick view is open, found among all the records read, so a search or a page changed under it never closes it.
+  const quick = useQuick(all, ({ id }) => id);
   const state = useListState(searchSetup(page.lists, kind));
   const { criteria, rowsShown } = state;
   // Every typed word among the cells the list searches (each kind's cells hold every column it searches), a phone also by its digits.
@@ -122,6 +161,12 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
     },
     phone: onPhone,
   });
+  // The list's own "check now" checks the figures too while their columns are drawn.
+  const refresh = () => {
+    loaded.refresh();
+    if (stockDrawn) figures.refresh();
+  };
+  const checking = loaded.checking || (stockDrawn && figures.checking);
   const mayAdd = can(page.user, `${kind}.canCreate`);
   const mayEdit = can(page.user, `${kind}.canEdit`);
   const widthKeep = page.columnWidths?.(kind);
@@ -178,8 +223,8 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
               <CopyAge
                 checkedAt={loaded.checkedAt}
                 failed={loaded.checkFailed}
-                checking={loaded.checking}
-                onRefresh={loaded.refresh}
+                checking={checking}
+                onRefresh={refresh}
               />
             )}
             {page.user.root && (
@@ -209,8 +254,8 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
                 <CopyAge
                   checkedAt={loaded.checkedAt}
                   failed={loaded.checkFailed}
-                  checking={loaded.checking}
-                  onRefresh={loaded.refresh}
+                  checking={checking}
+                  onRefresh={refresh}
                   quiet
                 />
               )}
@@ -227,6 +272,11 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
               ) : (
                 narrowing.bar([], columnChoice())
               ))}
+            {stockDrawn && figures.status === 'failed' && (
+              <Text {...TYPE.caption} role="note">
+                {t('lists.stock.readFailed')}
+              </Text>
+            )}
             {body}
             {pager}
           </>

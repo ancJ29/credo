@@ -35,6 +35,7 @@ import {
   listFieldsCopySchema,
   listSetupDocSchema,
   productsCopySchema,
+  stockCopySchema,
   savedCustomerSchema,
   savedProductSchema,
   authenticationResponseSchema,
@@ -381,6 +382,10 @@ describe('the fake Api', () => {
     parses('productsCopy', productsCopySchema, productsWhole);
     parses('productsCopy', productsCopySchema, await api.productsCopy(productsWhole.version));
     checked['productsCopy'] &&= productsWhole.changed;
+    const stockWhole = await api.stockCopy('');
+    parses('stockCopy', stockCopySchema, stockWhole);
+    parses('stockCopy', stockCopySchema, await api.stockCopy(stockWhole.version));
+    checked['stockCopy'] &&= stockWhole.changed;
     const fieldsWhole = await api.listFieldsCopy('');
     parses('listFieldsCopy', listFieldsCopySchema, fieldsWhole);
     parses('listFieldsCopy', listFieldsCopySchema, await api.listFieldsCopy(fieldsWhole.version));
@@ -798,6 +803,7 @@ describe('the fake Api', () => {
         'quietFirstSetup',
         'customersCopy',
         'productsCopy',
+        'stockCopy',
         'listFieldsCopy',
         'addCustomer',
         'saveCustomer',
@@ -5260,6 +5266,34 @@ describe('the fake Api’s deliveries', () => {
       const lines = (await api.getStock(product)).moves;
       expect(lines.map(({ cause }) => cause.kind)).toEqual(['count', 'order']);
       expect(lines[0].at).toBeGreaterThan(lines[1].at);
+    });
+
+    it('stock-columns#2: the stock copy holds the two figures of each product named, moves after a count, says no change at its version, and is the one the minute’s ask brings', async () => {
+      const api = createFakeApi({
+        device: { authId: () => office.client, operatorAuthId: () => null },
+        cue: null,
+        flow: DEMO_OWN_STATUSES,
+      });
+      const product = DEMO_PRODUCTS.find((one) => one.stocked)!.id;
+      const first = await api.stockCopy('');
+      if (!first.changed) throw new Error('a read with no version is whole');
+      const figures = (id: string) =>
+        first.data.records.find(({ record }) => record.id === id)?.record;
+      expect(figures(product)).toEqual({ id: product, hand: 10_000, held: 0 });
+      expect(await api.stockCopy(first.version)).toEqual({
+        changed: false,
+        version: first.version,
+      });
+
+      const read = await api.getStock(product);
+      await api.countStock(product, { counted: 4_500, version: read.version });
+      const moved = await api.stockCopy(first.version);
+      if (!moved.changed) throw new Error('the count moved the copy');
+      expect(moved.data.records.find(({ record }) => record.id === product)?.record).toMatchObject({
+        hand: 4_500,
+      });
+      const asked = await api.checkCopies({ stock: first.version });
+      expect(Object.keys(asked.moved)).toEqual(['stock']);
     });
 
     it('own-stock#S3: the second company is the tab’s own-statuses=prepared', () => {

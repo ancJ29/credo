@@ -160,6 +160,27 @@ describe('a write marks the reads it changes stale', () => {
     expect(client.getQueryState(['deliveries', 1])?.isInvalidated).toBe(true);
   });
 
+  it('An act that may move goods, and a count, mark the copy of the figures stale, and a save of a customer does not', async () => {
+    const stale = async (act: string) => {
+      const { client } = held();
+      client.setQueryData(['stock'], [7]);
+      const api = withStaleMarks(
+        { [act]: () => Promise.resolve({ kind: 'done' }) } as unknown as Api,
+        client,
+      );
+      await (api as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>)[act](
+        'd',
+        'i',
+        {},
+      );
+      return client.getQueryState(['stock'])?.isInvalidated;
+    };
+    for (const act of ['confirmOrder', 'cancelOrder', 'deliver', 'countStock']) {
+      expect(await stale(act), act).toBe(true);
+    }
+    expect(await stale('saveCustomer')).toBe(false);
+  });
+
   it('A call that changes nothing goes through as it is', async () => {
     const { client, api } = held();
     expect(await api.me()).toBe('me');

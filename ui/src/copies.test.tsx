@@ -598,6 +598,29 @@ describe('the customers’ and the products’ copies are the staff copy’s own
     expect(client.getQueryData(COPIES['list-fields'].key)).toEqual({ version: VERSION, ...data });
   });
 
+  it('Reads the figures as a list of its own: held as the answer gave it, under its key, each record in the order of its id', async () => {
+    const { client, page, wrapper } = lists();
+    const doc = (id: string) => ({
+      v: `v${id}`,
+      record: { id, hand: 2_500, held: 0 },
+    });
+    const data = { records: [doc('b'), doc('a')] };
+    const stockCopy = vi.fn((): Promise<Awaited<ReturnType<Api['stockCopy']>>> =>
+      Promise.resolve({ changed: true, version: VERSION, data }),
+    );
+    Object.assign(page.api, { stockCopy });
+
+    const { result } = renderHook(() => useCopy('stock', page), { wrapper });
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(stockCopy).toHaveBeenCalledExactlyOnceWith('');
+    expect(client.getQueryData(COPIES.stock.key)).toEqual({
+      version: VERSION,
+      records: [doc('a'), doc('b')],
+    });
+    expect(COPIES.stock.recordOf(doc('a'))).toEqual(doc('a').record);
+  });
+
   it('A write that found the list at the version held leaves the copy at the one it made, so the next check brings nothing; one that found another leaves it blank, so it brings everything', async () => {
     const { client, page, wrapper, customersCopy } = lists();
     const { result } = renderHook(() => useCopy('customers', page), { wrapper });
@@ -1190,6 +1213,36 @@ describe('the days of a list kept by day', () => {
     checkCopies.mockResolvedValueOnce(told({ [named(back(40))]: { version: B, data } }));
     await pass(CHECK_EVERY_MS);
     expect(drawn.result.current.held[0]).toEqual({ version: B, ...data });
+  });
+
+  it('The ask names the figures only once a page has read them: a company that never draws a stock column sends nothing more, and the copy held is named at its version', async () => {
+    vi.useFakeTimers();
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms + 10));
+    const { checkCopies, page, wrapper } = device();
+    const stockCopy = vi.fn((_version: string): Promise<Awaited<ReturnType<Api['stockCopy']>>> =>
+      Promise.resolve({ changed: true, version: A, data: { records: [] } }),
+    );
+    Object.assign(page.api, { stockCopy });
+    renderHook(() => useCopiesAsk(page, vi.fn()), { wrapper });
+    await pass(0);
+    await pass(CHECK_EVERY_MS);
+    // no list is held here, so none is asked about, and the figures no more than the rest
+    expect(checkCopies).not.toHaveBeenCalled();
+    expect(stockCopy).not.toHaveBeenCalled();
+
+    // read with its column not drawn: nothing is asked of the figures
+    renderHook(() => useCopy('stock', page, { enabled: false }), { wrapper });
+    await pass(0);
+    expect(stockCopy).not.toHaveBeenCalled();
+    await pass(CHECK_EVERY_MS);
+    expect(checkCopies).not.toHaveBeenCalled();
+
+    const drawn = renderHook(() => useCopy('stock', page), { wrapper });
+    await pass(0);
+    expect(stockCopy).toHaveBeenCalledExactlyOnceWith('');
+    await pass(CHECK_EVERY_MS);
+    expect(checkCopies).toHaveBeenLastCalledWith({ stock: A });
+    drawn.unmount();
   });
 
   it('The ask names the older days of orders and of closed days only while a page draws them', async () => {

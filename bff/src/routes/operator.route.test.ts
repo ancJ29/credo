@@ -454,6 +454,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '├── /api/copies (POST)',
         '│   ├── /list-fields (GET, HEAD)',
         '│   ├── /staff (GET, HEAD)',
+        '│   ├── /stock (GET, HEAD)',
         '│   ├── /customers (GET, HEAD)',
         '│   ├── /closed-days/:day (GET, HEAD)',
         '│   ├── /products (GET, HEAD)',
