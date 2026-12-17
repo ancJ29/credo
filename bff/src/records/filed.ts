@@ -1,12 +1,4 @@
-import {
-  type DeliveryRequest,
-  type FiledKind,
-  isWrongDate,
-  madeOn,
-  type Order,
-  type StockMove,
-  WRONG_DATE,
-} from '@credo/shared';
+import { type FiledKind, isWrongDate, madeOn, serverDay, WRONG_DATE } from '@credo/shared';
 import { HttpError } from '../errors';
 import { deliveriesOf } from './deliveries';
 import { ordersOf } from './orders';
@@ -23,8 +15,12 @@ export const FILED_LISTS = {
   stockMoves: stockMovesOf,
 } as const satisfies Record<FiledKind, (day: string) => WholeList<{ id: string }>>;
 
-/** The record each filed kind keeps, by the kind's name. */
-type Filed = { orders: Order; deliveries: DeliveryRequest; stockMoves: StockMove };
+/** The record each filed kind keeps, by the kind's name: what its list's records are, read from `FILED_LISTS`. */
+type Filed = {
+  [Kind in FiledKind]: ReturnType<(typeof FILED_LISTS)[Kind]> extends WholeList<infer R>
+    ? R
+    : never;
+};
 
 /** The list that holds the record of this id: its kind's list of the day the id says. The id is one the
  * route's schema has passed as that kind's, so its day is a real one. */
@@ -42,7 +38,7 @@ export const findFiled = async <Kind extends FiledKind>(
  * more is a 400 (`WRONG_DATE`), the device's date being wrong. Judged after the search for an add pressed
  * before, so one pressed again after midnight still finds its record, on the day it was first pressed. */
 export function mustBeToday(id: string, now: number) {
-  if (isWrongDate(id, new Date(now).toISOString().slice(0, 10))) {
+  if (isWrongDate(id, serverDay(now))) {
     throw new HttpError(400, 'Bad request', { details: WRONG_DATE });
   }
 }

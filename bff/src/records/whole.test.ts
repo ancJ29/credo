@@ -7,6 +7,7 @@ import {
   schemaVersionSchema,
   storedOf,
   storedRecordOf,
+  WRITES_PER_CALL,
 } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -445,6 +446,25 @@ describe('two lists changed together', () => {
         part(THINGS, () => ({ answer: 2 })),
       ]),
     ).rejects.toThrow('a list is named twice');
+  });
+
+  it('refuses by name more lists to write than one call of writes takes, writing none, and writes as many as it takes', async () => {
+    const c = company();
+    const lists = (count: number) =>
+      Array.from({ length: count }, (_, n) =>
+        part<Thing, null>(
+          { ...THINGS, name: `list ${n}`, key: (tenantId) => `tenant.${tenantId}.l${n}.list` },
+          () => ({ put: [thing('a')], answer: null }),
+        ),
+      );
+
+    await expect(changeAll(c.asking, lists(WRITES_PER_CALL + 1))).rejects.toThrow(
+      `a write of ${WRITES_PER_CALL + 1} lists is past the ${WRITES_PER_CALL} one call to the store takes`,
+    );
+    expect(await c.texts()).toEqual([]);
+    await expect(changeAll(c.asking, lists(WRITES_PER_CALL))).resolves.toHaveLength(
+      WRITES_PER_CALL,
+    );
   });
 
   it('asks a step that throws again where a list has moved since it was read, and ends with its throw where none moved (asking no second read), where the lists keep moving, or where the tags cannot be read', async () => {
