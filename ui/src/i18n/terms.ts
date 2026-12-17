@@ -58,6 +58,11 @@ export const TERMS: Term[] = [
     variants: [/người vận hành/i, /quản trị viên (hệ thống|console)/i],
   },
   {
+    thing: 'the money a delivery is to collect',
+    use: 'tiền cần thu',
+    variants: [/tiền cần nộp/i, /\bCOD\b/],
+  },
+  {
     thing: 'a web address',
     use: 'đường dẫn',
     variants: [/liên kết/i],
