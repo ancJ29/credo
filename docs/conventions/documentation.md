@@ -3,7 +3,7 @@
 > **Decided** 2026-10-27, with the human's rule for the two readers: "for human to read:
 > visualize as much as possible; for machine to read: detail". Read this before writing any doc,
 > `CLAUDE.md` or code comment, or committing any path.
-> **Last amended** 2026-11-19, from the human's rule that each kind of note and fact has one home, found from one page; on 2026-11-18, from the knowledge proposal the human said yes to: the decision log, written by the lane that records a decision; on 2026-11-11, the rule on logs in records, and from the human's proposal that a finished piece land on `pre-merge`,
+> **Last amended** 2026-12-17, from the week's review, on the human's words "on the questions, all yeses": a rule page keeps its Revised lines, a memo carries no Last amended line, a partner page's opener is its human version, and a test's case is cited by its quoted title (R27, R28, R29, 108); on 2026-11-19, from the human's rule that each kind of note and fact has one home, found from one page; on 2026-11-18, from the knowledge proposal the human said yes to: the decision log, written by the lane that records a decision; on 2026-11-11, the rule on logs in records, and from the human's proposal that a finished piece land on `pre-merge`,
 > so a plan's hardened build ends at that landing, not at a merge into `main`; the amendment of
 > 2026-11-10 stands: every part which behaves has a behaviour memo, and a plan's word figure is what
 > the shape costs. This file holds the rules as they stand; their history is in `git log`.

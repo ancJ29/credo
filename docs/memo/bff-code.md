@@ -1,6 +1,6 @@
 # bff code
 
-> **Last amended** 2026-12-10, by the dev-memo campaign's read of the memos against the code (and 2026-12-06, by the memo review); written 2026-11-16 from a person's note that the BFF's folders and files were hard to follow. What the BFF promises a caller is in [the behaviour memo](bff.md); this page is only where the code sits and the road one call takes through it.
+> Written 2026-11-16 from a person's note that the BFF's folders and files were hard to follow. What the BFF promises a caller is in [the behaviour memo](bff.md); this page is only where the code sits and the road one call takes through it.
 
 ## At a glance
 

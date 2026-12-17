@@ -3,7 +3,6 @@
 > **Decided** 2026-10-29: the machine's decision for every record a client's UI shows, written with
 > the employee list's first group ([the plan](../plans/2026-10-29-employee-list.md#extra)). The
 > human asked that a client's own logic customise the UI without breaking the BFF.
-> **Last amended** 2026-12-06, by the memo review of the code.
 
 ## At a glance
 

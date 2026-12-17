@@ -1,8 +1,5 @@
 # bff
 
-> **Last amended** 2026-12-10, by the dev-memo campaign's read against the code (before it, the memo
-> review of 2026-12-06 and the docs run of 2026-12-09).
->
 > **Decided** 2026-11-10: the promises the BFF makes to whoever calls it, gathered into one memo
 > because they were spread over the detail page and the code. Each section below is one claim a
 > caller can be surprised by, read from the code rather than from the design. The back-end claims

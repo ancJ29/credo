@@ -1,6 +1,6 @@
 # ui code
 
-> **Last amended** 2026-12-10, by the dev-memo campaign's read of the memos against the code and, the same day, the human's words "all yes, as recommended" to the week's review (R19: `useLoads` is named beside `useCopy` and `useLoad`) (and 2026-12-06, by the memo review); written 2026-11-16 from a person's request for a page like the BFF's, to follow the UI's files and folders. What the UI promises a person at a screen is in [the behaviour memo](ui.md); this page is only where the code sits and the road one screen's call takes through it.
+> Written 2026-11-16 from a person's request for a page like the BFF's, to follow the UI's files and folders. What the UI promises a person at a screen is in [the behaviour memo](ui.md); this page is only where the code sits and the road one screen's call takes through it.
 
 ## At a glance
 

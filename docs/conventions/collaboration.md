@@ -2,7 +2,7 @@
 
 > **Decided** 2026-10-27. Binds every person and every agent working here. This file holds the rules
 > and the reason each exists; their history is in `git log`.
-> **Last amended** 2026-11-19, so that a rule the kit's `rules.md` holds is a pointer here, not a copy.
+> **Last amended** 2026-12-17, from the week's review, on the human's words "on the questions, all yeses": the summary of the way of working in force lives in section 8 of the first-change page and this page keeps one line pointing to it (107); on 2026-11-19, so that a rule the kit's `rules.md` holds is a pointer here, not a copy.
 > Where this file words a kit rule its own way (hand-offs 2 and 4, the confirmation points, the four
 > stages), the wording here is credo's and wins.
 
