@@ -4,7 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
@@ -338,6 +338,8 @@ describe('ClientsPage', () => {
 });
 
 describe('17: the waiting companies above the list', () => {
+  afterEach(() => vi.useRealTimers());
+
   const sentAt = Date.UTC(2026, 10, 3, 12);
   const waiting = {
     code: 'son-ha',
@@ -479,13 +481,14 @@ describe('17: the waiting companies above the list', () => {
   });
 
   it('the waiting list is read again each time the operator comes back to the window, and not while it is away', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const listSignUps = vi.fn<Api['listSignUps']>(() => Promise.resolve([waiting]));
     apiOf({ listSignUps });
     await screen.findByRole('heading', { name: words.operator.waitingTitle });
     expect(listSignUps).toHaveBeenCalledTimes(1);
 
     act(() => focusManager.setFocused(false));
-    await new Promise((done) => setTimeout(done, 50));
+    await act(() => vi.advanceTimersByTimeAsync(50));
     expect(listSignUps).toHaveBeenCalledTimes(1);
 
     act(() => focusManager.setFocused(true));
@@ -494,7 +497,7 @@ describe('17: the waiting companies above the list', () => {
     act(() => focusManager.setFocused(true));
     await waitFor(() => expect(listSignUps).toHaveBeenCalledTimes(3));
     // never on a timer: no read arrives while the window stays in view
-    await new Promise((done) => setTimeout(done, 100));
+    await act(() => vi.advanceTimersByTimeAsync(100));
     expect(listSignUps).toHaveBeenCalledTimes(3);
   });
 

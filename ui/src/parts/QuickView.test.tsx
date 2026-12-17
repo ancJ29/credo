@@ -71,7 +71,8 @@ describe('QuickView', () => {
     expect(sheet.getByText('T')).toBeDefined();
     // the short name "Tùng" is the given name again, so it is not drawn
     expect(sheet.queryByText(/Tùng/, { selector: 'span' })).toBeNull();
-    expect(sheet.getByText(en.staff.chipActive)).toBeDefined();
+    // a working person shows no status tag: only a locked one does
+    expect(sheet.queryByText(en.staff.chipActive)).toBeNull();
     expect(sheet.getAllByText('EMP-0005').length).toBeGreaterThan(0);
     expect(sheet.getByText('Giao hàng')).toBeDefined();
     expect(sheet.getByText('Nhân viên')).toBeDefined();
@@ -83,6 +84,10 @@ describe('QuickView', () => {
       en.person.ownFields,
       en.staff.sectionSignIn,
     ]);
+    // the heads are bold sentence case, not small capitals
+    for (const heading of sheet.getAllByRole('heading', { level: 3 })) {
+      expect(heading.getAttribute('style') ?? '').not.toContain('text-transform: uppercase');
+    }
     expect(sheet.getByText('0903-111-005')).toBeDefined();
     expect(sheet.getByText('C0054321 · Class C')).toBeDefined();
     expect(sheet.getByText('21 Aug 2029')).toBeDefined();
@@ -157,6 +162,8 @@ describe('QuickView', () => {
   it('keeps the lock and the unlock out of the foot, for a person working or locked', () => {
     const left = show(docOf(personOf('EMP-0005', { archived: true, extra: {} })));
 
+    // the locked person is the one with a tag
+    expect(left.sheet.getByText(en.staff.chipInactive)).toBeDefined();
     expect(left.sheet.queryByRole('button', { name: en.person.switchOn })).toBeNull();
     expect(left.sheet.queryByRole('button', { name: en.person.switchOff })).toBeNull();
     // a person who left takes no edit, password or QR code

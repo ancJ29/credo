@@ -1,6 +1,6 @@
 import { act, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { actNow, actSettled } from './act';
 
 function Late() {
@@ -8,8 +8,9 @@ function Late() {
   useEffect(() => void setTimeout(() => set(1), 5), []);
   return <p>{n}</p>;
 }
+afterEach(() => vi.useRealTimers());
 const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
-const wait = () => new Promise<void>((r) => setTimeout(r, 30));
+const wait = () => vi.advanceTimersByTimeAsync(30);
 const printed = (spy: { mock: { calls: unknown[][] } }) =>
   spy.mock.calls.filter((c) => String(c[0]).includes('not configured to support act')).length;
 const mount = () => {
@@ -20,6 +21,7 @@ const mount = () => {
 };
 
 it('an act run while the flag is off prints the line; the helper turns the flag on for it and puts it back', async () => {
+  vi.useFakeTimers();
   env.IS_REACT_ACT_ENVIRONMENT = true;
   const first = mount();
   env.IS_REACT_ACT_ENVIRONMENT = false;

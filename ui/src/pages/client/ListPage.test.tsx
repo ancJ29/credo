@@ -1755,7 +1755,7 @@ describe('the customers and the products on a phone', () => {
       expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
     });
 
-    it('a customer with no phone has no call and says nothing yet in the row; with no note, an editor still has the note row', async () => {
+    it('a customer with no phone has no call and no phone row; with no note, the note row is left out too', async () => {
       atWidth('phone');
       const one = DEMO_CUSTOMERS[0];
       openApp(`/customers/${one.id}`, {
@@ -1770,11 +1770,11 @@ describe('the customers and the products on a phone', () => {
 
       await screen.findByRole('heading', { level: 2, name: one.name });
       expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
-      expect(lineOf(words.lists.customers.contacts)).toBe(words.person.nothingYet);
-      expect(lineOf(words.lists.customers.note)).toBe(words.person.nothingYet);
+      noArrow([words.lists.customers.contacts, words.lists.customers.note]);
+      expect(lineOf(words.lists.customers.address)).toBe('Số 5');
     });
 
-    it('a reader has no pencil and no call to edit with, and the note row, where the note is empty, says nothing yet', async () => {
+    it('a reader has no pencil and no call to edit with, and the note row, where the note is empty, is left out', async () => {
       atWidth('phone');
       const one = DEMO_CUSTOMERS[0];
       openApp(`/customers/${one.id}`, {
@@ -1791,7 +1791,7 @@ describe('the customers and the products on a phone', () => {
 
       await screen.findByRole('heading', { level: 2, name: one.name });
       expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
-      expect(lineOf(words.lists.customers.note)).toBe(words.person.nothingYet);
+      noArrow([words.lists.customers.note]);
       expect(rowOf(words.lists.customers.contacts)).toBeTruthy();
     });
 

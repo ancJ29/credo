@@ -46,6 +46,7 @@ import { registerOperatorAuth } from './routes/operator-auth';
 import { registerOperatorTeamRoutes } from './routes/operator-team';
 import { registerOrderHistory } from './routes/order-history';
 import { registerOrderRoutes } from './routes/orders';
+import { registerOrderStatusRoutes } from './routes/order-status';
 import { registerOwnPasskeyRoutes } from './routes/own-passkeys';
 import { registerPersonHistory } from './routes/person-history';
 import { registerPictureRoutes } from './routes/pictures';
@@ -59,6 +60,7 @@ import { registerSignInRoutes } from './routes/sign-in';
 import { registerSignInMethodsRoutes } from './routes/sign-in-methods';
 import { registerSignUpRoutes } from './routes/sign-up';
 import { registerStaffRoutes } from './routes/staff';
+import { registerStaffDelete } from './routes/staff-delete';
 import { registerStaffNames } from './routes/staff-names';
 import { registerStaffCopy } from './routes/staff-copy';
 import { registerStaffSignIns } from './routes/staff-sign-ins';
@@ -90,8 +92,11 @@ export type AppDeps = {
    * then a 503 and every other route runs. */
   photoStore?: PhotoStore | null;
   now: () => number;
-  /** The clock of the sign-up route alone, where a local stack holds the day (`SIGN_UP_FIXED_TIME`); `now` where none. */
+  /** The clock of the sign-up route alone, where a local stack holds the day (`SIGN_UP_FIXED_TIME`); `now` where none. Read by no other route: they read `today`. */
   signUpNow?: () => number;
+  /** The clock the orders, deliveries, closes and stock read the day from, where a local stack holds it
+   * (`TODAY_FIXED_TIME`); `now` where none. */
+  today?: () => number;
   /** The address the operator opens (`APP_ORIGIN`): passkeys are checked against it, never the
    * request's host. */
   origin: string;
@@ -184,6 +189,7 @@ export function buildApp({
   photoStore = null,
   now,
   signUpNow = now,
+  today = now,
   origin,
   serviceKey,
   logger,
@@ -422,6 +428,7 @@ export function buildApp({
   registerListSetupRoutes(app, { build });
   registerFlowSetupRoutes(app);
   registerStaffRoutes(app, { now });
+  registerStaffDelete(app);
   registerFirstSetupRoutes(app);
   registerStaffNames(app);
   registerStaffSignIns(app, { now });
@@ -429,12 +436,13 @@ export function buildApp({
   registerCopies(app, { build });
   registerPersonHistory(app, { activity });
   registerListRoutes(app);
-  registerOrderRoutes(app, { now, dateNow: signUpNow });
+  registerOrderRoutes(app, { now, dateNow: today });
+  registerOrderStatusRoutes(app, { now, dateNow: today });
   registerOrderHistory(app, { activity });
-  registerDeliveryRoutes(app, { now, dateNow: signUpNow });
+  registerDeliveryRoutes(app, { now, dateNow: today });
   registerDeliveryPhotoRoutes(app, { now, photoStore });
-  registerReconciliationRoutes(app, { now, dateNow: signUpNow });
-  registerStockRoutes(app, { now, dateNow: signUpNow });
+  registerReconciliationRoutes(app, { now, dateNow: today });
+  registerStockRoutes(app, { now, dateNow: today });
   registerTunnelRoutes(app, tunnel);
 
   return app;

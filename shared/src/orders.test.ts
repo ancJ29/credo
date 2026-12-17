@@ -36,6 +36,7 @@ import {
   resaveOrderRequestSchema,
   saveOrderRequestSchema,
   madeDaysFor,
+  serverDay,
   moveDeliveryRequestSchema,
   sendableOn,
   sendOrderRequestSchema,
@@ -65,6 +66,11 @@ describe('an order’s day', () => {
     expect(sendableOn('2026-11-04', '2026-11-04', '2026-11-03')).toBe(false);
     expect(addDays('2026-11-04', -6)).toBe('2026-10-29');
     expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+  });
+
+  it('serverDay is the calendar date of a time, in UTC, as the server reads it', () => {
+    expect(serverDay(Date.UTC(2026, 11, 31, 23, 59, 59))).toBe('2026-12-31');
+    expect(serverDay(Date.UTC(2027, 0, 1, 0, 0, 0))).toBe('2027-01-01');
   });
 });
 

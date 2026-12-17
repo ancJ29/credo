@@ -5,6 +5,7 @@ import {
   deliveryRoutes,
   driverDay,
   gapOf,
+  MADE_DAYS,
   madeOn,
   newFiledId,
   orderRoutes,
@@ -12,9 +13,10 @@ import {
   reconciliationSchema,
   type StoredDeliveries,
   TOTAL_MAX,
+  WRITES_PER_CALL,
 } from '@credo/shared';
 import { CStorageError, type CStorageClient } from '@credo/shared';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { putPart } from '../../tests/settings';
@@ -1082,7 +1084,7 @@ describe('The race table over several made-days: one driver’s day sits in more
     const moveTo = (day: string) => {
       date.now = Date.parse(`${day}T09:00:00Z`);
     };
-    const d = await dayEnd({ wrap: f.wrap, signUpNow: () => date.now, ...options });
+    const d = await dayEnd({ wrap: f.wrap, today: () => date.now, ...options });
     /** A request made on a day: its id is the page’s own, made that day (its order was made the day itself). */
     const sentOn = async (madeDay: string, driver = d.tung) => {
       const draft = await d.w.made();
@@ -1103,6 +1105,17 @@ describe('The race table over several made-days: one driver’s day sits in more
       );
       moveTo(DAY);
       return { reply, draft };
+    };
+    /** A request made on a day for the day itself, of an order made that day too: each made-day brings a list of orders. */
+    const sentOwnDay = async (madeDay: string) => {
+      moveTo(madeDay);
+      const draft = await d.w.made({ day: madeDay });
+      const order = await d.w.confirmed(draft, d.tung, {
+        id: newFiledId('deliveries', madeDay, newId()),
+        day: DAY,
+      });
+      moveTo(DAY);
+      return { order, request: await d.w.requestDoc(order.record.request!.id, d.tung.call) };
     };
     const far = await sentOn(FAR);
     const asked = await deliverWithPhoto(d.tung.call, far.request.record.id, far.request.v);
@@ -1130,6 +1143,8 @@ describe('The race table over several made-days: one driver’s day sits in more
       first: far,
       late,
       other,
+      sentOn,
+      sentOwnDay,
       sendNowOn,
       sentFor,
       moveDay,
@@ -1545,42 +1560,98 @@ describe('The race table over several made-days: one driver’s day sits in more
     ).toEqual([`put ${keyOf(BEFORE)}`, `put ${keyOf(DAY)}`].sort());
   });
 
-  it('The lists are looked for 64 versions at a time and only those that exist are read, 8 side by side', async () => {
+  it('The lists are looked for in one ask of every version and only those that exist are read, 8 side by side, each read held until the test lets it go', async () => {
     const asks: number[] = [];
     const reads: string[] = [];
+    /** The reads of the first look, each held on a promise the test releases. */
+    const held: (() => void)[] = [];
+    // the lists that exist and are to be read: the day before, the day itself and nine days made before
+    const MORE = 9;
+    const LISTS = MORE + 2;
+    let store: CStorageClient | undefined;
+    let armed = false;
     let open = 0;
     let most = 0;
+    const counted = (client: CStorageClient): CStorageClient => {
+      store = client;
+      return {
+        ...client,
+        async tags(names) {
+          const lists = names.filter((name) => name.includes('.deliveries.'));
+          if (lists.length > 0) asks.push(lists.length);
+          return await client.tags(names);
+        },
+        async getRecord(key) {
+          if (!armed || !key.includes('.deliveries.') || reads.length >= LISTS) {
+            return await client.getRecord(key);
+          }
+          reads.push(key);
+          open += 1;
+          most = Math.max(most, open);
+          await new Promise<void>((release) => held.push(release));
+          open -= 1;
+          return await client.getRecord(key);
+        },
+      };
+    };
+    const { d, keyOf, sentOn } = await spreadDay({ wrap: counted });
+    const days = [BEFORE, DAY];
+    for (let back = 2; back < 2 + MORE; back += 1) {
+      days.push(addDays(DAY, -back));
+      await sentOn(days[days.length - 1]);
+    }
+    const body = await d.asked(d.tung, 0);
+    // each list is written again as it is, so that its version is no longer the one this process holds
+    for (const day of days) {
+      const now = (await store!.getRecord(keyOf(day)))!;
+      await store!.putRecord(keyOf(day), now.data, now.tag);
+    }
+    asks.length = 0;
+    armed = true;
+    const release = () => held.splice(0).forEach((go) => go());
+
+    const closing = d.close(d.tung, body);
+    await vi.waitFor(() => expect(held).toHaveLength(8));
+    release();
+    await vi.waitFor(() => expect(held).toHaveLength(LISTS - 8));
+    release();
+    expect((await closing).statusCode).toBe(200);
+
+    // the window’s lists are asked in one call of the look, whatever the client cuts it into
+    expect(asks[0]).toBe(MADE_DAYS);
+    // never a list that is not there, and each that exists is read once
+    expect([...reads].sort()).toEqual(days.map(keyOf).sort());
+    expect(most).toBe(8);
+  }, 60_000);
+
+  it('A driver whose waiting deliveries span more lists than one call of writes takes closes: the cancels land in batches, every request cancelled and every order free', async () => {
+    const written: string[][] = [];
     const counted = (client: CStorageClient): CStorageClient => ({
       ...client,
-      async tags(names) {
-        const lists = names.filter((name) => name.includes('.deliveries.'));
-        if (lists.length > 0) asks.push(lists.length);
-        return await client.tags(names);
-      },
-      async getRecord(key) {
-        if (!key.includes('.deliveries.')) return await client.getRecord(key);
-        reads.push(key);
-        open += 1;
-        most = Math.max(most, open);
-        await new Promise((resolve) => setTimeout(resolve, 5));
-        open -= 1;
-        return await client.getRecord(key);
+      async putRecords(writes) {
+        written.push(writes.map(({ key }) => key));
+        return await client.putRecords(writes);
       },
     });
-    const { d, keyOf, body } = await spreadDay({ wrap: counted });
-    asks.length = 0;
-    reads.length = 0;
+    const { d, sentOwnDay } = await spreadDay({ wrap: counted });
+    // a request on each of made-days that, with the days of their orders, are more lists than one call takes
+    const waiting = [];
+    for (let back = 2; back < 2 + WRITES_PER_CALL / 2 + 1; back += 1) {
+      waiting.push(await sentOwnDay(addDays(DAY, -back)));
+    }
+    const body = await d.asked(d.tung, 0);
+    written.length = 0;
 
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(200);
+    const cancels = written.filter((keys) => keys.some((key) => key.includes('.deliveries.')));
+    expect(cancels.length).toBeGreaterThan(1);
+    expect(cancels.every((keys) => keys.length <= WRITES_PER_CALL)).toBe(true);
+    for (const one of waiting) expect(await stateOf(d, one)).toBe('cancelled');
+    expect(await d.listed()).toHaveLength(1);
+    // pressed again, the close is answered as it stands
     expect((await d.close(d.tung, body)).statusCode).toBe(200);
-
-    // each look and count: the window’s 90 lists asked 64 and 26 at a time
-    expect(asks.slice(0, 2)).toEqual([64, 26]);
-    expect(asks.every((count) => count === 64 || count === 26)).toBe(true);
-    // never a list that is not there, and the one this process holds at its version is not read again
-    expect(reads.length).toBeGreaterThan(0);
-    const exist = [FAR, BEFORE, DAY].map(keyOf);
-    expect(reads.every((key) => exist.includes(key))).toBe(true);
-    expect(reads).not.toContain(keyOf(FAR));
-    expect(most).toBeLessThanOrEqual(8);
-  });
+    expect(await d.listed()).toHaveLength(1);
+  }, 120_000);
 });

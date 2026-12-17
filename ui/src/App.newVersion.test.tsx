@@ -161,11 +161,12 @@ describe('the console’s offer waits while a value is shown once', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await waitFor(() => expect(pageIsOld).toHaveBeenCalled());
-    await new Promise((done) => setTimeout(done, 50));
+    await act(() => vi.advanceTimersByTimeAsync(50));
     expect(screen.queryByText(words.newVersion.offer)).toBeNull();
   };
   const open = (path: string) => {
     atWidth('wide');
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const pageIsOld = vi.fn(() => Promise.resolve(true));
     openApp(path, { operator: true, language: 'vi', pageIsOld });
     return pageIsOld;

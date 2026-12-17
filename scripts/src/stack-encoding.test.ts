@@ -38,7 +38,9 @@ describe('the body encoding of the local stack', () => {
       signUpFixedTime: '2026-11-04T03:00:00.000Z',
     });
     expect(environment.SIGN_UP_FIXED_TIME).toBe('2026-11-04T03:00:00.000Z');
+    expect(environment.TODAY_FIXED_TIME).toBe('2026-11-04T03:00:00.000Z');
     expect(bffEnvironment(settings)).not.toHaveProperty('SIGN_UP_FIXED_TIME');
+    expect(bffEnvironment(settings)).not.toHaveProperty('TODAY_FIXED_TIME');
     const printed: string[] = [];
     const build = () => Promise.reject(new Error('nothing is built'));
     const status = await runStack(['--', 'true'], build, (line) => void printed.push(line), {

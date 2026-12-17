@@ -100,7 +100,7 @@ export function QuickView({
         ) : undefined
       }
       title={employee.name}
-      tags={<StatusBadge status={employee.archived ? 'inactive' : 'active'} />}
+      tags={employee.archived ? <StatusBadge status="inactive" /> : undefined}
       line={
         <UnitWords
           before={[

@@ -257,10 +257,10 @@ describe('a product’s page, read first', () => {
       expect(screen.queryByRole('switch')).toBeNull();
       expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
       if (width === 'phone') {
-        await user.click(
-          screen.getByRole('button', { name: new RegExp(`^${words.lists.products.note}`) }),
-        );
-        expect(screen.getAllByText(words.person.nothingYet).length).toBeGreaterThan(0);
+        // a section holding nothing is left out of a phone's record
+        expect(
+          screen.queryByRole('button', { name: new RegExp(`^${words.lists.products.note}`) }),
+        ).toBeNull();
       } else {
         expect(section(words.lists.products.note).getByText('—')).toBeTruthy();
         expect(

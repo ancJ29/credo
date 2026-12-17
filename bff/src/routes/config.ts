@@ -5,7 +5,7 @@ import {
   settingsShownOf,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
-import { conflict, HttpError, parse } from '../errors';
+import { conflict, forbidden, HttpError, parse } from '../errors';
 import { readConfig, writeConfig } from '../records/config';
 import { entryOf, guarded, openInCompany, right } from '../guard';
 import { codeOf } from './request';
@@ -37,7 +37,7 @@ export function registerConfigRoutes(app: FastifyInstance) {
         body.version === before.version &&
         changesHiddenGroup(settingsShownOf(before.shown), before.config, body.config)
       )
-        throw new HttpError(403, 'Forbidden');
+        throw forbidden();
       const result = await writeConfig(request.storage, body.config, body.version);
       if (result === 'moved') {
         throw conflict(await readConfig(request.storage, codeOf(request)));
