@@ -1,7 +1,7 @@
 import { customFieldSchema } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { type OwnDraft, ownDraftsOf, ownFieldsFrom } from './OwnFieldsEditor';
-import { optionValueFor } from './optionValue';
+import { optionValueFor } from '../optionValue';
 
 const saved = customFieldSchema.parse({
   key: 'group',

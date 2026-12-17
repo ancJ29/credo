@@ -6,7 +6,7 @@ import { OpenableRow } from '../components/molecules/OpenableRow';
 import { RowList } from '../components/organisms/RowList';
 import { ROLES, SPACING, WEIGHTS } from '../design-system/tokens';
 import { DeleteButton } from './DeleteButton';
-import { optionValueFor } from './optionValue';
+import { optionValueFor } from '../optionValue';
 
 /** An option being edited; its `value` is empty until it is saved, and then it is the one the records hold. */
 type OptionDraft = { key: number; value: string; vi: string; en: string };
