@@ -11,6 +11,7 @@ import { DataTable } from '../components/molecules/DataTable';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { PageFoot } from '../components/organisms/PageFoot';
 import { SectionCard } from '../components/organisms/SectionCard';
+import { deptColour } from '../design-system/cssVariables';
 import { PRESS, PRESS_QUERY, TONES, WEIGHTS, WIDTHS } from '../design-system/tokens';
 import {
   addRow,
@@ -48,7 +49,7 @@ function Dot({ slot }: { slot: number | null }) {
         h="var(--mantine-spacing-xs)"
         style={{
           borderRadius: '50%',
-          background: slot === null ? 'transparent' : `var(--credo-dept-${slot})`,
+          background: slot === null ? 'transparent' : deptColour(slot),
           border: slot === null ? '1.5px dashed var(--credo-border-strong)' : undefined,
         }}
       />

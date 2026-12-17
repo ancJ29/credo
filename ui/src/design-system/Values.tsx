@@ -12,7 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { dayOf, timeOf } from '../day';
 import { marksOf, priceOf } from '../number';
-import { credoVariables } from './cssVariables';
+import { credoVariables, deptColour } from './cssVariables';
 import { useLanguage } from './samples';
 import {
   GUIDELINE,
@@ -170,7 +170,7 @@ export function Departments() {
       <Group gap="xs">
         {Array.from({ length: 9 }, (_, at) => (
           <Stack key={at} gap={2} align="center">
-            <Paper w={40} h={40} bg={`var(--credo-dept-${at + 1})`} style={{ flex: 'none' }} />
+            <Paper w={40} h={40} bg={deptColour(at + 1)} style={{ flex: 'none' }} />
             <Text size="sm">{at + 1}</Text>
           </Stack>
         ))}

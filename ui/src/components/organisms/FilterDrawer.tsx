@@ -3,6 +3,7 @@ import { IconFilter2 } from '@tabler/icons-react';
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { BottomSheet } from '../atoms/BottomSheet';
 import { SearchRow } from '../atoms/SearchRow';
+import { deptColour } from '../../design-system/cssVariables';
 import { TYPE } from '../../design-system/tokens';
 import classes from './FilterDrawer.module.css';
 import { useIconSizes } from '../../iconSizes';
@@ -136,7 +137,7 @@ function Draft({
                       className={classes.dot}
                       style={
                         {
-                          '--dot': `var(--credo-dept-${slot})`,
+                          '--dot': deptColour(slot),
                         } as CSSProperties
                       }
                       aria-hidden

@@ -1,6 +1,7 @@
 import { Group, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { PRESS, TYPE } from '../../design-system/tokens';
+import { SCALE_VAR } from '../../textScale';
 import { BackLink } from '../atoms/BackLink';
 
 // A title row's way back: where it leads, its name for a reader of the screen and the parent's name drawn beside the chevron.
@@ -24,7 +25,7 @@ export function TitleRow({
       wrap="nowrap"
       mih={PRESS}
       justify="space-between"
-      style={{ marginInlineEnd: 'calc(-8px * var(--credo-scale, 1))' }}
+      style={{ marginInlineEnd: `calc(-8px * var(${SCALE_VAR}, 1))` }}
     >
       <Group gap="xs" wrap="nowrap" miw={0} flex={1}>
         {back && (

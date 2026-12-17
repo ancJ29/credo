@@ -40,6 +40,12 @@ const wash = (hex: string, percent: number) => {
   return `rgba(${r}, ${g}, ${b}, ${percent / 100})`;
 };
 
+/** The name of a department's colour variable (without its `--credo-`), by its slot, 1 to 9: the one place the name is built. */
+const deptName = (slot: number) => `dept-${slot}`;
+
+/** A department's colour as a CSS value (`var(--credo-dept-<slot>)`), by its slot, 1 to 9: what every part that draws a department in its colour reads, beside the writer of the variable below. */
+export const deptColour = (slot: number) => `var(--credo-${deptName(slot)})`;
+
 /**
  * Writes the roles (`tokens.ts`) and the frame's values, which Mantine has no slot for, as
  * `--credo-<name>` variables; and what follows the client's colour: the palette's nine department colours
@@ -84,7 +90,7 @@ export const credoVariables: CSSVariablesResolver = (theme) => {
   const colour = shades[TOKENS.primaryShade];
   const palette = buildPalette(colour);
   palette.departments.forEach((made, at) => {
-    follows[`dept-${at + 1}`] = made;
+    follows[deptName(at + 1)] = made;
   });
   follows['avatar-off'] = palette.avatarOff;
   // Text on either tint, the account's letter too: the colour itself where it reads there, else darkened until it does.

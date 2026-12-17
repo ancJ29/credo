@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { deptColour } from '../../design-system/cssVariables';
 import { ROLES } from '../../design-system/tokens';
 import classes from './UnitWords.module.css';
 
@@ -32,7 +33,7 @@ export function UnitWords({
       {department ? (
         <span
           className={classes.department}
-          style={locked || slot === undefined ? undefined : { color: `var(--credo-dept-${slot})` }}
+          style={locked || slot === undefined ? undefined : { color: deptColour(slot) }}
         >
           {department}
         </span>

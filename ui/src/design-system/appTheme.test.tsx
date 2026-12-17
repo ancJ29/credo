@@ -18,7 +18,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SCALE_VAR } from '../textScale';
 import { typeDay } from '../../tests/typeDay';
 import { buildPalette, contrast, tenOf } from './brandPalette';
-import { credoVariables } from './cssVariables';
+import { credoVariables, deptColour } from './cssVariables';
 import { PALETTES, paletteOfColour } from './palettes';
 import { BRAND_GRADIENT, HEADER_GROUND, themeOf } from './appTheme';
 import classes from './theme.module.css';
@@ -195,6 +195,7 @@ describe('every colour is made from the tenant’s colour', () => {
 
     for (let slot = 1; slot <= 9; slot += 1)
       expect(variables[`--credo-dept-${slot}`]).toBe(palette.departments[slot - 1]);
+    expect(deptColour(4)).toBe('var(--credo-dept-4)');
     expect(variables['--credo-avatar-off']).toBe(palette.avatarOff);
     expect(variables['--credo-brand-tint']).toBe('var(--mantine-color-brand-0)');
     expect(themeOf('#2f7d6d').colors?.brand?.[0]).toBe(palette.tint);
