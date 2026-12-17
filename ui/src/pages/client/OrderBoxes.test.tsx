@@ -89,6 +89,17 @@ describe('the driver box of a step that sends', () => {
 
     expect(markup({ add: undefined, added: null })).toBe(markup({}));
     expect(markup({ added: undefined })).toBe(markup({}));
+    // and "as before" is a fixed shape, not only the same as today's other draw: the driver's box, the day's box and its hidden value, in this order, each as wide as the day box beside it, and no line, link, button or alert
+    const { container } = render(form({}));
+    const root = container.querySelector('.mantine-Stack-root')!;
+    expect(
+      [...root.children].map(
+        (one) => `${one.tagName}:${one.querySelector('label')?.textContent ?? ''}`,
+      ),
+    ).toEqual([`DIV:${words.orders.driver}`, `DIV:${words.orders.sendDay}`, 'INPUT:']);
+    expect(root.querySelectorAll('a, button, [role=alert]')).toHaveLength(0);
+    expect((root.firstElementChild as HTMLElement).style.width).toBe('100%');
+    cleanup();
     render(form({}));
     await userEvent.click(screen.getByRole('combobox', { name: words.orders.driver }));
     expect(await screen.findAllByRole('option')).toHaveLength(1);

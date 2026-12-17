@@ -2,6 +2,7 @@ import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { choose, named } from '../../../tests/choose';
 import { changeCopy, openApp, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
@@ -91,6 +92,84 @@ describe('the window that gives an order on a phone, with one person who can del
         dialog.getByRole('button', { name: words.orders.confirmSubmit }).hasAttribute('disabled'),
       ).toBe(true),
     );
+  });
+
+  it('"Giao" pressed with the answer held back, then refused: no list opens over the day and the focus is not in the driver\'s box', async () => {
+    atWidth('phone');
+    const answer: { release?: () => void } = {};
+    const drawn = openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      cue: 'confirmOrder:503',
+      override: (spied, original) => {
+        only('EMP-0005')(spied, original);
+        spied.confirmOrder.mockImplementationOnce(async (...call) => {
+          await new Promise<void>((release) => (answer.release = release));
+          return await original.confirmOrder(...call);
+        });
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const submit = dialog.getByRole('button', { name: words.orders.confirmSubmit });
+    await waitFor(() => expect(document.activeElement).toBe(submit));
+
+    await user.click(submit);
+
+    await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
+    await waitFor(() => expect(submit.hasAttribute('disabled')).toBe(true));
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(document.activeElement).not.toBe(await box());
+    answer.release!();
+    expect((await dialog.findByRole('alert')).textContent).toContain(words.orders.stepFailed);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(document.activeElement).not.toBe(await box());
+  });
+
+  it('the day cleared: the focus stays in the day and the list of drivers stays shut', async () => {
+    atWidth('phone');
+    openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: only('EMP-0005') });
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        dialog.getByRole('button', { name: words.orders.confirmSubmit }),
+      ),
+    );
+    const day = dialog.getByLabelText<HTMLInputElement>(words.orders.sendDay);
+    await user.click(day);
+
+    await user.clear(day);
+
+    await waitFor(() =>
+      expect(
+        dialog.getByRole('button', { name: words.orders.confirmSubmit }).hasAttribute('disabled'),
+      ).toBe(true),
+    );
+    expect(document.activeElement).toBe(day);
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('with two, a window opened again with the driver already chosen opens on "Giao", no list over the day', async () => {
+    atWidth('phone');
+    openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      override: only('EMP-0005', 'EMP-0006'),
+    });
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
+    const first = within(await screen.findByRole('dialog'));
+    await choose(user, await box(), named(DRIVER));
+    await user.click(first.getByRole('button', { name: words.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
+
+    const again = within(await screen.findByRole('dialog'));
+    const submit = again.getByRole('button', { name: words.orders.confirmSubmit });
+    expect((await box()).value).toBe(DRIVER);
+    await waitFor(() => expect(document.activeElement).toBe(submit));
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 
   it('holds the same person for "Giao lại đơn này"', async () => {

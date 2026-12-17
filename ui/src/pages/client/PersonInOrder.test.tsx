@@ -1,8 +1,9 @@
 import { addDays } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import { focusManager } from '@tanstack/react-query';
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageProps } from '../../page';
 import { useSendChoice } from '../../parts/OrderParts';
 import { choose } from '../../../tests/choose';
@@ -11,6 +12,7 @@ import { orderDocsOn } from '../../../tests/orders';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth, type Width } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
+import { CHECK_EVERY_MS } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -200,6 +202,9 @@ describe.each(['phone', 'wide'] as const)(
       expect((await give()).hasAttribute('disabled')).toBe(true);
       const open = screen.getByRole('link', { name: words.addPerson.open });
       expect(open.getAttribute('href')).toMatch(/^\/staff\//);
+      // the focus goes to the way to her page, beside the line that says why; no list opens over them
+      await waitFor(() => expect(document.activeElement).toBe(open));
+      expect(screen.queryByRole('listbox')).toBeNull();
       // the line goes at the next choice
       await user.click(await driverBox());
       await user.click(await optionNamed(starting(OWNER)));
@@ -329,7 +334,9 @@ describe('a lost answer pressed again', () => {
     await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
 
     await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
-    expect(screen.getByText(words.orders.savedBefore.replace('{{name}}', 'Hùng'))).toBeTruthy();
+    expect(
+      screen.getByText(words.orders.personSavedBefore.replace('{{name}}', 'Hùng')),
+    ).toBeTruthy();
     expect(drawn.api.addEmployee).toHaveBeenCalledTimes(2);
   });
 });
@@ -410,8 +417,56 @@ describe('a window over a window, on a phone', () => {
     expect(screen.getByText(words.orders.saveFirst)).toBeTruthy();
     expect((await give()).hasAttribute('disabled')).toBe(true);
     expect((await productBox()).value).toBe('Xi măng');
-    // the focus goes to the driver's box, where "Giao" cannot be pressed
-    await waitFor(async () => expect(document.activeElement).toBe(await driverBox()));
+    // the focus is not taken into the driver's box, whose list would open over the day for nothing: where the closed window leaves it, and no list is open
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(document.activeElement).not.toBe(await driverBox());
+
+    // the save is the page's own new version: Hùng is still in the box after it
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    });
+    expect((await driverBox()).value).toBe('Hùng');
+    expect(screen.queryByText(words.orders.saveFirst)).toBeNull();
+    expect((await give()).hasAttribute('disabled')).toBe(false);
+  });
+});
+
+describe('a newer order lands under the window that adds a person', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('leaves the window open with what is typed in it, and chooses the person added in it on the newer order', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const drawn = await draft('wide');
+    const adding = await openAdd();
+    await user.type(nameIn(adding), 'Hùng');
+    // a colleague saves the order from another device: its version moves
+    const [order] = await orderDocsOn(drawn.api, DEMO_TODAY);
+    await drawn.api.saveOrder(order.record.id, {
+      version: order.v,
+      customerId: order.record.customer.id,
+      lines: order.record.lines.map(({ productId, quantity }) => ({
+        productId,
+        quantity: quantity + 1,
+      })),
+      extra: order.record.extra,
+    });
+
+    vi.setSystemTime(Date.now() + CHECK_EVERY_MS + 1000);
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+
+    // the page draws the newer order (a line of 41 where it was 40) with the window still over it
+    await waitFor(() => expect(screen.getAllByText(/41/).length).toBeGreaterThan(0));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(nameIn(await dialogOf(words.addPerson.title)).value).toBe('Hùng');
+    await user.click(addButton(await dialogOf(words.addPerson.title)));
+    await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
+    await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
   });
 });
 
@@ -436,20 +491,23 @@ describe('the choice a page holds', () => {
     const { result } = renderHook(() => useSendChoice(page, ''));
     act(() => result.current.openAdding(''));
     const first = result.current.adding!.window;
-    act(() => result.current.closeAdding());
+    act(() => result.current.closeAdding(first));
     act(() => result.current.add(first, 'p1', 'Hùng', false));
     expect(result.current.driverId).toBeNull();
 
     act(() => result.current.openAdding('Hưng'));
     act(() => result.current.add(first, 'p1', 'Hùng', false));
     expect(result.current.driverId).toBeNull();
+    // a late close of the window that is gone shuts nothing of the newer one
+    act(() => result.current.closeAdding(first));
+    expect(result.current.adding).not.toBeNull();
     act(() => result.current.add(result.current.adding!.window, 'p2', 'Hưng', false));
     expect(result.current.driverId).toBe('p2');
     act(() => result.current.onDriver('p3'));
     expect(result.current.added).toBeNull();
 
     act(() => result.current.add(result.current.adding!.window, 'p2', 'Hưng', false));
-    act(() => result.current.closeAdding());
+    act(() => result.current.closeAdding(result.current.adding!.window));
     act(() => result.current.reset());
     expect(result.current.driverId).toBeNull();
     expect(result.current.added).toBeNull();

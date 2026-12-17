@@ -1547,6 +1547,7 @@ export const vi: Dictionary = {
     mayNotDeliver: '{{name}} chưa có quyền giao hàng.',
     savedBefore:
       '“{{name}}” đã được lưu từ lần bấm trước, với nội dung lúc đó. Cần đổi gì thì mở trang riêng sau khi lưu đơn.',
+    personSavedBefore: '“{{name}}” đã được lưu từ lần bấm trước, với nội dung lúc đó.',
     money: '{{amount}} đ',
     state: {
       draft: 'Nháp',

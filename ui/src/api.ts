@@ -1449,7 +1449,7 @@ export function createApi({
     },
 
     /** The press of the first setup: the plan, or none where it finishes the one begun. It answers what was
-     * made, or none where the company had a department or a second person already. */
+     * made, or none where the company had a department already. */
     async firstSetup(request: FirstSetupRequest): Promise<FirstSetupReply> {
       const response = await send('POST', ROUTES.firstSetup, request);
       if (!response.ok) throw await marked(response);

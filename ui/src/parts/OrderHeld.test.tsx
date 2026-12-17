@@ -1,8 +1,13 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { DEMO_TODAY } from '@credo/shared/demo';
 import type { PageProps } from '../page';
-import { useSendBoxes, useSendChoice } from './OrderParts';
+import { draw as drawScreen } from '../../tests/render';
+import { DICTIONARIES } from '../i18n';
+import { SendForm, useSendBoxes, useSendChoice } from './OrderParts';
+
+const user = userEvent.setup({ delay: null });
 
 type Driver = { id: string; code: string; name: string };
 const held = vi.hoisted(() => ({ drivers: [] as Driver[] }));
@@ -89,5 +94,27 @@ describe('who delivers, held where only one person can', () => {
 
     expect(view.result.current.boxes.held).toBe(true);
     expect(view.result.current.boxes.driverId).toBe('a');
+  });
+});
+
+describe('the driver box, typed in', () => {
+  function Card() {
+    const choice = useSendChoice(page, DEMO_TODAY);
+    const boxes = useSendBoxes(page, DEMO_TODAY, false, choice);
+    return <SendForm {...boxes} />;
+  }
+
+  it('counts as a touch: with two people who can deliver, what is typed is not replaced by the one left when the other cannot deliver any more', async () => {
+    held.drivers = [ann, binh];
+    const view = drawScreen(<Card />, 'vi');
+    const box = screen.getByRole<HTMLInputElement>('combobox', {
+      name: DICTIONARIES.vi.orders.driver,
+    });
+
+    await user.type(box, 'Bì');
+    held.drivers = [ann];
+    view.rerender(<Card />);
+
+    expect(box.value).toBe('Bì');
   });
 });

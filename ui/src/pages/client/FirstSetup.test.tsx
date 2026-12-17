@@ -1,9 +1,10 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { changeCopy, changePeople, changeSetup, openApp } from '../../../tests/open';
 import { atWidth, type Width } from '../../../tests/width';
+import { CHECK_EVERY_MS } from '../../copies';
 import { ApiError } from '../../api';
 import classes from '../../design-system/theme.module.css';
 import { WIDTHS as WIDTH_TOKENS } from '../../design-system/tokens';
@@ -281,13 +282,42 @@ describe('what she meets in the first minute', () => {
   });
 
   it('"Tạo đơn hàng luôn" opens the order even when what it writes behind fails: she is asked again, nothing worse', async () => {
-    await opened('phone', {
+    const { api } = await opened('phone', {
       override: (spied) => spied.quietFirstSetup.mockRejectedValue(new ApiError(null)),
     });
 
     await user.click(button(words.toOrder));
 
     expect(await newOrder()).toBeTruthy();
+    // nothing was written: the next opening is told the company is still to be asked
+    expect((await api.me()).firstSetup).toMatchObject({ state: 'open', ask: true });
+  });
+
+  it('a second tab still on the setup after the first chose the order: its departments are made, once, and nothing is written twice', async () => {
+    const { api } = await opened('phone');
+    await api.quietFirstSetup('ask');
+
+    await user.click(button(words.createDepartments));
+
+    expect(await said('Đã tạo 3 phòng ban.')).toBeTruthy();
+    expect(api.firstSetup).toHaveBeenCalledTimes(1);
+    const read = await api.staffCopy('');
+    if (!read.changed) throw new Error('the copy was read whole');
+    expect(read.data.setup.departments).toHaveLength(3);
+    expect(read.data.people).toHaveLength(1);
+  });
+
+  it('a second tab still on the setup after the first chose the order: its second button opens an order too, and makes nothing', async () => {
+    const { api } = await opened('phone');
+    await api.quietFirstSetup('ask');
+
+    await user.click(button(words.toOrder));
+
+    expect(await newOrder()).toBeTruthy();
+    expect(api.firstSetup).not.toHaveBeenCalled();
+    const read = await api.staffCopy('');
+    if (!read.changed) throw new Error('the copy was read whole');
+    expect(read.data.setup.departments).toHaveLength(0);
   });
 
   it.each(WIDTHS)(
@@ -399,7 +429,7 @@ describe('what she meets in the first minute', () => {
     expect(await said('Đã tạo 1 phòng ban và 1 nhân viên.')).toBeTruthy();
   });
 
-  it('a company that already has a department or a second person is told nothing was added', async () => {
+  it('a company that already has a department is told nothing was added', async () => {
     const { api } = await opened('phone', {
       override: (spied) => spied.firstSetup.mockResolvedValue({ made: null }),
     });
@@ -811,5 +841,41 @@ describe.each(WIDTHS)('the first setup with people already there, at %s', (_name
 
     expect(await said('Đã tạo 3 phòng ban và 2 nhân viên.')).toBeTruthy();
     expect(api.firstSetup).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the setup page follows the staff copy until she has touched anything', () => {
+  afterEach(() => vi.useRealTimers());
+  /** The first answer of the staff is the device's old copy, nobody else there; a person is added on another device meanwhile, and the next check brings her. */
+  const lateArrival = (
+    spied: Parameters<typeof changeCopy>[0],
+    original: Parameters<typeof changeCopy>[1],
+  ) =>
+    spied.staffCopy.mockImplementationOnce(async (version) => {
+      const old = await original.staffCopy(version);
+      await original.addEmployee({ name: 'Hùng', code: 'USR-0101', extra: {} });
+      return old;
+    });
+  const sentence = words.youWith.replace('{{staff}}', '1 nhân viên');
+
+  it('counts a person the check brings a moment later, as it counts the ones read at first', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    await opened('wide', { override: lateArrival });
+    expect(screen.queryByText(sentence)).toBeNull();
+
+    await act(() => vi.advanceTimersByTimeAsync(CHECK_EVERY_MS));
+
+    expect(await screen.findAllByText(sentence)).not.toHaveLength(0);
+  });
+
+  it('holds what it read from her first touch: a person who comes after is not counted under her hands', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    await opened('wide', { override: lateArrival });
+    await typeCount('wide', 0, '3');
+
+    await act(() => vi.advanceTimersByTimeAsync(CHECK_EVERY_MS));
+
+    expect(screen.queryByText(sentence)).toBeNull();
+    expect(screen.getAllByText(words.notCounting)).not.toHaveLength(0);
   });
 });
