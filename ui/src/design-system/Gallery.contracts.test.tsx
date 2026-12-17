@@ -662,7 +662,9 @@ describe('Gallery', () => {
       'wide',
       'Staff, quick view open, at the PC’s width',
     );
-    expect(quick.getByRole('dialog', { name: SAMPLES.vi.person })).toBeDefined();
+    const sheet = quick.getByRole('dialog', { name: SAMPLES.vi.person });
+    // a working person is drawn with no status tag, as the app's quick view draws it: only a locked one carries it
+    expect(within(sheet).queryByText(en.staff.chipActive)).toBeNull();
     const phone = framed('At the phone', 'phone', 'At the phone, at the phone’s width');
     expect(phone.queryByRole('table')).toBeNull();
     // the phone's parts: one title row with its search and add, the chips (the status the last), the groups
