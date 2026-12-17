@@ -313,7 +313,7 @@ so a caller that wants local sign-ins gets no people unasked.
 
 Each is `reader`: nothing goes red when one is broken. C25 and C27 hold. The rest are `next copy`: they bind the next file written and fix none of the existing ones, and a rule whose list does not stand yet says so in its own marks.
 
-**C22 · A record changed in place goes through `rewrite` in `bff/src/records/records.ts`; no file writes the read, change and write-again loop again.** `[next copy · reader]` *Why:* the same retry was written by hand in file after file, each with its own failure, and a fix to one reached none of the others. Copy: `bff/src/records/passkeys.ts`, which calls it. Marks: the loops still written by hand stay until a piece touches them for its own reason; the sessions' (`bff/src/calling/sessions.ts`), whose end is not a fault, stay as they are.
+**C22 · A record changed in place goes through `rewrite` in `bff/src/records/records.ts`; no file writes the read, change and write-again loop again.** `[next copy · reader]` *Why:* the same retry was written by hand in file after file, each with its own failure, and a fix to one reached none of the others. Copy: `bff/src/records/passkeys.ts`, which calls it. Marks: the loops still written by hand stay until a piece touches them for its own reason; the sessions' (`bff/src/calling/sessions.ts`), whose end is not a fault, stay as they are. A piece that changes a hand-written loop's body, or moves it to another file, puts it on `rewrite`. A write of several lists goes through `changeAll`, the one loop for several.
 
 **C23 · A function over a company's records takes the company's client alone and reads the id from it.** `[next copy · reader]` *Why:* a store and an id passed side by side can disagree, and then a company's call reads or writes another company's records with nothing red. Copy: `bff/src/records/clients.ts`'s `sweepCompany`, over `bff/src/records/records.ts`'s `TenantStorage`, which carries its `tenantId`.
 
@@ -364,3 +364,5 @@ Revised 2026-12-17, the human's words "on the questions, all yeses" to the week'
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C1 names the bound a Go service declares: one TS constant beside the service's client, and a test against the real service that sends that many and one more (R3).
 
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C10 is a bound on any route file: past about 400 lines it takes no new route, and a route in a module of its own is never moved back into a larger file (R5).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C22 puts a hand-written loop on `rewrite` when a piece changes its body or moves it, and a write of several lists through `changeAll` (R6).
