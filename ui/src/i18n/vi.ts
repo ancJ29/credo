@@ -898,8 +898,6 @@ export const vi: Dictionary = {
     office: 'Văn phòng',
     warehouse: 'Kho',
     delivery: 'Giao nhận',
-    notCounting: 'Không tính bạn',
-    countingNew: 'Chỉ tính người thêm mới',
     departmentName: 'Tên phòng ban',
     number: 'Số nhân viên',
     numberWide: 'Số nhân viên, không tính bạn',

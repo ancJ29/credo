@@ -252,7 +252,7 @@ describe('the page that moves a company to another box', () => {
     expect(api.moveClient).not.toHaveBeenCalled();
   });
 
-  it('C14: A company the list gives no box is on the home box', async () => {
+  it('A company the list gives no box is on the home box', async () => {
     page({
       before: (api) =>
         api.listClients.mockResolvedValue([
@@ -288,7 +288,7 @@ describe('the page that moves a company to another box', () => {
     ).toBeTruthy();
   });
 
-  it('C14: A company not in the list has no form', async () => {
+  it('A company not in the list has no form', async () => {
     page({ code: 'nobody' });
 
     expect((await screen.findByRole('status')).textContent).toBe(words.rootUnknown);

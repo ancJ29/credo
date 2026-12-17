@@ -373,7 +373,7 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'pages/SignIn.tsx': { 'a Button': 3 }, // open item 651 (the doors)
   'pages/operator/JoinPage.tsx': { 'a Button': 1 }, // open item 651 (the doors)
   'pages/operator/OperatorSignIn.tsx': { 'a Button': 1 }, // open item 651 (the doors)
-  'pages/SignUpPage.tsx': { 'a Button': 1 }, // open item 651 (the doors)
+  'parts/SignUpForm.tsx': { 'a Button': 1 }, // open item 651 (the doors)
   'parts/SessionEnded.tsx': { 'a Modal': 1 }, // open item 704: no piece cut yet
   'parts/BrandingPreview.tsx': { 'a Drawer': 1 }, // open item 704: no piece cut yet
   'frame/Shell.tsx': { 'a Menu': 2, 'a Badge': 1, 'an ActionIcon': 1 }, // open item 704: no piece cut yet

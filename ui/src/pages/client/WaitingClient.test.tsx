@@ -27,7 +27,9 @@ describe('WaitingClient', () => {
     const own = screen.getByText(words.signUp.waitingOwn);
     expect(own.textContent?.match(/\./g)).toHaveLength(2);
     expect(screen.queryByText(words.signUp.waitingText)).toBeNull();
-    expect(screen.getByDisplayValue(address)).toBeTruthy();
+    expect(container.querySelector('[data-sent-address] [data-web-address]')?.textContent).toBe(
+      address,
+    );
     expect(container.querySelectorAll('[data-sent-address]')).toHaveLength(1);
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
       words.signUp.copyAddress,

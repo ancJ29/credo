@@ -408,14 +408,9 @@ export function FirstSetupForm({
         <Stack gap="lg">
           {youRow}
           <Stack gap={0}>
-            <Group justify="space-between" align="baseline" pb={4}>
-              <Text component="h2" fw={WEIGHTS.emphasis}>
-                {t('setup.departments')}
-              </Text>
-              <Text size="sm" c="dimmed">
-                {t(there ? 'firstSetup.countingNew' : 'firstSetup.notCounting')}
-              </Text>
-            </Group>
+            <Text component="h2" fw={WEIGHTS.emphasis} pb={4}>
+              {t('setup.departments')}
+            </Text>
             {none}
             {stacked}
             <Box pt="xs">{add}</Box>
@@ -448,9 +443,6 @@ export function FirstSetupForm({
         <Box flex={2} miw={0}>
           <SectionCard title={t('setup.departments')}>
             <Stack gap="xs">
-              <Text size="sm" c="dimmed">
-                {t(there ? 'firstSetup.countingNew' : 'firstSetup.notCounting')}
-              </Text>
               {none}
               {table}
               <Box>{add}</Box>

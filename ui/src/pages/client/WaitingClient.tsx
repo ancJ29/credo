@@ -4,6 +4,8 @@ import { CREDO_BRAND } from '../../brand';
 import { CopyText } from '../../components/molecules/CopyText';
 import { DoorCard } from '../../components/organisms/DoorCard';
 import { DoorPage } from '../../components/organisms/DoorPage';
+import { TYPE } from '../../design-system/tokens';
+import { WebAddress } from '../../webAddress';
 
 /**
  * A company that signed itself up and waits for a credo operator's approval: its address says so, in
@@ -26,14 +28,13 @@ export function WaitingClient({ address }: { address?: string }) {
           ) : (
             <>
               <Text>{t('signUp.waitingOwn')}</Text>
-              <span data-sent-address>
-                <CopyText
-                  value={address}
-                  label={t('signUp.copyAddress')}
-                  about={t('signUp.code')}
-                  field={t('signUp.code')}
-                />
-              </span>
+              <Stack gap={4} data-sent-address>
+                <Text {...TYPE.caption}>{t('signUp.code')}</Text>
+                <Text>
+                  <WebAddress address={address} />
+                </Text>
+              </Stack>
+              <CopyText value={address} label={t('signUp.copyAddress')} about={t('signUp.code')} />
               <Text size="sm" c="dimmed">
                 {t('signUp.waitingElsewhere')}
               </Text>

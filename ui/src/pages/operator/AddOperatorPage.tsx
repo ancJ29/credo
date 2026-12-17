@@ -4,9 +4,10 @@ import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CopyText } from '../../components/molecules/CopyText';
-import { refusal, type OperatorPageProps } from '../../page';
-import { PasskeyNotGiven, type Passkeys } from '../../passkeys';
+import { type OperatorPageProps } from '../../page';
+import { type Passkeys } from '../../passkeys';
 import { touch } from '../../touch';
+import { useSave } from '../../useSave';
 import { TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -34,33 +35,36 @@ export function AddOperatorPage({
 }: OperatorPageProps & { passkeys: Passkeys }) {
   const { t } = useTranslation();
   const [name, setName] = useState('');
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
+  /** What is wrong with the name: not one the rule allows, or one already there. */
+  const [nameWrong, setNameWrong] = useState<'invalid' | 'taken' | null>(null);
+  const { busy, outcome, run, clear } = useSave<null>({ onSignedOut });
+  const problem: Problem | null =
+    nameWrong ??
+    (outcome === null
+      ? null
+      : outcome.kind === 'failed' && outcome.why === 'notGiven'
+        ? 'notGiven'
+        : 'failed');
   /** Set once the operator is added: the name as made and the link to send. */
   const [made, setMade] = useState<{ name: string; link: string } | null>(null);
 
   async function give(checked: string) {
-    setBusy(true);
-    try {
+    const result = await run(async () => {
       const confirm = await touch(api, passkeys, 'add-operator');
-      const result = await api.addOperator({ name: checked, confirm });
-      if (result.kind === 'taken') setProblem('taken');
-      else {
-        setName('');
-        setMade({ name: checked, link: `${window.location.origin}${result.link}` });
-      }
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      setProblem(error instanceof PasskeyNotGiven ? 'notGiven' : 'failed');
-    }
-    setBusy(false);
+      return await api.addOperator({ name: checked, confirm });
+    });
+    if (result === null) return;
+    if (result.kind === 'taken') return setNameWrong('taken');
+    setName('');
+    setMade({ name: checked, link: `${window.location.origin}${result.link}` });
   }
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    setProblem(null);
+    setNameWrong(null);
+    clear();
     const checked = operatorNameSchema.safeParse(name);
-    if (!checked.success) return setProblem('invalid');
+    if (!checked.success) return setNameWrong('invalid');
     void give(checked.data);
   };
 
