@@ -44,8 +44,8 @@ places, with nothing failing when a copy is missed.
 | `check` | following the rule makes a check: a command in [the gate](../../CLAUDE.md#the-gate) goes red on a breach |
 | `reader` | nothing goes red. A reviewer reading the diff is the guard, and for C1, C4, C5, C6 and C7 `pnpm counts` also shows the drift without stopping it |
 
-Thirty-one rules stand in the sections below, and the glance table above is a view of them, marked the
-same way. **Each carries an id, `C1` to `C31`, in the order the sections hold them, minted once and
+The rules stand in the sections below, and the glance table above is a view of them, marked the
+same way. **Each carries an id, `C1` onward, in the order the sections hold them, minted once and
 never renumbered or reused**, the discipline [`open-items.md`](../open-items.md) keeps for its items.
 A table that reports on the rules is read against the ids, and a rule that is retired leaves its id
 unused.
@@ -54,15 +54,15 @@ unused.
 
 **How much of the code follows C1, C4, C5, C6 and C7 is read by running `pnpm counts`, never
 typed into this file.** It prints each count with its blind spot beside it, never reds, and ends with
-the table of the living documents' citations.
+the table of the living documents' citations. Beside them it names the files under `ui/src/pages/` and `ui/src/parts/` that call `refusal(` by hand, outside `useSave` and the read hooks (C1's third bullet, `scripts/src/counts.ts`).
 
-**Three of the thirty carry the mark `check`, and two mechanisms hold them**: the registration function that appends a
+**The rules marked `check` are held by mechanisms** (`pnpm counts` and the gate show which): the registration function that appends a
 route's pattern to the list a test reads (`Server.handle` in `services/c-storage/internal/server/server.go`, held by
 `TestEveryRegisteredRouteIsListed`), written before the review. C15 names it as a shape to copy. C2
-makes it a rule, `next copy`, so nothing fails anywhere but that one place. The second is a lint: C18's `no-restricted-syntax` rules in `eslint.config.js` (`WIDTH_RULES`), in the gate's first row, go red on a `useMediaQuery` or a bare `matchMedia`.
+makes it a rule, `next copy`, so nothing fails anywhere but that one place. Another is a lint: C18's `no-restricted-syntax` rules in `eslint.config.js` (`WIDTH_RULES`), in the gate's first row, go red on a `useMediaQuery` or a bare `matchMedia`.
 
-**The other twenty-seven carry the
-mark `reader`; five of them are also counted**. Making them checks is what the structure review's own open item exists to do, one check at a time
+**Every other rule carries the
+mark `reader`; some of them are also counted by `pnpm counts`**. Making them checks is what the structure review's own open item exists to do, one check at a time
 ([open item 160](../open-items.md)).
 
 ## Where a new thing goes
@@ -110,7 +110,7 @@ This table is by part, by what decides the file to open; [the codemap](../archit
 | --- | --- | --- | --- |
 | screen | `ui/src/pages/client/<Name>Page.tsx`, or `pages/operator/` for the operator's console, or `pages/` itself for one both apps mount or `App` draws before either, with its test beside it, `<Name>Page.test.tsx` or a flow's name | `ui/src/pages/client/ListPage.tsx`'s `ListPage` for a list of a second kind | the places it touches, [before a new screen](#before-a-new-screen) |
 | word a screen shows | both dictionaries, `ui/src/i18n/en.ts` and `vi.ts` | — | [before a new screen](#before-a-new-screen) |
-| [BFF](../partners/words.md#bff) route | its own module, `bff/src/routes/<area>.ts`, with `bff/src/routes/<area>.route.test.ts` beside it (`ls bff/src/routes`), and a route still declared inline has its test at the top of `bff/src`, beside the `bff/src/app.ts` that declares it | `bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)` for the order: resolve, authorise, parse, then storage | [the winner](#the-winner-named), and its rule for `staff.ts` and `orders.ts` |
+| [BFF](../partners/words.md#bff) route | its own module, `bff/src/routes/<area>.ts`, with `bff/src/routes/<area>.route.test.ts` beside it (`ls bff/src/routes`), and a route still declared inline has its test at the top of `bff/src`, beside the `bff/src/app.ts` that declares it | `bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)` for the order: resolve, authorise, parse, then storage | [the winner](#the-winner-named), and C10's bound on a route file |
 | read or write of a record kind | a module of its own, never the route closure | `bff/src/records/staff-list.ts`'s `readEmployee` | [the winner](#the-winner-named)'s second row |
 | name, bound, status meaning or wire shape | `shared/src/<area>.ts`, re-exported from `shared/src/index.ts`, one `export *` an area, and `demo` deliberately absent from it | `shared/src/records.ts`, `shared/src/permissions.ts` | [one home](#one-home-for-one-decision) |
 | c-storage route | `services/c-storage/internal/server/`, registered through the function that appends its pattern | `Server.handle` in `services/c-storage/internal/server/server.go` | [the patterns to copy](#the-patterns-to-copy) |
@@ -148,7 +148,7 @@ dropped when the operator console replaced it with `CREDO_OPERATOR_LINK`, and a 
 
 A comment names the constant, never its value: a doc comment that writes out a bound ("at most 40 characters") goes
 stale with nothing red. Where a shell script needs a list `shared` declares, it asks the product (`ridge_cli`) or reads
-a file the product writes; it never holds a copy.
+a file the product writes; it never holds a copy. Where TypeScript must keep under a bound a Go service declares, one TS constant holds it beside the service's client, and a test against the real service sends that many and one more.
 
 The review's worst instances are the shape to recognise. Each has since been given the one home named at the
 end of its line:
@@ -164,7 +164,7 @@ a red and not a green — the model is the registration in [the patterns to
 copy](#the-patterns-to-copy). `[next copy · check]` The one place the shape exists is held by a
 test; everywhere else nothing fails.
 
-**C3 · Parameterise a second kind rather than copy its screens.** `[next copy · reader]`
+**C3 · Parameterise a second kind rather than copy its screens: the kind as data down to what differs.** `[next copy · reader]` A per-kind entry holds the boxes, and the add's flow (its id, the code box, the own fields, the save, what follows) is written once.
 The customer's and the product's pages were the same page shell written twice, and their add
 screens the same again; a third kind would have paid it a third time, and changing how a conflict is
 offered was an edit in two files nothing made you find. They are now one page for each job, with
@@ -199,16 +199,13 @@ written again.
 | C4 · a form reports a refusal | per field against the shared schema, the message on the field; one alert above the card only for a whole-form refusal | `ui/src/parts/ProductForm.tsx`'s `ProductForm` | `pnpm counts` (C4: a named list of the forms); the other shapes are a `tried` flag and a guard clause with one alert (`ui/src/pages/client/OwnPasswordPage.tsx`'s `change`) |
 | C5 · storage is reached in the back end | a record kind's reads and writes in a module of its own, never in the route closure | `bff/src/records/staff-list.ts`'s `readEmployee` | `pnpm counts` (C5: the calls made in a file that registers routes, against those made in a module) |
 | C6 · a screen gets its data | handed down in `PageProps`, never the API client imported into the screen | `ui/src/page.ts`'s `PageProps`, built in `ui/src/ClientApp.tsx`'s `ClientAppBody` | `pnpm counts` (C6) |
-| C7 · an error becomes a response | thrown, and the one handler writes the reply | `bff/src/app.ts`'s `buildApp`, in its `setErrorHandler` | the routes that write a reply themselves are the refusal of the last passkey in `bff/src/routes/operator-auth.ts`'s `registerOperatorAuth`, beside the door's hook in `bff/src/server.ts`'s `buildBff` (`pnpm counts` prints them), and the conflict reply has three spellings (`bff/src/errors.ts`'s `conflict`, which holds the current record; a bare `HttpError(409, 'Conflict')`; and that reply written in `registerOperatorAuth`) while `shared/src/wire.ts`'s `conflictReplySchema` declares the schema all of them mean to meet |
+| C7 · an error becomes a response | thrown, and the one handler writes the reply | `bff/src/app.ts`'s `buildApp`, in its `setErrorHandler` | the routes that write a reply themselves are the refusal of the last passkey in `bff/src/routes/operator-auth.ts`'s `registerOperatorAuth`, beside the door's hook in `bff/src/server.ts`'s `buildBff` (`pnpm counts` prints them), and the conflict reply has these spellings: `bff/src/errors.ts`'s `conflict`, which holds the current record; a bare `HttpError(409, 'Conflict')` (`bff/src/routes/lists.ts`); the flow's refusal, a `Conflict` that carries `flow:<reason>` and where (`bff/src/records/flow-act.ts`); and that reply written in `registerOperatorAuth`; while `shared/src/wire.ts`'s `conflictReplySchema` declares the schema all of them mean to meet |
 | C8 · a command dispatches and fails | one dispatch with one catch, the exit codes stated once | — | `scripts/src/ridge.ts`'s `runRidge` is one chain of `if (command === …)` arms under one catch that turns a new failure into exit 1; `scripts/src/walks.ts`'s `walksCommand` is a chain of arms, some with a catch and a prefix of their own. `scripts/src/cli.ts` is outside this rule: its commands (`runBuild`, `runStack`, `runFake`, `runDemo`) are a lifecycle, not a verb table |
 
 **C9 · A handler's steps run in this order — resolve the caller, authorise, parse the body, then touch
-storage** (`bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)`). `[holds · reader]` *Why:* every route registration keeps it (`pnpm counts` counts them under C7).
-Nothing holds them to it, so a route that parses before it authorises passes every check in the
-repo.
+storage** (`bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)`). `[holds · check]` for the first two steps, `[holds · reader]` for the third. *Why:* `bff/src/guard.ts`'s `guardRoutes` gives every route the steps its guard names before its body is read, and a route that names no guard makes the app refuse to start, so a route cannot skip resolving the caller or authorising (the one exception is `anyPerson` with `renews`, which reads the body to ask whether the session is made longer, and then asks the person). Nothing holds the third step: a route that touches storage before it parses passes every check in the repo.
 
-**C10 · The next route added to `bff/src/routes/staff.ts` or `bff/src/routes/orders.ts` goes in its own module**, as the
-five smaller modules already do. `[next copy · reader]` *Why:* `bff/src/routes/staff.ts`'s
+**C10 · A route file past about 400 lines takes no new route, and a route in a module of its own is never moved back into a larger file.** `[next copy · reader]` `wc -l` gives a file's size; a new route goes in its own module, as the smaller modules already do. *Why:* `bff/src/routes/staff.ts`'s
 `registerStaffRoutes` calls named groups (the largest is `registerStaffChanges`) and
 `bff/src/routes/orders.ts`'s `registerOrderRoutes` calls named groups (the largest is `registerOrderBook`), split 2026-11-18 (`wc -l` gives each one's size). Each file is still the length of one read or more, so a new kind of record
 still gets its own module.
@@ -300,9 +297,9 @@ page's window, not the frame's, so a part drawn in the gallery's phone frame wou
 `eslint.config.js`) goes red on it and on a bare `matchMedia` outside `ui/src/useMatches.ts` and `ui/src/textScale.ts` (the latter asks it for the first draw, before React).
 
 **C19 · A screen's own state machine (address, kept state, paging) goes into a hook or module beside it** once a second
-list needs it, or once the screen passes about 400 lines. `[next copy · reader]` C10 bounds only two BFF files; the
+list needs it, or once the screen, a part or an app file passes about 400 lines. `[next copy · reader]` C10 bounds only two BFF files; the
 staff list (`ui/src/pages/client/StaffListPage.tsx`) and the person page (`ui/src/pages/client/PersonPage.tsx`) are the
-two the review measured, both past the bound, and `wc -l` gives today's size. **A screen past about 400 lines that a piece grows has its state machine moved into a module beside it in that piece; no piece leaves such a screen longer than it found it.**
+two the review measured, both past the bound, and `wc -l` gives today's size. **A screen, a part or an app file past about 400 lines that a piece grows has its state machine moved into a module beside it in that piece; no piece leaves such a file longer than it found it.**
 
 **C20 · A "Pages" gallery sample is built from the screen's own parts.** `[next copy · reader]` A sample that draws a
 screen's markup by hand names that screen, and a test holds the two together, so it cannot drift from the screen with
@@ -316,13 +313,13 @@ so a caller that wants local sign-ins gets no people unasked.
 
 Each is `reader`: nothing goes red when one is broken. C25 and C27 hold. The rest are `next copy`: they bind the next file written and fix none of the existing ones, and a rule whose list does not stand yet says so in its own marks.
 
-**C22 · A record changed in place goes through `rewrite` in `bff/src/records/records.ts`; no file writes the read, change and write-again loop again.** `[next copy · reader]` *Why:* the same retry was written by hand in file after file, each with its own failure, and a fix to one reached none of the others. Copy: `bff/src/records/passkeys.ts`, which calls it. Marks: the loops still written by hand stay until a piece touches them for its own reason; the sessions' (`bff/src/calling/sessions.ts`), whose end is not a fault, stay as they are.
+**C22 · A record changed in place goes through `rewrite` in `bff/src/records/records.ts`; no file writes the read, change and write-again loop again.** `[next copy · reader]` *Why:* the same retry was written by hand in file after file, each with its own failure, and a fix to one reached none of the others. Copy: `bff/src/records/passkeys.ts`, which calls it. Marks: the loops still written by hand stay until a piece touches them for its own reason; the sessions' (`bff/src/calling/sessions.ts`), whose end is not a fault, stay as they are. A piece that changes a hand-written loop's body, or moves it to another file, puts it on `rewrite`. A write of several lists goes through `changeAll`, the one loop for several.
 
 **C23 · A function over a company's records takes the company's client alone and reads the id from it.** `[next copy · reader]` *Why:* a store and an id passed side by side can disagree, and then a company's call reads or writes another company's records with nothing red. Copy: `bff/src/records/clients.ts`'s `sweepCompany`, over `bff/src/records/records.ts`'s `TenantStorage`, which carries its `tenantId`.
 
 **C24 · A setting the operator keeps for a company is an entry of `registerClientSetting`, never a route file of its own.** `[next copy · reader]` *Why:* the operator's session, the company's code, the tag, the conflict and the log entry were copied into each setting's route, and a change to one meant an edit in each. Copy: `bff/src/routes/settings-shown.ts`. Marks: the company's own settings document and its pictures are routes of their own in `bff/src/routes/client-settings.ts` and stay so.
 
-**C25 · A time worked out from another bound is written as that sum, never as its result.** `[holds · reader]` *Why:* a result typed as a number goes stale when the bound it came from moves, and nothing says the two were one figure. Copy: `shared/src/calls.ts`'s `CALL_WAIT_MS`, which is the function's limit plus the network's margin.
+**C25 · A time, or a bound, worked out from another is written as that sum or product, never as its result.** `[holds · reader]` *Why:* a result typed as a number goes stale when the bound it came from moves, and nothing says the two were one figure. Copy: `shared/src/calls.ts`'s `CALL_WAIT_MS`, which is the function's limit plus the network's margin; and the flow's ways, which are 420 only as 21 x 20 from the statuses, so the bound is written from them and not typed as `420`.
 
 **C26 · What differs by a kind is a record keyed by the kind, so a new kind does not compile until it is answered.** `[next copy · reader]` *Why:* a test on `kind === 'customers'` sends every other kind down the other branch and draws a product for a third kind. Copy: `ui/src/listSheet.ts`'s `ROWS`, and `ui/src/pages/client/RecordPage.tsx`'s `PAGES`. C3 names the same shape for whole screens.
 
@@ -336,7 +333,7 @@ Each is `reader`: nothing goes red when one is broken. C25 and C27 hold. The res
 
 **C30 · A record's code is words for people: whoever may edit the record may change it at any time, and nothing points at the record by it.** `[holds · check]` *Why:* a code (a person's `EMP-0001`, a customer's `KH-001`, a product's `SP-001`) is what a company writes on its labels and papers, and it changes as they do; whatever hangs on it breaks on the day it changes. So another record, an address, a key, a session, a copy kept by the browser and an entry of the log hold the record's `id`, made once and never shown; a change of code is a save like a change of name, in one write of its list, refused only where another record of that list holds the code (and `ROOT` for a person, the owner's sign-in name); and it signs nobody out, closes no link and asks for nothing to be done again. A code is looked up only where a person typed it: a search, the sign-in's box, a row of an Excel file. A document already written (an order, a delivery, a closed day) keeps the code it was written with, as words beside the id, and shows today's, found by the id and never by the code (`ui/src/codeNow.ts`'s `useCodesNow`, the one helper): the kept one where the person may not see the list (which is then never asked for), where the device does not hold it yet and where the record is deleted, so a page is never held back for it; names, units, prices, amounts and a closed day's sums stay as written. Copy: `shared/src/orders.ts`'s `customerId`, and `bff/src/records/staff-records.ts`'s `readPersonSignIn` for a person's sign-in, kept under their id. Check: `scripts/src/generator.test.ts` walks every record of the demo company and goes red on a key that holds a code, or a code with no id beside it. A person's, a customer's and a product's code is a box of the form, saved with the name, judged in the one write of the list (`bff/src/records/codes.ts`); a deleted person's code may be given to somebody else, and the automatic number never gives it again. A company's own code is not one of these: it is the company's address.
 
-**C31 · A transaction is filed by the day it was made, and its id says where it is.** `[holds · check]` *Why:* a kind of transaction (an order, a delivery request, and the purchases, stock moves, payments, expenses and time sheets to come) grows with every working day, and the date a person cares about (a delivery day) changes while the record stays; the day it was made never changes, so it is the one thing an id may say, and the record is found by its id alone. So the record's id is its kind's letter, the day made as eight digits, then a ulid, made by the page at the first press from its own date and kept over a press again after a lost answer (`newFiledId`, `madeOn`), held by the server against its own date, one day either way (`mustBeToday`), refused where its list holds it for another record; its list is that day's of its kind (`listOf`, `FILED_LISTS`). Any other date is an ordinary field and may change, bounded so that a list by it is whole (a delivery for a day at most 60 days after it was made and 29 before). A list by another date is a filter over the last 90 days the device reads five at a time, newest first (`useMadeDays`, the one part `MadeDays`), and a page draws no count, no sum and no "there is none" until it says every day is read. A total over many records, which the store cannot write at once, is three steps: stop what is open, each in its own write; count what can no longer change; write the total last, in a record of its own. A new kind adds its letter to `FILED`, its entries to `FILED_LISTS`, `COPIES`, `DAYS_KEPT`, `MAY_CHANGE` and `MADE_WINDOW`, and its noun to `madeDays.noun` in both languages, and nothing else; each of the first four is a record keyed by the kind, so one left out does not compile. Copy: `shared/src/ids.ts`'s `FILED`, `bff/src/records/filed.ts`'s `listOf`, `bff/src/records/deliveries.ts`'s `deliveriesFor` and `ui/src/copies.ts`'s `useMadeDays`. Check: `scripts/src/generator.test.ts` walks every record of the demo company and goes red on a text that reads as a filed id and is not in the list of the day it says, and on a pointer at an order that is not an order's id.
+**C31 · A transaction is filed by the day it was made, and its id says where it is.** `[holds · check]` *Why:* a kind of transaction (an order, a delivery request, and the purchases, stock moves, payments, expenses and time sheets to come) grows with every working day, and the date a person cares about (a delivery day) changes while the record stays; the day it was made never changes, so it is the one thing an id may say, and the record is found by its id alone. So the record's id is its kind's letter, the day made as eight digits, then a ulid, made by the page at the first press from its own date and kept over a press again after a lost answer (`newFiledId`, `madeOn`), held by the server against its own date, one day either way (`mustBeToday`), refused where its list holds it for another record; its list is that day's of its kind (`listOf`, `FILED_LISTS`). Any other date is an ordinary field and may change, bounded so that a list by it is whole (a delivery for a day at most 60 days after it was made and 29 before). A list by another date is a filter over the last 90 days the device reads five at a time, newest first (`useMadeDays`, the one part `MadeDays`), and a page draws no count, no sum and no "there is none" until it says every day is read. A total over many records, which the store cannot write at once, is three steps: stop what is open, each in its own write; count what can no longer change; write the total last, in a record of its own. A new kind adds its letter to `FILED`, its entries to `FILED_LISTS`, `COPIES`, `DAYS_KEPT`, `MAY_CHANGE` and `MADE_WINDOW`, and its noun to `madeDays.noun` in both languages, and nothing else (`Filed`, the record each kind keeps, is derived from `FILED_LISTS` in `bff/src/records/filed.ts`); each of the first four is a record keyed by the kind, so one left out does not compile. Copy: `shared/src/ids.ts`'s `FILED`, `bff/src/records/filed.ts`'s `listOf`, `bff/src/records/deliveries.ts`'s `deliveriesFor` and `ui/src/copies.ts`'s `useMadeDays`. Check: `scripts/src/generator.test.ts` walks every record of the demo company and goes red on a text that reads as a filed id and is not in the list of the day it says, and on a pointer at an order that is not an order's id.
 
 ## History of this file
 
@@ -357,3 +354,25 @@ Revised 2026-12-13, the human's words "yes to both, as recommended" to the eight
 Revised 2026-12-15, the human's words "all code (staff, product, employee) is for human readabily, right? / plz check and make suer that / - user can update anytime without any trouble / - make this a rule for the whole app": C30 minted, with its row in the glance table and the three places that do not follow it yet.
 
 Revised 2026-12-15, the human's words "all ID should be kept by creation date, so, in case we need, can get exactly that record by ID" and "yes, get it by batch, let say, 5d each, until we got all": C31 minted, with its row in the glance table.
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: `pnpm counts` names the pages and parts that call `refusal(` outside `useSave` and the read hooks (R18).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C9 holds as a check for its first two steps, resolve and authorise, since `guardRoutes` refuses a route with no guard (the one exception `anyPerson` with `renews`); parsing before storage stays a reader's (R1).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C7's row names the conflict reply's four spellings with their homes and no number (R2).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C1 names the bound a Go service declares: one TS constant beside the service's client, and a test against the real service that sends that many and one more (R3).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C10 is a bound on any route file: past about 400 lines it takes no new route, and a route in a module of its own is never moved back into a larger file (R5).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C22 puts a hand-written loop on `rewrite` when a piece changes its body or moves it, and a write of several lists through `changeAll` (R6).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C31 says `Filed` is derived from `FILED_LISTS`, so "and nothing else" holds (R7).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the page states no count of its rules or of those marked `check` (R13).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C25 covers a bound worked out from another (`moves = 420`) as well as a time (R12).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C19 reaches a screen, a part or an app file past about 400 lines (R14).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C3 says the kind is data down to what differs: a per-kind entry holds the boxes, and the add's flow is written once (R15).

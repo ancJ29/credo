@@ -40,7 +40,7 @@ was measured and has one file or two.
   compare; the example is `bff/src/calling/sessions.ts`.
 - **The top level**: the app, how it is run and how it is shipped, which the package's published entries,
   its coverage exclusions and `knip.json` name by exact path (`bff/src/app.ts`'s `buildApp`,
-  `bff/src/main.ts`), and `bff/src/errors.ts` and `bff/src/deadline.ts` (a call's budget over every wait), which belong to no one group.
+  `bff/src/main.ts`), and `bff/src/errors.ts` and `bff/src/deadline.ts` (a call's budget over every wait), which belong to no one group, and every file no directory's sentence finishes (`ls bff/src`).
 
 A test sits beside its subject, and beside the app where the subject is the app: the tests of what
 `buildApp` decides for every route stay at the top (`bff/src/tenants.route.test.ts`), and the tests of the
@@ -54,6 +54,7 @@ draws the same set for a person, and this list is its home.
   [the code's "Where a new route goes"](../docs/memo/bff-code.md#where-a-new-route-goes).
 - **A record kind's reads and writes:** `bff/src/records/staff-list.ts`, one function per read, a record
   that does not parse thrown as a fault.
+- **A route's request:** a route added or changed updates its request in `bruno/` in the same commit; `bff/tests/bruno.test.ts` holds a request for every route.
 - **A route's test:** `bff/src/routes/employees.route.test.ts`, which starts c-storage with
   `bff/tests/c-storage.ts`'s `startCStorage` and signs in through `bff/tests/staff.ts`'s
   `staffTenant`.
@@ -69,7 +70,7 @@ None minted: [code](../docs/conventions/code.md) governs this package, and a rev
 by these headings.
 
 - **The winner, named**: a handler that touches storage inline, writes its own error reply or
-  runs its steps out of order, and a new route added to `staff.ts` or `orders.ts`.
+  runs its steps out of order, and a new route added to a route file past about 400 lines, or a route moved back into a larger file.
 - **One home for one decision**: a bound, a name or a "list under a prefix" written out again.
 - **The patterns to copy**: storage reached any way but the one client.
 - **Where a client's difference lands**: a route that branches for one company.
@@ -100,3 +101,5 @@ by these headings.
 - The sibling to copy: [`ui/CLAUDE.md`](../ui/CLAUDE.md), the other half of the same wire.
 
 Revised 2026-12-03, the human's words "all yes" to the week's review (a route reads `request.params` only through `idOf`, `paramsOf` or the operator route's `Params` type).
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review (the top level's sentence ends "and every file no directory's sentence finishes", R8).
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review (a route's request in `bruno/` moves in the same commit, R9).
