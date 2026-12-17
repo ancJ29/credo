@@ -200,7 +200,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
     expect(shown()).toEqual(KEPT);
   });
 
-  it('starts fresh after a save: no old choice is left', async () => {
+  it('keeps the driver and the day through this page’s own save: it is a new version, but her own', async () => {
     await chosen();
     const added = DEMO_PRODUCTS.find(
       (one) => !draft.lines.some((line) => line.productId === one.id),
@@ -214,12 +214,8 @@ describe('what a person chose or typed on an order stays when the window’s wid
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
 
-    await waitFor(() =>
-      expect(
-        screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.driver }).value,
-      ).toBe(''),
-    );
-    expect(dayBox().value).toBe(boxDay(DEMO_TODAY));
+    await pause(150);
+    expect(shown()).toEqual(KEPT);
   });
 
   it('starts fresh after “show theirs”', async () => {

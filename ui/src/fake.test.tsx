@@ -2937,7 +2937,7 @@ describe('the fake Api’s first setup', () => {
     const asked = fresh('begun');
     await asked.addEmployee({ name: 'Một', extra: {} });
     await asked.quietFirstSetup('ask');
-    // the person came before the setup began, so it counts for nothing "since"
+    // the person came after the setup began (a company made in that state), so it counts as added "since": she is not asked again
     expect((await asked.me()).firstSetup?.ask).toBe(false);
 
     const cut = fresh('begun');

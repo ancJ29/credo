@@ -1,7 +1,7 @@
-import { cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { changeCopy, openApp } from '../../tests/open';
 import { atWidth, type Width } from '../../tests/width';
 import { ApiError } from '../api';
@@ -13,6 +13,12 @@ const user = userEvent.setup({ delay: null });
 const setupLine = () => screen.queryByText(words.reminderSetup);
 const namesLine = (count: number) =>
   screen.queryByText(words.reminderNames.replace('{{count}}', String(count)));
+/** The clock of a test that moves it: put back after the test, whether it passed or not. */
+const clock: { later?: MockInstance } = {};
+afterEach(() => {
+  clock.later?.mockRestore();
+  clock.later = undefined;
+});
 const quietButton = () => screen.getByRole('button', { name: words.reminderQuiet });
 
 /** Buttons that move the address as a person's own clicks through the menu would. */
@@ -68,6 +74,29 @@ describe('the reminders on the staff list', () => {
     await screen.findByRole('heading', { name: words.title });
 
     expect(setupLine()).toBeNull();
+  });
+
+  it('is not drawn while credo does not show the company the Staff settings: the grey line would lead to a page that is not there', async () => {
+    const { api } = await listed('phone', {
+      override: (spied, original) =>
+        spied.getConfig.mockImplementation(async () => ({
+          ...(await original.getConfig()),
+          shown: {
+            branding: true,
+            languages: true,
+            staff: false,
+            customers: false,
+            products: false,
+          },
+        })),
+    });
+    await waitFor(() => expect(api.getConfig).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+
+    expect(setupLine()).toBeNull();
+    expect(screen.queryByRole('link', { name: words.reminderSetupAct })).toBeNull();
   });
 
   it('draws nothing in a company that holds no first setup', async () => {
@@ -155,7 +184,7 @@ describe('the setup reminder with people there', () => {
     await api.addEmployee({ name: 'Hai', extra: {} });
     // the app checks its copy of the staff a minute after the last: ten minutes pass
     const now = Date.now();
-    const later = vi.spyOn(Date, 'now').mockImplementation(() => now + 10 * 60_000);
+    clock.later = vi.spyOn(Date, 'now').mockImplementation(() => now + 10 * 60_000);
     await goStaff();
 
     expect(await screen.findByText(words.reminderDepartments)).toBeTruthy();
@@ -178,7 +207,6 @@ describe('the setup reminder with people there', () => {
       ]),
     );
     expect(codes).toHaveLength(7);
-    later.mockRestore();
   });
 
   /** The staff copy as it is when somebody else is there besides her, the opening told what the server tells then. */

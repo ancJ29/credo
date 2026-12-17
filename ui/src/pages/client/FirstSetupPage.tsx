@@ -13,13 +13,25 @@ import { PageShell } from '../../parts/PageShell';
 import { mineOf, useStaff } from '../../sees';
 import { useAskedHere, useFirstSetupHeld } from '../../useFirstSetup';
 
-/** What the page reads of the staff once, as it opens: the press empties the staff copy, and the form must not go with it. */
+/** What the page reads of the staff until she touches anything, and holds after: the press empties the staff copy, and the form must not go with it. */
 type Held = {
   was: ReturnType<typeof staffConfig>['numbering'];
   owner: { name: string; code: string };
   /** The codes of everybody else there, not deleted: they stay as they are. */
   others: string[];
 };
+
+/** What the staff copy says now, for the page: the owner has her person in it, the root of a company so made has one. */
+function readOf(data: NonNullable<ReturnType<typeof useStaff>['data']>, page: PageProps): Held {
+  const mine = mineOf(data.people, page.user)!;
+  return {
+    was: staffConfig(data.setup).numbering,
+    owner: { name: mine.employee.name, code: mine.employee.code },
+    others: data.people
+      .filter(({ employee }) => employee.id !== mine.employee.id && !isDeleted(employee))
+      .map(({ employee }) => employee.code),
+  };
+}
 
 /** The owner's first setup, at `/first-setup`: where the app opens once on a company as it was made, and where it goes again by its address while it can be used. A setup begun and not finished is finished by itself as the page opens. What she typed is the app's, so the way back finds it, and a press that fails keeps it. */
 export function FirstSetupPage(page: PageProps) {
@@ -43,17 +55,10 @@ export function FirstSetupPage(page: PageProps) {
   const [landed, setLanded] = useState(false);
   const begun = view?.state === 'begun';
 
-  if (read === null && loaded.data && view) {
-    // The owner has her person in the staff copy: the root of a company so made has one.
-    const mine = mineOf(loaded.data.people, page.user)!;
-    setRead({
-      was: staffConfig(loaded.data.setup).numbering,
-      owner: { name: mine.employee.name, code: mine.employee.code },
-      others: loaded.data.people
-        .filter(({ employee }) => employee.id !== mine.employee.id && !isDeleted(employee))
-        .map(({ employee }) => employee.code),
-    });
-  }
+  // Until she has touched anything the page follows the staff copy (a cold opening reads the device's old one first, a person added on another device comes a moment later); from her first touch, or the press, it is held as it was, so nothing moves under her hands and the press's emptied copy takes no form away.
+  const live = loaded.data && view ? readOf(loaded.data, page) : null;
+  if (read === null && live && (held.draft !== null || outcome !== 'idle')) setRead(live);
+  const shown = read ?? live;
 
   /** Lands where the press ended: the list with what was made, or the orders where nothing was asked to make. Where she has left the page by then, it only settles what the app holds. */
   function land(made: { departments: number; people: number } | null) {
@@ -96,11 +101,11 @@ export function FirstSetupPage(page: PageProps) {
   if (view === null || view.state === 'done') return <Navigate to="/" replace />;
 
   // The code starts as the company has it now: credo's operator may have set another before she opened the app.
-  const draft = read
+  const draft = shown
     ? (held.draft ??
       startDraft(
         [t('firstSetup.office'), t('firstSetup.warehouse'), t('firstSetup.delivery')],
-        read.was,
+        shown.was,
       ))
     : null;
 
@@ -108,7 +113,7 @@ export function FirstSetupPage(page: PageProps) {
     <PageShell
       title={t('firstSetup.title')}
       subtitle={t('firstSetup.hint')}
-      status={read ? 'ready' : loaded.status}
+      status={shown ? 'ready' : loaded.status}
       onRetry={loaded.reload}
     >
       {begun ? (
@@ -136,14 +141,14 @@ export function FirstSetupPage(page: PageProps) {
           )}
         </Stack>
       ) : (
-        read &&
+        shown &&
         draft && (
           <FirstSetupForm
             draft={draft}
             onDraft={held.keep}
-            owner={read.owner}
-            was={read.was}
-            held={read.others}
+            owner={shown.owner}
+            was={shown.was}
+            held={shown.others}
             outcome={outcome}
             onPress={(next) => void send({ plan: planOf(next) })}
             toOrder={toOrder}

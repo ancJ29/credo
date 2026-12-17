@@ -138,6 +138,57 @@ describe('Dialog', () => {
     await waitFor(() => expect(document.activeElement).toBe(box));
   });
 
+  it('given `mainFirst`, once it has opened on its main act it never goes on to a box: not while the main act waits, not when a box arrives', async () => {
+    const acts = (disabled: boolean) => ({ main: { label: 'Set', onClick: vi.fn(), disabled } });
+    const { rerender } = draw(
+      <Dialog {...base} acts={acts(false)} mainFirst>
+        <input aria-label="first" />
+      </Dialog>,
+    );
+    const main = await screen.findByRole('button', { name: 'Set' });
+    await waitFor(() => expect(document.activeElement).toBe(main));
+
+    rerender(
+      <Dialog {...base} acts={acts(true)} mainFirst>
+        <input aria-label="first" />
+      </Dialog>,
+    );
+    rerender(
+      <Dialog {...base} acts={acts(true)} mainFirst>
+        <input aria-label="first" />
+        <input aria-label="second" />
+      </Dialog>,
+    );
+
+    expect(screen.getByRole('textbox', { name: 'first' }).hasAttribute('data-autofocus')).toBe(
+      false,
+    );
+    expect(screen.getByRole('textbox', { name: 'second' }).hasAttribute('data-autofocus')).toBe(
+      false,
+    );
+    expect(document.activeElement).not.toBe(screen.getByRole('textbox', { name: 'first' }));
+    expect(document.activeElement).not.toBe(screen.getByRole('textbox', { name: 'second' }));
+  });
+
+  it('given `mainFirst` and a first box marked at the opening, the main act becoming ready later does not take the focus from it', async () => {
+    const acts = (disabled: boolean) => ({ main: { label: 'Set', onClick: vi.fn(), disabled } });
+    const { rerender } = draw(
+      <Dialog {...base} acts={acts(true)} mainFirst>
+        <input aria-label="first" />
+      </Dialog>,
+    );
+    const box = await screen.findByRole('textbox', { name: 'first' });
+    await waitFor(() => expect(document.activeElement).toBe(box));
+
+    rerender(
+      <Dialog {...base} acts={acts(false)} mainFirst>
+        <input aria-label="first" />
+      </Dialog>,
+    );
+
+    expect(document.activeElement).toBe(box);
+  });
+
   it('brings a problem into view when it appears, with a scroll margin for the foot, and not while there is none', () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;

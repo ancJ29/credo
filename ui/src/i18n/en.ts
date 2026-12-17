@@ -1550,6 +1550,8 @@ export const en = {
     mayNotDeliver: '{{name}} is not allowed to deliver yet.',
     savedBefore:
       '“{{name}}” was already saved by an earlier press, with what was typed then. To change it, open its own page after saving the order.',
+    personSavedBefore:
+      '“{{name}}” was already saved by an earlier press, with what was typed then.',
     money: '{{amount}} VND',
     state: {
       draft: 'Draft',

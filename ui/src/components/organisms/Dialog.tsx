@@ -123,6 +123,8 @@ export function Dialog({
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const form = formRef.current;
+    // Given `mainFirst`, the window has opened on something once anything in it is marked: the main act, or a box where the main act could not be pressed. It never goes on from there, whatever the main act's state later (a press waiting, a day cleared, a box that arrives): that would move the focus, and the box's list with it, under her hands. Without `mainFirst` the first box is looked for after every draw, as boxes may come after the dialog opens.
+    if (mainFirst && form?.querySelector('[data-autofocus]')) return;
     // A read-only value (the credentials after adding a person) is never the first focus: a text box always shows its focus, and the value would look chosen. A dialog holding only such values opens on its main act; the value and its copy act are still reached by Tab.
     const box =
       (mainFirst ? form?.querySelector<HTMLElement>('[type=submit]:not([disabled])') : null) ??

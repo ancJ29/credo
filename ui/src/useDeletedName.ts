@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from 'react-router';
 export type Carried = {
   deleted?: string;
   saved?: { named: number; skipped: number };
-  /** What the first setup made, or `none` where the company had a department or a second person already. */
+  /** What the first setup made, or `none` where the company had a department already. */
   made?: { departments: number; people: number } | 'none';
 };
 
