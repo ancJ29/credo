@@ -740,21 +740,23 @@ describe('Gallery', () => {
       drivers.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([SAMPLES.vi.people[0].name, SAMPLES.vi.people[1].name]);
     expect(drivers.getByText('Reconciliation open')).toBeDefined();
-    expect(drivers.getByText('Reconciled · Balanced: exact match')).toBeDefined();
+    expect(drivers.getByText('Reconciled · Exact, no difference')).toBeDefined();
     expect(drivers.getAllByRole('link', { name: /^Reconcile driver: / })).toHaveLength(2);
-    expect(drivers.queryByRole('button', { name: 'Yes, finalize day' })).toBeNull();
+    expect(drivers.queryByRole('button', { name: 'Finalize day' })).toBeNull();
     // 2. One driver's day: a panel a part, the total at the right, the cash field, the close asked once.
     const one = figure('One driver’s day');
     expect(one.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(
       ['Delivered orders', 'Pending delivery', 'Actual cash received', 'Close and finalize day'],
     );
-    const total = one.getByText('Total COD to collect').closest('tr')!;
+    const total = one.getByText('Total to collect').closest('tr')!;
     const cells = total.querySelectorAll('td');
     expect(cells[2].getAttribute('style') ?? '').toContain('right');
     expect(cells[2].textContent).toBe('480,000 VND');
-    expect(one.getByRole('textbox', { name: /Remitted cash/ }).hasAttribute('readonly')).toBe(true);
+    expect(
+      one.getByRole('textbox', { name: /Cash the driver remitted/ }).hasAttribute('readonly'),
+    ).toBe(true);
     expect(one.getAllByText(/^Finalize reconciliation for /)).toHaveLength(1);
-    const main = one.getByRole('button', { name: 'Yes, finalize day' });
+    const main = one.getByRole('button', { name: 'Finalize day' });
     expect(main.getAttribute('data-variant')).toBe('filled');
     expect(one.getByRole('button', { name: 'Keep open' })).toBeDefined();
     // 3. Closed: what it closed with, no ask and no cash field.
@@ -762,7 +764,7 @@ describe('Gallery', () => {
     expect(closed.getByRole('status').textContent).toContain('Reconciliation finalized');
     expect(closed.getByRole('heading', { level: 3, name: 'Reconciled & closed' })).toBeDefined();
     expect(closed.queryByRole('button')).toBeNull();
-    expect(closed.queryByRole('textbox', { name: /Remitted cash/ })).toBeNull();
+    expect(closed.queryByRole('textbox', { name: /Cash the driver remitted/ })).toBeNull();
   });
 
   it('the import page draws choose, the preview with each row’s result by meaning, and done, one main each', () => {
@@ -872,7 +874,7 @@ describe('Gallery', () => {
     expect(warning.textContent).toContain('This cannot be undone');
     const typed = erase.getByRole('textbox', { name: /Type client code to confirm deletion/ });
     expect(warning.compareDocumentPosition(typed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const press = erase.getByRole('button', { name: 'Delete client and all data' });
+    const press = erase.getByRole('button', { name: 'Delete client' });
     expect(press.getAttribute('data-variant')).toBe('filled');
     // The red press stays shut until the code is typed.
     expect(press.hasAttribute('disabled')).toBe(true);
@@ -884,11 +886,11 @@ describe('Gallery', () => {
     // 2. A change: what will happen first, the code to type, a main press that is not red.
     const change = figure('A change');
     expect(change.queryByRole('note')).toBeNull();
-    expect(change.getByText(/This sets a new password for/)).toBeDefined();
+    expect(change.getByText(/Everyone signed in is signed out at once/)).toBeDefined();
     expect(change.getByRole('textbox', { name: /Type client code to confirm/ })).toBeDefined();
-    const update = change.getByRole('button', { name: 'Update root password' });
+    const update = change.getByRole('button', { name: 'Set password' });
     expect(update.getAttribute('style') ?? '').not.toContain(`--mantine-color-${TONES.danger}-`);
-    expect(reds('A change')).toEqual(['Update root password']);
+    expect(reds('A change')).toEqual(['Set password']);
     // 3. Made: the value read-only in its field, the copy button at its right, no code to type.
     const made = figure('Made');
     const field = made.getByRole<HTMLInputElement>('textbox', { name: 'New password' });

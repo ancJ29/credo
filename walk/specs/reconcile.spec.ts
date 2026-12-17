@@ -187,7 +187,7 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: '/deliveries' });
   await expect(reconcileLink).toBeVisible();
   // The cash to bring back is drawn once every day of the last 90 is read, five days at a time.
-  await expect(allDaysRead(page, words)).toBeVisible();
+  await allDaysRead(page);
   await at('reconcile-1-requests');
 
   // 2. A driver's day: the delivered and their sum, the one waiting apart.
@@ -196,7 +196,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('heading', { level: 3, name: words.reconcile.waitingTitle }),
   ).toBeVisible();
-  await expect(allDaysRead(page, words)).toBeVisible();
+  await allDaysRead(page);
   await at('reconcile-2-day');
 
   // 3. The cash typed: short by 20,000 đồng.
@@ -227,7 +227,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 6. Yesterday: every driver's day closed, one short.
   await open(page, language, { path: `/deliveries?day=${YESTERDAY}` });
   await expect(reconcileOf('Đặng Hoài Nam')).toBeVisible();
-  await expect(allDaysRead(page, words)).toBeVisible();
+  await allDaysRead(page);
   await at('reconcile-6-yesterday');
 
   // 7. A delivery made meanwhile. On the stack the driver's delivery is the real API's own, made after

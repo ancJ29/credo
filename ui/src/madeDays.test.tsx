@@ -124,7 +124,6 @@ describe('the lists of the days they were made, read five days at a time', () =>
     expect(result.current.line.readFrom).toBe(WINDOW[MADE_DAYS - 1]);
     // it says the days it covers: the oldest, and the newest that is not after today
     expect(result.current.line).toMatchObject({
-      from: WINDOW[MADE_DAYS - 1],
       to: TODAY,
       whole: true,
     });
@@ -432,7 +431,6 @@ describe('the lists of the days they were made, read five days at a time', () =>
 
     // a delivery day long past has its own 90 days, which end 29 days after it
     expect(result.current.line.to).toBe(addDays(old, 29));
-    expect(result.current.line.from).toBe(addDays(old, 29 - (MADE_DAYS - 1)));
     unmount();
     await act(() => vi.advanceTimersByTimeAsync(10));
   });

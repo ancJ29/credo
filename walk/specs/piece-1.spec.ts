@@ -494,6 +494,7 @@ async function walk(page: Page, language: Language, width: number) {
     languageChoice(page, LANGUAGE_NAMES[language === 'vi' ? 'en' : 'vi'], width),
   ).toBeVisible();
   // On a phone More is under the sheet, and its version is the fake's commit or the stack's: masked.
+  // Held by ui/src/parts/FrameVersion.test.tsx ("says the version with the commit’s first seven characters, in the language shown, and dev as it is").
   await at('5-language-menu', [versionButton(page, words.user.version)]);
   await page.keyboard.press('Escape');
   // The menu, or on a phone the sheet, is closed again with nothing chosen.

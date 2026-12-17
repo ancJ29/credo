@@ -16,6 +16,7 @@ import {
   recordAct,
   recordsListed,
   recordWith,
+  rowOf,
   required,
   shot,
   virtualAuthenticator,
@@ -101,9 +102,14 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: '/operator/passkeys', operator: true });
   await expect(title(words.passkey.title)).toBeVisible();
   await expect(recordWith(page, DEMO_PASSKEYS[0].name ?? '')).toBeVisible();
-  await expect(page.getByText(words.passkey.inUse, { exact: true }).first()).toBeVisible();
+  await expect(
+    rowOf(page, DEMO_PASSKEYS[0].name ?? '').getByText(words.passkey.inUse, { exact: true }),
+  ).toBeVisible();
   await expect(recordWith(page, words.passkey.keyOf)).toBeVisible();
-  await expect(page.getByText(words.passkey.never, { exact: true }).first()).toBeVisible();
+  // The row of the key with no name: its last use is drawn as a cell and, on a phone, as its line.
+  await expect(
+    rowOf(page, words.passkey.keyOf).getByText(words.passkey.never, { exact: true }).first(),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: words.passkey.add, exact: true })).toBeVisible();
   await at('pk-2-passkeys');
 
@@ -264,9 +270,14 @@ async function walkFull(page: Page, language: Language, width: number) {
   await expect(title(words.passkey.title)).toBeVisible();
   await expect(keys()).toHaveCount(DEMO_PASSKEYS.length);
   await expect(recordWith(page, DEMO_PASSKEYS[0].name ?? '')).toBeVisible();
-  await expect(page.getByText(words.passkey.inUse, { exact: true }).first()).toBeVisible();
+  await expect(
+    rowOf(page, DEMO_PASSKEYS[0].name ?? '').getByText(words.passkey.inUse, { exact: true }),
+  ).toBeVisible();
   await expect(recordWith(page, words.passkey.keyOf)).toBeVisible();
-  await expect(page.getByText(words.passkey.never, { exact: true }).first()).toBeVisible();
+  // The row of the key with no name: its last use is drawn as a cell and, on a phone, as its line.
+  await expect(
+    rowOf(page, words.passkey.keyOf).getByText(words.passkey.never, { exact: true }).first(),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: words.passkey.add, exact: true })).toBeVisible();
   await picture('pk-2-passkeys');
 

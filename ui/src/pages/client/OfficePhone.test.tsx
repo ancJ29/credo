@@ -15,6 +15,9 @@ import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
+/** A way back to the list: the menu names the same list, so the link of the page is the one outside the navigation. */
+const backLink = async (name: string) =>
+  (await screen.findAllByRole('link', { name })).find((link) => !link.closest('nav'))!;
 const user = userEvent.setup({ delay: null });
 const LAN = 'EMP-0001';
 const TUNG = person('EMP-0005');
@@ -126,7 +129,7 @@ describe('the office’s tables on a phone', () => {
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getAllByText(new RegExp(`^${customer.code} · `)).length).toBeGreaterThan(0);
     await user.click(row);
-    expect(await screen.findByRole('link', { name: words.lists.customers.back })).toBeTruthy();
+    expect(await backLink(words.lists.customers.back)).toBeTruthy();
     first.unmount();
 
     openApp('/products');

@@ -18,6 +18,7 @@ import {
   recordAct,
   recordWith,
   required,
+  rowOf,
   shot,
   showSideMenu,
   userMenuRow,
@@ -914,10 +915,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
           ),
       );
       // Lan's row, by her name (the list is in given-name order, so she is no longer the first row).
-      const moreActs = page
-        .locator('tr, [data-testid="record"]')
-        .filter({ hasText: 'Nguyễn Thị Lan' })
-        .getByRole('button', { name: words.person.moreActs });
+      const moreActs = rowOf(page, DEMO_EMPLOYEES[0].name).getByRole('button', {
+        name: words.person.moreActs,
+      });
       await expect(moreActs).toBeInViewport({ ratio: 1 });
       await moreActs.click();
       // The pointer is parked and the page scrolled to the top as the picture will do, and the menu must

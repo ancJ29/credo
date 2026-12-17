@@ -188,6 +188,10 @@ describe('the orders list', () => {
     });
 
     expect(await screen.findByText(wordsVi.orders.empty)).toBeTruthy();
+    // an empty list says nothing of the days it covers
+    expect(
+      screen.queryByText(wordsVi.orders.since.split('{{day}}')[0], { exact: false }),
+    ).toBeNull();
     expect(screen.queryByRole('link', { name: wordsVi.orders.new })).toBeNull();
   });
 

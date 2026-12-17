@@ -18,7 +18,7 @@ import {
   TextInput,
   VisuallyHidden,
 } from '@mantine/core';
-import { IconPencil, IconPlus } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp, IconPencil, IconPlus } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -104,6 +104,7 @@ function StatusPanel({
   onRemove: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const press = useMatches(null, PRESS_QUERY);
   const stateWord = useStateWord();
   const [limiting, setLimiting] = useState(false);
   // the choice stays drawn once it was, whatever is chosen in it (“stay as it is” takes the rule away)
@@ -323,13 +324,21 @@ function StatusPanel({
               data-focus={`${way}:${rowOf(kind, key)}`}
               style={{ display: 'contents' }}
             >
-              <ActionButton
-                meaning="other"
-                disabled={!canMove(FLOW_KINDS, draft, kind, key, way)}
-                onClick={() => onMove(way)}
-              >
-                {t(`flow.edit.${way}`)}
-              </ActionButton>
+              <Tooltip label={t(`flow.edit.${way}`)}>
+                <ActionIcon
+                  variant="default"
+                  size={press ? PRESS : 'input-sm'}
+                  aria-label={t(`flow.edit.${way}`)}
+                  disabled={!canMove(FLOW_KINDS, draft, kind, key, way)}
+                  onClick={() => onMove(way)}
+                >
+                  {way === 'up' ? (
+                    <IconArrowUp size={ICON_SIZES.field} aria-hidden />
+                  ) : (
+                    <IconArrowDown size={ICON_SIZES.field} aria-hidden />
+                  )}
+                </ActionIcon>
+              </Tooltip>
             </span>
           ))}
           <DeleteButton

@@ -633,7 +633,6 @@ export function useMadeDays<K extends MadeKind>(kind: K, day: string, page: Page
     line: {
       kind,
       readFrom,
-      from: days[days.length - 1],
       to: days[0] < page.today() ? days[0] : page.today(),
       whole,
       stopped,

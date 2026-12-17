@@ -11,13 +11,12 @@ import { TYPE } from '../design-system/tokens';
  * How far a page has read the days a kind filed by the day it was made may hold (`useMadeDays`), in one line
  * the page draws over its list. Growing: how far back the list is read and that it is not complete, spoken as a
  * status (the whole line is no news and is no status); stopped at a day that could not be read, with a press to try again (the minute's ask tries it too);
- * whole: the days the list covers. The kind names the noun in both languages, so a kind to come adds its noun and
+ * whole: no line (a hidden mark only). The kind names the noun in both languages, so a kind to come adds its noun and
  * nothing else.
  */
 export function MadeDays({
   kind,
   readFrom,
-  from,
   to,
   whole,
   stopped,
@@ -26,10 +25,9 @@ export function MadeDays({
   kind: MadeKind;
   /** The oldest day read from the newest without a gap; none before the first. */
   readFrom: string | null;
-  /** The oldest and the newest day the list covers. */
-  from: string;
+  /** The newest day the list covers. */
   to: string;
-  /** Every day of the list is held. */
+  /** Every day of the list is held: nothing is drawn. */
   whole: boolean;
   /** The reading stopped at a day it could not read. */
   stopped: boolean;
@@ -38,13 +36,8 @@ export function MadeDays({
   const { t, i18n } = useTranslation();
   const shown = (day: string) => shownDay(day, i18n.language as Language);
   const noun = t(`madeDays.noun.${kind}`);
-  if (whole) {
-    return (
-      <Text {...TYPE.caption} c="dimmed">
-        {t('madeDays.whole', { noun, from: shown(from), to: shown(to) })}
-      </Text>
-    );
-  }
+  // The whole list is no news: no line is drawn, only a hidden mark for the walks and the tests to wait for.
+  if (whole) return <span hidden data-made-days="whole" />;
   // The oldest day read from the newest without a gap: said only where there is one.
   const day = shown(readFrom ?? to);
   if (stopped) {

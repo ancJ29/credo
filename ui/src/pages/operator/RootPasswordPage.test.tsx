@@ -37,7 +37,7 @@ describe('a client’s root password set anew', () => {
         name: words.operator.rootTitle.replace('{{name}}', 'Hoa Sen'),
       }),
     ).toBeTruthy();
-    expect(screen.getByText(words.operator.rootIntro.replace('{{name}}', 'Hoa Sen'))).toBeTruthy();
+    expect(screen.getByText(words.operator.rootIntro)).toBeTruthy();
     expect(screen.getByLabelText(labelled(words.operator.rootCodeLabel))).toBeTruthy();
     expect(
       screen.getByText(words.operator.rootCodeHint.replace('{{code}}', 'hoa-sen')),

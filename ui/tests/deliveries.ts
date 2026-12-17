@@ -6,7 +6,8 @@ import {
   type StoredDeliveries,
 } from '@credo/shared';
 import { DEMO_TODAY, demoId } from '@credo/shared/demo';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import { expect } from 'vitest';
 import type { Api } from '../src/api';
 import { DICTIONARIES } from '../src/i18n';
 import type { Spied } from './open';
@@ -77,11 +78,18 @@ export const windowFor = (day: string) => madeDaysFor(day, addDays(DEMO_TODAY, 1
 /** The days a page read, in the order it asked for them. */
 export const daysRead = (spied: Spied) => spied.deliveriesCopy.mock.calls.map(([day]) => day);
 
-/** The line a page draws once every day of its window is held: the words of `madeDays.whole` up to the first day. */
+/** Waits until every day of a page's window is held: a whole list draws no line, so the lines a list draws while it reads on (`madeDays.growing`) or stopped (`madeDays.stopped`) are gone. */
 export const wholeLine = (language: 'en' | 'vi' = 'en') => {
   const words = DICTIONARIES[language].madeDays;
-  const start = words.whole.replace('{{noun}}', words.noun.deliveries).split('{{from}}')[0];
-  return screen.findByText(new RegExp(`^${start}`), {}, { timeout: 5000 });
+  const said = (text: string) => new RegExp(`^${text.split(':')[0]}`);
+  return waitFor(
+    () => {
+      expect(document.querySelector('[data-made-days="whole"]')).not.toBeNull();
+      expect(screen.queryByText(said(words.growing))).toBeNull();
+      expect(screen.queryByText(said(words.stopped))).toBeNull();
+    },
+    { timeout: 5000 },
+  );
 };
 /** The line a page draws while it reads on: the words of `madeDays.growing` up to the day. */
 export const growingLine = (language: 'en' | 'vi' = 'en') => {
