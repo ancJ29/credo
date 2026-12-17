@@ -136,8 +136,8 @@ export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }
           key === 'stocked' && row.stocked !== null ? (
             t(row.stocked ? 'lists.yes' : 'lists.no')
           ) : key === 'phone' ? (
-            // A phone is read as everywhere else, `0901-000-001`.
-            <PhoneText phone={row.cells.phone ?? ''} />
+            // A phone is read as everywhere else, `0901-000-001` (the reader gives every column's cell, empty where the file lacks it).
+            <PhoneText phone={row.cells.phone as string} />
           ) : (
             row.cells[key]
           ),

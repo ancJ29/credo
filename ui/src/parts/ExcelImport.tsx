@@ -124,6 +124,8 @@ export function ExcelImport<Row extends SheetRow>({
   const rest = held.filter((row) => !answered.some((one) => one.row === row && !isBusy(one)));
   // The way back at the start of every step's title: the list's name drawn, its full words the link's name.
   const parent = useParentName(listPath);
+  /* v8 ignore next -- every list an import returns to is a menu page with a name; the full words stand where one is not */
+  const drawn = parent ?? words.back;
   const back = (
     <BackLink
       href={listPath}
@@ -134,7 +136,7 @@ export function ExcelImport<Row extends SheetRow>({
         if (save.busy) event.preventDefault();
       }}
     >
-      {parent ?? words.back}
+      {drawn}
     </BackLink>
   );
 

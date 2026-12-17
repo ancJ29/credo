@@ -436,9 +436,7 @@ describe('17: the waiting companies above the list', () => {
 
     await userEvent.click(screen.getByRole('button', { name: waiting.name }));
     await userEvent.click(await screen.findByRole('button', { name: words.operator.refuse }));
-    expect(
-      (await screen.findByRole('dialog')).closest('.mantine-Drawer-content'),
-    ).not.toBeNull();
+    expect((await screen.findByRole('dialog')).closest('.mantine-Drawer-content')).not.toBeNull();
   });
 
   it('shows no block where none waits, and none where the list cannot be read', async () => {
