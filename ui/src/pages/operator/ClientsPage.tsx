@@ -252,6 +252,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       {approved && (
         <Dialog
           opened
+          sheet
           onClose={() => setAsking(null)}
           title={t('operator.approveTitle', { name: approved.name })}
           subject={approved.code}
@@ -276,6 +277,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       {refused && (
         <Dialog
           opened
+          sheet
           onClose={() => setAsking(null)}
           title={t('operator.refuseTitle', { name: refused.name })}
           subject={refused.code}
