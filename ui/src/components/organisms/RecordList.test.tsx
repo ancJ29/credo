@@ -454,14 +454,15 @@ describe('RecordList', () => {
   it('the name column stays in sight while the table scrolls sideways where the list asks, and not otherwise', () => {
     atWidth('wide');
     const sticky = () =>
-      [...document.querySelectorAll('th, td')].filter((cell) => cell.className.includes('first'));
+      [...document.querySelectorAll('th')].filter((cell) => cell.style.position === 'sticky');
+    const kept = { widths: () => ({}), onWidths: () => undefined };
     const drawn = draw(
-      <RecordList words={words} columns={columns} items={itemsOf('a')} stickyName />,
+      <RecordList words={words} columns={columns} items={itemsOf('a')} stickyName {...kept} />,
     );
-    expect(sticky()).toHaveLength(2);
-    expect(sticky()[0].tagName).toBe('TH');
+    expect(sticky()).toHaveLength(1);
+    expect(document.querySelectorAll('th')[0]).toBe(sticky()[0]);
     drawn.unmount();
-    draw(<RecordList words={words} columns={columns} items={itemsOf('a')} />);
+    draw(<RecordList words={words} columns={columns} items={itemsOf('a')} {...kept} />);
     expect(sticky()).toHaveLength(0);
   });
 
