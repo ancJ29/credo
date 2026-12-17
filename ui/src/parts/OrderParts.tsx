@@ -7,6 +7,7 @@ import {
   type Product,
   SEND_AHEAD_DAYS,
   SEND_BEHIND_DAYS,
+  sendableOn,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
 import { Box, Image, Stack, Text } from '@mantine/core';
@@ -372,7 +373,8 @@ export function useSendBoxes(
     add: page.user.root ? { onAdd: choice.openAdding, open: adding !== null } : undefined,
     added,
     seesStaff: can(page.user, 'staff.canView'),
-    ready: driverId !== '' && day >= first && day <= last && !disabled,
+    // The one judge the server uses: the box's bounds above only keep a person inside it.
+    ready: driverId !== '' && sendableOn(minDay, today, day) && !disabled,
   };
 }
 
