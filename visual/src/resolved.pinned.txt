@@ -145,7 +145,7 @@ admin-lists/lists-8-products-added steel 984f5bdd433c
 admin-lists/lists-9-more steel 05fa8cc92bd2
 admin-lists/lists-10-customer steel f6cc46c94312
 admin-lists/lists-11-customer-no-note steel 5b4331107d7a
-admin-lists/lists-12-product steel ad34e2b8b2e7
+admin-lists/lists-12-product steel 7e3b7dcaffbb
 admin-lists/lists-13-product-no-note steel 1e51f1353fb1
 admin-lists/lists-14-customer-saved steel cc9c113a34ce
 admin-lists/lists-15-customer-conflict steel e15c79496eaf
@@ -174,7 +174,7 @@ office-orders/orders-14-repriced steel 4bc3f36abf39
 office-orders/orders-15-photo-missing steel 22a073f00332
 office-orders/orders-16-search steel 0c66770fcaa8
 office-orders/orders-17-products-read steel 17e5212a8387
-office-orders/orders-18-product-read steel 77660c977e45
+office-orders/orders-18-product-read steel 6ef18751bab6
 office-orders/orders-19-order-read steel 5a903b872972
 office-orders/orders-20-customers-refused steel 9bf51a7fa602
 office-orders/orders-21-quick-view steel 3aba67f74fe5
@@ -353,7 +353,7 @@ admin-lists/lists-8-products-added emerald fb04cf56c03d
 admin-lists/lists-9-more emerald 2b2e8a46572a
 admin-lists/lists-10-customer emerald 5f3fca24fe4a
 admin-lists/lists-11-customer-no-note emerald 1a4e472ac003
-admin-lists/lists-12-product emerald 9974c87e169a
+admin-lists/lists-12-product emerald 7c90133d4689
 admin-lists/lists-13-product-no-note emerald a56b744a7847
 admin-lists/lists-14-customer-saved emerald d9fb158c656d
 admin-lists/lists-15-customer-conflict emerald 420733223ed6
@@ -382,7 +382,7 @@ office-orders/orders-14-repriced emerald c3103d0ebdff
 office-orders/orders-15-photo-missing emerald 4165d09bfc6f
 office-orders/orders-16-search emerald 24ce2eeab4ae
 office-orders/orders-17-products-read emerald f74b08b45599
-office-orders/orders-18-product-read emerald 188b67e079d7
+office-orders/orders-18-product-read emerald fbd59a780e1c
 office-orders/orders-19-order-read emerald 45daefe9094c
 office-orders/orders-20-customers-refused emerald 5e2229149639
 office-orders/orders-21-quick-view emerald 82197442659d
@@ -561,7 +561,7 @@ admin-lists/lists-8-products-added brick 94d39862aebc
 admin-lists/lists-9-more brick d4ced41f4573
 admin-lists/lists-10-customer brick 5028a836b597
 admin-lists/lists-11-customer-no-note brick defba98567d5
-admin-lists/lists-12-product brick afbcb4cc3b01
+admin-lists/lists-12-product brick bdb18d39fc52
 admin-lists/lists-13-product-no-note brick 09002211c259
 admin-lists/lists-14-customer-saved brick 94c88074332d
 admin-lists/lists-15-customer-conflict brick 42248bcdbbdf
@@ -590,7 +590,7 @@ office-orders/orders-14-repriced brick 95fba508267a
 office-orders/orders-15-photo-missing brick 96b98d4c69fd
 office-orders/orders-16-search brick b4fb3d6babe2
 office-orders/orders-17-products-read brick 02fb48c27f98
-office-orders/orders-18-product-read brick bb0278161b39
+office-orders/orders-18-product-read brick 605e4be836a0
 office-orders/orders-19-order-read brick e417fc022461
 office-orders/orders-20-customers-refused brick a8b4178b7d13
 office-orders/orders-21-quick-view brick 48614954f20c
@@ -769,7 +769,7 @@ admin-lists/lists-8-products-added bronze 103767eaf3fa
 admin-lists/lists-9-more bronze 2e5e2294f4f2
 admin-lists/lists-10-customer bronze d9a4f4c7ee58
 admin-lists/lists-11-customer-no-note bronze 96497ff9a24a
-admin-lists/lists-12-product bronze e178e8034a74
+admin-lists/lists-12-product bronze 7db99424c85c
 admin-lists/lists-13-product-no-note bronze f7e4916cc3c4
 admin-lists/lists-14-customer-saved bronze e306fb4df081
 admin-lists/lists-15-customer-conflict bronze a37257715c9d
@@ -798,7 +798,7 @@ office-orders/orders-14-repriced bronze f495282450e1
 office-orders/orders-15-photo-missing bronze c2e45d7049d4
 office-orders/orders-16-search bronze 24e01b7a35ed
 office-orders/orders-17-products-read bronze 567e84bad1fb
-office-orders/orders-18-product-read bronze 13bef890caf2
+office-orders/orders-18-product-read bronze ed8b28d8b488
 office-orders/orders-19-order-read bronze f11c278fc304
 office-orders/orders-20-customers-refused bronze 3a04a6aec9a0
 office-orders/orders-21-quick-view bronze 09d48cf27bc7
@@ -977,7 +977,7 @@ admin-lists/lists-8-products-added plum 9763aba7c20e
 admin-lists/lists-9-more plum fb9a08e185c7
 admin-lists/lists-10-customer plum 53df99d016e1
 admin-lists/lists-11-customer-no-note plum a55cfd04bf98
-admin-lists/lists-12-product plum 07e6a9f6eaaa
+admin-lists/lists-12-product plum 7c95792364d1
 admin-lists/lists-13-product-no-note plum 76a00a5bd046
 admin-lists/lists-14-customer-saved plum e578cc821c33
 admin-lists/lists-15-customer-conflict plum 8eb143d807e6
@@ -1006,7 +1006,7 @@ office-orders/orders-14-repriced plum f147ad04d550
 office-orders/orders-15-photo-missing plum 01c6670f64a6
 office-orders/orders-16-search plum f97943713525
 office-orders/orders-17-products-read plum 22febda48c38
-office-orders/orders-18-product-read plum 7e62683b9cfe
+office-orders/orders-18-product-read plum c9ec06bbd9b7
 office-orders/orders-19-order-read plum f7751ae95043
 office-orders/orders-20-customers-refused plum 03b182dce2c7
 office-orders/orders-21-quick-view plum 0b8203f638ac
@@ -1185,7 +1185,7 @@ admin-lists/lists-8-products-added indigo 3f328baa7dbb
 admin-lists/lists-9-more indigo 844e2b582a38
 admin-lists/lists-10-customer indigo ceb0e109c135
 admin-lists/lists-11-customer-no-note indigo 68d187d2fe3c
-admin-lists/lists-12-product indigo 0e9980702d60
+admin-lists/lists-12-product indigo 94422df4e404
 admin-lists/lists-13-product-no-note indigo 366a8396e5a1
 admin-lists/lists-14-customer-saved indigo 46153a912f2c
 admin-lists/lists-15-customer-conflict indigo 1ae65a8d1746
@@ -1214,7 +1214,7 @@ office-orders/orders-14-repriced indigo cd41e282d5b7
 office-orders/orders-15-photo-missing indigo ef307e15af78
 office-orders/orders-16-search indigo d972081e4510
 office-orders/orders-17-products-read indigo 0461b89b898c
-office-orders/orders-18-product-read indigo 7e5d12ff256f
+office-orders/orders-18-product-read indigo 193b05be768d
 office-orders/orders-19-order-read indigo 4f356ad39f4b
 office-orders/orders-20-customers-refused indigo ab1d2873e21d
 office-orders/orders-21-quick-view indigo 89c7546dfc00
@@ -1393,7 +1393,7 @@ admin-lists/lists-8-products-added company b178bb843981
 admin-lists/lists-9-more company 7a7e638a1709
 admin-lists/lists-10-customer company 81a8799961b8
 admin-lists/lists-11-customer-no-note company a02b3150e21c
-admin-lists/lists-12-product company 345cedff4617
+admin-lists/lists-12-product company 8066cbb8d0c4
 admin-lists/lists-13-product-no-note company 367106931b0e
 admin-lists/lists-14-customer-saved company f2475c004a02
 admin-lists/lists-15-customer-conflict company ded24b44c840
@@ -1422,7 +1422,7 @@ office-orders/orders-14-repriced company a200e3e673b9
 office-orders/orders-15-photo-missing company 6d8773d5580b
 office-orders/orders-16-search company fb35506f1bcd
 office-orders/orders-17-products-read company b5e399b05dda
-office-orders/orders-18-product-read company 589f98a63d50
+office-orders/orders-18-product-read company 13a593d8aced
 office-orders/orders-19-order-read company b3f6da252f9e
 office-orders/orders-20-customers-refused company 5528b41656cc
 office-orders/orders-21-quick-view company c2719e3b4cf8
@@ -1601,7 +1601,7 @@ admin-lists/lists-8-products-added terracotta 5febe5ca8a8b
 admin-lists/lists-9-more terracotta 77efdc5e585d
 admin-lists/lists-10-customer terracotta 02d258b90d06
 admin-lists/lists-11-customer-no-note terracotta 116529343ae9
-admin-lists/lists-12-product terracotta 1a5e09bcfd86
+admin-lists/lists-12-product terracotta f38719a04bcd
 admin-lists/lists-13-product-no-note terracotta b704f59e5f3e
 admin-lists/lists-14-customer-saved terracotta 371a0ec82eb8
 admin-lists/lists-15-customer-conflict terracotta 46866f8d1b22
@@ -1630,7 +1630,7 @@ office-orders/orders-14-repriced terracotta 840b974a1bf4
 office-orders/orders-15-photo-missing terracotta a990c596458e
 office-orders/orders-16-search terracotta 1c2cffc3e489
 office-orders/orders-17-products-read terracotta e5478c12c27d
-office-orders/orders-18-product-read terracotta 35fc28729b64
+office-orders/orders-18-product-read terracotta 8bdf9a464a30
 office-orders/orders-19-order-read terracotta 48020b4fc531
 office-orders/orders-20-customers-refused terracotta afd88d2bd8a4
 office-orders/orders-21-quick-view terracotta 2e26511415eb
@@ -1809,7 +1809,7 @@ admin-lists/lists-8-products-added red 64db5955e6a2
 admin-lists/lists-9-more red dfec22bb6912
 admin-lists/lists-10-customer red cc2d9899ba4b
 admin-lists/lists-11-customer-no-note red ecb164e42b9c
-admin-lists/lists-12-product red f1560b36ce5f
+admin-lists/lists-12-product red ce581605b58e
 admin-lists/lists-13-product-no-note red ede6b9a3f132
 admin-lists/lists-14-customer-saved red 1859491be850
 admin-lists/lists-15-customer-conflict red 01478d4c29d2
@@ -1838,7 +1838,7 @@ office-orders/orders-14-repriced red e98f98718747
 office-orders/orders-15-photo-missing red 70704df5ec60
 office-orders/orders-16-search red 8ea1e42daaca
 office-orders/orders-17-products-read red ce1acf330cbc
-office-orders/orders-18-product-read red 813da4604439
+office-orders/orders-18-product-read red 81831ff79a1f
 office-orders/orders-19-order-read red 10d7da977574
 office-orders/orders-20-customers-refused red d51ffa151e72
 office-orders/orders-21-quick-view red da90f0b75b30
@@ -2017,7 +2017,7 @@ admin-lists/lists-8-products-added amber 0d26010dffb8
 admin-lists/lists-9-more amber 4b7df3dfab35
 admin-lists/lists-10-customer amber bc58fa0c993b
 admin-lists/lists-11-customer-no-note amber 067528f83d6a
-admin-lists/lists-12-product amber 98498890f42c
+admin-lists/lists-12-product amber 40bd9637732e
 admin-lists/lists-13-product-no-note amber df6b412a5d12
 admin-lists/lists-14-customer-saved amber 7eea028db200
 admin-lists/lists-15-customer-conflict amber 0a1121d84381
@@ -2046,7 +2046,7 @@ office-orders/orders-14-repriced amber 349411d21637
 office-orders/orders-15-photo-missing amber 8ea14be138d2
 office-orders/orders-16-search amber 1a7134816686
 office-orders/orders-17-products-read amber be142b37f9e7
-office-orders/orders-18-product-read amber 3c2d72e94640
+office-orders/orders-18-product-read amber c885309d8e58
 office-orders/orders-19-order-read amber 2634e9f59722
 office-orders/orders-20-customers-refused amber 558ecda3dab7
 office-orders/orders-21-quick-view amber c57bf37abf81
