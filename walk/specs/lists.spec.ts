@@ -167,7 +167,9 @@ async function walk(page: Page, language: Language, width: number) {
     expect(page.getByText(words.import.pcOnly))
       .toBeVisible()
       .then(() =>
-        expect(page.getByRole('link', { name: words.lists[kind].back, exact: true })).toBeVisible(),
+        expect(
+          page.getByRole('link', { name: words.lists[kind].toList, exact: true }),
+        ).toBeVisible(),
       );
   /** By the keyboard: the pointer stays parked, so the hover scrollbar of the table never shows. */
   const read = () =>

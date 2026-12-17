@@ -100,7 +100,7 @@ function ImportPcOnly({ kind }: { kind: ListKind | null }) {
       note={t('import.pcOnly')}
       back={{
         href: kind ? `/${kind}` : '/staff',
-        children: kind ? t(`lists.${kind}.back`) : t('staff.back'),
+        children: kind ? t(`lists.${kind}.toList`) : t('staff.back'),
       }}
     />
   );
