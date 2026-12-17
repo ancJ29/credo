@@ -1162,7 +1162,6 @@ function MadeDaysSample({ name }: { name: string }) {
       <MadeDays
         kind="deliveries"
         readFrom={name === 'Whole' ? '2026-09-17' : '2026-11-03'}
-        from="2026-09-17"
         to="2026-12-15"
         whole={name === 'Whole'}
         stopped={name === 'Stopped'}
