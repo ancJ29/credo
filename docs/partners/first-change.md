@@ -20,11 +20,11 @@ Open `registerListRoutes` in `bff/src/routes/lists.ts`, and the customers' `appl
 
 Nothing changes in the [BFF](words.md#bff). The email is stored and returned with the rest of `extra`. That is the lesson of the step: a value kept in `extra` costs the back end no code. [The BFF's code](../memo/bff-code.md) holds the steps for a change that does need a route.
 
-You see it worked: `bff/src/routes/lists.route.test.ts` already has a case ("stores the name, phone, address and note over the version read") that saves an `extra` with a key the form does not know and gets it back whole. You add no test here.
+You see it worked: `bff/src/routes/lists.route.test.ts`'s "stores every value sent over the one read, keeps its id, its code and its place, and answers it with its new version" already saves an `extra` with a key the form does not know and gets it back whole. You add no test here.
 
 ## 3. Draw the box on the screen
 
-Open `CustomerForm` in `ui/src/parts/CustomerForm.tsx`. The phone, the address and the note each have their places: a value read from `customer.extra` into `first`, a state, a place in `dirty` and `cancel`, and a key in the `mergeExtra` call of `submit`. A box for the email takes the same places, and a section card (or a box in the contacts card) to hold it.
+Open `CustomerForm` in `ui/src/parts/CustomerForm.tsx`. The phone, the address and the note each have their places: a value read from `customer.extra` into `first`, a state, a place in `ui/src/parts/CustomerForm.tsx`'s `changed` and in what its `onUndo` puts back, and a key in the `mergeExtra` call of `submit`. A box for the email takes the same places, and a section card (or a box in the contacts card) to hold it.
 
 The form starts from the stored `extra`, so a key it does not show survives a save, and an emptied box removes its own key.
 
@@ -71,6 +71,8 @@ Run this light check before you hand a change in. It is what the project asks of
 5. **The tests that read files by path,** when what they read moved: `scripts/src/words.test.ts` when an app word moved, `ui/src/i18n/i18n.test.ts` and `ui/src/i18n/terms.test.ts` when a dictionary moved, `visual/src/walks.test.ts` when a walk's spec moved, `scripts/src/gate-beside-demo.test.ts` when you add or change a test file or a test helper (step 6 does), `ui/src/tunnel.test.ts` when `ui/src/api.ts` or a file naming `ROUTES` moved, and `scripts/src/citations.test.ts` when a JSON config moved.
 
 Do not run the [gate](words.md#gate) (`pnpm check`) or a whole package's tests to hand a change in. The whole of it is the project's, in a batch.
+
+**In short, what the project's way of working changes:** a piece merges into `pre-merge` once its coder's light check is green; `pre-merge` is checked in batches, the pins and then the whole gate; the long check and the walk run before `main` moves, and `main` moves only to a green batch's commit, at the human's ask; a piece has one plan page and no recap. The page that holds this way is the machine's, kept in a local repository and not on GitHub.
 
 **The rest is the project's.** The merge into [pre-merge](words.md#pre-merge), the batch's whole gate, and the move of [main](words.md#main) are done by us, as [QA's note on the way of working in force](../conventions/qa.md) says. To hand a change in, you need access: ask us. The answer goes on [the questions page](questions.md).
 

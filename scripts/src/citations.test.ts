@@ -129,6 +129,37 @@ describe('the check, on made-up repositories', () => {
     expect(whys(elsewhere)).toEqual(['declared nowhere in that file']);
   });
 
+  it('reads a test case cited by its title in quotes after its file, and reds one it does not find', () => {
+    const spec = [
+      "describe('a group', () => {",
+      "  it('stores the name', () => {});",
+      '  it("keeps the owner\'s note", () => {});',
+      "  it.each(rows)('x', () => {});",
+      '  test(`a template title`, () => {});',
+      "  it('twice', () => {});",
+      "  it(\n    'twice',",
+      '    () => {},',
+      '  );',
+      '});',
+    ].join('\n');
+    const report = run({
+      'CLAUDE.md': [
+        '`a.test.ts`\'s "stores the name"',
+        '`a.test.ts`\'s "a group"',
+        '`a.test.ts`\'s "keeps the owner\'s note"',
+        '`a.test.ts`\'s "a template title"',
+        '`a.test.ts`\'s "is gone"',
+        '`a.test.ts`\'s "twice"',
+      ].join('\n'),
+      'a.test.ts': spec,
+    });
+    expect(whys(report)).toEqual([
+      'declared nowhere in that file',
+      'declared 2 times in that file',
+    ]);
+    expect(report.names.get('CLAUDE.md')).toBe(6);
+  });
+
   it('reads a use as no declaration', () => {
     const report = run({
       'CLAUDE.md': "`a.ts`'s `LIMIT`",

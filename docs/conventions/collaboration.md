@@ -2,7 +2,7 @@
 
 > **Decided** 2026-10-27. Binds every person and every agent working here. This file holds the rules
 > and the reason each exists; their history is in `git log`.
-> **Last amended** 2026-11-19, so that a rule the kit's `rules.md` holds is a pointer here, not a copy.
+> **Last amended** 2026-12-17, from the week's review, on the human's words "on the questions, all yeses": the summary of the way of working in force lives in section 8 of the first-change page and this page keeps one line pointing to it (107); on 2026-11-19, so that a rule the kit's `rules.md` holds is a pointer here, not a copy.
 > Where this file words a kit rule its own way (hand-offs 2 and 4, the confirmation points, the four
 > stages), the wording here is credo's and wins.
 
@@ -50,7 +50,7 @@ flowchart LR
 The loop is drawn [at a glance](#at-a-glance). Five hand-offs, each with its rule. **The way of working in force
 is the orchestrator's, its page the CLAUDE.md on the `orchestrator` branch: where that page names the loop's
 plan and recap as replaced, the rules below about them do not apply; the text is kept until the kit carries the
-lean way.** What it changes: a piece merges into `pre-merge` once its coder's light check is green (see [section 8 of the first-change page](../partners/first-change.md#8-run-the-checks-then-hand-it-in)); `pre-merge` is checked in batches, the pins and then the whole gate; the long check and the walk run before `main` moves, and `main` moves only to a green batch's commit, at the human's ask; a piece has one plan page and no recap. That page is the machine's, kept in a local repository and not on GitHub.
+lean way.** What it changes is in short in [section 8 of the first-change page](../partners/first-change.md#8-run-the-checks-then-hand-it-in).
 
 1. **A plan is made true before it is made fast.** The machine drafts it from measurement: who
    calls what, and what the wire carries. The human corrects it at the level of principle, not

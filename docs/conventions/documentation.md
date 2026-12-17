@@ -3,7 +3,7 @@
 > **Decided** 2026-10-27, with the human's rule for the two readers: "for human to read:
 > visualize as much as possible; for machine to read: detail". Read this before writing any doc,
 > `CLAUDE.md` or code comment, or committing any path.
-> **Last amended** 2026-11-19, from the human's rule that each kind of note and fact has one home, found from one page; on 2026-11-18, from the knowledge proposal the human said yes to: the decision log, written by the lane that records a decision; on 2026-11-11, the rule on logs in records, and from the human's proposal that a finished piece land on `pre-merge`,
+> **Last amended** 2026-12-17, from the week's review, on the human's words "on the questions, all yeses": a rule page keeps its Revised lines, a memo carries no Last amended line, a partner page's opener is its human version, and a test's case is cited by its quoted title (R27, R28, R29, 108); on 2026-11-19, from the human's rule that each kind of note and fact has one home, found from one page; on 2026-11-18, from the knowledge proposal the human said yes to: the decision log, written by the lane that records a decision; on 2026-11-11, the rule on logs in records, and from the human's proposal that a finished piece land on `pre-merge`,
 > so a plan's hardened build ends at that landing, not at a merge into `main`; the amendment of
 > 2026-11-10 stands: every part which behaves has a behaviour memo, and a plan's word figure is what
 > the shape costs. This file holds the rules as they stand; their history is in `git log`.
@@ -39,7 +39,7 @@ without it, would get the next change wrong.
   one line in `docs/decisions.md`, from the lane that records it
   ([where progress lives](#where-progress-lives-three-files-one-job-each)). The way in force is the
   orchestrator's, which replaces the plan page and the recap (its page is the CLAUDE.md on the `orchestrator`
-  branch); this line is kept until the kit carries the lean way. What it changes: a piece merges into `pre-merge` once its coder's light check is green (see [section 8 of the first-change page](../partners/first-change.md#8-run-the-checks-then-hand-it-in)); `pre-merge` is checked in batches, the pins and then the whole gate; the long check and the walk run before `main` moves, and `main` moves only to a green batch's commit, at the human's ask; a piece has one plan page and no recap. That page is the machine's, kept in a local repository and not on GitHub.
+  branch); this line is kept until the kit carries the lean way. What it changes is in short in [section 8 of the first-change page](../partners/first-change.md#8-run-the-checks-then-hand-it-in).
 - Never written down: what was deployed or checked by eye ([never in a doc](#never-in-a-doc));
   a path on one machine (a log is one), or a person's name
   ([nothing machine-local](#nothing-machine-local-or-personal-in-a-committed-file)).
@@ -72,6 +72,7 @@ The table [at a glance](#at-a-glance) says who reads what.
   corrected in a single day, which is this rejection coming true rather than an argument for the
   summary. *Hazard no gate catches:* the two drift apart. *Guard:* a change to a rule changes its
   line in the human version in the same commit, and [QA](qa.md)'s rule 5 reviewer reads both.
+- **A partner page's human version is its opener, "This page is for … After it you …", and its heading stays.** A page under `docs/partners/` has no `## At a glance`: the opener names the reader and what they can do after it, and a heading above it would say the same twice. *Rejected:* a `## At a glance` heading on each partner page.
 - **A README lets a newcomer grasp the project in 30 minutes**: what it is in three plain
   sentences, then a tested "try it in 10 minutes"; internals last.
 - **A diagram is drawn from committed code and names the files it is drawn from.** A change to
@@ -100,7 +101,7 @@ and prose between the commands hides the next one.
 
 ```text
 code comment   the rule in ≤ 3 sentences, timeless (no dates, no history); names the test that enforces it
-docs/memo/     the argument: one decision, hazard or recipe per file, under one Last amended line
+docs/memo/     the argument: one decision, hazard or recipe per file
 CLAUDE.md      a one-line pointer to the memo; line 2 is  Stack · Gate · Ship
 ```
 
@@ -124,7 +125,7 @@ to rot, because the change that breaks it touches no line there.
 - **A comment or doc states the rule that holds here, never how the old code got it wrong.**
 - **Before writing a WHY, grep a distinctive phrase of it.** If a home exists, extend it there.
   Delete any comment whose loss costs nothing.
-- **A convention or memo carries one `Last amended` line, and no changelog inside it.** The line
+- **A convention carries one `Last amended` line, and no changelog inside it; a memo carries none.** The line
   names the date and where the change came from — a correction, a review, the piece that found
   it — and its date is read from `date` in the same command that writes it, never typed from
   memory. Not a stamp per rule amended, and not a sentence kept to record what a rule used to
@@ -135,6 +136,7 @@ to rot, because the change that breaks it touches no line there.
   Seven of them went into one principles memo's header, one per rule the piece had touched, and
   the human cut the block on sight: there are always exceptions, and logging each one is not
   worth the reader's attention in a memo of principles.
+  One exception, two lines. A rule page (`qa.md`, `code.md`) keeps a "Revised" line per change the human said yes to, quoting the human's words and the reason: those lines are read there every week, and are not a log of the file's passage. A memo carries no `Last amended` line, since `git log -1` gives its date and a test reading git dates fails on a shallow checkout; a convention keeps its one line, on its last change.
 - **A part whose behaviour a caller can be surprised by has a behaviour memo at
   `docs/memo/<part>.md` (a service's, in its own `docs/memo/`), one section per claim and each section titled as its claim, so a reader
   scanning the headings reads a list of promises; and a new service arrives with one.** It is the
@@ -155,7 +157,7 @@ to rot, because the change that breaks it touches no line there.
 **A living document cites a file and a symbol in it, never a line number.** *Why:* a line moves with
 every edit above it and fails nothing when it does, so the citation rots in silence; a symbol
 survives every edit and reformat, a rename is a real change worth noticing, and one grep checks it
-where a line number never can. Three forms, in this order of preference:
+where a line number never can. A test's case is cited by its title in quotes after its test file, `` `bff/src/routes/lists.route.test.ts`'s "the case's title" ``, and a symbol in prose in the `` `file`'s `symbol` `` form, never bare; `scripts/src/citations.ts` reads a quoted title after a test file and is red on one it does not find in a `it`, `test` or `describe` there (its test). Three forms, in this order of preference:
 
 1. **A file and a symbol** is the default: `bff/src/errors.ts`'s `replyFor`.
 2. **A key or resource name the file itself contains**, for config and shell, where there is no code

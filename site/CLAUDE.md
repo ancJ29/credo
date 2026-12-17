@@ -20,6 +20,7 @@ publishes: a page not on the map is not published. Open to anyone with the link 
   `partner_page`, in any doc under `docs/` and so off the map too, that is not on the map or whose
   `source` does not name the page back; a fact lives
   once, so the steps a partner follows live on the partner page.
+  A partner page's human version is its opener ("This page is for … After it you …"), as [documentation](../docs/conventions/documentation.md#two-readers) says; no `## At a glance` heading is added.
 - **No page belongs here.** Every page lives once, where it already sits (`docs/`, `ops/README.md`);
   a new page is published once its line is on the map, and a new page for partners goes in
   `docs/partners/`. A map line is one line a page, not wrapped: two spaces, a dash and a space, the page's name linked,
