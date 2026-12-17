@@ -95,7 +95,7 @@ export const changeOwnPasswordRequestSchema = z.strictObject({
 export type ChangeOwnPasswordRequest = z.infer<typeof changeOwnPasswordRequestSchema>;
 
 /** A person adding their own passkey: the challenge's token and the device's answer. The session
- * itself is the guard (issued in the last ten minutes); no touch beside it. */
+ * itself is the guard (issued recently: the bff's `ADD_FRESH_MS` says how recently); no touch beside it. */
 export const ownPasskeyAddRequestSchema = z.strictObject({
   token: passkeySignInRequestSchema.shape.token,
   response: registrationResponseSchema,
