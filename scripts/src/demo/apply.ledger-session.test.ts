@@ -22,7 +22,7 @@ import {
 useCStorage();
 
 describe('the ledger and the run’s session', () => {
-  it('row 19: the session is ended with the run, and nothing of a password is read, kept or printed', async () => {
+  it('the session is ended with the run, and nothing of a password is read, kept or printed', async () => {
     const storage = await fresh();
     const made = await make(storage, B1);
     const lines: string[] = [];
@@ -37,7 +37,7 @@ describe('the ledger and the run’s session', () => {
     expect(lines.join('\n')).not.toMatch(/password|scrypt/i);
   });
 
-  it('row 20: the ledger sits outside every list the BFF reads, and two runs at once leave one correct copy', async () => {
+  it('the ledger sits outside every list the BFF reads, and two runs at once leave one correct copy', async () => {
     const storage = await fresh();
     await make(storage, B1);
 
@@ -55,7 +55,7 @@ describe('the ledger and the run’s session', () => {
     expect(await storage.getRecord(recordKeys.tenant(id).seed)).not.toBeNull();
   });
 
-  it('row 20: a ledger another run wrote first stops this run, at the start, after the fill and after a day', async () => {
+  it('a ledger another run wrote first stops this run, at the start, after the fill and after a day', async () => {
     const moveLedger = async (storage: CStorageClient, key: string, ifTag?: string | null) => {
       if (!key.endsWith('.seed')) return;
       if (ifTag === null) {

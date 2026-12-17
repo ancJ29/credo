@@ -96,7 +96,7 @@ type T = Awaited<ReturnType<typeof stack>>;
 /** A refusal's whole answer, to be compared with every other refusal. */
 const refusal = (reply: { statusCode: number; body: string }) => [reply.statusCode, reply.body];
 
-describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-in', () => {
+describe('the key a sign-up leaves on her phone trades once for her sign-in', () => {
   it('signs the root in after the approval, as the company’s owner, and the session is an ordinary one', async () => {
     const t = await stack();
     const company = await t.opened();
@@ -114,7 +114,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     expect(await t.client.getRecord(company.keyRecord)).toBeNull();
   });
 
-  it('S1: only the hash is stored, and no list, answer, entry or log line carries the hash or the secret', async () => {
+  it('only the hash is stored, and no list, answer, entry or log line carries the hash or the secret', async () => {
     const t = await stack();
     const key = await made();
     const sent = await t.sendSignUp('phu-quy', key.hash);
@@ -146,7 +146,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     for (const one of held.records) expect(JSON.stringify(one.data)).not.toContain(key.secret);
   });
 
-  it('S2: refuses the secret while the company waits, and after a refusal, with no session and nothing spent', async () => {
+  it('refuses the secret while the company waits, and after a refusal, with no session and nothing spent', async () => {
     const t = await stack();
     const key = await made();
     await t.sendSignUp('phu-quy', key.hash);
@@ -166,7 +166,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     expect(await t.client.getRecord(recordKeys.client('phu-quy'))).toBeNull();
   });
 
-  it('S3: refuses the secret at 7 days, and takes it a moment before', async () => {
+  it('refuses the secret at 7 days, and takes it a moment before', async () => {
     const t = await stack();
     const early = await t.opened('early-co');
     const late = await t.opened('late-co');
@@ -180,7 +180,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     expect(after.statusCode).toBe(401);
   });
 
-  it('S3: counts the 7 days from the approval, not from the request', async () => {
+  it('counts the 7 days from the approval, not from the request', async () => {
     const t = await stack();
     const key = await made();
     await t.sendSignUp('phu-quy', key.hash);
@@ -191,7 +191,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     expect((await t.trade('phu-quy', key.secret)).statusCode).toBe(200);
   });
 
-  it('S4: refuses another company’s secret, and a wrong one spends nothing', async () => {
+  it('refuses another company’s secret, and a wrong one spends nothing', async () => {
     const t = await stack();
     const one = await t.opened('one-co');
     const two = await t.opened('two-co');
@@ -206,7 +206,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     expect(await t.client.getRecord(two.keyRecord)).not.toBeNull();
   });
 
-  it('S5: dies with a new owner password: the root’s own change, and the operator’s', async () => {
+  it('dies with a new owner password: the root’s own change, and the operator’s', async () => {
     const t = await stack();
     const company = await t.opened();
     const other = await t.opened('other-co');
@@ -227,7 +227,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     expect((await t.trade(other.code, other.secret)).statusCode).toBe(200);
   });
 
-  it('S5: dies with a password the operator sets anew', async () => {
+  it('dies with a password the operator sets anew', async () => {
     const t = await stack();
     const company = await t.opened();
     const record = await t.client.getRecord(recordKeys.tenant(company.id).user('root'));
@@ -241,7 +241,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     expect((await t.trade(company.code, company.secret)).statusCode).toBe(401);
   });
 
-  it('S5: opens nothing where the sign-in record named "root" is no root’s', async () => {
+  it('opens nothing where the sign-in record named "root" is no root’s', async () => {
     const t = await stack();
     const company = await t.opened();
     const record = await t.client.getRecord(recordKeys.tenant(company.id).user('root'));
@@ -254,7 +254,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     expect((await t.trade(company.code, company.secret)).statusCode).toBe(401);
   });
 
-  it('S5: opens nothing where the root’s sign-in record is missing', async () => {
+  it('opens nothing where the root’s sign-in record is missing', async () => {
     const t = await stack();
     const company = await t.opened();
     const record = await t.client.getRecord(recordKeys.tenant(company.id).user('root'));
@@ -263,7 +263,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     expect((await t.trade(company.code, company.secret)).statusCode).toBe(401);
   });
 
-  it('S6: a second trade is a 401, and of two at once one enters', async () => {
+  it('a second trade is a 401, and of two at once one enters', async () => {
     const t = await stack();
     const company = await t.opened();
 
@@ -276,7 +276,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     expect((await t.trade(company.code, company.secret)).statusCode).toBe(401);
   });
 
-  it('S7: every refusal is the same 401, whatever the reason', async () => {
+  it('every refusal is the same 401, whatever the reason', async () => {
     const t = await stack();
     const wrong = await t.opened('wrong-co');
     const spent = await t.opened('spent-co');
@@ -306,7 +306,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     for (const reply of reasons) expect(refusal(reply)).toEqual(refusal(reasons[0]));
   });
 
-  it('S8: a new company that takes a refused one’s address is not opened by the old key', async () => {
+  it('a new company that takes a refused one’s address is not opened by the old key', async () => {
     const t = await stack();
     const old = await made();
     await t.sendSignUp('phu-quy', old.hash);
@@ -326,7 +326,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     expect(right.statusCode).toBe(200);
   });
 
-  it('S9: a company whose request held no key, or that credo made, has nothing to trade', async () => {
+  it('a company whose request held no key, or that credo made, has nothing to trade', async () => {
     const t = await stack();
     await seedTenant(t.client, 'made-by-credo');
     const any = (await made()).secret;
@@ -337,7 +337,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     });
   });
 
-  it('S10: the body is checked first: a short secret or one field more is a 400, and nothing is spent', async () => {
+  it('the body is checked first: a short secret or one field more is a 400, and nothing is spent', async () => {
     const t = await stack();
     const company = await t.opened();
     const post = (payload: object) =>

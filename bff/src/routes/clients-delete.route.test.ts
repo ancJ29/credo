@@ -115,7 +115,7 @@ describe(
   'An operator deletes a client whole, with a fresh touch of their own passkey',
   { timeout: 30_000 },
   () => {
-    it('case 6: removes the index and every record under the prefix, the seed’s ledger included; the answer says none are left', async () => {
+    it('removes the index and every record under the prefix, the seed’s ledger included; the answer says none are left', async () => {
       const t = await setup();
       await t.client.putRecord(t.keys.seed, { seeded: true });
       await t.client.putRecord(t.keys.employeePhoto('one'), { n: 1 });
@@ -129,7 +129,7 @@ describe(
       expect(await t.deletion()).toBeNull();
     });
 
-    it('case 4: writes the deletion record, then removes the index, before any record of the tenant', async () => {
+    it('writes the deletion record, then removes the index, before any record of the tenant', async () => {
       const t = await setup();
       await t.client.putRecord(t.keys.employeePhoto('one'), { n: 1 });
       t.calls.wrote.length = 0;
@@ -152,7 +152,7 @@ describe(
       expect(record).toEqual({ id: t.id, name: 'Acme', by: t.op.id, startedAt: t.time.now() });
     });
 
-    it('case 5: a person signed in before the deletion is refused at their next call, by the client’s 404, and cannot sign in again', async () => {
+    it('a person signed in before the deletion is refused at their next call, by the client’s 404, and cannot sign in again', async () => {
       const t = await setup();
       const { body } = await signIn(t.asRoot);
       const mine = () =>
@@ -187,7 +187,7 @@ describe(
       ).not.toContain(CODE);
     });
 
-    it('case 7 and 8: a tenant too large for one sweep answers how many are left, a press removes at most the bound, and the next finish it; the deletion record goes with the last', async () => {
+    it('a tenant too large for one sweep answers how many are left, a press removes at most the bound, and the next finish it; the deletion record goes with the last', async () => {
       const t = await setup();
       await t.fill(DELETE_BOUND * 2 + 30);
       const total = (await t.tenantRecords()).length;
@@ -205,7 +205,7 @@ describe(
       expect(await t.deletion()).toBeNull();
     });
 
-    it('case 9: a press after the index is gone resumes from the deletion record on the session alone, no touch; with none, it is a 404', async () => {
+    it('a press after the index is gone resumes from the deletion record on the session alone, no touch; with none, it is a 404', async () => {
       const t = await setup();
       await t.fill(DELETE_BOUND + 10);
       await t.press();
@@ -219,7 +219,7 @@ describe(
       expect((await t.resume()).statusCode).toBe(404);
     });
 
-    it('case 9: a sweep the store failed midway is finished by the next press', async () => {
+    it('a sweep the store failed midway is finished by the next press', async () => {
       let fail = true;
       const t = await setup({}, (client) => ({
         ...client,
@@ -282,7 +282,7 @@ describe(
       expect(entries).toEqual([]);
     });
 
-    it('case 10: the code is free afterwards: a new client of the same code is made', async () => {
+    it('the code is free afterwards: a new client of the same code is made', async () => {
       const t = await setup();
       await t.press();
       const made = await t.app.inject({
@@ -310,7 +310,7 @@ describe(
 );
 
 describe('A deletion writes only over what it read, and keeps its code until it is finished', () => {
-  it('case 11: an index that changed under the window (the code deleted and made again) is refused with a 409: the new client stays, nothing is swept, and no deletion record is left', async () => {
+  it('an index that changed under the window (the code deleted and made again) is refused with a 409: the new client stays, nothing is swept, and no deletion record is left', async () => {
     const other = newId();
     const t = await setup({}, (client) => ({
       ...client,
@@ -331,7 +331,7 @@ describe('A deletion writes only over what it read, and keeps its code until it 
     expect(await t.deletion()).toBeNull();
   });
 
-  it('case 11, retried: an index that moves after a half-died press leaves the old deletion record in place', async () => {
+  it('an index that moves after a half-died press leaves the old deletion record in place', async () => {
     let first = true;
     const other = newId();
     const t = await setup({}, (client) => ({
@@ -353,7 +353,7 @@ describe('A deletion writes only over what it read, and keeps its code until it 
     expect(await t.deletion()).not.toBeNull();
   });
 
-  it('case 12: a press that died between the record and the index is retried with a new touch and finishes', async () => {
+  it('a press that died between the record and the index is retried with a new touch and finishes', async () => {
     let first = true;
     const t = await setup({}, (client) => ({
       ...client,
@@ -376,7 +376,7 @@ describe('A deletion writes only over what it read, and keeps its code until it 
     expect(await t.deletion()).toBeNull();
   });
 
-  it('case 12: an unfinished deletion of another tenant under this code is a 409, and nothing is written', async () => {
+  it('an unfinished deletion of another tenant under this code is a 409, and nothing is written', async () => {
     const t = await setup();
     const earlier = {
       id: newId(),
@@ -396,7 +396,7 @@ describe('A deletion writes only over what it read, and keeps its code until it 
     expect(t.calls.removed).toEqual([]);
   });
 
-  it('case 12: a deletion record that appears between the read and the write is a 409', async () => {
+  it('a deletion record that appears between the read and the write is a 409', async () => {
     const t = await setup({}, (client) => ({
       ...client,
       putRecord: async (key, data, tag) => {
@@ -416,7 +416,7 @@ describe('A deletion writes only over what it read, and keeps its code until it 
     expect(await t.index()).not.toBeNull();
   });
 
-  it('case 13: a code with an unfinished deletion cannot be made again until it is finished', async () => {
+  it('a code with an unfinished deletion cannot be made again until it is finished', async () => {
     const t = await setup();
     await t.fill(DELETE_BOUND + 5);
     await t.press();
@@ -435,7 +435,7 @@ describe('A deletion writes only over what it read, and keeps its code until it 
 });
 
 describe('Deleting a client needs the operator, the client’s code and the fresh touch, all checked before any write', () => {
-  it('case 1: is a 401 with no sign-in, a wrong handle, or a client root’s handle, and nothing is written', async () => {
+  it('is a 401 with no sign-in, a wrong handle, or a client root’s handle, and nothing is written', async () => {
     const t = await setup();
     const root = await signIn(t.asRoot);
     const before = await t.tenantRecords();
@@ -450,7 +450,7 @@ describe('Deleting a client needs the operator, the client’s code and the fres
     expect(t.calls.removed).toEqual([]);
   });
 
-  it('case 1: a malformed code is a 400 and a code naming no client a 404, and no record of any tenant is read', async () => {
+  it('a malformed code is a 400 and a code naming no client a 404, and no record of any tenant is read', async () => {
     const t = await setup();
     t.calls.read.length = 0;
 
@@ -461,7 +461,7 @@ describe('Deleting a client needs the operator, the client’s code and the fres
     expect(t.calls.removed).toEqual([]);
   });
 
-  it('case 3: a malformed body is a 400 before the touch is asked for: the touch is still good afterwards, and nothing is written', async () => {
+  it('a malformed body is a 400 before the touch is asked for: the touch is still good afterwards, and nothing is written', async () => {
     const t = await setup();
     const before = await t.tenantRecords();
     const confirm = await t.touch();
@@ -475,7 +475,7 @@ describe('Deleting a client needs the operator, the client’s code and the fres
     expect((await t.press({ payload: { confirm } })).statusCode).toBe(200);
   });
 
-  it('case 2: a touch refused (403) changes nothing: the index and every record of the tenant are still there with their tags, and no deletion record was written', async () => {
+  it('a touch refused (403) changes nothing: the index and every record of the tenant are still there with their tags, and no deletion record was written', async () => {
     const t = await setup();
     await t.fill(5);
     const index = await t.index();

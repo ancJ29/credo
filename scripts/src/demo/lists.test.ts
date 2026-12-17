@@ -60,7 +60,7 @@ describe('the customers’ own fields', () => {
 });
 
 describe('the scenarios’ customers and products', () => {
-  it('row 11: S1 has 30 builders and 60 stocked materials plus a transport fee by the trip and rebar cutting by the job, not stocked', () => {
+  it('S1 has 30 builders and 60 stocked materials plus a transport fee by the trip and rebar cutting by the job, not stocked', () => {
     const customers = customersOf('A', 'S1');
     const products = productsOf('A', 'S1');
 
@@ -75,7 +75,7 @@ describe('the scenarios’ customers and products', () => {
     expect(customers.every((one) => /^(Nhà thầu|Thầu|Cơ sở|Công ty)/.test(one.name))).toBe(true);
   });
 
-  it('row 11: S2 has 80 grocery shops and 250 stocked drinks and household goods by the carton plus a delivery fee by the trip, not stocked', () => {
+  it('S2 has 80 grocery shops and 250 stocked drinks and household goods by the carton plus a delivery fee by the trip, not stocked', () => {
     const customers = customersOf('B', 'S2');
     const products = productsOf('B', 'S2');
 
@@ -90,7 +90,7 @@ describe('the scenarios’ customers and products', () => {
   });
 
   it.each(SCENARIO_IDS)(
-    'row 11: every %s row is invented and holds: codes and names once, a phone in the range no operator assigns, and every row parses under the schemas the BFF reads it with',
+    'every %s row is invented and holds: codes and names once, a phone in the range no operator assigns, and every row parses under the schemas the BFF reads it with',
     (scenario) => {
       const client = CLIENT_OF[scenario];
       const customers = customersOf(client, scenario);
@@ -112,7 +112,7 @@ describe('the scenarios’ customers and products', () => {
     },
   );
 
-  it('row 11: the same client and scenario give the same lists, another client other ones', () => {
+  it('the same client and scenario give the same lists, another client other ones', () => {
     expect(customersOf('A', 'S1')).toEqual(customersOf('A', 'S1'));
     expect(productsOf('A', 'S1')).toEqual(productsOf('A', 'S1'));
     expect(customersOf('A2', 'S1')).not.toEqual(customersOf('A', 'S1'));
@@ -121,7 +121,7 @@ describe('the scenarios’ customers and products', () => {
     );
   });
 
-  it('row 15: no list of any scenario passes 500 records, and each has room for the demo file’s eight new rows', () => {
+  it('no list of any scenario passes 500 records, and each has room for the demo file’s eight new rows', () => {
     for (const scenario of SCENARIO_IDS) {
       const { customers, products, services } = SCENARIOS[scenario].lists;
       expect(customers + 10).toBeLessThanOrEqual(500);
@@ -132,7 +132,7 @@ describe('the scenarios’ customers and products', () => {
 
 describe('the demo’s files for the presenter’s step 2', () => {
   it.each(SCENARIO_IDS)(
-    'row 11: %s’s customers’ file has eight new rows, one whose code the list holds, and one with no name',
+    '%s’s customers’ file has eight new rows, one whose code the list holds, and one with no name',
     (scenario) => {
       const client = CLIENT_OF[scenario];
       const held = customersOf(client, scenario);
@@ -153,7 +153,7 @@ describe('the demo’s files for the presenter’s step 2', () => {
   );
 
   it.each(SCENARIO_IDS)(
-    'row 11: %s’s products’ file has eight new rows, one whose code the list holds, and one whose price is no price, in either language',
+    '%s’s products’ file has eight new rows, one whose code the list holds, and one whose price is no price, in either language',
     (scenario) => {
       const client = CLIENT_OF[scenario];
       const held = productsOf(client, scenario);

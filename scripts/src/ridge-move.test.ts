@@ -99,7 +99,7 @@ async function moving(form: keyof typeof MARKS, code: string = allCopies()[0].co
 describe.each(['copying', 'sweeping'] as const)(
   'The terminal refuses a company whose line carries a move (%s) by name, writing nothing',
   (form) => {
-    it('case 2: root-password', async () => {
+    it('root-password', async () => {
       const t = await moving(form);
       const before = await t.everything(t.store);
       const result = await t.run(['root-password', t.code], 'Invented-New1!\n');
@@ -110,7 +110,7 @@ describe.each(['copying', 'sweeping'] as const)(
       expect(await t.everything(t.store)).toEqual(before);
     });
 
-    it('case 2: untenant, a terminal delete', async () => {
+    it('untenant, a terminal delete', async () => {
       const t = await moving(form, 'check-20261107t095959z');
       const before = await t.everything(t.store);
       const result = await t.run(['untenant', t.code]);
@@ -121,7 +121,7 @@ describe.each(['copying', 'sweeping'] as const)(
       expect(await t.everything(t.store)).toEqual(before);
     });
 
-    it('case 2: copy-company and drill-record', async () => {
+    it('copy-company and drill-record', async () => {
       const t = await moving(form);
       const before = await t.everything(t.store);
       expect(await t.run(['copy-company', t.code], undefined, t.toTarget)).toMatchObject({

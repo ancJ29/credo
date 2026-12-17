@@ -301,7 +301,7 @@ describe('the client delete walk, drawn', () => {
 });
 
 describe('the operators walk, drawn', () => {
-  it('B1: Each operators screen is drawn as a fake scene saying what its question asks about, in both languages, never a key', async () => {
+  it('Each operators screen is drawn as a fake scene saying what its question asks about, in both languages, never a key', async () => {
     const drawn = resolveDrawn(WALKS.slice(13, 14), SCREENS);
     expect([...drawn.keys()].sort()).toEqual(Object.keys(TEAM_PROOF).sort());
 

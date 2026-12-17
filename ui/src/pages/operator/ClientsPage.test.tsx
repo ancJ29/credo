@@ -337,7 +337,7 @@ describe('ClientsPage', () => {
   });
 });
 
-describe('17: the waiting companies above the list', () => {
+describe('the waiting companies above the list', () => {
   afterEach(() => vi.useRealTimers());
 
   const sentAt = Date.UTC(2026, 10, 3, 12);

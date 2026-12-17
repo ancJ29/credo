@@ -92,15 +92,22 @@ const credo = {
   },
 };
 
-// A test's name is its case's sentence (qa.md rule 4). The calls that name a test: `it`, `test` and their modifiers, `it.each(...)`.
+// A test's name is its case's sentence (qa.md rule 4). The calls that name a test or its group: `it`, `test`, `describe` and their modifiers, `it.each(...)`.
 const TEST_CALL =
-  'CallExpression:matches([callee.name=/^(it|test)$/], [callee.object.name=/^(it|test)$/][callee.property.name=/^(skip|only|concurrent|todo)$/], [callee.callee.object.name=/^(it|test)$/])';
+  'CallExpression:matches([callee.name=/^(it|test|describe)$/], [callee.object.name=/^(it|test|describe)$/][callee.property.name=/^(skip|only|concurrent|todo)$/], [callee.callee.object.name=/^(it|test|describe)$/])';
+// A name that starts with a review's tag (`C14:`, `B2 row 9:`) or with `row|case|item|step N:`; the plan's slug before `#N:` is no tag.
+const LEADING_TAG = String.raw`^\s*(?:[A-Z]{1,2}[0-9]+[a-z]?(?: row [0-9]+)?|(?:[Rr]ow|[Cc]ase|[Ii]tem|[Ss]tep) [0-9]+[a-z]?(?:(?: and |, )[0-9]+)*)\s*:`;
 const TEST_FILES = ['**/*.test.{ts,tsx}', '**/*.spec.ts'];
 const TEST_RULES = [
   {
     selector: String.raw`${TEST_CALL}[arguments.0.type='Literal'][arguments.0.value=/^\s*[0-9]/], ${TEST_CALL}[arguments.0.type='TemplateLiteral'][arguments.0.quasis.0.value.raw=/^\s*[0-9]/]`,
     message:
       "A test is named by its case's sentence, never after a bare number: `slug#row:` before the sentence where its plan is named (qa.md rule 4).",
+  },
+  {
+    selector: String.raw`${TEST_CALL}[arguments.0.type='Literal'][arguments.0.value=/${LEADING_TAG}/], ${TEST_CALL}[arguments.0.type='TemplateLiteral'][arguments.0.quasis.0.value.raw=/${LEADING_TAG}/]`,
+    message:
+      "A test's name starts with no review's tag (`C14:`, `B2 row 9:`) and no `row N:`, `case N:`, `item N:` or `step N:`: the sentence alone, or `slug#row:` where its plan is named (qa.md rule 4).",
   },
   {
     selector: String.raw`${TEST_CALL}[arguments.0.type='Literal'][arguments.0.value=/\((?:(?:[Ll]ater|[Bb]reak|[Ii]tem|[Rr]ow|[Cc]ase|[Ff]inding|[Pp]oint|[Ss]tep)[ -][0-9]+|[A-Z]{1,2}[0-9]+)\)[.\s]*$/], ${TEST_CALL} > TemplateLiteral.arguments:first-child > TemplateElement.quasis[tail=true][value.raw=/\((?:(?:[Ll]ater|[Bb]reak|[Ii]tem|[Rr]ow|[Cc]ase|[Ff]inding|[Pp]oint|[Ss]tep)[ -][0-9]+|[A-Z]{1,2}[0-9]+)\)[.\s]*$/]`,

@@ -24,7 +24,7 @@ const press = (dialog: HTMLElement, name = words.team.deleteMake) =>
   userEvent.click(within(dialog).getByRole('button', { name }));
 
 describe('deleting a colleague, asked over the list', () => {
-  it('B2 row 2: the confirm says what goes and that it cannot be undone and that the passkey will be asked; a touch made for this act then deletes them and the list comes back without them', async () => {
+  it('the confirm says what goes and that it cannot be undone and that the passkey will be asked; a touch made for this act then deletes them and the list comes back without them', async () => {
     const { api } = open();
     const dialog = await ask();
 
@@ -46,7 +46,7 @@ describe('deleting a colleague, asked over the list', () => {
     expect(screen.queryByText('Minh Quân')).toBeNull();
   });
 
-  it('B2 row 2: Cancel deletes no one and asks for no touch', async () => {
+  it('Cancel deletes no one and asks for no touch', async () => {
     const { api } = open();
     const dialog = await ask();
 
@@ -71,7 +71,7 @@ describe('deleting a colleague, asked over the list', () => {
     expect(within(dialog).queryByRole('button', { name: words.parts.close })).toBeNull();
   });
 
-  it('B2 row 3: a colleague already gone (404) closes the confirm and the list is read again, without them', async () => {
+  it('a colleague already gone (404) closes the confirm and the list is read again, without them', async () => {
     const { api } = open({ cue: 'deleteOperator:404' });
     await press(await ask());
 
@@ -79,7 +79,7 @@ describe('deleting a colleague, asked over the list', () => {
     expect(api.listOperators).toHaveBeenCalledTimes(2);
   });
 
-  it('B2 row 4: a touch not given deletes no one; the confirm stays for another try', async () => {
+  it('a touch not given deletes no one; the confirm stays for another try', async () => {
     const { api } = open({ cue: 'passkey:notGiven' });
     const dialog = await ask();
     await press(dialog);
@@ -89,7 +89,7 @@ describe('deleting a colleague, asked over the list', () => {
     expect(within(dialog).getByRole('button', { name: words.team.deleteMake })).toBeTruthy();
   });
 
-  it('B2 row 5: a failure says so inside the confirm, which stays', async () => {
+  it('a failure says so inside the confirm, which stays', async () => {
     open({ cue: 'deleteOperator:503' });
     const dialog = await ask();
     await press(dialog);
@@ -98,7 +98,7 @@ describe('deleting a colleague, asked over the list', () => {
     expect(within(dialog).getByRole('button', { name: words.team.deleteMake })).toBeTruthy();
   });
 
-  it('B2 row 4: a 401 opens the prompt over the page', async () => {
+  it('a 401 opens the prompt over the page', async () => {
     const { api } = open();
     const dialog = await ask();
     api.deleteOperator.mockRejectedValueOnce(new ApiError(401));
@@ -107,7 +107,7 @@ describe('deleting a colleague, asked over the list', () => {
     expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
   });
 
-  it('B2: says it all in Vietnamese', async () => {
+  it('says it all in Vietnamese', async () => {
     const { api } = open({ language: 'vi' });
     const vi = DICTIONARIES.vi;
     const dialog = await ask('Minh Quân', vi);

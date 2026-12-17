@@ -98,7 +98,7 @@ async function holding(t: Tenant, code = 'EMP-1') {
   return { person, phone, pc };
 }
 
-describe('1: a person’s list shows each passkey’s device, day added and day last used, and nothing of its key', () => {
+describe('a person’s list shows each passkey’s device, day added and day last used, and nothing of its key', () => {
   it('lists the two with their devices, and the use of one moves its day', async () => {
     const t = await staffTenant(cs);
     const { person, phone, pc } = await holding(t);
@@ -147,7 +147,7 @@ describe('1: a person’s list shows each passkey’s device, day added and day 
   });
 });
 
-describe('2: a passkey added is named by the browser that added it; one with no name is listed with none', () => {
+describe('a passkey added is named by the browser that added it; one with no name is listed with none', () => {
   it('names the device from the User-Agent, and none where the header names none', async () => {
     const t = await staffTenant(cs);
     const person = await t.staff('EMP-1');
@@ -181,7 +181,7 @@ describe('2: a passkey added is named by the browser that added it; one with no 
   });
 });
 
-describe('3 and 4: a removal ends the passkey’s sign-in and the person’s other sessions', () => {
+describe('a removal ends the passkey’s sign-in and the person’s other sessions', () => {
   it('refuses the removed passkey with the one 401, and the other still signs in', async () => {
     const t = await staffTenant(cs);
     const { person, phone, pc } = await holding(t);
@@ -228,7 +228,7 @@ describe('3 and 4: a removal ends the passkey’s sign-in and the person’s oth
   });
 });
 
-describe('12: the key that signed the session in is marked, and a rename is the owner’s, by the session alone', () => {
+describe('the key that signed the session in is marked, and a rename is the owner’s, by the session alone', () => {
   it('marks the key of a passkey sign-in, none after a password, and carries it over a password change', async () => {
     const t = await staffTenant(cs);
     const { person, phone, pc } = await holding(t);
@@ -369,7 +369,7 @@ describe('12: the key that signed the session in is marked, and a rename is the 
   });
 });
 
-describe('5: the last passkey is removed like any other, and the password still signs in', () => {
+describe('the last passkey is removed like any other, and the password still signs in', () => {
   it('leaves none held, the passkey refused and the password signing in', async () => {
     const t = await staffTenant(cs);
     const person = await t.staff('EMP-1');
@@ -388,7 +388,7 @@ describe('5: the last passkey is removed like any other, and the password still 
   });
 });
 
-describe('6: a person removes only their own', () => {
+describe('a person removes only their own', () => {
   it('answers 404 to another’s passkey id and to one held by none, and the passkey still signs in', async () => {
     const t = await staffTenant(cs);
     const { phone } = await holding(t);
@@ -406,7 +406,7 @@ describe('6: a person removes only their own', () => {
   });
 });
 
-describe('10: where passkeys are off the list and the removal answer 404', () => {
+describe('where passkeys are off the list and the removal answer 404', () => {
   it('answers 404 to both, for a person and for the root, and removes nothing', async () => {
     const t = await staffTenant(cs);
     const { person, phone } = await holding(t);
@@ -422,7 +422,7 @@ describe('10: where passkeys are off the list and the removal answer 404', () =>
   });
 });
 
-describe('11: the activity writes "passkey removed" for one’s own', () => {
+describe('the activity writes "passkey removed" for one’s own', () => {
   it('writes one entry, the person’s, naming no key, and a refused removal as refused', async () => {
     const recorded = recordingActivity();
     const t = await staffTenant(cs, { activity: recorded.client });

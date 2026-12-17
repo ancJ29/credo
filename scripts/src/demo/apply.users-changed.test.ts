@@ -27,7 +27,7 @@ import {
 useCStorage();
 
 describe('what its users changed', () => {
-  it('row 6: a leaver its users archived first, or whose code they changed, is skipped and named, never forced', async () => {
+  it('a leaver its users archived first, or whose code they changed, is skipped and named, never forced', async () => {
     const { day, event } = firstEvent(A1, 'leave');
     if (event.kind !== 'leave') throw new Error('a leave');
     for (const change of ['archived', 'recoded'] as const) {
@@ -68,7 +68,7 @@ describe('what its users changed', () => {
     }
   });
 
-  it('row 6: a leaver its users changed between the read and the archive is a skip too', async () => {
+  it('a leaver its users changed between the read and the archive is a skip too', async () => {
     const { day, event } = firstEvent(A1, 'leave');
     const storage = await fresh();
     await make(storage, A1);
@@ -95,7 +95,7 @@ describe('what its users changed', () => {
     ]);
   });
 
-  it('row 6: a leaver gone between the read and the archive, a 404, is a skip too', async () => {
+  it('a leaver gone between the read and the archive, a 404, is a skip too', async () => {
     const { day, event } = firstEvent(A1, 'leave');
     if (event.kind !== 'leave') throw new Error('a leave');
     const storage = await fresh();
@@ -118,7 +118,7 @@ describe('what its users changed', () => {
     expect(report.skipped).toEqual([`${event.code} was changed by its users`]);
   });
 
-  it('row 6: a hire whose code its users used first is left as they made it', async () => {
+  it('a hire whose code its users used first is left as they made it', async () => {
     const { day, event } = firstEvent(B1, 'hire');
     if (event.kind !== 'hire') throw new Error('a hire');
     const storage = await fresh();
@@ -139,7 +139,7 @@ describe('what its users changed', () => {
     expect(mine.name).toBe('Người Khác');
   });
 
-  it('row 6: a first fill that stopped halfway is finished by the next run, what is there kept', async () => {
+  it('a first fill that stopped halfway is finished by the next run, what is there kept', async () => {
     const storage = await fresh();
     const made = await make(storage, A1);
     const root = await asRoot(storage, A1.code, made.password);

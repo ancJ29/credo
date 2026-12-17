@@ -14,7 +14,7 @@ const minuteOf = (day: string, at: number) => (at - atMinute(day, 0)) / MINUTE;
 
 describe('the demo week’s orders', () => {
   it.each(SCENARIO_IDS)(
-    'row 13: %s makes about its rate of orders every working day and none on a Sunday',
+    '%s makes about its rate of orders every working day and none on a Sunday',
     (scenario) => {
       const client = CLIENT_OF[scenario];
       const { perDay } = SCENARIOS[scenario].orders;
@@ -32,7 +32,7 @@ describe('the demo week’s orders', () => {
   );
 
   it.each(SCENARIO_IDS)(
-    'row 13: %s orders are made between 07:30 and 17:30 from its own customers and products, most sent, a few left drafts, a few cancelled',
+    '%s orders are made between 07:30 and 17:30 from its own customers and products, most sent, a few left drafts, a few cancelled',
     (scenario) => {
       const client = CLIENT_OF[scenario];
       const customers = new Set(customersOf(client, scenario).map((one) => one.code));
@@ -63,7 +63,7 @@ describe('the demo week’s orders', () => {
     },
   );
 
-  it('row 13: S1’s transport fee is a line on some of its orders, and S1’s big loads are a few units', () => {
+  it('S1’s transport fee is a line on some of its orders, and S1’s big loads are a few units', () => {
     const lines = MONTH.flatMap((day) => plannedOrders('A', 'S1', day)).flatMap((one) => one.lines);
     const products = new Map(productsOf('A', 'S1').map((one) => [one.code, one]));
 
@@ -76,21 +76,21 @@ describe('the demo week’s orders', () => {
     }
   });
 
-  it('row 13: the same client gives the same orders on a day, another client other ones', () => {
+  it('the same client gives the same orders on a day, another client other ones', () => {
     expect(plannedOrders('A', 'S1', '2026-10-27')).toEqual(plannedOrders('A', 'S1', '2026-10-27'));
     expect(plannedOrders('A2', 'S1', '2026-10-27')).not.toEqual(
       plannedOrders('A', 'S1', '2026-10-27'),
     );
   });
 
-  it('row 27: no day’s list of any scenario passes 500 within 365 days', () => {
+  it('no day’s list of any scenario passes 500 within 365 days', () => {
     for (const scenario of SCENARIO_IDS) {
       const { perDay } = SCENARIOS[scenario].orders;
       expect(perDay + Math.ceil(perDay / 5)).toBeLessThan(500);
     }
   });
 
-  it('row 13: working days skip Sundays', () => {
+  it('working days skip Sundays', () => {
     expect(nextWorkingDay('2026-10-31')).toBe('2026-11-02');
     expect(nextWorkingDay('2026-10-28')).toBe('2026-10-29');
     expect(previousWorkingDay('2026-11-02')).toBe('2026-10-31');
@@ -100,7 +100,7 @@ describe('the demo week’s orders', () => {
 
 describe('the demo week’s deliveries', () => {
   it.each(SCENARIO_IDS)(
-    'row 9: every %s request is delivered on its day, after it was sent and by 17:30',
+    'every %s request is delivered on its day, after it was sent and by 17:30',
     (scenario) => {
       const client = CLIENT_OF[scenario];
       for (const day of MONTH.filter((one) => !isSunday(one))) {
@@ -119,7 +119,7 @@ describe('the demo week’s deliveries', () => {
     },
   );
 
-  it('row 9: a day’s requests come from its own orders and the working day before’s, and none on a Sunday', () => {
+  it('a day’s requests come from its own orders and the working day before’s, and none on a Sunday', () => {
     const monday = '2026-10-26';
     const fromSaturday = plannedOrders('A', 'S1', addDays(monday, -2)).filter(
       (one) => one.outcome === 'confirmed' && one.sendFor === monday,
@@ -137,7 +137,7 @@ describe('the demo week’s deliveries', () => {
 });
 
 describe('the demo week’s closed days', () => {
-  it('row 9: most drivers hand in exactly the sum, about one in five is short by 5,000 to 50,000 in steps of 5,000, some are over, never below 0, and the close falls after 17:45', () => {
+  it('most drivers hand in exactly the sum, about one in five is short by 5,000 to 50,000 in steps of 5,000, some are over, never below 0, and the close falls after 17:45', () => {
     const days = MONTH.filter((day) => !isSunday(day));
     const closes = days.flatMap((day) =>
       ['EMP-1', 'EMP-2', 'EMP-3', 'EMP-4', 'EMP-5', 'EMP-6', 'EMP-7', 'EMP-8'].map((driver) => ({
@@ -164,7 +164,7 @@ describe('the demo week’s closed days', () => {
     );
   });
 
-  it('row 9: a driver whose sum is small is never short past it', () => {
+  it('a driver whose sum is small is never short past it', () => {
     for (const day of MONTH) {
       const { handedIn } = closeOf('B', 'S2', day, 'EMP-9', 10_000);
       expect(handedIn).toBeGreaterThanOrEqual(0);
@@ -174,7 +174,7 @@ describe('the demo week’s closed days', () => {
 
 describe('the rights the orders block sets', () => {
   it.each(SCENARIO_IDS)(
-    'row 1: %s’s office may see and make orders, its drivers may deliver, and the root may show a person their QR code',
+    '%s’s office may see and make orders, its drivers may deliver, and the root may show a person their QR code',
     (scenario) => {
       const setup = staffSetupOf(scenario);
       const { closer } = SCENARIOS[scenario].reconciliation;
