@@ -1,8 +1,7 @@
 import { Badge } from '@mantine/core';
 import type { OrderState, RequestState } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
-import { PHONE_QUERY, TONES } from '../../design-system/tokens';
-import { useMatches } from '../../useMatches';
+import { TONES } from '../../design-system/tokens';
 import classes from './StatusBadge.module.css';
 
 // Every status the records carry: an order's, a delivery request's, and a person's active or not (archived).
@@ -23,10 +22,9 @@ export const STATUS_TONE: Record<Status, keyof typeof TONES> = {
 // The statuses, in the order the table lists them.
 export const STATUSES = Object.keys(STATUS_TONE) as Status[];
 
-/** A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. It is never cut: its word stays whole at every width, as a tag’s. */
+/** A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s. */
 export function StatusBadge({ status, word: own }: { status: Status; word?: string | undefined }) {
   const { t } = useTranslation();
-  const phone = useMatches(null, PHONE_QUERY);
   // A state a newer release made, which this page has no word for, is drawn as it is written, quietly.
   const known = status in STATUS_TONE;
   const word = own
@@ -41,7 +39,7 @@ export function StatusBadge({ status, word: own }: { status: Status; word?: stri
   return (
     <Badge
       variant="light"
-      tt={phone ? 'none' : undefined}
+      tt="none"
       color={TONES[known ? STATUS_TONE[status] : 'info']}
       data-status={status}
       classNames={{ root: classes.root, label: classes.label }}

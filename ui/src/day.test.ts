@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dayOf, localToday, minuteOf, nearDay, readDay, shownDay, timeOf } from './day';
+import { DAY_FORMAT, dayOf, localToday, minuteOf, nearDay, readDay, shownDay, timeOf } from './day';
 
 describe('a made-on day', () => {
   const noon = Date.UTC(2026, 9, 29, 12);
@@ -58,6 +58,11 @@ describe('a day typed into a date box', () => {
     expect(readDay('29/10/2026')).toBe('2026-10-29');
     expect(readDay(' 5/9/2026 ')).toBe('2026-09-05');
     expect(readDay('05/9/2026')).toBe('2026-09-05');
+  });
+
+  it('is read back from the format the box shows it in', () => {
+    expect(DAY_FORMAT).toBe('DD/MM/YYYY');
+    expect(readDay('29/10/2026')).toBe('2026-10-29');
   });
 
   it('is no day when it is not a real one', () => {

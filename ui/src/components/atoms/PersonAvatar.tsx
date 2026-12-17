@@ -2,7 +2,7 @@ import { ActionIcon, Avatar, Box } from '@mantine/core';
 import { IconCamera, IconLock, IconUser } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { colourSlotOfName } from '@credo/shared';
-import { ICON_SIZES, PHONE_QUERY, SIZES, WEIGHTS } from '../../design-system/tokens';
+import { deptColour, ICON_SIZES, PHONE_QUERY, SIZES, WEIGHTS } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import classes from './PersonAvatar.module.css';
 
@@ -42,7 +42,7 @@ export function PersonAvatar({
           ink: 'var(--credo-text-muted)',
         }
       : {
-          bg: `var(--credo-dept-${colour})`,
+          bg: deptColour(colour),
           bd: '1px solid transparent',
           ink: 'var(--mantine-color-white)',
         };

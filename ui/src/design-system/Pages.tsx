@@ -2364,7 +2364,9 @@ function SettingsComing() {
     <Stack p="md" gap="lg">
       <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
       <PageHeader title={t('settings.group.staff.name')} />
-      <PageState state="empty">{t('settings.comingText')}</PageState>
+      <PageState state="empty" title={t('settings.coming')}>
+        {t('settings.comingText')}
+      </PageState>
     </Stack>
   );
 }

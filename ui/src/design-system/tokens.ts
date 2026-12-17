@@ -26,6 +26,8 @@ export const WIDTHS = {
   sheet: 480,
   /** The least width of a reason beside its act: below it the reason takes a line of its own. */
   reason: 200,
+  /** A button's popover: the filter bar's "More" and the columns' choice. The column menu's dropdown is as wide. */
+  popover: 280,
 } as const;
 
 /** The variables of a bottom sheet's drawer: Mantine reads `size="auto"` as no size and falls back to the screen's full height, so the height it reads is given as `auto`, as tall as what the sheet holds. */
@@ -284,6 +286,15 @@ export const HEADER_WASHES = {
   'language-edge': 55,
   'language-picked': 22,
 } as const;
+
+/** The name of a department's colour variable (without its `--credo-`), by its slot, 1 to 9: the one place the name is built, read by the writer in `cssVariables.ts` and by `deptColour`. */
+export const deptName = (slot: number) => `dept-${slot}`;
+
+/** A department's colour as a CSS value (`var(--credo-dept-<slot>)`), by its slot, 1 to 9: what every part that draws a department in its colour reads. */
+export const deptColour = (slot: number) => `var(--credo-${deptName(slot)})`;
+
+/** A length in px grown by the text size, as a phone's larger text grows it: `calc(<px>px * var(--credo-scale, 1))`. */
+export const scaledPx = (px: number) => `calc(${px}px * var(${SCALE_VAR}, 1))`;
 
 /** The washes on the menu's ground, as percent of the text on it, by role. */
 export const MENU_WASHES = { 'menu-hover': 5, 'menu-current': 10 } as const;

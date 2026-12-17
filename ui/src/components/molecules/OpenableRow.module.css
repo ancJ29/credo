@@ -60,7 +60,9 @@
     grid-area: tick;
   }
 
+  /* The tick's column is as wide as its words, and the pencil shares it: it ends the line, not starts the column. */
   .pencil {
     grid-area: pencil;
+    justify-self: end;
   }
 }

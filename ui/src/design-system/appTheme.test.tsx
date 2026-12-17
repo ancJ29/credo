@@ -22,7 +22,7 @@ import { credoVariables } from './cssVariables';
 import { PALETTES, paletteOfColour } from './palettes';
 import { BRAND_GRADIENT, HEADER_GROUND, themeOf } from './appTheme';
 import classes from './theme.module.css';
-import { FRAME_VALUES, RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
+import { deptColour, FRAME_VALUES, RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
 
 const user = userEvent.setup({ delay: null });
 
@@ -195,6 +195,7 @@ describe('every colour is made from the tenant’s colour', () => {
 
     for (let slot = 1; slot <= 9; slot += 1)
       expect(variables[`--credo-dept-${slot}`]).toBe(palette.departments[slot - 1]);
+    expect(deptColour(4)).toBe('var(--credo-dept-4)');
     expect(variables['--credo-avatar-off']).toBe(palette.avatarOff);
     expect(variables['--credo-brand-tint']).toBe('var(--mantine-color-brand-0)');
     expect(themeOf('#2f7d6d').colors?.brand?.[0]).toBe(palette.tint);

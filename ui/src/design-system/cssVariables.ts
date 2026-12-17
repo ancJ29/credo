@@ -4,6 +4,7 @@ import { beforeOf, gradientOf, groundOf, onBrand, onWhite } from './onBrand';
 import {
   ANGLES,
   BRAND_TEXT_FROM,
+  deptName,
   FRAME_VALUES,
   HEADER_WASHES,
   MENU_WASHES,
@@ -84,7 +85,7 @@ export const credoVariables: CSSVariablesResolver = (theme) => {
   const colour = shades[TOKENS.primaryShade];
   const palette = buildPalette(colour);
   palette.departments.forEach((made, at) => {
-    follows[`dept-${at + 1}`] = made;
+    follows[deptName(at + 1)] = made;
   });
   follows['avatar-off'] = palette.avatarOff;
   // Text on either tint, the account's letter too: the colour itself where it reads there, else darkened until it does.

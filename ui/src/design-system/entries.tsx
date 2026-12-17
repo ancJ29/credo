@@ -157,6 +157,7 @@ import {
   ColumnMenuStates,
   FilterBarStates,
   ColumnChoiceStates,
+  ButtonPopoverStates,
   SheetStates,
   StatusSwitchStates,
   RemovableChipsStates,
@@ -959,7 +960,7 @@ export const ENTRIES: Entry[] = [
     name: 'CopyAge',
     kind: 'Text',
     description:
-      'When a copy was last checked, in words that grow with the age, with the icon that checks it now; a check that failed says so, and a phone’s pull to refresh draws the words alone. The failure alone is `CopyFailed`.',
+      'The icon that checks a copy now and, once the copy is a minute old or more, when it was last checked in words that grow with the age; a fresh copy says nothing. A check that failed says so, and a phone’s pull to refresh draws the words alone. The failure alone is `CopyFailed`.',
     props:
       'checkedAt: number · failed: boolean · checking: boolean · onRefresh: () => void · quiet?: boolean',
     useWhen: [
@@ -1032,7 +1033,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The line over a list read in days, five days at a time, newest first: how far back it is read and that it is not complete yet, the stop at a day that could not be read with a press to try again, and, once every day is held, the days it covers. Until it says whole, the page draws no count, no sum and no “there is none”.',
     props:
-      'kind: MadeKind · readFrom: string | null · from: string · to: string · whole: boolean · stopped: boolean · onRetry: () => void',
+      'kind: MadeKind · readFrom: string | null · to: string · whole: boolean · stopped: boolean · onRetry: () => void',
     useWhen: [
       'A page draws a list that is read in days (the deliveries of a day, made in the last 90) and may still be missing days.',
     ],
@@ -1677,7 +1678,7 @@ export const ENTRIES: Entry[] = [
     name: 'StatusBadge',
     kind: 'Marks',
     description:
-      'A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. It is never cut: its word stays whole at every width, as a tag’s.',
+      'A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.',
     props: 'status: Status · word?: string | undefined',
     useWhen: ['A record’s status is shown as a chip beside its name or in its row.'],
     dontUseWhen: [
@@ -1729,7 +1730,7 @@ export const ENTRIES: Entry[] = [
     name: 'Tag',
     kind: 'Marks',
     description:
-      'A word beside a name or in a row, drawn light at the chip’s size (plain case on a phone, small capitals from 768): in the brand’s tone, or in the tone of its meaning (danger, success, warning or info); a value given with its words (a colour’s code) is data and keeps its case at every width. It is never cut: its word stays whole and a row that is too tight wraps it.',
+      'A word beside a name or in a row, drawn light at the chip’s size (plain case at every width): in the brand’s tone, or in the tone of its meaning (danger, success, warning or info); a value given with its words (a colour’s code) is data and keeps its own case. It is never cut: its word stays whole and a row that is too tight wraps it.',
     props:
       "meaning?: 'brand' | 'danger' | 'success' | 'warning' | 'info' · children: string · value?: string",
     useWhen: [
@@ -1991,6 +1992,23 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'ButtonPopover',
+    kind: 'Buttons',
+    description:
+      'A button that opens a popover under it, at the end of its row: the screen gives the button (`button`, any one button, with its badge where it has one) and what the popover holds (`children`); the popover is `WIDTHS.popover` wide, drawn where the part stands (a press on what it holds is no press outside). A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button; a drop-down inside it answers its own Escape first, so the popover closes on the next one.',
+    props: 'button: ReactNode · children: ReactNode',
+    useWhen: [
+      'A row’s button that opens a few controls under it: the filter bar’s “More” and the columns’ choice draw through it.',
+    ],
+    dontUseWhen: [
+      'A button that opens a dialog or a sheet over the page: that is Dialog’s or Sheet’s.',
+      'A column’s own menu of a sort, values or a formula: that is ColumnMenu’s, which reads the same width.',
+    ],
+    instead: 'Dialog',
+    states: ButtonPopoverStates,
+  },
+  {
+    group: 'Atoms',
     name: 'PhoneInput',
     kind: 'Fields',
     description:
@@ -2098,7 +2116,7 @@ export const ENTRIES: Entry[] = [
     name: 'ColumnChoice',
     kind: 'Lists',
     description:
-      'The button that lets a person choose which facts of a list’s records stand as columns of its table: “Columns” (an icon and the word), opening a popover about 280 wide, scrolling inside where it is long, with the ticks under their groups’ small headings. A press on a tick applies at once; “Back to default” stands at the foot only while the screen gives it a press (the choice differs from the default); a press outside or Escape closes it and the focus goes back to the button. It knows no record: the screen gives its words, its groups and what a tick does.',
+      'The button that lets a person choose which facts of a list’s records stand as columns of its table: “Columns” (an icon and the word), opening a popover (`ButtonPopover`, `WIDTHS.popover` wide), scrolling inside where it is long, with the ticks under their groups’ small headings. A press on a tick applies at once; “Back to default” stands at the foot only while the screen gives it a press (the choice differs from the default); the popover closes as `ButtonPopover` says. It knows no record: the screen gives its words, its groups and what a tick does.',
     props:
       'words: ColumnWords · groups: ColumnTicks[] · onTick: (key: string, ticked: boolean) => void · onReset?: () => void',
     useWhen: [
@@ -2736,7 +2754,7 @@ export const ENTRIES: Entry[] = [
     name: 'FilterBar',
     kind: 'Navigation',
     description:
-      'A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, `SIZES.searchLeast`), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `columns` (the button that chooses the table’s columns), that button after “More”, drawn from a PC’s width alone, where the list is a table; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”,. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first.',
+      'A list’s filters on one line that never runs past the page’s margin: the search taking the free width (never narrower than its least, `SIZES.searchLeast`; where even that leaves no room, the last control wraps under the row), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `columns` (the button that chooses the table’s columns), that button after “More”, drawn from a PC’s width alone, where the list is a table; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”,. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first.',
     props: 'search: ReactNode · filters: BarFilter[] · columns?: ReactNode · clear?: () => void',
     useWhen: ['A tablet’s or a PC’s list has a search and several filters to set above its rows.'],
     dontUseWhen: [

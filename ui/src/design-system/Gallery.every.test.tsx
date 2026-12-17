@@ -2,7 +2,7 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sentenceOf } from './Gallery';
 import { ENTRIES, slugOf } from './entries';
-import { BASE, open, about } from './Gallery.support';
+import { BASE, open, about } from '../../tests/gallery';
 
 // The side list remembers its folds in the browser: none carries over to the next test.
 afterEach(() => {

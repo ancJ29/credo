@@ -25,7 +25,7 @@ import {
   about,
   stateNames,
   drawn,
-} from './Gallery.support';
+} from '../../tests/gallery';
 
 // The side list remembers its folds in the browser: none carries over to the next test.
 afterEach(() => {
@@ -90,7 +90,7 @@ describe('Gallery', () => {
     const molecules = found.filter((file) => file.level === 'molecules').map(({ name }) => name);
     expect(molecules.length).toBeGreaterThan(5);
     const bare = molecules.filter(
-      (name) => !holdsAtom(String(SOURCES[`../components/molecules/${name}.tsx`])),
+      (name) => !holdsAtom(String(SOURCES[`../src/components/molecules/${name}.tsx`])),
     );
     expect(bare).toEqual(NO_ATOM);
   });
@@ -333,8 +333,13 @@ describe('Gallery', () => {
 
   it('the re-read’s age has an entry whose failure is a state of its own', () => {
     open(`${BASE}/pages/copy-age`);
-    expect(stateNames()).toEqual(['Checked a while ago', 'The check failed', 'The failure alone']);
-    expect(part().getAllByTestId('copy-age')).toHaveLength(2);
+    expect(stateNames()).toEqual([
+      'Just checked',
+      'Checked a while ago',
+      'The check failed',
+      'The failure alone',
+    ]);
+    expect(part().getAllByTestId('copy-age')).toHaveLength(3);
     expect(part().getAllByText(new RegExp(DICTIONARIES.vi.common.copyFailed))).toHaveLength(2);
     expect(part().getAllByTestId('copy-failed')).toHaveLength(1);
   });

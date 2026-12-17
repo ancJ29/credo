@@ -34,7 +34,15 @@ describe('Tag', () => {
       expect(style(name).getAttribute('style'), name).toContain(`--mantine-color-${tone}-`);
   });
 
-  it('draws a value apart from its words, in a span that keeps its own case', () => {
+  it('draws plain case at every width, never small capitals', () => {
+    draw(<Tag>Choice list</Tag>);
+
+    expect(
+      screen.getByText('Choice list').closest('.mantine-Badge-root')!.getAttribute('style'),
+    ).toMatch(/text-transform:\s*none/);
+  });
+
+  it('draws a value apart from its words, in a span of its own', () => {
     draw(
       <Tag meaning="info" value="#2f7d6d">
         Own colour

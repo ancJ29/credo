@@ -418,6 +418,8 @@ export const GUIDELINE: {
         'A record’s quick view drawn from the right over its list: the drawer’s width from 768, whatever it holds: 480 px or 30% of the screen’s width, the larger (`TOKENS.sheetShare`), never wider than the screen; a phone’s takes 90% of the height from the bottom instead.',
       reason:
         'The least width of a reason beside its act: the staff settings’ “still people” caption beside its button; below 200 px it takes a line of its own.',
+      popover:
+        'A popover that opens under a button: the filter bar’s “More”, the columns’ choice, and a column’s menu. 280 px.',
     },
     icons: {
       inline:
@@ -842,7 +844,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its word, the dictionary’s for the status, in the person’s language, unless the company’s own word is given.',
-        'Its look: Mantine’s light badge.',
+        'Its look: Mantine’s light badge, in plain case at every width.',
         'Its word is never cut: whole at every width, as a tag’s (a delivery request’s “waiting” at 768 too).',
       ],
       states: [
@@ -1233,7 +1235,7 @@ export const GUIDELINE: {
         {
           prop: 'quiet',
           is: 'meaning',
-          line: 'Where the page refreshes by a pull (a phone): the words alone, and only when they tell something.',
+          line: 'Where the page refreshes by a pull (a phone): the words alone, with no icon.',
         },
       ],
       decides: [
@@ -1242,10 +1244,11 @@ export const GUIDELINE: {
         { what: 'The check icon’s colour.', from: [{ table: 'TONES', key: 'info' }] },
       ],
       fixes: [
-        'Its words: “just now”, then minutes, hours and days, read again every 15 seconds.',
+        'Its words: shown only once the copy is a minute old or more (or a check failed), then minutes, hours and days, read again every 15 seconds; a copy under a minute old shows the icon alone, from 768 as on a phone.',
         'Its failure: the age, then the failure line, in the danger colour; `CopyFailed` says the failure alone, nothing while reads succeed.',
       ],
       states: [
+        { name: 'Just checked', tone: 'info', line: 'The icon that checks now, and no words.' },
         {
           name: 'Checked a while ago',
           tone: 'info',
@@ -1946,7 +1949,7 @@ export const GUIDELINE: {
         {
           prop: 'value',
           is: 'content',
-          line: 'A value that goes with the words (a colour’s code): data, kept in its own case at every width; none draws none.',
+          line: 'A value that goes with the words (a colour’s code): data, kept in its own case; none draws none.',
         },
       ],
       decides: [
@@ -1962,7 +1965,7 @@ export const GUIDELINE: {
         },
       ],
       fixes: [
-        'Its look: Mantine’s light badge, in the client’s colour where it has no meaning.',
+        'Its look: Mantine’s light badge, in the client’s colour where it has no meaning, in plain case at every width.',
         'Its words: whole, never cut with an ellipsis and never squeezed by its row; a row too tight wraps it under what it follows.',
         'Not yet drawn by a screen: four screens draw a light badge of their own until open item 651 moves them to this one.',
       ],
@@ -2302,7 +2305,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The oldest day read from the newest without a gap; none before the first.',
         },
-        { prop: 'from', is: 'content', line: 'The oldest day the list covers.' },
         { prop: 'to', is: 'content', line: 'The newest day the list covers.' },
         { prop: 'whole', is: 'meaning', line: 'Every day of the list is held.' },
         { prop: 'stopped', is: 'meaning', line: 'The reading stopped at a day it could not read.' },
@@ -3113,6 +3115,34 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/Tooltip.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'ButtonPopover',
+      takes: [
+        {
+          prop: 'button',
+          is: 'content',
+          line: 'The one button that opens it, with its badge where it has one; the part takes its press.',
+        },
+        { prop: 'children', is: 'content', line: 'What the popover holds.' },
+      ],
+      decides: [{ what: 'Its width.', from: [{ table: 'WIDTHS', key: 'popover' }] }],
+      fixes: [
+        'It opens under the button, ending at the button’s end, drawn where the part stands, so a press on what it holds is no press outside.',
+        'A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button.',
+        'A drop-down inside it draws its list inside the popover and answers its own Escape first: the popover closes on the next one.',
+      ],
+      states: [
+        { name: 'The button', line: 'The button alone; a press opens the popover under it.' },
+        {
+          name: 'A drop-down inside',
+          line: 'A drop-down inside the popover: its option’s press keeps the popover open, and its Escape closes the list before the popover.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/ButtonPopover.test.tsx' },
       followed: 'yes',
       used: true,
     },
@@ -4508,10 +4538,10 @@ export const GUIDELINE: {
         { what: 'The button’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
       ],
       fixes: [
-        'One line that never wraps: the search takes the free width and is never drawn narrower than its least, so a row of many filters moves its filters into “More” rather than squeeze it.',
+        'One line that never runs past the page’s margin: the search takes the free width and is never drawn narrower than its least, so a row of many filters moves its filters into “More” rather than squeeze it; where even that leaves no room (a search or a filter set at 1280, with “Clear filters” after the columns), the last control wraps under the row.',
         'Which filters sit in the row is the stylesheet’s, by width (the break at 1200 px): a filter is drawn once at each width, the row’s copy and the popover’s copy each shown at theirs.',
         '“More” (a sliders icon and the word) is drawn only where filters are left over; a badge on it counts the left-over filters that are set and is hidden at none; its name for a reader of the screen says the count.',
-        'The popover stacks the left-over filters, each under its name, full width; a change applies at once; a press outside or Escape closes it and the focus goes back to “More”.',
+        'The popover (a `ButtonPopover`) stacks the left-over filters, each under its name, full width; a change applies at once; it closes as `ButtonPopover` does, the focus going back to “More”.',
         'Below 1200 every press in the row and the popover is at least 44 px.',
         'The clear button (a filter-off icon, named and tipped “Clear filters”) ends the row, outside “More”, and is drawn only while the list passes `clear`.',
         'The columns’ button, where the list gives it, stands after “More” and before the clear button, from 1200 alone: a tablet’s and a phone’s list is not a table.',
@@ -4571,10 +4601,10 @@ export const GUIDELINE: {
         { what: 'The button’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
       ],
       fixes: [
-        'One button, an icon and the word, named for a reader of the screen; it opens a popover about 280 wide that scrolls inside where the ticks are many.',
+        'One button, an icon and the word, named for a reader of the screen; it opens a `ButtonPopover` that scrolls inside where the ticks are many.',
         'The ticks stand under their groups’ small headings in the order given; a tick is a square box, since any number of columns may stand.',
         'A press on a tick applies at once and the popover stays open; “Back to default” stands at the foot only while the screen gives it a press.',
-        'A press outside or Escape closes it and the focus goes back to the button.',
+        'It closes as `ButtonPopover` does: a press outside or Escape, the focus going back to the button.',
         'It knows no record: the screen gives its words, its groups and what a tick does.',
       ],
       states: [

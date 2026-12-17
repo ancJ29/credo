@@ -26,7 +26,7 @@ import {
   stateNames,
   framed,
   drawn,
-} from './Gallery.support';
+} from '../../tests/gallery';
 
 // The side list remembers its folds in the browser: none carries over to the next test.
 afterEach(() => {
@@ -639,7 +639,8 @@ describe('Gallery', () => {
       en.staff.colStatus,
       en.staff.colActs,
     ]);
-    expect(table.getAllByRole('switch')).toHaveLength(2);
+    // The sample is drawn as the staff list draws it: the root may switch every person, the one who left included.
+    expect(table.getAllByRole('switch')).toHaveLength(3);
     expect(table.getByText(en.staff.noteLeftLast)).toBeDefined();
     const tablet = framed('Staff, rows', 'rows', 'Staff, rows, at the tablet’s width');
     expect(tablet.queryByRole('table')).toBeNull();
@@ -965,7 +966,8 @@ describe('Gallery', () => {
     expect(inSample(landing.getAllByRole('link'))).toHaveLength(4);
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
     const coming = figure('A group still to come');
-    expect(coming.getByRole('heading', { level: 2 }).textContent).toBe(settings.group.staff.name);
+    expect(coming.getByRole('heading', { name: settings.group.staff.name })).toBeDefined();
+    expect(coming.getByRole('heading', { name: settings.coming })).toBeDefined();
     // a colour of the company's own: none of the six checked, its tag beside the heading
     const own = figure('A colour of its own');
     expect(
