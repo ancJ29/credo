@@ -285,9 +285,9 @@ export function MovePanel({
   );
 }
 
-/** What a person has chosen for a step that sends, kept by the page and not by the card or the dialog that asks it: the page draws one or the other by its width, and a change of width must not throw a choice away. The driver (none until chosen) and the day picked (none until picked: the day today unless the order's is later); `reset` forgets both, for a new version of the order. */
+/** What a person has chosen for a step that sends, kept by the page and not by the card or the dialog that asks it: the page draws one or the other by its width, and a change of width must not throw a choice away. The driver (`null` while nobody has touched the box, `''` a choice let go by hand, else the id chosen) and the day picked (none until picked: the day today unless the order's is later); `reset` forgets both, for a new version of the order. */
 export function useSendChoice(page: PageProps, minDay: string) {
-  const [driverId, setDriverId] = useState('');
+  const [driverId, setDriverId] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const today = page.today();
   return {
@@ -297,14 +297,14 @@ export function useSendChoice(page: PageProps, minDay: string) {
     onDriver: setDriverId,
     onDay: setPicked,
     reset: () => {
-      setDriverId('');
+      setDriverId(null);
       setPicked(null);
     },
   };
 }
 export type SendChoice = ReturnType<typeof useSendChoice>;
 
-/** What a step that sends asks, read once: the people allowed to deliver, the one picked and the day (the page's `choice`), never before the order's. `ready` says the step may go: a driver, a day, and not `disabled`. */
+/** What a step that sends asks, read once: the people allowed to deliver, the one picked and the day (the page's `choice`), never before the order's. The driver is worked out at each draw: the one chosen; else, with the box untouched and exactly one person who can deliver, that one (`held`); and none where the one chosen can no longer deliver. Nothing is written to the choice, so a name typed over stays let go. `ready` says the step may go: a driver, a day, and not `disabled`. */
 export function useSendBoxes(
   page: PageProps,
   minDay: string,
@@ -312,7 +312,15 @@ export function useSendBoxes(
   choice: SendChoice,
 ) {
   const loaded = useDrivers(page);
-  const { driverId, day, onDriver, onDay } = choice;
+  const { day, onDriver, onDay } = choice;
+  const { drivers } = loaded;
+  const only = drivers.length === 1 ? drivers[0].id : null;
+  const untouched = choice.driverId === null;
+  const driverId = untouched
+    ? (only ?? '')
+    : drivers.some((one) => one.id === choice.driverId)
+      ? choice.driverId!
+      : '';
   // A delivery is for the order's day or later, at most 60 days after the day it is made (today) and 29 before it:
   // one function judges it on the server (`sendableOn`), and the box takes no day outside it.
   const today = page.today();
@@ -323,6 +331,7 @@ export function useSendBoxes(
     loaded,
     drivers: loaded.drivers,
     driverId,
+    held: untouched && only !== null,
     day,
     minDay: first,
     maxDay: last,

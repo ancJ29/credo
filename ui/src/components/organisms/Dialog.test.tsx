@@ -79,6 +79,65 @@ describe('Dialog', () => {
     await waitFor(() => expect(document.activeElement).toBe(first));
   });
 
+  it('without `mainFirst` it opens as it always did: the first box marked and focused, the main act left alone, and the markup is the same as with it set to false', async () => {
+    const markup = () =>
+      screen
+        .getByRole('dialog')
+        .outerHTML.replace(/(mantine|:r)[-\w:]*/g, 'id')
+        .replace(/\sid="[^"]*"/g, '');
+    const first = draw(
+      <Dialog {...base}>
+        <input aria-label="first" />
+      </Dialog>,
+    );
+    const box = await screen.findByRole('textbox', { name: 'first' });
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    expect(box.hasAttribute('data-autofocus')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Set' }).hasAttribute('data-autofocus')).toBe(false);
+    const without = markup();
+    first.unmount();
+
+    draw(
+      <Dialog {...base} mainFirst={false}>
+        <input aria-label="first" />
+      </Dialog>,
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'first' })),
+    );
+
+    expect(markup()).toBe(without);
+  });
+
+  it('given `mainFirst` it opens on its main act, boxes filled in, and Tab goes on from there', async () => {
+    draw(
+      <Dialog {...base} mainFirst>
+        <input aria-label="first" defaultValue="An" />
+      </Dialog>,
+    );
+
+    const main = await screen.findByRole('button', { name: 'Set' });
+    await waitFor(() => expect(document.activeElement).toBe(main));
+    expect(screen.getByRole('textbox', { name: 'first' }).hasAttribute('data-autofocus')).toBe(
+      false,
+    );
+  });
+
+  it('given `mainFirst` but a main act that cannot be pressed, it opens on the first box as any dialog', async () => {
+    draw(
+      <Dialog
+        {...base}
+        acts={{ main: { label: 'Set', onClick: vi.fn(), disabled: true } }}
+        mainFirst
+      >
+        <input aria-label="first" />
+      </Dialog>,
+    );
+
+    const box = await screen.findByRole('textbox', { name: 'first' });
+    await waitFor(() => expect(document.activeElement).toBe(box));
+  });
+
   it('brings a problem into view when it appears, with a scroll margin for the foot, and not while there is none', () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;

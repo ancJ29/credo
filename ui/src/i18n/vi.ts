@@ -893,7 +893,7 @@ export const vi: Dictionary = {
   },
   firstSetup: {
     title: 'Thiết lập công ty',
-    hint: 'Bạn có thể sửa lại sau trong Cài đặt.',
+    hint: 'Bạn có thể làm bước này sau, hoặc sửa lại trong Cài đặt.',
     you: 'Bạn · {{code}} · đã có trong danh sách, không tính vào số nhân viên',
     youCard: 'Bạn · Chủ công ty · {{code}}',
     youNote: 'Đã có trong danh sách, không tính vào số nhân viên.',
@@ -936,6 +936,7 @@ export const vi: Dictionary = {
     start: 'Bắt đầu dùng',
     creating: 'Đang tạo...',
     later: 'Để sau',
+    toOrder: 'Tạo đơn hàng luôn',
     failed: 'Chưa tạo xong.',
     failedBody: 'Những gì đã nhập vẫn còn. Kiểm tra mạng rồi thử lại.',
     finishFailed: 'Kiểm tra mạng rồi thử lại.',

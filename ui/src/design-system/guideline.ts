@@ -2341,7 +2341,7 @@ export const GUIDELINE: {
         {
           prop: 'quiet',
           is: 'content',
-          line: 'The quiet act beside it, the way out; none draws none.',
+          line: 'The act beside it: the way out, or another way on; none draws none.',
         },
       ],
       decides: [{ what: 'The gap between its lines.', from: [{ table: 'SPACING', key: 'xs' }] }],
@@ -2404,6 +2404,11 @@ export const GUIDELINE: {
           prop: 'hold',
           is: 'meaning',
           line: 'Whether it stays until an act is taken: no close, no click outside, no escape.',
+        },
+        {
+          prop: 'mainFirst',
+          is: 'meaning',
+          line: 'Whether it opens with its main act focused in place of its first box, where the boxes come filled in and the act can be pressed.',
         },
         {
           prop: 'children',

@@ -64,7 +64,8 @@ export function FirstSetupForm({
   was,
   outcome,
   onPress,
-  onLater,
+  toOrder,
+  onLeave,
 }: {
   draft: Draft;
   onDraft: (draft: Draft) => void;
@@ -72,7 +73,10 @@ export function FirstSetupForm({
   was: Numbering;
   outcome: Outcome;
   onPress: (draft: Draft) => void;
-  onLater: () => void;
+  /** She came by the app's opening: the second button goes straight to an order, not "later". */
+  toOrder: boolean;
+  /** The second button: the way out, or the way on to an order. */
+  onLeave: () => void;
 }) {
   const { t } = useTranslation();
   const wide = useWide();
@@ -365,8 +369,13 @@ export function FirstSetupForm({
     </ActionButton>
   );
   const later = (
-    <ActionButton meaning="quiet" wide={wide} disabled={locked} onClick={onLater}>
-      {t('firstSetup.later')}
+    <ActionButton
+      meaning={toOrder ? 'other' : 'quiet'}
+      wide={wide}
+      disabled={locked}
+      onClick={onLeave}
+    >
+      {t(toOrder ? 'firstSetup.toOrder' : 'firstSetup.later')}
     </ActionButton>
   );
   const status = (

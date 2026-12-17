@@ -102,14 +102,14 @@ describe('the reminders on the staff list', () => {
     expect(await screen.findByText(words.reminderSetup)).toBeTruthy();
   });
 
-  it('on a phone, from "Để sau" to the line, the setup, the list opened again with the names reminder, and gone for good', async () => {
+  it('on a phone, from "Tạo đơn hàng luôn" to the line, the setup, the list opened again with the names reminder, and gone for good', async () => {
     atWidth('phone');
     const { api } = openApp('/orders', {
       language: 'vi',
       firstSetup: 'open',
       beside: <Go />,
     });
-    await user.click(await screen.findByRole('button', { name: words.later }));
+    await user.click(await screen.findByRole('button', { name: words.toOrder }));
     await goStaff();
     expect(await screen.findByText(words.reminderSetup)).toBeTruthy();
 

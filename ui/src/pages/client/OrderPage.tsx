@@ -35,6 +35,7 @@ import { DeliveredBody, OrderCustomer } from '../../parts/DeliveredOrder';
 import { type Done, OrderActions, OrderQuick, useSteps } from '../../parts/OrderSteps';
 import { putDoc, putOrder, useCopy } from '../../copies';
 import { useStatusWords } from '../../flow';
+import { OpenToDeliver } from '../../parts/OpenToDeliver';
 import { OrderMoves } from '../../parts/StatusMoves';
 import { ApiError, type OrderResult } from '../../api';
 import { useOrder } from '../../orders';
@@ -461,6 +462,9 @@ function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }
             onReload={() => record.theirs && onTheirs(record.theirs)}
           />
           {steps.refusal && <FormMessage kind="error">{t(steps.refusal)}</FormMessage>}
+          {doc.record.state === 'confirmed' && doc.record.request && (
+            <OpenToDeliver page={page} request={{ ...doc.record.request, state: 'waiting' }} />
+          )}
           <OrderMoves
             key={`moves:${doc.v}`}
             page={page}

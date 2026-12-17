@@ -1,5 +1,11 @@
 import { AN_ID, anOrderIdOn } from '../../../tests/made';
-import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
+import {
+  DEMO_CUSTOMERS,
+  DEMO_ORDERS,
+  DEMO_PRODUCTS,
+  DEMO_TODAY,
+  DEMO_WALK_PROOF,
+} from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -104,6 +110,68 @@ describe('the first order of a new company, on a phone', () => {
       extra: {},
     });
     expect(await orderDocsOn(drawn.api, DEMO_TODAY)).toHaveLength(1);
+  });
+});
+
+describe('the first order of a new owner who goes straight to it', () => {
+  it('from the first screen to the delivered order, alone, with no detour: "Tạo đơn hàng luôn", the order written, given to herself with one press, opened to deliver, the photo sent', async () => {
+    atWidth('phone');
+    const drawn = openApp('/orders', { firstSetup: 'open', language: 'vi' });
+
+    // the first screen's second way leads to a new order
+    await user.click(await screen.findByRole('button', { name: words.firstSetup.toOrder }));
+    await screen.findByRole('button', { name: words.orders.saveDraft });
+
+    // the customer and the product are added in the order
+    await user.type(await customerBox(), 'Hưng Thịnh');
+    await user.click(await optionNamed(words.lists.addTyped.replace('{{name}}', 'Hưng Thịnh')));
+    await user.click(
+      (await dialogOf(words.lists.customers.newTitle)).getByRole('button', {
+        name: words.lists.customers.create,
+      }),
+    );
+    await waitFor(async () => expect((await customerBox()).value).toBe('Hưng Thịnh'));
+    await user.type(await productBox(), 'Xi măng');
+    await user.click(await optionNamed(words.lists.addTyped.replace('{{name}}', 'Xi măng')));
+    const product = await dialogOf(words.lists.products.newTitle);
+    await user.type(
+      product.getByRole('textbox', { name: starting(words.lists.columns.price) }),
+      '95000',
+    );
+    await user.click(product.getByRole('button', { name: words.lists.products.create }));
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>(words.orders.quantity)).toBe(
+        document.activeElement,
+      ),
+    );
+    await user.keyboard('40');
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+
+    // given to herself: her name is in the box and the focus is on "Giao"
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const give = dialog.getByRole('button', { name: words.orders.confirmSubmit });
+    await waitFor(() => expect(document.activeElement).toBe(give));
+    expect(
+      dialog.getByRole<HTMLInputElement>('combobox', { name: words.orders.driver }).value,
+    ).toBe('Nguyễn Thị Hoa');
+    await user.click(give);
+    await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
+
+    // the order itself leads her to the delivery: no detour through the menu
+    await user.click(await screen.findByRole('link', { name: words.myDeliveries.open }));
+    const bytes = Uint8Array.from(atob(DEMO_WALK_PROOF.split(',')[1]), (c) => c.charCodeAt(0));
+    await user.click(await screen.findByRole('button', { name: words.myDeliveries.deliver }));
+    await user.upload(
+      await screen.findByLabelText<HTMLInputElement>(words.myDeliveries.photoField),
+      new File([bytes], 'photo.png', { type: 'image/png' }),
+    );
+    await user.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
+    await waitFor(() => expect(drawn.api.deliver).toHaveBeenCalledOnce());
+
+    const orders = await orderDocsOn(drawn.api, DEMO_TODAY);
+    expect(orders.map(({ record }) => record.state)).toEqual(['fulfilled']);
   });
 });
 

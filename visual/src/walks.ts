@@ -1213,8 +1213,8 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'firstSetup.title' }],
         },
         sentence: {
-          en: 'The first thing the owner of a company credo just made meets: the three suggested departments, her own row, the staff code and one button',
-          vi: 'Điều đầu tiên chủ một công ty Credo vừa tạo gặp: ba phòng ban gợi ý, dòng của chính chị, mã nhân viên và một nút bấm',
+          en: 'The first thing the owner of a company credo just made meets: the three suggested departments, her own row, the staff code, and the two ways on: make the departments, or go straight to an order',
+          vi: 'Điều đầu tiên chủ một công ty Credo vừa tạo gặp: ba phòng ban gợi ý, dòng của chính chị, mã nhân viên và hai lối đi tiếp: tạo phòng ban, hoặc tạo đơn hàng luôn',
         },
         question:
           'Is this the first thing a new owner should meet, and would she know what to press?',
@@ -1234,7 +1234,7 @@ export const WALKS: Walk[] = [
             { press: 'firstSetup.change' },
             { fill: 'firstSetup.letters', text: 'NV-' },
             { fill: 'setup.numberingDigits', text: '3' },
-            { wait: 'firstSetup.later' },
+            { wait: 'firstSetup.toOrder' },
           ],
         },
         sentence: {

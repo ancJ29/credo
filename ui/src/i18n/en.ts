@@ -889,7 +889,7 @@ export const en = {
   },
   firstSetup: {
     title: 'Set up your company',
-    hint: 'You can change this later in Settings.',
+    hint: 'You can do this later, or change it in Settings.',
     you: 'You · {{code}} · already in the list, not counted in the number of staff',
     youCard: 'You · Company owner · {{code}}',
     youNote: 'Already in the list, not counted in the number of staff.',
@@ -933,6 +933,7 @@ export const en = {
     start: 'Start using the app',
     creating: 'Creating...',
     later: 'Later',
+    toOrder: 'Create an order now',
     failed: 'Not finished.',
     failedBody: 'What you typed is still here. Check your network, then try again.',
     finishFailed: 'Check your network, then try again.',

@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import type { Draft } from './firstSetupDraft';
 
 /** Where the owner's first setup stands as the app was opened, and what she has typed on its page: held by the app, so that the way back finds her boxes as she left them. `view` is what the opening was told (none for who is not asked); `draft` is none until the page first draws. */
@@ -65,7 +65,12 @@ export function useFirstSetupHeldIfAny(): FirstSetupHeld | null {
   return useContext(Held);
 }
 
-/** Holds the setup for the pages under it, and opens the app on its page once an opening, wherever the address pointed, where the owner is asked. Nothing is written by it: the next opening asks again. */
+/** Whether the setup's address was opened by the app's own opening (it leaves that mark on the entry, as `edit` and `before` are left): the entry's own, so Back and a reload find the button she left. */
+export function useAskedHere(): boolean {
+  return (useLocation().state as { asked?: unknown } | null)?.asked === true;
+}
+
+/** Holds the setup for the pages under it, and opens the app on its page once an opening, wherever the address pointed, where the owner is asked, marking the entry so that the page knows how she came. Nothing is written by it: the next opening asks again, and the app never sends her back by itself. */
 export function FirstSetupHold({ held, children }: { held: FirstSetupHeld; children: ReactNode }) {
   const navigate = useNavigate();
   const sent = useRef(false);
@@ -73,7 +78,7 @@ export function FirstSetupHold({ held, children }: { held: FirstSetupHeld; child
   useEffect(() => {
     if (!ask || sent.current) return;
     sent.current = true;
-    void navigate('/first-setup', { replace: true });
+    void navigate('/first-setup', { replace: true, state: { asked: true } });
   }, [ask, navigate]);
   return <Held.Provider value={held}>{children}</Held.Provider>;
 }
