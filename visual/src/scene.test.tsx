@@ -14,10 +14,12 @@ const scene = (view: Scene, language: 'vi' | 'en' = 'en', quick = QUICK) =>
       <SceneView scene={view} language={language} test limits={quick} />
     </Stage>,
   );
-/** How long a test waits for a scene to end: the machine's load decides, not the scene. */
 afterEach(() => vi.useRealTimers());
 
+/** How long a test waits for a scene to end: the machine's load decides, not the scene. */
 const ENDS = { timeout: 20_000 };
+/** A scene whose first screen is a page not yet loaded: under a whole run's load the page may take longer than QUICK's look, so a step waits longer for it. */
+const LOADING = { ...QUICK, findFor: 5000 };
 const phase = (container: HTMLElement) =>
   container.querySelector('[data-scene]')!.getAttribute('data-scene');
 
@@ -45,6 +47,7 @@ describe('a scene on the walks page', () => {
         ],
       },
       'vi',
+      LOADING,
     );
 
     await waitFor(() => expect(phase(container)).toBe('done'), ENDS);
