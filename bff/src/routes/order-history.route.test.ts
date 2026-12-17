@@ -211,7 +211,8 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       ['order.save', null],
       ['order.create', null],
     ]);
-    const text = reply.body;
+    // the ids and times are the system's own and may hold any digits: only the rest is read
+    const text = JSON.stringify(lines.map(({ id: _id, at: _at, ...rest }) => rest));
     for (const value of ['Anh Hùng', '0901', '95000', '12 Lê Lợi', 'Xi măng']) {
       expect(text).not.toContain(value);
     }
