@@ -110,7 +110,7 @@ This table is by part, by what decides the file to open; [the codemap](../archit
 | --- | --- | --- | --- |
 | screen | `ui/src/pages/client/<Name>Page.tsx`, or `pages/operator/` for the operator's console, or `pages/` itself for one both apps mount or `App` draws before either, with its test beside it, `<Name>Page.test.tsx` or a flow's name | `ui/src/pages/client/ListPage.tsx`'s `ListPage` for a list of a second kind | the places it touches, [before a new screen](#before-a-new-screen) |
 | word a screen shows | both dictionaries, `ui/src/i18n/en.ts` and `vi.ts` | — | [before a new screen](#before-a-new-screen) |
-| [BFF](../partners/words.md#bff) route | its own module, `bff/src/routes/<area>.ts`, with `bff/src/routes/<area>.route.test.ts` beside it (`ls bff/src/routes`), and a route still declared inline has its test at the top of `bff/src`, beside the `bff/src/app.ts` that declares it | `bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)` for the order: resolve, authorise, parse, then storage | [the winner](#the-winner-named), and its rule for `staff.ts` and `orders.ts` |
+| [BFF](../partners/words.md#bff) route | its own module, `bff/src/routes/<area>.ts`, with `bff/src/routes/<area>.route.test.ts` beside it (`ls bff/src/routes`), and a route still declared inline has its test at the top of `bff/src`, beside the `bff/src/app.ts` that declares it | `bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)` for the order: resolve, authorise, parse, then storage | [the winner](#the-winner-named), and C10's bound on a route file |
 | read or write of a record kind | a module of its own, never the route closure | `bff/src/records/staff-list.ts`'s `readEmployee` | [the winner](#the-winner-named)'s second row |
 | name, bound, status meaning or wire shape | `shared/src/<area>.ts`, re-exported from `shared/src/index.ts`, one `export *` an area, and `demo` deliberately absent from it | `shared/src/records.ts`, `shared/src/permissions.ts` | [one home](#one-home-for-one-decision) |
 | c-storage route | `services/c-storage/internal/server/`, registered through the function that appends its pattern | `Server.handle` in `services/c-storage/internal/server/server.go` | [the patterns to copy](#the-patterns-to-copy) |
@@ -205,8 +205,7 @@ written again.
 **C9 · A handler's steps run in this order — resolve the caller, authorise, parse the body, then touch
 storage** (`bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)`). `[holds · check]` for the first two steps, `[holds · reader]` for the third. *Why:* `bff/src/guard.ts`'s `guardRoutes` gives every route the steps its guard names before its body is read, and a route that names no guard makes the app refuse to start, so a route cannot skip resolving the caller or authorising (the one exception is `anyPerson` with `renews`, which reads the body to ask whether the session is made longer, and then asks the person). Nothing holds the third step: a route that touches storage before it parses passes every check in the repo.
 
-**C10 · The next route added to `bff/src/routes/staff.ts` or `bff/src/routes/orders.ts` goes in its own module**, as the
-five smaller modules already do. `[next copy · reader]` *Why:* `bff/src/routes/staff.ts`'s
+**C10 · A route file past about 400 lines takes no new route, and a route in a module of its own is never moved back into a larger file.** `[next copy · reader]` `wc -l` gives a file's size; a new route goes in its own module, as the smaller modules already do. *Why:* `bff/src/routes/staff.ts`'s
 `registerStaffRoutes` calls named groups (the largest is `registerStaffChanges`) and
 `bff/src/routes/orders.ts`'s `registerOrderRoutes` calls named groups (the largest is `registerOrderBook`), split 2026-11-18 (`wc -l` gives each one's size). Each file is still the length of one read or more, so a new kind of record
 still gets its own module.
@@ -363,3 +362,5 @@ Revised 2026-12-17, the human's words "on the questions, all yeses" to the week'
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C7's row names the conflict reply's four spellings with their homes and no number (R2).
 
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C1 names the bound a Go service declares: one TS constant beside the service's client, and a test against the real service that sends that many and one more (R3).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C10 is a bound on any route file: past about 400 lines it takes no new route, and a route in a module of its own is never moved back into a larger file (R5).

@@ -69,7 +69,7 @@ None minted: [code](../docs/conventions/code.md) governs this package, and a rev
 by these headings.
 
 - **The winner, named**: a handler that touches storage inline, writes its own error reply or
-  runs its steps out of order, and a new route added to `staff.ts` or `orders.ts`.
+  runs its steps out of order, and a new route added to a route file past about 400 lines, or a route moved back into a larger file.
 - **One home for one decision**: a bound, a name or a "list under a prefix" written out again.
 - **The patterns to copy**: storage reached any way but the one client.
 - **Where a client's difference lands**: a route that branches for one company.
