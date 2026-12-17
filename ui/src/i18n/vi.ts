@@ -1822,7 +1822,6 @@ export const vi: Dictionary = {
     closeGapExact: 'Chênh lệch: không',
     closeWaiting:
       'Còn {{count}} yêu cầu đang chờ giao. Chốt ngày sẽ hủy các yêu cầu này để điều phối lại.',
-    closeNoWaiting: 'Tất cả đơn giao trong ngày đã hoàn tất.',
     closeConfirm: 'Chốt sổ',
     keepOpen: 'Giữ sổ mở',
     tooLarge: 'Tổng số tiền vượt quá hạn mức giao dịch trong ngày nên không thể chốt.',

@@ -1828,7 +1828,6 @@ export const en = {
     closeGapExact: 'Discrepancy: none',
     closeWaiting:
       '{{count}} deliveries still pending. Finalizing will cancel pending deliveries and return orders to dispatch.',
-    closeNoWaiting: 'All scheduled deliveries are completed.',
     closeConfirm: 'Finalize day',
     keepOpen: 'Keep open',
     tooLarge: 'Total exceeds the allowable transaction limit and cannot be closed.',

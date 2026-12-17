@@ -272,7 +272,10 @@ describe('closing the day', () => {
     await typeCash('47380000');
 
     // the first press only asks
+    // the warning stands in the ask alone, not under the section before it
+    expect(screen.queryByText(words.reconcile.closeText)).toBeNull();
     await userEvent.click(await closeButton());
+    expect(screen.getByText(words.reconcile.closeText)).toBeTruthy();
     expect(drawn.api.closeDay).not.toHaveBeenCalled();
     expect(
       screen.getByText(words.reconcile.closeAsk.replace('{{name}}', 'Võ Thanh Tùng')),
@@ -361,7 +364,8 @@ describe('a day that moved, a close that failed', () => {
     expect(screen.getByRole('status').textContent).toBe(short(3_780_000));
 
     await userEvent.click(await closeButton());
-    expect(screen.getByText(words.reconcile.closeNoWaiting)).toBeTruthy();
+    expect(screen.getByText(words.reconcile.closeText)).toBeTruthy();
+    expect(screen.queryByText(/yêu cầu đang chờ giao/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: words.reconcile.closeConfirm }));
     expect((await screen.findByRole('status')).textContent).toBe(words.reconcile.closedNow);
     const closed = await screen.findByRole('table', { name: words.reconcile.closedTitle });

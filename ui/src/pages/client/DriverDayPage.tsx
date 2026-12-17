@@ -299,7 +299,6 @@ export function DriverDayPage(page: PageProps) {
                     {section(
                       t('reconcile.close'),
                       <>
-                        <Text c="dimmed">{t('reconcile.closeText')}</Text>
                         {figures.tooLarge && (
                           <FormMessage kind="warning">{t('reconcile.tooLarge')}</FormMessage>
                         )}
@@ -316,11 +315,12 @@ export function DriverDayPage(page: PageProps) {
                                     gap: gapText(gapOf(figures.toCollect, handedIn)),
                                   })}
                             </Text>
-                            <Text>
-                              {figures.waiting.length === 0
-                                ? t('reconcile.closeNoWaiting')
-                                : t('reconcile.closeWaiting', { count: figures.waiting.length })}
-                            </Text>
+                            <Text c="dimmed">{t('reconcile.closeText')}</Text>
+                            {figures.waiting.length > 0 && (
+                              <Text>
+                                {t('reconcile.closeWaiting', { count: figures.waiting.length })}
+                              </Text>
+                            )}
                             <ActionRow>
                               <ActionButton meaning="other" onClick={() => setAsking(false)}>
                                 {t('reconcile.keepOpen')}
