@@ -94,7 +94,7 @@ or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.cs
 - **A word:** both dictionaries, `ui/src/i18n/en.ts` first; `vi.ts` takes its shape from it. A test finds a word by
   `DICTIONARIES[language]`'s key (`const words = DICTIONARIES.en`, as in
   `ui/src/parts/Settings.test.tsx`), never typed: the wording is the partners', and a typed word reddens
-  the test at the next returned file. A name, a code or a number stays typed, since it is data.
+  the test at the next returned file. An interpolated sentence is found as `t(key, values)`, or as `words.<key>` with its `{{…}}` filled; never typed whole. A test never checks a dictionary's value. A name, a code or a number stays typed, since it is data.
 
 ## This package's own rules
 
@@ -137,3 +137,4 @@ by these headings.
 
 Revised 2026-12-06, the human's words "thank you, all as recommended" to the UI code review's item 8 (a save has one way, `useSave`, and a record's page edits through `useRecordEdit`). Revised 2026-12-03, the human's words "all yes" to the week's review (`useCopy` is the way a kept list is read, a part asks its width with `useMatches`, a bound only the UI reads stays in `ui/`, the typing test is a rule held by eslint, no new test reads a stylesheet).
 Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review (the read rule names `useLoads`, R19; the icon strip's stylesheet fact is dropped, no test has read it since 12-03, R20; a screen that writes its own save moves onto `useSave` in the piece that next changes it, whatever for, R21; a lint holds a stylesheet read as text and a test's name, R25).
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: "A word" says an interpolated sentence is found as `t(key, values)`, or as `words.<key>` with its `{{…}}` filled, never typed whole, and a test never checks a dictionary's value (R20).
