@@ -4,6 +4,7 @@ import {
   dayCopy,
   type DeliveryRequest,
   driverDay,
+  type FlowMoved,
   gapOf,
   idSchema,
   madeOn,
@@ -18,9 +19,9 @@ import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf, closedDaysOf } from '../records/closed-days';
 import { deliveriesFor, deliveriesOf, latestMadeDay, waitingToCancel } from '../records/deliveries';
 import { readFlow } from '../records/flow';
-import { flowAct, stampOf } from '../records/flow-act';
+import { actorOf } from '../records/actor';
+import { flowAct, madeDayBatches, stampOf } from '../records/flow-act';
 import { orderDaysOf, ordersOf } from '../records/orders';
-import { readEmployee } from '../records/staff-list';
 import { change, changeAll } from '../records/whole';
 import { registerListCopy } from './copies';
 import { dayOf, type Deps, paramsOf } from './request';
@@ -48,18 +49,14 @@ export function registerReconciliationRoutes(
     reconciliationRoutes.close(':day', ':driverId'),
     guarded(right('deliveries.canEdit'), { audit: 'reconciliation.close', target: ':driverId' }),
     async (request) => {
-      const who = whoOf(request);
       const entry = entryOf(request);
       const body = parse(closeDayRequestSchema, request.body);
       const day = dayOf(request);
       const { driverId } = paramsOf(request);
       if (!idSchema.safeParse(driverId).success) throw notFound();
       const { storage } = request;
-      // The closer is read before the write: a person whose record has gone since the sign-in closes
-      // nothing (the root alone has no record), so the day is never signed with the root's shape and
-      // another's name.
-      const person = who.employeeId ? await readEmployee(storage, who.employeeId) : null;
-      if (who.employeeId && !person) throw new HttpError(401, 'Unauthorized');
+      // The closer is read before the write: a person whose record has gone since the sign-in closes nothing.
+      const closer = await actorOf(request);
       /** What the day holds for the driver, as a 409 shows it to the page. */
       const figuresOf = (requests: DeliveryRequest[]) => {
         const figures = driverDay(requests, driverId);
@@ -105,46 +102,63 @@ export function registerReconciliationRoutes(
         });
       }
 
-      // 1. Cancel, the waiting requests the look found, and free their orders, in one write: the page named
-      // them all (or the look refused), so no made-day is visited for a request that was not shown
-      // waiting. Where the write fails nothing is cancelled and the day stays as it was.
+      // 1. Cancel, the waiting requests the look found, and free their orders, in writes that fit one call of
+      // the store each, a batch of made-days at a time ({@link madeDayBatches}): the page named them all (or the
+      // look refused), so no made-day is visited for a request that was not shown waiting. Where a batch fails
+      // the days before it stay cancelled, the day stays open, and pressing again closes it.
       const cancelled: DeliveryRequest[] = [];
+      const moved: FlowMoved[] = [];
+      const passed: string[] = [];
       const shown = first.filter(({ id }) => seen.shown.waiting.includes(id));
-      const madeDays = [...new Set(shown.map(({ id }) => madeOn(id) as string))];
-      const act = flowAct(
-        await readFlow(request.storage),
-        [
-          ...madeDays.map((madeDay) => ({ kind: 'request' as const, of: deliveriesOf(madeDay) })),
-          ...orderDaysOf(shown).map((orderDay) => ({
-            kind: 'order' as const,
-            of: ordersOf(orderDay),
-          })),
-        ],
-        (lookup) => {
-          cancelled.length = 0;
-          for (const madeDay of madeDays) {
-            cancelled.push(
-              ...waitingToCancel(lookup(deliveriesOf(madeDay)), day, driverId, seen.shown.waiting),
-            );
-          }
-          return cancelled.map((next) => ({
-            kind: 'request',
-            id: next.id,
-            button: 'cancel',
-            next,
-          }));
-        },
-        stampOf(whoOf(request), now(), dateNow()),
-      );
-      await changeAll(request, act.parts, act.fresh);
+      const days = [...new Set(shown.map(({ id }) => madeOn(id) as string))].map((madeDay) => ({
+        madeDay,
+        orderDays: orderDaysOf(shown.filter(({ id }) => madeOn(id) === madeDay)),
+      }));
+      for (const madeDays of madeDayBatches(days)) {
+        const batch: DeliveryRequest[] = [];
+        const batchShown = shown.filter(({ id }) => madeDays.includes(madeOn(id) as string));
+        const act = flowAct(
+          await readFlow(request.storage),
+          [
+            ...madeDays.map((madeDay) => ({ kind: 'request' as const, of: deliveriesOf(madeDay) })),
+            ...orderDaysOf(batchShown).map((orderDay) => ({
+              kind: 'order' as const,
+              of: ordersOf(orderDay),
+            })),
+          ],
+          (lookup) => {
+            batch.length = 0;
+            for (const madeDay of madeDays) {
+              batch.push(
+                ...waitingToCancel(
+                  lookup(deliveriesOf(madeDay)),
+                  day,
+                  driverId,
+                  seen.shown.waiting,
+                ),
+              );
+            }
+            return batch.map((next) => ({
+              kind: 'request',
+              id: next.id,
+              button: 'cancel',
+              next,
+            }));
+          },
+          stampOf(whoOf(request), now(), dateNow()),
+        );
+        await changeAll(request, act.parts, act.fresh);
+        cancelled.push(...batch);
+        moved.push(...act.flowed().moved);
+        passed.push(...act.flowed().passed);
+      }
       const states = (state: string) => cancelled.map(({ id }) => ({ id, state }));
       if (cancelled.length > 0) {
         entry.saved({ cancelled: states('waiting') }, { cancelled: states('cancelled') });
-        entry.flowed(act.flowed());
+        entry.flowed({ moved, passed });
         // Beside it, one entry for each request cancelled, as a cancel by hand writes it, marked as the close's:
         // the order's history finds it where it already looks. They go with the cancels, whatever comes after (a
         // close refused at the second look leaves them), and a close pressed again cancels none of these twice.
-        const { moved } = act.flowed();
         entry.beside(
           cancelled.map((next) => {
             const freed = moved.filter(({ kind, id }) => kind === 'order' && id === next.order.id);
@@ -174,9 +188,7 @@ export function registerReconciliationRoutes(
         toCollect: counted.figures.toCollect,
         handedIn: body.handedIn,
         difference: gapOf(counted.figures.toCollect, body.handedIn),
-        closedBy: person
-          ? { id: person.id, code: person.code, name: person.name }
-          : { id: null, code: null, name: who.name },
+        closedBy: closer,
         closedAt: now(),
       });
       const written = await change(request, closedDaysOf(day), ({ records }) => {

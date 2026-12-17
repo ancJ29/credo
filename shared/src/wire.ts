@@ -6,6 +6,7 @@ import {
   settingsShownSchema,
   tenantConfigSchema,
 } from './config';
+import { TAGS_PER_CALL } from './c-storage';
 import { dayIsValid, numbersGivenSchema, staffSwitchesSchema } from './fields';
 import { idSchema, ULID } from './ids';
 import { permissionLayerSchema } from './permissions';
@@ -336,10 +337,10 @@ export const COPIES_ROUTE = '/api/copies';
  * without a version to go by, and for a list no write has made yet. */
 const heldCopiesSchema = z.partialRecord(copyNameSchema, copyVersionSchema.or(NO_LIST).nullable());
 export type HeldCopies = z.infer<typeof heldCopiesSchema>;
-/** The most copies one call names. One call to the store reads 64 names, a copy asks for one and the
- * staff's for two; the bound is kept at 64 less the staff's version slots, three lower than the reads
+/** The most copies one call names. One call to the store reads {@link TAGS_PER_CALL} names, a copy asks for one and the
+ * staff's for two; the bound is kept at that less the staff's version slots, three lower than the reads
  * need. */
-export const HELD_COPIES_MAX = 64 - STAFF_COPY_TAGS + 1;
+export const HELD_COPIES_MAX = TAGS_PER_CALL - STAFF_COPY_TAGS + 1;
 
 export const copiesRequestSchema = z.strictObject({
   held: heldCopiesSchema.refine((held) => {
