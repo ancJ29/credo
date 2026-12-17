@@ -40,7 +40,7 @@ was measured and has one file or two.
   compare; the example is `bff/src/calling/sessions.ts`.
 - **The top level**: the app, how it is run and how it is shipped, which the package's published entries,
   its coverage exclusions and `knip.json` name by exact path (`bff/src/app.ts`'s `buildApp`,
-  `bff/src/main.ts`), and `bff/src/errors.ts` and `bff/src/deadline.ts` (a call's budget over every wait), which belong to no one group.
+  `bff/src/main.ts`), and `bff/src/errors.ts` and `bff/src/deadline.ts` (a call's budget over every wait), which belong to no one group, and every file no directory's sentence finishes (`ls bff/src`).
 
 A test sits beside its subject, and beside the app where the subject is the app: the tests of what
 `buildApp` decides for every route stay at the top (`bff/src/tenants.route.test.ts`), and the tests of the
@@ -100,3 +100,4 @@ by these headings.
 - The sibling to copy: [`ui/CLAUDE.md`](../ui/CLAUDE.md), the other half of the same wire.
 
 Revised 2026-12-03, the human's words "all yes" to the week's review (a route reads `request.params` only through `idOf`, `paramsOf` or the operator route's `Params` type).
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review (the top level's sentence ends "and every file no directory's sentence finishes", R8).
