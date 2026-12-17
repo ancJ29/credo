@@ -26,7 +26,7 @@ import {
   defaultVariantColorsResolver,
   type VariantColorsResolver,
 } from '@mantine/core';
-import { readDay } from '../day';
+import { DAY_FORMAT, readDay } from '../day';
 import { buildPalette, greysOf, neutralOf, tenOf } from './brandPalette';
 import { gradientOf, onBrand, type Pick, beforeOf } from './onBrand';
 import classes from './theme.module.css';
@@ -168,7 +168,7 @@ export const themeOf = (colour: string, nothingFound = '') => {
       // month names in the language shown (`DatesProvider`); its value is the day as `YYYY-MM-DD`, as the app keeps it.
       DateInput: DateInput.extend({
         defaultProps: {
-          valueFormat: 'DD/MM/YYYY',
+          valueFormat: DAY_FORMAT,
           dateParser: readDay,
           clearable: true,
           fixOnBlur: true,

@@ -5,9 +5,12 @@ import customParseFormat from 'dayjs/plugin/customParseFormat.js';
 // A typed day is read in the box's own format (day, month, year), which dayjs does only with this plugin.
 dayjs.extend(customParseFormat);
 
+/** The format a date box shows and reads first: day, month, year. The box's own format (`appTheme.ts`) and the reader below are this one. */
+export const DAY_FORMAT = 'DD/MM/YYYY';
+
 /** A day typed into a date box, read strictly as day, month and year: 30/02/2026 is no day, and is not rolled into March. A space around it is trimmed, and a day padded in one part only (5/09/2026, 05/9/2026) is the day it says. */
 export const readDay = (typed: string) => {
-  const day = dayjs(typed.trim(), ['DD/MM/YYYY', 'D/M/YYYY', 'D/MM/YYYY', 'DD/M/YYYY'], true);
+  const day = dayjs(typed.trim(), [DAY_FORMAT, 'D/M/YYYY', 'D/MM/YYYY', 'DD/M/YYYY'], true);
   return day.isValid() ? day.format('YYYY-MM-DD') : null;
 };
 
