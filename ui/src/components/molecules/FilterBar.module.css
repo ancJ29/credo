@@ -1,15 +1,15 @@
-/* The filter bar: one line that never wraps, the search taking the free width, the filters at their own width, "Thêm" last. */
+/* The filter bar: one line, the search taking the free width, the filters at their own width, "Thêm" last; where even the search at its least leaves no room for the last control, that control wraps under the row rather than run past the page's margin. */
 .row {
   display: flex;
   flex-direction: row;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--mantine-spacing-sm);
 }
 
 /* The search takes what is left; its least width is the part's, from the sizes table. */
 .search {
-  flex: 1 1 auto;
+  flex: 1 1 0;
 }
 
 /* A select is as wide as its longest option (never cut) and no narrower than 155. */
