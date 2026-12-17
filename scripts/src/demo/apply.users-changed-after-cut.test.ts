@@ -51,7 +51,7 @@ describe('what its users changed, after a cut or a rename', () => {
     ['department', 'departments'],
     ['position', 'positions'],
   ] as const)(
-    'row 6: a hire into a %s its users renamed is skipped and named, never added with none in silence',
+    'a hire into a %s its users renamed is skipped and named, never added with none in silence',
     async (_name, unit) => {
       const { day, event } = firstEvent(B1, 'hire');
       if (event.kind !== 'hire') throw new Error('a hire');

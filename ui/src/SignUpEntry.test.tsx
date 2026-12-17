@@ -113,7 +113,7 @@ const orders = () => screen.getByText(words.orders.emptyDays.replace('{{days}}',
 const asks = (api: Spied) => api.getConfig.mock.calls.length;
 const LOGIN = `/login?client-code=${CODE}`;
 
-describe('6b-3: the waiting page opens by itself once credo approves the company', () => {
+describe('the waiting page opens by itself once credo approves the company', () => {
   it('approved, the phone that made the sign-up is in by itself with nothing pressed, on the orders, and the key is spent', async () => {
     const { api, original, device } = await open(LOGIN, { asked: true, kept: true });
     await seen(() => expect(screen.getByText(words.signUp.waitingOwn)).toBeTruthy());
@@ -249,7 +249,7 @@ describe('6b-3: the waiting page opens by itself once credo approves the company
   });
 });
 
-describe('6b-3: a page opened at the company’s address after the approval', () => {
+describe('a page opened at the company’s address after the approval', () => {
   it('reopened with the key kept after the approval, goes straight in, as at the first press', async () => {
     const { api, device } = await open(LOGIN, { asked: true, approved: true, kept: true });
 
