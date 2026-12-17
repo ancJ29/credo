@@ -947,6 +947,7 @@ export const en = {
     nameThem: 'Name them quickly',
     nothingMade: 'The company already has departments, so nothing was added.',
     reminderSetup: 'Departments and staff are not set up yet.',
+    reminderDepartments: 'There are no departments yet.',
     reminderSetupAct: 'Set up',
     reminderNames: '{{count}} staff have no name yet.',
     reminderNamesOne: '{{count}} staff member has no name yet.',

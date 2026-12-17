@@ -950,6 +950,7 @@ export const vi: Dictionary = {
     nameThem: 'Đặt tên nhanh',
     nothingMade: 'Công ty đã có phòng ban nên chưa tạo thêm.',
     reminderSetup: 'Chưa thiết lập phòng ban và nhân viên.',
+    reminderDepartments: 'Chưa có phòng ban.',
     reminderSetupAct: 'Thiết lập',
     reminderNames: 'Còn {{count}} nhân viên chưa đặt tên.',
     reminderNamesOne: 'Còn {{count}} nhân viên chưa đặt tên.',

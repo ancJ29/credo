@@ -1,4 +1,10 @@
-import { type Employee, type FirstSetupQuiet, maySetUp, type StaffSetup } from '@credo/shared';
+import {
+  alone,
+  type Employee,
+  type FirstSetupQuiet,
+  maySetUp,
+  type StaffSetup,
+} from '@credo/shared';
 import { IconInfoCircle } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { NoteBlock } from '../components/molecules/NoteBlock';
@@ -8,11 +14,13 @@ import { stillToName } from '../staffNames';
 import { useFirstSetupHeldIfAny } from '../useFirstSetup';
 
 /**
- * One quiet line above the staff list that leads back to what the owner put off: the first setup, where
- * she is alone with no department and put it off with "Để sau"; or the naming, where somebody besides
- * her, not locked, is not named. Never both (one needs her alone, the other somebody else), and none
- * where the list opened with a message of its own (`hidden`), for a colleague (the app is told of the
- * setup to the owner alone) or for a word she silenced. "Không hiện lại" takes the line away at the
+ * One quiet line above the staff list that leads back to what the owner put off: the first setup,
+ * where the company has no department and the app did not ask at this opening (she put it off, or went
+ * straight to an order), said as "no departments and no staff" while she is alone and as "no
+ * departments" once anybody else is there; or the naming, where somebody besides her, not locked, is
+ * not named. The setup's line stands first, one at a time, and the naming's once there is a department
+ * or the first is silenced. None where the list opened with a message of its own (`hidden`), for a
+ * colleague (the app is told of the setup to the owner alone) or for a word she silenced. "Không hiện lại" takes the line away at the
  * press and brings it back if the call fails; the word is kept on the server, so it holds on every
  * device and after a new sign-in.
  */
@@ -42,10 +50,10 @@ export function SetupReminder({
   });
   if (
     view.state === 'open' &&
-    view.quiet.includes('ask') &&
+    !view.ask &&
     !view.quiet.includes('setup') &&
     page.staffSetupShown !== false &&
-    maySetUp(setup, people)
+    maySetUp(setup)
   ) {
     return (
       <NoteBlock
@@ -53,7 +61,7 @@ export function SetupReminder({
         act={{ label: t('firstSetup.reminderSetupAct'), to: '/first-setup' }}
         quiet={quiet('setup')}
       >
-        {t('firstSetup.reminderSetup')}
+        {t(alone(people) ? 'firstSetup.reminderSetup' : 'firstSetup.reminderDepartments')}
       </NoteBlock>
     );
   }
