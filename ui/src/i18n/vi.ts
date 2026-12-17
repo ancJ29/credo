@@ -343,13 +343,12 @@ export const vi: Dictionary = {
     ownerNameInvalid: 'Vui lòng nhập họ và tên chủ công ty.',
     rootPassword: 'Mật khẩu mới cho tài khoản root',
     rootTitle: '{{name}} › Mật khẩu mới cho tài khoản root',
-    rootIntro:
-      'Thao tác này đặt mật khẩu mới cho tài khoản root của {{name}}. Mọi phiên đăng nhập hiện tại sẽ kết thúc ngay lập tức. Hãy gửi thông tin qua kênh bảo mật.',
+    rootIntro: 'Mọi người đang đăng nhập sẽ bị đăng xuất ngay. Gửi mật khẩu qua kênh an toàn.',
     rootCodeLabel: 'Nhập mã công ty để xác nhận',
     rootCodeHint: 'Mã công ty: {{code}}',
     rootCodeWrong: 'Mã công ty không chính xác.',
-    rootEmptyHint: 'Để trống để hệ thống tự tạo mật khẩu ngẫu nhiên dùng một lần.',
-    rootSet: 'Cập nhật mật khẩu tài khoản root',
+    rootEmptyHint: 'Để trống để tạo mật khẩu dùng một lần.',
+    rootSet: 'Đặt mật khẩu',
     rootFailed: 'Chưa cập nhật được mật khẩu. Mật khẩu cũ vẫn còn hiệu lực; vui lòng thử lại.',
     rootMadeTitle: 'Đã tạo mật khẩu mới cho tài khoản root',
     rootMadeIntro:

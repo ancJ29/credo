@@ -343,12 +343,12 @@ export const en = {
     rootPassword: 'New root password',
     rootTitle: '{{name}} › New root password',
     rootIntro:
-      "This sets a new password for {{name}}'s root account. Active sessions will be signed out immediately. Share the new credentials through a secure channel.",
+      'Everyone signed in is signed out at once. Send the password through a secure channel.',
     rootCodeLabel: 'Type client code to confirm',
     rootCodeHint: 'Client code: {{code}}',
     rootCodeWrong: 'Incorrect client code.',
-    rootEmptyHint: 'Leave blank to auto-generate a secure one-time password.',
-    rootSet: 'Update root password',
+    rootEmptyHint: 'Leave empty to make a one-time password.',
+    rootSet: 'Set password',
     rootFailed: "Password wasn't updated. The previous password remains active; please try again.",
     rootMadeTitle: 'New root password generated',
     rootMadeIntro:
