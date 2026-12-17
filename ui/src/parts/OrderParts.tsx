@@ -16,7 +16,7 @@ import { ActionRow } from '../components/atoms/ActionRow';
 import { codeOrNotNamed } from '../staffNames';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { IconCircleX } from '@tabler/icons-react';
-import { type SubmitEvent, useState } from 'react';
+import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
@@ -285,19 +285,48 @@ export function MovePanel({
   );
 }
 
-/** What a person has chosen for a step that sends, kept by the page and not by the card or the dialog that asks it: the page draws one or the other by its width, and a change of width must not throw a choice away. The driver (`null` while nobody has touched the box, `''` a choice let go by hand, else the id chosen) and the day picked (none until picked: the day today unless the order's is later); `reset` forgets both, for a new version of the order. */
+/** What a person has chosen for a step that sends, kept by the page and not by the card or the dialog that asks it: the page draws one or the other by its width, and a change of width must not throw a choice away. The driver (`null` while nobody has touched the box, `''` a choice let go by hand, else the id chosen) and the day picked (none until picked: the day today unless the order's is later); `reset` forgets both, for a new version of the order. The window that adds a person (`adding`, with the words typed) is the page's too, for the same reason: it is drawn once, over the card or the dialog, and a turn of the window across 768 loses nothing typed in it. A person added is chosen at once (`add`), unless the window she was added in has closed; `added` says who and whether an earlier press had saved her, until the next choice. */
 export function useSendChoice(page: PageProps, minDay: string) {
   const [driverId, setDriverId] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  const [adding, setAdding] = useState<{ typed: string; window: number } | null>(null);
+  const [added, setAdded] = useState<{ id: string; name: string; already: boolean } | null>(null);
+  /** The window open now (its number), none once it is closed: an add's answer that comes after its window closed only fills the list. */
+  const openWindow = useRef<number | null>(null);
+  const windows = useRef(0);
   const today = page.today();
   return {
     driverId,
     /** The day picked; a day cleared is '', which is before any order's day. */
     day: picked ?? (today < minDay ? minDay : today),
-    onDriver: setDriverId,
+    onDriver: (id: string) => {
+      setDriverId(id);
+      setAdded(null);
+    },
     onDay: setPicked,
+    adding,
+    /** Opens the window that adds a person, over the order, its name box starting with `typed`. */
+    openAdding: (typed: string) => {
+      windows.current += 1;
+      openWindow.current = windows.current;
+      setAdding({ typed, window: windows.current });
+    },
+    closeAdding: () => {
+      openWindow.current = null;
+      setAdding(null);
+    },
+    added,
+    /** The person the window `window` added: chosen, if that window is still open. */
+    add: (window: number, id: string, name: string, already: boolean) => {
+      if (openWindow.current !== window) return;
+      setDriverId(id);
+      setAdded({ id, name, already });
+    },
     reset: () => {
-      setDriverId(null);
+      // A person added in the window still open is chosen again on the newer order.
+      const keep = openWindow.current !== null ? added : null;
+      setDriverId(keep ? keep.id : null);
+      setAdded(keep);
       setPicked(null);
     },
   };
@@ -312,7 +341,7 @@ export function useSendBoxes(
   choice: SendChoice,
 ) {
   const loaded = useDrivers(page);
-  const { day, onDriver, onDay } = choice;
+  const { day, onDriver, onDay, adding, added } = choice;
   const { drivers } = loaded;
   const only = drivers.length === 1 ? drivers[0].id : null;
   const untouched = choice.driverId === null;
@@ -337,6 +366,9 @@ export function useSendBoxes(
     maxDay: last,
     onDriver,
     onDay,
+    /** The row that adds a person: the owner's alone. */
+    add: page.user.root ? { onAdd: choice.openAdding, open: adding !== null } : undefined,
+    added,
     seesStaff: can(page.user, 'staff.canView'),
     ready: driverId !== '' && day >= first && day <= last && !disabled,
   };
@@ -351,6 +383,8 @@ export function SendForm({
   maxDay,
   hint,
   seesStaff = false,
+  add,
+  added,
   onDriver,
   onDay,
 }: {
@@ -365,10 +399,31 @@ export function SendForm({
   hint?: string;
   /** Whoever may see the staff gets a way on to them where nobody can deliver yet. */
   seesStaff?: boolean;
+  /** The last row of the driver's list, which adds a person (the owner's), and whether its window is open: once it has closed the focus goes back to the step's main act where it can be pressed, else to the driver's box. None: no such row, as before. */
+  add?: { onAdd: (typed: string) => void; open: boolean };
+  /** The person just added in that window: a line says whether she was saved by an earlier press, and where she may not deliver. */
+  added?: { id: string; name: string; already: boolean } | null;
   onDriver: (id: string) => void;
   onDay: (day: string) => void;
 }) {
   const { t } = useTranslation();
+  const box = useRef<HTMLDivElement>(null);
+  const open = add?.open ?? false;
+  const wasOpen = useRef(open);
+  // Once the window over the boxes has closed (60 ms later, as `focusSoon` of the order's form), the focus is on the main act of the form this stands in where it can be pressed, else in the driver's box.
+  useEffect(() => {
+    const closed = wasOpen.current && !open;
+    wasOpen.current = open;
+    if (!closed) return;
+    const timer = window.setTimeout(() => {
+      const form = box.current?.closest('form');
+      (
+        form?.querySelector<HTMLElement>('[type=submit]:not([disabled])') ??
+        box.current?.querySelector<HTMLElement>('input')
+      )?.focus();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [open]);
   if (drivers.length === 0)
     return (
       <Stack gap="sm" align="flex-start" w="100%">
@@ -381,7 +436,7 @@ export function SendForm({
       </Stack>
     );
   return (
-    <Stack gap="sm" align="flex-start" w="100%">
+    <Stack ref={box} gap="sm" align="flex-start" w="100%">
       <Box w="100%" maw={420}>
         <RecordPicker
           label={t('orders.driver')}
@@ -395,9 +450,23 @@ export function SendForm({
           }))}
           value={driverId}
           onChange={onDriver}
+          add={add && { bare: t('staff.add'), onAdd: add.onAdd }}
           noMatch={t('staff.noMatch')}
         />
       </Box>
+      {added && !drivers.some((one) => one.id === added.id) && (
+        <Stack gap="xs" align="flex-start">
+          <FormMessage kind="warning">
+            {t('orders.mayNotDeliver', { name: added.name })}
+          </FormMessage>
+          <ActionButton meaning="other" to={`/staff/${added.id}`}>
+            {t('addPerson.open')}
+          </ActionButton>
+        </Stack>
+      )}
+      {added?.already && (
+        <FormMessage kind="warning">{t('orders.savedBefore', { name: added.name })}</FormMessage>
+      )}
       <DayBox
         label={t('orders.sendDay')}
         w="100%"

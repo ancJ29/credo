@@ -236,6 +236,7 @@ function SendDialog({
       onClose={onClose}
       title={title}
       mainFirst={mainFirst === true}
+      hold={choice.adding !== null}
       acts={
         drivers.length > 0
           ? {

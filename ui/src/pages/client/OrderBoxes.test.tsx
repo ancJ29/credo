@@ -1,7 +1,7 @@
 import { addDays } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { MantineProvider } from '@mantine/core';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { I18nextProvider } from 'react-i18next';
@@ -57,6 +57,42 @@ describe('the driver box of a step that sends', () => {
       .getByRole('combobox', { name: words.orders.driver })
       .closest('[style*="max-width"]');
     expect(box?.getAttribute('style')).toContain('width: 100%');
+  });
+
+  it('person-in-order: draws exactly as before where the row that adds and the person added are left out, or given as none: the same markup, and no row in the list', async () => {
+    const drivers = [{ id: 'd1', code: 'EMP-0005', name: 'Võ Thanh Tùng' }];
+    const form = (more: Partial<Parameters<typeof SendForm>[0]>) => (
+      <MantineProvider env="test">
+        <I18nextProvider i18n={createI18n('vi')}>
+          <SendForm
+            drivers={drivers}
+            driverId="d1"
+            day={DEMO_TODAY}
+            minDay={DEMO_TODAY}
+            maxDay={addDays(DEMO_TODAY, 60)}
+            onDriver={() => {}}
+            onDay={() => {}}
+            {...more}
+          />
+        </I18nextProvider>
+      </MantineProvider>
+    );
+    // the library's generated ids differ from one draw to the next
+    const markup = (more: Partial<Parameters<typeof SendForm>[0]>) => {
+      const html = render(form(more)).container.innerHTML.replace(
+        /mantine-[a-z0-9]+|:r[0-9a-z]+:|_r_[0-9a-z]+_/g,
+        '#',
+      );
+      cleanup();
+      return html;
+    };
+
+    expect(markup({ add: undefined, added: null })).toBe(markup({}));
+    expect(markup({ added: undefined })).toBe(markup({}));
+    render(form({}));
+    await userEvent.click(screen.getByRole('combobox', { name: words.orders.driver }));
+    expect(await screen.findAllByRole('option')).toHaveLength(1);
+    expect(screen.queryByRole('option', { name: words.staff.add })).toBeNull();
   });
 
   it('says "no name yet" under the code of a driver who has no name, and the name’s own code for a named one', async () => {
