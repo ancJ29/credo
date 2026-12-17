@@ -239,7 +239,7 @@ the human's decision, and they live in
 writing code is the glance table's row: a list the browser keeps a copy of is read through `useCopy`
 (`ui/src/copies.ts`); several days of one kept by day (the orders' weeks) through `useCopies`;
 every other read goes through `useLoad` and `<Loaded>`; there is no other way, no store, and no
-`fetch` in a component. The reads outside the two hooks are the boot's and the door's own (the settings, who is signed in, the sign-in methods and the passkey options, in `ui/src/boot.ts`'s `boot`, which `ClientAppBody` calls, and `ui/src/OperatorApp.tsx`'s `ConsoleBody`), the screens that draw their own, which [that memo's section 3](../memo/divergence-and-caching.md#3-server-data-and-client-state) names (`ServicesPage`'s check, the join page, the QR landing), and an act's own read (`SettingsPage`'s re-read, the history's next page in `ui/src/parts/PersonHistory.tsx`, the imports' re-read after a call with no answer in `ui/src/parts/ExcelImport.tsx`); the act's reads go through `refusal`, the imports' own failure aside.
+`fetch` in a component. The reads outside the two hooks are the boot's and the door's own (the settings, who is signed in, the sign-in methods and the passkey options, in `ui/src/boot.ts`'s `boot`, which `ClientAppBody` calls, and `ui/src/OperatorApp.tsx`'s `ConsoleBody`), the screens that draw their own, which [that memo's section 3](../memo/divergence-and-caching.md#3-server-data-and-client-state) names (`ServicesPage`'s check, the join page, the QR landing), and an act's own read (`SettingsPage`'s re-read, the history's next page in `ui/src/parts/PersonHistory.tsx`, the imports' re-read after a call with no answer in `ui/src/parts/ExcelImport.tsx`); the act's reads go through `refusal`, the imports' own failure aside. A window that makes its one value as it opens (the QR code, the invitation) does so through `useLoad` with `fresh`, keyed by the record.
 
 ## Before a new screen
 
@@ -378,3 +378,5 @@ Revised 2026-12-17, the human's words "on the questions, all yeses" to the week'
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C3 says the kind is data down to what differs: a per-kind entry holds the boxes, and the add's flow is written once (R15).
 
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C1 says a part's description is written once, in its `entries.tsx` row, and its doc comment says `See its gallery entry.` and writes no value (R16).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the read rule says a window that makes its one value as it opens (the QR code, the invitation) does so through `useLoad` with `fresh`, keyed by the record (R22).
