@@ -1810,7 +1810,7 @@ export const vi: Dictionary = {
     cashTitle: 'Tiền mặt thực thu',
     cash: 'Tiền mặt tài xế nộp',
     wholeDong: 'Số tiền nguyên, từ 0 đ',
-    gapExact: 'Khớp số liệu: không chênh lệch',
+    gapExact: 'Khớp, không chênh lệch',
     gapShort: 'Thiếu: {{amount}}',
     gapOver: 'Thừa: {{amount}}',
     close: 'Chốt sổ ngày',
@@ -1819,6 +1819,7 @@ export const vi: Dictionary = {
     closeAsk: 'Xác nhận chốt sổ ngày cho {{name}}?',
     closeCash: 'Tiền mặt đã nộp: {{amount}}',
     closeGap: 'Chênh lệch: {{gap}}',
+    closeGapExact: 'Chênh lệch: không',
     closeWaiting:
       'Còn {{count}} yêu cầu đang chờ giao. Chốt ngày sẽ hủy các yêu cầu này để điều phối lại.',
     closeNoWaiting: 'Tất cả đơn giao trong ngày đã hoàn tất.',

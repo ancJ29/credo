@@ -1816,7 +1816,7 @@ export const en = {
     cashTitle: 'Actual cash received',
     cash: 'Cash the driver remitted',
     wholeDong: 'Whole VND, from 0',
-    gapExact: 'Balanced: exact match',
+    gapExact: 'Exact, no difference',
     gapShort: 'Shortfall: {{amount}}',
     gapOver: 'Surplus: {{amount}}',
     close: 'Close and finalize day',
@@ -1825,6 +1825,7 @@ export const en = {
     closeAsk: 'Finalize reconciliation for {{name}}?',
     closeCash: 'Cash remitted: {{amount}}',
     closeGap: 'Discrepancy: {{gap}}',
+    closeGapExact: 'Discrepancy: none',
     closeWaiting:
       '{{count}} deliveries still pending. Finalizing will cancel pending deliveries and return orders to dispatch.',
     closeNoWaiting: 'All scheduled deliveries are completed.',

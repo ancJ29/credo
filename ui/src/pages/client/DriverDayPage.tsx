@@ -310,9 +310,11 @@ export function DriverDayPage(page: PageProps) {
                             </Text>
                             <Text>{t('reconcile.closeCash', { amount: money(handedIn) })}</Text>
                             <Text>
-                              {t('reconcile.closeGap', {
-                                gap: gapText(gapOf(figures.toCollect, handedIn)),
-                              })}
+                              {gapOf(figures.toCollect, handedIn) === 0
+                                ? t('reconcile.closeGapExact')
+                                : t('reconcile.closeGap', {
+                                    gap: gapText(gapOf(figures.toCollect, handedIn)),
+                                  })}
                             </Text>
                             <Text>
                               {figures.waiting.length === 0

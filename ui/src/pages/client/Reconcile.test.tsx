@@ -321,6 +321,19 @@ describe('closing the day', () => {
   });
 });
 
+describe('the check of an exact day', () => {
+  it('The close asks with "Chênh lệch: không" when the cash matches, not a gap glued to the page’s own words', async () => {
+    openApp(dayOf(TUNG), { as: LAN });
+    await heading(words.reconcile.title.replace('{{name}}', 'Võ Thanh Tùng'));
+    await typeCash('47400000');
+    await userEvent.click(await closeButton());
+    expect(screen.getByText(words.reconcile.closeGapExact)).toBeTruthy();
+    expect(
+      screen.queryByText(words.reconcile.closeGap.replace('{{gap}}', words.reconcile.gapExact)),
+    ).toBeNull();
+  });
+});
+
 describe('a day that moved, a close that failed', () => {
   it('The figures are the app’s: a delivery made between opening the day and closing it closes nothing, and the page shows the new figures; the check then names no waiting request and the root closes it', async () => {
     const drawn = openApp(dayOf(TUNG), { cue: 'closeDay:409' });
