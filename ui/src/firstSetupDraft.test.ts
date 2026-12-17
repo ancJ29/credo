@@ -20,7 +20,8 @@ import {
 const NAMES = ['Văn phòng', 'Kho', 'Giao nhận'];
 const fresh = () => startDraft(NAMES, DEFAULT_NUMBERING);
 const keys = (draft: Draft) => draft.rows.map(({ key }) => key);
-const asked = (draft: Draft, ownerCode = 'USR-0001') => check(draft, DEFAULT_NUMBERING, ownerCode);
+const asked = (draft: Draft, ownerCode = 'USR-0001', held: string[] = []) =>
+  check(draft, DEFAULT_NUMBERING, ownerCode, held);
 /** The draft with each row given its number, in order. */
 const counted = (draft: Draft, ...counts: (number | null)[]) =>
   counts.reduce((held, count, at) => setCount(held, keys(held)[at], count), draft);
@@ -255,6 +256,43 @@ describe('the code', () => {
       last: 'NV-003',
       fits: true,
     });
+  });
+
+  it('goes on after the codes of the people already there, theirs left as they are', () => {
+    const draft = setDigits(setLetters(counted(fresh(), 4, 5, 1), 'NV-'), 3);
+
+    expect(asked(draft, 'USR-0001', ['USR-0002', 'USR-0003']).codes).toEqual({
+      owner: 'NV-001',
+      first: 'NV-002',
+      last: 'NV-011',
+      fits: true,
+    });
+    expect(asked(draft, 'USR-0001', ['NV-050']).codes).toMatchObject({
+      first: 'NV-051',
+      last: 'NV-060',
+    });
+  });
+
+  it('says the first person’s code on the code line where hers is a word of her own and two are there', () => {
+    const draft = setDigits(setLetters(counted(fresh(), 3, null, null), 'NV-'), 3);
+
+    expect(asked(draft, 'CHU', ['NV-001', 'NV-002']).line).toBe('NV-003');
+    // nobody to make: the first the format would give after the others
+    expect(asked(setLetters(fresh(), 'NV-'), 'CHU', ['NV-004']).line).toBe('NV-0005');
+  });
+
+  it('judges the digits over the people already there: 96 under two with two there fit, 97 do not', () => {
+    const two = (people: number) => setDigits(counted(fresh(), people, null, null), 2);
+    const held = ['USR-0002', 'USR-0003'];
+
+    expect(asked(setLetters(two(96), 'NV-'), 'USR-0001', ['NV-002', 'NV-003']).digits).toBeNull();
+    expect(asked(setLetters(two(97), 'NV-'), 'USR-0001', ['NV-002', 'NV-003']).digits).toEqual({
+      digits: 3,
+      count: 100,
+    });
+    // the same format: their numbers count too
+    expect(asked(two(96), 'USR-0001', held).digits).toBeNull();
+    expect(asked(two(97), 'USR-0001', held).digits).toEqual({ digits: 3, count: 100 });
   });
 
   it('says the digits that hold 99 people under two, with her the 100th: three digits for 100 people', () => {

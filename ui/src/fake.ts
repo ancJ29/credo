@@ -15,6 +15,7 @@ import {
   type FirstSetupPlan,
   firstSetupRequestSchema,
   type FirstSetupView,
+  alone,
   maySetUp,
   startingConfig,
   STARTING_SWITCHES,
@@ -1703,20 +1704,37 @@ export function createFakeApi({
   let first: FirstSetupPart | null = fresh
     ? { made: { state: 'open' }, quiet: firstSetupAsked === 'off' ? ['ask'] : [] }
     : null;
-  /** What the owner is told of it: asked while it is open and not put off, with no department and nobody besides her; a setup begun is asked until it is done. */
+  /** Whether more living people besides her, the planned ones aside, stand in the list than when the setup began: somebody added by hand since a cut. */
+  const addedSince = (begun: Extract<FirstSetupPart['made'], { state: 'begun' }>) => {
+    const planned = new Set(begun.people.map(({ id }) => id));
+    return (
+      staff
+        .records()
+        .filter((one) => !isDeleted(one) && one.id !== OWNER_ID && !planned.has(one.id)).length >
+      begun.others
+    );
+  };
+  /** What the owner is told of it: asked while it is open and not put off, with no department and nobody besides her; a setup begun is asked until it is done, unless it was put off and people were added by hand since. */
   const firstSetupView = (root = isRoot()): FirstSetupView | undefined => {
     if (!first || !root) return undefined;
     const { made, quiet } = first;
     const view = (ask: boolean) => ({ state: made.state, ask, quiet });
     if (made.state === 'done') return view(false);
-    if (made.state === 'begun') return view(true);
-    return view(!quiet.includes('ask') && maySetUp(setup, staff.records()));
+    if (made.state === 'begun') return view(!quiet.includes('ask') || !addedSince(made));
+    return view(!quiet.includes('ask') && maySetUp(setup) && alone(staff.records()));
   };
   /** The first write: the departments, the format, and each planned person's id chosen. */
   const beginSetup = (plan: FirstSetupPlan) => {
     const owner = staff.at(OWNER_ID)!.record;
     const asked = plan.departments.reduce((sum, { people }) => sum + people, 0);
-    const codes = codesFor(plan.numbering, staffConfig(setup).numbering, owner.code, asked);
+    const others = staff.records().filter((one) => one.id !== OWNER_ID && !isDeleted(one));
+    const codes = codesFor(
+      plan.numbering,
+      staffConfig(setup).numbering,
+      owner.code,
+      asked,
+      others.map((one) => one.code),
+    );
     if (!codes.fits) throw new ApiError(400, true);
     const planned = plan.departments.map((department) => ({ ...department, id: newId() }));
     const departments = savedColourSlots(
@@ -1732,6 +1750,7 @@ export function createFakeApi({
       made: {
         state: 'begun',
         departments: departments.length,
+        others: others.length,
         people: planned.flatMap(({ id: departmentId, people }) =>
           Array.from({ length: people }, () => ({ id: newId(), departmentId })),
         ),
@@ -2732,9 +2751,24 @@ export function createFakeApi({
         if (!sent.success) throw new ApiError(400);
         if (first.made.state === 'open') {
           if (!sent.data.plan) throw new ApiError(400);
-          // A company that has a department or a second person already is told nothing was made.
-          if (!maySetUp(setup, staff.records())) return { made: null };
+          // A company that has a department already is told nothing was made; the people there stay as they are.
+          if (!maySetUp(setup)) return { made: null };
           beginSetup(sent.data.plan);
+        } else if (
+          first.made.state === 'begun' &&
+          first.quiet.includes('ask') &&
+          addedSince(first.made)
+        ) {
+          // Found begun and put off, with people added by hand since: it ends with the people that are there, and makes nobody.
+          const there = new Set(staff.records().map((one) => one.id));
+          first = {
+            ...first,
+            made: {
+              state: 'done',
+              departments: first.made.departments,
+              people: first.made.people.filter(({ id }) => there.has(id)).length,
+            },
+          };
         }
         makeSetupPeople();
         // Begun or done by now: the number of people is a count once done, the ids chosen until then.

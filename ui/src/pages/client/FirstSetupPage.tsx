@@ -1,4 +1,4 @@
-import { staffConfig } from '@credo/shared';
+import { isDeleted, staffConfig } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +17,8 @@ import { useAskedHere, useFirstSetupHeld } from '../../useFirstSetup';
 type Held = {
   was: ReturnType<typeof staffConfig>['numbering'];
   owner: { name: string; code: string };
+  /** The codes of everybody else there, not deleted: they stay as they are. */
+  others: string[];
 };
 
 /** The owner's first setup, at `/first-setup`: where the app opens once on a company as it was made, and where it goes again by its address while it can be used. A setup begun and not finished is finished by itself as the page opens. What she typed is the app's, so the way back finds it, and a press that fails keeps it. */
@@ -47,6 +49,9 @@ export function FirstSetupPage(page: PageProps) {
     setRead({
       was: staffConfig(loaded.data.setup).numbering,
       owner: { name: mine.employee.name, code: mine.employee.code },
+      others: loaded.data.people
+        .filter(({ employee }) => employee.id !== mine.employee.id && !isDeleted(employee))
+        .map(({ employee }) => employee.code),
     });
   }
 
@@ -138,6 +143,7 @@ export function FirstSetupPage(page: PageProps) {
             onDraft={held.keep}
             owner={read.owner}
             was={read.was}
+            held={read.others}
             outcome={outcome}
             onPress={(next) => void send({ plan: planOf(next) })}
             toOrder={toOrder}

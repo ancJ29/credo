@@ -6,6 +6,7 @@ import {
   type FirstSetupPlan,
   type FirstSetupView,
   isDeleted,
+  alone,
   maySetUp,
   nextCode,
   numberIn,
@@ -50,17 +51,18 @@ function heldPart(found: Settings | null) {
   return { settings: found, part };
 }
 
-/** Whether the list holds a living person who is neither the owner nor one of those planned: somebody added by hand since a setup was cut, so that making the planned people would make the company twice. */
+/** Whether more living people besides her, the planned ones aside, stand in the list than when the setup began (`others`): somebody added by hand since a setup was cut, so that making the planned people would make the company twice. Those who stood there before are not "since". */
 async function addedSince(storage: TenantStorage, ownerId: string, begun: Begun) {
   const planned = new Set(begun.people.map(({ id }) => id));
-  return (await readStaff(storage)).some(
+  const there = (await readStaff(storage)).filter(
     ({ record }) => !isDeleted(record) && record.id !== ownerId && !planned.has(record.id),
   );
+  return there.length > begun.others;
 }
 
 /** What the owner is told of the first setup at her opening, or nothing for who is not asked: the
  * answer of `me` and of a sign-in. She is asked while it is open, not put off, and the company has no
- * department and nobody besides her, and credo shows it its Staff settings; a setup begun is asked
+ * department and nobody besides her (the opening asks both rules; the press only the first), and credo shows it its Staff settings; a setup begun is asked
  * until it is done. */
 async function firstSetupOf(
   storage: TenantStorage,
@@ -81,13 +83,9 @@ async function firstSetupOf(
   if (put) return view(false);
   const shown = settingsShownOf(settings.part('settings-shown')?.record).staff;
   const setup = settings.part('staff-setup')?.record ?? { departments: [] };
-  const alone =
-    shown &&
-    maySetUp(
-      setup,
-      (await readStaff(storage)).map(({ record }) => record),
-    );
-  return view(alone);
+  return view(
+    shown && maySetUp(setup) && alone((await readStaff(storage)).map(({ record }) => record)),
+  );
 }
 
 /** `firstSetupOf` for the sign-in and `me`: a fault in what it reads is logged (the tenant's id and the kind of fault, no name) and reads as not told, so the question never stops a sign-in whose session is issued, nor a call that has no other business with it. */
@@ -132,7 +130,7 @@ type Began =
  * Write one of the three: the departments, the format and `begun` with each person's id chosen, in one
  * write over the record (no department and nobody goes the same way, and ends with her code following).
  * Where the state is not `open` at the write, it goes on from what it finds (a press from another device
- * began first); where the company has a department or a second person, nothing is written.
+ * began first); where the company has a department, nothing is written. The people already there are kept as they are, and counted in `others`.
  */
 async function begin(
   storage: TenantStorage,
@@ -158,11 +156,18 @@ async function begin(
       extra: {},
     };
     const people = (await readStaff(storage)).map(({ record }) => record);
-    if (!maySetUp(stored, people)) return { answer: { kind: 'refused' } };
+    if (!maySetUp(stored)) return { answer: { kind: 'refused' } };
     const owner = people.find((one) => one.id === ownerId && !isDeleted(one));
     if (!owner) throw forbidden();
+    const others = people.filter((one) => one.id !== ownerId && !isDeleted(one));
     const asked = plan.departments.reduce((sum, { people: count }) => sum + count, 0);
-    const codes = codesFor(plan.numbering, staffConfig(stored).numbering, owner.code, asked);
+    const codes = codesFor(
+      plan.numbering,
+      staffConfig(stored).numbering,
+      owner.code,
+      asked,
+      others.map((one) => one.code),
+    );
     if (!codes.fits) {
       throw new HttpError(400, 'Bad request', {
         details: 'first-setup: the digits do not hold them',
@@ -178,6 +183,7 @@ async function begin(
     const begun: Begun = {
       state: 'begun',
       departments: departments.length,
+      others: others.length,
       people: planned.flatMap(({ id: departmentId, people: count }) =>
         Array.from({ length: count }, () => ({ id: newId(), departmentId })),
       ),
@@ -279,9 +285,9 @@ async function finish(storage: TenantStorage, people?: number): Promise<Made> {
 }
 
 /**
- * The press of the first setup: begin, people, done (a setup found begun and put off, over a list somebody added to by hand, goes to done with no people made). Each write finds where the last one stopped, so a
+ * The press of the first setup: begin, people, done (a setup found begun and put off, over a list somebody added to by hand since it began, goes to done with no people made). Each write finds where the last one stopped, so a
  * press cut anywhere, pressed again or pressed from another device, goes on from there and answers what
- * was made (`made: null` where the company had a department or a second person already, with nothing
+ * was made (`made: null` where the company had a department already, with nothing
  * written). Hands the lines of the log to `stand` after each write: the setup, then each person made and
  * the owner's code where it changed.
  */
