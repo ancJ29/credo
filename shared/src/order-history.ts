@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ReadEntry } from './activity';
+import { ROOT_ACTOR, type ReadEntry } from './activity';
 import { daySchema } from './orders';
 
 /** The most entries one read of the log gives, as the audit service allows. */
@@ -58,9 +58,6 @@ export type OrderAct = z.infer<typeof orderActSchema>;
 /** Every line of an order's history, newest first, read to the end. */
 export const orderHistoryReplySchema = z.strictObject({ lines: z.array(orderActSchema) });
 export type OrderHistoryReply = z.infer<typeof orderHistoryReplySchema>;
-
-/** The actor the log keeps for the account's owner. */
-const OWNER_ACTOR = 'root';
 
 const memoSchema = z.looseObject({
   by: z.string(),
@@ -137,7 +134,7 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     id: entry.id,
     action: action.data,
     at: entry.createdAt,
-    by: entry.actorId === OWNER_ACTOR ? null : memo.by,
+    by: entry.actorId === ROOT_ACTOR ? null : memo.by,
     ...(to === undefined ? {} : { to }),
     ...(day === undefined ? {} : { day }),
     ...(status === undefined ? {} : { status }),
@@ -162,7 +159,7 @@ export function ruleActsOf(entry: ReadEntry): OrderAct[] {
             id: `${entry.id}:${rule}`,
             action: action.data,
             at: entry.createdAt,
-            by: entry.actorId === OWNER_ACTOR ? null : memo.by,
+            by: entry.actorId === ROOT_ACTOR ? null : memo.by,
             ruled: { status: to, rule, kind },
           },
         ]
