@@ -2616,7 +2616,14 @@ export const WALKS: Walk[] = [
         id: 'lists-11-customer-no-note',
         number: 11,
         path: 'main',
-        scene: { path: `/customers/${PLAIN_CUSTOMER.id}`, steps: [{ press: 'person.edit' }] },
+        scene: {
+          path: `/customers/${PLAIN_CUSTOMER.id}`,
+          steps: [
+            { press: 'person.edit' },
+            // The press opens the form; its empty note box is waited for by filling nothing into it.
+            { fill: 'lists.customers.note', text: '' },
+          ],
+        },
         sentence: {
           en: 'A customer with no note, being edited: an empty note box to write one into',
           vi: 'Khách hàng chưa có ghi chú, đang sửa: ô ghi chú còn trống để viết vào',
@@ -2638,7 +2645,14 @@ export const WALKS: Walk[] = [
         id: 'lists-13-product-no-note',
         number: 13,
         path: 'main',
-        scene: { path: `/products/${PLAIN_PRODUCT.id}`, steps: [{ press: 'person.edit' }] },
+        scene: {
+          path: `/products/${PLAIN_PRODUCT.id}`,
+          steps: [
+            { press: 'person.edit' },
+            // The press opens the form; its empty note box is waited for by filling nothing into it.
+            { fill: 'lists.products.note', text: '' },
+          ],
+        },
         sentence: {
           en: 'A product with no note, being edited: an empty note box to write one into',
           vi: 'Sản phẩm chưa có ghi chú, đang sửa: ô ghi chú còn trống để viết vào',
