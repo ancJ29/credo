@@ -38,6 +38,7 @@ import {
   type ChosenRead,
 } from './SettingsFile';
 import { TicksPage, useSavedFades } from './TicksPage';
+import { SETUP_CALLS } from '../setupCalls';
 import { useSave } from '../useSave';
 
 export type Docs = {
@@ -59,8 +60,8 @@ export const readDocs = async (api: Api, code: string): Promise<Docs> => {
     api.getClientSignInMethods(code),
     api.getStaffSwitches(code),
     api.getClientStaffSetup(code),
-    api.getClientCustomerSetup(code),
-    api.getClientProductSetup(code),
+    SETUP_CALLS.customers.getFor(api, code),
+    SETUP_CALLS.products.getFor(api, code),
     api.getFlow(code),
   ]);
   return { settings, shown, methods, switches, staff, customers, products, flow };
@@ -192,10 +193,7 @@ async function savePart(
       doc.setup.customFields,
       file[part as ListFieldPart] as CustomField[],
     );
-    const saved =
-      list === 'customers'
-        ? await api.setClientCustomerSetup(code, { customFields }, doc.version)
-        : await api.setClientProductSetup(code, { customFields }, doc.version);
+    const saved = await SETUP_CALLS[list].saveFor(api, code, { customFields }, doc.version);
     return after(docs, list, saved);
   }
   if (part === 'flow') {
