@@ -319,7 +319,7 @@ Each is `reader`: nothing goes red when one is broken. C25 and C27 hold. The res
 
 **C24 · A setting the operator keeps for a company is an entry of `registerClientSetting`, never a route file of its own.** `[next copy · reader]` *Why:* the operator's session, the company's code, the tag, the conflict and the log entry were copied into each setting's route, and a change to one meant an edit in each. Copy: `bff/src/routes/settings-shown.ts`. Marks: the company's own settings document and its pictures are routes of their own in `bff/src/routes/client-settings.ts` and stay so.
 
-**C25 · A time worked out from another bound is written as that sum, never as its result.** `[holds · reader]` *Why:* a result typed as a number goes stale when the bound it came from moves, and nothing says the two were one figure. Copy: `shared/src/calls.ts`'s `CALL_WAIT_MS`, which is the function's limit plus the network's margin.
+**C25 · A time, or a bound, worked out from another is written as that sum or product, never as its result.** `[holds · reader]` *Why:* a result typed as a number goes stale when the bound it came from moves, and nothing says the two were one figure. Copy: `shared/src/calls.ts`'s `CALL_WAIT_MS`, which is the function's limit plus the network's margin; and the flow's ways, which are 420 only as 21 x 20 from the statuses, so the bound is written from them and not typed as `420`.
 
 **C26 · What differs by a kind is a record keyed by the kind, so a new kind does not compile until it is answered.** `[next copy · reader]` *Why:* a test on `kind === 'customers'` sends every other kind down the other branch and draws a product for a third kind. Copy: `ui/src/listSheet.ts`'s `ROWS`, and `ui/src/pages/client/RecordPage.tsx`'s `PAGES`. C3 names the same shape for whole screens.
 
@@ -370,3 +370,5 @@ Revised 2026-12-17, the human's words "on the questions, all yeses" to the week'
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C31 says `Filed` is derived from `FILED_LISTS`, so "and nothing else" holds (R7).
 
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the page states no count of its rules or of those marked `check` (R13).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C25 covers a bound worked out from another (`moves = 420`) as well as a time (R12).
