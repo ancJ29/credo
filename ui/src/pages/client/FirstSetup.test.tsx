@@ -46,7 +46,7 @@ const typeCount = async (width: Width, row: number, text: string) => {
 };
 
 describe.each(WIDTHS)('the first setup at %s', (_name, width) => {
-  it('first look: the owner’s row, the three suggested departments with no numbers, the button for departments alone and "Để sau"', async () => {
+  it('first look: the owner’s row, the three suggested departments with no numbers, the button for departments alone and the second way, "Tạo đơn hàng luôn", framed, never "Để sau"', async () => {
     await opened(width);
 
     expect(names().map((box) => box.value)).toEqual([
@@ -63,7 +63,8 @@ describe.each(WIDTHS)('the first setup at %s', (_name, width) => {
       ),
     ).not.toHaveLength(0);
     expect(button(words.createDepartments).hasAttribute('disabled')).toBe(false);
-    expect(button(words.later)).toBeTruthy();
+    expect(button(words.toOrder).getAttribute('data-meaning')).toBe('other');
+    expect(screen.queryByRole('button', { name: words.later })).toBeNull();
     expect(screen.getByText(words.codeLine.replace('{{code}}', 'USR-0001'))).toBeTruthy();
     expect(
       (screen.getAllByRole('button', { name: words.less })[0] as HTMLButtonElement).disabled,
@@ -224,7 +225,7 @@ describe.each(WIDTHS)('the first setup at %s', (_name, width) => {
     expect(await said(words.creating)).toBeTruthy();
     expect(names().every((box) => box.disabled)).toBe(true);
     expect(counts(width).every((box) => box.disabled)).toBe(true);
-    expect(button(words.later).hasAttribute('disabled')).toBe(true);
+    expect(button(words.toOrder).hasAttribute('disabled')).toBe(true);
     await user.click(screen.getAllByRole('button', { name: words.remove })[0]);
     expect(names()).toHaveLength(3);
   });
@@ -241,26 +242,59 @@ describe.each(WIDTHS)('the first setup at %s', (_name, width) => {
 });
 
 describe('what she meets in the first minute', () => {
-  it('"Để sau" opens the orders at once and writes it behind; the next opening is not asked', async () => {
+  it('"Tạo đơn hàng luôn" opens a new order at once and writes the quiet word behind, once; the next opening is not asked', async () => {
     const { api } = await opened('phone');
 
-    await user.click(button(words.later));
+    await user.click(button(words.toOrder));
 
     expect(api.quietFirstSetup).toHaveBeenCalledTimes(1);
     expect(api.quietFirstSetup).toHaveBeenCalledWith('ask');
-    await waitFor(() => expect(screen.queryByRole('heading', { name: words.title })).toBeNull());
+    expect(await newOrder()).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: words.title })).toBeNull();
   });
 
-  it('"Để sau" opens the orders even when what it writes behind fails: she is asked again, nothing worse', async () => {
+  it('"Tạo đơn hàng luôn" opens the order even when what it writes behind fails: she is asked again, nothing worse', async () => {
     await opened('phone', {
       override: (spied) => spied.quietFirstSetup.mockRejectedValue(new ApiError(null)),
     });
 
-    await user.click(button(words.later));
+    await user.click(button(words.toOrder));
 
-    expect(
-      await screen.findAllByRole('heading', { name: DICTIONARIES.vi.nav.orders }),
-    ).not.toHaveLength(0);
+    expect(await newOrder()).toBeTruthy();
+  });
+
+  it.each(WIDTHS)(
+    'Back from the new order, at %s, finds the setup as she left it, the same second button, and the app sends her nowhere by itself',
+    async (_name, width) => {
+      await opened(width, { beside: <Moves /> });
+      await user.type(names()[0], 'x');
+      await user.click(button(words.toOrder));
+      await newOrder();
+
+      await user.click(screen.getByText('go-back'));
+
+      expect(await heading()).toBeTruthy();
+      expect(names()[0].value).toBe(`${words.office}x`);
+      expect(screen.queryByRole('button', { name: words.later })).toBeNull();
+      await user.click(button(words.toOrder));
+      expect(await newOrder()).toBeTruthy();
+    },
+  );
+
+  it('the setup opened with no mark (an address typed, the grey line\'s link) reads "Để sau", quiet, and it opens the orders', async () => {
+    await opened('phone', { beside: <Moves /> });
+    await user.click(button(words.toOrder));
+    await newOrder();
+
+    await user.click(screen.getByText('go-orders'));
+    await ordersShown();
+    await user.click(screen.getByText('go-setup'));
+
+    expect(await heading()).toBeTruthy();
+    expect(button(words.later).getAttribute('data-meaning')).toBe('quiet');
+    expect(screen.queryByRole('button', { name: words.toOrder })).toBeNull();
+    await user.click(button(words.later));
+    await ordersShown();
   });
 
   it('a company that put it off is not asked, and the app opens as it was told', async () => {
@@ -469,18 +503,20 @@ const Moves = () => {
     <>
       <button onClick={() => void navigate('/orders')}>go-orders</button>
       <button onClick={() => void navigate('/first-setup')}>go-setup</button>
+      <button onClick={() => void navigate(-1)}>go-back</button>
     </>
   );
 };
+const newOrder = () => screen.findByRole('button', { name: DICTIONARIES.vi.orders.saveDraft });
 const ordersShown = async () =>
   expect(
     await screen.findAllByRole('heading', { name: DICTIONARIES.vi.nav.orders }),
   ).not.toHaveLength(0);
 
 describe('the first setup, mended', () => {
-  it('at 768 the foot’s two acts stand in one row, "Để sau" first and the main act last, each as wide as its words; in the 1280 card both fill it', async () => {
+  it('at 768 the foot’s two acts stand in one row, "Tạo đơn hàng luôn" first and the main act last, each as wide as its words; in the 1280 card both fill it', async () => {
     await opened('rows');
-    const [later, main] = [button(words.later), button(words.createDepartments)];
+    const [later, main] = [button(words.toOrder), button(words.createDepartments)];
 
     expect(later.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(later.hasAttribute('data-block')).toBe(false);
@@ -490,7 +526,7 @@ describe('the first setup, mended', () => {
   it('in the 1280 card both acts fill its width', async () => {
     await opened('wide');
 
-    expect(button(words.later).hasAttribute('data-block')).toBe(true);
+    expect(button(words.toOrder).hasAttribute('data-block')).toBe(true);
     expect(button(words.createDepartments).hasAttribute('data-block')).toBe(true);
   });
 

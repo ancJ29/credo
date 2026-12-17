@@ -11,7 +11,7 @@ import { type PageProps, refusal } from '../../page';
 import { FirstSetupForm, type Outcome } from '../../parts/FirstSetupForm';
 import { PageShell } from '../../parts/PageShell';
 import { mineOf, useStaff } from '../../sees';
-import { useFirstSetupHeld } from '../../useFirstSetup';
+import { useAskedHere, useFirstSetupHeld } from '../../useFirstSetup';
 
 /** What the page reads of the staff once, as it opens: the press empties the staff copy, and the form must not go with it. */
 type Held = {
@@ -24,6 +24,7 @@ export function FirstSetupPage(page: PageProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const held = useFirstSetupHeld();
+  const toOrder = useAskedHere();
   const { view } = held;
   const loaded = useStaff(page);
   const [read, setRead] = useState<Held | null>(null);
@@ -78,9 +79,10 @@ export function FirstSetupPage(page: PageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [begun]);
 
-  function later() {
+  /** The second way out: the app asks no more at its opening (the quiet word written behind, its failure swallowed), and she goes to `to`. */
+  function leave(to: string) {
     held.settle(null, true);
-    void navigate('/');
+    void navigate(to);
     void page.api.quietFirstSetup('ask').catch(() => undefined);
   }
 
@@ -118,7 +120,7 @@ export function FirstSetupPage(page: PageProps) {
                   </ActionButton>
                 }
                 quiet={
-                  <ActionButton meaning="quiet" onClick={later}>
+                  <ActionButton meaning="quiet" onClick={() => leave('/')}>
                     {t('firstSetup.later')}
                   </ActionButton>
                 }
@@ -138,7 +140,8 @@ export function FirstSetupPage(page: PageProps) {
             was={read.was}
             outcome={outcome}
             onPress={(next) => void send({ plan: planOf(next) })}
-            onLater={later}
+            toOrder={toOrder}
+            onLeave={() => leave(toOrder ? '/orders/new' : '/')}
           />
         )
       )}
