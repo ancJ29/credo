@@ -1012,7 +1012,7 @@ export const ENTRIES: Entry[] = [
     name: 'ProductStock',
     kind: 'Text',
     description:
-      'A product’s two figures, the one in the warehouse and the one held for orders, in the units of the product, with the button that counts what is on the shelf and the changes of the last days, a line each: when, what moved the figures (a count, an order), who, and the difference with the figure left. Counting opens one box over the figures as they were read: a figure that moved meanwhile says so and shows the new one, and what was typed stays. A shortage is shown as it is, a figure below zero too; nothing is refused for it. One who may not count sees the figures alone.',
+      'A product’s two figures, the one in the warehouse and the one held for orders, in the units of the product, with the button that counts what is on the shelf and the changes of the last days, a line each: when, what moved the figures (a count, an order), who, and what it did in words (goods out, back, held or let go; a count with its difference) with the figure left. Counting opens one box over the figures as they were read: a figure that moved meanwhile says so and shows the new one, and what was typed stays. A shortage is shown as it is, a figure below zero too, in the danger tone with its minus kept; nothing is refused for it. One who may not count sees the figures alone.',
     props:
       'reply: StockReply | "failed" | null · unit: string · canCount: boolean · onCount: (thousandths: number, version: string) => Promise<"counted" | "moved" | "failed"> · opened?: boolean · typed?: string · said?: "moved" | "failed" | null',
     useWhen: [

@@ -4237,12 +4237,13 @@ export const GUIDELINE: {
           ],
         },
         { what: 'A figure’s value.', from: [{ table: 'TYPE', key: 'bodyStrong' }] },
+        { what: 'A figure below zero.', from: [{ table: 'TONES', key: 'danger' }] },
       ],
       fixes: [
         'The warehouse’s figure first and the held one beside it, each in the product’s unit.',
-        'A figure below zero is drawn as it is: a shortage refuses nothing.',
+        'A figure below zero is drawn as it is, in the danger tone with its minus kept: a shortage refuses nothing.',
         'A count that met a figure that moved says the new one and keeps what was typed.',
-        'A line of change names what moved it (an order by its number only for one who may open orders), who and when, and the difference with the figure left.',
+        'A line of change names what moved it (an order by its number only for one who may open orders), who and when, and what it did in words: goods out, back, held or let go, or what was counted, with the figure left.',
       ],
       states: [
         { name: 'None yet', line: 'Two figures of 0 and the words that nothing has changed.' },
@@ -4250,12 +4251,15 @@ export const GUIDELINE: {
           name: 'Two figures and what moved them',
           line: 'The figures, and a line for the count and one for the order that holds goods.',
         },
-        { name: 'Below zero', line: 'The warehouse’s figure below 0, as it is.' },
+        {
+          name: 'Below zero',
+          line: 'The warehouse’s figure below 0, as it is, in the danger tone.',
+        },
         { name: 'One who may not count', line: 'The figures and lines, with no button.' },
         { name: 'The count open', line: 'The box with what was typed, and save and cancel.' },
         {
           name: 'The count open over goods held for orders',
-          line: 'The box says how many are held and that they belong in the number, on the shelf or already loaded.',
+          line: 'A line under the box, at the card’s width, says how many are held and that they belong in the number, loaded ones too.',
         },
         {
           name: 'A line whose order is not named',

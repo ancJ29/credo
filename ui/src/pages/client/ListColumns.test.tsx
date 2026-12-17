@@ -289,12 +289,13 @@ describe('the products’ list offers the stock as two columns', () => {
   function stocked(
     who: UserView = root,
     store = memory(),
-    reading?: (spy: Mock<Api['stockCopy']>) => void,
+    reading?: (spy: Mock<Api['stockCopy']>, real: Api['stockCopy']) => void,
   ) {
     const device = createDeviceStore(store);
     const { api, shrink } = sceneParts({ language: 'vi', ownStatuses: true });
+    const real = api.stockCopy.bind(api);
     const stockCopy = vi.spyOn(api, 'stockCopy');
-    reading?.(stockCopy);
+    reading?.(stockCopy, real);
     const Marked = () => {
       const client = useQueryClient();
       const marked = useMemo(() => withStaleMarks(api, client), [client]);
@@ -375,6 +376,34 @@ describe('the products’ list offers the stock as two columns', () => {
     shown.rerender(<Marked />);
 
     await waitFor(async () => expect(await cellOf(cement.name, HAND)).toBe('2,5'));
+  });
+
+  it('words-details#30: a figure below zero is in the danger tone with its minus, in either column; zero and a positive figure are plain', async () => {
+    const cement = DEMO_PRODUCTS[1];
+    stocked(root, keyed('{"hand":true,"held":true}'), (spy, real) => {
+      spy.mockImplementation(async (version) => {
+        const read = await real(version);
+        return read.changed
+          ? {
+              ...read,
+              data: {
+                ...read.data,
+                records: read.data.records.map((doc) =>
+                  doc.record.id === cement.id
+                    ? { ...doc, record: { ...doc.record, hand: -3_000, held: 0 } }
+                    : doc,
+                ),
+              },
+            }
+          : read;
+      });
+    });
+    await waitFor(async () => expect(await cellOf(cement.name, HAND)).toBe('-3'));
+    const cells = [...(await screen.findByText(cement.name)).closest('tr')!.querySelectorAll('td')];
+    const red = (text: string) =>
+      cells.some((cell) => cell.textContent === text && cell.querySelector('[style*="danger"]'));
+    expect(red('-3')).toBe(true);
+    expect(red('0')).toBe(false);
   });
 
   it('the figures are not known yet: nothing in the cells of a product that keeps stock, never a 0', async () => {

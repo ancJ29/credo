@@ -88,7 +88,7 @@ export function staffTable({
     oneLine: true,
     fit: FIT.phone,
     whole: true,
-    cell: (person) => phoneShown(read(person)),
+    cell: (person) => phoneShown(read(person)) || '—',
   });
   /** A personal item as the person's page writes it: one column of the item's `shown` text. */
   const personal = (

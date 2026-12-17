@@ -1,6 +1,8 @@
 import type { CustomField, Language } from '@credo/shared';
+import { Text } from '@mantine/core';
 import type { TFunction } from 'i18next';
 import { ValueBadge } from '../components/atoms/ValueBadge';
+import { TONES } from '../design-system/tokens';
 import type { ListColumn } from '../listColumns';
 import { type ColumnKey, type ListKind, type Shown } from '../listSheet';
 import { ownValueShown } from '../ownValue';
@@ -88,8 +90,8 @@ export function kindTable({
       whole,
       // A fixed fact the search reads already (the phone, the address, the unit) adds nothing here.
       words: (row) => (searched ? [row[id]!] : []),
-      // A fact off by default says "—" where it is empty; the default ones are as they have always been.
-      cell: (row) => (byDefault ? row[id]! : row[id] || '—'),
+      // An empty fact says "—", in every column.
+      cell: (row) => row[id] || '—',
     }),
   );
   // The figures stand after the tick of the stock, "—" where the product keeps none and nothing where they are not known yet.
@@ -105,7 +107,17 @@ export function kindTable({
       fit: FIT.figure,
       whole: true,
       words: () => [],
-      cell: (row) => row.figures?.[id] ?? '',
+      // Below zero it stands in the danger tone, its minus kept: the colour is never the only sign.
+      cell: (row) => {
+        const figure = row.figures?.[id] ?? '';
+        return row.below?.[id] ? (
+          <Text span c={TONES.danger}>
+            {figure}
+          </Text>
+        ) : (
+          figure
+        );
+      },
     }),
   );
   const beforeNote = fixed.findIndex(({ key }) => key === 'note');

@@ -79,28 +79,33 @@ describe('A product’s stock', () => {
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain('Order DH-00012');
     expect(lines[0]).toContain('Lan');
-    expect(lines[0]).toContain('held +2.5, now 2.5');
+    expect(lines[0]).toContain('2.5 more held, 2.5 held now');
     expect(lines[0]).not.toContain('warehouse');
     expect(lines[1]).toContain('Counted');
-    expect(lines[1]).toContain('warehouse +10, now 10');
+    expect(lines[1]).toContain('counted 10 (+10)');
   });
 
-  it('own-stock#1: the open box over a held figure says how many are held and that they belong in the number; with nothing held it reads as before', async () => {
+  it('own-stock#1: the open box over a held figure says under it, at the card’s width, how many are held and that they belong in the number', async () => {
     drawn({ reply: reply({ hand: 10_000, held: 2_500 }) });
     await user.click(screen.getByRole('button', { name: words.count }));
 
-    expect(
-      screen.getByText(words.heldLine.replace('{{held}}', '2.5').replace('{{unit}}', 'bao')),
-    ).toBeTruthy();
-    expect(screen.queryByText(words.countedLine.replace('{{unit}}', 'bao'))).toBeNull();
+    const box = screen.getByRole('textbox', { name: words.counted.replace('{{unit}}', 'bao') });
+    const line = screen.getByText(
+      words.heldLine.replace('{{held}}', '2.5').replace('{{unit}}', 'bao'),
+    );
+    // the line is not inside the box's own wrapper (that is 180 wide), and it follows the box in the page
+    expect(box.closest('.mantine-InputWrapper-root')?.contains(line)).toBe(false);
+    expect(box.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('own-stock#1: the open box over nothing held reads as today', async () => {
+  it('own-stock#1: the open box over nothing held has no line under it, and names its unit', async () => {
     drawn({ reply: reply({ hand: 10_000 }) });
     await user.click(screen.getByRole('button', { name: words.count }));
 
-    expect(screen.getByText(words.countedLine.replace('{{unit}}', 'bao'))).toBeTruthy();
-    expect(screen.queryByText(/held for orders belong/)).toBeNull();
+    expect(
+      screen.getByRole('textbox', { name: words.counted.replace('{{unit}}', 'bao') }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/held for orders too/)).toBeNull();
   });
 
   it('own-stock#2: a line whose order is not named says an order moved the figures, with no number', () => {
@@ -127,7 +132,53 @@ describe('A product’s stock', () => {
     });
 
     expect(figures()).toEqual(['-2 bao', '5 bao']);
-    expect(screen.getByTestId('stock-line').textContent).toContain('warehouse 0, now -2');
+    expect(screen.getByTestId('stock-line').textContent).toContain('counted -2');
+    expect(screen.getByTestId('stock-line').textContent).not.toContain('(');
+    // words-details#17: below zero in the danger tone with its minus; any other figure plain
+    const [hand, held] = screen.getAllByTestId('stock-figure');
+    expect(hand.getAttribute('style')).toContain('danger');
+    expect(held.getAttribute('style') ?? '').not.toContain('danger');
+  });
+
+  it('words-details#17: a figure at zero is plain, and one at −3 is in the danger tone with its minus', () => {
+    drawn({ reply: reply({ hand: -3_000, held: 0 }) });
+
+    const [hand, held] = screen.getAllByTestId('stock-figure');
+    expect(hand.textContent).toBe('-3 bao');
+    expect(hand.getAttribute('style')).toContain('danger');
+    expect(held.getAttribute('style') ?? '').not.toContain('danger');
+  });
+
+  it('words-details#15: each line says what moved: a count with its difference or none, goods out (and held down in the same press), goods back, goods held and let go', () => {
+    const order = {
+      kind: 'order' as const,
+      id: newFiledId('orders', '2026-12-16', ULID),
+      number: 'DH-00015',
+    };
+    drawn({
+      reply: reply({
+        hand: 10_000,
+        held: 0,
+        moves: [
+          line({ cause: order, held: -2_000, heldNow: 0 }),
+          line({ cause: order, hand: 2_000, handNow: 10_000 }),
+          line({ cause: order, hand: -2_000, handNow: 8_000, held: -2_000, heldNow: 0 }),
+          line({ cause: order, held: 2_000, heldNow: 2_000, handNow: 10_000 }),
+          line({ hand: 0, handNow: 10_000 }),
+          line({ hand: -3_000, handNow: 7_000 }),
+        ],
+      }),
+    });
+
+    const said = screen.getAllByTestId('stock-line').map((one) => one.textContent?.split(': ')[1]);
+    expect(said).toEqual([
+      '2 released, 0 held now',
+      '2 back, 10 in the warehouse',
+      '2 out, 8 left in the warehouse, 0 held now',
+      '2 more held, 2 held now',
+      'counted 10',
+      'counted 7 (-3)',
+    ]);
   });
 
   it('own-stock#15: draws no button for one who may not count', () => {
@@ -152,7 +203,10 @@ describe('A product’s stock', () => {
     const onCount = drawn({ reply: reply({ hand: 10_000 }) });
 
     await user.click(screen.getByRole('button', { name: words.count }));
-    await user.type(screen.getByRole('textbox', { name: words.counted }), '12.5');
+    await user.type(
+      screen.getByRole('textbox', { name: words.counted.replace('{{unit}}', 'bao') }),
+      '12.5',
+    );
     await user.click(screen.getByRole('button', { name: words.save }));
 
     await waitFor(() => expect(onCount).toHaveBeenCalledWith(12_500, ULID));
@@ -166,7 +220,10 @@ describe('A product’s stock', () => {
     await user.click(screen.getByRole('button', { name: words.count }));
     await user.click(screen.getByRole('button', { name: words.save }));
     expect(screen.getByText(words.bad)).toBeTruthy();
-    await user.type(screen.getByRole('textbox', { name: words.counted }), '-3');
+    await user.type(
+      screen.getByRole('textbox', { name: words.counted.replace('{{unit}}', 'bao') }),
+      '-3',
+    );
     await user.click(screen.getByRole('button', { name: words.save }));
     expect(onCount).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: words.cancel }));
@@ -179,13 +236,20 @@ describe('A product’s stock', () => {
     const onCount = drawn({ reply: reply({ hand: 7_500 }), on: () => Promise.resolve(answer) });
 
     await user.click(screen.getByRole('button', { name: words.count }));
-    await user.type(screen.getByRole('textbox', { name: words.counted }), '12');
+    await user.type(
+      screen.getByRole('textbox', { name: words.counted.replace('{{unit}}', 'bao') }),
+      '12',
+    );
     await user.click(screen.getByRole('button', { name: words.save }));
 
     expect(
       await screen.findByText(words.moved.replace('{{value}}', '7.5').replace('{{unit}}', 'bao')),
     ).toBeTruthy();
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: words.counted }).value).toBe('12');
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', {
+        name: words.counted.replace('{{unit}}', 'bao'),
+      }).value,
+    ).toBe('12');
     answer = 'counted';
     await user.click(screen.getByRole('button', { name: words.save }));
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
@@ -197,10 +261,17 @@ describe('A product’s stock', () => {
     drawn({ on: () => Promise.resolve('failed') });
 
     await user.click(screen.getByRole('button', { name: words.count }));
-    await user.type(screen.getByRole('textbox', { name: words.counted }), '4');
+    await user.type(
+      screen.getByRole('textbox', { name: words.counted.replace('{{unit}}', 'bao') }),
+      '4',
+    );
     await user.click(screen.getByRole('button', { name: words.save }));
 
     expect(await screen.findByText(words.countFailed)).toBeTruthy();
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: words.counted }).value).toBe('4');
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', {
+        name: words.counted.replace('{{unit}}', 'bao'),
+      }).value,
+    ).toBe('4');
   });
 });

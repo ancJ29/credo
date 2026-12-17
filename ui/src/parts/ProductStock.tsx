@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { TYPE } from '../design-system/tokens';
+import { TONES, TYPE } from '../design-system/tokens';
 import { dayOf, minuteOf } from '../day';
 import { numberOf } from '../number';
 import { type PageProps, refusal, useLoad } from '../page';
@@ -18,7 +18,7 @@ import { type PageProps, refusal, useLoad } from '../page';
 /** A figure in thousandths as the language writes it in units: 10000 is 10. */
 export const unitsOf = (thousandths: number, language: string) =>
   numberOf(thousandths / 1000, language);
-/** A difference with its sign: a rise says `+`, a fall carries the language's own minus. */
+/** A count's difference with its sign: a rise says `+`, a fall carries the language's own minus. */
 const signedOf = (thousandths: number, language: string) =>
   `${thousandths > 0 ? '+' : ''}${unitsOf(thousandths, language)}`;
 
@@ -89,7 +89,12 @@ export function ProductStock({
   const figure = (label: string, value: number) => (
     <Stack gap={2}>
       <Text {...TYPE.fieldLabel}>{label}</Text>
-      <Text {...TYPE.bodyStrong} data-testid="stock-figure">
+      <Text
+        {...TYPE.bodyStrong}
+        // A figure below zero (more went out than was counted) is in the danger tone, its minus kept.
+        c={value < 0 ? TONES.danger : undefined}
+        data-testid="stock-figure"
+      >
         {`${unitsOf(value, language)} ${unit}`}
       </Text>
     </Stack>
@@ -101,23 +106,27 @@ export function ProductStock({
       : 'number' in line.cause
         ? t('lists.stock.byOrder', { number: line.cause.number })
         : t('lists.stock.byOrderHidden');
-  const changeOf = (line: StockLine) =>
-    [
-      line.hand !== 0 || line.held === 0
-        ? t('lists.stock.handChange', {
-            diff: signedOf(line.hand, language),
-            now: unitsOf(line.handNow, language),
-          })
-        : null,
-      line.held !== 0
-        ? t('lists.stock.heldChange', {
-            diff: signedOf(line.held, language),
-            now: unitsOf(line.heldNow, language),
-          })
-        : null,
-    ]
-      .filter((part) => part !== null)
-      .join(' · ');
+  /** What a change did, said by what moved: a count says what was counted (and, where the figure changed, by how much); goods out, back or held say how many and the figure now, and the held figure too where it moved in the same press. */
+  const changeOf = (line: StockLine) => {
+    const now = unitsOf(line.handNow, language);
+    if (line.cause.kind === 'count') {
+      return line.hand === 0
+        ? t('lists.stock.lineSame', { now })
+        : t('lists.stock.lineCounted', { now, diff: signedOf(line.hand, language) });
+    }
+    const heldNow = unitsOf(line.heldNow, language);
+    if (line.hand === 0) {
+      return t(line.held > 0 ? 'lists.stock.lineHeldMore' : 'lists.stock.lineHeldLess', {
+        n: unitsOf(Math.abs(line.held), language),
+        now: heldNow,
+      });
+    }
+    const goods = t(line.hand < 0 ? 'lists.stock.lineOut' : 'lists.stock.lineBack', {
+      n: unitsOf(Math.abs(line.hand), language),
+      now,
+    });
+    return line.held === 0 ? goods : `${goods}, ${t('lists.stock.lineHeldNow', { now: heldNow })}`;
+  };
   return (
     <Stack gap="sm">
       <Group gap="xl" align="flex-start">
@@ -132,12 +141,7 @@ export function ProductStock({
       {open ? (
         <Stack gap="xs">
           <TextInput
-            label={t('lists.stock.counted')}
-            description={
-              reply.held > 0
-                ? t('lists.stock.heldLine', { held: unitsOf(reply.held, language), unit })
-                : t('lists.stock.countedLine', { unit })
-            }
+            label={t('lists.stock.counted', { unit })}
             inputMode="decimal"
             autoComplete="off"
             w={180}
@@ -145,6 +149,12 @@ export function ProductStock({
             error={tried && !fits ? t('lists.stock.bad') : undefined}
             onChange={(event) => setText(event.currentTarget.value)}
           />
+          {reply.held > 0 ? (
+            // Under the box, at the card's width: the box stays narrow, the line is read whole.
+            <Text {...TYPE.caption}>
+              {t('lists.stock.heldLine', { held: unitsOf(reply.held, language), unit })}
+            </Text>
+          ) : null}
           {message === 'moved' ? (
             <FormMessage kind="warning" standing>
               {t('lists.stock.moved', { value: unitsOf(reply.hand, language), unit })}

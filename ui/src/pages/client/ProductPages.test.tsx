@@ -1,16 +1,19 @@
 import { AN_ID } from '../../../tests/made';
 import { DEMO_PRODUCTS } from '@credo/shared/demo';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { CODE_TAKEN, PAGE_BEHIND } from '@credo/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readable } from '../../../tests/address';
 import { openApp, type Spied } from '../../../tests/open';
+import { draw } from '../../../tests/render';
 import { atWidth, hideByWidthNow, type Width } from '../../../tests/width';
 import { ApiError, type Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import { inOrder } from '../../order';
+import { ProductForm } from '../../parts/ProductForm';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -470,12 +473,48 @@ describe('a product’s page, read first', () => {
     );
     expect(textboxes()).toHaveLength(0);
     expect(screen.queryByTestId('save-bar')).toBeNull();
-    expect(
-      section(words.lists.products.stock).getByText(
-        first.stocked ? words.lists.no : words.lists.yes,
-      ),
-    ).toBeTruthy();
+    // a product now kept in stock draws its figures, which say that it is: no “Có” beside them
+    if (first.stocked) {
+      expect(section(words.lists.products.stock).getByText(words.lists.no)).toBeTruthy();
+    } else {
+      expect(await screen.findAllByTestId('stock-figure')).toHaveLength(2);
+      expect(section(words.lists.products.stock).queryByText(words.lists.yes)).toBeNull();
+    }
     expect(screen.getByRole('heading', { level: 3, name: words.parts.dangerZone })).toBeTruthy();
+  });
+
+  it('words-details#28: the stock card says “Có” only where it draws no figures; a product without stock says “Không” as before', () => {
+    atWidth('wide');
+    const stocked = {
+      v: 'one',
+      record: { ...first, stocked: true, extra: {} },
+    };
+    const drawnWith = (figures: ReactNode, doc = stocked) =>
+      draw(
+        <ProductForm
+          doc={doc}
+          fields={[]}
+          editing={false}
+          saving={false}
+          stock={figures}
+          onUndo={() => undefined}
+          onSave={() => undefined}
+        />,
+        'vi',
+      );
+    drawnWith(undefined);
+    expect(section(words.lists.products.stock).getByText(words.lists.yes)).toBeTruthy();
+    cleanup();
+    drawnWith(<span data-testid="stock-figure">10</span>);
+    expect(section(words.lists.products.stock).queryByText(words.lists.yes)).toBeNull();
+    expect(screen.getByTestId('stock-figure')).toBeTruthy();
+    cleanup();
+    drawnWith(<span data-testid="stock-figure">10</span>, {
+      ...stocked,
+      record: { ...stocked.record, stocked: false },
+    });
+    expect(section(words.lists.products.stock).getByText(words.lists.no)).toBeTruthy();
+    expect(screen.queryByTestId('stock-figure')).toBeNull();
   });
 });
 
@@ -691,15 +730,20 @@ describe('a product’s stock, counted on a phone', () => {
     expect(screen.getByText(stock.noChanges)).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: stock.count }));
-    await user.type(screen.getByRole('textbox', { name: stock.counted }), '10');
+    await user.type(
+      screen.getByRole('textbox', { name: stock.counted.replace('{{unit}}', unit) }),
+      '10',
+    );
     await user.click(screen.getByRole('button', { name: stock.save }));
 
     await waitFor(() => expect(figures()).toEqual([`10 ${unit}`, `0 ${unit}`]));
-    expect(screen.queryByRole('textbox', { name: stock.counted })).toBeNull();
+    expect(
+      screen.queryByRole('textbox', { name: stock.counted.replace('{{unit}}', unit) }),
+    ).toBeNull();
     const lines = screen.getAllByTestId('stock-line');
     expect(lines).toHaveLength(1);
     expect(lines[0].textContent).toContain(stock.byCount);
-    expect(lines[0].textContent).toContain('trong kho +10, còn 10');
+    expect(lines[0].textContent).toContain('đếm được 10 (+10)');
     expect(drawn.api.countStock).toHaveBeenCalledWith(second.id, {
       counted: 10_000,
       version: '',
@@ -707,20 +751,29 @@ describe('a product’s stock, counted on a phone', () => {
 
     // 12 over a figure that moved: the page meets the new one and keeps what was typed
     await user.click(screen.getByRole('button', { name: stock.count }));
-    await user.type(screen.getByRole('textbox', { name: stock.counted }), '12');
+    await user.type(
+      screen.getByRole('textbox', { name: stock.counted.replace('{{unit}}', unit) }),
+      '12',
+    );
     await user.click(screen.getByRole('button', { name: stock.save }));
 
     expect(
       await screen.findByText(stock.moved.replace('{{value}}', '7').replace('{{unit}}', unit)),
     ).toBeTruthy();
     expect(figures()).toEqual([`7 ${unit}`, `0 ${unit}`]);
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: stock.counted }).value).toBe('12');
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', {
+        name: stock.counted.replace('{{unit}}', unit),
+      }).value,
+    ).toBe('12');
 
     await user.click(screen.getByRole('button', { name: stock.save }));
 
     await waitFor(() => expect(figures()).toEqual([`12 ${unit}`, `0 ${unit}`]));
     expect(screen.getAllByTestId('stock-line')).toHaveLength(3);
-    expect(screen.queryByRole('textbox', { name: stock.counted })).toBeNull();
+    expect(
+      screen.queryByRole('textbox', { name: stock.counted.replace('{{unit}}', unit) }),
+    ).toBeNull();
   });
 
   it('own-stock#15: draws no stock where the product’s stock is not kept, and no button for one who may only see products', async () => {
@@ -757,11 +810,18 @@ describe('a product’s stock, counted on a phone', () => {
     await screen.findAllByTestId('stock-figure');
     drawn.api.countStock.mockRejectedValueOnce(new ApiError(500));
     await user.click(screen.getByRole('button', { name: stock.count }));
-    await user.type(screen.getByRole('textbox', { name: stock.counted }), '3');
+    await user.type(
+      screen.getByRole('textbox', { name: stock.counted.replace('{{unit}}', unit) }),
+      '3',
+    );
     await user.click(screen.getByRole('button', { name: stock.save }));
 
     expect(await screen.findByText(stock.countFailed)).toBeTruthy();
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: stock.counted }).value).toBe('3');
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', {
+        name: stock.counted.replace('{{unit}}', unit),
+      }).value,
+    ).toBe('3');
   });
 
   it('own-stock#11: a conflict whose re-read fails still draws the figures the conflict carried', async () => {
@@ -775,7 +835,10 @@ describe('a product’s stock, counted on a phone', () => {
     });
     drawn.api.getStock.mockRejectedValueOnce(new ApiError(500));
     await user.click(screen.getByRole('button', { name: stock.count }));
-    await user.type(screen.getByRole('textbox', { name: stock.counted }), '12');
+    await user.type(
+      screen.getByRole('textbox', { name: stock.counted.replace('{{unit}}', unit) }),
+      '12',
+    );
     await user.click(screen.getByRole('button', { name: stock.save }));
 
     expect(
@@ -791,7 +854,10 @@ describe('a product’s stock, counted on a phone', () => {
     await screen.findAllByTestId('stock-figure');
     behind.api.countStock.mockRejectedValueOnce(new ApiError(412, true, null, PAGE_BEHIND));
     await user.click(screen.getByRole('button', { name: stock.count }));
-    await user.type(screen.getByRole('textbox', { name: stock.counted }), '3');
+    await user.type(
+      screen.getByRole('textbox', { name: stock.counted.replace('{{unit}}', unit) }),
+      '3',
+    );
     await user.click(screen.getByRole('button', { name: stock.save }));
 
     expect(await screen.findByText(words.newVersion.refused)).toBeTruthy();
@@ -802,7 +868,10 @@ describe('a product’s stock, counted on a phone', () => {
     await screen.findAllByTestId('stock-figure');
     out.api.countStock.mockRejectedValueOnce(new ApiError(401));
     await user.click(screen.getByRole('button', { name: stock.count }));
-    await user.type(screen.getByRole('textbox', { name: stock.counted }), '3');
+    await user.type(
+      screen.getByRole('textbox', { name: stock.counted.replace('{{unit}}', unit) }),
+      '3',
+    );
     await user.click(screen.getByRole('button', { name: stock.save }));
 
     expect(

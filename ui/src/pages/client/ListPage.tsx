@@ -62,6 +62,7 @@ function withFigures(
         hand: unitsOf(now?.hand ?? 0, language),
         held: unitsOf(now?.held ?? 0, language),
       },
+      below: { hand: (now?.hand ?? 0) < 0, held: (now?.held ?? 0) < 0 },
     };
   });
 }
