@@ -1082,7 +1082,7 @@ describe('The race table over several made-days: one driver’s day sits in more
     const moveTo = (day: string) => {
       date.now = Date.parse(`${day}T09:00:00Z`);
     };
-    const d = await dayEnd({ wrap: f.wrap, signUpNow: () => date.now, ...options });
+    const d = await dayEnd({ wrap: f.wrap, today: () => date.now, ...options });
     /** A request made on a day: its id is the page’s own, made that day (its order was made the day itself). */
     const sentOn = async (madeDay: string, driver = d.tung) => {
       const draft = await d.w.made();

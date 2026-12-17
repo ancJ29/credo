@@ -18,7 +18,7 @@ import { clientOf, type RunningAudit, startAudit } from '../tests/audit';
 import { putInList } from '../tests/lists';
 import { plainKeyFrom } from './calling/plain-key';
 import { readAppOrigin, readEnv, readLambdaEnv, readPlainKey, readStorageEnv } from './env';
-import { buildBff, startBff } from './server';
+import { buildBff, clockHeldAt, startBff } from './server';
 
 let cs: RunningCStorage;
 let audit: RunningAudit;
@@ -355,6 +355,14 @@ describe('the sign-up day a local stack holds', () => {
   });
 });
 
+describe('the day a local stack holds for the orders, deliveries, closes and stock', () => {
+  it('stands at the held instant, or at the clock where none is held', () => {
+    const now = () => 7;
+    expect(clockHeldAt(undefined, now)()).toBe(7);
+    expect(clockHeldAt(Date.UTC(2026, 10, 4, 3), now)()).toBe(Date.UTC(2026, 10, 4, 3));
+  });
+});
+
 describe('the body encoding, as the environment names it', () => {
   const base = {
     PORT: '3182',
@@ -375,6 +383,19 @@ describe('the body encoding, as the environment names it', () => {
         'invalid environment: BODY_ENCODING',
       );
     }
+  });
+
+  it('holds the orders’ day under its own name beside the sign-up’s, and refuses a deployment that carries it', () => {
+    expect(readEnv(base).TODAY_FIXED_TIME).toBeUndefined();
+    expect(readEnv({ ...base, TODAY_FIXED_TIME: '2026-11-04T03:00:00.000Z' })).toMatchObject({
+      TODAY_FIXED_TIME: Date.UTC(2026, 10, 4, 3),
+    });
+    expect(() => readEnv({ ...base, TODAY_FIXED_TIME: 'today' })).toThrowError(
+      'invalid environment: TODAY_FIXED_TIME',
+    );
+    expect(() =>
+      readLambdaEnv({ ...base, BODY_ENCODING: 'on', TODAY_FIXED_TIME: '2026-11-04T03:00:00.000Z' }),
+    ).toThrowError('invalid environment: TODAY_FIXED_TIME');
   });
 
   it('holds the sign-up day as one instant on a listener, none by default, and refuses a deployment that carries it', () => {
