@@ -1,4 +1,12 @@
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  createEvent,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { hideByWidthNow } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
@@ -913,13 +921,19 @@ describe('Gallery', () => {
     }
     expect(form.getByLabelText(words.signUp.password, { exact: false })).toBeDefined();
     expect(
-      form.getByText(fill(words.signUp.address, { address: 'phu-quy.example.test' })),
-    ).toBeDefined();
+      part().getByRole('figure', { name: 'A company’s sign-up' }).querySelector('[data-proposal]')
+        ?.textContent,
+    ).toBe(fill(words.signUp.address, { address: 'phu-quy.example.test' }));
     expect(form.getByRole('button', { name: words.signUp.changeAddress })).toBeDefined();
     expect(form.queryByRole('textbox', { name: words.signUp.code })).toBeNull();
     expect(form.getByText(words.signUp.phoneHint)).toBeDefined();
     expect(form.getByText(words.person.passwordHint)).toBeDefined();
     expect(form.getByRole('button', { name: words.signUp.submit })).toBeDefined();
+    // The sample is drawn, not sent: a press on its button must not load the page again.
+    const sample = form.getByRole('button', { name: words.signUp.submit }).closest('form')!;
+    const sent = createEvent.submit(sample);
+    fireEvent(sample, sent);
+    expect(sent.defaultPrevented).toBe(true);
     expect(form.queryByText(words.signUp.taken)).toBeNull();
     const taken = card('An address taken');
     expect(taken.getByRole('textbox', { name: words.signUp.code })).toBeDefined();
