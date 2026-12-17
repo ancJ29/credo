@@ -652,6 +652,7 @@ async function dayCloses(
   ].sort((a, b) => a.code.localeCompare(b.code));
   let closed = 0;
   let gaps = 0;
+  let closerId: string | undefined;
   for (const one of drivers) {
     if (already.some(({ record }) => record.driver.id === one.id)) {
       skipped.push(`${one.code}'s ${day} is already closed`);
@@ -666,11 +667,12 @@ async function dayCloses(
     }
     const { handedIn, at } = closeOf(copy.client, copy.scenario, day, one.code, figures.toCollect);
     driver.at(at);
-    // The closer never leaves, so the copy's list holds them; their code is looked up here, once.
-    const closer = (await staffOf(driver)).people.find(
+    // The closer never leaves, so the copy's list holds them; their id is looked up once a day,
+    // not once a driver (the staff list is a read of every person of the copy).
+    closerId ??= (await staffOf(driver)).people.find(
       ({ employee }) => employee.code === closerOf(copy),
-    )!;
-    const as = await driver.sessionOf(closer.employee.id);
+    )!.employee.id;
+    const as = await driver.sessionOf(closerId);
     if (!as) {
       skipped.push(`${day}: the office manager has no sign-in, ${one.code}'s day left open`);
       log(`${copy.code}: ${day}: the office manager has no sign-in, ${one.code}'s day left open`);
