@@ -137,7 +137,7 @@ describe('which clients are touched', () => {
     }
   });
 
-  it('row 13: a copy whose users saved a logo before the first fill is refused', async () => {
+  it('a copy whose users saved a logo before the first fill is refused', async () => {
     const storage = await fresh();
     const made = await make(storage, B1);
     const root = await asRoot(storage, B1.code, made.password);
@@ -149,7 +149,7 @@ describe('which clients are touched', () => {
     expect((await applyCopy(storage, B1, TODAY)).status).toBe('refused');
   });
 
-  it('row 13: a copy whose root saved a staff setup, or whose operator chose the groups shown, is refused', async () => {
+  it('a copy whose root saved a staff setup, or whose operator chose the groups shown, is refused', async () => {
     for (const [name, record] of [
       ['staff-setup', { departments: [], positions: [], extra: {} }],
       ['settings-shown', { branding: false, languages: true, staff: true }],

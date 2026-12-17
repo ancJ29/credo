@@ -17,10 +17,14 @@ type Conflict<Doc> = { kind: 'conflict'; current?: Doc | null };
 
 /** A save as one state: busy through the call, the outcome of the last one. The answer that is not a conflict is
  * handed back for the screen to keep; a throw goes through `refusal`, and a 400 is `refused` only where the
- * screen asks (`refusedOn400`). */
+ * screen asks (`refusedOn400`), as a 409 where the route's 409 means it refused before it changed anything
+ * (`refusedOn409`). */
 export function useSave<Doc>(
   page: Refusal,
-  { refusedOn400 = false }: { refusedOn400?: boolean } = {},
+  {
+    refusedOn400 = false,
+    refusedOn409 = false,
+  }: { refusedOn400?: boolean; refusedOn409?: boolean } = {},
 ) {
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome<Doc>>(null);
@@ -48,6 +52,7 @@ export function useSave<Doc>(
       const { status, detail } = error instanceof ApiError ? error : { status: null, detail: null };
       if (how === 'forbidden') setOutcome({ kind: 'forbidden' });
       else if (refusedOn400 && status === 400) setOutcome({ kind: 'refused' });
+      else if (refusedOn409 && status === 409) setOutcome({ kind: 'refused' });
       else if (error instanceof PasskeyNotGiven) setOutcome({ kind: 'failed', why: 'notGiven' });
       else if (status === 404) setOutcome({ kind: 'failed', detail, why: 'gone' });
       else setOutcome({ kind: 'failed', detail });

@@ -59,26 +59,21 @@ describe('the address is made from the name as she types it, and she may change 
 
     await user.type(name, 'Vật liệu Hưng Thịnh');
 
-    const line = screen.getByText(
-      words.signUp.address.replace(
-        '{{address}}',
-        companyOwnAddress(window.location.origin, 'vat-lieu-hung-thinh'),
-      ),
-    );
-    expect(line.getAttribute('data-proposal')).not.toBeNull();
+    const line = () => document.querySelector<HTMLElement>('[data-proposal]')!;
+    const said = (code: string) =>
+      words.signUp.address.replace('{{address}}', companyOwnAddress(window.location.origin, code));
+    expect(line().textContent).toBe(said('vat-lieu-hung-thinh'));
     const change = screen.getByRole('button', { name: words.signUp.changeAddress });
-    // "Change" never shrinks beside a long address; the address breaks anywhere and takes what is left.
+    // "Change" never shrinks beside a long address; the address breaks only after "/", "?" or "=", each piece whole.
     expect((change.closest('[data-change]') as HTMLElement).style.flexShrink).toBe('0');
-    expect(line.style.overflowWrap).toBe('anywhere');
-    await user.type(name, ' 2');
+    expect([...line().querySelectorAll('wbr')].length).toBeGreaterThan(0);
     expect(
-      screen.getByText(
-        words.signUp.address.replace(
-          '{{address}}',
-          companyOwnAddress(window.location.origin, 'vat-lieu-hung-thinh-2'),
-        ),
+      [...line().querySelectorAll<HTMLElement>('span[style]')].every(
+        (piece) => piece.style.whiteSpace === 'nowrap',
       ),
-    ).toBeTruthy();
+    ).toBe(true);
+    await user.type(name, ' 2');
+    expect(line().textContent).toBe(said('vat-lieu-hung-thinh-2'));
     await user.clear(name);
     expect(screen.queryByText(words.signUp.changeAddress)).toBeNull();
   });
@@ -184,7 +179,7 @@ describe('the sign-up page speaks the device’s language', () => {
   });
 });
 
-describe('14: the sign-up page sends the form and goes to her own address', () => {
+describe('the sign-up page sends the form and goes to her own address', () => {
   it('sends the name alone, with the hash of a key its phone made and kept, never a secret, and says what it waits for at her address', async () => {
     const { api, device } = openApp('/sign-up', { out: true });
     await fill();
@@ -231,7 +226,9 @@ describe('14: the sign-up page sends the form and goes to her own address', () =
 
     expect(await screen.findByRole('heading', { name: words.signUp.waitingTitle })).toBeTruthy();
     expect(device.clientCode()).toBe(CODE);
-    expect(screen.getByDisplayValue(companyOwnAddress(window.location.origin, CODE))).toBeTruthy();
+    expect(document.querySelector('[data-sent-address]')?.textContent).toContain(
+      companyOwnAddress(window.location.origin, CODE),
+    );
     expect(screen.getByRole('button', { name: new RegExp(words.signUp.copyAddress) })).toBeTruthy();
     expect(screen.getByText(words.signUp.waitingElsewhere)).toBeTruthy();
   });
@@ -428,6 +425,17 @@ describe('14: the sign-up page sends the form and goes to her own address', () =
     openApp('/sign-up', {
       out: true,
       override: (spied) => spied.signUp.mockRejectedValueOnce(new TypeError('offline')),
+    });
+    await fill();
+    await send();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(words.common.unavailable);
+  });
+
+  it('a 401 on the sign-up, which has no session to end, is said as the service being unavailable', async () => {
+    openApp('/sign-up', {
+      out: true,
+      override: (spied) => spied.signUp.mockRejectedValueOnce(new ApiError(401)),
     });
     await fill();
     await send();

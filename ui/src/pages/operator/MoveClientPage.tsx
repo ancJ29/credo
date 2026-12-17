@@ -10,10 +10,11 @@ import { type SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { companyAddress } from '../../companyGroups';
-import { type ClientFormProps, type OperatorPageProps, refusal } from '../../page';
-import { PasskeyNotGiven, type Passkeys } from '../../passkeys';
+import { type ClientFormProps, type OperatorPageProps } from '../../page';
+import { type Passkeys } from '../../passkeys';
 import { BoxChoice } from '../../parts/BoxChoice';
 import { touch } from '../../touch';
+import { useSave } from '../../useSave';
 import { TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -46,8 +47,17 @@ function MoveForm({
   const here = client.box ?? HOME_BOX;
   const others = allBoxes.filter((item) => item.name !== here);
   const [picked, setPicked] = useState('');
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, outcome, run } = useSave<null>({ onSignedOut });
+  /** Whether the first press is still unanswered: a beginning that failed has no move this page knows to go on with or to stop. */
+  const [beginning, setBeginning] = useState(false);
+  const problem: Problem | null =
+    outcome === null
+      ? null
+      : outcome.kind === 'failed' && outcome.why === 'notGiven'
+        ? 'notGiven'
+        : beginning
+          ? 'refused'
+          : 'failed';
   /** What the last press answered, while the page presses on. */
   const [reply, setReply] = useState<Exclude<MoveClientReply, { phase: 'done' }> | null>(null);
   /** How the copy ended, by the answer that said so: from then on the page offers no stop. */
@@ -66,54 +76,36 @@ function MoveForm({
         ? { works: here, clearing: target }
         : { works: target, clearing: here };
 
-  /** Presses until the move is done; the caller has set the page busy. */
-  async function press(first: MoveClientRequest) {
-    let began = 'to' in first;
-    try {
-      for (let request = first; ; request = {}) {
+  /** Presses until the move is done: the first request is `first`, the next ones ask where the move is. */
+  async function press(first: () => Promise<MoveClientRequest>, begins: boolean) {
+    setBeginning(begins);
+    const done = await run(async () => {
+      for (let request = await first(); ; request = {}) {
         const answer = await api.moveClient(code, request);
-        began = false;
-        if (answer.phase === 'done') {
-          void navigate(companyAddress(code));
-          return;
-        }
+        setBeginning(false);
+        if (answer.phase === 'done') return { kind: 'done' as const };
         setReply(answer);
         if (answer.phase === 'switched' || answer.phase === 'stopped') setEnded(answer.phase);
         if ('seconds' in answer) await wait(answer.seconds * 1000);
       }
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      // A beginning that failed has no move this page knows to go on with or to stop.
-      setProblem(began ? 'refused' : 'failed');
-    }
-    setBusy(false);
+    });
+    if (done) void navigate(companyAddress(code));
   }
 
   /** A press the operator asked for, after a failure or on a page opened mid-move. */
   function go(first: MoveClientRequest) {
-    setBusy(true);
-    setProblem(null);
-    void press(first);
+    void press(() => Promise.resolve(first), false);
   }
 
   async function begin(to: string) {
-    setBusy(true);
-    setProblem(null);
-    try {
-      const confirm = await touch(api, passkeys, 'move-client');
-      await press({ to, confirm });
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      setProblem(error instanceof PasskeyNotGiven ? 'notGiven' : 'refused');
-      setBusy(false);
-    }
+    await press(async () => ({ to, confirm: await touch(api, passkeys, 'move-client') }), true);
   }
 
   /** A sweep not finished is pressed on at once, when the list says so. */
   useEffect(() => {
     if (!sweepOn) return;
     // After the effect, so the page is drawn first and the press sets state from a promise.
-    void Promise.resolve().then(() => press({}));
+    void Promise.resolve().then(() => go({}));
     // `press` is this render's, and only the list's word starts it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sweepOn]);

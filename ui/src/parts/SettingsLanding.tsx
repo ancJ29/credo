@@ -54,7 +54,7 @@ export function LandingCard({
         radius="md"
         aria-hidden
       >
-        <Icon size={22} />
+        <Icon size={icons.bar} />
       </ThemeIcon>
       <span className={classes.words}>
         <Text fw={WEIGHTS.title} c={danger ? TONES.danger : undefined}>

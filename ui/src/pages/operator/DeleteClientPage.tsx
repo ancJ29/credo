@@ -6,9 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { type Api, ApiError } from '../../api';
 import { companyAddress } from '../../companyGroups';
-import { type ClientFormProps, type OperatorPageProps, refusal } from '../../page';
-import { PasskeyNotGiven, type Passkeys } from '../../passkeys';
+import { type ClientFormProps, type OperatorPageProps } from '../../page';
+import { type Passkeys } from '../../passkeys';
 import { touch } from '../../touch';
+import { useSave } from '../../useSave';
 import { TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -37,39 +38,42 @@ function DeleteForm({
   const [typed, setTyped] = useState('');
   /** The red press stays shut until the client's code is typed, so no wrong code is ever sent. */
   const codeTyped = normaliseClientCode(typed) === code;
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
+  // A 409 is the route's refusal before it removed anything (a wrong line, a company that changed, one moving), so
+  // nothing is part way and the press keeps its first words.
+  const { busy, outcome, run, clear } = useSave<null>({ onSignedOut }, { refusedOn409: true });
+  const problem: Problem | null =
+    outcome === null
+      ? null
+      : outcome.kind === 'refused'
+        ? 'refused'
+        : outcome.kind === 'failed' && outcome.why === 'notGiven'
+          ? 'notGiven'
+          : 'failed';
   /** The records the last press left, while the page presses on. */
   const [left, setLeft] = useState<number | null>(null);
 
   async function give() {
-    setBusy(true);
-    try {
-      const confirm = await touch(api, passkeys, 'delete-client');
-      let reply = await api.deleteClient(code, { confirm });
-      while (reply.left > 0) {
-        setLeft(reply.left);
-        reply = await api.deleteClient(code, { confirm });
+    // A 404 is the client already gone: the same list, so it is the call's own answer, not a failure.
+    const done = await run(async () => {
+      try {
+        const confirm = await touch(api, passkeys, 'delete-client');
+        let reply = await api.deleteClient(code, { confirm });
+        while (reply.left > 0) {
+          setLeft(reply.left);
+          reply = await api.deleteClient(code, { confirm });
+        }
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return { kind: 'gone' as const };
+        throw error;
       }
-      void navigate('/operator/clients');
-      return;
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      if (error instanceof ApiError && error.status === 404) {
-        void navigate('/operator/clients');
-        return;
-      }
-      // A 409 is the route's refusal before it removed anything (a wrong line, a company that
-      // changed, one moving), so nothing is part way and the press keeps its first words.
-      if (error instanceof ApiError && error.status === 409) setProblem('refused');
-      else setProblem(error instanceof PasskeyNotGiven ? 'notGiven' : 'failed');
-    }
-    setBusy(false);
+      return { kind: 'deleted' as const };
+    });
+    if (done) void navigate('/operator/clients');
   }
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    setProblem(null);
+    clear();
     void give();
   };
 
@@ -131,30 +135,30 @@ function DeleteResume({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, outcome, run } = useSave<null>({ onSignedOut });
+  const problem: Problem | null = outcome === null ? null : 'failed';
   /** The records the last press left, while the page presses on. */
   const [left, setLeft] = useState<number | null>(null);
   /** Set when a continued deletion found nothing left to continue. */
   const [finished, setFinished] = useState(false);
 
   async function resume() {
-    setBusy(true);
-    setProblem(null);
-    try {
-      let reply = await api.deleteClient(code, null);
-      while (reply.left > 0) {
-        setLeft(reply.left);
-        reply = await api.deleteClient(code, null);
+    // A 404 is the route's answer that there is nothing left to continue: the call's own, not a failure.
+    const done = await run(async () => {
+      try {
+        let reply = await api.deleteClient(code, null);
+        while (reply.left > 0) {
+          setLeft(reply.left);
+          reply = await api.deleteClient(code, null);
+        }
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return { kind: 'gone' as const };
+        throw error;
       }
-      void navigate('/operator/clients');
-      return;
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      if (error instanceof ApiError && error.status === 404) setFinished(true);
-      else setProblem('failed');
-    }
-    setBusy(false);
+      return { kind: 'deleted' as const };
+    });
+    if (done?.kind === 'gone') setFinished(true);
+    else if (done) void navigate('/operator/clients');
   }
 
   return (

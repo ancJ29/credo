@@ -593,9 +593,11 @@ async function walk(page: Page, language: Language, width: number) {
   // only when the name changes, and nothing is typed after this). The real address is held by
   // ui/src/pages/SignUpPage.test.tsx, "shows the address as one grey line with Change under the name".
   await page.locator('[data-proposal]').evaluate((element) => {
-    const text = element.firstChild;
-    if (text?.nodeValue)
-      text.nodeValue = text.nodeValue.replace(/localhost:\d+/, 'localhost:00000');
+    for (const piece of element.querySelectorAll('span')) {
+      const text = piece.firstChild;
+      if (text?.nodeValue)
+        text.nodeValue = text.nodeValue.replace(/localhost:\d+/, 'localhost:00000');
+    }
   });
   await at('17-sign-up');
 
@@ -613,7 +615,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 19. Sent: her phone is on her company's own address, waiting, with what happens next and the address to copy.
   // The address's port differs on every run, and a mask hides its words but not its length (it wrapped to two lines
-  // in one pass): the box gets a stand-in of a fixed length first, so the layout is the same on every pass. The
+  // in one pass): the line gets a stand-in of a fixed length first, so the layout is the same on every pass. The
   // real address is held by ui/src/SignUpEntry.test.tsx: the stack's port is free on every run.
   await page.goto('/sign-up');
   await fillSignUp();
@@ -622,8 +624,8 @@ async function walk(page: Page, language: Language, width: number) {
     page.getByRole('heading', { level: 2, name: words.signUp.waitingTitle }),
   ).toBeVisible();
   await expect(page.getByText(words.signUp.waitingOwn)).toBeVisible();
-  await page.locator('[data-sent-address] textarea').evaluate((element) => {
-    (element as HTMLTextAreaElement).value = 'http://localhost:0000/hoa-sen';
+  await page.locator('[data-sent-address] [data-web-address]').evaluate((element) => {
+    element.replaceChildren('http://localhost:0000/hoa-sen');
   });
   await at('19-sign-up-sent');
 
