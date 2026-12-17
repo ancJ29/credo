@@ -484,7 +484,7 @@ function PersonForm({
       }
       back={{ href: backTo, children: t('staff.back') }}
       card={card}
-      recordStatus={employee.archived ? 'inactive' : 'active'}
+      recordStatus={employee.archived ? 'inactive' : undefined}
       subtitle={line}
       lead={lead}
       status="ready"
