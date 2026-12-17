@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createActivityClient, createCStorageClient } from '@credo/shared';
+import { createActivityClient, createCStorageClient, FRONT_DOOR_HEADER } from '@credo/shared';
 import { photoStoreOf } from './photo-store';
 import { type AppDeps, buildApp } from './app';
 import { plainKeyFrom } from './calling/plain-key';
@@ -78,7 +78,7 @@ export function buildBff(
   // and bytes are not told by timing, and nothing of the call is logged by this hook.
   const doorKeys = config.FRONT_DOOR_KEYS.split(',').map(digest);
   app.addHook('onRequest', async (request, reply) => {
-    const sent = request.headers['x-front-door-key'];
+    const sent = request.headers[FRONT_DOOR_HEADER];
     const sentDigest = digest(typeof sent === 'string' ? sent : '');
     // Every key is compared, so the time does not tell which one matched.
     const matches = doorKeys.map((key) => constantTimeEqual(key, sentDigest));

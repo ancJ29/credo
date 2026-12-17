@@ -11,6 +11,7 @@ import {
   type BodyEncoding,
   type CStorageClient,
   createActivityClient,
+  FRONT_DOOR_HEADER,
   joinLinkPath,
   ROUTES,
 } from '@credo/shared';
@@ -438,7 +439,7 @@ export async function startStack(
     // The probe is the phone-app manifest of the demo company: a plain route the encoded BFF answers
     // plain too (PLAIN_ROUTES), so the same probe serves `on` and `off`; a plain `/api/config` is a 406 when on.
     await waitUntilUp(`${bffUrl}${ROUTES.manifest}/${DEMO_CODE}`, bff, 'the BFF', undefined, {
-      'x-front-door-key': frontDoorKey,
+      [FRONT_DOOR_HEADER]: frontDoorKey,
     });
 
     const facts: StackFacts = {

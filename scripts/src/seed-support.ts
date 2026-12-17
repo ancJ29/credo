@@ -202,8 +202,8 @@ export type Typed = {
   password?: string;
   /** What the checkbox question gives back; every area where nothing is said. */
   picked?: string[];
-  signedIn?: () => void;
-  interrupt?: AbortSignal;
+  listen?: (stop: () => void) => void;
+  close?: () => void;
 };
 
 /** One run of the command on a fake app, with what it printed, what it asked and the questions of the checkboxes it was shown. */
@@ -229,8 +229,8 @@ export async function run(state: App, typed: Typed = {}, argv: string[] = ['--ar
       return Promise.resolve(typed.picked ?? items.map((item) => item.value));
     },
     fetch: fake(state),
-    signedIn: typed.signedIn,
-    interrupt: typed.interrupt,
+    listen: typed.listen,
+    close: typed.close,
   });
   // the password is in no line the command prints, and in no prompt
   for (const line of [...out, ...err, ...asked]) expect(line).not.toContain(SECRET);

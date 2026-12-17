@@ -1,10 +1,8 @@
 import { AUTH_HEADER, CLIENT_HEADER, DEVICE_HEADER, PLAIN_KEY_HEADER } from '@credo/shared';
-import type { CStorageClient } from '@credo/shared';
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import type { RouteOptions } from 'fastify';
 import { describe, expect, it } from 'vitest';
-import { buildApp } from '../src/app';
+import { registered } from './registered';
 
 /**
  * The back end's Bruno collection stays true to the app: every route has a request and every request
@@ -47,25 +45,6 @@ const requests = files
     };
   });
 
-/** Every route Fastify registers, as it registers it: the app is built, never started. */
-function registered(): string[] {
-  const routes: RouteOptions[] = [];
-  buildApp({
-    storage: {} as CStorageClient,
-    now: () => 0,
-    origin: 'http://localhost',
-    serviceKey: 'k',
-    logger: false,
-    onRoute: (route) => routes.push(route),
-  });
-  return routes.flatMap((route) =>
-    [route.method]
-      .flat()
-      .filter((method) => method !== 'HEAD')
-      .map((method) => `${method} ${route.url}`),
-  );
-}
-
 /** What one list holds that the other does not, and what it holds twice. */
 const difference = (have: string[], want: string[]) => have.filter((one) => !want.includes(one));
 const twice = (list: string[]) => list.filter((one, at) => list.indexOf(one) !== at);
@@ -79,11 +58,13 @@ const namesBetween = (text: string, from: string, to: string) => {
 };
 
 describe('The back end’s Bruno collection', () => {
-  const routes = registered().filter((route) => !NO_REQUEST.includes(route));
+  const routes = registered()
+    .map((route) => route.name)
+    .filter((route) => !NO_REQUEST.includes(route));
   const keys = requests.map((one) => one.key);
 
   it('has a request for every route, and a route for every request', () => {
-    expect(NO_REQUEST.every((route) => registered().includes(route))).toBe(true);
+    expect(NO_REQUEST.every((route) => registered().some((one) => one.name === route))).toBe(true);
     expect({
       'a route with no request': difference(routes, keys).sort(),
       'a request for no route': difference(keys, routes).sort(),

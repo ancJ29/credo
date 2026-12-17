@@ -9,7 +9,7 @@ import {
   type Language,
   statusStages,
 } from '@credo/shared';
-import { optionValueFor } from './parts/optionValue';
+import { optionValueFor } from './optionValue';
 
 type KindConfig = FlowConfig['kinds'][string];
 type Rule = FlowConfig['rules'][number];

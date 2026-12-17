@@ -1,9 +1,9 @@
 import type { CStorageClient } from '@credo/shared';
-import type { RouteOptions } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import type { Guard } from '../src/guard';
 import { GUARDS, type Rule } from './guards';
+import { registered } from './registered';
 
 const CHANGES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -23,34 +23,6 @@ function ruleOf(guard: Guard): Rule {
     case 'right':
       return guard.rights.length === 1 ? guard.rights[0] : guard.rights;
   }
-}
-
-/** Every route Fastify registers, as it registers it: the app is built, never started. The HEAD
- * Fastify adds to each GET is the GET's own. */
-function registered() {
-  const routes: RouteOptions[] = [];
-  buildApp({
-    storage: {} as CStorageClient,
-    now: () => 0,
-    origin: 'http://localhost',
-    serviceKey: 'k',
-    logger: false,
-    onRoute: (route) => routes.push(route),
-  });
-  return routes.flatMap((route) =>
-    [route.method]
-      .flat()
-      .filter((method) => method !== 'HEAD')
-      .map((method) => ({
-        method,
-        url: route.url,
-        name: `${method} ${route.url}`,
-        guard: route.config?.guard,
-        audit: route.config?.audit,
-        exempt: route.config?.exempt,
-        target: route.config?.target,
-      })),
-  );
 }
 
 describe('The route list: every route names who may call it, and every route that changes data writes an entry or says why not', () => {
