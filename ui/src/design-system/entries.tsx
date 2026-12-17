@@ -157,6 +157,7 @@ import {
   ColumnMenuStates,
   FilterBarStates,
   ColumnChoiceStates,
+  ButtonPopoverStates,
   SheetStates,
   StatusSwitchStates,
   RemovableChipsStates,
@@ -1991,6 +1992,23 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'ButtonPopover',
+    kind: 'Buttons',
+    description:
+      'A button that opens a popover under it, at the end of its row: the screen gives the button (`button`, any one button, with its badge where it has one) and what the popover holds (`children`); the popover is `WIDTHS.popover` wide, drawn where the part stands (a press on what it holds is no press outside). A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button; a drop-down inside it answers its own Escape first, so the popover closes on the next one.',
+    props: 'button: ReactNode · children: ReactNode',
+    useWhen: [
+      'A row’s button that opens a few controls under it: the filter bar’s “More” and the columns’ choice draw through it.',
+    ],
+    dontUseWhen: [
+      'A button that opens a dialog or a sheet over the page: that is Dialog’s or Sheet’s.',
+      'A column’s own menu of a sort, values or a formula: that is ColumnMenu’s, which reads the same width.',
+    ],
+    instead: 'Dialog',
+    states: ButtonPopoverStates,
+  },
+  {
+    group: 'Atoms',
     name: 'PhoneInput',
     kind: 'Fields',
     description:
@@ -2098,7 +2116,7 @@ export const ENTRIES: Entry[] = [
     name: 'ColumnChoice',
     kind: 'Lists',
     description:
-      'The button that lets a person choose which facts of a list’s records stand as columns of its table: “Columns” (an icon and the word), opening a popover about 280 wide, scrolling inside where it is long, with the ticks under their groups’ small headings. A press on a tick applies at once; “Back to default” stands at the foot only while the screen gives it a press (the choice differs from the default); a press outside or Escape closes it and the focus goes back to the button. It knows no record: the screen gives its words, its groups and what a tick does.',
+      'The button that lets a person choose which facts of a list’s records stand as columns of its table: “Columns” (an icon and the word), opening a popover (`ButtonPopover`, `WIDTHS.popover` wide), scrolling inside where it is long, with the ticks under their groups’ small headings. A press on a tick applies at once; “Back to default” stands at the foot only while the screen gives it a press (the choice differs from the default); the popover closes as `ButtonPopover` says. It knows no record: the screen gives its words, its groups and what a tick does.',
     props:
       'words: ColumnWords · groups: ColumnTicks[] · onTick: (key: string, ticked: boolean) => void · onReset?: () => void',
     useWhen: [

@@ -13,6 +13,7 @@ import { ActionIcon, Box, Group, MultiSelect, Select, Stack, Text } from '@manti
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { ButtonPopover } from '../components/atoms/ButtonPopover';
 import { IconAction } from '../components/atoms/IconAction';
 import { RemovableChips } from '../components/atoms/RemovableChips';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
@@ -396,6 +397,43 @@ export const TooltipStates: State[] = contractOf('Tooltip')!.states.map(({ name 
   name,
   node: <TooltipSample />,
   ...(name === 'On a phone' ? { phone: true as const } : { pc: true as const }),
+}));
+
+/** A button and its popover: a few controls under it; the second state holds a drop-down, whose list draws inside the popover. */
+function ButtonPopoverSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  return (
+    <Box mih={name === 'A drop-down inside' ? 240 : 120} w={420} maw="100%">
+      <Group justify="flex-end">
+        <ButtonPopover
+          button={
+            <ActionButton meaning="other" icon={<IconPlus size={ICON_SIZES.button} />}>
+              {t('staff.filterMore')}
+            </ActionButton>
+          }
+        >
+          {name === 'A drop-down inside' ? (
+            <Select
+              aria-label={t('staff.filterDepartment')}
+              comboboxProps={{ withinPortal: false }}
+              data={[words.departmentValue]}
+              placeholder={t('staff.filterAllDepartments')}
+            />
+          ) : (
+            <Text>{t('staff.filterDepartment')}</Text>
+          )}
+        </ButtonPopover>
+      </Group>
+    </Box>
+  );
+}
+
+/** The button popover at each state its contract names. */
+export const ButtonPopoverStates = contractOf('ButtonPopover')!.states.map(({ name }) => ({
+  name,
+  node: <ButtonPopoverSample name={name} />,
+  pc: true as const,
 }));
 
 /** The two columns the column menu's samples name: NOTHING of the data set is imported here, the app's bundle holds this file in the gallery's chunk. */

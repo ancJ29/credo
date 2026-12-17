@@ -18,7 +18,7 @@ import {
 } from '@tabler/icons-react';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ICON_SIZES, ROLES, TYPE, WEIGHTS } from '../../design-system/tokens';
+import { ICON_SIZES, ROLES, TYPE, WEIGHTS, WIDTHS } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
 import { Tooltip } from '../atoms/Tooltip';
 
@@ -101,7 +101,7 @@ export function ColumnMenu({
       position="bottom-start"
       withinPortal={false}
       floatingStrategy="fixed"
-      width={MENU_WIDTH}
+      width={WIDTHS.popover}
       trapFocus
     >
       <Popover.Target>
@@ -117,9 +117,6 @@ export function ColumnMenu({
     </Popover>
   );
 }
-
-/** The dropdown's width: wide enough for each of its lines to read whole. */
-const MENU_WIDTH = 280;
 
 /** The order a column is sorted in, none where it is not. */
 export type SortState = 'up' | 'down' | null;

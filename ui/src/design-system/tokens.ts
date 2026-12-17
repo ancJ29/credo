@@ -26,6 +26,8 @@ export const WIDTHS = {
   sheet: 480,
   /** The least width of a reason beside its act: below it the reason takes a line of its own. */
   reason: 200,
+  /** A button's popover: the filter bar's "More" and the columns' choice. The column menu's dropdown is as wide. */
+  popover: 280,
 } as const;
 
 /** The variables of a bottom sheet's drawer: Mantine reads `size="auto"` as no size and falls back to the screen's full height, so the height it reads is given as `auto`, as tall as what the sheet holds. */
