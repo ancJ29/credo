@@ -250,6 +250,7 @@ describe('the import page', () => {
     const onPage = within(await screen.findByTestId('pc-only-page'));
     const back = await onPage.findByRole('link', { name: words.staff.back });
     expect(back.getAttribute('href')).toBe('/staff');
+    expect(back.textContent).toBe(words.nav.staff);
 
     await chooseAndRead(await demoImportFile('en', 'import'));
     await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });

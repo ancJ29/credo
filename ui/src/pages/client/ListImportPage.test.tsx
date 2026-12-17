@@ -446,6 +446,25 @@ describe('the import page for the customers', () => {
       name: words.lists.customers.back,
     });
     expect(back.getAttribute('href')).toBe('/customers');
+    // it draws the list's name, the full words being the link's own name
+    expect(back.textContent).toBe(words.nav.customers);
+  });
+
+  it('the preview and the result of an import keep the way back at the title’s start, the list’s name', async () => {
+    openApp('/customers/import');
+    await chooseAndRead(await demoImportFile('en', 'customers'));
+    await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
+
+    expect(
+      onPage().getByRole('link', { name: words.lists.customers.back }).textContent,
+    ).toBe(words.nav.customers);
+    await userEvent.click(
+      screen.getByRole('button', { name: words.lists.customers.add.replace('{{count}}', '3') }),
+    );
+    await screen.findByRole('heading', { level: 2, name: words.lists.customers.doneTitle });
+    expect(
+      onPage().getByRole('link', { name: words.nav.customers }).getAttribute('href'),
+    ).toBe('/customers');
   });
 
   it('below a PC an import stands under a note with its list’s way back, the page staying mounted', async () => {
