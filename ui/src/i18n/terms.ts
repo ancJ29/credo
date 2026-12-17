@@ -62,6 +62,7 @@ export const TERMS: Term[] = [
     use: 'tiền cần thu',
     variants: [/tiền cần nộp/i, /\bCOD\b/],
   },
+  { thing: 'a product', use: 'sản phẩm', variants: [/hàng hóa/i] },
   {
     thing: 'a web address',
     use: 'đường dẫn',

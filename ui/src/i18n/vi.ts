@@ -1579,7 +1579,7 @@ export const vi: Dictionary = {
     address: 'Địa chỉ: {{address}}',
     details: 'Chi tiết đơn hàng',
     chooseCustomer: 'Tên hoặc số điện thoại',
-    lines: 'Danh mục hàng hóa',
+    lines: 'Sản phẩm',
     product: 'Sản phẩm',
     chooseProduct: 'Tên sản phẩm',
     unit: 'Đơn vị tính',

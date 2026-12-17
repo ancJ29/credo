@@ -1583,7 +1583,7 @@ export const en = {
     address: 'Address: {{address}}',
     details: 'Order details',
     chooseCustomer: 'Name or phone number',
-    lines: 'Order items',
+    lines: 'Products',
     product: 'Product',
     chooseProduct: 'Product name',
     unit: 'Unit',
