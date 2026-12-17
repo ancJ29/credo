@@ -25,6 +25,8 @@ export function MadeDays({
   kind: MadeKind;
   /** The oldest day read from the newest without a gap; none before the first. */
   readFrom: string | null;
+  /** The oldest day the list covers: no longer drawn (a whole list says nothing), kept until the gallery's contract stops passing it. */
+  from?: string;
   /** The newest day the list covers. */
   to: string;
   /** Every day of the list is held: nothing is drawn. */
