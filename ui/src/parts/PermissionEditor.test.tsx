@@ -8,6 +8,7 @@ import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { departmentsGive } from '../rightsParent';
 import { PermissionEditor } from './PermissionEditor';
+import { RIGHT_TICKS, RIGHTS_BOXES } from '../../tests/rights';
 
 const words = DICTIONARIES.vi.permissions;
 
@@ -125,13 +126,14 @@ describe('PermissionEditor', () => {
         'vi',
       );
       // every right, and the tick before each box of more than one right
-      expect(screen.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length + 5);
+      expect(screen.getAllByRole('checkbox')).toHaveLength(RIGHT_TICKS);
       for (const id of PERMISSIONS) {
         expect(
           screen.getAllByRole('checkbox', { name: words[id.replace('.', '_') as 'staff_canView'] }),
         ).toHaveLength(1);
       }
-      expect(screen.getAllByRole('group')).toHaveLength(7);
+      // the editor's own group and a group a box
+      expect(screen.getAllByRole('group')).toHaveLength(RIGHTS_BOXES.length + 1);
       unmount();
     }
   });

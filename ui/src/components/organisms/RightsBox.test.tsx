@@ -30,6 +30,8 @@ const box = (props: Partial<Parameters<typeof RightsBox>[0]> = {}) => {
   return onPress;
 };
 
+/** How many ticks a box draws: its rights, in both rows. */
+const rights = (one: typeof staff) => one.first.length + one.second.length;
 const tick = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
 const dots = () => document.querySelectorAll('[data-dotted]');
 
@@ -39,22 +41,32 @@ describe('RightsBox', () => {
     const all = boxes.flatMap((one) => [...one.first, ...one.second].map(({ id }) => id));
     expect([...all].sort()).toEqual([...PERMISSIONS].sort());
     expect(all).toHaveLength(PERMISSIONS.length);
-    expect(staff.first.map(({ short }) => short)).toEqual(['Xem', 'Thêm', 'Sửa']);
+    expect(staff.first.map(({ short }) => short)).toEqual([
+      words.act.view,
+      words.act.create,
+      words.act.edit,
+    ]);
     expect(staff.second.map(({ short }) => short)).toEqual([
-      'Khóa hoặc mở khóa',
-      'Xem thông tin cá nhân',
+      words.short.lock,
+      words.short.seePersonal,
     ]);
     expect(customers.second).toEqual([]);
     const shorts = (area: string) => {
       const one = boxes.find((other) => other.area === area);
       return [one?.first, one?.second].map((row) => row?.map(({ short }) => short));
     };
-    expect(shorts('settings')).toEqual([['Quản lý cài đặt công ty'], []]);
-    expect(shorts('products')).toEqual([['Xem', 'Thêm', 'Sửa', 'Xóa'], []]);
-    expect(shorts('orders')).toEqual([['Xem', 'Thêm', 'Sửa và xác nhận', 'Hủy'], []]);
+    expect(shorts('settings')).toEqual([[words.settings_canEdit], []]);
+    expect(shorts('products')).toEqual([
+      [words.act.view, words.act.create, words.act.edit, words.short.delete],
+      [],
+    ]);
+    expect(shorts('orders')).toEqual([
+      [words.act.view, words.act.create, words.short.editConfirm, words.short.cancel],
+      [],
+    ]);
     expect(shorts('deliveries')).toEqual([
-      ['Xem', 'Hủy'],
-      ['Chốt sổ ngày của tài xế', 'Giao hàng (có thể chỉ định làm tài xế)'],
+      [words.act.view, words.short.cancel],
+      [words.deliveries_canEdit, words.deliveries_canDeliver],
     ]);
   });
 
@@ -64,8 +76,8 @@ describe('RightsBox', () => {
     expect(screen.getByRole('heading', { level: 4, name: words.area.staff })).toBeTruthy();
     expect(tick(words.staff_canView).checked).toBe(true);
     expect(tick(words.staff_canCreate).checked).toBe(false);
-    expect(screen.getByText('Khóa hoặc mở khóa')).toBeTruthy();
-    expect(screen.getAllByRole('checkbox')).toHaveLength(5);
+    expect(screen.getByText(words.short.lock)).toBeTruthy();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(rights(staff));
     await userEvent.click(tick(words.staff_canCreate));
     expect(onPress).toHaveBeenLastCalledWith('staff.canCreate');
     expect(dots()).toHaveLength(0);
@@ -75,7 +87,7 @@ describe('RightsBox', () => {
     atWidth('phone');
     box({ box: customers });
 
-    expect(screen.getAllByRole('checkbox')).toHaveLength(4);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(rights(customers));
     expect(tick(words.customers_canDelete)).toBeTruthy();
   });
 
@@ -142,10 +154,10 @@ describe('RightsBox’s tick for the whole box', () => {
   it('stands before the title in its row, named by the area and “tất cả quyền”, the title staying a level-4 heading', () => {
     whole(() => false);
 
-    expect(ticked().getAttribute('aria-label')).toBe('Nhân viên: tất cả quyền');
+    expect(ticked().getAttribute('aria-label')).toBe(all(words.area.staff));
     expect(screen.getByRole('heading', { level: 4, name: words.area.staff })).toBeTruthy();
     expect(screen.getByRole('group', { name: words.area.staff })).toBeTruthy();
-    expect(screen.getAllByRole('checkbox')).toHaveLength(6);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(rights(staff) + 1);
   });
 
   it('is ticked where every right is, empty where none is, and a dash where some are', () => {
@@ -238,7 +250,7 @@ describe('RightsBox’s tick for the whole box', () => {
     expect(screen.getByRole('heading', { level: 4, name: words.area.settings })).toBeTruthy();
     unmount();
     box();
-    expect(screen.getAllByRole('checkbox')).toHaveLength(5);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(rights(staff));
   });
 });
 

@@ -7,6 +7,7 @@ import { draw } from '../../tests/render';
 import { openApp } from '../../tests/open';
 import { DICTIONARIES } from '../i18n';
 import { StaffForm } from './StaffSettings';
+import { RIGHT_TICKS } from '../../tests/rights';
 
 const words = DICTIONARIES.vi;
 const PATH = '/settings/staff';
@@ -54,7 +55,7 @@ describe('Settings › Staff, where the company holds the layer everybody has', 
     const base = await opened(words.setup.baseRow);
     const ticks = base.getAllByRole<HTMLInputElement>('checkbox');
     // every right of the catalogue, and the tick before each box of more than one right
-    expect(ticks).toHaveLength(PERMISSIONS.length + 5);
+    expect(ticks).toHaveLength(RIGHT_TICKS);
     expect(ticks.every((box) => box.checked)).toBe(true);
     // the layer has nothing above it: no dot, no key
     expect(base.queryByText(words.permissions.differsBase)).toBeNull();

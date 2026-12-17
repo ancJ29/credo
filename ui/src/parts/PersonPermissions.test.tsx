@@ -1,4 +1,3 @@
-import { PERMISSIONS } from '@credo/shared';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -7,6 +6,7 @@ import { atWidth, type Width } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { RecordSections } from '../components/organisms/SectionCard';
 import { PersonPermissions } from './PersonPermissions';
+import { RIGHT_TICKS } from '../../tests/rights';
 
 const words = DICTIONARIES.vi;
 
@@ -39,7 +39,7 @@ describe('PersonPermissions', () => {
       atWidth(width);
       drawn(true);
 
-      expect(screen.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length + 5);
+      expect(screen.getAllByRole('checkbox')).toHaveLength(RIGHT_TICKS);
       expect(tick(words.permissions.staff_canView).checked).toBe(false);
       expect(tick(words.permissions.orders_canView).checked).toBe(true);
       expect(

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { CREDO_COLOUR } from '@credo/shared';
+import { COLOUR_SLOTS, CREDO_COLOUR } from '@credo/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
@@ -1304,9 +1304,9 @@ describe('Gallery', () => {
     expect(Object.values(TONES)).toEqual(['danger', 'success', 'warning', 'gray']);
   });
 
-  it('Values draws the nine department colours, each a swatch of its variable with its slot number', () => {
+  it('Values draws every department colour, each a swatch of its variable with its slot number', () => {
     open(`${BASE}/foundations/values`);
-    for (let slot = 1; slot <= 9; slot += 1) {
+    for (let slot = 1; slot <= COLOUR_SLOTS; slot += 1) {
       const swatch = part()
         .getAllByText(String(slot), { exact: true })
         .map((label) => label.previousElementSibling)

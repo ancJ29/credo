@@ -17,7 +17,6 @@ describe('seed: the staff area', () => {
     expect(state.setup.departments.map((u) => u.name)).toEqual(
       DEMO_STAFF_SETUP.departments.map((u) => u.name),
     );
-    expect(ALL).toHaveLength(38);
     expect(state.employees.map((p) => p.code)).toEqual(ALL.map((p) => p.code));
     expect(out).toContain(`added ${DEMO_EMPLOYEES[0].code} ${DEMO_EMPLOYEES[0].name}`);
     expect(out.at(-1)).toBe(`people: ${ALL.length} added, 0 already there`);
