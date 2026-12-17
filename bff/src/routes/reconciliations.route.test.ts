@@ -760,6 +760,22 @@ describe('The race table: what lands while a driver’s day is closing', () => {
     todo: { request: { record: { id: string } } },
   ) => (await d.w.requestDoc(todo.request.record.id)).record.state;
 
+  it('Race, every waiting request delivered before the cancels land: nothing is cancelled, nothing of it is entered, and the close is a 409 with the new figures', async () => {
+    const recorded = recordingActivity();
+    const { f, d, late, other, body } = await waitingDay({ activity: recorded.client });
+    recorded.entries.length = 0;
+    f.at('before', d.keys.deliveries, async () => {
+      expect((await deliverNow(d, late)).statusCode).toBe(200);
+      expect((await deliverNow(d, other)).statusCode).toBe(200);
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(409);
+    expect(await d.listed()).toEqual([]);
+    expect(recorded.entries.map(({ action }) => action)).not.toContain('delivery.cancel');
+  });
+
   it('Race, delivered before its cancel lands: step 2 sees it and the close is a 409 with the new figures, the other waiting request is cancelled by then, the log says what was cancelled, and the next press closes the day counting it', async () => {
     const recorded = recordingActivity();
     const { f, d, first, late, other, body } = await waitingDay({ activity: recorded.client });
@@ -1653,5 +1669,50 @@ describe('The race table over several made-days: one driver’s day sits in more
     // pressed again, the close is answered as it stands
     expect((await d.close(d.tung, body)).statusCode).toBe(200);
     expect(await d.listed()).toHaveLength(1);
+  }, 120_000);
+
+  it('A close whose second batch of cancels fails enters the cancels of the first batch in the log, and the request stays refused', async () => {
+    const recorded = recordingActivity();
+    let cancelWrites = 0;
+    let armed = false;
+    const failing = (client: CStorageClient): CStorageClient => ({
+      ...client,
+      async putRecords(writes) {
+        if (armed && writes.some(({ key }) => key.includes('.deliveries.'))) {
+          cancelWrites += 1;
+          if (cancelWrites > 1) throw new CStorageError(503, 'down');
+        }
+        return await client.putRecords(writes);
+      },
+    });
+    const { d, sentOwnDay, late, other } = await spreadDay({
+      wrap: failing,
+      activity: recorded.client,
+    });
+    const waiting = [late, other];
+    for (let back = 2; back < 2 + WRITES_PER_CALL / 2 + 1; back += 1) {
+      waiting.push(await sentOwnDay(addDays(DAY, -back)));
+    }
+    const body = await d.asked(d.tung, 0);
+    recorded.entries.length = 0;
+    cancelWrites = 0;
+    armed = true;
+
+    const reply = await d.close(d.tung, body);
+    armed = false;
+
+    expect(reply.statusCode).toBe(503);
+    const cancelled = [];
+    for (const one of waiting) {
+      if ((await stateOf(d, one)) === 'cancelled') cancelled.push(one);
+    }
+    expect(cancelled.length).toBeGreaterThan(0);
+    expect(cancelled.length).toBeLessThan(waiting.length);
+    const entered = recorded.entries
+      .filter(({ action }) => action === 'delivery.cancel')
+      .map(({ targetId }) => targetId)
+      .sort();
+    expect(entered).toEqual(cancelled.map((one) => one.request.record.id).sort());
+    expect(await d.listed()).toHaveLength(0);
   }, 120_000);
 });
