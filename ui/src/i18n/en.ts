@@ -1853,7 +1853,7 @@ export const en = {
     name: 'Company name',
     contactName: 'Your full name',
     contactNameInvalid: 'Enter your full name (up to 200 characters).',
-    address: 'Address: {{address}}',
+    address: 'Web address: {{address}}',
     changeAddress: 'Change',
     code: 'Web address',
     codeHint: 'Lowercase letters, numbers, and hyphens.',
@@ -1870,7 +1870,7 @@ export const en = {
     waitingOwn:
       'A Credo operator will call you. Once approved, this page opens by itself. You can close it and come back later.',
     waitingElsewhere: 'On another device, sign in with your phone number and password.',
-    copyAddress: 'Copy the address',
+    copyAddress: 'Copy the web address',
     refusedTitle: 'Sign-up not approved',
     refusedText: 'Credo has not opened this company. If this is a mistake, sign up again.',
     again: 'Sign up again',

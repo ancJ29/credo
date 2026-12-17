@@ -65,7 +65,7 @@ export const TERMS: Term[] = [
   {
     thing: 'a web address',
     use: 'đường dẫn',
-    variants: [/liên kết/i],
+    variants: [/liên kết/i, /sao chép địa chỉ/i, /địa chỉ này đã có người/i],
     kept: [
       {
         at: 'auth.passkeyRefused',
