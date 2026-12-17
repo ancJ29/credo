@@ -161,7 +161,7 @@ describe('FlowEditor', () => {
     expect(panel('Chờ giao').queryByRole('button', { name: edit.down })).toBeNull();
   });
 
-  it('flow-ux#12: says the ways as one line, opens the ticks at “Giới hạn”, and a way a rule holds is no tick but a line with its reason', async () => {
+  it('flow-ux#12: says the ways as one line, opens the ticks at “Chuyển được sang”, and a way a rule holds is no tick but a line with its reason', async () => {
     show(DEMO_OWN_STATUSES);
     await openRow('Đang giao');
     expect(

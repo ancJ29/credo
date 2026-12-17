@@ -1715,7 +1715,7 @@ export const vi: Dictionary = {
       waysAll: 'Chuyển qua lại được với: {{names}}',
       waysSome: 'Chuyển được sang: {{to}}. Đến được từ: {{from}}.',
       waysNone: 'không bước nào',
-      limit: 'Giới hạn',
+      limit: 'Chuyển được sang',
       limitGroup: 'Chuyển được sang',
       heldRule: 'Luôn chuyển được sang: {{names}}, vì có quy tắc dẫn đến đó.',
       heldOnly: 'Luôn chuyển được sang: {{names}}, vì không còn cách nào khác để đến đó.',

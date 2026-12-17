@@ -1721,7 +1721,7 @@ export const en = {
       waysAll: 'Moves back and forth with: {{names}}',
       waysSome: 'Can move to: {{to}}. Can come from: {{from}}.',
       waysNone: 'no step',
-      limit: 'Limit',
+      limit: 'Can move to',
       limitGroup: 'Can move to',
       heldRule: 'Can always move to: {{names}}, because a rule leads there.',
       heldOnly: 'Can always move to: {{names}}, because there is no other way there.',
