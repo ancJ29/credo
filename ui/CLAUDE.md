@@ -44,7 +44,7 @@ a directory of your own making is not on this list and is not a directory (vites
   `DetailColumns`); it never imports `pages/`. A piece that only draws a look is a component, and a module
   with no screen goes to the top level.
 - **`design-system/`**: the look in one place: a token, the app's own theme and the six palettes
-  (every colour is made from the company's one, `ui/src/design-system/brandPalette.ts`'s `buildPalette`; `ui/src/design-system/appTheme.ts`'s `themeOf`, `ui/src/design-system/palettes.ts`'s `PALETTES`,
+  (every colour but the warning dot's fixed orange and the white on a tip is made from the company's one, `ui/src/design-system/brandPalette.ts`'s `buildPalette`; `ui/src/design-system/appTheme.ts`'s `themeOf`, `ui/src/design-system/palettes.ts`'s `PALETTES`,
   `ui/src/design-system/tokens.ts`'s `ROLES`, the text on a colour in `ui/src/design-system/onBrand.ts`'s
   `onBrand`), and the gallery page that shows the parts (`ui/src/design-system/Gallery.tsx`'s `Gallery`,
   served at `/48b74d079/gallery`; each part's entry is a row of `ui/src/design-system/entries.tsx`'s
@@ -56,9 +56,8 @@ a directory of your own making is not on this list and is not a directory (vites
   (`ui/src/components/atoms/StatusBadge.tsx`'s `StatusBadge`,
   `ui/src/components/molecules/DetailField.tsx`'s `DetailField`,
   `ui/src/components/organisms/SectionCard.tsx`'s `SectionCard`). A level is set by what a piece
-  contains: an atom holds no part of ours, a molecule at least one atom of ours, an organism is a block of
-  a page (`ui/src/components/organisms/DoorPage.tsx`'s `DoorPage` is the doors' template); a piece imports
-  only from the levels below, never its own. Every look a screen needs gets its part and gallery entry
+  is: an organism is a block of a page, whatever it holds; below that the content test stands: an atom holds no part of ours, a molecule at least one atom of ours (`ui/src/components/organisms/DoorPage.tsx`'s `DoorPage`, the doors' template, is an organism); a piece imports
+  only from the levels below, never its own, but an atom may draw `Tooltip` and `BottomSheet` (the lint names both). Every look a screen needs gets its part and gallery entry
   first, even at its first use: the rules are in the guideline.
 - **`i18n/`**: the dictionary (`ui/src/i18n/en.ts`'s `en`).
 - **`mock/`**: the standalone harness that draws a screen on fake data
@@ -71,7 +70,7 @@ A test sits beside its subject, and beside the app where the subject is the app
 `ui/src/pages/operator/OperatorWalk.test.tsx`) sits in the directory of the screens it walks, and one
 that walks the frame or the dictionary sits in `frame/` or `i18n/` (`ui/src/i18n/words.test.tsx`). A
 stylesheet sits with the one directory that imports it (`ui/src/components/molecules/FilterBar.module.css`),
-or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.css`).
+or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.css`). A helper that tests share lives in `ui/tests/`, never under `src/`; a test file sits beside its subject.
 
 ## The file to copy
 
@@ -94,7 +93,7 @@ or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.cs
 - **A word:** both dictionaries, `ui/src/i18n/en.ts` first; `vi.ts` takes its shape from it. A test finds a word by
   `DICTIONARIES[language]`'s key (`const words = DICTIONARIES.en`, as in
   `ui/src/parts/Settings.test.tsx`), never typed: the wording is the partners', and a typed word reddens
-  the test at the next returned file. A name, a code or a number stays typed, since it is data.
+  the test at the next returned file. An interpolated sentence is found as `t(key, values)`, or as `words.<key>` with its `{{…}}` filled; never typed whole. A test never checks a dictionary's value. A name, a code or a number stays typed, since it is data.
 
 ## This package's own rules
 
@@ -137,3 +136,8 @@ by these headings.
 
 Revised 2026-12-06, the human's words "thank you, all as recommended" to the UI code review's item 8 (a save has one way, `useSave`, and a record's page edits through `useRecordEdit`). Revised 2026-12-03, the human's words "all yes" to the week's review (`useCopy` is the way a kept list is read, a part asks its width with `useMatches`, a bound only the UI reads stays in `ui/`, the typing test is a rule held by eslint, no new test reads a stylesheet).
 Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review (the read rule names `useLoads`, R19; the icon strip's stylesheet fact is dropped, no test has read it since 12-03, R20; a screen that writes its own save moves onto `useSave` in the piece that next changes it, whatever for, R21; a lint holds a stylesheet read as text and a test's name, R25).
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: "A word" says an interpolated sentence is found as `t(key, values)`, or as `words.<key>` with its `{{…}}` filled, never typed whole, and a test never checks a dictionary's value (R20).
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the `components/` line says an atom may draw `Tooltip` and `BottomSheet`, which the lint names (R23, with finding 77).
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the `design-system/` line says every colour but the warning dot's fixed orange and the white on a tip is made from the company's one (R24).
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the `components/` line says an organism is a block of a page, whatever it holds, and below that the content test stands (R25).
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the directories say a helper that tests share lives in `ui/tests/`, never under `src/`, and a test file sits beside its subject (R26).

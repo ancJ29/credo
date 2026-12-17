@@ -27,6 +27,7 @@ import {
   HEADER_WASHES,
   deptColour,
   ICON_SIZES,
+  PHONE_ICON_SIZES,
   MENU_WASHES,
   ON_BRAND,
   RADII,
@@ -274,7 +275,7 @@ export function Widths() {
   );
 }
 
-/** The icon sizes, each drawn at its size, with where it sits. */
+/** The icon sizes, each drawn at its size, with where it sits: its size, then a phone's (and the bottom bar's own icons beside the bar's mark). */
 export function Icons() {
   return (
     <Stack gap={4}>
@@ -283,7 +284,7 @@ export function Icons() {
         <ValueRow
           key={place}
           name={place}
-          value={`${ICON_SIZES[place]} px`}
+          value={`${ICON_SIZES[place]} / ${PHONE_ICON_SIZES[place]}${place === 'bar' ? ` / ${PHONE_ICON_SIZES.tab}` : ''} px`}
           sample={<IconBuilding size={ICON_SIZES[place]} style={{ flex: 'none' }} />}
           use={GUIDELINE.values.icons[place]}
         />

@@ -263,7 +263,7 @@ export function registerSignInRoutes(
 
   /** The key a company's sign-up left on its owner's phone, traded for the root's sign-in. Every
    * refusal is the same 401, which says only that the key is not good: no key held (a company credo
-   * made, or one already traded), a wrong secret, past its 7 days, or the root's password changed
+   * made, or one already traded), a wrong secret, past its `SIGN_UP_KEY_DAYS`, or the root's password changed
    * since the approval. The record is removed over the tag it was read at before the session is
    * issued, so two phones holding one secret sign in one. The secret and its hash are in no answer,
    * entry or log line. */

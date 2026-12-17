@@ -147,7 +147,7 @@ dropped when the operator console replaced it with `CREDO_OPERATOR_LINK`, and a 
 `undefined` and fails at some later assertion in another file.
 
 A comment names the constant, never its value: a doc comment that writes out a bound ("at most 40 characters") goes
-stale with nothing red. Where a shell script needs a list `shared` declares, it asks the product (`ridge_cli`) or reads
+stale with nothing red. A part's description is written once, in its `entries.tsx` row; its doc comment says `See its gallery entry.` and writes no value. A part whose doc comment still copies its description gives the copy up in the piece that next changes it. Where a shell script needs a list `shared` declares, it asks the product (`ridge_cli`) or reads
 a file the product writes; it never holds a copy. Where TypeScript must keep under a bound a Go service declares, one TS constant holds it beside the service's client, and a test against the real service sends that many and one more.
 
 The review's worst instances are the shape to recognise. Each has since been given the one home named at the
@@ -239,7 +239,7 @@ the human's decision, and they live in
 writing code is the glance table's row: a list the browser keeps a copy of is read through `useCopy`
 (`ui/src/copies.ts`); several days of one kept by day (the orders' weeks) through `useCopies`;
 every other read goes through `useLoad` and `<Loaded>`; there is no other way, no store, and no
-`fetch` in a component. The reads outside the two hooks are the boot's and the door's own (the settings, who is signed in, the sign-in methods and the passkey options, in `ui/src/boot.ts`'s `boot`, which `ClientAppBody` calls, and `ui/src/OperatorApp.tsx`'s `ConsoleBody`), the screens that draw their own, which [that memo's section 3](../memo/divergence-and-caching.md#3-server-data-and-client-state) names (`ServicesPage`'s check, the join page, the QR landing), and an act's own read (`SettingsPage`'s re-read, the history's next page in `ui/src/parts/PersonHistory.tsx`, the imports' re-read after a call with no answer in `ui/src/parts/ExcelImport.tsx`); the act's reads go through `refusal`, the imports' own failure aside.
+`fetch` in a component. The reads outside the two hooks are the boot's and the door's own (the settings, who is signed in, the sign-in methods and the passkey options, in `ui/src/boot.ts`'s `boot`, which `ClientAppBody` calls, and `ui/src/OperatorApp.tsx`'s `ConsoleBody`), the screens that draw their own, which [that memo's section 3](../memo/divergence-and-caching.md#3-server-data-and-client-state) names (`ServicesPage`'s check, the join page, the QR landing), and an act's own read (`SettingsPage`'s re-read, the history's next page in `ui/src/parts/PersonHistory.tsx`, the imports' re-read after a call with no answer in `ui/src/parts/ExcelImport.tsx`); the act's reads go through `refusal`, the imports' own failure aside. A window that makes its one value as it opens (the QR code, the invitation) does so through `useLoad` with `fresh`, keyed by the record.
 
 ## Before a new screen
 
@@ -339,7 +339,7 @@ Each is `reader`: nothing goes red when one is broken. C25 and C27 hold. The res
 
 Decided 2026-11-09, from the whole-code-base structure review of 2026-11-08.
 
-Last amended 2026-12-15, at the human's words (C30, C31); before it 2026-12-13, from the simple-code review of that day (C22 to C29); 2026-12-10, from the week's review's revisions below (2026-12-03 and 2026-12-10) and the dev-memo campaign's read of the guidelines against the code; and 2026-11-09, from the directory structure the human approved: C17 minted for how a package decides its own directories.
+Last amended 2026-12-17, from the week's review (R16); before it 2026-12-15, at the human's words (C30, C31); before that 2026-12-13, from the simple-code review of that day (C22 to C29); 2026-12-10, from the week's review's revisions below (2026-12-03 and 2026-12-10) and the dev-memo campaign's read of the guidelines against the code; and 2026-11-09, from the directory structure the human approved: C17 minted for how a package decides its own directories.
 
 Revised 2026-12-03, the human's words "all yes" to the week's review: the glance row of server data is `useCopy` and `useLoad` (R20); C18 minted for how a
 part asks its width (R21), C19 for a screen's size bound (R23), C20 for a gallery sample (R24) and C21 for an option
@@ -376,3 +376,7 @@ Revised 2026-12-17, the human's words "on the questions, all yeses" to the week'
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C19 reaches a screen, a part or an app file past about 400 lines (R14).
 
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C3 says the kind is data down to what differs: a per-kind entry holds the boxes, and the add's flow is written once (R15).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C1 says a part's description is written once, in its `entries.tsx` row, and its doc comment says `See its gallery entry.` and writes no value (R16).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the read rule says a window that makes its one value as it opens (the QR code, the invitation) does so through `useLoad` with `fresh`, keyed by the record (R22).

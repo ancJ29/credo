@@ -7,7 +7,7 @@ import { useMatches } from '../../useMatches';
 /** The most a box takes: three figures, so that no typed number grows past what a page can say. */
 export const COUNT_MAX = 999;
 
-/** A number she gives by pressing, or by typing in the box between the two presses: a minus, a box and a plus. An empty box is none (`null`) and shows a dash; the minus stops at none, and the plus from none gives one. What is typed is only figures, and the number keyboard opens on a phone. A press is 44 px below 1200 and the height of a small input from 1200, as every press. */
+/** See its gallery entry. */
 export function CountBox({
   value,
   onChange,

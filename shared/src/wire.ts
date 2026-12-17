@@ -131,7 +131,7 @@ export const DEVICE_HEADER = 'x-device-id';
  * never goes inside a sealed call. */
 export const PLAIN_KEY_HEADER = 'x-plain-key';
 
-/** The six forms a page knows (`pageForms()`), on a company's calls: a back end whose kind of record has a
+/** The forms a page knows (`pageForms()`), on a company's calls: a back end whose kind of record has a
  * newer form refuses the page's act on that kind, and a call with none is not judged. */
 export const PAGE_FORMS_HEADER = 'x-page-forms';
 /** The detail of the 412 that says the page is behind the back end: the page shows its bar and keeps

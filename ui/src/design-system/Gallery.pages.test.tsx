@@ -13,10 +13,12 @@ import { onBrand, onWhite, beforeOf, type Surface } from './onBrand';
 import {
   HEADER_WASHES,
   ICON_SIZES,
+  PHONE_ICON_SIZES,
   MENU_WASHES,
   ON_BRAND,
   RADII,
   ROLES,
+  SIZES,
   SPACING,
   TOKENS,
   TONES,
@@ -1195,6 +1197,26 @@ describe('Gallery', () => {
         expect(row?.textContent).toContain(name);
       }
     }
+    // A use line names its token, never the token's number: the values page draws it beside the line.
+    const written = (values: Record<string, number | string>) =>
+      Object.fromEntries(
+        Object.entries(values).map(([name, value]) => [
+          name,
+          `${value}`.replace(/(\d)px$/, '$1 px'),
+        ]),
+      );
+    const numbers: [Record<string, string>, Record<string, string>][] = [
+      [GUIDELINE.values.sizes, written(SIZES)],
+      [widths, written(WIDTHS)],
+      [icons, written(ICON_SIZES)],
+      [corners, written(RADII)],
+    ];
+    for (const [lines, own] of numbers) {
+      for (const [name, line] of Object.entries(lines)) {
+        const number = own[name];
+        expect(line, name).not.toContain(number.includes('px') ? number : `${number} px`);
+      }
+    }
     // The value drawn is the table's, not a copy: its own text, beside its name.
     const valueOf = (name: string, value: string) =>
       part()
@@ -1202,7 +1224,10 @@ describe('Gallery', () => {
         .some((el) => el.nextElementSibling?.textContent === value);
     expect(valueOf('md', SPACING.md)).toBe(true);
     expect(valueOf('card', `${WIDTHS.card} px`)).toBe(true);
-    expect(valueOf('mark', `${ICON_SIZES.mark} px`)).toBe(true);
+    expect(valueOf('mark', `${ICON_SIZES.mark} / ${PHONE_ICON_SIZES.mark} px`)).toBe(true);
+    expect(
+      valueOf('bar', `${ICON_SIZES.bar} / ${PHONE_ICON_SIZES.bar} / ${PHONE_ICON_SIZES.tab} px`),
+    ).toBe(true);
     expect(valueOf('xl', RADII.xl)).toBe(true);
   });
 

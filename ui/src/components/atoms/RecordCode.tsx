@@ -7,7 +7,7 @@ import { useMatches } from '../../useMatches';
 const LINE = 24;
 const EXTRA = `calc((${PRESS} - ${LINE}px) / 2)`;
 
-/** A record's code as people read it (an order's number, a customer's code) in the code face, the link to the record's page inside the app where there is one, else the code alone. On a tablet the link is a press of 44 px, its extra height padding that a margin of the same size takes back, so the words stay where they are; on a phone the code is no link, the row it sits in is the press, and the code stays in the brand's text colour. */
+/** See its gallery entry. */
 export function RecordCode({ code, to }: { code: string; to?: string }) {
   const phone = useMatches(null, PHONE_QUERY);
   const finger = useMatches(null, PRESS_QUERY);

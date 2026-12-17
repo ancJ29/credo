@@ -124,9 +124,9 @@ export const byDriverThenNumber = (codes: CodesNow) => (a: DeliveryRequest, b: D
   codes('staff', a.driver).localeCompare(codes('staff', b.driver)) ||
   a.number.localeCompare(b.number);
 
-/** The requests this person carries, drawn from the lists of the last 90 days the device reads five days at a
+/** The requests this person carries, drawn from the lists of the last `MADE_DAYS` the device reads `DAYS_A_BATCH` days at a
  * time (`useMadeDays`: a delivery is kept under the day it was made, not the day it is for, and may be for a day
- * 60 days on). `earlier` are those for a day before today still waiting, the oldest first, and `today` the day's own
+ * `SEND_AHEAD_DAYS` on). `earlier` are those for a day before today still waiting, the oldest first, and `today` the day's own
  * that are not cancelled, those waiting first; each by number. Ready once the newest day is held and drawing what
  * is read so far; `whole` says that every day is, and until then the page draws no "there is none". */
 export function useCarried(page: PageProps) {
@@ -150,7 +150,7 @@ export function useCarried(page: PageProps) {
   };
 }
 
-/** The requests for one delivery day, drawn from the lists of the last 90 days (`useMadeDays`): the same shape as
+/** The requests for one delivery day, drawn from the lists of the last `MADE_DAYS` (`useMadeDays`): the same shape as
  * one copy, by driver's code and number, drawing what is read so far. `whole` says every list is held: until
  * then a page says how far it has read and draws no count, no sum and no "there is none". */
 export function useDeliveriesFor(page: PageProps, day: string, codes: CodesNow) {

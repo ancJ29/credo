@@ -263,7 +263,7 @@ export const GUIDELINE: {
         followed: 'yes',
       },
       {
-        says: 'A part sits in a level and imports only from the levels below it, never from its own level, with two exceptions the lint names: an atom may draw `Tooltip` and `BottomSheet` (the act sheet is drawn in the bottom sheet’s frame), and every component imports its own stylesheet alone, never a sibling’s. An atom holds no other part of ours (but those two), a molecule holds at least one atom of ours, an organism is a block of a page. That is the one test of a level; a part that holds only Mantine’s pieces is an atom. A page’s whole frame (the door’s) is a template, and `DoorPage` is the doors’ template, filed as an organism.',
+        says: 'A part sits in a level and imports only from the levels below it, never from its own level, with two exceptions the lint names: an atom may draw `Tooltip` and `BottomSheet` (the act sheet is drawn in the bottom sheet’s frame), and every component imports its own stylesheet alone, never a sibling’s. An organism is a block of a page, whatever it holds; below that the content test stands: an atom holds no other part of ours (but those two), a molecule holds at least one atom of ours. A part that holds only Mantine’s pieces is an atom. A page’s whole frame (the door’s) is a template, and `DoorPage` is the doors’ template, filed as an organism.',
         why: 'The levels keep a part’s weight in view, and a part that reaches upward, or sideways, cannot be used on its own. One test, by what a part contains, puts parts of the same shape at the same level whoever builds them.',
         heldBy: { check: 'eslint.config.js' },
         followed: 'yes',
@@ -336,55 +336,58 @@ export const GUIDELINE: {
     styles: {
       pageTitle: 'The title of a page, once a page: a level-2 heading.',
       listTitle:
-        'The title of a list on a phone, in its title row: a level-2 heading at 26 px, semibold, so the page keeps one title and a list reads as a top-level screen.',
+        'The title of a list on a phone, in its title row: a level-2 heading at `TYPE.listTitle`’s size, semibold, so the page keeps one title and a list reads as a top-level screen.',
       stateTitle:
-        'The title of a phone’s empty or no-match state: a level-2 heading at 18 px, semibold.',
-      filterButton: 'The words of the filter button on a phone: 15 px, semibold.',
+        'The title of a phone’s empty or no-match state: a level-2 heading at `TYPE.stateTitle`’s size, semibold.',
+      filterButton:
+        'The words of the filter button on a phone: semibold, at `TYPE.filterButton`’s size.',
       groupLabel:
-        'A group’s header in a phone’s list ("KHO · 2"): 12 px, semibold, in capitals, 0.06em apart, in muted text.',
+        'A group’s header in a phone’s list ("KHO · 2"): semibold, in capitals, spaced, in muted text.',
       rowTitle:
-        'The title of a folded section on a record page on a phone: 16 px, semibold, dark, in sentence case, with a grey line under it of what it holds.',
+        'The title of a folded section on a record page on a phone: semibold, dark, in sentence case, with a grey line under it of what it holds.',
       sectionLabel: 'The title of a block inside a page: small capitals, semibold and wide.',
       fieldLabel: 'The name of a field or of a fact: small capitals, spaced, in grey.',
-      fieldLabelPhone: 'The name of a field on a phone: 14 px, sentence case, in grey.',
+      fieldLabelPhone: 'The name of a field on a phone: sentence case, in grey.',
       fieldValuePhone:
-        'The value of a field on a phone: 16 px, dark, the loudest word of an opened section.',
+        'The value of a field on a phone: dark, the loudest word of an opened section.',
       body: 'Any running text and any value a person reads.',
       bodyStrong: 'A name or an amount that must stand out from the text around it.',
       caption: 'A note under or beside content: small and grey.',
       credential:
-        'A value to copy in its card (a sign-in name, a made password, a link): 20 px, semibold, drawn in the code face.',
-      confirmLine: 'A confirm’s sentence of what will happen: 14 px, in the secondary text’s grey.',
+        'A value to copy in its card (a sign-in name, a made password, a link): semibold, drawn in the code face (`TOKENS.codeFace`).',
+      confirmLine: 'A confirm’s sentence of what will happen: in the secondary text’s grey.',
     },
     weights: {
       label:
-        'A small name beside a value: a fact’s name over its value, a count. 500; a field’s own label takes the emphasis weight, and a field’s error, after its small alert icon, this one.',
+        'A small name beside a value: a fact’s name over its value, a count. `WEIGHTS.label`; a field’s own label takes the emphasis weight, and a field’s error, after its small alert icon, this one.',
       emphasis:
-        'A name or an amount that must stand out from the text around it, and a small label that must be seen. 600.',
-      title: 'A heading: a page’s title and a block’s title, a touch tighter (−0.01em). 600.',
+        'A name or an amount that must stand out from the text around it, and a small label that must be seen. `WEIGHTS.emphasis`.',
+      title:
+        'A heading: a page’s title and a block’s title, a touch tighter (`TOKENS.titleSpacing`). `WEIGHTS.title`.',
     },
     sizes: {
-      chip: 'The language chip’s size in the header, which a screen’s prop and the frame’s stylesheet both draw. 12 px.',
-      avatarRow: 'A person’s avatar in a table’s or a tablet row’s, beside their name. 28 px.',
-      avatarList: 'A person’s avatar in a phone list’s row, beside their name. 38 px.',
+      chip: 'The language chip’s size in the header, which a screen’s prop and the frame’s stylesheet both draw. `SIZES.chip`.',
+      avatarRow:
+        'A person’s avatar in a table’s or a tablet row’s, beside their name. `SIZES.avatarRow`.',
+      avatarList: 'A person’s avatar in a phone list’s row, beside their name. `SIZES.avatarList`.',
       avatarPage:
-        'A person’s avatar on their own page, where it is the picture shown large. 96 px.',
+        'A person’s avatar on their own page, where it is the picture shown large. `SIZES.avatarPage`.',
       avatarPagePhone:
-        'A person’s picture on their own page on a phone: a circle, at the left of their name. 72 px.',
-      avatarLetterPhone: 'The letter in that circle, semibold. 28 px.',
+        'A person’s picture on their own page on a phone: a circle, at the left of their name. `SIZES.avatarPagePhone`.',
+      avatarLetterPhone: 'The letter in that circle, semibold. `SIZES.avatarLetterPhone`.',
       avatarIconRow:
-        'The person icon of a person not named yet in a table’s row, about half the circle. 16 px.',
-      avatarIconList: 'The same in a phone list’s row. 20 px.',
-      avatarIconPage: 'The same on the person’s page. 48 px.',
-      avatarIconPagePhone: 'The same on the person’s page on a phone. 36 px.',
+        'The person icon of a person not named yet in a table’s row, about half the circle. `SIZES.avatarIconRow`.',
+      avatarIconList: 'The same in a phone list’s row. `SIZES.avatarIconList`.',
+      avatarIconPage: 'The same on the person’s page. `SIZES.avatarIconPage`.',
+      avatarIconPagePhone: 'The same on the person’s page on a phone. `SIZES.avatarIconPagePhone`.',
       dialogTile:
-        'A confirm dialog’s tile, at the start of its title row, beside the title. 40 px.',
+        'A confirm dialog’s tile, at the start of its title row, beside the title. `SIZES.dialogTile`.',
       dialogWide:
-        'A wide dialog’s width from 768 (the logo window, whose preview stands beside its fields), never over the screen. 840 px.',
+        'A wide dialog’s width from 768 (the logo window, whose preview stands beside its fields), never over the screen. `SIZES.dialogWide`.',
       searchLeast:
-        'The least a list’s search box is drawn wide, so its hint reads and a row of many filters never squeezes it. 240 px.',
+        'The least a list’s search box is drawn wide, so its hint reads and a row of many filters never squeezes it. `SIZES.searchLeast`.',
       field:
-        'A field’s height, and a full-width button’s, on a phone (below 768 px), grown by the text size (a list’s search box keeps the press’s 44, as the filter button beside it); from 768 px the press’s 44 px stands, and from 1200 px Mantine’s own. 48 px.',
+        'A field’s height, and a full-width button’s, on a phone (below 768 px), grown by the text size (a list’s search box keeps the press’s size, as the filter button beside it); from 768 px the press (`PRESS`) stands, and from 1200 px Mantine’s own. `SIZES.field`.',
     },
     tones: {
       danger:
@@ -403,40 +406,40 @@ export const GUIDELINE: {
       xl: 'Between the big parts of a long page, as the steps of a setup, and the padding of a centred card on a wide window.',
     },
     widths: {
-      card: 'A card that stands alone in the middle of the window: the sign-in card, the loading page, the unknown-company page. 440 px at most, the whole width below it.',
+      card: 'A card that stands alone in the middle of the window: the sign-in card, the loading page, the unknown-company page. `WIDTHS.card` at most, the whole width below it.',
       column:
-        'A page that is one column of text and fields: the own-password page. 560 px at most.',
+        'A page that is one column of text and fields: the own-password page. `WIDTHS.column` at most.',
       field:
-        'A field of a form of several, a day field too: the order’s driver and its send day. 420 px at most.',
-      amount: 'A field that holds an amount: the cash a driver takes in. 320 px at most.',
-      date: 'A field that holds a day and stands alone, outside a form of several: the deliveries’ day, a day shown on its own. 240 px at most.',
+        'A field of a form of several, a day field too: the order’s driver and its send day. `WIDTHS.field` at most.',
+      amount: 'A field that holds an amount: the cash a driver takes in. `WIDTHS.amount` at most.',
+      date: 'A field that holds a day and stands alone, outside a form of several: the deliveries’ day, a day shown on its own. `WIDTHS.date` at most.',
       table:
-        'A table’s least width, in the list table part: below it the table scrolls sideways and its columns keep their room. 640 px at least.',
+        'A table’s least width, in the list table part: below it the table scrolls sideways and its columns keep their room. `WIDTHS.table` at least.',
       cardTable:
-        'A table’s least width where its card shares the row with another: the first setup’s departments, whose card inside is 546 px at 1200 with the side menu open. 480 px at least.',
+        'A table’s least width where its card shares the row with another: the first setup’s departments, whose card inside is narrower than a table’s least with the side menu open. `WIDTHS.cardTable` at least.',
       sheet:
-        'A record’s quick view drawn from the right over its list: the drawer’s width from 768, whatever it holds: 480 px or 30% of the screen’s width, the larger (`TOKENS.sheetShare`), never wider than the screen; a phone’s takes 90% of the height from the bottom instead.',
+        'A record’s quick view drawn from the right over its list: the drawer’s width from 768, whatever it holds: `WIDTHS.sheet` or `TOKENS.sheetShare` of the screen’s width, the larger, never wider than the screen; a phone’s takes most of the height from the bottom instead.',
       reason:
-        'The least width of a reason beside its act: the staff settings’ “still people” caption beside its button; below 200 px it takes a line of its own.',
+        'The least width of a reason beside its act: the staff settings’ “still people” caption beside its button; below `WIDTHS.reason` it takes a line of its own.',
       popover:
-        'A popover that opens under a button: the filter bar’s “More”, the columns’ choice, and a column’s menu. 280 px.',
+        'A popover that opens under a button: the filter bar’s “More”, the columns’ choice, and a column’s menu. `WIDTHS.popover`.',
     },
     icons: {
       inline:
-        'An icon beside a title or a back link: a section’s title tile, a page’s back arrow. 14 px; on a phone 16 px.',
+        'An icon beside a title or a back link: a section’s title tile, a page’s back arrow. `ICON_SIZES.inline`; on a phone `PHONE_ICON_SIZES.inline`.',
       field:
-        'An icon in a search field or at the end of a row: a search field’s magnifier, a row’s arrow. 16 px; on a phone 20 px.',
+        'An icon in a search field or at the end of a row: a search field’s magnifier, a row’s arrow. `ICON_SIZES.field`; on a phone `PHONE_ICON_SIZES.field`.',
       button:
-        'An icon on a button, in the left side of a form’s field (the sign-in fields’), and a header’s control. 18 px; on a phone 24 px.',
-      bar: 'The phone bar’s more mark, the one icon set on a bar below the page. 22 px; on a phone 24 px, and the bottom bar’s own icons 26 px, grown by the text size’s scale while their words keep their size (`PHONE_ICON_SIZES`).',
-      mark: 'The company’s mark on the header and the sign-in card, with a thin stroke. 36 px.',
+        'An icon on a button, in the left side of a form’s field (the sign-in fields’), and a header’s control. `ICON_SIZES.button`; on a phone `PHONE_ICON_SIZES.button`.',
+      bar: 'The phone bar’s more mark, the one icon set on a bar below the page. `ICON_SIZES.bar`; on a phone `PHONE_ICON_SIZES.bar`, and the bottom bar’s own icons `PHONE_ICON_SIZES.tab`, grown by the text size’s scale while their words keep their size (`PHONE_ICON_SIZES`).',
+      mark: 'The company’s mark on the header and the sign-in card, with a thin stroke. `ICON_SIZES.mark`.',
     },
     corners: {
-      xs: 'Not drawn by a screen today: 2 px, for a mark of a few pixels.',
-      sm: 'A small tile or a badge: a section title’s icon tile, a logo on the sign-in card, a status badge. 4 px.',
-      md: 'The default: a card, a paper, a photo, a button and a field. 10 px.',
-      lg: 'Not drawn by a screen today: 12 px, which the frame’s own stylesheets write for one corner; they write a 6 px corner three times, which no step here names; the account chip takes `md`, the default step above (10 px). A bottom sheet’s top corners are 20 px (`TOKENS.sheetCorner`), a size of their own.',
-      xl: 'A round pick: the colour swatches on the settings page. 16 px.',
+      xs: 'Not drawn by a screen today: `RADII.xs`, for a mark of a few pixels.',
+      sm: 'A small tile or a badge: a section title’s icon tile, a logo on the sign-in card, a status badge. `RADII.sm`.',
+      md: 'The default: a card, a paper, a photo, a button and a field. `RADII.md`.',
+      lg: 'Not drawn by a screen today: `RADII.lg`, which the frame’s own stylesheets write for one corner; they write a smaller corner three times, which no step here names; the account chip takes `md`, the default step above. A bottom sheet’s top corners are `TOKENS.sheetCorner`, a size of their own.',
+      xl: 'A round pick: the colour swatches on the settings page. `RADII.xl`.',
     },
     shadows: {
       lg: 'A card that floats over a ground of its own: the sign-in card.',

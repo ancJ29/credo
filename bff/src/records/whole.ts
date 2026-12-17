@@ -35,8 +35,8 @@ export type WholeList<R extends { id: string }> = {
 /** How many lists are read from the store side by side. */
 export const READ_TOGETHER = 8;
 
-/** The largest list a record may still be added to, as text: under what one write to the store takes
- * (10 MiB), so that the records a full list holds can still be changed. */
+/** The largest list a record may still be added to, as text: under what one write to the store takes,
+ * so that the records a full list holds can still be changed. */
 export const LIST_MAX_BYTES = 8 * 1024 * 1024;
 /** The most the lists held take together, as text. */
 export const HELD_MAX_BYTES = 32 * 1024 * 1024;
