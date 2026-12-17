@@ -148,7 +148,7 @@ dropped when the operator console replaced it with `CREDO_OPERATOR_LINK`, and a 
 
 A comment names the constant, never its value: a doc comment that writes out a bound ("at most 40 characters") goes
 stale with nothing red. Where a shell script needs a list `shared` declares, it asks the product (`ridge_cli`) or reads
-a file the product writes; it never holds a copy.
+a file the product writes; it never holds a copy. Where TypeScript must keep under a bound a Go service declares, one TS constant holds it beside the service's client, and a test against the real service sends that many and one more.
 
 The review's worst instances are the shape to recognise. Each has since been given the one home named at the
 end of its line:
@@ -361,3 +361,5 @@ Revised 2026-12-17, the human's words "on the questions, all yeses" to the week'
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C9 holds as a check for its first two steps, resolve and authorise, since `guardRoutes` refuses a route with no guard (the one exception `anyPerson` with `renews`); parsing before storage stays a reader's (R1).
 
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C7's row names the conflict reply's four spellings with their homes and no number (R2).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C1 names the bound a Go service declares: one TS constant beside the service's client, and a test against the real service that sends that many and one more (R3).
