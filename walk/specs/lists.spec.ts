@@ -252,6 +252,7 @@ async function walk(page: Page, language: Language, width: number) {
   if (width < WIDTHS.pc) {
     await open(page, language, '/more');
     await expect(title(words.nav.more)).toBeVisible();
+    // The version is the fake's commit or the stack's: masked. Held by ui/src/parts/FrameVersion.test.tsx ("says the version with the commit’s first seven characters, in the language shown, and dev as it is").
     await at('lists-9-more', [versionButton(page, words.user.version)]);
   }
 
