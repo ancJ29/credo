@@ -85,26 +85,25 @@ describe('A product’s stock', () => {
     expect(lines[1]).toContain('counted 10 (+10)');
   });
 
-  it('own-stock#1: the open box over a held figure says under it, at the card’s width, how many are held and that they belong in the number', async () => {
+  it('own-stock#1: the open box over a held figure is described by the line under it: how many are held and that they belong in the number', async () => {
     drawn({ reply: reply({ hand: 10_000, held: 2_500 }) });
     await user.click(screen.getByRole('button', { name: words.count }));
 
     const box = screen.getByRole('textbox', { name: words.counted.replace('{{unit}}', 'bao') });
-    const line = screen.getByText(
-      words.heldLine.replace('{{held}}', '2.5').replace('{{unit}}', 'bao'),
-    );
-    // the line is not inside the box's own wrapper (that is 180 wide), and it follows the box in the page
-    expect(box.closest('.mantine-InputWrapper-root')?.contains(line)).toBe(false);
+    const said = words.heldLine.replace('{{held}}', '2.5').replace('{{unit}}', 'bao');
+    const line = screen.getByText(said);
+    const described = box.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(described)).toBe(line);
+    // the line stands under the box
     expect(box.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('own-stock#1: the open box over nothing held has no line under it, and names its unit', async () => {
+  it('own-stock#1: the open box over nothing held has no description, and names its unit', async () => {
     drawn({ reply: reply({ hand: 10_000 }) });
     await user.click(screen.getByRole('button', { name: words.count }));
 
-    expect(
-      screen.getByRole('textbox', { name: words.counted.replace('{{unit}}', 'bao') }),
-    ).toBeTruthy();
+    const box = screen.getByRole('textbox', { name: words.counted.replace('{{unit}}', 'bao') });
+    expect(box.getAttribute('aria-describedby')).toBeNull();
     expect(screen.queryByText(/held for orders too/)).toBeNull();
   });
 

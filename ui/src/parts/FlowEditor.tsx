@@ -162,9 +162,8 @@ function StatusPanel({
   };
 
   // the path's order, which is how the step cards above read
-  const pathKeys = flowPath(FLOW_KINDS, config, kind)
-    .steps.concat(flowPath(FLOW_KINDS, config, kind).exits)
-    .map((one) => one.key);
+  const path = flowPath(FLOW_KINDS, config, kind);
+  const pathKeys = path.steps.concat(path.exits).map((one) => one.key);
   const others = [...statusStages(FLOW_KINDS, config, kind)]
     .filter(([other, stage]) => stage === step.stage && other !== key)
     .map(([other]) => other)

@@ -4259,7 +4259,7 @@ export const GUIDELINE: {
         { name: 'The count open', line: 'The box with what was typed, and save and cancel.' },
         {
           name: 'The count open over goods held for orders',
-          line: 'A line under the box, at the card’s width, says how many are held and that they belong in the number, loaded ones too.',
+          line: 'The box’s own description, under it and at the card’s width (the box alone is 180 wide), says how many are held and that they belong in the number, loaded ones too.',
         },
         {
           name: 'A line whose order is not named',

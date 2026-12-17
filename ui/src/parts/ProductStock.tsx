@@ -144,17 +144,18 @@ export function ProductStock({
             label={t('lists.stock.counted', { unit })}
             inputMode="decimal"
             autoComplete="off"
-            w={180}
+            // the box alone is 180 wide; the label, the line under it and the error take the card's width
+            styles={{ wrapper: { width: 180 } }}
+            inputWrapperOrder={['label', 'input', 'description', 'error']}
+            description={
+              reply.held > 0
+                ? t('lists.stock.heldLine', { held: unitsOf(reply.held, language), unit })
+                : undefined
+            }
             value={text}
             error={tried && !fits ? t('lists.stock.bad') : undefined}
             onChange={(event) => setText(event.currentTarget.value)}
           />
-          {reply.held > 0 ? (
-            // Under the box, at the card's width: the box stays narrow, the line is read whole.
-            <Text {...TYPE.caption}>
-              {t('lists.stock.heldLine', { held: unitsOf(reply.held, language), unit })}
-            </Text>
-          ) : null}
           {message === 'moved' ? (
             <FormMessage kind="warning" standing>
               {t('lists.stock.moved', { value: unitsOf(reply.hand, language), unit })}
