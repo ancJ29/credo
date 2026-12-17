@@ -10,6 +10,7 @@ import {
   staffCopySchema,
   newestOf,
   PERSON_KIND,
+  NO_SWITCHES,
   STARTING_SWITCHES,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -20,6 +21,7 @@ import { partOf } from '../../tests/settings';
 import { bffOn, scoped, signIn, storedPeople, withAuth } from '../../tests/tenant';
 import { newId, newVersion } from '../ids';
 import { hashPassword } from '../calling/password';
+import { createClient } from '../records/clients';
 import { tenantStorage } from '../records/records';
 import { setRootPassword } from '../records/staff-records';
 
@@ -100,6 +102,21 @@ describe('The operator’s create makes her the first person', () => {
 
     expect((await partOf(t.client, c.id, 'staff-switches'))?.record).toEqual(STARTING_SWITCHES);
     expect(STARTING_SWITCHES).toMatchObject({ avatar: true, address: false });
+  });
+
+  it('starts a company made with the base layer alone with every item off and no first setup asked', async () => {
+    const t = await operatorStack();
+    const made = await createClient(t.client, {
+      code: 'plain-co',
+      name: 'Plain',
+      madeAt: 1,
+      base: true,
+    });
+    if (made === 'taken') throw new Error('the code was free');
+
+    expect((await partOf(t.client, made.id, 'staff-switches'))?.record).toEqual(NO_SWITCHES);
+    expect(await partOf(t.client, made.id, 'staff-setup')).toBeDefined();
+    expect(await partOf(t.client, made.id, 'first-setup')).toBeUndefined();
   });
 
   it('the next person added is USR-0002, and the root signs in as her with every right', async () => {
