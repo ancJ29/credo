@@ -326,7 +326,6 @@ export const en = {
     colBox: 'Server host',
     colMade: 'Created on',
     copyLink: 'Copy link',
-    signUpLink: 'Or send a link and let the company sign itself up.',
     copySignUpLink: 'Copy the sign-up link',
     waitingFailed: "Couldn't load the companies waiting for approval.",
     copy: 'Copy',

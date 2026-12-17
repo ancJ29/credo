@@ -327,7 +327,6 @@ export const vi: Dictionary = {
     colBox: 'Máy chủ lưu trữ',
     colMade: 'Ngày tạo',
     copyLink: 'Sao chép đường dẫn',
-    signUpLink: 'Hoặc gửi đường dẫn để công ty tự đăng ký.',
     copySignUpLink: 'Sao chép đường dẫn đăng ký',
     waitingFailed: 'Không thể tải danh sách công ty đang chờ duyệt.',
     copy: 'Sao chép',
