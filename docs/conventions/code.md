@@ -297,9 +297,9 @@ page's window, not the frame's, so a part drawn in the gallery's phone frame wou
 `eslint.config.js`) goes red on it and on a bare `matchMedia` outside `ui/src/useMatches.ts` and `ui/src/textScale.ts` (the latter asks it for the first draw, before React).
 
 **C19 · A screen's own state machine (address, kept state, paging) goes into a hook or module beside it** once a second
-list needs it, or once the screen passes about 400 lines. `[next copy · reader]` C10 bounds only two BFF files; the
+list needs it, or once the screen, a part or an app file passes about 400 lines. `[next copy · reader]` C10 bounds only two BFF files; the
 staff list (`ui/src/pages/client/StaffListPage.tsx`) and the person page (`ui/src/pages/client/PersonPage.tsx`) are the
-two the review measured, both past the bound, and `wc -l` gives today's size. **A screen past about 400 lines that a piece grows has its state machine moved into a module beside it in that piece; no piece leaves such a screen longer than it found it.**
+two the review measured, both past the bound, and `wc -l` gives today's size. **A screen, a part or an app file past about 400 lines that a piece grows has its state machine moved into a module beside it in that piece; no piece leaves such a file longer than it found it.**
 
 **C20 · A "Pages" gallery sample is built from the screen's own parts.** `[next copy · reader]` A sample that draws a
 screen's markup by hand names that screen, and a test holds the two together, so it cannot drift from the screen with
@@ -372,3 +372,5 @@ Revised 2026-12-17, the human's words "on the questions, all yeses" to the week'
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the page states no count of its rules or of those marked `check` (R13).
 
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C25 covers a bound worked out from another (`moves = 420`) as well as a time (R12).
+
+Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: C19 reaches a screen, a part or an app file past about 400 lines (R14).
