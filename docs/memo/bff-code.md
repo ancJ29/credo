@@ -48,7 +48,7 @@ A test sits beside what it tests, so `routes/` holds its test files beside its s
 This section is the one home of a new route's steps, in order; [the package's page](../../bff/CLAUDE.md#the-file-to-copy) names the file to copy and points here. Copy `bff/src/routes/staff.ts`'s `registerStaffRoutes`, for a kind of record that has none yet.
 
 1. The URL goes in `shared/src/wire.ts`'s `ROUTES`, never typed here ([the package's rules](../../bff/CLAUDE.md)).
-2. A new file `bff/src/routes/<kind>.ts` with one `register<Kind>Routes(app, deps)`. A new route is not added to `staff.ts` or `orders.ts`.
+2. A new file `bff/src/routes/<kind>.ts` with one `register<Kind>Routes(app, deps)`. A route file past about 400 lines takes no new route (code.md C10).
 3. The reads and writes of the kind go in `bff/src/records/<kind>-records.ts`, one function a read.
 4. Register it from `buildApp`, beside `registerStaffRoutes`, with the same `deps`.
 5. The route's line names its guard, `guarded(...)` (`bff/src/guard.ts`): `right('…')`, `rootOnly`, `operatorOnly`, or, each with its reason, `anyPerson`, `openInCompany`, `open`. The app does not build without one. It is asked before the body is read; the handler takes who is calling from `whoOf(request)` and asks nothing again. A finer rule (only this delivery's own driver) stands in the handler, behind it. The route and its guard go into `bff/tests/guards.ts`, which `bff/tests/route-list.test.ts` and `bff/tests/rights.route.test.ts` read.
