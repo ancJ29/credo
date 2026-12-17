@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { changePeople, changeSetup, openApp } from '../../../tests/open';
+import { changeCopy, changePeople, changeSetup, openApp } from '../../../tests/open';
 import { atWidth, type Width } from '../../../tests/width';
 import { ApiError } from '../../api';
 import classes from '../../design-system/theme.module.css';
@@ -44,6 +44,33 @@ const typeCount = async (width: Width, row: number, text: string) => {
   await user.clear(box);
   await user.type(box, text);
 };
+
+/** The copy of the staff with people added besides her (and one deleted, who counts for nobody): the company as it is when somebody came by the order. */
+const withPeople =
+  (...codes: string[]) =>
+  (spied: Parameters<typeof changeCopy>[0], original: Parameters<typeof changeCopy>[1]) =>
+    changeCopy(spied, original, (data) => {
+      const owner = data.people[0];
+      const more = codes.map((code, at) => ({
+        ...owner,
+        employee: {
+          ...owner.employee,
+          id: `00000000000000000000EXTRA${at}`,
+          code,
+          name: `Người ${at + 1}`,
+        },
+      }));
+      const gone = {
+        ...owner,
+        employee: {
+          ...owner.employee,
+          id: '00000000000000000000GONE00',
+          code: 'USR-0099',
+          extra: { isDeleted: true },
+        },
+      };
+      return { ...data, people: [owner, ...more, gone] };
+    });
 
 describe.each(WIDTHS)('the first setup at %s', (_name, width) => {
   it('first look: the owner’s row, the three suggested departments with no numbers, the button for departments alone and the second way, "Tạo đơn hàng luôn", framed, never "Để sau"', async () => {
@@ -725,5 +752,64 @@ describe('the first setup, mended', () => {
     expect(
       document.querySelector('div[aria-hidden][style*="align-items"]')!.getAttribute('style'),
     ).toContain('height: var(--input-height-sm)');
+  });
+});
+
+describe.each(WIDTHS)('the first setup with people already there, at %s', (_name, width) => {
+  const there = (...codes: string[]) => ({ override: withPeople(...codes) });
+
+  it('says they stay and are not counted, and that the numbers are further people', async () => {
+    await opened(width, there('USR-0002', 'USR-0003'));
+
+    const sentence = words.youWith.replace('{{staff}}', '2 nhân viên');
+    expect(screen.getAllByText(sentence)).not.toHaveLength(0);
+    expect(screen.queryByText(words.notCounting)).toBeNull();
+    expect(screen.getAllByText(words.countingNew)).not.toHaveLength(0);
+    await typeCount(width, 0, '4');
+    expect(
+      screen.getByText(
+        width === 'wide'
+          ? words.totalWide.replace('{{staff}}', '4 nhân viên')
+          : words.totalNew.replace('{{staff}}', '4 nhân viên'),
+      ),
+    ).toBeTruthy();
+    if (width === 'wide') {
+      expect(screen.getByRole('columnheader', { name: words.numberWideNew })).toBeTruthy();
+      expect(screen.queryByRole('columnheader', { name: words.numberWide })).toBeNull();
+    }
+    // her code stays in sight on the line on the code, and the next after theirs is the first new one
+    expect(screen.getByText(words.codeLine.replace('{{code}}', 'USR-0001'))).toBeTruthy();
+  });
+
+  it('reads one person as one', async () => {
+    await opened(width, there('USR-0002'));
+
+    expect(screen.getAllByText(words.youWith.replace('{{staff}}', '1 nhân viên'))).not.toHaveLength(
+      0,
+    );
+  });
+
+  it('sends the plan as typed, and the example goes on after the codes held', async () => {
+    const { api } = await opened(width, {
+      override: (spied, original) => {
+        withPeople('USR-0002', 'USR-0003')(spied, original);
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          numbering: { prefix: 'NV-', digits: 3 },
+        }));
+      },
+    });
+    await typeCount(width, 0, '2');
+    await user.click(button(words.change));
+
+    expect(
+      screen.getByText(
+        words.exampleStaff.replace('{{first}}', 'NV-002').replace('{{last}}', 'NV-003'),
+      ),
+    ).toBeTruthy();
+    await user.click(button(create(2)));
+
+    expect(await said('Đã tạo 3 phòng ban và 2 nhân viên.')).toBeTruthy();
+    expect(api.firstSetup).toHaveBeenCalledTimes(1);
   });
 });
