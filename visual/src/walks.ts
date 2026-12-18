@@ -661,8 +661,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/settings' },
         sentence: {
-          en: 'Settings: every group as a card, the groups still to come marked Coming',
-          vi: 'Cài đặt: mỗi nhóm một thẻ, nhóm sắp có được đánh dấu Sắp có',
+          en: 'Settings: every group as a card, each opening its own page',
+          vi: 'Cài đặt: mỗi nhóm một thẻ, mỗi thẻ mở trang riêng của nhóm',
         },
         question: 'Does Settings now open on a page of cards, with each group on its own page?',
       },
@@ -682,16 +682,16 @@ export const WALKS: Walk[] = [
           'Does the bar make clear what changed in this group, and that Save applies to this group alone?',
       },
       {
-        id: '25-settings-coming',
+        id: '25-settings-orders',
         number: 25,
         path: 'main',
-        scene: { path: '/settings/orders' },
+        scene: { path: '/settings/orders', steps: [{ see: 'setup.numberingPrefix' }] },
         sentence: {
-          en: 'A group still to come: its page says it has no settings yet, with a way back',
-          vi: 'Một nhóm sắp có: trang nói chưa có cài đặt, có đường quay lại',
+          en: 'Settings for orders: the prefix and the digits of the order code, with the first code of today as an example, and a line saying the date is always in the code and the number starts again each day',
+          vi: 'Cài đặt đơn hàng: tiền tố và số chữ số của mã đơn hàng, kèm mã đầu tiên hôm nay làm ví dụ, và một dòng nói ngày luôn nằm trong mã, số thứ tự bắt đầu lại mỗi ngày',
         },
         question:
-          'Does the page say plainly that this group has no settings yet, and how to go back?',
+          'Is it clear from the example line that the date is always in the code and that the number starts again each day?',
       },
       {
         id: '26-settings-staff',
@@ -769,6 +769,18 @@ export const WALKS: Walk[] = [
         },
         question:
           'Does it say plainly that credo did not open the company, and how to sign up again?',
+      },
+      {
+        id: '31-settings-deliveries',
+        number: 31,
+        path: 'main',
+        scene: { path: '/settings/deliveries', steps: [{ see: 'setup.numberingPrefix' }] },
+        sentence: {
+          en: 'Settings for delivery requests: the same two boxes for the delivery request code, GH- by default, with the first code of today as an example',
+          vi: 'Cài đặt yêu cầu giao hàng: hai ô như vậy cho mã yêu cầu giao hàng, mặc định GH-, kèm mã đầu tiên hôm nay làm ví dụ',
+        },
+        question:
+          'Does it read as the same setting as for orders, with its own prefix and its own example?',
       },
     ],
   },

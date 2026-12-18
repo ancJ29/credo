@@ -1204,7 +1204,6 @@ describe('Gallery', () => {
     open(`${BASE}/pages/the-settings-page`);
     expect(stateNames()).toEqual([
       'The landing',
-      'A group still to come',
       'The basics',
       'Saved',
       'Refused',
