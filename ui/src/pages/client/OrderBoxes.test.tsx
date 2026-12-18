@@ -106,7 +106,7 @@ describe('the driver box of a step that sends', () => {
     expect(screen.queryByRole('option', { name: words.staff.add })).toBeNull();
   });
 
-  it('says "no name yet" under the code of a driver who has no name, and the name’s own code for a named one', async () => {
+  it('says "no name entered yet" under the code of a driver who has no name, and the name’s own code for a named one', async () => {
     render(
       <MantineProvider env="test">
         <I18nextProvider i18n={createI18n('vi')}>

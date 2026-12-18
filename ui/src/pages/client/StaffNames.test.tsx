@@ -420,7 +420,7 @@ describe('a person not named yet, read on the list, the quick view and the page'
       override: (spied, original) => added(spied, original, ['NV-101', 'NV-102']),
     });
 
-  it('on a wide list has the code for a name and the words "no name yet" in the code’s place, after everybody who has a name', async () => {
+  it('on a wide list has the code for a name and the words "no name entered yet" in the code’s place, after everybody who has a name', async () => {
     open('/staff');
 
     const first = (await screen.findAllByText('NV-101'))[0];
@@ -456,7 +456,7 @@ describe('a person not named yet, read on the list, the quick view and the page'
     expect(screen.getAllByText(new RegExp(words.staffNames.notNamed)).length).toBeGreaterThan(1);
   });
 
-  it('opens a quick view and a page that say "no name yet" with the code once, and the edit’s name box holds the code', async () => {
+  it('opens a quick view and a page that say "no name entered yet" with the code once, and the edit’s name box holds the code', async () => {
     open('/staff');
 
     await openFromList('NV-101', 'vi');
