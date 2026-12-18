@@ -131,6 +131,21 @@ describe('the check of a flow config', () => {
     expect(problemOf(TOYS, config([...moves, ['s-0', 's-1']]))).toBe('shape kinds.task.moves');
   });
 
+  it('whose-turn#1: a status may name a department’s id as its turn, and nothing else', () => {
+    const turned = (turn: unknown): FlowConfig =>
+      with_({
+        kinds: {
+          task: {
+            statuses: [{ ...status('s-0', 'todo'), turn } as FlowConfig['kinds'][string]['statuses'][0]],
+            moves: [['todo', 's-0']],
+          },
+        },
+      });
+    expect(problemOf(TOYS, turned('01ARZ3NDEKTSV4RRFFQ69G5FAV'))).toBe('valid');
+    expect(problemOf(TOYS, turned(undefined))).toBe('valid');
+    expect(problemOf(TOYS, turned(7))).toBe('shape kinds.task.statuses.0.turn');
+  });
+
   it('own-statuses#9: refuses a shape the schema refuses, naming where', () => {
     expect(problemOf(TOYS, { kinds: {}, rules: 'x' })).toBe('shape rules');
     expect(

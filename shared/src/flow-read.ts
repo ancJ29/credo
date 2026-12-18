@@ -18,6 +18,28 @@ export function statusWord(
   return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.word[language];
 }
 
+/** The department whose turn it is at a status of a kind (its id), or none where the company names none. */
+export function statusTurn(flow: FlowConfig, kind: string, status: string): string | undefined {
+  return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.turn;
+}
+
+/** Whether a company names a turn at any status of any kind. */
+export const setsTurns = (flow: FlowConfig): boolean =>
+  Object.values(flow.kinds).some(({ statuses }) => statuses.some(({ turn }) => turn !== undefined));
+
+/** Whether it is this department's turn on an order: its own status, or its live delivery's status, is a status the company gave to `department`. Never for a viewer with no department. */
+export function isTurnOf(
+  flow: FlowConfig,
+  department: string | null | undefined,
+  order: FlowRecord,
+  delivery?: FlowRecord | null,
+): boolean {
+  if (!department) return false;
+  const at = (kind: string, record: FlowRecord) =>
+    statusTurn(flow, kind, statusOf(FLOW_KINDS, flow, kind, record));
+  return at('order', order) === department || (!!delivery && at('request', delivery) === department);
+}
+
 /** The company's word for where a record stands, or none (today's word stays). A status the company
  * removed reads as its stage's own, as the engine reads it. */
 export function statusWordOf(
