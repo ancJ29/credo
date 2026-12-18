@@ -280,12 +280,11 @@ describe('Shell', () => {
       words.nav.short.myDeliveries,
       words.nav.short.orders,
       words.nav.short.deliveries,
-      words.nav.short.staff,
       words.nav.more,
     ]);
   });
 
-  it('The bar holds the home page, the first four others in the menu’s order and More, each named, the open page marked', () => {
+  it('The bar holds the home page, the first three others in the menu’s order and More, each named, the open page marked', () => {
     shell(['en']);
 
     const links = within(bar()).getAllByRole('link');
@@ -294,7 +293,6 @@ describe('Shell', () => {
       words.nav.myDeliveries,
       words.nav.orders,
       words.nav.deliveries,
-      words.nav.staff,
       words.nav.more,
     ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
@@ -302,11 +300,9 @@ describe('Shell', () => {
       '/my-deliveries',
       '/orders',
       '/deliveries',
-      '/staff',
       '/more',
     ]);
     expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
-      null,
       null,
       null,
       null,
@@ -330,7 +326,7 @@ describe('Shell', () => {
     ).not.toContain('/settings');
   });
 
-  it('The bar marks the open page among the first four, and More only for a page past them', () => {
+  it('The bar marks the open page among the first three, and More only for a page past them', () => {
     const marked = (path: string) => {
       const { unmount } = draw(
         <Shell
@@ -354,6 +350,7 @@ describe('Shell', () => {
     };
 
     expect(marked('/orders')).toEqual([words.nav.orders]);
+    expect(marked('/staff')).toEqual([words.nav.more]);
     expect(marked('/settings/staff')).toEqual([words.nav.more]);
     expect(marked('/settings')).toEqual([words.nav.more]);
   });
@@ -921,7 +918,7 @@ describe('the user’s menu on a phone', () => {
       const { unmount } = shell(['en']);
       const footer = bar().parentElement!;
       const icons = [...bar().querySelectorAll('svg')];
-      expect(icons).toHaveLength(6);
+      expect(icons).toHaveLength(5);
       for (const svg of icons) expect(svg.getAttribute('width'), size).toBe(icon);
       expect(footer.style.zoom).toBe('');
       // one length, read by the footer and the page's foot reserve

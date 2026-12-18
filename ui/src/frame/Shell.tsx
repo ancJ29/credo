@@ -50,9 +50,9 @@ import {
 } from '../design-system/tokens';
 
 /** How many pages the phone's bar holds before More. */
-const BAR_PAGES = 4;
+const BAR_PAGES = 3;
 
-/** The pages the phone's bar holds before More: the first four, and the home page too where the menu starts with it (the client's), so it is the bar's first tab and the four of work stay. */
+/** The pages the phone's bar holds before More: the first three, and the home page too where the menu starts with it (the client's), so it is the bar's first tab and the three of work stay: five tabs with More, wide enough for each word at its size, the fourth page and the rest being rows of the More page. */
 export const barOf = <Page extends { id: string }>(pages: readonly Page[]) =>
   pages.slice(0, BAR_PAGES + (pages[0]?.id === 'home' ? 1 : 0));
 
@@ -179,7 +179,7 @@ const SHORT = {
 
 /** The signed-in frame, in the old app's layout: the coloured header (the company's name beside its
  * logo, the drawn one where none is uploaded, the language, the user) over a coloured side menu on a PC that a button hides, and
- * a bar of the first four pages and More on a phone; and a page. */
+ * a bar of the first three pages and More on a phone; and a page. */
 export function Shell({
   brand,
   look,

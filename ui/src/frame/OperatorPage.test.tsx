@@ -26,7 +26,7 @@ describe('OperatorPage', () => {
     expect(screen.getByRole('button', { name: 'operator' })).toBeTruthy();
   });
 
-  it('The menu holds the operator’s five sections, top to bottom, each at its own address, and the bar holds the first four and More', () => {
+  it('The menu holds the operator’s five sections, top to bottom, each at its own address, and the bar holds the first three and More', () => {
     page();
 
     const side = within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]);
@@ -50,7 +50,6 @@ describe('OperatorPage', () => {
       words.nav.clients,
       words.nav.operators,
       words.nav.services,
-      words.nav.usage,
       words.nav.more,
     ]);
     expect(bar.getByRole('link', { name: words.nav.more }).getAttribute('href')).toBe(
@@ -58,7 +57,7 @@ describe('OperatorPage', () => {
     );
   });
 
-  it('The console’s More holds Activity, the operator’s passkeys and sign-out', async () => {
+  it('The console’s More holds Usage, Activity, the operator’s passkeys and sign-out', async () => {
     atWidth('rows');
     const handlers = { onLanguage: vi.fn(), onSignOut: vi.fn() };
     draw(
@@ -69,6 +68,7 @@ describe('OperatorPage', () => {
 
     const main = within(document.querySelector('main')!);
     expect(main.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      words.nav.usage,
       words.nav.activity,
       words.passkey.menu,
     ]);

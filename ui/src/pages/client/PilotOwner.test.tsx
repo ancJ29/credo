@@ -111,14 +111,13 @@ describe('the menu: "Của tôi" joins hers just before Settings, and a phone ke
     atWidth('phone');
     first('/orders');
 
-    // the foot keeps Home and the first four pages, hers included none of "Của tôi"
+    // the foot keeps Home and the first three pages, hers included none of "Của tôi"
     const foot = within((await screen.findAllByRole('navigation', { name: words.nav.menu }))[1]);
     expect(foot.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/home',
       '/orders',
       '/deliveries',
       '/staff',
-      '/customers',
       '/more',
     ]);
     await user.click(foot.getByRole('link', { name: words.nav.more }));
