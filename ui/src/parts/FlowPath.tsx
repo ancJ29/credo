@@ -3,6 +3,7 @@ import {
   type FlowConfig,
   type FlowKinds,
   type Language,
+  statusTurn,
   statusWord,
 } from '@credo/shared';
 import { Text, ThemeIcon } from '@mantine/core';
@@ -10,9 +11,9 @@ import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { SectionCard } from '../components/organisms/SectionCard';
-import { PHONE_QUERY, TONES, TOKENS, TYPE } from '../design-system/tokens';
+import { deptColour, PHONE_QUERY, TONES, TOKENS, TYPE } from '../design-system/tokens';
 import { useStateWord } from '../flow';
-import { flowPath, type FlowStep, stageOf } from '../flowView';
+import { flowPath, type FlowStep, stageOf, type TurnDepartment } from '../flowView';
 import { useIconSizes } from '../iconSizes';
 import { flowKindIcon } from '../nav';
 import { useMatches } from '../useMatches';
@@ -48,6 +49,7 @@ export function FlowPath({
   keys,
   name,
   fill,
+  departments = [],
 }: {
   kind: string;
   config: FlowConfig;
@@ -56,6 +58,8 @@ export function FlowPath({
   keys?: boolean;
   name?: (kind: string, key: string) => string;
   fill?: PathFill;
+  /** The company's departments: a status that names one draws "whose turn" in its colour; none where the page knows none. */
+  departments?: readonly TurnDepartment[];
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -96,6 +100,18 @@ export function FlowPath({
       )}
     </>
   );
+
+  const turn = (step: FlowStep) => {
+    const department = departments.find(({ id }) => id === statusTurn(config, kind, step.key));
+    return department === undefined ? null : (
+      <Text {...TYPE.caption}>
+        {t('flow.turn')}:{' '}
+        <Text span {...TYPE.caption} c={deptColour(department.colourSlot)}>
+          {department.name}
+        </Text>
+      </Text>
+    );
+  };
 
   const does = (step: FlowStep) => (
     <>
@@ -174,6 +190,7 @@ export function FlowPath({
                 )}
                 {fill && <span className={classes.aside}>{fill.aside(step)}</span>}
               </div>
+              {turn(step)}
               {how(step)}
               {does(step)}
               {goes(step)}

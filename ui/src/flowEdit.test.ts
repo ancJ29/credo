@@ -32,10 +32,12 @@ import {
   setGoods,
   setMove,
   setRule,
+  setTurn,
   settled,
   startsRule,
   toDefault,
   toll,
+  turnIn,
   wayBack,
 } from './flowEdit';
 import { flowRows } from './flowView';
@@ -977,5 +979,68 @@ describe('the path of a draft', () => {
       ),
     ).toBe(true);
     expect(startsRule(draftOf({ kinds: {}, rules: [] }), 'order')).toBe(false);
+  });
+});
+
+describe('whose turn, in the draft', () => {
+  const D = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+  const credo = { vi: 'Chờ giao', en: 'To deliver' };
+  const start = () => draftOf(DEMO_OWN_STATUSES);
+
+  it('whose-turn#1: sets and takes off a turn at a status of the company’s own', () => {
+    const turned = setTurn(FLOW_KINDS, start(), 'order', 'on-the-way', D, credo);
+    expect(turnIn(turned, 'order', 'on-the-way')).toBe(D);
+    expect(
+      sent(FLOW_KINDS, turned).kinds.order.statuses.find(({ key }) => key === 'on-the-way'),
+    ).toMatchObject({ turn: D, word: { vi: 'Đang giao' } });
+    const off = setTurn(FLOW_KINDS, turned, 'order', 'on-the-way', null, credo);
+    expect(turnIn(off, 'order', 'on-the-way')).toBeUndefined();
+    expect(off.config.kinds.order.statuses.some(({ key }) => key === 'on-the-way')).toBe(true);
+    expect(changed(FLOW_KINDS, DEMO_OWN_STATUSES, turned)).toEqual(['order']);
+    expect(changed(FLOW_KINDS, DEMO_OWN_STATUSES, off)).toEqual([]);
+  });
+
+  it('whose-turn#1: lists a stage’s own status with credo’s word when it names a turn, and unlists it again at none', () => {
+    const turned = setTurn(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', D, credo);
+    expect(turned.config.kinds.order.statuses).toEqual([
+      { key: 'confirmed', stage: 'confirmed', word: credo, turn: D },
+    ]);
+    // a word of its own keeps the listing
+    const named = renameStatus(FLOW_KINDS, turned, 'order', 'confirmed', { vi: 'Chờ', en: 'Wait' });
+    expect(
+      setTurn(FLOW_KINDS, named, 'order', 'confirmed', null, credo).config.kinds.order.statuses,
+    ).toEqual([{ key: 'confirmed', stage: 'confirmed', word: { vi: 'Chờ', en: 'Wait' } }]);
+    expect(
+      setTurn(FLOW_KINDS, turned, 'order', 'confirmed', null, credo).config.kinds.order.statuses,
+    ).toEqual([]);
+  });
+
+  it('whose-turn#1: changes nothing at a key no status holds, or where there is no turn to take off', () => {
+    const base = draftOf(DEFAULT_FLOW);
+    expect(setTurn(FLOW_KINDS, base, 'order', 'nowhere', D, credo)).toBe(base);
+    expect(setTurn(FLOW_KINDS, base, 'order', 'confirmed', null, credo)).toBe(base);
+  });
+
+  it('whose-turn#1: emptying both boxes of a status that names a turn keeps it with credo’s word; without a turn the status is unlisted as before', () => {
+    const turned = setTurn(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', D, credo);
+    const emptied = renameStatus(
+      FLOW_KINDS,
+      renameStatus(FLOW_KINDS, turned, 'order', 'confirmed', { vi: 'X', en: 'Y' }),
+      'order',
+      'confirmed',
+      { vi: '', en: '' },
+      credo,
+    );
+    expect(emptied.config.kinds.order.statuses).toEqual([
+      { key: 'confirmed', stage: 'confirmed', word: credo, turn: D },
+    ]);
+    const plain = renameStatus(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', {
+      vi: 'X',
+      en: 'Y',
+    });
+    expect(
+      renameStatus(FLOW_KINDS, plain, 'order', 'confirmed', { vi: '', en: '' }, credo).config.kinds
+        .order.statuses,
+    ).toEqual([]);
   });
 });

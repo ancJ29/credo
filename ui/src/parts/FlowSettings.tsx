@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
+import { useStaff } from '../sees';
 import { settingsAddress } from '../settingsGroups';
 import { FlowSetup } from './FlowSetup';
 
@@ -16,6 +17,8 @@ export function FlowSettings(page: PageProps) {
     back: { href: settingsAddress(), children: t('settings.title') },
   };
   const doc = loaded.data;
+  // the departments a status may name as whose turn it is, from the staff's copy; none while it has not answered
+  const departments = useStaff(page).data?.setup.departments ?? [];
   return (
     <Stack gap="lg">
       {/* The page draws its own head; until the config reads (or when it fails to), this one keeps the way back. */}
@@ -26,6 +29,7 @@ export function FlowSettings(page: PageProps) {
             head={head}
             doc={doc}
             languages={page.languages}
+            departments={departments}
             page={page}
             save={(request) => api.saveFlowSetup(request)}
             put={loaded.put}
