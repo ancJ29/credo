@@ -402,11 +402,7 @@ export function OrderQuick({
   return (
     <>
       {main && (
-        <ActionButton
-          meaning="main"
-          wide
-          onClick={alone ? confirmAlone(doc) : () => setAsking(true)}
-        >
+        <ActionButton meaning="main" wide onClick={press}>
           {step.label}
         </ActionButton>
       )}
