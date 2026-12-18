@@ -1356,7 +1356,11 @@ export function createFakeApi({
       action,
       id,
       null,
-      { number: record.number, day: record.day, ...(why === undefined ? {} : { cancelReason: why }) },
+      {
+        number: record.number,
+        day: record.day,
+        ...(why === undefined ? {} : { cancelReason: why }),
+      },
       flowed({ moved, passed }),
     );
     return {

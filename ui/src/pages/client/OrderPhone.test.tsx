@@ -279,6 +279,7 @@ describe('an order on a phone, its steps', () => {
     await heading(draftToday.number);
     await user.click(await row(vi.parts.dangerZone));
     await user.click(await screen.findByRole('button', { name: vi.orders.cancelOrder }));
+    await user.click(await screen.findByRole('radio', { name: vi.orders.reasonChangedMind }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
         name: vi.orders.cancelOrderConfirm.replace('{{number}}', draftToday.number),
@@ -363,6 +364,7 @@ describe('an order on a phone, its steps', () => {
 
     await user.click(await row(vi.parts.dangerZone));
     await user.click(await screen.findByRole('button', { name: vi.orders.cancelOrder }));
+    await user.click(await screen.findByRole('radio', { name: vi.orders.reasonChangedMind }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
         name: vi.orders.cancelOrderConfirm.replace('{{number}}', sentToday.number),
@@ -392,6 +394,7 @@ describe('an order on a phone, its steps', () => {
 
     await user.click(await row(vi.parts.dangerZone));
     await user.click(await screen.findByRole('button', { name: vi.orders.cancelOrder }));
+    await user.click(await screen.findByRole('radio', { name: vi.orders.reasonChangedMind }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
         name: vi.orders.cancelOrderConfirm.replace('{{number}}', draftToday.number),
@@ -408,6 +411,7 @@ describe('an order on a phone, its steps', () => {
 
     await user.click(await row(vi.parts.dangerZone));
     await user.click(await screen.findByRole('button', { name: vi.orders.cancelOrder }));
+    await user.click(await screen.findByRole('radio', { name: vi.orders.reasonChangedMind }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
         name: vi.orders.cancelOrderConfirm.replace('{{number}}', draftToday.number),

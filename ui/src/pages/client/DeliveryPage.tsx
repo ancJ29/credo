@@ -25,7 +25,13 @@ import { Loaded } from '../../frame/Loaded';
 import { ContactBlock, FilledCustomer } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver } from '../../parts/OpenToDeliver';
-import { CancelPanel, deliveryReasons, LinesTable, MovePanel, ProofPhoto } from '../../parts/OrderParts';
+import {
+  CancelPanel,
+  deliveryReasons,
+  LinesTable,
+  MovePanel,
+  ProofPhoto,
+} from '../../parts/OrderParts';
 import { useMoney } from '../../number';
 import type { PageProps } from '../../page';
 import { useSave } from '../../useSave';

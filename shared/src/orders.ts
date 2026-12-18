@@ -187,7 +187,9 @@ export const orderSchema = z.strictObject({
   /** Why it was cancelled, written by the cancel; none for one cancelled before reasons or by the day's close. */
   cancelReason: cancelReasonSchema.optional(),
   /** The delivery of a confirmed order that was cancelled, and why: cleared when the order is given again. */
-  dropped: z.strictObject({ number: requestNumberSchema, reason: cancelReasonSchema.optional() }).optional(),
+  dropped: z
+    .strictObject({ number: requestNumberSchema, reason: cancelReasonSchema.optional() })
+    .optional(),
   madeAt: z.number(),
   extra: extraSchema,
   schemaVersion: schemaVersionSchema.optional(),

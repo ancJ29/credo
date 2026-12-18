@@ -1292,10 +1292,9 @@ describe('cancelling and sending again', () => {
     expect(main.hasAttribute('disabled')).toBe(true);
     await userEvent.click(screen.getByRole('radio', { name: words.orders.reasonOther }));
     expect(screen.getByRole('button', { name: confirm }).hasAttribute('disabled')).toBe(true);
-    await userEvent.type(
-      screen.getByRole('textbox', { name: words.orders.reasonTyped }),
-      '  Đổi kế hoạch ',
-    );
+    await userEvent
+      .setup({ delay: null })
+      .type(screen.getByRole('textbox', { name: words.orders.reasonTyped }), '  Đổi kế hoạch ');
     await userEvent.click(screen.getByRole('button', { name: confirm }));
 
     expect(drawn.api.cancelOrder).toHaveBeenCalledExactlyOnceWith(sentToday.id, {

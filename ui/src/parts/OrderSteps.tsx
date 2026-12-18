@@ -15,7 +15,14 @@ import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
 import { usePhone } from '../usePhone';
 import { type Outcome, useSave } from '../useSave';
-import { CancelPanel, orderReasons, type SendChoice, SendForm, SendPanel, useSendBoxes } from './OrderParts';
+import {
+  CancelPanel,
+  orderReasons,
+  type SendChoice,
+  SendForm,
+  SendPanel,
+  useSendBoxes,
+} from './OrderParts';
 
 /** What the page tells after a step that went through. */
 export type Done = 'confirmed' | 'sent' | 'cancelled';

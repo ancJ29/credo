@@ -158,7 +158,12 @@ function useReason(reasons: readonly string[] | undefined) {
       onTyped={setTyped}
     />
   ) : null;
-  return { form, reason, ready: reasons === undefined || reason !== '' };
+  return {
+    form,
+    // none where no reason is asked
+    reason: reasons ? reason : undefined,
+    ready: reasons === undefined || reason !== '',
+  };
 }
 
 const OTHER = 'other';
@@ -278,7 +283,7 @@ export function CancelPanel({
               label: confirm,
               onClick: () => {
                 setSent(true);
-                onCancel(reasons ? why.reason : undefined);
+                onCancel(why.reason);
               },
               busy,
               disabled: !why.ready,
@@ -303,7 +308,7 @@ export function CancelPanel({
               meaning="other"
               busy={busy}
               disabled={!why.ready}
-              onClick={() => onCancel(reasons ? why.reason : undefined)}
+              onClick={() => onCancel(why.reason)}
             >
               {confirm}
             </ActionButton>

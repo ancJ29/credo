@@ -141,7 +141,9 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
   if ((action.data === 'order.status' || action.data === 'delivery.status') && status === undefined)
     return null;
   const reason =
-    action.data === 'order.cancel' || action.data === 'delivery.cancel' ? reasonOf(memo) : undefined;
+    action.data === 'order.cancel' || action.data === 'delivery.cancel'
+      ? reasonOf(memo)
+      : undefined;
   return {
     id: entry.id,
     action: action.data,

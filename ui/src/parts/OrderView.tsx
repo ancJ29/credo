@@ -6,7 +6,14 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { shownDay } from '../day';
 import { useMoney } from '../number';
-import { LinesTable, linesLine, noRequestOf, movedOf, useLineHeadings, useLineRow } from './OrderParts';
+import {
+  LinesTable,
+  linesLine,
+  noRequestOf,
+  movedOf,
+  useLineHeadings,
+  useLineRow,
+} from './OrderParts';
 import { OrderHistory } from './OrderHistory';
 import { DeliveredBody, OrderCustomer } from './DeliveredOrder';
 import { useCopy } from '../copies';
