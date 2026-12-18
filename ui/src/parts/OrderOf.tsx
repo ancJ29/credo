@@ -26,7 +26,7 @@ import { heldDays } from '../deliveryMarks';
 import { Tag } from '../components/atoms/Tag';
 import { useStateWord, useStatusWords } from '../flow';
 import { CustomerReturn } from './CustomerReturn';
-import { GoodsBack } from './GoodsBack';
+import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { OrderCorrected } from './CorrectedNotice';
 import { OrderCorrect, OrderMoveDay } from './OrderCorrect';
 import { useTurns } from '../turns';
@@ -189,6 +189,16 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         (doc.record.state === 'draft' ||
           (doc.record.state === 'confirmed' && doc.record.request === null))));
 
+  // The notices' acts, each filled only where nothing before it is: the page has one filled button.
+  const backMain = doc !== null && !otherMain && mayReceiveBack(page, doc);
+  // the department whose turn the order's status is reads the mark away; anybody where no turn is set
+  const mayRead =
+    doc !== null &&
+    (statusTurn(words.flow, 'order', statusOf(FLOW_KINDS, words.flow, 'order', doc.record)) ===
+      undefined ||
+      turns.isMine(doc.record));
+  const seenMain = doc?.record.corrected !== undefined && mayRead && !otherMain && !backMain;
+
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
       {doc === null ? (
@@ -237,6 +247,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             key={`back:${doc.v}`}
             page={page}
             doc={doc}
+            filled={backMain}
             onDone={(saved) => putOrder(client, saved)}
             onTheirs={onTheirs}
           />
@@ -244,14 +255,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             key={`corrected:${doc.v}`}
             page={page}
             doc={doc}
-            // the department whose turn the order's status is reads it away; anybody where no turn is set
-            mayRead={
-              statusTurn(
-                words.flow,
-                'order',
-                statusOf(FLOW_KINDS, words.flow, 'order', doc.record),
-              ) === undefined || turns.isMine(doc.record)
-            }
+            mayRead={mayRead}
+            filled={seenMain}
             onDone={(saved) => putOrder(client, saved)}
             onTheirs={onTheirs}
           />
@@ -266,7 +271,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             page={page}
             doc={doc}
             unsaved={typed}
-            filled={!otherMain}
+            filled={!otherMain && !backMain && !seenMain}
             onDone={(saved) => putOrder(client, saved)}
             onTheirs={onTheirs}
           />

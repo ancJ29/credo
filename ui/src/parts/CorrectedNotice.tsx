@@ -23,6 +23,7 @@ export function useCorrectedWords() {
 function CorrectedLine({
   at,
   onSeen,
+  filled,
   busy,
   outcome,
   onReload,
@@ -30,6 +31,8 @@ function CorrectedLine({
   at: number;
   /** The press that reads the mark away; none for a reader who may not. */
   onSeen?: () => void;
+  /** "Đã hiểu" is the page's one filled button; else it is drawn as another act. */
+  filled: boolean;
   busy: boolean;
   outcome: RecordOutcome;
   onReload: () => void;
@@ -43,7 +46,7 @@ function CorrectedLine({
         standing
         act={
           onSeen ? (
-            <ActionButton meaning="main" busy={busy} onClick={onSeen}>
+            <ActionButton meaning={filled ? 'main' : 'other'} busy={busy} onClick={onSeen}>
               {t('orders.seen')}
             </ActionButton>
           ) : undefined
@@ -74,12 +77,15 @@ export function OrderCorrected({
   page,
   doc,
   mayRead,
+  filled,
   onDone,
   onTheirs,
 }: {
   page: PageProps;
   doc: OrderDoc;
   mayRead: boolean;
+  /** The page draws no other main act: "Đã hiểu" is then its filled button. */
+  filled: boolean;
   onDone: (saved: SavedOrder) => void;
   onTheirs: (current: OrderDoc) => void;
 }) {
@@ -90,6 +96,7 @@ export function OrderCorrected({
   return (
     <CorrectedLine
       at={corrected.at}
+      filled={filled}
       busy={save.busy}
       outcome={outcome?.kind ?? null}
       onSeen={
@@ -127,6 +134,8 @@ export function DeliveryCorrected({
   return (
     <CorrectedLine
       at={corrected.at}
+      // the driver's page keeps its one filled button for the photo
+      filled={false}
       busy={save.busy}
       outcome={outcome?.kind ?? null}
       onSeen={() =>

@@ -264,8 +264,17 @@ export function noRequestOf(t: TFunction, order: Order) {
   if (order.state === 'cancelled' && order.cancelReason !== undefined) {
     return t('orders.cancelledWhy', { reason: order.cancelReason });
   }
-  if (order.state !== 'confirmed' || hasParts(order)) return t('orders.noRequest');
   const { dropped } = order;
+  // Between its parts, or once its rest was cancelled, an order says what is true of the rest; the parts' own deliveries are listed by the page.
+  if (hasParts(order)) {
+    if (order.state === 'fulfilled') return t('orders.restCancelled');
+    if (order.state === 'confirmed') {
+      return dropped?.reason === undefined
+        ? t('orders.restNotGiven')
+        : `${t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason })} ${t('orders.chooseAgain')}`;
+    }
+  }
+  if (order.state !== 'confirmed') return t('orders.noRequest');
   if (neverGiven(order)) return t('orders.notGiven');
   return dropped?.reason === undefined
     ? t('orders.notSent')
@@ -378,6 +387,7 @@ export function MovePanel({
   current,
   day,
   busy,
+  filled = true,
   onDay,
   onMove,
 }: {
@@ -394,6 +404,8 @@ export function MovePanel({
   /** The day chosen: the current one until another is picked; '' for a box cleared. */
   day: string;
   busy: boolean;
+  /** The press is the page's filled button; false where the page has another main act (an order's page). */
+  filled?: boolean;
   onDay: (day: string) => void;
   onMove: (day: string) => void;
 }) {
@@ -418,7 +430,7 @@ export function MovePanel({
           />
           <Text {...TYPE.caption}>{hint}</Text>
           {offered && (
-            <ActionButton meaning="main" submit busy={busy}>
+            <ActionButton meaning={filled ? 'main' : 'other'} submit busy={busy}>
               {t('orders.moveDaySubmit')}
             </ActionButton>
           )}
