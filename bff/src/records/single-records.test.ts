@@ -2,7 +2,6 @@ import { recordKeys } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { newId } from '../ids';
 import { hasPhotoRecord, readPhotoName, writePhotoName } from './delivery-photos';
-import { nextNumber } from './numbering';
 import { type RecordStore, tenantStorage } from './records';
 import { spendSignUpKey } from './sign-up-key';
 import { replaceQr, spendQr } from './staff-records';
@@ -48,30 +47,6 @@ describe('the photo record of a delivery', () => {
   it('is a fault where the record moved on every try', async () => {
     const { storage } = memory(true);
     await expect(writePhotoName(storage, 'r1')).rejects.toThrow('moved on each of its tries');
-  });
-});
-
-describe('the numbers of orders and requests', () => {
-  it('counts each kind on, and gives an id seen again the number it was given', async () => {
-    const { storage } = memory();
-    expect(await nextNumber(storage, 'orders', { id: 'a', day: '2026-11-04' })).toEqual({
-      number: 1,
-    });
-    expect(await nextNumber(storage, 'requests')).toEqual({ number: 1 });
-    expect(await nextNumber(storage, 'orders', { id: 'b', day: '2026-11-04' })).toEqual({
-      number: 2,
-    });
-    expect(await nextNumber(storage, 'orders', { id: 'a', day: '2026-11-04' })).toEqual({
-      id: 'a',
-      day: '2026-11-04',
-      number: 1,
-    });
-    expect(await nextNumber(storage, 'orders')).toEqual({ number: 3 });
-  });
-
-  it('is a fault where the record moved on every try', async () => {
-    const { storage } = memory(true);
-    await expect(nextNumber(storage, 'requests')).rejects.toThrow('moved on each of its tries');
   });
 });
 

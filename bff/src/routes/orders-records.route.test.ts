@@ -6,7 +6,6 @@ import {
   CStorageError,
   type CStorageClient,
   deliveryRoutes,
-  documentNumberingSchema,
   type OrderDoc,
   orderRoutes,
   ROUTES,
@@ -58,19 +57,13 @@ function flaky() {
       if (what === 'moved') return 'moved';
       if (what === 'bump' || what === 'bump-then-throw') {
         const current = (await client.getRecord(key))!.data;
-        // The numbering moves by a request given elsewhere; a day of orders by a save of each.
-        const numbering = documentNumberingSchema.safeParse(current);
-        await client.putRecord(
-          key,
-          numbering.success
-            ? { ...numbering.data, requests: numbering.data.requests + 1 }
-            : {
-                records: storedOrdersSchema.parse(current).records.map(({ record }) => ({
-                  v: newVersion(),
-                  record: { ...record, extra: { bumped: true } },
-                })),
-              },
-        );
+        // A day of orders by a save of each, as another person's, written with its records alone: no count.
+        await client.putRecord(key, {
+          records: storedOrdersSchema.parse(current).records.map(({ record }) => ({
+            v: newVersion(),
+            record: { ...record, extra: { bumped: true } },
+          })),
+        });
       }
       if (what === 'bump-then-throw')
         throw new CStorageError(null, 'c-storage did not answer a put');
@@ -141,19 +134,21 @@ describe('every route answers 401 unsigned and 403 without its permission', () =
 });
 
 describe('Rows 15 and 16: a day’s orders and its requests are one record each', () => {
-  it('keeps an order in its day’s list, a request in its own day’s, and the numbering in its own record', async () => {
+  it('keeps an order in its day’s list, a request in its own day’s, each list holding its own count, and no numbering record', async () => {
     const w = await ordersTenant(cs);
     const sent = await w.confirmed(await w.made());
 
     const orders = await w.t.client.getRecord(w.t.keys.orders(DAY));
     const day = await w.t.client.getRecord(w.t.keys.deliveries(DAY));
-    const numbering = await w.t.client.getRecord(w.t.keys.documentNumbering);
 
-    expect(orders!.data).toEqual({ records: [{ v: sent.v, record: sent.record }] });
-    expect(day!.data).toMatchObject({ records: [{ record: { number: 'GH-00001' } }] });
-    expect(documentNumberingSchema.parse(numbering!.data)).toMatchObject({
-      orders: 1,
-      requests: 1,
+    expect(orders!.data).toEqual({
+      numbering: { orders: 1 },
+      records: [{ v: sent.v, record: sent.record }],
+    });
+    expect(sent.record.number).toBe('DH-261028-001');
+    expect(day!.data).toMatchObject({
+      numbering: { deliveries: 1 },
+      records: [{ record: { number: 'GH-261028-001' } }],
     });
   });
 
@@ -267,25 +262,25 @@ describe('Rows 17 and 23: a save names ids and quantities, and a day is a real o
   });
 });
 
-describe('a number is raised over its tag before its record is written', () => {
-  it('reads the numbering again when it moved and gives the next number, and gives up with 503 after three tries, writing no order', async () => {
+describe('a number is drawn in the day’s list, in the write of its order', () => {
+  it('reads the list again when it moved, even one written without its count, and gives the next number, and gives up with 503 after three tries, writing no order', async () => {
     const f = flaky();
     const w = await ordersTenant(cs, { wrap: f.wrap });
     await w.made();
     let bumps = 0;
     f.plan.failOn = (key, _data, ifTag) =>
-      key.endsWith('document-numbering') && ifTag !== undefined && bumps++ < 1 ? 'bump' : null;
+      key.includes('.orders.') && ifTag !== undefined && bumps++ < 1 ? 'bump' : null;
     const once = await w.made();
     f.plan.failOn = (key, _data, ifTag) =>
-      key.endsWith('document-numbering') && ifTag !== undefined ? 'moved' : null;
+      key.includes('.orders.') && ifTag !== undefined ? 'moved' : null;
 
     const refused = await w.office.call.send('POST', ROUTES.orders, w.body());
     f.plan.failOn = undefined;
     const next = await w.made();
 
-    expect(once.record.number).toBe('DH-00002');
+    expect(once.record.number).toBe('DH-261028-002');
     expect(refused.statusCode).toBe(503);
-    expect(next.record.number).toBe('DH-00003');
+    expect(next.record.number).toBe('DH-261028-003');
     expect((await w.ordersOn(DAY)).records).toHaveLength(3);
   });
 });
@@ -458,13 +453,14 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     expect(shown.record).toMatchObject({ state: 'draft', request: null });
     expect(listed.request).toBeNull();
     expect((await w.deliveriesOn(DAY)).records).toHaveLength(1);
+    // the number was drawn in the failed write itself, so none was lost: the press made again has the first
     expect(again.record.request).toMatchObject({
-      number: 'GH-00002',
+      number: 'GH-261028-001',
       driver: w.asDriver(w.driverTwo),
     });
   });
 
-  it('counts the request as made when its write landed and its answer was lost', async () => {
+  it('holds the request as made when its write landed and its answer was lost', async () => {
     const f = flaky();
     const w = await ordersTenant(cs, { wrap: f.wrap });
     const draft = await w.made();
@@ -475,7 +471,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     );
     f.plan.failOn = undefined;
 
-    expect(sent.record.request?.number).toBe('GH-00001');
+    expect(sent.record.request?.number).toBe('GH-261028-001');
   });
 
   it('counts a draft’s save as saved when its write landed and its answer was lost, and fails when it did not land', async () => {

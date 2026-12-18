@@ -1,9 +1,19 @@
-import { DEFAULT_FLOW, type FlowRecord, newFiledId, WRITES_PER_CALL } from '@credo/shared';
+import {
+  addDays,
+  dayCode,
+  DEFAULT_FLOW,
+  type FlowRecord,
+  newFiledId,
+  recordKeys,
+  REQUEST_NUMBERING,
+  WRITES_PER_CALL,
+} from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { memoryStorage } from '../../tests/memory-storage';
 import { newId } from '../ids';
 import { flowAct, madeDayBatches, stampOf } from './flow-act';
+import { deliveriesOf } from './deliveries';
 import { ordersOf } from './orders';
 import { tenantStorage } from './records';
 import { change, changeAll } from './whole';
@@ -80,6 +90,62 @@ describe('the parts that run a press through the flow engine', () => {
       STAMP,
     );
     await expect(changeAll(asking, act.parts, act.fresh)).rejects.toBeDefined();
+  });
+});
+
+describe('a target that counts', () => {
+  const code = (count: number) => dayCode(REQUEST_NUMBERING, draft.day, count);
+  /** The draft confirmed with a request numbered `number`, the request's list counting as `counts` says. */
+  async function confirmedWith(
+    number: string,
+    kept?: number,
+    counts: string | undefined = 'deliveries',
+  ) {
+    const asking = await company();
+    const key = recordKeys.tenant(asking.storage.tenantId).deliveries(draft.day);
+    if (kept !== undefined) {
+      await asking.storage.putRecord(key, { numbering: { deliveries: kept }, records: [] }, null);
+    }
+    const request = {
+      id: newFiledId('deliveries', draft.day, newId()),
+      number,
+      state: 'waiting',
+    };
+    const act = flowAct(
+      DEFAULT_FLOW,
+      [
+        { kind: 'request', of: deliveriesOf(draft.day), ...(counts ? { counts } : {}) },
+        { kind: 'order', of: ordersOf(draft.day), pressed: draft.id },
+      ],
+      () => [
+        {
+          kind: 'order',
+          id: draft.id,
+          button: 'confirm',
+          next: asRecord({ ...draft, state: 'confirmed' }),
+          made: [{ kind: 'request', record: request }],
+        },
+      ],
+      STAMP,
+    );
+    await changeAll(asking, act.parts, act.fresh);
+    return (await asking.storage.getRecord(key))!.data as { numbering?: Record<string, number> };
+  }
+
+  it('writes the list’s count as the highest number of the day the records it puts hold, in the same write', async () => {
+    expect((await confirmedWith(code(3))).numbering).toEqual({ deliveries: 3 });
+  });
+
+  it('never lowers a count the list kept, and counts a record of another day or an old code as none', async () => {
+    expect((await confirmedWith(code(3), 5)).numbering).toEqual({ deliveries: 5 });
+    expect(
+      (await confirmedWith(dayCode(REQUEST_NUMBERING, addDays(draft.day, -1), 9), 2)).numbering,
+    ).toEqual({ deliveries: 2 });
+    expect((await confirmedWith('GH-00041')).numbering).toEqual({ deliveries: 0 });
+  });
+
+  it('leaves the list’s count alone where the target does not count', async () => {
+    expect((await confirmedWith(code(3), undefined, '')).numbering).toBeUndefined();
   });
 });
 

@@ -9,7 +9,6 @@ import {
   savedDeliverySchema,
   type CStorageClient,
   deliveryRoutes,
-  documentNumberingSchema,
   GONE_CUSTOMER,
   goneProduct,
   type OrderDoc,
@@ -19,7 +18,7 @@ import {
   newFiledId,
 } from '@credo/shared';
 import { DEMO_OWN_STATUSES, DEMO_PREPARED } from '@credo/shared/demo';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { docIn, putInList } from '../../tests/lists';
@@ -272,8 +271,8 @@ describe('each order and each request has a number that is never given twice', (
     const sent = await w.confirmed(two);
     const request = await w.requestDoc(sent.record.request!.id);
 
-    expect([one.record.number, two.record.number]).toEqual(['DH-00001', 'DH-00002']);
-    expect(request.record.number).toBe('GH-00001');
+    expect([one.record.number, two.record.number]).toEqual(['DH-261028-001', 'DH-261028-002']);
+    expect(request.record.number).toBe('GH-261028-001');
     const cancelRequest = await w.office.call.send(
       'POST',
       deliveryRoutes.cancel(request.record.id),
@@ -284,15 +283,57 @@ describe('each order and each request has a number that is never given twice', (
     const again = w.orderDoc(
       await w.office.call.send('POST', orderRoutes.send(two.record.id), w.sendBody(after)),
     );
-    expect(again.record.request?.number).toBe('GH-00002');
-    expect((await w.made()).record.number).toBe('DH-00003');
-    const numbering = await w.t.client.getRecord(w.t.keys.documentNumbering);
-    expect(documentNumberingSchema.parse(numbering!.data)).toMatchObject({
-      orders: 3,
-      requests: 2,
+    expect(again.record.request?.number).toBe('GH-261028-002');
+    expect((await w.made()).record.number).toBe('DH-261028-003');
+    // each list keeps the count of its own day and no record of numbering stands beside them
+    expect((await w.ordersOn(DAY)).numbering).toEqual({ orders: 3 });
+    expect((await w.deliveriesOn(DAY)).numbering).toEqual({ deliveries: 2 });
+  });
+});
+
+describe('a request’s number is drawn in the list of the day it was made, in the write of the request', () => {
+  it('gives two orders confirmed side by side GH-<day>-001 and -002, never one twice: the later write meets the day’s list moved and draws again', async () => {
+    let held = 0;
+    const gate: { release?: () => void; wait?: Promise<void> } = {};
+    const w = await ordersTenant(cs, {
+      wrap: (client) => ({
+        ...client,
+        async putRecords(writes) {
+          if (writes.some(({ key }) => key.includes('.deliveries.')) && held++ === 0) {
+            await gate.wait;
+          }
+          return client.putRecords(writes);
+        },
+      }),
     });
-    // each add's id is kept with the number it was given, so a press again is given the same
-    expect(documentNumberingSchema.parse(numbering!.data).given).toHaveLength(3);
+    const [a, b] = [await w.made(), await w.made()];
+    gate.wait = new Promise<void>((resolve) => {
+      gate.release = resolve;
+    });
+
+    const slow = w.confirmed(a);
+    await vi.waitFor(() => expect(held).toBe(1));
+    const quick = await w.confirmed(b);
+    gate.release!();
+    const late = await slow;
+
+    expect(quick.record.request?.number).toBe('GH-261028-001');
+    expect(late.record.request?.number).toBe('GH-261028-002');
+    expect((await w.deliveriesOn(DAY)).numbering).toEqual({ deliveries: 2 });
+  });
+
+  it('dates a request by the day it was made, not the day it is for or the day of its order: a request made a day after its order is GH-<its day>-001', async () => {
+    const w = await ordersTenant(cs);
+    const draft = await w.made();
+
+    const sent = await w.confirmed(draft, w.driverOne, {
+      id: newFiledId('deliveries', '2026-10-29', newId()),
+      day: '2026-10-30',
+    });
+
+    expect(draft.record.number).toBe('DH-261028-001');
+    expect(sent.record.request?.number).toBe('GH-261029-001');
+    expect((await w.deliveriesOn('2026-10-29')).numbering).toEqual({ deliveries: 1 });
   });
 });
 
@@ -305,7 +346,7 @@ describe('Confirm names a driver and a day, and makes the order confirmed with i
 
     expect(sent.record.state).toBe('confirmed');
     expect(sent.record.request).toMatchObject({
-      number: 'GH-00001',
+      number: 'GH-261028-001',
       day: '2026-10-29',
       driver: w.asDriver(w.driverTwo),
     });
@@ -377,7 +418,7 @@ describe('Confirm with the version alone confirms an order and sends nothing', (
     expect(sent.statusCode).toBe(200);
     const stored = await w.storedOrder(draft.record.id);
     expect(stored).toMatchObject({ state: 'confirmed', confirmedOn: '2026-10-28' });
-    expect(stored.request).toMatchObject({ number: 'GH-00001' });
+    expect(stored.request).toMatchObject({ number: 'GH-261028-001' });
   });
 
   it('confirm-first#2: is refused to whoever may only see orders, over a version that moved, for an order that is not a draft, and over a customer deleted', async () => {
@@ -409,11 +450,11 @@ describe('a request carries the order’s number, customer, lines and total, and
     const { record: request } = await w.requestDoc(sent.record.request!.id);
 
     expect(request).toMatchObject({
-      number: 'GH-00001',
+      number: 'GH-261028-001',
       state: 'waiting',
       day: DAY,
       total: 1_590_000,
-      order: { id: sent.record.id, day: DAY, number: 'DH-00001' },
+      order: { id: sent.record.id, day: DAY, number: 'DH-261028-001' },
       driver: w.asDriver(w.driverOne),
     });
     expect(request.customer.extra).toEqual({ phone: '0901 111 222', address: '12 Lê Lợi' });
@@ -459,14 +500,19 @@ describe('a day holds the requests sent for it', () => {
       w.dueOn(day).then((due) => due.map(({ record }) => record.number));
 
     expect(records.map(({ record }) => [record.driver.code, record.number])).toEqual([
-      ['DRV-2', 'GH-00001'],
-      ['DRV-1', 'GH-00002'],
-      ['DRV-2', 'GH-00003'],
-      ['DRV-1', 'GH-00004'],
+      ['DRV-2', 'GH-261028-001'],
+      ['DRV-1', 'GH-261028-002'],
+      ['DRV-2', 'GH-261028-003'],
+      ['DRV-1', 'GH-261028-004'],
     ]);
     // a day's requests are those for it, from the two days' lists they were made in
-    expect(await mine(DAY)).toEqual(['GH-00001', 'GH-00002', 'GH-00003', 'GH-00005']);
-    expect(await mine('2026-10-29')).toEqual(['GH-00004']);
+    expect(await mine(DAY)).toEqual([
+      'GH-261027-001',
+      'GH-261028-001',
+      'GH-261028-002',
+      'GH-261028-003',
+    ]);
+    expect(await mine('2026-10-29')).toEqual(['GH-261028-004']);
     expect(await mine('2026-10-30')).toEqual([]);
   });
 });
@@ -543,7 +589,7 @@ describe('the office cancels a waiting request, and its order offers to send it 
     expect(savedDeliverySchema.parse(cancel.json()).record.state).toBe('cancelled');
     expect(afterCancel.record).toMatchObject({ state: 'confirmed', request: null });
     expect(again.record.request).toMatchObject({
-      number: 'GH-00002',
+      number: 'GH-261028-002',
       driver: w.asDriver(w.driverTwo),
     });
     expect((await w.requestDoc(first.record.id)).record.state).toBe('cancelled');
@@ -577,7 +623,11 @@ describe('the office cancels a draft, or a confirmed order whose request waits',
 
     const done = await w.cancelled(draft);
 
-    expect(done.record).toMatchObject({ state: 'cancelled', number: 'DH-00001', request: null });
+    expect(done.record).toMatchObject({
+      state: 'cancelled',
+      number: 'DH-261028-001',
+      request: null,
+    });
     expect((await w.shownOn(DAY)).map((one) => one.state)).toEqual(['cancelled']);
   });
 
@@ -785,11 +835,7 @@ describe('Edit row 6: a first save carrying a version is refused', () => {
 
     expect(replies.map((reply) => reply.statusCode)).toEqual([400, 400]);
     expect(await w.shownOn(DAY)).toEqual([]);
-    expect(
-      documentNumberingSchema.safeParse(
-        (await w.t.client.getRecord(w.t.keys.documentNumbering))?.data,
-      ).success,
-    ).toBe(false);
+    expect((await w.ordersOn(DAY)).numbering).toBeUndefined();
   });
 });
 

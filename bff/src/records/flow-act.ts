@@ -7,6 +7,7 @@ import {
   type FlowRecord,
   type FlowResult,
   flowKey,
+  dayNumberIn,
   madeOn,
   run,
   serverDay,
@@ -35,6 +36,9 @@ export type FlowTarget = {
   of: WholeList<{ id: string }>;
   /** The record the person presses, whose list answers with it as it was read. */
   pressed?: string;
+  /** The list holds codes numbered by their day under this name (`numbering`): the part writes the list's count as
+   * the highest number of the records it puts, in the same write as they are. */
+  counts?: string;
 };
 
 /** Who pressed and when: what a change of the figures is filed under (`day` is the server's own date). */
@@ -113,14 +117,28 @@ export function flowAct(
     );
     return stock;
   };
-  const parts = targets.map(({ kind, of, pressed }) =>
-    part(of, (list, lookup) => ({
-      put: result(lookup)
+  const parts = targets.map(({ kind, of, pressed, counts }) =>
+    part(of, (list, lookup) => {
+      const put = result(lookup)
         .writes.filter((one) => one.kind === kind && belongs(of, kind, one.record.id))
-        .map(({ record }) => record as { id: string }),
-      // the record the person pressed, as it was read, where this list holds it
-      answer: list.records.find(({ record }) => record.id === pressed) as Doc<{ id: string }>,
-    })),
+        .map(({ record }) => record as { id: string; number?: string });
+      return {
+        put,
+        ...(counts === undefined
+          ? {}
+          : {
+              numbering: {
+                ...list.numbering,
+                [counts]: Math.max(
+                  list.numbering?.[counts] ?? 0,
+                  ...put.map((one) => dayNumberIn(one.number ?? '', madeOn(one.id) as string)),
+                ),
+              },
+            }),
+        // the record the person pressed, as it was read, where this list holds it
+        answer: list.records.find(({ record }) => record.id === pressed) as Doc<{ id: string }>,
+      };
+    }),
   );
   const extra = [
     part(STOCK_LIST, (_list, lookup) => ({ put: stocked(lookup).stock, answer: undefined })),
