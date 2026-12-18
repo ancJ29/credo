@@ -476,45 +476,6 @@ export const GUIDELINE: {
    */
   contracts: [
     {
-      part: 'NumberingFields',
-      takes: [
-        {
-          prop: 'value',
-          is: 'content',
-          line: 'The prefix and the digits as typed: both are text, read as a numbering only for the example.',
-        },
-        {
-          prop: 'onChange',
-          is: 'content',
-          line: 'What a typed box does: the page keeps the new value.',
-        },
-        {
-          prop: 'example',
-          is: 'content',
-          line: 'The whole example line for a numbering the back end would take, so each kind of code words its own.',
-        },
-        {
-          prop: 'error',
-          is: 'content',
-          line: 'A refusal said under the prefix box, as one kind’s prefix being the other kind’s.',
-        },
-      ],
-      decides: [{ what: 'Its text, the theme’s body.', from: [{ table: 'TYPE', key: 'body' }] }],
-      fixes: [
-        'Its two boxes in one row that wraps, the prefix first; the digits box takes digits only to read.',
-        'Its example line dimmed and small under the boxes, drawn only while the boxes hold a numbering the back end would take.',
-      ],
-      states: [
-        { name: 'Numbering', line: 'The two boxes and the first code under them.' },
-        { name: 'Not a numbering', line: 'The digits box holds 0: no example line is drawn.' },
-        { name: 'Refused', line: 'A refusal under the prefix box.' },
-        { name: 'On a phone', line: 'The boxes one under the other at a phone’s width.' },
-      ],
-      serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/molecules/NumberingFields.test.tsx' },
-      followed: 'yes',
-    },
-    {
       part: 'FormMessage',
       takes: [
         {
@@ -594,6 +555,45 @@ export const GUIDELINE: {
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
       followed: { item: 651 },
       used: true,
+    },
+    {
+      part: 'NumberingFields',
+      takes: [
+        {
+          prop: 'value',
+          is: 'content',
+          line: 'The prefix and the digits as typed: both are text, read as a numbering only for the example.',
+        },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What a typed box does: the page keeps the new value.',
+        },
+        {
+          prop: 'example',
+          is: 'content',
+          line: 'The whole example line for a numbering the back end would take, so each kind of code words its own.',
+        },
+        {
+          prop: 'error',
+          is: 'content',
+          line: 'A refusal said under the prefix box, as one kind’s prefix being the other kind’s.',
+        },
+      ],
+      decides: [{ what: 'Its text, the theme’s body.', from: [{ table: 'TYPE', key: 'body' }] }],
+      fixes: [
+        'Its two boxes in one row that wraps, the prefix first; the digits box takes digits only to read.',
+        'Its example line dimmed and small under the boxes, drawn only while the boxes hold a numbering the back end would take.',
+      ],
+      states: [
+        { name: 'Numbering', line: 'The two boxes and the first code under them.' },
+        { name: 'Not a numbering', line: 'The digits box holds 0: no example line is drawn.' },
+        { name: 'Refused', line: 'A refusal under the prefix box.' },
+        { name: 'On a phone', line: 'The boxes one under the other at a phone’s width.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/NumberingFields.test.tsx' },
+      followed: 'yes',
     },
     {
       part: 'SaveMessage',

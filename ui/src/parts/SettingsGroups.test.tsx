@@ -193,7 +193,9 @@ describe('the landing', () => {
   it('a click on a card goes to the group at once', async () => {
     page({ group: null });
 
-    await userEvent.click(screen.getByRole('link', { name: new RegExp(words.group.branding.name) }));
+    await userEvent.click(
+      screen.getByRole('link', { name: new RegExp(words.group.branding.name) }),
+    );
 
     expect(where()).toBe('/settings/branding');
   });

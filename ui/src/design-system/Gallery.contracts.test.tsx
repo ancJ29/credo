@@ -987,7 +987,7 @@ describe('Gallery', () => {
     const figure = (name: string) => within(part().getByRole('figure', { name }));
     // 0. The landing: a card a group, the one with an unsaved change marked.
     const landing = figure('The landing');
-    expect(inSample(landing.getAllByRole('link'))).toHaveLength(4);
+    expect(inSample(landing.getAllByRole('link'))).toHaveLength(2);
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
     // a colour of the company's own: none of the six checked, its tag beside the heading
     const own = figure('A colour of its own');

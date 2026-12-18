@@ -1383,7 +1383,7 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The settings page',
     description:
-      'Settings as a landing of cards, one for every group, and a page for each group, drawn from parts only: a back link, a title, sections divided by hairlines, a save that stays on the page and says saved by the title, and a refusal said through a message, the logo’s too;  a colour that is none of the six palettes shows a tag naming it the company’s own.',
+      'Settings as a landing of cards, one for every group, and a page for each group, drawn from parts only: a back link, a title, sections divided by hairlines, a save that stays on the page and says saved by the title, and a refusal said through a message, the logo’s too; a colour that is none of the six palettes shows a tag naming it the company’s own.',
     drawnFrom: [
       'PageHeader',
       'MenuGroup',

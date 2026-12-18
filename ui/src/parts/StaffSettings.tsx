@@ -36,11 +36,7 @@ import { SettingsSection } from '../components/atoms/SettingsSection';
 import { NumberingFields } from '../components/molecules/NumberingFields';
 import { settingsAddress } from '../settingsGroups';
 import classes from './settings.module.css';
-import {
-  draftOf as fieldsDraftOf,
-  type FieldsDraft,
-  savedFrom,
-} from './StaffFieldsEditor';
+import { draftOf as fieldsDraftOf, type FieldsDraft, savedFrom } from './StaffFieldsEditor';
 import { OwnFieldsEditor } from './OwnFieldsEditor';
 
 /** A unit being edited: `id` is absent until the BFF mints it, `key` tells the rows apart. */

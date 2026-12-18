@@ -32,7 +32,6 @@ import {
   type GroupId,
   isApart,
   isDirty,
-  isSaved,
   type SavedGroup,
   settingsAddress,
   withGroup,
