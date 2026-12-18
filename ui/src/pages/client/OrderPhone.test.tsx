@@ -71,8 +71,10 @@ describe('an order on a phone, read', () => {
     openApp(at(sentToday), { as: LAN, language: 'vi' });
     const title = await heading(sentToday.number);
 
-    expect(screen.getByRole('link', { name: vi.orders.back }).textContent).toBe(vi.nav.orders);
-    expect(screen.getByRole('link', { name: vi.orders.back }).getAttribute('href')).toBe('/orders');
+    expect(screen.queryByRole('link', { name: vi.orders.back })).toBeNull();
+    const dock = within(screen.getByTestId('record-dock'));
+    expect(dock.getByRole('button', { name: vi.dock.back })).toBeTruthy();
+    expect(dock.getByRole('link', { name: vi.nav.orders }).getAttribute('href')).toBe('/orders');
     const card = title.parentElement!.parentElement!.textContent ?? '';
     expect(card).toContain(vi.orders.state.confirmed);
     expect(card).toContain(sentToday.customer.name);

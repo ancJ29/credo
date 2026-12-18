@@ -2,6 +2,8 @@ import { anOrderIdOn } from '../../../tests/made';
 import {
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
+  DEMO_NEXT_ORDER_NUMBER,
+  DEMO_NEXT_REQUEST_NUMBER,
   DEMO_ORDERS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
@@ -88,8 +90,8 @@ const field = (label: string) =>
 describe('the orders list', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('Someone who may see orders lands on them after signing in: the last 7 days’, newest first, each with its number, day, customer, total, state, and the driver of one sent; the 7 days before are one click away', async () => {
-    const drawn = openApp('/', { as: LAN });
+  it('Someone who may see orders opens them from the menu: the last 7 days’, newest first, each with its number, day, customer, total, state, and the driver of one sent; the 7 days before are one click away', async () => {
+    const drawn = openApp('/orders', { as: LAN });
 
     expect(await heading(words.nav.orders)).toBeTruthy();
     expect((await screen.findAllByRole('row')).length).toBe(DEMO_ORDERS.length + 1);
@@ -137,8 +139,8 @@ describe('the orders list', () => {
       within(screen.getAllByRole('navigation', { name: words.nav.menu })[0])
         .getAllByRole('link')
         .map((link) => link.textContent)
-        .slice(0, 2),
-    ).toEqual([words.nav.orders, words.nav.deliveries]);
+        .slice(0, 3),
+    ).toEqual([words.nav.home, words.nav.orders, words.nav.deliveries]);
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.earlier }));
 
@@ -152,7 +154,7 @@ describe('the orders list', () => {
   });
 
   it('keeps an order’s number, day, total and state on one line, so a tablet’s table leaves the customer to wrap', async () => {
-    openApp('/', { as: LAN });
+    openApp('/orders', { as: LAN });
     await heading(words.nav.orders);
     const [, first] = await screen.findAllByRole('row');
     const [number, orderDay, customer, total, state, driver] = [...first.querySelectorAll('td')];
@@ -487,7 +489,7 @@ describe('a new order', () => {
       lines: [{ productId: DEMO_PRODUCTS.find((one) => one.code === 'VT-001')!.id, quantity: 2 }],
       extra: {},
     });
-    const number = `DH-${String(DEMO_ORDERS.length + 1).padStart(5, '0')}`;
+    const number = DEMO_NEXT_ORDER_NUMBER;
     expect(await heading(orderTitle(number))).toBeTruthy();
     expect(
       screen.getAllByText(words.orders.state.draft).some((one) => one.closest('[data-status]')),
@@ -913,7 +915,7 @@ describe('an order read', () => {
 
     // the two-part address of before names no route: the app lands where a person lands after signing in
     openApp(`/orders/${DEMO_TODAY}/${sentToday.id}`, { as: LAN });
-    expect(await heading(words.nav.orders)).toBeTruthy();
+    expect(await heading(words.nav.home)).toBeTruthy();
     expect(screen.queryByText(words.orders.orderNotThere)).toBeNull();
   });
 });
@@ -953,7 +955,7 @@ describe('confirming an order', () => {
       driverId: driver.id,
       day: addDays(DEMO_TODAY, 1),
     });
-    const number = `GH-${String(DEMO_DELIVERIES.length + 1).padStart(5, '0')}`;
+    const number = DEMO_NEXT_REQUEST_NUMBER;
     expect((await screen.findByRole('status')).textContent).toBe(
       words.orders.done.confirmed.replace('{{number}}', number),
     );
@@ -1448,7 +1450,7 @@ describe('cancelling and sending again', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: words.orders.sendAgainSubmit }));
 
-    const number = `GH-${String(DEMO_DELIVERIES.length + 1).padStart(5, '0')}`;
+    const number = DEMO_NEXT_REQUEST_NUMBER;
     expect(drawn.api.sendOrder).toHaveBeenCalledOnce();
     expect((await screen.findByRole('status')).textContent).toBe(
       words.orders.done.sent.replace('{{number}}', number),

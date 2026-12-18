@@ -2,7 +2,6 @@ import {
   addDays,
   DAY_MS,
   deliveryRoutes,
-  documentNumberingSchema,
   newFiledId,
   orderRoutes,
   savedOrderSchema,
@@ -32,12 +31,14 @@ async function started() {
       orderRoutes.confirm(draft.record.id),
       w.sendBody(draft, w.driverOne, over),
     );
-  const requests = async () =>
-    (await w.t.client.getRecord(w.t.keys.documentNumbering))
-      ? documentNumberingSchema.parse(
-          (await w.t.client.getRecord(w.t.keys.documentNumbering))!.data,
-        ).requests
-      : 0;
+  /** The requests numbered, as the days' lists keep the count: each day's own, summed. */
+  const requests = async () => {
+    let sum = 0;
+    for (const day of ['2026-10-26', '2026-10-27', DAY, '2026-10-29', '2026-10-30']) {
+      sum += (await w.deliveriesOn(day)).numbering?.deliveries ?? 0;
+    }
+    return sum;
+  };
   return { w, date, idOn, confirm, requests };
 }
 

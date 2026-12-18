@@ -17,6 +17,7 @@ import {
   type UserView,
   madeOn,
   movesFrom,
+  numberOrder,
 } from '@credo/shared';
 import type { ParseKeys, TFunction } from 'i18next';
 import { useMemo } from 'react';
@@ -122,7 +123,7 @@ export const movesFor = (
 /** A delivery request's place in a list drawn by delivery day: by its driver's code as it is shown (today's, the kept one where that is not read), then by number. */
 export const byDriverThenNumber = (codes: CodesNow) => (a: DeliveryRequest, b: DeliveryRequest) =>
   codes('staff', a.driver).localeCompare(codes('staff', b.driver)) ||
-  a.number.localeCompare(b.number);
+  numberOrder(a.number, b.number);
 
 /** The requests this person carries, drawn from the lists of the last `MADE_DAYS` the device reads `DAYS_A_BATCH` days at a
  * time (`useMadeDays`: a delivery is kept under the day it was made, not the day it is for, and may be for a day
@@ -135,34 +136,36 @@ export function useCarried(page: PageProps) {
   const made = useMadeDays('deliveries', day, page);
   const mine = made.docs.map(({ record }) => record).filter((one) => carries(user, one));
   const waiting = (one: DeliveryRequest) => one.state === 'waiting';
-  const now = mine
-    .filter((one) => one.day === day)
-    .sort((a, b) => a.number.localeCompare(b.number));
+  const now = mine.filter((one) => one.day === day).sort((a, b) => numberOrder(a.number, b.number));
   return {
     made,
     status: made.status,
     checkFailed: made.checkFailed && made.status === 'ready',
     reload: made.retry,
     /** Every request this person carries, of any day and any state, by number. */
-    all: [...mine].sort((a, b) => a.number.localeCompare(b.number)),
+    all: [...mine].sort((a, b) => numberOrder(a.number, b.number)),
     earlier: mine
       .filter((one) => one.day < day && waiting(one))
-      .sort((a, b) => a.day.localeCompare(b.day) || a.number.localeCompare(b.number)),
+      .sort((a, b) => a.day.localeCompare(b.day) || numberOrder(a.number, b.number)),
     today: [...now.filter(waiting), ...now.filter((one) => one.state === 'delivered')],
   };
 }
 
-/** The requests for one delivery day, drawn from the lists of the last `MADE_DAYS` (`useMadeDays`): the same shape as
+/** The requests for one delivery day, or for the days `day` to `to` (by day, then driver, then number), drawn from the lists of the last `MADE_DAYS` (`useMadeDays`): the same shape as
  * one copy, by driver's code and number, drawing what is read so far. `whole` says every list is held: until
  * then a page says how far it has read and draws no count, no sum and no "there is none". */
-export function useDeliveriesFor(page: PageProps, day: string, codes: CodesNow) {
-  const made = useMadeDays('deliveries', day, page);
+export function useDeliveriesFor(page: PageProps, day: string, codes: CodesNow, to: string = day) {
+  const made = useMadeDays('deliveries', day, page, to);
   const records = useMemo(
     () =>
       made.docs
-        .filter(({ record }) => record.day === day)
-        .sort((a, b) => byDriverThenNumber(codes)(a.record, b.record)),
-    [made.docs, day, codes],
+        .filter(({ record }) => record.day >= day && record.day <= to)
+        .sort(
+          (a, b) =>
+            a.record.day.localeCompare(b.record.day) ||
+            byDriverThenNumber(codes)(a.record, b.record),
+        ),
+    [made.docs, day, to, codes],
   );
   return {
     made,

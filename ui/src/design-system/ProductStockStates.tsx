@@ -37,7 +37,7 @@ const reply = (over: Partial<StockReply>): StockReply => ({
 const COUNTED = line({ hand: 10_000, handNow: 10_000 });
 const HELD = line({
   id: newFiledId('stockMoves', '2026-12-16', '01BX5ZZKBKACTAV9WEVGEMMVRZ'),
-  cause: { kind: 'order', id: newFiledId('orders', '2026-12-16', ULID), number: 'DH-00012' },
+  cause: { kind: 'order', id: newFiledId('orders', '2026-12-16', ULID), number: 'DH-261216-012' },
   at: AT + 60_000,
   from: 'free',
   to: 'held',
@@ -46,7 +46,7 @@ const HELD = line({
   handNow: 10_000,
 });
 const ORDER = newFiledId('orders', '2026-12-16', ULID);
-const HOLDS = [{ id: ORDER, number: 'DH-00012', held: 3_000 }, { held: 1_000 }];
+const HOLDS = [{ id: ORDER, number: 'DH-261216-012', held: 3_000 }, { held: 1_000 }];
 const SHORT = reply({
   hand: -2_000,
   held: 5_000,

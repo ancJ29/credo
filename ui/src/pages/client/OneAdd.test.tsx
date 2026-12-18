@@ -1,4 +1,9 @@
-import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
+import {
+  DEMO_CUSTOMERS,
+  DEMO_NEXT_ORDER_NUMBER,
+  DEMO_PRODUCTS,
+  DEMO_TODAY,
+} from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
@@ -230,7 +235,7 @@ describe('an order pressed twice', () => {
   };
   const save = () => user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
   const orderTitle = (number: string) => words.orders.orderTitle.replace('{{number}}', number);
-  const number = `DH-${String(DEMO_ORDERS.length + 1).padStart(5, '0')}`;
+  const number = DEMO_NEXT_ORDER_NUMBER;
 
   it('is one order: the answer was lost, “Lưu nháp” is pressed again, and the order opens, saying nothing', async () => {
     const drawn = openApp('/orders/new', { language: 'vi', override: lost('createOrder') });

@@ -10,17 +10,18 @@ import {
   type Driver,
   driversOf,
   madeOn,
-  ORDER_PREFIX,
+  ORDER_NUMBERING,
   orderAddedAs,
   type Order,
   orderRoutes,
   GONE_CUSTOMER,
   goneProduct,
   priceLines,
-  REQUEST_PREFIX,
+  REQUEST_NUMBERING,
   ROUTES,
   notedAs,
-  numberText,
+  dayCode,
+  nextDayNumber,
   firstSaveOrderRequestSchema,
   PARTS_MAX,
   partOf,
@@ -45,7 +46,6 @@ import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { readOwnerId } from '../records/owner';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
-import { nextNumber } from '../records/numbering';
 import { ordersOf } from '../records/orders';
 import type { TenantStorage } from '../records/records';
 import { asOwner, readEmployee } from '../records/staff-list';
@@ -181,27 +181,30 @@ export function registerOrderRoutes(
       if (standing) return again(standing, standingCopy);
       mustBeToday(id, dateNow());
       const { customer, lines, total } = await priced(storage, body);
-      const drawn = (await nextNumber(storage, 'orders', { id, day })).number;
-      const order: Order = {
-        id,
-        number: numberText(ORDER_PREFIX, drawn),
-        day,
-        state: 'draft',
-        customer,
-        lines,
-        total,
-        request: null,
-        madeAt: now(),
-        extra: body.extra,
-        ...(body.note ? { note: body.note } : {}),
-      };
       const { put, answer, copy } = await change(request, listOf('orders', id), (list) => {
         const found = list.records.find(({ record }) => record.id === id);
-        return found ? { answer: found } : { put: [order], answer: null };
+        if (found) return { answer: found };
+        // The number is drawn in the day's own list, in the write of the order: a list moved by another
+        // add is read again and the number drawn again.
+        const count = nextDayNumber(list, 'orders', day);
+        const order: Order = {
+          id,
+          number: dayCode(ORDER_NUMBERING, day, count),
+          day,
+          state: 'draft',
+          customer,
+          lines,
+          total,
+          request: null,
+          madeAt: now(),
+          extra: body.extra,
+          ...(body.note ? { note: body.note } : {}),
+        };
+        return { put: [order], numbering: { ...list.numbering, orders: count }, answer: null };
       });
       // Pressed at the same moment as another: the one that wrote first is the order.
       if (answer) return again(answer, copy);
-      entry.target(order.id);
+      entry.target(id);
       entry.saved(null, put[0].record);
       return reply.status(201).send({ ...put[0], copy, request: null });
     },
@@ -313,55 +316,60 @@ export function registerOrderRoutes(
     if (!given || (order.delivered?.length ?? 0) >= PARTS_MAX) {
       throw new HttpError(400, 'Bad request', { details: 'a part within what is left to deliver' });
     }
-    const made: DeliveryRequest = {
-      id: body.id,
-      number: numberText(REQUEST_PREFIX, (await nextNumber(storage, 'requests')).number),
-      day: body.day,
-      state: 'waiting',
-      driver,
-      order: { id, day, number: order.number },
-      customer: order.customer,
-      lines: given,
-      total: given.reduce((sum, line) => sum + line.amount, 0),
-      madeAt: now(),
-      ...(order.note === undefined ? {} : { note: order.note }),
-      extra: {},
-    };
     // the status the order stands at as it is given, which a part delivered brings it back to
     const from = confirming ? 'confirmed' : statusOf(FLOW_KINDS, flow, 'order', order);
-    const link = {
-      id: made.id,
-      number: made.number,
-      day: made.day,
-      driver,
-      ...(from === 'confirmed' ? {} : { from }),
-      ...partOfLink(order, given),
-    };
     // a give keeps goods that were asked back as they stand: they count again only once the warehouse receives them
     const { dropped: _dropped, ...rest } = order;
-    const confirmed: Order = {
-      ...rest,
-      state: 'confirmed',
-      request: link,
-      ...(confirming ? { confirmedOn: serverDay(dateNow()) } : {}),
-    };
     // The order and its request are one write: both stand, or neither, and a list moved since is read
     // again with both steps asked again.
     const act = flowAct(
       flow,
       [
-        { kind: 'request', of: listOf('deliveries', body.id) },
+        { kind: 'request', of: listOf('deliveries', body.id), counts: 'deliveries' },
         { kind: 'order', of: listOf('orders', id), pressed: id },
       ],
       (lookup) => {
         const orders = lookup(listOf('orders', id));
         mustHold(orders, id, body.version);
         // The id is no other delivery's, so the order is never linked to a record that is not its own.
-        if (
-          lookup(listOf('deliveries', body.id)).records.some(({ record }) => record.id === body.id)
-        ) {
+        const deliveries = lookup(listOf('deliveries', body.id));
+        if (deliveries.records.some(({ record }) => record.id === body.id)) {
           throw conflict(mustFind(orders, id));
         }
+        // The request's number is drawn here, from the list as this try read it: a list moved by another
+        // confirm is read again and the number drawn again.
+        const made: DeliveryRequest = {
+          id: body.id,
+          number: dayCode(
+            REQUEST_NUMBERING,
+            madeOn(body.id) as string,
+            nextDayNumber(deliveries, 'deliveries', madeOn(body.id) as string),
+          ),
+          day: body.day,
+          state: 'waiting',
+          driver,
+          order: { id, day, number: order.number },
+          customer: order.customer,
+          lines: given,
+          total: given.reduce((sum, line) => sum + line.amount, 0),
+          madeAt: now(),
+          ...(order.note === undefined ? {} : { note: order.note }),
+          extra: {},
+        };
+        const link = {
+          id: made.id,
+          number: made.number,
+          day: made.day,
+          driver,
+          ...(from === 'confirmed' ? {} : { from }),
+          ...partOfLink(order, given),
+        };
+        const confirmed: Order = {
+          ...rest,
+          state: 'confirmed',
+          request: link,
+          ...(confirming ? { confirmedOn: serverDay(dateNow()) } : {}),
+        };
         return [
           {
             kind: 'order',

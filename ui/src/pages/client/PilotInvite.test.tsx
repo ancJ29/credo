@@ -110,7 +110,7 @@ describe('the page an invitation’s link opens', () => {
 });
 
 describe('the owner adds Tuấn and sends him one message, on a phone', () => {
-  it('added, the message, its link opened on another device, the orders, then spent', async () => {
+  it('added, the message, its link opened on another device, the home page, then spent', async () => {
     atWidth('phone');
     const { api, device } = openApp('/staff/new', { empty: true, noStaff: true, language: 'vi' });
 
@@ -154,9 +154,9 @@ describe('the owner adds Tuấn and sends him one message, on a phone', () => {
     expect(await screen.findByText(title('Minh Phát'))).toBeTruthy();
     expect(api.signInQr).not.toHaveBeenCalled();
 
-    // 4. he presses, and stands on the orders
+    // 4. he presses, and stands on the home page
     await user.click(await enter());
-    expect(await screen.findByText(words.orders.emptyDays.replace('{{days}}', '7'))).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: words.nav.home })).toBeTruthy();
     expect(screen.queryByText(/phòng ban/i)).toBeNull();
     expect(api.signInQr).toHaveBeenCalledTimes(1);
 

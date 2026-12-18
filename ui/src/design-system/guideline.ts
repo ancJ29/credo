@@ -1047,6 +1047,11 @@ export const GUIDELINE: {
           line: 'A record’s head on a phone, with a way back: its code (none for a record named by its number), the words before it, the unit’s words below, the list’s name and its edit.',
         },
         {
+          prop: 'docked',
+          is: 'meaning',
+          line: 'Whether a record’s way back is the page’s dock’s: the title row then holds the edit alone, and is not drawn without one.',
+        },
+        {
           prop: 'level',
           is: 'meaning',
           line: 'The page’s kind for its title’s size on a phone: a tab page’s or a list’s (`list`, the list title’s size) or a form’s or a record’s (`page`, the default).',
@@ -2411,6 +2416,47 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/PageFoot.test.tsx' },
+      followed: 'yes',
+    },
+    {
+      part: 'RecordDock',
+      takes: [
+        {
+          prop: 'back',
+          is: 'content',
+          line: 'The back press’s name for a reader of the screen and its tip.',
+        },
+        {
+          prop: 'onBack',
+          is: 'meaning',
+          line: 'What the back press does: the browser’s back where the person came from inside the app, else the kind’s list; the page decides.',
+        },
+        {
+          prop: 'list',
+          is: 'content',
+          line: 'The kind’s list: where it is, its name and its icon, the one the bottom bar draws for that kind.',
+        },
+        { prop: 'home', is: 'content', line: 'The home page: where it is, its name and its icon.' },
+      ],
+      decides: [
+        {
+          what: 'The gap between the two presses of the pill.',
+          from: [{ table: 'SPACING', key: 'xs' }],
+        },
+      ],
+      fixes: [
+        'Its place: floating at the foot of a phone’s record page, clear of the phone’s home bar, the back press at one end and one pill of the list and the home page at the other; the page is padded by its height.',
+        'Its look: the brand’s filled colour with white icons; each press 44 px at the least, growing with the text size; each named by its words and as a tip.',
+        'Its use: only on a phone’s record page, which has no app bar and no bottom bar; it holds no refresh press, a phone refreshes by a pull.',
+      ],
+      states: [
+        {
+          name: 'On a phone',
+          line: 'The round back press at the left, and at the right one pill: the list’s icon, then the home page’s.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/RecordDock.test.tsx' },
       followed: 'yes',
     },
     {

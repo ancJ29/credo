@@ -51,7 +51,8 @@ import {
 } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { deliveriesAddress } from '../pages/client/DeliveriesPage';
-import { DayBox } from '../parts/DayBox';
+import { MOST_DAYS } from '../copies';
+import { DaysBox } from '../parts/DaysBox';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { AddAct } from '../components/molecules/AddAct';
 import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
@@ -129,7 +130,7 @@ import { ICON_SIZES, TONES, TYPE, WEIGHTS } from './tokens';
 
 /** The day, the request and the photo the phone page's samples hold: no real person's. */
 const DAY = '2026-11-23';
-const NUMBER = 'GH-0001';
+const NUMBER = 'GH-261216-001';
 /** A small picture, drawn inline so the entry fetches nothing. */
 const PHOTO =
   'data:image/svg+xml;utf8,' +
@@ -155,7 +156,7 @@ function Today() {
   });
   const requests: { id: string; number: string; state: Status; person: string }[] = [
     { id: 'r1', number: NUMBER, state: 'waiting', person: words.people[0].name },
-    { id: 'r2', number: 'GH-0002', state: 'delivered', person: words.people[1].name },
+    { id: 'r2', number: 'GH-261216-002', state: 'delivered', person: words.people[1].name },
   ];
   return (
     <Stack gap="md" p="md">
@@ -315,7 +316,7 @@ function OfficeRequestSample() {
         <QuickActs label={t('orders.requestActs')} acts={acts} />
         <SectionCard fold bare title={t('orders.driver')}>
           <DetailField label={t('orders.driver')} value={words.people[1].name} />
-          <MenuRow inset to="/48b74d079/gallery/pages" line="DH-0001">
+          <MenuRow inset to="/48b74d079/gallery/pages" line="DH-261216-001">
             {t('orders.fromOrder')}
           </MenuRow>
         </SectionCard>
@@ -964,9 +965,9 @@ export const FormPageStates = [
 
 /** The day sheet's requests: what each driver took, the customer, the money and where it stands. */
 const SHEET = [
-  { number: 'GH-0001', state: 'delivered' as const, line: 0, person: 2 },
-  { number: 'GH-0002', state: 'waiting' as const, line: 1, person: -1 },
-  { number: 'GH-0003', state: 'delivered' as const, line: 2, person: 1 },
+  { number: 'GH-261216-001', state: 'delivered' as const, line: 0, person: 2 },
+  { number: 'GH-261216-002', state: 'waiting' as const, line: 1, person: -1 },
+  { number: 'GH-261216-003', state: 'delivered' as const, line: 2, person: 1 },
 ];
 
 /** A table of the sheet's requests, the money at the right, and the line of what is to be collected when `collect` says so. */
@@ -1010,6 +1011,7 @@ function SheetTable({ rows, collect }: { rows: typeof SHEET; collect?: boolean }
 /** The day's drivers as the deliveries page draws them: the day in its field, a titled panel a driver with what to bring back, whether the day is closed, the way into it and the driver's requests. */
 function Drivers() {
   const { t } = useTranslation();
+  const [days, setDays] = useState({ day: DAY, to: DAY });
   const language = useLanguage();
   const words = SAMPLES[language];
   const money = (amount: number) => t('orders.money', { amount: priceOf(amount, language) });
@@ -1047,7 +1049,15 @@ function Drivers() {
   return (
     <Stack p="md" gap="lg">
       <PageHeader title={t('nav.deliveries')} />
-      <DayBox label={t('orders.sendDay')} defaultValue={DAY} maw={240} />
+      <DaysBox
+        label={t('orders.sendDay')}
+        day={days.day}
+        to={days.to}
+        most={MOST_DAYS}
+        onChange={setDays}
+        w="100%"
+        maw={280}
+      />
       {driver(0, first, false)}
       {driver(1, second, true)}
     </Stack>
@@ -2015,7 +2025,7 @@ function OrderSample({ confirming, pencil }: { confirming: boolean; pencil?: boo
   return (
     <Stack p="md">
       <PageShell
-        title={t('orders.orderTitle', { number: 'DH-0001' })}
+        title={t('orders.orderTitle', { number: 'DH-261216-001' })}
         recordStatus={state}
         back={{ href: '#', children: t('orders.back') }}
         card={{
@@ -2067,7 +2077,7 @@ function OrderSample({ confirming, pencil }: { confirming: boolean; pencil?: boo
         <CancelPanel
           title={t('orders.cancelOrder')}
           text={t('orders.cancelOrderText')}
-          confirm={t('orders.cancelOrderConfirm', { number: 'DH-0001' })}
+          confirm={t('orders.cancelOrderConfirm', { number: 'DH-261216-001' })}
           busy={false}
           onCancel={NOTHING}
         />
@@ -2126,7 +2136,7 @@ function DraftEditingSample() {
   return (
     <Stack p="md">
       <PageShell
-        title={t('orders.orderTitle', { number: 'DH-0001' })}
+        title={t('orders.orderTitle', { number: 'DH-261216-001' })}
         recordStatus="draft"
         back={{ href: '#', children: t('orders.back') }}
         card={{

@@ -544,7 +544,7 @@ describe('Gallery', () => {
       '/my-deliveries/r1',
       '/my-deliveries/r2',
     ]);
-    expect(cards[0].textContent).toContain('GH-0001');
+    expect(cards[0].textContent).toContain('GH-261216-001');
     expect(pressesOf(0)).toHaveLength(0);
     // 2. One request: the customer's call, the goods, the money in bold under them, one main press.
     expect(
@@ -757,9 +757,7 @@ describe('Gallery', () => {
     const figure = (name: string) => within(part().getByRole('figure', { name }));
     // 1. The day's drivers: the day in its field, a titled panel a driver, no close asked.
     const drivers = figure('The day’s drivers');
-    expect(drivers.getByLabelText<HTMLInputElement>(DICTIONARIES.en.orders.sendDay).value).toBe(
-      '23/11/2026',
-    );
+    expect(drivers.getByLabelText(DICTIONARIES.en.orders.sendDay).textContent).toBe('23/11/2026');
     expect(
       drivers.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([SAMPLES.vi.people[0].name, SAMPLES.vi.people[1].name]);
@@ -1618,7 +1616,7 @@ describe('the card of a record named by its number', () => {
     const onPhone = within(frame.contentDocument!.body);
 
     const title = onPhone.getByRole('heading', {
-      name: DICTIONARIES.vi.orders.orderTitle.replace('{{number}}', 'DH-00015'),
+      name: DICTIONARIES.vi.orders.orderTitle.replace('{{number}}', 'DH-261216-015'),
     });
     expect(frame.contentDocument!.querySelector('[data-status="draft"]')!.parentElement).toBe(
       title.parentElement,
@@ -1656,7 +1654,7 @@ describe('the day sheet on a phone', () => {
     const onPhone = phoneState('One driver’s day on a phone');
 
     expect(onPhone.getByRole('heading', { level: 2, name: en.reconcile.open })).toBeDefined();
-    expect(onPhone.getByRole('link', { name: en.reconcile.back })).toBeDefined();
+    expect(onPhone.getByRole('button', { name: en.dock.back })).toBeDefined();
     for (const name of [en.reconcile.deliveredTitle, en.reconcile.waitingTitle]) {
       expect(onPhone.getByRole('button', { name }).getAttribute('aria-expanded')).toBe('false');
     }
@@ -1715,7 +1713,7 @@ describe('the delivery request on a phone', () => {
     const onPhone = stateOf('The record page', 'A delivery request on a phone');
     expect(
       onPhone.getByRole('heading', {
-        name: words.orders.requestTitle.replace('{{number}}', 'GH-0001'),
+        name: words.orders.requestTitle.replace('{{number}}', 'GH-261216-001'),
       }),
     ).toBeDefined();
     expect(onPhone.getByRole('link', { name: words.reconcile.back })).toBeDefined();
@@ -1738,7 +1736,7 @@ describe('the delivery request on a phone', () => {
 
   it('draws the driver’s request with nothing folded: the customer and the goods open under their titles, the main press full width', () => {
     const onPhone = stateOf('The phone page', 'One request');
-    expect(onPhone.getByRole('link', { name: words.myDeliveries.back })).toBeDefined();
+    expect(onPhone.getByRole('button', { name: words.dock.back })).toBeDefined();
     for (const title of [words.orders.customer, words.orders.lines]) {
       expect(onPhone.getByRole('heading', { level: 3, name: title })).toBeDefined();
       expect(onPhone.queryByRole('button', { name: title })).toBeNull();

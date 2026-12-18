@@ -148,7 +148,7 @@ describe('the closed days', () => {
       expect(await d.listed(reader.call)).toEqual(closed);
     }
     expect(await d.requests()).toHaveLength(2);
-    expect(Object.keys(await d.w.deliveriesOn(DAY))).toEqual(['records']);
+    expect(Object.keys(await d.w.deliveriesOn(DAY))).toEqual(['numbering', 'records']);
     expect(closed.map(({ id }) => id)).toEqual([d.nam.employee.id, d.tung.employee.id]);
     expect((await d.w.closedOn('2026-01-01')).records).toEqual([]);
   });

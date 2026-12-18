@@ -17,6 +17,7 @@ import {
   listImportRoute,
   newestOrdersFirst,
   newFiledId,
+  numberOrder,
   ordersCopySchema,
   orderRoutes,
   ROUTES,
@@ -187,7 +188,7 @@ export async function ordersTenant(
     }
     return found
       .filter(({ record }) => record.day === day)
-      .sort((a, b) => a.record.number.localeCompare(b.record.number));
+      .sort((a, b) => numberOrder(a.record.number, b.record.number));
   };
   /** A delivery day's closed days, as the copy everybody of the company is sent holds them. */
   const closedOn = async (day: string, call: Pick<Call, 'get'> = office.call) => {

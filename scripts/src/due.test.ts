@@ -7,6 +7,7 @@ import {
   type HeldCopies,
   madeDaysFor,
   madeOn,
+  numberOrder,
 } from '@credo/shared';
 import { DEMO_DELIVERIES } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
@@ -41,14 +42,14 @@ describe('the delivery requests for a delivery day, read from the lists they wer
     const { ask, asks } = holding([
       first,
       earlier,
-      { ...first, number: 'GH-00000', day: addDays(day, 1) },
+      { ...first, number: 'GH-261218-000', day: addDays(day, 1) },
     ]);
 
     const found = await dueOn(ask, day);
 
     expect(found.map(({ record }) => record.id).sort()).toEqual([first.id, earlier.id].sort());
     expect(found.map(({ record }) => record.number)).toEqual(
-      found.map(({ record }) => record.number).sort(),
+      found.map(({ record }) => record.number).sort(numberOrder),
     );
     expect(asks.reduce((sum, count) => sum + count, 0)).toBe(
       madeDaysFor(day, addDays(day, 29)).length,

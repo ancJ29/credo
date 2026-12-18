@@ -214,7 +214,9 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     expect(
       report.skipped.filter((line) => /^the order of .* is already there$/.test(line)),
     ).toHaveLength(orders);
-    expect(report.skipped.some((line) => /^GH-\d+ is already delivered$/.test(line))).toBe(true);
+    expect(report.skipped.some((line) => /^GH-\d{6}-\d+ is already delivered$/.test(line))).toBe(
+      true,
+    );
     expect(report.skipped.some((line) => line.endsWith(`'s ${last} is already closed`))).toBe(true);
     const after = (await everything(storage, A1.code)).filter(
       ({ key }) => !key.includes('.session.') && !key.endsWith('.seed'),
@@ -369,20 +371,20 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     expect(report.status).toBe('ok');
     expect(
       report.skipped.some((line) =>
-        /^DH-\d+ was changed by its users before it was sent$/.test(line),
+        /^DH-\d{6}-\d+ was changed by its users before it was sent$/.test(line),
       ),
     ).toBe(true);
     expect(
       report.skipped.some((line) =>
-        /^DH-\d+ was changed by its users before it was cancelled$/.test(line),
+        /^DH-\d{6}-\d+ was changed by its users before it was cancelled$/.test(line),
       ),
     ).toBe(true);
-    expect(report.skipped.some((line) => /^GH-\d+ was changed by its users$/.test(line))).toBe(
-      true,
-    );
-    expect(report.skipped.some((line) => /^GH-\d+ was changed by its users$/.test(line))).toBe(
-      true,
-    );
+    expect(
+      report.skipped.some((line) => /^GH-\d{6}-\d+ was changed by its users$/.test(line)),
+    ).toBe(true);
+    expect(
+      report.skipped.some((line) => /^GH-\d{6}-\d+ was changed by its users$/.test(line)),
+    ).toBe(true);
     expect(
       report.skipped.some((line) => /'s 2026-10-\d+ was changed by its users, left$/.test(line)),
     ).toBe(true);
@@ -495,7 +497,9 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     const report = await applyCopy(noDrivers, A1, TODAY);
 
     expect(
-      report.skipped.some((line) => /^DH-\d+: no driver who delivers, left a draft$/.test(line)),
+      report.skipped.some((line) =>
+        /^DH-\d{6}-\d+: no driver who delivers, left a draft$/.test(line),
+      ),
     ).toBe(true);
     const held = await ordersOf(noDriversRoot, FIRST);
     expect(held.length).toBeGreaterThan(0);

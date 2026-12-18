@@ -5,11 +5,9 @@ import {
   newFiledId,
   WRONG_DATE,
   addEmployeeReplySchema,
-  documentNumberingSchema,
   employeeRoutes,
   RECORD_DELETED,
   storedUserSchema,
-  GIVEN_MAX,
   orderRoutes,
   listImportRoute,
   ROUTES,
@@ -256,8 +254,14 @@ describe('An order add pressed again is one order', () => {
         },
       }),
     });
-    const numbering = async () =>
-      documentNumberingSchema.parse((await w.t.client.getRecord(w.t.keys.documentNumbering))?.data);
+    /** The orders counted, as the days' lists keep the count: each day's own, summed. */
+    const numbering = async () => {
+      let orders = 0;
+      for (const day of ['2026-10-26', '2026-10-27', DAY, '2026-10-29', '2026-10-30']) {
+        orders += (await w.ordersOn(day)).numbering?.orders ?? 0;
+      }
+      return { orders };
+    };
     const press = (over: object = {}) => w.office.call.send('POST', ROUTES.orders, w.body(over));
     return { w, recorded, puts, at, numbering, press };
   }
@@ -275,9 +279,9 @@ describe('An order add pressed again is one order', () => {
     );
     expect(two.record).toEqual(one.record);
     expect(two.v).toBe(one.v);
-    expect(one.record).toMatchObject({ id, number: 'DH-00001' });
+    expect(one.record).toMatchObject({ id, number: 'DH-261028-001' });
     expect((await w.ordersOn(DAY)).records).toHaveLength(1);
-    expect(await numbering()).toMatchObject({ orders: 1, given: [{ id, number: 1, day: DAY }] });
+    expect(await numbering()).toEqual({ orders: 1 });
     expect(puts).toHaveLength(1);
     expect(created(recorded)).toHaveLength(1);
     expect(
@@ -304,21 +308,42 @@ describe('An order add pressed again is one order', () => {
     expect(created(recorded)).toHaveLength(1);
   });
 
-  it('is one order and one number when the two presses meet at the numbering itself: the later takes what the first was given', async () => {
-    const { w, puts, at, numbering, press } = await started('.document-numbering');
-    const id = orderId();
+  it('gives two different orders pressed side by side two numbers, -001 and -002, never one twice: the later write meets the day’s list moved and draws again', async () => {
+    const { w, puts, at, numbering, press } = await started();
+    const [one, two] = [orderId(), orderId()];
     const release = holdFirst(at);
 
-    const slow = press({ id });
+    const slow = press({ id: one });
     await vi.waitFor(() => expect(puts).toHaveLength(1));
-    const quick = await press({ id });
+    const quick = await press({ id: two });
     release();
     const late = await slow;
 
     expect([quick.statusCode, late.statusCode]).toEqual([201, 201]);
-    expect(late.json<{ record: { day: string } }>().record.day).toBe(DAY);
-    expect((await w.ordersOn(DAY)).records).toHaveLength(1);
-    expect((await numbering()).orders).toBe(1);
+    const number = (reply: typeof quick) =>
+      reply.json<{ record: { number: string } }>().record.number;
+    expect(number(quick)).toBe('DH-261028-001');
+    expect(number(late)).toBe('DH-261028-002');
+    expect((await w.ordersOn(DAY)).records.map(({ record }) => record.number).sort()).toEqual([
+      'DH-261028-001',
+      'DH-261028-002',
+    ]);
+    expect(await numbering()).toEqual({ orders: 2 });
+  });
+
+  it('starts each day at 001: after midnight the next day’s first order is -001 again, and an old day goes on from its own count', async () => {
+    const { w, press } = await started();
+
+    const first = await press({ id: orderId() });
+    const second = await press({ id: orderId() });
+    w.t.time.advance(DAY_MS);
+    const next = await press({ id: orderId('2026-10-29') });
+    const back = await press({ id: orderId() });
+
+    const numbers = [first, second, next, back].map(
+      (reply) => reply.json<{ record: { number: string } }>().record.number,
+    );
+    expect(numbers).toEqual(['DH-261028-001', 'DH-261028-002', 'DH-261029-001', 'DH-261028-003']);
   });
 
   it('finds the order of its first day when the id is sent again after midnight, even days after', async () => {
@@ -355,6 +380,12 @@ describe('An order add pressed again is one order', () => {
     }
 
     expect((await numbering()).orders).toBe(3);
+    // each is the first of its own day
+    for (const day of ['2026-10-27', DAY, '2026-10-29']) {
+      expect((await w.ordersOn(day)).records[0].record.number).toBe(
+        `DH-26${day.slice(5, 7)}${day.slice(8)}-001`,
+      );
+    }
     for (const [day, held] of [
       ['2026-10-27', 1],
       [DAY, 1],
@@ -406,7 +437,7 @@ describe('An order add pressed again is one order', () => {
 
     expect(replies.map((reply) => reply.statusCode)).toEqual([400, 400, 400, 400, 400, 400]);
     expect(puts).toHaveLength(0);
-    expect(await w.t.client.getRecord(w.t.keys.documentNumbering)).toBeNull();
+    expect(await w.t.client.getRecord(w.t.keys.orders(DAY))).toBeNull();
     expect((await press()).statusCode).toBe(201);
   });
 
@@ -424,7 +455,7 @@ describe('An order add pressed again is one order', () => {
     expect(second.statusCode).toBe(201);
     expect(second.json<{ record: { day: string; number: string } }>().record).toMatchObject({
       day: DAY,
-      number: 'DH-00001',
+      number: 'DH-261028-001',
     });
     expect((await w.ordersOn(DAY)).records).toHaveLength(1);
     expect((await numbering()).orders).toBe(1);
@@ -479,17 +510,6 @@ describe('An order add pressed again is one order', () => {
     expect(again.statusCode).toBe(201);
     expect(again.json<{ record: { state: string } }>().record.state).toBe('confirmed');
   });
-
-  it('keeps the last hundred ids, and the 101st pushes the first out', async () => {
-    const { numbering, press } = await started();
-    const ids = Array.from({ length: GIVEN_MAX + 1 }, () => orderId());
-
-    for (const id of ids) expect((await press({ id })).statusCode).toBe(201);
-
-    const { given } = await numbering();
-    expect(given).toHaveLength(GIVEN_MAX);
-    expect(given?.map(({ id }) => id)).toEqual(ids.slice(1));
-  }, 60_000);
 });
 
 describe('A person add pressed again is one person', () => {

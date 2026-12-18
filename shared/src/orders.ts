@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { sameValue } from './equal';
 import { extraInputSchema, extraSchema } from './extra';
-import { dayIsValid } from './fields';
+import { dayIsValid, type Numbering } from './fields';
 import { flowKeySchema } from './flow-config';
 import { DAY_MS, filedIdSchema, idSchema } from './ids';
 import {
@@ -37,38 +37,62 @@ export const QUANTITY_MAX = 100_000;
 export const LINES_MAX = 50;
 export const TOTAL_MAX = 10 ** 15;
 
-/** `DH-` and five digits for an order, `GH-` for a request; a sixth digit when the fifth is full. */
-export const ORDER_PREFIX = 'DH-';
-export const REQUEST_PREFIX = 'GH-';
-export const numberText = (prefix: string, count: number) =>
-  `${prefix}${String(count).padStart(5, '0')}`;
-const orderNumberSchema = z.string().regex(/^DH-\d{5,}$/);
-export const requestNumberSchema = z.string().regex(/^GH-\d{5,}$/);
+/** How an order's and a request's code is made when the company has set none: `DH-261218-001`, `GH-261218-001`.
+ * The prefix holds its own hyphen, as the staff's `NV-` does. */
+export const ORDER_NUMBERING: Numbering = { prefix: 'DH-', digits: 3 };
+export const REQUEST_NUMBERING: Numbering = { prefix: 'GH-', digits: 3 };
 
-/** The most ids of a page's adds the numbering keeps: the last hundred, each with the number it was
- * given and the day it was sent for. */
-export const GIVEN_MAX = 100;
+/** A day as a code writes it: `YYYY-MM-DD` as `yymmdd`. */
+const yymmdd = (day: string) => day.slice(2, 4) + day.slice(5, 7) + day.slice(8, 10);
 
-/** The last number given of each kind. A number lost to a failed write is never given again. `given`
- * is the page's adds of an order that drew a number: one id has one number and one day for good, so an
- * add pressed again on another day finds its order. It is read through `storedOf`, so the next field
- * added never closes the adding of orders. */
-export const documentNumberingSchema = storedOf(
-  z.strictObject({
-    orders: z.number().int().min(0),
-    requests: z.number().int().min(0),
-    given: z
-      .array(
-        z.strictObject({
-          id: filedIdSchema('orders'),
-          number: z.number().int().min(1),
-          day: daySchema,
-        }),
-      )
-      .optional(),
-  }),
-);
-export type DocumentNumbering = z.infer<typeof documentNumberingSchema>;
+/** The code of the `count`th record of a day: the prefix, the day as `yymmdd`, a hyphen and the count, padded to
+ * the digits and longer when it outgrows them. */
+export const dayCode = ({ prefix, digits }: Numbering, day: string, count: number) =>
+  `${prefix}${yymmdd(day)}-${String(count).padStart(digits, '0')}`;
+
+const NEW_CODE = /(\d{6})-(\d{1,9})$/;
+const OLD_CODE = /^(?:DH|GH)-(\d{5,})$/;
+
+/** The number of a code of the new shape made on `day`, else 0: read from the right, so a prefix with
+ * digits or hyphens never confuses it. */
+export const dayNumberIn = (code: string, day: string) => {
+  const found = NEW_CODE.exec(code);
+  return found && found[1] === yymmdd(day) ? Number(found[2]) : 0;
+};
+
+/** The next number of a kind on a day in the day's list: past the list's kept count and past the
+ * highest number its records hold, so a list written without its count never gives one twice. */
+export const nextDayNumber = (
+  list: {
+    numbering?: Record<string, number> | undefined;
+    records: { record: { number: string } }[];
+  },
+  kind: string,
+  day: string,
+) =>
+  Math.max(
+    list.numbering?.[kind] ?? 0,
+    ...list.records.map(({ record }) => dayNumberIn(record.number, day)),
+  ) + 1;
+
+/** The order of two codes, of either shape: an old code before any new one, then the day, then the number
+ * as a number, then the text. */
+export const numberOrder = (a: string, b: string) => {
+  const read = (code: string): [number, string, number] => {
+    const found = NEW_CODE.exec(code);
+    if (found) return [1, found[1], Number(found[2])];
+    const old = OLD_CODE.exec(code);
+    return [0, '', old ? Number(old[1]) : 0];
+  };
+  const [aKind, aDay, aNumber] = read(a);
+  const [bKind, bDay, bNumber] = read(b);
+  return aKind - bKind || aDay.localeCompare(bDay) || aNumber - bNumber || a.localeCompare(b);
+};
+
+/** An order's or a request's code, of the new shape or the old (`DH-00042`, kept as made). */
+export const documentNumberSchema = z
+  .string()
+  .regex(/^(?:[A-Z0-9-]{0,10}\d{6}-\d{1,9}|(?:DH|GH)-\d{5,})$/);
 
 /** A person the office may name as a driver, as an order and a request keep them. */
 export const driverSchema = z.strictObject({ id: idSchema, code: codeSchema, name: nameSchema });
@@ -162,7 +186,7 @@ const goodsPartSchema = z.strictObject({ productId: z.string(), quantity: z.numb
 /** The live request an order names (waiting or delivered): where to find it, and who carries it. */
 export const requestLinkSchema = z.strictObject({
   id: filedIdSchema('deliveries'),
-  number: requestNumberSchema,
+  number: documentNumberSchema,
   day: daySchema,
   driver: driverSchema,
   /** The status the order stood at when it was given, which it goes back to when only a part of it is delivered; none is the stage's own. */
@@ -178,7 +202,7 @@ export const PARTS_MAX = 20;
 /** A part of an order delivered: the delivery it went in, and its lines as that delivery carried them. */
 export const deliveredPartSchema = z.strictObject({
   id: filedIdSchema('deliveries'),
-  number: requestNumberSchema,
+  number: documentNumberSchema,
   day: daySchema,
   lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
 });
@@ -235,7 +259,7 @@ export function notedAs<T extends { note?: string }>(held: T, note: string | und
  * fulfilled order keeps its delivered request. */
 export const orderSchema = z.strictObject({
   id: filedIdSchema('orders'),
-  number: orderNumberSchema,
+  number: documentNumberSchema,
   day: daySchema,
   state: orderStateSchema,
   /** The company's own status inside the state; none is the state's own. */
@@ -259,7 +283,7 @@ export const orderSchema = z.strictObject({
   note: noteSchema.optional(),
   /** The delivery of a confirmed order that was cancelled, and why: cleared when the order is given again. */
   dropped: z
-    .strictObject({ number: requestNumberSchema, reason: cancelReasonSchema.optional() })
+    .strictObject({ number: documentNumberSchema, reason: cancelReasonSchema.optional() })
     .optional(),
   /** That the order was corrected while no delivery was live, until its next person has read it. Written by the corrections alone. */
   corrected: correctedSchema.optional(),
@@ -287,7 +311,7 @@ export type RequestState = z.infer<typeof requestStateSchema>;
 export const deliveryRequestSchema = z
   .strictObject({
     id: filedIdSchema('deliveries'),
-    number: requestNumberSchema,
+    number: documentNumberSchema,
     day: daySchema,
     state: requestStateSchema,
     status: flowKeySchema.optional(),
@@ -295,7 +319,7 @@ export const deliveryRequestSchema = z
     order: z.strictObject({
       id: filedIdSchema('orders'),
       day: daySchema,
-      number: orderNumberSchema,
+      number: documentNumberSchema,
     }),
     customer: customerSchema,
     lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
@@ -795,11 +819,9 @@ export function correctedLines(
   return { kind: 'priced', lines, total };
 }
 
-/** The orders' list order: the newest day first, and within a day the later number first. */
+/** The orders' list order: the newest day first, and within a day the later code first (`numberOrder`). */
 export const newestOrdersFirst = (a: { day: string; number: string }, b: typeof a) =>
-  b.day.localeCompare(a.day) ||
-  b.number.length - a.number.length ||
-  b.number.localeCompare(a.number);
+  b.day.localeCompare(a.day) || numberOrder(b.number, a.number);
 
 /** How far after the day a delivery was made its delivery day may be, and how far before. */
 export const SEND_AHEAD_DAYS = 60;
@@ -815,13 +837,20 @@ export const sendableOn = (orderDay: string, madeDay: string, day: string) =>
   day <= addDays(madeDay, SEND_AHEAD_DAYS) &&
   day >= addDays(madeDay, -SEND_BEHIND_DAYS);
 
-/** The made-days whose lists may hold a delivery for `day`, newest first: `MADE_DAYS` days ending
+/** The made-days whose lists may hold a delivery for a delivery day, newest first: `MADE_DAYS` days ending
  * `SEND_BEHIND_DAYS` after the delivery day, or at `today` where that is sooner (the server's own
- * date and one day, no company keeping a time zone). */
-export function madeDaysFor(day: string, today: string): string[] {
-  const last = addDays(day, SEND_BEHIND_DAYS);
-  const newest = last < today ? last : today;
-  return Array.from({ length: MADE_DAYS }, (_, back) => addDays(newest, -back));
+ * date and one day, no company keeping a time zone). For a range of delivery days, `day` to `to`, the union of
+ * every day's days: from the newest made-day of `to` back to the oldest of `day`; for one day exactly its
+ * `MADE_DAYS`. */
+export function madeDaysFor(day: string, today: string, to: string = day): string[] {
+  const newestOf = (of: string) => {
+    const last = addDays(of, SEND_BEHIND_DAYS);
+    return last < today ? last : today;
+  };
+  const newest = newestOf(to);
+  const oldest = addDays(newestOf(day), 1 - MADE_DAYS);
+  const length = Math.round((Date.parse(newest) - Date.parse(oldest)) / DAY_MS) + 1;
+  return Array.from({ length }, (_, back) => addDays(newest, -back));
 }
 
 /** Whether an order holds what a first save sent: the customer, each line's product and quantity in

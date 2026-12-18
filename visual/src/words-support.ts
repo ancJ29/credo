@@ -5,6 +5,7 @@ import {
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
   DEMO_EMPLOYEES,
+  DEMO_NEXT_REQUEST_NUMBER,
   DEMO_ORDERS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
@@ -161,7 +162,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'office-orders:orders-3-confirm': (w) =>
     `combobox "${w.orders.driver}" = "${DRIVER_SHOWN}" placeholder "${w.orders.chooseDriver}"`,
   'office-orders:orders-4-confirmed': (w) =>
-    `status: ${w.orders.done.confirmed.replace('{{number}}', 'GH-00015')}`,
+    `status: ${w.orders.done.confirmed.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER)}`,
   'office-orders:orders-5-requests': (w) => `heading: ${w.nav.deliveries}`,
   'office-orders:orders-6-request': (w) =>
     `heading: ${w.orders.requestTitle.replace('{{number}}', WAITING.number)}`,
@@ -212,6 +213,8 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
     `region: ${w.reconcile.dayClosedGap.replace('{{gap}}', w.reconcile.gapShort.replace('{{amount}}', moneyIn(w, 20_000)))}`,
   'office-reconcile:reconcile-7-moved': (w) => `alert: ${w.reconcile.moved}`,
   'office-reconcile:reconcile-8-failed': (w) => `alert: ${w.reconcile.failed}`,
+  // a week's range draws the page's title over its days' cards
+  'office-reconcile:reconcile-9-week': (w) => `heading: ${w.nav.deliveries}`,
 };
 
 /** The piece-2 walks' screens, drawn once for the file that asks. */

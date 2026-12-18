@@ -11,6 +11,7 @@ import {
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
   DEMO_EMPLOYEES,
+  DEMO_NEXT_REQUEST_NUMBER,
   DEMO_ORDERS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
@@ -339,7 +340,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 4. Confirmed: the order's number and its request's.
   await press(words.orders.confirmSubmit);
   await expect(page.getByRole('status')).toContainText(
-    words.orders.done.confirmed.replace('{{number}}', 'GH-00015'),
+    words.orders.done.confirmed.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER),
   );
   await at('orders-4-confirmed');
 

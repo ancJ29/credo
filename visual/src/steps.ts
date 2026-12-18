@@ -203,10 +203,16 @@ export async function runSteps(
       }
     }
     const began = Date.now();
-    let element = find(body, aim);
+    // A press may name the control that stands in its place (a phone's dock): looked for while the first is not there.
+    const instead =
+      'press' in step && step.or !== undefined
+        ? target({ press: step.or, link: step.link }, dictionary)
+        : null;
+    const look = () => find(body, aim) ?? (instead ? find(body, instead) : null);
+    let element = look();
     while (!element && Date.now() - began < limits.findFor) {
       await sleep(LOOK_EVERY);
-      element = find(body, aim);
+      element = look();
     }
     if (!element) throw fail(`found no ${aim.kind} named “${aim.name}”`);
     if ('see' in step || 'wait' in step) {

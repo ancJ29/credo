@@ -5,7 +5,8 @@ import {
   deliveryDocSchema,
   type DeliveryRequest,
   driverSchema,
-  requestNumberSchema,
+  numberOrder,
+  documentNumberSchema,
   TOTAL_MAX,
 } from './orders';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
@@ -35,7 +36,7 @@ const REQUESTS_MAX = 1000;
 /** A delivered request a closed day covers: where to find it, and what it was to collect. */
 const closedRequestSchema = z.strictObject({
   id: filedIdSchema('deliveries'),
-  number: requestNumberSchema,
+  number: documentNumberSchema,
   total: z.number().int().min(1).max(TOTAL_MAX),
 });
 
@@ -97,7 +98,7 @@ export type CloseDayRequest = z.infer<typeof closeDayRequestSchema>;
 export function driverDay(requests: readonly DeliveryRequest[], driverId: string) {
   const mine = requests
     .filter((one) => one.driver.id === driverId)
-    .sort((a, b) => a.number.localeCompare(b.number));
+    .sort((a, b) => numberOrder(a.number, b.number));
   const delivered = mine.filter((one) => one.state === 'delivered');
   const waiting = mine.filter((one) => one.state === 'waiting');
   const toCollect = delivered.reduce((sum, one) => sum + one.total, 0);

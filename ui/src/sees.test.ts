@@ -215,6 +215,21 @@ describe('the deliveries of a day by their driver’s code as it is shown', () =
     ]);
   });
 
+  it('puts a driver’s numbers in order as numbers: past 999, and an old code before every new one', () => {
+    const mixed = [
+      request('GH-261218-1000', 'a'),
+      request('GH-261218-999', 'a'),
+      request('GH-00041', 'a'),
+      request('GH-261217-002', 'a'),
+    ];
+    expect([...mixed].sort(byDriverThenNumber(codes)).map(({ number }) => number)).toEqual([
+      'GH-00041',
+      'GH-261217-002',
+      'GH-261218-999',
+      'GH-261218-1000',
+    ]);
+  });
+
   it('puts them by the code written where no code of today is known', () => {
     const kept: CodesNow = (_kind, { code }) => code;
     expect([...deliveries].sort(byDriverThenNumber(kept)).map(({ number }) => number)).toEqual([

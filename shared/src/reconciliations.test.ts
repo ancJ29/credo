@@ -38,6 +38,22 @@ describe('a driver’s day', () => {
     expect(day.tooLarge).toBe(false);
   });
 
+  it('A driver’s day is in number order as a number: past 999, and an old code before every new one', () => {
+    const codes = ['GH-261218-1000', 'GH-261218-999', 'GH-00041', 'GH-261218-002'];
+    const made = codes.map((number, index) => ({
+      ...today[0],
+      id: newFiledId('deliveries', DEMO_TODAY, demoId(800 + index)),
+      number,
+      state: 'delivered' as const,
+    }));
+    expect(driverDay(made, today[0].driver.id).delivered.map((one) => one.number)).toEqual([
+      'GH-00041',
+      'GH-261218-002',
+      'GH-261218-999',
+      'GH-261218-1000',
+    ]);
+  });
+
   it('The sum to collect is made from the delivered requests’ totals, never typed: the close names the requests and the cash, and no sum', () => {
     const tens = (count: number): DeliveryRequest[] =>
       [...Array(count).keys()].map((index) => ({

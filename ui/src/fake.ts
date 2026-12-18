@@ -108,9 +108,10 @@ import {
   type OperatorItem,
   sameOperatorName,
   nextCode,
-  numberText,
+  nextDayNumber,
+  dayCode,
   type Order,
-  ORDER_PREFIX,
+  ORDER_NUMBERING,
   orderSchema,
   DELETED_KEY,
   importPersonRowSchema,
@@ -150,7 +151,7 @@ import {
   qrLink,
   type Reconciliation,
   reconciliationSchema,
-  REQUEST_PREFIX,
+  REQUEST_NUMBERING,
   resolvePermissions,
   sameIds,
   type SaveOrderRequest,
@@ -908,9 +909,21 @@ export function createFakeApi({
   /** The requests whose photo's address was asked for, and the pictures sent to those addresses. */
   const asked = new Set<string>();
   const sent = new Map<string, string>();
-  let lastOrder = seededOrders.length;
-  /** The day each order made from a page's id was first sent for: the fake's own `given`. */
-  let lastRequest = DEMO_DELIVERIES.length;
+  /** The next number of a kind in a day's list, past what the list holds, as the BFF draws it; the list keeps
+   * the count of the kind. */
+  const drawn = <Held extends { id: string; number: string }>(
+    list: WholeList<Held>,
+    kind: 'orders' | 'deliveries',
+    day: string,
+  ) => {
+    const count = nextDayNumber(
+      { numbering: list.numbering, records: list.records().map((record) => ({ record })) },
+      kind,
+      day,
+    );
+    list.numbering[kind] = count;
+    return count;
+  };
   /** How many QR codes have been minted: each one's secret is its number. */
   let minted = 0;
   /** The QR code each person was last shown, by the secret it signs in with; spending one removes it.
@@ -1369,10 +1382,10 @@ export function createFakeApi({
     // An id this list holds for another request is a conflict, as the BFF has it.
     const taken = dayAt(madeOn(request.id)!).at(request.id);
     if (taken) throw new ApiError(409, true);
-    lastRequest += 1;
+    const madeDay = madeOn(request.id)!;
     const made: DeliveryRequest = {
       id: request.id,
-      number: numberText(REQUEST_PREFIX, lastRequest),
+      number: dayCode(REQUEST_NUMBERING, madeDay, drawn(dayAt(madeDay), 'deliveries', madeDay)),
       day: request.day,
       state: 'waiting',
       driver,
@@ -3220,7 +3233,7 @@ export function createFakeApi({
         if (isWrongDate(request.id, DEMO_TODAY)) throw new ApiError(400, true, null, WRONG_DATE);
         const made: Order = {
           id: request.id,
-          number: numberText(ORDER_PREFIX, lastOrder + 1),
+          number: dayCode(ORDER_NUMBERING, day, drawn(ordersAt(day), 'orders', day)),
           day,
           state: 'draft',
           ...priced(request),
@@ -3229,7 +3242,6 @@ export function createFakeApi({
           extra: structuredClone(request.extra),
           ...(request.note ? { note: request.note } : {}),
         };
-        lastOrder += 1;
         enter('order.create', made.id, null, { number: made.number, day: made.day });
         return {
           kind: 'done' as const,

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { answers, homeOf, KINDS, mayOpen, PAGES, pagesOf, CLIENT_ROUTES } from './nav';
+import {
+  answers,
+  CLIENT_ROUTES,
+  HOME_PATH,
+  homeOf,
+  KINDS,
+  mayOpen,
+  PAGES,
+  pagesOf,
+  recordKindOf,
+} from './nav';
 
 const person = (permissions: Record<string, boolean>, root = false) => ({ root, permissions });
 const root = person({}, true);
@@ -30,12 +40,19 @@ describe('the route table', () => {
   });
 
   it('makes each menu entry a row guarded by its own area, which the root opens', () => {
-    for (const page of PAGES) {
+    for (const page of PAGES.filter((one) => one.id !== 'home')) {
       const route = routeOf(page.id);
       expect(route.guard).toEqual({ kind: 'area', area: page.id });
       expect(route.path.startsWith(page.path)).toBe(true);
       expect(mayOpen(root, page.id)).toBe(page.id !== 'my-deliveries');
     }
+  });
+
+  it('makes the home page the menu’s first row, open to everyone, at its own address', () => {
+    expect(PAGES[0]).toMatchObject({ id: 'home', path: HOME_PATH, label: 'nav.home' });
+    expect(HOME_PATH).toBe('/home');
+    expect(routeOf('home').guard).toEqual({ kind: 'own' });
+    expect(mayOpen(nobody, 'home')).toBe(true);
   });
 
   it('names only menu entries as areas', () => {
@@ -54,23 +71,22 @@ describe('the route table', () => {
   });
 
   it('lists a person the pages their menu allows, each record with its own see', () => {
-    expect(pagesOf(nobody)).toEqual([]);
-    expect(pagesOf(person({ 'products.canView': true })).map((page) => page.id)).toEqual([
-      'products',
-    ]);
-    expect(pagesOf(person({ 'orders.canView': true })).map((page) => page.id)).toEqual(['orders']);
-    expect(pagesOf(person({ 'deliveries.canView': true })).map((page) => page.id)).toEqual([
-      'deliveries',
-    ]);
-    expect(pagesOf(person({ 'customers.canView': true })).map((page) => page.id)).toEqual([
-      'customers',
-    ]);
-    expect(pagesOf(viewer).map((page) => page.id)).toEqual([
-      'orders',
-      'deliveries',
-      'customers',
-      'products',
-    ]);
+    const ids = (user: ReturnType<typeof person>) => pagesOf(user).map((page) => page.id);
+    expect(ids(nobody)).toEqual(['home']);
+    expect(ids(person({ 'products.canView': true }))).toEqual(['home', 'products']);
+    expect(ids(person({ 'orders.canView': true }))).toEqual(['home', 'orders']);
+    expect(ids(person({ 'deliveries.canView': true }))).toEqual(['home', 'deliveries']);
+    expect(ids(person({ 'customers.canView': true }))).toEqual(['home', 'customers']);
+    expect(ids(viewer)).toEqual(['home', 'orders', 'deliveries', 'customers', 'products']);
+  });
+
+  it('tells the kind a record page’s way back leads to, with or without a query, and none for Settings, home or elsewhere', () => {
+    expect(recordKindOf('/orders')?.id).toBe('orders');
+    expect(recordKindOf('/deliveries?day=2026-12-01')?.id).toBe('deliveries');
+    expect(recordKindOf('/staff')?.id).toBe('staff');
+    expect(recordKindOf('/settings')).toBeUndefined();
+    expect(recordKindOf(HOME_PATH)).toBeUndefined();
+    expect(recordKindOf('/elsewhere')).toBeUndefined();
   });
 });
 
@@ -152,6 +168,7 @@ describe('where a person lands', () => {
     expect(homeOf(viewer)?.id).toBe('orders');
     expect(homeOf(person({ 'customers.canView': true }))?.id).toBe('customers');
     expect(homeOf(nobody)).toBeUndefined();
+    expect(homeOf(person({ 'staff.canView': true }))?.id).toBe('staff');
   });
 });
 

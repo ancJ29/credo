@@ -74,7 +74,9 @@ import {
   operatorListReplySchema,
   setPasswordReplySchema,
   newestOrdersFirst,
-  numberText,
+  dayCode,
+  ORDER_NUMBERING,
+  REQUEST_NUMBERING,
   clientStaffSetupReplySchema,
   staffSetupDocSchema,
   staffSwitchesReplySchema,
@@ -146,6 +148,15 @@ import { newId } from './ids';
 
 /** A delivery's id as a page makes it at the press, from its own date. */
 const deliveryId = () => newFiledId('deliveries', DEMO_TODAY, newId());
+/** The code the data set's next order of a day is given, `after` more having been made since, and the next request's. */
+const nextOrderCode = (day: string, after = 0) =>
+  dayCode(ORDER_NUMBERING, day, DEMO_ORDERS.filter((one) => one.day === day).length + 1 + after);
+const nextRequestCode = (day: string, after = 0) =>
+  dayCode(
+    REQUEST_NUMBERING,
+    day,
+    DEMO_DELIVERIES.filter((one) => madeOn(one.id) === day).length + 1 + after,
+  );
 import { App } from './App';
 import { DICTIONARIES } from './i18n';
 import { createFakeApi, createFakePasskeys, fakeParts, parseCue } from './fake';
@@ -4324,17 +4335,17 @@ describe('?fake', () => {
       />,
     );
     await signInAs();
-    expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: words.nav.home })).toBeTruthy();
     expect(fakeParts('', memory())).toBeNull();
   });
 
-  it('The root signs in on the fake and lands on the orders', async () => {
+  it('The root signs in on the fake and lands on the home page', async () => {
     const { api, device, passkeys } = fakeParts('?fake', memory({ 'credo.language': 'en' }))!;
     drawApp(<App api={api} device={device} passkeys={passkeys} build="dev" test />);
 
     await signInAs();
 
-    expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: words.nav.home })).toBeTruthy();
     expect(device.authId()).toBe('fake.session');
   });
 
@@ -4366,7 +4377,7 @@ describe('?fake', () => {
     const button = await screen.findByRole('button', { name: words.auth.submit });
     expect(button.hasAttribute('disabled')).toBe(false);
     await signInAs();
-    expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: words.nav.home })).toBeTruthy();
     expect(device.authId()).toBe('fake.session');
   });
 });
@@ -4741,20 +4752,29 @@ describe('the fake Api’s orders and delivery requests', () => {
     await refused('create', 'change', 'cancel', 'cancelRequest', 'moveRequest');
   });
 
-  it('Each save is priced by the fake as the BFF prices it; an order is numbered past every number given, and a customer or a product the lists lack is a 400', async () => {
+  it('Each save is priced by the fake as the BFF prices it; an order is numbered past every number its day holds, each day from 001, and a customer or a product the lists lack is a 400', async () => {
     const api = fake('', office);
 
     const made = await firstMade(api.createOrder(adding()));
     expect(made.record).toMatchObject({
-      number: numberText('DH-', DEMO_ORDERS.length + 1),
+      number: nextOrderCode(order.day),
       state: 'draft',
       day: order.day,
       total: DEMO_PRODUCTS[1].price * 2,
       request: null,
     });
     expect((await firstMade(api.createOrder(adding()))).record.number).toBe(
-      numberText('DH-', DEMO_ORDERS.length + 2),
+      nextOrderCode(order.day, 1),
     );
+    // each day counts from 001 on its own
+    const tomorrow = addDays(order.day, 1);
+    expect(
+      (
+        await firstMade(
+          api.createOrder({ ...adding(), id: newFiledId('orders', tomorrow, newId()) }),
+        )
+      ).record.number,
+    ).toBe(nextOrderCode(tomorrow));
     expect(await status(api.createOrder({ ...adding(), customerId: 'nobody' }))).toBe(400);
     expect(
       await status(
@@ -4853,7 +4873,7 @@ describe('the fake Api’s orders and delivery requests', () => {
         record: {
           state: 'confirmed',
           request: {
-            number: numberText('GH-', DEMO_DELIVERIES.length + 1),
+            number: nextRequestCode(DEMO_TODAY),
             day: addDays(DEMO_TODAY, 1),
           },
         },
@@ -4960,7 +4980,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     });
     expect(again).toMatchObject({
       kind: 'done',
-      doc: { record: { request: { number: numberText('GH-', DEMO_DELIVERIES.length + 1) } } },
+      doc: { record: { request: { number: nextRequestCode(DEMO_TODAY) } } },
     });
     // the order cancelled takes its live request with it
     const sentAgain = again.kind === 'done' ? again.doc : null;

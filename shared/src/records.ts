@@ -65,8 +65,6 @@ export const recordKeys = {
     /** The name of the object a delivery's photo is kept under: built here from the company's minted
      * id and the request's id, and nothing the phone sends names it. */
     deliveryPhotoObject: (requestId: string) => `${id}/${requestId}.jpg`,
-    /** The last number given to an order and to a request: its own record, raised over its tag. */
-    documentNumbering: `tenant.${id}.document-numbering`,
     /** The phone number of the company that signed itself up, as its owner's sign-in name: its own
      * record, never inside the root's sign-in record, which an older back end would refuse to read
      * after a rollback. A company credo made has none. */

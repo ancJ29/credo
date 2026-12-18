@@ -150,6 +150,7 @@ import {
   PageTabsStates,
   SaveBarStates,
   PageFootStates,
+  RecordDockStates,
   MadeDaysStates,
 } from './Contract';
 import {
@@ -488,7 +489,9 @@ function ActListSample() {
             at: '16:05',
             day: '13/02/2027',
             to: '/orders/O2027021301M9W6D68DB8P0CTFC188J9J76',
-            object: <RecordCode code="DH-00012" to="/orders/O2027021301M9W6D68DB8P0CTFC188J9J76" />,
+            object: (
+              <RecordCode code="DH-261216-012" to="/orders/O2027021301M9W6D68DB8P0CTFC188J9J76" />
+            ),
           },
           { id: 'qr', kind: 'key', title: t('history.did.qr'), at: '08:12', day: '12/02/2027' },
         ]}
@@ -1895,12 +1898,12 @@ export const ENTRIES: Entry[] = [
     states: [
       {
         name: 'A link',
-        node: <RecordCode code="DH-00012" to="/orders/O2027021301M9W6D68DB8P0CTFC188J9J76" />,
+        node: <RecordCode code="DH-261216-012" to="/orders/O2027021301M9W6D68DB8P0CTFC188J9J76" />,
       },
-      { name: 'The code alone', node: <RecordCode code="DH-00012" /> },
+      { name: 'The code alone', node: <RecordCode code="DH-261216-012" /> },
       {
         name: 'On a phone',
-        node: <RecordCode code="DH-00012" />,
+        node: <RecordCode code="DH-261216-012" />,
         phone: true as const,
       },
     ],
@@ -3058,6 +3061,21 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Organisms',
+    name: 'RecordDock',
+    kind: 'Overlays',
+    description:
+      "The dock of a record's page on a phone: floating at the foot, clear of the phone's home bar, the round way back at one end and at the other one pill of two presses, the record kind's list (its icon the one the bottom bar draws for it) and the home page, in the brand's filled colour with white icons. Each press is 44 px at the least, growing with the text size, named by its words and as a tip. It draws nothing of its own to refresh: a phone refreshes by a pull. `onBack` is the back press; the page pads its own foot by the dock's height.",
+    props: 'back: string · onBack: () => void · list: DockStop · home: DockStop',
+    useWhen: ['A record’s page on a phone, which has no app bar and no bottom bar.'],
+    dontUseWhen: [
+      'A list or a tab page: those keep the app bar and the bottom bar.',
+      'A form’s own foot with its acts: that is PageFoot’s.',
+    ],
+    instead: 'PageFoot',
+    states: RecordDockStates,
+  },
+  {
+    group: 'Organisms',
     name: 'SaveBar',
     kind: 'Overlays',
     description:
@@ -3079,9 +3097,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageHeader',
     kind: 'Headings',
     description:
-      "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
+      "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block (given `docked`, the way back is the page's dock's, the row holds the edit alone and is not drawn without one): the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
     props:
-      "title: string · actions?: ReactNode · status?: Status · statusWord?: string | undefined · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · level?: 'list' | 'page' · phoneBack?: TitleBack",
+      "title: string · actions?: ReactNode · status?: Status · statusWord?: string | undefined · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · docked?: boolean · level?: 'list' | 'page' · phoneBack?: TitleBack",
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
     dontUseWhen: [
       "A section inside the page: that is SectionTitle's.",
