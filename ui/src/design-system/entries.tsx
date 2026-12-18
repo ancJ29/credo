@@ -49,6 +49,7 @@ import {
   CardStates,
   FieldActStates,
   MoveRowStates,
+  OrderPathStates,
   RecordActsStates,
   RegisterStates,
   SaveMessageStates,
@@ -2815,9 +2816,9 @@ export const ENTRIES: Entry[] = [
     name: 'MoveRow',
     kind: 'Buttons',
     description:
-      'The moves a record allows from where it stands: its label (“Chuyển sang”) and one button for each status the company’s map allows, a press moving at once and asking nothing. Busy while a move is made, it takes no second press; `disabled` takes every press while the page cannot move yet, and `hint` says why under the buttons; what the move left (a refusal, a newer record) is `says`, drawn under the buttons. With no move to offer it draws nothing, so a company that sets none has no row.',
+      'The moves a record allows from where it stands: its label (“Chuyển sang”) and one button for each status the company’s map allows, a press moving at once and asking nothing. Busy while a move is made, it takes no second press; `disabled` takes every press while the page cannot move yet, and `hint` says why under the buttons; what the move left (a refusal, a newer record) is `says`, drawn under the buttons. A move given as `main` is the page’s one filled button, above the others (the whole width on a phone), pressed as any other; the row then keeps the rest, and its label only where it has some. With no move to offer it draws nothing, so a company that sets none has no row.',
     props:
-      'label: string · moves: readonly Move[] · busy: boolean · disabled?: boolean · hint?: string · onMove: (key: string) => void · says?: ReactNode',
+      'label: string · moves: readonly Move[] · busy: boolean · disabled?: boolean · hint?: string · main?: Move · onMove: (key: string) => void · says?: ReactNode',
     useWhen: [
       'A record’s page offers the statuses its company allows it to move to inside its stage.',
     ],
@@ -2827,6 +2828,23 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'ActionButton',
     states: MoveRowStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'OrderPath',
+    kind: 'Marks',
+    description:
+      'The steps a record goes through, in a row under the page’s head: each its word, a tick where it is passed, a filled mark and a bold word where the record stands, and an empty mark, dimmed, where it is still ahead. Under the step the record stands at, the company’s own word for where it stands, as a tag, where that differs. It is given the steps and knows no kind or status; a record with none (a cancelled one) draws nothing. A reader of the screen hears the one the record is at as the current step, and each other’s state.',
+    props: 'label: string · steps: readonly PathStep[] · words: { passed: string · ahead: string }',
+    useWhen: [
+      'A record’s page says where it is on its way, with the steps it still has to go through.',
+    ],
+    dontUseWhen: [
+      'The company’s whole map of statuses: that is FlowView’s.',
+      'One status on its own: that is StatusBadge’s.',
+    ],
+    instead: 'FlowView',
+    states: OrderPathStates,
   },
   {
     group: 'Molecules',

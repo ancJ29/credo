@@ -489,7 +489,9 @@ describe('a new order', () => {
     });
     const number = `DH-${String(DEMO_ORDERS.length + 1).padStart(5, '0')}`;
     expect(await heading(orderTitle(number))).toBeTruthy();
-    expect(screen.getByText(words.orders.state.draft)).toBeTruthy();
+    expect(
+      screen.getAllByText(words.orders.state.draft).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
 
     // changed again: the save names the version it was read at, and is not offered while nothing changed
     const save = await screen.findByRole('button', { name: words.orders.saveDraft });
@@ -508,7 +510,13 @@ describe('a new order', () => {
       named('Võ Thanh Tùng'),
     );
     await userEvent.click(screen.getByRole('button', { name: words.orders.confirmSubmit }));
-    expect(await screen.findByText(words.orders.state.confirmed)).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByText(words.orders.state.confirmed)
+          .some((one) => one.closest('[data-status]')),
+      ).toBe(true),
+    );
     expect(screen.queryByRole('button', { name: words.orders.saveDraft })).toBeNull();
     expect(screen.queryByRole('button', { name: words.orders.addLine })).toBeNull();
     expect(screen.queryByLabelText(words.orders.quantity)).toBeNull();
@@ -840,7 +848,9 @@ describe('an order read', () => {
 
     openApp(at(sentToday), { as: LAN });
     expect(await heading(orderTitle(sentToday.number))).toBeTruthy();
-    expect(screen.getByText(words.orders.state.confirmed)).toBeTruthy();
+    expect(
+      screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
     expect(screen.getByText(sentToday.customer.name)).toBeTruthy();
     expect(screen.getByText(phoneShown(sentToday.customer.extra['phone'] as string))).toBeTruthy();
     const link = screen.getByRole('link', { name: sentToday.request!.number });
@@ -947,7 +957,9 @@ describe('confirming an order', () => {
     expect((await screen.findByRole('status')).textContent).toBe(
       words.orders.done.confirmed.replace('{{number}}', number),
     );
-    expect(screen.getByText(words.orders.state.confirmed)).toBeTruthy();
+    expect(
+      screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
     expect(screen.getByRole('link', { name: number })).toBeTruthy();
     expect(
       screen.getByText(words.orders.byDriver.replace('{{name}}', driver.name), { exact: false }),
@@ -1114,7 +1126,9 @@ describe('confirming an order', () => {
       words.orders.productGone.replace('{{code}}', 'VT-001'),
     );
     expect(((await driverField()) as HTMLInputElement).value).toBe('Võ Thanh Tùng');
-    expect(screen.getByText(words.orders.state.draft)).toBeTruthy();
+    expect(
+      screen.getAllByText(words.orders.state.draft).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
   });
 
   it('A save refused because the draft’s customer was deleted says to choose another, and one that names no code says a product of the order is gone', async () => {
@@ -1157,7 +1171,9 @@ describe('confirming an order', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.stepFailed);
     expect(((await driverField()) as HTMLInputElement).value).toBe('Võ Thanh Tùng');
-    expect(screen.getByText(words.orders.state.draft)).toBeTruthy();
+    expect(
+      screen.getAllByText(words.orders.state.draft).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
   });
 
   it('A confirm the server refuses says the send is not allowed', async () => {
@@ -1169,7 +1185,9 @@ describe('confirming an order', () => {
     await userEvent.click(await screen.findByRole('button', { name: words.orders.confirmSubmit }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.sendForbidden);
-    expect(screen.getByText(words.orders.state.draft)).toBeTruthy();
+    expect(
+      screen.getAllByText(words.orders.state.draft).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
   });
 
   it('A save or a confirm over someone else’s newer one is refused, what was typed kept, and the page offers theirs', async () => {
@@ -1208,7 +1226,9 @@ describe('confirming an order', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.conflict);
     await userEvent.click(screen.getByRole('button', { name: words.orders.showTheirs }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(screen.getByText(words.orders.state.draft)).toBeTruthy();
+    expect(
+      screen.getAllByText(words.orders.state.draft).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
   });
 
   it('draws the order the refusal carried at once, and checks its day and its request’s', async () => {
@@ -1408,14 +1428,18 @@ describe('cancelling and sending again', () => {
     );
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.stepFailed);
-    expect(screen.getByText(words.orders.state.draft)).toBeTruthy();
+    expect(
+      screen.getAllByText(words.orders.state.draft).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
   });
 
   it('The office cancels a waiting request after a check; the order stays confirmed and offers to send it again, to a driver and a day, as a new request with a new number', async () => {
     const drawn = openApp(at(unsent), { as: LAN });
     await heading(orderTitle(unsent.number));
 
-    expect(screen.getByText(words.orders.state.confirmed)).toBeTruthy();
+    expect(
+      screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
     expect(screen.getByText(words.orders.notSent)).toBeTruthy();
     await choose(
       userEvent,
