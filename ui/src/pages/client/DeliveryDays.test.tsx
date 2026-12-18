@@ -93,9 +93,13 @@ describe('the delivery requests of a range of days', () => {
       expect(screen.getByText(`${shownDay(day, 'en')} · ${count}`)).toBeTruthy();
     }
     const one = week.filter((request) => request.day === DEMO_TODAY)[0];
-    expect(screen.getAllByText(`${money(one.total)} · ${one.driver.name}`).length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      screen.getAllByText(
+        (_, element) =>
+          element?.tagName === 'SPAN' &&
+          element.textContent === `${one.number} · ${money(one.total)} · ${one.driver.name}`,
+      ).length,
+    ).toBeGreaterThan(0);
     expect(screen.queryByText(words.reconcile.open)).toBeNull();
     expect(screen.queryByText(/^Bring back/)).toBeNull();
   });

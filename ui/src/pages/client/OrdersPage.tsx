@@ -27,6 +27,7 @@ import { useStateWord, useStatusWords } from '../../flow';
 import type { PageProps } from '../../page';
 import { DAYS_KEPT } from '../../copies';
 import { useCodesNow } from '../../codeNow';
+import { lineParts } from '../../lineParts';
 import { useOrders } from '../../orders';
 import { CopyFailed } from '../../parts/CopyAge';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -179,8 +180,8 @@ export function OrdersPage(page: PageProps) {
     const yourGroup = [
       ...yoursShown.map((order) => ({
         key: order.id,
-        name: `${order.number} · ${order.customer.name}`,
-        line: money(order.total),
+        name: order.customer.name,
+        line: lineParts([order.number, money(order.total)]),
         tag: marked(order),
         onOpen: () => void navigate(`/orders/${order.id}`),
       })),
@@ -201,8 +202,8 @@ export function OrdersPage(page: PageProps) {
         title,
         rows: orders.map((order) => ({
           key: order.id,
-          name: `${order.number} · ${order.customer.name}`,
-          line: [money(order.total), order.request?.driver.name].filter(Boolean).join(' · '),
+          name: order.customer.name,
+          line: lineParts([order.number, money(order.total), order.request?.driver.name]),
           tag: marked(order),
           onOpen: () => void navigate(`/orders/${order.id}`),
         })),

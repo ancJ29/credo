@@ -52,6 +52,7 @@ import {
 import { QueryClientProvider } from '@tanstack/react-query';
 import { deliveriesAddress } from '../pages/client/DeliveriesPage';
 import { MOST_DAYS } from '../copies';
+import { lineParts } from '../lineParts';
 import { DaysBox } from '../parts/DaysBox';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { AddAct } from '../components/molecules/AddAct';
@@ -1081,8 +1082,8 @@ function DayRows({ rows, collect }: { rows: typeof SHEET; collect?: boolean }) {
             key: 'requests',
             rows: rows.map((row) => ({
               key: row.number,
-              name: `${row.number} · ${row.person < 0 ? words.shop : words.people[row.person].name}`,
-              line: collect ? `${row.number} · ${money(amountOf(row))}` : row.number,
+              name: row.person < 0 ? words.shop : words.people[row.person].name,
+              line: lineParts([row.number, collect ? money(amountOf(row)) : undefined]),
               onOpen: NOTHING,
             })),
           },

@@ -33,7 +33,9 @@ const countOf = (who: { id: string }) => today.filter((one) => one.driver.id ===
 const short = (amount: number) => words.reconcile.gapShort.replace('{{amount}}', money(amount));
 // The gap the data set leaves on yesterday's closed day, as Reconcile.test.tsx reads it.
 const GAP = 20_000;
-const rowOf = (name: string) => screen.findByRole('button', { name });
+/** A phone's row: its customer's name for its name, its code first on the grey line under it. */
+const rowOf = (name: string, code = '') =>
+  screen.findByRole('button', { name, description: new RegExp(`^${code}`) });
 
 describe('the office’s tables on a phone', () => {
   it('On a phone the day’s requests are one group a driver, headed by the driver’s name and the count of their requests, with no table and no bordered card', async () => {
@@ -99,9 +101,9 @@ describe('the office’s tables on a phone', () => {
         })),
     });
 
-    const row = await rowOf(`${request.number} · ${request.customer.name}`);
+    const row = await rowOf(request.customer.name, request.number);
     const line = document.getElementById(row.getAttribute('aria-describedby')!)!;
-    expect(line.textContent).toBe(money(request.total));
+    expect(line.textContent).toBe(`${request.number} · ${money(request.total)}`);
     expect(row.textContent).not.toContain('Somewhere 1');
     expect(within(row).getByText(words.orders.state.delivered)).toBeTruthy();
     await user.click(row);
@@ -115,7 +117,7 @@ describe('the office’s tables on a phone', () => {
     openApp('/orders', { as: LAN });
 
     const order = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
-    const row = await rowOf(`${order.number} · ${order.customer.name}`);
+    const row = await rowOf(order.customer.name, order.number);
     expect(screen.queryByRole('table')).toBeNull();
     await user.click(row);
     expect(await heading(words.orders.orderTitle.replace('{{number}}', order.number))).toBeTruthy();
@@ -148,12 +150,12 @@ describe('the office’s tables on a phone', () => {
     // the rows are inside their folds, which a press opens
     await user.click(await screen.findByRole('button', { name: words.reconcile.deliveredTitle }));
     await user.click(await screen.findByRole('button', { name: words.reconcile.waitingTitle }));
-    const row = await rowOf(`${request.number} · ${request.customer.name}`);
+    const row = await rowOf(request.customer.name, request.number);
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByText(`${words.reconcile.toCollect} ${money(request.total)}`)).toBeTruthy();
-    const waitingRow = await rowOf(`${waiting.number} · ${waiting.customer.name}`);
+    const waitingRow = await rowOf(waiting.customer.name, waiting.number);
     const line = document.getElementById(waitingRow.getAttribute('aria-describedby')!)!;
-    expect(line.textContent).toBe(waiting.order.number);
+    expect(line.textContent).toBe(`${waiting.number} · ${waiting.order.number}`);
     expect(line.textContent).not.toContain(money(waiting.total));
     await user.click(row);
     expect(

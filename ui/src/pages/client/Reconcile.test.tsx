@@ -607,7 +607,8 @@ describe('a driver’s day on a phone', () => {
     );
     await userEvent.click(
       await screen.findByRole('button', {
-        name: `${delivered.number} · ${delivered.customer.name}`,
+        name: delivered.customer.name,
+        description: new RegExp(`^${delivered.number}`),
       }),
     );
 
