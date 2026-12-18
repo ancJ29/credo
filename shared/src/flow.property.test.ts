@@ -9,7 +9,7 @@ import {
 } from './flow-config';
 import { type GoodsChange, goodsAt } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
-import { isWhole, type Order, restOf } from './orders';
+import { deliveredOf, isWhole, type Order, restOf, splitRest } from './orders';
 import { type Stock, stockAfter } from './stock';
 
 /** A small seeded generator, so a counterexample is the same every run. */
@@ -148,7 +148,7 @@ function presses(world: World, config: FlowConfig, random: Random, serial: { n: 
   const all = [...world.values()];
   const orders = all.filter(({ kind }) => kind === 'order').map(({ record }) => record);
   const deliveries = all.filter(({ kind }) => kind === 'request').map(({ record }) => record);
-  const made = (order: FlowRecord) => {
+  const made = (order: FlowRecord, confirming: boolean) => {
     serial.n += 1;
     const id = `D${serial.n}`;
     // a delivery carries the whole rest of its order, or now and then half of a line of it (a part)
@@ -158,8 +158,18 @@ function presses(world: World, config: FlowConfig, random: Random, serial: { n: 
           (one) => one.quantity > 0,
         )
       : rest;
+    // the status the order stands at as it is given, and the part where it is less than the rest
+    const from = confirming ? 'confirmed' : statusOf(FLOW_KINDS, config, 'order', order);
+    const whole = lines.length === 0 || lines === rest;
     return {
-      link: { id, day: DAY },
+      link: {
+        id,
+        day: DAY,
+        ...(from === 'confirmed' ? {} : { from }),
+        ...(whole
+          ? {}
+          : { part: lines.map(({ productId, quantity }) => ({ productId, quantity })) }),
+      },
       made: [
         {
           kind: 'request',
@@ -181,7 +191,7 @@ function presses(world: World, config: FlowConfig, random: Random, serial: { n: 
     const delivered = link && world.get(flowKey('request', link.id))?.record.state === 'delivered';
     if (order.state === 'draft' || (order.state === 'confirmed' && link === null)) {
       options.push(() => {
-        const { link: made_, made: records } = made(order);
+        const { link: made_, made: records } = made(order, order.state === 'draft');
         return {
           kind: 'order',
           id: order.id,
@@ -276,17 +286,33 @@ function problemsOf(world: World, config: FlowConfig): string[] {
 type Figures = Record<string, { hand: number; held: number }>;
 const thousandths = (quantity: number) => Math.round(quantity * 1000);
 
+/** Where an order's goods are, as its own fields say it: what is on its way or whole at its word, what is held back at the
+ * word of its rest, what left for good out. */
+function placesOf(record: FlowRecord) {
+  const order = record as unknown as Order;
+  const { onTheWay, heldBack } = splitRest(order);
+  return [
+    { lines: onTheWay, word: record.goods },
+    { lines: heldBack, word: record.restGoods },
+    {
+      lines: ((record.goodsOut ?? []) as { item: string; quantity: number }[]).map(
+        ({ item, quantity }) => ({ productId: item, quantity }),
+      ),
+      word: 'out',
+    },
+  ];
+}
+
 /** The two figures worked out from the orders alone: the counts, less what is out, and what is held. */
 function figuresOf(world: World): Figures {
   const found: Figures = Object.fromEntries(PRODUCTS.map((one) => [one, { hand: COUNT, held: 0 }]));
   for (const { kind, record } of world.values()) {
     if (kind !== 'order') continue;
-    for (const { productId, quantity } of record.lines as {
-      productId: string;
-      quantity: number;
-    }[]) {
-      if (record.goods === 'out') found[productId].hand -= thousandths(quantity);
-      if (record.goods === 'held') found[productId].held += thousandths(quantity);
+    for (const { lines, word } of placesOf(record)) {
+      for (const { productId, quantity } of lines) {
+        if (word === 'out') found[productId].hand -= thousandths(quantity);
+        if (word === 'held') found[productId].held += thousandths(quantity);
+      }
     }
   }
   return found;
@@ -306,8 +332,12 @@ function goodsProblems(
     if (kind !== 'order') continue;
     if (['draft', 'cancelled'].includes(record.state) && record.goods !== undefined)
       found.push(`${record.id} is ${record.state} and has a word`);
-    if (record.state === 'fulfilled' && record.goods === 'held')
+    if (record.state === 'fulfilled' && (record.goods === 'held' || record.restGoods !== undefined))
       found.push(`${record.id} is done and holds`);
+    if (record.state !== 'confirmed' && record.restGoods !== undefined)
+      found.push(`${record.id} is ${record.state} and holds a rest`);
+    if (['draft', 'cancelled'].includes(record.state) && record.goods !== undefined)
+      found.push(`${record.id} is ${record.state} and has a word`);
     if (record.goods !== undefined && !['held', 'out'].includes(record.goods as string))
       found.push(`${record.id} has a word that is none`);
   }
@@ -320,6 +350,18 @@ function goodsProblems(
         : 'free';
     if ((record.goods ?? 'free') !== word)
       found.push(`${record.id} holds ${String(record.goods)}, not ${word}`);
+    // a company that keeps stock counts every part delivered as out, and a record that holds a rest has a word for it
+    if (config.kinds.order.goods) {
+      const out = deliveredOf(record as unknown as Order);
+      const counted = (record.goodsOut ?? []) as { item: string; quantity: number }[];
+      if (
+        JSON.stringify(counted.map((one) => [one.item, one.quantity])) !==
+        JSON.stringify(out.map((one) => [one.productId, one.quantity]))
+      )
+        found.push(
+          `${record.id} counts ${JSON.stringify(counted)} out, not ${JSON.stringify(out)}`,
+        );
+    }
   }
   for (const { kind, id, items } of changes) {
     if (kind !== 'order' || !world.has(flowKey(kind, id)))
@@ -394,13 +436,14 @@ describe('the flow engine under random configs and presses', () => {
           expect(held, label).toBe(holds.reduce((sum, one) => sum + one.held, 0));
           for (const one of holds) {
             const order = world.get(flowKey('order', one.id))!.record;
-            const lines = order.lines as { productId: string; quantity: number }[];
-            expect(order.goods, label).toBe('held');
-            expect(one.held, label).toBe(
-              lines
+            expect(
+              placesOf(order)
+                .filter(({ word }) => word === 'held')
+                .flatMap(({ lines }) => lines)
                 .filter((line) => line.productId === product)
                 .reduce((sum, line) => sum + thousandths(line.quantity), 0),
-            );
+              label,
+            ).toBe(one.held);
           }
         }
         const written = result.writes
@@ -409,7 +452,18 @@ describe('the flow engine under random configs and presses', () => {
         expect(goodsProblems(world, config, written, result.goods), label).toEqual([]);
         // held is never below zero and equals the orders that hold; hand is the counts less the orders that are out
         expect(folded, label).toEqual(figuresOf(world));
-        for (const { held } of Object.values(folded)) expect(held, label).toBeGreaterThanOrEqual(0);
+        for (const { held, hand } of Object.values(folded)) {
+          expect(held, label).toBeGreaterThanOrEqual(0);
+          expect(hand, label).toBeLessThanOrEqual(COUNT);
+        }
+        // the same press twice takes nothing twice: asked again of the world it left, it is refused or changes no figure
+        const again = run(FLOW_KINDS, config, world, [press]);
+        if ('writes' in again) {
+          expect(
+            again.goods.flatMap(({ items }) => items),
+            label,
+          ).toEqual([]);
+        }
       }
     }
     expect(pressed).toBe(300 * 40);

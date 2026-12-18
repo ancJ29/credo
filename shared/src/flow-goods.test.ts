@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_OWN_STATUSES, DEMO_PREPARED } from './demo';
 import { DEFAULT_FLOW } from './orders-flow';
 import { GOODS, type GoodsWord } from './flow-config';
-import { goodsAt, goodsDifference, goodsWordIsValid, keepsStock } from './flow-goods';
+import {
+  goodsAt,
+  goodsDifference,
+  goodsWordIsValid,
+  groupsDifference,
+  keepsStock,
+} from './flow-goods';
 import { FLOW_KINDS } from './kinds';
 
 const WORDS = Object.keys(GOODS) as GoodsWord[];
@@ -90,5 +96,33 @@ describe('a company that keeps stock', () => {
       }),
     ).toBe(false);
     expect(keepsStock({ kinds: {}, rules: [] })).toBe(false);
+  });
+});
+
+describe('the goods of a record in parts', () => {
+  it('part-goods#1: the three groups sum, each at its word, the new over the old, an item left as it was not named', () => {
+    const lines = (quantity: number) => [{ item: 'a', quantity }];
+    // six on their way and four held back, then six gone for good and four held: the six stay out of the warehouse
+    expect(
+      groupsDifference(
+        [
+          { lines: lines(6), word: 'out' },
+          { lines: lines(4), word: 'held' },
+        ],
+        [
+          { lines: lines(4), word: 'held' },
+          { lines: lines(6), word: 'out' },
+        ],
+      ),
+    ).toEqual([]);
+    expect(
+      groupsDifference(
+        [{ lines: lines(6), word: 'out' }],
+        [
+          { lines: lines(6), word: 'out' },
+          { lines: lines(4), word: 'held' },
+        ],
+      ),
+    ).toEqual([{ item: 'a', hand: 0, held: 4000 }]);
   });
 });

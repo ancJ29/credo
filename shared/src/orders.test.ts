@@ -13,10 +13,12 @@ import {
   addDays,
   afterPart,
   asShown,
+  deliveredOf,
   isWhole,
   partOf,
   PARTS_MAX,
   restOf,
+  splitRest,
   withoutRest,
   withPart,
   addQuantities,
@@ -774,6 +776,57 @@ describe('an order delivered in parts', () => {
     const finished = afterPart(nearly, carried(link.id, rest));
     expect(finished.request).not.toBeNull();
     expect(finished.delivered).toHaveLength(2);
+  });
+
+  it('part-goods#1: what the parts took and what is on its way or held back are told in the order’s own quantities', () => {
+    expect(deliveredOf(base)).toEqual([]);
+    expect(splitRest(base)).toEqual({
+      onTheWay: [
+        { productId: cement.id, quantity: 10 },
+        { productId: sand.id, quantity: 3 },
+      ],
+      heldBack: [],
+    });
+    const first = carried(filed(1), [...partOfCement(6), { ...sandLine, quantity: 1, amount: 1 }]);
+    const once = withPart(base, first);
+    expect(deliveredOf(once)).toEqual([
+      { productId: cement.id, quantity: 6 },
+      { productId: sand.id, quantity: 1 },
+    ]);
+    // a part on its way is told by the link: it is within the rest, the rest held back; a part passing the rest is cut to it
+    const link = { ...DEMO_DELIVERIES[0], id: filed(2) };
+    const onItsWay = (part: { productId: string; quantity: number }[]): Order => ({
+      ...once,
+      request: {
+        id: link.id,
+        number: link.number,
+        day: link.day,
+        driver: link.driver,
+        part,
+      },
+    });
+    expect(splitRest(onItsWay([{ productId: cement.id, quantity: 3.5 }]))).toEqual({
+      onTheWay: [{ productId: cement.id, quantity: 3.5 }],
+      heldBack: [
+        { productId: cement.id, quantity: 0.5 },
+        { productId: sand.id, quantity: 2 },
+      ],
+    });
+    expect(
+      splitRest(
+        onItsWay([
+          { productId: cement.id, quantity: 4 },
+          { productId: sand.id, quantity: 2 },
+          { productId: sand.id, quantity: 9 },
+        ]),
+      ),
+    ).toEqual({
+      onTheWay: [
+        { productId: cement.id, quantity: 4 },
+        { productId: sand.id, quantity: 2 },
+      ],
+      heldBack: [],
+    });
   });
 
   it('part-give#7: an order is shown fulfilled only where its delivered parts add up', () => {
