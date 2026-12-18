@@ -11,6 +11,11 @@ const user = userEvent.setup({ delay: null });
 /** A person of the warehouse and one of the office; the owner, no person, has no department. */
 const [WAREHOUSE, OFFICE] = ['EMP-0004', 'EMP-0002'];
 const mark = words.orders.yourTurn;
+/** A phone group's rows: each a button named by its customer, its grey line under it. */
+const rowsOf = (group: HTMLElement) =>
+  within(group)
+    .getAllByRole('button')
+    .filter((button) => button.getAttribute('aria-labelledby')?.endsWith('-name'));
 /** The card's table, or none. */
 const card = () => screen.queryByRole('table', { name: new RegExp(`^${mark} · \\d+$`) });
 /** The orders list's rows, the card's and the filters' bar aside. */
@@ -138,15 +143,19 @@ describe('the orders whose turn it is', () => {
     expect(total).toBeGreaterThan(5);
     await user.click(within(group).getByText(`Xem thêm ${total - 5}`));
     await waitFor(() => expect(within(group).queryByText(/^Xem thêm/)).toBeNull());
-    expect(within(group).getAllByText(/^\S+ · /)).toHaveLength(total);
+    expect(rowsOf(group)).toHaveLength(total);
   });
 
   it('whose-turn#3: a row of the phone’s group opens its order', async () => {
     atWidth('phone');
     openApp('/orders', { as: WAREHOUSE, language: 'vi', ownStatuses: 'turns' });
     const group = await screen.findByRole('region', { name: new RegExp(`^${mark} · \\d+$`) });
-    const named = within(group).getAllByText(/^\S+ · /)[0];
-    const number = named.textContent.split(' · ')[0];
+    const named = rowsOf(group)[0];
+    // the code leads the row's grey line, the first of its parts
+    const number = document
+      .getElementById(named.getAttribute('aria-describedby')!)!
+      .querySelector('span')!
+      .textContent.replace(/ ·$/, '');
     await user.click(named);
     expect(
       await screen.findByRole('heading', {

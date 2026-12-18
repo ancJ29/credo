@@ -65,7 +65,13 @@ const phoneRows = () =>
   screen
     .getAllByRole('button')
     .filter((button) => button.getAttribute('aria-labelledby')?.endsWith('-name'))
-    .map((button) => button.textContent?.split(' · ')[0]);
+    // the code leads the row's grey line, the first of its parts
+    .map((button) =>
+      document
+        .getElementById(button.getAttribute('aria-describedby')!)
+        ?.querySelector('span')
+        ?.textContent?.replace(/ ·$/, ''),
+    );
 const drawer = () =>
   user.click(screen.getByRole('button', { name: new RegExp(words.staff.filterButton) }));
 const radio = (name: string) => screen.getByRole('radio', { name });
@@ -177,7 +183,7 @@ describe('the orders’ marks and filters', () => {
       );
     atWidth('phone');
     const first = drawn('/orders', NEXT_DAY, lists());
-    await screen.findByRole('button', { name: new RegExp(ord(16)) }, SLOW);
+    await screen.findByRole('button', { description: new RegExp(ord(16)) }, SLOW);
     const all = phoneRows().length;
     expect(screen.getByRole('textbox', { name: words.staff.search })).toBeTruthy();
     expect(screen.getAllByText(words.orders.late)).toHaveLength(3);

@@ -188,7 +188,9 @@ describe('the orders’ quick view', () => {
   it('is a panel only from 768: a phone’s press opens the page at once, with no panel', async () => {
     atWidth('phone');
     openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
-    await user.click((await screen.findAllByRole('button', { name: new RegExp(draft.number) }))[0]);
+    await user.click(
+      (await screen.findAllByRole('button', { description: new RegExp(draft.number) }))[0],
+    );
 
     // a phone's record page draws the dock, whose back is its way out
     expect(await screen.findByRole('button', { name: words.dock.back })).toBeTruthy();

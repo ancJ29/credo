@@ -301,7 +301,7 @@ describe('the story on the phone', () => {
         screen.queryByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) }),
       ).toBeNull();
       await user.click(
-        await screen.findByRole('button', { name: new RegExp(waiting.order.number) }),
+        await screen.findByRole('button', { description: new RegExp(waiting.order.number) }),
       );
       expect(
         await screen.findByText(new RegExp(`^${waiting.driver.name} đã giao lúc`)),

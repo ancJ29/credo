@@ -1565,18 +1565,19 @@ describe('the customers and the products on a phone', () => {
     },
   );
 
-  it('On a phone the products list, which a row of the More page opens for the root, has the More page’s name before its title, and the customers’, a page of the bar, has none', async () => {
+  it('On a phone a list which a row of the More page opens for the root (the customers’, the products’) has the More page’s name before its title, and the orders’, a page of the bar, has none', async () => {
     atWidth('phone');
-    const products = openApp('/products');
-
-    await screen.findByRole('heading', { level: 2, name: words.nav.products });
     const main = () => within(document.querySelector('main')!);
-    expect(main().getByRole('link', { name: words.nav.more }).getAttribute('href')).toBe('/more');
-    products.unmount();
+    for (const kind of ['customers', 'products'] as const) {
+      const opened = openApp(`/${kind}`);
+      await screen.findByRole('heading', { level: 2, name: words.nav[kind] });
+      expect(main().getByRole('link', { name: words.nav.more }).getAttribute('href')).toBe('/more');
+      opened.unmount();
+    }
 
-    openApp('/customers');
+    openApp('/orders');
 
-    await screen.findByRole('heading', { level: 2, name: words.nav.customers });
+    await screen.findByRole('heading', { level: 2, name: words.nav.orders });
     expect(main().queryByRole('link', { name: words.nav.more })).toBeNull();
   });
 

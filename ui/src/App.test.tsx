@@ -532,6 +532,7 @@ describe('the app', () => {
     const main = () => within(document.querySelector('main')!);
     await screen.findByRole('heading', { level: 2, name: words.nav.more });
     expect((await main().findAllByRole('link')).map((link) => link.getAttribute('href'))).toEqual([
+      '/customers',
       '/products',
       '/settings',
       '/password',

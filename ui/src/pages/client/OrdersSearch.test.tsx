@@ -1,5 +1,12 @@
 import { DEMO_ORDERS, DEMO_TODAY, demoId } from '@credo/shared/demo';
-import { addDays, newestOrdersFirst, type Order, ORDER_LIST_DAYS } from '@credo/shared';
+import {
+  addDays,
+  dayCode,
+  newestOrdersFirst,
+  type Order,
+  ORDER_LIST_DAYS,
+  ORDER_NUMBERING,
+} from '@credo/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
@@ -50,7 +57,13 @@ function Probe() {
 }
 const address = () => screen.getByLabelText('address').textContent;
 
+/** The day a far order was made, well before the weeks shown, and its code. */
+const FAR = addDays(DEMO_TODAY, -40);
+const FAR_CODE = dayCode(ORDER_NUMBERING, FAR, 3);
+
 type Fixture = {
+  /** One order made on `FAR`, coded as the third of its day. */
+  far?: boolean;
   /** Orders in the week as the data set holds it (the default), or this many drafts of today, each cloned with a number of its own. */
   clones?: number;
   /** No order in any week. */
@@ -68,7 +81,7 @@ type Fixture = {
 /** The orders page as the app routes it at `path`, over the week `fixture` says. */
 function drawn(
   path: string,
-  { clones, none, older, lists, as = root, gate, codeNow }: Fixture = {},
+  { clones, none, older, far, lists, as = root, gate, codeNow }: Fixture = {},
 ) {
   const { api, shrink } = sceneParts({ language: 'en' });
   if (codeNow !== undefined) {
@@ -107,7 +120,17 @@ function drawn(
                 customer: { ...draft.customer, code: 'KH-099', name: 'Khách cũ' },
               },
             ]
-          : [],
+          : far && day === FAR
+            ? [
+                {
+                  ...draft,
+                  id: demoId(9100),
+                  number: FAR_CODE,
+                  day,
+                  customer: { ...draft.customer, name: 'Khách xa' },
+                },
+              ]
+            : [],
       );
     }
     if (clones === undefined) return await original(day, version);
@@ -134,6 +157,14 @@ function drawn(
     /** The weeks read, a call a day. */
     // (the first week reads tomorrow's list too)
     weeksRead: () => (ordersCopy.mock.calls.length - 1) / ORDER_LIST_DAYS,
+    /** The days asked that no week shown holds: before the seven days, or after tomorrow. */
+    strays: () =>
+      ordersCopy.mock.calls
+        .map(([asked]) => asked)
+        .filter(
+          (asked) =>
+            asked < addDays(DEMO_TODAY, 1 - ORDER_LIST_DAYS) || asked > addDays(DEMO_TODAY, 1),
+        ),
     ...draw(
       <>
         <Routes>
@@ -557,4 +588,68 @@ describe('the orders’ search and pages', () => {
     release();
     await waitFor(() => expect(numbers()).toEqual([...before, 'DH-00099']));
   });
+  it('a typed code of an order made long before the weeks shown finds it at a phone under its own day, and nothing opens by itself', async () => {
+    atWidth('phone');
+    const { strays } = drawn('/orders', { far: true });
+    await screen.findByRole('button', named(sorted[0]), SLOW);
+    expect(strays()).toEqual([]);
+    await search(FAR_CODE);
+    const found = await screen.findByRole(
+      'button',
+      { name: 'Khách xa', description: new RegExp(`^${FAR_CODE}`) },
+      SLOW,
+    );
+    expect(found).toBeTruthy();
+    expect(screen.getByText(new RegExp(`${day(FAR)}.* · 1$`))).toBeTruthy();
+    expect(strays()).toEqual([FAR]);
+    expect(screen.queryByText('an order opened')).toBeNull();
+    expect(address()).not.toContain('orders/');
+
+    await search('');
+    await waitFor(() => expect(screen.queryByText('Khách xa')).toBeNull());
+  }, 30_000);
+
+  it('from 768 each shape of a code finds it in the table, its day part alone too, and clearing leaves it out', async () => {
+    atWidth('rows');
+    drawn('/orders', { far: true });
+    await screen.findByText(ord(16), {}, SLOW);
+    for (const typed of [
+      FAR_CODE,
+      FAR_CODE.toLowerCase(),
+      FAR_CODE.slice(3, 9),
+      FAR_CODE.slice(0, 9),
+    ]) {
+      await search(typed);
+      await waitFor(() => expect(numbers()).toEqual([FAR_CODE]), SLOW);
+    }
+    await search('');
+    await waitFor(() => expect(numbers()).not.toContain(FAR_CODE));
+  }, 30_000);
+
+  it('a name, a phone, an old code, a day that is not real or a day to come ask for no far day and say no match', async () => {
+    atWidth('rows');
+    const { strays } = drawn('/orders', { far: true });
+    await screen.findByText(ord(16), {}, SLOW);
+    const future = dayCode(ORDER_NUMBERING, addDays(DEMO_TODAY, 5), 1);
+    for (const typed of ['khach xa', '0900000000', 'DH-00042', '261332', future]) {
+      await search(typed);
+      expect(await screen.findByText(words.orders.noMatch)).toBeTruthy();
+    }
+    expect(strays()).toEqual([]);
+  }, 30_000);
+
+  it('while the far day is held back no “no match” is drawn, and the order is found once it is read', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((done) => {
+      release = done;
+    });
+    atWidth('rows');
+    drawn('/orders', { far: true, gate });
+    await screen.findByText(ord(16), {}, SLOW);
+    await search(FAR_CODE);
+    expect(screen.queryByText(words.orders.noMatch)).toBeNull();
+    expect(screen.getByLabelText(words.common.loading)).toBeTruthy();
+    release();
+    await waitFor(() => expect(numbers()).toEqual([FAR_CODE]), SLOW);
+  }, 30_000);
 });

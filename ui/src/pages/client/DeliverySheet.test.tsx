@@ -85,7 +85,7 @@ describe('the deliveries’ quick view, from the day’s list', () => {
     atWidth('phone');
     openApp('/deliveries', { as: LAN, language: 'vi', ...listing(waiting) });
     await user.click(
-      (await screen.findAllByRole('button', { name: new RegExp(waiting.number) }))[0],
+      (await screen.findAllByRole('button', { description: new RegExp(waiting.number) }))[0],
     );
 
     // a phone's record page draws the dock, whose back is its way out

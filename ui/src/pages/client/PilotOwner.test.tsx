@@ -176,7 +176,8 @@ describe('the story, on a phone: Tuấn gives her an order and she delivers it',
       }),
     );
     expect(await screen.findByText(`${words.myDeliveries.toDo} · 1`)).toBeTruthy();
-    await user.click(await screen.findByText('Hưng Thịnh'));
+    // the customer's name heads the row in her turn's group and in the day's: the first is her delivery's
+    await user.click((await screen.findAllByText('Hưng Thịnh'))[0]);
 
     const bytes = Uint8Array.from(atob(DEMO_WALK_PROOF.split(',')[1]), (c) => c.charCodeAt(0));
     await user.click(await screen.findByRole('button', { name: words.myDeliveries.deliver }));

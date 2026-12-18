@@ -199,6 +199,72 @@ describe('the orders of the weeks a page shows', () => {
   });
 });
 
+describe('the orders of a day a typed code names', () => {
+  const draft: Order = { ...sale(1, 'waiting').order, state: 'draft', request: null };
+  const FAR = addDays(DEMO_TODAY, -40);
+  const far: Order = { ...draft, id: demoId(710), day: FAR };
+  const daysRead = (ordersCopy: ReturnType<typeof device>['ordersCopy']) =>
+    ordersCopy.mock.calls.map(([day]) => day);
+
+  it('is read once beside the weeks, its orders after theirs, and is being sought while it is read', async () => {
+    const { ordersCopy, page, wrapper } = device([docOf(draft), docOf(far)]);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const answer = ordersCopy.getMockImplementation()!;
+    ordersCopy.mockImplementation(async (day, ...rest) => {
+      if (day === FAR) await held;
+      return answer(day, ...rest);
+    });
+
+    const { result, rerender } = renderHook(({ named }) => useOrders(page, 1, named), {
+      wrapper,
+      initialProps: { named: FAR },
+    });
+    await waitFor(() => expect(result.current).toMatchObject({ data: [draft], seeking: true }));
+    release();
+    await waitFor(() => expect(result.current.data).toEqual([draft, far]));
+    expect(result.current.seeking).toBe(false);
+
+    // the week is drawn again, the far day is read once more by no one
+    rerender({ named: FAR });
+    expect(daysRead(ordersCopy).filter((day) => day === FAR)).toHaveLength(1);
+  });
+
+  it('is read again by no one once the weeks reach it', async () => {
+    const { ordersCopy, page, wrapper } = device([docOf(far)]);
+    const { result, rerender } = renderHook(({ weeks }) => useOrders(page, weeks, FAR), {
+      wrapper,
+      initialProps: { weeks: 1 },
+    });
+    await waitFor(() => expect(result.current.data).toEqual([far]));
+    rerender({ weeks: 6 });
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.data).toEqual([far]);
+    expect(daysRead(ordersCopy).filter((day) => day === FAR)).toHaveLength(1);
+  });
+
+  it('adds no day where it is none, inside the weeks or after tomorrow', async () => {
+    for (const named of [undefined, addDays(DEMO_TODAY, -3), addDays(DEMO_TODAY, 2)]) {
+      const { ordersCopy, page, wrapper } = device([docOf(draft)]);
+      const { result } = renderHook(() => useOrders(page, 1, named), { wrapper });
+      await waitFor(() => expect(result.current.settled).toBe(true));
+      expect(result.current).toMatchObject({ data: [draft], seeking: false, dayMissed: false });
+      expect(ordersCopy).toHaveBeenCalledTimes(ORDER_LIST_DAYS + 1);
+    }
+  });
+
+  it('says the day missed where it cannot be read, the weeks drawn as they are', async () => {
+    const { ordersCopy, page, wrapper } = device([docOf(draft), docOf(far)]);
+    const answer = ordersCopy.getMockImplementation()!;
+    ordersCopy.mockImplementation((day, ...rest) =>
+      day === FAR ? Promise.reject(new ApiError(503)) : answer(day, ...rest),
+    );
+    const { result } = renderHook(() => useOrders(page, 1, FAR), { wrapper });
+    await waitFor(() => expect(result.current.dayMissed).toBe(true));
+    expect(result.current).toMatchObject({ data: [draft], seeking: false });
+  });
+});
+
 describe('one order', () => {
   const at = (order: Order) => order.id;
 
