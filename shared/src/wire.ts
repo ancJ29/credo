@@ -46,6 +46,9 @@ export const ROUTES = {
   staffSetup: '/api/staff-setup',
   customerSetup: '/api/customer-setup',
   productSetup: '/api/product-setup',
+  /** The root's code format of orders and of delivery requests. */
+  orderSetup: '/api/order-setup',
+  deliverySetup: '/api/delivery-setup',
   /** The root's statuses, map and rules (the operator's is `clientFlowRoute`). */
   flowSetup: '/api/flow-setup',
   employees: '/api/employees',

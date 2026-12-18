@@ -18,6 +18,7 @@ export * from './icons';
 export * from './ids';
 export * from './import';
 export * from './kinds';
+export * from './document-setup';
 export * from './list-setup';
 export * from './lists';
 export * from './order-history';
