@@ -72,8 +72,9 @@ export function changeRequests(
   });
 }
 
-/** The made-days the pages read for a delivery day (`useMadeDays`): the 90 days of `madeDaysFor`, as `daysRead` lists them sorted. */
-export const windowFor = (day: string) => madeDaysFor(day, addDays(DEMO_TODAY, 1)).sort();
+/** The made-days the pages read for a delivery day (`useMadeDays`): the 90 days of `madeDaysFor` (more for a range, `to`), as `daysRead` lists them sorted. */
+export const windowFor = (day: string, to: string = day) =>
+  madeDaysFor(day, addDays(DEMO_TODAY, 1), to).sort();
 
 /** The days a page read, in the order it asked for them. */
 export const daysRead = (spied: Spied) => spied.deliveriesCopy.mock.calls.map(([day]) => day);
