@@ -1,4 +1,4 @@
-import { avatarLetters, type Numbering } from '@credo/shared';
+import { type Numbering } from '@credo/shared';
 import { Box, Group, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconPlus, IconX } from '@tabler/icons-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { CountBox } from '../components/atoms/CountBox';
 import { IconAction } from '../components/atoms/IconAction';
-import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { DataTable } from '../components/molecules/DataTable';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { PageFoot } from '../components/organisms/PageFoot';
@@ -56,7 +55,7 @@ function Dot({ slot }: { slot: number | null }) {
   );
 }
 
-/** The form of the owner's first setup: her row, the departments with how many people each, the sum, the staff code, and the one press. A phone and a tablet have it in one column with the foot under it; from 1200 two columns, the departments as a table at the left and at the right her card, the code and what will be made, with the press. Every box is locked while the press is in the air. What she typed is the page's `draft`, so the form holds none. */
+/** The form of the owner's first setup: the departments with how many people each, the sum, the staff code, and the one press. A phone and a tablet have it in one column with the foot under it; from 1200 two columns, the departments as a table at the left and at the right the code and what will be made, with the press. Every box is locked while the press is in the air. What she typed is the page's `draft`, so the form holds none. */
 export function FirstSetupForm({
   draft,
   onDraft,
@@ -70,7 +69,7 @@ export function FirstSetupForm({
 }: {
   draft: Draft;
   onDraft: (draft: Draft) => void;
-  owner: { name: string; code: string };
+  owner: { code: string };
   was: Numbering;
   /** The codes of the people already there besides her: they stay as they are, and the numbers typed are further people. */
   held: readonly string[];
@@ -272,26 +271,6 @@ export function FirstSetupForm({
   );
 
   const staffWords = (people: number) => t('firstSetup.staffOf', { count: people });
-  const youLine = there
-    ? t('firstSetup.youWith', { staff: staffWords(held.length) })
-    : t('firstSetup.you', { code: read.codes?.owner ?? owner.code });
-  const youRow = (
-    <Group wrap="nowrap" py="sm" gap="sm" style={{ borderBlock: 'var(--credo-bar-line)' }}>
-      <PersonAvatar
-        name={owner.name}
-        letters={avatarLetters(owner.name)}
-        slot={null}
-        place="list"
-      />
-      <Stack gap={0}>
-        <Text fw={WEIGHTS.emphasis}>{owner.name}</Text>
-        <Text size="sm" c="dimmed">
-          {youLine}
-        </Text>
-      </Stack>
-    </Group>
-  );
-
   const sum = (
     <Text fw={WEIGHTS.emphasis}>
       {t(wide ? 'firstSetup.totalWide' : there ? 'firstSetup.totalNew' : 'firstSetup.total', {
@@ -406,7 +385,6 @@ export function FirstSetupForm({
     return (
       <Box ref={root} maw={phone ? undefined : WIDTHS.column} mx="auto" w="100%">
         <Stack gap="lg">
-          {/*{youRow}*/}
           <Stack gap={0}>
             <Text component="h2" fw={WEIGHTS.emphasis} pb={4}>
               {t('setup.departments')}
@@ -452,19 +430,6 @@ export function FirstSetupForm({
           </SectionCard>
         </Box>
         <Stack flex={1} miw={0} gap="lg">
-          {/*<SectionCard title={t('staff.owner')}>
-            <Stack gap={0}>
-              <Text fw={WEIGHTS.emphasis}>{owner.name}</Text>
-              <Text size="sm">
-                {t('firstSetup.youCard', { code: read.codes?.owner ?? owner.code })}
-              </Text>
-              <Text size="sm" c="dimmed">
-                {there
-                  ? t('firstSetup.youWith', { staff: staffWords(held.length) })
-                  : t('firstSetup.youNote')}
-              </Text>
-            </Stack>
-          </SectionCard>*/}
           <SectionCard title={t('staff.colCode')}>
             <Stack gap="xs">
               {codeLine}

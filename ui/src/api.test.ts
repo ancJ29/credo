@@ -1413,7 +1413,7 @@ describe('the API client', () => {
       );
       const plan = {
         departments: [{ name: 'Kho', people: 4 }],
-        numbering: { prefix: 'USR-', digits: 4 },
+        numbering: { prefix: 'NV-', digits: 3 },
       };
 
       expect(await api.firstSetup({ plan })).toEqual({ made: { departments: 3, people: 10 } });
@@ -1663,7 +1663,7 @@ describe('the API client', () => {
         json({ error: 'That code is taken' }, 409),
         json({ current: personDoc }, 409),
       );
-      const request = { version: 'e1', name: 'Lan', code: 'NV-1', extra: {} };
+      const request = { version: 'e1', name: 'Lan', code: 'USR-1', extra: {} };
 
       await expect(api.saveEmployee(id, request)).rejects.toMatchObject({
         status: 409,

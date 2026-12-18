@@ -20,18 +20,18 @@ import {
 const NAMES = ['Văn phòng', 'Kho', 'Giao nhận'];
 const fresh = () => startDraft(NAMES, DEFAULT_NUMBERING);
 const keys = (draft: Draft) => draft.rows.map(({ key }) => key);
-const asked = (draft: Draft, ownerCode = 'USR-0001', held: string[] = []) =>
+const asked = (draft: Draft, ownerCode = 'NV-001', held: string[] = []) =>
   check(draft, DEFAULT_NUMBERING, ownerCode, held);
 /** The draft with each row given its number, in order. */
 const counted = (draft: Draft, ...counts: (number | null)[]) =>
   counts.reduce((held, count, at) => setCount(held, keys(held)[at], count), draft);
 
 describe('the first look', () => {
-  it('starts from the format the company has now, an operator’s NV- with three digits as it is', () => {
-    const draft = startDraft(NAMES, { prefix: 'NV-', digits: 3 });
+  it('starts from the format the company has now, an operator’s USR- with four digits as it is', () => {
+    const draft = startDraft(NAMES, { prefix: 'USR-', digits: 4 });
 
-    expect([draft.letters, draft.digits]).toEqual(['NV-', 3]);
-    expect(planOf(draft).numbering).toEqual({ prefix: 'NV-', digits: 3 });
+    expect([draft.letters, draft.digits]).toEqual(['USR-', 4]);
+    expect(planOf(draft).numbering).toEqual({ prefix: 'USR-', digits: 4 });
   });
 
   it('holds the three suggestions with no number, the code as every company starts, and nothing removed or left', () => {
@@ -40,7 +40,7 @@ describe('the first look', () => {
     expect(draft.rows.map(({ name, count }) => [name, count])).toEqual(
       NAMES.map((name) => [name, null]),
     );
-    expect([draft.letters, draft.digits]).toEqual(['USR-', 4]);
+    expect([draft.letters, draft.digits]).toEqual(['NV-', 3]);
     expect([draft.removed, draft.left]).toEqual([null, []]);
     const seen = asked(draft);
     expect(seen).toMatchObject({
@@ -50,7 +50,7 @@ describe('the first look', () => {
       blocked: false,
       said: false,
     });
-    expect(seen.codes).toEqual({ owner: 'USR-0001', first: null, last: null, fits: true });
+    expect(seen.codes).toEqual({ owner: 'NV-001', first: null, last: null, fits: true });
   });
 
   it('gives the dots the colours the server will give the same names, in order', () => {
@@ -235,64 +235,68 @@ describe('the code', () => {
     expect(asked(setLetters(setDigits(draft, 1), 'N')).oneChar).toBe(false);
   });
 
-  it('follows her number to the new format: NV- and three digits are NV-001 for her, NV-002 to NV-011 for ten', () => {
-    const draft = setDigits(setLetters(counted(fresh(), 4, 5, 1), 'NV-'), 3);
+  it('follows her number to the new format: USR- and four digits are USR-0001 for her, USR-0002 to USR-0011 for ten', () => {
+    const draft = setDigits(setLetters(counted(fresh(), 4, 5, 1), 'USR-'), 4);
 
     expect(asked(draft).codes).toEqual({
-      owner: 'NV-001',
-      first: 'NV-002',
-      last: 'NV-011',
+      owner: 'USR-0001',
+      first: 'USR-0002',
+      last: 'USR-0011',
       fits: true,
     });
     expect(asked(draft).digits).toBeNull();
   });
 
   it('keeps a word of her own and numbers the people from one', () => {
-    const draft = setDigits(setLetters(counted(fresh(), 3, null, null), 'NV-'), 3);
+    const draft = setDigits(setLetters(counted(fresh(), 3, null, null), 'USR-'), 4);
 
     expect(asked(draft, 'CHU').codes).toEqual({
       owner: 'CHU',
-      first: 'NV-001',
-      last: 'NV-003',
+      first: 'USR-0001',
+      last: 'USR-0003',
       fits: true,
     });
   });
 
   it('goes on after the codes of the people already there, theirs left as they are', () => {
-    const draft = setDigits(setLetters(counted(fresh(), 4, 5, 1), 'NV-'), 3);
+    const draft = setDigits(setLetters(counted(fresh(), 4, 5, 1), 'USR-'), 4);
 
-    expect(asked(draft, 'USR-0001', ['USR-0002', 'USR-0003']).codes).toEqual({
-      owner: 'NV-001',
-      first: 'NV-002',
-      last: 'NV-011',
+    expect(asked(draft, 'NV-001', ['NV-002', 'NV-003']).codes).toEqual({
+      owner: 'USR-0001',
+      first: 'USR-0002',
+      last: 'USR-0011',
       fits: true,
     });
-    expect(asked(draft, 'USR-0001', ['NV-050']).codes).toMatchObject({
-      first: 'NV-051',
-      last: 'NV-060',
+    expect(asked(draft, 'NV-001', ['USR-0050']).codes).toMatchObject({
+      first: 'USR-0051',
+      last: 'USR-0060',
     });
   });
 
   it('says the first person’s code on the code line where hers is a word of her own and two are there', () => {
-    const draft = setDigits(setLetters(counted(fresh(), 3, null, null), 'NV-'), 3);
+    const draft = setDigits(setLetters(counted(fresh(), 3, null, null), 'USR-'), 4);
 
-    expect(asked(draft, 'CHU', ['NV-001', 'NV-002']).line).toBe('NV-003');
+    expect(asked(draft, 'CHU', ['USR-0001', 'USR-0002']).line).toBe('USR-0003');
     // nobody to make: the first the format would give after the others
-    expect(asked(setLetters(fresh(), 'NV-'), 'CHU', ['NV-004']).line).toBe('NV-0005');
+    expect(asked(setDigits(setLetters(fresh(), 'USR-'), 4), 'CHU', ['USR-0004']).line).toBe(
+      'USR-0005',
+    );
   });
 
   it('judges the digits over the people already there: 96 under two with two there fit, 97 do not', () => {
     const two = (people: number) => setDigits(counted(fresh(), people, null, null), 2);
-    const held = ['USR-0002', 'USR-0003'];
+    const held = ['NV-002', 'NV-003'];
 
-    expect(asked(setLetters(two(96), 'NV-'), 'USR-0001', ['NV-002', 'NV-003']).digits).toBeNull();
-    expect(asked(setLetters(two(97), 'NV-'), 'USR-0001', ['NV-002', 'NV-003']).digits).toEqual({
+    expect(
+      asked(setLetters(two(96), 'USR-'), 'NV-001', ['USR-0002', 'USR-0003']).digits,
+    ).toBeNull();
+    expect(asked(setLetters(two(97), 'USR-'), 'NV-001', ['USR-0002', 'USR-0003']).digits).toEqual({
       digits: 3,
       count: 100,
     });
     // the same format: their numbers count too
-    expect(asked(two(96), 'USR-0001', held).digits).toBeNull();
-    expect(asked(two(97), 'USR-0001', held).digits).toEqual({ digits: 3, count: 100 });
+    expect(asked(two(96), 'NV-001', held).digits).toBeNull();
+    expect(asked(two(97), 'NV-001', held).digits).toEqual({ digits: 3, count: 100 });
   });
 
   it('says the digits that hold 99 people under two, with her the 100th: three digits for 100 people', () => {
@@ -314,7 +318,7 @@ describe('the code', () => {
 describe('what a press sends', () => {
   it('is the names trimmed, an empty box as nobody, and the format as typed', () => {
     let draft = setName(counted(fresh(), 4, null, 1), 'row0', '  Văn phòng ');
-    draft = setDigits(setLetters(draft, 'nv-'), 3);
+    draft = setDigits(setLetters(draft, 'usr-'), 4);
 
     expect(planOf(draft)).toEqual({
       departments: [
@@ -322,7 +326,7 @@ describe('what a press sends', () => {
         { name: 'Kho', people: 0 },
         { name: 'Giao nhận', people: 1 },
       ],
-      numbering: { prefix: 'NV-', digits: 3 },
+      numbering: { prefix: 'USR-', digits: 4 },
     });
   });
 });

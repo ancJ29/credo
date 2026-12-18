@@ -126,7 +126,7 @@ export const DEFAULT_NUMBERING: Numbering = { prefix: 'NV-', digits: 3 };
  * identity card typed as a code, never a count, and leaves the numbering where it is. */
 const NUMBER_FIGURES = 9;
 
-/** The number a code counts as under a prefix: `USR-0042` is 42 under `USR-`; a code of another
+/** The number a code counts as under a prefix: `NV-042` is 42 under `NV-`; a code of another
  * prefix, a code with more than nine figures after it, a code of nine nines, or none, counts for nothing. The one reading
  * of a code's number, for the next code, for the numbers given and for the fake. */
 export function numberIn(code: string, prefix: string) {

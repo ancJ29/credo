@@ -888,10 +888,6 @@ export const en = {
   },
   firstSetup: {
     title: 'Set up your company',
-    you: 'You · {{code}} · already in the list, not counted in the number of staff',
-    youCard: 'You · Company owner · {{code}}',
-    youNote: 'Already in the list, not counted in the number of staff.',
-    youWith: 'You and {{staff}} are already in the list, not counted in the number of staff.',
     office: 'Office',
     warehouse: 'Warehouse',
     delivery: 'Delivery',

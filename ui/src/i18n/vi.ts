@@ -891,10 +891,6 @@ export const vi: Dictionary = {
   },
   firstSetup: {
     title: 'Thiết lập công ty',
-    you: 'Bạn · {{code}} · đã có trong danh sách, không tính vào số nhân viên',
-    youCard: 'Quản trị · {{code}}',
-    youNote: 'Đã có trong danh sách, không tính vào số nhân viên.',
-    youWith: 'Bạn và {{staff}} đã có trong danh sách, không tính vào số nhân viên.',
     office: 'Văn phòng',
     warehouse: 'Kho',
     delivery: 'Giao nhận',
@@ -904,9 +900,9 @@ export const vi: Dictionary = {
     numberWideNew: 'Số nhân viên thêm mới',
     less: 'Bớt một người',
     more: 'Thêm một người',
-    remove: 'Xoá', // Bỏ phòng ban
-    removed: 'Đã xoá “{{name}}”',
-    removedNoName: 'Đã xoá phòng ban không tên',
+    remove: 'Xóa',
+    removed: 'Đã xóa “{{name}}”',
+    removedNoName: 'Đã xóa phòng ban không tên',
     noDepartments: 'Chưa có phòng ban nào.',
     departmentsOf: '{{count}} phòng ban',
     departmentsOfOne: '{{count}} phòng ban',

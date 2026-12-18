@@ -48,14 +48,14 @@ afterAll(async () => {
 });
 
 const HER = 'Nguyễn Thị Hoa';
-const NV3 = { prefix: 'NV-', digits: 3 };
+const USR4 = { prefix: 'USR-', digits: 4 };
 /** The plan of the mockup's first look, with the numbering the walk takes. */
 const PLAN: FirstSetupPlan = {
   departments: [
     { name: 'Văn phòng', people: 2 },
     { name: 'Kho', people: 3 },
   ],
-  numbering: NV3,
+  numbering: USR4,
 };
 
 /** What a test does to the store's writes: it runs before a write of the key, or cuts one so that it
@@ -488,14 +488,21 @@ describe('The press, and the cuts and races of its three writes', () => {
     expect(reply.statusCode).toBe(200);
     expect(madeOf(reply)).toEqual({ departments: 2, people: 5 });
     const people = await t.people();
-    expect(codes(people)).toEqual(['NV-001', 'NV-002', 'NV-003', 'NV-004', 'NV-005', 'NV-006']);
+    expect(codes(people)).toEqual([
+      'USR-0001',
+      'USR-0002',
+      'USR-0003',
+      'USR-0004',
+      'USR-0005',
+      'USR-0006',
+    ]);
     const owner = people.find((one) => one.name === HER)!;
-    expect(owner.code).toBe('NV-001');
+    expect(owner.code).toBe('USR-0001');
     expect(owner.department).toBeNull();
     expect(owner.signedIn).toBeUndefined();
     const setup = await t.operatorSetup();
     expect(setup.setup.departments.map((one) => one.name)).toEqual(['Văn phòng', 'Kho']);
-    expect(setup.setup.numbering).toEqual(NV3);
+    expect(setup.setup.numbering).toEqual(USR4);
     expect(new Set(setup.setup.departments.map((one) => one.colourSlot)).size).toBe(2);
     const named = people.filter((one) => one.name !== HER);
     expect(named.every((one) => one.name === one.code)).toBe(true);
@@ -512,23 +519,32 @@ describe('The press, and the cuts and races of its three writes', () => {
     expect((await t.me()).firstSetup).toEqual({ state: 'done', ask: false, quiet: [] });
     // the numbers are counted, so a person added now takes the next
     const next = await t.addPerson({ name: 'Mới' });
-    expect(next.json<{ employee: { employee: Employee } }>().employee.employee.code).toBe('NV-007');
+    expect(next.json<{ employee: { employee: Employee } }>().employee.employee.code).toBe(
+      'USR-0007',
+    );
     // the old number is never given again under its own prefix
-    const usr = await t.addPerson({ name: 'Cũ', code: 'USR-0001' });
+    const usr = await t.addPerson({ name: 'Cũ', code: 'NV-001' });
     expect(usr.statusCode).toBe(201);
   });
 
-  it('where the operator gave the company its format before her first opening, her USR- number still follows it: she ends NV-001, the people NV-002 on, and USR-0001 is never given again', async () => {
+  it('where the operator gave the company its format before her first opening, her NV- number still follows it: she ends USR-0001, the people USR-0002 on, and NV-001 is never given again', async () => {
     const t = await company();
-    expect((await t.operatorSaves({ numbering: NV3 })).statusCode).toBe(200);
+    expect((await t.operatorSaves({ numbering: USR4 })).statusCode).toBe(200);
 
     const reply = await t.press(PLAN);
 
     expect(madeOf(reply)).toEqual({ departments: 2, people: 5 });
     const people = await t.people();
-    expect(codes(people)).toEqual(['NV-001', 'NV-002', 'NV-003', 'NV-004', 'NV-005', 'NV-006']);
-    expect(people.find((one) => one.name === HER)!.code).toBe('NV-001');
-    const usr = await t.addPerson({ name: 'Cũ', code: 'USR-0001' });
+    expect(codes(people)).toEqual([
+      'USR-0001',
+      'USR-0002',
+      'USR-0003',
+      'USR-0004',
+      'USR-0005',
+      'USR-0006',
+    ]);
+    expect(people.find((one) => one.name === HER)!.code).toBe('USR-0001');
+    const usr = await t.addPerson({ name: 'Cũ', code: 'NV-001' });
     expect(usr.statusCode).toBe(201);
   });
 
@@ -559,14 +575,14 @@ describe('The press, and the cuts and races of its three writes', () => {
     expect(codeLine.actorId).toBe(`employee.${owner.id}`);
     expect(codeLine.memo).toMatchObject({
       outcome: 'saved',
-      before: { code: 'USR-0001' },
-      after: { code: 'NV-001' },
+      before: { code: 'NV-001' },
+      after: { code: 'USR-0001' },
     });
     const setupLine = lines.find((one) => one.action === 'staff.setup')!;
     expect(setupLine.memo).toMatchObject({
       outcome: 'saved',
       before: { departments: [] },
-      after: { departments: [{ name: 'Văn phòng' }, { name: 'Kho' }], numbering: NV3 },
+      after: { departments: [{ name: 'Văn phòng' }, { name: 'Kho' }], numbering: USR4 },
     });
     lines.length = 0;
     expect((await t.press(PLAN)).statusCode).toBe(200);
@@ -578,7 +594,7 @@ describe('The press, and the cuts and races of its three writes', () => {
     await t.press(PLAN);
     const records = await t.client.listRecords(t.keys.userPrefix);
     expect(records.records.map(({ key }) => key)).toEqual([t.keys.user(ROOT_NAME)]);
-    const tried = await signIn(t.door, { name: 'NV-002', password: 'Anything-9!' });
+    const tried = await signIn(t.door, { name: 'USR-0002', password: 'Anything-9!' });
     expect(tried.response.statusCode).toBe(401);
     const people = await t.people();
     expect(people.every((one) => Object.keys(one.permissions).length === 0)).toBe(true);
@@ -590,11 +606,11 @@ describe('The press, and the cuts and races of its three writes', () => {
       madeOf(
         await same.press({
           departments: [{ name: 'Kho', people: 2 }],
-          numbering: { prefix: 'USR-', digits: 4 },
+          numbering: { prefix: 'NV-', digits: 3 },
         }),
       ),
     ).toEqual({ departments: 1, people: 2 });
-    expect(codes(await same.people())).toEqual(['USR-0001', 'USR-0002', 'USR-0003']);
+    expect(codes(await same.people())).toEqual(['NV-001', 'NV-002', 'NV-003']);
     expect(same.activity.entries.map((one) => one.action)).not.toContain('employee.code');
 
     const word = await company();
@@ -611,20 +627,20 @@ describe('The press, and the cuts and races of its three writes', () => {
     expect(madeOf(await word.press(PLAN))).toEqual({ departments: 2, people: 5 });
     expect(codes(await word.people())).toEqual([
       'CHU',
-      'NV-001',
-      'NV-002',
-      'NV-003',
-      'NV-004',
-      'NV-005',
+      'USR-0001',
+      'USR-0002',
+      'USR-0003',
+      'USR-0004',
+      'USR-0005',
     ]);
   });
 
   it('with no department and nobody, "Bắt đầu dùng" goes the same three writes: the format is saved, her code follows it, it ends done at 0 and 0, with no word put off', async () => {
     const t = await company();
-    const reply = await t.press({ departments: [], numbering: NV3 });
+    const reply = await t.press({ departments: [], numbering: USR4 });
     expect(madeOf(reply)).toEqual({ departments: 0, people: 0 });
-    expect((await t.operatorSetup()).setup.numbering).toEqual(NV3);
-    expect(codes(await t.people())).toEqual(['NV-001']);
+    expect((await t.operatorSetup()).setup.numbering).toEqual(USR4);
+    expect(codes(await t.people())).toEqual(['USR-0001']);
     expect(await t.part()).toEqual({
       made: { state: 'done', departments: 0, people: 0 },
       quiet: [],
@@ -639,7 +655,7 @@ describe('The press, and the cuts and races of its three writes', () => {
   it('with no department and nobody and the format she has, her code stays and only the setup is said', async () => {
     const t = await company();
     expect(
-      madeOf(await t.press({ departments: [], numbering: { prefix: 'USR-', digits: 4 } })),
+      madeOf(await t.press({ departments: [], numbering: { prefix: 'NV-', digits: 3 } })),
     ).toEqual({ departments: 0, people: 0 });
     expect(t.activity.entries.map((one) => one.action)).toEqual(['staff.setup']);
   });
@@ -648,11 +664,11 @@ describe('The press, and the cuts and races of its three writes', () => {
     const t = await company();
     hooks.arm();
     hooks.cut = (key, nth) => key === t.keys.employees && nth === 1;
-    expect((await t.press({ departments: [], numbering: NV3 })).statusCode).toBe(503);
+    expect((await t.press({ departments: [], numbering: USR4 })).statusCode).toBe(503);
     expect((await t.part()).made.state).toBe('begun');
     hooks.arm();
     expect(madeOf(await t.press(undefined))).toEqual({ departments: 0, people: 0 });
-    expect(codes(await t.people())).toEqual(['NV-001']);
+    expect(codes(await t.people())).toEqual(['USR-0001']);
     expect((await t.part()).made.state).toBe('done');
     expect(t.activity.entries.map((one) => one.action).sort()).toEqual([
       'employee.code',
@@ -663,28 +679,28 @@ describe('The press, and the cuts and races of its three writes', () => {
   it('with departments and nobody, makes the departments alone', async () => {
     const t = await company();
     expect(
-      madeOf(await t.press({ departments: [{ name: 'Kho', people: 0 }], numbering: NV3 })),
+      madeOf(await t.press({ departments: [{ name: 'Kho', people: 0 }], numbering: USR4 })),
     ).toEqual({
       departments: 1,
       people: 0,
     });
-    expect(codes(await t.people())).toEqual(['NV-001']);
+    expect(codes(await t.people())).toEqual(['USR-0001']);
   });
 
   it('refuses a plan that is no plan, 400, and an open setup with none, writing nothing', async () => {
     const t = await company();
     const refusals = [
-      { departments: [{ name: 'Kho', people: 101 }], numbering: NV3 },
+      { departments: [{ name: 'Kho', people: 101 }], numbering: USR4 },
       {
         departments: [
           { name: 'Kho', people: 1 },
           { name: 'KHO', people: 1 },
         ],
-        numbering: NV3,
+        numbering: USR4,
       },
-      { departments: [{ name: ' ', people: 1 }], numbering: NV3 },
+      { departments: [{ name: ' ', people: 1 }], numbering: USR4 },
       { departments: [], numbering: { prefix: '', digits: 1 } },
-      { departments: [{ name: 'Kho', people: 99 }], numbering: { prefix: 'NV-', digits: 2 } },
+      { departments: [{ name: 'Kho', people: 99 }], numbering: { prefix: 'USR-', digits: 2 } },
     ];
     for (const plan of refusals)
       expect((await t.press(plan)).statusCode, JSON.stringify(plan)).toBe(400);
@@ -905,7 +921,7 @@ describe('The press, and the cuts and races of its three writes', () => {
 
     expect(madeOf(late)).toEqual({ departments: 2, people: 5 });
     expect((await t.client.getRecord(t.keys.employees))?.tag).toBe(kept?.tag);
-    expect((await t.operatorSetup()).setup.numbering).toEqual(NV3);
+    expect((await t.operatorSetup()).setup.numbering).toEqual(USR4);
   });
 
   it('row: "Để sau" on one, the press on the other: both are kept, it is made and not asked again', async () => {
@@ -1030,7 +1046,7 @@ describe('The press, and the cuts and races of its three writes', () => {
     expect(people.filter((one) => one.department === null)).toHaveLength(3);
     expect(people.filter((one) => one.department?.name === 'Văn phòng')).toHaveLength(2);
     // her own code is the one decided at begin
-    expect((await t.people()).find((one) => one.name === HER)?.code).toBe('NV-001');
+    expect((await t.people()).find((one) => one.name === HER)?.code).toBe('USR-0001');
   });
 
   it('row: a colour or a switch saved at the same moment: both are kept', async () => {
@@ -1082,19 +1098,19 @@ describe('The press, and the cuts and races of its three writes', () => {
     hooks.cut = (key, nth) => key === t.keys.employees && nth === 1;
     expect((await t.press(PLAN)).statusCode).toBe(503);
     hooks.arm();
-    const added = await t.addPerson({ name: 'Bình', code: 'NV-004' });
+    const added = await t.addPerson({ name: 'Bình', code: 'USR-0004' });
     expect(added.statusCode).toBe(201);
 
     expect(madeOf(await t.press(PLAN))).toEqual({ departments: 2, people: 5 });
 
     expect(codes(await t.people())).toEqual([
-      'NV-001',
-      'NV-004',
-      'NV-005',
-      'NV-006',
-      'NV-007',
-      'NV-008',
-      'NV-009',
+      'USR-0001',
+      'USR-0004',
+      'USR-0005',
+      'USR-0006',
+      'USR-0007',
+      'USR-0008',
+      'USR-0009',
     ]);
     expect((await t.people()).filter((one) => one.name === 'Bình')).toHaveLength(1);
   });
@@ -1105,20 +1121,20 @@ describe('The press, and the cuts and races of its three writes', () => {
     hooks.cut = (key, nth) => key === t.keys.employees && nth === 1;
     expect((await t.press(PLAN)).statusCode).toBe(503);
     hooks.arm();
-    expect((await t.addPerson({ name: 'Bình', code: 'NV-001' })).statusCode).toBe(201);
+    expect((await t.addPerson({ name: 'Bình', code: 'USR-0001' })).statusCode).toBe(201);
 
     expect(madeOf(await t.press(PLAN))).toEqual({ departments: 2, people: 5 });
 
     const people = await t.people();
-    expect(people.find((one) => one.name === HER)?.code).toBe('USR-0001');
+    expect(people.find((one) => one.name === HER)?.code).toBe('NV-001');
     expect(codes(people)).toEqual([
       'NV-001',
-      'NV-002',
-      'NV-003',
-      'NV-004',
-      'NV-005',
-      'NV-006',
       'USR-0001',
+      'USR-0002',
+      'USR-0003',
+      'USR-0004',
+      'USR-0005',
+      'USR-0006',
     ]);
     expect(t.activity.entries.map((one) => one.action)).not.toContain('employee.code');
   });
@@ -1155,7 +1171,7 @@ describe('The press, and the cuts and races of its three writes', () => {
     const { seedPeople } = await import('../../tests/tenant');
     await seedPeople(t.client, t.id, {
       id: newId(),
-      code: 'NV-001',
+      code: 'USR-0001',
       name: 'Đã xóa',
       department: null,
       position: null,
@@ -1167,8 +1183,8 @@ describe('The press, and the cuts and races of its three writes', () => {
     expect(madeOf(await t.press(PLAN))).toEqual({ departments: 2, people: 5 });
 
     const people = await t.people();
-    expect(people.find((one) => one.name === HER)?.code).toBe('NV-001');
-    expect(people.filter((one) => one.code === 'NV-001')).toHaveLength(2);
+    expect(people.find((one) => one.name === HER)?.code).toBe('USR-0001');
+    expect(people.filter((one) => one.code === 'USR-0001')).toHaveLength(2);
   });
 });
 
@@ -1192,7 +1208,7 @@ describe('The press over people already there', () => {
   it('row: two people there, then the press: they stay as they are, the departments and the planned people come, the codes after every code held', async () => {
     const t = await company();
     const there = await addedThere(t, 2);
-    expect(there.map((one) => one.code)).toEqual(['USR-0002', 'USR-0003']);
+    expect(there.map((one) => one.code)).toEqual(['NV-002', 'NV-003']);
     expect((await t.me()).firstSetup?.ask).toBe(false);
 
     const reply = await t.press(PLAN);
@@ -1200,20 +1216,20 @@ describe('The press over people already there', () => {
     expect(madeOf(reply)).toEqual({ departments: 2, people: 5 });
     const people = await t.people();
     expect(codes(people)).toEqual([
-      'NV-001',
       'NV-002',
       'NV-003',
-      'NV-004',
-      'NV-005',
-      'NV-006',
+      'USR-0001',
       'USR-0002',
       'USR-0003',
+      'USR-0004',
+      'USR-0005',
+      'USR-0006',
     ]);
     for (const one of there) {
       const kept = people.find((person) => person.id === one.id)!;
       expect([kept.code, kept.department]).toEqual([one.code, null]);
     }
-    expect(people.find((one) => one.name === HER)!.code).toBe('NV-001');
+    expect(people.find((one) => one.name === HER)!.code).toBe('USR-0001');
     expect((await t.operatorSetup()).setup.departments).toHaveLength(2);
     expect((await t.part()).made).toEqual({ state: 'done', departments: 2, people: 5 });
     expect(t.activity.entries.filter((one) => one.action === 'employee.create')).toHaveLength(7);
@@ -1225,7 +1241,7 @@ describe('The press over people already there', () => {
 
     const reply = await t.press({
       departments: [{ name: 'Kho', people: 10 }],
-      numbering: { prefix: 'NV-', digits: 3 },
+      numbering: { prefix: 'USR-', digits: 4 },
     });
 
     expect(madeOf(reply)).toEqual({ departments: 1, people: 10 });
@@ -1249,13 +1265,13 @@ describe('The press over people already there', () => {
     const live = (await t.people()).filter((one) => !isDeleted(one));
     expect(live.filter((one) => one.code === gone.code)).toHaveLength(0);
     expect(codes(live)).toEqual([
-      'NV-001',
-      'NV-002',
       'NV-003',
-      'NV-004',
-      'NV-005',
-      'NV-006',
+      'USR-0001',
+      'USR-0002',
       'USR-0003',
+      'USR-0004',
+      'USR-0005',
+      'USR-0006',
     ]);
   });
 
@@ -1360,20 +1376,20 @@ describe('The press over people already there', () => {
 
   it('row: a colleague holds the code meant for her as it begins: hers stays and no code line is said', async () => {
     const t = await company();
-    expect((await t.addPerson({ name: 'Bình', code: 'NV-001' })).statusCode).toBe(201);
+    expect((await t.addPerson({ name: 'Bình', code: 'USR-0001' })).statusCode).toBe(201);
 
     expect(madeOf(await t.press(PLAN))).toEqual({ departments: 2, people: 5 });
 
     const people = await t.people();
-    expect(people.find((one) => one.name === HER)!.code).toBe('USR-0001');
+    expect(people.find((one) => one.name === HER)!.code).toBe('NV-001');
     expect(codes(people)).toEqual([
       'NV-001',
-      'NV-002',
-      'NV-003',
-      'NV-004',
-      'NV-005',
-      'NV-006',
       'USR-0001',
+      'USR-0002',
+      'USR-0003',
+      'USR-0004',
+      'USR-0005',
+      'USR-0006',
     ]);
     expect(t.activity.entries.map((one) => one.action)).not.toContain('employee.code');
     expect((await t.part()).made).toMatchObject({ state: 'done' });

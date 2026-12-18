@@ -20,7 +20,7 @@ afterEach(() => vi.restoreAllMocks());
 const first = (path: string) => openApp(path, { empty: true, noStaff: true, language: 'vi' });
 
 describe('the owner is the first person of her company: the staff list, her page and the quick view', () => {
-  it('stands first in her own list with "Chủ công ty" in the row, and the header names her', async () => {
+  it('stands first in her own list with "Quản trị" in the row, and the header names her', async () => {
     atWidth('wide');
     first('/staff');
 
