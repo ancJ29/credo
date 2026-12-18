@@ -212,6 +212,8 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
     `region: ${w.reconcile.dayClosedGap.replace('{{gap}}', w.reconcile.gapShort.replace('{{amount}}', moneyIn(w, 20_000)))}`,
   'office-reconcile:reconcile-7-moved': (w) => `alert: ${w.reconcile.moved}`,
   'office-reconcile:reconcile-8-failed': (w) => `alert: ${w.reconcile.failed}`,
+  // a week's range draws the page's title over its days' cards
+  'office-reconcile:reconcile-9-week': (w) => `heading: ${w.nav.deliveries}`,
 };
 
 /** The piece-2 walks' screens, drawn once for the file that asks. */
