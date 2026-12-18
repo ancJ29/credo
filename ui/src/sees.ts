@@ -152,17 +152,21 @@ export function useCarried(page: PageProps) {
   };
 }
 
-/** The requests for one delivery day, drawn from the lists of the last `MADE_DAYS` (`useMadeDays`): the same shape as
+/** The requests for one delivery day, or for the days `day` to `to` (by day, then driver, then number), drawn from the lists of the last `MADE_DAYS` (`useMadeDays`): the same shape as
  * one copy, by driver's code and number, drawing what is read so far. `whole` says every list is held: until
  * then a page says how far it has read and draws no count, no sum and no "there is none". */
-export function useDeliveriesFor(page: PageProps, day: string, codes: CodesNow) {
-  const made = useMadeDays('deliveries', day, page);
+export function useDeliveriesFor(page: PageProps, day: string, codes: CodesNow, to: string = day) {
+  const made = useMadeDays('deliveries', day, page, to);
   const records = useMemo(
     () =>
       made.docs
-        .filter(({ record }) => record.day === day)
-        .sort((a, b) => byDriverThenNumber(codes)(a.record, b.record)),
-    [made.docs, day, codes],
+        .filter(({ record }) => record.day >= day && record.day <= to)
+        .sort(
+          (a, b) =>
+            a.record.day.localeCompare(b.record.day) ||
+            byDriverThenNumber(codes)(a.record, b.record),
+        ),
+    [made.docs, day, to, codes],
   );
   return {
     made,

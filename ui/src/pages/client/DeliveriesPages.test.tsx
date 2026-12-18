@@ -1,7 +1,6 @@
 import {
   addDays,
   DAY_CLOSED,
-  MADE_DAYS,
   madeOn,
   newFiledId,
   phoneShown,
@@ -30,7 +29,7 @@ import { choose, named } from '../../../tests/choose';
 import { DAYS_A_BATCH } from '../../copies';
 import { openApp } from '../../../tests/open';
 import { refusedWith } from '../../../tests/refused';
-import { boxDay, typeDay } from '../../../tests/typeDay';
+import { boxDay, boxDays, pickDays, typeDay } from '../../../tests/typeDay';
 import { openRecordPage } from '../../../tests/record';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError, type DeliveryResult } from '../../api';
@@ -96,26 +95,25 @@ describe('the delivery requests', () => {
       ]),
     ]);
 
-    // another day is picked in the day field
-    const dayField = screen.getByLabelText<HTMLInputElement>(words.orders.sendDay);
-    expect(dayField.value).toBe(boxDay(DEMO_TODAY));
-    typeDay(dayField, addDays(DEMO_TODAY, -1));
+    // another day is picked in the day box: a press on a day, then the calendar closed
+    const dayField = screen.getByLabelText(words.orders.sendDay);
+    expect(dayField.textContent).toBe(boxDays(DEMO_TODAY));
+    await pickDays(dayField, addDays(DEMO_TODAY, -1), undefined, 'en');
     await waitFor(() =>
       expect([...new Set(daysRead(drawn.api))].sort()).toEqual(
         [...new Set([...windowFor(DEMO_TODAY), ...windowFor(addDays(DEMO_TODAY, -1))])].sort(),
       ),
     );
     expect(await screen.findByRole('table', { name: 'Đặng Hoài Nam' })).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>(words.orders.sendDay).value).toBe(
-      boxDay(addDays(DEMO_TODAY, -1)),
+    expect(screen.getByLabelText(words.orders.sendDay).textContent).toBe(
+      boxDays(addDays(DEMO_TODAY, -1)),
     );
 
-    // a day that is emptied is not asked for: the box goes back to the day it had
-    typeDay(screen.getByLabelText(words.orders.sendDay), '');
-    expect(drawn.api.deliveriesCopy).toHaveBeenCalledTimes(MADE_DAYS);
-    expect(screen.getByLabelText<HTMLInputElement>(words.orders.sendDay).value).toBe(
-      boxDay(addDays(DEMO_TODAY, -1)),
-    );
+    // a half pick closed is that day: nothing more is asked for the window it already read
+    const asked = drawn.api.deliveriesCopy.mock.calls.length;
+    await pickDays(screen.getByLabelText(words.orders.sendDay), DEMO_TODAY, undefined, 'en');
+    expect(screen.getByLabelText(words.orders.sendDay).textContent).toBe(boxDays(DEMO_TODAY));
+    expect(drawn.api.deliveriesCopy.mock.calls.length).toBe(asked);
 
     // one is opened from its number
     const open = (await screen.findAllByRole('link', { name: /^GH-/ }))[0];

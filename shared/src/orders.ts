@@ -815,13 +815,20 @@ export const sendableOn = (orderDay: string, madeDay: string, day: string) =>
   day <= addDays(madeDay, SEND_AHEAD_DAYS) &&
   day >= addDays(madeDay, -SEND_BEHIND_DAYS);
 
-/** The made-days whose lists may hold a delivery for `day`, newest first: `MADE_DAYS` days ending
+/** The made-days whose lists may hold a delivery for a delivery day, newest first: `MADE_DAYS` days ending
  * `SEND_BEHIND_DAYS` after the delivery day, or at `today` where that is sooner (the server's own
- * date and one day, no company keeping a time zone). */
-export function madeDaysFor(day: string, today: string): string[] {
-  const last = addDays(day, SEND_BEHIND_DAYS);
-  const newest = last < today ? last : today;
-  return Array.from({ length: MADE_DAYS }, (_, back) => addDays(newest, -back));
+ * date and one day, no company keeping a time zone). For a range of delivery days, `day` to `to`, the union of
+ * every day's days: from the newest made-day of `to` back to the oldest of `day`; for one day exactly its
+ * `MADE_DAYS`. */
+export function madeDaysFor(day: string, today: string, to: string = day): string[] {
+  const newestOf = (of: string) => {
+    const last = addDays(of, SEND_BEHIND_DAYS);
+    return last < today ? last : today;
+  };
+  const newest = newestOf(to);
+  const oldest = addDays(newestOf(day), 1 - MADE_DAYS);
+  const length = Math.round((Date.parse(newest) - Date.parse(oldest)) / DAY_MS) + 1;
+  return Array.from({ length }, (_, back) => addDays(newest, -back));
 }
 
 /** Whether an order holds what a first save sent: the customer, each line's product and quantity in

@@ -13,8 +13,8 @@ import { expect, type Page, test } from '@playwright/test';
 import { allDaysRead, deliveriesOf, required, shot, staffOf, WIDTHS } from '../support';
 
 /**
- * Each driver's day settled: the office's walk of eight screens, each in Vietnamese and in English at
- * the three widths (8 × 2 × 3 = 48). The `reconcile-fake` project runs it on `pnpm fake -- …` and the
+ * Each driver's day settled: the office's walk of nine screens, each in Vietnamese and in English at
+ * the three widths (9 × 2 × 3 = 54). The `reconcile-fake` project runs it on `pnpm fake -- …` and the
  * `reconcile-full` project on the stack (`pnpm stack -- …`); both write their pictures for
  * `walk/run.sh` to compare, raw. Each screen opens on a client of its own, signed in as the office's
  * manager of the data set, and the browser's clock is fixed at the data set's today, so the page's day
@@ -31,6 +31,8 @@ const waiting = today.find((one) => one.driver.id === driver.id && one.state ===
 const CASH = String(driverDay(today, driver.id).toCollect - 20_000);
 const DAY_PATH = `/deliveries/${DEMO_TODAY}/drivers/${driver.id}`;
 const YESTERDAY = addDays(DEMO_TODAY, -1);
+/** The first day of the week the last screen draws: seven days to today, each with requests. */
+const WEEK_START = addDays(DEMO_TODAY, -6);
 /** The data set's today at ten in the morning, in this Mac's time zone. */
 const [YEAR, MONTH, DAY] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
 const CLOCK = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
@@ -250,6 +252,17 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByRole('alert')).toContainText(words.reconcile.failed);
   await at('reconcile-8-failed');
   await page.unroute('**/api/reconciliations/*/*/close');
+
+  // 9. A week's requests, by day: each names its driver, and there is no cash to bring back and no close. A phone draws
+  // the driver in each row's line, from 768 a column of each day's table.
+  await open(page, language, { path: `/deliveries?day=${WEEK_START}&to=${DEMO_TODAY}` });
+  await (width < WIDTHS.tablet
+    ? expect(page.getByText(driver.name).first()).toBeVisible()
+    : expect(
+        page.getByRole('columnheader', { name: words.orders.driver, exact: true }).first(),
+      ).toBeVisible());
+  await allDaysRead(page);
+  await at('reconcile-9-week');
 }
 
 for (const [device, width] of Object.entries(WIDTHS)) {
@@ -260,7 +273,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all eight screens in ${name}`, async ({ page }) => {
+      test(`walks all nine screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }

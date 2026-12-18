@@ -3373,6 +3373,20 @@ export const WALKS: Walk[] = [
         },
         question: 'Would the office know nothing was closed, and to try again?',
       },
+      {
+        id: 'reconcile-9-week',
+        number: 9,
+        path: 'main',
+        scene: {
+          path: `/deliveries?day=${addDays(DEMO_TODAY, -6)}&to=${DEMO_TODAY}`,
+          as: 'EMP-0001',
+        },
+        sentence: {
+          en: 'A week’s delivery requests: by day, each naming its driver, with no cash to bring back and no close',
+          vi: 'Yêu cầu giao hàng của một tuần: theo ngày, mỗi yêu cầu ghi tài xế, không có tiền mang về và chốt ngày',
+        },
+        question: 'Would the office find the week’s deliveries and who carries each?',
+      },
     ],
   },
 
