@@ -279,7 +279,8 @@ export function registerOrderRoutes(
       extra: {},
     };
     const link = { id: made.id, number: made.number, day: made.day, driver };
-    const confirmed: Order = { ...order, state: 'confirmed', request: link };
+    const { dropped: _dropped, ...rest } = order;
+    const confirmed: Order = { ...rest, state: 'confirmed', request: link };
     // The order and its request are one write: both stand, or neither, and a list moved since is read
     // again with both steps asked again.
     const act = flowAct(
@@ -348,6 +349,7 @@ export function registerOrderRoutes(
           ...order,
           state: 'cancelled',
           request: null,
+          ...(body.reason === undefined ? {} : { cancelReason: body.reason }),
         }));
       };
       // Judged on the order alone before its request is touched.

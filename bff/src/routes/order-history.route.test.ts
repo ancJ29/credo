@@ -56,6 +56,7 @@ async function story(w: World) {
   const request = await w.requestDoc(given.record.request!.id);
   const cancelled = await w.office.call.send('POST', deliveryRoutes.cancel(request.record.id), {
     version: request.v,
+    reason: 'Sai địa chỉ',
   });
   expect(cancelled.statusCode).toBe(200);
   const freed = await w.read(DAY, draft.record.id);
@@ -88,6 +89,14 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       'delivery.cancel',
       'order.confirm',
       'order.create',
+    ]);
+    expect(lines.map((line) => line.reason)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      'Sai địa chỉ',
+      undefined,
+      undefined,
     ]);
     expect(lines[0]?.ruled).toEqual({
       status: 'fulfilled',

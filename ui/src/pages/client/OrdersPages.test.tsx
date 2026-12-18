@@ -1283,6 +1283,9 @@ describe('cancelling and sending again', () => {
     await userEvent.click(screen.getByRole('button', { name: words.orders.keep }));
     await userEvent.click(screen.getByRole('button', { name: words.orders.cancelOrder }));
     await userEvent.click(
+      await screen.findByRole('radio', { name: words.orders.reasonChangedMind }),
+    );
+    await userEvent.click(
       screen.getByRole('button', {
         name: words.orders.cancelOrderConfirm.replace('{{number}}', sentToday.number),
       }),
@@ -1290,6 +1293,7 @@ describe('cancelling and sending again', () => {
 
     expect(drawn.api.cancelOrder).toHaveBeenCalledExactlyOnceWith(sentToday.id, {
       version: expect.any(String) as string,
+      reason: words.orders.reasonChangedMind,
     });
     expect((await screen.findByRole('status')).textContent).toBe(words.orders.done.cancelled);
     expect(screen.getByText(words.orders.state.cancelled)).toBeTruthy();
@@ -1302,6 +1306,30 @@ describe('cancelling and sending again', () => {
     expect(await screen.findByText(sentToday.number)).toBeTruthy();
   });
 
+  it('A cancel asks why first: its main waits for a reason, "another reason" opens a box whose words are the reason, and the cancelled order reads it', async () => {
+    const drawn = openApp(at(sentToday), { as: LAN });
+    await heading(orderTitle(sentToday.number));
+    const confirm = words.orders.cancelOrderConfirm.replace('{{number}}', sentToday.number);
+
+    await userEvent.click(screen.getByRole('button', { name: words.orders.cancelOrder }));
+    const main = await screen.findByRole('button', { name: confirm });
+    expect(main.hasAttribute('disabled')).toBe(true);
+    await userEvent.click(screen.getByRole('radio', { name: words.orders.reasonOther }));
+    expect(screen.getByRole('button', { name: confirm }).hasAttribute('disabled')).toBe(true);
+    await userEvent
+      .setup({ delay: null })
+      .type(screen.getByRole('textbox', { name: words.orders.reasonTyped }), '  Đổi kế hoạch ');
+    await userEvent.click(screen.getByRole('button', { name: confirm }));
+
+    expect(drawn.api.cancelOrder).toHaveBeenCalledExactlyOnceWith(sentToday.id, {
+      version: expect.any(String) as string,
+      reason: 'Đổi kế hoạch',
+    });
+    expect(
+      await screen.findByText(words.orders.cancelledWhy.replace('{{reason}}', 'Đổi kế hoạch')),
+    ).toBeTruthy();
+  });
+
   it('back on the list after a cancel that went through, the order is drawn cancelled from the copies held: no day is asked for again', async () => {
     const { api } = openApp('/orders', { as: LAN });
     await userEvent.click(await screen.findByRole('link', { name: sentToday.number }));
@@ -1310,6 +1338,9 @@ describe('cancelling and sending again', () => {
     const read = () => [...orderDaysRead(api), ...daysRead(api)];
     const before = read();
     expect(before.length).toBeGreaterThanOrEqual(ORDER_LIST_DAYS);
+    await userEvent.click(
+      await screen.findByRole('radio', { name: words.orders.reasonChangedMind }),
+    );
     await userEvent.click(
       screen.getByRole('button', {
         name: words.orders.cancelOrderConfirm.replace('{{number}}', sentToday.number),
@@ -1345,6 +1376,9 @@ describe('cancelling and sending again', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelOrder }));
     await userEvent.click(
+      await screen.findByRole('radio', { name: words.orders.reasonChangedMind }),
+    );
+    await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
         name: words.orders.cancelOrderConfirm.replace('{{number}}', sentToday.number),
       }),
@@ -1352,6 +1386,7 @@ describe('cancelling and sending again', () => {
 
     expect(drawn.api.cancelOrder).toHaveBeenCalledExactlyOnceWith(sentToday.id, {
       version: expect.any(String) as string,
+      reason: words.orders.reasonChangedMind,
     });
     expect((await screen.findByRole('status')).textContent).toBe(words.orders.done.cancelled);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -1363,6 +1398,9 @@ describe('cancelling and sending again', () => {
     await formReady();
     await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelOrder }));
 
+    await userEvent.click(
+      await screen.findByRole('radio', { name: words.orders.reasonChangedMind }),
+    );
     await userEvent.click(
       await screen.findByRole('button', {
         name: words.orders.cancelOrderConfirm.replace('{{number}}', draftToday.number),
@@ -1380,6 +1418,9 @@ describe('cancelling and sending again', () => {
     await formReady();
     await userEvent.click(screen.getByRole('button', { name: words.orders.cancelOrder }));
 
+    await userEvent.click(
+      await screen.findByRole('radio', { name: words.orders.reasonChangedMind }),
+    );
     await userEvent.click(
       screen.getByRole('button', {
         name: words.orders.cancelOrderConfirm.replace('{{number}}', draftToday.number),

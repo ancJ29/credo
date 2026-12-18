@@ -188,11 +188,8 @@ export function registerDeliveryRoutes(
           { kind: 'order', of: ordersOf(linked.day) },
         ],
         (lookup) => {
-          const step = settled(
-            lookup(listOf('deliveries', id)),
-            id,
-            body.version,
-            cancelledRequest,
+          const step = settled(lookup(listOf('deliveries', id)), id, body.version, (found) =>
+            cancelledRequest(found, body.reason),
           );
           return step.put ? [{ kind: 'request', id, button: 'cancel', next: step.put[0] }] : [];
         },

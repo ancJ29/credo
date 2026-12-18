@@ -418,6 +418,57 @@ describe('a day holds the requests sent for it', () => {
   });
 });
 
+describe('a cancel says why, and whoever reads the order later knows', () => {
+  it('keeps an order’s reason on it and on its waiting delivery, and the delivery’s on its order as dropped, cleared at the next give', async () => {
+    const w = await ordersTenant(cs);
+    const sent = await w.confirmed(await w.made());
+    const first = await w.requestDoc(sent.record.request!.id);
+
+    await w.office.call.send('POST', deliveryRoutes.cancel(first.record.id), {
+      version: first.v,
+      reason: 'Khách vắng',
+    });
+    const dropped = await w.read(DAY, sent.record.id);
+    const again = w.orderDoc(
+      await w.office.call.send('POST', orderRoutes.send(sent.record.id), w.sendBody(dropped)),
+    );
+    const cancelled = await w.office.call.send('POST', orderRoutes.cancel(sent.record.id), {
+      version: again.v,
+      reason: 'Hết hàng',
+    });
+
+    expect((await w.requestDoc(first.record.id)).record.cancelReason).toBe('Khách vắng');
+    expect(dropped.record.dropped).toEqual({ number: first.record.number, reason: 'Khách vắng' });
+    expect(again.record.dropped).toBeUndefined();
+    expect(cancelled.statusCode).toBe(200);
+    const last = await w.read(DAY, sent.record.id);
+    expect(last.record.cancelReason).toBe('Hết hàng');
+    expect((await w.requestDoc(again.record.request!.id)).record.cancelReason).toBe('Hết hàng');
+  });
+
+  it('cancels with no reason as before, and refuses an empty or a too long one, 400', async () => {
+    const w = await ordersTenant(cs);
+    const sent = await w.confirmed(await w.made());
+    const request = await w.requestDoc(sent.record.request!.id);
+
+    const empty = await w.office.call.send('POST', orderRoutes.cancel(sent.record.id), {
+      version: sent.v,
+      reason: '   ',
+    });
+    const long = await w.office.call.send('POST', orderRoutes.cancel(sent.record.id), {
+      version: sent.v,
+      reason: 'x'.repeat(201),
+    });
+    const bare = await w.office.call.send('POST', deliveryRoutes.cancel(request.record.id), {
+      version: request.v,
+    });
+
+    expect([empty.statusCode, long.statusCode, bare.statusCode]).toEqual([400, 400, 200]);
+    const after = await w.read(DAY, sent.record.id);
+    expect(after.record.dropped).toEqual({ number: request.record.number });
+  });
+});
+
 describe('the office cancels a waiting request, and its order offers to send it again', () => {
   it('cancels the request, leaves the order confirmed with no request, and sends it again as a new request with a new number', async () => {
     const w = await ordersTenant(cs);

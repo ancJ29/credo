@@ -9,6 +9,7 @@ import {
   demoId,
 } from './demo';
 import {
+  cancelRequestSchema,
   addDays,
   asShown,
   addQuantities,
@@ -315,6 +316,19 @@ describe('the lists and the routes', () => {
       'DH-00010',
       'DH-00009',
     ]);
+  });
+
+  const V = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+  it('A cancel’s reason is trimmed, one to 200 letters, and left out by a page of before', () => {
+    expect(cancelRequestSchema.parse({ version: V, reason: '  Hết hàng ' })).toEqual({
+      version: V,
+      reason: 'Hết hàng',
+    });
+    expect(cancelRequestSchema.parse({ version: V })).toEqual({ version: V });
+    expect(cancelRequestSchema.safeParse({ version: V, reason: '   ' }).success).toBe(false);
+    expect(cancelRequestSchema.safeParse({ version: V, reason: 'x'.repeat(201) }).success).toBe(
+      false,
+    );
   });
 
   it('An order’s routes name it by its id alone, and confirm, send and cancel hang under it', () => {

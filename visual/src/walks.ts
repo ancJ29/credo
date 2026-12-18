@@ -2958,6 +2958,7 @@ export const WALKS: Walk[] = [
           as: 'EMP-0001',
           steps: [
             { press: 'orders.cancelRequest' },
+            { press: 'orders.reasonAway' },
             { press: 'orders.cancelRequestConfirm', with: { number: WAITING_TODAY.number } },
             { press: 'orders.openOrder' },
           ],

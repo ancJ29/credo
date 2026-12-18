@@ -6,7 +6,14 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { shownDay } from '../day';
 import { useMoney } from '../number';
-import { LinesTable, linesLine, movedOf, useLineHeadings, useLineRow } from './OrderParts';
+import {
+  LinesTable,
+  linesLine,
+  noRequestOf,
+  movedOf,
+  useLineHeadings,
+  useLineRow,
+} from './OrderParts';
 import { OrderHistory } from './OrderHistory';
 import { DeliveredBody, OrderCustomer } from './DeliveredOrder';
 import { useCopy } from '../copies';
@@ -120,7 +127,7 @@ export function OrderView({
   const { record: order } = doc;
   const { request } = order;
   const codes = useCodesNow(viewer, ['products']);
-  const none = t(order.state === 'confirmed' ? 'orders.notSent' : 'orders.noRequest');
+  const none = noRequestOf(t, order);
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
   const customer = <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} />;
   // A delivered order says so in its request row, open on a phone, for whoever may see deliveries.
