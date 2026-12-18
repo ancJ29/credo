@@ -220,6 +220,7 @@ export const vi: Dictionary = {
           'hàng được khai ở một trạng thái không thuộc loại bản ghi, hoặc giai đoạn của nó không giữ hàng',
         'goods-word': 'hàng được khai bằng một từ mà giai đoạn đó không cho phép',
         'goods-unsaid': 'một trạng thái có giữ hoặc xuất hàng chưa được khai hàng',
+        'confirm-first': 'chọn xác nhận trước cho một loại bản ghi không có nút xác nhận',
       },
       partInvalid: '{{part}}: phải là một khối JSON.',
       partList: '{{part}}: phải là một danh sách.',
@@ -1657,7 +1658,11 @@ export const vi: Dictionary = {
     droppedWhy: 'Yêu cầu {{number}} đã bị hủy: {{reason}}.',
     chooseAgain: 'Bạn có thể chọn lại tài xế và ngày giao mới.',
     noRequest: 'Chưa tạo yêu cầu giao hàng.',
+    confirmAlone: 'Xác nhận đơn',
+    notGiven: 'Chưa chọn người giao và ngày giao.',
+    heldDays: 'Giữ {{count}} ngày',
     done: {
+      confirmedAlone: 'Đã xác nhận đơn. Chọn người giao và ngày khi hàng sẵn sàng.',
       saved: 'Đã lưu đơn hàng.',
       confirmed: 'Đã xác nhận đơn hàng. Đã tạo yêu cầu giao hàng {{number}}',
       sent: 'Đã gửi lại thành công. Đã tạo yêu cầu giao hàng {{number}}',
@@ -1708,6 +1713,8 @@ export const vi: Dictionary = {
       free: 'Chưa giữ',
     },
     default: 'Đang dùng mặc định của Credo',
+    confirmFirst: 'Xác nhận đơn trước, chọn người giao và ngày sau',
+    confirmFirstHint: 'Cho công ty có kho chuẩn bị hàng trước khi giao.',
     path: {
       press: 'Khi bấm “{{button}}”',
       pressAny: 'Khi bấm “{{button}}”, ở bất kỳ bước nào trước đó',

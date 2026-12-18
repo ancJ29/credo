@@ -2,8 +2,7 @@ import type { Language } from '@credo/shared';
 import {
   DEMO_CODE,
   DEMO_EMPLOYEES,
-  DEMO_OWN_STATUSES,
-  DEMO_PREPARED,
+  ownFlowOf,
   DEMO_SERVICES,
   DEMO_TODAY,
 } from '@credo/shared/demo';
@@ -51,7 +50,7 @@ type SceneOptions = {
   /** The address of a company's sign-up that an operator refused: this phone made it, holds its key, and meets its refusal. */
   refusedSignUp?: string;
   /** The company runs the second config: its own statuses and the rule between an order and its delivery. */
-  ownStatuses?: boolean | 'prepared';
+  ownStatuses?: boolean | 'prepared' | 'warehouse';
   language: Language;
 };
 
@@ -112,9 +111,7 @@ export function sceneParts({
       noQr,
       photoLost,
       refused: refusedSignUp === undefined ? [] : [refusedSignUp],
-      ...(ownStatuses
-        ? { flow: ownStatuses === 'prepared' ? DEMO_PREPARED : DEMO_OWN_STATUSES }
-        : {}),
+      ...(ownStatuses ? { flow: ownFlowOf(ownStatuses) } : {}),
     }),
     device,
     passkeys: createFakePasskeys({ cue: parsed }),

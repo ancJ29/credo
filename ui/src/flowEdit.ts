@@ -471,6 +471,21 @@ export function keepGoods(kinds: FlowKinds, draft: FlowDraft, kind: string, on: 
   };
 }
 
+/** Whether the company confirms a kind's records first (orders: the confirm sets the goods aside and a driver and a day are chosen later). */
+export const confirmsFirst = (draft: FlowDraft, kind: string) =>
+  kindOf(draft.config, kind).confirmFirst === true;
+
+/** Confirming first turned on or off for a kind that has a confirm button; any other kind changes nothing. Off, the field is left out, as a company that never set it is. */
+export function setConfirmFirst(kinds: FlowKinds, draft: FlowDraft, kind: string, on: boolean) {
+  if (!kinds[kind]?.buttons.confirm) return draft;
+  return {
+    ...draft,
+    config: withKind(draft.config, kind, ({ confirmFirst: _was, ...rest }) =>
+      on ? { ...rest, confirmFirst: true as const } : rest,
+    ),
+  };
+}
+
 /** A status's goods placed at a word its stage allows; any other word, or a kind that keeps none, changes nothing. */
 export function setGoods(
   kinds: FlowKinds,
@@ -668,6 +683,7 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
         one.localeCompare(other),
       ),
       kept: kindOf(config, kind).goods !== undefined,
+      confirmFirst: kindOf(config, kind).confirmFirst === true,
     });
   return Object.keys(kinds).filter((kind) => read(original, kind) !== read(now, kind));
 }

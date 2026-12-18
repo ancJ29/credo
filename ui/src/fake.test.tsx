@@ -2426,6 +2426,11 @@ describe('the fake Api’s staff', () => {
         day: DEMO_TODAY,
       });
     expect(await asked(() => confirm(made))).toEqual([400, goneProduct(one.id, one.code)]);
+    // the confirm with the version alone is held the same way
+    expect(await asked(() => api.confirmOrder(made.record.id, { version: made.v }))).toEqual([
+      400,
+      goneProduct(one.id, one.code),
+    ]);
     expect(
       await asked(() =>
         api.saveOrder(made.record.id, {
@@ -2442,6 +2447,9 @@ describe('the fake Api’s staff', () => {
     ]);
     await api.deleteCustomer(other.id, await versionOf('customers', other.id));
     expect(await asked(() => confirm(kept))).toEqual([400, GONE_CUSTOMER]);
+    // a confirm of a draft over a version that moved, and of an order already confirmed, meets the order as it stands
+    const stale = await api.confirmOrder(kept.record.id, { version: 'stale' });
+    expect(stale.kind).toBe('conflict');
     expect(
       await asked(() =>
         api.saveOrder(kept.record.id, {

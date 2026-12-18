@@ -201,6 +201,11 @@ export function FlowPath({
         {steps.map((step, at) => one(step, at === steps.length - 1))}
         {exits.map((step, at) => one(step, true, at === 0))}
       </ol>
+      {fill === undefined && config.kinds[kind]?.confirmFirst === true && (
+        <Text {...TYPE.caption} className={classes.foot}>
+          {t('flow.confirmFirst')}
+        </Text>
+      )}
       {fill === undefined &&
         free.map((numbers) => (
           <Text key={numbers.join()} {...TYPE.caption} className={classes.foot}>

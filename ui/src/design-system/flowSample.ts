@@ -50,6 +50,12 @@ export const SAMPLE_FLOW: FlowConfig = {
   ],
 };
 
+/** The same company that confirms its orders first, the goods set aside, and gives them to a driver and a day later. */
+export const CONFIRM_FIRST_FLOW: FlowConfig = {
+  ...SAMPLE_FLOW,
+  kinds: { ...SAMPLE_FLOW.kinds, order: { ...SAMPLE_FLOW.kinds.order, confirmFirst: true } },
+};
+
 /** The sample with a way missing in the orders' stage where work goes on: "Đang giao" may not be pressed back to "Chờ giao", so the stage is no longer free. */
 export const LIMITED_FLOW: FlowConfig = {
   ...SAMPLE_FLOW,

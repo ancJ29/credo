@@ -133,7 +133,7 @@ import {
   resolvePermissions,
   sameIds,
   type SaveOrderRequest,
-  type SendOrderRequest,
+  type ConfirmOrderRequest,
   HOME_BOX,
   type MoveClientReply,
   sendableOn,
@@ -199,8 +199,7 @@ import {
   DEMO_DELIVERY_PHOTOS,
   DEMO_DRIVER_QR_SECRET,
   DEMO_ORDERS,
-  DEMO_OWN_STATUSES,
-  DEMO_PREPARED,
+  ownFlowOf,
   DEMO_PRODUCTS,
   DEMO_TODAY,
   DEMO_WALK_PROOF,
@@ -1252,16 +1251,45 @@ export function createFakeApi({
       doc: { ...docs.get(id)!, request: (request && docs.get(request.id)) ?? null } as never,
     };
   };
+  /** A draft's customer and each product of its lines are still in the lists, else a 400, as the BFF holds it. */
+  const mustStillHold = (order: Order) => {
+    if (!customers.at(order.customer.id)) throw new ApiError(400, false, null, GONE_CUSTOMER);
+    const gone = order.lines.find((line) => !products.at(line.productId));
+    if (gone) throw new ApiError(400, false, null, goneProduct(gone.productId, gone.code));
+  };
+  /** A draft confirmed with no driver and day: it stands confirmed with no request, its goods as the company's
+   * table says, and the day it was confirmed on. */
+  const confirmAlone = (day: string, id: string, version: string): OrderResult => {
+    const { v, record: found } = orderAt(day, id);
+    if (v !== version || found.state !== 'draft') return metIn(ordersAt(day), id);
+    mustStillHold(found);
+    const { docs, moved, passed } = flowing(
+      [
+        {
+          kind: 'order',
+          id,
+          button: 'confirm',
+          next: { ...found, state: 'confirmed', request: null, confirmedOn: DEMO_TODAY },
+        },
+      ],
+      [day],
+      [],
+    );
+    enter('order.confirm', id, null, { number: found.number, day }, flowed({ moved, passed }));
+    return { kind: 'done', doc: { ...docs.get(id)!, request: null } as never };
+  };
   /** Confirming a draft and sending a confirmed order again make a request the same way. An order that
    * moved and is already sent to that driver for that day is answered as it stands, nothing written. */
   const issue = (
     day: string,
     id: string,
-    request: SendOrderRequest,
+    asked: ConfirmOrderRequest,
     confirming: boolean,
   ): OrderResult => {
     mayOnly('orders.canEdit');
     const { v, record: found } = orderAt(day, id);
+    if (!('id' in asked)) return confirmAlone(day, id, asked.version);
+    const request = asked;
     const { request: live } = found;
     if (
       v !== request.version &&
@@ -1279,11 +1307,7 @@ export function createFakeApi({
       : found.state === 'confirmed' && live === null;
     if (v !== request.version || !allowed) return metIn(ordersAt(day), id);
     // A draft is confirmed only with its customer and products still in the lists, as the BFF holds it.
-    if (confirming) {
-      if (!customers.at(found.customer.id)) throw new ApiError(400, false, null, GONE_CUSTOMER);
-      const gone = found.lines.find((line) => !products.at(line.productId));
-      if (gone) throw new ApiError(400, false, null, goneProduct(gone.productId, gone.code));
-    }
+    if (confirming) mustStillHold(found);
     const driver = driversNow().find((one) => one.id === request.driverId);
     if (!driver || !sendableOn(found.day, madeOn(request.id)!, request.day))
       throw new ApiError(400);
@@ -1314,7 +1338,12 @@ export function createFakeApi({
           kind: 'order',
           id: found.id,
           button: confirming ? 'confirm' : 'send',
-          next: { ...withoutDropped(found), state: 'confirmed', request: link },
+          next: {
+            ...withoutDropped(found),
+            state: 'confirmed',
+            request: link,
+            ...(confirming ? { confirmedOn: DEMO_TODAY } : {}),
+          },
           made: [{ kind: 'request', record: made }],
         },
       ],
@@ -3753,9 +3782,7 @@ export function fakeParts(search: string, storage: Parameters<typeof createDevic
       firstSetup: firstSetupOf(params.get('first-setup')),
       photoLost: params.has('photo-lost'),
       // the second company: its own statuses and the rule between an order and its delivery
-      ...(params.has('own-statuses')
-        ? { flow: params.get('own-statuses') === 'prepared' ? DEMO_PREPARED : DEMO_OWN_STATUSES }
-        : {}),
+      ...(params.has('own-statuses') ? { flow: ownFlowOf(params.get('own-statuses')) } : {}),
       storage,
     }),
     device,

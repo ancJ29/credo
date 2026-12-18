@@ -1,4 +1,4 @@
-import { addDays } from '@credo/shared';
+import { addDays, type SendOrderRequest } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { focusManager } from '@tanstack/react-query';
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
@@ -113,7 +113,7 @@ describe.each(['phone', 'wide'] as const)(
       expect((await driverBox()).value).toBe('Hùng');
       await user.click(await give());
       await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
-      const [, request] = drawn.api.confirmOrder.mock.calls[0];
+      const request = drawn.api.confirmOrder.mock.calls[0][1] as SendOrderRequest;
       const added = drawn.api.addEmployee.mock.calls[0][0];
       expect(request.driverId).toBe(added.id);
       expect(added.name).toBe('Hùng');
@@ -537,7 +537,7 @@ describe.each(['phone', 'wide'] as const)('the whole way, at %s (390 and 1280)',
 
     await user.click(await give());
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
-    const [, request] = drawn.api.confirmOrder.mock.calls[0];
+    const request = drawn.api.confirmOrder.mock.calls[0][1] as SendOrderRequest;
     expect(request.day).toBe(later);
 
     // the order names Hùng, as the person it is given to

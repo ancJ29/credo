@@ -628,6 +628,19 @@ describe('FlowEditor', () => {
     expect(screen.queryByText(edit.goodsOff)).toBeNull();
   });
 
+  it('confirm-first#3: a tick under the orders’ head turns confirming first on and off, and the deliveries have none', async () => {
+    show(DEFAULT_FLOW);
+    const name = words.flow.confirmFirst;
+    const tick = () => screen.getByRole<HTMLInputElement>('checkbox', { name });
+    expect(screen.getAllByRole('checkbox', { name })).toHaveLength(1);
+    expect(tick().checked).toBe(false);
+    await user.click(tick());
+    expect(tick().checked).toBe(true);
+    expect(sentNow().kinds.order.confirmFirst).toBe(true);
+    await user.click(tick());
+    expect(sentNow().kinds.order).not.toHaveProperty('confirmFirst');
+  });
+
   it('flow-ux#15: turned off and on again in one edit says nothing of counting, and gives the company’s own table back', async () => {
     show(DEMO_OWN_STATUSES);
     const tick = () => screen.getByRole<HTMLInputElement>('checkbox', { name: edit.goodsKeep });

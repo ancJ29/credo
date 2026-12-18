@@ -20,6 +20,7 @@ import { Link, useNavigate } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
+import { heldDays } from '../../deliveryMarks';
 import { StatusMarked } from '../../parts/StatusMarked';
 import { useStateWord, useStatusWords } from '../../flow';
 import type { PageProps } from '../../page';
@@ -159,6 +160,7 @@ export function OrdersPage(page: PageProps) {
             word={words.of('order', order)}
             late={orderIsLate(order, today)}
             urgent={orderIsUrgent(order)}
+            held={heldDays(order, today)}
           />
         ),
         onOpen: () => void navigate(`/orders/${order.id}`),
@@ -237,6 +239,7 @@ export function OrdersPage(page: PageProps) {
                       word={words.of('order', order)}
                       late={orderIsLate(order, today)}
                       urgent={orderIsUrgent(order)}
+                      held={heldDays(order, today)}
                     />
                   </Table.Td>
                   <Table.Td>{order.request?.driver.name ?? ''}</Table.Td>

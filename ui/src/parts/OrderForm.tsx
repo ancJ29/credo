@@ -43,6 +43,8 @@ type Existing = {
   onTheirs: (current: OrderDoc) => void;
   /** Whoever changes this draft may also cancel it (`orders.canDelete`). */
   mayCancel: boolean;
+  /** The company confirms first: the draft is confirmed with no driver and day. */
+  confirmFirst: boolean;
   /** The form holds typed changes not saved yet, or no longer does: the page keeps the form, whatever its width, while it does. */
   onDirty: (dirty: boolean) => void;
 };
@@ -437,6 +439,7 @@ function FormFields({
           steps={existing.steps}
           choice={existing.choice}
           unsaved={dirty || inHand || badQuantity || badProduct}
+          confirmFirst={existing.confirmFirst}
           mayEdit
           mayCancel={existing.mayCancel}
           onTheirs={existing.onTheirs}

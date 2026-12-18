@@ -218,6 +218,7 @@ export const en = {
           'goods are set at a status that is not the kind’s, or whose stage holds none',
         'goods-word': 'goods are set with a word that stage does not allow',
         'goods-unsaid': 'a status where goods are held or taken out has no word for them',
+        'confirm-first': 'confirming first is set for a kind that has no confirm button',
       },
       partInvalid: '{{part}}: must be a JSON object.',
       partList: '{{part}}: must be a list.',
@@ -1664,7 +1665,11 @@ export const en = {
     droppedWhy: 'Delivery {{number}} was cancelled: {{reason}}.',
     chooseAgain: 'You can assign a new driver and delivery date.',
     noRequest: 'No delivery request created.',
+    confirmAlone: 'Confirm the order',
+    notGiven: 'No one to deliver it and no day yet.',
+    heldDays: 'Held {{count}} days',
     done: {
+      confirmedAlone: 'Order confirmed. Choose who delivers and the day once the goods are ready.',
       saved: 'Order saved.',
       confirmed: 'Order confirmed. Delivery request {{number}} created.',
       sent: 'Re-dispatched. Delivery request {{number}} created.',
@@ -1715,6 +1720,8 @@ export const en = {
       free: 'Not set aside yet',
     },
     default: 'Using Credo’s default',
+    confirmFirst: 'Confirm orders first, choose who delivers and the day later',
+    confirmFirstHint: 'For a company whose warehouse prepares the goods first.',
     path: {
       press: 'When “{{button}}” is pressed',
       pressAny: 'When “{{button}}” is pressed, at any step before',

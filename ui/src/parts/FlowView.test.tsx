@@ -1,6 +1,6 @@
 import { DEFAULT_FLOW, type FlowKinds } from '@credo/shared';
-import { DEMO_OWN_STATUSES, DEMO_PREPARED } from '@credo/shared/demo';
-import { screen, within } from '@testing-library/react';
+import { DEMO_OWN_STATUSES, DEMO_PREPARED, DEMO_WAREHOUSE } from '@credo/shared/demo';
+import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
@@ -25,6 +25,14 @@ const stepOf = (list: HTMLElement, name: string) => {
 };
 
 describe('FlowView', () => {
+  it('confirm-first#3: says once, under the orders, that the company confirms them first, and says nothing of it otherwise', () => {
+    draw(<FlowView config={DEMO_WAREHOUSE} />, 'vi');
+    expect(screen.getAllByText(flow.confirmFirst)).toHaveLength(1);
+    cleanup();
+    draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
+    expect(screen.queryByText(flow.confirmFirst)).toBeNull();
+  });
+
   it('flow-ux#1: says a company that set nothing uses credo’s default, and draws each kind as numbered steps, the first end last and the other an exit', () => {
     draw(<FlowView config={DEFAULT_FLOW} />, 'vi');
 

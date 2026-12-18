@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLate, isUrgent } from './deliveryMarks';
+import { heldDays, isLate, isUrgent } from './deliveryMarks';
 
 const given = '2026-12-10';
 const id = (day: string) => `D${day.replaceAll('-', '')}01ARZ3NDEKTSV4RRFFQ69G5FAV`;
@@ -30,5 +30,24 @@ describe('the marks of a delivery', () => {
   it('order-marks#1: no delivery is neither', () => {
     expect(isLate(null, '2026-12-18')).toBe(false);
     expect(isUrgent(null)).toBe(false);
+  });
+});
+
+describe('the days an order’s goods are held', () => {
+  const held = { state: 'confirmed', request: null, goods: 'held', confirmedOn: '2026-12-10' };
+
+  it('confirm-first#4: an order confirmed with its goods held and no delivery says how many days from the third on, and not before', () => {
+    expect(heldDays(held, '2026-12-12')).toBeNull();
+    expect(heldDays(held, '2026-12-13')).toBe(3);
+    expect(heldDays(held, '2026-12-18')).toBe(8);
+  });
+
+  it('confirm-first#4: says nothing of an order with a delivery, goods not held, no day of its confirm, or not confirmed', () => {
+    const today = '2026-12-18';
+    expect(heldDays({ ...held, request: { id: 'D' } }, today)).toBeNull();
+    expect(heldDays({ ...held, goods: 'out' }, today)).toBeNull();
+    expect(heldDays({ ...held, goods: undefined }, today)).toBeNull();
+    expect(heldDays({ ...held, confirmedOn: undefined }, today)).toBeNull();
+    expect(heldDays({ ...held, state: 'cancelled' }, today)).toBeNull();
   });
 });
