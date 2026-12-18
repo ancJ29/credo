@@ -477,6 +477,7 @@ describe('cancelling a request', () => {
     expect(drawn.api.cancelDelivery).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: words.orders.keep }));
     await userEvent.click(await cancelButton());
+    await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
     await userEvent.click(
       screen.getByRole('button', {
         name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
@@ -485,7 +486,13 @@ describe('cancelling a request', () => {
 
     expect(drawn.api.cancelDelivery).toHaveBeenCalledExactlyOnceWith(waiting.id, {
       version,
+      reason: words.orders.reasonAway,
     });
+    expect(
+      await screen.findByText(
+        words.orders.cancelledWhy.replace('{{reason}}', words.orders.reasonAway),
+      ),
+    ).toBeTruthy();
     expect((await screen.findByRole('status')).textContent).toContain(
       words.orders.requestCancelled,
     );
@@ -503,7 +510,14 @@ describe('cancelling a request', () => {
     expect(
       await screen.findByRole('heading', { level: 3, name: words.orders.sendAgain }),
     ).toBeTruthy();
-    expect(screen.getByText(words.orders.notSent)).toBeTruthy();
+    // the order says which delivery was cancelled and why, in place of the plain notice
+    expect(
+      screen.getByText(
+        `${words.orders.droppedWhy
+          .replace('{{number}}', waiting.number)
+          .replace('{{reason}}', words.orders.reasonAway)} ${words.orders.chooseAgain}`,
+      ),
+    ).toBeTruthy();
     await choose(
       userEvent,
       await screen.findByRole('combobox', { name: words.orders.driver }),
@@ -540,6 +554,7 @@ describe('cancelling a request', () => {
     const version = await versionAt(drawn.api, waiting.day, waiting.id);
 
     await userEvent.click(await cancelButton());
+    await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
     await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
         name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
@@ -548,7 +563,13 @@ describe('cancelling a request', () => {
 
     expect(drawn.api.cancelDelivery).toHaveBeenCalledExactlyOnceWith(waiting.id, {
       version,
+      reason: words.orders.reasonAway,
     });
+    expect(
+      await screen.findByText(
+        words.orders.cancelledWhy.replace('{{reason}}', words.orders.reasonAway),
+      ),
+    ).toBeTruthy();
     expect((await screen.findByRole('status')).textContent).toContain(
       words.orders.requestCancelled,
     );
@@ -567,6 +588,7 @@ describe('cancelling a request', () => {
     await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
     await userEvent.click(await screen.findByRole('button', { name: words.parts.dangerZone }));
     await userEvent.click(await cancelButton());
+    await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
     const confirm = within(await screen.findByRole('dialog')).getByRole('button', {
       name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
     });
@@ -589,6 +611,7 @@ describe('cancelling a request', () => {
     openApp(at(waiting), { as: LAN, cue: 'cancelDelivery:403' });
     await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
     await userEvent.click(await cancelButton());
+    await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
     await userEvent.click(
       await screen.findByRole('button', {
         name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
@@ -604,6 +627,7 @@ describe('cancelling a request', () => {
     openApp(at(waiting), { as: LAN, cue: 'cancelDelivery:409' });
     await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
     await userEvent.click(await cancelButton());
+    await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
     await userEvent.click(
       screen.getByRole('button', {
         name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
@@ -619,6 +643,7 @@ describe('cancelling a request', () => {
     openApp(at(waiting), { as: LAN, cue: 'cancelDelivery:503' });
     await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
     await userEvent.click(await cancelButton());
+    await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
     await userEvent.click(
       screen.getByRole('button', {
         name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
@@ -638,6 +663,7 @@ describe('cancelling a request', () => {
     });
     await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
     await userEvent.click(await cancelButton());
+    await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
     await userEvent.click(
       screen.getByRole('button', {
         name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),

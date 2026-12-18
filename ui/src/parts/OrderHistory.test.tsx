@@ -197,6 +197,22 @@ describe('the history of an order, on a phone', () => {
     }
   });
 
+  it('a cancel’s line ends with the reason that was given, and one given none ends with the act alone', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([
+        act({ id: 'r2', action: 'delivery.cancel', reason: 'Khách vắng' }),
+        act({ id: 'r1', action: 'order.cancel' }),
+      ]),
+    });
+    await user.click(await fold());
+
+    expect(
+      await screen.findByRole('heading', { name: `${vi.history.by.deliveryCancel}: Khách vắng` }),
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: vi.history.by.orderCancel })).toBeTruthy();
+  });
+
   it('words a delivery’s move with the day it was moved to, in the language drawn, and the act alone where the line carries none', async () => {
     openApp(at, {
       language: 'vi',

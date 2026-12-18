@@ -92,7 +92,8 @@ function useLines(page: PageProps) {
         {
           id: act.id,
           kind: KIND(act.action),
-          title,
+          // a cancel's line ends with the reason given
+          title: act.reason === undefined ? title : `${title}: ${act.reason}`,
           at: time,
           day,
           object: <Named word={t('history.byWho')} name={act.by ?? t('history.owner')} />,

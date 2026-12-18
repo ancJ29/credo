@@ -8,7 +8,7 @@ import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { textIn } from '../listSheet';
 import type { CodesNow } from '../codeNow';
-import { LinesTable } from './OrderParts';
+import { LinesTable, noRequestOf } from './OrderParts';
 
 /** What an order's quick view asks of its list: the order's page, or the page opened for editing. */
 export type OrderAct = 'open' | 'edit';
@@ -41,7 +41,7 @@ export function OrderSheet({
         t('orders.byDriver', { name: request.driver.name }),
         t('orders.forDay', { day: shownDay(request.day, language) }),
       ].join(' · ')
-    : t(order.state === 'confirmed' ? 'orders.notSent' : 'orders.noRequest');
+    : noRequestOf(t, order);
   return (
     <Sheet
       opened

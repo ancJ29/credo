@@ -318,14 +318,15 @@ describe('the lists and the routes', () => {
     ]);
   });
 
+  const V = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
   it('A cancel’s reason is trimmed, one to 200 letters, and left out by a page of before', () => {
-    expect(cancelRequestSchema.parse({ version: 'v', reason: '  Hết hàng ' })).toEqual({
-      version: 'v',
+    expect(cancelRequestSchema.parse({ version: V, reason: '  Hết hàng ' })).toEqual({
+      version: V,
       reason: 'Hết hàng',
     });
-    expect(cancelRequestSchema.parse({ version: 'v' })).toEqual({ version: 'v' });
-    expect(cancelRequestSchema.safeParse({ version: 'v', reason: '   ' }).success).toBe(false);
-    expect(cancelRequestSchema.safeParse({ version: 'v', reason: 'x'.repeat(201) }).success).toBe(
+    expect(cancelRequestSchema.parse({ version: V })).toEqual({ version: V });
+    expect(cancelRequestSchema.safeParse({ version: V, reason: '   ' }).success).toBe(false);
+    expect(cancelRequestSchema.safeParse({ version: V, reason: 'x'.repeat(201) }).success).toBe(
       false,
     );
   });

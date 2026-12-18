@@ -127,6 +127,7 @@ describe('a refused step says so at the page’s level once the right is gone', 
       await screen.findByRole('button', { name: vi.orders.saveDraft });
       await user.click(await screen.findByRole('button', { name: vi.orders.cancelOrder }));
 
+      await user.click(await screen.findByRole('radio', { name: vi.orders.reasonChangedMind }));
       await user.click(
         await screen.findByRole('button', {
           name: vi.orders.cancelOrderConfirm.replace('{{number}}', draftToday.number),
@@ -177,6 +178,7 @@ describe('a refused step says so at the page’s level once the right is gone', 
     await heading();
     await user.click(await screen.findByRole('button', { name: vi.parts.dangerZone }));
     await user.click(await screen.findByRole('button', { name: vi.orders.cancelOrder }));
+    await user.click(await screen.findByRole('radio', { name: vi.orders.reasonChangedMind }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
         name: vi.orders.cancelOrderConfirm.replace('{{number}}', draftToday.number),

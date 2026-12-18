@@ -366,6 +366,8 @@ async function walk(page: Page, language: Language, width: number) {
       .click();
   }
   await press(words.orders.cancelRequest);
+  // the cancel asks why first: the main waits for a reason
+  await page.getByRole('radio', { name: words.orders.reasonAway, exact: true }).check();
   await press(words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number));
   await expect(page.getByRole('status')).toContainText(words.orders.requestCancelled);
   await page.getByRole('link', { name: words.orders.openOrder }).click();

@@ -2,6 +2,7 @@ import {
   addDays,
   can,
   type DeliveryRequest,
+  type Order,
   type OrderDoc,
   type OrderLine,
   type Product,
@@ -10,7 +11,7 @@ import {
   sendableOn,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
-import { Box, Image, Stack, Text } from '@mantine/core';
+import { Box, Image, Radio, Stack, Text, TextInput } from '@mantine/core';
 import { RecordPicker } from './RecordPicker';
 import { DayBox } from './DayBox';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -143,22 +144,109 @@ export function LinesTable({
   );
 }
 
-/** The cancel an order and a request both draw, asked once. On a phone it is the page's danger zone, folded at the page's end: its one red row says the act and why, and a press opens a bottom sheet that asks once (the confirm in the danger tone, "Keep" beside it); the sheet stays up, its main running, until the outcome is in, and the page says it. From 768 it is a card with the ask under its text: the act, then the confirm and "Keep". */
+/** Why a cancel is made: the reasons to choose from and "another reason" with a box for its own words. The reason it holds is the one chosen, or the words typed (none while nothing is chosen, or the box is empty). */
+function useReason(reasons: readonly string[] | undefined) {
+  const [chosen, setChosen] = useState('');
+  const [typed, setTyped] = useState('');
+  const reason = chosen === '' ? '' : chosen === OTHER ? typed.trim() : chosen;
+  const form = reasons ? (
+    <ReasonChoice
+      reasons={reasons}
+      chosen={chosen}
+      typed={typed}
+      onChosen={setChosen}
+      onTyped={setTyped}
+    />
+  ) : null;
+  return { form, reason, ready: reasons === undefined || reason !== '' };
+}
+
+const OTHER = 'other';
+
+/** The choice of a cancel's reason: one radio each, the last "another reason", whose box opens under it. */
+function ReasonChoice({
+  reasons,
+  chosen,
+  typed,
+  onChosen,
+  onTyped,
+}: {
+  reasons: readonly string[];
+  chosen: string;
+  typed: string;
+  onChosen: (value: string) => void;
+  onTyped: (words: string) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Stack gap="xs">
+      <Radio.Group label={t('orders.cancelWhy')} value={chosen} onChange={onChosen}>
+        <Stack gap="xs" mt="xs">
+          {reasons.map((reason) => (
+            <Radio key={reason} value={reason} label={reason} />
+          ))}
+          <Radio value={OTHER} label={t('orders.reasonOther')} />
+        </Stack>
+      </Radio.Group>
+      {chosen === OTHER && (
+        <TextInput
+          aria-label={t('orders.reasonTyped')}
+          placeholder={t('orders.reasonTyped')}
+          maxLength={200}
+          value={typed}
+          onChange={(event) => onTyped(event.currentTarget.value)}
+        />
+      )}
+    </Stack>
+  );
+}
+
+/** The reasons an order's cancel offers, in the words of whoever presses. */
+export const orderReasons = (t: TFunction) => [
+  t('orders.reasonChangedMind'),
+  t('orders.reasonRefused'),
+  t('orders.reasonOutOfStock'),
+];
+
+/** The reasons a delivery's cancel offers. */
+export const deliveryReasons = (t: TFunction) => [
+  t('orders.reasonAway'),
+  t('orders.reasonRefused'),
+  t('orders.reasonAddress'),
+];
+
+/** What an order says where its delivery would be, when it has none: why a cancelled order was cancelled, why its delivery was (and that it can be given again), or that none was made. */
+export function noRequestOf(t: TFunction, order: Order) {
+  if (order.state === 'cancelled' && order.cancelReason !== undefined) {
+    return t('orders.cancelledWhy', { reason: order.cancelReason });
+  }
+  if (order.state !== 'confirmed') return t('orders.noRequest');
+  const { dropped } = order;
+  return dropped?.reason === undefined
+    ? t('orders.notSent')
+    : `${t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason })} ${t('orders.chooseAgain')}`;
+}
+
+/** The cancel an order and a request both draw, asked once. With `reasons` it asks why first, from those and "another reason", its main waits until one is given and the act is told it. On a phone it is the page's danger zone, folded at the page's end: its one red row says the act and why, and a press opens a bottom sheet that asks once (the confirm in the danger tone, "Keep" beside it); the sheet stays up, its main running, until the outcome is in, and the page says it. From 768 it is a card with the ask under its text: the act, then the confirm and "Keep". */
 export function CancelPanel({
   title,
   text,
   confirm,
   busy,
+  reasons,
   onCancel,
 }: {
   title: string;
   text: string;
   confirm: string;
   busy: boolean;
-  onCancel: () => void;
+  /** The reasons to choose from, in the words of whoever presses; none asks no reason. */
+  reasons?: readonly string[];
+  onCancel: (reason?: string) => void;
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
+  const why = useReason(reasons);
   const [asking, setAsking] = useState(false);
   // The sheet pressed to cancel stays up, its main running, until the outcome is in.
   const [sent, setSent] = useState(false);
@@ -190,14 +278,17 @@ export function CancelPanel({
               label: confirm,
               onClick: () => {
                 setSent(true);
-                onCancel();
+                onCancel(reasons ? why.reason : undefined);
               },
               busy,
+              disabled: !why.ready,
             },
             others: [{ label: t('orders.keep'), onClick: () => setAsking(false) }],
             danger: true,
           }}
-        />
+        >
+          {why.form}
+        </Dialog>
       </>
     );
   }
@@ -205,9 +296,15 @@ export function CancelPanel({
     <SectionCard record title={title}>
       <Stack gap="sm" align="flex-start">
         <Text c="dimmed">{text}</Text>
+        {asking && why.form}
         {asking ? (
           <ActionRow>
-            <ActionButton meaning="other" busy={busy} onClick={onCancel}>
+            <ActionButton
+              meaning="other"
+              busy={busy}
+              disabled={!why.ready}
+              onClick={() => onCancel(reasons ? why.reason : undefined)}
+            >
               {confirm}
             </ActionButton>
             <ActionButton meaning="other" onClick={() => setAsking(false)}>
