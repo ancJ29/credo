@@ -5,6 +5,8 @@ import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { PageShell } from '../parts/PageShell';
+import { RecordRouteContext } from '../recordPage';
+import { Loaded } from './Loaded';
 import { Shell } from './Shell';
 
 const words = DICTIONARIES.en;
@@ -58,5 +60,28 @@ describe('a record’s page in the frame', () => {
     expect(document.querySelector('header')).not.toBeNull();
     expect(bars()).toBe(2);
     expect(screen.queryByTestId('record-dock')).toBeNull();
+  });
+
+  it('leaves both bars out on a phone from the first frame of a record route, while its page loads', () => {
+    atWidth('phone');
+    const loader = (status: 'loading' | 'failed' | 'ready', inRecord: boolean) =>
+      frame(
+        <RecordRouteContext.Provider value={inRecord}>
+          <Loaded status={status} onRetry={vi.fn()}>
+            <p>Body</p>
+          </Loaded>
+        </RecordRouteContext.Provider>,
+      );
+    const { rerender } = draw(loader('loading', true));
+    expect(document.querySelector('header')).toBeNull();
+    expect(bars()).toBe(1);
+
+    rerender(loader('failed', true));
+    expect(document.querySelector('header')).not.toBeNull();
+    expect(bars()).toBe(2);
+
+    rerender(loader('loading', false));
+    expect(document.querySelector('header')).not.toBeNull();
+    expect(bars()).toBe(2);
   });
 });

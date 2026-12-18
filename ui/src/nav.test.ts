@@ -70,6 +70,20 @@ describe('the route table', () => {
     }
   });
 
+  it('marks each record’s route, and no list, add, import or setup route, as a record’s', () => {
+    const marked = CLIENT_ROUTES.filter((route) => route.record).map((route) => route.id);
+    expect(marked).toEqual([
+      'my-delivery',
+      'my-delivery-before',
+      'order',
+      'driver-day',
+      'delivery',
+      'delivery-before',
+      'person',
+      ...KINDS.map((kind) => `record:${kind}`),
+    ]);
+  });
+
   it('lists a person the pages their menu allows, each record with its own see', () => {
     const ids = (user: ReturnType<typeof person>) => pagesOf(user).map((page) => page.id);
     expect(ids(nobody)).toEqual(['home']);

@@ -81,7 +81,7 @@ export function PageShell({
       <Loaded status={status} onRetry={onRetry ?? NO_RETRY}>
         {children}
       </Loaded>
-      {docked && <PageDock kind={kind} />}
+      {docked && <PageDock kind={kind} back={back?.href} />}
     </Stack>
   );
 }

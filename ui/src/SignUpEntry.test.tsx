@@ -379,7 +379,7 @@ describe('the story on the fake at 390: four boxes, the operator’s approval, t
     await later();
 
     await seen(() => expect(home()).toBeTruthy());
-    expect(home()).toBeTruthy();
+    expect(screen.getByText(words.home.soon)).toBeTruthy();
     expect(device.signUpKey(CODE)).toBeNull();
     expect(api.tradeSignUpKey).toHaveBeenCalledOnce();
   });
