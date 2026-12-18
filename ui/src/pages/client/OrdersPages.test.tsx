@@ -113,7 +113,11 @@ describe('the orders list', () => {
           confirmed: words.orders.state.confirmed,
           fulfilled: words.orders.state.fulfilled,
           cancelled: words.orders.state.cancelled,
-        }[one.state],
+        }[one.state] +
+          // a waiting delivery for the day it was given carries "Gấp"
+          (one.state === 'confirmed' && one.request && one.request.day === madeOn(one.request.id)
+            ? words.orders.urgent
+            : ''),
         one.request?.driver.name ?? '',
       ]),
     );

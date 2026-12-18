@@ -48,7 +48,7 @@ export function DeliveriesPage(page: PageProps) {
   const words = useStatusWords(page);
   const wordOf = (request: DeliveryRequest) => words.of('request', request);
   const quick = useDeliveryQuick(rows, codes, { word: wordOf });
-  const rowOf = useDeliveryRow(wordOf);
+  const rowOf = useDeliveryRow(page.today(), wordOf);
   const drivers = [...new Map(rows.map((row) => [row.driver.id, row.driver])).values()];
 
   return (
@@ -146,6 +146,7 @@ export function DeliveriesPage(page: PageProps) {
                   <DeliveryTable
                     requests={mine}
                     word={wordOf}
+                    today={page.today()}
                     cells={['customer', 'address', 'order', 'total', 'state']}
                     label={driver.name}
                     onQuick={quick.open}
