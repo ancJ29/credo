@@ -45,6 +45,8 @@ function sale(n: number, state: DeliveryRequest['state'], day = DEMO_TODAY) {
     id: request.id,
     day: TOMORROW,
     state,
+    // the lines the order names: a delivery of other lines is a part, which does not fulfil the order
+    lines: order.lines,
     deliveredAt: state === 'delivered' ? 1 : undefined,
   };
   return { order, live };
