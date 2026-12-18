@@ -84,6 +84,28 @@ describe('what a tab holds', () => {
   });
 });
 
+describe('the order of a tab’s deliveries', () => {
+  it('is by day, then number as a number: past 999, and an old code before every new one', () => {
+    const today = DEMO_TODAY;
+    const all = [
+      request('GH-261218-1000', today, 'waiting'),
+      request('GH-261218-999', today, 'waiting'),
+      request('GH-00041', today, 'waiting'),
+      request('GH-261217-005', today, 'delivered'),
+      request('GH-261218-002', today, 'delivered'),
+    ];
+    expect(tabRows(DEFAULT_FLOW, all, 'waiting', today).map((one) => one.number)).toEqual([
+      'GH-00041',
+      'GH-261218-999',
+      'GH-261218-1000',
+    ]);
+    expect(tabRows(DEFAULT_FLOW, all, 'delivered', today).map((one) => one.number)).toEqual([
+      'GH-261217-005',
+      'GH-261218-002',
+    ]);
+  });
+});
+
 describe('the groups and the filter', () => {
   const today = DEMO_TODAY;
   it('put a waiting delivery late, today, tomorrow or later, and the filter keeps by day and by urgent', () => {

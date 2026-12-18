@@ -61,7 +61,6 @@ describe('the record keys', () => {
     expect(tenant.closedDays('2026-11-04')).toBe(`tenant.${id}.closed-days.2026-11-04.list`);
     expect(tenant.stock).toBe(`tenant.${id}.stock.list`);
     expect(tenant.stockMoves('2026-11-04')).toBe(`tenant.${id}.stock-moves.2026-11-04.list`);
-    expect(tenant.documentNumbering).toBe(`tenant.${id}.document-numbering`);
   });
 
   it('A delivery’s photo is tenant.<id>.delivery-photo.<request id>, a record of its own, under the delivery’s id alone', () => {

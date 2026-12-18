@@ -190,7 +190,7 @@ describe('Orders: a second company cannot reach the first one’s', () => {
       ordersCopySchema.parse((await company.get(copyRoute(dayCopy('orders', DAY)))).json());
 
     expect(await day(w.beta)).toMatchObject({ data: { records: [] } });
-    const numbers = ['DH-00001', 'DH-00002'].map((number) => ({ record: { number } }));
+    const numbers = ['DH-261028-001', 'DH-261028-002'].map((number) => ({ record: { number } }));
     expect(await day(w.alpha)).toMatchObject({ data: { records: numbers } });
   });
 

@@ -2,6 +2,8 @@ import { anOrderIdOn } from '../../../tests/made';
 import {
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
+  DEMO_NEXT_ORDER_NUMBER,
+  DEMO_NEXT_REQUEST_NUMBER,
   DEMO_ORDERS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
@@ -487,7 +489,7 @@ describe('a new order', () => {
       lines: [{ productId: DEMO_PRODUCTS.find((one) => one.code === 'VT-001')!.id, quantity: 2 }],
       extra: {},
     });
-    const number = `DH-${String(DEMO_ORDERS.length + 1).padStart(5, '0')}`;
+    const number = DEMO_NEXT_ORDER_NUMBER;
     expect(await heading(orderTitle(number))).toBeTruthy();
     expect(
       screen.getAllByText(words.orders.state.draft).some((one) => one.closest('[data-status]')),
@@ -953,7 +955,7 @@ describe('confirming an order', () => {
       driverId: driver.id,
       day: addDays(DEMO_TODAY, 1),
     });
-    const number = `GH-${String(DEMO_DELIVERIES.length + 1).padStart(5, '0')}`;
+    const number = DEMO_NEXT_REQUEST_NUMBER;
     expect((await screen.findByRole('status')).textContent).toBe(
       words.orders.done.confirmed.replace('{{number}}', number),
     );
@@ -1448,7 +1450,7 @@ describe('cancelling and sending again', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: words.orders.sendAgainSubmit }));
 
-    const number = `GH-${String(DEMO_DELIVERIES.length + 1).padStart(5, '0')}`;
+    const number = DEMO_NEXT_REQUEST_NUMBER;
     expect(drawn.api.sendOrder).toHaveBeenCalledOnce();
     expect((await screen.findByRole('status')).textContent).toBe(
       words.orders.done.sent.replace('{{number}}', number),

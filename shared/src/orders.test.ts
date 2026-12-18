@@ -3,6 +3,8 @@ import {
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
+  DEMO_NEXT_ORDER_NUMBER,
+  DEMO_NEXT_REQUEST_NUMBER,
   DEMO_ORDERS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
@@ -41,10 +43,11 @@ import {
   daySchema,
   type DeliveryRequest,
   deliveryRequestSchema,
-  documentNumberingSchema,
+  dayCode,
+  dayNumberIn,
+  documentNumberSchema,
   driversOf,
   filledFrom,
-  GIVEN_MAX,
   GONE_CUSTOMER,
   notedAs,
   orderAddedAs,
@@ -52,7 +55,10 @@ import {
   goneProduct,
   newestOrdersFirst,
   moveStatusRequestSchema,
-  numberText,
+  nextDayNumber,
+  numberOrder,
+  ORDER_NUMBERING,
+  REQUEST_NUMBERING,
   ORDER_STATES,
   type Order,
   orderSchema,
@@ -274,32 +280,112 @@ describe('a note', () => {
 });
 
 describe('numbers', () => {
-  it('Each order has a number from its first save, DH- and five digits, each delivery request its own, GH-; each counts past every number given, a cancelled one’s included, and is never given twice', () => {
-    expect(numberText('DH-', 1)).toBe('DH-00001');
-    expect(numberText('GH-', 99_999)).toBe('GH-99999');
-    expect(numberText('GH-', 100_000)).toBe('GH-100000');
-    expect(documentNumberingSchema.safeParse({ orders: 16, requests: 14 }).success).toBe(true);
-    // the page's adds that drew a number are kept with it, and a field this version lacks is kept too
-    const given = [{ id: demoId(5), number: 3, day: DEMO_TODAY }];
-    expect(documentNumberingSchema.parse({ orders: 3, requests: 0, given, next: 1 })).toEqual({
-      orders: 3,
-      requests: 0,
-      given,
-      next: 1,
-    });
-    expect(GIVEN_MAX).toBe(100);
-    // the data set: every order and request has its number once, the cancelled ones among them
-    expect(DEMO_ORDERS.map((order) => order.number)).toEqual(
-      DEMO_ORDERS.map((_, index) => numberText('DH-', index + 1)),
+  it('Each order has a code from its first save, DH-, its day as yymmdd and a number that starts at 001 each day, each delivery request its own, GH-; a number outgrows its digits and is never given twice', () => {
+    expect(dayCode(ORDER_NUMBERING, '2026-12-18', 1)).toBe('DH-261218-001');
+    expect(dayCode(REQUEST_NUMBERING, '2026-12-18', 42)).toBe('GH-261218-042');
+    expect(dayCode(ORDER_NUMBERING, '2026-12-18', 999)).toBe('DH-261218-999');
+    expect(dayCode(ORDER_NUMBERING, '2026-12-18', 1000)).toBe('DH-261218-1000');
+    expect(dayCode({ prefix: 'S7-', digits: 5 }, '2027-01-02', 3)).toBe('S7-270102-00003');
+    // the data set: each order and request is numbered by its day, from 001, each number once
+    const byDay = (codes: { day: string; number: string }[]) =>
+      codes.map(({ day, number }) => [day, number]);
+    expect(byDay(DEMO_ORDERS)).toEqual(
+      DEMO_ORDERS.map(({ day }, index) => [
+        day,
+        dayCode(
+          ORDER_NUMBERING,
+          day,
+          DEMO_ORDERS.slice(0, index + 1).filter((one) => one.day === day).length,
+        ),
+      ]),
     );
+    expect(new Set(DEMO_ORDERS.map((order) => order.number)).size).toBe(DEMO_ORDERS.length);
     expect(new Set(DEMO_DELIVERIES.map((request) => request.number)).size).toBe(
       DEMO_DELIVERIES.length,
     );
+    expect(DEMO_DELIVERIES.every((one) => one.number.startsWith('GH-'))).toBe(true);
     expect(DEMO_DELIVERIES.some((request) => request.state === 'cancelled')).toBe(true);
+    // both shapes are read; nothing else is
+    expect(documentNumberSchema.safeParse('DH-261218-001').success).toBe(true);
+    expect(documentNumberSchema.safeParse('SO7-261218-1000').success).toBe(true);
+    expect(documentNumberSchema.safeParse('DH-00042').success).toBe(true);
+    expect(documentNumberSchema.safeParse('GH-100000').success).toBe(true);
+    expect(documentNumberSchema.safeParse('DH-1').success).toBe(false);
+    expect(documentNumberSchema.safeParse('XX-00001').success).toBe(false);
     expect(orderSchema.safeParse({ ...DEMO_ORDERS[0], number: 'DH-1' }).success).toBe(false);
     expect(
       deliveryRequestSchema.safeParse({ ...DEMO_DELIVERIES[0], number: 'XX-00001' }).success,
     ).toBe(false);
+  });
+
+  it('The code the demo’s next order and next request of today are given goes on from the day’s own', () => {
+    const today = DEMO_ORDERS.filter((one) => one.day === DEMO_TODAY);
+    expect(DEMO_NEXT_ORDER_NUMBER).toBe(dayCode(ORDER_NUMBERING, DEMO_TODAY, today.length + 1));
+    expect(DEMO_NEXT_REQUEST_NUMBER.startsWith(`GH-${DEMO_TODAY.slice(2, 4)}`)).toBe(true);
+    expect(DEMO_ORDERS.map((one) => one.number)).not.toContain(DEMO_NEXT_ORDER_NUMBER);
+    expect(DEMO_DELIVERIES.map((one) => one.number)).not.toContain(DEMO_NEXT_REQUEST_NUMBER);
+  });
+
+  it('A code’s number is read from its right, for the day asked; a code of another day, an old code or a stray text has none', () => {
+    expect(dayNumberIn('DH-261218-007', '2026-12-18')).toBe(7);
+    expect(dayNumberIn('A1-9-261218-1000', '2026-12-18')).toBe(1000);
+    expect(dayNumberIn('DH-261218-007', '2026-12-19')).toBe(0);
+    expect(dayNumberIn('DH-00042', '2026-12-18')).toBe(0);
+    expect(dayNumberIn('', '2026-12-18')).toBe(0);
+  });
+
+  it('The next number of a day is past the list’s kept count and past the highest the day holds', () => {
+    const held = (...numbers: string[]) => ({
+      records: numbers.map((number) => ({ record: { number } })),
+    });
+    expect(nextDayNumber(held(), 'orders', '2026-12-18')).toBe(1);
+    expect(nextDayNumber(held('DH-00042', 'DH-261217-009'), 'orders', '2026-12-18')).toBe(1);
+    expect(nextDayNumber(held('DH-261218-001', 'DH-261218-003'), 'orders', '2026-12-18')).toBe(4);
+    expect(
+      nextDayNumber({ numbering: { orders: 5 }, ...held('DH-261218-003') }, 'orders', '2026-12-18'),
+    ).toBe(6);
+    expect(
+      nextDayNumber({ numbering: { orders: 2 }, ...held('SO-261218-009') }, 'orders', '2026-12-18'),
+    ).toBe(10);
+    expect(nextDayNumber({ numbering: { deliveries: 8 }, ...held() }, 'orders', '2026-12-18')).toBe(
+      1,
+    );
+  });
+
+  it('Codes sort by day, then by number as a number, an old code before every new one, the text last', () => {
+    const codes = [
+      'DH-261219-001',
+      'DH-261218-1000',
+      'DH-261218-999',
+      'DH-00041',
+      'DH-100000',
+      'DH-00042',
+      'SO-261218-002',
+      'DH-261218-002',
+    ];
+    expect([...codes].sort(numberOrder)).toEqual([
+      'DH-00041',
+      'DH-00042',
+      'DH-100000',
+      'DH-261218-002',
+      'SO-261218-002',
+      'DH-261218-999',
+      'DH-261218-1000',
+      'DH-261219-001',
+    ]);
+    expect(numberOrder('x', 'y')).toBeLessThan(0);
+    expect(
+      newestOrdersFirst(
+        { day: '2026-12-18', number: 'DH-261218-999' },
+        { day: '2026-12-18', number: 'DH-261218-1000' },
+      ),
+    ).toBeGreaterThan(0);
+    expect(
+      newestOrdersFirst(
+        { day: '2026-12-18', number: 'DH-00041' },
+        { day: '2026-12-18', number: 'DH-261218-001' },
+      ),
+    ).toBeGreaterThan(0);
   });
 });
 

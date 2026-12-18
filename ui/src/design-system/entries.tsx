@@ -488,7 +488,9 @@ function ActListSample() {
             at: '16:05',
             day: '13/02/2027',
             to: '/orders/O2027021301M9W6D68DB8P0CTFC188J9J76',
-            object: <RecordCode code="DH-00012" to="/orders/O2027021301M9W6D68DB8P0CTFC188J9J76" />,
+            object: (
+              <RecordCode code="DH-261216-012" to="/orders/O2027021301M9W6D68DB8P0CTFC188J9J76" />
+            ),
           },
           { id: 'qr', kind: 'key', title: t('history.did.qr'), at: '08:12', day: '12/02/2027' },
         ]}
@@ -1895,12 +1897,12 @@ export const ENTRIES: Entry[] = [
     states: [
       {
         name: 'A link',
-        node: <RecordCode code="DH-00012" to="/orders/O2027021301M9W6D68DB8P0CTFC188J9J76" />,
+        node: <RecordCode code="DH-261216-012" to="/orders/O2027021301M9W6D68DB8P0CTFC188J9J76" />,
       },
-      { name: 'The code alone', node: <RecordCode code="DH-00012" /> },
+      { name: 'The code alone', node: <RecordCode code="DH-261216-012" /> },
       {
         name: 'On a phone',
-        node: <RecordCode code="DH-00012" />,
+        node: <RecordCode code="DH-261216-012" />,
         phone: true as const,
       },
     ],

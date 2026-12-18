@@ -29,6 +29,8 @@ const user = userEvent.setup({ delay: null });
 // The first draw of the page and a test of many searches outlast the default 1 s and 5 s when a whole
 // gate loads the Mac (batch 15: the file took 11.1 s, 6.2 s before); the siblings' limits, said as they say them.
 const SLOW = { timeout: 20_000 };
+/** The data set's nth order's code, in the order they were made. */
+const ord = (n: number) => DEMO_ORDERS[n - 1].number;
 const scope = { client: 'minh-phat', person: 'root' };
 const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 
@@ -180,7 +182,7 @@ describe('the orders’ search and pages', () => {
     expect(document.activeElement).not.toBe(box());
     expect(screen.queryByRole('button', { name: words.parts.cancel })).toBeNull();
     await user.type(box(), 'hoai nam');
-    // DH-00016 and DH-00013 on the 4th, DH-00011 and DH-00009 on the 3rd, DH-00006 and DH-00002
+    // orders 16 and 13 on the 4th, 11 and 9 on the 3rd, 6 and 2
     expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
       `${day('2026-11-04')} · 2`,
       `${day('2026-11-03')} · 2`,
@@ -200,7 +202,7 @@ describe('the orders’ search and pages', () => {
   it('finds an order by the customer’s code of today as well as by the code it was written with, and by the one kept alone where the customers’ copy is not there', async () => {
     atWidth('rows');
     drawn('/orders', { codeNow: 'MOI-77' });
-    await screen.findByText('DH-00016', {}, SLOW);
+    await screen.findByText(ord(16), {}, SLOW);
     const ofCustomer = DEMO_ORDERS.filter((order) => order.customer.id === draft.customer.id).map(
       (order) => order.number,
     );
@@ -215,7 +217,7 @@ describe('the orders’ search and pages', () => {
   it('finds by the code kept in the order where the customers’ copy cannot be read', async () => {
     atWidth('rows');
     drawn('/orders', { codeNow: null });
-    await screen.findByText('DH-00016', {}, SLOW);
+    await screen.findByText(ord(16), {}, SLOW);
     await search(draft.customer.code);
     await waitFor(() => expect(numbers().length).toBeGreaterThan(0));
     await search('moi-77');
@@ -240,34 +242,27 @@ describe('the orders’ search and pages', () => {
   it('a search finds an order by its number, its customer’s code, its customer’s name typed without accents or its phone in any typed form, its driver’s name, or its state’s word', async () => {
     atWidth('rows');
     drawn('/orders');
-    await screen.findByText('DH-00016', {}, SLOW);
+    await screen.findByText(ord(16), {}, SLOW);
 
-    await search('dh-00012');
-    expect(numbers()).toEqual(['DH-00012']);
+    await search(ord(12).toLowerCase());
+    expect(numbers()).toEqual([ord(12)]);
     await search('kh-006');
-    expect(numbers()).toEqual(['DH-00012', 'DH-00006']);
+    expect(numbers()).toEqual([ord(12), ord(6)]);
     await search('phuoc loc');
-    expect(numbers()).toEqual(['DH-00011', 'DH-00005']);
+    expect(numbers()).toEqual([ord(11), ord(5)]);
     await search('0908-220-004');
-    expect(numbers()).toEqual(['DH-00011', 'DH-00005']);
+    expect(numbers()).toEqual([ord(11), ord(5)]);
     await search('+84908220004');
-    expect(numbers()).toEqual(['DH-00011', 'DH-00005']);
-    // a phone typed in groups is one phone: not DH-00004, whose number holds the last group
+    expect(numbers()).toEqual([ord(11), ord(5)]);
+    // a phone typed in groups is one phone: not order 4, whose number held the last group
     await search('0908 220 004');
-    expect(numbers()).toEqual(['DH-00011', 'DH-00005']);
+    expect(numbers()).toEqual([ord(11), ord(5)]);
     await search('vo thanh tung');
-    expect(numbers()).toEqual([
-      'DH-00012',
-      'DH-00010',
-      'DH-00008',
-      'DH-00005',
-      'DH-00003',
-      'DH-00001',
-    ]);
+    expect(numbers()).toEqual([ord(12), ord(10), ord(8), ord(5), ord(3), ord(1)]);
     await search(words.orders.state.cancelled);
-    expect(numbers()).toEqual(['DH-00004']);
+    expect(numbers()).toEqual([ord(4)]);
     await search(words.orders.state.draft);
-    expect(numbers()).toEqual(['DH-00015', 'DH-00017', 'DH-00007']);
+    expect(numbers()).toEqual([ord(15), ord(17), ord(7)]);
     // the day and the address are not searched
     await search('nov');
     expect(screen.queryByRole('table')).toBeNull();
@@ -278,14 +273,14 @@ describe('the orders’ search and pages', () => {
   it('from 768 the search box sits above the table and narrows it; a search that finds nothing says so, with “Clear filters”, and the week before is offered under it', async () => {
     atWidth('rows');
     const { weeksRead } = drawn('/orders', { older: true });
-    await screen.findByText('DH-00016', {}, SLOW);
+    await screen.findByText(ord(16), {}, SLOW);
     const table = screen.getByRole('table');
     expect(box().compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(box().placeholder).toBe(words.orders.searchPlaceholder);
     expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
 
     await search('bao long');
-    expect(numbers()).toEqual(['DH-00012', 'DH-00006']);
+    expect(numbers()).toEqual([ord(12), ord(6)]);
     // a search that leaves one page still says how many it found
     expect(screen.getByText(rangeOf(1, 2))).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
@@ -403,7 +398,7 @@ describe('the orders’ search and pages', () => {
     );
     atWidth('phone');
     drawn('/orders', { lists });
-    await screen.findByRole('button', { name: 'DH-00012 · Nhà thầu Bảo Long' });
+    await screen.findByRole('button', { name: `${ord(12)} · Nhà thầu Bảo Long` });
     await waitFor(() => expect(readable(address())).toBe('?{"q":"bao long"}'));
     expect(box().value).toBe('bao long');
     expect(phoneRows()).toHaveLength(2);
@@ -424,8 +419,8 @@ describe('the orders’ search and pages', () => {
     );
     atWidth('rows');
     drawn(`/orders?f=${encodeState({ q: 'sua nha' })}`, { lists });
-    await screen.findByText('DH-00016');
-    expect(numbers()).toEqual(['DH-00016', 'DH-00010', 'DH-00004']);
+    await screen.findByText(ord(16));
+    expect(numbers()).toEqual([ord(16), ord(10), ord(4)]);
     expect(box().value).toBe('sua nha');
     expect(JSON.parse(kept.get('credo.list.minh-phat.root.orders') ?? '{}')).toEqual({
       at: 1000,
@@ -479,7 +474,7 @@ describe('the orders’ search and pages', () => {
       );
     atWidth('rows');
     const first = drawn('/orders', { older: true, lists: keeping('root') });
-    await screen.findByText('DH-00016');
+    await screen.findByText(ord(16));
     await user.click(earlier()!);
     await waitFor(() => expect(numbers()).toContain('DH-00099'));
     await user.click(earlier()!);
@@ -490,7 +485,7 @@ describe('the orders’ search and pages', () => {
 
     // back from an order: the list opens as it was left
     const back = drawn('/orders', { older: true, lists: keeping('root') });
-    await screen.findByText('DH-00016');
+    await screen.findByText(ord(16));
     await waitFor(() =>
       expect(numbers().filter((number) => number === 'DH-00099')).toHaveLength(2),
     );
@@ -507,7 +502,7 @@ describe('the orders’ search and pages', () => {
       { ...scope, person: 'root' },
     );
     const fresh = drawn('/orders', { older: true, lists: keeping('root') });
-    await screen.findByText('DH-00016');
+    await screen.findByText(ord(16));
     expect(numbers()).not.toContain('DH-00099');
     expect(fresh.weeksRead()).toBe(1);
   });
@@ -533,7 +528,7 @@ describe('the orders’ search and pages', () => {
       );
       atWidth('rows');
       const { weeksRead, unmount } = drawn('/orders', { lists });
-      await screen.findByText('DH-00016');
+      await screen.findByText(ord(16));
       expect(weeksRead()).toBe(opened);
       unmount();
     }
@@ -546,7 +541,7 @@ describe('the orders’ search and pages', () => {
     });
     atWidth('rows');
     drawn('/orders', { older: true, gate });
-    await screen.findByText('DH-00016');
+    await screen.findByText(ord(16));
     // the first week's own read is held only for the weeks before: wait for the table
     const before = numbers();
     await user.click(earlier()!);

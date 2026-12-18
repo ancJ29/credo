@@ -324,7 +324,7 @@ function NumberedCardSample() {
   return (
     <Box w={394} maw="100%" px="md">
       <PageHeader
-        title={t('orders.orderTitle', { number: 'DH-00015' })}
+        title={t('orders.orderTitle', { number: 'DH-261216-015' })}
         back={{ href: '/orders', children: t('nav.orders') }}
         status="draft"
         card={{ words: words.shop, parent: t('nav.orders') }}

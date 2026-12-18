@@ -9,6 +9,7 @@ import {
 import {
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
+  DEMO_NEXT_REQUEST_NUMBER,
   DEMO_ORDERS,
   DEMO_TODAY,
   demoId,
@@ -525,7 +526,7 @@ describe('cancelling a request', () => {
       named('Võ Thanh Tùng'),
     );
     await userEvent.click(screen.getByRole('button', { name: words.orders.sendAgainSubmit }));
-    const number = `GH-${String(DEMO_DELIVERIES.length + 1).padStart(5, '0')}`;
+    const number = DEMO_NEXT_REQUEST_NUMBER;
     expect((await screen.findByRole('status')).textContent).toBe(
       words.orders.done.sent.replace('{{number}}', number),
     );

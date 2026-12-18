@@ -4,6 +4,7 @@ import {
   FLOW_KINDS,
   type FlowConfig,
   statusOf,
+  numberOrder,
 } from '@credo/shared';
 import { flowRows } from './flowView';
 import { isLate, isUrgent } from './deliveryMarks';
@@ -61,12 +62,12 @@ export function tabRows(
 ): DeliveryRequest[] {
   const mine = all.filter((one) => tabOf(flow, one) === tab);
   if (isWaitingTab(tab)) {
-    return mine.sort((a, b) => a.day.localeCompare(b.day) || a.number.localeCompare(b.number));
+    return mine.sort((a, b) => a.day.localeCompare(b.day) || numberOrder(a.number, b.number));
   }
   const from = addDays(today, 1 - DONE_DAYS);
   return mine
     .filter((one) => one.day >= from)
-    .sort((a, b) => b.day.localeCompare(a.day) || a.number.localeCompare(b.number));
+    .sort((a, b) => b.day.localeCompare(a.day) || numberOrder(a.number, b.number));
 }
 
 /** The first tab holding a delivery, else the first. */

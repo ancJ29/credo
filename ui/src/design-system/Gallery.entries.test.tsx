@@ -578,7 +578,7 @@ describe('Gallery', () => {
     expect(out.querySelector('svg')).toBeNull();
     const inSection = within(part().getByRole('figure', { name: 'In a section' }));
     const link = inSection.getByRole('link', { name: new RegExp(words.orders.fromOrder) });
-    expect(link.textContent).toContain('DH-0001');
+    expect(link.textContent).toContain('DH-261216-001');
     expect(link.querySelectorAll('svg')).toHaveLength(1);
   });
 

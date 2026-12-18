@@ -11,6 +11,7 @@ import { isLate, isUrgent } from '../deliveryMarks';
 import { DeliverySheet } from './DeliverySheet';
 import { StatusMarked } from './StatusMarked';
 import { addressOf } from './OrderParts';
+import classes from './DayDeliveries.module.css';
 
 /** A delivery request's own page: the office's, or the driver's (`own`). The id says the day it was made, which finds it. */
 export const deliveryPath = ({ id }: { id: string }, own = false) =>
@@ -108,7 +109,9 @@ export function DeliveryTable({
     total: money(request.total),
     state: <Marked request={request} word={word?.(request)} today={today} />,
   });
-  return (
+  // The range's table, with the driver's column, is the widest: it gives back room at a tablet's width.
+  const tight = cells.includes('driver');
+  const table = (
     <DataTable
       label={label}
       columns={[
@@ -125,6 +128,7 @@ export function DeliveryTable({
               component={Link}
               to={deliveryPath(request)}
               underline="never"
+              className={classes.number}
               onClick={plainPress(() => onQuick(request.id))}
             >
               {request.number}
@@ -136,6 +140,7 @@ export function DeliveryTable({
       total={sum && [sum.words, ...cells.map((cell) => (cell === 'total' ? money(sum.total) : ''))]}
     />
   );
+  return tight ? <div className={classes.tight}>{table}</div> : table;
 }
 
 /** One request as a phone's row: its number and customer, the line the page gives under them, its state as the tag

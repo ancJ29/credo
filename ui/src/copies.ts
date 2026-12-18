@@ -48,6 +48,7 @@ import {
   versionAfter,
   madeDaysFor,
   madeOn,
+  numberOrder,
 } from '@credo/shared';
 import {
   experimental_createQueryPersister as createQueryPersister,
@@ -158,7 +159,7 @@ export const COPIES = {
     recordOf: (doc: DeliveryDoc) => doc.record,
     /** By number: a made-day's list as the back end keeps it; the pages order them (`sees.ts`). */
     order: ({ record: a }: DeliveryDoc, { record: b }: DeliveryDoc) =>
-      a.number.localeCompare(b.number),
+      numberOrder(a.number, b.number),
   },
   'closed-days': {
     key: ['closed-days'] as const,
