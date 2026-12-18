@@ -149,7 +149,11 @@ function drawn(
 }
 
 const sorted = [...DEMO_ORDERS].sort(newestOrdersFirst);
-const named = (order: Order) => `${order.number} · ${order.customer.name}`;
+/** An order's phone row: its customer's name for its name, its number first on the grey line under it. */
+const named = (order: Order) => ({
+  name: order.customer.name,
+  description: new RegExp(`^${order.number}`),
+});
 /** The numbers of the table's rows, or of a phone's rows by the number each names. */
 const numbers = () =>
   screen
@@ -173,7 +177,7 @@ describe('the orders’ search and pages', () => {
   it('on a phone the orders’ title row holds the title and, for whoever may edit orders, the “+”, with the search box always shown under it, no icon and no “Cancel”; a search narrows the day groups, each headed by its day and the count found that day, and writes the search in the address’s f', async () => {
     atWidth('phone');
     drawn('/orders');
-    await screen.findByRole('button', { name: named(sorted[0]) });
+    await screen.findByRole('button', named(sorted[0]));
     expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     expect(screen.getByRole('link', { name: words.orders.new })).toBeTruthy();
     expect(phoneRows()).toHaveLength(DEMO_ORDERS.length);
@@ -227,14 +231,14 @@ describe('the orders’ search and pages', () => {
   it('on a phone a press on an order’s row opens it', async () => {
     atWidth('phone');
     drawn('/orders');
-    await user.click(await screen.findByRole('button', { name: named(sorted[0]) }));
+    await user.click(await screen.findByRole('button', named(sorted[0])));
     expect(await screen.findByText('an order opened')).toBeTruthy();
   });
 
   it('a phone’s title row without the “+” for whoever may not edit orders', async () => {
     atWidth('phone');
     drawn('/orders', { as: viewer });
-    await screen.findByRole('button', { name: named(sorted[0]) });
+    await screen.findByRole('button', named(sorted[0]));
     expect(box()).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.orders.new })).toBeNull();
   });
@@ -305,7 +309,7 @@ describe('the orders’ search and pages', () => {
   it('on a phone “Clear filters” under a search that finds nothing empties the box and gives every day back, the title and the box staying', async () => {
     atWidth('phone');
     drawn('/orders');
-    await screen.findByRole('button', { name: named(sorted[0]) });
+    await screen.findByRole('button', named(sorted[0]));
     await user.type(box(), 'zzzz');
     expect(screen.getByText(words.orders.noMatch)).toBeTruthy();
 
@@ -360,7 +364,7 @@ describe('the orders’ search and pages', () => {
     expect(address()).toBe('');
 
     await user.click(earlier()!);
-    await screen.findByRole('button', { name: 'DH-00099 · Khách cũ' });
+    await screen.findByRole('button', { name: 'Khách cũ', description: /^DH-00099/ });
     expect(phoneRows()).toHaveLength(22);
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
   });
@@ -398,7 +402,7 @@ describe('the orders’ search and pages', () => {
     );
     atWidth('phone');
     drawn('/orders', { lists });
-    await screen.findByRole('button', { name: `${ord(12)} · Nhà thầu Bảo Long` });
+    await screen.findByRole('button', { name: 'Nhà thầu Bảo Long', description: new RegExp(`^${ord(12)}`) });
     await waitFor(() => expect(readable(address())).toBe('?{"q":"bao long"}'));
     expect(box().value).toBe('bao long');
     expect(phoneRows()).toHaveLength(2);

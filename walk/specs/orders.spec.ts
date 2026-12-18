@@ -240,12 +240,14 @@ async function theirSave(page: Page, office: Office) {
   expect(saved.ok(), 'their save goes through').toBe(true);
 }
 
-/** An order or a request of a list by its number: the number's link from 768, the plain row whose name starts with it on a phone. */
+/** An order or a request of a list by its number: the number's link from 768, the plain row on a phone, found by the number first on its grey line (the row's name is its customer's alone). */
 const numbered = (page: Page, number: string) =>
   page
     .getByRole('link', { name: number, exact: true })
     // A list's row is a button; an order's row to its request on a phone is a link of its number, driver and day.
-    .or(page.getByRole('button', { name: new RegExp(`^${number} · `) }))
+    .or(page
+        .locator('button[aria-labelledby$="-name"]')
+        .filter({ hasText: new RegExp(`${number}( ·|$)`) }))
     .or(page.getByRole('link', { name: new RegExp(`^${number} · `) }));
 
 async function walk(page: Page, language: Language, width: number) {

@@ -124,10 +124,7 @@ export function DriverDayPage(page: PageProps) {
             {
               key: 'requests',
               rows: rows.map((one) =>
-                rowOf(
-                  one,
-                  withTotal ? `${one.order.number} · ${money(one.total)}` : one.order.number,
-                ),
+                rowOf(one, [one.order.number, withTotal ? money(one.total) : undefined]),
               ),
             },
           ]}

@@ -140,7 +140,7 @@ export function DeliveriesPage(page: PageProps) {
                   ? `${shownDay(one, language)} · ${mine.length}`
                   : shownDay(one, language),
                 rows: mine.map((request) =>
-                  rowOf(request, `${money(request.total)} · ${request.driver.name}`, {
+                  rowOf(request, [money(request.total), request.driver.name], {
                     state: true,
                   }),
                 ),
@@ -182,7 +182,7 @@ export function DeliveriesPage(page: PageProps) {
                         : undefined,
                     onOpen: () => void navigate(`/deliveries/${day}/drivers/${driver.id}`),
                   },
-                  ...mine.map((one) => rowOf(one, money(one.total), { state: true })),
+                  ...mine.map((one) => rowOf(one, [money(one.total)], { state: true })),
                 ],
               };
             })}

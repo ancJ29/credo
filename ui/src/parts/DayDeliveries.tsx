@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { DataTable } from '../components/molecules/DataTable';
 import type { CodesNow } from '../codeNow';
+import { lineParts } from '../lineParts';
 import { useMoney } from '../number';
 import { plainPress, useQuick } from '../quick';
 import { isLate, isUrgent } from '../deliveryMarks';
@@ -143,17 +144,17 @@ export function DeliveryTable({
   return tight ? <div className={classes.tight}>{table}</div> : table;
 }
 
-/** One request as a phone's row: its number and customer, the line the page gives under them, its state as the tag
+/** One request as a phone's row: its customer, under it the request's number first and the parts the page gives after it, its state as the tag
  * where the page asks for it, and the whole row the way to its page. */
 export function useDeliveryRow(
   today: string,
   word?: (request: DeliveryRequest) => string | undefined,
 ) {
   const navigate = useNavigate();
-  return (request: DeliveryRequest, line: string, { state = false }: { state?: boolean } = {}) => ({
+  return (request: DeliveryRequest, rest: (string | undefined)[], { state = false }: { state?: boolean } = {}) => ({
     key: request.id,
-    name: `${request.number} · ${request.customer.name}`,
-    line,
+    name: request.customer.name,
+    line: lineParts([request.number, ...rest]),
     ...(state ? { tag: <Marked request={request} word={word?.(request)} today={today} /> } : {}),
     onOpen: () => void navigate(deliveryPath(request)),
   });

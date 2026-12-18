@@ -308,7 +308,8 @@ describe('the orders list on a phone', () => {
     openApp('/orders', { as: LAN });
 
     await screen.findByRole('button', {
-      name: `${draftToday.number} · ${draftToday.customer.name}`,
+      name: draftToday.customer.name,
+      description: new RegExp(`^${draftToday.number}`),
     });
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual(
@@ -321,15 +322,17 @@ describe('the orders list on a phone', () => {
     openApp('/orders', { as: LAN });
 
     const sent = await screen.findByRole('button', {
-      name: `${sentToday.number} · ${sentToday.customer.name}`,
+      name: sentToday.customer.name,
+      description: new RegExp(`^${sentToday.number}`),
     });
-    expect(
-      within(sent).getByText(`${money(sentToday.total)} · ${sentToday.request!.driver.name}`),
-    ).toBeTruthy();
+    expect(sent.textContent).toContain(
+      `${sentToday.number} · ${money(sentToday.total)} · ${sentToday.request!.driver.name}`,
+    );
     const open = await screen.findByRole('button', {
-      name: `${unsent.number} · ${unsent.customer.name}`,
+      name: unsent.customer.name,
+      description: new RegExp(`^${unsent.number}`),
     });
-    expect(within(open).getByText(money(unsent.total))).toBeTruthy();
+    expect(open.textContent).toContain(`${unsent.number} · ${money(unsent.total)}`);
     expect(within(sent).queryByText(new RegExp(day(sentToday.day)))).toBeNull();
   });
 
@@ -373,7 +376,8 @@ describe('the orders list on a phone', () => {
     });
 
     await screen.findByRole('button', {
-      name: `${draftToday.number} · ${draftToday.customer.name}`,
+      name: draftToday.customer.name,
+      description: new RegExp(`^${draftToday.number}`),
     });
     expect(screen.queryByText((text) => text.startsWith(sinceWords))).toBeNull();
     const before = screen.getAllByRole('heading', { level: 3 }).length;
