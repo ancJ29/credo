@@ -57,7 +57,7 @@ export const orderSetup = (
 export const ORDER_CLEARED = { status: '', day: '', urgent: false } as const;
 
 /** The delivery an order stands on while it waits: its link, only while the order is confirmed. */
-export const waitingLink = (order: Order) => (order.state === 'confirmed' ? order.request : null);
+const waitingLink = (order: Order) => (order.state === 'confirmed' ? order.request : null);
 
 /** Whether an order is late: its waiting delivery's day is before today. */
 export const orderIsLate = (order: Order, today: string) => isLate(waitingLink(order), today);

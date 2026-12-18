@@ -79,7 +79,7 @@ export function DriverDayPage(page: PageProps) {
   const words = useStatusWords(page);
   const wordOf = (request: DeliveryRequest) => words.of('request', request);
   const quick = useDeliveryQuick(requests, codes, { word: wordOf });
-  const rowOf = useDeliveryRow(wordOf);
+  const rowOf = useDeliveryRow(page.today(), wordOf);
   const driver = requests.find((one) => one.driver.id === driverId)?.driver;
   const closed =
     closedCopy.data?.records.find(({ record }) => record.id === driverId)?.record ?? null;
@@ -142,6 +142,7 @@ export function DriverDayPage(page: PageProps) {
       <DeliveryTable
         requests={rows}
         word={wordOf}
+        today={page.today()}
         cells={['customer', 'order', ...(withTotal ? (['total'] as const) : [])]}
         sum={
           withTotal && made.whole
