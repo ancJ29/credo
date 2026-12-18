@@ -55,8 +55,9 @@ function useShown(page: PageProps, docs: readonly OrderDoc[], { every = false } 
  * first week: a device a day ahead files an order under tomorrow (a day ahead is accepted), and no one else would
  * see it until then. A week is drawn once each of its days has answered, so a week added leaves those above it
  * drawn: `data` is null until the newest is, and `settled` says that every one is. A day that could not be read is
- * left out, which `checkFailed` says; only where no day is held does the list fail. */
-export function useOrders(page: PageProps, weeks: number) {
+ * left out, which `checkFailed` says; only where no day is held does the list fail. `named` is a day a typed code names: where
+ * it is before the weeks shown it is read beside them, its orders after theirs, and `seeking` says it is being read. */
+export function useOrders(page: PageProps, weeks: number, named?: string) {
   const today = page.today();
   const days = useCopies(
     Array.from({ length: weeks * ORDER_LIST_DAYS + 1 }, (_, back) =>
@@ -78,16 +79,23 @@ export function useOrders(page: PageProps, weeks: number) {
     answered.flatMap((week) => weekOf(week).filter(Boolean)).length -
     (answered.includes(0) && days.held[0] ? 1 : 0);
   const drawn = answered.includes(0) && read > 0;
-  const { docs, checkFailed, lives } = useShown(page, drawn ? held : []);
+  const beyond = named !== undefined && named < addDays(today, 1 - weeks * ORDER_LIST_DAYS);
+  const far = useCopies(beyond ? [dayCopy('orders', named)] : [], page);
+  const { docs, checkFailed, lives } = useShown(
+    page,
+    drawn ? [...held, ...(far.held[0]?.records ?? [])] : [],
+  );
   return {
     status: drawn ? ('ready' as const) : days.status,
     data: drawn ? docs.map(({ record }) => record) : null,
+    /** The day a typed code names is being read. */
+    seeking: drawn && far.status === 'loading',
     /** The delivery an order waits on, where it is read. */
     liveOf: (orderId: string) => lives.get(orderId),
     settled: days.status === 'ready',
     checkFailed: days.heldFailed || checkFailed,
     /** A day that was never read and could not be now is left out of the list; said only above a list that is drawn. */
-    dayMissed: days.dayMissed && drawn,
+    dayMissed: (days.dayMissed || far.dayMissed) && drawn,
     /** How many days the list was read from: an empty list speaks for these and no more. */
     read,
     reload: days.reload,

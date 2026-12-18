@@ -60,6 +60,21 @@ export const dayNumberIn = (code: string, day: string) => {
   return found && found[1] === yymmdd(day) ? Number(found[2]) : 0;
 };
 
+const NAMED_CODE = /(\d{6})-\d{0,9}$/;
+const NAMED_DAY = /(?:^|\D)(\d{6})$/;
+
+/** The day a typed code names, else none: one word that ends as a code of the new shape does (`DH-261029-001`,
+ * `261029-003`, `261029-`) or in the six figures of its day (`DH-261029`, `261029`), read from the right and only a real
+ * day, in this century. A name, a phone, an old code or two words name none. */
+export const codeDayOf = (typed: string) => {
+  const text = typed.trim();
+  if (/\s/.test(text)) return undefined;
+  const six = (NAMED_CODE.exec(text) ?? NAMED_DAY.exec(text))?.[1];
+  if (!six) return undefined;
+  const day = `20${six.slice(0, 2)}-${six.slice(2, 4)}-${six.slice(4)}`;
+  return dayIsValid(day) ? day : undefined;
+};
+
 /** The next number of a kind on a day in the day's list: past the list's kept count and past the
  * highest number its records hold, so a list written without its count never gives one twice. */
 export const nextDayNumber = (

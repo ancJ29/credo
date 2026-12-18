@@ -44,6 +44,7 @@ import {
   type DeliveryRequest,
   deliveryRequestSchema,
   dayCode,
+  codeDayOf,
   dayNumberIn,
   documentNumberSchema,
   driversOf,
@@ -332,6 +333,34 @@ describe('numbers', () => {
     expect(dayNumberIn('DH-261218-007', '2026-12-19')).toBe(0);
     expect(dayNumberIn('DH-00042', '2026-12-18')).toBe(0);
     expect(dayNumberIn('', '2026-12-18')).toBe(0);
+  });
+
+  it('A typed code names its day: a code of the new shape, its day part alone, with a prefix of figures, in either case', () => {
+    expect(codeDayOf('DH-261029-001')).toBe('2026-10-29');
+    expect(codeDayOf('  261029-003 ')).toBe('2026-10-29');
+    expect(codeDayOf('S1261029-003')).toBe('2026-10-29');
+    expect(codeDayOf('A1-9-261029-1000')).toBe('2026-10-29');
+    expect(codeDayOf('261029-')).toBe('2026-10-29');
+    expect(codeDayOf('dh-261029')).toBe('2026-10-29');
+    expect(codeDayOf('261029')).toBe('2026-10-29');
+    expect(codeDayOf('GH-991231-002')).toBe('2099-12-31');
+  });
+
+  it('A text that is no code of a day names none: a name, a phone, an old code, a day that is not real, two words, nothing', () => {
+    for (const text of [
+      'Nguyen',
+      '0908220004',
+      '0908 220 004',
+      'DH-00042',
+      '261332',
+      '260230',
+      'DH-261029-001 DH-261030-001',
+      '261029 x',
+      '1234567-1234567890',
+      '',
+      '   ',
+    ])
+      expect(codeDayOf(text), text).toBeUndefined();
   });
 
   it('The next number of a day is past the list’s kept count and past the highest the day holds', () => {
