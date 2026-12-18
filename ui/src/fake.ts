@@ -111,7 +111,6 @@ import {
   nextDayNumber,
   dayCode,
   type Order,
-  ORDER_NUMBERING,
   orderSchema,
   DELETED_KEY,
   importPersonRowSchema,
@@ -151,7 +150,6 @@ import {
   qrLink,
   type Reconciliation,
   reconciliationSchema,
-  REQUEST_NUMBERING,
   resolvePermissions,
   sameIds,
   type SaveOrderRequest,
@@ -1385,7 +1383,11 @@ export function createFakeApi({
     const madeDay = madeOn(request.id)!;
     const made: DeliveryRequest = {
       id: request.id,
-      number: dayCode(REQUEST_NUMBERING, madeDay, drawn(dayAt(madeDay), 'deliveries', madeDay)),
+      number: dayCode(
+        documentSetups.deliveries.setup.numbering,
+        madeDay,
+        drawn(dayAt(madeDay), 'deliveries', madeDay),
+      ),
       day: request.day,
       state: 'waiting',
       driver,
@@ -3233,7 +3235,11 @@ export function createFakeApi({
         if (isWrongDate(request.id, DEMO_TODAY)) throw new ApiError(400, true, null, WRONG_DATE);
         const made: Order = {
           id: request.id,
-          number: dayCode(ORDER_NUMBERING, day, drawn(ordersAt(day), 'orders', day)),
+          number: dayCode(
+            documentSetups.orders.setup.numbering,
+            day,
+            drawn(ordersAt(day), 'orders', day),
+          ),
           day,
           state: 'draft',
           ...priced(request),

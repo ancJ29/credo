@@ -4752,6 +4752,41 @@ describe('the fake Api’s orders and delivery requests', () => {
     await refused('create', 'change', 'cancel', 'cancelRequest', 'moveRequest');
   });
 
+  it('numbers the next order and request by the code format the root saved, the count going on, the codes made before untouched', async () => {
+    const api = fake('', office);
+    const before = await firstMade(api.createOrder(adding()));
+    const read = await api.getDocumentSetup('orders');
+    await api.saveDocumentSetup(
+      'orders',
+      { numbering: { prefix: 'SO-', digits: 5 } },
+      read.version,
+    );
+    const deliveries = await api.getDocumentSetup('deliveries');
+    await api.saveDocumentSetup(
+      'deliveries',
+      { numbering: { prefix: 'GV-', digits: 2 } },
+      deliveries.version,
+    );
+
+    const after = await firstMade(api.createOrder(adding()));
+    const sent = await api.confirmOrder(after.record.id, {
+      version: after.v,
+      id: deliveryId(),
+      driverId: driver.id,
+      day: DEMO_TODAY,
+    });
+
+    expect(before.record.number).toBe(nextOrderCode(order.day));
+    const count = String(DEMO_ORDERS.filter((one) => one.day === order.day).length + 2);
+    expect(after.record.number).toBe(
+      `SO-${order.day.slice(2).replaceAll('-', '')}-${count.padStart(5, '0')}`,
+    );
+    expect(sent.kind === 'done' && sent.doc.record.request?.number).toMatch(/^GV-\d{6}-\d{2,}$/);
+    expect((await orderAt(api, before.record.day, before.record.id)).record.number).toBe(
+      before.record.number,
+    );
+  });
+
   it('Each save is priced by the fake as the BFF prices it; an order is numbered past every number its day holds, each day from 001, and a customer or a product the lists lack is a 400', async () => {
     const api = fake('', office);
 
