@@ -1,0 +1,62 @@
+import { screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { draw } from '../../tests/render';
+import { atWidth } from '../../tests/width';
+import { DICTIONARIES } from '../i18n';
+import { PageShell } from '../parts/PageShell';
+import { Shell } from './Shell';
+
+const words = DICTIONARIES.en;
+const brand = { name: 'Minh Phát', logo: 'data:image/png;base64,AAAA', logoOnColour: null };
+
+const frame = (page: ReactNode) => (
+  <Shell brand={brand} user="root" languages={['en']} onLanguage={vi.fn()} onSignOut={vi.fn()}>
+    {page}
+  </Shell>
+);
+const record = (href: string) => (
+  <PageShell
+    title="Order"
+    status="ready"
+    back={{ href, children: 'Back' }}
+    card={{ parent: 'Orders' }}
+  >
+    <p>Body</p>
+  </PageShell>
+);
+const bars = () => screen.queryAllByRole('navigation', { name: words.nav.menu }).length;
+
+describe('a record’s page in the frame', () => {
+  it('leaves the app bar and the bottom bar out on a phone while it is drawn, and has both back as it goes', () => {
+    atWidth('phone');
+    const { rerender } = draw(frame(<p>a list</p>));
+    expect(document.querySelector('header')).not.toBeNull();
+    expect(bars()).toBe(2);
+
+    rerender(frame(record('/orders')));
+    expect(document.querySelector('header')).toBeNull();
+    expect(bars()).toBe(1);
+    expect(screen.getByTestId('record-dock')).toBeTruthy();
+
+    rerender(frame(<p>a list</p>));
+    expect(document.querySelector('header')).not.toBeNull();
+    expect(bars()).toBe(2);
+  });
+
+  it('keeps both bars for a page whose way back leads to no kind’s list (Settings)', () => {
+    atWidth('phone');
+    draw(frame(record('/settings')));
+
+    expect(document.querySelector('header')).not.toBeNull();
+    expect(bars()).toBe(2);
+  });
+
+  it('keeps both bars and draws no dock from a tablet’s width', () => {
+    draw(frame(record('/orders')));
+
+    expect(document.querySelector('header')).not.toBeNull();
+    expect(bars()).toBe(2);
+    expect(screen.queryByTestId('record-dock')).toBeNull();
+  });
+});

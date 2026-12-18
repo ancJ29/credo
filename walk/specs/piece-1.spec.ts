@@ -282,9 +282,9 @@ async function walk(page: Page, language: Language, width: number) {
   // 3. Settings: name, logo, colour, languages.
   await page.getByLabel(words.auth.password, { exact: true }).fill(ROOT.password);
   await page.getByRole('button', { name: words.auth.submit, exact: true }).click();
-  // Signing in lands on the first page of the menu, the orders: Settings is opened from the menu.
+  // Signing in lands on the home page: Settings is opened from the menu.
   await expect(
-    page.getByRole('heading', { level: 2, name: words.nav.orders, exact: true }),
+    page.getByRole('heading', { level: 2, name: words.nav.home, exact: true }),
   ).toBeVisible();
   await openSettings(page, words, width, false);
   await expect(page.getByRole('heading', { level: 2, name: words.settings.title })).toBeVisible();

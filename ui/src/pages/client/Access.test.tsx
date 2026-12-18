@@ -45,7 +45,7 @@ describe('a route guard', () => {
         menu()
           .getAllByRole('link')
           .map((link) => link.textContent),
-      ).toEqual([words.nav.settings]);
+      ).toEqual([words.nav.home, words.nav.settings]);
       expect(drawn.api.staffCopy, path).not.toHaveBeenCalled();
       expect(drawn.api.getStaffSetup, path).not.toHaveBeenCalled();
       expect(drawn.api.customersCopy, path).not.toHaveBeenCalled();
@@ -82,6 +82,7 @@ describe('Settings by permission', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual([
+      words.nav.home,
       words.nav.orders,
       words.nav.deliveries,
       words.nav.staff,
@@ -259,7 +260,7 @@ describe('a right taken away', () => {
     api.checkCopies.mockResolvedValueOnce({ moved: {}, user: only('staff.canView') });
     await pass(CHECK_EVERY_MS + 1_000);
 
-    await waitFor(() => expect(entries()).toEqual([words.nav.staff]));
+    await waitFor(() => expect(entries()).toEqual([words.nav.home, words.nav.staff]));
     expect(screen.queryByRole('heading', { level: 3, name: words.fields.personalCard })).toBeNull();
     expect(document.body.innerHTML).not.toContain('000 100 000 005');
     expect(screen.getByRole('heading', { level: 2, name: person('EMP-0005').name })).toBeTruthy();
@@ -274,7 +275,7 @@ describe('a right taken away', () => {
     await pass(CHECK_EVERY_MS + 1_000);
 
     expect(await forbidden()).toBeTruthy();
-    expect(entries()).toEqual([words.nav.products]);
+    expect(entries()).toEqual([words.nav.home, words.nav.products]);
     expect(screen.queryByText(DEMO_CUSTOMERS[0].code)).toBeNull();
     // the customers' list also holds the copy of the lists' own fields
     expect(Object.keys(api.checkCopies.mock.calls[0][0])).toEqual(['customers', 'list-fields']);

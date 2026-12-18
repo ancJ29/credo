@@ -12,7 +12,7 @@ import type { EditAct } from '../molecules/RecordActs';
 import { TitleRow, type TitleBack } from '../molecules/TitleRow';
 import classes from './PageHeader.module.css';
 
-/** A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened). */
+/** A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block (given `docked`, the way back is the page's dock's, the row holds the edit alone and is not drawn without one): the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened). */
 export function PageHeader({
   title,
   actions,
@@ -24,6 +24,7 @@ export function PageHeader({
   phoneAct,
   titleless,
   card,
+  docked,
   level = 'page',
   phoneBack,
 }: {
@@ -37,6 +38,7 @@ export function PageHeader({
   phoneAct?: ReactNode;
   titleless?: boolean;
   card?: RecordCard;
+  docked?: boolean;
   level?: 'list' | 'page';
   phoneBack?: TitleBack;
 }) {
@@ -65,24 +67,27 @@ export function PageHeader({
     const { edit } = card;
     return (
       <>
-        <TitleRow
-          back={{ to: back.href, label: back.children, words: card.parent }}
-          acts={
-            edit &&
-            (edit.editing ? (
-              <ActionButton meaning="quiet" onClick={edit.onStop}>
-                {edit.stop}
-              </ActionButton>
-            ) : (
-              <IconAction
-                accent
-                label={edit.edit}
-                icon={<IconPencil size={ICON_SIZES.bar} />}
-                onClick={edit.onEdit}
-              />
-            ))
-          }
-        />
+        {/* A docked record's way back is the dock's, so its title row holds the edit alone, and none where there is no edit. */}
+        {(!docked || edit) && (
+          <TitleRow
+            back={docked ? undefined : { to: back.href, label: back.children, words: card.parent }}
+            acts={
+              edit &&
+              (edit.editing ? (
+                <ActionButton meaning="quiet" onClick={edit.onStop}>
+                  {edit.stop}
+                </ActionButton>
+              ) : (
+                <IconAction
+                  accent
+                  label={edit.edit}
+                  icon={<IconPencil size={ICON_SIZES.bar} />}
+                  onClick={edit.onEdit}
+                />
+              ))
+            }
+          />
+        )}
         <PageHeader
           title={title}
           status={status === 'active' ? undefined : status}

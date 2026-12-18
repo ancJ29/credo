@@ -36,11 +36,13 @@ export const vi: Dictionary = {
       'Khóa truy cập này không liên kết với tài khoản nào tại đây. Hãy đăng nhập bằng tên đăng nhập và mật khẩu.',
   },
   nav: {
+    home: 'Trang chủ',
     menu: 'Menu',
     hideMenu: 'Thu gọn menu',
     showMenu: 'Mở rộng menu',
     more: 'Khác',
     short: {
+      home: 'Trang chủ',
       myDeliveries: 'Của tôi',
       orders: 'Đơn hàng',
       deliveries: 'Giao hàng',
@@ -947,6 +949,13 @@ export const vi: Dictionary = {
     reminderNamesOne: 'Còn {{count}} nhân viên chưa nhập tên.',
     reminderNamesAct: 'Nhập tên nhanh',
     reminderQuiet: 'Không hiện lại',
+  },
+  dock: {
+    back: 'Quay lại',
+    home: 'Trang chủ',
+  },
+  home: {
+    soon: 'Sắp có.',
   },
   parts: {
     close: 'Đóng',

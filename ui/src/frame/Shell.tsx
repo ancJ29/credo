@@ -32,6 +32,7 @@ import { LANGUAGE_NAMES } from '../i18n';
 import { languageChoices } from '../languageChoices';
 import { usePhone } from '../usePhone';
 import { FootingContext } from '../footing';
+import { RecordPageContext } from '../recordPage';
 import { asTextSize, textSizeChoices, useTextSize } from '../textSize';
 import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
 import { useMatches } from '../useMatches';
@@ -49,7 +50,11 @@ import {
 } from '../design-system/tokens';
 
 /** How many pages the phone's bar holds before More. */
-export const BAR_PAGES = 4;
+const BAR_PAGES = 4;
+
+/** The pages the phone's bar holds before More: the first four, and the home page too where the menu starts with it (the client's), so it is the bar's first tab and the four of work stay. */
+export const barOf = <Page extends { id: string }>(pages: readonly Page[]) =>
+  pages.slice(0, BAR_PAGES + (pages[0]?.id === 'home' ? 1 : 0));
 
 /** A link of the user's own in the user's menu and in More: a page of the app (`to`), or another site (`href`, opened in a new tab). */
 type FrameLink = { label: string; icon?: MenuPage['icon']; to?: string; href?: string };
@@ -157,6 +162,7 @@ export function HeaderBrand({
 const BAR_HEIGHT = 'calc(32px + 32px * var(--credo-scale, 1) + env(safe-area-inset-bottom))';
 
 const SHORT = {
+  'nav.home': 'nav.short.home',
   'nav.myDeliveries': 'nav.short.myDeliveries',
   'nav.orders': 'nav.short.orders',
   'nav.deliveries': 'nav.short.deliveries',
@@ -202,7 +208,7 @@ export function Shell({
   const [shown, setShown] = useState(shownAtFirst && !onATablet);
   const { pathname } = useLocation();
   const open = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
-  const barPages = pages.slice(0, BAR_PAGES);
+  const barPages = barOf(pages);
   const links: FrameLink[] = [
     ...(passwordPath === undefined
       ? []
@@ -235,6 +241,13 @@ export function Shell({
     return () => setFeet((held) => held - 1);
   }, []);
   const ownFoot = feet > 0;
+  // A record's page on a phone draws its own dock: the app bar and the bottom bar are left out under it for as long.
+  const [records, setRecords] = useState(0);
+  const lendRecord = useCallback(() => {
+    setRecords((held) => held + 1);
+    return () => setRecords((held) => held - 1);
+  }, []);
+  const bare = phone && records > 0;
   // A phone's header holds the mark alone: a long name would push the brand out.
   const userMark = (
     <>
@@ -255,135 +268,137 @@ export function Shell({
 
   return (
     <AppShell
-      header={{ height: 56 }}
+      header={{ height: bare ? 0 : 56 }}
       navbar={{
         width: strip ? 60 : 250,
         breakpoint: 'sm',
         collapsed: { mobile: true, desktop: !shown && !strip },
       }}
-      footer={{ height: ownFoot ? 0 : { base: BAR_HEIGHT, sm: 0 } }}
+      footer={{ height: ownFoot || bare ? 0 : { base: BAR_HEIGHT, sm: 0 } }}
       padding="md"
     >
-      <AppShell.Header {...headerLook(!!whiteHeader)}>
-        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
-          <Group wrap="nowrap" gap="sm">
-            <HeaderBrand
-              name={brand.name}
-              formatted={brand.formattedName}
-              logo={brand.logo ?? undefined}
-              logoOnColour={brand.logoOnColour ?? undefined}
-              drawn={brand.drawn}
-              white={!!whiteHeader}
-            />
-            {badge && (
-              <Badge variant="filled" className={head(classes.badge, 'badge')}>
-                {badge}
-              </Badge>
-            )}
-            <ActionIcon
-              variant="transparent"
-              c="inherit"
-              className={head(classes.button, 'button')}
-              visibleFrom="sm"
-              aria-label={t(shown ? 'nav.hideMenu' : 'nav.showMenu')}
-              aria-expanded={shown}
-              onClick={toggle}
-            >
-              {shown ? <IconX size={18} /> : <IconMenu2 size={18} />}
-            </ActionIcon>
-          </Group>
-          <Group wrap="nowrap" gap="xs">
-            {languages.length > 1 && (
-              <Menu
-                position="bottom-end"
-                withinPortal={false}
-                defaultOpened={languageMenuOpen}
-                classNames={{ dropdown: classes.dropdown }}
+      {!bare && (
+        <AppShell.Header {...headerLook(!!whiteHeader)}>
+          <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+            <Group wrap="nowrap" gap="sm">
+              <HeaderBrand
+                name={brand.name}
+                formatted={brand.formattedName}
+                logo={brand.logo ?? undefined}
+                logoOnColour={brand.logoOnColour ?? undefined}
+                drawn={brand.drawn}
+                white={!!whiteHeader}
+              />
+              {badge && (
+                <Badge variant="filled" className={head(classes.badge, 'badge')}>
+                  {badge}
+                </Badge>
+              )}
+              <ActionIcon
+                variant="transparent"
+                c="inherit"
+                className={head(classes.button, 'button')}
+                visibleFrom="sm"
+                aria-label={t(shown ? 'nav.hideMenu' : 'nav.showMenu')}
+                aria-expanded={shown}
+                onClick={toggle}
               >
-                <Menu.Target>
-                  <UnstyledButton
-                    className={head(classes.button, 'button')}
-                    visibleFrom="sm"
-                    aria-label={t('user.language')}
-                    title={LANGUAGE_NAMES[current]}
-                    // A press of 44 px below 1200 (rule 26).
-                    style={press ? { height: PRESS, minWidth: PRESS } : undefined}
-                  >
-                    <LanguageFlag language={current} name={LANGUAGE_NAMES[current]} />
-                  </UnstyledButton>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Label>{t('user.language')}</Menu.Label>
-                  {languageChoices(languages).map(({ value, label, lead }) => (
-                    <Menu.Item
-                      key={value}
-                      aria-current={current === value}
-                      fw={current === value ? WEIGHTS.emphasis : undefined}
-                      leftSection={
-                        <span aria-hidden style={{ display: 'flex' }}>
-                          {lead}
-                        </span>
-                      }
-                      onClick={() => onLanguage(value)}
+                {shown ? <IconX size={18} /> : <IconMenu2 size={18} />}
+              </ActionIcon>
+            </Group>
+            <Group wrap="nowrap" gap="xs">
+              {languages.length > 1 && (
+                <Menu
+                  position="bottom-end"
+                  withinPortal={false}
+                  defaultOpened={languageMenuOpen}
+                  classNames={{ dropdown: classes.dropdown }}
+                >
+                  <Menu.Target>
+                    <UnstyledButton
+                      className={head(classes.button, 'button')}
+                      visibleFrom="sm"
+                      aria-label={t('user.language')}
+                      title={LANGUAGE_NAMES[current]}
+                      // A press of 44 px below 1200 (rule 26).
+                      style={press ? { height: PRESS, minWidth: PRESS } : undefined}
                     >
-                      {label}
-                    </Menu.Item>
-                  ))}
-                </Menu.Dropdown>
-              </Menu>
-            )}
-            {phone ? (
-              <UnstyledButton
-                className={head(classes.user, 'user')}
-                aria-label={user}
-                aria-haspopup="dialog"
-                onClick={() => setSheetOpen(true)}
-              >
-                {userMark}
-              </UnstyledButton>
-            ) : (
-              <Menu
-                position="bottom-end"
-                withinPortal={false}
-                defaultOpened={userMenuOpen}
-                classNames={{ dropdown: classes.dropdown }}
-              >
-                <Menu.Target>
-                  <UnstyledButton className={head(classes.user, 'user')} aria-label={user}>
-                    {userMark}
-                  </UnstyledButton>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  {links.map((link) =>
-                    link.to !== undefined ? (
-                      <Menu.Item key={link.to} component={Link} to={link.to}>
-                        {link.label}
-                      </Menu.Item>
-                    ) : (
+                      <LanguageFlag language={current} name={LANGUAGE_NAMES[current]} />
+                    </UnstyledButton>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    <Menu.Label>{t('user.language')}</Menu.Label>
+                    {languageChoices(languages).map(({ value, label, lead }) => (
                       <Menu.Item
-                        key={link.href}
-                        component="a"
-                        href={link.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        key={value}
+                        aria-current={current === value}
+                        fw={current === value ? WEIGHTS.emphasis : undefined}
+                        leftSection={
+                          <span aria-hidden style={{ display: 'flex' }}>
+                            {lead}
+                          </span>
+                        }
+                        onClick={() => onLanguage(value)}
                       >
-                        {link.label}
+                        {label}
                       </Menu.Item>
-                    ),
-                  )}
-                  <Menu.Item onClick={onSignOut}>{t('user.signOut')}</Menu.Item>
-                  {build !== undefined && (
-                    <>
-                      <Menu.Divider />
-                      <FrameVersion build={build} />
-                    </>
-                  )}
-                </Menu.Dropdown>
-              </Menu>
-            )}
+                    ))}
+                  </Menu.Dropdown>
+                </Menu>
+              )}
+              {phone ? (
+                <UnstyledButton
+                  className={head(classes.user, 'user')}
+                  aria-label={user}
+                  aria-haspopup="dialog"
+                  onClick={() => setSheetOpen(true)}
+                >
+                  {userMark}
+                </UnstyledButton>
+              ) : (
+                <Menu
+                  position="bottom-end"
+                  withinPortal={false}
+                  defaultOpened={userMenuOpen}
+                  classNames={{ dropdown: classes.dropdown }}
+                >
+                  <Menu.Target>
+                    <UnstyledButton className={head(classes.user, 'user')} aria-label={user}>
+                      {userMark}
+                    </UnstyledButton>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    {links.map((link) =>
+                      link.to !== undefined ? (
+                        <Menu.Item key={link.to} component={Link} to={link.to}>
+                          {link.label}
+                        </Menu.Item>
+                      ) : (
+                        <Menu.Item
+                          key={link.href}
+                          component="a"
+                          href={link.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {link.label}
+                        </Menu.Item>
+                      ),
+                    )}
+                    <Menu.Item onClick={onSignOut}>{t('user.signOut')}</Menu.Item>
+                    {build !== undefined && (
+                      <>
+                        <Menu.Divider />
+                        <FrameVersion build={build} />
+                      </>
+                    )}
+                  </Menu.Dropdown>
+                </Menu>
+              )}
+            </Group>
           </Group>
-        </Group>
-      </AppShell.Header>
+        </AppShell.Header>
+      )}
       {/* Outside the header, which would put its white text and its layer over the sheet. */}
       {phone && (
         <MenuSheet
@@ -446,10 +461,12 @@ export function Shell({
         <FrameContext
           value={{ pages, links, languages, onLanguage, onSignOut, morePath, pathname, build }}
         >
-          <FootingContext.Provider value={lend}>{children}</FootingContext.Provider>
+          <FootingContext.Provider value={lend}>
+            <RecordPageContext.Provider value={lendRecord}>{children}</RecordPageContext.Provider>
+          </FootingContext.Provider>
         </FrameContext>
       </AppShell.Main>
-      {!ownFoot && (
+      {!ownFoot && !bare && (
         <AppShell.Footer hiddenFrom="sm" style={{ borderTop: 'var(--credo-bar-line)' }}>
           <nav className={classes.bar} aria-label={t('nav.menu')}>
             {barPages.map(({ id, path, label, icon: Icon }) => (

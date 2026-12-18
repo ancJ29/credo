@@ -42,8 +42,18 @@ import { PersonPage } from './pages/client/PersonPage';
 import { RecordPage } from './pages/client/RecordPage';
 import { type Look, Providers } from './frame/Providers';
 import type { ListKind } from './listSheet';
-import { answers, KINDS, type Page, homeOf, pagesOf, CLIENT_ROUTES, type RouteId } from './nav';
+import {
+  answers,
+  KINDS,
+  type Page,
+  homeOf,
+  HOME_PATH,
+  pagesOf,
+  CLIENT_ROUTES,
+  type RouteId,
+} from './nav';
 import { MorePage } from './pages/MorePage';
+import { HomePage } from './pages/client/HomePage';
 import { Notice } from './pages/client/Notice';
 import { NewOrderPage, OrderPage } from './pages/client/OrderPage';
 import { OrdersPage } from './pages/client/OrdersPage';
@@ -156,7 +166,7 @@ function ClientRoutes({
     ...routes,
     {
       path: '*',
-      element: first ? <Navigate to={first.path} replace /> : <Notice kind="nothing" />,
+      element: first ? <Navigate to={HOME_PATH} replace /> : <Notice kind="nothing" />,
     },
   ]);
 }
@@ -412,7 +422,8 @@ function ClientAppBody({
       password: <OwnPasswordPage {...props} onSession={replaced} />,
       passkey: <OwnPasskeyPage {...props} passkeys={passkeys} />,
       passkeys: <OwnPasskeysPage {...props} onSession={replaced} />,
-      more: <MorePage home={first?.path ?? '/'} />,
+      home: <HomePage />,
+      more: <MorePage home={HOME_PATH} />,
       'my-deliveries': <MyDeliveriesPage {...props} />,
       'my-delivery': <MyDeliveryPage {...props} />,
       'my-delivery-before': <MyDeliveryPage {...props} />,

@@ -4,7 +4,14 @@ import type { Status } from '../components/atoms/StatusBadge';
 import { PageHeader, type RecordCard } from '../components/organisms/PageHeader';
 import { Loaded } from '../frame/Loaded';
 import { useMoreWay, useParentName } from '../frame/moreWay';
+import { recordKindOf } from '../nav';
+import { useRecordPage } from '../recordPage';
 import { usePhone } from '../usePhone';
+import { PageDock } from './PageDock';
+
+/** The room a record page keeps at its foot for the dock: the dock's height (a press and its pill's padding), the margin under it and the phone's home bar, so the last row is never under it. */
+const DOCK_FOOT =
+  'calc(var(--credo-press) + 8px + 2 * var(--mantine-spacing-md) + env(safe-area-inset-bottom))';
 
 // A page whose data is read elsewhere passes no retry: the failed state's button then does nothing.
 const NO_RETRY = () => undefined;
@@ -50,8 +57,12 @@ export function PageShell({
   const more = useMoreWay();
   // A phone's way back names the parent ("Staff"), not the long words a PC's link says ("Back to the staff list").
   const parent = useParentName(back?.href ?? '');
+  // A record's page on a phone (its way back leads to a kind's list) has no app bar and no bottom bar: the frame is told, and the page draws the dock, except while it edits (the save bar holds the foot, "Cancel" the way out).
+  const kind = card && back && phone ? recordKindOf(back.href) : undefined;
+  useRecordPage(!!kind);
+  const docked = !!kind && !card?.edit?.editing;
   return (
-    <Stack gap={head || (card && back && phone) ? 'xs' : 'lg'}>
+    <Stack gap={head || (card && back && phone) ? 'xs' : 'lg'} pb={docked ? DOCK_FOOT : undefined}>
       {head ?? (
         <PageHeader
           title={title}
@@ -62,6 +73,7 @@ export function PageShell({
           subtitle={subtitle}
           lead={lead}
           card={card}
+          docked={!!kind}
           level={level}
           phoneBack={more}
         />
@@ -69,6 +81,7 @@ export function PageShell({
       <Loaded status={status} onRetry={onRetry ?? NO_RETRY}>
         {children}
       </Loaded>
+      {docked && <PageDock kind={kind} />}
     </Stack>
   );
 }

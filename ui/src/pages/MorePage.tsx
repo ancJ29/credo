@@ -11,7 +11,7 @@ import { LanguageRow } from '../components/molecules/LanguageRow';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageHeader } from '../components/organisms/PageHeader';
-import { BAR_PAGES, FrameContext } from '../frame/Shell';
+import { barOf, FrameContext } from '../frame/Shell';
 import { WIDE_QUERY } from '../design-system/tokens';
 import { keepTextSize, useKeptTextSize } from '../textScale';
 import { asTextSize, textSizeChoices } from '../textSize';
@@ -35,7 +35,7 @@ export function MorePage({ home }: { home: string }) {
   const textSize = useKeptTextSize();
   if (!frame) throw new Error('MorePage is drawn inside the frame');
   const { pages, links, languages, onLanguage, onSignOut, build } = frame;
-  const others = pages.slice(BAR_PAGES);
+  const others = pages.slice(barOf(pages).length);
 
   return (
     <Stack ref={watch} gap="md" maw={560}>

@@ -69,15 +69,15 @@ afterEach(() => {
 });
 
 describe('the driver’s landing', () => {
-  it('A driver is a person of the staff whom the root allows to deliver: on a phone they land on My deliveries, the first page of their menu; the root, and anyone not allowed to deliver, has no such page', async () => {
-    const drawn = openApp('/', { as: TUNG });
+  it('A driver is a person of the staff whom the root allows to deliver: on a phone their menu holds Home and My deliveries; the root, and anyone not allowed to deliver, has no such page', async () => {
+    const drawn = openApp('/my-deliveries', { as: TUNG });
 
     expect(await heading(words.nav.myDeliveries)).toBeTruthy();
     expect(
       menu()
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual([words.nav.myDeliveries]);
+    ).toEqual([words.nav.home, words.nav.myDeliveries]);
     // the last 90 days, each once, five at a time from the newest
     await waitFor(() => expect([...daysRead(drawn.api)].sort()).toEqual(windowFor(DEMO_TODAY)));
     expect(daysRead(drawn.api).slice(0, 5)).toEqual(
@@ -460,7 +460,10 @@ describe('a request opened on the phone, as a card', () => {
     expect(
       await heading(words.orders.requestTitle.replace('{{number}}', waiting.number)),
     ).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.myDeliveries.back }).getAttribute('href')).toBe(
+    expect(screen.queryByRole('link', { name: words.myDeliveries.back })).toBeNull();
+    const dock = within(screen.getByTestId('record-dock'));
+    expect(dock.getByRole('button', { name: words.dock.back })).toBeTruthy();
+    expect(dock.getByRole('link', { name: words.nav.myDeliveries }).getAttribute('href')).toBe(
       '/my-deliveries',
     );
     for (const title of [words.orders.customer, words.orders.lines]) {
