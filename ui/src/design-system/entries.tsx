@@ -141,6 +141,7 @@ import {
   PhotoPreviewStates,
   FoldStates,
   QrCodeStates,
+  NumberingFieldsStates,
   SettingsSectionStates,
   SideSwitchStates,
   RightsBoxStates,
@@ -1382,7 +1383,7 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The settings page',
     description:
-      'Settings as a landing of cards, one for every group, and a page for each group, drawn from parts only: a back link, a title, sections divided by hairlines, a save that stays on the page and says saved by the title, and a refusal said through a message, the logo’s too; a group still to come is its page title and one line, with the page’s back link its one way back; a colour that is none of the six palettes shows a tag naming it the company’s own.',
+      'Settings as a landing of cards, one for every group, and a page for each group, drawn from parts only: a back link, a title, sections divided by hairlines, a save that stays on the page and says saved by the title, and a refusal said through a message, the logo’s too;  a colour that is none of the six palettes shows a tag naming it the company’s own.',
     drawnFrom: [
       'PageHeader',
       'MenuGroup',
@@ -2387,6 +2388,24 @@ export const ENTRIES: Entry[] = [
       { name: 'Default', node: <SectionTitleSample /> },
       { name: 'With no icon', node: <SectionTitleSample bare /> },
     ],
+  },
+  {
+    group: 'Molecules',
+    name: 'NumberingFields',
+    kind: 'Forms',
+    description:
+      'The two boxes of a code’s numbering, the prefix and the digits, and under them the example line of the first code the numbering would make, drawn only while what is typed is a numbering the back end would take. The prefix is read in capitals. `example` is given the numbering and says the whole line, so each kind of code words its own; `error` is a refusal said under the prefix box.',
+    props:
+      'value: NumberingDraft · onChange: (next: NumberingDraft) => void · example: (numbering: Numbering) => string · error?: string',
+    useWhen: [
+      'A settings page asks how a kind of code is numbered: its prefix and its digits, with the first code as an example.',
+    ],
+    dontUseWhen: [
+      'A single box for a code a person types: that is a plain field.',
+      'The title and the explaining line of the section: that is SettingsSection’s.',
+    ],
+    instead: 'SettingsSection',
+    states: NumberingFieldsStates,
   },
   {
     group: 'Molecules',

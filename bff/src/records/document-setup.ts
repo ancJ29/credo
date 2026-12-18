@@ -2,6 +2,7 @@ import {
   type DocumentSetupDoc,
   type DocumentSetupKind,
   NO_DOCUMENT_SETUPS,
+  PREFIX_TAKEN,
   type SaveDocumentSetupRequest,
 } from '@credo/shared';
 import { conflict, HttpError } from '../errors';
@@ -61,9 +62,7 @@ export async function saveDocumentSetup(
   const current = docOf(settings, kind);
   if (current.version !== body.version) throw conflict(current);
   if (docOf(settings, OTHER[kind]).setup.numbering.prefix === body.setup.numbering.prefix) {
-    throw new HttpError(400, 'Bad request', {
-      details: 'setup.numbering.prefix: the prefix is the other kind’s',
-    });
+    throw new HttpError(400, 'Bad request', { details: PREFIX_TAKEN });
   }
   const after: PartRecord<(typeof PART)[DocumentSetupKind]> = { numbering: body.setup.numbering };
   const saved = await writePart(

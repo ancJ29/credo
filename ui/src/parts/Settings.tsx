@@ -270,13 +270,7 @@ function SettingsForm({
           )
         }
       />
-      {isSaved(found) ? (
-        savedPage(found)
-      ) : (
-        <PageState state="empty" title={t('settings.coming')}>
-          {t('settings.comingText')}
-        </PageState>
-      )}
+      {savedPage(found)}
     </Stack>
   );
 }

@@ -123,7 +123,7 @@ describe.each(KINDS)(
       const otherDefault = NO_DOCUMENT_SETUPS[kind === 'orders' ? 'deliveries' : 'orders'];
       const same = await t.save(otherDefault.numbering.prefix, 3, '');
       expect(same.statusCode).toBe(400);
-      expect(same.json<{ details: string }>().details).toContain('setup.numbering.prefix');
+      expect(same.json<{ details: string }>().details).toBe('prefix-taken');
       expect(await t.read()).toEqual(NONE);
 
       await putPart(t.client, t.id, other, { numbering: { prefix: 'SO-', digits: 3 } });

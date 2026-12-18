@@ -90,6 +90,8 @@ import {
   type Driver,
   driversOf,
   type ClientStaffSetupReply,
+  type DocumentSetupDoc,
+  type DocumentSetupKind,
   type ListSetupDoc,
   type SetupList,
   type Employee,
@@ -204,6 +206,8 @@ import {
   type FlowRecord,
   flowKey,
   run,
+  NO_DOCUMENT_SETUPS,
+  PREFIX_TAKEN,
 } from '@credo/shared';
 import {
   DEMO_BOXES,
@@ -256,6 +260,7 @@ import {
   type PictureResult,
   type SaveClientSettingsResult,
   type SaveClientStaffSetupResult,
+  type SaveDocumentSetupResult,
   type SaveListSetupResult,
   type SaveStaffSwitchesResult,
 } from './api';
@@ -786,6 +791,27 @@ export function createFakeApi({
               ...(flowSaved() ? { flow: structuredClone(flowOf(DEMO_CODE).flow) } : {}),
             },
           },
+  };
+  /** How the code of an order and of a request is made, as the root saved it: the default, at no version, until it saves. */
+  const documentSetups: Record<DocumentSetupKind, DocumentSetupDoc> = {
+    orders: { setup: structuredClone(NO_DOCUMENT_SETUPS.orders), version: '' },
+    deliveries: { setup: structuredClone(NO_DOCUMENT_SETUPS.deliveries), version: '' },
+  };
+  /** The root's save of a kind's code format: the other kind's prefix refused, as the BFF refuses it. */
+  const saveDocumentSetup = (
+    kind: DocumentSetupKind,
+    next: DocumentSetupDoc['setup'],
+    readAt: string,
+  ): SaveDocumentSetupResult => {
+    if (readAt !== documentSetups[kind].version) return { kind: 'conflict' };
+    const other = documentSetups[kind === 'orders' ? 'deliveries' : 'orders'];
+    if (other.setup.numbering.prefix === next.numbering.prefix) {
+      throw new ApiError(400, false, null, PREFIX_TAKEN);
+    }
+    const before = documentSetups[kind].setup;
+    documentSetups[kind] = { setup: structuredClone(next), version: newVersion() };
+    enter(kind === 'orders' ? 'order.setup' : 'delivery.setup', null, before, next);
+    return { kind: 'saved', doc: structuredClone(documentSetups[kind]) };
   };
   const conflicted = (): SaveListSetupResult => ({ kind: 'conflict' });
   /** The root's save of a list's own fields: refused while credo shows the company no such group. */
@@ -2414,6 +2440,8 @@ export function createFakeApi({
     getCustomerSetup: () => call('getCustomerSetup', () => listSetupOf('customers', DEMO_CODE)),
 
     getProductSetup: () => call('getProductSetup', () => listSetupOf('products', DEMO_CODE)),
+    getDocumentSetup: (kind) =>
+      call('getDocumentSetup', () => structuredClone(documentSetups[kind])),
     getFlowSetup: () => call('getFlowSetup', () => structuredClone(flowOf(DEMO_CODE))),
 
     getStaffSwitches: (code) =>
@@ -2633,6 +2661,13 @@ export function createFakeApi({
 
     saveProductSetup: (next, readAt) =>
       call('saveProductSetup', () => saveListSetup('products', next, readAt), conflicted),
+
+    saveDocumentSetup: (kind, next, readAt) =>
+      call(
+        'saveDocumentSetup',
+        () => saveDocumentSetup(kind, next, readAt),
+        () => ({ kind: 'conflict' as const }),
+      ),
 
     saveFlowSetup: (request) =>
       call(

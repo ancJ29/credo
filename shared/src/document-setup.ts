@@ -11,6 +11,10 @@ import { tagSchema } from './wire';
 export const DOCUMENT_SETUPS = ['orders', 'deliveries'] as const;
 export type DocumentSetupKind = (typeof DOCUMENT_SETUPS)[number];
 
+/** What a refused save marks in its `details` where the prefix is the other kind's: a code of an order and
+ * of a request would then read the same. */
+export const PREFIX_TAKEN = 'prefix-taken';
+
 /** One kind's setup: how its code is numbered (the staff's rule: a prefix of up to 10 capitals, digits
  * or hyphens, and 1 to 8 digits). */
 export const documentSetupSchema = z.strictObject({ numbering: numberingSchema });

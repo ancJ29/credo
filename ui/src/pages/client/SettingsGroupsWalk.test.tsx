@@ -17,7 +17,7 @@ const card = async (group: string) =>
 const toLanding = () => userEvent.click(screen.getAllByRole('link', { name: words.title })[0]);
 
 describe('the walk’s settings steps, replayed on the real router and the fake', () => {
-  it('the root opens the landing, a group, the save bar and a group still to come, and Undo takes a change back', async () => {
+  it('the root opens the landing, a group, the save bar and the code format of orders, and Undo takes a change back', async () => {
     openApp('/settings', { language: 'en' });
     // the walk's finders: the cards by their links, the bar by its words, a group by its heading
     await screen.findByRole('heading', { level: 2, name: words.title });
@@ -38,7 +38,8 @@ describe('the walk’s settings steps, replayed on the real router and the fake'
       level: 2,
       name: words.group.orders.name,
     });
-    expect(screen.getByText(words.comingText)).toBeTruthy();
+    expect(await screen.findByLabelText(DICTIONARIES.en.setup.numberingPrefix)).toBeTruthy();
+    expect(screen.getByText(/^First code today: DH-\d{6}-001$/)).toBeTruthy();
   });
 
   it('a group saved from the bar says Saved by its title, and the bar goes', async () => {

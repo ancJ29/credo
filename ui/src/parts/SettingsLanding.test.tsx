@@ -73,21 +73,17 @@ describe('SettingsLanding', () => {
     expect(headings()[0].getAttribute('style') ?? '').not.toContain('text-transform');
   });
 
-  it('draws the live groups’ cards and the groups still to come under their headings, the apart ones left out for no one signed in', () => {
+  it('draws the live groups’ cards under their headings, the apart ones left out for no one signed in', () => {
     draw(landing(), 'en', '/settings');
 
-    expect(headings().map((heading) => heading.textContent)).toEqual([
-      words.groupsCompany,
-      words.coming,
-    ]);
-    expect(screen.getAllByRole('link').length).toBeGreaterThan(3);
+    expect(headings().map((heading) => heading.textContent)).toEqual([words.groupsCompany]);
+    expect(screen.getAllByRole('link')).toHaveLength(2);
   });
 
   it('holds the sections in one block, so a computer draws them side by side as columns', () => {
     draw(landing(), 'en', '/settings');
 
-    const [company, coming] = headings().map((heading) => heading.closest('section')!);
-    expect(company.parentElement).toBe(coming.parentElement);
-    expect(company.parentElement?.children).toHaveLength(2);
+    const [company] = headings().map((heading) => heading.closest('section')!);
+    expect(company.parentElement?.children).toHaveLength(1);
   });
 });
