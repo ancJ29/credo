@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_OWN_STATUSES } from './demo';
-import { mayMove, movesFrom, statusWord, statusWordOf } from './flow-read';
+import {
+  isTurnOf,
+  mayMove,
+  movesFrom,
+  setsTurns,
+  statusTurn,
+  statusWord,
+  statusWordOf,
+} from './flow-read';
 import { DEFAULT_FLOW } from './orders-flow';
 
 const order = (state: string, status?: string) => ({
@@ -98,5 +106,55 @@ describe('the moves a person may make', () => {
     expect(movesFrom(DEMO_OWN_STATUSES, 'request', delivery('waiting'), driver, 'vi')).toEqual([
       { key: 'picked-up', word: 'Đang giao' },
     ]);
+  });
+});
+
+describe('whose turn it is', () => {
+  const D1 = 'd-warehouse';
+  const D2 = 'd-office';
+  const turned = {
+    ...DEMO_OWN_STATUSES,
+    kinds: {
+      ...DEMO_OWN_STATUSES.kinds,
+      order: {
+        ...DEMO_OWN_STATUSES.kinds.order,
+        statuses: DEMO_OWN_STATUSES.kinds.order.statuses.map((one) =>
+          one.key === 'on-the-way' ? { ...one, turn: D1 } : one,
+        ),
+      },
+      request: {
+        ...(DEMO_OWN_STATUSES.kinds.request ?? { statuses: [], moves: [] }),
+        statuses: [
+          {
+            key: 'waiting',
+            stage: 'waiting',
+            word: { vi: 'Chờ', en: 'Waiting' },
+            turn: D2,
+          },
+        ],
+      },
+    },
+  };
+
+  it('reads the turn of a status, none where it names none or the kind is not the company’s', () => {
+    expect(statusTurn(turned, 'order', 'on-the-way')).toBe(D1);
+    expect(statusTurn(turned, 'order', 'confirmed')).toBeUndefined();
+    expect(statusTurn(turned, 'nothing', 'x')).toBeUndefined();
+  });
+
+  it('says whether a company sets any turn', () => {
+    expect(setsTurns(turned)).toBe(true);
+    expect(setsTurns(DEMO_OWN_STATUSES)).toBe(false);
+    expect(setsTurns(DEFAULT_FLOW)).toBe(false);
+  });
+
+  it('is a department’s turn on the order’s own status or on its live delivery’s, never for no department', () => {
+    expect(isTurnOf(turned, D1, order('confirmed', 'on-the-way'))).toBe(true);
+    expect(isTurnOf(turned, D2, order('confirmed', 'on-the-way'))).toBe(false);
+    expect(isTurnOf(turned, D2, order('confirmed'), delivery('waiting'))).toBe(true);
+    expect(isTurnOf(turned, D1, order('confirmed'), delivery('waiting'))).toBe(false);
+    expect(isTurnOf(turned, D1, order('confirmed'), null)).toBe(false);
+    expect(isTurnOf(turned, null, order('confirmed', 'on-the-way'))).toBe(false);
+    expect(isTurnOf(turned, undefined, order('confirmed', 'on-the-way'))).toBe(false);
   });
 });

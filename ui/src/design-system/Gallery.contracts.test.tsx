@@ -203,6 +203,7 @@ describe('Gallery', () => {
       'A delivery request',
       'A person',
       'With the company’s own word',
+      'In a department’s turn',
     ]);
     const chips = [...document.querySelectorAll('[data-status]')];
     expect(chips.map((chip) => chip.getAttribute('data-status'))).toEqual([
@@ -215,6 +216,9 @@ describe('Gallery', () => {
       'cancelled',
       'active',
       'inactive',
+      'confirmed',
+      'waiting',
+      'fulfilled',
       'confirmed',
       'waiting',
       'fulfilled',
@@ -232,6 +236,9 @@ describe('Gallery', () => {
       DICTIONARIES.vi.staff.chipInactive,
       // the company's own words, in the colours of the states they stand for
       'Đang giao',
+      'Chờ lấy hàng',
+      'Hoàn tất',
+      'Chờ soạn hàng',
       'Chờ lấy hàng',
       'Hoàn tất',
     ]);

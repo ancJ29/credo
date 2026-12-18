@@ -51,13 +51,15 @@ import {
   setGoods,
   setMove,
   setRule,
+  setTurn,
   settled,
   startsRule,
   toDefault,
   toll,
+  turnIn,
   wayBack,
 } from '../flowEdit';
-import { flowPath, type FlowStep } from '../flowView';
+import { flowPath, type FlowStep, type TurnDepartment } from '../flowView';
 import { useMatches } from '../useMatches';
 import { DeleteButton } from './DeleteButton';
 import { FlowPath } from './FlowPath';
@@ -90,6 +92,7 @@ function StatusPanel({
   onChange,
   onMove,
   onRemove,
+  departments,
 }: {
   draft: FlowDraft;
   config: FlowConfig;
@@ -104,6 +107,7 @@ function StatusPanel({
   onChange: (next: FlowDraft) => void;
   onMove: (way: 'up' | 'down') => void;
   onRemove: () => void;
+  departments: readonly TurnDepartment[];
 }) {
   const { t, i18n } = useTranslation();
   const press = useMatches(null, PRESS_QUERY);
@@ -157,6 +161,7 @@ function StatusPanel({
               single === null
                 ? { ...word, [language]: typed }
                 : { vi: language === 'vi' ? typed : '', en: language === 'en' ? typed : '' },
+              { vi: placeholder('vi'), en: placeholder('en') },
             ),
           );
         }}
@@ -217,6 +222,25 @@ function StatusPanel({
             onChange={(one) => onChange(setGoods(FLOW_KINDS, draft, kind, key, one))}
           />
         ))}
+      {departments.length > 0 && (
+        <Select
+          label={t('flow.turn')}
+          allowDeselect={false}
+          value={departments.find(({ id }) => id === turnIn(draft, kind, key))?.id ?? ''}
+          data={[
+            { value: '', label: t('flow.turnNone') },
+            ...departments.map(({ id, name }) => ({ value: id, label: name })),
+          ]}
+          onChange={(to) =>
+            onChange(
+              setTurn(FLOW_KINDS, draft, kind, key, to || null, {
+                vi: placeholder('vi'),
+                en: placeholder('en'),
+              }),
+            )
+          }
+        />
+      )}
       {offer && only !== null && (
         <Text>{t('flow.edit.ruleFixed', { kind: ofLink, status: nameOf(link, only) })}</Text>
       )}
@@ -373,6 +397,7 @@ export function FlowEditor({
   languages = ['vi', 'en'],
   request = null,
   stored = DEFAULT_FLOW,
+  departments = [],
 }: {
   draft: FlowDraft;
   onChange: (next: FlowDraft) => void;
@@ -387,6 +412,8 @@ export function FlowEditor({
   request?: { row: string } | null;
   /** The config as it was read: whether it kept the goods of a kind decides what the tick and the return to the default say. */
   stored?: FlowConfig;
+  /** The company's departments, which a status may name as whose turn it is; none where the page knows none (no choice is then drawn). */
+  departments?: readonly TurnDepartment[];
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -496,6 +523,7 @@ export function FlowEditor({
             kind={kind}
             config={config}
             name={nameOf}
+            departments={departments}
             fill={{
               head: (
                 <>
@@ -574,6 +602,7 @@ export function FlowEditor({
                       onChange={onChange}
                       onMove={(way) => move(kind, step.key, way)}
                       onRemove={() => remove(kind, step.key)}
+                      departments={departments}
                     />
                   </div>
                 ) : null;

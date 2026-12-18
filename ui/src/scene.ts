@@ -50,7 +50,7 @@ type SceneOptions = {
   /** The address of a company's sign-up that an operator refused: this phone made it, holds its key, and meets its refusal. */
   refusedSignUp?: string;
   /** The company runs the second config: its own statuses and the rule between an order and its delivery. */
-  ownStatuses?: boolean | 'prepared' | 'warehouse';
+  ownStatuses?: boolean | 'prepared' | 'warehouse' | 'turns';
   language: Language;
 };
 

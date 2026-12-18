@@ -4,6 +4,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
 import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
@@ -116,6 +117,31 @@ describe('Settings › Statuses and rules', () => {
     expect(within(await ready()).getAllByText('Đã soạn hàng').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
     expect(screen.queryByText(words.flow.default)).toBeNull();
+  });
+
+  it('whose-turn#2: names a department of the staff’s setup at a status, saves it, and reads it in the department’s colour', async () => {
+    const { api } = openApp(PATH);
+    await ready();
+
+    await press(words.person.edit);
+    await user.click(
+      (
+        await screen.findAllByRole('button', {
+          name: words.setup.edit.replace('{{name}}', words.orders.state.confirmed),
+        })
+      )[0],
+    );
+    const turn = await screen.findByRole<HTMLInputElement>('combobox', { name: words.flow.turn });
+    expect(turn.value).toBe(words.flow.turnNone);
+    await choose(user, turn, 'Kho');
+    await press(words.settings.save);
+
+    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    const sent = api.saveFlowSetup.mock.calls[0][0];
+    const named = sent.flow.kinds.order.statuses.find(({ key }) => key === 'confirmed');
+    expect(named?.turn).toBeTruthy();
+    const reading = await screen.findAllByText('Kho');
+    expect(reading.some((one) => one.getAttribute('style')?.includes('--credo-dept-'))).toBe(true);
   });
 
   it('flow-editor#13: keeps what was typed where the save fails or the server refuses it, and says which', async () => {

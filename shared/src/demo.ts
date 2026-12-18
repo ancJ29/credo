@@ -1231,9 +1231,34 @@ export const DEMO_WAREHOUSE: FlowConfig = {
   ),
 };
 
+/** A fifth company: the fourth, each of whose statuses says whose turn it is: the warehouse prepares ("Chờ kho"), the office gives the order to a driver ("Đã soạn hàng"), the drivers deliver ("Đang giao"). */
+export const DEMO_TURNS: FlowConfig = {
+  ...DEMO_WAREHOUSE,
+  kinds: {
+    ...DEMO_WAREHOUSE.kinds,
+    order: {
+      ...DEMO_WAREHOUSE.kinds.order,
+      statuses: DEMO_WAREHOUSE.kinds.order.statuses.map((one) => {
+        const turn: Record<string, string> = {
+          confirmed: DEPARTMENTS.warehouse,
+          prepared: DEPARTMENTS.office,
+          'on-the-way': DEPARTMENTS.delivery,
+        };
+        return turn[one.key] === undefined ? one : { ...one, turn: turn[one.key] };
+      }),
+    },
+  },
+};
+
 /** The company of an `own-statuses` choice: the second config, or the third (`prepared`) or the fourth (`warehouse`). */
 export const ownFlowOf = (which: unknown): FlowConfig =>
-  which === 'prepared' ? DEMO_PREPARED : which === 'warehouse' ? DEMO_WAREHOUSE : DEMO_OWN_STATUSES;
+  which === 'prepared'
+    ? DEMO_PREPARED
+    : which === 'warehouse'
+      ? DEMO_WAREHOUSE
+      : which === 'turns'
+        ? DEMO_TURNS
+        : DEMO_OWN_STATUSES;
 
 /** What the second config does, one press at a time, as the one table the BFF's route test and the fake's test both
  * run (own-statuses C8): the press, then the status each record stands at after it (a record's own `status`, else its

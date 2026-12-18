@@ -158,3 +158,6 @@ export function flowPath(kinds: FlowKinds, config: FlowConfig, kind: string): Fl
       ),
   };
 }
+
+/** A department of the staff setup as the flow's pages know it: the turn a status names is its id; its colour slot paints the chip. */
+export type TurnDepartment = { id: string; name: string; colourSlot: number };

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
+import { SAMPLE_DEPARTMENTS, TURN_FLOW } from '../design-system/flowSample';
 import { FlowPath } from './FlowPath';
 import { FlowView } from './FlowView';
 
@@ -23,6 +24,23 @@ const stepOf = (list: HTMLElement, name: string) => {
     .find((one) => one !== null);
   return within(found!);
 };
+
+describe('FlowView, whose turn', () => {
+  it('whose-turn#2: says at a step whose turn it is, in the department’s colour, and says nothing where the page knows no department or a department is gone', () => {
+    draw(<FlowView config={TURN_FLOW} departments={SAMPLE_DEPARTMENTS} />, 'vi');
+    const sayings = within(pathOf('order')).getAllByText(new RegExp(`^${flow.turn}:`));
+    expect(sayings).toHaveLength(2);
+    const warehouse = within(stepOf(pathOf('order'), 'Chờ giao').getByText('Kho').parentElement!);
+    expect(warehouse.getByText('Kho').getAttribute('style')).toContain('--credo-dept-1');
+    expect(within(pathOf('request')).getAllByText(new RegExp(`^${flow.turn}:`))).toHaveLength(1);
+    cleanup();
+    draw(<FlowView config={TURN_FLOW} />, 'vi');
+    expect(screen.queryByText(new RegExp(`^${flow.turn}:`))).toBeNull();
+    cleanup();
+    draw(<FlowView config={TURN_FLOW} departments={[SAMPLE_DEPARTMENTS[0]]} />, 'vi');
+    expect(screen.getAllByText(new RegExp(`^${flow.turn}:`))).toHaveLength(1);
+  });
+});
 
 describe('FlowView', () => {
   it('confirm-first#3: says once, under the orders, that the company confirms them first, and says nothing of it otherwise', () => {
