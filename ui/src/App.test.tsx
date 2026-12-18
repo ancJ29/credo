@@ -1,10 +1,11 @@
 import { type ConfigDoc, NO_PICTURES, type TenantConfig } from '@credo/shared';
-import { demoId } from '@credo/shared/demo';
+import { DEMO_ORDERS, demoId } from '@credo/shared/demo';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newId } from './ids';
 import { atWidth, hideByWidthNow } from '../tests/width';
+import { openApp } from '../tests/open';
 import { drawApp } from '../tests/render';
 import { noPasskeys, passkeyCalls, staffCalls } from '../tests/unused';
 import { type Api, ApiError } from './api';
@@ -906,11 +907,17 @@ describe('the app', () => {
     expect(await screen.findAllByRole('heading', { name: words.nav.home })).not.toHaveLength(0);
   });
 
-  it('keeps the page a link names, the sign-in coming first: signed in, a link to an order opens that order, never the home page', async () => {
-    setup({}, {}, '/orders');
+  it('keeps the page a link names, the sign-in coming first: signed in, a link to an order opens that order’s own page, never the home page', async () => {
+    const [order] = DEMO_ORDERS;
+    openApp(`/orders/${order.id}`, { out: true });
     await signInAs();
 
-    expect(await screen.findAllByRole('heading', { name: words.nav.orders })).not.toHaveLength(0);
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.orders.orderTitle.replace('{{number}}', order.number),
+      }),
+    ).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 2, name: words.nav.home })).toBeNull();
   });
 
