@@ -110,6 +110,10 @@ describe('The orders that hold a product’s goods', () => {
       { id: O1, number: 'DH-1', held: 3_000 },
       { id: O2, number: 'DH-2', held: 1_000 },
     ]);
+    expect(stockAfter(records, [hold(O1, 'DH-1', 500)]).stock[0].holds).toEqual([
+      { id: O1, number: 'DH-1', held: 3_500 },
+      { id: O2, number: 'DH-2', held: 1_000 },
+    ]);
     const left = stockAfter(records, [{ ...hold(O1, 'DH-1', -3_000), hand: -3_000 }]).stock;
     expect(left).toEqual([
       { id: A, hand: -3_000, held: 1_000, holds: [{ id: O2, number: 'DH-2', held: 1_000 }] },
