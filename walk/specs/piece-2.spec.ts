@@ -741,7 +741,10 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       .fill(company?.people['EMP-0002'] ?? 'Fake-pass-1!');
     await at('staff-24-email-sign-in');
     await press(words.auth.submit);
-    await expect(page.getByRole('heading', { level: 2, name: 'Trần Văn Hùng' })).toBeVisible();
+    // On a phone he signed out from the staff list, so he lands there, not on his page: his name in the banner proves it.
+    await expect(
+      page.getByRole('banner').getByRole('button', { name: 'Trần Văn Hùng', exact: true }),
+    ).toBeVisible();
 
     // 25. A person adds a passkey from the user menu: what it is, and that the password stays.
     await open(page, language, { path: '/passkey', as: 'EMP-0002' });
