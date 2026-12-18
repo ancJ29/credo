@@ -50,11 +50,11 @@ import {
 } from '../design-system/tokens';
 
 /** How many pages the phone's bar holds before More. */
-const BAR_PAGES = 3;
+const BAR_PAGES = 4;
 
-/** The pages the phone's bar holds before More: the first three, and the home page too where the menu starts with it (the client's), so it is the bar's first tab and the three of work stay: five tabs with More, wide enough for each word at its size, the fourth page and the rest being rows of the More page. */
+/** The pages the phone's bar holds before More: the first four, the home page counting as one where the menu starts with it (the client's: home and three), so the bar is five tabs with More for everyone, each word at its size; the rest are rows of the More page. */
 export const barOf = <Page extends { id: string }>(pages: readonly Page[]) =>
-  pages.slice(0, BAR_PAGES + (pages[0]?.id === 'home' ? 1 : 0));
+  pages.slice(0, BAR_PAGES);
 
 /** A link of the user's own in the user's menu and in More: a page of the app (`to`), or another site (`href`, opened in a new tab). */
 type FrameLink = { label: string; icon?: MenuPage['icon']; to?: string; href?: string };
