@@ -5,6 +5,7 @@ import {
   movesOfProduct,
   newFiledId,
   productRoutes,
+  receiveRequestSchema,
   serverDay,
   type Stock,
   STOCK_NOT_KEPT,
@@ -42,7 +43,9 @@ const seesOrders = (who: Who) => can(who, 'orders.canView');
  * 404, its record staying unseen. A count sets what stands in the warehouse and leaves what is held, over
  * the version read: a record moved since is a 409 with the figures now, unless it already stands as the
  * count leaves it (the count pressed again after its answer was lost: answered as it stands, nothing
- * written, nothing entered). The figures and the change that says why are one write.
+ * written, nothing entered). The figures and the change that says why are one write. Goods received
+ * raise what stands in the warehouse by the quantity, over the version read: a record moved since is a 409
+ * with the figures now (the page keeps what was typed), and nothing is taken for done twice.
  */
 export function registerStockRoutes(
   app: FastifyInstance,
@@ -139,6 +142,69 @@ export function registerStockRoutes(
         request.audit = []; // nothing was written
         return replyOf(request, id, true, await standing(storage, id));
       }
+      const was = { code: product.code, name: product.name, hand: stock.answer.hand };
+      entry.saved(
+        { ...was, held: doc.record.held },
+        { ...was, hand: doc.record.hand, held: doc.record.held },
+      );
+      return replyOf(request, id, true, doc);
+    },
+  );
+  app.post(
+    productRoutes.received(':id'),
+    guarded(right('products.canEdit'), { audit: 'product.receive', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const id = idOf(request);
+      const body = parse(receiveRequestSchema, request.body);
+      const { storage } = request;
+      const product = await productOf(storage, id);
+      if (!product.stocked) throw new HttpError(400, 'Bad request', { details: STOCK_NOT_KEPT });
+      const by = await actorOf(request);
+      const at = now();
+      const day = serverDay(dateNow());
+
+      /** What the stock part left, for the part that writes the change. */
+      let item: StockItem | null = null;
+      const [stock] = await changeAll(
+        request,
+        [
+          part(STOCK_LIST, (list) => {
+            item = null;
+            const was = figuresOf(
+              true,
+              id,
+              list.records.find(({ record }) => record.id === id),
+            );
+            if (was.version !== body.version) throw conflict(was);
+            const after = stockAfter(
+              list.records.map(({ record }) => record),
+              [{ product: id, hand: body.received, held: 0 }],
+            );
+            item = after.items[0];
+            return { put: after.stock, answer: was };
+          }),
+          // The stock part throws or leaves its item, so the change always has one to file.
+          part(stockMovesOf(day), () => ({
+            put: [
+              {
+                id: newFiledId('stockMoves', day, newId()),
+                cause: { kind: 'received' as const },
+                by,
+                at,
+                from: null,
+                to: null,
+                items: [item!],
+              },
+            ],
+            answer: null,
+          })),
+        ],
+        () => {
+          item = null;
+        },
+      );
+      const [doc] = stock.put;
       const was = { code: product.code, name: product.name, hand: stock.answer.hand };
       entry.saved(
         { ...was, held: doc.record.held },

@@ -83,6 +83,8 @@ export const productRoutes = {
   stock: (id: string) => `${ROUTES.products}/${id}/stock`,
   /** What was counted on the shelf. */
   count: (id: string) => `${ROUTES.products}/${id}/count`,
+  /** What came in from outside. */
+  received: (id: string) => `${ROUTES.products}/${id}/stock/received`,
 };
 
 /** An order's own routes, under `ROUTES.orders`: the id alone finds it, since it says the day it was made. */

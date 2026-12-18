@@ -72,6 +72,7 @@ export const GUARDS: Record<string, Rule> = {
   'DELETE /api/products/:id': 'products.canDelete',
   'GET /api/products/:id/stock': 'products.canView',
   'POST /api/products/:id/count': 'products.canEdit',
+  'POST /api/products/:id/stock/received': 'products.canEdit',
   'POST /api/customers/import': 'root',
   'POST /api/products/import': 'root',
   'POST /api/orders': 'orders.canCreate',

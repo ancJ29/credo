@@ -6,7 +6,7 @@ import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { stockDays, stockRows } from '../../tests/stockChanges';
 import { DICTIONARIES } from '../i18n';
-import { type CountAnswer, ProductStock } from './ProductStock';
+import { type CountAnswer, ProductStock, type ReceiveAnswer } from './ProductStock';
 
 const words = DICTIONARIES.en.lists.stock;
 const user = userEvent.setup({ delay: null });
@@ -40,12 +40,23 @@ const figures = () => screen.getAllByTestId('stock-figure').map((one) => one.tex
 const drawn = (
   over: Partial<Parameters<typeof ProductStock>[0]> & {
     on?: (n: number, version: string) => Promise<CountAnswer>;
+    in?: (n: number, version: string) => Promise<ReceiveAnswer>;
   },
 ) => {
-  const { on, ...rest } = over;
+  const { on, in: receive, ...rest } = over;
   const onCount = vi.fn(on ?? (() => Promise.resolve<CountAnswer>('counted')));
-  draw(<ProductStock reply={reply()} unit="bao" canCount onCount={onCount} {...rest} />);
-  return onCount;
+  const onReceive = vi.fn(receive ?? (() => Promise.resolve<ReceiveAnswer>('received')));
+  draw(
+    <ProductStock
+      reply={reply()}
+      unit="bao"
+      canCount
+      onCount={onCount}
+      onReceive={onReceive}
+      {...rest}
+    />,
+  );
+  return Object.assign(onCount, { received: onReceive });
 };
 
 describe('A product’s stock', () => {
@@ -158,7 +169,13 @@ describe('A product’s stock', () => {
     const moves = [line({ hand: 10_000, handNow: 10_000 })];
     atWidth('wide');
     const wide = draw(
-      <ProductStock reply={reply({ moves })} unit="bao" canCount onCount={vi.fn()} />,
+      <ProductStock
+        reply={reply({ moves })}
+        unit="bao"
+        canCount
+        onCount={vi.fn()}
+        onReceive={vi.fn()}
+      />,
     );
     for (const label of [words.hand, words.held, words.changes]) {
       expect(screen.getByText(label).getAttribute('style')).toContain('uppercase');
@@ -166,7 +183,15 @@ describe('A product’s stock', () => {
     wide.unmount();
 
     atWidth('phone');
-    draw(<ProductStock reply={reply({ moves })} unit="bao" canCount onCount={vi.fn()} />);
+    draw(
+      <ProductStock
+        reply={reply({ moves })}
+        unit="bao"
+        canCount
+        onCount={vi.fn()}
+        onReceive={vi.fn()}
+      />,
+    );
     for (const label of [words.hand, words.held, words.changes]) {
       expect(screen.getByText(label).getAttribute('style') ?? '').not.toContain('uppercase');
     }
@@ -262,12 +287,12 @@ describe('A product’s stock', () => {
   });
 
   it('own-stock#15: says it is reading while there is no answer, and says a failed read', () => {
-    draw(<ProductStock reply={null} unit="bao" canCount onCount={vi.fn()} />);
+    draw(<ProductStock reply={null} unit="bao" canCount onCount={vi.fn()} onReceive={vi.fn()} />);
     expect(screen.getByText(words.reading)).toBeTruthy();
   });
 
   it('own-stock#15: says a read that failed', () => {
-    draw(<ProductStock reply="failed" unit="bao" canCount onCount={vi.fn()} />);
+    draw(<ProductStock reply="failed" unit="bao" canCount onCount={vi.fn()} onReceive={vi.fn()} />);
     expect(screen.getByText(words.readFailed)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.count })).toBeNull();
   });
@@ -346,5 +371,87 @@ describe('A product’s stock', () => {
         name: words.counted.replace('{{unit}}', 'bao'),
       }).value,
     ).toBe('4');
+  });
+  it('goods-in: takes goods in by what was typed, in thousandths, and closes the box once it is kept', async () => {
+    const onCount = drawn({ reply: reply({ hand: 10_000 }) });
+
+    await user.click(screen.getByRole('button', { name: words.receive }));
+    expect(screen.queryByText(/held for orders too/)).toBeNull();
+    await user.type(
+      screen.getByRole('textbox', { name: words.receiveBox.replace('{{unit}}', 'bao') }),
+      '2.5',
+    );
+    await user.click(screen.getByRole('button', { name: words.receiveSave }));
+
+    await waitFor(() => expect(onCount.received).toHaveBeenCalledWith(2_500, ULID));
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+    expect(onCount).not.toHaveBeenCalled();
+  });
+
+  it('goods-in: refuses nothing, 0 or text before asking, and says what the box wants', async () => {
+    const onCount = drawn({});
+
+    await user.click(screen.getByRole('button', { name: words.receive }));
+    await user.click(screen.getByRole('button', { name: words.receiveSave }));
+    expect(screen.getByText(words.receiveBad)).toBeTruthy();
+    await user.type(
+      screen.getByRole('textbox', { name: words.receiveBox.replace('{{unit}}', 'bao') }),
+      '0',
+    );
+    await user.click(screen.getByRole('button', { name: words.receiveSave }));
+    expect(screen.getByText(words.receiveBad)).toBeTruthy();
+    expect(onCount.received).not.toHaveBeenCalled();
+  });
+
+  it('goods-in: a figure that moved says the new one and keeps what was typed; a failure says so', async () => {
+    let answer: ReceiveAnswer = 'moved';
+    const onCount = drawn({ reply: reply({ hand: 7_500 }), in: () => Promise.resolve(answer) });
+
+    await user.click(screen.getByRole('button', { name: words.receive }));
+    await user.type(
+      screen.getByRole('textbox', { name: words.receiveBox.replace('{{unit}}', 'bao') }),
+      '4',
+    );
+    await user.click(screen.getByRole('button', { name: words.receiveSave }));
+    expect(
+      await screen.findByText(words.moved.replace('{{value}}', '7.5').replace('{{unit}}', 'bao')),
+    ).toBeTruthy();
+    answer = 'failed';
+    await user.click(screen.getByRole('button', { name: words.receiveSave }));
+    expect(await screen.findByText(words.receiveFailed)).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', {
+        name: words.receiveBox.replace('{{unit}}', 'bao'),
+      }).value,
+    ).toBe('4');
+    expect(onCount.received).toHaveBeenCalledTimes(2);
+  });
+
+  it('goods-in: begins with the count’s box open when asked', () => {
+    drawn({ opened: true, typed: '3' });
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', {
+        name: words.counted.replace('{{unit}}', 'bao'),
+      }).value,
+    ).toBe('3');
+  });
+
+  it('goods-in: says in the history how many were received and what stands now, and begins with the box open when asked', () => {
+    drawn({
+      receiving: true,
+      typed: '5',
+      reply: reply({
+        hand: 15_000,
+        moves: [line({ cause: { kind: 'received' }, hand: 5_000, handNow: 15_000 })],
+      }),
+    });
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', {
+        name: words.receiveBox.replace('{{unit}}', 'bao'),
+      }).value,
+    ).toBe('5');
+    expect(
+      screen.getByText(words.lineReceived.replace('{{n}}', '5').replace('{{now}}', '15')),
+    ).toBeTruthy();
   });
 });

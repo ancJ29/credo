@@ -80,6 +80,7 @@ const STALE_AFTER = {
   deliver: MOVES_GOODS,
   closeDay: MOVES_GOODS,
   countStock: [['product-stock'], ['stock']],
+  receiveStock: [['product-stock'], ['stock']],
   putPhoto: [['delivery-photo']],
   ownPasskeyAdd: [['own-passkeys']],
   ownPasskeyRemove: [['own-passkeys']],

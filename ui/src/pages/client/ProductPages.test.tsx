@@ -776,6 +776,56 @@ describe('a product’s stock, counted on a phone', () => {
     ).toBeNull();
   });
 
+  it('goods-in: takes goods in, reads the figure and the line, meets a figure another person moved, reads the new one and takes them in over it', async () => {
+    atWidth('phone');
+    let calls = 0;
+    const drawn = openApp(`/products/${second.id}`, {
+      language: 'vi',
+      override: (spied, original) =>
+        spied.receiveStock.mockImplementation(async (id, request) => {
+          calls += 1;
+          // another person takes 3 in between the page's read and its second receipt
+          if (calls === 2)
+            await original.receiveStock(id, { received: 3_000, version: request.version });
+          return await original.receiveStock(id, request);
+        }),
+    });
+    await screen.findByRole('heading', { level: 2, name: second.name });
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(`^${words.lists.products.stock}`) }),
+    );
+    expect(await screen.findAllByTestId('stock-figure')).toHaveLength(2);
+
+    await user.click(screen.getByRole('button', { name: stock.receive }));
+    await user.type(
+      screen.getByRole('textbox', { name: stock.receiveBox.replace('{{unit}}', unit) }),
+      '10',
+    );
+    await user.click(screen.getByRole('button', { name: stock.receiveSave }));
+
+    await waitFor(() => expect(figures()).toEqual([`10 ${unit}`, `0 ${unit}`]));
+    expect(stockRows()[0]).toContain('nhập hàng 10, trong kho còn 10');
+    expect(drawn.api.receiveStock).toHaveBeenCalledWith(second.id, {
+      received: 10_000,
+      version: '',
+    });
+
+    await user.click(screen.getByRole('button', { name: stock.receive }));
+    await user.type(
+      screen.getByRole('textbox', { name: stock.receiveBox.replace('{{unit}}', unit) }),
+      '2',
+    );
+    await user.click(screen.getByRole('button', { name: stock.receiveSave }));
+    expect(
+      await screen.findByText(stock.moved.replace('{{value}}', '13').replace('{{unit}}', unit)),
+    ).toBeTruthy();
+    expect(figures()).toEqual([`13 ${unit}`, `0 ${unit}`]);
+
+    await user.click(screen.getByRole('button', { name: stock.receiveSave }));
+    await waitFor(() => expect(figures()).toEqual([`15 ${unit}`, `0 ${unit}`]));
+    expect(stockRows()).toHaveLength(3);
+  });
+
   it('own-stock#15: draws no stock where the product’s stock is not kept, and no button for one who may only see products', async () => {
     atWidth('wide');
     openApp(`/products/${first.id}`, { language: 'vi' });
@@ -822,6 +872,22 @@ describe('a product’s stock, counted on a phone', () => {
         name: stock.counted.replace('{{unit}}', unit),
       }).value,
     ).toBe('3');
+  });
+
+  it('goods-in: goods received that failed say so and keep the box', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/products/${second.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: second.name });
+    await screen.findAllByTestId('stock-figure');
+    drawn.api.receiveStock.mockRejectedValueOnce(new ApiError(500));
+    await user.click(screen.getByRole('button', { name: stock.receive }));
+    await user.type(
+      screen.getByRole('textbox', { name: stock.receiveBox.replace('{{unit}}', unit) }),
+      '3',
+    );
+    await user.click(screen.getByRole('button', { name: stock.receiveSave }));
+
+    expect(await screen.findByText(stock.receiveFailed)).toBeTruthy();
   });
 
   it('own-stock#11: a conflict whose re-read fails still draws the figures the conflict carried', async () => {
