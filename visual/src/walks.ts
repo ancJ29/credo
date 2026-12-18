@@ -3179,8 +3179,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: qrLinkWith(DEMO_DRIVER_QR_SECRET, DRIVER), out: true },
         sentence: {
-          en: 'Signed in by the code: today’s deliveries, those waiting first',
-          vi: 'Đăng nhập bằng mã: các đơn giao hôm nay, đơn đang chờ lên trước',
+          en: 'Signed in by the code: the driver’s deliveries in tabs by status with their counts, the waiting tab open first, grouped by how soon',
+          vi: 'Đăng nhập bằng mã: các đơn giao của tài xế chia thẻ theo trạng thái kèm số lượng, thẻ đơn đang chờ mở trước, chia nhóm theo ngày giao',
         },
         question: 'Would the driver know what to deliver today, and where?',
       },
