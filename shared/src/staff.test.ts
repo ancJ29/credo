@@ -193,6 +193,9 @@ describe('staff', () => {
     expect(employeeSchema.safeParse(person).data?.extra).toEqual({});
     // the typed fields are checked, and nothing unknown rides along beside them
     expect(employeeSchema.safeParse({ ...person, phone: '0901' }).success).toBe(false);
+    expect(employeeSchema.safeParse(person).data?.signedIn).toBeUndefined();
+    expect(employeeSchema.safeParse({ ...person, signedIn: false }).data?.signedIn).toBe(false);
+    expect(employeeSchema.safeParse({ ...person, signedIn: 'no' }).success).toBe(false);
     expect(employeeSchema.safeParse({ ...person, name: '  ' }).success).toBe(false);
     expect(employeeSchema.safeParse({ ...person, code: 'x' }).success).toBe(false);
     expect(

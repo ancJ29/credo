@@ -1664,6 +1664,7 @@ export const en = {
     moveForbidden: 'You may not change the delivery day.',
     moveClosed: 'That day is reconciled for the driver. Pick another day.',
     requestCancelled: 'Delivery request cancelled.',
+    neverSignedIn: '{{name}} has never signed in, so cannot see this order yet.',
     orderNotThere: 'Order not found or invalid URL.',
     requestNotThere: 'Delivery request not found or invalid URL.',
     cancelFailed: "Couldn't cancel request. Please try again.",

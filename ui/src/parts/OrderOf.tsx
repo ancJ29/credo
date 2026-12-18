@@ -18,6 +18,7 @@ import { Editor } from './OrderForm';
 import { type Done, OrderActions, OrderQuick, useSteps } from './OrderSteps';
 import { putDoc, putOrder } from '../copies';
 import { useStatusWords } from '../flow';
+import { NeverSignedIn } from './NeverSignedIn';
 import { OpenToDeliver } from './OpenToDeliver';
 import { OrderMoves } from './StatusMoves';
 import { type OrderResult } from '../api';
@@ -191,6 +192,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           {steps.refusal && <FormMessage kind="error">{t(steps.refusal)}</FormMessage>}
           {doc.record.state === 'confirmed' && doc.record.request && (
             <OpenToDeliver page={page} request={{ ...doc.record.request, state: 'waiting' }} />
+          )}
+          {doc.record.state === 'confirmed' && doc.record.request && (
+            <NeverSignedIn page={page} driver={doc.record.request.driver} />
           )}
           <OrderMoves
             key={`moves:${doc.v}`}

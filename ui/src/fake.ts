@@ -1009,6 +1009,10 @@ export function createFakeApi({
   const notFound = () => new ApiError(404);
 
   /** What a staff member may do, resolved as the BFF resolves it: department, position, person. */
+  /** A person's first sign-in makes the mark their add wrote (`signedIn: false`) `true`, as the BFF's `signInAs` does. */
+  const firstSignIn = (person: Employee) => {
+    if (person.signedIn === false) staff.put([{ ...person, signedIn: true }]);
+  };
   const staffUser = (person: Employee): UserView => {
     return {
       name: person.name,
@@ -1790,6 +1794,7 @@ export function createFakeApi({
         position: null,
         permissions: {},
         archived: false,
+        signedIn: false,
         extra: {},
       };
       put.push(added);
@@ -2009,6 +2014,7 @@ export function createFakeApi({
         }
         waits.delete(entered);
         inUse.delete(`${STAFF_HANDLE}${entering.id}`);
+        firstSignIn(entering);
         return {
           authId: `${STAFF_HANDLE}${entering.id}`,
           expiresAt: Date.now() + WEEK,
@@ -2676,6 +2682,7 @@ export function createFakeApi({
             position: root ? linkOf(setup.positions, request.positionId) : null,
             permissions: {},
             archived: false,
+            signedIn: false,
             ...structuredClone(
               keptPerson(request, { extra: {} }, { setup: servedSetup(), sees: sees() }),
             ),
@@ -3392,6 +3399,7 @@ export function createFakeApi({
         qrs.delete(id);
         invites.delete(id);
         inUse.delete(`${STAFF_HANDLE}${opened.id}`);
+        firstSignIn(opened);
         return {
           authId: `${STAFF_HANDLE}${opened.id}`,
           expiresAt: Date.now() + WEEK,
