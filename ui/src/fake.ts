@@ -56,6 +56,11 @@ import {
   type FailDeliveryRequest,
   failDeliveryRequestSchema,
   type ReceivedBackRequest,
+  type ReturnRequest,
+  returnRequestSchema,
+  returnProblem,
+  withReturn,
+  thousandthsOf,
   type MoveDeliveryRequest,
   type MoveStatusRequest,
   mayMove,
@@ -3417,6 +3422,55 @@ export function createFakeApi({
             flowed({ moved, passed }),
           );
           return { kind: 'done', doc: { ...docs.get(id)!, request: null } as never };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    returnOrder: (id, request: ReturnRequest) =>
+      call<OrderResult>(
+        'returnOrder',
+        () => {
+          mayOnly('orders.canEdit');
+          if (!returnRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          if (found.v !== request.version || found.record.state !== 'fulfilled') {
+            return metIn(list, id);
+          }
+          if (returnProblem(found.record, request.lines) !== null) throw new ApiError(400);
+          const by = stockBy();
+          const at = stockMinute();
+          const next = withReturn(found.record, { at, by, lines: request.lines });
+          // only the good part of a product whose stock is kept goes back on the shelf
+          const changes = request.lines.flatMap(({ productId, good }) =>
+            products.at(productId)?.record.stocked === true && good > 0
+              ? [
+                  {
+                    product: productId,
+                    hand: thousandthsOf(good),
+                    held: 0,
+                    order: { id, number: next.number },
+                  },
+                ]
+              : [],
+          );
+          if (changes.length > 0) {
+            const after = stockAfter(stock.records(), changes);
+            stock.put(after.stock);
+            stockMoves.push({
+              id: newFiledId('stockMoves', DEMO_TODAY, newId()),
+              cause: { kind: 'return', id, number: next.number },
+              by,
+              at,
+              from: null,
+              to: null,
+              items: after.items,
+            });
+          }
+          const saved = putIn(list, next);
+          enter('order.return', id, null, { number: next.number, day: next.day });
+          return { kind: 'done', doc: { ...saved, request: null } };
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),

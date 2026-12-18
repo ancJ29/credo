@@ -200,11 +200,7 @@ export function foldGoods(
 
 /** A change's cause as a viewer who may not open orders reads it: an order or a return named by its kind alone. */
 const hiddenCause = (cause: StockCause): StockLine['cause'] =>
-  cause.kind === 'order'
-    ? { kind: 'order' }
-    : cause.kind === 'return'
-      ? { kind: 'return' }
-      : cause;
+  cause.kind === 'order' ? { kind: 'order' } : cause.kind === 'return' ? { kind: 'return' } : cause;
 
 /** A product's own place in a list of changes: each item that names it, newest first. The list is in the
  * order the changes landed (oldest first), which is the order the figures followed; a viewer who may not

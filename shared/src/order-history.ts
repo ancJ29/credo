@@ -10,7 +10,7 @@ export const ORDER_HISTORY_PAGE = 100;
 export const ORDER_HISTORY_PAGES = 5;
 
 /** The acts an order's history names: the order written, changed, given to a driver (confirmed),
- * given again (sent), cancelled, moved to another of the company's statuses, and its delivery delivered,
+ * given again (sent), cancelled, moved to another of the company's statuses, a customer's return recorded, and its delivery delivered,
  * cancelled, moved to another day or to another status. */
 export const ORDER_ACTIONS = [
   'order.create',
@@ -19,6 +19,7 @@ export const ORDER_ACTIONS = [
   'order.send',
   'order.cancel',
   'order.status',
+  'order.return',
   'delivery.deliver',
   'delivery.cancel',
   'delivery.day',

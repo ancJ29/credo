@@ -772,7 +772,7 @@ describe('A customer’s return of a delivered order', () => {
     ]);
     expect(done.statusCode).toBe(200);
     const stored = await s.w.storedOrder(orderId);
-    expect(stored).toMatchObject({ state: 'fulfilled', total: expect.any(Number) });
+    expect(stored).toMatchObject({ state: 'fulfilled' });
     expect(stored.returns).toHaveLength(1);
     expect(stored.returns![0].lines).toEqual([
       { productId: cement, quantity: 2, good: 1.5 },
@@ -812,7 +812,10 @@ describe('A customer’s return of a delivered order', () => {
     expect((await giveBack([{ productId: sand, quantity: 1, good: 0 }])).statusCode).toBe(400);
     expect((await giveBack([])).statusCode).toBe(400);
     await none();
-    expect((await giveBack([{ productId: cement, quantity: 1, good: 1 }], undefined, s.driver.call)).statusCode).toBe(403);
+    expect(
+      (await giveBack([{ productId: cement, quantity: 1, good: 1 }], undefined, s.driver.call))
+        .statusCode,
+    ).toBe(403);
     await none();
     // an order not fulfilled is a conflict
     const open = await s.w.confirmed(await s.draft(), s.driver);

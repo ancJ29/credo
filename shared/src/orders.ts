@@ -197,7 +197,10 @@ const goodQuantitySchema = z
 /** A line of a customer's return: the product, how much came back and how much of that is still good. */
 export const returnLineSchema = z
   .strictObject({ productId: idSchema, quantity: quantitySchema, good: goodQuantitySchema })
-  .refine((line) => thousandthsOf(line.good) <= thousandthsOf(line.quantity), 'no more good than returned');
+  .refine(
+    (line) => thousandthsOf(line.good) <= thousandthsOf(line.quantity),
+    'no more good than returned',
+  );
 export type ReturnLine = z.infer<typeof returnLineSchema>;
 
 /** A return a customer made of a fulfilled order, kept on it: when, by whom it was recorded and its lines. */

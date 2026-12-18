@@ -987,7 +987,9 @@ describe('A customer’s return of a fulfilled order', () => {
     expect(returnLineSchema.safeParse(ask(cement.id, 0)).success).toBe(false);
     expect(returnLineSchema.safeParse(ask(cement.id, 1, 0.0001)).success).toBe(false);
     expect(returnLineSchema.safeParse({ ...ask(cement.id, 1), more: 1 }).success).toBe(false);
-    expect(returnRequestSchema.safeParse({ version: V, lines: [ask(cement.id, 1, 1)] }).success).toBe(true);
+    expect(
+      returnRequestSchema.safeParse({ version: V, lines: [ask(cement.id, 1, 1)] }).success,
+    ).toBe(true);
     expect(returnRequestSchema.safeParse({ version: V, lines: [] }).success).toBe(false);
     expect(returnRequestSchema.safeParse({ lines: [ask(cement.id, 1)] }).success).toBe(false);
   });
@@ -997,14 +999,20 @@ describe('A customer’s return of a fulfilled order', () => {
       { productId: cement.id, quantity: 3 },
       { productId: sand.id, quantity: 0.5 },
     ]);
-    const after = withReturn(done, { at: 1, by, lines: [ask(cement.id, 3), ask(sand.id, 0.1, 0.1)] });
+    const after = withReturn(done, {
+      at: 1,
+      by,
+      lines: [ask(cement.id, 3), ask(sand.id, 0.1, 0.1)],
+    });
     expect(returnableOf(after)).toEqual([{ productId: sand.id, quantity: 0.4 }]);
     expect(returnableOf({ ...done, state: 'confirmed' })).toEqual([]);
   });
 
   it('customer-return#6: a return fits only a fulfilled order, names a product once and asks for no more than is left', () => {
     expect(returnProblem(done, [ask(cement.id, 3, 1), ask(sand.id, 0.5)])).toBeNull();
-    expect(returnProblem({ ...done, state: 'confirmed' }, [ask(cement.id, 1)])).toBe('not-fulfilled');
+    expect(returnProblem({ ...done, state: 'confirmed' }, [ask(cement.id, 1)])).toBe(
+      'not-fulfilled',
+    );
     expect(returnProblem(done, [ask(cement.id, 1), ask(cement.id, 1)])).toBe('twice');
     expect(returnProblem(done, [ask(cement.id, 3.001)])).toBe('too-many');
     expect(returnProblem(done, [ask(demoId(7), 1)])).toBe('too-many');

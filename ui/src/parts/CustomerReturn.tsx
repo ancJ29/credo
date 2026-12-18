@@ -1,0 +1,151 @@
+import { can, type OrderDoc, type SavedOrder, returnableOf } from '@credo/shared';
+import { Stack, Text, TextInput } from '@mantine/core';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { Dialog } from '../components/organisms/Dialog';
+import { SaveMessage } from '../components/organisms/SaveMessage';
+import { TYPE } from '../design-system/tokens';
+import { numberOf, plainNumberOf } from '../number';
+import type { PageProps } from '../page';
+import { returnOf, type ReturnTyped } from '../returnLines';
+import { useSave } from '../useSave';
+
+/**
+ * A fulfilled order's customer returns: the lines the customer brought back before, said once each, and for whoever may
+ * edit orders "Khách trả hàng" while something of the order may still come back. Its window asks, per product left,
+ * how much came back and how much of it is still good; the good part goes back on the shelf of a product whose stock is
+ * kept. No money moves. The order stays fulfilled.
+ */
+export function CustomerReturn({
+  page,
+  doc,
+  onDone,
+  onTheirs,
+}: {
+  page: PageProps;
+  doc: OrderDoc;
+  onDone: (saved: SavedOrder) => void;
+  onTheirs: (current: OrderDoc) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
+  const save = useSave<OrderDoc>(page);
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState<ReturnTyped>({});
+  const [done, setDone] = useState(false);
+  const { record: order } = doc;
+  if (order.state !== 'fulfilled') return null;
+  const left = returnableOf(order);
+  const mayReturn = can(page.user, 'orders.canEdit') && left.length > 0;
+  const boxes = returnOf(order.lines, left, typed, language);
+  const { outcome } = save;
+  const type = (productId: string, box: 'quantity' | 'good', text: string) =>
+    setTyped((now) => ({ ...now, [productId]: { ...now[productId], [box]: text } }));
+  const press = () =>
+    void save
+      .run(() => page.api.returnOrder(order.id, { version: doc.v, lines: boxes.lines }))
+      .then((saved) => {
+        if (!saved) return;
+        setOpen(false);
+        setTyped({});
+        setDone(true);
+        onDone(saved.doc);
+      });
+  const returns = (order.returns ?? []).flatMap(({ lines }) => lines);
+  return (
+    <>
+      {returns.length > 0 && (
+        <Stack gap={2}>
+          {returns.map(({ productId, quantity, good }, at) => {
+            const line = order.lines.find((one) => one.productId === productId)!;
+            return (
+              <Text key={`${productId}:${at}`} {...TYPE.caption}>
+                {t('orders.returned', {
+                  quantity: numberOf(quantity, language),
+                  unit: line.unit,
+                  name: line.name,
+                  good: numberOf(good, language),
+                })}
+              </Text>
+            );
+          })}
+        </Stack>
+      )}
+      {done && !open && <FormMessage kind="success">{t('orders.returnDone')}</FormMessage>}
+      {mayReturn && (
+        <ActionButton
+          meaning="other"
+          onClick={() => {
+            save.clear();
+            setDone(false);
+            setOpen(true);
+          }}
+        >
+          {t('orders.customerReturn')}
+        </ActionButton>
+      )}
+      {open && (
+        <Dialog
+          opened
+          onClose={() => setOpen(false)}
+          title={t('orders.customerReturn')}
+          subject={order.number}
+          acts={{
+            main: {
+              label: t('orders.customerReturn'),
+              onClick: () => boxes.ready && press(),
+              disabled: !boxes.ready,
+              busy: save.busy,
+            },
+          }}
+        >
+          <Stack gap="sm">
+            {boxes.boxes.map((box) => (
+              <Stack key={box.productId} gap="xs">
+                <TextInput
+                  label={`${t('orders.returnQuantity')} · ${box.name}`}
+                  description={t('orders.returnLeft', {
+                    quantity: plainNumberOf(box.left, language),
+                    unit: box.unit,
+                  })}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={box.quantity}
+                  rightSection={<Text {...TYPE.caption}>{box.unit}</Text>}
+                  rightSectionWidth={64}
+                  error={box.badQuantity ? t('orders.quantityBad') : undefined}
+                  onChange={(event) => type(box.productId, 'quantity', event.currentTarget.value)}
+                />
+                <TextInput
+                  label={`${t('orders.returnGood')} · ${box.name}`}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={box.good}
+                  rightSection={<Text {...TYPE.caption}>{box.unit}</Text>}
+                  rightSectionWidth={64}
+                  error={box.badGood ? t('orders.quantityBad') : undefined}
+                  onChange={(event) => type(box.productId, 'good', event.currentTarget.value)}
+                />
+              </Stack>
+            ))}
+            <SaveMessage
+              outcome={outcome?.kind ?? null}
+              words={{
+                failed: t('orders.returnFailed'),
+                forbidden: t('orders.returnForbidden'),
+                conflict: t('orders.conflict'),
+                reload: t('orders.showTheirs'),
+              }}
+              onReload={() => {
+                setOpen(false);
+                return outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current);
+              }}
+            />
+          </Stack>
+        </Dialog>
+      )}
+    </>
+  );
+}
