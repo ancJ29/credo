@@ -1,5 +1,8 @@
 import { createContext, useContext, useLayoutEffect } from 'react';
 
+/** Whether the route drawn is a record's: the route table says so (`record`), and `Loaded` reads it to tell the frame from the first frame, loader included. */
+export const RecordRouteContext = createContext(false);
+
 /** What the frame lends a record page: a call that says "a record's page is drawn", and gives back the call that says it is gone. */
 export const RecordPageContext = createContext<(() => () => void) | null>(null);
 

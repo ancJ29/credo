@@ -51,7 +51,7 @@ export const KINDS = Object.keys(LISTS) as ListKind[];
 /** The client app's routes: each page's address and who may open it, and for the seven in the menu their words and icon.
  * The menu's rows come first, in the order the menu lists them, Settings last: it is opened rarely. A route holds no page:
  * `ClientApp` binds each id to its page, and `Shell` imports this file, so a page cannot be imported here. `pcOnly`
- * draws a route inside the PC-only layout. */
+ * draws a route inside the PC-only layout; `record` marks a record's page, which a phone draws without its bars. */
 const TABLE = [
   // The home page, blank for now: where a person lands after signing in, the menu's first row for everyone.
   {
@@ -125,18 +125,28 @@ const TABLE = [
   { id: 'passkey', path: '/passkey', guard: own },
   { id: 'passkeys', path: '/passkeys', guard: own },
   { id: 'more', path: '/more', guard: own },
-  { id: 'my-delivery', path: '/my-deliveries/:id', guard: area('my-deliveries') },
+  { id: 'my-delivery', path: '/my-deliveries/:id', guard: area('my-deliveries'), record: true },
   // The address of before, with the day in it, which a kept link may still hold: its page reads the id, which says no day, as none.
-  { id: 'my-delivery-before', path: '/my-deliveries/:day/:id', guard: area('my-deliveries') },
+  {
+    id: 'my-delivery-before',
+    path: '/my-deliveries/:day/:id',
+    guard: area('my-deliveries'),
+    record: true,
+  },
   {
     id: 'order-new',
     path: '/orders/new',
     guard: { kind: 'areaAndPermission', area: 'orders', permission: 'orders.canCreate' },
   },
-  { id: 'order', path: '/orders/:id', guard: area('orders') },
-  { id: 'driver-day', path: '/deliveries/:day/drivers/:driverId', guard: area('deliveries') },
-  { id: 'delivery', path: '/deliveries/:id', guard: area('deliveries') },
-  { id: 'delivery-before', path: '/deliveries/:day/:id', guard: area('deliveries') },
+  { id: 'order', path: '/orders/:id', guard: area('orders'), record: true },
+  {
+    id: 'driver-day',
+    path: '/deliveries/:day/drivers/:driverId',
+    guard: area('deliveries'),
+    record: true,
+  },
+  { id: 'delivery', path: '/deliveries/:id', guard: area('deliveries'), record: true },
+  { id: 'delivery-before', path: '/deliveries/:day/:id', guard: area('deliveries'), record: true },
   {
     id: 'staff-new',
     path: '/staff/new',
@@ -150,7 +160,7 @@ const TABLE = [
     path: '/staff/names',
     guard: { kind: 'areaAndPermission', area: 'staff', permission: 'staff.canEdit' },
   },
-  { id: 'person', path: '/staff/:id', guard: area('staff') },
+  { id: 'person', path: '/staff/:id', guard: area('staff'), record: true },
   // The owner's first setup: only the root.
   { id: 'first-setup', path: '/first-setup', guard: root },
 ] as const;
@@ -159,6 +169,7 @@ type Kinded<Verb extends string> = {
   id: `${Verb}:${ListKind}`;
   path: string;
   guard: Guard;
+  record?: true;
   pcOnly?: true;
 };
 
@@ -171,7 +182,7 @@ const KIND_ROWS = KINDS.flatMap((kind): Kinded<'new' | 'record' | 'import'>[] =>
     path: `/${kind}/new`,
     guard: { kind: 'areaAndPermission', area: kind, permission: `${kind}.canCreate` },
   },
-  { id: `record:${kind}`, path: `/${kind}/:id`, guard: area(kind) },
+  { id: `record:${kind}`, path: `/${kind}/:id`, guard: area(kind), record: true },
   // Only the root imports (case-table row 22): no permission allows it.
   { id: `import:${kind}`, path: `/${kind}/import`, guard: root, pcOnly: true },
 ]);
@@ -183,6 +194,7 @@ export type ClientRoute = {
   id: RouteId;
   path: string;
   guard: Guard;
+  record?: true;
   pcOnly?: true;
 };
 

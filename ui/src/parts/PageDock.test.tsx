@@ -9,11 +9,11 @@ import { PageDock } from './PageDock';
 
 const orders = PAGES.find((page) => page.id === 'orders')!;
 
-const routed = (entries: string[], index: number) => {
+const routed = (entries: string[], index: number, back?: string) => {
   const router = createMemoryRouter(
     [
       { path: '/orders', element: <p>the orders</p> },
-      { path: '/orders/:id', element: <PageDock kind={orders} /> },
+      { path: '/orders/:id', element: <PageDock kind={orders} back={back} /> },
     ],
     { initialEntries: entries, initialIndex: index },
   );
@@ -41,6 +41,15 @@ describe('PageDock', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(router.state.location.pathname).toBe('/orders');
+  });
+
+  it('goes to the page’s own way back, not the bare list, where it was opened first', async () => {
+    const router = routed(['/orders/5'], 0, '/orders?day=2026-12-01');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(router.state.location.pathname).toBe('/orders');
+    expect(router.state.location.search).toBe('?day=2026-12-01');
   });
 
   it('names the list by the kind and leads home', () => {
