@@ -18,6 +18,8 @@ import { AddPersonDialog } from './AddPersonDialog';
 import { Editor } from './OrderForm';
 import { type Done, OrderActions, OrderQuick, useSteps } from './OrderSteps';
 import { putDoc, putOrder } from '../copies';
+import { heldDays } from '../deliveryMarks';
+import { Tag } from '../components/atoms/Tag';
 import { useStateWord, useStatusWords } from '../flow';
 import { NeverSignedIn } from './NeverSignedIn';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
@@ -96,6 +98,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const canceller = can(page.user, 'orders.canDelete');
   const words = useStatusWords(page);
   const stateWord = useStateWord();
+  const today = page.today();
+  const held = doc ? heldDays(doc.record, today) : null;
+  const confirmFirst = words.flow.kinds['order']?.confirmFirst === true;
   const phone = usePhone();
   // A draft opens editing where the address's state says so (the quick view's "Sửa"); from 768 its form is open anyway.
   const routed = useLocation().state as { edit?: unknown } | null;
@@ -187,6 +192,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           recordWord={words.of('order', doc.record)}
           back={{ href: '/orders', children: t('orders.back') }}
           card={{ words: doc.record.customer.name, parent: t('nav.orders'), edit }}
+          subtitle={
+            held ? <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag> : undefined
+          }
           status="ready"
           onRetry={copy.reload}
         >
@@ -229,7 +237,15 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               <Editor
                 key={`${doc.record.id}:${record.formKey}`}
                 page={page}
-                existing={{ doc, steps, choice, onTheirs, mayCancel: canceller, onDirty: setTyped }}
+                existing={{
+                  doc,
+                  steps,
+                  choice,
+                  onTheirs,
+                  mayCancel: canceller,
+                  confirmFirst,
+                  onDirty: setTyped,
+                }}
                 saving={record.saving}
                 onSave={save}
               />
@@ -248,6 +264,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     page={page}
                     doc={doc}
                     may={editor}
+                    confirmFirst={confirmFirst}
                     steps={steps}
                     choice={choice}
                     onTheirs={onTheirs}
@@ -264,6 +281,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     steps={steps}
                     choice={choice}
                     unsaved={false}
+                    confirmFirst={confirmFirst}
                     mayEdit={editor}
                     mayCancel={canceller}
                     onTheirs={onTheirs}

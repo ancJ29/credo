@@ -6,13 +6,14 @@ import {
   type FlowConfig,
   type FlowKinds,
 } from '@credo/shared';
-import { DEMO_OWN_STATUSES, DEMO_PREPARED } from '@credo/shared/demo';
+import { DEMO_OWN_STATUSES, DEMO_PREPARED, DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import {
   addStatus,
   canAdd,
   canMove,
   changed,
+  confirmsFirst,
   declaredRule,
   draftOf,
   goodsAllowed,
@@ -27,6 +28,7 @@ import {
   removeStatus,
   renameStatus,
   sent,
+  setConfirmFirst,
   setGoods,
   setMove,
   setRule,
@@ -586,6 +588,22 @@ describe('the goods of a draft', () => {
     const draft = removeStatus(FLOW_KINDS, draftOf(EXAMPLE), 'order', 'on-the-way');
     expect(kept(draft.config)).not.toHaveProperty('on-the-way');
     expect(valid(FLOW_KINDS, sent(FLOW_KINDS, draft))).toBe(true);
+  });
+
+  it('confirm-first#3: turns confirming first on and off for orders, sent as the check holds it, and leaves a kind with no confirm button alone', () => {
+    const none = draftOf(DEFAULT_FLOW);
+    const on = setConfirmFirst(FLOW_KINDS, none, 'order', true);
+    expect(confirmsFirst(on, 'order')).toBe(true);
+    expect(sent(FLOW_KINDS, on).kinds.order.confirmFirst).toBe(true);
+    expect(valid(FLOW_KINDS, sent(FLOW_KINDS, on))).toBe(true);
+    expect(changed(FLOW_KINDS, DEFAULT_FLOW, on)).toEqual(['order']);
+    const off = setConfirmFirst(FLOW_KINDS, draftOf(DEMO_WAREHOUSE), 'order', false);
+    expect(confirmsFirst(off, 'order')).toBe(false);
+    expect(off.config.kinds.order).not.toHaveProperty('confirmFirst');
+    expect(changed(FLOW_KINDS, DEMO_WAREHOUSE, off)).toEqual(['order']);
+    expect(changed(FLOW_KINDS, DEMO_WAREHOUSE, draftOf(DEMO_WAREHOUSE))).toEqual([]);
+    expect(setConfirmFirst(FLOW_KINDS, none, 'request', true)).toBe(none);
+    expect(setConfirmFirst(FLOW_KINDS, none, 'nothing', true)).toBe(none);
   });
 
   it('flow-editor#14: turns the keeping on (each status takes the first word of its stage that does something) and off (the table goes), and the default keeps none', () => {

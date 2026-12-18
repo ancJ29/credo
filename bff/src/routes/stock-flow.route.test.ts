@@ -18,6 +18,7 @@ import {
 import {
   DEMO_OWN_STATUSES,
   DEMO_PREPARED,
+  DEMO_WAREHOUSE,
   OWN_STOCK_QUANTITY,
   OWN_STOCK_START,
   OWN_STOCK_STORIES,
@@ -194,6 +195,84 @@ describe('An order’s goods under a company’s table', () => {
     expect(await s.figures()).toEqual([10, 0]);
     expect(await s.moves()).toEqual([]);
     expect(await s.w.storedOrder(order.record.id)).not.toHaveProperty('goods');
+  });
+});
+
+describe('A company that confirms first', () => {
+  it('confirm-first#2: a confirm with the version alone sets the goods aside with no delivery, a send keeps "Đã soạn hàng", the driver takes it out and delivery ends it', async () => {
+    const s = await stockTenant(DEMO_WAREHOUSE);
+    const call = s.w.office.call;
+    const draft = await s.draft();
+    const stored = async () => await s.w.storedOrder(draft.record.id);
+    const confirm = await call.send('POST', orderRoutes.confirm(draft.record.id), {
+      version: draft.v,
+    });
+    expect(confirm.statusCode).toBe(200);
+    expect(confirm.json<{ request: unknown }>().request).toBeNull();
+    expect(await stored()).toMatchObject({
+      state: 'confirmed',
+      request: null,
+      goods: 'held',
+      confirmedOn: TODAY,
+    });
+    expect(await stored()).not.toHaveProperty('status');
+    expect(await s.figures()).toEqual([10, 3]);
+    // pressed again over the version it was read at, it is a conflict and nothing moves
+    const again = await call.send('POST', orderRoutes.confirm(draft.record.id), {
+      version: draft.v,
+    });
+    expect(again.statusCode).toBe(409);
+    expect(await s.figures()).toEqual([10, 3]);
+
+    const prepared = await call.send('POST', orderRoutes.status(draft.record.id), {
+      version: await s.orderV(draft.record.id),
+      status: 'prepared',
+    });
+    expect(prepared.statusCode).toBe(200);
+    const doc = { v: await s.orderV(draft.record.id), record: await stored() };
+    const sent = await call.send(
+      'POST',
+      orderRoutes.send(draft.record.id),
+      s.w.sendBody(doc, s.driver),
+    );
+    expect(sent.statusCode).toBe(200);
+    expect(await stored()).toMatchObject({ status: 'prepared', confirmedOn: TODAY });
+    expect(await s.figures()).toEqual([10, 3]);
+    const id = (await stored()).request!.id;
+    const taken = await s.driver.call.send('POST', deliveryRoutes.status(id), {
+      version: (await s.w.requestDoc(id)).v,
+      status: 'picked-up',
+    });
+    expect(taken.statusCode).toBe(200);
+    expect(await stored()).toMatchObject({ status: 'on-the-way' });
+    expect(await s.figures()).toEqual([7, 0]);
+    expect((await s.deliver(id)).statusCode).toBe(200);
+    expect(await stored()).toMatchObject({ state: 'fulfilled' });
+    expect(await s.figures()).toEqual([7, 0]);
+  });
+
+  it('confirm-first#2: a confirm names the version alone or the driver, the day and the delivery’s id whole, and half of a send is a 400', async () => {
+    const s = await stockTenant(DEMO_WAREHOUSE);
+    const draft = await s.draft();
+    const half = await s.w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
+      version: draft.v,
+      day: draft.record.day,
+    });
+    expect(half.statusCode).toBe(400);
+    expect(await s.figures()).toEqual([10, 0]);
+  });
+
+  it('confirm-first#2: a confirmed order cancelled with no delivery gives its goods back', async () => {
+    const s = await stockTenant(DEMO_WAREHOUSE);
+    const draft = await s.draft();
+    const call = s.w.office.call;
+    await call.send('POST', orderRoutes.confirm(draft.record.id), { version: draft.v });
+    expect(await s.figures()).toEqual([10, 3]);
+    const cancel = await call.send('POST', orderRoutes.cancel(draft.record.id), {
+      version: await s.orderV(draft.record.id),
+    });
+    expect(cancel.statusCode).toBe(200);
+    expect(await s.figures()).toEqual([10, 0]);
   });
 });
 
