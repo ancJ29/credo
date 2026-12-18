@@ -14,6 +14,7 @@ import { type EditAct, RecordActs } from '../components/molecules/RecordActs';
 import { PageHeader, type WayBack } from '../components/organisms/PageHeader';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SaveMessage } from '../components/organisms/SaveMessage';
+import type { TurnDepartment } from '../flowView';
 import { changed, draftOf, type FlowDraft, missing, over, sent } from '../flowEdit';
 import type { Refusal } from '../page';
 import { useRecordEdit } from '../useRecordEdit';
@@ -82,6 +83,7 @@ function FlowEdit({
   refused,
   busy,
   languages,
+  departments,
   onSave,
   onUndo,
 }: {
@@ -89,6 +91,7 @@ function FlowEdit({
   refused: boolean;
   busy: boolean;
   languages: readonly Language[];
+  departments: readonly TurnDepartment[];
   onSave: (flow: SaveClientFlowRequest['flow']) => void;
   onUndo: () => void;
 }) {
@@ -115,6 +118,7 @@ function FlowEdit({
           languages={languages}
           request={request}
           stored={start}
+          departments={departments}
         />
         {fields.length > 0 && (
           <SaveBar
@@ -154,6 +158,7 @@ export function FlowSetup({
   doc,
   keys = false,
   languages = BOTH,
+  departments = [],
   page,
   save,
   put,
@@ -164,6 +169,8 @@ export function FlowSetup({
   keys?: boolean;
   /** The languages the company uses, one name box for one: both where the page does not ask (the console). */
   languages?: readonly Language[];
+  /** The company's departments, whose turn a status may be; none where the page does not know them (the console). */
+  departments?: readonly TurnDepartment[];
   page: Refusal;
   save: (request: SaveClientFlowRequest) => Promise<SaveFlowResult>;
   /** Keeps a config a save answered, or a conflict met, as the page's own. */
@@ -211,6 +218,7 @@ export function FlowSetup({
             refused={drawn.problem !== undefined}
             busy={record.saving}
             languages={languages}
+            departments={departments}
             onSave={(flow) =>
               void record.save(() => save({ flow, version: drawn.version }), {
                 put,
@@ -221,7 +229,7 @@ export function FlowSetup({
           />
         </>
       ) : (
-        <FlowView config={doc.flow} keys={keys} />
+        <FlowView config={doc.flow} keys={keys} departments={departments} />
       )}
     </Stack>
   );

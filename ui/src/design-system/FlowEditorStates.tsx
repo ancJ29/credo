@@ -2,8 +2,9 @@ import { DEFAULT_FLOW, FLOW_KINDS, type FlowConfig, type Language } from '@credo
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
 import { addStatus, draftOf, type FlowDraft, renameStatus } from '../flowEdit';
+import type { TurnDepartment } from '../flowView';
 import { FlowEditor } from '../parts/FlowEditor';
-import { CONFIRM_FIRST_FLOW, SAMPLE_FLOW } from './flowSample';
+import { CONFIRM_FIRST_FLOW, SAMPLE_DEPARTMENTS, SAMPLE_FLOW, TURN_FLOW } from './flowSample';
 
 /** A draft of a config with one status added to the orders' stage where work goes on, named or not. */
 const withNew = (config: FlowConfig, name: string): FlowDraft => {
@@ -19,11 +20,13 @@ function Held({
   open: first = null,
   asked,
   languages,
+  departments,
 }: {
   start: FlowDraft;
   open?: string | null;
   asked?: readonly string[];
   languages?: readonly Language[];
+  departments?: readonly TurnDepartment[];
 }) {
   const [draft, setDraft] = useState(start);
   const [open, setOpen] = useState(first);
@@ -37,6 +40,7 @@ function Held({
         asked={asked}
         languages={languages}
         stored={start.config}
+        departments={departments}
       />
     </Stack>
   );
@@ -55,6 +59,12 @@ export const FlowEditorStates = [
   {
     name: 'Confirming orders first',
     node: <Held start={draftOf(CONFIRM_FIRST_FLOW)} />,
+  },
+  {
+    name: 'Whose turn, a status open',
+    node: (
+      <Held start={draftOf(TURN_FLOW)} open="order/confirmed" departments={SAMPLE_DEPARTMENTS} />
+    ),
   },
   {
     name: 'A new status open',

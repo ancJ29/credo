@@ -1562,6 +1562,7 @@ export const en = {
     filterTitle: 'Filter orders',
     filterShow: 'Show {{count}} orders',
     filterNone: 'No orders',
+    yourTurn: 'Your turn',
     filterStatus: 'Status',
     filterDay: 'Delivery day',
     dayToday: 'Today',
@@ -1738,6 +1739,8 @@ export const en = {
     default: 'Using Credo’s default',
     confirmFirst: 'Confirm orders first, choose who delivers and the day later',
     confirmFirstHint: 'For a company whose warehouse prepares the goods first.',
+    turn: 'Whose turn',
+    turnNone: 'No one',
     path: {
       press: 'When “{{button}}” is pressed',
       pressAny: 'When “{{button}}” is pressed, at any step before',

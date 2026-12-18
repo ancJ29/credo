@@ -833,6 +833,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The company’s own word for where the record stands, in the person’s language; none draws the state’s own word. The colour stays the state’s.',
         },
+        {
+          prop: 'slot',
+          is: 'meaning',
+          line: 'The colour slot, 1 to 9, of the department whose turn the status is: the chip is drawn in that department’s colour in place of the state’s; none draws the state’s own.',
+        },
       ],
       decides: [
         {
@@ -4111,6 +4116,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Each status’s key is drawn quietly beside its word, where the reader writes the file.',
         },
+        {
+          prop: 'departments',
+          is: 'content',
+          line: 'The company’s departments: a status that names one says “whose turn” in its colour; none where the page does not know them.',
+        },
       ],
       decides: [
         {
@@ -4189,6 +4199,11 @@ export const GUIDELINE: {
           prop: 'request',
           is: 'content',
           line: 'A step whose name box takes the cursor, asked afresh at each press of the save bar.',
+        },
+        {
+          prop: 'departments',
+          is: 'content',
+          line: 'The company’s departments, one of which a status may name as whose turn it is; none where the page does not know them, and no choice is drawn.',
         },
       ],
       decides: [

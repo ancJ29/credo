@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { idSchema } from './ids';
 
 /** A record as the engine sees it: its id, its stage (`state`) and, where it is not its stage's own,
  * its status. Every other field is the kind's. */
@@ -79,6 +80,8 @@ export const flowStatusSchema = z.strictObject({
   key: flowKeySchema,
   stage: flowKeySchema,
   word: z.strictObject({ vi: wordSchema, en: wordSchema }),
+  /** Whose turn it is while a record stands here: a department of the staff setup, by its id. Not checked against the departments here (another part of the settings); a department gone reads as none. */
+  turn: idSchema.optional(),
 });
 const kindConfigSchema = z.strictObject({
   statuses: z.array(flowStatusSchema).max(FLOW_LIMITS.statuses),

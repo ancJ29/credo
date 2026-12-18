@@ -1558,6 +1558,7 @@ export const vi: Dictionary = {
     filterTitle: 'Lọc đơn hàng',
     filterShow: 'Xem {{count}} đơn',
     filterNone: 'Không có đơn hàng',
+    yourTurn: 'Cần bạn xử lý',
     filterStatus: 'Trạng thái',
     filterDay: 'Ngày giao',
     dayToday: 'Hôm nay',
@@ -1731,6 +1732,8 @@ export const vi: Dictionary = {
     default: 'Đang dùng mặc định của Credo',
     confirmFirst: 'Xác nhận đơn trước, chọn người giao và ngày sau',
     confirmFirstHint: 'Cho công ty có kho chuẩn bị hàng trước khi giao.',
+    turn: 'Lượt của',
+    turnNone: 'Không ai',
     path: {
       press: 'Khi bấm “{{button}}”',
       pressAny: 'Khi bấm “{{button}}”, ở bất kỳ bước nào trước đó',

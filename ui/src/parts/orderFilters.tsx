@@ -9,7 +9,7 @@ import {
   type FilterGroup,
 } from '../components/organisms/FilterDrawer';
 import { flowRows } from '../flowView';
-import { ORDER_DAYS, type OrderCriteria, type OrderDay } from '../orderFilter';
+import { ORDER_DAYS, ORDER_TURN, type OrderCriteria, type OrderDay } from '../orderFilter';
 import type { ReactNode } from 'react';
 
 /** One filter of the orders' list, said once: the bar's select and the phone's drawer both read it. `chosen` is the key chosen, none (empty) being "all". */
@@ -25,12 +25,13 @@ export type OrderFilter = {
   choose: (value: string) => Partial<OrderCriteria>;
 };
 
-/** The three filters, in the bar's order: the status of the order kind in path order (`wordOf` says each by its key), the delivery day and the urgent ones alone. */
+/** The three filters, in the bar's order: the status of the order kind in path order (`wordOf` says each by its key; "Cần bạn xử lý", the orders in the viewer's department's turn, comes first where `turns` says the viewer has one), the delivery day and the urgent ones alone. */
 export function orderFilters(
   criteria: OrderCriteria,
   flow: FlowConfig,
   wordOf: (status: string) => string,
   t: TFunction,
+  turns = false,
 ): OrderFilter[] {
   const all = t('staff.pickAll');
   const dayWords: Record<OrderDay, string> = {
@@ -44,10 +45,13 @@ export function orderFilters(
       key: 'status',
       label: t('orders.filterStatus'),
       all,
-      choices: flowRows(FLOW_KINDS, flow, 'order').map(({ key }) => ({
-        value: key,
-        label: wordOf(key),
-      })),
+      choices: [
+        ...(turns ? [{ value: ORDER_TURN, label: t('orders.yourTurn') }] : []),
+        ...flowRows(FLOW_KINDS, flow, 'order').map(({ key }) => ({
+          value: key,
+          label: wordOf(key),
+        })),
+      ],
       chosen: criteria.status,
       set: criteria.status !== '',
       choose: (value) => ({ status: value }),

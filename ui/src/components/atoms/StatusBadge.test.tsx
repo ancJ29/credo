@@ -82,3 +82,22 @@ describe('StatusBadge', () => {
     for (const { name, tone } of states) expect(tone, name).toBe(STATUS_TONE[name as Status]);
   });
 });
+
+describe('StatusBadge, a department’s turn', () => {
+  it('draws the chip in the department’s colour when given its slot, as before without one', () => {
+    const slotted = render(
+      <Providers colour="#2f7d6d" language="en" test>
+        <StatusBadge status="confirmed" slot={3} />
+      </Providers>,
+    );
+    const style = screen.getByText(WORD.confirmed).closest('[data-status]')?.getAttribute('style');
+    expect(style).toContain('--credo-dept-3');
+    expect(style).not.toContain(`--mantine-color-${TONES.warning}-`);
+    slotted.unmount();
+    const plain = draw('confirmed');
+    const before = screen.getByText(WORD.confirmed).closest('[data-status]')?.getAttribute('style');
+    expect(before).toContain(`--mantine-color-${TONES.warning}-`);
+    expect(before).not.toContain('--credo-dept');
+    plain.unmount();
+  });
+});

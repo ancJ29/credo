@@ -67,3 +67,33 @@ export const LIMITED_FLOW: FlowConfig = {
     },
   },
 };
+
+/** The gallery's own departments, as the settings know them: the turn a status names is an id of these. */
+export const SAMPLE_DEPARTMENTS = [
+  { id: '01ARZ3NDEKTSV4RRFFQ69G5FAV', name: 'Kho', colourSlot: 1 },
+  { id: '01ARZ3NDEKTSV4RRFFQ69G5FAW', name: 'Văn phòng', colourSlot: 7 },
+  { id: '01ARZ3NDEKTSV4RRFFQ69G5FAX', name: 'Giao hàng', colourSlot: 5 },
+];
+
+/** The sample where each status of the orders and deliveries names whose turn it is: the warehouse prepares, the office confirms, the drivers deliver. */
+export const TURN_FLOW: FlowConfig = {
+  ...SAMPLE_FLOW,
+  kinds: {
+    order: {
+      ...SAMPLE_FLOW.kinds.order,
+      statuses: SAMPLE_FLOW.kinds.order.statuses.map((one) =>
+        one.key === 'confirmed'
+          ? { ...one, turn: SAMPLE_DEPARTMENTS[0].id }
+          : one.key === 'on-the-way'
+            ? { ...one, turn: SAMPLE_DEPARTMENTS[2].id }
+            : one,
+      ),
+    },
+    request: {
+      ...SAMPLE_FLOW.kinds.request,
+      statuses: SAMPLE_FLOW.kinds.request.statuses.map((one) =>
+        one.key === 'waiting' ? { ...one, turn: SAMPLE_DEPARTMENTS[1].id } : one,
+      ),
+    },
+  },
+};

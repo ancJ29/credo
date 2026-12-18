@@ -33,6 +33,8 @@ import { useListNarrowing } from '../../parts/ListNarrowing';
 import { WaitingForMe } from '../../parts/WaitingForMe';
 import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { PageHeader } from '../../components/organisms/PageHeader';
+import { SectionCard } from '../../components/organisms/SectionCard';
+import { useTurns } from '../../turns';
 import { holdsTyped } from '../../listSearch';
 import {
   keepsOrder,
@@ -79,11 +81,15 @@ export function OrdersPage(page: PageProps) {
   const { criteria, rowsShown } = state;
   const today = page.today();
   const stateWord = useStateWord();
+  const turns = useTurns(page, words.flow);
+  /** Whether it is the viewer's department's turn on an order, by its own status or its waiting delivery's. */
+  const mine = (order: Order) => turns.isMine(order, loaded.liveOf(order.id));
   const filters = orderFilters(
     criteria,
     words.flow,
     (key) => words.named('order', key) ?? stateWord(key),
     t,
+    turns.mine,
   );
   const filtered = filters.some(({ set }) => set);
   const narrowed = criteria.q.trim() !== '' || filtered;
@@ -122,10 +128,11 @@ export function OrdersPage(page: PageProps) {
     );
   });
   // Then the status, the day and the urgent ones the filters choose.
-  const found = typed.filter((order) => keepsOrder(order, criteria, words.flow, today));
+  const found = typed.filter((order) => keepsOrder(order, criteria, words.flow, today, mine));
   /** How many orders the filters would keep with these criteria changed. */
   const countWith = (patch: Partial<typeof criteria>) =>
-    typed.filter((order) => keepsOrder(order, { ...criteria, ...patch }, words.flow, today)).length;
+    typed.filter((order) => keepsOrder(order, { ...criteria, ...patch }, words.flow, today, mine))
+      .length;
   // From a tablet's width a page of `size` orders; on a phone the first rows, more at each press of "more".
   const { page: at, rows: pageRows } = pageOfRows(found, criteria.page, criteria.size);
   // No order in the weeks loaded: the empty line alone, with no search and no pager.
@@ -138,6 +145,20 @@ export function OrdersPage(page: PageProps) {
   const pager = found.length > 0 && narrowing.pager(found.length, at);
   const from = addDays(page.today(), 1 - weeks * ORDER_LIST_DAYS);
 
+  /** An order's status as a chip with its marks, in the colour of the department whose turn it is where the company names one. */
+  const marked = (order: Order) => (
+    <StatusMarked
+      status={order.state}
+      word={words.of('order', order)}
+      slot={turns.slotOf('order', order)}
+      late={orderIsLate(order, today)}
+      urgent={orderIsUrgent(order)}
+      held={heldDays(order, today)}
+    />
+  );
+  // The orders of the weeks shown that are the viewer's department's turn, drawn first while nothing narrows the list.
+  const yours = turns.mine && !narrowed ? rows.filter(mine) : [];
+  const yoursTitle = `${t('orders.yourTurn')} · ${yours.length}`;
   /** The orders found as one group a day, in the list's order (newest first), each titled by its day and the count found that day, cut to the first rows a phone shows; a row says its total and, once sent, its driver (the day is the group's). */
   const dayGroups = () => {
     const days = new Map<string, Order[]>();
@@ -147,25 +168,27 @@ export function OrdersPage(page: PageProps) {
       title: `${shownDay(day, language)} · ${orders.length}`,
       rows: orders,
     }));
-    return groupsShown(groups, rowsShown).map(({ key, title, rows: orders }) => ({
-      key,
-      title,
-      rows: orders.map((order) => ({
-        key: order.id,
-        name: `${order.number} · ${order.customer.name}`,
-        line: [money(order.total), order.request?.driver.name].filter(Boolean).join(' · '),
-        tag: (
-          <StatusMarked
-            status={order.state}
-            word={words.of('order', order)}
-            late={orderIsLate(order, today)}
-            urgent={orderIsUrgent(order)}
-            held={heldDays(order, today)}
-          />
-        ),
-        onOpen: () => void navigate(`/orders/${order.id}`),
-      })),
+    const yourGroup = yours.map((order) => ({
+      key: order.id,
+      name: `${order.number} · ${order.customer.name}`,
+      line: money(order.total),
+      tag: marked(order),
+      onOpen: () => void navigate(`/orders/${order.id}`),
     }));
+    return [
+      ...(yours.length > 0 ? [{ key: 'your-turn', title: yoursTitle, rows: yourGroup }] : []),
+      ...groupsShown(groups, rowsShown).map(({ key, title, rows: orders }) => ({
+        key,
+        title,
+        rows: orders.map((order) => ({
+          key: order.id,
+          name: `${order.number} · ${order.customer.name}`,
+          line: [money(order.total), order.request?.driver.name].filter(Boolean).join(' · '),
+          tag: marked(order),
+          onOpen: () => void navigate(`/orders/${order.id}`),
+        })),
+      })),
+    ];
   };
 
   // A check that failed over the orders the device still holds.
@@ -233,15 +256,7 @@ export function OrdersPage(page: PageProps) {
                   <Table.Td ta="right" style={ONE_LINE}>
                     {money(order.total)}
                   </Table.Td>
-                  <Table.Td style={ONE_LINE}>
-                    <StatusMarked
-                      status={order.state}
-                      word={words.of('order', order)}
-                      late={orderIsLate(order, today)}
-                      urgent={orderIsUrgent(order)}
-                      held={heldDays(order, today)}
-                    />
-                  </Table.Td>
+                  <Table.Td style={ONE_LINE}>{marked(order)}</Table.Td>
                   <Table.Td>{order.request?.driver.name ?? ''}</Table.Td>
                 </Table.Tr>
               ))}
@@ -290,6 +305,25 @@ export function OrdersPage(page: PageProps) {
         <Text c="dimmed">{t('orders.since', { day: shownDay(from, language) })}</Text>
       )}
       {!phone && !nobody && narrowing.bar(orderBarFilters(filters, state.narrow))}
+      {!phone && yours.length > 0 && (
+        <SectionCard title={yoursTitle}>
+          <Table highlightOnHover aria-label={yoursTitle}>
+            <Table.Tbody>
+              {yours.map((order) => (
+                <Table.Tr key={order.id}>
+                  <Table.Td style={ONE_LINE}>
+                    <Anchor component={Link} to={`/orders/${order.id}`} underline="never">
+                      {order.number}
+                    </Anchor>
+                  </Table.Td>
+                  <Table.Td>{order.customer.name}</Table.Td>
+                  <Table.Td style={ONE_LINE}>{marked(order)}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </SectionCard>
+      )}
       {!phone && list}
       {!phone && found.length > 0 && pager}
       {lastShown && (

@@ -211,14 +211,16 @@ function HeaderLogoSample({ logo, logoOnColour }: { logo?: string; logoOnColour?
 function StatusRow({
   statuses,
   words = {},
+  slots = {},
 }: {
   statuses: Status[];
   words?: Partial<Record<Status, string>>;
+  slots?: Partial<Record<Status, number>>;
 }) {
   return (
     <Group>
       {statuses.map((status) => (
-        <StatusBadge key={status} status={status} word={words[status]} />
+        <StatusBadge key={status} status={status} word={words[status]} slot={slots[status]} />
       ))}
     </Group>
   );
@@ -979,7 +981,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Text',
     description:
       'A company’s statuses, read only, each kind (orders, delivery requests) drawn as a numbered path: the kind’s icon and name, its steps from 1 top to bottom, and at each step how a record gets there (the buttons that land there, every rule that leads there), what reaching it does to the other kind (an arrow, the other kind’s icon and a badge), what the code always does there (in grey) and where the goods are (a small framed word, only where they are set aside or taken out). The kind’s other ends stand under a dashed line as exits, with a ×. A stage whose steps may all be pressed to each other says so once at the foot of the card; a stage with a way missing says at each step where a press moves it. From 1200 two cards a row, below it one under another; on a phone each card is a record’s register row. A company that set nothing is told it uses credo’s default. It knows no kind or status by name: it walks the kinds the engine is told of and the config it is given (the path itself is FlowPath, which the editor draws too).',
-    props: 'config: FlowConfig · keys?: boolean',
+    props: 'config: FlowConfig · keys?: boolean · departments?: readonly TurnDepartment[]',
     useWhen: [
       'A page shows what statuses a company has and what moves a record from one to another, with nothing to change.',
       'The console shows the same, with each status’s key beside its word, for the one who writes the file.',
@@ -998,7 +1000,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A company’s statuses changed in place over the same path FlowView reads: each kind a numbered path, every step where it was with a pencil, and a “+” after each step of a stage where work goes on that adds a step exactly there. A step opens in place, one at a time, to its name (one box where the company uses one language, two where it uses both), where its goods are (a switch of the words its stage allows, one word alone a line), where it sends the other kind (drawn where credo’s default or the draft has a rule, else a quiet press; a choice that would make the rules run in a circle says so in its own line and stays off), the ways a press moves it (one line, every other step of its stage unless limited; “Limit” opens the ticks, a way a rule holds is a line with its reason), a warning with one press where a way back was forgotten, and Up, Down and Remove. Where a kind declares goods, a tick under its head keeps them. Nothing is saved here: the page holds the draft and its save bar. It knows no kind or status by name.',
     props:
-      'draft: FlowDraft · onChange: (draft: FlowDraft) => void · open: string | null · onOpen: (row: string | null) => void · asked?: readonly string[] · languages?: readonly Language[] · request?: { row: string } | null · stored?: FlowConfig',
+      'draft: FlowDraft · onChange: (draft: FlowDraft) => void · open: string | null · onOpen: (row: string | null) => void · asked?: readonly string[] · languages?: readonly Language[] · request?: { row: string } | null · stored?: FlowConfig · departments?: readonly TurnDepartment[]',
     useWhen: [
       'A page lets the root change a company’s statuses, the ways between them and the rules that move the linked record.',
     ],
@@ -1679,8 +1681,8 @@ export const ENTRIES: Entry[] = [
     name: 'StatusBadge',
     kind: 'Marks',
     description:
-      'A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.',
-    props: 'status: Status · word?: string | undefined',
+      'A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. `slot` (1 to 9, the colour slot of the department whose turn the status is) draws the chip in that department’s colour in place of the stage’s. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.',
+    props: 'status: Status · word?: string | undefined · slot?: number | undefined',
     useWhen: ['A record’s status is shown as a chip beside its name or in its row.'],
     dontUseWhen: [
       'A message to the person: that is FormMessage’s.',
@@ -1703,6 +1705,16 @@ export const ENTRIES: Entry[] = [
           <StatusRow
             statuses={['confirmed', 'waiting', 'fulfilled']}
             words={{ confirmed: 'Đang giao', waiting: 'Chờ lấy hàng', fulfilled: 'Hoàn tất' }}
+          />
+        ),
+      },
+      {
+        name: 'In a department’s turn',
+        node: (
+          <StatusRow
+            statuses={['confirmed', 'waiting', 'fulfilled']}
+            words={{ confirmed: 'Chờ soạn hàng', waiting: 'Chờ lấy hàng', fulfilled: 'Hoàn tất' }}
+            slots={{ confirmed: 1, waiting: 7 }}
           />
         ),
       },

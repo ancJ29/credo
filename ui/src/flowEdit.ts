@@ -8,6 +8,7 @@ import {
   type GoodsWord,
   type Language,
   statusStages,
+  statusTurn,
 } from '@credo/shared';
 import { optionValueFor } from './optionValue';
 
@@ -212,6 +213,7 @@ export function renameStatus(
   kind: string,
   key: string,
   word: { vi: string; en: string },
+  fallback?: { vi: string; en: string },
 ) {
   const statuses = kindOf(draft.config, kind).statuses;
   const was = statuses.find((one) => one.key === key);
@@ -219,15 +221,54 @@ export function renameStatus(
   if (!was && !own) return draft;
   const blank = word.vi === '' && word.en === '';
   if (!was && blank) return draft;
+  // a stage's own status that names a turn stays listed with credo's word (`fallback`, the stage's own in both languages) where both boxes are emptied
+  const kept = own && blank && was?.turn !== undefined ? fallback : undefined;
   return {
     ...draft,
     config: withKind(draft.config, kind, (one) => ({
       ...one,
       statuses: !was
         ? [...one.statuses, { key, stage: key, word }]
-        : own && blank
+        : own && blank && kept === undefined
           ? one.statuses.filter((other) => other.key !== key)
-          : one.statuses.map((other) => (other.key === key ? { ...other, word } : other)),
+          : one.statuses.map((other) =>
+              other.key === key ? { ...other, word: kept ?? word } : other,
+            ),
+    })),
+  };
+}
+
+/** The department whose turn it is at a status of the draft, none where none. */
+export const turnIn = (draft: FlowDraft, kind: string, key: string) =>
+  statusTurn(draft.config, kind, key);
+
+/** A status's turn set to a department's id, or to none (`null`). A stage's own status that names a turn is listed with `fallback`, credo's own word in both languages, which a company that keeps no word of its own for it says; where the turn is taken off and the word is still that one, it is unlisted again. */
+export function setTurn(
+  kinds: FlowKinds,
+  draft: FlowDraft,
+  kind: string,
+  key: string,
+  turn: string | null,
+  fallback: { vi: string; en: string },
+) {
+  const was = kindOf(draft.config, kind).statuses.find((one) => one.key === key);
+  const own = isOwn(kinds, kind, key);
+  if (!was && (!own || turn === null)) return draft;
+  const unlisted =
+    turn === null && own && was?.word.vi === fallback.vi && was.word.en === fallback.en;
+  return {
+    ...draft,
+    config: withKind(draft.config, kind, (one) => ({
+      ...one,
+      statuses: !was
+        ? [...one.statuses, { key, stage: key, word: fallback, turn: turn as string }]
+        : unlisted
+          ? one.statuses.filter((other) => other.key !== key)
+          : one.statuses.map((other) => {
+              if (other.key !== key) return other;
+              const { turn: _was, ...rest } = other;
+              return turn === null ? rest : { ...rest, turn };
+            }),
     })),
   };
 }
