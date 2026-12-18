@@ -67,6 +67,7 @@ function Marked({
 
 /** What a table of requests may say of one after its number. */
 const CELLS = {
+  driver: { heading: 'orders.driver', oneLine: false, number: false },
   customer: { heading: 'orders.customer', oneLine: false, number: false },
   address: { heading: 'orders.addressHeading', oneLine: false, number: false },
   order: { heading: 'orders.orderNumber', oneLine: true, number: false },
@@ -100,6 +101,7 @@ export function DeliveryTable({
   const { t } = useTranslation();
   const money = useMoney();
   const drawn = (request: DeliveryRequest): Record<Cell, ReactNode> => ({
+    driver: request.driver.name,
     customer: request.customer.name,
     address: addressOf(request),
     order: request.order.number,

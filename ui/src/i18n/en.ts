@@ -35,11 +35,13 @@ export const en = {
       "This passkey isn't linked to an account here. Sign in with your username and password.",
   },
   nav: {
+    home: 'Home',
     menu: 'Menu',
     hideMenu: 'Collapse menu',
     showMenu: 'Expand menu',
     more: 'More',
     short: {
+      home: 'Home',
       myDeliveries: 'Mine',
       orders: 'Orders',
       deliveries: 'Delivery',
@@ -935,7 +937,7 @@ export const en = {
     finishFailed: 'Check your network, then try again.',
     made: '{{departments}} and {{staff}} were created.',
     madeDepartments: '{{departments}} were created.',
-    madeNext: 'Enter names, then send sign-in details.',
+    madeNext: 'Enter names and send sign-in details.',
     nameThem: 'Enter names quickly',
     nothingMade: 'The company already has departments, so nothing was added.',
     reminderSetup: 'Departments and staff are not set up yet.',
@@ -945,6 +947,13 @@ export const en = {
     reminderNamesOne: '{{count}} staff member has no name entered yet.',
     reminderNamesAct: 'Enter names quickly',
     reminderQuiet: 'Don’t show again',
+  },
+  dock: {
+    back: 'Back',
+    home: 'Home',
+  },
+  home: {
+    soon: 'Coming soon.',
   },
   parts: {
     close: 'Close',
@@ -1275,6 +1284,7 @@ export const en = {
     invalidDate: 'Not a real day: type day/month/year, e.g. 29/10/2026.',
     beforeDay: 'That day is before {{day}}: type day/month/year from {{day}} on.',
     afterDay: 'That day is after {{day}}: type day/month/year up to {{day}}.',
+    daysTooMany: 'Pick at most {{most}} days: the range picked has {{n}} days.',
     dayOrder: 'dd/mm/yyyy',
     startDate: 'Start date',
     birthDate: 'Date of birth',
@@ -1716,6 +1726,7 @@ export const en = {
     addressHeading: 'Delivery address',
     requestCount: 'Total requests: {{n}}',
     noRequests: 'No delivery requests scheduled for this date.',
+    noRequestsDays: 'No delivery requests scheduled for these dates.',
     forDay: 'Scheduled for {{day}}',
     byDriver: 'Driver: {{name}}',
     fromOrder: 'Created from order',

@@ -190,7 +190,8 @@ describe('the orders’ quick view', () => {
     openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
     await user.click((await screen.findAllByRole('button', { name: new RegExp(draft.number) }))[0]);
 
-    expect(await onPage()).toBeTruthy();
+    // a phone's record page draws the dock, whose back is its way out
+    expect(await screen.findByRole('button', { name: words.dock.back })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

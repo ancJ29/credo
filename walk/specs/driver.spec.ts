@@ -9,7 +9,7 @@ import {
 } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Page, test } from '@playwright/test';
-import { allDaysRead, ordersOf, required, shot, staffOf, WIDTHS } from '../support';
+import { allDaysRead, ordersOf, required, shot, showSideMenu, staffOf, WIDTHS } from '../support';
 
 /**
  * The driver's phone: the walk of six screens, each in Vietnamese and in English at the three widths
@@ -181,6 +181,15 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 1. Signed in by the QR code: my deliveries in tabs by status, the waiting tab open first (it holds every waiting request, a group a day).
   await open(page, language, { qr: true });
+  // A sign-in lands on the home page; the driver goes on from the menu (the bottom bar on a phone, the side menu from 768).
+  await expect(title(words.nav.home)).toBeVisible();
+  // From 768 the menu is the side menu, closed at a tablet's width: opened for the press, and closed again so the later pictures stay as before.
+  if (width >= WIDTHS.tablet) await showSideMenu(page, words);
+  await page
+    .getByRole('navigation', { name: words.nav.menu })
+    .getByRole('link', { name: words.nav.myDeliveries, exact: true })
+    .click();
+  if (width === WIDTHS.tablet) await page.getByRole('button', { name: words.nav.hideMenu }).click();
   await expect(title(words.nav.myDeliveries)).toBeVisible();
   await expect(request()).toBeVisible();
   // The list says how far it is read until every day of the last 90 is: the picture is of the whole.

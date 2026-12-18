@@ -344,7 +344,7 @@ describe('what she meets in the first minute', () => {
     expect(button(words.later).getAttribute('data-meaning')).toBe('quiet');
     expect(screen.queryByRole('button', { name: words.toOrder })).toBeNull();
     await user.click(button(words.later));
-    await ordersShown();
+    await ordersShown('home');
   });
 
   it('a company that put it off is not asked, and the app opens as it was told', async () => {
@@ -392,7 +392,7 @@ describe('what she meets in the first minute', () => {
     await user.click(button(words.start));
 
     expect(
-      await screen.findAllByRole('heading', { name: DICTIONARIES.vi.nav.orders }),
+      await screen.findAllByRole('heading', { name: DICTIONARIES.vi.nav.home }),
     ).not.toHaveLength(0);
     expect(api.firstSetup).toHaveBeenCalledWith({
       plan: { departments: [], numbering: { prefix: 'NV-', digits: 3 } },
@@ -475,7 +475,7 @@ describe('what she meets in the first minute', () => {
     await user.click(screen.getByText('go-setup'));
 
     expect(
-      await screen.findAllByRole('heading', { name: DICTIONARIES.vi.nav.orders }),
+      await screen.findAllByRole('heading', { name: DICTIONARIES.vi.nav.home }),
     ).not.toHaveLength(0);
     expect(screen.queryByRole('heading', { name: words.title })).toBeNull();
   });
@@ -485,7 +485,7 @@ describe('what she meets in the first minute', () => {
     openApp('/first-setup', { language: 'vi' });
 
     expect(
-      await screen.findAllByRole('heading', { name: DICTIONARIES.vi.nav.orders }),
+      await screen.findAllByRole('heading', { name: DICTIONARIES.vi.nav.home }),
     ).not.toHaveLength(0);
     expect(screen.queryByRole('heading', { name: words.title })).toBeNull();
   });
@@ -558,9 +558,9 @@ const Moves = () => {
   );
 };
 const newOrder = () => screen.findByRole('button', { name: DICTIONARIES.vi.orders.saveDraft });
-const ordersShown = async () =>
+const ordersShown = async (page: 'orders' | 'home' = 'orders') =>
   expect(
-    await screen.findAllByRole('heading', { name: DICTIONARIES.vi.nav.orders }),
+    await screen.findAllByRole('heading', { name: DICTIONARIES.vi.nav[page] }),
   ).not.toHaveLength(0);
 
 describe('the first setup, mended', () => {
@@ -596,7 +596,7 @@ describe('the first setup, mended', () => {
     await ordersShown();
     expect(screen.queryByText('Đã tạo 3 phòng ban.')).toBeNull();
     await user.click(screen.getByText('go-setup'));
-    await ordersShown();
+    await ordersShown('home');
     expect(screen.queryByRole('heading', { name: words.title })).toBeNull();
   });
 
@@ -628,7 +628,7 @@ describe('the first setup, mended', () => {
     });
     await said(words.failed);
     await user.click(button(words.later));
-    await ordersShown();
+    await ordersShown('home');
 
     await user.click(screen.getByText('go-setup'));
 

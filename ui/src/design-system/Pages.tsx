@@ -51,7 +51,8 @@ import {
 } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { deliveriesAddress } from '../pages/client/DeliveriesPage';
-import { DayBox } from '../parts/DayBox';
+import { MOST_DAYS } from '../copies';
+import { DaysBox } from '../parts/DaysBox';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { AddAct } from '../components/molecules/AddAct';
 import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
@@ -1010,6 +1011,7 @@ function SheetTable({ rows, collect }: { rows: typeof SHEET; collect?: boolean }
 /** The day's drivers as the deliveries page draws them: the day in its field, a titled panel a driver with what to bring back, whether the day is closed, the way into it and the driver's requests. */
 function Drivers() {
   const { t } = useTranslation();
+  const [days, setDays] = useState({ day: DAY, to: DAY });
   const language = useLanguage();
   const words = SAMPLES[language];
   const money = (amount: number) => t('orders.money', { amount: priceOf(amount, language) });
@@ -1047,7 +1049,15 @@ function Drivers() {
   return (
     <Stack p="md" gap="lg">
       <PageHeader title={t('nav.deliveries')} />
-      <DayBox label={t('orders.sendDay')} defaultValue={DAY} maw={240} />
+      <DaysBox
+        label={t('orders.sendDay')}
+        day={days.day}
+        to={days.to}
+        most={MOST_DAYS}
+        onChange={setDays}
+        w="100%"
+        maw={280}
+      />
       {driver(0, first, false)}
       {driver(1, second, true)}
     </Stack>

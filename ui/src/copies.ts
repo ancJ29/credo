@@ -514,7 +514,7 @@ const checkedBefore = (checkedAt: number) => Date.now() - checkedAt >= CHECK_EVE
  * hold. */
 const MADE_WINDOW = {
   deliveries: madeDaysFor,
-} as const satisfies Partial<Record<DayCopy, (day: string, today: string) => string[]>>;
+} as const satisfies Partial<Record<DayCopy, (day: string, today: string, to: string) => string[]>>;
 export type MadeKind = keyof typeof MADE_WINDOW;
 
 /** How many days a page asks together: the next batch is asked once every day of the last is held. */
@@ -532,9 +532,14 @@ export const DAYS_A_BATCH = 5;
  * how far: `readFrom` is the oldest day read from the newest without a gap, none where the newest is missing, and
  * `whole` that every day of the window is held. A page draws no sum, no count and no "there is none" until it is
  * whole, and says how far it has read. */
-export function useMadeDays<K extends MadeKind>(kind: K, day: string, page: PageProps) {
+export function useMadeDays<K extends MadeKind>(
+  kind: K,
+  day: string,
+  page: PageProps,
+  to: string = day,
+) {
   const client = useQueryClient();
-  const days = MADE_WINDOW[kind](day, addDays(page.today(), 1));
+  const days = MADE_WINDOW[kind](day, addDays(page.today(), 1), to);
   const names = days.map((made) => dayCopy(kind, made));
   const windowKey = days.join(' ');
   // What the device keeps of these days is read all together and put into the app's memory in one go, with the
@@ -822,12 +827,15 @@ function tolerant(kv: KeyValue): KeyValue {
 const FORMAT = '4';
 const STORED = 'copy/';
 
-/** How many days of each list kept by day the browser keeps: the ones drawn last. The deliveries keep the 90
- * days a page reads and ten more that were opened by hand; the others, the days of five weeks. One entry a
- * kind, or a kind to come does not compile. */
+/** The most days of delivery a list may be asked for at once, counting both ends. */
+export const MOST_DAYS = 31;
+
+/** How many days of each list kept by day the browser keeps: the ones drawn last. The deliveries keep the days a
+ * page reads, up to `MOST_DAYS` of delivery days wholly past a month (`MADE_DAYS + MOST_DAYS - 1`), and ten more that
+ * were opened by hand; the others, the days of five weeks. One entry a kind, or a kind to come does not compile. */
 export const DAYS_KEPT: Record<DayCopy, number> = {
   orders: 35,
-  deliveries: MADE_DAYS + 10,
+  deliveries: MADE_DAYS + MOST_DAYS - 1 + 10,
   'closed-days': 35,
 };
 

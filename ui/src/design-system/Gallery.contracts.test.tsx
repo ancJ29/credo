@@ -757,9 +757,7 @@ describe('Gallery', () => {
     const figure = (name: string) => within(part().getByRole('figure', { name }));
     // 1. The day's drivers: the day in its field, a titled panel a driver, no close asked.
     const drivers = figure('The day’s drivers');
-    expect(drivers.getByLabelText<HTMLInputElement>(DICTIONARIES.en.orders.sendDay).value).toBe(
-      '23/11/2026',
-    );
+    expect(drivers.getByLabelText(DICTIONARIES.en.orders.sendDay).textContent).toBe('23/11/2026');
     expect(
       drivers.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([SAMPLES.vi.people[0].name, SAMPLES.vi.people[1].name]);
@@ -1661,7 +1659,7 @@ describe('the day sheet on a phone', () => {
     const onPhone = phoneState('One driver’s day on a phone');
 
     expect(onPhone.getByRole('heading', { level: 2, name: en.reconcile.open })).toBeDefined();
-    expect(onPhone.getByRole('link', { name: en.reconcile.back })).toBeDefined();
+    expect(onPhone.getByRole('button', { name: en.dock.back })).toBeDefined();
     for (const name of [en.reconcile.deliveredTitle, en.reconcile.waitingTitle]) {
       expect(onPhone.getByRole('button', { name }).getAttribute('aria-expanded')).toBe('false');
     }
@@ -1743,7 +1741,7 @@ describe('the delivery request on a phone', () => {
 
   it('draws the driver’s request with nothing folded: the customer and the goods open under their titles, the main press full width', () => {
     const onPhone = stateOf('The phone page', 'One request');
-    expect(onPhone.getByRole('link', { name: words.myDeliveries.back })).toBeDefined();
+    expect(onPhone.getByRole('button', { name: words.dock.back })).toBeDefined();
     for (const title of [words.orders.customer, words.orders.lines]) {
       expect(onPhone.getByRole('heading', { level: 3, name: title })).toBeDefined();
       expect(onPhone.queryByRole('button', { name: title })).toBeNull();

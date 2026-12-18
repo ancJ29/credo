@@ -1,6 +1,7 @@
 import { can, FLOW_KINDS, type PermissionId, type PermissionLayer } from '@credo/shared';
 import {
   IconAddressBook,
+  IconHome,
   IconClipboardList,
   IconPackage,
   IconSettings,
@@ -11,6 +12,9 @@ import {
 import type { ParseKeys } from 'i18next';
 import { createElement, type ReactNode } from 'react';
 import { LISTS, type ListKind } from './listSheet';
+
+/** Where the home page is: the dock's home button leads there. */
+export const HOME_PATH = '/home';
 
 /** What the shell's menu draws of a page: where it is, its words and its icon. */
 export type MenuPage = {
@@ -49,6 +53,15 @@ export const KINDS = Object.keys(LISTS) as ListKind[];
  * `ClientApp` binds each id to its page, and `Shell` imports this file, so a page cannot be imported here. `pcOnly`
  * draws a route inside the PC-only layout. */
 const TABLE = [
+  // The home page, blank for now: where a person lands after signing in, the menu's first row for everyone.
+  {
+    id: 'home',
+    path: HOME_PATH,
+    label: 'nav.home',
+    icon: IconHome,
+    guard: own,
+    allowed: () => true,
+  },
   {
     id: 'my-deliveries',
     path: '/my-deliveries',
@@ -216,13 +229,13 @@ export const flowKindIcon = (kind: string, size: number): ReactNode => {
 const opens = (user: Person, id: string) =>
   PAGES.some((page) => page.id === id && page.allowed(user));
 
-/** The page a person lands on: the orders for whoever may see them and make them, any other on
+/** The first page of work a person has: the orders for whoever may see them and make them, any other on
  * the first page of their menu, which the menu's order decides. Not "holds every right": the first
  * tick taken away would send everybody back to the driver's page. */
 export const homeOf = (user: Person): Page | undefined =>
   (opens(user, 'orders') && can(user, 'orders.canCreate')
     ? PAGES.find((page) => page.id === 'orders')
-    : undefined) ?? pagesOf(user)[0];
+    : undefined) ?? pagesOf(user).find((page) => page.id !== 'home');
 
 /** Whether a page may be opened by a person: the one question the menu and every route ask, so a
  * page never opens by its address for someone whose menu lacks it. */
@@ -242,4 +255,10 @@ export const answers = (user: Person, guard: Guard): boolean => {
     case 'root':
       return user.root;
   }
+};
+
+/** The menu page a record page's way back leads to (`href`, with or without a query): its list, whose address and icon the bar and More draw too, so the record page's dock reads the one table. None for a back that leads to Settings or anywhere else, whose pages are no record of a kind. */
+export const recordKindOf = (href: string): Page | undefined => {
+  const path = href.split('?')[0];
+  return PAGES.find((page) => page.id !== 'settings' && page.id !== 'home' && page.path === path);
 };

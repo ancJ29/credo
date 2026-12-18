@@ -1306,7 +1306,7 @@ describe('the days of a list kept by day', () => {
     expect(asked.sort()).toEqual(days.slice(0, HELD_COPIES_MAX).sort());
   });
 
-  it('The browser keeps the 100 days of deliveries drawn last: the one drawn longest ago leaves first, and one drawn again stays', async () => {
+  it('The browser keeps the 130 days of deliveries drawn last: the one drawn longest ago leaves first, and one drawn again stays', async () => {
     const kv = memory();
     const { page, wrapper } = device(kv);
     const open = async (day: string) => {
@@ -1315,7 +1315,7 @@ describe('the days of a list kept by day', () => {
       await waitFor(() => expect(daysIn(kv)).toContain(day));
       unmount();
     };
-    expect(DAYS_KEPT.deliveries).toBe(100);
+    expect(DAYS_KEPT.deliveries).toBe(130);
     for (let count = DAYS_KEPT.deliveries - 1; count >= 0; count -= 1) await open(back(count));
     expect(daysIn(kv)).toHaveLength(DAYS_KEPT.deliveries);
 
@@ -1331,7 +1331,7 @@ describe('the days of a list kept by day', () => {
     expect(kv.held.size).toBe(0);
   }, 30_000);
 
-  it('A page that draws more days than the browser keeps leaves the oldest of them out of it, 100 of the deliveries’ days staying', async () => {
+  it('A page that draws more days than the browser keeps leaves the oldest of them out of it, 130 of the deliveries’ days staying', async () => {
     const kv = memory();
     vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const { page, wrapper } = device(kv);

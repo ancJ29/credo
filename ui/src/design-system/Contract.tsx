@@ -20,6 +20,8 @@ import {
   IconSettings,
   IconUsers,
   IconX,
+  IconClipboardList,
+  IconHome,
 } from '@tabler/icons-react';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
@@ -52,6 +54,7 @@ import { PageState } from '../components/organisms/PageState';
 import { StaffNobody, StaffNoMatch } from '../parts/StaffStates';
 import { PageTabs } from '../components/organisms/PageTabs';
 import { PageFoot } from '../components/organisms/PageFoot';
+import { RecordDock } from '../components/organisms/RecordDock';
 import { MadeDays } from '../parts/MadeDays';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { AddAct } from '../components/molecules/AddAct';
@@ -1154,6 +1157,23 @@ function PageFootSample() {
 }
 
 export const PageFootStates = platesOf('PageFoot', () => <PageFootSample />);
+
+/** A record page's dock, on a phone: the back, and the list's and the home page's presses in one pill. */
+function RecordDockSample() {
+  const { t } = useTranslation();
+  return (
+    <Stack w={394} maw="100%" mih={120} justify="flex-end">
+      <RecordDock
+        back={t('dock.back')}
+        onBack={NOTHING}
+        list={{ to: '/orders', label: t('nav.orders'), icon: IconClipboardList }}
+        home={{ to: '/home', label: t('dock.home'), icon: IconHome }}
+      />
+    </Stack>
+  );
+}
+
+export const RecordDockStates = platesOf('RecordDock', () => <RecordDockSample />);
 
 /** The line over a list read in days, growing, stopped at a day it could not read, and whole. */
 function MadeDaysSample({ name }: { name: string }) {

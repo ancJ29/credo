@@ -751,7 +751,7 @@ describe('the walks', () => {
       // the five of a person of the warehouse, who reads and changes nothing
       ...Array<string>(5).fill('EMP-0004'),
       ...Array<string>(5).fill('EMP-0005'),
-      ...Array<string>(8).fill('EMP-0001'),
+      ...Array<string>(9).fill('EMP-0001'),
     ]);
   });
 
@@ -1028,7 +1028,7 @@ describe('the walks', () => {
     expect(spec).toContain('await page.clock.setFixedTime(CLOCK);');
     expect(spec).toContain('DEMO_TODAY.split');
   });
-  it('Each driver’s day settled is one walk of the office in a part of its own, the day’s end: eight screens, each a scene of the office’s manager, the two failures cued and on the wrong path', () => {
+  it('Each driver’s day settled is one walk of the office in a part of its own, the day’s end: nine screens, each a scene of the office’s manager, the two failures cued and on the wrong path, the week’s last', () => {
     const walk = WALKS[11];
 
     expect(walk).toMatchObject({ id: 'office-reconcile', person: 'office', part: 'day-end' });
@@ -1042,9 +1042,10 @@ describe('the walks', () => {
       ['reconcile-6-yesterday', 6, 'main'],
       ['reconcile-7-moved', 7, 'wrong'],
       ['reconcile-8-failed', 8, 'wrong'],
+      ['reconcile-9-week', 9, 'main'],
     ]);
     expect(walk.screens.filter((screen) => screen.scene === undefined)).toEqual([]);
-    expect(walk.screens.map((screen) => screen.scene!.as)).toEqual(Array(8).fill('EMP-0001'));
+    expect(walk.screens.map((screen) => screen.scene!.as)).toEqual(Array(9).fill('EMP-0001'));
     expect(walk.screens.map((screen) => screen.scene!.cue)).toEqual([
       undefined,
       undefined,
@@ -1054,6 +1055,7 @@ describe('the walks', () => {
       undefined,
       'closeDay:409',
       'closeDay:503',
+      undefined,
     ]);
     // the cash is typed short of what is to be collected, then the close asked, then confirmed
     expect(walk.screens[2].scene!.steps).toEqual([
@@ -1062,6 +1064,8 @@ describe('the walks', () => {
     expect(walk.screens[3].scene!.steps!.at(-1)).toEqual({ press: 'reconcile.close' });
     expect(walk.screens[4].scene!.steps!.at(-1)).toEqual({ press: 'reconcile.closeConfirm' });
     expect(walk.screens[5].scene!.path).toBe('/deliveries?day=2026-11-03');
+    // the week: seven days to today, by the address's `day` and `to`
+    expect(walk.screens[8].scene!.path).toBe('/deliveries?day=2026-10-29&to=2026-11-04');
   });
 
   it('Each day’s end screen opens in the walk spec as its scene does: the cue it names, and the clock at the data set’s today', () => {
