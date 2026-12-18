@@ -42,6 +42,8 @@ describe('the delivery requests of a range of days', () => {
     expect(screen.queryByText(words.orders.total, { selector: 'td' })).toBeNull();
     const last = weekDays.at(-1)!;
     const table = screen.getByRole('table', { name: shownDay(last, 'en') });
+    // the six columns of a code that names its day need room at a tablet's width: the table is drawn in the tight frame
+    expect(table.closest('[class*="tight"]')).not.toBeNull();
     const rows = within(table).getAllByRole('row');
     expect([...rows[0].querySelectorAll('th')].map((cell) => cell.textContent)).toEqual([
       words.orders.requestNumber,
@@ -180,6 +182,8 @@ describe('the delivery requests of a range of days', () => {
     openApp(deliveriesAddress(DEMO_TODAY), { as: LAN });
     await wholeLine();
     const mine = week.filter((one) => one.day === DEMO_TODAY)[0];
+    // a day's tables have five columns and need no more room
+    expect(screen.getAllByRole('table')[0].closest('[class*="tight"]')).toBeNull();
     await userEvent.click(await screen.findByRole('link', { name: mine.number }));
     await userEvent.click(await screen.findByRole('button', { name: words.parts.openPage }));
     const back = await screen.findByRole('link', { name: words.reconcile.back });
