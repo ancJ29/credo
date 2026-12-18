@@ -733,6 +733,43 @@ describe('Goods coming back under a company’s table', () => {
     expect((await receive()).statusCode).toBe(409);
   });
 
+  it('failed-back#5: goods received back on an order given again meanwhile leave its live delivery as it stands; with none live the answer carries none too', async () => {
+    const { s, orderId, id, receive } = await onTheWay();
+    const failed = await s.driver.call.send('POST', deliveryRoutes.fail(id), {
+      version: (await s.w.requestDoc(id)).v,
+      reason: 'Khách vắng',
+    });
+    expect(failed.statusCode).toBe(200);
+    // failed, then given again: the order is returning and holds a live delivery
+    const next = await s.w.t.staff('DRV-N', { department: { 'deliveries.canDeliver': true } });
+    const again = await s.w.office.call.send(
+      'POST',
+      orderRoutes.send(orderId),
+      s.w.sendBody({ v: await s.orderV(orderId), record: await s.w.storedOrder(orderId) }, next),
+    );
+    expect(again.statusCode).toBe(200);
+    const liveId = (await s.w.storedOrder(orderId)).request!.id;
+    expect((await s.w.requestDoc(liveId)).record.state).not.toBe('cancelled');
+    // a live delivery: the press leaves it as it stands, so the answer carries no moved request, and the order keeps it
+    const back = await receive();
+    expect(back.statusCode).toBe(200);
+    expect(back.json<{ request: unknown }>().request).toBeNull();
+    expect((await s.w.requestDoc(liveId)).record.state).not.toBe('cancelled');
+    const kept = await s.w.storedOrder(orderId);
+    expect(kept.request!.id).toBe(liveId);
+    expect(kept).not.toHaveProperty('returning');
+    // received back with none live: the answer carries no request
+    const bare = await onTheWay();
+    const failedAgain = await bare.s.driver.call.send('POST', deliveryRoutes.fail(bare.id), {
+      version: (await bare.s.w.requestDoc(bare.id)).v,
+      reason: 'Khách vắng',
+    });
+    expect(failedAgain.statusCode).toBe(200);
+    const none = await bare.receive();
+    expect(none.statusCode).toBe(200);
+    expect(none.json<{ request: unknown }>().request).toBeNull();
+  });
+
   /** An order of three whose first part (one) was delivered, its rest of two given to the driver, taken, and failed:
    * the two are asked back, the order has a part delivered and no live delivery. */
   async function restFailed() {
