@@ -382,14 +382,16 @@ async function walk(page: Page, language: Language, width: number) {
   // 8. Someone else saved the draft first. On the stack the second save is the real API's own.
   const office = await listed({ path: '/orders', cue: 'saveOrder:409' });
   await openDraft();
-  // The form is open before the other save, so the page holds the older order when the other person's lands.
+  // The person edits first (opens the boxes, removes a line), so the form is dirty and holds the older order by its
+  // own rule: a clean form follows the newest copy, and the other save landing before any edit would be followed
+  // and the person's save would go out over it. Then the other person's save lands, then the person saves.
   await editing();
-  if (office) await theirSave(page, office);
   await page
     .getByRole('button', {
       name: words.orders.removeLine.replace('{{name}}', draft.lines[0].name),
     })
     .click();
+  if (office) await theirSave(page, office);
   await line(productChoice('VT-001'), '1');
   await press(words.orders.saveDraft);
   await expect(page.getByRole('alert')).toContainText(words.orders.conflict);
