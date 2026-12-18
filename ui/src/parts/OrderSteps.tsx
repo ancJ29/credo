@@ -161,12 +161,15 @@ export function OrderActions({
   confirmFirst,
   mayEdit,
   mayCancel,
+  plain = false,
   onTheirs,
 }: {
   page: PageProps;
   doc: OrderDoc;
   steps: Steps;
   choice: SendChoice;
+  /** The page draws another filled button (an open form's save): the send is plain beside it. */
+  plain?: boolean;
   /** The form holds changes not saved yet: a confirm would send the version read. */
   unsaved: boolean;
   /** The company confirms first: a draft is confirmed with no driver and day. */
@@ -229,6 +232,7 @@ export function OrderActions({
           busy={busy}
           choice={choice}
           rest={rest}
+          plain={plain}
           onSend={send(doc, false)}
         />
       )}

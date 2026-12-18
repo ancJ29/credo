@@ -120,6 +120,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const drafting = doc?.record.state === 'draft' && editor;
   // The form holds typed changes not saved yet: it stays drawn, as a phone's edit, if the window narrows.
   const [typed, setTyped] = useState(false);
+  // "Sửa lại đơn" is open: its save is the page's one filled button, every other act draws plain.
+  const [correcting, setCorrecting] = useState(false);
   const editing = record.editing || (phone && typed);
   // A pull from the page's top reads the order again while it is read, never over a draft's boxes.
   const pulling = usePullMark(copy.check, phone && !editing, t('common.copyRefresh'));
@@ -182,9 +184,10 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   // The page's own main act, besides the next move: the press to the driver's page, or the confirm and the send (a card, a dialog or a quick act).
   const otherMain =
     doc !== null &&
-    ((doc.record.state === 'confirmed' &&
-      doc.record.request !== null &&
-      opensToDeliver(page.user, { ...doc.record.request, state: 'waiting' })) ||
+    (correcting ||
+      (doc.record.state === 'confirmed' &&
+        doc.record.request !== null &&
+        opensToDeliver(page.user, { ...doc.record.request, state: 'waiting' })) ||
       (editor &&
         (doc.record.state === 'draft' ||
           (doc.record.state === 'confirmed' && doc.record.request === null))));
@@ -238,7 +241,11 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           />
           {steps.refusal && <FormMessage kind="error">{t(steps.refusal)}</FormMessage>}
           {doc.record.state === 'confirmed' && doc.record.request && (
-            <OpenToDeliver page={page} request={{ ...doc.record.request, state: 'waiting' }} />
+            <OpenToDeliver
+              page={page}
+              plain={correcting}
+              request={{ ...doc.record.request, state: 'waiting' }}
+            />
           )}
           {doc.record.state === 'confirmed' && doc.record.request && (
             <NeverSignedIn page={page} driver={doc.record.request.driver} />
@@ -282,6 +289,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               doc={doc}
               onDone={(saved) => putOrder(client, saved)}
               onTheirs={onTheirs}
+              onOpen={setCorrecting}
             />
           )}
           {editor && copy.live && <OrderMoveDay page={page} doc={copy.live} />}
@@ -334,6 +342,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     steps={steps}
                     choice={choice}
                     unsaved={false}
+                    plain={correcting}
                     confirmFirst={confirmFirst}
                     mayEdit={editor}
                     mayCancel={canceller}

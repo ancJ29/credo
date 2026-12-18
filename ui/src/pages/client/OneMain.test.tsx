@@ -1,9 +1,9 @@
 import { addDays, type OrderDoc } from '@credo/shared';
-import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
+import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
-import { openApp, type Spied } from '../../../tests/open';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { openApp, person, type Spied } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
 import { typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
@@ -117,6 +117,54 @@ describe('one filled button a page: the order’s notices and day move', () => {
     expect(before.length).toBeLessThanOrEqual(1);
     await user.click(move);
     await waitFor(() => expect(filled().length).toBeLessThanOrEqual(1));
+  });
+
+  it('while "Sửa lại đơn" is open, its "Lưu" is the page’s one filled button and the next move is plain', async () => {
+    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', ownStatuses: 'prepared' });
+    await heading(order.number);
+    // before the form opens the next move is the page's one filled button
+    await waitFor(() => expect(filled().length).toBe(1));
+    const before = filled();
+    await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+    await screen.findByRole('button', { name: words.orders.correctSave });
+    expect(before).not.toEqual([words.orders.correctSave]);
+    expect(filled()).toEqual([words.orders.correctSave]);
+    await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
+    await waitFor(() => expect(filled()).toEqual(before));
+  });
+
+  it('the send of an order with no delivery is plain while the form is open, and filled again once it closes', async () => {
+    const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
+    openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi' });
+    await heading(unsent.number);
+    await waitFor(() => expect(filled()).toContain(words.orders.sendAgainSubmit));
+    await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+    await screen.findByRole('button', { name: words.orders.correctSave });
+    expect(filled()).toEqual([words.orders.correctSave]);
+    await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
+    await waitFor(() => expect(filled()).toContain(words.orders.sendAgainSubmit));
+  });
+
+  describe('a driver who also edits orders', () => {
+    const tung = person(TUNG);
+    const was = tung.permissions;
+    beforeEach(() => {
+      tung.permissions = { ...was, 'orders.canView': true, 'orders.canEdit': true };
+    });
+    afterEach(() => {
+      tung.permissions = was;
+    });
+
+    it('has "Mở để giao hàng" filled, and plain while the form is open', async () => {
+      openApp(`/orders/${order.id}`, { as: TUNG, language: 'vi' });
+      await heading(order.number);
+      const open = await screen.findByRole('link', { name: words.myDeliveries.open });
+      expect(open.getAttribute('data-meaning')).toBe('main');
+      await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+      await screen.findByRole('button', { name: words.orders.correctSave });
+      expect(filled()).toEqual([words.orders.correctSave]);
+      expect(open.getAttribute('data-meaning')).toBe('other');
+    });
   });
 
   it('the driver’s page draws "Đã hiểu" plain above the one filled photo press', async () => {

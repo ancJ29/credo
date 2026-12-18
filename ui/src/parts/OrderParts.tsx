@@ -698,6 +698,7 @@ export function SendPanel({
   hint,
   choice,
   rest,
+  plain = false,
   onSend,
 }: {
   page: PageProps;
@@ -705,6 +706,8 @@ export function SendPanel({
   submit: string;
   /** The order's own day: a request is for it or a later one. */
   minDay: string;
+  /** The page draws another filled button (an open form's save): the send is plain beside it. */
+  plain?: boolean;
   disabled: boolean;
   busy: boolean;
   /** A line under the buttons, when the panel cannot be pressed yet. */
@@ -728,7 +731,7 @@ export function SendPanel({
           <Stack gap="sm" align="flex-start">
             <SendForm {...boxes} hint={hint} />
             {drivers.length > 0 && (
-              <ActionButton meaning="main" submit busy={busy} disabled={!ready}>
+              <ActionButton meaning={plain ? 'other' : 'main'} submit busy={busy} disabled={!ready}>
                 {submit}
               </ActionButton>
             )}
