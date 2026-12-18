@@ -179,7 +179,7 @@ async function walk(page: Page, language: Language, width: number) {
     return client;
   };
 
-  // 1. Signed in by the QR code: my deliveries today, waiting first.
+  // 1. Signed in by the QR code: my deliveries in tabs by status, the waiting tab open first (it holds every waiting request, a group a day).
   await open(page, language, { qr: true });
   await expect(title(words.nav.myDeliveries)).toBeVisible();
   await expect(request()).toBeVisible();
