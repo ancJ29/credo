@@ -1,0 +1,96 @@
+import { DEFAULT_FLOW, type Order } from '@credo/shared';
+import { describe, expect, it } from 'vitest';
+import { encodeState } from './addressState';
+import {
+  keepsOrder,
+  ORDER_CLEARED,
+  orderCriteriaOf,
+  orderIsLate,
+  orderIsUrgent,
+  orderParamsOf,
+  orderSetup,
+  orderStateOf,
+  type OrderCriteria,
+} from './orderFilter';
+
+const at = (state: object) => new URLSearchParams({ f: encodeState(state) });
+const none: OrderCriteria = {
+  q: '',
+  page: 1,
+  size: 20,
+  sort: null,
+  status: '',
+  day: '',
+  urgent: false,
+};
+const today = '2026-12-18';
+const id = (day: string) => `D${day.replaceAll('-', '')}01ARZ3NDEKTSV4RRFFQ69G5FAV`;
+/** An order as the filter reads it: its state and, where it has a delivery, the day that is for and the day it was given. */
+const order = (state: string, request?: { day: string; given: string }, status?: string) =>
+  ({
+    state,
+    ...(status ? { status } : {}),
+    request: request ? { id: id(request.given), day: request.day } : null,
+  }) as unknown as Order;
+const keeps = (one: Order, criteria: Partial<OrderCriteria>) =>
+  keepsOrder(one, { ...none, ...criteria }, DEFAULT_FLOW, today);
+
+describe('the orders’ criteria in the address', () => {
+  it('order-marks#3: are the search’s plus s, d and u; what is not set is not written, and a wrong day or a wrong u reads as not set', () => {
+    expect(orderCriteriaOf(new URLSearchParams())).toEqual(none);
+    const set = { ...none, status: 'confirmed', day: 'late' as const, urgent: true, q: 'a' };
+    const written = orderParamsOf(set);
+    expect(orderCriteriaOf(written)).toEqual(set);
+    expect(orderStateOf(written)).toEqual({ q: 'a', s: 'confirmed', d: 'late', u: 1 });
+    expect(orderParamsOf(none).toString()).toBe('');
+    expect(orderCriteriaOf(at({ s: 5, d: 'soon', u: true }))).toEqual(none);
+    expect(orderStateOf(new URLSearchParams())).toEqual({});
+  });
+
+  it('order-marks#3: the setup carries the kept list and the three readers', () => {
+    const setup = orderSetup(undefined, 'orders');
+    expect(setup.list).toBe('orders');
+    expect(setup.criteriaOf(new URLSearchParams())).toEqual(none);
+    expect(setup.paramsOf(none).toString()).toBe('');
+    expect(setup.stateOf(at({ u: 1 }))).toEqual({ u: 1 });
+    expect(ORDER_CLEARED).toEqual({ status: '', day: '', urgent: false });
+  });
+});
+
+describe('the orders a filter keeps', () => {
+  const lateOne = order('confirmed', { day: '2026-12-17', given: '2026-12-10' });
+  const todayOne = order('confirmed', { day: today, given: today });
+  const tomorrowOne = order('confirmed', { day: '2026-12-19', given: today });
+  const unplanned = order('confirmed');
+  const delivered = order('fulfilled', { day: '2026-12-01', given: '2026-12-01' });
+
+  it('order-marks#1: an order is late or urgent only while its delivery waits, that is while it is confirmed', () => {
+    expect(orderIsLate(lateOne, today)).toBe(true);
+    expect(orderIsLate(todayOne, today)).toBe(false);
+    expect(orderIsLate(delivered, today)).toBe(false);
+    expect(orderIsUrgent(todayOne)).toBe(true);
+    expect(orderIsUrgent(lateOne)).toBe(false);
+    expect(orderIsUrgent(delivered)).toBe(false);
+    expect(orderIsUrgent(unplanned)).toBe(false);
+  });
+
+  it('order-marks#3: the day filter keeps late, today, tomorrow or no day yet', () => {
+    expect(keeps(lateOne, { day: 'late' })).toBe(true);
+    expect(keeps(todayOne, { day: 'late' })).toBe(false);
+    expect(keeps(todayOne, { day: 'today' })).toBe(true);
+    expect(keeps(tomorrowOne, { day: 'today' })).toBe(false);
+    expect(keeps(tomorrowOne, { day: 'tomorrow' })).toBe(true);
+    expect(keeps(unplanned, { day: 'none' })).toBe(true);
+    expect(keeps(todayOne, { day: 'none' })).toBe(false);
+    expect(keeps(order('draft'), { day: 'none' })).toBe(false);
+    expect(keeps(todayOne, {})).toBe(true);
+  });
+
+  it('order-marks#3: the urgent filter and the status filter narrow together', () => {
+    expect(keeps(todayOne, { urgent: true })).toBe(true);
+    expect(keeps(tomorrowOne, { urgent: true })).toBe(false);
+    expect(keeps(todayOne, { status: 'confirmed', urgent: true })).toBe(true);
+    expect(keeps(todayOne, { status: 'fulfilled' })).toBe(false);
+    expect(keeps(delivered, { status: 'fulfilled' })).toBe(true);
+  });
+});

@@ -1,0 +1,141 @@
+import { FLOW_KINDS, type FlowConfig } from '@credo/shared';
+import { Select } from '@mantine/core';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
+import type { BarFilter } from '../components/molecules/FilterBar';
+import {
+  type FilterChoice,
+  FilterDrawer,
+  type FilterGroup,
+} from '../components/organisms/FilterDrawer';
+import { flowRows } from '../flowView';
+import { ORDER_DAYS, type OrderCriteria, type OrderDay } from '../orderFilter';
+import type { ReactNode } from 'react';
+
+/** One filter of the orders' list, said once: the bar's select and the phone's drawer both read it. `chosen` is the key chosen, none (empty) being "all". */
+export type OrderFilter = {
+  key: 'status' | 'day' | 'only';
+  label: string;
+  /** The words of "every one": the select's first choice. */
+  all: string;
+  choices: FilterChoice[];
+  chosen: string;
+  set: boolean;
+  /** What choosing a key (or none) gives. */
+  choose: (value: string) => Partial<OrderCriteria>;
+};
+
+/** The three filters, in the bar's order: the status of the order kind in path order (`wordOf` says each by its key), the delivery day and the urgent ones alone. */
+export function orderFilters(
+  criteria: OrderCriteria,
+  flow: FlowConfig,
+  wordOf: (status: string) => string,
+  t: TFunction,
+): OrderFilter[] {
+  const all = t('staff.pickAll');
+  const dayWords: Record<OrderDay, string> = {
+    late: t('orders.late'),
+    today: t('orders.dayToday'),
+    tomorrow: t('orders.dayTomorrow'),
+    none: t('orders.dayNone'),
+  };
+  return [
+    {
+      key: 'status',
+      label: t('orders.filterStatus'),
+      all,
+      choices: flowRows(FLOW_KINDS, flow, 'order').map(({ key }) => ({
+        value: key,
+        label: wordOf(key),
+      })),
+      chosen: criteria.status,
+      set: criteria.status !== '',
+      choose: (value) => ({ status: value }),
+    },
+    {
+      key: 'day',
+      label: t('orders.filterDay'),
+      all,
+      choices: ORDER_DAYS.map((day) => ({ value: day, label: dayWords[day] })),
+      chosen: criteria.day,
+      set: criteria.day !== '',
+      choose: (value) => ({ day: ORDER_DAYS.find((day) => day === value) ?? '' }),
+    },
+    {
+      key: 'only',
+      label: t('orders.filterOnly'),
+      all,
+      choices: [{ value: 'urgent', label: t('orders.onlyUrgent') }],
+      chosen: criteria.urgent ? 'urgent' : '',
+      set: criteria.urgent,
+      choose: (value) => ({ urgent: value === 'urgent' }),
+    },
+  ];
+}
+
+/** The criteria a drawer's draft (the key chosen of each filter) gives, built on the filters' own choosing. */
+const drafted = (filters: OrderFilter[], draft: Record<string, string>): Partial<OrderCriteria> =>
+  filters.reduce<Partial<OrderCriteria>>(
+    (made, filter) => ({ ...made, ...filter.choose(draft[filter.key]) }),
+    {},
+  );
+
+/** The bar's selects from a tablet's width, each in the row. */
+export const orderBarFilters = (
+  filters: OrderFilter[],
+  narrow: (next: Partial<OrderCriteria>) => void,
+): BarFilter[] =>
+  filters.map(({ key, label, all, choices, chosen, set, choose }) => ({
+    key,
+    label,
+    set,
+    row: 'always',
+    control: (
+      <Select
+        aria-label={label}
+        allowDeselect={false}
+        value={chosen}
+        onChange={(value) => narrow(choose(value as string))}
+        data={[{ value: '', label: all }, ...choices]}
+      />
+    ),
+  }));
+
+/** A phone's filters: the button beside the search (`lead`) and its drawer. `countOf` says how many orders a draft would keep. */
+export function OrderFilterDrawer({
+  filters,
+  lead,
+  countOf,
+  narrow,
+}: {
+  filters: OrderFilter[];
+  lead: ReactNode;
+  countOf: (choosing: Partial<OrderCriteria>) => number;
+  narrow: (next: Partial<OrderCriteria>) => void;
+}) {
+  const { t } = useTranslation();
+  const groups: FilterGroup[] = filters.map(({ key, label, all, choices, chosen }) => ({
+    key,
+    label,
+    choices: [{ value: '', label: all }, ...choices],
+    chosen,
+    reset: '',
+  }));
+  return (
+    <FilterDrawer
+      words={{
+        button: t('staff.filterButton'),
+        title: t('orders.filterTitle'),
+        clear: t('staff.filtersClear'),
+        show: (count) => t('orders.filterShow', { count }),
+        none: t('orders.filterNone'),
+        close: t('parts.close'),
+      }}
+      groups={groups}
+      set={filters.filter(({ set }) => set).length}
+      lead={lead}
+      countOf={(draft) => countOf(drafted(filters, draft))}
+      onApply={(draft) => narrow(drafted(filters, draft))}
+    />
+  );
+}
