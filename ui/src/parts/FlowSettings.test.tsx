@@ -276,9 +276,9 @@ describe('Settings › Statuses and rules', () => {
         within(moves)
           .getAllByRole('button')
           .map((one) => one.textContent),
-      ).toEqual(['Đã soạn hàng', 'Đang giao']),
+      ).toEqual(['Chuyển sang Đã soạn hàng', 'Đang giao']),
     );
-    await user.click(within(moves).getByRole('button', { name: 'Đã soạn hàng' }));
+    await user.click(within(moves).getByRole('button', { name: 'Chuyển sang Đã soạn hàng' }));
     await waitFor(() =>
       expect([...document.querySelectorAll('[data-status]')].map((one) => one.textContent)).toEqual(
         ['Đã soạn hàng'],
