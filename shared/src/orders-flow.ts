@@ -34,8 +34,9 @@ export const ORDER_FLOW: FlowKind = {
       // an order is fulfilled when its parts add up; a delivery of a part leaves it confirmed
       when: (order, cause) =>
         isWhole(withPart(order as unknown as Order, cause as unknown as DeliveryRequest)),
-      // the link's day, for the last time: the delivery's own
-      apply: (order, cause) => ({
+      // the link's day, for the last time: the delivery's own; goods still asked back go on being out in the
+      // delivery that fulfils the order, so the mark is dropped
+      apply: ({ returning: _returning, ...order }, cause) => ({
         ...order,
         request: { ...linkOf(order), day: cause.day },
       }),
