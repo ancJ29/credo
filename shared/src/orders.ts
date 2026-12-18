@@ -387,6 +387,22 @@ export function partOf(
   return lines.length > 0 ? lines : null;
 }
 
+/** What a give of these lines adds to the order's link: the part, where it is less than the whole rest (the link of a
+ * whole give is as it always was, so a company that gives whole orders keeps no new field). */
+export function partOfLink(
+  order: Pick<Order, 'lines' | 'delivered'>,
+  given: readonly OrderLine[],
+): { part?: Quantity[] } {
+  const rest = restOf(order);
+  const whole =
+    given.length === rest.length &&
+    rest.every(
+      ({ productId, quantity }) =>
+        given.find((one) => one.productId === productId)?.quantity === quantity,
+    );
+  return whole ? {} : { part: given.map(({ productId, quantity }) => ({ productId, quantity })) };
+}
+
 /** An order with the part this delivery carried added to what was delivered; one that holds it already is returned as it is. */
 export function withPart<T extends Pick<Order, 'delivered'>>(
   order: T,

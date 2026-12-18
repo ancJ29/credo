@@ -1480,7 +1480,7 @@ describe('an order delivered in parts', () => {
     });
   });
 
-  it('part-give#2: a company that keeps stock is refused a part, 400 part-needs-goods, and given the whole rest as before', async () => {
+  it('part-goods#1: a company that keeps stock is given a part as any other, its link naming the part, and a whole give names none', async () => {
     const { w, give } = await parts(async (tenant) => {
       await putPart(tenant.t.client, tenant.t.id, 'flow', DEMO_PREPARED);
     });
@@ -1488,15 +1488,18 @@ describe('an order delivered in parts', () => {
     const part = await give(draft.record.id, 'confirm', {
       lines: [{ productId: w.ids.cement, quantity: 6 }],
     });
-    expect(part.statusCode, part.body).toBe(400);
-    expect(part.json<{ details?: string }>().details).toBe('part-needs-goods');
-    expect((await w.storedOrder(draft.record.id)).state).toBe('draft');
-    const whole = await give(draft.record.id, 'confirm', {
+    expect(part.statusCode, part.body).toBe(200);
+    expect((await w.storedOrder(draft.record.id)).request).toMatchObject({
+      part: [{ productId: w.ids.cement, quantity: 6 }],
+    });
+    const other = await w.made();
+    const whole = await give(other.record.id, 'confirm', {
       lines: [
         { productId: w.ids.cement, quantity: 10 },
         { productId: w.ids.sand, quantity: 2 },
       ],
     });
     expect(whole.statusCode).toBe(200);
+    expect((await w.storedOrder(other.record.id)).request).not.toHaveProperty('part');
   });
 });

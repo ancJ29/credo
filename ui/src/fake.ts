@@ -112,12 +112,10 @@ import {
   type PhotoReply,
   GONE_CUSTOMER,
   goneProduct,
-  keepsStock,
   PARTS_MAX,
   partOf,
+  partOfLink,
   priceLines,
-  restOf,
-  thousandthsOf,
   withoutRest,
   photoAddressRequestSchema,
   proofIsValid,
@@ -1328,11 +1326,6 @@ export function createFakeApi({
     // The part this delivery carries: the whole rest, or the lines asked, each within its line's rest.
     const given = partOf(found, request.lines);
     if (!given || (found.delivered?.length ?? 0) >= PARTS_MAX) throw new ApiError(400);
-    // A company that keeps stock gives its orders whole, until the parts' goods are kept.
-    const thousandths = (lines: readonly { quantity: number }[]) =>
-      lines.reduce((sum, line) => sum + thousandthsOf(line.quantity), 0);
-    if (keepsStock(flowOf(DEMO_CODE).flow) && thousandths(given) !== thousandths(restOf(found)))
-      throw new ApiError(400, false, null, 'part-needs-goods');
     // An id this list holds for another request is a conflict, as the BFF has it.
     const taken = dayAt(madeOn(request.id)!).at(request.id);
     if (taken) throw new ApiError(409, true);
@@ -1361,6 +1354,7 @@ export function createFakeApi({
       day: made.day,
       driver,
       ...(from === 'confirmed' ? {} : { from }),
+      ...partOfLink(found, given),
     };
     const withoutDropped = ({ dropped: _dropped, ...rest }: Order): Order => rest;
     const { docs, moved, passed } = flowing(

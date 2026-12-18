@@ -738,7 +738,15 @@ describe('the goods of a draft', () => {
     expect(filled).toEqual({ confirmed: 'in', 'on-the-way': 'held', fulfilled: 'out' });
     const toys: FlowKinds = {
       ...TOYS,
-      task: { ...TOYS.task, goods: { lines: () => [], at: { todo: ['free'] } } },
+      task: {
+        ...TOYS.task,
+        goods: {
+          lines: () => [],
+          out: () => [],
+          rest: () => ({ lines: [], status: 'todo' }),
+          at: { todo: ['free'] },
+        },
+      },
     };
     const on = keepGoods(toys, draftOf(TOY_CONFIG), 'task', true);
     expect(on.config.kinds.task.goods).toEqual({ todo: 'free' });

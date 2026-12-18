@@ -1,7 +1,6 @@
 import {
   can,
   dayCopy,
-  keepsStock,
   type EmployeeDoc,
   type Language,
   type OrderDoc,
@@ -102,7 +101,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const today = page.today();
   const held = doc ? heldDays(doc.record, today) : null;
   const confirmFirst = words.flow.kinds['order']?.confirmFirst === true;
-  const parts = !keepsStock(words.flow);
   const phone = usePhone();
   // A draft opens editing where the address's state says so (the quick view's "Sửa"); from 768 its form is open anyway.
   const routed = useLocation().state as { edit?: unknown } | null;
@@ -246,7 +244,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                   onTheirs,
                   mayCancel: canceller,
                   confirmFirst,
-                  parts,
                   onDirty: setTyped,
                 }}
                 saving={record.saving}
@@ -268,7 +265,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     doc={doc}
                     may={editor}
                     confirmFirst={confirmFirst}
-                    parts={parts}
                     steps={steps}
                     choice={choice}
                     onTheirs={onTheirs}
@@ -286,7 +282,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     choice={choice}
                     unsaved={false}
                     confirmFirst={confirmFirst}
-                    parts={parts}
                     mayEdit={editor}
                     mayCancel={canceller}
                     onTheirs={onTheirs}

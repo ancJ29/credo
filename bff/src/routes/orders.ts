@@ -22,12 +22,10 @@ import {
   notedAs,
   numberText,
   firstSaveOrderRequestSchema,
-  keepsStock,
   PARTS_MAX,
   partOf,
-  restOf,
+  partOfLink,
   statusOf,
-  thousandthsOf,
   withoutRest,
   resaveOrderRequestSchema,
   saveOrderRequestSchema,
@@ -66,9 +64,6 @@ import {
 } from '../records/whole';
 import { registerListCopy } from './copies';
 import { dayOf, filedIdOf, type Deps } from './request';
-
-/** What a give of a part says to a company that keeps stock: the parts' goods are not kept yet. */
-const PART_NEEDS_GOODS = 'part-needs-goods';
 
 /** The customer of this id in the company's list as it stands, or none. */
 async function customerOf(storage: TenantStorage, id: string) {
@@ -318,12 +313,6 @@ export function registerOrderRoutes(
     if (!given || (order.delivered?.length ?? 0) >= PARTS_MAX) {
       throw new HttpError(400, 'Bad request', { details: 'a part within what is left to deliver' });
     }
-    // A company that keeps stock gives its orders whole, until the parts' goods are kept (`part-goods`).
-    const thousandths = (lines: readonly { quantity: number }[]) =>
-      lines.reduce((sum, line) => sum + thousandthsOf(line.quantity), 0);
-    if (keepsStock(flow) && thousandths(given) !== thousandths(restOf(order))) {
-      throw new HttpError(400, 'Bad request', { details: PART_NEEDS_GOODS });
-    }
     const made: DeliveryRequest = {
       id: body.id,
       number: numberText(REQUEST_PREFIX, (await nextNumber(storage, 'requests')).number),
@@ -346,6 +335,7 @@ export function registerOrderRoutes(
       day: made.day,
       driver,
       ...(from === 'confirmed' ? {} : { from }),
+      ...partOfLink(order, given),
     };
     const { dropped: _dropped, ...rest } = order;
     const confirmed: Order = {

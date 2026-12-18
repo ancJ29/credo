@@ -16,6 +16,7 @@ import {
   deliveredOf,
   isWhole,
   partOf,
+  partOfLink,
   PARTS_MAX,
   restOf,
   splitRest,
@@ -827,6 +828,29 @@ describe('an order delivered in parts', () => {
       ],
       heldBack: [],
     });
+  });
+
+  it('part-goods#2: the link of a give names the part only where it is less than the whole rest', () => {
+    expect(partOfLink(base, partOf(base, undefined)!)).toEqual({});
+    expect(
+      partOfLink(
+        base,
+        partOf(base, [
+          { productId: cement.id, quantity: 10 },
+          { productId: sand.id, quantity: 3 },
+        ])!,
+      ),
+    ).toEqual({});
+    expect(partOfLink(base, partOfCement(6))).toEqual({
+      part: [{ productId: cement.id, quantity: 6 }],
+    });
+    // every product but not every quantity, and fewer products with every quantity: a part either way
+    const both = partOf(base, [
+      { productId: cement.id, quantity: 10 },
+      { productId: sand.id, quantity: 1 },
+    ])!;
+    expect(partOfLink(base, both).part).toHaveLength(2);
+    expect(partOfLink(base, partOfCement(10)).part).toHaveLength(1);
   });
 
   it('part-give#7: an order is shown fulfilled only where its delivered parts add up', () => {

@@ -199,9 +199,15 @@ describe('an order given in parts, from 768', () => {
     );
   });
 
-  it('part-give#3: a company that keeps stock is offered no boxes of a part', async () => {
-    story('wide', 'prepared');
-    expect(await screen.findByRole('combobox', { name: vi.orders.driver })).toBeTruthy();
-    expect(screen.queryByRole('textbox', { name: box })).toBeNull();
+  it('part-goods#2: a company that keeps stock is offered the boxes of a part, and gives one', async () => {
+    const { api, lastGive } = story('wide', 'prepared');
+    const typed = await screen.findByRole('textbox', { name: box });
+    await user.clear(typed);
+    await user.type(typed, '1');
+    await user.click(await screen.findByRole('button', { name: vi.orders.confirmSubmit }));
+    await waitFor(() => expect(api.confirmOrder).toHaveBeenCalledOnce());
+    expect((await lastGive('confirmOrder')).body).toMatchObject({
+      lines: [{ productId: line.productId, quantity: 1 }],
+    });
   });
 });

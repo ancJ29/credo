@@ -7041,15 +7041,59 @@ describe('the fake Api’s orders given in parts', () => {
     });
   });
 
-  it('part-give#2: a company that keeps stock is refused a part, 400 part-needs-goods, and given the whole rest', async () => {
-    const { product, draft, give, refused } = company(DEMO_PREPARED);
+  it('part-goods#1: a company that keeps stock is given a part as any other, its link naming the part, and a whole give names none', async () => {
+    const { product, draft, give, orderOf } = company(DEMO_PREPARED);
     const made = await draft(10);
     const id = made.record.id;
-    expect(
-      await refused(() => give(id, [{ productId: product.id, quantity: 6 }], 'confirmOrder')),
-    ).toEqual([400, 'part-needs-goods']);
-    const whole = await give(id, [{ productId: product.id, quantity: 10 }], 'confirmOrder');
+    expect((await give(id, [{ productId: product.id, quantity: 6 }], 'confirmOrder')).kind).toBe(
+      'done',
+    );
+    expect((await orderOf(id)).record.request).toMatchObject({
+      part: [{ productId: product.id, quantity: 6 }],
+    });
+    const other = await draft(10);
+    const whole = await give(
+      other.record.id,
+      [{ productId: product.id, quantity: 10 }],
+      'confirmOrder',
+    );
     expect(whole.kind).toBe('done');
+    expect((await orderOf(other.record.id)).record.request).not.toHaveProperty('part');
+  });
+
+  it('part-goods#2: a company that sets goods aside when prepared holds only the part prepared, takes it out on its way and counts it out for good once delivered; the rest is set aside by the order’s own word', async () => {
+    const { api, product, draft, give, deliver, orderOf } = company(DEMO_PREPARED);
+    const base = await api.getStock(product.id);
+    const figures = async () => {
+      const read = await api.getStock(product.id);
+      return [read.hand - base.hand, read.held - base.held];
+    };
+    const made = await draft(10);
+    const id = made.record.id;
+    await give(id, [{ productId: product.id, quantity: 6 }], 'confirmOrder');
+    expect(await figures()).toEqual([0, 0]);
+    const to = async (status: string) =>
+      await api.moveOrderStatus(id, { version: (await orderOf(id)).v, status });
+    expect((await to('prepared')).kind).toBe('done');
+    expect(await figures()).toEqual([0, 6000]);
+    expect((await to('on-the-way')).kind).toBe('done');
+    expect(await figures()).toEqual([-6000, 0]);
+    await deliver(id);
+    expect(await figures()).toEqual([-6000, 0]);
+    expect((await orderOf(id)).record).toMatchObject({
+      state: 'confirmed',
+      request: null,
+      goodsOut: [{ item: product.id, quantity: 6 }],
+    });
+    // the rest set aside once prepared, given and delivered: ten are out in all
+    expect((await to('prepared')).kind).toBe('done');
+    expect(await figures()).toEqual([-6000, 4000]);
+    await give(id, undefined);
+    expect((await to('on-the-way')).kind).toBe('done');
+    expect(await figures()).toEqual([-10_000, 0]);
+    await deliver(id);
+    expect(await figures()).toEqual([-10_000, 0]);
+    expect((await orderOf(id)).record).toMatchObject({ state: 'fulfilled', goods: 'out' });
   });
 
   it('part-give#2: the status the order stood at when it was given is the one a part delivered puts it back to', async () => {

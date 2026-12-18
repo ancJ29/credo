@@ -159,7 +159,6 @@ export function OrderActions({
   choice,
   unsaved,
   confirmFirst,
-  parts,
   mayEdit,
   mayCancel,
   onTheirs,
@@ -172,8 +171,6 @@ export function OrderActions({
   unsaved: boolean;
   /** The company confirms first: a draft is confirmed with no driver and day. */
   confirmFirst: boolean;
-  /** The company gives orders in parts (it keeps no stock): the give's boxes name each line's part. */
-  parts: boolean;
   /** Whoever changes orders: the confirm and the send again are drawn only then. */
   mayEdit: boolean;
   /** Whoever cancels orders: the cancel is drawn only then. */
@@ -184,7 +181,7 @@ export function OrderActions({
   const phone = usePhone();
   const { record: order } = doc;
   const { send, confirmAlone, cancel } = steps;
-  const rest = parts ? restOf(order) : undefined;
+  const rest = restOf(order);
   const resting = hasParts(order);
   // a phone's block under the quick acts is the cancel's alone; the send's is its dialog's
   const { busy, outcome } = phone ? steps.cancelling : steps;
@@ -325,7 +322,6 @@ export function OrderQuick({
   doc,
   may,
   confirmFirst,
-  parts,
   steps,
   choice,
   onTheirs,
@@ -335,8 +331,6 @@ export function OrderQuick({
   may: boolean;
   /** The company confirms first: a draft is confirmed with one press, no driver and day. */
   confirmFirst: boolean;
-  /** The company gives orders in parts (it keeps no stock): the give's boxes name each line's part. */
-  parts: boolean;
   steps: Steps;
   choice: SendChoice;
   onTheirs: (current: OrderDoc) => void;
@@ -407,7 +401,7 @@ export function OrderQuick({
           busy={busy}
           outcome={outcome}
           choice={choice}
-          rest={parts ? restOf(order) : undefined}
+          rest={restOf(order)}
           onSend={send(doc, confirming)}
           onTheirs={(current) => {
             setAsking(false);
