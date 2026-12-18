@@ -83,6 +83,8 @@ const kindConfigSchema = z.strictObject({
   moves: z.array(z.tuple([flowKeySchema, flowKeySchema])).max(FLOW_LIMITS.moves),
   /** At each status, where the goods of a record are: a word of `GOODS`, which the check reads. */
   goods: z.record(flowKeySchema, z.string().max(20)).optional(),
+  /** The company confirms an order first, its goods set aside, and gives it to a driver and a day later. */
+  confirmFirst: z.literal(true).optional(),
 });
 export const flowRuleSchema = z.strictObject({
   key: flowKeySchema,
@@ -116,7 +118,8 @@ export type FlowProblem =
   | 'goods-kind'
   | 'goods-status'
   | 'goods-word'
-  | 'goods-unsaid';
+  | 'goods-unsaid'
+  | 'confirm-first';
 export type FlowChecked = { flow: FlowConfig } | { problem: FlowProblem; at: string };
 
 /** Every status of a kind and its stage: each stage's own (its key is the stage's name), then the company's. */
@@ -139,9 +142,11 @@ export function checkFlow(kinds: FlowKinds, input: unknown): FlowChecked {
  * strict shape a request is read by. */
 export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecked {
   const bad = (problem: FlowProblem, at: string) => ({ problem, at });
-  for (const [kind, { statuses, moves, goods }] of Object.entries(flow.kinds)) {
+  for (const [kind, { statuses, moves, goods, confirmFirst }] of Object.entries(flow.kinds)) {
     if (!Object.hasOwn(kinds, kind)) return bad('unknown-kind', kind);
     const { stands, ends } = kinds[kind];
+    // confirming first is asked of a kind with a confirm button
+    if (confirmFirst && !kinds[kind].buttons.confirm) return bad('confirm-first', kind);
     const seen = new Set<string>();
     for (const { key, stage } of statuses) {
       if (!Object.hasOwn(stands, stage)) return bad('unknown-stage', `${kind}/${key}`);

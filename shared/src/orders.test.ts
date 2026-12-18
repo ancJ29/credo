@@ -41,6 +41,7 @@ import {
   moveDeliveryRequestSchema,
   sendableOn,
   sendOrderRequestSchema,
+  confirmOrderRequestSchema,
   thousandthsOf,
   TOTAL_MAX,
 } from './orders';
@@ -368,6 +369,21 @@ describe('the lists and the routes', () => {
     expect(sendOrderRequestSchema.safeParse(ask).success).toBe(true);
     expect(sendOrderRequestSchema.safeParse({ ...ask, total: 1 }).success).toBe(false);
     expect(sendOrderRequestSchema.safeParse({ ...ask, day: '2026-02-30' }).success).toBe(false);
+  });
+
+  it('confirm-first#2: a confirm is a send’s body or the version alone, and a half of a send is neither', () => {
+    const ask = {
+      id: newFiledId('deliveries', DEMO_TODAY, demoId(98)),
+      version: demoId(99),
+      driverId: DEMO_DELIVERIES[0].driver.id,
+      day: DEMO_TODAY,
+    };
+    expect(confirmOrderRequestSchema.safeParse(ask).success).toBe(true);
+    expect(confirmOrderRequestSchema.safeParse({ version: demoId(99) }).success).toBe(true);
+    expect(
+      confirmOrderRequestSchema.safeParse({ version: demoId(99), day: DEMO_TODAY }).success,
+    ).toBe(false);
+    expect(confirmOrderRequestSchema.safeParse({}).success).toBe(false);
   });
 
   it('A send names its delivery by an id the page made: a delivery’s, never an order’s, a ulid alone or none', () => {

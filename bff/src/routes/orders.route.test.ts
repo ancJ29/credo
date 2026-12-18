@@ -348,6 +348,56 @@ describe('Confirm names a driver and a day, and makes the order confirmed with i
   });
 });
 
+describe('Confirm with the version alone confirms an order and sends nothing', () => {
+  it('confirm-first#2: leaves the order confirmed with no request and no delivery, the day it was confirmed on, and a send later gives it to a driver', async () => {
+    const w = await ordersTenant(cs);
+    const draft = await w.made();
+
+    const reply = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
+      version: draft.v,
+    });
+
+    expect(reply.statusCode).toBe(200);
+    const alone = reply.json<{ v: string; record: { request: unknown }; request: unknown }>();
+    expect(alone.request).toBeNull();
+    expect(alone.record).toMatchObject({
+      state: 'confirmed',
+      request: null,
+      confirmedOn: '2026-10-28',
+    });
+    expect((await w.deliveriesOn(DAY)).records).toEqual([]);
+    const sent = await w.office.call.send(
+      'POST',
+      orderRoutes.send(draft.record.id),
+      w.sendBody({ v: alone.v, record: { day: DAY } }),
+    );
+    expect(sent.statusCode).toBe(200);
+    const stored = await w.storedOrder(draft.record.id);
+    expect(stored).toMatchObject({ state: 'confirmed', confirmedOn: '2026-10-28' });
+    expect(stored.request).toMatchObject({ number: 'GH-00001' });
+  });
+
+  it('confirm-first#2: is refused to whoever may only see orders, over a version that moved, for an order that is not a draft, and over a customer deleted', async () => {
+    const w = await ordersTenant(cs);
+    const draft = await w.made();
+    const confirm = (doc: { v: string; record: { id: string } }, call = w.office.call) =>
+      call.send('POST', orderRoutes.confirm(doc.record.id), { version: doc.v });
+
+    expect((await confirm(draft, w.viewer.call)).statusCode).toBe(403);
+    expect((await confirm({ ...draft, v: newVersion() })).statusCode).toBe(409);
+    const sent = await w.confirmed(await w.made());
+    expect((await confirm(sent)).statusCode).toBe(409);
+    const gone = await w.made({ customerId: w.ids.lan });
+    const customer = await docIn(w.t.rootCall, 'customers', w.ids.lan);
+    const removed = await w.t.rootCall.send('DELETE', `${ROUTES.customers}/${w.ids.lan}`, {
+      version: customer.v,
+    });
+    expect(removed.statusCode).toBe(200);
+    expect((await confirm(gone)).statusCode).toBe(400);
+    expect((await w.read(DAY, gone.record.id)).record.state).toBe('draft');
+  });
+});
+
 describe('a request carries the order’s number, customer, lines and total, and an order has one at a time', () => {
   it('makes the request with the order’s number, its customer as at the order, the lines and the total to collect', async () => {
     const w = await ordersTenant(cs);

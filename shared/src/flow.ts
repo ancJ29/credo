@@ -171,7 +171,9 @@ export function run(
         work.set(flowKey(made.kind, made.record.id), made);
         stirred.add(flowKey(made.kind, made.record.id));
       }
-      land(press.kind, settled({ ...press.next, state: button.to }, button.to), undefined, 1);
+      // a button that leaves a record in its own stage (a send) keeps the status it stands at
+      const kept = before.state === button.to ? statusIn(press.kind, before) : button.to;
+      land(press.kind, settled({ ...press.next, state: button.to }, kept), undefined, 1);
     }
     for (let at = 0; at < queue.length; at += 1) {
       const { kind, id, before, depth } = queue[at];

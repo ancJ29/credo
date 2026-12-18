@@ -1200,6 +1200,41 @@ export const DEMO_PREPARED: FlowConfig = {
   ),
 };
 
+/** A fourth company: it confirms an order first, its goods set aside ("Chờ kho"), and gives it to a driver and a day
+ * once the warehouse has prepared it ("Đã soạn hàng"). Its goods leave the warehouse when the driver takes them. */
+export const DEMO_WAREHOUSE: FlowConfig = {
+  kinds: {
+    order: {
+      confirmFirst: true,
+      statuses: [
+        { key: 'confirmed', stage: 'confirmed', word: { vi: 'Chờ kho', en: 'With the warehouse' } },
+        { key: 'prepared', stage: 'confirmed', word: { vi: 'Đã soạn hàng', en: 'Prepared' } },
+        { key: 'on-the-way', stage: 'confirmed', word: { vi: 'Đang giao', en: 'On its way' } },
+        { key: 'fulfilled', stage: 'fulfilled', word: { vi: 'Hoàn tất', en: 'Done' } },
+      ],
+      moves: [
+        ['confirmed', 'prepared'],
+        ['prepared', 'confirmed'],
+        ['confirmed', 'on-the-way'],
+        ['on-the-way', 'confirmed'],
+        ['prepared', 'on-the-way'],
+        ['on-the-way', 'prepared'],
+      ],
+      goods: { confirmed: 'held', prepared: 'held', 'on-the-way': 'out', fulfilled: 'out' },
+    },
+    request: DEMO_OWN_STATUSES.kinds.request,
+  },
+  rules: DEMO_OWN_STATUSES.rules.map((rule) =>
+    rule.key === 'back-to-wait' || rule.key === 'cancelled-frees'
+      ? { ...rule, then: { link: 'order', status: 'prepared' } }
+      : rule,
+  ),
+};
+
+/** The company of an `own-statuses` choice: the second config, or the third (`prepared`) or the fourth (`warehouse`). */
+export const ownFlowOf = (which: unknown): FlowConfig =>
+  which === 'prepared' ? DEMO_PREPARED : which === 'warehouse' ? DEMO_WAREHOUSE : DEMO_OWN_STATUSES;
+
 /** What the second config does, one press at a time, as the one table the BFF's route test and the fake's test both
  * run (own-statuses C8): the press, then the status each record stands at after it (a record's own `status`, else its
  * state). A press names its act and, for a move, the status it moves to. */
