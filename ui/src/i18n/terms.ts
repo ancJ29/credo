@@ -67,9 +67,6 @@ export const TERMS: Term[] = [
     use: 'nhập tên',
     variants: [/đặt tên/i],
     kept: [
-      { at: 'staffNames.notNamed', why: 'to move to "nhập tên" in its own commit' },
-      { at: 'staffNames.skipped', why: 'to move to "nhập tên" in its own commit' },
-      { at: 'firstSetup.willUnnamed', why: 'to move to "nhập tên" in its own commit' },
       { at: 'passkey.keyOf', why: 'naming a passkey, not writing a person’s name' },
       { at: 'passkey.renameEmpty', why: 'naming a passkey, not writing a person’s name' },
       {

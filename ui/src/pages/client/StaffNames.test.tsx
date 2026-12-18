@@ -432,7 +432,7 @@ describe('a person not named yet, read on the list, the quick view and the page'
     expect(at('NV-102')).toBeGreaterThan(at('NV-101'));
   });
 
-  it('on a phone says "Chưa đặt tên" after the unit on the row', async () => {
+  it('on a phone says "Chưa nhập tên" after the unit on the row', async () => {
     atWidth('phone');
     openApp('/staff', {
       language: 'vi',
@@ -451,7 +451,7 @@ describe('a person not named yet, read on the list, the quick view and the page'
     await screen.findAllByText('NV-103');
 
     expect(document.body.textContent).toContain(
-      `${DEMO_STAFF_SETUP.departments[0].name} · Chưa đặt tên`,
+      `${DEMO_STAFF_SETUP.departments[0].name} · Chưa nhập tên`,
     );
     expect(screen.getAllByText(new RegExp(words.staffNames.notNamed)).length).toBeGreaterThan(1);
   });

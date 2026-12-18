@@ -117,7 +117,7 @@ export function staffRow(
   const unnamed = notNamed(person);
   const code = codeOrNotNamed(person, t('staffNames.notNamed'));
   const said = [owner, short, code].filter(Boolean).join(' · ');
-  // A phone's row has no code to say, so the words come after the unit: "Kho · Chưa đặt tên".
+  // A phone's row has no code to say, so the words come after the unit: "Kho · Chưa nhập tên".
   const afterUnit = (words: ReactNode): ReactNode =>
     unnamed ? (
       <>
