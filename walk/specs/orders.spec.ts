@@ -544,6 +544,8 @@ async function walk(page: Page, language: Language, width: number) {
     await expect(page.getByText(words.lists.stock.hand, { exact: true })).toBeVisible();
   }
   await absent(page.getByRole('button', { name: words.lists.stock.count, exact: true }));
+  // nor may this person take goods in: "Nhập hàng" sits beside "Kiểm đếm" (`ProductStock`, drawn only with the right to count)
+  await absent(page.getByRole('button', { name: words.lists.stock.receive, exact: true }));
   await at('orders-18-product-read');
 
   // 19. A confirmed order: its state and its request as a link (a phone's request sits in a fold, closed when the page
