@@ -10,6 +10,7 @@ import {
   LinesTable,
   linesLine,
   noRequestOf,
+  NoteLine,
   movedOf,
   useLineHeadings,
   useLineRow,
@@ -188,6 +189,7 @@ export function OrderView({
             >
               <DetailField label={t('orders.day')} value={shownDay(order.day, language)} />
               {customer}
+              <NoteLine note={order.note} />
             </SectionCard>
             {page ? (
               <DraftGoodsRow page={page} doc={doc} codes={codes} keptOpen={keptOpen} />
@@ -219,6 +221,7 @@ export function OrderView({
       <SectionCard icon={<IconListDetails size={ICON_SIZES.inline} />} title={t('orders.details')}>
         <Text>{t('orders.onDay', { day: shownDay(order.day, language) })}</Text>
         {customer}
+        <NoteLine note={order.note} />
       </SectionCard>
       <SectionCard icon={<IconPackage size={ICON_SIZES.inline} />} title={t('orders.lines')}>
         <LinesTable lines={order.lines} total={order.total} codes={codes} />

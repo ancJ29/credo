@@ -213,6 +213,12 @@ export const orderReasons = (t: TFunction) => [
   t('orders.reasonOutOfStock'),
 ];
 
+/** The office's note for the warehouse and the driver, one line, nothing where there is none. */
+export function NoteLine({ note }: { note: string | undefined }) {
+  const { t } = useTranslation();
+  return note === undefined ? null : <Text>{t('orders.noteShown', { note })}</Text>;
+}
+
 /** The reasons a delivery's cancel offers. */
 export const deliveryReasons = (t: TFunction) => [
   t('orders.reasonAway'),
