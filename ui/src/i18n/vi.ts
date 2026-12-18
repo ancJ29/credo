@@ -1814,6 +1814,12 @@ export const vi: Dictionary = {
     send: 'Báo đã giao',
     again: 'Chụp lại ảnh',
     back: 'Quay lại danh sách đơn của tôi',
+    tabNot: 'Không giao',
+    later: 'Sắp tới',
+    tabEmpty: 'Không có đơn nào.',
+    filterTitle: 'Lọc đơn giao',
+    filterShow: 'Xem {{count}} đơn',
+    filterNone: 'Không có đơn',
   },
   contact: {
     addBoth: 'Thêm số điện thoại, địa chỉ',

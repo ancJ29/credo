@@ -1821,6 +1821,12 @@ export const en = {
     send: 'Mark as delivered',
     again: 'Retake photo',
     back: 'Back to my deliveries',
+    tabNot: 'Not delivered',
+    later: 'Later',
+    tabEmpty: 'No deliveries.',
+    filterTitle: 'Filter deliveries',
+    filterShow: 'Show {{count}}',
+    filterNone: 'None',
   },
   contact: {
     addBoth: 'Add a phone number and address',

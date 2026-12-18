@@ -147,7 +147,7 @@ describe('the deliveries’ quick view, from “Giao hàng của tôi”', () =>
   });
 
   it('leads a delivered card to its own page by “Mở trang đầy đủ”', async () => {
-    openApp('/my-deliveries', { as: 'EMP-0005', language: 'vi' });
+    openApp('/my-deliveries?tab=delivered', { as: 'EMP-0005', language: 'vi' });
     await user.click(await screen.findByRole('link', { name: new RegExp(delivered.number) }));
 
     const sheet = await sheetOf(delivered);
