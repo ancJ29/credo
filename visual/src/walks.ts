@@ -688,7 +688,7 @@ export const WALKS: Walk[] = [
         id: '25-settings-orders',
         number: 25,
         path: 'main',
-        scene: { path: '/settings/orders', steps: [{ see: 'setup.numberingPrefix' }] },
+        scene: { path: '/settings/orders', steps: [{ see: 'documents.ordersTitle' }] },
         sentence: {
           en: 'Settings for orders: the prefix and the digits of the order code, with the first code of today as an example, and a line saying the date is always in the code and the number starts again each day',
           vi: 'Cài đặt đơn hàng: tiền tố và số chữ số của mã đơn hàng, kèm mã đầu tiên hôm nay làm ví dụ, và một dòng nói ngày luôn nằm trong mã, số thứ tự bắt đầu lại mỗi ngày',
@@ -777,7 +777,7 @@ export const WALKS: Walk[] = [
         id: '31-settings-deliveries',
         number: 31,
         path: 'main',
-        scene: { path: '/settings/deliveries', steps: [{ see: 'setup.numberingPrefix' }] },
+        scene: { path: '/settings/deliveries', steps: [{ see: 'documents.deliveriesTitle' }] },
         sentence: {
           en: 'Settings for delivery requests: the same two boxes for the delivery request code, GH- by default, with the first code of today as an example',
           vi: 'Cài đặt yêu cầu giao hàng: hai ô như vậy cho mã yêu cầu giao hàng, mặc định GH-, kèm mã đầu tiên hôm nay làm ví dụ',
