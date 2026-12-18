@@ -146,7 +146,7 @@ describe('flowPath', () => {
     const request = flowPath(FLOW_KINDS, DEFAULT_FLOW, 'request');
     expect(request.steps.map(line)).toEqual([
       [1, 'waiting', [], [], [], null, null, null],
-      [2, 'delivered', ['deliver'], [], ['order/fulfilled'], null, null, null],
+      [2, 'delivered', ['deliver'], [], ['order/fulfilled'], 'delivered', null, null],
     ]);
     expect(request.exits.map(line)).toEqual([
       [null, 'cancelled', ['cancel'], [], ['order/confirmed'], 'cancelled', null, null],
@@ -175,7 +175,7 @@ describe('flowPath', () => {
     expect(request.steps.map(line)).toEqual([
       [1, 'waiting', [], [], ['order/confirmed'], null, null, null],
       [2, 'picked-up', [], [], ['order/on-the-way'], null, null, null],
-      [3, 'delivered', ['deliver'], [], ['order/fulfilled'], null, null, null],
+      [3, 'delivered', ['deliver'], [], ['order/fulfilled'], 'delivered', null, null],
     ]);
     expect(request.exits.map(line)).toEqual([
       [null, 'cancelled', ['cancel'], [], ['order/confirmed'], 'cancelled', null, null],

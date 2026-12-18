@@ -381,7 +381,7 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'parts/CopyAge.tsx': { 'an ActionIcon': 1 }, // open item 704: no piece cut yet
   'parts/FlowEditor.tsx': { 'an ActionIcon': 3 }, // the step's up and down arrows are ActionIcons with a tip (IconAction has no disabled), the step's pencil says whether it is open (aria-expanded) and the plus is a ring inside its press, which IconAction does not yet
   'pages/operator/ServicesPage.tsx': { 'a Badge': 2 }, // open item 704: no piece cut yet
-  'pages/client/OrdersPage.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
+  'pages/client/OrdersPage.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet; the second is whose-turn's card of the orders waiting on the viewer, three columns and no head, which the page's six-column table cannot hold
   'parts/ExcelImport.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
   'pages/client/MyDeliveriesPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
   'pages/client/OwnPasswordPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
