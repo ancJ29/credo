@@ -15,7 +15,7 @@ import {
 } from '@credo/shared';
 import { Group, Stack, Text, Textarea } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -51,11 +51,14 @@ export function OrderCorrect({
   doc,
   onDone,
   onTheirs,
+  onOpen,
 }: {
   page: PageProps;
   doc: OrderDoc;
   onDone: (saved: SavedOrder) => void;
   onTheirs: (current: OrderDoc) => void;
+  /** Told while the form is open (and false once it closes or the part goes): the page's one filled button is its save then. */
+  onOpen: (open: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -63,6 +66,10 @@ export function OrderCorrect({
   const products = useCopy('products', page, { every: true });
   const save = useSave<OrderDoc>(page);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    onOpen(open);
+    return () => onOpen(false);
+  }, [open, onOpen]);
   const [rows, setRows] = useState<Row[]>(() => rowsOf(doc, language));
   const [note, setNote] = useState(doc.record.note ?? '');
   const [productId, setProductId] = useState('');

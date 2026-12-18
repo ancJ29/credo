@@ -85,7 +85,6 @@ const MAIN_MORE_THAN_ONCE: Record<string, number> = {
   // The driver's take-a-photo, then the send of the photo taken: the photo decides which.
   'pages/client/MyDeliveryPage.tsx': 2,
   // The send's press and a company that confirms first's one press (the delivery day's move is main on a delivery's page, plain on an order's): cards of an order's page and of a delivery's, each drawn alone.
-  'parts/OrderParts.tsx': 2,
   // The empty list's add, and the page head's where the list holds something: two states of one page, never drawn together.
   'pages/client/OrdersPage.tsx': 2,
   // The invitation's "enter", and the refused page's way to the password: two states of one page, never drawn together.

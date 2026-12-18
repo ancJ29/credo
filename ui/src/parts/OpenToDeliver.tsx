@@ -20,16 +20,19 @@ export const opensToDeliver = (
 export function OpenToDeliver({
   page,
   request,
+  plain = false,
 }: {
   page: PageProps;
   request: Pick<DeliveryRequest, 'id' | 'driver' | 'state'>;
+  /** The page draws another filled button (an open form's save): this press is plain beside it. */
+  plain?: boolean;
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
   const { user } = page;
   if (!opensToDeliver(user, request)) return null;
   return (
-    <ActionButton meaning="main" wide={phone} to={deliveryPath(request, true)}>
+    <ActionButton meaning={plain ? 'other' : 'main'} wide={phone} to={deliveryPath(request, true)}>
       {t('myDeliveries.open')}
     </ActionButton>
   );
