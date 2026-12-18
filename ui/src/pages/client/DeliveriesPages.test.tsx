@@ -302,9 +302,8 @@ describe('a delivery request opened on a phone', () => {
     const drawn = openApp(at(waiting), { as: LAN });
 
     expect(await heading(title(waiting))).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.reconcile.back }).getAttribute('href')).toBe(
-      deliveriesAddress(waiting.day),
-    );
+    expect(screen.queryByRole('link', { name: words.reconcile.back })).toBeNull();
+    expect(screen.getByRole('button', { name: words.dock.back })).toBeTruthy();
     const acts = screen.getByRole('group', { name: words.orders.requestActs });
     expect(within(acts).getByRole('link', { name: words.staff.call }).getAttribute('href')).toMatch(
       /^tel:/,
@@ -344,7 +343,7 @@ describe('a delivery request opened on a phone', () => {
     });
 
     expect(await heading(title(cancelled))).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.reconcile.back })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.dock.back })).toBeTruthy();
     expect(screen.queryByRole('group', { name: words.orders.requestActs })).toBeNull();
     expect(screen.queryByRole('button', { name: words.parts.dangerZone })).toBeNull();
   });

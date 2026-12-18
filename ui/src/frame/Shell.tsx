@@ -50,7 +50,7 @@ import {
 } from '../design-system/tokens';
 
 /** How many pages the phone's bar holds before More. */
-export const BAR_PAGES = 4;
+const BAR_PAGES = 4;
 
 /** The pages the phone's bar holds before More: the first four, and the home page too where the menu starts with it (the client's), so it is the bar's first tab and the four of work stay. */
 export const barOf = <Page extends { id: string }>(pages: readonly Page[]) =>

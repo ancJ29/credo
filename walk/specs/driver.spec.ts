@@ -181,6 +181,12 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 1. Signed in by the QR code: my deliveries in tabs by status, the waiting tab open first (it holds every waiting request, a group a day).
   await open(page, language, { qr: true });
+  // A sign-in lands on the home page; the driver goes on from the menu (the bottom bar on a phone, the side menu from 768).
+  await expect(title(words.nav.home)).toBeVisible();
+  await page
+    .getByRole('navigation', { name: words.nav.menu })
+    .getByRole('link', { name: words.nav.myDeliveries, exact: true })
+    .click();
   await expect(title(words.nav.myDeliveries)).toBeVisible();
   await expect(request()).toBeVisible();
   // The list says how far it is read until every day of the last 90 is: the picture is of the whole.

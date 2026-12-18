@@ -17,7 +17,7 @@
   background: var(--mantine-color-brand-filled);
   color: var(--mantine-color-white);
   border-radius: 999px;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  box-shadow: var(--mantine-shadow-md);
 }
 
 .back {
