@@ -1701,6 +1701,8 @@ export const en = {
     droppedWhy: 'Delivery {{number}} was cancelled: {{reason}}.',
     chooseAgain: 'You can assign a new driver and delivery date.',
     noRequest: 'No delivery request created.',
+    restCancelled: 'The rest was cancelled.',
+    restNotGiven: 'The rest is not delivered yet.',
     confirmAlone: 'Confirm the order',
     notGiven: 'No one to deliver it and no day yet.',
     heldDays: 'Held {{count}} days',

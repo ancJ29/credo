@@ -7,6 +7,7 @@ import {
   phoneShown,
 } from '@credo/shared';
 import { Anchor, Stack, Table, Text } from '@mantine/core';
+import { DataTable } from '../../components/molecules/DataTable';
 import { IconClipboardList, IconPlus } from '@tabler/icons-react';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { ActionRow } from '../../components/atoms/ActionRow';
@@ -52,6 +53,9 @@ import { plainPress, useQuick } from '../../quick';
 
 /** The most weeks the page opens with: those whose days the browser keeps, so that however far back it was last
  * read, opening it asks for no more days than that at once. */
+/** The orders of "Cần bạn xử lý" drawn first; the rest come at the press of "more". */
+const YOURS_FIRST = 5;
+
 const MOST_WEEKS = DAYS_KEPT.orders / ORDER_LIST_DAYS;
 
 /** The weeks this device kept for the orders, 1 where none (or an unreadable value) is kept. */
@@ -158,6 +162,10 @@ export function OrdersPage(page: PageProps) {
   );
   // The orders of the weeks shown that are the viewer's department's turn, drawn first while nothing narrows the list.
   const yours = turns.mine && !narrowed ? rows.filter(mine) : [];
+  // How many of them are drawn: the first few, then all at the press of "more".
+  const [allYours, setAllYours] = useState(false);
+  const yoursShown = allYours ? yours : yours.slice(0, YOURS_FIRST);
+  const yoursLeft = yours.length - yoursShown.length;
   const yoursTitle = `${t('orders.yourTurn')} · ${yours.length}`;
   /** The orders found as one group a day, in the list's order (newest first), each titled by its day and the count found that day, cut to the first rows a phone shows; a row says its total and, once sent, its driver (the day is the group's). */
   const dayGroups = () => {
@@ -168,13 +176,24 @@ export function OrdersPage(page: PageProps) {
       title: `${shownDay(day, language)} · ${orders.length}`,
       rows: orders,
     }));
-    const yourGroup = yours.map((order) => ({
-      key: order.id,
-      name: `${order.number} · ${order.customer.name}`,
-      line: money(order.total),
-      tag: marked(order),
-      onOpen: () => void navigate(`/orders/${order.id}`),
-    }));
+    const yourGroup = [
+      ...yoursShown.map((order) => ({
+        key: order.id,
+        name: `${order.number} · ${order.customer.name}`,
+        line: money(order.total),
+        tag: marked(order),
+        onOpen: () => void navigate(`/orders/${order.id}`),
+      })),
+      ...(yoursLeft > 0
+        ? [
+            {
+              key: 'your-more',
+              name: t('pager.more', { count: yoursLeft }),
+              onOpen: () => setAllYours(true),
+            },
+          ]
+        : []),
+    ];
     return [
       ...(yours.length > 0 ? [{ key: 'your-turn', title: yoursTitle, rows: yourGroup }] : []),
       ...groupsShown(groups, rowsShown).map(({ key, title, rows: orders }) => ({
@@ -307,21 +326,37 @@ export function OrdersPage(page: PageProps) {
       {!phone && !nobody && narrowing.bar(orderBarFilters(filters, state.narrow))}
       {!phone && yours.length > 0 && (
         <SectionCard title={yoursTitle}>
-          <Table highlightOnHover aria-label={yoursTitle}>
-            <Table.Tbody>
-              {yours.map((order) => (
-                <Table.Tr key={order.id}>
-                  <Table.Td style={ONE_LINE}>
-                    <Anchor component={Link} to={`/orders/${order.id}`} underline="never">
-                      {order.number}
-                    </Anchor>
-                  </Table.Td>
-                  <Table.Td>{order.customer.name}</Table.Td>
-                  <Table.Td style={ONE_LINE}>{marked(order)}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+          <Stack gap="sm" align="flex-start">
+            <DataTable
+              label={yoursTitle}
+              columns={[
+                { heading: t('orders.number'), oneLine: true },
+                { heading: t('orders.customer') },
+                { heading: t('orders.stateHeading'), oneLine: true },
+              ]}
+              rows={yoursShown.map((order) => ({
+                key: order.id,
+                cells: [
+                  <Anchor
+                    key="number"
+                    component={Link}
+                    to={`/orders/${order.id}`}
+                    underline="never"
+                    onClick={plainPress(() => quick.open(order.id))}
+                  >
+                    {order.number}
+                  </Anchor>,
+                  order.customer.name,
+                  marked(order),
+                ],
+              }))}
+            />
+            {yoursLeft > 0 && (
+              <ActionButton meaning="other" onClick={() => setAllYours(true)}>
+                {t('pager.more', { count: yoursLeft })}
+              </ActionButton>
+            )}
+          </Stack>
         </SectionCard>
       )}
       {!phone && list}

@@ -1,0 +1,142 @@
+import { addDays, type OrderDoc } from '@credo/shared';
+import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+import { openApp, type Spied } from '../../../tests/open';
+import { changeOrders } from '../../../tests/orders';
+import { typeDay } from '../../../tests/typeDay';
+import { atWidth } from '../../../tests/width';
+import { type Api } from '../../api';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.vi;
+const user = userEvent.setup({ delay: null });
+const TUNG = 'EMP-0005';
+const OFFICE = 'EMP-0001';
+const WAREHOUSE = 'EMP-0004';
+const mine = DEMO_DELIVERIES.find(
+  (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === TUNG,
+)!;
+const { order } = mine;
+const mark = { at: Date.parse(`${DEMO_TODAY}T09:00:00Z`), by: 'Lan' };
+const heading = (number: string) =>
+  screen.findByRole('heading', {
+    level: 2,
+    name: words.orders.orderTitle.replace('{{number}}', number),
+  });
+/** The names of the filled buttons the page draws now. */
+const filled = () =>
+  [...document.querySelectorAll('[data-meaning="main"]')].map((one) => one.textContent);
+
+/** The order as a state of the page: its delivery cancelled and its goods asked back, put right, or both. */
+const as = (kind: 'back' | 'corrected' | 'both') => (spied: Spied, original: Api) =>
+  changeOrders(spied, original, (doc: OrderDoc) =>
+    doc.record.id === order.id
+      ? {
+          ...doc,
+          record: {
+            ...doc.record,
+            request: null,
+            ...(kind === 'corrected' ? {} : { goods: 'out' as const, returning: true as const }),
+            ...(kind === 'back' ? {} : { corrected: mark }),
+          },
+        }
+      : doc,
+  );
+
+/** A person who may see orders and count stock, and edit no order. */
+const counter = (spied: Spied) =>
+  spied.me.mockResolvedValue({
+    user: {
+      name: 'Kho',
+      root: false,
+      permissions: { 'orders.canView': true, 'products.canEdit': true, 'deliveries.canView': true },
+    },
+  });
+
+afterEach(() => atWidth('wide'));
+
+describe('one filled button a page: the order’s notices and day move', () => {
+  it.each([
+    ['back', OFFICE],
+    ['corrected', OFFICE],
+    ['both', OFFICE],
+    ['back', WAREHOUSE],
+    ['corrected', WAREHOUSE],
+    ['both', WAREHOUSE],
+  ] as const)('an order %s, read by %s, draws at most one filled button', async (kind, person) => {
+    openApp(`/orders/${order.id}`, { as: person, language: 'vi', override: as(kind) });
+    await heading(order.number);
+    await screen.findByText(
+      kind === 'corrected' ? /^Đơn vừa được sửa lúc/ : words.orders.returning,
+    );
+    expect(filled().length).toBeLessThanOrEqual(1);
+  });
+
+  it('the warehouse person who may only count stock gets "Đã nhận lại hàng" filled, and "Đã hiểu" beside it plain', async () => {
+    openApp(`/orders/${order.id}`, {
+      as: WAREHOUSE,
+      language: 'vi',
+      override: (spied, original) => {
+        as('both')(spied, original);
+        counter(spied);
+      },
+    });
+    await heading(order.number);
+    await screen.findByText(words.orders.returning);
+    expect(filled()).toEqual([words.orders.receivedBack]);
+    expect(screen.getByRole('button', { name: words.orders.seen })).toBeTruthy();
+  });
+
+  it('an order put right alone has "Đã hiểu" filled for a person who has no other main act', async () => {
+    openApp(`/orders/${order.id}`, {
+      as: WAREHOUSE,
+      language: 'vi',
+      override: (spied, original) => {
+        as('corrected')(spied, original);
+        counter(spied);
+      },
+    });
+    await heading(order.number);
+    await screen.findByText(/^Đơn vừa được sửa lúc/);
+    expect(filled()).toEqual([words.orders.seen]);
+  });
+
+  it('the day move is plain beside the order’s other main act', async () => {
+    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
+    await heading(order.number);
+    const box = await screen.findByLabelText<HTMLInputElement>(
+      new RegExp(`^${words.orders.moveDayLabel}`),
+    );
+    const before = filled();
+    typeDay(box, addDays(mine.day, 2));
+    const move = await screen.findByRole('button', { name: words.orders.moveDaySubmit });
+    expect(move.getAttribute('data-meaning')).toBe('other');
+    expect(filled()).toEqual(before);
+    expect(before.length).toBeLessThanOrEqual(1);
+    await user.click(move);
+    await waitFor(() => expect(filled().length).toBeLessThanOrEqual(1));
+  });
+
+  it('the driver’s page draws "Đã hiểu" plain above the one filled photo press', async () => {
+    openApp(`/my-deliveries/${mine.id}`, {
+      as: TUNG,
+      language: 'vi',
+      override: (spied, original) =>
+        spied.deliveriesCopy.mockImplementation(async (day, version) => {
+          const read = await original.deliveriesCopy(day, version);
+          if (!read.changed) return read;
+          const records = read.data.records.map((doc) =>
+            doc.record.id === mine.id
+              ? { ...doc, record: { ...doc.record, corrected: mark } }
+              : doc,
+          );
+          return { ...read, data: { ...read.data, records } };
+        }),
+    });
+    await screen.findByText(/^Đơn vừa được sửa lúc/);
+    expect(filled()).toEqual([words.myDeliveries.deliver]);
+    expect(screen.getByRole('button', { name: words.orders.seen })).toBeTruthy();
+  });
+});

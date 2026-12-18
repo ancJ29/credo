@@ -19,6 +19,29 @@ const listRows = () =>
     .getAllByRole('table')
     .filter((one) => !new RegExp(`^${mark}`).test(one.getAttribute('aria-label') ?? ''))
     .flatMap((one) => within(one).getAllByRole('row').slice(1));
+// the warehouse's orders, three times over: more than the card's first five
+const more: NonNullable<Parameters<typeof openApp>[1]>['override'] = (spied, original) => {
+  spied.ordersCopy.mockImplementation(async (day, version) => {
+    const read = await original.ordersCopy(day, version);
+    if (!read.changed) return read;
+    const records = read.data.records.flatMap((doc) =>
+      [0, 1, 2].map((n) =>
+        n === 0
+          ? doc
+          : {
+              ...doc,
+              record: {
+                ...doc.record,
+                id: `${doc.record.id}-${n}`,
+                number: `${doc.record.number}-${n}`,
+              },
+            },
+      ),
+    );
+    return { ...read, data: { ...read.data, records } };
+  });
+};
+
 const ready = () => screen.findByRole('heading', { level: 2, name: words.nav.orders });
 
 afterEach(() => atWidth('wide'));
@@ -32,16 +55,28 @@ describe('the orders whose turn it is', () => {
       expect(found).not.toBeNull();
       return found!;
     });
-    const rows = within(yours).getAllByRole('row');
+    // a head row of three names, then the first orders only
+    const rows = within(yours).getAllByRole('row').slice(1);
+    expect(
+      within(yours)
+        .getAllByRole('columnheader')
+        .map((one) => one.textContent),
+    ).toEqual([words.orders.number, words.orders.customer, words.orders.stateHeading]);
     expect(rows.length).toBeGreaterThan(0);
+    expect(rows.length).toBeLessThanOrEqual(5);
+    const total = Number(yours.getAttribute('aria-label')!.split(' · ')[1]);
     // every row of the card stands at the warehouse's status, drawn in its colour
     for (const row of rows) {
       expect(
         within(row).getByText('Chờ kho').closest('[data-status]')?.getAttribute('style'),
       ).toContain('--credo-dept-1');
     }
-    const title = new RegExp(`^${mark} · ${rows.length}$`);
-    expect(yours.getAttribute('aria-label')).toMatch(title);
+    expect(rows).toHaveLength(Math.min(5, total));
+    // "more" is offered for the rest, and draws them all
+    if (total > 5) {
+      await user.click(screen.getByRole('button', { name: `Xem thêm ${total - 5}` }));
+      await waitFor(() => expect(within(card()!).getAllByRole('row')).toHaveLength(total + 1));
+    } else expect(screen.queryByRole('button', { name: /^Xem thêm/ })).toBeNull();
 
     // the status choice has it first; choosing it keeps those orders, and the card gives way
     const status = await screen.findByRole('combobox', { name: words.orders.filterStatus });
@@ -49,8 +84,37 @@ describe('the orders whose turn it is', () => {
     await choose(user, status, mark);
     await waitFor(() => expect(card()).toBeNull());
     const kept = listRows();
-    expect(kept).toHaveLength(rows.length);
+    expect(kept).toHaveLength(total);
     for (const row of kept) expect(within(row).getByText('Chờ kho')).toBeTruthy();
+  });
+
+  it('whose-turn#3: the card is cut to its first orders and "more" draws the rest, at both widths', async () => {
+    openApp('/orders', { as: WAREHOUSE, language: 'vi', ownStatuses: 'turns', override: more });
+    await ready();
+    const yours = await waitFor(() => {
+      const found = card();
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const total = Number(yours.getAttribute('aria-label')!.split(' · ')[1]);
+    expect(total).toBeGreaterThan(5);
+    expect(within(yours).getAllByRole('row')).toHaveLength(6);
+    await user.click(screen.getByRole('button', { name: `Xem thêm ${total - 5}` }));
+    await waitFor(() => expect(within(card()!).getAllByRole('row')).toHaveLength(total + 1));
+    expect(screen.queryByRole('button', { name: /^Xem thêm/ })).toBeNull();
+  });
+
+  it('whose-turn#3: a card’s number opens the order’s quick view, as the table’s own does', async () => {
+    openApp('/orders', { as: WAREHOUSE, language: 'vi', ownStatuses: 'turns' });
+    await ready();
+    const yours = await waitFor(() => {
+      const found = card();
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const link = within(within(yours).getAllByRole('row')[1]).getAllByRole('link')[0];
+    await user.click(link);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
   it('whose-turn#3: draws the same orders as the first group on a phone, none while a word is typed', async () => {
@@ -64,6 +128,17 @@ describe('the orders whose turn it is', () => {
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: new RegExp(`^${mark}`) })).toBeNull(),
     );
+  });
+
+  it('whose-turn#3: the phone’s group is cut to its first orders, "more" as its last row draws them all', async () => {
+    atWidth('phone');
+    openApp('/orders', { as: WAREHOUSE, language: 'vi', ownStatuses: 'turns', override: more });
+    const group = await screen.findByRole('region', { name: new RegExp(`^${mark} · \\d+$`) });
+    const total = Number(group.getAttribute('aria-label')!.split(' · ')[1]);
+    expect(total).toBeGreaterThan(5);
+    await user.click(within(group).getByText(`Xem thêm ${total - 5}`));
+    await waitFor(() => expect(within(group).queryByText(/^Xem thêm/)).toBeNull());
+    expect(within(group).getAllByText(/^\S+ · /)).toHaveLength(total);
   });
 
   it('whose-turn#3: a row of the phone’s group opens its order', async () => {

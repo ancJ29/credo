@@ -84,8 +84,8 @@ const MAIN_MORE_THAN_ONCE: Record<string, number> = {
   'parts/ExcelImport.tsx': 3,
   // The driver's take-a-photo, then the send of the photo taken: the photo decides which.
   'pages/client/MyDeliveryPage.tsx': 2,
-  // The send's press, the delivery day's move and a company that confirms first's one press: cards of an order's page and of a delivery's, each drawn alone.
-  'parts/OrderParts.tsx': 3,
+  // The send's press and a company that confirms first's one press (the delivery day's move is main on a delivery's page, plain on an order's): cards of an order's page and of a delivery's, each drawn alone.
+  'parts/OrderParts.tsx': 2,
   // The empty list's add, and the page head's where the list holds something: two states of one page, never drawn together.
   'pages/client/OrdersPage.tsx': 2,
   // The invitation's "enter", and the refused page's way to the password: two states of one page, never drawn together.
@@ -381,7 +381,7 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'parts/CopyAge.tsx': { 'an ActionIcon': 1 }, // open item 704: no piece cut yet
   'parts/FlowEditor.tsx': { 'an ActionIcon': 3 }, // the step's up and down arrows are ActionIcons with a tip (IconAction has no disabled), the step's pencil says whether it is open (aria-expanded) and the plus is a ring inside its press, which IconAction does not yet
   'pages/operator/ServicesPage.tsx': { 'a Badge': 2 }, // open item 704: no piece cut yet
-  'pages/client/OrdersPage.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet; the second is whose-turn's card of the orders waiting on the viewer, three columns and no head, which the page's six-column table cannot hold
+  'pages/client/OrdersPage.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
   'parts/ExcelImport.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
   'pages/client/MyDeliveriesPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
   'pages/client/OwnPasswordPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet

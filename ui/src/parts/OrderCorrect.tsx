@@ -277,6 +277,7 @@ export function OrderMoveDay({ page, doc }: { page: PageProps; doc: DeliveryDoc 
         current={doc.record.day}
         day={picked ?? doc.record.day}
         busy={moving.busy}
+        filled={false}
         onDay={setPicked}
         onMove={(day) => void move(day)}
       />
