@@ -1,18 +1,32 @@
 import {
   FLOW_KINDS,
   moveStatusRequestSchema,
+  newFiledId,
   orderRoutes,
+  type Order,
   receivedBackRequestSchema,
+  returnProblem,
+  returnRequestSchema,
+  serverDay,
   statusOf,
+  stockAfter,
+  type StockChange,
+  type StockItem,
+  thousandthsOf,
+  withReturn,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
-import { conflict, parse } from '../errors';
+import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
+import { newId } from '../ids';
+import { actorOf } from '../records/actor';
 import { findFiled, listOf } from '../records/filed';
 import { readFlow } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
-import { changeAll, movedOf, mustFind } from '../records/whole';
+import { PRODUCT_LIST } from '../records/lists';
+import { STOCK_LIST, stockMovesOf } from '../records/stock';
+import { changeAll, movedOf, mustFind, part, readWhole } from '../records/whole';
 import { filedIdOf, type Deps } from './request';
 
 /** The order's move to another status, one route, beside the order routes it leaves (`orders.ts`). */
@@ -98,6 +112,91 @@ export function registerOrderStatusRoutes(
         ...entered(request, entry, saved),
         request: withdrawn && movedOf(withdrawn),
       };
+    },
+  );
+  /** A customer's return of a fulfilled order, by whoever may edit orders, over the version read: the order stays
+   * fulfilled and keeps the return; the good part of each product whose stock is kept raises what is in the warehouse,
+   * and the change that says why is filed with it, in one write. No money moves. A return that asks for more than
+   * is left to come back, or for a product twice, is a 400; an order that is not fulfilled, or saved since, a 409. */
+  app.post(
+    orderRoutes.return(':id'),
+    guarded(right('orders.canEdit'), { audit: 'order.return', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(returnRequestSchema, request.body);
+      const id = filedIdOf(request, 'orders');
+      const { storage } = request;
+      const kept = new Set(
+        (await readWhole(storage, PRODUCT_LIST)).records
+          .filter(({ record }) => record.stocked)
+          .map(({ record }) => record.id),
+      );
+      const by = await actorOf(request);
+      const at = now();
+      const day = serverDay(dateNow());
+
+      /** What the order part left, for the parts that write the stock and its change. */
+      let saved: Order | null = null;
+      let item: StockItem[] = [];
+      const [order] = await changeAll(
+        request,
+        [
+          part(listOf('orders', id), (list) => {
+            saved = null;
+            const found = mustFind(list, id);
+            if (found.v !== body.version) throw conflict(found);
+            const problem = returnProblem(found.record, body.lines);
+            if (problem === 'not-fulfilled') throw conflict(found);
+            if (problem) throw new HttpError(400, 'Bad request', { details: `return-${problem}` });
+            saved = withReturn(found.record, { at, by, lines: body.lines });
+            return { put: [saved], answer: found };
+          }),
+          part(STOCK_LIST, (list) => {
+            item = [];
+            const changes = body.lines.flatMap(({ productId, good }): StockChange[] =>
+              kept.has(productId) && good > 0
+                ? [
+                    {
+                      product: productId,
+                      hand: thousandthsOf(good),
+                      held: 0,
+                      order: { id, number: saved!.number },
+                    },
+                  ]
+                : [],
+            );
+            if (changes.length === 0) return { answer: undefined };
+            const after = stockAfter(
+              list.records.map(({ record }) => record),
+              changes,
+            );
+            item = after.items;
+            return { put: after.stock, answer: undefined };
+          }),
+          part(stockMovesOf(day), () => ({
+            put:
+              item.length > 0
+                ? [
+                    {
+                      id: newFiledId('stockMoves', day, newId()),
+                      cause: { kind: 'return' as const, id, number: saved!.number },
+                      by,
+                      at,
+                      from: null,
+                      to: null,
+                      items: item,
+                    },
+                  ]
+                : [],
+            answer: undefined,
+          })),
+        ],
+        () => {
+          saved = null;
+          item = [];
+        },
+      );
+      return { ...entered(request, entry, order), request: null };
     },
   );
 }

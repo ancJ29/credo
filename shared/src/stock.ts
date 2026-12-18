@@ -56,6 +56,11 @@ export const stockCauseSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('count') }),
   z.strictObject({ kind: z.literal('received') }),
+  z.strictObject({
+    kind: z.literal('return'),
+    id: filedIdSchema('orders'),
+    number: z.string().min(1).max(40),
+  }),
 ]);
 export type StockCause = z.infer<typeof stockCauseSchema>;
 
@@ -193,6 +198,14 @@ export function foldGoods(
   return { stock: now.stock, moves };
 }
 
+/** A change's cause as a viewer who may not open orders reads it: an order or a return named by its kind alone. */
+const hiddenCause = (cause: StockCause): StockLine['cause'] =>
+  cause.kind === 'order'
+    ? { kind: 'order' }
+    : cause.kind === 'return'
+      ? { kind: 'return' }
+      : cause;
+
 /** A product's own place in a list of changes: each item that names it, newest first. The list is in the
  * order the changes landed (oldest first), which is the order the figures followed; a viewer who may not
  * open orders reads that an order moved the figures, with no id and no number. What a product's page
@@ -208,7 +221,7 @@ export function movesOfProduct(
         .filter((item) => item.product === product)
         .map((item): StockLine => ({
           id: move.id,
-          cause: move.cause.kind === 'order' && !seesOrders ? { kind: 'order' } : move.cause,
+          cause: seesOrders ? move.cause : hiddenCause(move.cause),
           by: move.by,
           at: move.at,
           from: move.from,
@@ -223,10 +236,11 @@ export function movesOfProduct(
 }
 
 /** What a line names as its cause: an order (its id and number, to a viewer who may open orders, else
- * only that it was one), a count or goods received. */
+ * only that it was one), a count or goods received. A return is named the same way. */
 export const stockLineCauseSchema = z.union([
   stockCauseSchema,
   z.strictObject({ kind: z.literal('order') }),
+  z.strictObject({ kind: z.literal('return') }),
 ]);
 
 /** One line of a product's changes, as its page reads it. */
