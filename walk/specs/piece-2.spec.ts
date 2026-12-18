@@ -1082,7 +1082,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await at('office-4-nothing');
 
   // Allowed to change the settings: Settings is in the menu. The warehouse's person sees six pages (home, orders, delivery
-  // requests, staff, products, settings); a phone's bar holds the home page and four more, so there Settings is behind "More" and the bar holds that.
+  // requests, staff, products, settings); a phone's bar holds the home page and three more, so there Settings is behind "More" and the bar holds that.
   await open(page, language, { path: '/settings', as: 'EMP-0003' });
   await expect(title(words.settings.title)).toBeVisible();
   await showSideMenu(page, words);
