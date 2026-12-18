@@ -1,4 +1,4 @@
-import { DEMO_TODAY } from '@credo/shared/demo';
+import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
@@ -16,6 +16,8 @@ const words = DICTIONARIES.en;
 const root = { name: 'root', root: true, permissions: {} };
 const user = userEvent.setup({ delay: null });
 const SLOW = { timeout: 20_000 };
+/** The data set's nth order's code, in the order they were made. */
+const ord = (n: number) => DEMO_ORDERS[n - 1].number;
 /** The day after the demo's today: the demo's orders for its today are late then. */
 const NEXT_DAY = '2026-11-05';
 
@@ -63,7 +65,7 @@ const phoneRows = () =>
   screen
     .getAllByRole('button')
     .filter((button) => button.getAttribute('aria-labelledby')?.endsWith('-name'))
-    .map((button) => button.textContent?.slice(0, 8));
+    .map((button) => button.textContent?.split(' · ')[0]);
 const drawer = () =>
   user.click(screen.getByRole('button', { name: new RegExp(words.staff.filterButton) }));
 const radio = (name: string) => screen.getByRole('radio', { name });
@@ -78,29 +80,29 @@ describe('the orders’ marks and filters', () => {
   it('order-marks#2: from a tablet’s width the table says “Urgent” on a waiting delivery for the day it was given and “Late” once its day is past, each after the status chip', async () => {
     atWidth('wide');
     drawn('/orders');
-    await screen.findByText('DH-00016', {}, SLOW);
-    expect(within(rowOf('DH-00013')).getByText(words.orders.urgent)).toBeTruthy();
-    expect(within(rowOf('DH-00013')).queryByText(words.orders.late)).toBeNull();
-    expect(within(rowOf('DH-00016')).queryByText(words.orders.urgent)).toBeNull();
-    expect(within(rowOf('DH-00010')).queryByText(words.orders.urgent)).toBeNull();
+    await screen.findByText(ord(16), {}, SLOW);
+    expect(within(rowOf(ord(13))).getByText(words.orders.urgent)).toBeTruthy();
+    expect(within(rowOf(ord(13))).queryByText(words.orders.late)).toBeNull();
+    expect(within(rowOf(ord(16))).queryByText(words.orders.urgent)).toBeNull();
+    expect(within(rowOf(ord(10))).queryByText(words.orders.urgent)).toBeNull();
     expect(within(screen.getByRole('table')).queryByText(words.orders.late)).toBeNull();
   });
 
   it('order-marks#1: a day later the same orders are late, “Urgent” goes with the day it was given, and a late one is late whatever its sort', async () => {
     atWidth('wide');
     drawn('/orders', NEXT_DAY);
-    await screen.findByText('DH-00016', {}, SLOW);
-    for (const number of ['DH-00010', 'DH-00011', 'DH-00013']) {
+    await screen.findByText(ord(16), {}, SLOW);
+    for (const number of [ord(10), ord(11), ord(13)]) {
       expect(within(rowOf(number)).getByText(words.orders.late)).toBeTruthy();
     }
-    expect(within(rowOf('DH-00016')).queryByText(words.orders.late)).toBeNull();
-    expect(within(rowOf('DH-00013')).getByText(words.orders.urgent)).toBeTruthy();
+    expect(within(rowOf(ord(16))).queryByText(words.orders.late)).toBeNull();
+    expect(within(rowOf(ord(13))).getByText(words.orders.urgent)).toBeTruthy();
   });
 
   it('order-marks#3: from a tablet’s width the bar’s three selects narrow by status, delivery day and urgent, write the address’s f, and “Clear filters” takes them off', async () => {
     atWidth('wide');
     drawn('/orders', NEXT_DAY);
-    await screen.findByText('DH-00016', {}, SLOW);
+    await screen.findByText(ord(16), {}, SLOW);
     const all = numbers().length;
 
     await choose(
@@ -108,7 +110,7 @@ describe('the orders’ marks and filters', () => {
       screen.getByRole('combobox', { name: words.orders.filterDay }),
       words.orders.late,
     );
-    expect(numbers().sort()).toEqual(['DH-00010', 'DH-00011', 'DH-00013']);
+    expect(numbers().sort()).toEqual([ord(10), ord(11), ord(13)]);
     expect(readable(address())).toBe('?{"d":"late"}');
 
     await choose(
@@ -116,7 +118,7 @@ describe('the orders’ marks and filters', () => {
       screen.getByRole('combobox', { name: words.orders.filterOnly }),
       words.orders.onlyUrgent,
     );
-    expect(numbers()).toEqual(['DH-00013']);
+    expect(numbers()).toEqual([ord(13)]);
     expect(readable(address())).toBe('?{"d":"late","u":1}');
 
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
@@ -141,15 +143,15 @@ describe('the orders’ marks and filters', () => {
   it('order-marks#3: the day filter keeps today’s, tomorrow’s and the orders with no day yet', async () => {
     atWidth('wide');
     drawn('/orders');
-    await screen.findByText('DH-00016', {}, SLOW);
+    await screen.findByText(ord(16), {}, SLOW);
     const day = () => screen.getByRole('combobox', { name: words.orders.filterDay });
     await choose(user, day(), words.orders.dayToday);
     // the delivered one of today stands in today's too
-    expect(numbers().sort()).toEqual(['DH-00010', 'DH-00011', 'DH-00012', 'DH-00013']);
+    expect(numbers().sort()).toEqual([ord(10), ord(11), ord(12), ord(13)]);
     await choose(user, day(), words.orders.dayTomorrow);
-    expect(numbers()).toEqual(['DH-00016']);
+    expect(numbers()).toEqual([ord(16)]);
     await choose(user, day(), words.orders.dayNone);
-    expect(numbers()).toEqual(['DH-00014']);
+    expect(numbers()).toEqual([ord(14)]);
     await choose(user, day(), words.staff.pickAll);
     await waitFor(() => expect(numbers().length).toBeGreaterThan(1));
   });
@@ -157,8 +159,8 @@ describe('the orders’ marks and filters', () => {
   it('order-marks#3: a link’s filters open the list narrowed', async () => {
     atWidth('wide');
     drawn(`/orders?f=${encodeState({ u: 1 })}`);
-    await screen.findByText('DH-00013', {}, SLOW);
-    expect(numbers()).toEqual(['DH-00013']);
+    await screen.findByText(ord(13), {}, SLOW);
+    expect(numbers()).toEqual([ord(13)]);
   });
 
   it('order-marks#3: on a phone one “Filter” button beside the search opens a drawer with the three groups, counts what a draft keeps, applies it and keeps it across a reload', async () => {
@@ -175,7 +177,7 @@ describe('the orders’ marks and filters', () => {
       );
     atWidth('phone');
     const first = drawn('/orders', NEXT_DAY, lists());
-    await screen.findByRole('button', { name: /DH-00016/ }, SLOW);
+    await screen.findByRole('button', { name: new RegExp(ord(16)) }, SLOW);
     const all = phoneRows().length;
     expect(screen.getByRole('textbox', { name: words.staff.search })).toBeTruthy();
     expect(screen.getAllByText(words.orders.late)).toHaveLength(3);
@@ -188,13 +190,13 @@ describe('the orders’ marks and filters', () => {
     await show(3);
     await user.click(radio(words.orders.onlyUrgent));
     await user.click(await show(1));
-    await waitFor(() => expect(phoneRows()).toEqual(['DH-00013']));
+    await waitFor(() => expect(phoneRows()).toEqual([ord(13)]));
     expect(readable(address())).toBe('?{"d":"late","u":1}');
     first.unmount();
 
     atWidth('phone');
     drawn('/orders', NEXT_DAY, lists());
-    await waitFor(() => expect(phoneRows()).toEqual(['DH-00013']), SLOW);
+    await waitFor(() => expect(phoneRows()).toEqual([ord(13)]), SLOW);
 
     await drawer();
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));

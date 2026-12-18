@@ -451,7 +451,7 @@ function MenuRowSample({ state: { name } }: { state: PartState }) {
         </>
       ) : name === 'In a section' ? (
         <Box px="md">
-          <MenuRow inset to="/48b74d079/gallery/atoms/menu-row" line="DH-0001">
+          <MenuRow inset to="/48b74d079/gallery/atoms/menu-row" line="DH-261216-001">
             {t('orders.fromOrder')}
           </MenuRow>
         </Box>

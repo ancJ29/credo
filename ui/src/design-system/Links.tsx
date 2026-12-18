@@ -40,7 +40,7 @@ function SentenceLink() {
       <Text>
         {t('orders.fromOrder')}{' '}
         <Anchor component={Link} to="/orders/O2026112201M9W6D68DB8P0CTFC188J9J76">
-          DH-0001
+          DH-261216-001
         </Anchor>
       </Text>
     </Stack>

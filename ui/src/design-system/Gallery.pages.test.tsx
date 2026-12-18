@@ -156,7 +156,7 @@ describe('Gallery', () => {
     expect(call.getAttribute('href')).toBe(`tel:${SAMPLES.vi.phone.replace(/\s/g, '')}`);
     const sentence = within(part().getByRole('figure', { name: 'A link in a sentence' }));
     expect(sentence.getByText(words.orders.fromOrder, { exact: false })).toBeDefined();
-    expect(sentence.getByRole('link', { name: 'DH-0001' }).getAttribute('href')).toBe(
+    expect(sentence.getByRole('link', { name: 'DH-261216-001' }).getAttribute('href')).toBe(
       '/orders/O2026112201M9W6D68DB8P0CTFC188J9J76',
     );
   });
@@ -964,7 +964,7 @@ describe('Gallery', () => {
         expect(
           onPhone.getByRole('heading', {
             level: 2,
-            name: en.orders.orderTitle.replace('{{number}}', 'DH-0001'),
+            name: en.orders.orderTitle.replace('{{number}}', 'DH-261216-001'),
           }),
         ).toBeDefined();
         expect(onPhone.getByText(en.orders.state.confirmed)).toBeDefined();

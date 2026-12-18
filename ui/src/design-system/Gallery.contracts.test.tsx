@@ -544,7 +544,7 @@ describe('Gallery', () => {
       '/my-deliveries/r1',
       '/my-deliveries/r2',
     ]);
-    expect(cards[0].textContent).toContain('GH-0001');
+    expect(cards[0].textContent).toContain('GH-261216-001');
     expect(pressesOf(0)).toHaveLength(0);
     // 2. One request: the customer's call, the goods, the money in bold under them, one main press.
     expect(
@@ -1623,7 +1623,7 @@ describe('the card of a record named by its number', () => {
     const onPhone = within(frame.contentDocument!.body);
 
     const title = onPhone.getByRole('heading', {
-      name: DICTIONARIES.vi.orders.orderTitle.replace('{{number}}', 'DH-00015'),
+      name: DICTIONARIES.vi.orders.orderTitle.replace('{{number}}', 'DH-261216-015'),
     });
     expect(frame.contentDocument!.querySelector('[data-status="draft"]')!.parentElement).toBe(
       title.parentElement,
@@ -1720,7 +1720,7 @@ describe('the delivery request on a phone', () => {
     const onPhone = stateOf('The record page', 'A delivery request on a phone');
     expect(
       onPhone.getByRole('heading', {
-        name: words.orders.requestTitle.replace('{{number}}', 'GH-0001'),
+        name: words.orders.requestTitle.replace('{{number}}', 'GH-261216-001'),
       }),
     ).toBeDefined();
     expect(onPhone.getByRole('link', { name: words.reconcile.back })).toBeDefined();
