@@ -7,6 +7,12 @@ import { carries } from '../sees';
 import { usePhone } from '../usePhone';
 import { deliveryPath } from './DayDeliveries';
 
+/** Whether the one press to the driver's own page is drawn to this person for this delivery: a waiting one they carry, who may drive. */
+export const opensToDeliver = (
+  user: PageProps['user'],
+  request: Pick<DeliveryRequest, 'driver' | 'state'>,
+) => request.state === 'waiting' && mayDrive(user) && carries(user, request);
+
 /**
  * The one press from the page of a waiting delivery, or of the confirmed order that names it, to the driver's own page, so that the link
  * to the delivery is no dead end for the person it was given to; nobody else is drawn it.
@@ -21,7 +27,7 @@ export function OpenToDeliver({
   const { t } = useTranslation();
   const phone = usePhone();
   const { user } = page;
-  if (request.state !== 'waiting' || !mayDrive(user) || !carries(user, request)) return null;
+  if (!opensToDeliver(user, request)) return null;
   return (
     <ActionButton meaning="main" wide={phone} to={deliveryPath(request, true)}>
       {t('myDeliveries.open')}

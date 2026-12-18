@@ -66,4 +66,47 @@ describe('MoveRow', () => {
       true,
     );
   });
+
+  it('orders-round#next-step: draws the main move as the one filled button above the others, which keep their label, and a press says its status', async () => {
+    const onMove = vi.fn();
+    draw(
+      <MoveRow
+        label="Chuyển sang"
+        moves={[moves[1]]}
+        main={{ key: 'on-the-way', word: 'Chuyển sang Đang giao' }}
+        busy={false}
+        onMove={onMove}
+      />,
+    );
+
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((one) => one.textContent)).toEqual(['Chuyển sang Đang giao', 'Chờ giao']);
+    expect(buttons[0].getAttribute('data-variant')).toBe('filled');
+    expect(buttons[1].getAttribute('data-variant')).toBe('default');
+    expect(screen.getByText('Chuyển sang')).toBeTruthy();
+    await userEvent.click(buttons[0]);
+    expect(onMove).toHaveBeenCalledExactlyOnceWith('on-the-way');
+  });
+
+  it('orders-round#next-step: with only a main move the row has no label, and without one it draws as before', () => {
+    const { container, rerender } = draw(
+      <MoveRow
+        label="Chuyển sang"
+        moves={[]}
+        main={{ key: 'on-the-way', word: 'Chuyển sang Đang giao' }}
+        busy={false}
+        onMove={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.queryByText('Chuyển sang')).toBeNull();
+
+    rerender(<MoveRow label="Chuyển sang" moves={moves} busy={false} onMove={vi.fn()} />);
+    expect(
+      screen
+        .queryAllByRole('button')
+        .every((one) => one.getAttribute('data-variant') === 'default'),
+    ).toBe(true);
+    expect(container.querySelectorAll('[data-variant="filled"]')).toHaveLength(0);
+  });
 });

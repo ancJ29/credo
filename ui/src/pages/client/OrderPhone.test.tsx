@@ -208,7 +208,9 @@ describe('an order on a phone, its steps', () => {
     expect(drawn.api.confirmOrder).toHaveBeenCalledOnce();
     expect((await screen.findByRole('status')).textContent).toContain('GH-');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByText(vi.orders.state.confirmed)).toBeTruthy();
+    expect(
+      screen.getAllByText(vi.orders.state.confirmed).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
   });
 
   it('draws the newer order a pull brings after the page itself wrote one', async () => {
@@ -224,7 +226,9 @@ describe('an order on a phone, its steps', () => {
     );
     await user.click(within(dialog).getByRole('button', { name: vi.orders.confirmSubmit }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByText(vi.orders.state.confirmed)).toBeTruthy();
+    expect(
+      screen.getAllByText(vi.orders.state.confirmed).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
     // someone else cancels it, and the pull reads theirs
     holdOrders(drawn.api, [{ ...draftToday, state: 'cancelled' }]);
 
