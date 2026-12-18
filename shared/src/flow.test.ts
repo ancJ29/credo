@@ -36,6 +36,7 @@ const order = (state: string, request: string | null = 'D1', status?: string): F
 });
 const delivery = (state: string, status?: string): FlowRecord => ({
   id: 'D1',
+  number: 'GH-00001',
   state,
   ...(status ? { status } : {}),
   order: { id: 'O1' },
@@ -91,10 +92,48 @@ describe('the flow engine on the default config', () => {
       id: 'O1',
       state: 'confirmed',
       request: null,
+      dropped: { number: 'GH-00001' },
       lines: LINES,
     });
     expect(recordOf(next, 'request', 'D1').state).toBe('cancelled');
     expect(result).toMatchObject({ moved: [], passed: [] });
+  });
+
+  it('a delivery cancelled with a reason leaves it on its order as dropped, and an order cancelled with one gives it to its waiting delivery', () => {
+    const world = pair('confirmed', 'waiting');
+    const dropped = after(
+      world,
+      run(FLOW_KINDS, DEFAULT_FLOW, world, [
+        {
+          ...cancelDelivery(world),
+          next: {
+            ...recordOf(world, 'request', 'D1'),
+            state: 'cancelled',
+            cancelReason: 'Khách vắng',
+          },
+        },
+      ]),
+    );
+    expect(recordOf(dropped, 'order', 'O1')).toMatchObject({
+      request: null,
+      dropped: { number: 'GH-00001', reason: 'Khách vắng' },
+    });
+    const both = after(
+      world,
+      run(FLOW_KINDS, DEFAULT_FLOW, world, [
+        {
+          ...cancelOrder(world),
+          next: { ...recordOf(world, 'order', 'O1'), request: null, cancelReason: 'Hết hàng' },
+        },
+      ]),
+    );
+    expect(recordOf(both, 'request', 'D1')).toMatchObject({
+      state: 'cancelled',
+      cancelReason: 'Hết hàng',
+    });
+    // an order cancelled with no reason gives its delivery none
+    const bare = after(world, run(FLOW_KINDS, DEFAULT_FLOW, world, [cancelOrder(world)]));
+    expect('cancelReason' in recordOf(bare, 'request', 'D1')).toBe(false);
   });
 
   it('own-statuses#6: an order cancelled cancels its waiting delivery, and a status moves once a press, so the rule that would free the order is passed', () => {
@@ -174,6 +213,7 @@ describe("the flow engine on a company's own statuses", () => {
       id: 'O1',
       state: 'confirmed',
       request: null,
+      dropped: { number: 'GH-00001' },
       lines: LINES,
       goods: 'held',
     });

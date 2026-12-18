@@ -25,7 +25,13 @@ import { Loaded } from '../../frame/Loaded';
 import { ContactBlock, FilledCustomer } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver } from '../../parts/OpenToDeliver';
-import { CancelPanel, LinesTable, MovePanel, ProofPhoto } from '../../parts/OrderParts';
+import {
+  CancelPanel,
+  deliveryReasons,
+  LinesTable,
+  MovePanel,
+  ProofPhoto,
+} from '../../parts/OrderParts';
 import { useMoney } from '../../number';
 import type { PageProps } from '../../page';
 import { useSave } from '../../useSave';
@@ -89,8 +95,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   // The way to the order is a link only for whoever may open orders; others read its number as words.
   const mayOpenOrder = can(page.user, 'orders.canView');
 
-  async function cancel(version: string) {
-    const result = await run(() => api.cancelDelivery(id, { version }));
+  async function cancel(version: string, reason?: string) {
+    const result = await run(() => api.cancelDelivery(id, { version, reason }));
     if (result) {
       putDelivery(client, result.doc);
       setCancelled(true);
@@ -197,6 +203,9 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               moving.outcome?.kind === 'conflict' && showTheirs(moving.outcome.current!)
             }
           />
+          {request.state === 'cancelled' && request.cancelReason !== undefined && (
+            <Text>{t('orders.cancelledWhy', { reason: request.cancelReason })}</Text>
+          )}
           <OpenToDeliver page={page} request={request} />
           <DeliveryMoves
             key={`moves:${doc!.v}`}
@@ -300,7 +309,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               text={t('orders.cancelRequestText')}
               confirm={t('orders.cancelRequestConfirm', { number: request.number })}
               busy={busy}
-              onCancel={() => void cancel(doc!.v)}
+              reasons={deliveryReasons(t)}
+              onCancel={(reason) => void cancel(doc!.v, reason)}
             />
           )}
         </PageShell>

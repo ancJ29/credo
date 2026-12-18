@@ -214,6 +214,7 @@ describe('a delivery request’s buttons follow its own rights', () => {
     });
     await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
     await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelRequest }));
+    await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
     await userEvent.click(
       await screen.findByRole('button', {
         name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),

@@ -165,6 +165,9 @@ export const requestLinkSchema = z.strictObject({
 });
 export type RequestLink = z.infer<typeof requestLinkSchema>;
 
+/** Why an order or a delivery was cancelled, as the person gave it in their own words. */
+export const cancelReasonSchema = z.string().trim().min(1).max(200);
+
 /** An order: its customer as at the order, the lines and total priced by the app, and its live
  * request (none for a draft, a cancelled order, or a confirmed one whose request was cancelled). A
  * fulfilled order keeps its delivered request. */
@@ -181,6 +184,12 @@ export const orderSchema = z.strictObject({
   lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
   total: z.number().int().min(1).max(TOTAL_MAX),
   request: requestLinkSchema.nullable(),
+  /** Why it was cancelled, written by the cancel; none for one cancelled before reasons or by the day's close. */
+  cancelReason: cancelReasonSchema.optional(),
+  /** The delivery of a confirmed order that was cancelled, and why: cleared when the order is given again. */
+  dropped: z
+    .strictObject({ number: requestNumberSchema, reason: cancelReasonSchema.optional() })
+    .optional(),
   madeAt: z.number(),
   extra: extraSchema,
   schemaVersion: schemaVersionSchema.optional(),
@@ -212,6 +221,8 @@ export const deliveryRequestSchema = z
     total: z.number().int().min(1).max(TOTAL_MAX),
     madeAt: z.number(),
     deliveredAt: z.number().optional(),
+    /** Why it was cancelled: its own cancel's, or its order's. */
+    cancelReason: cancelReasonSchema.optional(),
     extra: extraSchema,
     schemaVersion: schemaVersionSchema.optional(),
   })
@@ -323,7 +334,11 @@ export const sendOrderRequestSchema = z.strictObject({
 export type SendOrderRequest = z.infer<typeof sendOrderRequestSchema>;
 
 /** Cancelling an order or a request over the version read. */
-export const cancelRequestSchema = z.strictObject({ version: tagSchema });
+export const cancelRequestSchema = z.strictObject({
+  version: tagSchema,
+  /** Optional here (a page of before, the day's close); this app's pages require it. */
+  reason: cancelReasonSchema.optional(),
+});
 export type CancelRequest = z.infer<typeof cancelRequestSchema>;
 
 /** An order or a delivery moved to another of the company's statuses inside its stage, over the version read. */

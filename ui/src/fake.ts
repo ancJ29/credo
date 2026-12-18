@@ -1110,7 +1110,11 @@ export function createFakeApi({
     copy: list.unmoved(),
   });
   /** A request as a cancel and as its driver's Delivered leave it. */
-  const cancelled = (found: DeliveryRequest): DeliveryRequest => ({ ...found, state: 'cancelled' });
+  const cancelled = (found: DeliveryRequest, reason?: string): DeliveryRequest => ({
+    ...found,
+    state: 'cancelled',
+    ...(reason === undefined ? {} : { cancelReason: reason }),
+  });
   const delivered = (found: DeliveryRequest): DeliveryRequest => ({
     ...found,
     state: 'delivered',
@@ -1204,7 +1208,7 @@ export function createFakeApi({
   };
   /** The office's cancel of an order over the version read: its request is cancelled first, then the
    * order, as the BFF writes them. One cancelled already as this act leaves it writes nothing. */
-  const withdraw = (day: string, id: string, version: string): OrderResult => {
+  const withdraw = (day: string, id: string, version: string, reason?: string): OrderResult => {
     const list = ordersAt(day);
     const found = orderAt(day, id);
     const { record } = found;
@@ -1221,13 +1225,24 @@ export function createFakeApi({
           kind: 'order',
           id,
           button: 'cancel',
-          next: { ...record, state: 'cancelled', request: null },
+          next: {
+            ...record,
+            state: 'cancelled',
+            request: null,
+            ...(reason === undefined ? {} : { cancelReason: reason }),
+          },
         },
       ],
       [day],
       request ? [madeOn(request.id)!] : [],
     );
-    enter('order.cancel', id, null, { number: record.number, day }, flowed({ moved, passed }));
+    enter(
+      'order.cancel',
+      id,
+      null,
+      { number: record.number, day, ...(reason === undefined ? {} : { cancelReason: reason }) },
+      flowed({ moved, passed }),
+    );
     return {
       kind: 'done',
       doc: { ...docs.get(id)!, request: (request && docs.get(request.id)) ?? null } as never,
@@ -1288,13 +1303,14 @@ export function createFakeApi({
       extra: {},
     };
     const link = { id: made.id, number: made.number, day: made.day, driver };
+    const withoutDropped = ({ dropped: _dropped, ...rest }: Order): Order => rest;
     const { docs, moved, passed } = flowing(
       [
         {
           kind: 'order',
           id: found.id,
           button: confirming ? 'confirm' : 'send',
-          next: { ...found, state: 'confirmed', request: link },
+          next: { ...withoutDropped(found), state: 'confirmed', request: link },
           made: [{ kind: 'request', record: made }],
         },
       ],
@@ -1336,7 +1352,18 @@ export function createFakeApi({
       [record.order.day],
       [madeOn(id)!],
     );
-    enter(action, id, null, { number: record.number, day: record.day }, flowed({ moved, passed }));
+    const why = next(record).cancelReason;
+    enter(
+      action,
+      id,
+      null,
+      {
+        number: record.number,
+        day: record.day,
+        ...(why === undefined ? {} : { cancelReason: why }),
+      },
+      flowed({ moved, passed }),
+    );
     return {
       kind: 'done',
       // the engine wrote the order too: a waiting request's order names it
@@ -3114,7 +3141,7 @@ export function createFakeApi({
         'cancelOrder',
         (): OrderResult => {
           mayOnly('orders.canDelete');
-          return withdraw(dayOfOrder(id), id, request.version);
+          return withdraw(dayOfOrder(id), id, request.version, request.reason);
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
@@ -3228,7 +3255,13 @@ export function createFakeApi({
         'cancelDelivery',
         () => {
           mayOnly('deliveries.canDelete');
-          return settle('delivery.cancel', id, request.version, cancelled, 'cancel');
+          return settle(
+            'delivery.cancel',
+            id,
+            request.version,
+            (found) => cancelled(found, request.reason),
+            'cancel',
+          );
         },
         () => metIn(dayAt(madeOn(id)!), id),
       ),

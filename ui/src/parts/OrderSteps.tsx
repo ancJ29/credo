@@ -15,7 +15,14 @@ import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
 import { usePhone } from '../usePhone';
 import { type Outcome, useSave } from '../useSave';
-import { CancelPanel, type SendChoice, SendForm, SendPanel, useSendBoxes } from './OrderParts';
+import {
+  CancelPanel,
+  orderReasons,
+  type SendChoice,
+  SendForm,
+  SendPanel,
+  useSendBoxes,
+} from './OrderParts';
 
 /** What the page tells after a step that went through. */
 export type Done = 'confirmed' | 'sent' | 'cancelled';
@@ -57,10 +64,10 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
       },
       confirming ? 'confirmed' : 'sent',
     );
-  const cancel = (doc: OrderDoc) => () =>
+  const cancel = (doc: OrderDoc) => (reason?: string) =>
     void run(
       cancelling.run,
-      () => page.api.cancelOrder(doc.record.id, { version: doc.v }),
+      () => page.api.cancelOrder(doc.record.id, { version: doc.v, reason }),
       'cancelled',
     );
   // A refusal is said by the page itself (`refusal`): a 403 makes the app read the person again, so the right
@@ -193,6 +200,7 @@ export function OrderActions({
           text={t(order.request ? 'orders.cancelOrderSentText' : 'orders.cancelOrderText')}
           confirm={t('orders.cancelOrderConfirm', { number: order.number })}
           busy={busy}
+          reasons={orderReasons(t)}
           onCancel={cancel(doc)}
         />
       )}
