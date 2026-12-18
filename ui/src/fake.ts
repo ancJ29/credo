@@ -1243,7 +1243,7 @@ export function createFakeApi({
     if (found.v !== version || !open || live?.state === 'delivered') return metIn(list, id);
     // an order with a part delivered keeps it: its rest is what is cancelled, once no delivery of it is live
     const resting = (record.delivered?.length ?? 0) > 0;
-    if (resting && request) return metIn(list, id);
+    if (resting && (request || record.returning)) return metIn(list, id);
     const { docs, moved, passed } = flowing(
       [
         {
@@ -1370,9 +1370,8 @@ export function createFakeApi({
       ...(from === 'confirmed' ? {} : { from }),
       ...partOfLink(found, given),
     };
-    // a give takes the goods as they stand: what was asked back is no longer
-    const withoutDropped = ({ dropped: _dropped, returning: _returning, ...rest }: Order): Order =>
-      rest;
+    // a give keeps goods that were asked back as they stand: they count again only once the warehouse receives them
+    const withoutDropped = ({ dropped: _dropped, ...rest }: Order): Order => rest;
     const { docs, moved, passed } = flowing(
       [
         {

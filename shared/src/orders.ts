@@ -444,9 +444,12 @@ export function partOfLink(
 }
 
 /** Whether the goods of an order that is cancelled, or loses its delivery, are out of the warehouse and must come back:
- * the whole of what is left is at the word `out` (no lines held back at a word of their own; a part received back is not asked for). */
-export const goesBack = (order: Pick<Order, 'goods' | 'restGoods'>) =>
-  order.goods === 'out' && order.restGoods === undefined;
+ * the whole of what is left is on its way, at the word `out` (no part is on its way and no lines are held back at a word
+ * of their own: a rest held at a `free` word leaves `restGoods` unset and is on the shelf, so the part's own goods
+ * come back at once and nothing of the rest is read as out). */
+export const goesBack = (
+  order: Pick<Order, 'goods' | 'restGoods'> & { request?: Order['request'] },
+) => order.goods === 'out' && order.restGoods === undefined && order.request?.part === undefined;
 
 /** An order with the part this delivery carried added to what was delivered; one that holds it already is returned as it is. */
 export function withPart<T extends Pick<Order, 'delivered'>>(

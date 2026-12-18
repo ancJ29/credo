@@ -232,7 +232,7 @@ export function OrderActions({
           onSend={send(doc, false)}
         />
       )}
-      {mayCancel && resting && order.request === null && (
+      {mayCancel && resting && order.request === null && order.returning !== true && (
         <CancelPanel
           title={t('orders.cancelRest')}
           text={t('orders.cancelRestText')}
