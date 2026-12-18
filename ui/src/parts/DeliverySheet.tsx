@@ -44,6 +44,7 @@ export function DeliverySheet({
           fields: [
             { label: t('orders.driver'), value: request.driver.name },
             { label: t('orders.fromOrder'), value: request.order.number },
+            { label: t('orders.note'), value: request.note },
             {
               label: t('orders.state.delivered'),
               value:

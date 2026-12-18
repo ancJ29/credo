@@ -18,7 +18,7 @@ import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { ContactBlock } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
-import { LinesTable, ProofPhoto } from '../../parts/OrderParts';
+import { LinesTable, NoteLine, ProofPhoto } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
 import type { PageProps } from '../../page';
 import { useDelivery } from '../../sees';
@@ -147,6 +147,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           {request.state === 'delivered' && (
             <FormMessage kind="success">{t('myDeliveries.done')}</FormMessage>
           )}
+          <NoteLine note={request.note} />
           {phone ? (
             <>
               <SectionCard record title={t('orders.customer')}>
