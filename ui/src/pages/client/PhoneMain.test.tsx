@@ -77,4 +77,20 @@ describe('a phone draws the order page’s one main act as its one filled button
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('button', { name: words.orders.sendAgainSubmit })).toBeTruthy();
   });
+
+  it('the send of an order never given, while "Sửa lại đơn" is open, is plain and its press asks', async () => {
+    atWidth('phone');
+    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', override: given(false) });
+    await screen.findByRole('heading', {
+      level: 2,
+      name: words.orders.orderTitle.replace('{{number}}', order.number),
+    });
+    await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+    await screen.findByRole('button', { name: words.orders.correctSave });
+    const send = await screen.findByRole('button', { name: words.orders.confirm });
+    expect(send.getAttribute('data-meaning')).toBeNull();
+    await user.click(send);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: words.orders.confirmSubmit })).toBeTruthy();
+  });
 });
