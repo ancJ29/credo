@@ -26,6 +26,15 @@ export const STOCK_DAYS = 30;
 
 const figureSchema = z.number().int().min(-STOCK_MAX).max(STOCK_MAX);
 
+/** What one order holds of a product now: the order's id and number and its part of `held`, never zero.
+ * Kept on the product's record by `stockAfter`, so that "why is 12 held?" is read without a search. */
+export const stockHoldSchema = z.strictObject({
+  id: filedIdSchema('orders'),
+  number: z.string().min(1).max(40),
+  held: figureSchema,
+});
+export type StockHold = z.infer<typeof stockHoldSchema>;
+
 /** A product's two figures, in thousandths as a line's quantity is: what stands in the warehouse (`hand`,
  * the goods set aside included) and what is set aside for orders (`held`). One short record a product
  * the company's orders or counts have named, in one list of the company, under the product's id. */
@@ -33,6 +42,7 @@ export const stockSchema = z.strictObject({
   id: idSchema,
   hand: figureSchema,
   held: figureSchema,
+  holds: z.array(stockHoldSchema).optional(),
   schemaVersion: schemaVersionSchema.optional(),
 });
 export type Stock = z.infer<typeof stockSchema>;
@@ -84,30 +94,58 @@ export const stockMoveDocSchema = recordDocOf(storedRecordOf(STOCK_MOVE_KIND, st
 export const storedStockMovesSchema = storedOf(storedListOf(stockMoveDocSchema));
 export type StoredStockMoves = z.infer<typeof storedStockMovesSchema>;
 
-/** One difference asked of a product's figures. */
-export type StockChange = { product: string; hand: number; held: number };
+/** One difference asked of a product's figures, with the order behind it where an order moved it. */
+export type StockChange = {
+  product: string;
+  hand: number;
+  held: number;
+  order?: { id: string; number: string };
+};
+
+/** A record as `stockAfter` reads it: the figures, and the orders' holds and the stamp it keeps. */
+type StockRecord = Pick<Stock, 'id' | 'hand' | 'held'> &
+  Partial<Pick<Stock, 'holds' | 'schemaVersion'>>;
+
+/** The orders' holds after one change: that order's part moves by the change's `held`; a part that
+ * is not above zero leaves the list (an order of before the holds were kept has none to lower). */
+function holdsAfter(holds: readonly StockHold[], { held, order }: StockChange): StockHold[] {
+  if (!order || held === 0) return [...holds];
+  const was = holds.find(({ id }) => id === order.id);
+  const now = (was?.held ?? 0) + held;
+  const others = holds.filter(({ id }) => id !== order.id);
+  if (now <= 0) return others;
+  return was
+    ? holds.map((one) => (one.id === order.id ? { ...one, held: now } : one))
+    : [...others, { id: order.id, number: order.number, held: now }];
+}
 
 /** What a list of changes does to the records: the records it leaves (only those a change names, in
- * the order they were first named; a product with none is made, from 0 and 0) and, for each change in
- * turn, the item it leaves with the figures after it. Two changes of one product fold in turn, so the
- * second reads what the first left. The one place figures are worked out, for the back end and the fake. */
+ * the order they were first named; a product with none is made, from 0 and 0; every other field of a
+ * record it changes is kept, and the orders' holds follow each change that names its order) and, for
+ * each change in turn, the item it leaves with the figures after it. Two changes of one product fold in
+ * turn, so the second reads what the first left. The one place figures are worked out, for the back end
+ * and the fake. */
 export function stockAfter(
-  records: readonly Pick<Stock, 'id' | 'hand' | 'held'>[],
+  records: readonly StockRecord[],
   changes: readonly StockChange[],
 ): { stock: Stock[]; items: StockItem[] } {
-  const now = new Map<string, { hand: number; held: number }>();
-  const stand = (id: string) => {
-    const kept = now.get(id) ?? records.find((one) => one.id === id) ?? { hand: 0, held: 0 };
-    return { hand: kept.hand, held: kept.held };
-  };
-  const items = changes.map(({ product, hand, held }): StockItem => {
-    const before = stand(product);
-    const after = { hand: before.hand + hand, held: before.held + held };
+  const now = new Map<string, Stock>();
+  const items = changes.map((change): StockItem => {
+    const { product, hand, held } = change;
+    const before = now.get(product) ??
+      records.find((one) => one.id === product) ?? { id: product, hand: 0, held: 0 };
+    const after: Stock = {
+      ...before,
+      hand: before.hand + hand,
+      held: before.held + held,
+    };
+    const holds = holdsAfter(before.holds ?? [], change);
+    if (holds.length > 0) after.holds = holds;
+    else delete after.holds;
     now.set(product, after);
     return { product, hand, held, handNow: after.hand, heldNow: after.held };
   });
-  const stock = [...now].map(([id, { hand, held }]): Stock => ({ id, hand, held }));
-  return { stock, items };
+  return { stock: [...now.values()], items };
 }
 
 /** Who pressed and when: what a change of the figures is filed under (`day` is the server's own date). */
@@ -118,24 +156,32 @@ export type StockStamp = { by: StockMove['by']; at: number; day: string };
  * with its cause (the order's id and number, read from `writes`), the stamp's person and time, and its
  * items with the figures they left. `ulid` makes a change's own id. */
 export function foldGoods(
-  records: readonly Pick<Stock, 'id' | 'hand' | 'held'>[],
+  records: readonly StockRecord[],
   goods: readonly GoodsChange[],
   writes: readonly { kind: string; record: FlowRecord }[],
   stamp: StockStamp,
   ulid: () => string,
 ): { stock: Stock[]; moves: StockMove[] } {
+  const numberOf = (one: GoodsChange) =>
+    String(
+      writes.find(({ kind, record }) => kind === one.kind && record.id === one.id)!.record.number,
+    );
   const now = stockAfter(
     records,
-    goods.flatMap(({ items }) =>
-      items.map(({ item, hand, held }): StockChange => ({ product: item, hand, held })),
+    goods.flatMap((one) =>
+      one.items.map(({ item, hand, held }): StockChange => ({
+        product: item,
+        hand,
+        held,
+        order: { id: one.id, number: numberOf(one) },
+      })),
     ),
   );
   let at = 0;
   const moves = goods.map((one): StockMove => {
-    const order = writes.find(({ kind, record }) => kind === one.kind && record.id === one.id)!;
     return {
       id: newFiledId('stockMoves', stamp.day, ulid()),
-      cause: { kind: 'order', id: one.id, number: String(order.record.number) },
+      cause: { kind: 'order', id: one.id, number: numberOf(one) },
       by: stamp.by,
       at: stamp.at,
       from: one.from,
@@ -197,6 +243,23 @@ export const stockLineSchema = z.strictObject({
 });
 export type StockLine = z.infer<typeof stockLineSchema>;
 
+/** One order's part of a product's `held`, as its page reads it: the order's id and number to a viewer
+ * who may open orders, else only the figure. */
+export const stockHoldLineSchema = z.union([
+  stockHoldSchema,
+  z.strictObject({ held: figureSchema }),
+]);
+export type StockHoldLine = z.infer<typeof stockHoldLineSchema>;
+
+/** The orders that hold a product's goods, newest first, as its page reads them: for a viewer who may
+ * not open orders the figures alone. What the back end and the fake alike answer. */
+export function holdsOfProduct(
+  holds: readonly StockHold[] | undefined,
+  seesOrders: boolean,
+): StockHoldLine[] {
+  return [...(holds ?? [])].reverse().map((one) => (seesOrders ? one : { held: one.held }));
+}
+
 /** A product's figures as a count answers a conflict with: whether its stock is kept (the tick), the two
  * figures (0 and 0 before any change) and the version a count is made over (`''` before any record). */
 export const stockFiguresSchema = z.strictObject({
@@ -209,7 +272,10 @@ export const stockFiguresSchema = z.strictObject({
 export type StockFigures = z.infer<typeof stockFiguresSchema>;
 
 /** A product's stock as its page reads it: the figures and its changes of the last `STOCK_DAYS`. */
-export const stockReplySchema = stockFiguresSchema.extend({ moves: z.array(stockLineSchema) });
+export const stockReplySchema = stockFiguresSchema.extend({
+  moves: z.array(stockLineSchema),
+  holds: z.array(stockHoldLineSchema),
+});
 export type StockReply = z.infer<typeof stockReplySchema>;
 
 /** A count: what was found on the shelf, in thousandths from 0, over the version the page read. */

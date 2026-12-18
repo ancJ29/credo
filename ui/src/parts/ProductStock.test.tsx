@@ -33,6 +33,7 @@ const reply = (over: Partial<StockReply> = {}): StockReply => ({
   hand: 0,
   held: 0,
   moves: [],
+  holds: [],
   ...over,
 });
 const figures = () => screen.getAllByTestId('stock-figure').map((one) => one.textContent);
@@ -61,6 +62,8 @@ describe('A product’s stock', () => {
     expect(screen.getByText(words.hand)).toBeTruthy();
     expect(screen.getByText(words.held)).toBeTruthy();
     expect(screen.getByText(words.noChanges)).toBeTruthy();
+    // nothing is held, so no list of what holds it
+    expect(screen.queryByTestId('stock-holds')).toBeNull();
     expect(screen.getByRole('button', { name: words.count })).toBeTruthy();
   });
 
@@ -100,6 +103,32 @@ describe('A product’s stock', () => {
       `/orders/${order}`,
     );
     expect(stockDays()).toEqual(['16 Dec 2026']);
+  });
+
+  it('held-for#1: names under the figures each order that holds goods, newest first with its part, a link to the order where it is named; an order not named is "An order", and what the orders do not account for is "Held before"', () => {
+    const order = newFiledId('orders', '2026-12-16', ULID);
+    drawn({
+      reply: reply({
+        hand: 10_000,
+        held: 6_500,
+        holds: [{ id: order, number: 'DH-00012', held: 3_000 }, { held: 1_500 }],
+      }),
+    });
+
+    const list = screen.getByTestId('stock-holds');
+    expect(list.textContent).toContain(words.heldFor);
+    expect(list.textContent).toBe(
+      `${words.heldFor}DH-00012: 3 baoAn order: 1.5 baoHeld before: 2 bao`,
+    );
+    expect(screen.getByRole('link', { name: 'DH-00012' }).getAttribute('href')).toBe(
+      `/orders/${order}`,
+    );
+  });
+
+  it('held-for#1: says nothing of "Held before" where the orders account for all that is held', () => {
+    drawn({ reply: reply({ hand: 10_000, held: 1_500, holds: [{ held: 1_500 }] }) });
+
+    expect(screen.getByTestId('stock-holds').textContent).toBe(`${words.heldFor}An order: 1.5 bao`);
   });
 
   it('own-stock#1: the open box over a held figure is described by the line under it: how many are held and that they belong in the number', async () => {

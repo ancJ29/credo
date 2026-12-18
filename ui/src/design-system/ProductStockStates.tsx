@@ -29,6 +29,7 @@ const reply = (over: Partial<StockReply>): StockReply => ({
   hand: 0,
   held: 0,
   moves: [],
+  holds: [],
   ...over,
 });
 const COUNTED = line({ hand: 10_000, handNow: 10_000 });
@@ -42,6 +43,8 @@ const HELD = line({
   heldNow: 3_000,
   handNow: 10_000,
 });
+const ORDER = newFiledId('orders', '2026-12-16', ULID);
+const HOLDS = [{ id: ORDER, number: 'DH-00012', held: 3_000 }, { held: 1_000 }];
 const SHORT = reply({
   hand: -2_000,
   held: 5_000,
@@ -50,7 +53,7 @@ const SHORT = reply({
 
 const box = (node: React.ReactNode) => <Stack p="md">{node}</Stack>;
 
-/** A product's figures in their states: none yet, two figures with their lines, below zero, the count open (over goods held too), a line with no order named, the count met a figure that moved, the count not saved, a failed read, and the figures on a phone. */
+/** A product's figures in their states: none yet, two figures with their lines, the orders that hold the goods (one named, one not, and what was held before), below zero, the count open (over goods held too), a line with no order named, the count met a figure that moved, the count not saved, a failed read, and the figures on a phone. */
 export const ProductStockStates = [
   {
     name: 'None yet',
@@ -61,6 +64,17 @@ export const ProductStockStates = [
     node: box(
       <ProductStock
         reply={reply({ hand: 10_000, held: 3_000, moves: [HELD, COUNTED] })}
+        unit="bao"
+        canCount
+        onCount={NEVER}
+      />,
+    ),
+  },
+  {
+    name: 'Held for orders',
+    node: box(
+      <ProductStock
+        reply={reply({ hand: 10_000, held: 5_000, holds: HOLDS, moves: [HELD, COUNTED] })}
         unit="bao"
         canCount
         onCount={NEVER}
@@ -163,7 +177,12 @@ export const ProductStockStates = [
     name: 'Two figures, on a phone',
     node: box(
       <ProductStock
-        reply={reply({ hand: 10_000, held: 3_000, moves: [HELD, COUNTED] })}
+        reply={reply({
+          hand: 10_000,
+          held: 3_000,
+          holds: HOLDS.slice(0, 1),
+          moves: [HELD, COUNTED],
+        })}
         unit="bao"
         canCount
         onCount={NEVER}
