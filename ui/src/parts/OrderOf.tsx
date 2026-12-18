@@ -328,6 +328,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     confirmFirst={confirmFirst}
                     steps={steps}
                     choice={choice}
+                    filled={!correcting}
                     onTheirs={onTheirs}
                   />
                 )

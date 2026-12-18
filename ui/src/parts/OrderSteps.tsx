@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type OrderResult } from '../api';
 import { newId } from '../ids';
+import { ActionButton } from '../components/atoms/ActionButton';
 import { type QuickAct, QuickActs } from '../components/atoms/QuickActs';
 import { Dialog } from '../components/organisms/Dialog';
 import { SaveMessage } from '../components/organisms/SaveMessage';
@@ -328,11 +329,14 @@ export function OrderQuick({
   confirmFirst,
   steps,
   choice,
+  filled = false,
   onTheirs,
 }: {
   page: PageProps;
   doc: OrderDoc;
   may: boolean;
+  /** The page's main act is this step (the confirm or the send): it is drawn as the page's one filled, full-width button above the row, and left out of it. */
+  filled?: boolean;
   /** The company confirms first: a draft is confirmed with one press, no driver and day. */
   confirmFirst: boolean;
   steps: Steps;
@@ -366,6 +370,8 @@ export function OrderQuick({
           submit: t(first ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit'),
         }
       : null;
+  const main = filled && step !== null;
+  const press = alone ? confirmAlone(doc) : () => setAsking(true);
   const acts: QuickAct[] = [
     ...(call
       ? [
@@ -377,7 +383,7 @@ export function OrderQuick({
           },
         ]
       : []),
-    ...(step
+    ...(step && !main
       ? [
           {
             key: step.key,
@@ -387,15 +393,24 @@ export function OrderQuick({
             ) : (
               <IconRepeat size={ICON_SIZES.button} />
             ),
-            onClick: alone ? confirmAlone(doc) : () => setAsking(true),
+            onClick: press,
           },
         ]
       : []),
   ];
-  if (acts.length === 0) return null;
+  if (acts.length === 0 && !main) return null;
   return (
     <>
-      <QuickActs label={t('orders.acts')} acts={acts} />
+      {main && (
+        <ActionButton
+          meaning="main"
+          wide
+          onClick={alone ? confirmAlone(doc) : () => setAsking(true)}
+        >
+          {step.label}
+        </ActionButton>
+      )}
+      {acts.length > 0 && <QuickActs label={t('orders.acts')} acts={acts} />}
       {step && asking && !alone && (
         <SendDialog
           page={page}
