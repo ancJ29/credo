@@ -46,6 +46,9 @@ import {
   type CustomersCopy,
   type ListFieldsCopy,
   listFieldsCopySchema,
+  type DocumentSetupDoc,
+  type DocumentSetupKind,
+  documentSetupDocSchema,
   type ListSetupDoc,
   listSetupDocSchema,
   type SaveListSetupRequest,
@@ -336,6 +339,15 @@ export type SaveClientStaffSetupResult =
   { kind: 'saved'; doc: ClientStaffSetupReply } | { kind: 'conflict' };
 /** A list's own fields saved: the setup as stored, or that the page's version was no longer the stored one. */
 export type SaveListSetupResult = { kind: 'saved'; doc: ListSetupDoc } | { kind: 'conflict' };
+/** The code format of orders or of delivery requests saved, or the version moved. */
+export type SaveDocumentSetupResult =
+  { kind: 'saved'; doc: DocumentSetupDoc } | { kind: 'conflict' };
+
+/** The root's route of a kind's code format. */
+const DOCUMENT_SETUP_ROUTE = {
+  orders: ROUTES.orderSetup,
+  deliveries: ROUTES.deliverySetup,
+} as const satisfies Record<DocumentSetupKind, string>;
 /** A company's staff switches saved by the operator, or the tag moved: a conflict is a result and
  * holds the switches as they are now. */
 export type SaveStaffSwitchesResult =
@@ -1256,6 +1268,25 @@ export function createApi({
       if (response.status === 409) return { kind: 'conflict' };
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
+    },
+
+    /** How the code of orders (or of delivery requests) is made, and its version, which the root alone reads. */
+    async getDocumentSetup(kind: DocumentSetupKind): Promise<DocumentSetupDoc> {
+      const response = await send('GET', DOCUMENT_SETUP_ROUTE[kind]);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, documentSetupDocSchema);
+    },
+
+    /** A refusal of the prefix, the other kind's, is marked on the error (`PREFIX_TAKEN`). */
+    async saveDocumentSetup(
+      kind: DocumentSetupKind,
+      setup: DocumentSetupDoc['setup'],
+      version: string,
+    ): Promise<SaveDocumentSetupResult> {
+      const response = await send('PUT', DOCUMENT_SETUP_ROUTE[kind], { setup, version });
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw await marked(response);
+      return { kind: 'saved', doc: await read(response, documentSetupDocSchema) };
     },
 
     /** The products' own fields and their version, as the customers' are. */

@@ -337,6 +337,27 @@ describe('a request’s number is drawn in the list of the day it was made, in t
   });
 });
 
+describe('the next order and request take the prefix and digits the root set, and those made before keep theirs', () => {
+  it('numbers by the setups: SO-<day>-0001 and GV-<day>-0001, the count going on from the morning’s, the codes made before untouched', async () => {
+    const w = await ordersTenant(cs);
+    const before = await w.made();
+    const sentBefore = await w.confirmed(before);
+    await putPart(w.t.client, w.t.id, 'order-setup', { numbering: { prefix: 'SO-', digits: 4 } });
+    await putPart(w.t.client, w.t.id, 'delivery-setup', {
+      numbering: { prefix: 'GV-', digits: 4 },
+    });
+
+    const after = await w.made();
+    const sentAfter = await w.confirmed(after);
+
+    expect(before.record.number).toBe('DH-261028-001');
+    expect(sentBefore.record.request?.number).toBe('GH-261028-001');
+    expect(after.record.number).toBe('SO-261028-0002');
+    expect(sentAfter.record.request?.number).toBe('GV-261028-0002');
+    expect((await w.read(DAY, before.record.id)).record.number).toBe('DH-261028-001');
+  });
+});
+
 describe('Confirm names a driver and a day, and makes the order confirmed with its request', () => {
   it('confirms a draft to a driver on a day, and the order shows the request’s number, driver and day', async () => {
     const w = await ordersTenant(cs);

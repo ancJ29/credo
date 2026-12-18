@@ -33,14 +33,10 @@ import {
 import { PermissionEditor } from './PermissionEditor';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SettingsSection } from '../components/atoms/SettingsSection';
+import { NumberingFields } from '../components/molecules/NumberingFields';
 import { settingsAddress } from '../settingsGroups';
 import classes from './settings.module.css';
-import {
-  draftOf as fieldsDraftOf,
-  type FieldsDraft,
-  numberingOf,
-  savedFrom,
-} from './StaffFieldsEditor';
+import { draftOf as fieldsDraftOf, type FieldsDraft, savedFrom } from './StaffFieldsEditor';
 import { OwnFieldsEditor } from './OwnFieldsEditor';
 
 /** A unit being edited: `id` is absent until the BFF mints it, `key` tells the rows apart. */
@@ -282,8 +278,6 @@ export function StaffForm({
   const credo = staffConfig(setup).fields;
   const on = SWITCH_WORDS.filter(([key]) => credo[key]).map(([, word]) => t(word));
   const departmentLayers = departments.map((draft) => draft.permissions);
-  const numbering = numberingOf(fields);
-  const example = numbering.success ? nextCode(numbering.data, []) : null;
 
   const same = sameWhateverTheKeyOrder;
   const changed = [
@@ -423,26 +417,13 @@ export function StaffForm({
             />
           </SettingsSection>
           <SettingsSection title={t('setup.numberingTitle')} line={t('setup.numberingLine')} split>
-            <Stack gap="sm">
-              <Group align="flex-start">
-                <TextInput
-                  label={t('setup.numberingPrefix')}
-                  value={fields.prefix}
-                  onChange={(event) => setFields({ ...fields, prefix: event.currentTarget.value })}
-                />
-                <TextInput
-                  label={t('setup.numberingDigits')}
-                  inputMode="numeric"
-                  value={fields.digits}
-                  onChange={(event) => setFields({ ...fields, digits: event.currentTarget.value })}
-                />
-              </Group>
-              {example !== null && (
-                <Text size="sm" c="dimmed">
-                  {t('setup.numberingExample', { code: example })}
-                </Text>
-              )}
-            </Stack>
+            <NumberingFields
+              value={fields}
+              onChange={({ prefix, digits }) => setFields({ ...fields, prefix, digits })}
+              example={(numbering) =>
+                t('setup.numberingExample', { code: nextCode(numbering, []) })
+              }
+            />
           </SettingsSection>
         </Stack>
         {changed.length > 0 && (

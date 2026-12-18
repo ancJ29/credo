@@ -114,7 +114,7 @@ function GroupCard({
   config,
   unsaved,
 }: {
-  group: Exclude<SettingsGroup, { status: 'coming' }>;
+  group: SettingsGroup;
   config: TenantConfig;
   unsaved: boolean;
 }) {
@@ -126,6 +126,8 @@ function GroupCard({
       name={t(`settings.group.${group.id}.name`)}
       purpose={
         group.id === 'staff' ||
+        group.id === 'orders' ||
+        group.id === 'deliveries' ||
         group.id === 'customers' ||
         group.id === 'products' ||
         group.id === 'flow'
@@ -139,28 +141,7 @@ function GroupCard({
   );
 }
 
-/** The groups still to come: one short muted list of their names under one heading, each still a link to its page. */
-function ComingList({ groups }: { groups: readonly SettingsGroup[] }) {
-  const { t } = useTranslation();
-  const icons = useIconSizes();
-  return (
-    <Stack gap="xs" component="section">
-      <GroupHeading>{t('settings.coming')}</GroupHeading>
-      <ul className={classes.coming}>
-        {groups.map(({ id, icon: Icon }) => (
-          <li key={id}>
-            <Link to={settingsAddress(id)} className={classes.comingLink}>
-              <Icon size={icons.button} aria-hidden />
-              <Text {...TYPE.caption}>{t(`settings.group.${id}.name`)}</Text>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Stack>
-  );
-}
-
-/** Settings' landing: the groups that are live as cards under their headings, Company then Operations, then those still to come in one short muted list; at 1280 the three sit side by side as three columns, below one under the other, on a phone as plain rows. */
+/** Settings' landing: the groups that are live as cards under their headings, Company then Operations, ; at 1280 the two sit side by side as two columns, below one under the other, on a phone as plain rows. */
 export function SettingsLanding({
   config,
   unsaved,
@@ -177,12 +158,13 @@ export function SettingsLanding({
 }) {
   const { t } = useTranslation();
   const more = useMoreWay();
-  const live = (group: SettingsGroup): group is Exclude<SettingsGroup, { status: 'coming' }> =>
-    group.status !== 'coming' &&
-    // The statuses' page has no tick for credo to hide it: it is always shown.
-    (group.id === 'flow' || shown?.[group.id] !== false) &&
+  const live = (group: SettingsGroup) =>
+    // The statuses' and the two codes' pages have no tick for credo to hide them: they are always shown.
+    (group.id === 'flow' ||
+      group.id === 'orders' ||
+      group.id === 'deliveries' ||
+      shown?.[group.id] !== false) &&
     (!isApart(group) || (user !== undefined && group.allowed(user)));
-  const coming = GROUPS.filter((group) => group.status === 'coming');
   // Credo hides every group the person could open: the landing says who sets the company's settings.
   const noneShown = !GROUPS.some(live);
   return (
@@ -207,7 +189,6 @@ export function SettingsLanding({
             )
           );
         })}
-        {coming.length > 0 && <ComingList groups={coming} />}
       </div>
     </Stack>
   );

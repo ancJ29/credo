@@ -86,24 +86,19 @@ const page = (more: Partial<Props> = {}, language: 'en' | 'vi' = 'en') =>
 /** A dictionary line with its `{{values}}` filled in, as the page's own translation fills it. */
 const said = (line: string, values: Record<string, string>) =>
   Object.entries(values).reduce((text, [key, value]) => text.replace(`{{${key}}}`, value), line);
-/** The landing's cards: every link but the still-to-come list's. */
-const cards = () => {
-  const coming = screen
-    .queryByRole('heading', { level: 3, name: words.coming })
-    ?.closest('section');
-  return screen.getAllByRole('link').filter((link) => !coming?.contains(link));
-};
+/** The landing's cards: every link. */
+const cards = () => screen.getAllByRole('link');
 const typeName = (text: string) => user.type(screen.getByLabelText(new RegExp(words.name)), text);
 
 describe('the one list of groups', () => {
-  it('holds the eight groups in order, the first two ready under Company, Staff, Customers, Products and Statuses keeping their own records, and the two before them coming under Operations', () => {
+  it('holds the eight groups in order, the first two ready under Company, and Staff, Customers, Orders, Delivery requests, Products and Statuses keeping their own records under Operations', () => {
     expect(GROUPS.map((group) => [group.id, group.section, group.status])).toEqual([
       ['branding', 'company', 'ready'],
       ['languages', 'company', 'ready'],
       ['staff', 'business', 'apart'],
       ['customers', 'business', 'apart'],
-      ['orders', 'business', 'coming'],
-      ['deliveries', 'business', 'coming'],
+      ['orders', 'business', 'apart'],
+      ['deliveries', 'business', 'apart'],
       ['products', 'business', 'apart'],
       ['flow', 'business', 'apart'],
     ]);
@@ -164,24 +159,14 @@ describe('the landing', () => {
       `${words.group.branding.name}${said(words.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
       `${words.group.languages.name}${said(words.summaryDefault, { name: 'Tiếng Việt' })}, English`,
     ]);
-    // the two still to come: no card, one muted list after the live ones, each a link
-    const coming = screen
-      .getByRole('heading', { level: 3, name: words.coming })
-      .closest('section')!;
-    expect(
-      within(coming)
-        .getAllByRole('link')
-        .map((link) => [link.textContent, link.getAttribute('href')]),
-    ).toEqual(
-      (['orders', 'deliveries'] as const).map((id) => [words.group[id].name, settingsAddress(id)]),
-    );
+    // no group is still to come: the landing has no such heading
+    expect(screen.queryByRole('heading', { level: 3, name: /Coming soon|Sắp ra mắt/ })).toBeNull();
     unmount();
 
     page({ group: null }, 'vi');
     expect(cards()[0].textContent).toBe(
       `${wordsVi.group.branding.name}${said(wordsVi.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
     );
-    expect(screen.getByRole('heading', { level: 3, name: wordsVi.coming })).toBeTruthy();
   });
 
   it('names a palette’s colour by the palette', () => {
@@ -205,12 +190,14 @@ describe('the landing', () => {
     expect(cards().map((card) => card.textContent?.includes(words.unsaved))).toEqual([true, false]);
   });
 
-  it('a click on a card goes to the group at once, a coming one too', async () => {
+  it('a click on a card goes to the group at once', async () => {
     page({ group: null });
 
-    await userEvent.click(screen.getByRole('link', { name: new RegExp(words.group.orders.name) }));
+    await userEvent.click(
+      screen.getByRole('link', { name: new RegExp(words.group.branding.name) }),
+    );
 
-    expect(where()).toBe('/settings/orders');
+    expect(where()).toBe('/settings/branding');
   });
 
   it('draws the Staff, Customers and Products cards for the root alone, each with its purpose and no summary and no Coming mark', () => {
@@ -241,14 +228,18 @@ describe('the landing', () => {
     expect(cards().some((one) => one.getAttribute('href') === '/settings/flow')).toBe(false);
   });
 
-  it('keeps the statuses’ card for the root when credo hides every group it can hide: it is read only and has no tick', () => {
+  it('keeps the statuses’ card and the two codes’ cards for the root when credo hides every group it can hide: they have no tick', () => {
     page({
       group: null,
       apart: pageProps(ROOT),
       shown: { branding: false, languages: false, staff: false, customers: false, products: false },
     });
 
-    expect(cards().map((one) => one.getAttribute('href'))).toEqual(['/settings/flow']);
+    expect(cards().map((one) => one.getAttribute('href'))).toEqual([
+      '/settings/orders',
+      '/settings/deliveries',
+      '/settings/flow',
+    ]);
     expect(screen.queryByText(words.noneShown)).toBeNull();
   });
 });
@@ -320,24 +311,19 @@ describe('a group’s page', () => {
     expect(screen.getByRole('switch', { name: words.menuIcons })).toBeTruthy();
   });
 
-  it('a group still to come says so with its name, an empty state and a way back, in both languages', () => {
+  it('the page of a group that keeps its own record, opened by no one it allows, says forbidden with a way back, in both languages', () => {
     const { unmount } = page({ group: 'orders' });
 
     expect(
-      screen.getByRole('heading', {
-        level: 2,
-        name: words.group.orders.name,
-      }),
+      screen.getByRole('heading', { level: 2, name: DICTIONARIES.en.forbidden.title }),
     ).toBeTruthy();
-    // The empty state of a page that holds nothing yet: the bold title, then the grey line.
-    expect(screen.getByRole('heading', { level: 2, name: words.coming })).toBeTruthy();
-    expect(screen.getByText(words.comingText)).toBeTruthy();
+    expect(screen.getByText(DICTIONARIES.en.forbidden.text)).toBeTruthy();
     expect(screen.getAllByRole('link', { name: words.title })).toHaveLength(1);
     expect(screen.queryByTestId('save-bar')).toBeNull();
     unmount();
 
     page({ group: 'orders' }, 'vi');
-    expect(screen.getByText(wordsVi.comingText)).toBeTruthy();
+    expect(screen.getByText(DICTIONARIES.vi.forbidden.text)).toBeTruthy();
   });
 
   it('the “Saved” mark sits by the title of the group that was saved', () => {

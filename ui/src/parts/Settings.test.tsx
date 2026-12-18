@@ -132,7 +132,6 @@ describe('Settings’ landing, by the groups the company is shown', () => {
     expect(screen.getByText(words.noneShown)).toBeTruthy();
     expect(card('branding')).toBeNull();
     expect(card('languages')).toBeNull();
-    expect(screen.getByRole('link', { name: words.group.orders.name })).toBeTruthy();
   });
 });
 
@@ -185,12 +184,12 @@ describe('Settings', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('a save ended for a group still to come changes no draft', () => {
+  it('a save ended for a group that keeps its own record changes no draft', () => {
     const { rerender } = draw(<Settings {...props({ group: 'orders' })} />);
 
     rerender(<Settings {...props({ group: 'orders', outcome: 'saved' })} />);
 
-    expect(screen.getByText(words.comingText)).toBeTruthy();
+    expect(screen.getByText(DICTIONARIES.en.forbidden.text)).toBeTruthy();
   });
 
   it('sends the stored settings with the group’s change', async () => {

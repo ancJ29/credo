@@ -217,7 +217,7 @@ async function openGroup(
   page: Page,
   words: (typeof DICTIONARIES)[Language],
   width: number,
-  id: 'branding' | 'staff' | 'orders' | 'flow' | 'customers',
+  id: 'branding' | 'staff' | 'orders' | 'deliveries' | 'flow' | 'customers',
 ) {
   await openSettings(page, words, width, true);
   await page.locator(`a[href="/settings/${id}"]`).click();
@@ -229,6 +229,10 @@ async function openGroup(
     }),
   ).toBeVisible();
 }
+
+/** The example line of a code's first number of today, as the page words it for a prefix: the day's six digits are today's. */
+const documentExample = (words: (typeof DICTIONARIES)[Language], prefix: string) =>
+  new RegExp(`^${words.documents.example.replace('{{code}}', `${prefix}\\d{6}-001`)}$`);
 
 async function walk(page: Page, language: Language, width: number) {
   const at = (screen: string, mask: Locator[] = []) => shot(page, screen, language, width, mask);
@@ -300,10 +304,14 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('button', { name: words.settings.undo }).click();
   await expect(page.getByTestId('save-bar')).toHaveCount(0);
 
-  // 25. A group still to come: Orders.
+  // 25. Settings › Orders: the code's two boxes and the example line of today's first code. Then Delivery requests, the
+  // same page for the other kind (numbered 31, after the walk's last).
   await openGroup(page, words, width, 'orders');
-  await expect(page.getByText(words.settings.comingText)).toBeVisible();
-  await at('25-settings-coming');
+  await expect(page.getByText(documentExample(words, 'DH-'))).toBeVisible();
+  await at('25-settings-orders');
+  await openGroup(page, words, width, 'deliveries');
+  await expect(page.getByText(documentExample(words, 'GH-'))).toBeVisible();
+  await at('31-settings-deliveries');
 
   // 26. Settings › Staff: Kho opened, its removal held while people work in it, the reason beside it; then back to
   // Branding for the screens after.

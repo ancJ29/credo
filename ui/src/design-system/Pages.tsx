@@ -2420,20 +2420,6 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
   );
 }
 
-/** A group still to come, as its page draws it: the way back, the group's name and the empty state with its way back. */
-function SettingsComing() {
-  const { t } = useTranslation();
-  return (
-    <Stack p="md" gap="lg">
-      <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
-      <PageHeader title={t('settings.group.staff.name')} />
-      <PageState state="empty" title={t('settings.coming')}>
-        {t('settings.comingText')}
-      </PageState>
-    </Stack>
-  );
-}
-
 /** The settings landing as the page draws it: a card for every group, one with an unsaved change. */
 function SettingsLandingSample() {
   const words = SAMPLES[useLanguage()];
@@ -2467,13 +2453,9 @@ function OwnColourSample() {
   );
 }
 
-/** The settings page's states: the landing, a group still to come, a group as the basics, saved, refused, and a formatted name with its description, a colour of the company's own, and the customers' and the products' own fields as rows. */
+/** The settings page's states: the landing, a group as the basics, saved, refused, and a formatted name with its description, a colour of the company's own, and the customers' and the products' own fields as rows. */
 export const SettingsPageStates = [
   { name: 'The landing', node: <SettingsLandingSample /> },
-  {
-    name: 'A group still to come',
-    node: <SettingsComing />,
-  },
   { name: 'The basics', node: <SettingsPage state="basics" /> },
   { name: 'Saved', node: <SettingsPage state="saved" /> },
   { name: 'Refused', node: <SettingsPage state="refused" /> },

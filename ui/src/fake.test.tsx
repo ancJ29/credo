@@ -35,6 +35,7 @@ import {
   staffCopySchema,
   customersCopySchema,
   listFieldsCopySchema,
+  documentSetupDocSchema,
   listSetupDocSchema,
   productsCopySchema,
   stockCopySchema,
@@ -93,6 +94,7 @@ import {
   newFiledId,
   WRONG_DATE,
   madeOn,
+  PREFIX_TAKEN,
 } from '@credo/shared';
 import {
   DEMO_RECONCILIATIONS,
@@ -346,6 +348,18 @@ describe('the fake Api', () => {
       'saveProductSetup',
       listSetupDocSchema,
       savedProducts.kind === 'saved' ? savedProducts.doc : null,
+    );
+    const orderSetup = await api.getDocumentSetup('orders');
+    parses('getDocumentSetup', documentSetupDocSchema, orderSetup);
+    const savedOrders = await api.saveDocumentSetup(
+      'orders',
+      { numbering: { prefix: 'SO-', digits: 4 } },
+      orderSetup.version,
+    );
+    parses(
+      'saveDocumentSetup',
+      documentSetupDocSchema,
+      savedOrders.kind === 'saved' ? savedOrders.doc : null,
     );
     const flowSetup = await api.getFlowSetup();
     parses('getFlowSetup', clientFlowReplySchema, flowSetup);
@@ -812,6 +826,8 @@ describe('the fake Api', () => {
         'saveCustomerSetup',
         'getProductSetup',
         'saveProductSetup',
+        'getDocumentSetup',
+        'saveDocumentSetup',
         'getFlowSetup',
         'saveFlowSetup',
         'checkCopies',
@@ -4736,6 +4752,41 @@ describe('the fake Api’s orders and delivery requests', () => {
     await refused('create', 'change', 'cancel', 'cancelRequest', 'moveRequest');
   });
 
+  it('numbers the next order and request by the code format the root saved, the count going on, the codes made before untouched', async () => {
+    const api = fake('', office);
+    const before = await firstMade(api.createOrder(adding()));
+    const read = await api.getDocumentSetup('orders');
+    await api.saveDocumentSetup(
+      'orders',
+      { numbering: { prefix: 'SO-', digits: 5 } },
+      read.version,
+    );
+    const deliveries = await api.getDocumentSetup('deliveries');
+    await api.saveDocumentSetup(
+      'deliveries',
+      { numbering: { prefix: 'GV-', digits: 2 } },
+      deliveries.version,
+    );
+
+    const after = await firstMade(api.createOrder(adding()));
+    const sent = await api.confirmOrder(after.record.id, {
+      version: after.v,
+      id: deliveryId(),
+      driverId: driver.id,
+      day: DEMO_TODAY,
+    });
+
+    expect(before.record.number).toBe(nextOrderCode(order.day));
+    const count = String(DEMO_ORDERS.filter((one) => one.day === order.day).length + 2);
+    expect(after.record.number).toBe(
+      `SO-${order.day.slice(2).replaceAll('-', '')}-${count.padStart(5, '0')}`,
+    );
+    expect(sent.kind === 'done' && sent.doc.record.request?.number).toMatch(/^GV-\d{6}-\d{2,}$/);
+    expect((await orderAt(api, before.record.day, before.record.id)).record.number).toBe(
+      before.record.number,
+    );
+  });
+
   it('Each save is priced by the fake as the BFF prices it; an order is numbered past every number its day holds, each day from 001, and a customer or a product the lists lack is a 400', async () => {
     const api = fake('', office);
 
@@ -6925,6 +6976,49 @@ describe('The products’ own fields in the fake', () => {
       changed: true,
       data: { customers: DEMO_CUSTOMER_FIELDS, products: [OWN_FIELD] },
     });
+  });
+});
+
+describe('The code format of orders and of delivery requests in the fake', () => {
+  const numbering = (prefix: string, digits: number) => ({ numbering: { prefix, digits } });
+
+  it('start as DH- and GH- at no version, save over the version read apart from each other', async () => {
+    const api = fake('', BOTH);
+    expect(await api.getDocumentSetup('orders')).toEqual({
+      setup: numbering('DH-', 3),
+      version: '',
+    });
+    expect(await api.getDocumentSetup('deliveries')).toEqual({
+      setup: numbering('GH-', 3),
+      version: '',
+    });
+
+    expect(await api.saveDocumentSetup('orders', numbering('SO-', 4), 'old')).toEqual({
+      kind: 'conflict',
+    });
+    const saved = await api.saveDocumentSetup('orders', numbering('SO-', 4), '');
+    if (saved.kind !== 'saved') throw new Error('not saved');
+    expect(saved.doc.version).not.toBe('');
+    expect(await api.getDocumentSetup('orders')).toEqual(saved.doc);
+    expect((await api.getDocumentSetup('deliveries')).version).toBe('');
+    const second = await api.saveDocumentSetup('deliveries', numbering('GV-', 3), '');
+    expect(second.kind).toBe('saved');
+  });
+
+  it('refuse, 400 marked as the prefix taken, the other kind’s prefix, and keep what was saved', async () => {
+    const api = fake('', BOTH);
+    const failure = await api
+      .saveDocumentSetup('deliveries', numbering('DH-', 3), '')
+      .catch((error: unknown) => error);
+    expect(failure).toMatchObject({ status: 400, detail: PREFIX_TAKEN });
+    const saved = await api.saveDocumentSetup('orders', numbering('SO-', 3), '');
+    if (saved.kind !== 'saved') throw new Error('not saved');
+    // the orders let go of DH-, so the requests may take it
+    expect((await api.saveDocumentSetup('deliveries', numbering('DH-', 3), '')).kind).toBe('saved');
+    expect(
+      await status(api.saveDocumentSetup('orders', numbering('DH-', 3), saved.doc.version)),
+    ).toBe(400);
+    expect(await api.getDocumentSetup('orders')).toEqual(saved.doc);
   });
 });
 

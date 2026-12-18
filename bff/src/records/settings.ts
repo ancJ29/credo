@@ -1,5 +1,6 @@
 import {
   ATTEMPTS,
+  documentSetupSchema,
   firstSetupPartSchema,
   flowConfigSchema,
   listSetupSchema,
@@ -39,6 +40,14 @@ const PARTS = {
   'product-setup': {
     schema: storedOf(listSetupSchema),
     fault: 'the product setup does not parse',
+  },
+  'order-setup': {
+    schema: storedOf(documentSetupSchema),
+    fault: 'the order setup does not parse',
+  },
+  'delivery-setup': {
+    schema: storedOf(documentSetupSchema),
+    fault: 'the delivery setup does not parse',
   },
   'settings-shown': {
     schema: storedOf(settingsShownSchema),

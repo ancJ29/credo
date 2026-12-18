@@ -143,8 +143,6 @@ export const en = {
     description: 'Description',
     groupsCompany: 'Company',
     groupsOperations: 'Operations',
-    coming: 'Coming soon',
-    comingText: 'No settings yet.',
     unsaved: '● Unsaved',
     summaryBranding: '{{name}} · {{colour}}',
     summaryDefault: '{{name}} (default)',
@@ -159,8 +157,8 @@ export const en = {
         name: 'Staff',
         purpose: 'Departments, positions, and custom fields',
       },
-      orders: { name: 'Orders' },
-      deliveries: { name: 'Delivery requests' },
+      orders: { name: 'Orders', purpose: 'Order code' },
+      deliveries: { name: 'Delivery requests', purpose: 'Delivery request code' },
       customers: {
         name: 'Customers',
         purpose: 'Custom fields',
@@ -741,6 +739,13 @@ export const en = {
     numberingInvalid:
       'Prefix must be up to 10 alphanumeric characters or hyphens; total code length must be at least 2 characters.',
   },
+  documents: {
+    ordersTitle: 'Order code',
+    deliveriesTitle: 'Delivery request code',
+    line: 'The date is always in the code; the number starts again at 1 each day.',
+    example: 'First code today: {{code}}',
+    prefixTaken: 'This prefix is already used for {{other}}.',
+  },
   staff: {
     owner: 'Admin',
     title: 'Staff',
@@ -1173,6 +1178,8 @@ export const en = {
       staffSetup: 'Save staff settings',
       customerSetup: 'Save customer settings',
       productSetup: 'Save product settings',
+      orderSetup: 'Save order code format',
+      deliverySetup: 'Save delivery request code format',
       flowSetup: 'Save statuses and rules',
       configSave: 'Save company settings',
       configPicture: 'Save image',

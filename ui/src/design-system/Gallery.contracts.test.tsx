@@ -973,7 +973,6 @@ describe('Gallery', () => {
     expect(entry.kind).toBe(KIND_OF_PAGE);
     expect(entry.states.map((state) => state.name)).toEqual([
       'The landing',
-      'A group still to come',
       'The basics',
       'Saved',
       'Refused',
@@ -984,13 +983,10 @@ describe('Gallery', () => {
     ]);
     drawn(entry);
     const figure = (name: string) => within(part().getByRole('figure', { name }));
-    // 0. The landing: a card a group, the one with an unsaved change marked; a group still to come: its empty state and way back.
+    // 0. The landing: a card a group, the one with an unsaved change marked.
     const landing = figure('The landing');
-    expect(inSample(landing.getAllByRole('link'))).toHaveLength(4);
+    expect(inSample(landing.getAllByRole('link'))).toHaveLength(2);
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
-    const coming = figure('A group still to come');
-    expect(coming.getByRole('heading', { name: settings.group.staff.name })).toBeDefined();
-    expect(coming.getByRole('heading', { name: settings.coming })).toBeDefined();
     // a colour of the company's own: none of the six checked, its tag beside the heading
     const own = figure('A colour of its own');
     expect(
@@ -1206,7 +1202,6 @@ describe('Gallery', () => {
     open(`${BASE}/pages/the-settings-page`);
     expect(stateNames()).toEqual([
       'The landing',
-      'A group still to come',
       'The basics',
       'Saved',
       'Refused',

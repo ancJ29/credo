@@ -143,8 +143,6 @@ export const vi: Dictionary = {
     description: 'Mô tả',
     groupsCompany: 'Công ty',
     groupsOperations: 'Nghiệp vụ',
-    coming: 'Sắp ra mắt',
-    comingText: 'Chưa có cài đặt.',
     unsaved: '● Chưa lưu',
     summaryBranding: '{{name}} · {{colour}}',
     summaryDefault: '{{name}} (mặc định)',
@@ -159,8 +157,8 @@ export const vi: Dictionary = {
         name: 'Nhân viên',
         purpose: 'Phòng ban, vị trí và trường tùy chỉnh',
       },
-      orders: { name: 'Đơn hàng' },
-      deliveries: { name: 'Yêu cầu giao hàng' },
+      orders: { name: 'Đơn hàng', purpose: 'Mã đơn hàng' },
+      deliveries: { name: 'Yêu cầu giao hàng', purpose: 'Mã yêu cầu giao hàng' },
       customers: {
         name: 'Khách hàng',
         purpose: 'Trường tùy chỉnh',
@@ -744,6 +742,13 @@ export const vi: Dictionary = {
     numberingInvalid:
       'Tiền tố tối đa 10 ký tự chữ, số hoặc gạch nối; tổng độ dài mã tối thiểu 2 ký tự.',
   },
+  documents: {
+    ordersTitle: 'Mã đơn hàng',
+    deliveriesTitle: 'Mã yêu cầu giao hàng',
+    line: 'Ngày tạo luôn nằm trong mã; số thứ tự bắt đầu lại từ 1 mỗi ngày.',
+    example: 'Mã đầu tiên hôm nay: {{code}}',
+    prefixTaken: 'Tiền tố này đang dùng cho {{other}}.',
+  },
   staff: {
     owner: 'Quản trị',
     title: 'Nhân viên',
@@ -1171,6 +1176,8 @@ export const vi: Dictionary = {
       staffSetup: 'Lưu thiết lập nhân sự',
       customerSetup: 'Lưu cài đặt khách hàng',
       productSetup: 'Lưu cài đặt sản phẩm',
+      orderSetup: 'Lưu mã đơn hàng',
+      deliverySetup: 'Lưu mã yêu cầu giao hàng',
       flowSetup: 'Lưu trạng thái và quy tắc',
       configSave: 'Lưu cài đặt',
       configPicture: 'Lưu hình ảnh',

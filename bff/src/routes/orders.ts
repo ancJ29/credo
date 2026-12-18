@@ -10,14 +10,12 @@ import {
   type Driver,
   driversOf,
   madeOn,
-  ORDER_NUMBERING,
   orderAddedAs,
   type Order,
   orderRoutes,
   GONE_CUSTOMER,
   goneProduct,
   priceLines,
-  REQUEST_NUMBERING,
   ROUTES,
   notedAs,
   dayCode,
@@ -41,6 +39,7 @@ import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf } from '../records/closed-days';
 import { findRequest } from '../records/deliveries';
+import { readDocumentSetup } from '../records/document-setup';
 import { readFlow } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
@@ -181,6 +180,8 @@ export function registerOrderRoutes(
       if (standing) return again(standing, standingCopy);
       mustBeToday(id, dateNow());
       const { customer, lines, total } = await priced(storage, body);
+      // How the code is made, read once before the write: a save of it during this add applies to the next.
+      const numbering = (await readDocumentSetup(storage, 'orders')).setup.numbering;
       const { put, answer, copy } = await change(request, listOf('orders', id), (list) => {
         const found = list.records.find(({ record }) => record.id === id);
         if (found) return { answer: found };
@@ -189,7 +190,7 @@ export function registerOrderRoutes(
         const count = nextDayNumber(list, 'orders', day);
         const order: Order = {
           id,
-          number: dayCode(ORDER_NUMBERING, day, count),
+          number: dayCode(numbering, day, count),
           day,
           state: 'draft',
           customer,
@@ -311,6 +312,8 @@ export function registerOrderRoutes(
     }
     await mustBeOpen(storage, body.day, driver);
     const flow = await readFlow(storage);
+    // How the request's code is made, read once with the flow: a save of it during this press applies to the next.
+    const numbering = (await readDocumentSetup(storage, 'deliveries')).setup.numbering;
     // The part this delivery carries: the whole rest, or the lines asked, each within its line's rest.
     const given = partOf(order, body.lines);
     if (!given || (order.delivered?.length ?? 0) >= PARTS_MAX) {
@@ -341,7 +344,7 @@ export function registerOrderRoutes(
         const made: DeliveryRequest = {
           id: body.id,
           number: dayCode(
-            REQUEST_NUMBERING,
+            numbering,
             madeOn(body.id) as string,
             nextDayNumber(deliveries, 'deliveries', madeOn(body.id) as string),
           ),

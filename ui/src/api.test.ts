@@ -1252,6 +1252,38 @@ describe('the API client', () => {
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ setup: own, version: 's1' });
     });
 
+    it('reads and writes the code format of orders and of delivery requests by a route each, marks a prefix taken on the error, and a conflict is a result', async () => {
+      const setup = { numbering: { prefix: 'SO-', digits: 4 } };
+      const doc = { setup, version: 's1' };
+      const { calls, api } = fake(
+        json(doc),
+        json(doc),
+        json({}, 409),
+        json({ error: 'Bad request', details: 'prefix-taken' }, 400),
+        json({}, 403),
+        json(doc),
+      );
+
+      expect(await api.getDocumentSetup('orders')).toEqual(doc);
+      expect(await api.saveDocumentSetup('orders', setup, 's1')).toEqual({ kind: 'saved', doc });
+      expect(await api.saveDocumentSetup('orders', setup, 's0')).toEqual({ kind: 'conflict' });
+      await expect(api.saveDocumentSetup('deliveries', setup, 's1')).rejects.toMatchObject({
+        status: 400,
+        detail: 'prefix-taken',
+      });
+      await expect(api.getDocumentSetup('deliveries')).rejects.toMatchObject({ status: 403 });
+      expect(await api.getDocumentSetup('deliveries')).toEqual(doc);
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', '/api/order-setup'],
+        ['PUT', '/api/order-setup'],
+        ['PUT', '/api/order-setup'],
+        ['PUT', '/api/delivery-setup'],
+        ['GET', '/api/delivery-setup'],
+        ['GET', '/api/delivery-setup'],
+      ]);
+      expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ setup, version: 's1' });
+    });
+
     it('reads and writes the products’ own fields by their own route, as the customers’ are', async () => {
       const own = { customFields: [] };
       const doc = { setup: own, version: 's1' };

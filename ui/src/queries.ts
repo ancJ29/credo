@@ -66,6 +66,8 @@ const STALE_AFTER = {
   // The own fields reach every list's page by the copy `list-fields`, which the save empties.
   saveCustomerSetup: [['list-fields']],
   saveProductSetup: [['list-fields']],
+  // read by its own page alone, which puts the saved doc in
+  saveDocumentSetup: NOTHING,
   saveFlowSetup: [['list-fields']],
   // An add or a save answers with the record's doc, which the page puts into the list's copy.
   importCustomers: LIST_CODES,
@@ -156,6 +158,7 @@ const STALE_AFTER = {
   getStaffSetup: NOTHING,
   getCustomerSetup: NOTHING,
   getProductSetup: NOTHING,
+  getDocumentSetup: NOTHING,
   getFlowSetup: NOTHING,
   checkCopies: NOTHING,
   staffCopy: NOTHING,

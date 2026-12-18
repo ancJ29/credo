@@ -31,6 +31,7 @@ import { MenuRow } from '../components/atoms/MenuRow';
 import { Fold } from '../components/atoms/Fold';
 import { QrCode } from '../components/atoms/QrCode';
 import { SettingsSection } from '../components/atoms/SettingsSection';
+import { NumberingFields } from '../components/molecules/NumberingFields';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { CountBox } from '../components/atoms/CountBox';
@@ -907,6 +908,35 @@ function SettingsSectionSample({ name }: { name: string }) {
 
 export const SettingsSectionStates = platesOf('SettingsSection', ({ name }) => (
   <SettingsSectionSample name={name} />
+));
+
+/** The numbering boxes, drawn by the part itself: the example line moves as the boxes are typed; a refusal is said under the prefix box. */
+function NumberingFieldsSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState({
+    prefix: 'DH-',
+    digits: name === 'Not a numbering' ? '0' : '3',
+  });
+  return (
+    <Stack w={name === 'On a phone' ? 394 : 600} maw="100%">
+      <NumberingFields
+        value={value}
+        onChange={setValue}
+        error={
+          name === 'Refused'
+            ? t('documents.prefixTaken', { other: t('settings.group.deliveries.name') })
+            : undefined
+        }
+        example={({ prefix, digits }) =>
+          t('documents.example', { code: `${prefix}261218-${'1'.padStart(digits, '0')}` })
+        }
+      />
+    </Stack>
+  );
+}
+
+export const NumberingFieldsStates = platesOf('NumberingFields', ({ name }) => (
+  <NumberingFieldsSample name={name} />
 ));
 
 /** A switch at each of its states, drawn by the part itself: the first side chosen, the second; a side pressed is drawn chosen. */

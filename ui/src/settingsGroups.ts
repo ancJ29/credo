@@ -23,6 +23,7 @@ import { LANGUAGE_NAMES } from './i18n';
 import type { PageProps } from './page';
 import { BrandingPage } from './parts/BrandingPage';
 import { FlowSettings } from './parts/FlowSettings';
+import { DeliverySettings, OrderSettings } from './parts/DocumentSetupPage';
 import { CustomerSettings, ProductSettings } from './parts/ListSetupPage';
 import { LanguagesPage } from './parts/LanguagesPage';
 import { StaffSettings } from './parts/StaffSettings';
@@ -76,10 +77,7 @@ type ApartGroup = Common & {
   allowed: (user: UserView) => boolean;
 };
 
-/** A group still to come: its card and its page say so. */
-type ComingGroup = Common & { status: 'coming' };
-
-/** The groups of the company's settings, in the order the landing draws them: the one list the landing, the routes and the coming page read. */
+/** The groups of the company's settings, in the order the landing draws them: the one list the landing and the routes read. */
 export const GROUPS = [
   {
     id: 'branding',
@@ -138,8 +136,24 @@ export const GROUPS = [
     // The own fields of the customers are set by the root alone, as the staff's are.
     allowed: (user) => user.root,
   },
-  { id: 'orders', section: 'business', icon: IconClipboardList, status: 'coming' },
-  { id: 'deliveries', section: 'business', icon: IconTruckDelivery, status: 'coming' },
+  {
+    id: 'orders',
+    section: 'business',
+    icon: IconClipboardList,
+    status: 'apart',
+    page: OrderSettings,
+    // How an order's code is made is set by the root alone, as the staff's code is.
+    allowed: (user) => user.root,
+  },
+  {
+    id: 'deliveries',
+    section: 'business',
+    icon: IconTruckDelivery,
+    status: 'apart',
+    page: DeliverySettings,
+    // How a delivery request's code is made is set by the root alone, as the staff's code is.
+    allowed: (user) => user.root,
+  },
   {
     id: 'products',
     section: 'business',
@@ -158,7 +172,7 @@ export const GROUPS = [
     // The company's map of statuses is read by the root alone, as the lists' own fields are set.
     allowed: (user) => user.root,
   },
-] as const satisfies readonly (ReadyGroup | ApartGroup | ComingGroup)[];
+] as const satisfies readonly (ReadyGroup | ApartGroup)[];
 
 export type SettingsGroup = (typeof GROUPS)[number];
 export type GroupId = SettingsGroup['id'];
@@ -205,7 +219,7 @@ export const sameValue = (a: unknown, b: unknown): boolean => {
   return key(a) === key(b);
 };
 
-/** The fields of a group that differ between the stored settings and the draft; none for a group still to come. */
+/** The fields of a group that differ between the stored settings and the draft; none for a group that keeps its own record. */
 export const changedFields = (
   group: SettingsGroup,
   stored: TenantConfig,
