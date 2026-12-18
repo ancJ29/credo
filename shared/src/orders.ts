@@ -168,6 +168,17 @@ export type RequestLink = z.infer<typeof requestLinkSchema>;
 /** Why an order or a delivery was cancelled, as the person gave it in their own words. */
 export const cancelReasonSchema = z.string().trim().min(1).max(200);
 
+/** The office's line for the warehouse and the driver ("call before delivering"), trimmed and never empty. */
+export const NOTE_MAX = 500;
+export const noteSchema = z.string().trim().min(1).max(NOTE_MAX);
+
+/** A record with its note set, replaced or, for `''`, taken off; `undefined` leaves the one it holds. */
+export function notedAs<T extends { note?: string }>(held: T, note: string | undefined): T {
+  if (note === undefined) return held;
+  const { note: _was, ...rest } = held;
+  return (note === '' ? rest : { ...rest, note }) as T;
+}
+
 /** An order: its customer as at the order, the lines and total priced by the app, and its live
  * request (none for a draft, a cancelled order, or a confirmed one whose request was cancelled). A
  * fulfilled order keeps its delivered request. */
@@ -186,10 +197,14 @@ export const orderSchema = z.strictObject({
   request: requestLinkSchema.nullable(),
   /** Why it was cancelled, written by the cancel; none for one cancelled before reasons or by the day's close. */
   cancelReason: cancelReasonSchema.optional(),
+  /** The office's note for the warehouse and the driver, copied to the delivery at each give. */
+  note: noteSchema.optional(),
   /** The delivery of a confirmed order that was cancelled, and why: cleared when the order is given again. */
   dropped: z
     .strictObject({ number: requestNumberSchema, reason: cancelReasonSchema.optional() })
     .optional(),
+  /** The server's day at the confirm, for the order's goods held with no driver and day (`confirmFirst`); none for one confirmed before. */
+  confirmedOn: daySchema.optional(),
   madeAt: z.number(),
   extra: extraSchema,
   schemaVersion: schemaVersionSchema.optional(),
@@ -223,6 +238,8 @@ export const deliveryRequestSchema = z
     deliveredAt: z.number().optional(),
     /** Why it was cancelled: its own cancel's, or its order's. */
     cancelReason: cancelReasonSchema.optional(),
+    /** The order's note as it was when the order was given. */
+    note: noteSchema.optional(),
     extra: extraSchema,
     schemaVersion: schemaVersionSchema.optional(),
   })
@@ -305,6 +322,8 @@ export const saveOrderRequestSchema = z.strictObject({
       'a product once',
     ),
   extra: extraInputSchema,
+  /** The note for the warehouse and the driver: left out, the stored one stays; `''` removes it. */
+  note: z.string().trim().max(NOTE_MAX).optional(),
   version: tagSchema.optional(),
 });
 export type SaveOrderRequest = z.infer<typeof saveOrderRequestSchema>;
@@ -332,6 +351,17 @@ export const sendOrderRequestSchema = z.strictObject({
   day: daySchema,
 });
 export type SendOrderRequest = z.infer<typeof sendOrderRequestSchema>;
+
+/** Confirming a draft with no driver and day, for a company that confirms first (`confirmFirst`): its goods are
+ * set aside and nothing is sent. The server takes this body, or a send's, at any confirm. */
+export const confirmAloneRequestSchema = z.strictObject({ version: tagSchema });
+export type ConfirmAloneRequest = z.infer<typeof confirmAloneRequestSchema>;
+/** What a confirm says: a send's body, or the version alone. */
+export const confirmOrderRequestSchema = z.union([
+  sendOrderRequestSchema,
+  confirmAloneRequestSchema,
+]);
+export type ConfirmOrderRequest = z.infer<typeof confirmOrderRequestSchema>;
 
 /** Cancelling an order or a request over the version read. */
 export const cancelRequestSchema = z.strictObject({
@@ -433,10 +463,10 @@ export function madeDaysFor(day: string, today: string): string[] {
 }
 
 /** Whether an order holds what a first save sent: the customer, each line's product and quantity in
- * order, and `extra`. What the server made (the number, the prices, the total) and the day, which
+ * order, `extra` and the note. What the server made (the number, the prices, the total) and the day, which
  * nobody types, are never compared. */
 export const orderAddedAs = (
-  row: Pick<FirstSaveOrderRequest, 'customerId' | 'lines' | 'extra'>,
+  row: Pick<FirstSaveOrderRequest, 'customerId' | 'lines' | 'extra' | 'note'>,
   record: Order,
 ) =>
   row.customerId === record.customer.id &&
@@ -445,4 +475,5 @@ export const orderAddedAs = (
     (line, at) =>
       line.productId === record.lines[at].productId && line.quantity === record.lines[at].quantity,
   ) &&
-  sameValue(row.extra, record.extra);
+  sameValue(row.extra, record.extra) &&
+  (row.note ?? '') === (record.note ?? '');

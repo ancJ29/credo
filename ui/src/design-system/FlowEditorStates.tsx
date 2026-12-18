@@ -3,7 +3,7 @@ import { Stack } from '@mantine/core';
 import { useState } from 'react';
 import { addStatus, draftOf, type FlowDraft, renameStatus } from '../flowEdit';
 import { FlowEditor } from '../parts/FlowEditor';
-import { SAMPLE_FLOW } from './flowSample';
+import { CONFIRM_FIRST_FLOW, SAMPLE_FLOW } from './flowSample';
 
 /** A draft of a config with one status added to the orders' stage where work goes on, named or not. */
 const withNew = (config: FlowConfig, name: string): FlowDraft => {
@@ -51,6 +51,10 @@ export const FlowEditorStates = [
   {
     name: 'Statuses of its own',
     node: <Held start={draftOf(SAMPLE_FLOW)} open="request/picked-up" />,
+  },
+  {
+    name: 'Confirming orders first',
+    node: <Held start={draftOf(CONFIRM_FIRST_FLOW)} />,
   },
   {
     name: 'A new status open',

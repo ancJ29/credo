@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_OWN_STATUSES, DEMO_PREPARED } from './demo';
+import { DEMO_OWN_STATUSES, DEMO_PREPARED, DEMO_WAREHOUSE, ownFlowOf } from './demo';
 import { checkFlow, type FlowConfig, type FlowKinds, flowConfigSchema } from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import { DEFAULT_FLOW } from './orders-flow';
@@ -100,6 +100,22 @@ describe('the check of a flow config', () => {
     expect(problemOf(FLOW_KINDS, DEMO_OWN_STATUSES)).toBe('valid');
     expect(problemOf(TOYS, BASE)).toBe('valid');
     expect(flowConfigSchema.safeParse(DEFAULT_FLOW).success).toBe(true);
+  });
+
+  it('confirm-first#1: passes the company that confirms first, and refuses it on a kind with no confirm button or with any value but true', () => {
+    expect(problemOf(FLOW_KINDS, DEMO_WAREHOUSE)).toBe('valid');
+    const on = (kind: string, value: unknown) => ({
+      ...DEMO_WAREHOUSE,
+      kinds: {
+        ...DEMO_WAREHOUSE.kinds,
+        [kind]: { ...DEMO_WAREHOUSE.kinds[kind], confirmFirst: value },
+      },
+    });
+    expect(problemOf(FLOW_KINDS, on('request', true))).toBe('confirm-first request');
+    expect(problemOf(FLOW_KINDS, on('order', false))).toBe('shape kinds.order.confirmFirst');
+    expect(ownFlowOf('warehouse')).toBe(DEMO_WAREHOUSE);
+    expect(ownFlowOf('prepared')).toBe(DEMO_PREPARED);
+    expect(ownFlowOf('')).toBe(DEMO_OWN_STATUSES);
   });
 
   it('flow-ux#11: passes 20 statuses of a stage with every way between them and its own (420 ways), and refuses one way more', () => {

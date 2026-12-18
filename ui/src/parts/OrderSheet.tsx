@@ -67,6 +67,7 @@ export function OrderSheet({
             { label: t('lists.columns.code'), value: codes('customers', customer) },
             { label: t('lists.columns.phone'), value: phone && phoneShown(phone) },
             { label: t('lists.columns.address'), value: textIn(customer.extra['address']) },
+            { label: t('orders.note'), value: order.note },
           ],
         },
         {

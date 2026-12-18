@@ -22,6 +22,7 @@ import {
   filledFrom,
   GIVEN_MAX,
   GONE_CUSTOMER,
+  notedAs,
   orderAddedAs,
   goneOf,
   goneProduct,
@@ -41,6 +42,7 @@ import {
   moveDeliveryRequestSchema,
   sendableOn,
   sendOrderRequestSchema,
+  confirmOrderRequestSchema,
   thousandthsOf,
   TOTAL_MAX,
 } from './orders';
@@ -219,6 +221,32 @@ describe('an add pressed again', () => {
       orderAddedAs({ ...sent, lines: [{ ...first, productId: demoId(97) }, ...rest] }, order),
     ).toBe(false);
   });
+
+  it('An order holds what a first save sent only with the same note, none and an empty one the same', () => {
+    const [order] = DEMO_ORDERS;
+    const sent = {
+      customerId: order.customer.id,
+      lines: order.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+      extra: order.extra,
+    };
+    expect(orderAddedAs({ ...sent, note: '' }, order)).toBe(true);
+    expect(orderAddedAs({ ...sent, note: 'Gọi trước' }, order)).toBe(false);
+    expect(orderAddedAs({ ...sent, note: 'Gọi trước' }, { ...order, note: 'Gọi trước' })).toBe(
+      true,
+    );
+  });
+});
+
+describe('a note', () => {
+  it('is set, replaced, taken off by an empty one, or left as it is when none is sent', () => {
+    type Held = { id: string; note?: string };
+    const held: Held = { id: 'a', note: 'cũ' };
+    const bare: Held = { id: 'a' };
+    expect(notedAs(held, undefined)).toBe(held);
+    expect(notedAs(held, 'mới')).toEqual({ id: 'a', note: 'mới' });
+    expect(notedAs(held, '')).toEqual({ id: 'a' });
+    expect(notedAs(bare, 'mới')).toEqual({ id: 'a', note: 'mới' });
+  });
 });
 
 describe('numbers', () => {
@@ -368,6 +396,21 @@ describe('the lists and the routes', () => {
     expect(sendOrderRequestSchema.safeParse(ask).success).toBe(true);
     expect(sendOrderRequestSchema.safeParse({ ...ask, total: 1 }).success).toBe(false);
     expect(sendOrderRequestSchema.safeParse({ ...ask, day: '2026-02-30' }).success).toBe(false);
+  });
+
+  it('confirm-first#2: a confirm is a send’s body or the version alone, and a half of a send is neither', () => {
+    const ask = {
+      id: newFiledId('deliveries', DEMO_TODAY, demoId(98)),
+      version: demoId(99),
+      driverId: DEMO_DELIVERIES[0].driver.id,
+      day: DEMO_TODAY,
+    };
+    expect(confirmOrderRequestSchema.safeParse(ask).success).toBe(true);
+    expect(confirmOrderRequestSchema.safeParse({ version: demoId(99) }).success).toBe(true);
+    expect(
+      confirmOrderRequestSchema.safeParse({ version: demoId(99), day: DEMO_TODAY }).success,
+    ).toBe(false);
+    expect(confirmOrderRequestSchema.safeParse({}).success).toBe(false);
   });
 
   it('A send names its delivery by an id the page made: a delivery’s, never an order’s, a ulid alone or none', () => {

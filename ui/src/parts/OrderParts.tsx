@@ -213,12 +213,25 @@ export const orderReasons = (t: TFunction) => [
   t('orders.reasonOutOfStock'),
 ];
 
+/** The office's note for the warehouse and the driver, one line, nothing where there is none. */
+export function NoteLine({ note }: { note: string | undefined }) {
+  const { t } = useTranslation();
+  return note === undefined ? null : <Text>{t('orders.noteShown', { note })}</Text>;
+}
+
 /** The reasons a delivery's cancel offers. */
 export const deliveryReasons = (t: TFunction) => [
   t('orders.reasonAway'),
   t('orders.reasonRefused'),
   t('orders.reasonAddress'),
 ];
+
+/** Whether a confirmed order was never given to a driver and a day: it was confirmed on a day (`confirmedOn`, which an order confirmed before that was added lacks), has no delivery and none was cancelled (`dropped`). */
+export const neverGiven = (order: Order) =>
+  order.state === 'confirmed' &&
+  order.request === null &&
+  order.dropped === undefined &&
+  order.confirmedOn !== undefined;
 
 /** What an order says where its delivery would be, when it has none: why a cancelled order was cancelled, why its delivery was (and that it can be given again), or that none was made. */
 export function noRequestOf(t: TFunction, order: Order) {
@@ -227,6 +240,7 @@ export function noRequestOf(t: TFunction, order: Order) {
   }
   if (order.state !== 'confirmed') return t('orders.noRequest');
   const { dropped } = order;
+  if (neverGiven(order)) return t('orders.notGiven');
   return dropped?.reason === undefined
     ? t('orders.notSent')
     : `${t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason })} ${t('orders.chooseAgain')}`;
@@ -644,6 +658,35 @@ export function SendPanel({
           </Stack>
         </form>
       </Loaded>
+    </SectionCard>
+  );
+}
+
+/** The confirm of a draft for a company that confirms first: one press, no driver and day, which are chosen once the goods are ready. */
+export function ConfirmPanel({
+  title,
+  submit,
+  disabled,
+  busy,
+  hint,
+  onConfirm,
+}: {
+  title: string;
+  submit: string;
+  disabled: boolean;
+  busy: boolean;
+  /** A line under the button, when the panel cannot be pressed yet. */
+  hint?: string;
+  onConfirm: () => void;
+}) {
+  return (
+    <SectionCard record title={title}>
+      <Stack gap="sm" align="flex-start">
+        {hint && <Text c="dimmed">{hint}</Text>}
+        <ActionButton meaning="main" busy={busy} disabled={disabled} onClick={onConfirm}>
+          {submit}
+        </ActionButton>
+      </Stack>
     </SectionCard>
   );
 }

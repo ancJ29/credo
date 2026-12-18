@@ -6,7 +6,7 @@ import {
   recordKeys,
   ULID,
 } from '@credo/shared';
-import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
+import { DEMO_OWN_STATUSES, DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newVersion } from '../ids';
 import { recordingActivity } from '../../tests/audit';
@@ -88,6 +88,17 @@ const REFUSED: [string, unknown, string][] = [
     'loop',
   ],
   ['a stage nothing enters', withRules([FREES]), 'unentered'],
+  [
+    'confirming first set for a kind with no confirm button',
+    {
+      ...clone(DEFAULT_FLOW),
+      kinds: {
+        order: { statuses: [], moves: [] },
+        request: { statuses: [], moves: [], confirmFirst: true },
+      },
+    },
+    'confirm-first at request',
+  ],
   ...(
     [
       ['goods said of a delivery', { request: { waiting: 'held' } }, 'goods-kind at request'],
@@ -144,6 +155,16 @@ describe('credo’s operator reads and saves a company’s statuses and rules', 
     const again = await t.save(DEFAULT_FLOW, doc.version);
     expect(again.statusCode).toBe(200);
     expect(clientFlowReplySchema.parse(again.json()).flow).toEqual(DEFAULT_FLOW);
+  });
+
+  it('confirm-first#1: saves the company that confirms first, reads it back with its field and keeps it over a save again', async () => {
+    const t = await setup();
+    const saved = await t.save(DEMO_WAREHOUSE, null);
+    expect(saved.statusCode).toBe(200);
+    const doc = clientFlowReplySchema.parse(saved.json());
+    expect(doc.flow).toEqual(DEMO_WAREHOUSE);
+    expect(doc.flow.kinds.order.confirmFirst).toBe(true);
+    expect((await partOf(t.client, t.id, 'flow'))?.record).toEqual(DEMO_WAREHOUSE);
   });
 
   it.each(REFUSED)(

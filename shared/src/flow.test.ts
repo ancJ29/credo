@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEMO_OWN_STATUSES,
   DEMO_PREPARED,
+  DEMO_WAREHOUSE,
   OWN_STOCK_QUANTITY,
   OWN_STOCK_START,
   OWN_STOCK_STORIES,
@@ -695,5 +696,71 @@ describe("the flow engine on a company's goods", () => {
         items: [{ item: 'x', hand: -250, held: 0 }],
       },
     ]);
+  });
+});
+
+describe('the flow engine on a company that confirms first', () => {
+  const statusesOf = (world: World) => [
+    statusOf(FLOW_KINDS, DEMO_WAREHOUSE, 'order', recordOf(world, 'order', 'O1')),
+    ...(world.has(flowKey('request', 'D1'))
+      ? [statusOf(FLOW_KINDS, DEMO_WAREHOUSE, 'request', recordOf(world, 'request', 'D1'))]
+      : []),
+  ];
+
+  it('confirm-first#1: a confirm with no delivery sets the goods aside at "Chờ kho", and a send later keeps the status the order stands at', () => {
+    expect(checkFlow(FLOW_KINDS, DEMO_WAREHOUSE)).toHaveProperty('flow');
+    let world = worldOf(['order', { ...order('draft', null), lines: THREE }]);
+    let total = { hand: 10_000, held: 0 };
+    const confirmed = run(FLOW_KINDS, DEMO_WAREHOUSE, world, [
+      { kind: 'order', id: 'O1', button: 'confirm', next: recordOf(world, 'order', 'O1') },
+    ]);
+    world = after(world, confirmed);
+    total = figures(goodsOf(confirmed), total);
+    expect([statusesOf(world), total]).toEqual([['confirmed'], { hand: 10_000, held: 3000 }]);
+    world = after(
+      world,
+      run(FLOW_KINDS, DEMO_WAREHOUSE, world, [{ kind: 'order', id: 'O1', move: 'prepared' }]),
+    );
+    expect(statusesOf(world)).toEqual(['prepared']);
+    const sent = run(FLOW_KINDS, DEMO_WAREHOUSE, world, [
+      {
+        kind: 'order',
+        id: 'O1',
+        button: 'send',
+        next: { ...recordOf(world, 'order', 'O1'), request: { id: 'D1', day: '2026-12-02' } },
+        made: [{ kind: 'request', record: delivery('waiting') }],
+      },
+    ]);
+    world = after(world, sent);
+    total = figures(goodsOf(sent), total);
+    expect([statusesOf(world), total]).toEqual([
+      ['prepared', 'waiting'],
+      { hand: 10_000, held: 3000 },
+    ]);
+    const taken = run(FLOW_KINDS, DEMO_WAREHOUSE, world, [
+      { kind: 'request', id: 'D1', move: 'picked-up' },
+    ]);
+    world = after(world, taken);
+    total = figures(goodsOf(taken), total);
+    expect([statusesOf(world), total]).toEqual([
+      ['on-the-way', 'picked-up'],
+      { hand: 7000, held: 0 },
+    ]);
+    const done = run(FLOW_KINDS, DEMO_WAREHOUSE, world, [deliver(world)]);
+    world = after(world, done);
+    expect(statusesOf(world)).toEqual(['fulfilled', 'delivered']);
+  });
+
+  it('confirm-first#2: a delivery cancelled brings its order back to "Đã soạn hàng", its goods still set aside', () => {
+    const world = worldOf(
+      ['order', { ...order('confirmed', 'D1', 'on-the-way'), lines: THREE, goods: 'out' }],
+      ['request', delivery('waiting', 'picked-up')],
+    );
+    const cancelled = run(FLOW_KINDS, DEMO_WAREHOUSE, world, [cancelDelivery(world)]);
+    expect(statusesOf(after(world, cancelled))).toEqual(['prepared', 'cancelled']);
+    expect(figures(goodsOf(cancelled), { hand: 7000, held: 0 })).toEqual({
+      hand: 10_000,
+      held: 3000,
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { addDays, filedKindOf, madeOn, type OrderDoc } from '@credo/shared';
+import { addDays, filedKindOf, madeOn, type OrderDoc, type SendOrderRequest } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -28,7 +28,7 @@ function steps(today: () => string) {
   };
   return { confirmOrder, sendOrder, press };
 }
-const idOf = (call: Parameters<Api['confirmOrder']>) => call[1].id;
+const idOf = (call: Parameters<Api['confirmOrder']>) => (call[1] as SendOrderRequest).id;
 
 describe('a delivery’s id is made at the first press, from the device’s own date', () => {
   it('is a delivery’s id made on the page’s date, and the press again after a lost answer sends the same one, midnight between', async () => {

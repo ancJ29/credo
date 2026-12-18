@@ -17,6 +17,8 @@ import { usePhone } from '../usePhone';
 import { type Outcome, useSave } from '../useSave';
 import {
   CancelPanel,
+  ConfirmPanel,
+  neverGiven,
   orderReasons,
   type SendChoice,
   SendForm,
@@ -25,7 +27,7 @@ import {
 } from './OrderParts';
 
 /** What the page tells after a step that went through. */
-export type Done = 'confirmed' | 'sent' | 'cancelled';
+export type Done = 'confirmed' | 'confirmedAlone' | 'sent' | 'cancelled';
 
 /** The steps an order's page takes, one at a time: what a step that sends or cancels asks of the api, and what the page says when it goes through. Held by the page, since the page draws the steps' card or dialog by its width and a failed step's message and its busy must outlive that. */
 export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done) => void) {
@@ -64,6 +66,13 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
       },
       confirming ? 'confirmed' : 'sent',
     );
+  /** A draft confirmed with no driver and no day, for a company that confirms first. */
+  const confirmAlone = (doc: OrderDoc) => () =>
+    void run(
+      sending.run,
+      () => page.api.confirmOrder(doc.record.id, { version: doc.v }),
+      'confirmedAlone',
+    );
   const cancel = (doc: OrderDoc) => (reason?: string) =>
     void run(
       cancelling.run,
@@ -92,6 +101,7 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
     busy: sending.busy || cancelling.busy,
     outcome: quietSending.outcome ?? quietCancelling.outcome,
     send,
+    confirmAlone,
     cancel,
     clearSend: sending.clear,
     clear: () => {
@@ -139,6 +149,7 @@ export function OrderActions({
   steps,
   choice,
   unsaved,
+  confirmFirst,
   mayEdit,
   mayCancel,
   onTheirs,
@@ -149,6 +160,8 @@ export function OrderActions({
   choice: SendChoice;
   /** The form holds changes not saved yet: a confirm would send the version read. */
   unsaved: boolean;
+  /** The company confirms first: a draft is confirmed with no driver and day. */
+  confirmFirst: boolean;
   /** Whoever changes orders: the confirm and the send again are drawn only then. */
   mayEdit: boolean;
   /** Whoever cancels orders: the cancel is drawn only then. */
@@ -158,7 +171,7 @@ export function OrderActions({
   const { t } = useTranslation();
   const phone = usePhone();
   const { record: order } = doc;
-  const { send, cancel } = steps;
+  const { send, confirmAlone, cancel } = steps;
   // a phone's block under the quick acts is the cancel's alone; the send's is its dialog's
   const { busy, outcome } = phone ? steps.cancelling : steps;
 
@@ -169,7 +182,17 @@ export function OrderActions({
         forbidden={t('orders.cancelOrderForbidden')}
         onTheirs={onTheirs}
       />
-      {mayEdit && !phone && order.state === 'draft' && (
+      {mayEdit && !phone && order.state === 'draft' && confirmFirst && (
+        <ConfirmPanel
+          title={t('orders.confirmAlone')}
+          submit={t('orders.confirmAlone')}
+          disabled={unsaved}
+          hint={unsaved ? t('orders.saveFirst') : undefined}
+          busy={busy}
+          onConfirm={confirmAlone(doc)}
+        />
+      )}
+      {mayEdit && !phone && order.state === 'draft' && !confirmFirst && (
         <SendPanel
           page={page}
           title={t('orders.confirm')}
@@ -185,8 +208,8 @@ export function OrderActions({
       {mayEdit && !phone && order.state === 'confirmed' && order.request === null && (
         <SendPanel
           page={page}
-          title={t('orders.sendAgain')}
-          submit={t('orders.sendAgainSubmit')}
+          title={t(neverGiven(order) ? 'orders.confirm' : 'orders.sendAgain')}
+          submit={t(neverGiven(order) ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit')}
           minDay={order.day}
           disabled={false}
           busy={busy}
@@ -271,6 +294,7 @@ export function OrderQuick({
   page,
   doc,
   may,
+  confirmFirst,
   steps,
   choice,
   onTheirs,
@@ -278,24 +302,29 @@ export function OrderQuick({
   page: PageProps;
   doc: OrderDoc;
   may: boolean;
+  /** The company confirms first: a draft is confirmed with one press, no driver and day. */
+  confirmFirst: boolean;
   steps: Steps;
   choice: SendChoice;
   onTheirs: (current: OrderDoc) => void;
 }) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
-  const { send, clearSend } = steps;
+  const { send, confirmAlone, clearSend } = steps;
   const { busy, outcome } = steps.sending;
   const { record: order } = doc;
   const number = order.customer.extra['phone'];
   const call = typeof number === 'string' ? callHref(number) : undefined;
   const confirming = order.state === 'draft';
+  const alone = confirming && confirmFirst;
+  // a confirmed order never given is given as a first send reads: "Giao đơn này"
+  const first = confirming || neverGiven(order);
   const step =
     may && (confirming || (order.state === 'confirmed' && order.request === null))
       ? {
           key: confirming ? 'confirm' : 'send',
-          label: t(confirming ? 'orders.confirm' : 'orders.sendAgain'),
-          submit: t(confirming ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit'),
+          label: t(alone ? 'orders.confirmAlone' : first ? 'orders.confirm' : 'orders.sendAgain'),
+          submit: t(first ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit'),
         }
       : null;
   const acts: QuickAct[] = [
@@ -314,12 +343,12 @@ export function OrderQuick({
           {
             key: step.key,
             label: step.label,
-            icon: confirming ? (
+            icon: first ? (
               <IconTruck size={ICON_SIZES.button} />
             ) : (
               <IconRepeat size={ICON_SIZES.button} />
             ),
-            onClick: () => setAsking(true),
+            onClick: alone ? confirmAlone(doc) : () => setAsking(true),
           },
         ]
       : []),
@@ -328,7 +357,7 @@ export function OrderQuick({
   return (
     <>
       <QuickActs label={t('orders.acts')} acts={acts} />
-      {step && asking && (
+      {step && asking && !alone && (
         <SendDialog
           page={page}
           title={step.label}

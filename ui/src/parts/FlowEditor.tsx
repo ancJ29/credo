@@ -39,6 +39,7 @@ import {
   goodsOf,
   hasOwnStatuses,
   holds,
+  confirmsFirst,
   keepGoods,
   keepsGoods,
   missing,
@@ -46,6 +47,7 @@ import {
   offered,
   removeStatus,
   renameStatus,
+  setConfirmFirst,
   setGoods,
   setMove,
   setRule,
@@ -495,29 +497,45 @@ export function FlowEditor({
             config={config}
             name={nameOf}
             fill={{
-              head:
-                FLOW_KINDS[kind as keyof typeof FLOW_KINDS].goods !== undefined ? (
-                  <Checkbox
-                    mb="sm"
-                    label={t('flow.edit.goodsKeep')}
-                    checked={keepsGoods(draft, kind)}
-                    onChange={(event) => {
-                      const on = event.currentTarget.checked;
-                      // decided by the config as read: a company that kept none is asked to count the stock each time it turns the keeping on, and is told nothing of giving goods back; one that kept some is told of it once off, and nothing on again
-                      const kept = stored.kinds[kind]?.goods !== undefined;
-                      onChange(keepGoods(FLOW_KINDS, draft, kind, on));
-                      setSaid(
-                        on
-                          ? kept
-                            ? []
-                            : [t('flow.edit.goodsOn')]
-                          : kept
-                            ? [t('flow.edit.goodsOff')]
-                            : [],
-                      );
-                    }}
-                  />
-                ) : undefined,
+              head: (
+                <>
+                  {FLOW_KINDS[kind as keyof typeof FLOW_KINDS].buttons.confirm !== undefined && (
+                    <Checkbox
+                      mb="sm"
+                      label={t('flow.confirmFirst')}
+                      description={t('flow.confirmFirstHint')}
+                      checked={confirmsFirst(draft, kind)}
+                      onChange={(event) =>
+                        onChange(
+                          setConfirmFirst(FLOW_KINDS, draft, kind, event.currentTarget.checked),
+                        )
+                      }
+                    />
+                  )}
+                  {FLOW_KINDS[kind as keyof typeof FLOW_KINDS].goods !== undefined && (
+                    <Checkbox
+                      mb="sm"
+                      label={t('flow.edit.goodsKeep')}
+                      checked={keepsGoods(draft, kind)}
+                      onChange={(event) => {
+                        const on = event.currentTarget.checked;
+                        // decided by the config as read: a company that kept none is asked to count the stock each time it turns the keeping on, and is told nothing of giving goods back; one that kept some is told of it once off, and nothing on again
+                        const kept = stored.kinds[kind]?.goods !== undefined;
+                        onChange(keepGoods(FLOW_KINDS, draft, kind, on));
+                        setSaid(
+                          on
+                            ? kept
+                              ? []
+                              : [t('flow.edit.goodsOn')]
+                            : kept
+                              ? [t('flow.edit.goodsOff')]
+                              : [],
+                        );
+                      }}
+                    />
+                  )}
+                </>
+              ),
               aside: (step) => {
                 const id = rowOf(kind, step.key);
                 return (

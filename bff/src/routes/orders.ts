@@ -1,6 +1,7 @@
 import {
   asShown,
   cancelRequestSchema,
+  confirmOrderRequestSchema,
   DAY_CLOSED,
   dayCopy,
   type CopyMoved,
@@ -17,12 +18,14 @@ import {
   priceLines,
   REQUEST_PREFIX,
   ROUTES,
+  notedAs,
   numberText,
   firstSaveOrderRequestSchema,
   resaveOrderRequestSchema,
   saveOrderRequestSchema,
   sendableOn,
   sendOrderRequestSchema,
+  serverDay,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -184,6 +187,7 @@ export function registerOrderRoutes(
         request: null,
         madeAt: now(),
         extra: body.extra,
+        ...(body.note ? { note: body.note } : {}),
       };
       const { put, answer, copy } = await change(request, listOf('orders', id), (list) => {
         const found = list.records.find(({ record }) => record.id === id);
@@ -209,17 +213,44 @@ export function registerOrderRoutes(
       const { customer, lines, total } = await priced(request.storage, body, held.record.lines);
       const saved = await change(request, listOf('orders', id), (list) => {
         mustBeDraft(mustFind(list, id));
-        return saveOver(list, id, body.version, (found) => ({
-          ...found,
-          customer,
-          lines,
-          total,
-          extra: body.extra,
-        }));
+        return saveOver(list, id, body.version, (found) =>
+          notedAs({ ...found, customer, lines, total, extra: body.extra }, body.note),
+        );
       });
       return { ...entered(request, entry, saved), request: null };
     },
   );
+
+  /** A draft confirmed with no driver and no day: the order stands confirmed with no request, its goods as the
+   * company's table says, and the day it was confirmed on. */
+  async function confirmAlone(request: FastifyRequest, version: string) {
+    const entry = entryOf(request);
+    const { storage } = request;
+    const id = filedIdOf(request, 'orders');
+    const held = await findFiled(storage, 'orders', id);
+    const order = held.record;
+    if (held.v !== version || order.state !== 'draft') throw conflict(held);
+    await mustStillHold(storage, order);
+    const confirmed: Order = {
+      ...order,
+      state: 'confirmed',
+      request: null,
+      confirmedOn: serverDay(dateNow()),
+    };
+    const act = flowAct(
+      await readFlow(storage),
+      [{ kind: 'order', of: listOf('orders', id), pressed: id }],
+      (lookup) => {
+        mustHold(lookup(listOf('orders', id)), id, version);
+        return [{ kind: 'order', id, button: 'confirm', next: confirmed }];
+      },
+      stampOf(whoOf(request), now(), dateNow()),
+    );
+    const [first] = await changeAll(request, act.parts, act.fresh);
+    entry.flowed(act.flowed());
+    entry.saved(order, first.put[0].record);
+    return { ...first.put[0], copy: first.copy, request: null };
+  }
 
   /** The request a confirm or a send makes, written with the order that names it. The driver must be
    * there, not left and allowed to deliver, and the day not before the order's, nor too far from the day the
@@ -229,7 +260,12 @@ export function registerOrderRoutes(
    * after midnight still finds its request, on the day it was first pressed. */
   async function issue(request: FastifyRequest, confirming: boolean) {
     const entry = entryOf(request);
-    const body = parse(sendOrderRequestSchema, request.body);
+    const said = parse(
+      confirming ? confirmOrderRequestSchema : sendOrderRequestSchema,
+      request.body,
+    );
+    if (!('id' in said)) return confirmAlone(request, said.version);
+    const body = said;
     const { storage } = request;
     const id = filedIdOf(request, 'orders');
     const day = madeOn(id) as string;
@@ -276,11 +312,17 @@ export function registerOrderRoutes(
       lines: order.lines,
       total: order.total,
       madeAt: now(),
+      ...(order.note === undefined ? {} : { note: order.note }),
       extra: {},
     };
     const link = { id: made.id, number: made.number, day: made.day, driver };
     const { dropped: _dropped, ...rest } = order;
-    const confirmed: Order = { ...rest, state: 'confirmed', request: link };
+    const confirmed: Order = {
+      ...rest,
+      state: 'confirmed',
+      request: link,
+      ...(confirming ? { confirmedOn: serverDay(dateNow()) } : {}),
+    };
     // The order and its request are one write: both stand, or neither, and a list moved since is read
     // again with both steps asked again.
     const act = flowAct(
