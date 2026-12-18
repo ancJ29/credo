@@ -11,12 +11,12 @@ const user = userEvent.setup({ delay: null });
 /** A person of the warehouse and one of the office; the owner, no person, has no department. */
 const [WAREHOUSE, OFFICE] = ['EMP-0004', 'EMP-0002'];
 const mark = words.orders.yourTurn;
-/** The card's table, or none. */
 /** A phone group's rows: each a button named by its customer, its grey line under it. */
 const rowsOf = (group: HTMLElement) =>
   within(group)
     .getAllByRole('button')
     .filter((button) => button.getAttribute('aria-labelledby')?.endsWith('-name'));
+/** The card's table, or none. */
 const card = () => screen.queryByRole('table', { name: new RegExp(`^${mark} · \\d+$`) });
 /** The orders list's rows, the card's and the filters' bar aside. */
 const listRows = () =>
