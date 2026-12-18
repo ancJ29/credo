@@ -52,7 +52,9 @@ describe('an order says that its driver never signed in', () => {
     expect(await screen.findByText(said())).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: words.invite.act }));
 
-    expect(await screen.findByRole('dialog', { name: /^Mời .+ vào ứng dụng/ })).toBeTruthy();
+    expect(
+      await screen.findByRole('dialog', { name: /^Gửi thông tin đăng nhập cho .+/ }),
+    ).toBeTruthy();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });

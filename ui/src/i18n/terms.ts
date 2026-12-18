@@ -99,11 +99,6 @@ export const TERMS: Term[] = [
         at: 'operator.methodQrLine',
         why: "an operator's own invitation in the console, not a staff person's sign-in",
       },
-      { at: 'invite.once', why: 'to move to "thông tin đăng nhập" in its own commit' },
-      { at: 'invite.others', why: 'to move to "thông tin đăng nhập" in its own commit' },
-      { at: 'invite.failed', why: 'to move to "thông tin đăng nhập" in its own commit' },
-      { at: 'inviteSignIn.', why: 'to move to "thông tin đăng nhập" in its own commit' },
-      { at: 'history.did.invite', why: 'to move to "thông tin đăng nhập" in its own commit' },
     ],
   },
   {
