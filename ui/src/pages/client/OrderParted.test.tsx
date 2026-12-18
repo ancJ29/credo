@@ -89,6 +89,12 @@ function story(width: 'phone' | 'wide' = 'phone', ownStatuses?: 'prepared') {
   return { api, give, deliver, reread, lastGive };
 }
 
+/** The phone's folded request row, opened where it is not. */
+const openRequest = async () => {
+  const fold = await screen.findByRole('button', { name: new RegExp(`^${vi.orders.sentTitle}`) });
+  if (fold.getAttribute('aria-expanded') !== 'true') await user.click(fold);
+};
+
 describe('an order given in parts, on a phone', () => {
   it('part-give#3: gives 1 of 2, delivers it, gives the rest, delivers it, and the order is fulfilled', async () => {
     const { api, give, deliver, reread, lastGive } = story();
@@ -105,6 +111,15 @@ describe('an order given in parts, on a phone', () => {
     await reread();
     expect(await screen.findAllByText(`Đã giao 1/${line.quantity} ${unit}`)).not.toHaveLength(0);
     expect(screen.queryByRole('button', { name: vi.orders.sendAgain })).toBeNull();
+    // between the parts the order lists the delivered part, a link to its delivery, and says the rest is not given: never that no request was made
+    await openRequest();
+    expect(
+      (
+        await screen.findByRole('link', { name: new RegExp(`^${first.request.number}`) })
+      ).getAttribute('href'),
+    ).toBe(`/deliveries/${first.request.id}`);
+    expect(screen.getAllByText(vi.orders.restNotGiven).length).toBeGreaterThan(0);
+    expect(screen.queryByText(vi.orders.noRequest)).toBeNull();
     await give(vi.orders.giveRest, vi.orders.sendAgainSubmit);
     await waitFor(() => expect(api.sendOrder).toHaveBeenCalledOnce());
     const rest = await lastGive('sendOrder');
@@ -118,13 +133,21 @@ describe('an order given in parts, on a phone', () => {
       expect(document.querySelector('[data-status]')?.textContent).toBe(vi.orders.state.fulfilled),
     );
     expect(screen.queryByRole('button', { name: vi.orders.giveRest })).toBeNull();
+    await openRequest();
+    // both parts are listed, the rest says nothing more
+    for (const part of [first.request, rest.request])
+      expect(screen.getByRole('link', { name: new RegExp(`^${part.number}`) })).toBeTruthy();
+    expect(screen.queryByText(vi.orders.noRequest)).toBeNull();
+    expect(screen.queryByText(vi.orders.restNotGiven)).toBeNull();
+    expect(screen.queryByText(vi.orders.restCancelled)).toBeNull();
   });
 
   it('part-give#3: cancels the rest of an order with a part delivered: it keeps what was delivered and is done', async () => {
     const { api, give, deliver, reread, lastGive } = story();
     await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');
     await waitFor(() => expect(api.confirmOrder).toHaveBeenCalledOnce());
-    await deliver((await lastGive('confirmOrder')).request.id);
+    const part = (await lastGive('confirmOrder')).request;
+    await deliver(part.id);
     await reread();
     await screen.findByRole('button', { name: vi.orders.giveRest });
 
@@ -141,6 +164,15 @@ describe('an order given in parts, on a phone', () => {
     await waitFor(() =>
       expect(document.querySelector('[data-status]')?.textContent).toBe(vi.orders.state.fulfilled),
     );
+    // the delivered part stays reachable, and the order says the rest was cancelled, never that no request was made
+    await openRequest();
+    expect((await screen.findAllByText(vi.orders.restCancelled)).length).toBeGreaterThan(0);
+    expect(
+      (await screen.findByRole('link', { name: new RegExp(`^${part.number}`) })).getAttribute(
+        'href',
+      ),
+    ).toBe(`/deliveries/${part.id}`);
+    expect(screen.queryByText(vi.orders.noRequest)).toBeNull();
   });
 
   it('part-give#3: a quantity past the line’s rest says so and cannot be pressed; nothing sent', async () => {

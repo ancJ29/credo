@@ -9,6 +9,7 @@ import { useMoney } from '../number';
 import {
   LinesTable,
   linesLine,
+  hasParts,
   noRequestOf,
   useDeliveredNotes,
   NoteLine,
@@ -17,7 +18,7 @@ import {
   useLineRow,
 } from './OrderParts';
 import { OrderHistory } from './OrderHistory';
-import { DeliveredBody, OrderCustomer } from './DeliveredOrder';
+import { DeliveredBody, DeliveredParts, OrderCustomer } from './DeliveredOrder';
 import { useCopy } from '../copies';
 import { RecordLines } from '../components/organisms/RecordLines';
 import type { PageProps } from '../page';
@@ -175,13 +176,27 @@ export function OrderView({
   ) : (
     <Text c="dimmed">{none}</Text>
   );
+  // An order delivered in parts lists each part's delivery, then what is true of the rest: its live delivery, or the words.
+  const parted = hasParts(order);
+  const sentOf = (rest: ReactNode, whole: ReactNode) =>
+    parted ? (
+      <DeliveredParts
+        parts={order.delivered!}
+        mayOpen={mayOpenRequest}
+        rest={order.state === 'fulfilled' && request ? null : rest}
+      />
+    ) : delivered ? (
+      whole
+    ) : (
+      rest
+    );
   if (phone) {
     return (
       <>
         {quick}
         <RecordSections
           editing={false}
-          keptOpen={delivered ? [...keptOpen, 'request'] : keptOpen}
+          keptOpen={delivered || parted ? [...keptOpen, 'request'] : keptOpen}
           nothing={t('person.nothingYet')}
         >
           <Stack gap={0}>
@@ -206,10 +221,9 @@ export function OrderView({
               title={t('orders.sentTitle')}
               line={request ? t('orders.byDriver', { name: request.driver.name }) : none}
             >
-              {delivered ? (
-                <DeliveredBody page={viewer} order={order} fallback={sentOnPhone} />
-              ) : (
-                sentOnPhone
+              {sentOf(
+                sentOnPhone,
+                <DeliveredBody page={viewer} order={order} fallback={sentOnPhone} />,
               )}
             </SectionCard>
             {history}
@@ -231,7 +245,7 @@ export function OrderView({
         <LinesTable lines={order.lines} total={order.total} codes={codes} notes={notes} />
       </SectionCard>
       <SectionCard icon={<IconTruck size={ICON_SIZES.inline} />} title={t('orders.sentTitle')}>
-        {delivered ? <DeliveredBody page={viewer} order={order} fallback={sentWide} /> : sentWide}
+        {sentOf(sentWide, <DeliveredBody page={viewer} order={order} fallback={sentWide} />)}
       </SectionCard>
       {history}
       {steps}

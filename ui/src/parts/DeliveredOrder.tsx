@@ -1,10 +1,11 @@
-import { type Language, type Order } from '@credo/shared';
+import { type DeliveredPart, type Language, type Order } from '@credo/shared';
+import { numberOf } from '../number';
 import { Anchor, Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { MenuRow } from '../components/atoms/MenuRow';
-import { dayOf, minuteOf } from '../day';
+import { dayOf, minuteOf, shownDay } from '../day';
 import type { PageProps } from '../page';
 import { useCodesNow } from '../codeNow';
 import { useDelivery } from '../sees';
@@ -87,6 +88,49 @@ export function DeliveredBody({
           {delivery.number}
         </Anchor>
       )}
+    </Stack>
+  );
+}
+
+/**
+ * The deliveries an order was delivered in, one row a part: its number (a link to the delivery, where its proof photo is, for
+ * whoever may open deliveries), its day and its goods; then `rest`, what is true of the rest of the order.
+ */
+export function DeliveredParts({
+  parts,
+  mayOpen,
+  rest,
+}: {
+  parts: readonly DeliveredPart[];
+  mayOpen: boolean;
+  rest: ReactNode;
+}) {
+  const { i18n } = useTranslation();
+  const language = i18n.language as Language;
+  const phone = usePhone();
+  return (
+    <Stack gap="sm">
+      {parts.map((part) => {
+        const goods = part.lines
+          .map((line) => `${line.name} ${numberOf(line.quantity, language)} ${line.unit}`)
+          .join(', ');
+        const day = shownDay(part.day, language);
+        if (!mayOpen) return <Text key={part.id}>{`${part.number} · ${day} · ${goods}`}</Text>;
+        const to = `/deliveries/${part.id}`;
+        return phone ? (
+          <MenuRow key={part.id} inset to={to} line={`${day} · ${goods}`}>
+            {part.number}
+          </MenuRow>
+        ) : (
+          <Text key={part.id}>
+            <Anchor component={Link} to={to}>
+              {part.number}
+            </Anchor>
+            {` · ${day} · ${goods}`}
+          </Text>
+        );
+      })}
+      {rest}
     </Stack>
   );
 }

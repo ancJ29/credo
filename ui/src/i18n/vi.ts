@@ -1694,6 +1694,8 @@ export const vi: Dictionary = {
     droppedWhy: 'Yêu cầu {{number}} đã bị hủy: {{reason}}.',
     chooseAgain: 'Bạn có thể chọn lại tài xế và ngày giao mới.',
     noRequest: 'Chưa tạo yêu cầu giao hàng.',
+    restCancelled: 'Đã hủy phần còn lại.',
+    restNotGiven: 'Phần còn lại chưa được giao.',
     confirmAlone: 'Xác nhận đơn',
     notGiven: 'Chưa chọn người giao và ngày giao.',
     heldDays: 'Giữ {{count}} ngày',
