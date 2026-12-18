@@ -21,6 +21,7 @@ import { putDoc, putOrder } from '../copies';
 import { heldDays } from '../deliveryMarks';
 import { Tag } from '../components/atoms/Tag';
 import { useStateWord, useStatusWords } from '../flow';
+import { GoodsBack } from './GoodsBack';
 import { NeverSignedIn } from './NeverSignedIn';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
 import { OrderMoves } from './StatusMoves';
@@ -223,6 +224,13 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           {doc.record.state === 'confirmed' && doc.record.request && (
             <NeverSignedIn page={page} driver={doc.record.request.driver} />
           )}
+          <GoodsBack
+            key={`back:${doc.v}`}
+            page={page}
+            doc={doc}
+            onDone={(saved) => putOrder(client, saved)}
+            onTheirs={onTheirs}
+          />
           <OrderMoves
             key={`moves:${doc.v}`}
             page={page}

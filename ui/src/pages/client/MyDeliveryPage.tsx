@@ -1,6 +1,7 @@
 import {
   DAY_CLOSED,
   dayCopy,
+  type DeliveryDoc,
   filedKindOf,
   type Language,
   madeOn,
@@ -18,7 +19,13 @@ import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { ContactBlock } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
-import { LinesTable, NoteLine, ProofPhoto } from '../../parts/OrderParts';
+import {
+  CancelPanel,
+  deliveryReasons,
+  LinesTable,
+  NoteLine,
+  ProofPhoto,
+} from '../../parts/OrderParts';
 import { useMoney } from '../../number';
 import type { PageProps } from '../../page';
 import { useDelivery } from '../../sees';
@@ -29,6 +36,7 @@ import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { Panel } from '../../components/organisms/Panel';
+import { SaveMessage } from '../../components/organisms/SaveMessage';
 import { SectionCard } from '../../components/organisms/SectionCard';
 import { useCodesNow } from '../../codeNow';
 import { usePhone } from '../../usePhone';
@@ -73,6 +81,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
    * moved by the office, whether this phone met the move by its own minute's ask or a press was refused for it. */
   const [shownFor, setShownFor] = useState<string | null>(null);
   const { busy, detail, outcome, run } = useSave<never>(page);
+  // "Không giao được": its own save, so the photo's message is not shared with it
+  const failing = useSave<DeliveryDoc>(page);
   const camera = useRef<HTMLInputElement>(null);
   const presses = useRef<HTMLDivElement>(null);
   const { doc } = copy;
@@ -120,6 +130,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     setPhoto(null);
   }
 
+  /** The delivery could not be made: cancelled with the reason, its order freed for the office to give again. */
+  async function fail(version: string, reason?: string) {
+    const result = await failing.run(() => api.failDelivery(id, { version, reason: reason! }));
+    if (result) putDelivery(client, result.doc);
+  }
+
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
       {request === undefined ? (
@@ -142,7 +158,11 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           {pulling}
           <CopyFailed failed={copy.checkFailed} />
           {request.state === 'cancelled' && (
-            <FormMessage kind="error">{t('myDeliveries.cancelled')}</FormMessage>
+            <FormMessage kind="error">
+              {request.cancelReason === undefined
+                ? t('myDeliveries.cancelled')
+                : t('orders.failedWhy', { reason: request.cancelReason })}
+            </FormMessage>
           )}
           {request.state === 'delivered' && (
             <FormMessage kind="success">{t('myDeliveries.done')}</FormMessage>
@@ -258,6 +278,36 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 </>
               )}
             </Stack>
+          )}
+          {request.state === 'waiting' && (
+            <>
+              <SaveMessage
+                outcome={failing.outcome?.kind ?? null}
+                words={{
+                  failed: t('myDeliveries.failFailed'),
+                  forbidden: t('myDeliveries.failForbidden'),
+                  conflict: t('orders.conflict'),
+                  reload: t('orders.showTheirs'),
+                }}
+                onReload={() =>
+                  failing.outcome?.kind === 'conflict' &&
+                  failing.outcome.current &&
+                  putDoc(
+                    client,
+                    dayCopy('deliveries', madeOn(failing.outcome.current.record.id) as string),
+                    failing.outcome.current,
+                  )
+                }
+              />
+              <CancelPanel
+                title={t('myDeliveries.fail')}
+                text={t('myDeliveries.failText')}
+                confirm={t('myDeliveries.failConfirm')}
+                busy={failing.busy}
+                reasons={deliveryReasons(t)}
+                onCancel={(reason) => void fail(doc!.v, reason)}
+              />
+            </>
           )}
         </PageShell>
       )}

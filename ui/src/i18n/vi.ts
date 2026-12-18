@@ -1554,6 +1554,11 @@ export const vi: Dictionary = {
     },
   },
   orders: {
+    failedWhy: 'Không giao được: {{reason}}',
+    returning: 'Hàng đang trên đường về kho.',
+    receivedBack: 'Đã nhận lại hàng',
+    receivedBackFailed: 'Chưa ghi được việc nhận lại hàng. Vui lòng thử lại.',
+    receivedBackForbidden: 'Bạn không được ghi nhận lại hàng.',
     late: 'Trễ',
     urgent: 'Gấp',
     filterTitle: 'Lọc đơn hàng',
@@ -1818,6 +1823,11 @@ export const vi: Dictionary = {
     stoppedNone: 'Chưa tải hết danh sách.',
   },
   myDeliveries: {
+    fail: 'Không giao được',
+    failText: 'Báo cho văn phòng đơn này không giao được và vì sao.',
+    failConfirm: 'Xác nhận không giao được',
+    failFailed: 'Chưa báo được. Vui lòng thử lại.',
+    failForbidden: 'Bạn không được báo đơn giao này.',
     forDay: 'Đơn hàng cần giao ngày {{day}}',
     none: 'Hôm nay bạn không có đơn giao nào.',
     cancelled: 'Đơn giao này đã bị hủy từ văn phòng điều phối. Vui lòng không giao hàng.',
