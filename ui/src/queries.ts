@@ -79,6 +79,9 @@ const STALE_AFTER = {
   failDelivery: MOVES_GOODS,
   receiveOrderBack: MOVES_GOODS,
   moveDelivery: DAYS,
+  correctOrder: DAYS,
+  seenOrder: DAYS,
+  seenDelivery: DAYS,
   deliver: MOVES_GOODS,
   closeDay: MOVES_GOODS,
   countStock: [['product-stock'], ['stock']],
@@ -195,6 +198,9 @@ const ANSWERS_BOTH: ReadonlySet<string> = new Set<keyof Api>([
   'failDelivery',
   'receiveOrderBack',
   'moveDelivery',
+  'correctOrder',
+  'seenOrder',
+  'seenDelivery',
   'deliver',
 ]);
 const isDone = (answer: unknown) =>

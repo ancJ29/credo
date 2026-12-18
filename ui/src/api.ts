@@ -64,6 +64,8 @@ import {
   type CancelRequest,
   type FailDeliveryRequest,
   type ReceivedBackRequest,
+  type CorrectOrderRequest,
+  type SeenRequest,
   type MoveDeliveryRequest,
   type MoveStatusRequest,
   type CloseDayRequest,
@@ -1578,6 +1580,21 @@ export function createApi({
     /** The goods of an order that came back received in the warehouse; a 409 carries the order as it is now. */
     async receiveOrderBack(id: string, request: ReceivedBackRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.receivedBack(id), request);
+    },
+
+    /** A confirmed order's lines and note put right before its goods are set aside, its waiting delivery with it; a 409 carries the order as it is now. */
+    async correctOrder(id: string, request: CorrectOrderRequest): Promise<OrderResult> {
+      return await orderWrite('PUT', orderRoutes.correct(id), request);
+    },
+
+    /** An order's corrected mark read and cleared. */
+    async seenOrder(id: string, request: SeenRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.seen(id), request);
+    },
+
+    /** A delivery's corrected mark read and cleared by its driver. */
+    async seenDelivery(id: string, request: SeenRequest): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.seen(id), request);
     },
 
     /** A waiting delivery's day changed in place, over the version read; a 409 carries it as it is now. */

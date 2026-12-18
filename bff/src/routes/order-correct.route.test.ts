@@ -4,13 +4,18 @@ import {
   closeRequestFor,
   deliveryRoutes,
   driverDay,
+  listImportRoute,
   orderRoutes,
   reconciliationRoutes,
   savedOrderSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, deliverWithPhoto, logTo, ordersTenant } from '../../tests/orders';
+
+const SOME_TIME = expect.any(Number) as number;
+const SOME_NAME = expect.any(String) as string;
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -75,7 +80,7 @@ describe('A confirmed order put right before its goods are set aside', () => {
       lines: saved.record.lines,
       total: 54000,
       note: 'Gọi trước khi giao',
-      corrected: { at: expect.any(Number), by: expect.any(String) },
+      corrected: { at: SOME_TIME, by: SOME_NAME },
     });
     expect(saved.request?.record).toEqual(delivery);
     expect(logged.find((one) => one.action === 'order.correct')).toMatchObject({
@@ -93,15 +98,21 @@ describe('A confirmed order put right before its goods are set aside', () => {
     const { id } = await d.given();
     const version = await d.orderV(id);
     expect((await d.correct(id, 'old')).statusCode).toBe(400);
+    // a quantity that is no quantity, a product the lists lack (named gone), a total too large
     expect(
       (await d.correct(id, version, { lines: [{ productId: 'ghost', quantity: 1 }] })).statusCode,
     ).toBe(400);
+    const lacking = await d.correct(id, version, { lines: [{ productId: newId(), quantity: 1 }] });
+    expect(lacking.statusCode).toBe(400);
+    expect(lacking.json<{ details: string }>().details).toMatch(/^product-gone:/);
+    const imported = await d.w.t.rootCall.send('POST', listImportRoute('products'), {
+      rows: [
+        { code: 'BIG-1', name: 'Lớn', unit: 'cái', price: 10 ** 12, stocked: false, extra: {} },
+      ],
+    });
+    const big = imported.json<{ results: { record: { id: string } }[] }>().results[0].record.id;
     expect(
-      (
-        await d.correct(id, version, {
-          lines: [{ productId: d.w.ids.fee, quantity: 99999999999 }],
-        })
-      ).statusCode,
+      (await d.correct(id, version, { lines: [{ productId: big, quantity: 100_000 }] })).statusCode,
     ).toBe(400);
     expect((await d.correct(id, version, { lines: [] })).statusCode).toBe(400);
     expect((await d.correct(id, version, undefined, d.w.viewer.call)).statusCode).toBe(403);
@@ -140,7 +151,7 @@ describe('A confirmed order put right before its goods are set aside', () => {
     expect(done.statusCode).toBe(200);
     const saved = savedOrderSchema.parse(done.json());
     expect(saved.request).toBeNull();
-    expect(saved.record.corrected).toEqual({ at: expect.any(Number), by: expect.any(String) });
+    expect(saved.record.corrected).toEqual({ at: SOME_TIME, by: SOME_NAME });
     const read = await d.w.office.call.send('POST', orderRoutes.seen(id), { version: saved.v });
     expect(read.statusCode).toBe(200);
     expect((await d.w.storedOrder(id)).corrected).toBeUndefined();
@@ -211,7 +222,7 @@ describe('A delivery’s day moved and read by its driver', () => {
     });
     expect(moved.statusCode).toBe(200);
     const marked = await d.w.requestDoc(id);
-    expect(marked.record.corrected).toEqual({ at: expect.any(Number), by: expect.any(String) });
+    expect(marked.record.corrected).toEqual({ at: SOME_TIME, by: SOME_NAME });
     // the same day again leaves it as it is
     const same = await d.w.office.call.send('POST', deliveryRoutes.day(id), {
       version: marked.v,

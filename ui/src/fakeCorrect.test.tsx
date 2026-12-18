@@ -1,0 +1,212 @@
+import { correctOrderRequestSchema, goneProduct, newFiledId } from '@credo/shared';
+import {
+  DEMO_CUSTOMERS,
+  DEMO_EMPLOYEES,
+  DEMO_PRODUCTS,
+  DEMO_TODAY,
+  DEMO_ROOT_NAME,
+  demoId,
+} from '@credo/shared/demo';
+import { describe, expect, it } from 'vitest';
+import { deliveryAt } from '../tests/deliveries';
+import { firstMade } from '../tests/made';
+import { orderAt } from '../tests/orders';
+import { ApiError } from './api';
+import { createFakeApi } from './fake';
+import { newId } from './ids';
+
+const as = (code: string) => ({
+  client: `fake.session.${DEMO_EMPLOYEES.find((one) => one.code === code)!.id}`,
+});
+const office = as('EMP-0001');
+const tung = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
+const SOME_TIME = expect.any(Number) as number;
+const SOME_NAME = expect.any(String) as string;
+const OLD = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+const status = async (answer: Promise<unknown>) =>
+  await answer.then(
+    () => 'answered',
+    (error: unknown) => (error instanceof ApiError ? error.status : 'not an ApiError'),
+  );
+
+describe('the fake Api’s corrections', () => {
+  const held = { client: office.client };
+  const api = createFakeApi({
+    device: { authId: () => held.client, operatorAuthId: () => null },
+    cue: null,
+    drift: false,
+  });
+  const cement = DEMO_PRODUCTS[0];
+  const other = DEMO_PRODUCTS[1];
+  const given = async (driverId: string | null) => {
+    held.client = office.client;
+    const draft = await firstMade(
+      api.createOrder({
+        id: newFiledId('orders', DEMO_TODAY, newId()),
+        customerId: DEMO_CUSTOMERS[0].id,
+        lines: [{ productId: cement.id, quantity: 2 }],
+        extra: {},
+      }),
+    );
+    if (driverId === null) {
+      const confirmed = await api.confirmOrder(draft.record.id, { version: draft.v });
+      if (confirmed.kind !== 'done') throw new Error('confirmed');
+      return { id: draft.record.id, request: null, v: confirmed.doc.v };
+    }
+    const sent = await api.confirmOrder(draft.record.id, {
+      id: newFiledId('deliveries', DEMO_TODAY, newId()),
+      version: draft.v,
+      driverId,
+      day: DEMO_TODAY,
+    });
+    if (sent.kind !== 'done' || !sent.doc.request) throw new Error('sent');
+    return { id: draft.record.id, request: sent.doc.request.record.id, v: sent.doc.v };
+  };
+  const productVersion = async (id: string) => {
+    const copy = await api.productsCopy('');
+    if (!copy.changed) throw new Error('whole');
+    return copy.data.records.find(({ record }) => record.id === id)!.v;
+  };
+  const lines = [
+    { productId: cement.id, quantity: 3 },
+    { productId: other.id, quantity: 1 },
+  ];
+
+  it('order-correct: puts the order and its waiting delivery right together, the driver reads the mark away, and each answer is as the BFF gives it', async () => {
+    const one = await given(tung.id);
+    const bad = { version: one.v, lines: [] };
+    expect(correctOrderRequestSchema.safeParse(bad).success).toBe(false);
+    expect(await status(api.correctOrder(one.id, bad))).toBe(400);
+    expect(
+      await status(
+        api.correctOrder(one.id, { version: one.v, lines: [{ productId: 'ghost', quantity: 1 }] }),
+      ),
+    ).toBe(400);
+    // a product the lists lack names it gone, a total too large names nothing
+    const gone = await api
+      .correctOrder(one.id, {
+        version: one.v,
+        lines: [{ productId: demoId(9999), quantity: 1 }],
+      })
+      .catch((error: unknown) => error);
+    expect(gone).toMatchObject({ status: 400, detail: goneProduct(demoId(9999)) });
+    await api.saveProduct(other.id, {
+      version: await productVersion(other.id),
+      name: other.name,
+      unit: other.unit,
+      price: 10 ** 12,
+      stocked: true,
+      extra: {},
+    });
+    const large = await api
+      .correctOrder(one.id, { version: one.v, lines: [{ productId: other.id, quantity: 100_000 }] })
+      .catch((error: unknown) => error);
+    expect(large).toMatchObject({ status: 400, detail: null });
+    expect(await api.correctOrder(one.id, { version: OLD, lines })).toMatchObject({
+      kind: 'conflict',
+    });
+    const done = await api.correctOrder(one.id, { version: one.v, lines, note: 'Gọi trước' });
+    if (done.kind !== 'done') throw new Error('corrected');
+    expect(done.doc.record).toMatchObject({ note: 'Gọi trước' });
+    expect(done.doc.record.lines.map((line) => line.quantity)).toEqual([3, 1]);
+    expect(done.doc.record).not.toHaveProperty('corrected');
+    expect(done.doc.request?.record).toMatchObject({
+      lines: done.doc.record.lines,
+      total: done.doc.record.total,
+      note: 'Gọi trước',
+      corrected: { by: SOME_NAME },
+    });
+    // the note taken off
+    const plain = await api.correctOrder(one.id, { version: done.doc.v, lines, note: '' });
+    if (plain.kind !== 'done') throw new Error('corrected');
+    expect(plain.doc.request?.record).not.toHaveProperty('note');
+    // the driver reads it away, and nobody else's delivery is theirs
+    const mine = await deliveryAt(api, DEMO_TODAY, one.request!);
+    held.client = as('EMP-0006').client;
+    expect(await status(api.seenDelivery(one.request!, { version: mine.v }))).toBe(403);
+    held.client = `fake.session.${tung.id}`;
+    expect(await status(api.seenDelivery(one.request!, { version: 'x' }))).toBe(400);
+    const fresh = await deliveryAt(api, DEMO_TODAY, one.request!);
+    // a read over a version that moved while the mark stands is a conflict
+    expect(await api.seenDelivery(one.request!, { version: OLD })).toMatchObject({
+      kind: 'conflict',
+    });
+    const read = await api.seenDelivery(one.request!, { version: fresh.v });
+    expect(read).toMatchObject({ kind: 'done' });
+    expect((await deliveryAt(api, DEMO_TODAY, one.request!)).record).not.toHaveProperty(
+      'corrected',
+    );
+    // a read again over the version it was read at is answered as it stands
+    expect(await api.seenDelivery(one.request!, { version: fresh.v })).toMatchObject({
+      kind: 'done',
+    });
+    expect(await api.seenDelivery(one.request!, { version: OLD })).toMatchObject({
+      kind: 'done',
+    });
+  });
+
+  it('order-correct: a day moved marks the delivery, the same day leaves it, and an order with no delivery is marked itself and read away by whoever may see orders', async () => {
+    const one = await given(tung.id);
+    held.client = office.client;
+    const tomorrow = '2026-12-02';
+    const v = (await deliveryAt(api, DEMO_TODAY, one.request!)).v;
+    const same = await api.moveDelivery(one.request!, { version: v, day: DEMO_TODAY });
+    expect(same).toMatchObject({ kind: 'done' });
+    expect((await deliveryAt(api, DEMO_TODAY, one.request!)).record).not.toHaveProperty(
+      'corrected',
+    );
+    const moved = await api.moveDelivery(one.request!, {
+      version: (await deliveryAt(api, DEMO_TODAY, one.request!)).v,
+      day: tomorrow,
+    });
+    expect(moved).toMatchObject({ kind: 'done' });
+    expect((await deliveryAt(api, DEMO_TODAY, one.request!)).record.corrected).toEqual({
+      at: SOME_TIME,
+      by: SOME_NAME,
+    });
+    // confirmed with no delivery: the order carries the mark
+    const alone = await given(null);
+    const marked = await api.correctOrder(alone.id, { version: alone.v, lines });
+    if (marked.kind !== 'done') throw new Error('corrected');
+    expect(marked.doc.record.corrected).toEqual({ at: SOME_TIME, by: SOME_NAME });
+    expect(marked.doc.request).toBeNull();
+    expect(await api.seenOrder(alone.id, { version: OLD })).toMatchObject({ kind: 'conflict' });
+    expect(await api.seenOrder(alone.id, { version: marked.doc.v })).toMatchObject({
+      kind: 'done',
+    });
+    expect((await orderAt(api, DEMO_TODAY, alone.id)).record).not.toHaveProperty('corrected');
+    const again = await orderAt(api, DEMO_TODAY, alone.id);
+    expect(await api.seenOrder(alone.id, { version: marked.doc.v })).toMatchObject({
+      kind: 'done',
+    });
+    expect(await api.seenOrder(alone.id, { version: again.v })).toMatchObject({ kind: 'done' });
+    expect(await status(api.seenOrder(alone.id, { version: 'x' }))).toBe(400);
+  });
+
+  it('order-correct: the root’s correction is marked with the root’s name', async () => {
+    const alone = await given(null);
+    held.client = 'fake.session';
+    const done = await api.correctOrder(alone.id, { version: alone.v, lines });
+    if (done.kind !== 'done') throw new Error('corrected');
+    expect(done.doc.record.corrected?.by).toBe(DEMO_ROOT_NAME);
+  });
+
+  it('order-correct: an order that may no longer be put right is a conflict as it is now, and one who may not edit orders or see them is refused', async () => {
+    const one = await given(tung.id);
+    // a driver may not correct an order, nor read an order's mark
+    held.client = `fake.session.${tung.id}`;
+    expect(await status(api.correctOrder(one.id, { version: one.v, lines }))).toBe(403);
+    expect(await status(api.seenOrder(one.id, { version: one.v }))).toBe(403);
+    held.client = office.client;
+    // an order with a delivery already past its own status is not offered a correction
+    const second = await given(tung.id);
+    const found = await orderAt(api, DEMO_TODAY, second.id);
+    expect(await api.cancelOrder(second.id, { version: found.v })).toMatchObject({ kind: 'done' });
+    expect(
+      await api.correctOrder(second.id, {
+        version: (await orderAt(api, DEMO_TODAY, second.id)).v,
+        lines,
+      }),
+    ).toMatchObject({ kind: 'conflict' });
+  });
+});

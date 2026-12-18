@@ -56,6 +56,12 @@ import {
   type FailDeliveryRequest,
   failDeliveryRequestSchema,
   type ReceivedBackRequest,
+  correctable,
+  correctedLines,
+  correctOrderRequestSchema,
+  type CorrectOrderRequest,
+  seenRequestSchema,
+  type SeenRequest,
   type MoveDeliveryRequest,
   type MoveStatusRequest,
   mayMove,
@@ -1787,6 +1793,11 @@ export function createFakeApi({
       ).toISOString(),
     });
   };
+  /** The mark a correction leaves: the person signed in and the minute the act is entered at. */
+  const correctedNow = () => ({
+    at: Date.parse(`${DEMO_TODAY}T09:00:00Z`) + logged.length * 60_000,
+    by: actor()?.name ?? ROOT.name,
+  });
   /** One's own act, entered under one's own person: the root has none. */
   const ownAct = (action: ActionId) => {
     const by = actor();
@@ -3421,6 +3432,104 @@ export function createFakeApi({
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
+    correctOrder: (id, request: CorrectOrderRequest) =>
+      call<OrderResult>(
+        'correctOrder',
+        () => {
+          mayOnly('orders.canEdit');
+          if (!correctOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          const link = found.record.request;
+          const live = link ? requestAt(link.id).record : undefined;
+          if (found.v !== request.version || !correctable(found.record, live)) {
+            return metIn(list, id);
+          }
+          const priced = correctedLines(found.record.lines, request.lines, products.records());
+          if (priced.kind !== 'priced') {
+            throw new ApiError(
+              400,
+              false,
+              null,
+              priced.kind === 'unknown' ? goneProduct(priced.productId) : null,
+            );
+          }
+          const corrected = correctedNow();
+          const { lines, total } = priced;
+          const { corrected: _read, ...rest } = found.record;
+          const next: Order = notedAs(
+            { ...rest, lines, total, ...(live ? {} : { corrected }) },
+            request.note,
+          );
+          const { docs, moved, passed } = flowing(
+            [
+              { kind: 'order', id, touch: next },
+              ...(live
+                ? [
+                    {
+                      kind: 'request' as const,
+                      id: live.id,
+                      touch: notedAs({ ...live, lines, total, corrected }, next.note ?? ''),
+                    },
+                  ]
+                : []),
+            ],
+            [day],
+            link ? [madeOn(link.id)!] : [],
+          );
+          enter('order.correct', id, null, { number: next.number, day }, flowed({ moved, passed }));
+          return {
+            kind: 'done',
+            doc: { ...docs.get(id)!, request: (link && docs.get(link.id)) ?? null } as never,
+          };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    seenOrder: (id, request: SeenRequest) =>
+      call<OrderResult>(
+        'seenOrder',
+        () => {
+          mayOnly('orders.canView');
+          if (!seenRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          const { corrected, ...rest } = found.record;
+          // over a version that moved: one already read is answered as it stands, any other is a conflict
+          if (found.v !== request.version) {
+            if (corrected !== undefined) return metIn(list, id);
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          }
+          const saved = putIn(list, rest);
+          enter('order.seen', id, null, { number: rest.number, day });
+          return { kind: 'done', doc: { ...saved, request: null } };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    seenDelivery: (id, request: SeenRequest) =>
+      call<DeliveryResult>(
+        'seenDelivery',
+        () => {
+          const driver = mayDeliver();
+          if (!seenRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const list = dayAt(madeOn(id)!);
+          const found = requestAt(id);
+          if (found.record.driver.id !== driver.id) throw new ApiError(403);
+          const { corrected, ...rest } = found.record;
+          if (found.v !== request.version) {
+            if (corrected !== undefined) return metIn(list, id);
+            return { kind: 'done', doc: { ...standing(list, id), order: null } };
+          }
+          const saved = putIn(list, rest);
+          enter('delivery.seen', id, null, { number: rest.number, day: rest.day });
+          return { kind: 'done', doc: { ...saved, order: null } };
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+
     moveDelivery: (id, request: MoveDeliveryRequest) =>
       call<DeliveryResult>(
         'moveDelivery',
@@ -3439,7 +3548,13 @@ export function createFakeApi({
             if (record.day !== request.day) return metIn(list, id);
             return { kind: 'done', doc: { ...standing(list, id), order: null } };
           }
-          const saved = putIn(list, { ...record, day: request.day });
+          // the driver reads that the day moved; a move to the day it has leaves it as it is
+          const saved = putIn(
+            list,
+            record.day === request.day
+              ? record
+              : { ...record, day: request.day, corrected: correctedNow() },
+          );
           enter(
             'delivery.day',
             id,

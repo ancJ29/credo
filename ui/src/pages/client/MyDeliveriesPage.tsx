@@ -8,6 +8,8 @@ import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
 import { useStateWord, useStatusWords } from '../../flow';
 import { StatusMarked } from '../../parts/StatusMarked';
+import { Tag } from '../../components/atoms/Tag';
+import { useCorrectedWords } from '../../parts/CorrectedNotice';
 import { PageTabs } from '../../components/organisms/PageTabs';
 import { FilterDrawer, type FilterGroup } from '../../components/organisms/FilterDrawer';
 import {
@@ -52,6 +54,7 @@ export function MyDeliveriesPage(page: PageProps) {
     word: (request) => words.of('request', request),
   });
   const phone = usePhone();
+  const correctedWords = useCorrectedWords();
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<DriverFilter>(NO_FILTER);
   const shown = (one: string) => shownDay(one, i18n.language as Language);
@@ -95,6 +98,11 @@ export function MyDeliveriesPage(page: PageProps) {
         <Text>{request.customer.name}</Text>
         <Text {...TYPE.caption}>{addressOf(request)}</Text>
         <NoteLine note={request.note} />
+        {request.state === 'waiting' && request.corrected && (
+          <div>
+            <Tag meaning="warning">{correctedWords(request.corrected.at)}</Tag>
+          </div>
+        )}
         {request.state === 'cancelled' && request.cancelReason !== undefined && (
           <Text {...TYPE.caption}>
             {t('orders.cancelledWhy', { reason: request.cancelReason })}
