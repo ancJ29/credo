@@ -306,7 +306,7 @@ describe('staff', () => {
     expect(staffConfig(bare)).toEqual({
       fields: NO_FIELDS,
       customFields: [],
-      numbering: { prefix: 'USR-', digits: 4 },
+      numbering: { prefix: 'NV-', digits: 3 },
     });
     const set = {
       ...bare,
@@ -917,22 +917,22 @@ describe('The layer a save sends', () => {
 
 describe('A person not named yet', () => {
   it('is one whose name is their code, read and never stored', () => {
-    expect(notNamed({ code: 'USR-0005', name: 'USR-0005' })).toBe(true);
-    expect(notNamed({ code: 'USR-0005', name: 'Lê Minh' })).toBe(false);
+    expect(notNamed({ code: 'NV-005', name: 'NV-005' })).toBe(true);
+    expect(notNamed({ code: 'NV-005', name: 'Lê Minh' })).toBe(false);
   });
 
   it('takes the new code as the name when the code changes with the name left as it was', () => {
-    const was = { code: 'USR-0005', name: 'USR-0005' };
-    expect(withCodeName(was, { code: 'NV-001', name: 'USR-0005' })).toEqual({
+    const was = { code: 'NV-005', name: 'NV-005' };
+    expect(withCodeName(was, { code: 'NV-001', name: 'NV-005' })).toEqual({
       code: 'NV-001',
       name: 'NV-001',
     });
   });
 
   it('leaves a named person, a code left as it was and a name typed as they are', () => {
-    const named = { code: 'USR-0005', name: 'Lê Minh' };
+    const named = { code: 'NV-005', name: 'Lê Minh' };
     expect(withCodeName(named, { code: 'NV-001', name: 'Lê Minh' }).name).toBe('Lê Minh');
-    const unnamed = { code: 'USR-0005', name: 'USR-0005' };
+    const unnamed = { code: 'NV-005', name: 'NV-005' };
     expect(withCodeName(unnamed, unnamed)).toBe(unnamed);
     expect(withCodeName(unnamed, { code: 'NV-001', name: 'Tạ Phúc' }).name).toBe('Tạ Phúc');
   });

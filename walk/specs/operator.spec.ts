@@ -474,23 +474,23 @@ async function walk(page: Page, language: Language, width: number) {
   await ownerPress(vi.auth.submit);
   await expect(page.getByRole('heading', { level: 2, name: vi.firstSetup.title })).toBeVisible();
   await expect(box(vi.firstSetup.departmentName)).toHaveCount(3);
-  // The owner came by the app's opening, which marks the entry, so the second button reads "Tạo đơn hàng luôn".
+  // The owner came by the app's opening, which marks the entry, so the second button reads "Bỏ qua và tạo đơn hàng".
   await expect(
     page.getByRole('button', { name: vi.firstSetup.toOrder, exact: true }),
   ).toBeVisible();
   await ownerUnfocus();
   await at('op-30-first-setup');
 
-  // Văn phòng and Kho taken away, ten people in Giao nhận, and the code NV- with three digits.
+  // Văn phòng and Kho taken away, ten people in Giao nhận, and the code USR- with four digits.
   const away = page.getByRole('button', { name: vi.firstSetup.remove, exact: true });
   await away.first().click();
   await away.first().click();
   await box(vi.firstSetup.number).fill('10');
   await ownerPress(vi.firstSetup.change);
-  await box(vi.firstSetup.letters).fill('nv-');
-  await box(vi.setup.numberingDigits).fill('3');
+  await box(vi.firstSetup.letters).fill('usr-');
+  await box(vi.setup.numberingDigits).fill('4');
   await expect(
-    page.getByText(vi.firstSetup.exampleYou.replace('{{code}}', 'NV-001')),
+    page.getByText(vi.firstSetup.exampleYou.replace('{{code}}', 'USR-0001')),
   ).toBeVisible();
   await ownerUnfocus();
   await at('op-31-first-setup-filled');
@@ -502,8 +502,8 @@ async function walk(page: Page, language: Language, width: number) {
 
   await page.getByRole('link', { name: vi.firstSetup.nameThem, exact: true }).click();
   await expect(page.getByRole('heading', { level: 2, name: vi.staffNames.title })).toBeVisible();
-  await box(vi.staffNames.boxOf.replace('{{code}}', 'NV-002')).fill('Trần Văn Hùng');
-  await box(vi.staffNames.boxOf.replace('{{code}}', 'NV-003')).fill('Nguyễn Thị Lan');
+  await box(vi.staffNames.boxOf.replace('{{code}}', 'USR-0002')).fill('Trần Văn Hùng');
+  await box(vi.staffNames.boxOf.replace('{{code}}', 'USR-0003')).fill('Nguyễn Thị Lan');
   await ownerUnfocus();
   await at('op-33-staff-names');
   await ownerPress(vi.staffNames.save.replace('{{count}}', '2'));

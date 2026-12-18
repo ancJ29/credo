@@ -473,11 +473,11 @@ describe('the operator’s walk, the company it made as its owner meets it', () 
     const proof: Record<string, string[]> = {
       'op-30-first-setup': [`heading: ${words.firstSetup.title}`],
       'op-31-first-setup-filled': [
-        'textbox "Chữ đầu" = "NV-"',
-        words.firstSetup.exampleYou.replace('{{code}}', 'NV-001'),
+        'textbox "Chữ đầu" = "USR-"',
+        words.firstSetup.exampleYou.replace('{{code}}', 'USR-0001'),
       ],
       'op-32-first-setup-done': [words.firstSetup.madeNext],
-      'op-33-staff-names': ['textbox "Tên của USR-0002" = "Trần Văn Hùng"'],
+      'op-33-staff-names': ['textbox "Tên của NV-002" = "Trần Văn Hùng"'],
     };
 
     for (const id of MADE) {

@@ -143,7 +143,6 @@ export function StaffNamesPage(page: PageProps) {
   return (
     <PageShell
       title={t('staffNames.title')}
-      subtitle={t('staffNames.hint')}
       back={{ href: '/staff', children: t('staff.back') }}
       status={read ? 'ready' : loaded.status}
       onRetry={loaded.reload}

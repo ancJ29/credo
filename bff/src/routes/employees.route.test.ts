@@ -1214,7 +1214,7 @@ describe('Each person is one of their list under a minted id; their sign-in reco
     await added(t.rootCall, { name: 'Second', code: undefined });
     release();
     expect((await first).statusCode).toBe(201);
-    expect(await codes(t.rootCall)).toEqual(['USR-0001', 'USR-0002']);
+    expect(await codes(t.rootCall)).toEqual(['NV-001', 'NV-002']);
   });
 
   it('signs a person in by their id whatever their code now is, and by no record kept under a code', async () => {
@@ -1365,12 +1365,12 @@ describe('Every write names the tag it read: a write that finds the record gone 
     });
     lose = true;
 
-    const typed = await added(t.rootCall, { code: 'NV-1' });
+    const typed = await added(t.rootCall, { code: 'USR-1' });
     const numbered = await added(t.rootCall, { code: undefined });
     lose = false;
 
-    expect(await codes(t.rootCall)).toEqual(['NV-1', 'USR-0001']);
-    expect(numbered.employee.employee.code).toBe('USR-0001');
+    expect(await codes(t.rootCall)).toEqual(['NV-001', 'USR-1']);
+    expect(numbered.employee.employee.code).toBe('NV-001');
     for (const reply of [typed, numbered]) {
       const signedIn = await signIn(t.app, {
         name: reply.employee.employee.code,
@@ -1728,10 +1728,10 @@ describe('The root deletes a person, after a check: they are gone from every lis
 
   it('leaves their code to somebody else: an add under it is made, and the number is not drawn again', async () => {
     const t = await staffTenant(cs);
-    const gone = await added2(t, 'USR-0001');
+    const gone = await added2(t, 'NV-001');
     await t.rootCall.send('POST', employeeRoutes.delete(gone.id), { version: gone.version });
 
-    expect((await add(t.rootCall, { code: 'USR-0001' })).statusCode).toBe(201);
-    expect((await added(t.rootCall, { code: undefined })).employee.employee.code).toBe('USR-0002');
+    expect((await add(t.rootCall, { code: 'NV-001' })).statusCode).toBe(201);
+    expect((await added(t.rootCall, { code: undefined })).employee.employee.code).toBe('NV-002');
   });
 });

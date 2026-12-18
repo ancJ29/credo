@@ -73,7 +73,7 @@ describe('a scene on the walks page', () => {
           { fill: 'firstSetup.number', text: '2' },
           { press: 'firstSetup.create', with: { count: '2' } },
           { press: 'firstSetup.nameThem', link: true },
-          { fill: 'staffNames.boxOf', with: { code: 'USR-0002' }, text: 'Hà' },
+          { fill: 'staffNames.boxOf', with: { code: 'NV-002' }, text: 'Hà' },
         ],
       },
       'en',
@@ -81,7 +81,7 @@ describe('a scene on the walks page', () => {
 
     await waitFor(() => expect(phase(container)).toBe('done'), ENDS);
 
-    expect(await screen.findByRole('textbox', { name: 'Tên của USR-0002' }, ENDS)).toHaveProperty(
+    expect(await screen.findByRole('textbox', { name: 'Tên của NV-002' }, ENDS)).toHaveProperty(
       'value',
       'Hà',
     );

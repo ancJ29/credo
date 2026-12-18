@@ -66,7 +66,7 @@ const withPeople =
         employee: {
           ...owner.employee,
           id: '00000000000000000000GONE00',
-          code: 'USR-0099',
+          code: 'NV-099',
           extra: { isDeleted: true },
         },
       };
@@ -74,7 +74,7 @@ const withPeople =
     });
 
 describe.each(WIDTHS)('the first setup at %s', (_name, width) => {
-  it('first look: the owner’s row, the three suggested departments with no numbers, the button for departments alone and the second way, "Tạo đơn hàng luôn", framed, never "Để sau"', async () => {
+  it('first look: the three suggested departments with no numbers, the button for departments alone and the second way, "Bỏ qua và tạo đơn hàng", framed, never "Để sau"', async () => {
     await opened(width);
 
     expect(names().map((box) => box.value)).toEqual([
@@ -83,17 +83,10 @@ describe.each(WIDTHS)('the first setup at %s', (_name, width) => {
       words.delivery,
     ]);
     expect(counts(width).map((box) => box.value)).toEqual(['', '', '']);
-    expect(
-      screen.getAllByText(
-        width === 'wide'
-          ? words.youCard.replace('{{code}}', 'USR-0001')
-          : words.you.replace('{{code}}', 'USR-0001'),
-      ),
-    ).not.toHaveLength(0);
     expect(button(words.createDepartments).hasAttribute('disabled')).toBe(false);
     expect(button(words.toOrder).getAttribute('data-meaning')).toBe('other');
     expect(screen.queryByRole('button', { name: words.later })).toBeNull();
-    expect(screen.getByText(words.codeLine.replace('{{code}}', 'USR-0001'))).toBeTruthy();
+    expect(screen.getByText(words.codeLine.replace('{{code}}', 'NV-001'))).toBeTruthy();
     expect(
       (screen.getAllByRole('button', { name: words.less })[0] as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -141,16 +134,16 @@ describe.each(WIDTHS)('the first setup at %s', (_name, width) => {
     await user.click(button(words.change));
     const letters = screen.getByRole('textbox', { name: words.letters });
     await user.clear(letters);
-    await user.type(letters, 'nv-');
+    await user.type(letters, 'usr-');
     const digits = screen.getByRole('textbox', { name: DICTIONARIES.vi.setup.numberingDigits });
     await user.clear(digits);
-    await user.type(digits, '3');
+    await user.type(digits, '4');
 
-    expect((letters as HTMLInputElement).value).toBe('NV-');
-    expect(await said(words.exampleYou.replace('{{code}}', 'NV-001'))).toBeTruthy();
+    expect((letters as HTMLInputElement).value).toBe('USR-');
+    expect(await said(words.exampleYou.replace('{{code}}', 'USR-0001'))).toBeTruthy();
     expect(
       screen.getByText(
-        words.exampleStaff.replace('{{first}}', 'NV-002').replace('{{last}}', 'NV-005'),
+        words.exampleStaff.replace('{{first}}', 'USR-0002').replace('{{last}}', 'USR-0005'),
       ),
     ).toBeTruthy();
   });
@@ -270,7 +263,7 @@ describe.each(WIDTHS)('the first setup at %s', (_name, width) => {
 });
 
 describe('what she meets in the first minute', () => {
-  it('"Tạo đơn hàng luôn" opens a new order at once and writes the quiet word behind, once; the next opening is not asked', async () => {
+  it('"Bỏ qua và tạo đơn hàng" opens a new order at once and writes the quiet word behind, once; the next opening is not asked', async () => {
     const { api } = await opened('phone');
 
     await user.click(button(words.toOrder));
@@ -281,7 +274,7 @@ describe('what she meets in the first minute', () => {
     expect(screen.queryByRole('heading', { name: words.title })).toBeNull();
   });
 
-  it('"Tạo đơn hàng luôn" opens the order even when what it writes behind fails: she is asked again, nothing worse', async () => {
+  it('"Bỏ qua và tạo đơn hàng" opens the order even when what it writes behind fails: she is asked again, nothing worse', async () => {
     const { api } = await opened('phone', {
       override: (spied) => spied.quietFirstSetup.mockRejectedValue(new ApiError(null)),
     });
@@ -402,7 +395,7 @@ describe('what she meets in the first minute', () => {
       await screen.findAllByRole('heading', { name: DICTIONARIES.vi.nav.orders }),
     ).not.toHaveLength(0);
     expect(api.firstSetup).toHaveBeenCalledWith({
-      plan: { departments: [], numbering: { prefix: 'USR-', digits: 4 } },
+      plan: { departments: [], numbering: { prefix: 'NV-', digits: 3 } },
     });
     expect(screen.queryByText(/Đã tạo/)).toBeNull();
   });
@@ -517,7 +510,7 @@ describe('what she meets in the first minute', () => {
     expect(await said('Đã tạo 2 phòng ban và 6 nhân viên.')).toBeTruthy();
     expect(screen.getByText(words.madeNext)).toBeTruthy();
     await user.click(screen.getByRole('link', { name: words.nameThem }));
-    const ids = ['USR-0002', 'USR-0003', 'USR-0004', 'USR-0005', 'USR-0006', 'USR-0007'];
+    const ids = ['NV-002', 'NV-003', 'NV-004', 'NV-005', 'NV-006', 'NV-007'];
     const given = [
       'Trần Văn Hùng',
       'Nguyễn Thị Lan',
@@ -571,7 +564,7 @@ const ordersShown = async () =>
   ).not.toHaveLength(0);
 
 describe('the first setup, mended', () => {
-  it('at 768 the foot’s two acts stand in one row, "Tạo đơn hàng luôn" first and the main act last, each as wide as its words; in the 1280 card both fill it', async () => {
+  it('at 768 the foot’s two acts stand in one row, "Bỏ qua và tạo đơn hàng" first and the main act last, each as wide as its words; in the 1280 card both fill it', async () => {
     await opened('rows');
     const [later, main] = [button(words.toOrder), button(words.createDepartments)];
 
@@ -686,52 +679,52 @@ describe('the first setup, mended', () => {
       override: (spied, original) =>
         changeSetup(spied, original, (setup) => ({
           ...setup,
-          numbering: { prefix: 'NV-', digits: 3 },
+          numbering: { prefix: 'USR-', digits: 4 },
         })),
     });
 
-    expect(screen.getByText(words.codeLine.replace('{{code}}', 'NV-001'))).toBeTruthy();
-    expect(screen.queryByText(words.codeLine.replace('{{code}}', 'USR-0001'))).toBeNull();
+    expect(screen.getByText(words.codeLine.replace('{{code}}', 'USR-0001'))).toBeTruthy();
+    expect(screen.queryByText(words.codeLine.replace('{{code}}', 'NV-001'))).toBeNull();
   });
 
   it('the line on the code says the first person’s code where hers is a word of her own, and the first code the format gives where nobody is made', async () => {
     await opened('phone', {
       override: (spied, original) =>
         changePeople(spied, original, (employee) =>
-          employee.code === 'USR-0001' ? { ...employee, code: 'HOA' } : employee,
+          employee.code === 'NV-001' ? { ...employee, code: 'HOA' } : employee,
         ),
     });
 
-    expect(screen.getByText(words.codeLine.replace('{{code}}', 'USR-0001'))).toBeTruthy();
+    expect(screen.getByText(words.codeLine.replace('{{code}}', 'NV-001'))).toBeTruthy();
     expect(screen.queryByText(words.codeLine.replace('{{code}}', 'HOA'))).toBeNull();
     await typeCount('phone', 0, '3');
-    expect(screen.getByText(words.codeLine.replace('{{code}}', 'USR-0001'))).toBeTruthy();
+    expect(screen.getByText(words.codeLine.replace('{{code}}', 'NV-001'))).toBeTruthy();
   });
 
-  it('the code starts from the company’s own format: an operator’s NV- with three digits is what its boxes hold when opened, and her press sends it untouched', async () => {
+  it('the code starts from the company’s own format: an operator’s USR- with four digits is what its boxes hold when opened, and her press sends it untouched', async () => {
     const { api } = await opened('phone', {
       override: (spied, original) =>
         changeSetup(spied, original, (setup) => ({
           ...setup,
-          numbering: { prefix: 'NV-', digits: 3 },
+          numbering: { prefix: 'USR-', digits: 4 },
         })),
     });
 
     expect(screen.queryByRole('textbox', { name: words.letters })).toBeNull();
     await user.click(button(words.change));
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: words.letters }).value).toBe(
-      'NV-',
+      'USR-',
     );
     expect(
       screen.getByRole<HTMLInputElement>('textbox', {
         name: DICTIONARIES.vi.setup.numberingDigits,
       }).value,
-    ).toBe('3');
+    ).toBe('4');
     await user.click(button(words.createDepartments));
 
     expect(await said('Đã tạo 3 phòng ban.')).toBeTruthy();
     expect(api.firstSetup).toHaveBeenCalledWith({
-      plan: expect.objectContaining({ numbering: { prefix: 'NV-', digits: 3 } }) as object,
+      plan: expect.objectContaining({ numbering: { prefix: 'USR-', digits: 4 } }) as object,
     });
   });
 
@@ -765,15 +758,12 @@ describe('the first setup, mended', () => {
     expect(last.nextElementSibling).toBeNull();
   });
 
-  it('a department’s dot is centred on its name box’s first line, as high as a press on a phone, and her circle is the list’s: no department', async () => {
+  it('a department’s dot is centred on its name box’s first line, as high as a press on a phone', async () => {
     await opened('phone');
 
     expect(
       document.querySelector('div[aria-hidden][style*="align-items"]')!.getAttribute('style'),
     ).toContain('height: var(--credo-press)');
-    expect(document.querySelector('.mantine-Avatar-root')!.getAttribute('style')).toContain(
-      'dashed',
-    );
   });
 
   it('at 1280 the dot is as high as a small input', async () => {
@@ -788,11 +778,9 @@ describe('the first setup, mended', () => {
 describe.each(WIDTHS)('the first setup with people already there, at %s', (_name, width) => {
   const there = (...codes: string[]) => ({ override: withPeople(...codes) });
 
-  it('says they stay and are not counted, and that the numbers are further people', async () => {
-    await opened(width, there('USR-0002', 'USR-0003'));
+  it('counts the numbers typed as further people', async () => {
+    await opened(width, there('NV-002', 'NV-003'));
 
-    const sentence = words.youWith.replace('{{staff}}', '2 nhân viên');
-    expect(screen.getAllByText(sentence)).not.toHaveLength(0);
     await typeCount(width, 0, '4');
     expect(
       screen.getByText(
@@ -806,24 +794,27 @@ describe.each(WIDTHS)('the first setup with people already there, at %s', (_name
       expect(screen.queryByRole('columnheader', { name: words.numberWide })).toBeNull();
     }
     // her code stays in sight on the line on the code, and the next after theirs is the first new one
-    expect(screen.getByText(words.codeLine.replace('{{code}}', 'USR-0001'))).toBeTruthy();
+    expect(screen.getByText(words.codeLine.replace('{{code}}', 'NV-001'))).toBeTruthy();
   });
 
   it('reads one person as one', async () => {
-    await opened(width, there('USR-0002'));
+    await opened(width, there('NV-002'));
 
-    expect(screen.getAllByText(words.youWith.replace('{{staff}}', '1 nhân viên'))).not.toHaveLength(
-      0,
-    );
+    await typeCount(width, 0, '1');
+    expect(
+      screen.getByText(
+        (width === 'wide' ? words.totalWide : words.totalNew).replace('{{staff}}', '1 nhân viên'),
+      ),
+    ).toBeTruthy();
   });
 
   it('sends the plan as typed, and the example goes on after the codes held', async () => {
     const { api } = await opened(width, {
       override: (spied, original) => {
-        withPeople('USR-0002', 'USR-0003')(spied, original);
+        withPeople('NV-002', 'NV-003')(spied, original);
         changeSetup(spied, original, (setup) => ({
           ...setup,
-          numbering: { prefix: 'NV-', digits: 3 },
+          numbering: { prefix: 'USR-', digits: 4 },
         }));
       },
     });
@@ -832,7 +823,7 @@ describe.each(WIDTHS)('the first setup with people already there, at %s', (_name
 
     expect(
       screen.getByText(
-        words.exampleStaff.replace('{{first}}', 'NV-002').replace('{{last}}', 'NV-003'),
+        words.exampleStaff.replace('{{first}}', 'USR-0002').replace('{{last}}', 'USR-0003'),
       ),
     ).toBeTruthy();
     await user.click(button(create(2)));
@@ -851,19 +842,20 @@ describe('the setup page follows the staff copy until she has touched anything',
   ) =>
     spied.staffCopy.mockImplementationOnce(async (version) => {
       const old = await original.staffCopy(version);
-      await original.addEmployee({ name: 'Hùng', code: 'USR-0101', extra: {} });
+      await original.addEmployee({ name: 'Hùng', code: 'NV-101', extra: {} });
       return old;
     });
-  const sentence = words.youWith.replace('{{staff}}', '1 nhân viên');
+  /** Where people are there, the table's number heading says the numbers are further people. */
+  const further = () => screen.queryByRole('columnheader', { name: words.numberWideNew });
 
   it('counts a person the check brings a moment later, as it counts the ones read at first', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     await opened('wide', { override: lateArrival });
-    expect(screen.queryByText(sentence)).toBeNull();
+    expect(further()).toBeNull();
 
     await act(() => vi.advanceTimersByTimeAsync(CHECK_EVERY_MS));
 
-    expect(await screen.findAllByText(sentence)).not.toHaveLength(0);
+    expect(await screen.findByRole('columnheader', { name: words.numberWideNew })).toBeTruthy();
   });
 
   it('holds what it read from her first touch: a person who comes after is not counted under her hands', async () => {
@@ -873,6 +865,6 @@ describe('the setup page follows the staff copy until she has touched anything',
 
     await act(() => vi.advanceTimersByTimeAsync(CHECK_EVERY_MS));
 
-    expect(screen.queryByText(sentence)).toBeNull();
+    expect(further()).toBeNull();
   });
 });

@@ -123,17 +123,17 @@ describe('holdsUnits and unitOf', () => {
 });
 
 describe('a person not named yet', () => {
-  const unnamed = { name: 'USR-0005', code: 'USR-0005' };
-  const named = { name: 'Lê Minh', code: 'USR-0005' };
+  const unnamed = { name: 'NV-005', code: 'NV-005' };
+  const named = { name: 'Lê Minh', code: 'NV-005' };
 
   it('says the words in the code’s place, and the code for a person who has a name', () => {
-    expect(codeOrNotNamed(unnamed, 'Chưa đặt tên')).toBe('Chưa đặt tên');
-    expect(codeOrNotNamed(named, 'Chưa đặt tên')).toBe('USR-0005');
+    expect(codeOrNotNamed(unnamed, 'Chưa nhập tên')).toBe('Chưa nhập tên');
+    expect(codeOrNotNamed(named, 'Chưa nhập tên')).toBe('NV-005');
   });
 
   it('says the code once in a window’s subject line, and the name then the code for a named person', () => {
-    expect(personLine(unnamed)).toBe('USR-0005');
-    expect(personLine(named)).toBe('Lê Minh · USR-0005');
+    expect(personLine(unnamed)).toBe('NV-005');
+    expect(personLine(named)).toBe('Lê Minh · NV-005');
   });
 
   it('hides the words for no department from the owner, who has none until she is given one, and from nobody else', () => {

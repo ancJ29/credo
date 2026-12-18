@@ -373,7 +373,7 @@ describe('the fake Api', () => {
       await fresh.firstSetup({
         plan: {
           departments: [{ name: 'Kho', people: 1 }],
-          numbering: { prefix: 'USR-', digits: 4 },
+          numbering: { prefix: 'NV-', digits: 3 },
         },
       }),
     );
@@ -2526,7 +2526,7 @@ describe('the fake Api’s import', () => {
     const api = fake('', { client: 'fake.session' });
     const { results } = await api.importEmployees([
       { name: 'Một', extra: { phone: '0900' } },
-      { name: 'Hai', code: 'nv-7', extra: {}, departmentId: DEMO_STAFF_SETUP.departments[0]?.id },
+      { name: 'Hai', code: 'usr-7', extra: {}, departmentId: DEMO_STAFF_SETUP.departments[0]?.id },
       { name: 'Ba', code: 'emp-0002', extra: {} },
       { name: 'Bốn', extra: {} },
     ]);
@@ -2534,12 +2534,12 @@ describe('the fake Api’s import', () => {
     expect(results.map((result) => result.kind)).toEqual(['added', 'added', 'refused', 'added']);
     expect(results[2]).toEqual({ kind: 'refused', reason: 'taken' });
     const added = results.flatMap((result) => (result.kind === 'added' ? [result.employee] : []));
-    expect(added.map((person) => person.code)).toEqual(['EMP-0009', 'NV-7', 'EMP-0010']);
+    expect(added.map((person) => person.code)).toEqual(['EMP-0009', 'USR-7', 'EMP-0010']);
     expect(added[1]?.department?.name).toBe('Kho');
     for (const person of added) {
       expect((await personOf(api, person.id)).signIn.ready, person.code).toBe(false);
     }
-    expect((await employeesOf(api)).map((person) => person.code)).toContain('NV-7');
+    expect((await employeesOf(api)).map((person) => person.code)).toContain('USR-7');
 
     const failing = fake('importEmployees:503', { client: 'fake.session' });
     expect(await status(failing.importEmployees([{ name: 'Một', extra: {} }]))).toBe(503);
@@ -2816,21 +2816,21 @@ describe('the fake Api’s naming of many people', () => {
       return reply.reply.employee.employee;
     };
     const [one, two, three] = [
-      await added('NV-1', 'nv-1'),
-      await added('NV-2', 'nv-2'),
-      await added('Lan', 'nv-3'),
+      await added('USR-1', 'usr-1'),
+      await added('USR-2', 'usr-2'),
+      await added('Lan', 'usr-3'),
     ];
 
     const reply = await api.nameStaff([
       { id: one.id, name: 'Hùng' },
-      { id: two.id, name: 'NV-2' },
+      { id: two.id, name: 'USR-2' },
       { id: three.id, name: 'Mai' },
       { id: newId(), name: 'Không ai' },
     ]);
 
     expect(reply).toEqual({ named: 2, skipped: 2 });
     const names = Object.fromEntries((await employeesOf(api)).map((p) => [p.code, p.name]));
-    expect(names).toMatchObject({ 'NV-1': 'Hùng', 'NV-2': 'NV-2', 'NV-3': 'Lan' });
+    expect(names).toMatchObject({ 'USR-1': 'Hùng', 'USR-2': 'USR-2', 'USR-3': 'Lan' });
     expect(await status(api.nameStaff([]))).toBe(400);
   });
 });
@@ -2842,7 +2842,7 @@ describe('the fake Api’s first setup', () => {
       cue: parseCue(cue || null),
       firstSetup: state,
     });
-  const plan = (people: number, prefix = 'USR-', digits = 4) => ({
+  const plan = (people: number, prefix = 'NV-', digits = 3) => ({
     plan: {
       departments: [
         { name: 'Kho', people },
@@ -2901,10 +2901,10 @@ describe('the fake Api’s first setup', () => {
     expect(again).toEqual(first);
     const { people, setup } = await staffOf(api);
     expect(people.map(({ employee }) => employee.code)).toEqual([
-      'USR-0001',
-      'USR-0002',
-      'USR-0003',
-      'USR-0004',
+      'NV-001',
+      'NV-002',
+      'NV-003',
+      'NV-004',
     ]);
     expect(people.slice(1).every(({ employee }) => employee.name === employee.code)).toBe(true);
     expect(people[1].employee.department?.id).toBe(setup.departments[0].id);
@@ -2913,17 +2913,21 @@ describe('the fake Api’s first setup', () => {
   it('puts the owner’s code in the new format while it is a number of the old one', async () => {
     const api = fresh('open');
 
-    await api.firstSetup(plan(2, 'NV-', 3));
+    await api.firstSetup(plan(2, 'USR-', 4));
 
     const { people } = await staffOf(api);
-    expect(people.map(({ employee }) => employee.code)).toEqual(['NV-001', 'NV-002', 'NV-003']);
+    expect(people.map(({ employee }) => employee.code)).toEqual([
+      'USR-0001',
+      'USR-0002',
+      'USR-0003',
+    ]);
   });
 
   it('finishes a setup begun with no plan, and refuses a press with no plan, a plan the digits do not hold, and a call that is no press', async () => {
     const begun = fresh('begun');
     expect(await begun.firstSetup({})).toEqual({ made: { departments: 3, people: 10 } });
     expect(await status(fresh('open').firstSetup({}))).toBe(400);
-    expect(await status(fresh('open').firstSetup(plan(20, 'NV-', 1)))).toBe(400);
+    expect(await status(fresh('open').firstSetup(plan(20, 'USR-', 1)))).toBe(400);
     expect(await status(fresh('open').firstSetup({ plan: { departments: [] } } as never))).toBe(
       400,
     );
@@ -2935,17 +2939,17 @@ describe('the fake Api’s first setup', () => {
     await api.addEmployee({ name: 'Hai', extra: {} });
     expect((await api.me()).firstSetup?.ask).toBe(false);
 
-    expect(await api.firstSetup(plan(2, 'NV-', 3))).toEqual({
+    expect(await api.firstSetup(plan(2, 'USR-', 4))).toEqual({
       made: { departments: 2, people: 2 },
     });
 
     const { people } = await staffOf(api);
     expect(people.map(({ employee }) => employee.code)).toEqual([
-      'NV-001',
-      'USR-0002',
-      'USR-0003',
+      'USR-0001',
       'NV-002',
       'NV-003',
+      'USR-0002',
+      'USR-0003',
     ]);
     expect(people[1].employee.department).toBeNull();
     expect(people[1].employee.name).toBe('Một');
@@ -2953,12 +2957,12 @@ describe('the fake Api’s first setup', () => {
 
   it('leaves her code as it is where a colleague holds the one meant for her', async () => {
     const api = fresh('open');
-    await api.addEmployee({ name: 'Một', code: 'NV-001', extra: {} });
+    await api.addEmployee({ name: 'Một', code: 'USR-0001', extra: {} });
 
-    await api.firstSetup(plan(1, 'NV-', 3));
+    await api.firstSetup(plan(1, 'USR-', 4));
 
     const { people } = await staffOf(api);
-    expect(people.map(({ employee }) => employee.code)).toEqual(['USR-0001', 'NV-001', 'NV-002']);
+    expect(people.map(({ employee }) => employee.code)).toEqual(['NV-001', 'USR-0001', 'USR-0002']);
   });
 
   it('is told nothing was made where the company has a department, and is refused where the company holds no first setup or the caller is no owner', async () => {
@@ -3011,17 +3015,17 @@ describe('the fake Api’s import, a row the system is busy on', () => {
   it('A row whose add fails with a 503 is its own result, busy, and the call goes on to the next row; any other failure fails the call', async () => {
     const api = fake('addEmployee:503', { client: 'fake.session' });
     const reply = await api.importEmployees([
-      { name: 'Một', code: 'nv-1', extra: {} },
-      { name: 'Hai', code: 'nv-2', extra: {} },
+      { name: 'Một', code: 'usr-1', extra: {} },
+      { name: 'Hai', code: 'usr-2', extra: {} },
     ]);
 
     expect(
       reply.results.map((result) => (result.kind === 'added' ? 'added' : result.reason)),
     ).toEqual(['busy', 'added']);
     expect((await employeesOf(api)).map((person) => person.code)).toEqual(
-      expect.arrayContaining(['NV-2']),
+      expect.arrayContaining(['USR-2']),
     );
-    expect((await employeesOf(api)).map((person) => person.code)).not.toContain('NV-1');
+    expect((await employeesOf(api)).map((person) => person.code)).not.toContain('USR-1');
 
     const forbidden = fake('addEmployee:403', { client: 'fake.session' });
     expect(await status(forbidden.importEmployees([{ name: 'Một', extra: {} }]))).toBe(403);
@@ -3048,8 +3052,8 @@ describe('the fake Api’s record and list', () => {
     const third = await api.addEmployee({ name: 'Ba', extra: {} });
     expect(third.kind === 'added' && third.reply.employee.employee.code).toBe('NV001');
     // and a code given is kept as given, in capitals
-    const given = await api.addEmployee({ name: 'Bốn', code: 'nv-7', extra: {} });
-    expect(given.kind === 'added' && given.reply.employee.employee.code).toBe('NV-7');
+    const given = await api.addEmployee({ name: 'Bốn', code: 'usr-7', extra: {} });
+    expect(given.kind === 'added' && given.reply.employee.employee.code).toBe('USR-7');
   });
 
   it('A person’s save carries the code: the person is then found under the new one, a code taken or a version moved is a result, a deleted person’s code may be given, and a person who is not there is a 404', async () => {

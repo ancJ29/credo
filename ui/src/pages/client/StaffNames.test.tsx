@@ -35,8 +35,8 @@ const box = (code: string) =>
 
 const person = (over: Partial<Employee>): Employee => ({
   id: 'p',
-  code: 'USR-0002',
-  name: 'USR-0002',
+  code: 'NV-002',
+  name: 'NV-002',
   department: null,
   position: null,
   permissions: {},
@@ -52,9 +52,9 @@ describe('who the naming page offers', () => {
       return person({ id: `p${at}`, code, name: code });
     });
     const offered = toName([
-      person({ id: 'owner', code: 'USR-0001', name: 'USR-0001', owner: true }),
-      person({ id: 'left', code: 'USR-0000', name: 'USR-0000', archived: true }),
-      person({ id: 'named', code: 'USR-0003', name: 'Lan' }),
+      person({ id: 'owner', code: 'NV-001', name: 'NV-001', owner: true }),
+      person({ id: 'left', code: 'NV-000', name: 'NV-000', archived: true }),
+      person({ id: 'named', code: 'NV-003', name: 'Lan' }),
       ...many.reverse(),
     ]);
 
@@ -71,14 +71,14 @@ describe('the quick naming page', () => {
     atWidth('phone');
     openApp('/staff/names', {
       language: 'vi',
-      override: (spied, original) => added(spied, original, ['USR-0101', 'USR-0102', 'USR-0103']),
+      override: (spied, original) => added(spied, original, ['NV-101', 'NV-102', 'NV-103']),
     });
 
     expect(await screen.findByRole('heading', { name: words.staffNames.title })).toBeTruthy();
     const save = await screen.findByRole('button', { name: words.staffNames.saveNone });
     expect(save.hasAttribute('disabled')).toBe(true);
-    await user.type(await box('USR-0101'), 'Lê Minh Châu');
-    await user.type(await box('USR-0103'), 'Võ Thanh Tùng');
+    await user.type(await box('NV-101'), 'Lê Minh Châu');
+    await user.type(await box('NV-103'), 'Võ Thanh Tùng');
     await user.click(
       screen.getByRole('button', { name: words.staffNames.save.replace('{{count}}', '2') }),
     );
@@ -93,22 +93,22 @@ describe('the quick naming page', () => {
     atWidth('phone');
     openApp('/staff/names', {
       language: 'vi',
-      override: (spied, original) => added(spied, original, ['USR-0101']),
+      override: (spied, original) => added(spied, original, ['NV-101']),
     });
 
-    expect((await box('USR-0101')).matches(`.${classes.pressInput}[data-one-line]`)).toBe(true);
+    expect((await box('NV-101')).matches(`.${classes.pressInput}[data-one-line]`)).toBe(true);
   });
 
   it('reads the typed boxes by their count, and names one person in the singular', async () => {
     openApp('/staff/names', {
       language: 'vi',
-      override: (spied, original) => added(spied, original, ['USR-0101', 'USR-0102']),
+      override: (spied, original) => added(spied, original, ['NV-101', 'NV-102']),
     });
 
-    await user.type(await box('USR-0102'), '  Đặng Hoài Nam  ');
+    await user.type(await box('NV-102'), '  Đặng Hoài Nam  ');
 
     expect(screen.getByRole('button', { name: saveOf(1) })).toBeTruthy();
-    await user.clear(await box('USR-0102'));
+    await user.clear(await box('NV-102'));
     expect(screen.getByRole('button', { name: words.staffNames.saveNone })).toBeTruthy();
   });
 
@@ -116,12 +116,12 @@ describe('the quick naming page', () => {
     const { api } = openApp('/staff/names', {
       language: 'vi',
       override: (spied, original) => {
-        added(spied, original, ['USR-0101']);
+        added(spied, original, ['NV-101']);
         spied.nameStaff.mockRejectedValueOnce(new ApiError(null));
       },
     });
 
-    await user.type(await box('USR-0101'), 'Ngô Lan');
+    await user.type(await box('NV-101'), 'Ngô Lan');
     await user.click(screen.getByRole('button', { name: saveOf(1) }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.person.saveFailed);
@@ -137,13 +137,13 @@ describe('the quick naming page', () => {
     openApp('/staff/names', {
       language: 'vi',
       override: (spied, original) => {
-        added(spied, original, ['USR-0101', 'USR-0102']);
+        added(spied, original, ['NV-101', 'NV-102']);
         spied.nameStaff.mockResolvedValueOnce({ named: 1, skipped: 1 });
       },
     });
 
-    await user.type(await box('USR-0101'), 'Ngô Lan');
-    await user.type(await box('USR-0102'), 'Tạ Phúc');
+    await user.type(await box('NV-101'), 'Ngô Lan');
+    await user.type(await box('NV-102'), 'Tạ Phúc');
     await user.click(screen.getByRole('button', { name: saveOf(2) }));
 
     expect(await screen.findByText(savedOf(1))).toBeTruthy();
@@ -154,12 +154,12 @@ describe('the quick naming page', () => {
     openApp('/staff/names', {
       language: 'vi',
       override: (spied, original) => {
-        added(spied, original, ['USR-0101', 'USR-0102']);
+        added(spied, original, ['NV-101', 'NV-102']);
         spied.nameStaff.mockResolvedValueOnce({ named: 0, skipped: 2 });
       },
     });
 
-    await user.type(await box('USR-0101'), 'Ngô Lan');
+    await user.type(await box('NV-101'), 'Ngô Lan');
     await user.click(screen.getByRole('button', { name: saveOf(1) }));
 
     expect(await screen.findByText(skippedOf(2))).toBeTruthy();
@@ -169,10 +169,10 @@ describe('the quick naming page', () => {
   it('on a wide screen draws the rows in one card and goes back to the list by Hủy', async () => {
     openApp('/staff/names', {
       language: 'vi',
-      override: (spied, original) => added(spied, original, ['USR-0101']),
+      override: (spied, original) => added(spied, original, ['NV-101']),
     });
 
-    await box('USR-0101');
+    await box('NV-101');
     expect(screen.queryByTestId('page-foot')).toBeNull();
     await user.click(screen.getByRole('link', { name: words.parts.cancel }));
 
@@ -206,21 +206,21 @@ describe('the saving', () => {
     openApp('/staff/names', {
       language: 'vi',
       override: (spied, original) => {
-        added(spied, original, ['USR-0101']);
+        added(spied, original, ['NV-101']);
         spied.nameStaff.mockImplementationOnce(
           () => new Promise((_, reject) => (fail = reject as (error: Error) => void)),
         );
       },
     });
 
-    await user.type(await box('USR-0101'), 'Ngô Lan');
+    await user.type(await box('NV-101'), 'Ngô Lan');
     await user.click(screen.getByRole('button', { name: saveOf(1) }));
 
-    expect((await box('USR-0101')).hasAttribute('disabled')).toBe(true);
+    expect((await box('NV-101')).hasAttribute('disabled')).toBe(true);
     act(() => fail(new ApiError(null)));
 
     await screen.findByRole('alert');
-    const again = await box('USR-0101');
+    const again = await box('NV-101');
     expect(again.hasAttribute('disabled')).toBe(false);
     expect((again as HTMLTextAreaElement).value).toBe('Ngô Lan');
   });
@@ -233,26 +233,26 @@ describe('the page keeps the people it first read', () => {
     const { api } = openApp('/staff/names', {
       language: 'vi',
       override: (spied, original) => {
-        added(spied, original, ['USR-0101', 'USR-0102']);
+        added(spied, original, ['NV-101', 'NV-102']);
         spied.nameStaff.mockRejectedValue(new ApiError(null));
       },
     });
 
-    await user.type(await box('USR-0101'), 'Ngô Lan');
-    await user.type(await box('USR-0102'), 'Tạ Phúc');
+    await user.type(await box('NV-101'), 'Ngô Lan');
+    await user.type(await box('NV-102'), 'Tạ Phúc');
     api.staffCopy.mockRejectedValue(new ApiError(null));
     await user.click(screen.getByRole('button', { name: saveOf(2) }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.person.saveFailed);
-    expect(((await box('USR-0101')) as HTMLTextAreaElement).value).toBe('Ngô Lan');
-    expect(((await box('USR-0102')) as HTMLTextAreaElement).value).toBe('Tạ Phúc');
+    expect(((await box('NV-101')) as HTMLTextAreaElement).value).toBe('Ngô Lan');
+    expect(((await box('NV-102')) as HTMLTextAreaElement).value).toBe('Tạ Phúc');
 
     onlineManager.setOnline(false);
     await user.click(screen.getByRole('button', { name: saveOf(2) }));
 
     await waitFor(() => expect(api.nameStaff).toHaveBeenCalledTimes(2));
     expect((await screen.findByRole('alert')).textContent).toBe(words.person.saveFailed);
-    expect(((await box('USR-0101')) as HTMLTextAreaElement).value).toBe('Ngô Lan');
+    expect(((await box('NV-101')) as HTMLTextAreaElement).value).toBe('Ngô Lan');
     expect(screen.getByRole('button', { name: saveOf(2) })).toBeTruthy();
     expect(api.nameStaff).toHaveBeenLastCalledWith([
       expect.objectContaining({ name: 'Ngô Lan' }),
@@ -266,20 +266,20 @@ describe('the page keeps the people it first read', () => {
       language: 'vi',
       override: (spied, original) => {
         beside = original;
-        added(spied, original, ['USR-0101', 'USR-0102']);
+        added(spied, original, ['NV-101', 'NV-102']);
         spied.nameStaff.mockRejectedValueOnce(new ApiError(null));
       },
     });
 
-    await user.type(await box('USR-0101'), 'Ngô Lan');
-    await user.type(await box('USR-0102'), 'Tạ Phúc');
+    await user.type(await box('NV-101'), 'Ngô Lan');
+    await user.type(await box('NV-102'), 'Tạ Phúc');
     const read = await beside.staffCopy('');
     if (!read.changed) throw new Error('the copy was read whole');
-    const one = read.data.people.find(({ employee }) => employee.code === 'USR-0101')!;
+    const one = read.data.people.find(({ employee }) => employee.code === 'NV-101')!;
     await beside.nameStaff([{ id: one.employee.id, name: 'Người khác' }]);
     await user.click(screen.getByRole('button', { name: saveOf(2) }));
     await screen.findByRole('alert');
-    expect(((await box('USR-0101')) as HTMLTextAreaElement).value).toBe('Ngô Lan');
+    expect(((await box('NV-101')) as HTMLTextAreaElement).value).toBe('Ngô Lan');
 
     await user.click(screen.getByRole('button', { name: saveOf(2) }));
 
@@ -302,7 +302,7 @@ describe('the rows follow the copy until the first character is typed', () => {
         spied.staffCopy.mockImplementationOnce(async (version) => {
           const old = await original.staffCopy(version);
           await Promise.all(
-            ['USR-0101', 'USR-0102'].map((code) =>
+            ['NV-101', 'NV-102'].map((code) =>
               original.addEmployee({ name: code, code, extra: {} }),
             ),
           );
@@ -314,8 +314,8 @@ describe('the rows follow the copy until the first character is typed', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(CHECK_EVERY_MS));
 
-    expect(await box('USR-0101')).toBeTruthy();
-    expect(await box('USR-0102')).toBeTruthy();
+    expect(await box('NV-101')).toBeTruthy();
+    expect(await box('NV-102')).toBeTruthy();
   });
 
   it('holds both rows from the first character typed, though a copy then lacks the other person', async () => {
@@ -324,21 +324,21 @@ describe('the rows follow the copy until the first character is typed', () => {
       language: 'vi',
       override: (spied, original) => {
         beside = original;
-        added(spied, original, ['USR-0101', 'USR-0102']);
+        added(spied, original, ['NV-101', 'NV-102']);
         spied.nameStaff.mockRejectedValueOnce(new ApiError(null));
       },
     });
 
-    await user.type(await box('USR-0101'), 'Ngô Lan');
+    await user.type(await box('NV-101'), 'Ngô Lan');
     const read = await beside.staffCopy('');
     if (!read.changed) throw new Error('the copy was read whole');
-    const one = read.data.people.find(({ employee }) => employee.code === 'USR-0102')!;
+    const one = read.data.people.find(({ employee }) => employee.code === 'NV-102')!;
     await beside.nameStaff([{ id: one.employee.id, name: 'Người khác' }]);
     await user.click(screen.getByRole('button', { name: saveOf(1) }));
     await screen.findByRole('alert');
 
-    expect(await box('USR-0101')).toBeTruthy();
-    expect(await box('USR-0102')).toBeTruthy();
+    expect(await box('NV-101')).toBeTruthy();
+    expect(await box('NV-102')).toBeTruthy();
     expect(api.nameStaff).toHaveBeenCalledTimes(1);
   });
 });
@@ -348,10 +348,10 @@ describe('the foot by width', () => {
     const draws = (language: 'vi') =>
       openApp('/staff/names', {
         language,
-        override: (spied, original) => added(spied, original, ['USR-0101']),
+        override: (spied, original) => added(spied, original, ['NV-101']),
       });
     const view = draws('vi');
-    await box('USR-0101');
+    await box('NV-101');
     const names = () =>
       screen
         .getAllByRole('link')
@@ -366,7 +366,7 @@ describe('the foot by width', () => {
 
     atWidth('phone');
     draws('vi');
-    await box('USR-0101');
+    await box('NV-101');
     expect(names()).toEqual([words.staffNames.saveNone, words.parts.cancel]);
   });
 });
@@ -376,10 +376,10 @@ describe('the phone’s page', () => {
     atWidth('phone');
     openApp('/staff/names', {
       language: 'vi',
-      override: (spied, original) => added(spied, original, ['USR-0101']),
+      override: (spied, original) => added(spied, original, ['NV-101']),
     });
 
-    await box('USR-0101');
+    await box('NV-101');
 
     expect(screen.getByTestId('page-foot')).toBeTruthy();
     // the side menu alone (the stylesheet hides it on a phone), never the phone's bar
@@ -417,56 +417,56 @@ describe('a person not named yet, read on the list, the quick view and the page'
   const open = (path: string) =>
     openApp(path, {
       language: 'vi',
-      override: (spied, original) => added(spied, original, ['USR-0101', 'USR-0102']),
+      override: (spied, original) => added(spied, original, ['NV-101', 'NV-102']),
     });
 
-  it('on a wide list has the code for a name and the words "no name yet" in the code’s place, after everybody who has a name', async () => {
+  it('on a wide list has the code for a name and the words "no name entered yet" in the code’s place, after everybody who has a name', async () => {
     open('/staff');
 
-    const first = (await screen.findAllByText('USR-0101'))[0];
+    const first = (await screen.findAllByText('NV-101'))[0];
     expect(first).toBeTruthy();
     expect(screen.getAllByText(new RegExp(words.staffNames.notNamed)).length).toBeGreaterThan(1);
     const names = screen.getAllByRole('button').map((one) => one.textContent);
     const at = (name: string) => names.findIndex((one) => one === name);
-    expect(at('USR-0101')).toBeGreaterThan(at('Nguyễn Thị Lan') === -1 ? 0 : at('Nguyễn Thị Lan'));
-    expect(at('USR-0102')).toBeGreaterThan(at('USR-0101'));
+    expect(at('NV-101')).toBeGreaterThan(at('Nguyễn Thị Lan') === -1 ? 0 : at('Nguyễn Thị Lan'));
+    expect(at('NV-102')).toBeGreaterThan(at('NV-101'));
   });
 
-  it('on a phone says "Chưa đặt tên" after the unit on the row', async () => {
+  it('on a phone says "Chưa nhập tên" after the unit on the row', async () => {
     atWidth('phone');
     openApp('/staff', {
       language: 'vi',
       override: (spied, original) => {
-        added(spied, original, ['USR-0101']);
+        added(spied, original, ['NV-101']);
         const kho = DEMO_STAFF_SETUP.departments[0];
         void original.addEmployee({
-          name: 'USR-0103',
-          code: 'USR-0103',
+          name: 'NV-103',
+          code: 'NV-103',
           extra: {},
           departmentId: kho.id,
         });
       },
     });
 
-    await screen.findAllByText('USR-0103');
+    await screen.findAllByText('NV-103');
 
     expect(document.body.textContent).toContain(
-      `${DEMO_STAFF_SETUP.departments[0].name} · Chưa đặt tên`,
+      `${DEMO_STAFF_SETUP.departments[0].name} · Chưa nhập tên`,
     );
     expect(screen.getAllByText(new RegExp(words.staffNames.notNamed)).length).toBeGreaterThan(1);
   });
 
-  it('opens a quick view and a page that say "no name yet" with the code once, and the edit’s name box holds the code', async () => {
+  it('opens a quick view and a page that say "no name entered yet" with the code once, and the edit’s name box holds the code', async () => {
     open('/staff');
 
-    await openFromList('USR-0101', 'vi');
+    await openFromList('NV-101', 'vi');
 
-    expect(await screen.findByRole('heading', { name: 'USR-0101' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'NV-101' })).toBeTruthy();
     const head = screen.getAllByText(new RegExp(words.staffNames.notNamed))[0];
-    expect(head.textContent).not.toContain('USR-0101');
+    expect(head.textContent).not.toContain('NV-101');
     await user.click(await screen.findByRole('button', { name: words.person.edit }));
     expect(
       (await screen.findByRole<HTMLInputElement>('textbox', { name: words.person.name })).value,
-    ).toBe('USR-0101');
+    ).toBe('NV-101');
   });
 });

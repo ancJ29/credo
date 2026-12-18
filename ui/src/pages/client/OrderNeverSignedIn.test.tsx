@@ -45,14 +45,16 @@ describe('an order says that its driver never signed in', () => {
     },
   );
 
-  it('gives the owner "Gửi lời mời", which opens the invitation to the driver', async () => {
+  it('gives the owner "Gửi thông tin đăng nhập", which opens the sign-in details for the driver', async () => {
     openApp(at(order), { language: 'vi' });
     await settled(order.number);
 
     expect(await screen.findByText(said())).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: words.invite.act }));
 
-    expect(await screen.findByRole('dialog', { name: /^Mời .+ vào ứng dụng/ })).toBeTruthy();
+    expect(
+      await screen.findByRole('dialog', { name: /^Gửi thông tin đăng nhập cho .+/ }),
+    ).toBeTruthy();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });

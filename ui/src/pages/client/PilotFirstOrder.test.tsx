@@ -114,7 +114,7 @@ describe('the first order of a new company, on a phone', () => {
 });
 
 describe('the first order of a new owner who goes straight to it', () => {
-  it('from the first screen to the delivered order, alone, with no detour: "Tạo đơn hàng luôn", the order written, given to herself with one press, opened to deliver, the photo sent', async () => {
+  it('from the first screen to the delivered order, alone, with no detour: "Bỏ qua và tạo đơn hàng", the order written, given to herself with one press, opened to deliver, the photo sent', async () => {
     atWidth('phone');
     const drawn = openApp('/orders', { firstSetup: 'open', language: 'vi' });
 

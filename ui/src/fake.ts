@@ -708,7 +708,7 @@ export function createFakeApi({
   const ownerOn = empty && noStaff;
   const ownerPerson = (): Employee => ({
     id: OWNER_ID,
-    code: fresh ? 'USR-0001' : 'EMP-0001',
+    code: fresh ? 'NV-001' : 'EMP-0001',
     name: OWNER_NAME,
     department: null,
     position: null,
