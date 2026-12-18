@@ -1,0 +1,205 @@
+import { DEMO_TODAY } from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes, useLocation } from 'react-router';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { encodeState, readable } from '../../../tests/address';
+import { choose } from '../../../tests/choose';
+import { draw } from '../../../tests/render';
+import { atWidth, hideByWidthNow } from '../../../tests/width';
+import { DICTIONARIES } from '../../i18n';
+import { createListKeep } from '../../listKeep';
+import { sceneParts } from '../../scene';
+import { OrdersPage } from './OrdersPage';
+
+const words = DICTIONARIES.en;
+const root = { name: 'root', root: true, permissions: {} };
+const user = userEvent.setup({ delay: null });
+const SLOW = { timeout: 20_000 };
+/** The day after the demo's today: the demo's orders for its today are late then. */
+const NEXT_DAY = '2026-11-05';
+
+function Probe() {
+  return <output aria-label="address">{useLocation().search}</output>;
+}
+const address = () => screen.getByLabelText('address').textContent;
+
+/** The orders page as the app routes it at `path`, the page's today being `today`. */
+function drawn(path: string, today = DEMO_TODAY, lists?: ReturnType<typeof createListKeep>) {
+  const { api, shrink } = sceneParts({ language: 'en' });
+  const props = {
+    api,
+    user: root,
+    onSignedOut: () => {},
+    onForbidden: () => {},
+    today: () => today,
+    shrink,
+    lists,
+  };
+  return draw(
+    <>
+      <Routes>
+        <Route path="/orders" element={<OrdersPage {...props} />} />
+        <Route path="/orders/:id" element={<p>an order opened</p>} />
+      </Routes>
+      <Probe />
+    </>,
+    'en',
+    path,
+  );
+}
+
+/** The numbers of the table's rows. */
+const numbers = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => row.querySelector('td')?.textContent);
+/** The row of the table that holds this number, as the cells say it. */
+const rowOf = (number: string) =>
+  screen.getAllByRole('row').find((row) => row.querySelector('td')?.textContent === number)!;
+/** A phone's rows by the number each names. */
+const phoneRows = () =>
+  screen
+    .getAllByRole('button')
+    .filter((button) => button.getAttribute('aria-labelledby')?.endsWith('-name'))
+    .map((button) => button.textContent?.slice(0, 8));
+const drawer = () =>
+  user.click(screen.getByRole('button', { name: new RegExp(words.staff.filterButton) }));
+const radio = (name: string) => screen.getByRole('radio', { name });
+const show = (count: number) =>
+  screen.findByRole('button', {
+    name: words.orders.filterShow.replace('{{count}}', String(count)),
+  });
+
+describe('the orders’ marks and filters', () => {
+  beforeEach(hideByWidthNow);
+
+  it('order-marks#2: from a tablet’s width the table says “Urgent” on a waiting delivery for the day it was given and “Late” once its day is past, each after the status chip', async () => {
+    atWidth('wide');
+    drawn('/orders');
+    await screen.findByText('DH-00016', {}, SLOW);
+    expect(within(rowOf('DH-00013')).getByText(words.orders.urgent)).toBeTruthy();
+    expect(within(rowOf('DH-00013')).queryByText(words.orders.late)).toBeNull();
+    expect(within(rowOf('DH-00016')).queryByText(words.orders.urgent)).toBeNull();
+    expect(within(rowOf('DH-00010')).queryByText(words.orders.urgent)).toBeNull();
+    expect(within(screen.getByRole('table')).queryByText(words.orders.late)).toBeNull();
+  });
+
+  it('order-marks#1: a day later the same orders are late, “Urgent” goes with the day it was given, and a late one is late whatever its sort', async () => {
+    atWidth('wide');
+    drawn('/orders', NEXT_DAY);
+    await screen.findByText('DH-00016', {}, SLOW);
+    for (const number of ['DH-00010', 'DH-00011', 'DH-00013']) {
+      expect(within(rowOf(number)).getByText(words.orders.late)).toBeTruthy();
+    }
+    expect(within(rowOf('DH-00016')).queryByText(words.orders.late)).toBeNull();
+    expect(within(rowOf('DH-00013')).getByText(words.orders.urgent)).toBeTruthy();
+  });
+
+  it('order-marks#3: from a tablet’s width the bar’s three selects narrow by status, delivery day and urgent, write the address’s f, and “Clear filters” takes them off', async () => {
+    atWidth('wide');
+    drawn('/orders', NEXT_DAY);
+    await screen.findByText('DH-00016', {}, SLOW);
+    const all = numbers().length;
+
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.orders.filterDay }),
+      words.orders.late,
+    );
+    expect(numbers().sort()).toEqual(['DH-00010', 'DH-00011', 'DH-00013']);
+    expect(readable(address())).toBe('?{"d":"late"}');
+
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.orders.filterOnly }),
+      words.orders.onlyUrgent,
+    );
+    expect(numbers()).toEqual(['DH-00013']);
+    expect(readable(address())).toBe('?{"d":"late","u":1}');
+
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    await waitFor(() => expect(numbers()).toHaveLength(all));
+    expect(address()).toBe('');
+
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.orders.filterStatus }),
+      words.orders.state.draft,
+    );
+    expect(numbers().length).toBeLessThan(all);
+    expect(readable(address())).toBe('?{"s":"draft"}');
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.orders.filterStatus }),
+      words.staff.pickAll,
+    );
+    expect(numbers()).toHaveLength(all);
+  });
+
+  it('order-marks#3: the day filter keeps today’s, tomorrow’s and the orders with no day yet', async () => {
+    atWidth('wide');
+    drawn('/orders');
+    await screen.findByText('DH-00016', {}, SLOW);
+    const day = () => screen.getByRole('combobox', { name: words.orders.filterDay });
+    await choose(user, day(), words.orders.dayToday);
+    // the delivered one of today stands in today's too
+    expect(numbers().sort()).toEqual(['DH-00010', 'DH-00011', 'DH-00012', 'DH-00013']);
+    await choose(user, day(), words.orders.dayTomorrow);
+    expect(numbers()).toEqual(['DH-00016']);
+    await choose(user, day(), words.orders.dayNone);
+    expect(numbers()).toEqual(['DH-00014']);
+    await choose(user, day(), words.staff.pickAll);
+    await waitFor(() => expect(numbers().length).toBeGreaterThan(1));
+  });
+
+  it('order-marks#3: a link’s filters open the list narrowed', async () => {
+    atWidth('wide');
+    drawn(`/orders?f=${encodeState({ u: 1 })}`);
+    await screen.findByText('DH-00013', {}, SLOW);
+    expect(numbers()).toEqual(['DH-00013']);
+  });
+
+  it('order-marks#3: on a phone one “Filter” button beside the search opens a drawer with the three groups, counts what a draft keeps, applies it and keeps it across a reload', async () => {
+    const store = new Map<string, string>();
+    const lists = () =>
+      createListKeep(
+        {
+          getItem: (key) => store.get(key) ?? null,
+          setItem: (key, value) => void store.set(key, value),
+          removeItem: (key) => void store.delete(key),
+        },
+        () => 1000,
+        { client: 'minh-phat', person: 'root' },
+      );
+    atWidth('phone');
+    const first = drawn('/orders', NEXT_DAY, lists());
+    await screen.findByRole('button', { name: /DH-00016/ }, SLOW);
+    const all = phoneRows().length;
+    expect(screen.getByRole('textbox', { name: words.staff.search })).toBeTruthy();
+    expect(screen.getAllByText(words.orders.late)).toHaveLength(3);
+
+    await drawer();
+    expect(screen.getByRole('heading', { name: words.orders.filterStatus })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: words.orders.filterDay })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: words.orders.filterOnly })).toBeTruthy();
+    await user.click(radio(words.orders.late));
+    await show(3);
+    await user.click(radio(words.orders.onlyUrgent));
+    await user.click(await show(1));
+    await waitFor(() => expect(phoneRows()).toEqual(['DH-00013']));
+    expect(readable(address())).toBe('?{"d":"late","u":1}');
+    first.unmount();
+
+    atWidth('phone');
+    drawn('/orders', NEXT_DAY, lists());
+    await waitFor(() => expect(phoneRows()).toEqual(['DH-00013']), SLOW);
+
+    await drawer();
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    await user.click(await screen.findByRole('button', { name: new RegExp(`${all}`) }));
+    await waitFor(() => expect(phoneRows()).toHaveLength(all));
+    expect(address()).toBe('');
+  });
+});
