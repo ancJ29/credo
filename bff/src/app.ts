@@ -27,7 +27,8 @@ import { readConfig } from './records/config';
 import { firstSetupTold } from './records/first-setup';
 import { readOwnerPerson } from './records/owner';
 import { type StoreOfLine, type TenantStorage, tenantStorage } from './records/records';
-import { readEmployee } from './records/staff-list';
+import { readEmployee, STAFF_LIST } from './records/staff-list';
+import { change } from './records/whole';
 import { readSetup, readSignIn } from './records/staff-records';
 import { registerMoveClientRoutes } from './routes/client-move';
 import { registerClientSettingsRoutes } from './routes/client-settings';
@@ -178,6 +179,7 @@ async function viewOf(
     ),
     employeeId: person.id,
     code: person.code,
+    ...(person.signedIn === false ? { neverSignedIn: true as const } : {}),
     setup: read,
   };
 }
@@ -351,6 +353,17 @@ export function buildApp({
     if (typeof kept === 'string') await sessionsOf(request.storage).end(kept);
   }
 
+  /** A person's first sign-in: the mark `signedIn: false` made at their add is made `true`, in one write of the
+   * list, only where the record holds `false`. A person of before, the owner and the root hold none. */
+  async function signedInOnce(request: FastifyRequest, id: string) {
+    await change({ storage: request.storage, log: request.log }, STAFF_LIST, (list) => {
+      const found = list.records.find(({ record }) => record.id === id)?.record;
+      /* v8 ignore next 2 -- the list as it is by now: another sign-in of theirs wrote the mark first */
+      if (found?.signedIn !== false) return { answer: null };
+      return { put: [{ ...found, signedIn: true }], answer: null };
+    });
+  }
+
   /** The one ending of every way to sign in, once it is known good: the session the device still
    * keeps is ended, a new one is issued to the device the call names, and the person is answered as
    * the app shows them. `passkey` is the id of the key that signed in, none for any other way. */
@@ -362,6 +375,7 @@ export function buildApp({
     await endKept(request);
     const sessions = sessionsOf(request.storage);
     const issued = await sessions.issue(device, as.name, as.generation, as.passkey);
+    if (as.view.neverSignedIn) await signedInOnce(request, as.view.employeeId as string);
     // Told to the owner alone, beside the user: the page opens on the setup from it.
     const firstSetup = await firstSetupTold(request, as.view);
     return { ...issued, user: userViewOf(as.view), ...(firstSetup ? { firstSetup } : {}) };

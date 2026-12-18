@@ -523,8 +523,14 @@ describe('Whoever may edit a person changes their code with their name: from the
     // Nothing was held for the new code, so another person may have it at once, and so may a retry.
     expect((await add(t.rootCall, { code: 'NEW-1', name: 'Other' })).statusCode).toBe(201);
     expect(
-      (await change(t.rootCall, reply.employee.employee.id, reply.employee.version, 'NEW-2'))
-        .statusCode,
+      (
+        await change(
+          t.rootCall,
+          reply.employee.employee.id,
+          (await doc(t.rootCall, reply.employee.employee.id)).version,
+          'NEW-2',
+        )
+      ).statusCode,
     ).toBe(200);
   });
 
@@ -534,7 +540,7 @@ describe('Whoever may edit a person changes their code with their name: from the
     const id = reply.employee.employee.id;
     const session = await signIn(t.app, { name: 'EMP-1', password: reply.password as string });
     const record = await t.client.getRecord(t.keys.user(id));
-    const away = await change(t.rootCall, id, reply.employee.version, 'NEW-1');
+    const away = await change(t.rootCall, id, (await doc(t.rootCall, id)).version, 'NEW-1');
     const back = await change(t.rootCall, id, away.json<{ version: string }>().version, 'EMP-1');
 
     expect(back.statusCode).toBe(200);

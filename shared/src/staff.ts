@@ -157,6 +157,9 @@ export const employeeSchema = z.strictObject({
   /** Only what differs from the position's, and the department's. */
   permissions: permissionLayerSchema.default({}),
   archived: z.boolean().default(false),
+  /** `false` for a person made from now on, until their first sign-in makes it `true`; none for a person of before (read as
+   * signed in) and for the owner. */
+  signedIn: z.boolean().optional(),
   extra: extraSchema,
   /** Said only where true, by the BFF's answers and never stored: the company owner, its first person. */
   owner: z.literal(true).optional(),

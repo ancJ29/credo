@@ -84,7 +84,12 @@ describe('A person’s code changed signs nobody out and closes nothing: their a
     const session = await signIn(t.app, { name: 'EMP-1', password: lan.password });
     const invitation = await oneTime(t, lan.id, 'invite');
     const qr = await oneTime(t, bao.id, 'qr');
-    const set = await email(t, lan.id, lan.version, 'lan@x.example');
+    const set = await email(
+      t,
+      lan.id,
+      (await personCalls.doc(t.rootCall, lan.id)).version,
+      'lan@x.example',
+    );
     const version = set.json<{ version: string }>().version;
 
     const changed = await recode(t, lan.id, version, 'NEW-1');
@@ -110,7 +115,12 @@ describe('A code freed and given to another person never reaches the first perso
     const lan = await person(t, { code: 'EMP-1', name: 'Lan' });
     const session = await signIn(t.app, { name: 'EMP-1', password: lan.password });
     const invitation = await oneTime(t, lan.id, 'invite');
-    const set = await email(t, lan.id, lan.version, 'lan@x.example');
+    const set = await email(
+      t,
+      lan.id,
+      (await personCalls.doc(t.rootCall, lan.id)).version,
+      'lan@x.example',
+    );
     await recode(t, lan.id, set.json<{ version: string }>().version, 'NEW-1');
 
     const bao = await person(t, { code: 'EMP-1', name: 'Bao' });

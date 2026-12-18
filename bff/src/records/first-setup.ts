@@ -249,6 +249,7 @@ async function makePeople(
           position: null,
           permissions: {},
           archived: false,
+          signedIn: false,
           extra: {},
         }),
       );

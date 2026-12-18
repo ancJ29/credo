@@ -111,6 +111,7 @@ export async function addPeople(
       position,
       permissions: {},
       archived: false,
+      signedIn: false,
       ...keptPerson(row, { extra: {} }, { setup, sees }),
     });
     codes.add(code);
