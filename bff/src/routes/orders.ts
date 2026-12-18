@@ -17,6 +17,7 @@ import {
   priceLines,
   REQUEST_PREFIX,
   ROUTES,
+  notedAs,
   numberText,
   firstSaveOrderRequestSchema,
   resaveOrderRequestSchema,
@@ -184,6 +185,7 @@ export function registerOrderRoutes(
         request: null,
         madeAt: now(),
         extra: body.extra,
+        ...(body.note ? { note: body.note } : {}),
       };
       const { put, answer, copy } = await change(request, listOf('orders', id), (list) => {
         const found = list.records.find(({ record }) => record.id === id);
@@ -209,13 +211,9 @@ export function registerOrderRoutes(
       const { customer, lines, total } = await priced(request.storage, body, held.record.lines);
       const saved = await change(request, listOf('orders', id), (list) => {
         mustBeDraft(mustFind(list, id));
-        return saveOver(list, id, body.version, (found) => ({
-          ...found,
-          customer,
-          lines,
-          total,
-          extra: body.extra,
-        }));
+        return saveOver(list, id, body.version, (found) =>
+          notedAs({ ...found, customer, lines, total, extra: body.extra }, body.note),
+        );
       });
       return { ...entered(request, entry, saved), request: null };
     },
@@ -276,6 +274,7 @@ export function registerOrderRoutes(
       lines: order.lines,
       total: order.total,
       madeAt: now(),
+      ...(order.note === undefined ? {} : { note: order.note }),
       extra: {},
     };
     const link = { id: made.id, number: made.number, day: made.day, driver };

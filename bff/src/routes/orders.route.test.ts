@@ -1202,3 +1202,53 @@ describe('A confirm whose delivery id is another order’s delivery', () => {
     expect((await w.read(DAY, draft.record.id)).record.state).toBe('draft');
   });
 });
+
+describe('a note for the warehouse and the driver', () => {
+  it('is kept on the order, left alone by a save with none, taken off by an empty one, and copied to the delivery at the give', async () => {
+    const w = await ordersTenant(cs);
+    const draft = await w.made({ note: '  Gọi trước khi giao  ' });
+    expect(draft.record.note).toBe('Gọi trước khi giao');
+
+    const kept = w.orderDoc(
+      await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+        ...w.resaveBody(),
+        version: draft.v,
+      }),
+    );
+    expect(kept.record.note).toBe('Gọi trước khi giao');
+
+    const changed = w.orderDoc(
+      await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+        ...w.resaveBody({ note: 'Để ở cổng' }),
+        version: kept.v,
+      }),
+    );
+    expect(changed.record.note).toBe('Để ở cổng');
+
+    const sent = await w.confirmed(changed);
+    expect((await w.requestDoc(sent.record.request!.id)).record.note).toBe('Để ở cổng');
+
+    const plain = await w.made({ note: '' });
+    expect(plain.record.note).toBeUndefined();
+    const other = await w.made({ note: 'Để ở cổng' });
+    const removed = w.orderDoc(
+      await w.office.call.send('PUT', orderRoutes.one(other.record.id), {
+        ...w.resaveBody({ note: '' }),
+        version: other.v,
+      }),
+    );
+    expect(removed.record.note).toBeUndefined();
+    const bare = await w.confirmed(plain);
+    expect((await w.requestDoc(bare.record.request!.id)).record.note).toBeUndefined();
+  });
+
+  it('refuses a note over 500 characters, 400', async () => {
+    const w = await ordersTenant(cs);
+    const reply = await w.office.call.send(
+      'POST',
+      ROUTES.orders,
+      w.body({ note: 'x'.repeat(501) }),
+    );
+    expect(reply.statusCode).toBe(400);
+  });
+});
