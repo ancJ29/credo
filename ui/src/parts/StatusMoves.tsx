@@ -9,7 +9,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { MoveRow } from '../components/molecules/MoveRow';
 import { SaveMessage } from '../components/organisms/SaveMessage';
-import { useFlow, useStateWord } from '../flow';
+import { nextMoveFor, useFlow, useStateWord } from '../flow';
 import type { PageProps } from '../page';
 import { movesFor } from '../sees';
 import { useSave } from '../useSave';
@@ -25,6 +25,7 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   doc,
   move,
   unsaved = false,
+  filled = false,
   onDone,
   onTheirs,
 }: {
@@ -36,6 +37,8 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   ) => Promise<{ kind: 'done'; doc: Done } | { kind: 'conflict'; current: Doc }>;
   /** Changes typed on the page and not saved: the move waits, as the confirm beside it does. */
   unsaved?: boolean;
+  /** The page draws no other main act: the next move is drawn filled above the row and left out of it. */
+  filled?: boolean;
   onDone: (saved: Done) => void;
   onTheirs: (current: Doc) => void;
 }) {
@@ -47,12 +50,14 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   const moves = movesFor(user, flow, kind, doc.record, i18n.language as Language).map(
     ({ key, word }) => ({ key, word: word ?? stateWord(key) }),
   );
+  const next = filled ? nextMoveFor(flow, kind, doc.record, moves) : undefined;
   const { outcome } = save;
   const refused = save.detail?.startsWith(REFUSED);
   return (
     <MoveRow
       label={t('orders.statusMoveTo')}
-      moves={moves}
+      moves={moves.filter((move) => move !== next)}
+      main={next && { key: next.key, word: t('orders.nextTo', { status: next.word }) }}
       busy={save.busy}
       disabled={unsaved}
       hint={unsaved ? t('orders.saveFirst') : undefined}
@@ -77,17 +82,20 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   );
 }
 
-/** An order's moves, over the version read: the answer is put where the page puts what an act answers. */
+/** An order's moves, over the version read (with the next one filled where `filled`): the answer is put where the page puts what an act answers. */
 export function OrderMoves({
   page,
   doc,
   unsaved,
+  filled,
   onDone,
   onTheirs,
 }: {
   page: PageProps;
   doc: OrderDoc;
   unsaved: boolean;
+  /** The page draws no other main act, so the next move is its filled button. */
+  filled: boolean;
   onDone: (saved: SavedOrder) => void;
   onTheirs: (current: OrderDoc) => void;
 }) {
@@ -98,6 +106,7 @@ export function OrderMoves({
       doc={doc}
       move={(status) => page.api.moveOrderStatus(doc.record.id, { version: doc.v, status })}
       unsaved={unsaved}
+      filled={filled}
       onDone={onDone}
       onTheirs={onTheirs}
     />

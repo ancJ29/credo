@@ -432,7 +432,10 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     title(words.orders.orderTitle.replace('{{number}}', delivered.order.number)),
   ).toBeVisible();
-  await expect(page.getByText(words.orders.state.fulfilled, { exact: true })).toBeVisible();
+  // the chip, not the order's steps strip, which says the same word
+  await expect(
+    page.locator('[data-status]').getByText(words.orders.state.fulfilled, { exact: true }),
+  ).toBeVisible();
   // The request row stands open and holds the photo itself: the picture is drawn before it is taken.
   const delivery = page.getByRole('img', { name: words.orders.proofAlt });
   await expect(delivery).toBeVisible();
@@ -548,7 +551,10 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     title(words.orders.orderTitle.replace('{{number}}', waiting.order.number)),
   ).toBeVisible();
-  await expect(page.getByText(words.orders.state.confirmed, { exact: true })).toBeVisible();
+  // the chip, not the order's steps strip, which says the same word
+  await expect(
+    page.locator('[data-status]').getByText(words.orders.state.confirmed, { exact: true }),
+  ).toBeVisible();
   if (width < WIDTHS.tablet) {
     await page
       .getByRole('main')
