@@ -10,6 +10,7 @@ import {
   filledFrom,
   madeOn,
   moveDeliveryRequestSchema,
+  seenRequestSchema,
   moveStatusRequestSchema,
   sendableOn,
   FLOW_KINDS,
@@ -167,7 +168,33 @@ export function registerDeliveryRoutes(
       const saved = await settle(request, entry, (list) => {
         const found = mustFind(list, id);
         if (found.record.state !== 'waiting') throw conflict(found);
-        return saveOver(list, id, body.version, (now) => ({ ...now, day: body.day }));
+        // the driver reads that the day moved (`corrected`); a move to the day it has leaves the delivery as it is
+        return saveOver(list, id, body.version, (was) =>
+          was.day === body.day
+            ? was
+            : { ...was, day: body.day, corrected: { at: now(), by: whoOf(request).name } },
+        );
+      });
+      return { ...saved, order: null };
+    },
+  );
+
+  /** A delivery's "corrected" mark read and cleared by its own driver ("understood"), over the version read. One
+   * already cleared, the version moved, is answered as it stands. */
+  app.post(
+    deliveryRoutes.seen(':id'),
+    guarded(right('deliveries.canDeliver'), { audit: 'delivery.seen', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const { driverId } = mustBeDriver(request);
+      const body = parse(seenRequestSchema, request.body);
+      const id = filedIdOf(request, 'deliveries');
+      const saved = await settle(request, entry, (list) => {
+        if (mustFind(list, id).record.driver.id !== driverId) throw forbidden();
+        return saveOver(list, id, body.version, (was) => {
+          const { corrected: _read, ...rest } = was;
+          return rest;
+        });
       });
       return { ...saved, order: null };
     },

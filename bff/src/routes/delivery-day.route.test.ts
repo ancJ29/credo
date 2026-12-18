@@ -19,6 +19,9 @@ import { logTo } from '../../tests/orders';
 import { DAY, ordersTenant, PHOTO_ASK } from '../../tests/orders';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 
+const SOME_TIME = expect.any(Number) as number;
+const SOME_NAME = expect.any(String) as string;
+
 let cs: RunningCStorage;
 beforeAll(async () => {
   cs = await startCStorage(inject('cStorageBinary'));
@@ -78,7 +81,11 @@ describe('A waiting delivery’s day changed in place', () => {
 
     expect(reply.statusCode).toBe(200);
     const saved = savedDeliverySchema.parse(reply.json());
-    expect(saved.record).toEqual({ ...todo.request.record, day: LATER });
+    expect(saved.record).toEqual({
+      ...todo.request.record,
+      day: LATER,
+      corrected: { at: SOME_TIME, by: SOME_NAME },
+    });
     expect(saved.v).not.toBe(todo.request.v);
     expect(saved.order).toBeNull();
     expect(await d.w.requestDoc(id)).toEqual({ v: saved.v, record: saved.record });

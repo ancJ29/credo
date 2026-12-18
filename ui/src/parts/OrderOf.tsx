@@ -1,5 +1,9 @@
 import {
   can,
+  correctable,
+  FLOW_KINDS,
+  statusOf,
+  statusTurn,
   dayCopy,
   type EmployeeDoc,
   type Language,
@@ -23,6 +27,9 @@ import { Tag } from '../components/atoms/Tag';
 import { useStateWord, useStatusWords } from '../flow';
 import { CustomerReturn } from './CustomerReturn';
 import { GoodsBack } from './GoodsBack';
+import { OrderCorrected } from './CorrectedNotice';
+import { OrderCorrect, OrderMoveDay } from './OrderCorrect';
+import { useTurns } from '../turns';
 import { NeverSignedIn } from './NeverSignedIn';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
 import { OrderMoves } from './StatusMoves';
@@ -99,6 +106,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const editor = can(page.user, 'orders.canEdit');
   const canceller = can(page.user, 'orders.canDelete');
   const words = useStatusWords(page);
+  const turns = useTurns(page, words.flow);
   const stateWord = useStateWord();
   const today = page.today();
   const held = doc ? heldDays(doc.record, today) : null;
@@ -232,6 +240,21 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             onDone={(saved) => putOrder(client, saved)}
             onTheirs={onTheirs}
           />
+          <OrderCorrected
+            key={`corrected:${doc.v}`}
+            page={page}
+            doc={doc}
+            // the department whose turn the order's status is reads it away; anybody where no turn is set
+            mayRead={
+              statusTurn(
+                words.flow,
+                'order',
+                statusOf(FLOW_KINDS, words.flow, 'order', doc.record),
+              ) === undefined || turns.isMine(doc.record)
+            }
+            onDone={(saved) => putOrder(client, saved)}
+            onTheirs={onTheirs}
+          />
           <CustomerReturn
             page={page}
             doc={doc}
@@ -247,6 +270,16 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             onDone={(saved) => putOrder(client, saved)}
             onTheirs={onTheirs}
           />
+          {editor && correctable(doc.record, copy.live?.record) && (
+            <OrderCorrect
+              key={`correct:${doc.v}`}
+              page={page}
+              doc={doc}
+              onDone={(saved) => putOrder(client, saved)}
+              onTheirs={onTheirs}
+            />
+          )}
+          {editor && copy.live && <OrderMoveDay page={page} doc={copy.live} />}
           {drafting && (!phone || editing) ? (
             <RecordSections editing nothing={t('person.nothingYet')}>
               <Editor

@@ -15,6 +15,7 @@ import { useParams } from 'react-router';
 import { putDelivery, putDoc } from '../../copies';
 import { useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
+import { DeliveryCorrected } from '../../parts/CorrectedNotice';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { ContactBlock } from '../../parts/CustomerContact';
@@ -167,6 +168,15 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           {request.state === 'delivered' && (
             <FormMessage kind="success">{t('myDeliveries.done')}</FormMessage>
           )}
+          <DeliveryCorrected
+            key={`corrected:${doc!.v}`}
+            page={page}
+            doc={doc!}
+            onDone={(saved) => putDelivery(client, saved)}
+            onTheirs={(current) =>
+              putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current)
+            }
+          />
           <NoteLine note={request.note} />
           {phone ? (
             <>

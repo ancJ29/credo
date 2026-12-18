@@ -131,6 +131,9 @@ describe('a write marks the reads it changes stale', () => {
       'receiveOrderBack',
       'returnOrder',
       'moveDelivery',
+      'correctOrder',
+      'seenOrder',
+      'seenDelivery',
       'deliver',
     ] as const;
     const marked = async (act: (typeof acts)[number], kind: string) => {
@@ -152,7 +155,8 @@ describe('a write marks the reads it changes stale', () => {
     // the days are answered by a done act; a product's figures never are, so they are marked either way
     // (a driver reassigned moves no goods)
     for (const act of acts) {
-      const goods = act !== 'moveDelivery';
+      // a day moved and a correction touch no goods
+      const goods = !['moveDelivery', 'correctOrder', 'seenOrder', 'seenDelivery'].includes(act);
       expect(await marked(act, 'done'), act).toEqual([false, false, goods]);
       expect(await marked(act, 'conflict'), act).toEqual([true, true, goods]);
     }

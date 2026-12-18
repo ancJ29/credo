@@ -2,6 +2,7 @@ import {
   addDays,
   asShown,
   dayCopy,
+  type DeliveryDoc,
   type DeliveryRequest,
   madeOn,
   ORDER_LIST_DAYS,
@@ -25,21 +26,26 @@ function useShown(page: PageProps, docs: readonly OrderDoc[], { every = false } 
     page,
     { every },
   );
-  const read = new Map(
-    days.map((day, at) => [day, requests.held[at]?.records.map(({ record }) => record)]),
-  );
+  const read = new Map(days.map((day, at) => [day, requests.held[at]?.records]));
   /** The delivery each confirmed order waits on, where its day is read: what its turn is read from beside the order's own. */
   const lives = new Map<string, DeliveryRequest>();
+  /** The same delivery with its version, for an act on it from the order's page. */
+  const liveDocs = new Map<string, DeliveryDoc>();
   return {
     lives,
+    liveDocs,
     checkFailed: requests.heldFailed,
     refresh: requests.refresh,
     docs: docs.map((doc): OrderDoc => {
       const { request } = doc.record;
       const held = request && read.get(madeOn(request.id) as string);
       if (!held) return doc;
-      const live = held.find(({ id }) => id === request.id);
-      if (live?.state === 'waiting') lives.set(doc.record.id, live);
+      const found = held.find(({ record }) => record.id === request.id);
+      const live = found?.record;
+      if (found?.record.state === 'waiting') {
+        lives.set(doc.record.id, found.record);
+        liveDocs.set(doc.record.id, found);
+      }
       return { ...doc, record: asShown(doc.record, live) };
     }),
   };
@@ -100,6 +106,8 @@ export function useOrder(page: PageProps, id: string) {
     doc,
     status: useSought(copy, doc !== null),
     checkFailed: copy.checkFailed || (doc !== null && shown.checkFailed),
+    /** The delivery the order waits on with its version, where its day is read. */
+    live: doc ? shown.liveDocs.get(doc.record.id) : undefined,
     /** Checks the order's day and its request's now; ends when the order's does. */
     check: () => {
       shown.refresh();

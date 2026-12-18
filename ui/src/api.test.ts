@@ -2254,6 +2254,32 @@ describe('the API client', () => {
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version });
     });
 
+    it('order-correct: puts an order right with a PUT to its correct route, and reads its mark and a delivery’s with a POST each, a 409 that carries the record being a result', async () => {
+      const lines = [{ productId: order.lines[0].productId, quantity: 2 }];
+      const { calls, api } = fake(json(sent), json(sent), json(cancelled), json({}, 409));
+
+      expect(await api.correctOrder(order.id, { version, lines, note: 'Gọi trước' })).toEqual({
+        kind: 'done',
+        doc: sent,
+      });
+      expect(await api.seenOrder(order.id, { version })).toEqual({ kind: 'done', doc: sent });
+      expect(await api.seenDelivery(request.id, { version })).toEqual({
+        kind: 'done',
+        doc: cancelled,
+      });
+      await expect(api.seenOrder(order.id, { version })).rejects.toMatchObject({ status: 409 });
+      expect(calls.slice(0, 3).map((one) => [one.init.method, one.path])).toEqual([
+        ['PUT', `/api/orders/${order.id}/correct`],
+        ['POST', `/api/orders/${order.id}/seen`],
+        ['POST', `/api/deliveries/${request.id}/seen`],
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({
+        version,
+        lines,
+        note: 'Gọi trước',
+      });
+    });
+
     it('customer-return: returns goods of an order with a POST to its own route, the lines and the version in the body', async () => {
       const { calls, api } = fake(json(sent), json({}, 409));
       const lines = [{ productId: order.lines[0].productId, quantity: 1, good: 0.5 }];
