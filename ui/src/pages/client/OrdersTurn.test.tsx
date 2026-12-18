@@ -71,7 +71,7 @@ describe('the orders whose turn it is', () => {
     openApp('/orders', { as: WAREHOUSE, language: 'vi', ownStatuses: 'turns' });
     const group = await screen.findByRole('region', { name: new RegExp(`^${mark} · \\d+$`) });
     const named = within(group).getAllByText(/^\S+ · /)[0];
-    const number = named.textContent!.split(' · ')[0];
+    const number = named.textContent.split(' · ')[0];
     await user.click(named);
     expect(
       await screen.findByRole('heading', {
