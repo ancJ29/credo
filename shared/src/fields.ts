@@ -120,7 +120,7 @@ export const numberingSchema = z
   // a code is at least two characters
   .refine(({ prefix, digits }) => prefix.length + digits >= 2, { error: 'a code of 2 or more' });
 export type Numbering = z.output<typeof numberingSchema>;
-export const DEFAULT_NUMBERING: Numbering = { prefix: 'USR-', digits: 4 };
+export const DEFAULT_NUMBERING: Numbering = { prefix: 'NV-', digits: 3 };
 
 /** The most figures a number in a code may have to move the numbering: a longer one is a phone or an
  * identity card typed as a code, never a count, and leaves the numbering where it is. */

@@ -888,7 +888,6 @@ export const en = {
   },
   firstSetup: {
     title: 'Set up your company',
-    hint: 'You can change it in Settings.',
     you: 'You · {{code}} · already in the list, not counted in the number of staff',
     youCard: 'You · Company owner · {{code}}',
     youNote: 'Already in the list, not counted in the number of staff.',
@@ -1297,7 +1296,6 @@ export const en = {
   },
   staffNames: {
     title: 'Name your staff',
-    hint: 'Leave a box empty if you do not know the name. You can change it later.',
     box: 'Name',
     boxOf: 'Name of {{code}}',
     save: 'Save {{count}} names',

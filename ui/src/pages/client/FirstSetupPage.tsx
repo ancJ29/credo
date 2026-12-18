@@ -112,7 +112,6 @@ export function FirstSetupPage(page: PageProps) {
   return (
     <PageShell
       title={t('firstSetup.title')}
-      subtitle={t('firstSetup.hint')}
       status={shown ? 'ready' : loaded.status}
       onRetry={loaded.reload}
     >

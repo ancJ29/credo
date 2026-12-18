@@ -406,7 +406,7 @@ export function FirstSetupForm({
     return (
       <Box ref={root} maw={phone ? undefined : WIDTHS.column} mx="auto" w="100%">
         <Stack gap="lg">
-          {youRow}
+          {/*{youRow}*/}
           <Stack gap={0}>
             <Text component="h2" fw={WEIGHTS.emphasis} pb={4}>
               {t('setup.departments')}
@@ -452,7 +452,7 @@ export function FirstSetupForm({
           </SectionCard>
         </Box>
         <Stack flex={1} miw={0} gap="lg">
-          <SectionCard title={t('staff.owner')}>
+          {/*<SectionCard title={t('staff.owner')}>
             <Stack gap={0}>
               <Text fw={WEIGHTS.emphasis}>{owner.name}</Text>
               <Text size="sm">
@@ -464,7 +464,7 @@ export function FirstSetupForm({
                   : t('firstSetup.youNote')}
               </Text>
             </Stack>
-          </SectionCard>
+          </SectionCard>*/}
           <SectionCard title={t('staff.colCode')}>
             <Stack gap="xs">
               {codeLine}
