@@ -662,6 +662,7 @@ describe('the staff list', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual([
+      words.nav.home,
       words.nav.orders,
       words.nav.deliveries,
       words.nav.staff,
@@ -679,6 +680,7 @@ describe('the staff list', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual([
+      words.nav.home,
       words.nav.orders,
       words.nav.deliveries,
       words.nav.staff,
@@ -716,7 +718,11 @@ describe('the staff list', () => {
     expect((await screen.findByRole('heading', { level: 2 })).textContent).toBe(
       words.nothing.title,
     );
-    expect(menu().queryAllByRole('link')).toEqual([]);
+    expect(
+      menu()
+        .queryAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual([words.nav.home]);
   });
 
   it('The import button is for a PC alone: the stylesheet draws it from 1200 (`lg`), in the heading and in the empty list, so a phone and a tablet never show it and a PC never sees it appear', async () => {

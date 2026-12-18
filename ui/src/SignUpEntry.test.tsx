@@ -109,12 +109,12 @@ async function seen(check: () => void) {
     }
   }
 }
-const orders = () => screen.getByText(words.orders.emptyDays.replace('{{days}}', '7'));
+const home = () => screen.getByRole('heading', { level: 2, name: words.nav.home });
 const asks = (api: Spied) => api.getConfig.mock.calls.length;
 const LOGIN = `/login?client-code=${CODE}`;
 
 describe('the waiting page opens by itself once credo approves the company', () => {
-  it('approved, the phone that made the sign-up is in by itself with nothing pressed, on the orders, and the key is spent', async () => {
+  it('approved, the phone that made the sign-up is in by itself with nothing pressed, on the home page, and the key is spent', async () => {
     const { api, original, device } = await open(LOGIN, { asked: true, kept: true });
     await seen(() => expect(screen.getByText(words.signUp.waitingOwn)).toBeTruthy());
     expect(api.tradeSignUpKey).not.toHaveBeenCalled();
@@ -122,11 +122,11 @@ describe('the waiting page opens by itself once credo approves the company', () 
     await original.approveSignUp(CODE);
     await later();
 
-    await seen(() => expect(orders()).toBeTruthy());
+    await seen(() => expect(home()).toBeTruthy());
     expect(api.tradeSignUpKey).toHaveBeenCalledExactlyOnceWith(SECRET);
     expect(device.signUpKey(CODE)).toBeNull();
     expect(device.authId()).not.toBeNull();
-    expect(address()).toBe('/orders');
+    expect(address()).toBe('/home');
   });
 
   it('asks again only every 20 seconds, and not before', async () => {
@@ -168,7 +168,7 @@ describe('the waiting page opens by itself once credo approves the company', () 
     expect(screen.getByText(words.signUp.waitingOwn)).toBeTruthy();
     await original.approveSignUp(CODE);
     await later();
-    await seen(() => expect(orders()).toBeTruthy());
+    await seen(() => expect(home()).toBeTruthy());
   });
 
   it('one unknown answer is not a refusal, two in a row are, and only her phone is told "not approved"', async () => {
@@ -245,7 +245,7 @@ describe('the waiting page opens by itself once credo approves the company', () 
     await seen(() => expect(screen.getByText(words.qrSignIn.busyTitle)).toBeTruthy());
     expect(screen.queryByLabelText(new RegExp(words.auth.username))).toBeNull();
     finish();
-    await seen(() => expect(orders()).toBeTruthy());
+    await seen(() => expect(home()).toBeTruthy());
   });
 });
 
@@ -253,14 +253,14 @@ describe('a page opened at the company’s address after the approval', () => {
   it('reopened with the key kept after the approval, goes straight in, as at the first press', async () => {
     const { api, device } = await open(LOGIN, { asked: true, approved: true, kept: true });
 
-    await seen(() => expect(orders()).toBeTruthy());
+    await seen(() => expect(home()).toBeTruthy());
     expect(api.tradeSignUpKey).toHaveBeenCalledOnce();
     expect(device.signUpKey(CODE)).toBeNull();
   });
 
   it('reopened once she is in, it asks for nothing and stays in', async () => {
     const { api, device } = await open(LOGIN, { asked: true, approved: true, kept: true });
-    await seen(() => expect(orders()).toBeTruthy());
+    await seen(() => expect(home()).toBeTruthy());
 
     expect(device.authId()).not.toBeNull();
     expect(api.tradeSignUpKey).toHaveBeenCalledOnce();
@@ -295,7 +295,7 @@ describe('a page opened at the company’s address after the approval', () => {
 
     await user.click(screen.getByRole('button', { name: words.common.retry }));
 
-    await seen(() => expect(orders()).toBeTruthy());
+    await seen(() => expect(home()).toBeTruthy());
     expect(api.tradeSignUpKey).toHaveBeenCalledTimes(2);
   });
 
@@ -310,7 +310,7 @@ describe('a page opened at the company’s address after the approval', () => {
     await seen(() => expect(screen.getByLabelText(new RegExp(words.auth.username))).toBeTruthy());
   });
 
-  it('the owner’s real way in: approved, with the company’s first setup open, the waiting page opens by itself through the key and lands on the setup, not on the orders', async () => {
+  it('the owner’s real way in: approved, with the company’s first setup open, the waiting page opens by itself through the key and lands on the setup, not on the home page', async () => {
     const { api, original, device } = await open(LOGIN, {
       asked: true,
       kept: true,
@@ -327,13 +327,13 @@ describe('a page opened at the company’s address after the approval', () => {
     expect(address()).toBe('/first-setup');
     expect(api.tradeSignUpKey).toHaveBeenCalledExactlyOnceWith(SECRET);
     expect(device.signUpKey(CODE)).toBeNull();
-    expect(screen.queryByText(words.orders.emptyDays.replace('{{days}}', '7'))).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2, name: words.nav.home })).toBeNull();
   });
 
   it('a link with the key after # keeps it for the company, and clears the address bar of it', async () => {
     const { device } = await open(`${LOGIN}#key=${SECRET}`, { asked: true, approved: true });
 
-    await seen(() => expect(orders()).toBeTruthy());
+    await seen(() => expect(home()).toBeTruthy());
     expect(address()).not.toContain('key');
     expect(address()).not.toContain(SECRET);
     expect(device.signUpKey(CODE)).toBeNull();
@@ -357,7 +357,7 @@ describe('a page opened at the company’s address after the approval', () => {
 });
 
 describe('the story on the fake at 390: four boxes, the operator’s approval, the orders', () => {
-  it('signs a company up by four boxes, waits on her own address, and is on the orders once the operator approves, pressing nothing more', async () => {
+  it('signs a company up by four boxes, waits on her own address, and is on the home page once the operator approves, pressing nothing more', async () => {
     const { api, original, device } = await open('/sign-up');
     const phone = () => screen.getByLabelText(new RegExp(words.signUp.contactPhone));
     await user.type(
@@ -378,8 +378,8 @@ describe('the story on the fake at 390: four boxes, the operator’s approval, t
     await original.approveSignUp(CODE);
     await later();
 
-    await seen(() => expect(orders()).toBeTruthy());
-    expect(screen.getByText(words.orders.emptyDays.replace('{{days}}', '7'))).toBeTruthy();
+    await seen(() => expect(home()).toBeTruthy());
+    expect(home()).toBeTruthy();
     expect(device.signUpKey(CODE)).toBeNull();
     expect(api.tradeSignUpKey).toHaveBeenCalledOnce();
   });

@@ -1,0 +1,49 @@
+/* A record page's dock: floats over the foot of the page, clear of the phone's home bar. The back button at one end, one pill of the list and the home page at the other; each press is the press's own size, and the pill and the button are one height. */
+.dock {
+  position: fixed;
+  inset-inline: var(--mantine-spacing-md);
+  bottom: calc(var(--mantine-spacing-md) + env(safe-area-inset-bottom));
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.back,
+.pill {
+  pointer-events: auto;
+  box-sizing: border-box;
+  background: var(--mantine-color-brand-filled);
+  color: var(--mantine-color-white);
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--credo-press) + 8px);
+  height: calc(var(--credo-press) + 8px);
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+}
+
+.press {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--credo-press);
+  height: var(--credo-press);
+  color: inherit;
+  border-radius: 999px;
+}

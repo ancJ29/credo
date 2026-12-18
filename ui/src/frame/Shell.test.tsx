@@ -276,6 +276,7 @@ describe('Shell', () => {
 
     const links = within(bar()).getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual([
+      words.nav.short.home,
       words.nav.short.myDeliveries,
       words.nav.short.orders,
       words.nav.short.deliveries,
@@ -284,11 +285,12 @@ describe('Shell', () => {
     ]);
   });
 
-  it('The bar holds the first four pages in the menu’s order and More, each named, the open page marked', () => {
+  it('The bar holds the home page, the first four others in the menu’s order and More, each named, the open page marked', () => {
     shell(['en']);
 
     const links = within(bar()).getAllByRole('link');
     expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
+      words.nav.home,
       words.nav.myDeliveries,
       words.nav.orders,
       words.nav.deliveries,
@@ -296,6 +298,7 @@ describe('Shell', () => {
       words.nav.more,
     ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/home',
       '/my-deliveries',
       '/orders',
       '/deliveries',
@@ -303,6 +306,7 @@ describe('Shell', () => {
       '/more',
     ]);
     expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
+      null,
       null,
       null,
       null,
@@ -917,7 +921,7 @@ describe('the user’s menu on a phone', () => {
       const { unmount } = shell(['en']);
       const footer = bar().parentElement!;
       const icons = [...bar().querySelectorAll('svg')];
-      expect(icons).toHaveLength(5);
+      expect(icons).toHaveLength(6);
       for (const svg of icons) expect(svg.getAttribute('width'), size).toBe(icon);
       expect(footer.style.zoom).toBe('');
       // one length, read by the footer and the page's foot reserve

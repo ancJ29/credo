@@ -922,6 +922,11 @@ export const GUIDELINE: {
         },
         { prop: 'children', is: 'content', line: 'The page’s body, drawn when its data is ready.' },
         {
+          prop: 'docked',
+          is: 'meaning',
+          line: 'Whether a record’s way back is the page’s dock’s: the title row then holds the edit alone, and is not drawn without one.',
+        },
+        {
           prop: 'level',
           is: 'meaning',
           line: 'The page’s kind for its title’s size on a phone: a tab page’s or a list’s (`list`, the list title’s size) or a form’s or a record’s (`page`, the default).',

@@ -4304,17 +4304,17 @@ describe('?fake', () => {
       />,
     );
     await signInAs();
-    expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: words.nav.home })).toBeTruthy();
     expect(fakeParts('', memory())).toBeNull();
   });
 
-  it('The root signs in on the fake and lands on the orders', async () => {
+  it('The root signs in on the fake and lands on the home page', async () => {
     const { api, device, passkeys } = fakeParts('?fake', memory({ 'credo.language': 'en' }))!;
     drawApp(<App api={api} device={device} passkeys={passkeys} build="dev" test />);
 
     await signInAs();
 
-    expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: words.nav.home })).toBeTruthy();
     expect(device.authId()).toBe('fake.session');
   });
 
@@ -4346,7 +4346,7 @@ describe('?fake', () => {
     const button = await screen.findByRole('button', { name: words.auth.submit });
     expect(button.hasAttribute('disabled')).toBe(false);
     await signInAs();
-    expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: words.nav.home })).toBeTruthy();
     expect(device.authId()).toBe('fake.session');
   });
 });

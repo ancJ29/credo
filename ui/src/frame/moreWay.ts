@@ -2,7 +2,7 @@ import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type MenuPage, PAGES } from '../nav';
 import { OPERATOR_PAGES } from '../operatorNav';
-import { BAR_PAGES, FrameContext } from './Shell';
+import { barOf, FrameContext } from './Shell';
 
 /** The way back to More from a page More's row opened (`to`: the More page's address, the frame's `morePath`; `label` and `words`: its name), as a phone's title row draws it before the page's own title. */
 export type MoreWay = { to: string; label: string; words: string };
@@ -14,7 +14,7 @@ export function useMoreWay(): MoreWay | undefined {
   if (!frame) return undefined;
   const path = frame.pathname.replace(/\/$/, '');
   const held = [
-    ...frame.pages.slice(BAR_PAGES).map((page) => page.path),
+    ...frame.pages.slice(barOf(frame.pages).length).map((page) => page.path),
     ...frame.links.map((link) => link.to),
   ];
   if (!held.includes(path)) return undefined;
