@@ -30,6 +30,7 @@ import {
   deliveryReasons,
   LinesTable,
   MovePanel,
+  NoteLine,
   ProofPhoto,
 } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
@@ -206,6 +207,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           {request.state === 'cancelled' && request.cancelReason !== undefined && (
             <Text>{t('orders.cancelledWhy', { reason: request.cancelReason })}</Text>
           )}
+          <NoteLine note={request.note} />
           <OpenToDeliver page={page} request={request} />
           <DeliveryMoves
             key={`moves:${doc!.v}`}

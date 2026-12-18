@@ -100,6 +100,7 @@ import {
   importPersonRowSchema,
   isDeleted,
   keptPerson,
+  notedAs,
   orderAddedAs,
   personAddedAs,
   productAddedAs,
@@ -1304,6 +1305,7 @@ export function createFakeApi({
       lines: structuredClone(found.lines),
       total: found.total,
       madeAt: Date.now(),
+      ...(found.note === undefined ? {} : { note: found.note }),
       extra: {},
     };
     const link = { id: made.id, number: made.number, day: made.day, driver };
@@ -3083,6 +3085,7 @@ export function createFakeApi({
           request: null,
           madeAt: Date.now(),
           extra: structuredClone(request.extra),
+          ...(request.note ? { note: request.note } : {}),
         };
         lastOrder += 1;
         enter('order.create', made.id, null, { number: made.number, day: made.day });
@@ -3113,11 +3116,14 @@ export function createFakeApi({
           const list = ordersAt(day);
           const found = orderAt(day, id);
           if (found.record.state !== 'draft') return metIn(list, id);
-          const next: Order = {
-            ...found.record,
-            ...priced(request, found.record.lines),
-            extra: structuredClone(request.extra),
-          };
+          const next: Order = notedAs(
+            {
+              ...found.record,
+              ...priced(request, found.record.lines),
+              extra: structuredClone(request.extra),
+            },
+            request.note,
+          );
           if (found.v !== request.version) {
             if (!sameWhateverTheKeyOrder(next, found.record)) return metIn(list, id);
             return { kind: 'done', doc: { ...standing(list, id), request: null } };

@@ -29,7 +29,7 @@ import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
 import { useCodesNow } from '../../codeNow';
 import { deliveryPath, useDeliveryQuick } from '../../parts/DayDeliveries';
-import { addressOf } from '../../parts/OrderParts';
+import { addressOf, NoteLine } from '../../parts/OrderParts';
 import { plainPress } from '../../quick';
 import { useCarried } from '../../sees';
 import { usePhone } from '../../usePhone';
@@ -94,6 +94,7 @@ export function MyDeliveriesPage(page: PageProps) {
         )}
         <Text>{request.customer.name}</Text>
         <Text {...TYPE.caption}>{addressOf(request)}</Text>
+        <NoteLine note={request.note} />
         {request.state === 'cancelled' && request.cancelReason !== undefined && (
           <Text {...TYPE.caption}>
             {t('orders.cancelledWhy', { reason: request.cancelReason })}

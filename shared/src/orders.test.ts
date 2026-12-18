@@ -22,6 +22,7 @@ import {
   filledFrom,
   GIVEN_MAX,
   GONE_CUSTOMER,
+  notedAs,
   orderAddedAs,
   goneOf,
   goneProduct,
@@ -218,6 +219,32 @@ describe('an add pressed again', () => {
     expect(
       orderAddedAs({ ...sent, lines: [{ ...first, productId: demoId(97) }, ...rest] }, order),
     ).toBe(false);
+  });
+
+  it('An order holds what a first save sent only with the same note, none and an empty one the same', () => {
+    const [order] = DEMO_ORDERS;
+    const sent = {
+      customerId: order.customer.id,
+      lines: order.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+      extra: order.extra,
+    };
+    expect(orderAddedAs({ ...sent, note: '' }, order)).toBe(true);
+    expect(orderAddedAs({ ...sent, note: 'Gọi trước' }, order)).toBe(false);
+    expect(orderAddedAs({ ...sent, note: 'Gọi trước' }, { ...order, note: 'Gọi trước' })).toBe(
+      true,
+    );
+  });
+});
+
+describe('a note', () => {
+  it('is set, replaced, taken off by an empty one, or left as it is when none is sent', () => {
+    type Held = { id: string; note?: string };
+    const held: Held = { id: 'a', note: 'cũ' };
+    const bare: Held = { id: 'a' };
+    expect(notedAs(held, undefined)).toBe(held);
+    expect(notedAs(held, 'mới')).toEqual({ id: 'a', note: 'mới' });
+    expect(notedAs(held, '')).toEqual({ id: 'a' });
+    expect(notedAs(bare, 'mới')).toEqual({ id: 'a', note: 'mới' });
   });
 });
 

@@ -6,17 +6,19 @@ import {
   phoneShown,
   addQuantities,
   amountOf,
+  NOTE_MAX,
   QUANTITY_MAX,
   type Product,
   type SaveOrderRequest,
 } from '@credo/shared';
-import { Group, Stack, Text } from '@mantine/core';
+import { Group, Stack, Text, Textarea } from '@mantine/core';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
+import { Fold } from '../components/atoms/Fold';
 import { DetailField } from '../components/molecules/DetailField';
 import { RecordLines } from '../components/organisms/RecordLines';
 import { SectionCard } from '../components/organisms/SectionCard';
@@ -29,7 +31,7 @@ import type { PageProps } from '../page';
 import { usePhone } from '../usePhone';
 import { OrderActions, type Steps } from './OrderSteps';
 import { linesLine, movedOf, type SendChoice, useLineHeadings, useLineRow } from './OrderParts';
-import { ICON_SIZES } from '../design-system/tokens';
+import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
 import { QuantityBox } from './QuantityBox';
 import { type Pickable, RecordPicker } from './RecordPicker';
@@ -60,6 +62,8 @@ function joined(lines: Lines, productId: string, quantity: number): Lines {
     ? lines.map((line) => (line === kept ? { ...line, quantity: grown } : line))
     : [...lines, { productId, quantity: grown }];
 }
+
+const noteOf = (doc: OrderDoc | null) => doc?.record.note ?? '';
 
 const linesOf = (doc: OrderDoc | null): Lines =>
   doc?.record.lines.map(({ productId, quantity }) => ({ productId, quantity })) ?? [];
@@ -100,6 +104,7 @@ function FormFields({
   const day = doc?.record.day ?? page.today();
   const [customerId, setCustomerId] = useState(doc?.record.customer.id ?? '');
   const [lines, setLines] = useState<Lines>(() => linesOf(doc));
+  const [note, setNote] = useState(noteOf(doc));
   const [productId, setProductId] = useState('');
   /** What the quantity box holds, as typed: nothing until a quantity is typed, which counts as one. */
   const [quantityText, setQuantityText] = useState('');
@@ -206,7 +211,9 @@ function FormFields({
   const customerHeld = (order: OrderDoc | null) => customerId === (order?.record.customer.id ?? '');
   const linesHeld = (order: OrderDoc | null) =>
     JSON.stringify(lines) === JSON.stringify(linesOf(order));
-  const holds = (order: OrderDoc | null) => customerHeld(order) && linesHeld(order);
+  const noteHeld = (order: OrderDoc | null) => note.trim() === noteOf(order);
+  const holds = (order: OrderDoc | null) =>
+    customerHeld(order) && linesHeld(order) && noteHeld(order);
   const dirty = !holds(doc);
   // What the page is told also counts the add row (a product chosen, a quantity typed, not added yet):
   // a person typed it, and a narrowing window must not let it go. The newer-order line below keeps
@@ -225,6 +232,7 @@ function FormFields({
     setDoc(latest);
     setCustomerId(latest.record.customer.id);
     setLines(linesOf(latest));
+    setNote(noteOf(latest));
   }
   // A product chosen and not yet pressed into the list is a line when the order is saved.
   const inHand = productId !== '';
@@ -255,6 +263,7 @@ function FormFields({
         customerId,
         lines: sent,
         extra: doc?.record.extra ?? {},
+        ...(noteHeld(null) && noteHeld(doc) ? {} : { note: note.trim() }),
         ...(doc ? { version: doc.v } : {}),
       },
       [
@@ -370,6 +379,21 @@ function FormFields({
           />
         )}
       </SectionCard>
+      <Fold
+        title={t('orders.note')}
+        titleProps={phone ? TYPE.rowTitle : undefined}
+        startOpen={note !== ''}
+        ruled={phone}
+      >
+        <Textarea
+          aria-label={t('orders.note')}
+          placeholder={t('orders.noteHint')}
+          rows={3}
+          maxLength={NOTE_MAX}
+          value={note}
+          onChange={(event) => setNote(event.currentTarget.value)}
+        />
+      </Fold>
     </>
   );
   const submit = (
