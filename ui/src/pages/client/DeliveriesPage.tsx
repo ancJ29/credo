@@ -1,5 +1,6 @@
 import { dayCopy, daySchema, type DeliveryRequest, driverDay, type Language } from '@credo/shared';
 import { Group, Stack, Text } from '@mantine/core';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { MOST_DAYS, together, useCopy } from '../../copies';
@@ -33,6 +34,17 @@ export const deliveriesAddress = (day: string, to?: string) =>
     ? `/deliveries?${DAY_KEY}=${day}&${TO_KEY}=${to}`
     : `/deliveries?${DAY_KEY}=${day}`;
 
+/** Where a request's way back goes: the range the list was last drawn for, kept on the device, when the request's day is in
+ * it, else the request's own day. */
+export function deliveriesBack(lists: PageProps['lists'], day: string) {
+  const kept = lists?.read('deliveryDays');
+  const from = daySchema.safeParse(kept?.['day']);
+  const until = daySchema.safeParse(kept?.['to']);
+  return from.success && until.success && from.data <= day && day <= until.data
+    ? deliveriesAddress(from.data, until.data)
+    : deliveriesAddress(day);
+}
+
 /** How many days `day` to `to` hold, both counted. */
 const daysIn = (day: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(day)) / 86_400_000) + 1;
@@ -54,6 +66,10 @@ export function DeliveriesPage(page: PageProps) {
   const longer = askedTo.success && askedTo.data > day ? daysIn(day, askedTo.data) : 0;
   const to = askedTo.success && askedTo.data > day && longer <= MOST_DAYS ? askedTo.data : day;
   const inRange = to !== day;
+  // The range is kept on the device while it is drawn (and forgotten for one day), so a request opened from it goes back to it.
+  useEffect(() => {
+    page.lists?.write('deliveryDays', inRange ? { day, to } : {});
+  }, [page.lists, inRange, day, to]);
   const language = i18n.language as Language;
   const gapText = useGapText();
   const navigate = useNavigate();

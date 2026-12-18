@@ -12,7 +12,8 @@ import { ApiError } from '../../api';
 import { DAYS_A_BATCH } from '../../copies';
 import { shownDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
-import { deliveriesAddress } from './DeliveriesPage';
+import type { PageProps } from '../../page';
+import { deliveriesAddress, deliveriesBack } from './DeliveriesPage';
 
 const words = DICTIONARIES.en;
 const LAN = 'EMP-0001';
@@ -159,5 +160,51 @@ describe('the delivery requests of a range of days', () => {
     await userEvent.click(await screen.findByRole('button', { name: words.common.retry }));
     await wholeLine();
     expect(drawn.api.closedDaysCopy).not.toHaveBeenCalled();
+  });
+
+  it('a request opened in a range goes back to the range, and one outside it to its own day', async () => {
+    openApp(deliveriesAddress(FIRST, DEMO_TODAY), { as: LAN });
+    await wholeLine();
+    const mine = week.filter((one) => one.day === DEMO_TODAY)[0];
+    const table = screen.getByRole('table', { name: shownDay(DEMO_TODAY, 'en') });
+    // the number opens the request's page in a new tab by a press with a modifier; the page is reached by its address here
+    await userEvent.click(within(table).getByRole('link', { name: mine.number }));
+    await userEvent.click(await screen.findByRole('button', { name: words.parts.openPage }));
+    const back = await screen.findByRole('link', { name: words.reconcile.back });
+    expect(back.getAttribute('href')).toBe(deliveriesAddress(FIRST, DEMO_TODAY));
+    await userEvent.click(back);
+    expect((await box()).textContent).toBe(boxDays(FIRST, DEMO_TODAY));
+  });
+
+  it('a request opened from one day goes back to that day, the one day keeping no range', async () => {
+    openApp(deliveriesAddress(DEMO_TODAY), { as: LAN });
+    await wholeLine();
+    const mine = week.filter((one) => one.day === DEMO_TODAY)[0];
+    await userEvent.click(await screen.findByRole('link', { name: mine.number }));
+    await userEvent.click(await screen.findByRole('button', { name: words.parts.openPage }));
+    const back = await screen.findByRole('link', { name: words.reconcile.back });
+    expect(back.getAttribute('href')).toBe(deliveriesAddress(DEMO_TODAY));
+  });
+
+  it('goes back to the kept range only where the request’s day is in it, and to the request’s own day for a range that is not readable or not kept', () => {
+    const keep = (state: Record<string, unknown> | null) =>
+      ({ read: () => state, write: () => undefined }) as unknown as PageProps['lists'];
+    const range = { day: '2026-11-01', to: '2026-11-05' };
+    expect(deliveriesBack(keep(range), '2026-11-01')).toBe(
+      deliveriesAddress('2026-11-01', '2026-11-05'),
+    );
+    expect(deliveriesBack(keep(range), '2026-11-05')).toBe(
+      deliveriesAddress('2026-11-01', '2026-11-05'),
+    );
+    expect(deliveriesBack(keep(range), '2026-11-06')).toBe(deliveriesAddress('2026-11-06'));
+    expect(deliveriesBack(keep(range), '2026-10-31')).toBe(deliveriesAddress('2026-10-31'));
+    expect(deliveriesBack(keep({ day: 'x', to: '2026-11-05' }), '2026-11-03')).toBe(
+      deliveriesAddress('2026-11-03'),
+    );
+    expect(deliveriesBack(keep({ day: '2026-11-01' }), '2026-11-03')).toBe(
+      deliveriesAddress('2026-11-03'),
+    );
+    expect(deliveriesBack(keep(null), '2026-11-03')).toBe(deliveriesAddress('2026-11-03'));
+    expect(deliveriesBack(undefined, '2026-11-03')).toBe(deliveriesAddress('2026-11-03'));
   });
 });
