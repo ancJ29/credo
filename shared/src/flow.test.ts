@@ -42,6 +42,7 @@ const delivery = (state: string, status?: string): FlowRecord => ({
   ...(status ? { status } : {}),
   order: { id: 'O1' },
   day: '2026-12-02',
+  lines: LINES,
 });
 const pair = (o: string, d: string, oStatus?: string, dStatus?: string) =>
   worldOf(['order', order(o, 'D1', oStatus)], ['request', delivery(d, dStatus)]);
@@ -761,6 +762,113 @@ describe('the flow engine on a company that confirms first', () => {
     expect(figures(goodsOf(cancelled), { hand: 7000, held: 0 })).toEqual({
       hand: 10_000,
       held: 3000,
+    });
+  });
+});
+
+describe('the flow engine on an order delivered in parts', () => {
+  /** Ten of a product, priced 10 000, the order's lines as the app saves them. */
+  const TEN = [
+    {
+      productId: 'P1',
+      code: 'VT-1',
+      name: 'Xi măng',
+      unit: 'bao',
+      price: 10_000,
+      quantity: 10,
+      amount: 100_000,
+    },
+  ];
+  const part = (quantity: number, amount: number) => [{ ...TEN[0], quantity, amount }];
+  const partWorld = (lines: FlowRecord['lines'], from?: string, status?: string) =>
+    worldOf(
+      [
+        'order',
+        {
+          ...order('confirmed', 'D1', status),
+          lines: TEN,
+          request: { id: 'D1', day: '2026-12-01', ...(from ? { from } : {}) },
+        },
+      ],
+      ['request', { ...delivery('waiting'), lines }],
+    );
+
+  it('part-give#1: a part delivered leaves its order confirmed, unlinked and where it stood at the give', () => {
+    const world = partWorld(part(6, 60_000), 'prepared', 'on-the-way');
+    const result = run(FLOW_KINDS, DEMO_WAREHOUSE, world, [deliver(world)]);
+    const next = after(world, result);
+    expect(recordOf(next, 'request', 'D1')).toMatchObject({ state: 'delivered' });
+    expect(recordOf(next, 'order', 'O1')).toMatchObject({
+      state: 'confirmed',
+      status: 'prepared',
+      request: null,
+      delivered: [{ id: 'D1', number: 'GH-00001', lines: part(6, 60_000) }],
+    });
+    expect(result).toMatchObject({ passed: [] });
+  });
+
+  it('part-give#2: the last part fulfils the order, which keeps its parts', () => {
+    const first = partWorld(part(6, 60_000));
+    const world = after(first, run(FLOW_KINDS, DEFAULT_FLOW, first, [deliver(first)]));
+    expect(recordOf(world, 'order', 'O1')).toMatchObject({ state: 'confirmed', request: null });
+    const second = worldOf(
+      ['order', { ...recordOf(world, 'order', 'O1'), request: { id: 'D2', day: '2026-12-03' } }],
+      ['request', recordOf(world, 'request', 'D1')],
+      ['request', { ...delivery('waiting'), id: 'D2', number: 'GH-00002', lines: part(4, 40_000) }],
+    );
+    const done = after(
+      second,
+      run(FLOW_KINDS, DEFAULT_FLOW, second, [
+        {
+          kind: 'request',
+          id: 'D2',
+          button: 'deliver',
+          next: { ...recordOf(second, 'request', 'D2'), state: 'delivered' },
+        },
+      ]),
+    );
+    const fulfilled = recordOf(done, 'order', 'O1');
+    expect(fulfilled).toMatchObject({ state: 'fulfilled', request: { id: 'D2' } });
+    expect((fulfilled.delivered as unknown[]).length).toBe(2);
+  });
+
+  it('part-give#3: a delivery of the whole rest of an order of before leaves it as it always was, no parts kept', () => {
+    const world = partWorld(TEN);
+    const done = after(world, run(FLOW_KINDS, DEFAULT_FLOW, world, [deliver(world)]));
+    const fulfilled = recordOf(done, 'order', 'O1');
+    expect(fulfilled).toMatchObject({ state: 'fulfilled' });
+    expect(fulfilled).not.toHaveProperty('delivered');
+  });
+
+  it('part-give#4: a part delivered is not a rule fired by a company’s own status of the delivery', () => {
+    const world = partWorld(part(6, 60_000));
+    const result = run(FLOW_KINDS, DEFAULT_FLOW, world, [deliver(world)]);
+    expect('writes' in result && result.moved).toEqual([]);
+  });
+
+  it('part-give#5: a delivery cancelled after a part leaves its order unlinked with the part kept', () => {
+    const first = partWorld(part(6, 60_000));
+    const world = after(first, run(FLOW_KINDS, DEFAULT_FLOW, first, [deliver(first)]));
+    const kept = recordOf(world, 'order', 'O1').delivered;
+    const second = worldOf(
+      ['order', { ...recordOf(world, 'order', 'O1'), request: { id: 'D2', day: '2026-12-03' } }],
+      ['request', { ...delivery('waiting'), id: 'D2', lines: part(4, 40_000) }],
+    );
+    const cancelled = after(
+      second,
+      run(FLOW_KINDS, DEFAULT_FLOW, second, [
+        {
+          kind: 'request',
+          id: 'D2',
+          button: 'cancel',
+          next: { ...recordOf(second, 'request', 'D2'), state: 'cancelled' },
+        },
+      ]),
+    );
+    expect(recordOf(cancelled, 'order', 'O1')).toMatchObject({
+      state: 'confirmed',
+      request: null,
+      delivered: kept,
     });
   });
 });

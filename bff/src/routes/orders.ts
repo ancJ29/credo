@@ -3,6 +3,7 @@ import {
   cancelRequestSchema,
   confirmOrderRequestSchema,
   DAY_CLOSED,
+  FLOW_KINDS,
   dayCopy,
   type CopyMoved,
   type DeliveryRequest,
@@ -21,6 +22,13 @@ import {
   notedAs,
   numberText,
   firstSaveOrderRequestSchema,
+  keepsStock,
+  PARTS_MAX,
+  partOf,
+  restOf,
+  statusOf,
+  thousandthsOf,
+  withoutRest,
   resaveOrderRequestSchema,
   saveOrderRequestSchema,
   sendableOn,
@@ -58,6 +66,9 @@ import {
 } from '../records/whole';
 import { registerListCopy } from './copies';
 import { dayOf, filedIdOf, type Deps } from './request';
+
+/** What a give of a part says to a company that keeps stock: the parts' goods are not kept yet. */
+const PART_NEEDS_GOODS = 'part-needs-goods';
 
 /** The customer of this id in the company's list as it stands, or none. */
 async function customerOf(storage: TenantStorage, id: string) {
@@ -301,6 +312,18 @@ export function registerOrderRoutes(
       });
     }
     await mustBeOpen(storage, body.day, driver);
+    const flow = await readFlow(storage);
+    // The part this delivery carries: the whole rest, or the lines asked, each within its line's rest.
+    const given = partOf(order, body.lines);
+    if (!given || (order.delivered?.length ?? 0) >= PARTS_MAX) {
+      throw new HttpError(400, 'Bad request', { details: 'a part within what is left to deliver' });
+    }
+    // A company that keeps stock gives its orders whole, until the parts' goods are kept (`part-goods`).
+    const thousandths = (lines: readonly { quantity: number }[]) =>
+      lines.reduce((sum, line) => sum + thousandthsOf(line.quantity), 0);
+    if (keepsStock(flow) && thousandths(given) !== thousandths(restOf(order))) {
+      throw new HttpError(400, 'Bad request', { details: PART_NEEDS_GOODS });
+    }
     const made: DeliveryRequest = {
       id: body.id,
       number: numberText(REQUEST_PREFIX, (await nextNumber(storage, 'requests')).number),
@@ -309,13 +332,21 @@ export function registerOrderRoutes(
       driver,
       order: { id, day, number: order.number },
       customer: order.customer,
-      lines: order.lines,
-      total: order.total,
+      lines: given,
+      total: given.reduce((sum, line) => sum + line.amount, 0),
       madeAt: now(),
       ...(order.note === undefined ? {} : { note: order.note }),
       extra: {},
     };
-    const link = { id: made.id, number: made.number, day: made.day, driver };
+    // the status the order stands at as it is given, which a part delivered brings it back to
+    const from = confirming ? 'confirmed' : statusOf(FLOW_KINDS, flow, 'order', order);
+    const link = {
+      id: made.id,
+      number: made.number,
+      day: made.day,
+      driver,
+      ...(from === 'confirmed' ? {} : { from }),
+    };
     const { dropped: _dropped, ...rest } = order;
     const confirmed: Order = {
       ...rest,
@@ -326,7 +357,7 @@ export function registerOrderRoutes(
     // The order and its request are one write: both stand, or neither, and a list moved since is read
     // again with both steps asked again.
     const act = flowAct(
-      await readFlow(request.storage),
+      flow,
       [
         { kind: 'request', of: listOf('deliveries', body.id) },
         { kind: 'order', of: listOf('orders', id), pressed: id },
@@ -387,12 +418,20 @@ export function registerOrderRoutes(
         if (found.v === body.version && !['draft', 'confirmed'].includes(found.record.state)) {
           throw conflict(found);
         }
-        return saveOver(list, id, body.version, (order) => ({
-          ...order,
-          state: 'cancelled',
-          request: null,
-          ...(body.reason === undefined ? {} : { cancelReason: body.reason }),
-        }));
+        // An order with a part delivered keeps it: its rest is what is cancelled, once no delivery of it is live.
+        if (found.v === body.version && found.record.delivered?.length && found.record.request) {
+          throw conflict(found);
+        }
+        return saveOver(list, id, body.version, (order) =>
+          order.delivered?.length
+            ? withoutRest(order, body.reason)
+            : {
+                ...order,
+                state: 'cancelled',
+                request: null,
+                ...(body.reason === undefined ? {} : { cancelReason: body.reason }),
+              },
+        );
       };
       // Judged on the order alone before its request is touched.
       cancelling({ records: [held] });
@@ -406,7 +445,17 @@ export function registerOrderRoutes(
         ],
         (lookup) => {
           const step = cancelling(lookup(listOf('orders', id)));
-          return step.put ? [{ kind: 'order', id, button: 'cancel', next: step.put[0] }] : [];
+          // the rest cancelled finishes the order (`fulfil`); any other cancel is the order's
+          return step.put
+            ? [
+                {
+                  kind: 'order',
+                  id,
+                  button: step.put[0].state === 'fulfilled' ? 'fulfil' : 'cancel',
+                  next: step.put[0],
+                },
+              ]
+            : [];
         },
         stampOf(whoOf(request), now(), dateNow()),
       );

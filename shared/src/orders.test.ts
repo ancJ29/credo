@@ -11,7 +11,14 @@ import {
 import {
   cancelRequestSchema,
   addDays,
+  afterPart,
   asShown,
+  isWhole,
+  partOf,
+  PARTS_MAX,
+  restOf,
+  withoutRest,
+  withPart,
   addQuantities,
   amountOf,
   daySchema,
@@ -651,5 +658,204 @@ describe('the people the office may name as a driver', () => {
         person('D1', { department: link(1), archived: true }),
       ]),
     ).toEqual([]);
+  });
+});
+
+describe('an order delivered in parts', () => {
+  const priced = priceLines(
+    [
+      { productId: cement.id, quantity: 10 },
+      { productId: sand.id, quantity: 3 },
+    ],
+    DEMO_PRODUCTS,
+  );
+  if (priced.kind !== 'priced') throw new Error('priced');
+  const base: Order = {
+    ...DEMO_ORDERS.find((one) => one.state === 'confirmed')!,
+    lines: priced.lines,
+    total: priced.total,
+    request: null,
+  };
+  const [cementLine, sandLine] = priced.lines;
+  const filed = (n: number) => newFiledId('deliveries', DEMO_TODAY, demoId(n));
+  const carried = (id: string, lines: Order['lines']): DeliveryRequest => ({
+    ...DEMO_DELIVERIES[0],
+    id,
+    lines,
+    total: lines.reduce((sum, one) => sum + one.amount, 0),
+  });
+  const partOfCement = (quantity: number) => {
+    const lines = partOf(base, [{ productId: cement.id, quantity }]);
+    if (!lines) throw new Error('refused');
+    return lines;
+  };
+
+  it('part-give#1: the rest of an order with no part is all of it, and a part names a line’s quantity at its price', () => {
+    expect(restOf(base)).toEqual(priced.lines);
+    expect(partOf(base, undefined)).toEqual(priced.lines);
+    expect(isWhole(base)).toBe(false);
+    expect(partOf(base, [{ productId: cement.id, quantity: 6 }])).toEqual([
+      { ...cementLine, quantity: 6, amount: amountOf(cementLine.price, 6) },
+    ]);
+  });
+
+  it('part-give#2: the part that ends a line takes the line’s amount less what earlier parts took, so the parts add to the total', () => {
+    const first = partOfCement(2.5);
+    const mid = withPart(base, carried(filed(1), first));
+    const second = partOf(mid, [{ productId: cement.id, quantity: 4.5 }])!;
+    const last = withPart(mid, carried(filed(2), second));
+    const ending = partOf(last, [{ productId: cement.id, quantity: 3 }])!;
+    const sum = [first, second, ending].flat().reduce((total, one) => total + one.amount, 0);
+    expect(sum).toBe(cementLine.amount);
+    expect(ending[0].amount).toBe(cementLine.amount - first[0].amount - second[0].amount);
+    expect(restOf(last)).toEqual([
+      { ...cementLine, quantity: 3, amount: ending[0].amount },
+      sandLine,
+    ]);
+  });
+
+  it('part-give#3: a part is refused for a product that is not the order’s, a quantity past the rest, nothing, or an amount below 1', () => {
+    expect(partOf(base, [{ productId: fee.id, quantity: 1 }])).toBeNull();
+    expect(partOf(base, [{ productId: cement.id, quantity: 10.001 }])).toBeNull();
+    expect(partOf(base, [])).toBeNull();
+    const cheap = { ...base, lines: [{ ...cementLine, price: 1, quantity: 1, amount: 1 }] };
+    expect(partOf(cheap, [{ productId: cement.id, quantity: 0.5 }])).toBeNull();
+  });
+
+  it('part-give#4: a part with a figure finer than a thousandth never drifts: 0,1 and 0,2 and 0,3 are one', () => {
+    const tenth: Order = {
+      ...base,
+      lines: [{ ...cementLine, quantity: 0.6, amount: amountOf(cementLine.price, 0.6) }],
+    };
+    const one = withPart(
+      tenth,
+      carried(filed(1), partOf(tenth, [{ productId: cement.id, quantity: 0.1 }])!),
+    );
+    const two = withPart(
+      one,
+      carried(filed(2), partOf(one, [{ productId: cement.id, quantity: 0.2 }])!),
+    );
+    expect(restOf(two)[0].quantity).toBe(0.3);
+    expect(isWhole(withPart(two, carried(filed(3), restOf(two))))).toBe(true);
+  });
+
+  it('part-give#5: a part is added once, and an order delivered whole in one delivery keeps no parts', () => {
+    const whole = carried(filed(1), base.lines);
+    expect(afterPart(base, whole)).toBe(base);
+    const part = carried(filed(2), partOfCement(6));
+    const once = withPart(base, part);
+    expect(withPart(once, part)).toBe(once);
+    expect(once.delivered).toEqual([
+      { id: part.id, number: part.number, day: part.day, lines: part.lines },
+    ]);
+  });
+
+  it('part-give#6: after a part the order is unlinked and back where it stood at the give; after the last it keeps its parts', () => {
+    const link = { ...DEMO_DELIVERIES[0], id: filed(1) };
+    const given: Order = {
+      ...base,
+      status: 'on-the-way',
+      request: {
+        id: link.id,
+        number: link.number,
+        day: link.day,
+        driver: link.driver,
+        from: 'prepared',
+      },
+    };
+    expect(afterPart(given, carried(link.id, partOfCement(6)))).toMatchObject({
+      status: 'prepared',
+      request: null,
+    });
+    const unnamed = { ...given, request: { ...given.request!, from: undefined } };
+    expect(afterPart(unnamed, carried(link.id, partOfCement(6)))).not.toHaveProperty('status');
+    const nearly = withPart(given, carried(filed(5), partOfCement(6)));
+    const rest = restOf(nearly);
+    const finished = afterPart(nearly, carried(link.id, rest));
+    expect(finished.request).not.toBeNull();
+    expect(finished.delivered).toHaveLength(2);
+  });
+
+  it('part-give#7: an order is shown fulfilled only where its delivered parts add up', () => {
+    const request = DEMO_DELIVERIES[0];
+    const link = {
+      id: request.id,
+      number: request.number,
+      day: request.day,
+      driver: request.driver,
+    };
+    const given: Order = { ...base, request: link };
+    const whole = { ...request, state: 'delivered' as const, lines: base.lines };
+    expect(asShown(given, whole)).toEqual({ ...given, state: 'fulfilled' });
+    const part = { ...request, state: 'delivered' as const, lines: partOfCement(6) };
+    expect(asShown(given, part)).toMatchObject({ state: 'confirmed', request: null });
+    expect(asShown({ ...given, state: 'cancelled' }, part)).toEqual({
+      ...given,
+      state: 'cancelled',
+    });
+  });
+
+  it('part-give#8: the rest cancelled keeps what was delivered, the amounts and the total worked out again, and is done', () => {
+    const first = carried(filed(1), partOfCement(6));
+    const second = carried(filed(2), [
+      ...partOfCement(1),
+      ...partOf(base, [{ productId: sand.id, quantity: 3 }])!,
+    ]);
+    const order = withPart(withPart({ ...base, status: 'prepared' }, first), second);
+    const done = withoutRest({ ...order, dropped: { number: 'GH-00009' } }, 'khách đổi ý');
+    expect(done).toMatchObject({
+      state: 'fulfilled',
+      request: null,
+      cancelReason: 'khách đổi ý',
+      lines: [
+        {
+          productId: cement.id,
+          quantity: 7,
+          amount: first.lines[0].amount + second.lines[0].amount,
+        },
+        { productId: sand.id, quantity: 3, amount: sandLine.amount },
+      ],
+    });
+    expect(done.total).toBe(done.lines[0].amount + done.lines[1].amount);
+    expect(done).not.toHaveProperty('status');
+    expect(done).not.toHaveProperty('dropped');
+    expect(orderSchema.safeParse(done).error?.issues).toBeUndefined();
+    expect(withoutRest(order)).not.toHaveProperty('cancelReason');
+    // a line no part took is gone, and an order with no part left whole is none
+    const cementOnly = withoutRest(withPart(base, first));
+    expect(cementOnly.lines.map((one) => one.productId)).toEqual([cement.id]);
+    expect(withoutRest(base).lines).toEqual([]);
+  });
+
+  it('part-give#9: a give may name its part, once a product, and an order keeps at most PARTS_MAX parts', () => {
+    const body = {
+      id: newFiledId('deliveries', DEMO_TODAY, demoId(1)),
+      version: TAG,
+      driverId: demoId(2),
+      day: DEMO_TODAY,
+    };
+    expect(sendOrderRequestSchema.safeParse(body).success).toBe(true);
+    const lines = [{ productId: cement.id, quantity: 2.5 }];
+    expect(sendOrderRequestSchema.safeParse({ ...body, lines }).success).toBe(true);
+    for (const bad of [[], [...lines, ...lines], [{ productId: cement.id, quantity: 0 }]]) {
+      expect(sendOrderRequestSchema.safeParse({ ...body, lines: bad }).success).toBe(false);
+    }
+    const parts = Array.from({ length: PARTS_MAX + 1 }, (_, at) => ({
+      id: DEMO_DELIVERIES[0].id,
+      number: DEMO_DELIVERIES[0].number,
+      day: DEMO_TODAY,
+      lines: [cementLine],
+      at,
+    }));
+    expect(
+      orderSchema.safeParse({
+        ...base,
+        delivered: parts.slice(0, PARTS_MAX).map(({ at: _at, ...one }) => one),
+      }).success,
+    ).toBe(true);
+    expect(
+      orderSchema.safeParse({ ...base, delivered: parts.map(({ at: _at, ...one }) => one) })
+        .success,
+    ).toBe(false);
   });
 });

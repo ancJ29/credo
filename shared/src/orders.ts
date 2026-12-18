@@ -162,8 +162,22 @@ export const requestLinkSchema = z.strictObject({
   number: requestNumberSchema,
   day: daySchema,
   driver: driverSchema,
+  /** The status the order stood at when it was given, which it goes back to when only a part of it is delivered; none is the stage's own. */
+  from: flowKeySchema.optional(),
 });
 export type RequestLink = z.infer<typeof requestLinkSchema>;
+
+/** The most parts an order is delivered in. */
+export const PARTS_MAX = 20;
+
+/** A part of an order delivered: the delivery it went in, and its lines as that delivery carried them. */
+export const deliveredPartSchema = z.strictObject({
+  id: filedIdSchema('deliveries'),
+  number: requestNumberSchema,
+  day: daySchema,
+  lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
+});
+export type DeliveredPart = z.infer<typeof deliveredPartSchema>;
 
 /** Why an order or a delivery was cancelled, as the person gave it in their own words. */
 export const cancelReasonSchema = z.string().trim().min(1).max(200);
@@ -203,6 +217,8 @@ export const orderSchema = z.strictObject({
   dropped: z
     .strictObject({ number: requestNumberSchema, reason: cancelReasonSchema.optional() })
     .optional(),
+  /** The parts of the order delivered, one a delivery; none for an order delivered whole in one, or not yet. Written by the flow alone. */
+  delivered: z.array(deliveredPartSchema).max(PARTS_MAX).optional(),
   /** The server's day at the confirm, for the order's goods held with no driver and day (`confirmFirst`); none for one confirmed before. */
   confirmedOn: daySchema.optional(),
   madeAt: z.number(),
@@ -266,6 +282,100 @@ export function filledFrom(copy: Customer, record: Customer | null | undefined):
   return { ...copy, extra };
 }
 
+/** What of each line of an order is still to deliver: the line with its quantity and amount less what its parts took;
+ * a line delivered whole is not named. Worked in thousandths, so that no figure drifts. */
+export function restOf(order: Pick<Order, 'lines' | 'delivered'>): OrderLine[] {
+  const taken = new Map<string, { thousandths: number; amount: number }>();
+  for (const part of order.delivered ?? []) {
+    for (const { productId, quantity, amount } of part.lines) {
+      const was = taken.get(productId) ?? { thousandths: 0, amount: 0 };
+      taken.set(productId, {
+        thousandths: was.thousandths + thousandthsOf(quantity),
+        amount: was.amount + amount,
+      });
+    }
+  }
+  return order.lines.flatMap((line) => {
+    const took = taken.get(line.productId) ?? { thousandths: 0, amount: 0 };
+    const left = thousandthsOf(line.quantity) - took.thousandths;
+    return left > 0 ? [{ ...line, quantity: left / 1000, amount: line.amount - took.amount }] : [];
+  });
+}
+
+/** Whether every line of an order is delivered: its parts add up. */
+export const isWhole = (order: Pick<Order, 'lines' | 'delivered'>) => restOf(order).length === 0;
+
+/** The lines of a part of an order, priced: the part's own quantities at the line's price (`amountOf`), and the part
+ * that ends a line takes the line's amount less what earlier parts took, so that the parts add to the order's total
+ * exactly. `asked` left out is the whole rest. Null where a product is not one of the rest, a quantity passes its line's
+ * rest, nothing is asked, or a part would leave a line less than an amount of 1. */
+export function partOf(
+  order: Pick<Order, 'lines' | 'delivered'>,
+  asked: readonly { productId: string; quantity: number }[] | undefined,
+): OrderLine[] | null {
+  const rest = restOf(order);
+  if (asked === undefined) return rest;
+  const lines: OrderLine[] = [];
+  for (const { productId, quantity } of asked) {
+    const left = rest.find((line) => line.productId === productId);
+    if (!left || thousandthsOf(quantity) > thousandthsOf(left.quantity)) return null;
+    if (thousandthsOf(quantity) === thousandthsOf(left.quantity)) {
+      lines.push(left);
+      continue;
+    }
+    const amount = Math.min(amountOf(left.price, quantity), left.amount - 1);
+    if (amount < 1) return null;
+    lines.push({ ...left, quantity, amount });
+  }
+  return lines.length > 0 ? lines : null;
+}
+
+/** An order with the part this delivery carried added to what was delivered; one that holds it already is returned as it is. */
+export function withPart<T extends Pick<Order, 'delivered'>>(
+  order: T,
+  { id, number, day, lines }: Pick<DeliveryRequest, 'id' | 'number' | 'day' | 'lines'>,
+): T {
+  if (order.delivered?.some((part) => part.id === id)) return order;
+  return { ...order, delivered: [...(order.delivered ?? []), { id, number, day, lines }] };
+}
+
+/** An order as its delivery being delivered leaves it: the part added and, where the parts do not yet add up, the link
+ * dropped and the status back where the order stood at the give. The one function for the engine and for `asShown`. */
+export function afterPart(
+  order: Order,
+  delivery: Pick<DeliveryRequest, 'id' | 'number' | 'day' | 'lines'>,
+): Order {
+  const next = withPart(order, delivery);
+  // an order delivered whole in one delivery keeps the shape it always had; the last of several parts is kept with the rest
+  if (isWhole(next)) return order.delivered === undefined ? order : next;
+  const { status: _status, ...rest } = next;
+  const from = next.request?.from;
+  return { ...rest, ...(from === undefined ? {} : { status: from }), request: null };
+}
+
+/** An order whose rest is cancelled: it keeps what its parts delivered, its amounts and total worked out again, and
+ * is done. Offered only to an order with a part delivered. */
+export function withoutRest(order: Order, reason?: string): Order {
+  const delivered = order.lines.flatMap((line) => {
+    const parts = (order.delivered ?? []).flatMap((part) =>
+      part.lines.filter((one) => one.productId === line.productId),
+    );
+    if (parts.length === 0) return [];
+    const thousandths = parts.reduce((sum, one) => sum + thousandthsOf(one.quantity), 0);
+    const amount = parts.reduce((sum, one) => sum + one.amount, 0);
+    return [{ ...line, quantity: thousandths / 1000, amount }];
+  });
+  const { status: _status, dropped: _dropped, ...rest } = order;
+  return {
+    ...rest,
+    state: 'fulfilled',
+    request: null,
+    lines: delivered,
+    total: delivered.reduce((sum, line) => sum + line.amount, 0),
+    ...(reason === undefined ? {} : { cancelReason: reason }),
+  };
+}
+
 /** An order as everyone is shown it, given the request it names where its day holds it: with that
  * request only while it waits or is delivered, and fulfilled once it is delivered, whether or not the
  * write that fulfils the order was made. An act writes an order and its request one after the other, so
@@ -277,7 +387,10 @@ export function asShown(order: Order, live: DeliveryRequest | undefined): Order 
   const request = live ? { ...order.request, day: live.day } : order.request;
   if (live?.state === 'waiting') return { ...order, request };
   if (live?.state === 'delivered') {
-    return order.state === 'confirmed' ? { ...order, state: 'fulfilled', request } : order;
+    if (order.state !== 'confirmed') return order;
+    // a part delivered fulfils the order only where the parts add up
+    const after = afterPart(order, live);
+    return after.request === null ? after : { ...order, state: 'fulfilled', request };
   }
   return { ...order, request: null };
 }
@@ -349,6 +462,16 @@ export const sendOrderRequestSchema = z.strictObject({
   version: tagSchema,
   driverId: idSchema,
   day: daySchema,
+  /** The part of the order this delivery carries, by product and quantity; left out, the whole rest. */
+  lines: z
+    .array(z.strictObject({ productId: idSchema, quantity: quantitySchema }))
+    .min(1)
+    .max(LINES_MAX)
+    .refine(
+      (lines) => new Set(lines.map((line) => line.productId)).size === lines.length,
+      'a product once',
+    )
+    .optional(),
 });
 export type SendOrderRequest = z.infer<typeof sendOrderRequestSchema>;
 
