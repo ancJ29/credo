@@ -1,7 +1,6 @@
 import {
   DEMO_CUSTOMERS,
   DEMO_NEXT_ORDER_NUMBER,
-  DEMO_ORDERS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
 } from '@credo/shared/demo';

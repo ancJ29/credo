@@ -121,7 +121,7 @@ export function flowAct(
     part(of, (list, lookup) => {
       const put = result(lookup)
         .writes.filter((one) => one.kind === kind && belongs(of, kind, one.record.id))
-        .map(({ record }) => record as { id: string; number?: string });
+        .map(({ record }) => record as unknown as { id: string; number: string });
       return {
         put,
         ...(counts === undefined
@@ -131,7 +131,7 @@ export function flowAct(
                 ...list.numbering,
                 [counts]: Math.max(
                   list.numbering?.[counts] ?? 0,
-                  ...put.map((one) => dayNumberIn(one.number ?? '', madeOn(one.id) as string)),
+                  ...put.map((one) => dayNumberIn(one.number, madeOn(one.id) as string)),
                 ),
               },
             }),
