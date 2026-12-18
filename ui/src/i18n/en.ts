@@ -1233,7 +1233,7 @@ export const en = {
     password: 'Sign in with password instead',
   },
   invite: {
-    act: 'Send an invitation',
+    act: 'Send sign-in details',
     title: 'Invite {{name}} to the app',
     addedTitle: '{{name}} is added',
     message: 'Message',

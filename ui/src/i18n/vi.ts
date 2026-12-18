@@ -1231,7 +1231,7 @@ export const vi: Dictionary = {
     password: 'Đăng nhập bằng mật khẩu',
   },
   invite: {
-    act: 'Gửi lời mời',
+    act: 'Gửi thông tin đăng nhập',
     title: 'Mời {{name}} vào ứng dụng',
     addedTitle: 'Đã thêm {{name}}',
     message: 'Tin nhắn',

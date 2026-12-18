@@ -45,7 +45,7 @@ describe('an order says that its driver never signed in', () => {
     },
   );
 
-  it('gives the owner "Gửi lời mời", which opens the invitation to the driver', async () => {
+  it('gives the owner "Gửi thông tin đăng nhập", which opens the sign-in details for the driver', async () => {
     openApp(at(order), { language: 'vi' });
     await settled(order.number);
 

@@ -63,6 +63,50 @@ export const TERMS: Term[] = [
     variants: [/chủ công ty/i, /chủ tài khoản/i],
   },
   {
+    thing: 'what a staff person is sent to sign in',
+    use: 'thông tin đăng nhập',
+    variants: [/lời mời/i],
+    kept: [
+      {
+        at: 'team.invited',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      {
+        at: 'team.make',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      {
+        at: 'team.addedTitle',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      {
+        at: 'team.deleteIntro',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      {
+        at: 'passkey.joinFor',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      {
+        at: 'passkey.joinMadeByNone',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      {
+        at: 'passkey.dead',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      {
+        at: 'operator.methodQrLine',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      { at: 'invite.once', why: 'to move to "thông tin đăng nhập" in its own commit' },
+      { at: 'invite.others', why: 'to move to "thông tin đăng nhập" in its own commit' },
+      { at: 'invite.failed', why: 'to move to "thông tin đăng nhập" in its own commit' },
+      { at: 'inviteSignIn.', why: 'to move to "thông tin đăng nhập" in its own commit' },
+      { at: 'history.did.invite', why: 'to move to "thông tin đăng nhập" in its own commit' },
+    ],
+  },
+  {
     thing: "writing a person's name",
     use: 'nhập tên',
     variants: [/đặt tên/i],
