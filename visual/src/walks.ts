@@ -2491,10 +2491,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: qrLinkWith(DEMO_QR_SECRET), out: true },
         sentence: {
-          en: 'Signed in on a phone by the code, on the person’s first page',
-          vi: 'Đăng nhập trên điện thoại bằng mã, vào trang đầu tiên của người đó',
+          en: 'Signed in on a phone by the code, on the home page',
+          vi: 'Đăng nhập trên điện thoại bằng mã, vào trang chủ',
         },
-        question: 'Is the person’s first page where a phone should land after the code?',
+        question: 'Is the home page where a phone should land after the code?',
       },
       {
         id: 'phone-2-code-used',
@@ -3194,10 +3194,18 @@ export const WALKS: Walk[] = [
         id: 'driver-1-today',
         number: 1,
         path: 'main',
-        scene: { path: qrLinkWith(DEMO_DRIVER_QR_SECRET, DRIVER), out: true },
+        scene: {
+          path: qrLinkWith(DEMO_DRIVER_QR_SECRET, DRIVER),
+          out: true,
+          // The code lands on the home page; the driver goes on from the menu (the bottom bar on a phone, the side menu from 768).
+          steps: [
+            { press: 'nav.myDeliveries', link: true, via: 'nav.showMenu' },
+            { see: 'nav.myDeliveries' },
+          ],
+        },
         sentence: {
-          en: 'Signed in by the code: the driver’s deliveries in tabs by status with their counts, the waiting tab open first, grouped by how soon',
-          vi: 'Đăng nhập bằng mã: các đơn giao của tài xế chia thẻ theo trạng thái kèm số lượng, thẻ đơn đang chờ mở trước, chia nhóm theo ngày giao',
+          en: 'Signed in by the code, then my deliveries from the menu: the driver’s deliveries in tabs by status with their counts, the waiting tab open first, grouped by how soon',
+          vi: 'Đăng nhập bằng mã rồi vào đơn giao của tôi từ menu: các đơn giao của tài xế chia thẻ theo trạng thái kèm số lượng, thẻ đơn đang chờ mở trước, chia nhóm theo ngày giao',
         },
         question: 'Would the driver know what to deliver today, and where?',
       },
