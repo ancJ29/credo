@@ -45,10 +45,21 @@ export const ORDER_FLOW: FlowKind = {
     at: { confirmed: ['free', 'held', 'out'], fulfilled: ['out'] },
   },
   enter: {
-    cancelled: (_order, before, get) => {
+    cancelled: (order, before, get) => {
       const id = linkOf(before)?.id;
       return id !== undefined && get('request', id)?.state === 'waiting'
-        ? [{ kind: 'request', id, stage: 'cancelled' }]
+        ? [
+            {
+              kind: 'request',
+              id,
+              stage: 'cancelled',
+              // the delivery says what its order's cancel said
+              patch: (delivery) =>
+                order.cancelReason === undefined
+                  ? delivery
+                  : { ...delivery, cancelReason: order.cancelReason },
+            },
+          ]
         : [];
     },
   },
@@ -74,7 +85,17 @@ export const REQUEST_FLOW: FlowKind = {
       {
         kind: 'order',
         id: orderIdOf(delivery),
-        patch: (order) => (linkOf(order)?.id === delivery.id ? { ...order, request: null } : order),
+        patch: (order) =>
+          linkOf(order)?.id === delivery.id
+            ? {
+                ...order,
+                request: null,
+                dropped: {
+                  number: delivery.number,
+                  ...(delivery.cancelReason === undefined ? {} : { reason: delivery.cancelReason }),
+                },
+              }
+            : order,
       },
     ],
   },

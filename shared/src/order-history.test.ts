@@ -172,6 +172,24 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     ]);
   });
 
+  it('a cancel of an order or a delivery says why, as the record after the act holds it, and one with none says none', () => {
+    const cancel = (action: string, after: object) =>
+      entry({
+        action,
+        targetId: 'x1',
+        memo: { by: 'Tuấn', before: null, after, outcome: 'saved' },
+      });
+    expect(orderActOf(cancel('order.cancel', { cancelReason: 'Hết hàng' }))).toMatchObject({
+      reason: 'Hết hàng',
+    });
+    expect(orderActOf(cancel('delivery.cancel', { cancelReason: 'Khách vắng' }))).toMatchObject({
+      reason: 'Khách vắng',
+    });
+    expect(orderActOf(cancel('order.cancel', { number: 'DH-1' }))).not.toHaveProperty('reason');
+    // another act names no reason, whatever its record holds
+    expect(orderActOf(cancel('order.confirm', { cancelReason: 'x' }))).not.toHaveProperty('reason');
+  });
+
   it('reads a line from an older back end, which has no kind, as the order’s', () => {
     expect(
       orderHistoryReplySchema.parse({

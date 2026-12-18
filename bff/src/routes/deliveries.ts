@@ -192,7 +192,7 @@ export function registerDeliveryRoutes(
             lookup(listOf('deliveries', id)),
             id,
             body.version,
-            cancelledRequest,
+            (found) => cancelledRequest(found, body.reason),
           );
           return step.put ? [{ kind: 'request', id, button: 'cancel', next: step.put[0] }] : [];
         },

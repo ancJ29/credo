@@ -69,11 +69,12 @@ export const waitingToCancel = (
         one.day === day &&
         one.driver.id === driverId,
     )
-    .map(cancelledRequest);
+    .map((one) => cancelledRequest(one));
 
 /** A waiting request as a cancel leaves it, whoever cancels it: the office, its order's own cancel or the
  * close of its driver's day. Its order is freed with it, by the flow's rules and the link dropped. */
-export const cancelledRequest = (request: DeliveryRequest): DeliveryRequest => ({
+export const cancelledRequest = (request: DeliveryRequest, reason?: string): DeliveryRequest => ({
   ...request,
   state: 'cancelled',
+  ...(reason === undefined ? {} : { cancelReason: reason }),
 });
