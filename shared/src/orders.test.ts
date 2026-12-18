@@ -723,7 +723,10 @@ describe('an order delivered in parts', () => {
   });
 
   it('part-give#4: a part with a figure finer than a thousandth never drifts: 0,1 and 0,2 and 0,3 are one', () => {
-    const tenth: Order = { ...base, lines: [{ ...cementLine, quantity: 0.6, amount: amountOf(cementLine.price, 0.6) }] };
+    const tenth: Order = {
+      ...base,
+      lines: [{ ...cementLine, quantity: 0.6, amount: amountOf(cementLine.price, 0.6) }],
+    };
     const one = withPart(
       tenth,
       carried(filed(1), partOf(tenth, [{ productId: cement.id, quantity: 0.1 }])!),

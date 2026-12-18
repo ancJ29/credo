@@ -98,10 +98,7 @@ export const REQUEST_FLOW: FlowKind = {
         id: orderIdOf(delivery),
         patch: (order) =>
           linkOf(order)?.id === delivery.id
-            ? (afterPart(
-                order as unknown as Order,
-                delivery as unknown as DeliveryRequest,
-              ) as unknown as FlowRecord)
+            ? afterPart(order as unknown as Order, delivery as unknown as DeliveryRequest)
             : order,
       },
     ],
