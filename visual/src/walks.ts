@@ -96,7 +96,7 @@ export type Scene = {
   refusedSignUp?: string;
   /** A delivered request whose picture never arrived: the driver asked where to send it and delivered. */
   photoLost?: true;
-  /** A company as it is made, its owner alone in it and the first setup in this state: it speaks Vietnamese alone, so its scene and its steps are in Vietnamese whatever language the page draws. */
+  /** A company as it is made, its admin alone in it and the first setup in this state: it speaks Vietnamese alone, so its scene and its steps are in Vietnamese whatever language the page draws. */
   firstSetup?: 'open' | 'off' | 'begun';
   steps?: Step[];
 };
@@ -688,7 +688,7 @@ export const WALKS: Walk[] = [
         id: '25-settings-orders',
         number: 25,
         path: 'main',
-        scene: { path: '/settings/orders', steps: [{ see: 'setup.numberingPrefix' }] },
+        scene: { path: '/settings/orders', steps: [{ see: 'documents.ordersTitle' }] },
         sentence: {
           en: 'Settings for orders: the prefix and the digits of the order code, with the first code of today as an example, and a line saying the date is always in the code and the number starts again each day',
           vi: 'Cài đặt đơn hàng: tiền tố và số chữ số của mã đơn hàng, kèm mã đầu tiên hôm nay làm ví dụ, và một dòng nói ngày luôn nằm trong mã, số thứ tự bắt đầu lại mỗi ngày',
@@ -777,7 +777,7 @@ export const WALKS: Walk[] = [
         id: '31-settings-deliveries',
         number: 31,
         path: 'main',
-        scene: { path: '/settings/deliveries', steps: [{ see: 'setup.numberingPrefix' }] },
+        scene: { path: '/settings/deliveries', steps: [{ see: 'documents.deliveriesTitle' }] },
         sentence: {
           en: 'Settings for delivery requests: the same two boxes for the delivery request code, GH- by default, with the first code of today as an example',
           vi: 'Cài đặt yêu cầu giao hàng: hai ô như vậy cho mã yêu cầu giao hàng, mặc định GH-, kèm mã đầu tiên hôm nay làm ví dụ',
@@ -1273,8 +1273,8 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'firstSetup.title' }],
         },
         sentence: {
-          en: 'The first thing the owner of a company credo just made meets: the three suggested departments, the staff code, and the two ways on: make the departments, or go straight to an order',
-          vi: 'Điều đầu tiên chủ một công ty Credo vừa tạo gặp: ba phòng ban gợi ý, mã nhân viên và hai lối đi tiếp: tạo phòng ban, hoặc bỏ qua và tạo đơn hàng',
+          en: 'The first thing the admin of a company credo just made meets: the three suggested departments, the staff code, and the two ways on: make the departments, or go straight to an order',
+          vi: 'Điều đầu tiên quản trị của một công ty Credo vừa tạo gặp: ba phòng ban gợi ý, mã nhân viên và hai lối đi tiếp: tạo phòng ban, hoặc bỏ qua và tạo đơn hàng',
         },
         question:
           'Is this the first thing a new owner should meet, and would she know what to press?',
@@ -1298,7 +1298,7 @@ export const WALKS: Walk[] = [
           ],
         },
         sentence: {
-          en: 'The owner took two departments away, said ten people in the last and changed the staff code to USR- with four digits; the example follows',
+          en: 'The admin took two departments away, said ten people in the last and changed the staff code to USR- with four digits; the example follows',
           vi: 'Quản trị công ty bỏ hai phòng ban, nhập mười người ở phòng còn lại và đổi mã nhân viên thành USR- với bốn chữ số; ví dụ đổi theo',
         },
         question: 'Is it clear what the codes will be?',
@@ -2491,10 +2491,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: qrLinkWith(DEMO_QR_SECRET), out: true },
         sentence: {
-          en: 'Signed in on a phone by the code, on the person’s first page',
-          vi: 'Đăng nhập trên điện thoại bằng mã, vào trang đầu tiên của người đó',
+          en: 'Signed in on a phone by the code, on the home page',
+          vi: 'Đăng nhập trên điện thoại bằng mã, vào trang chủ',
         },
-        question: 'Is the person’s first page where a phone should land after the code?',
+        question: 'Is the home page where a phone should land after the code?',
       },
       {
         id: 'phone-2-code-used',
@@ -3194,10 +3194,18 @@ export const WALKS: Walk[] = [
         id: 'driver-1-today',
         number: 1,
         path: 'main',
-        scene: { path: qrLinkWith(DEMO_DRIVER_QR_SECRET, DRIVER), out: true },
+        scene: {
+          path: qrLinkWith(DEMO_DRIVER_QR_SECRET, DRIVER),
+          out: true,
+          // The code lands on the home page; the driver goes on from the menu (the bottom bar on a phone, the side menu from 768).
+          steps: [
+            { press: 'nav.myDeliveries', link: true, via: 'nav.showMenu' },
+            { see: 'nav.myDeliveries' },
+          ],
+        },
         sentence: {
-          en: 'Signed in by the code: the driver’s deliveries in tabs by status with their counts, the waiting tab open first, grouped by how soon',
-          vi: 'Đăng nhập bằng mã: các đơn giao của tài xế chia thẻ theo trạng thái kèm số lượng, thẻ đơn đang chờ mở trước, chia nhóm theo ngày giao',
+          en: 'Signed in by the code, then my deliveries from the menu: the driver’s deliveries in tabs by status with their counts, the waiting tab open first, grouped by how soon',
+          vi: 'Đăng nhập bằng mã rồi vào đơn giao của tôi từ menu: các đơn giao của tài xế chia thẻ theo trạng thái kèm số lượng, thẻ đơn đang chờ mở trước, chia nhóm theo ngày giao',
         },
         question: 'Would the driver know what to deliver today, and where?',
       },
