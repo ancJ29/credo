@@ -2,6 +2,7 @@ import {
   can,
   dayCopy,
   type EmployeeDoc,
+  type Language,
   type OrderDoc,
   type SavedOrder,
   type SaveOrderRequest,
@@ -17,10 +18,12 @@ import { AddPersonDialog } from './AddPersonDialog';
 import { Editor } from './OrderForm';
 import { type Done, OrderActions, OrderQuick, useSteps } from './OrderSteps';
 import { putDoc, putOrder } from '../copies';
-import { useStatusWords } from '../flow';
+import { useStateWord, useStatusWords } from '../flow';
 import { NeverSignedIn } from './NeverSignedIn';
-import { OpenToDeliver } from './OpenToDeliver';
+import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
 import { OrderMoves } from './StatusMoves';
+import { OrderPath } from '../components/molecules/OrderPath';
+import { orderPath } from '../orderPath';
 import { type OrderResult } from '../api';
 import { useOrder } from '../orders';
 import { NotThere } from './NotThere';
@@ -84,7 +87,7 @@ function AddingPerson({ page, choice }: { page: PageProps; choice: SendChoice })
 
 /** The page of an order whose id is one, its day read from it. */
 export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const copy = useOrder(page, id);
   const { doc } = copy;
@@ -92,6 +95,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const editor = can(page.user, 'orders.canEdit');
   const canceller = can(page.user, 'orders.canDelete');
   const words = useStatusWords(page);
+  const stateWord = useStateWord();
   const phone = usePhone();
   // A draft opens editing where the address's state says so (the quick view's "Sửa"); from 768 its form is open anyway.
   const routed = useLocation().state as { edit?: unknown } | null;
@@ -160,6 +164,16 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       }
     : undefined;
 
+  // The page's own main act, besides the next move: the press to the driver's page, or the confirm and the send (a card, a dialog or a quick act).
+  const otherMain =
+    doc !== null &&
+    ((doc.record.state === 'confirmed' &&
+      doc.record.request !== null &&
+      opensToDeliver(page.user, { ...doc.record.request, state: 'waiting' })) ||
+      (editor &&
+        (doc.record.state === 'draft' ||
+          (doc.record.state === 'confirmed' && doc.record.request === null))));
+
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
       {doc === null ? (
@@ -177,6 +191,11 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           onRetry={copy.reload}
         >
           {pulling}
+          <OrderPath
+            label={t('orders.pathLabel')}
+            steps={orderPath(words.flow, doc.record, i18n.language as Language, stateWord)}
+            words={{ passed: t('orders.pathPassed'), ahead: t('orders.pathAhead') }}
+          />
           <CopyFailed failed={copy.checkFailed} />
           {done && (
             <FormMessage kind="success">
@@ -201,6 +220,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             page={page}
             doc={doc}
             unsaved={typed}
+            filled={!otherMain}
             onDone={(saved) => putOrder(client, saved)}
             onTheirs={onTheirs}
           />

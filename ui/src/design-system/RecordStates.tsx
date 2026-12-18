@@ -8,6 +8,7 @@ import type { QuickAct } from '../components/atoms/QuickActs';
 import { Tag } from '../components/atoms/Tag';
 import { DetailField } from '../components/molecules/DetailField';
 import { type Move, MoveRow } from '../components/molecules/MoveRow';
+import { OrderPath, type PathStep } from '../components/molecules/OrderPath';
 import { RecordActs } from '../components/molecules/RecordActs';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
@@ -130,6 +131,39 @@ export const MoveRowStates: State[] = [
   { name: 'Busy', node: <MoveRowSample state="busy" /> },
   { name: 'Held', node: <MoveRowSample state="held" /> },
   { name: 'Refused', node: <MoveRowSample state="refused" /> },
+];
+
+/** An order's three steps with the record at the first, the second, the end, or standing at a status of its company's own. */
+const PATH_WORDS = ['Nháp', 'Đã xác nhận', 'Đã giao hàng'];
+function pathAt(here: number, note?: string): PathStep[] {
+  return PATH_WORDS.map((word, index) => ({
+    key: word,
+    word,
+    at: index < here ? 'passed' : index === here ? 'here' : 'ahead',
+    ...(index === here && note !== undefined ? { note } : {}),
+  }));
+}
+
+/** The order's path in one of its states. */
+function OrderPathSample({ steps }: { steps: PathStep[] }) {
+  const { t } = useTranslation();
+  return (
+    <Box w={480} maw="100%">
+      <OrderPath
+        label={t('orders.pathLabel')}
+        steps={steps}
+        words={{ passed: t('orders.pathPassed'), ahead: t('orders.pathAhead') }}
+      />
+    </Box>
+  );
+}
+
+export const OrderPathStates: State[] = [
+  { name: 'A draft', node: <OrderPathSample steps={pathAt(0)} /> },
+  { name: 'Confirmed', node: <OrderPathSample steps={pathAt(1)} /> },
+  { name: 'The company’s own status', node: <OrderPathSample steps={pathAt(1, 'Đang giao')} /> },
+  { name: 'Fulfilled', node: <OrderPathSample steps={pathAt(2)} /> },
+  { name: 'No steps', node: <OrderPathSample steps={[]} /> },
 ];
 
 /** What a save left, one outcome a state, in the words of the person's page. */
