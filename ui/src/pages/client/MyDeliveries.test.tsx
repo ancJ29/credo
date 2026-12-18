@@ -42,6 +42,13 @@ const waiting = todays.find((one) => one.state === 'waiting')!;
 const delivered = todays.find((one) => one.state === 'delivered')!;
 const cancelled = todays.find((one) => one.state === 'cancelled')!;
 const collect = (total: number) => words.orders.collect.replace('{{total}}', money(total));
+const mine = DEMO_DELIVERIES.filter((one) => one.driver.code === TUNG);
+/** What the delivered and the not delivered tabs hold: the last seven days. */
+const recent = (state: string) =>
+  mine.filter((one) => one.state === state && one.day > addDays(DEMO_TODAY, -7));
+const tabs = () => screen.findAllByRole('tab');
+const tab = (word: string, count: number) =>
+  screen.getByRole('tab', { name: `${word} · ${count}` });
 const at = (request: { day: string; id: string }) => `/my-deliveries/${request.id}`;
 
 /** The picture the camera gives: the data set's drawn one, as a file. */
@@ -103,53 +110,121 @@ describe('the driver’s landing', () => {
 });
 
 describe('My deliveries', () => {
-  it('My deliveries lists the driver’s own requests for the phone’s today, those waiting first and then those delivered, each with its number, customer, address and total to collect; one the office cancelled is not listed, and another driver’s never is', async () => {
+  it('My deliveries opens on the first tab holding a delivery, each tab saying how many it holds; a card has its number, customer, address and total to collect; another driver’s request is never listed', async () => {
     openApp('/my-deliveries', { as: TUNG });
 
     const cards = await screen.findAllByRole('link', { name: /^GH-/ });
-    expect(cards.map((card) => card.getAttribute('href'))).toEqual(
-      [waiting, delivered].map((one) => at(one)),
+    const waits = mine.filter((one) => one.state === 'waiting');
+    expect(cards.map((card) => card.getAttribute('href')).sort()).toEqual(
+      waits.map((one) => at(one)).sort(),
     );
-    const [first, second] = cards;
+    const first = cards.find((card) => card.getAttribute('href') === at(waiting))!;
     expect(first.textContent).toBe(
       `${waiting.number}${words.orders.state.waiting}${waiting.customer.name}${waiting.customer.extra['address'] as string}${collect(waiting.total)}`,
     );
-    expect(second.textContent).toContain(words.orders.state.delivered);
-    expect(screen.queryByText(cancelled.number)).toBeNull();
+    await tabs();
+    expect(tab(words.orders.state.waiting, waits.length).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(tab(words.orders.state.delivered, recent('delivered').length)).toBeTruthy();
+    expect(tab(words.myDeliveries.tabNot, recent('cancelled').length)).toBeTruthy();
     expect(
       screen.queryByText(DEMO_DELIVERIES.find((one) => one.driver.code === 'EMP-0006')!.number),
     ).toBeNull();
   });
 
-  it('stands the driver’s waiting ones of earlier days first, under a heading of their own, each with its day, then today’s line and today’s own; with none earlier there is no heading', async () => {
-    // the English reading of the data set's today and the day after it
-    const shown = (one: string) => (one === DEMO_TODAY ? '4 Nov 2026' : '5 Nov 2026');
-    const day = (request: { day: string }) =>
-      words.myDeliveries.since.replace('{{day}}', shown(request.day));
-    const earlierOnes = todays.filter((one) => one.state === 'waiting');
-    const drawn = openApp('/my-deliveries', { as: TUNG });
+  it('holds the open tab in the address; the delivered tab lists the last seven days, the newest first, a group a day; the not delivered tab says why a delivery was called off', async () => {
+    const calledOff = {
+      ...cancelled,
+      id: newFiledId('deliveries', DEMO_TODAY, demoId(810)),
+      number: 'GH-90010',
+      cancelReason: 'Customer away',
+    };
+    const old = {
+      ...delivered,
+      id: newFiledId('deliveries', addDays(DEMO_TODAY, -9), demoId(811)),
+      number: 'GH-90011',
+      day: addDays(DEMO_TODAY, -9),
+    };
+    openApp('/my-deliveries', {
+      as: TUNG,
+      override: (spied) => holdRequests(spied, [...mine, calledOff, old]),
+    });
     await screen.findAllByRole('link', { name: /^GH-/ });
-    expect(screen.queryByRole('heading', { name: words.myDeliveries.earlier })).toBeNull();
-    expect(screen.queryByText(day(waiting))).toBeNull();
-    drawn.unmount();
+    await userEvent.click(await screen.findByRole('tab', { name: /^Delivered/ }));
+    const done = await screen.findAllByRole('link', { name: /^GH-/ });
+    expect(done.map((card) => card.getAttribute('href'))).not.toContain(at(old));
+    const days = [...new Set(recent('delivered').map((one) => one.day))].sort().reverse();
+    expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual(
+      days.map(
+        (one) =>
+          `${shownDay(one, 'en')} · ${recent('delivered').filter((row) => row.day === one).length}`,
+      ),
+    );
+    expect(screen.queryByText(old.number)).toBeNull();
+    await userEvent.click(
+      screen.getByRole('tab', { name: new RegExp(`^${words.myDeliveries.tabNot}`) }),
+    );
+    expect(await screen.findByText(calledOff.number)).toBeTruthy();
+    expect(
+      screen.getByText(words.orders.cancelledWhy.replace('{{reason}}', 'Customer away')),
+    ).toBeTruthy();
+    // the empty tab says so
+    document.body.innerHTML = '';
+    openApp('/my-deliveries?tab=cancelled', {
+      as: TUNG,
+      override: (spied) => holdRequests(spied, [waiting]),
+    });
+    expect(await screen.findByText(words.myDeliveries.tabEmpty)).toBeTruthy();
+  });
 
-    openApp('/my-deliveries', { as: TUNG, today: addDays(DEMO_TODAY, 1) });
+  it('groups a waiting tab late, today, tomorrow and later, each with its count, and marks a late or an urgent card', async () => {
+    const make = (n: number, day: string, made: string) => ({
+      ...waiting,
+      id: newFiledId('deliveries', made, demoId(820 + n)),
+      number: `GH-9002${n}`,
+      day,
+    });
+    const late = make(1, addDays(DEMO_TODAY, -2), addDays(DEMO_TODAY, -5));
+    const today = make(2, DEMO_TODAY, DEMO_TODAY);
+    const tomorrow = make(3, addDays(DEMO_TODAY, 1), addDays(DEMO_TODAY, -1));
+    const later = make(4, addDays(DEMO_TODAY, 3), addDays(DEMO_TODAY, -1));
+    openApp('/my-deliveries', {
+      as: TUNG,
+      override: (spied) => holdRequests(spied, [late, today, tomorrow, later]),
+    });
+    await screen.findByText(late.number);
+    const heads = screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent);
+    expect(heads).toEqual([
+      `${words.orders.late} · 1`,
+      `${words.orders.dayToday} · 1`,
+      `${words.orders.dayTomorrow} · 1`,
+      `${words.myDeliveries.later} · 1`,
+    ]);
+    const card = (one: { number: string }) => screen.getByText(one.number).closest('a')!;
+    expect(within(card(late)).getByText(words.orders.late)).toBeTruthy();
+    expect(within(card(today)).getByText(words.orders.urgent)).toBeTruthy();
+    expect(within(card(tomorrow)).queryByText(words.orders.late)).toBeNull();
+    expect(within(card(later)).queryByText(words.orders.urgent)).toBeNull();
 
-    const cards = await screen.findAllByRole('link', { name: /^GH-/ });
-    expect(cards.map((card) => card.getAttribute('href'))).toEqual(
-      earlierOnes.map((one) => at(one)),
+    // "Lọc" narrows by the day and to the urgent ones
+    await userEvent.click(
+      screen.getByRole('button', { name: new RegExp(`^${words.staff.filterButton}`) }),
     );
-    expect(cards[0].textContent).toContain(day(waiting));
-    expect((await heading(words.myDeliveries.earlier, 3)).compareDocumentPosition(cards[0])).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
+    await userEvent.click(await screen.findByRole('radio', { name: words.orders.late }));
+    await userEvent.click(screen.getByRole('button', { name: /^Show 1/ }));
+    expect(screen.queryByText(today.number)).toBeNull();
+    expect(screen.getByText(late.number)).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole('button', { name: new RegExp(`^${words.staff.filterButton}`) }),
     );
-    const line = screen.getByText(
-      words.myDeliveries.forDay.replace('{{day}}', shown(addDays(DEMO_TODAY, 1))),
-    );
-    expect(cards[cards.length - 1].compareDocumentPosition(line)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-    expect(screen.getByText(words.myDeliveries.none)).toBeTruthy();
+    await userEvent.click(await screen.findByRole('button', { name: words.staff.filtersClear }));
+    await userEvent.click(await screen.findByRole('radio', { name: words.orders.onlyUrgent }));
+    await userEvent.click(screen.getByRole('button', { name: /^Show 1/ }));
+    expect(screen.getByText(today.number)).toBeTruthy();
+    expect(screen.queryByText(late.number)).toBeNull();
+    // the tab's count stays the whole
+    expect(tab(words.orders.state.waiting, 4)).toBeTruthy();
   });
 
   it('says it is empty on a day with none, reads a customer with no address as a blank line, and tries again after a failure', async () => {
@@ -157,7 +232,7 @@ describe('My deliveries', () => {
       as: TUNG,
       override: (spied) => holdRequests(spied, []),
     });
-    expect(await screen.findByText(words.myDeliveries.none)).toBeTruthy();
+    expect(await screen.findByText(words.myDeliveries.tabEmpty)).toBeTruthy();
     document.body.innerHTML = '';
 
     openApp('/my-deliveries', {
@@ -178,7 +253,7 @@ describe('My deliveries', () => {
     });
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
     await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
-    expect(await screen.findAllByRole('link', { name: /^GH-/ })).toHaveLength(2);
+    expect(await screen.findAllByRole('link', { name: /^GH-/ })).toHaveLength(1);
   });
 
   it('draws what the days read so far hold as the batches come, the oldest day’s waiting request first; where a batch could not be read it stops there, says so with a press to try again, and never says there is none', async () => {
@@ -260,7 +335,7 @@ describe('My deliveries', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText(oldest.number)).toBeNull();
-    expect(screen.queryByText(words.myDeliveries.none)).toBeNull();
+    expect(screen.queryByText(words.myDeliveries.tabEmpty)).toBeNull();
   });
 });
 

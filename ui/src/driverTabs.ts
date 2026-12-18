@@ -9,7 +9,7 @@ import { flowRows } from './flowView';
 import { isLate, isUrgent } from './deliveryMarks';
 
 /** How many days back the driver's "delivered" and "not delivered" tabs read, today among them. */
-export const DONE_DAYS = 7;
+const DONE_DAYS = 7;
 
 /** The tab a delivery stands in: the key of its status (the waiting stage's own or a company's, then `delivered` or `cancelled`). */
 export const tabOf = (flow: FlowConfig, request: DeliveryRequest) =>
