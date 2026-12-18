@@ -1,15 +1,18 @@
 import type { FlowConfig, FlowKind, FlowRecord } from './flow-config';
 import {
   afterPart,
+  deliveredOf,
   type DeliveryRequest,
   isWhole,
   type Order,
-  type OrderLine,
+  splitRest,
   withPart,
 } from './orders';
 
 const linkOf = (order: FlowRecord) => (order as unknown as Order).request;
 const orderIdOf = (delivery: FlowRecord) => (delivery.order as { id: string }).id;
+const goodsLines = (lines: readonly { productId: string; quantity: number }[]) =>
+  lines.map(({ productId, quantity }) => ({ item: productId, quantity }));
 const LIVE_ORDER = ['confirmed', 'fulfilled'];
 
 /** What the engine is told of an order: its stages, its buttons (the checks of a person's press stay in the
@@ -47,11 +50,12 @@ export const ORDER_FLOW: FlowKind = {
   },
   // what a company may set aside or send out: the lines of its order, from the confirm on
   goods: {
-    lines: (order) =>
-      (order.lines as OrderLine[]).map(({ productId, quantity }) => ({
-        item: productId,
-        quantity,
-      })),
+    lines: (order) => goodsLines(splitRest(order as unknown as Order).onTheWay),
+    out: (order) => goodsLines(deliveredOf(order as unknown as Order)),
+    rest: (order) => ({
+      lines: goodsLines(splitRest(order as unknown as Order).heldBack),
+      status: (order as unknown as Order).request?.from ?? 'confirmed',
+    }),
     at: { confirmed: ['free', 'held', 'out'], fulfilled: ['out'] },
   },
   enter: {

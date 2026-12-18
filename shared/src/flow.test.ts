@@ -661,6 +661,8 @@ describe("the flow engine on a company's goods", () => {
         link: { kind: 'sack', idOf: () => null, live: () => true },
         goods: {
           lines: (record) => record.items as { item: string; quantity: number }[],
+          out: () => [],
+          rest: () => ({ lines: [], status: 'open' }),
           at: { open: ['free', 'held'], shut: ['out'] },
         },
       },
@@ -869,6 +871,172 @@ describe('the flow engine on an order delivered in parts', () => {
       state: 'confirmed',
       request: null,
       delivered: kept,
+    });
+  });
+});
+
+describe('the goods of an order delivered in parts', () => {
+  const lineOf = (quantity: number) => ({
+    productId: 'P1',
+    code: 'VT-1',
+    name: 'Xi măng',
+    unit: 'bao',
+    price: 10_000,
+    quantity,
+    amount: quantity * 10_000,
+  });
+  const TEN = [lineOf(10)];
+  /** The order of ten, confirmed with its goods set aside, as the warehouse company holds it. */
+  const held: FlowRecord = {
+    id: 'O1',
+    state: 'confirmed',
+    goods: 'held',
+    request: null,
+    lines: TEN,
+  };
+  const goodsOf = (result: FlowResult) => ('writes' in result ? result.goods : []);
+  const itemsOf = (result: FlowResult) => goodsOf(result).flatMap(({ items }) => items);
+  /** The give of a part: the order linked to a new delivery that carries it. */
+  const give = (world: World, id: string, quantity: number, from?: string): FlowPress => ({
+    kind: 'order',
+    id: 'O1',
+    button: 'send',
+    next: {
+      ...recordOf(world, 'order', 'O1'),
+      request: {
+        id,
+        day: '2026-12-02',
+        ...(from ? { from } : {}),
+        ...(quantity === 10 ? {} : { part: [{ productId: 'P1', quantity }] }),
+      },
+    },
+    made: [
+      {
+        kind: 'request',
+        record: {
+          id,
+          number: `GH-0000${id.slice(1)}`,
+          state: 'waiting',
+          order: { id: 'O1' },
+          day: '2026-12-02',
+          lines: [lineOf(quantity)],
+        },
+      },
+    ],
+  });
+  const deliverOf = (world: World, id: string): FlowPress => ({
+    kind: 'request',
+    id,
+    button: 'deliver',
+    next: { ...recordOf(world, 'request', id), state: 'delivered' },
+  });
+  const move = (to: string): FlowPress => ({ kind: 'order', id: 'O1', move: to });
+
+  it('part-goods#1: a part given is the order’s word, the rest the word of where the order stood; a part out takes only itself', () => {
+    const start = worldOf(['order', held]);
+    const given = run(FLOW_KINDS, DEMO_WAREHOUSE, start, [give(start, 'D1', 6)]);
+    // the whole order stood held and stands held: nothing moves, the rest's word is kept
+    expect(itemsOf(given)).toEqual([]);
+    const world = after(start, given);
+    expect(recordOf(world, 'order', 'O1')).toMatchObject({ goods: 'held', restGoods: 'held' });
+    // the order goes on its way: the part is out, the four stay set aside
+    const way = run(FLOW_KINDS, DEMO_WAREHOUSE, world, [move('on-the-way')]);
+    expect(itemsOf(way)).toEqual([{ item: 'P1', hand: -6000, held: -6000 }]);
+    const out = after(world, way);
+    expect(recordOf(out, 'order', 'O1')).toMatchObject({ goods: 'out', restGoods: 'held' });
+    // the part delivered: it stays out, the order is back where it stood, its four held
+    const delivered = run(FLOW_KINDS, DEMO_WAREHOUSE, out, [deliverOf(out, 'D1')]);
+    expect(itemsOf(delivered)).toEqual([]);
+    const back = recordOf(after(out, delivered), 'order', 'O1');
+    expect(back).toMatchObject({
+      state: 'confirmed',
+      goods: 'held',
+      goodsOut: [{ item: 'P1', quantity: 6 }],
+      request: null,
+    });
+    expect(back).not.toHaveProperty('restGoods');
+  });
+
+  it('part-goods#2: the last part takes the rest out and the order holds nothing', () => {
+    const start = worldOf(['order', held]);
+    const first = after(start, run(FLOW_KINDS, DEMO_WAREHOUSE, start, [give(start, 'D1', 6)]));
+    const gone = after(first, run(FLOW_KINDS, DEMO_WAREHOUSE, first, [move('on-the-way')]));
+    const one = after(gone, run(FLOW_KINDS, DEMO_WAREHOUSE, gone, [deliverOf(gone, 'D1')]));
+    const second = after(one, run(FLOW_KINDS, DEMO_WAREHOUSE, one, [give(one, 'D2', 4)]));
+    const way = run(FLOW_KINDS, DEMO_WAREHOUSE, second, [move('on-the-way')]);
+    expect(itemsOf(way)).toEqual([{ item: 'P1', hand: -4000, held: -4000 }]);
+    const last = after(second, way);
+    const done = run(FLOW_KINDS, DEMO_WAREHOUSE, last, [deliverOf(last, 'D2')]);
+    // the four were out on their way and are out for good: nothing moves
+    expect(itemsOf(done)).toEqual([]);
+    expect(recordOf(after(last, done), 'order', 'O1')).toMatchObject({
+      state: 'fulfilled',
+      goods: 'out',
+      goodsOut: [{ item: 'P1', quantity: 10 }],
+    });
+  });
+
+  it('part-goods#6: a company that sets goods aside when prepared holds the rest at that word, and the order goes back to prepared', () => {
+    const start = worldOf(['order', { ...held, status: 'prepared' }]);
+    const given = after(
+      start,
+      run(FLOW_KINDS, DEMO_PREPARED, start, [give(start, 'D1', 6, 'prepared')]),
+    );
+    expect(recordOf(given, 'order', 'O1')).toMatchObject({ goods: 'held', restGoods: 'held' });
+    const way = after(given, run(FLOW_KINDS, DEMO_PREPARED, given, [move('on-the-way')]));
+    const delivered = run(FLOW_KINDS, DEMO_PREPARED, way, [deliverOf(way, 'D1')]);
+    expect(itemsOf(delivered)).toEqual([]);
+    expect(recordOf(after(way, delivered), 'order', 'O1')).toMatchObject({
+      status: 'prepared',
+      goods: 'held',
+      goodsOut: [{ item: 'P1', quantity: 6 }],
+    });
+    // the company puts the rest back as confirmed (free): the four are let go, the six stay out
+    const back = run(FLOW_KINDS, DEMO_PREPARED, after(way, delivered), [move('confirmed')]);
+    expect(itemsOf(back)).toEqual([{ item: 'P1', hand: 0, held: -4000 }]);
+  });
+
+  it('part-goods#3: a part cancelled takes nothing, and the order goes whole as before', () => {
+    const start = worldOf(['order', held]);
+    const first = after(start, run(FLOW_KINDS, DEMO_WAREHOUSE, start, [give(start, 'D1', 6)]));
+    const cancelled = run(FLOW_KINDS, DEMO_WAREHOUSE, first, [
+      {
+        kind: 'request',
+        id: 'D1',
+        button: 'cancel',
+        next: { ...recordOf(first, 'request', 'D1'), state: 'cancelled' },
+      },
+    ]);
+    // the part was held with the rest: all ten still held, none out
+    expect(itemsOf(cancelled)).toEqual([]);
+    const order = recordOf(after(first, cancelled), 'order', 'O1');
+    expect(order).toMatchObject({ goods: 'held' });
+    expect(order).not.toHaveProperty('restGoods');
+    expect(order).not.toHaveProperty('goodsOut');
+  });
+
+  it('part-goods#4: a company that keeps no stock counts nothing for a part; one that stops keeping stock keeps what was counted out', () => {
+    const start = worldOf(['order', { ...held, goods: undefined }]);
+    const first = after(start, run(FLOW_KINDS, DEFAULT_FLOW, start, [give(start, 'D1', 6)]));
+    const done = run(FLOW_KINDS, DEFAULT_FLOW, first, [deliverOf(first, 'D1')]);
+    expect(itemsOf(done)).toEqual([]);
+    expect(recordOf(after(first, done), 'order', 'O1')).not.toHaveProperty('goodsOut');
+    // the warehouse company delivers a part, then turns its table off: what is out stays out, the rest is let go
+    const hold = worldOf(['order', held]);
+    const given = after(hold, run(FLOW_KINDS, DEMO_WAREHOUSE, hold, [give(hold, 'D1', 6)]));
+    const gone = after(given, run(FLOW_KINDS, DEMO_WAREHOUSE, given, [move('on-the-way')]));
+    const delivered = after(gone, run(FLOW_KINDS, DEMO_WAREHOUSE, gone, [deliverOf(gone, 'D1')]));
+    const dropped = run(FLOW_KINDS, DEFAULT_FLOW, delivered, [give(delivered, 'D2', 4)]);
+    expect(itemsOf(dropped)).toEqual([{ item: 'P1', hand: 0, held: -4000 }]);
+    expect(recordOf(after(delivered, dropped), 'order', 'O1')).toMatchObject({
+      goodsOut: [{ item: 'P1', quantity: 6 }],
+    });
+  });
+
+  it('part-goods#5: an order with a stored word none of the three, in its rest, is refused', () => {
+    const start = worldOf(['order', { ...held, restGoods: 'in' }]);
+    expect(run(FLOW_KINDS, DEMO_WAREHOUSE, start, [move('prepared')])).toEqual({
+      refused: { reason: 'goods-word', at: 'order/O1' },
     });
   });
 });

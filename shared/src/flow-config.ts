@@ -64,7 +64,12 @@ export type GoodsLine = { item: string; quantity: number };
 /** What a kind says of its goods: the lines it carries, and for each stage where a company may place them the
  * words it may use there. A stage not named holds `free` always. */
 export type GoodsKind = {
+  /** The lines at the record's own word: where a part is on its way, that part, else every line not delivered. */
   lines: (record: FlowRecord) => GoodsLine[];
+  /** The lines that left for good (the parts delivered). */
+  out: (record: FlowRecord) => GoodsLine[];
+  /** The lines held back while a part is on its way, and the status whose word they hold; no lines, no part on its way. */
+  rest: (record: FlowRecord) => { lines: GoodsLine[]; status: string };
   at: Record<string, readonly GoodsWord[]>;
 };
 

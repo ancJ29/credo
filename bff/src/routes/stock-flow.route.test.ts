@@ -519,3 +519,77 @@ describe('A day closed over several orders of one product', () => {
     ]);
   });
 });
+
+describe('An order given in parts under a company’s table', () => {
+  /** Press a delivery's status as its driver does, and an order's as the office does. */
+  const presses = (s: Awaited<ReturnType<typeof stockTenant>>, orderId: string) => ({
+    pickUp: async (id: string) =>
+      await s.driver.call.send('POST', deliveryRoutes.status(id), {
+        version: (await s.w.requestDoc(id)).v,
+        status: 'picked-up',
+      }),
+    order: async (status: string) =>
+      await s.w.office.call.send('POST', orderRoutes.status(orderId), {
+        version: await s.orderV(orderId),
+        status,
+      }),
+  });
+
+  it('part-goods#2: a company that holds from the confirm keeps the whole rest held and takes only what is delivered out, the last part leaving nothing held', async () => {
+    const s = await stockTenant(DEMO_OWN_STATUSES);
+    const draft = await s.draft();
+    const orderId = draft.record.id;
+    const one = { lines: [{ productId: s.w.ids.cement, quantity: 1 }] };
+    const first = await s.w.confirmed(draft, s.driver, one);
+    expect(await s.figures()).toEqual([10, 3]);
+    const id = first.record.request!.id;
+    expect((await presses(s, orderId).pickUp(id)).statusCode).toBe(200);
+    expect(await s.figures()).toEqual([10, 3]);
+    expect((await s.deliver(id)).statusCode).toBe(200);
+    // one is out for good, the two left stay held
+    expect(await s.figures()).toEqual([9, 2]);
+    expect(await s.w.storedOrder(orderId)).toMatchObject({
+      state: 'confirmed',
+      goods: 'held',
+      goodsOut: [{ item: s.w.ids.cement, quantity: 1 }],
+    });
+    const rest = await s.w.office.call.send(
+      'POST',
+      orderRoutes.send(orderId),
+      s.w.sendBody(
+        { v: await s.orderV(orderId), record: await s.w.storedOrder(orderId) },
+        s.driver,
+      ),
+    );
+    expect(rest.statusCode).toBe(200);
+    expect(await s.figures()).toEqual([9, 2]);
+    expect((await s.deliver((await s.w.storedOrder(orderId)).request!.id)).statusCode).toBe(200);
+    expect(await s.figures()).toEqual([7, 0]);
+    expect(await s.w.storedOrder(orderId)).toMatchObject({ state: 'fulfilled', goods: 'out' });
+  });
+
+  it('part-goods#2: a company that sets goods aside when prepared holds the part prepared and not the rest, and the part is out when the driver takes it', async () => {
+    const s = await stockTenant(DEMO_PREPARED);
+    const draft = await s.draft();
+    const orderId = draft.record.id;
+    const first = await s.w.confirmed(draft, s.driver, {
+      lines: [{ productId: s.w.ids.cement, quantity: 1 }],
+    });
+    const id = first.record.request!.id;
+    expect(await s.figures()).toEqual([10, 0]);
+    expect((await presses(s, orderId).order('prepared')).statusCode).toBe(200);
+    // the part is prepared, the rest stands where the order stood at the give: nothing set aside
+    expect(await s.figures()).toEqual([10, 1]);
+    expect((await presses(s, orderId).pickUp(id)).statusCode).toBe(200);
+    expect(await s.figures()).toEqual([9, 0]);
+    expect((await s.deliver(id)).statusCode).toBe(200);
+    expect(await s.figures()).toEqual([9, 0]);
+    // the order cancelled for its rest keeps what was delivered, the one out
+    const done = await s.w.office.call.send('POST', orderRoutes.cancel(orderId), {
+      version: await s.orderV(orderId),
+    });
+    expect(done.statusCode).toBe(200);
+    expect(await s.figures()).toEqual([9, 0]);
+    expect(await s.w.storedOrder(orderId)).toMatchObject({ state: 'fulfilled' });
+  });
+});

@@ -156,6 +156,9 @@ export const ORDER_STATES = ['draft', 'confirmed', 'fulfilled', 'cancelled'] as 
 export const orderStateSchema = z.enum(ORDER_STATES);
 export type OrderState = z.infer<typeof orderStateSchema>;
 
+/** One product and how much of it, as a part of an order's goods names it. */
+const goodsPartSchema = z.strictObject({ productId: z.string(), quantity: z.number() });
+
 /** The live request an order names (waiting or delivered): where to find it, and who carries it. */
 export const requestLinkSchema = z.strictObject({
   id: filedIdSchema('deliveries'),
@@ -164,6 +167,8 @@ export const requestLinkSchema = z.strictObject({
   driver: driverSchema,
   /** The status the order stood at when it was given, which it goes back to when only a part of it is delivered; none is the stage's own. */
   from: flowKeySchema.optional(),
+  /** The part this delivery carries, where it is less than the whole rest: the lines of the order set at the order's own word while the rest is held at the word of `from`; none is the whole rest. */
+  part: z.array(goodsPartSchema).max(LINES_MAX).optional(),
 });
 export type RequestLink = z.infer<typeof requestLinkSchema>;
 
@@ -205,6 +210,13 @@ export const orderSchema = z.strictObject({
   status: flowKeySchema.optional(),
   /** Where the order's goods are when its company keeps stock: set aside or gone; none is nothing done. Written by the flow alone. */
   goods: z.enum(['held', 'out']).optional(),
+  /** Where the lines of the order not on their way are while a part is on its way: set aside or gone; none is nothing done. Written by the flow alone. */
+  restGoods: z.enum(['held', 'out']).optional(),
+  /** The lines that left the warehouse for good, the parts delivered while the company kept stock. Written by the flow alone. */
+  goodsOut: z
+    .array(z.strictObject({ item: z.string(), quantity: z.number() }))
+    .max(LINES_MAX)
+    .optional(),
   customer: customerSchema,
   lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
   total: z.number().int().min(1).max(TOTAL_MAX),
@@ -302,6 +314,51 @@ export function restOf(order: Pick<Order, 'lines' | 'delivered'>): OrderLine[] {
   });
 }
 
+/** A product and a quantity of it, no price. */
+export type Quantity = { productId: string; quantity: number };
+
+/** What the parts of an order delivered took of each product, one line a product, in the order's own order. */
+export function deliveredOf(order: Pick<Order, 'lines' | 'delivered'>): Quantity[] {
+  const taken = new Map<string, number>();
+  for (const part of order.delivered ?? []) {
+    for (const { productId, quantity } of part.lines) {
+      taken.set(productId, (taken.get(productId) ?? 0) + thousandthsOf(quantity));
+    }
+  }
+  return order.lines.flatMap(({ productId }) =>
+    taken.has(productId) ? [{ productId, quantity: taken.get(productId)! / 1000 }] : [],
+  );
+}
+
+/** What is not delivered of an order, told as what is on its way (the part its live delivery carries, within the rest;
+ * the whole rest where the delivery carries it, or none is live) and what is held back (the rest less that part). */
+export function splitRest(order: Pick<Order, 'lines' | 'delivered' | 'request'>): {
+  onTheWay: Quantity[];
+  heldBack: Quantity[];
+} {
+  const rest = restOf(order);
+  const part = order.request?.part;
+  if (part === undefined) {
+    return {
+      onTheWay: rest.map(({ productId, quantity }) => ({ productId, quantity })),
+      heldBack: [],
+    };
+  }
+  const onTheWay: Quantity[] = [];
+  const heldBack: Quantity[] = [];
+  for (const { productId, quantity } of rest) {
+    const asked = part
+      .filter((one) => one.productId === productId)
+      .reduce((sum, one) => sum + thousandthsOf(one.quantity), 0);
+    const taking = Math.min(asked, thousandthsOf(quantity));
+    if (taking > 0) onTheWay.push({ productId, quantity: taking / 1000 });
+    if (thousandthsOf(quantity) - taking > 0) {
+      heldBack.push({ productId, quantity: (thousandthsOf(quantity) - taking) / 1000 });
+    }
+  }
+  return { onTheWay, heldBack };
+}
+
 /** Whether every line of an order is delivered: its parts add up. */
 export const isWhole = (order: Pick<Order, 'lines' | 'delivered'>) => restOf(order).length === 0;
 
@@ -328,6 +385,22 @@ export function partOf(
     lines.push({ ...left, quantity, amount });
   }
   return lines.length > 0 ? lines : null;
+}
+
+/** What a give of these lines adds to the order's link: the part, where it is less than the whole rest (the link of a
+ * whole give is as it always was, so a company that gives whole orders keeps no new field). */
+export function partOfLink(
+  order: Pick<Order, 'lines' | 'delivered'>,
+  given: readonly OrderLine[],
+): { part?: Quantity[] } {
+  const rest = restOf(order);
+  const whole =
+    given.length === rest.length &&
+    rest.every(
+      ({ productId, quantity }) =>
+        given.find((one) => one.productId === productId)?.quantity === quantity,
+    );
+  return whole ? {} : { part: given.map(({ productId, quantity }) => ({ productId, quantity })) };
 }
 
 /** An order with the part this delivery carried added to what was delivered; one that holds it already is returned as it is. */
