@@ -61,7 +61,7 @@ Each step is saved whole: order, request and stock change together or not at all
 Each product holds two figures. **"Trong kho"** is what stands in the warehouse, goods set aside included. **"Đang giữ cho đơn"** is the part set aside for orders.
 
 - **What moves them.** The company's steps, if it turned goods on: setting aside raises the second figure; taking out lowers the first and releases the set-aside part; a cancel gives the goods back. A count moves the first. Nothing else does.
-- **A count.** Whoever may edit products types what is on the shelf, loaded goods too. Credo sets the first figure to it. If the figure moved meanwhile, the count is refused and shows the new one. The product page lists 30 days of changes.
+- **A count.** Whoever may edit products types what is on the shelf, loaded goods too. Credo sets the first figure to it. If the figure moved meanwhile, the count is refused and shows the new one. The product page lists 30 days of changes, each with who made it and, where it came from an order, that order's number (a link for whoever may open orders).
 - **Below zero.** A figure below zero is shown in red, as it is. It means more went out than was counted: count again. Credo never stops an order for a shortage.
 - **Not built:** goods received, returns, several warehouses, lots, money value.
 
@@ -121,4 +121,4 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 - What comes next is in [Next, in order](../products.md#next-in-order).
 - **To ask for a change,** tell us what the person at the screen cannot do and why it matters. Question and answer are written on the [questions and answers](questions.md) page.
 
-Last read against the system on 2026-12-17 10:48. It is read again as each campaign closes and every Friday.
+Last read against the system on 2026-12-18 09:11. It is read again as each campaign closes and every Friday.
