@@ -4,7 +4,9 @@ import { lineParts } from './lineParts';
 
 describe('lineParts', () => {
   it('joins the parts with " · ", each part one unbroken piece, the dot staying with the part before it', () => {
-    const { container } = render(<p>{lineParts(['DH-261104-002', '3.500.000 đ', 'Đặng Hoài Nam'])}</p>);
+    const { container } = render(
+      <p>{lineParts(['DH-261104-002', '3.500.000 đ', 'Đặng Hoài Nam'])}</p>,
+    );
     expect(container.textContent).toBe('DH-261104-002 · 3.500.000 đ · Đặng Hoài Nam');
     const pieces = [...container.querySelectorAll('span')];
     expect(pieces.map((piece) => piece.textContent)).toEqual([

@@ -151,7 +151,11 @@ export function useDeliveryRow(
   word?: (request: DeliveryRequest) => string | undefined,
 ) {
   const navigate = useNavigate();
-  return (request: DeliveryRequest, rest: (string | undefined)[], { state = false }: { state?: boolean } = {}) => ({
+  return (
+    request: DeliveryRequest,
+    rest: (string | undefined)[],
+    { state = false }: { state?: boolean } = {},
+  ) => ({
     key: request.id,
     name: request.customer.name,
     line: lineParts([request.number, ...rest]),

@@ -402,7 +402,10 @@ describe('the orders’ search and pages', () => {
     );
     atWidth('phone');
     drawn('/orders', { lists });
-    await screen.findByRole('button', { name: 'Nhà thầu Bảo Long', description: new RegExp(`^${ord(12)}`) });
+    await screen.findByRole('button', {
+      name: 'Nhà thầu Bảo Long',
+      description: new RegExp(`^${ord(12)}`),
+    });
     await waitFor(() => expect(readable(address())).toBe('?{"q":"bao long"}'));
     expect(box().value).toBe('bao long');
     expect(phoneRows()).toHaveLength(2);
