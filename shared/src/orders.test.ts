@@ -3,6 +3,8 @@ import {
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
+  DEMO_NEXT_ORDER_NUMBER,
+  DEMO_NEXT_REQUEST_NUMBER,
   DEMO_ORDERS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
@@ -314,6 +316,14 @@ describe('numbers', () => {
     expect(
       deliveryRequestSchema.safeParse({ ...DEMO_DELIVERIES[0], number: 'XX-00001' }).success,
     ).toBe(false);
+  });
+
+  it('The code the demo’s next order and next request of today are given goes on from the day’s own', () => {
+    const today = DEMO_ORDERS.filter((one) => one.day === DEMO_TODAY);
+    expect(DEMO_NEXT_ORDER_NUMBER).toBe(dayCode(ORDER_NUMBERING, DEMO_TODAY, today.length + 1));
+    expect(DEMO_NEXT_REQUEST_NUMBER.startsWith(`GH-${DEMO_TODAY.slice(2, 4)}`)).toBe(true);
+    expect(DEMO_ORDERS.map((one) => one.number)).not.toContain(DEMO_NEXT_ORDER_NUMBER);
+    expect(DEMO_DELIVERIES.map((one) => one.number)).not.toContain(DEMO_NEXT_REQUEST_NUMBER);
   });
 
   it('A code’s number is read from its right, for the day asked; a code of another day, an old code or a stray text has none', () => {

@@ -1077,6 +1077,21 @@ export const DEMO_DELIVERIES: DeliveryRequest[] = WEEK.requests;
 /** The drawn photo of each delivered request, by the request's id: three pictures in turn. */
 export const DEMO_DELIVERY_PHOTOS: Record<string, string> = WEEK.photos;
 
+/** The code the next order made today is given: the demo's today has its own orders, and the day's count goes on from them. */
+export const DEMO_NEXT_ORDER_NUMBER = dayCode(
+  ORDER_NUMBERING,
+  DEMO_TODAY,
+  WEEK.orders.filter((one) => one.day === DEMO_TODAY).length + 1,
+);
+
+/** The code the next request made today is given, as the walk's confirm makes it: the demo's today has its own
+ * requests, and the day's count goes on from them. */
+export const DEMO_NEXT_REQUEST_NUMBER = dayCode(
+  REQUEST_NUMBERING,
+  DEMO_TODAY,
+  WEEK.requests.filter((one) => one.order.day === DEMO_TODAY).length + 1,
+);
+
 /** The picture the walks choose as the camera's file when a driver delivers: the first of the three. */
 export const DEMO_WALK_PROOF: string = DEMO_PROOFS[0];
 
