@@ -52,6 +52,7 @@ import {
   CLIENT_ROUTES,
   type RouteId,
 } from './nav';
+import { RecordRouteContext } from './recordPage';
 import { MorePage } from './pages/MorePage';
 import { HomePage } from './pages/client/HomePage';
 import { Notice } from './pages/client/Notice';
@@ -130,10 +131,22 @@ const byKind = <Verb extends 'new' | 'record' | 'import'>(
  * route's element is the same one, so its typed form, outcome and dialogs would otherwise stand over the other record.
  * Keyed by the route's own required params (read from its pattern, never a second list); an optional param
  * (`/settings/:group?`), the query, the hash and a page's tabs are not in the key. */
-function ByRecord({ pattern, children }: { pattern: string; children: ReactElement }) {
+function ByRecord({
+  pattern,
+  record,
+  children,
+}: {
+  pattern: string;
+  record: boolean;
+  children: ReactElement;
+}) {
   const params = useParams();
   const named = [...pattern.matchAll(/:(\w+)(\?)?/g)].filter((one) => !one[2]).map((one) => one[1]);
-  return <Fragment key={named.map((name) => params[name]).join('/')}>{children}</Fragment>;
+  return (
+    <RecordRouteContext.Provider value={record}>
+      <Fragment key={named.map((name) => params[name]).join('/')}>{children}</Fragment>
+    </RecordRouteContext.Provider>
+  );
 }
 
 /** The signed-in person's routes, drawn from the route table: a route opens its page only when its guard answers yes for
@@ -153,7 +166,9 @@ function ClientRoutes({
     const page = {
       path: route.path,
       element: answers(user, route.guard) ? (
-        <ByRecord pattern={route.path}>{elements[route.id]}</ByRecord>
+        <ByRecord pattern={route.path} record={route.record === true}>
+          {elements[route.id]}
+        </ByRecord>
       ) : (
         <Notice kind="forbidden" />
       ),
