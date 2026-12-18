@@ -1,7 +1,7 @@
 import {
   type DocumentSetupDoc,
+  dayCode,
   type DocumentSetupKind,
-  type Numbering,
   type SaveDocumentSetupRequest,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
@@ -22,11 +22,6 @@ export type DocumentOutcome =
 
 /** The page's own title and way back. */
 type Head = Pick<ComponentProps<typeof PageHeader>, 'title' | 'subtitle' | 'back'>;
-
-/** The first code of a day, as the example line shows it: the prefix, the day's six digits, and the number 1 in the digits asked. */
-// TEMP until the shape lands from `shared`: replaced by its `dayCode`.
-const firstCodeOf = ({ prefix, digits }: Numbering, today: string) =>
-  `${prefix}${today.slice(2, 4)}${today.slice(5, 7)}${today.slice(8, 10)}-${'1'.padStart(digits, '0')}`;
 
 /**
  * The one settings page of how a code is made, for orders and for delivery requests alike: the prefix and the
@@ -117,7 +112,7 @@ export function DocumentSettings({
                   : undefined
               }
               example={(numbering) =>
-                t('documents.example', { code: firstCodeOf(numbering, today) })
+                t('documents.example', { code: dayCode(numbering, today, 1) })
               }
             />
           </SettingsSection>
