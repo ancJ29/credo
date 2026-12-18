@@ -307,7 +307,7 @@ export const vi: Dictionary = {
     codeHint:
       '3–32 ký tự: chữ thường, số, dấu gạch ngang, bắt đầu bằng chữ cái. Không đổi được sau.',
     companyName: 'Tên công ty',
-    ownerName: 'Họ và tên quản trị',
+    ownerName: 'Họ và tên quản trị công ty',
     make: 'Tạo công ty',
     box: 'Máy chủ lưu trữ',
     boxHint: 'Máy chủ lưu trữ cơ sở dữ liệu cho công ty này.',
@@ -340,7 +340,7 @@ export const vi: Dictionary = {
     codeInvalid:
       'Mã gồm 3 đến 32 ký tự chữ thường, số và dấu gạch ngang (bắt đầu bằng chữ cái, kết thúc bằng chữ cái hoặc số).',
     nameInvalid: 'Vui lòng nhập tên công ty.',
-    ownerNameInvalid: 'Vui lòng nhập họ và tên quản trị.',
+    ownerNameInvalid: 'Vui lòng nhập họ và tên quản trị công ty.',
     rootPassword: 'Mật khẩu mới cho tài khoản root',
     rootTitle: '{{name}} › Mật khẩu mới cho tài khoản root',
     rootIntro: 'Tài khoản root bị đăng xuất khỏi mọi thiết bị ngay. Gửi mật khẩu qua kênh an toàn.',
@@ -352,7 +352,7 @@ export const vi: Dictionary = {
     rootFailed: 'Chưa cập nhật được mật khẩu. Mật khẩu cũ vẫn còn hiệu lực; vui lòng thử lại.',
     rootMadeTitle: 'Đã tạo mật khẩu mới cho tài khoản root',
     rootMadeIntro:
-      'Gửi mật khẩu này cho quản trị qua kênh bảo mật. Mật khẩu chỉ hiển thị một lần và mọi phiên đăng nhập hiện tại đã bị đăng xuất.',
+      'Gửi mật khẩu này cho quản trị công ty qua kênh bảo mật. Mật khẩu chỉ hiển thị một lần và mọi phiên đăng nhập hiện tại đã bị đăng xuất.',
     rootMadePassword: 'Mật khẩu mới',
     rootDoneTitle: 'Đã cập nhật mật khẩu tài khoản root',
     rootDoneIntro:
