@@ -1,5 +1,12 @@
 import type { FlowConfig, FlowKind, FlowRecord } from './flow-config';
-import type { Order, OrderLine } from './orders';
+import {
+  afterPart,
+  type DeliveryRequest,
+  isWhole,
+  type Order,
+  type OrderLine,
+  withPart,
+} from './orders';
 
 const linkOf = (order: FlowRecord) => (order as unknown as Order).request;
 const orderIdOf = (delivery: FlowRecord) => (delivery.order as { id: string }).id;
@@ -20,6 +27,9 @@ export const ORDER_FLOW: FlowKind = {
       from: ['confirmed'],
       to: 'fulfilled',
       rule: ['delivered'],
+      // an order is fulfilled when its parts add up; a delivery of a part leaves it confirmed
+      when: (order, cause) =>
+        isWhole(withPart(order as unknown as Order, cause as unknown as DeliveryRequest)),
       // the link's day, for the last time: the delivery's own
       apply: (order, cause) => ({
         ...order,
@@ -81,6 +91,20 @@ export const REQUEST_FLOW: FlowKind = {
       LIVE_ORDER.includes(order.state) && linkOf(order)?.id === delivery.id,
   },
   enter: {
+    // a part of the order delivered: the order takes it, and where it is not whole is given again from where it stood
+    delivered: (delivery) => [
+      {
+        kind: 'order',
+        id: orderIdOf(delivery),
+        patch: (order) =>
+          linkOf(order)?.id === delivery.id
+            ? (afterPart(
+                order as unknown as Order,
+                delivery as unknown as DeliveryRequest,
+              ) as unknown as FlowRecord)
+            : order,
+      },
+    ],
     cancelled: (delivery) => [
       {
         kind: 'order',

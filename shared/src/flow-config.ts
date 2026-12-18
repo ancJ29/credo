@@ -11,6 +11,8 @@ export type FlowButton = {
   rule?: readonly string[];
   /** The record as the button leaves it, given the record that set it off. */
   apply?: (record: FlowRecord, cause: FlowRecord) => FlowRecord;
+  /** Whether a rule may press it, given the record as it stands and the record that set it off; a rule whose button says no is passed. */
+  when?: (record: FlowRecord, cause: FlowRecord) => boolean;
 };
 
 /** What a kind's own code does when a record enters a stage: a record moved to a stage, or changed in place. */

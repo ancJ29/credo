@@ -11,6 +11,10 @@ import {
 export const goodsWordIsValid = (word: unknown): word is GoodsWord =>
   typeof word === 'string' && Object.hasOwn(GOODS, word);
 
+/** Whether a company keeps stock: its orders' goods table holds a word other than `free` at some status. */
+export const keepsStock = (config: FlowConfig) =>
+  Object.values(config.kinds['order']?.goods ?? {}).some((word) => word !== 'free');
+
 /** What a record's goods did to one item's figures, in thousandths of its unit. */
 export type GoodsItem = { item: string; hand: number; held: number };
 /** One record's goods moving from a word to another, and what it did to each item. */

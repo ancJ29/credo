@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_OWN_STATUSES, DEMO_PREPARED } from './demo';
 import { DEFAULT_FLOW } from './orders-flow';
 import { GOODS, type GoodsWord } from './flow-config';
-import { goodsAt, goodsDifference, goodsWordIsValid } from './flow-goods';
+import { goodsAt, goodsDifference, goodsWordIsValid, keepsStock } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
 
 const WORDS = Object.keys(GOODS) as GoodsWord[];
@@ -76,5 +76,19 @@ describe('the three words of goods', () => {
     expect([at(odd, 'fulfilled'), at(odd, 'confirmed')]).toEqual(['free', 'free']);
     // a delivery declares no goods
     expect(goodsAt(FLOW_KINDS, DEMO_PREPARED, 'request', 'waiting')).toBe('free');
+  });
+});
+
+describe('a company that keeps stock', () => {
+  it('part-give#10: is one whose orders’ table holds a word other than free', () => {
+    expect(keepsStock(DEMO_PREPARED)).toBe(true);
+    expect(keepsStock(DEFAULT_FLOW)).toBe(false);
+    expect(
+      keepsStock({
+        kinds: { order: { statuses: [], moves: [], goods: { draft: 'free' } } },
+        rules: [],
+      }),
+    ).toBe(false);
+    expect(keepsStock({ kinds: {}, rules: [] })).toBe(false);
   });
 });
