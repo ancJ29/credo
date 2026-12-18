@@ -593,3 +593,140 @@ describe('An order given in parts under a company’s table', () => {
     expect(await s.w.storedOrder(orderId)).toMatchObject({ state: 'fulfilled' });
   });
 });
+
+describe('Goods coming back under a company’s table', () => {
+  /** An order of three given to the driver, prepared, and taken out by the driver: its goods are out. */
+  async function onTheWay() {
+    const s = await stockTenant(DEMO_PREPARED);
+    const order = await s.w.confirmed(await s.draft(), s.driver);
+    const orderId = order.record.id;
+    const id = order.record.request!.id;
+    const sent = await s.w.office.call.send('POST', orderRoutes.status(orderId), {
+      version: await s.orderV(orderId),
+      status: 'prepared',
+    });
+    expect(sent.statusCode).toBe(200);
+    const taken = await s.driver.call.send('POST', deliveryRoutes.status(id), {
+      version: (await s.w.requestDoc(id)).v,
+      status: 'picked-up',
+    });
+    expect(taken.statusCode).toBe(200);
+    expect(await s.figures()).toEqual([7, 0]);
+    const receive = async (version?: string, call = s.w.office.call) =>
+      await call.send('POST', orderRoutes.receivedBack(orderId), {
+        version: version ?? (await s.orderV(orderId)),
+      });
+    return { s, orderId, id, receive };
+  }
+
+  it('failed-back#1: the driver says it could not be delivered with a reason: the delivery is cancelled, the order is freed and returning, the goods stay out until received back', async () => {
+    const { s, orderId, id, receive } = await onTheWay();
+    const fail = (version: string, body: object = { reason: 'Khách vắng' }, call = s.driver.call) =>
+      call.send('POST', deliveryRoutes.fail(id), { version, ...body });
+    const version = (await s.w.requestDoc(id)).v;
+    const before = await s.orderV(orderId);
+    // a reason is asked, and it is the driver's own delivery alone: another driver, the office and the root are refused
+    expect((await fail(version, {})).statusCode).toBe(400);
+    const other = await s.w.t.staff('DRV-O', { department: { 'deliveries.canDeliver': true } });
+    expect((await fail(version, undefined, other.call)).statusCode).toBe(403);
+    expect((await fail(version, undefined, s.w.office.call)).statusCode).toBe(403);
+    expect((await fail(version, undefined, s.w.t.rootCall)).statusCode).toBe(403);
+    expect((await s.w.requestDoc(id)).record.state).toBe('waiting');
+    const done = await fail(version);
+    expect(done.statusCode).toBe(200);
+    expect(await s.w.requestDoc(id)).toMatchObject({
+      record: { state: 'cancelled', cancelReason: 'Khách vắng' },
+    });
+    expect(await s.w.storedOrder(orderId)).toMatchObject({
+      state: 'confirmed',
+      request: null,
+      goods: 'out',
+      returning: true,
+      dropped: { reason: 'Khách vắng' },
+    });
+    expect(await s.figures()).toEqual([7, 0]);
+    // pressed again with the same reason it is answered as it stands, with another it is a conflict
+    expect((await fail(version)).statusCode).toBe(200);
+    expect((await fail(version, { reason: 'Sai địa chỉ' })).statusCode).toBe(409);
+    // received back: the goods settle at the order's status, no status moved
+    // over a version that moved while the goods are returning, it is a conflict and nothing moves
+    expect((await receive(before)).statusCode).toBe(409);
+    expect(await s.figures()).toEqual([7, 0]);
+    const stale = await s.orderV(orderId);
+    const back = await receive();
+    expect(back.statusCode).toBe(200);
+    const stored = await s.w.storedOrder(orderId);
+    expect(stored).toMatchObject({ state: 'confirmed', request: null });
+    expect(stored).not.toHaveProperty('returning');
+    expect(await s.figures()).toEqual([10, 0]);
+    expect(
+      (await s.moves()).some(({ cause }) => cause.kind === 'order' && cause.id === orderId),
+    ).toBe(true);
+    // pressed again over the version it was read at it is as it stands, over the version now it is a conflict
+    expect((await receive(stale)).statusCode).toBe(200);
+    expect((await receive()).statusCode).toBe(409);
+    expect(await s.figures()).toEqual([10, 0]);
+  });
+
+  it('failed-back#2: the office cancelling the delivery, or the order, while the goods are out leaves them returning too, and a person who may not count stock cannot receive them', async () => {
+    const one = await onTheWay();
+    const cancelled = await one.s.w.office.call.send('POST', deliveryRoutes.cancel(one.id), {
+      version: (await one.s.w.requestDoc(one.id)).v,
+      reason: 'Sai địa chỉ',
+    });
+    expect(cancelled.statusCode).toBe(200);
+    expect(await one.s.w.storedOrder(one.orderId)).toMatchObject({ goods: 'out', returning: true });
+    expect(await one.s.figures()).toEqual([7, 0]);
+    expect((await one.receive(undefined, one.s.driver.call)).statusCode).toBe(403);
+    expect((await one.receive()).statusCode).toBe(200);
+    expect(await one.s.figures()).toEqual([10, 0]);
+
+    const two = await onTheWay();
+    const gone = await two.s.w.office.call.send('POST', orderRoutes.cancel(two.orderId), {
+      version: await two.s.orderV(two.orderId),
+      reason: 'Hết hàng',
+    });
+    expect(gone.statusCode).toBe(200);
+    expect(await two.s.w.storedOrder(two.orderId)).toMatchObject({
+      state: 'cancelled',
+      goods: 'out',
+      returning: true,
+    });
+    expect(await two.s.figures()).toEqual([7, 0]);
+    expect((await two.receive()).statusCode).toBe(200);
+    const stored = await two.s.w.storedOrder(two.orderId);
+    expect(stored).toMatchObject({ state: 'cancelled' });
+    expect(stored).not.toHaveProperty('goods');
+    expect(await two.s.figures()).toEqual([10, 0]);
+  });
+
+  it('failed-back#3: a driver’s day closed with the delivery on its way leaves the goods returning; an order that asks for nothing back is a conflict; and a give again clears what was asked', async () => {
+    const { s, orderId, receive } = await onTheWay();
+    const asked = closeRequestFor(
+      driverDay(
+        (await s.w.dueOn(DAY)).map(({ record }) => record),
+        s.driver.employee.id,
+      ),
+      0,
+    );
+    const closed = await s.w.office.call.send(
+      'POST',
+      reconciliationRoutes.close(DAY, s.driver.employee.id),
+      asked,
+    );
+    expect(closed.statusCode).toBe(200);
+    expect(await s.w.storedOrder(orderId)).toMatchObject({ goods: 'out', returning: true });
+    expect(await s.figures()).toEqual([7, 0]);
+    // given again before it is received back, to a driver whose day is open: the give takes the goods as they stand
+    const next = await s.w.t.staff('DRV-N', { department: { 'deliveries.canDeliver': true } });
+    const again = await s.w.office.call.send(
+      'POST',
+      orderRoutes.send(orderId),
+      s.w.sendBody({ v: await s.orderV(orderId), record: await s.w.storedOrder(orderId) }, next),
+    );
+    expect(again.statusCode).toBe(200);
+    expect(await s.w.storedOrder(orderId)).not.toHaveProperty('returning');
+    // an order that asks for nothing back, read at its own version, is a conflict
+    expect((await receive()).statusCode).toBe(409);
+  });
+});

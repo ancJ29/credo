@@ -834,6 +834,8 @@ describe('the fake Api', () => {
         'deliveriesCopy',
         'closedDaysCopy',
         'cancelDelivery',
+        'failDelivery',
+        'receiveOrderBack',
         'moveDelivery',
         'closeDay',
         'deliver',
@@ -4988,8 +4990,16 @@ describe('the fake Api’s orders and delivery requests', () => {
         await api.cancelDelivery(sent.request!.id, {
           version: await versionAt(api, sent.request!.day, sent.request!.id),
         }),
+      receiveOrderBack: (api) => api.receiveOrderBack(sent.id, { version: OLD }),
     };
-    const conflicting = ['saveOrder', 'confirmOrder', 'sendOrder', 'cancelOrder', 'cancelDelivery'];
+    const conflicting = [
+      'saveOrder',
+      'confirmOrder',
+      'sendOrder',
+      'cancelOrder',
+      'cancelDelivery',
+      'receiveOrderBack',
+    ];
 
     for (const [name, call] of Object.entries(calls)) {
       for (const code of [403, 409, 503]) {
@@ -5327,6 +5337,116 @@ describe('the fake Api’s deliveries', () => {
         }
       },
     );
+
+    it('failed-back: the cue 409 makes a driver’s fail meet their delivery as it stands', async () => {
+      const api = fake('failDelivery:409', tung);
+      const found = await deliveryAt(api, DEMO_TODAY, waiting.id);
+      expect(
+        await api.failDelivery(waiting.id, { version: found.v, reason: 'Khách vắng' }),
+      ).toMatchObject({ kind: 'conflict', current: { record: { id: waiting.id } } });
+    });
+
+    it('failed-back: a driver’s delivery that could not be made is cancelled with its reason, the goods stay out until the office receives them back, and each is as the BFF has it', async () => {
+      const held = { client: office.client };
+      const api = createFakeApi({
+        device: { authId: () => held.client, operatorAuthId: () => null },
+        cue: null,
+        flow: DEMO_PREPARED,
+      });
+      const product = DEMO_PRODUCTS[0].id;
+      const made = await firstMade(
+        api.createOrder({
+          id: newFiledId('orders', DEMO_TODAY, newId()),
+          customerId: DEMO_CUSTOMERS[0].id,
+          lines: [{ productId: product, quantity: OWN_STOCK_QUANTITY }],
+          extra: {},
+        }),
+      );
+      const tungId = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id;
+      await api.confirmOrder(made.record.id, {
+        id: deliveryId(),
+        version: made.v,
+        driverId: tungId,
+        day: DEMO_TODAY,
+      });
+      const mine = (await requestsOn(api, DEMO_TODAY)).find(
+        (one) => one.order.id === made.record.id,
+      )!;
+      const figures = async () => {
+        held.client = office.client;
+        const reply = await api.getStock(product);
+        return [reply.hand / 1000, reply.held / 1000];
+      };
+      const orderNow = () => orderAt(api, mine.order.day, mine.order.id);
+      expect(
+        await api.moveOrderStatus(mine.order.id, {
+          version: (await orderNow()).v,
+          status: 'prepared',
+        }),
+      ).toMatchObject({ kind: 'done' });
+      held.client = tung.client;
+      expect(
+        await api.moveDeliveryStatus(mine.id, {
+          version: (await deliveryAt(api, DEMO_TODAY, mine.id)).v,
+          status: 'picked-up',
+        }),
+      ).toMatchObject({ kind: 'done' });
+      expect(await figures()).toEqual([7, 0]);
+
+      const version = (await deliveryAt(api, DEMO_TODAY, mine.id)).v;
+      // a reason is asked, and the delivery is its own driver's: the office is refused
+      held.client = tung.client;
+      expect(await status(api.failDelivery(mine.id, { version } as never))).toBe(400);
+      held.client = office.client;
+      expect(await status(api.failDelivery(mine.id, { version, reason: 'Khách vắng' }))).toBe(403);
+      // another driver's delivery is not theirs to fail
+      held.client = nam.client;
+      expect(await status(api.failDelivery(mine.id, { version, reason: 'Khách vắng' }))).toBe(403);
+      held.client = tung.client;
+      expect(await api.failDelivery(mine.id, { version, reason: 'Khách vắng' })).toMatchObject({
+        kind: 'done',
+      });
+      expect((await deliveryAt(api, DEMO_TODAY, mine.id)).record).toMatchObject({
+        state: 'cancelled',
+        cancelReason: 'Khách vắng',
+      });
+      expect((await orderNow()).record).toMatchObject({
+        goods: 'out',
+        returning: true,
+        request: null,
+        dropped: { reason: 'Khách vắng' },
+      });
+      expect(await figures()).toEqual([7, 0]);
+      // pressed again with the same reason it is answered as it stands, with another it is a conflict
+      held.client = tung.client;
+      expect(await api.failDelivery(mine.id, { version, reason: 'Khách vắng' })).toMatchObject({
+        kind: 'done',
+      });
+      expect(await api.failDelivery(mine.id, { version, reason: 'Sai địa chỉ' })).toMatchObject({
+        kind: 'conflict',
+      });
+
+      // received back by whoever counts stock, once
+      held.client = tung.client;
+      expect(await status(api.receiveOrderBack(mine.order.id, { version: 'x' }))).toBe(403);
+      held.client = office.client;
+      const stale = (await orderNow()).v;
+      expect(await api.receiveOrderBack(mine.order.id, { version: 'old' })).toMatchObject({
+        kind: 'conflict',
+      });
+      expect(await api.receiveOrderBack(mine.order.id, { version: stale })).toMatchObject({
+        kind: 'done',
+      });
+      expect((await orderNow()).record).not.toHaveProperty('returning');
+      expect(await figures()).toEqual([10, 0]);
+      expect(await api.receiveOrderBack(mine.order.id, { version: stale })).toMatchObject({
+        kind: 'done',
+      });
+      expect(
+        await api.receiveOrderBack(mine.order.id, { version: (await orderNow()).v }),
+      ).toMatchObject({ kind: 'conflict' });
+      expect(await figures()).toEqual([10, 0]);
+    });
 
     it('own-stock#4: a press is filed under the person who pressed, and a count made after it stands first', async () => {
       const held = { client: office.client };

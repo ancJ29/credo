@@ -127,6 +127,8 @@ describe('a write marks the reads it changes stale', () => {
       'sendOrder',
       'cancelOrder',
       'cancelDelivery',
+      'failDelivery',
+      'receiveOrderBack',
       'moveDelivery',
       'deliver',
     ] as const;

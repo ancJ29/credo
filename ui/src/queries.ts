@@ -76,6 +76,8 @@ const STALE_AFTER = {
   moveOrderStatus: MOVES_GOODS,
   moveDeliveryStatus: MOVES_GOODS,
   cancelDelivery: MOVES_GOODS,
+  failDelivery: MOVES_GOODS,
+  receiveOrderBack: MOVES_GOODS,
   moveDelivery: DAYS,
   deliver: MOVES_GOODS,
   closeDay: MOVES_GOODS,
@@ -190,6 +192,8 @@ const ANSWERS_BOTH: ReadonlySet<string> = new Set<keyof Api>([
   'moveOrderStatus',
   'moveDeliveryStatus',
   'cancelDelivery',
+  'failDelivery',
+  'receiveOrderBack',
   'moveDelivery',
   'deliver',
 ]);

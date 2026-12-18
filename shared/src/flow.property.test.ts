@@ -354,7 +354,8 @@ function goodsProblems(
     if (
       record.state === 'fulfilled' &&
       record.returning !== true &&
-      (record.goods === 'held' || record.restGoods !== undefined))
+      (record.goods === 'held' || record.restGoods !== undefined)
+    )
       found.push(`${record.id} is done and holds`);
     if (record.state !== 'confirmed' && record.restGoods !== undefined)
       found.push(`${record.id} is ${record.state} and holds a rest`);

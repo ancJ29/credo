@@ -1357,7 +1357,7 @@ export const OWN_STOCK_STORIES: Record<
       { press: 'deliver', order: 'fulfilled', delivery: 'delivered', hand: 7, held: 0 },
     ],
   },
-  'company B: an order cancelled once prepared gives everything back, and with the driver on the way its goods stay out until received back':
+  'company B: an order cancelled with the driver on the way keeps its goods out until received back':
     {
       company: 'prepared',
       steps: [

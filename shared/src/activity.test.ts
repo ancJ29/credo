@@ -822,10 +822,14 @@ describe('what a person did', () => {
 
   it('failed-back: reads goods received back as the person’s own act on the order', () => {
     expect(ACTIONS['order.received-back']).toBe('goods received back');
-    const back = entry('order.received-back', { by: 'Lan', before: {}, after: {} }, 'o-1');
+    const back = entry(
+      'order.received-back',
+      { by: 'Lan', before: null, after: { number: 'DH-1', day: '2026-11-04' } },
+      'o-1',
+    );
     expect(ownLineOf(back, { ...viewer, opens: () => true })).toMatchObject({
       action: 'order.received-back',
-      ref: { kind: 'order', id: 'o-1' },
+      ref: { kind: 'order', id: 'o-1', code: 'DH-1', day: '2026-11-04' },
     });
   });
 

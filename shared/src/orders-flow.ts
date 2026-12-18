@@ -81,7 +81,13 @@ export const ORDER_FLOW: FlowKind = {
           : []),
         // goods that are out when the order is cancelled are asked back
         ...(goesBack(before as unknown as Order)
-          ? [{ kind: 'order', id: order.id, patch: (one: FlowRecord) => ({ ...one, returning: true }) }]
+          ? [
+              {
+                kind: 'order',
+                id: order.id,
+                patch: (one: FlowRecord) => ({ ...one, returning: true }),
+              },
+            ]
           : []),
       ];
     },

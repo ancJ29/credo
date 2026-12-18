@@ -593,7 +593,7 @@ describe("the flow engine on a company's goods", () => {
     const back = run(FLOW_KINDS, noTable, held, [{ kind: 'order', id: 'O1', move: 'confirmed' }]);
     expect(figures(goodsOf(back), { hand: 0, held: 3000 })).toEqual({ hand: 0, held: 0 });
     expect('goods' in recordOf(after(held, back), 'order', 'O1')).toBe(false);
-    // goods that are out stay out with no table, until a cancel
+    // goods that are out stay out with no table, and a cancel asks them back
     const out = worldOf(
       ['order', { ...order('confirmed', 'D1', 'on-the-way'), lines: THREE, goods: 'out' }],
       ['request', delivery('waiting', 'picked-up')],
@@ -602,7 +602,18 @@ describe("the flow engine on a company's goods", () => {
     expect(goodsOf(stays)).toEqual([]);
     expect(recordOf(after(out, stays), 'order', 'O1')).toMatchObject({ goods: 'out' });
     const gone = run(FLOW_KINDS, noTable, out, [cancelOrder(out)]);
-    expect(figures(goodsOf(gone), { hand: 7000, held: 0 })).toEqual({ hand: 10_000, held: 0 });
+    expect(goodsOf(gone)).toEqual([]);
+    const cancelled = after(out, gone);
+    expect(recordOf(cancelled, 'order', 'O1')).toMatchObject({ goods: 'out', returning: true });
+    // received back: the goods come home
+    const home = run(FLOW_KINDS, noTable, cancelled, [
+      {
+        kind: 'order',
+        id: 'O1',
+        touch: (({ returning: _gone, ...rest }) => rest)(recordOf(cancelled, 'order', 'O1')),
+      },
+    ]);
+    expect(figures(goodsOf(home), { hand: 7000, held: 0 })).toEqual({ hand: 10_000, held: 0 });
     // the table changed: the order settles from the word it carries
     const other = run(FLOW_KINDS, DEMO_PREPARED, held, [
       { kind: 'order', id: 'O1', move: 'prepared' },
@@ -769,9 +780,12 @@ describe('the flow engine on a company that confirms first', () => {
 });
 
 describe('the flow engine on goods coming back', () => {
-  const out = (extra: FlowRecord = {}): World =>
+  const out = (extra: Record<string, unknown> = {}): World =>
     worldOf(
-      ['order', { ...order('confirmed', 'D1', 'on-the-way'), lines: THREE, goods: 'out', ...extra }],
+      [
+        'order',
+        { ...order('confirmed', 'D1', 'on-the-way'), lines: THREE, goods: 'out', ...extra },
+      ],
       ['request', delivery('waiting', 'picked-up')],
     );
   const receive = (world: World): FlowPress => ({

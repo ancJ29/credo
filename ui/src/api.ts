@@ -62,6 +62,8 @@ import {
   savedDeliverySchema,
   deliveryRoutes,
   type CancelRequest,
+  type FailDeliveryRequest,
+  type ReceivedBackRequest,
   type MoveDeliveryRequest,
   type MoveStatusRequest,
   type CloseDayRequest,
@@ -1566,6 +1568,16 @@ export function createApi({
 
     async cancelDelivery(id: string, request: CancelRequest): Promise<DeliveryResult> {
       return await deliveryWrite(deliveryRoutes.cancel(id), request);
+    },
+
+    /** The driver's own waiting delivery that could not be made, with a reason; a 409 carries it as it is now. */
+    async failDelivery(id: string, request: FailDeliveryRequest): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.fail(id), request);
+    },
+
+    /** The goods of an order that came back received in the warehouse; a 409 carries the order as it is now. */
+    async receiveOrderBack(id: string, request: ReceivedBackRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.receivedBack(id), request);
     },
 
     /** A waiting delivery's day changed in place, over the version read; a 409 carries it as it is now. */
