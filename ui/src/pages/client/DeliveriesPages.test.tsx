@@ -404,7 +404,9 @@ describe('a delivered request', () => {
     const order = DEMO_ORDERS.find((one) => one.id === delivered.order.id)!;
     openApp(`/orders/${order.id}`, { as: LAN });
     expect(await heading(words.orders.orderTitle.replace('{{number}}', order.number))).toBeTruthy();
-    expect(screen.getByText(words.orders.state.fulfilled)).toBeTruthy();
+    expect(
+      screen.getAllByText(words.orders.state.fulfilled).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
     expect(screen.getByRole('link', { name: delivered.number })).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 3, name: words.orders.cancelOrder })).toBeNull();
   });
@@ -506,7 +508,9 @@ describe('cancelling a request', () => {
     expect(
       await heading(words.orders.orderTitle.replace('{{number}}', waiting.order.number)),
     ).toBeTruthy();
-    expect(screen.getByText(words.orders.state.confirmed)).toBeTruthy();
+    expect(
+      screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
     expect(
       await screen.findByRole('heading', { level: 3, name: words.orders.sendAgain }),
     ).toBeTruthy();
