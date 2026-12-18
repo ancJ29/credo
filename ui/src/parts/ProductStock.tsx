@@ -156,12 +156,49 @@ export function ProductStock({
       to,
     };
   };
+  /** The orders that hold the goods, newest first, each with its part (the order's code a link where the person may open orders); what the held figure holds beyond them, from before the orders were kept, last. */
+  const heldRows = () => {
+    const quantity = (held: number) => `${unitsOf(held, language)} ${unit}`;
+    const earlier = reply.held - reply.holds.reduce((sum, one) => sum + one.held, 0);
+    const rows = reply.holds.map((one, at) =>
+      'number' in one ? (
+        <Group key={String(one.id)} gap={4} wrap="nowrap">
+          <RecordCode code={one.number} to={`/orders/${String(one.id)}`} />
+          <Text {...TYPE.body}>{`: ${quantity(one.held)}`}</Text>
+        </Group>
+      ) : (
+        <Text key={at} {...TYPE.body}>
+          {t('lists.stock.heldOrder', {
+            number: t('lists.stock.heldAnOrder'),
+            quantity: quantity(one.held),
+          })}
+        </Text>
+      ),
+    );
+    if (earlier !== 0) {
+      rows.push(
+        <Text key="earlier" {...TYPE.body}>
+          {t('lists.stock.heldOrder', {
+            number: t('lists.stock.heldEarlier'),
+            quantity: quantity(earlier),
+          })}
+        </Text>,
+      );
+    }
+    return rows;
+  };
   return (
     <Stack gap="sm">
       <Group gap="xl" align="flex-start">
         {figure(t('lists.stock.hand'), reply.hand)}
         {figure(t('lists.stock.held'), reply.held)}
       </Group>
+      {reply.held !== 0 ? (
+        <Stack gap={2} data-testid="stock-holds">
+          <Text {...labelLook}>{t('lists.stock.heldFor')}</Text>
+          {heldRows()}
+        </Stack>
+      ) : null}
       {canCount && !open ? (
         <ActionButton meaning="other" onClick={() => setOpen(true)}>
           {t('lists.stock.count')}
@@ -236,7 +273,11 @@ export function ProductStockOf({ page, id, unit }: { page: PageProps; id: string
         return { kind: 'counted' as const };
       }
       // The conflict's own figures are drawn first; the read that follows may fail and leave them.
-      loaded.put({ ...answer.current, moves: (reply as StockReply).moves });
+      loaded.put({
+        ...answer.current,
+        moves: (reply as StockReply).moves,
+        holds: (reply as StockReply).holds,
+      });
       await loaded.check();
       return { kind: 'moved' as const };
     });

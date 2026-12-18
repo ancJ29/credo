@@ -274,7 +274,17 @@ describe('Who reads an order in a product’s changes', () => {
       storage: tenantStorage(s.w.t.client, s.w.t.id),
       log: { info: () => undefined },
     };
-    await s.put(cement, 10_000, 3_000);
+    await change(asking, STOCK_LIST, () => ({
+      put: [
+        {
+          id: cement,
+          hand: 10_000,
+          held: 3_000,
+          holds: [{ id: order, number: 'DH-00042', held: 3_000 }],
+        },
+      ],
+      answer: null,
+    }));
     await change(asking, stockMovesOf(TODAY), () => ({
       put: [
         {
@@ -308,13 +318,16 @@ describe('Who reads an order in a product’s changes', () => {
       by: { code: 'OFFICE' },
     });
 
+    expect(stockReplySchema.parse(JSON.parse(read)).holds).toEqual([{ held: 3_000 }]);
     const figures = stockReplySchema.parse(JSON.parse(read));
     const counted = text(await s.count(cement, 12_000, figures.version, stockman.call));
     expect(counted).not.toContain('DH-00042');
     expect(counted).not.toContain(order);
     expect(stockReplySchema.parse(JSON.parse(counted)).moves).toHaveLength(2);
+    expect(stockReplySchema.parse(JSON.parse(counted)).holds).toEqual([{ held: 3_000 }]);
 
     const seen = await s.reply(cement);
+    expect(seen.holds).toEqual([{ id: order, number: 'DH-00042', held: 3_000 }]);
     expect(seen.moves.map(({ cause }) => cause)).toContainEqual({
       kind: 'order',
       id: order,

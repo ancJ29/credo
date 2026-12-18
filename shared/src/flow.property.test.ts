@@ -9,6 +9,7 @@ import {
 } from './flow-config';
 import { type GoodsChange, goodsAt } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
+import { type Stock, stockAfter } from './stock';
 
 /** A small seeded generator, so a counterexample is the same every run. */
 function generator(seed: number) {
@@ -309,6 +310,8 @@ describe('the flow engine under random configs and presses', () => {
       const folded: Figures = Object.fromEntries(
         PRODUCTS.map((one) => [one, { hand: COUNT, held: 0 }]),
       );
+      // the product records as `stockAfter` keeps them, with the orders' holds
+      let records: Stock[] = [];
       for (let step = 0; step < 40; step += 1) {
         // the company changes its settings between presses, the table too
         if (random.chance(0.1)) config = configOf(random);
@@ -334,6 +337,32 @@ describe('the flow engine under random configs and presses', () => {
         for (const { items } of result.goods) {
           for (const { item, hand, held } of items) {
             folded[item] = { hand: folded[item].hand + hand, held: folded[item].held + held };
+          }
+        }
+        const after = stockAfter(
+          records,
+          result.goods.flatMap(({ id, items: made }) =>
+            made.map(({ item, hand, held }) => ({
+              product: item,
+              hand,
+              held,
+              order: { id, number: id },
+            })),
+          ),
+        ).stock;
+        records = [...records.filter(({ id }) => !after.some((one) => one.id === id)), ...after];
+        // each product's held is the sum of its holds; each hold is a holding order's own part
+        for (const { id: product, held, holds = [] } of records) {
+          expect(held, label).toBe(holds.reduce((sum, one) => sum + one.held, 0));
+          for (const one of holds) {
+            const order = world.get(flowKey('order', one.id))!.record;
+            const lines = order.lines as { productId: string; quantity: number }[];
+            expect(order.goods, label).toBe('held');
+            expect(one.held, label).toBe(
+              lines
+                .filter((line) => line.productId === product)
+                .reduce((sum, line) => sum + thousandths(line.quantity), 0),
+            );
           }
         }
         const written = result.writes

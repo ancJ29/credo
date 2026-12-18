@@ -1,6 +1,7 @@
 import {
   can,
   countRequestSchema,
+  holdsOfProduct,
   movesOfProduct,
   newFiledId,
   productRoutes,
@@ -51,15 +52,20 @@ export function registerStockRoutes(
     mustFind(await readWhole(storage, PRODUCT_LIST), id).record;
   const standing = async (storage: TenantStorage, id: string) =>
     (await readWhole(storage, STOCK_LIST)).records.find(({ record }) => record.id === id);
-  /** A product's figures with its changes of the last days, as its page reads them. */
-  const replyOf = async (request: FastifyRequest, id: string, figures: StockFigures) => ({
-    ...figures,
-    moves: movesOfProduct(
-      await recentMoves(request.storage, serverDay(dateNow())),
-      id,
-      seesOrders(whoOf(request)),
-    ),
-  });
+  /** A product's figures with its changes of the last days and the orders that hold its goods, as its page reads them. */
+  const replyOf = async (
+    request: FastifyRequest,
+    id: string,
+    kept: boolean,
+    doc: Doc<Stock> | undefined,
+  ) => {
+    const sees = seesOrders(whoOf(request));
+    return {
+      ...figuresOf(kept, id, doc),
+      moves: movesOfProduct(await recentMoves(request.storage, serverDay(dateNow())), id, sees),
+      holds: holdsOfProduct(doc?.record.holds, sees),
+    };
+  };
 
   /** The figures of every product, whole, as the product list's copy is: the product list draws them as columns. */
   registerListCopy(app, 'stock', () => STOCK_LIST);
@@ -68,7 +74,7 @@ export function registerStockRoutes(
     const id = idOf(request);
     const { storage } = request;
     const product = await productOf(storage, id);
-    return replyOf(request, id, figuresOf(product.stocked, id, await standing(storage, id)));
+    return replyOf(request, id, product.stocked, await standing(storage, id));
   });
 
   app.post(
@@ -131,14 +137,14 @@ export function registerStockRoutes(
       const [doc] = stock.put;
       if (!doc) {
         request.audit = []; // nothing was written
-        return replyOf(request, id, { ...stock.answer, kept: true });
+        return replyOf(request, id, true, await standing(storage, id));
       }
       const was = { code: product.code, name: product.name, hand: stock.answer.hand };
       entry.saved(
         { ...was, held: doc.record.held },
         { ...was, hand: doc.record.hand, held: doc.record.held },
       );
-      return replyOf(request, id, figuresOf(true, id, doc));
+      return replyOf(request, id, true, doc);
     },
   );
 }

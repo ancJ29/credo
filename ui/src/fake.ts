@@ -1,5 +1,6 @@
 import {
   foldGoods,
+  holdsOfProduct,
   movesOfProduct,
   newFiledId,
   type Stock,
@@ -720,14 +721,14 @@ export function createFakeApi({
     };
   };
   /** A product's figures with the changes that moved them, as its page reads them. */
-  const stockReplyOf = (id: string, kept: boolean) => ({
-    ...stockFiguresOf(id, kept),
-    moves: movesOfProduct(
-      stockMoves,
-      id,
-      isRoot() || can(signedInUser(device.authId()!), 'orders.canView'),
-    ),
-  });
+  const stockReplyOf = (id: string, kept: boolean) => {
+    const sees = isRoot() || can(signedInUser(device.authId()!), 'orders.canView');
+    return {
+      ...stockFiguresOf(id, kept),
+      moves: movesOfProduct(stockMoves, id, sees),
+      holds: holdsOfProduct(stock.at(id)?.record.holds, sees),
+    };
+  };
   /** The company's customers and products, read through the shared schemas as the BFF reads its
    * lists. */
   const seededCustomers = empty ? [] : DEMO_CUSTOMERS;
