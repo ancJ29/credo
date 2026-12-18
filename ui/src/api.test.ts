@@ -402,7 +402,7 @@ describe('the API client', () => {
   it('A product’s stock is read from its own route and counted over the version read: a 409 that carries the figures is a result, one that carries none, a refusal and a wrong shape are errors', async () => {
     const id = demoId(7);
     const version = demoId(8);
-    const reply = { id, kept: true, version, hand: 10_000, held: 0, moves: [] };
+    const reply = { id, kept: true, version, hand: 10_000, held: 0, moves: [], holds: [] };
     const figures = { id, kept: true, version: demoId(9), hand: 7_000, held: 0 };
     const { calls, api } = fake(
       json(reply),

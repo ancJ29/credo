@@ -5319,6 +5319,16 @@ describe('the fake Api’s deliveries', () => {
       });
       const counted = await api.countStock(product, { counted: 12_000, version: first.version });
       expect(counted).toMatchObject({ kind: 'counted' });
+      // L5: the order that holds the goods is named on the product, and a count leaves it
+      const holds = [
+        {
+          id: made.record.id,
+          number: expect.any(String) as string,
+          held: OWN_STOCK_QUANTITY * 1000,
+        },
+      ];
+      expect(first.holds).toEqual(holds);
+      expect((await api.getStock(product)).holds).toEqual(holds);
       const lines = (await api.getStock(product)).moves;
       expect(lines.map(({ cause }) => cause.kind)).toEqual(['count', 'order']);
       expect(lines[0].at).toBeGreaterThan(lines[1].at);
@@ -6737,6 +6747,7 @@ describe('the fake Api’s stock figures', () => {
       hand: 0,
       held: 0,
       moves: [],
+      holds: [],
     });
 
     const first = await api.countStock(product.id, { counted: 10_000, version: '' });

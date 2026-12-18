@@ -401,7 +401,7 @@ describe('A day closed over several orders of one product', () => {
     expect(gave.flatMap(({ items }) => items.map(({ heldNow }) => heldNow))).toEqual([3000, 0]);
   });
 
-  it('L5: the product’s page names each order that holds its goods, newest first, and an order that is delivered or cancelled leaves the list', async () => {
+  it('held-for#1: the product’s page names each order that holds its goods, newest first, and an order that is delivered or cancelled leaves the list', async () => {
     const s = await stockTenant(DEMO_PREPARED);
     const holds = async () => {
       const got = await s.w.t.rootCall.get(productRoutes.stock(s.w.ids.cement));

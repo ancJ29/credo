@@ -95,7 +95,7 @@ describe('The orders that hold a product’s goods', () => {
     order: { id: order, number },
   });
 
-  it('L5: an order that holds is kept on the record with its part, and the part follows the order’s next changes', () => {
+  it('held-for#1: an order that holds is kept on the record with its part, and the part follows the order’s next changes', () => {
     const first = stockAfter([], [hold(O1, 'DH-1', 3_000)]).stock;
     expect(first).toEqual([
       { id: A, hand: 0, held: 3_000, holds: [{ id: O1, number: 'DH-1', held: 3_000 }] },
@@ -104,7 +104,7 @@ describe('The orders that hold a product’s goods', () => {
     expect(more[0].holds).toEqual([{ id: O1, number: 'DH-1', held: 5_000 }]);
   });
 
-  it('L5: a hold taken off leaves the list, a second order keeps its own, and two changes in one press fold in turn', () => {
+  it('held-for#1: a hold taken off leaves the list, a second order keeps its own, and two changes in one press fold in turn', () => {
     const records = stockAfter([], [hold(O1, 'DH-1', 3_000), hold(O2, 'DH-2', 1_000)]).stock;
     expect(records[0].holds).toEqual([
       { id: O1, number: 'DH-1', held: 3_000 },
@@ -122,7 +122,7 @@ describe('The orders that hold a product’s goods', () => {
     expect(none).toEqual([{ id: A, hand: -3_000, held: 0 }]);
   });
 
-  it('L5: a count, or a change that names no order, leaves the holds as they are, and a record keeps every other field', () => {
+  it('held-for#1: a count, or a change that names no order, leaves the holds as they are, and a record keeps every other field', () => {
     const kept = {
       id: A,
       hand: 5_000,
@@ -138,13 +138,13 @@ describe('The orders that hold a product’s goods', () => {
     );
   });
 
-  it('L5: a record of before the holds were kept has none to lower: the part an order takes off it is not a hold', () => {
+  it('held-for#1: a record of before the holds were kept has none to lower: the part an order takes off it is not a hold', () => {
     const before = [{ id: A, hand: 0, held: 3_000 }];
     const after = stockAfter(before, [hold(O1, 'DH-1', -3_000)]).stock;
     expect(after).toEqual([{ id: A, hand: 0, held: 0 }]);
   });
 
-  it('L5: the folding of a press gives each order its hold, with its number', () => {
+  it('held-for#1: the folding of a press gives each order its hold, with its number', () => {
     const { stock } = foldGoods(
       [],
       [
@@ -163,7 +163,7 @@ describe('The orders that hold a product’s goods', () => {
     expect(stock[0].holds).toEqual([{ id: O1, number: 'DH-1', held: 3_000 }]);
   });
 
-  it('L5: a viewer who may open orders reads each order newest first, and one who may not reads the figures alone', () => {
+  it('held-for#1: a viewer who may open orders reads each order newest first, and one who may not reads the figures alone', () => {
     const holds = [
       { id: O1, number: 'DH-1', held: 3_000 },
       { id: O2, number: 'DH-2', held: 1_000 },

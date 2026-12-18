@@ -116,7 +116,7 @@ function holdsAfter(holds: readonly StockHold[], { held, order }: StockChange): 
   if (now <= 0) return others;
   return was
     ? holds.map((one) => (one.id === order.id ? { ...one, held: now } : one))
-    : [...others, { id: order.id as StockHold['id'], number: order.number, held: now }];
+    : [...others, { id: order.id, number: order.number, held: now }];
 }
 
 /** What a list of changes does to the records: the records it leaves (only those a change names, in

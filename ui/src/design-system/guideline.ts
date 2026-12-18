@@ -4290,6 +4290,10 @@ export const GUIDELINE: {
           line: 'The figures, and a line for the count and one for the order that holds goods.',
         },
         {
+          name: 'Held for orders',
+          line: 'Under the figures, one line an order that holds goods, newest first (the number a link where orders may be opened, else “An order”), and a last line for what was held before the orders were kept.',
+        },
+        {
           name: 'Below zero',
           line: 'The warehouse’s figure below 0, as it is, in the danger tone.',
         },
