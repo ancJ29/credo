@@ -143,6 +143,43 @@ describe('an order given in parts, on a phone', () => {
     );
   });
 
+  it('failed-back: while the rest’s goods are on their way back the order offers "Đã nhận lại hàng" and no cancel of the rest, which comes back once they are received', async () => {
+    const { api, give, deliver, reread, lastGive } = story('phone', 'prepared');
+    await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');
+    await waitFor(() => expect(api.confirmOrder).toHaveBeenCalledOnce());
+    await deliver((await lastGive('confirmOrder')).request.id);
+    await reread();
+    await give(vi.orders.giveRest, vi.orders.sendAgainSubmit);
+    await waitFor(() => expect(api.sendOrder).toHaveBeenCalledOnce());
+    const rest = await lastGive('sendOrder');
+    // the rest goes on its way, and its delivery is cancelled by the office: its goods are asked back
+    for (const status of ['prepared', 'on-the-way']) {
+      const found = await api.ordersCopy(DEMO_TODAY, '');
+      if (!found.changed) throw new Error('a copy held at no version is sent');
+      const held = found.data.records;
+      await api.moveOrderStatus(draft.id, {
+        version: held.find((one) => one.record.id === draft.id)!.v,
+        status,
+      });
+    }
+    const read = await api.deliveriesCopy(DEMO_TODAY, '');
+    if (!read.changed) throw new Error('a copy held at no version is sent');
+    const delivery = read.data.records.find((one) => one.record.id === rest.request.id)!;
+    expect((await api.cancelDelivery(rest.request.id, { version: delivery.v })).kind).toBe('done');
+    await reread();
+    await screen.findByRole('button', { name: vi.orders.receivedBack });
+    // nothing is left in the danger zone, so it is not drawn
+    expect(screen.queryByRole('button', { name: vi.parts.dangerZone })).toBeNull();
+    expect(screen.queryByRole('button', { name: vi.orders.cancelRest })).toBeNull();
+    await user.click(screen.getByRole('button', { name: vi.orders.receivedBack }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: vi.orders.receivedBack })).toBeNull(),
+    );
+    await reread();
+    await user.click(await screen.findByRole('button', { name: vi.parts.dangerZone }));
+    expect(await screen.findByRole('button', { name: vi.orders.cancelRest })).toBeTruthy();
+  });
+
   it('part-give#3: a quantity past the line’s rest says so and cannot be pressed; nothing sent', async () => {
     const { api } = story();
     await user.click(await screen.findByRole('button', { name: vi.orders.confirm }));
