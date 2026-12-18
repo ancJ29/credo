@@ -93,7 +93,7 @@ const groupsOf = (
  * gives (with no table, none, but goods that are out stay out until the record leaves the stages that hold
  * them), against the word the stored record carries. With a part on its way, the lines held back have a word
  * of their own (the status the order stood at when it was given), and the parts delivered count as out for
- * good for a company that keeps stock, and stay as they were counted for one that does not. Null where a
+ * good for a company that keeps stock, and stay as they were counted for one that does not. A pinned record's goods stay `out`. Null where a
  * stored word is none this version knows.
  */
 export function settleGoods(
@@ -115,7 +115,7 @@ export function settleGoods(
       : was === 'out' && goods.at[record.state]?.includes('out')
         ? 'out'
         : 'free';
-  const to = wordAt(status, stored);
+  const to = goods.pinned(record) ? 'out' : wordAt(status, stored);
   const held = goods.rest(record);
   const restTo = held.lines.length === 0 ? 'free' : wordAt(held.status, storedRest);
   const outBefore = (prior?.goodsOut ?? []) as GoodsLine[];

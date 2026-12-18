@@ -1,6 +1,7 @@
 import type { FlowConfig, FlowKind, FlowRecord } from './flow-config';
 import {
   afterPart,
+  goesBack,
   deliveredOf,
   type DeliveryRequest,
   isWhole,
@@ -56,25 +57,33 @@ export const ORDER_FLOW: FlowKind = {
       lines: goodsLines(splitRest(order as unknown as Order).heldBack),
       status: (order as unknown as Order).request?.from ?? 'confirmed',
     }),
+    // goods that left and were not received back stay out
+    pinned: (order) => (order as unknown as Order).returning === true,
     at: { confirmed: ['free', 'held', 'out'], fulfilled: ['out'] },
   },
   enter: {
     cancelled: (order, before, get) => {
       const id = linkOf(before)?.id;
-      return id !== undefined && get('request', id)?.state === 'waiting'
-        ? [
-            {
-              kind: 'request',
-              id,
-              stage: 'cancelled',
-              // the delivery says what its order's cancel said
-              patch: (delivery) =>
-                order.cancelReason === undefined
-                  ? delivery
-                  : { ...delivery, cancelReason: order.cancelReason },
-            },
-          ]
-        : [];
+      return [
+        ...(id !== undefined && get('request', id)?.state === 'waiting'
+          ? [
+              {
+                kind: 'request',
+                id,
+                stage: 'cancelled',
+                // the delivery says what its order's cancel said
+                patch: (delivery: FlowRecord) =>
+                  order.cancelReason === undefined
+                    ? delivery
+                    : { ...delivery, cancelReason: order.cancelReason },
+              },
+            ]
+          : []),
+        // goods that are out when the order is cancelled are asked back
+        ...(goesBack(before as unknown as Order)
+          ? [{ kind: 'order', id: order.id, patch: (one: FlowRecord) => ({ ...one, returning: true }) }]
+          : []),
+      ];
     },
   },
 };
@@ -114,6 +123,8 @@ export const REQUEST_FLOW: FlowKind = {
           linkOf(order)?.id === delivery.id
             ? {
                 ...order,
+                // goods that are out with the delivery are asked back
+                ...(goesBack(order as unknown as Order) ? { returning: true } : {}),
                 request: null,
                 dropped: {
                   number: delivery.number,

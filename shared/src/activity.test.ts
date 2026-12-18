@@ -820,6 +820,15 @@ describe('what a person did', () => {
     });
   });
 
+  it('failed-back: reads goods received back as the person’s own act on the order', () => {
+    expect(ACTIONS['order.received-back']).toBe('goods received back');
+    const back = entry('order.received-back', { by: 'Lan', before: {}, after: {} }, 'o-1');
+    expect(ownLineOf(back, { ...viewer, opens: () => true })).toMatchObject({
+      action: 'order.received-back',
+      ref: { kind: 'order', id: 'o-1' },
+    });
+  });
+
   it('links a record only for who may open that kind: a viewer who sees customers and not orders gets the customer’s code and the order’s act alone', () => {
     const day = '2026-11-04';
     const sees = { ...viewer, opens: (kind: string) => kind === 'customer' };

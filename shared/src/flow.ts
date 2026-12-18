@@ -20,7 +20,9 @@ export type FlowPress =
       next: FlowRecord;
       made?: { kind: string; record: FlowRecord }[];
     }
-  | { kind: string; id: string; move: string };
+  | { kind: string; id: string; move: string }
+  /** A change of the record in place: the record as it is now, the same stage and status, no rule set off; its goods settle. */
+  | { kind: string; id: string; touch: FlowRecord };
 
 export type FlowRefusal =
   'missing' | 'unknown-button' | 'stage' | 'no-move' | 'no-button' | 'too-deep' | 'goods-word';
@@ -164,6 +166,15 @@ export function run(
         );
         if (!allowed) throw new Refused('no-move', at);
         land(press.kind, settled(before, press.move), undefined, 1);
+        continue;
+      }
+      if ('touch' in press) {
+        land(
+          press.kind,
+          settled({ ...press.touch, state: before.state }, statusIn(press.kind, before)),
+          undefined,
+          1,
+        );
         continue;
       }
       const button = kinds[press.kind].buttons[press.button];

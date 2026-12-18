@@ -5,6 +5,7 @@ import {
   dayCopy,
   type DeliveryRequest,
   deliverSentRequestSchema,
+  failDeliveryRequestSchema,
   deliveryRoutes,
   filledFrom,
   madeOn,
@@ -172,32 +173,53 @@ export function registerDeliveryRoutes(
     },
   );
 
+  /** A waiting delivery cancelled over the version read, its order freed with it in one write: by the office
+   * (`deliveries.canDelete`), or, with `own`, by its own driver who could not make it. Goods that are out
+   * leave the order `returning` (the engine's own code). */
+  async function cancelling(
+    request: FastifyRequest,
+    body: { version: string; reason?: string },
+    own?: string,
+  ) {
+    const entry = entryOf(request);
+    const id = filedIdOf(request, 'deliveries');
+    const { order: linked } = (await findFiled(request.storage, 'deliveries', id)).record;
+    // The request and its order are one write: it is cancelled and the order freed, or neither.
+    const act = flowAct(
+      await readFlow(request.storage),
+      [
+        { kind: 'request', of: listOf('deliveries', id), pressed: id },
+        { kind: 'order', of: ordersOf(linked.day) },
+      ],
+      (lookup) => {
+        const list = lookup(listOf('deliveries', id));
+        if (own !== undefined && mustFind(list, id).record.driver.id !== own) throw forbidden();
+        const step = settled(list, id, body.version, (found) =>
+          cancelledRequest(found, body.reason),
+        );
+        return step.put ? [{ kind: 'request', id, button: 'cancel', next: step.put[0] }] : [];
+      },
+      stampOf(whoOf(request), now(), dateNow()),
+    );
+    const [saved, freed] = await changeAll(request, act.parts, act.fresh);
+    entry.flowed(act.flowed());
+    return { ...entered(request, entry, saved), order: movedOf(freed) };
+  }
+
   app.post(
     deliveryRoutes.cancel(':id'),
     guarded(right('deliveries.canDelete'), { audit: 'delivery.cancel', target: ':id' }),
-    async (request) => {
-      const entry = entryOf(request);
-      const body = parse(cancelRequestSchema, request.body);
-      const id = filedIdOf(request, 'deliveries');
-      const { order: linked } = (await findFiled(request.storage, 'deliveries', id)).record;
-      // The request and its order are one write: it is cancelled and the order freed, or neither.
-      const act = flowAct(
-        await readFlow(request.storage),
-        [
-          { kind: 'request', of: listOf('deliveries', id), pressed: id },
-          { kind: 'order', of: ordersOf(linked.day) },
-        ],
-        (lookup) => {
-          const step = settled(lookup(listOf('deliveries', id)), id, body.version, (found) =>
-            cancelledRequest(found, body.reason),
-          );
-          return step.put ? [{ kind: 'request', id, button: 'cancel', next: step.put[0] }] : [];
-        },
-        stampOf(whoOf(request), now(), dateNow()),
-      );
-      const [saved, freed] = await changeAll(request, act.parts, act.fresh);
-      entry.flowed(act.flowed());
-      return { ...entered(request, entry, saved), order: movedOf(freed) };
+    (request) => cancelling(request, parse(cancelRequestSchema, request.body)),
+  );
+
+  /** The driver's own waiting delivery that could not be made: cancelled with the reason they give (never the
+   * office's right to cancel), and the office gives it again. */
+  app.post(
+    deliveryRoutes.fail(':id'),
+    guarded(right('deliveries.canDeliver'), { audit: 'delivery.cancel', target: ':id' }),
+    (request) => {
+      const { driverId } = mustBeDriver(request);
+      return cancelling(request, parse(failDeliveryRequestSchema, request.body), driverId);
     },
   );
 

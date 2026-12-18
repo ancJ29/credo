@@ -95,6 +95,8 @@ export const orderRoutes = {
   cancel: (id: string) => `${ROUTES.orders}/${id}/cancel`,
   /** The order moved to another of the company's statuses inside its stage. */
   status: (id: string) => `${ROUTES.orders}/${id}/status`,
+  /** The goods of a cancelled order or delivery received back in the warehouse. */
+  receivedBack: (id: string) => `${ROUTES.orders}/${id}/received-back`,
   /** Who acted on the order, and when: names only. */
   history: (id: string) => `${ROUTES.orders}/${id}/history`,
 };
@@ -106,6 +108,8 @@ export const deliveryRoutes = {
   /** The delivery moved to another of the company's statuses inside its stage. */
   status: (id: string) => `${ROUTES.deliveries}/${id}/status`,
   deliver: (id: string) => `${ROUTES.deliveries}/${id}/deliver`,
+  /** The driver's own waiting delivery that could not be made, with a reason. */
+  fail: (id: string) => `${ROUTES.deliveries}/${id}/fail`,
   /** The delivery day of a waiting delivery, changed in place. */
   day: (id: string) => `${ROUTES.deliveries}/${id}/day`,
   photo: (id: string) => `${ROUTES.deliveries}/${id}/photo`,

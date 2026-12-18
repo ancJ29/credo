@@ -1357,7 +1357,7 @@ export const OWN_STOCK_STORIES: Record<
       { press: 'deliver', order: 'fulfilled', delivery: 'delivered', hand: 7, held: 0 },
     ],
   },
-  'company B: an order cancelled once prepared, or with the driver on the way, gives everything back':
+  'company B: an order cancelled once prepared gives everything back, and with the driver on the way its goods stay out until received back':
     {
       company: 'prepared',
       steps: [
@@ -1370,10 +1370,10 @@ export const OWN_STOCK_STORIES: Record<
           hand: 7,
           held: 0,
         },
-        { press: 'cancel-order', order: 'cancelled', delivery: 'cancelled', hand: 10, held: 0 },
+        { press: 'cancel-order', order: 'cancelled', delivery: 'cancelled', hand: 7, held: 0 },
       ],
     },
-  'company B: only the delivery cancelled on its way, the order is back at "Đã xác nhận" where nothing is set aside':
+  'company B: only the delivery cancelled on its way, the order is back at "Đã xác nhận" and its goods stay out until received back':
     {
       company: 'prepared',
       steps: [
@@ -1386,7 +1386,7 @@ export const OWN_STOCK_STORIES: Record<
           hand: 7,
           held: 0,
         },
-        { press: 'cancel-delivery', order: 'confirmed', delivery: 'cancelled', hand: 10, held: 0 },
+        { press: 'cancel-delivery', order: 'confirmed', delivery: 'cancelled', hand: 7, held: 0 },
       ],
     },
 };

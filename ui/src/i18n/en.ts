@@ -1155,6 +1155,7 @@ export const en = {
       orderSend: 'Dispatch order',
       orderCancel: 'Cancel order',
       orderStatus: 'Move order to another status',
+      orderReceivedBack: 'Receive the goods of an order back',
       deliveryDeliver: 'Deliver order',
       deliveryCancel: 'Cancel delivery',
       deliveryDay: 'Change delivery day',

@@ -746,6 +746,7 @@ describe('the goods of a draft', () => {
           lines: () => [],
           out: () => [],
           rest: () => ({ lines: [], status: 'todo' }),
+          pinned: () => false,
           at: { todo: ['free'] },
         },
       },
