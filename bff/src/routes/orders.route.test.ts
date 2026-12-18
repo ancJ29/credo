@@ -1,7 +1,9 @@
 import {
   type ActivityEntry,
   copyRoute,
+  amountOf,
   DEFAULT_FLOW,
+  PARTS_MAX,
   type FlowConfig,
   dayCopy,
   savedDeliverySchema,
@@ -16,6 +18,7 @@ import {
   ROUTES,
   newFiledId,
 } from '@credo/shared';
+import { DEMO_OWN_STATUSES, DEMO_PREPARED } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -1300,5 +1303,200 @@ describe('a note for the warehouse and the driver', () => {
       w.body({ note: 'x'.repeat(501) }),
     );
     expect(reply.statusCode).toBe(400);
+  });
+});
+
+describe('an order delivered in parts', () => {
+  /** A tenant, a driver who delivers and the steps of an order given in parts. */
+  const parts = async (setup?: (w: Awaited<ReturnType<typeof ordersTenant>>) => Promise<void>) => {
+    const w = await ordersTenant(cs);
+    const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
+    await setup?.(w);
+    const docOf = async (id: string) => ({
+      v: (await w.ordersOn(DAY)).records.find(({ record }) => record.id === id)!.v,
+      record: await w.storedOrder(id),
+    });
+    /** A draft confirmed, or a confirmed order sent, with the body's extra fields. */
+    const give = async (id: string, route: 'confirm' | 'send', over: object = {}) =>
+      await w.office.call.send(
+        'POST',
+        orderRoutes[route](id),
+        w.sendBody(await docOf(id), driver, over),
+      );
+    const deliver = async (id: string) => {
+      const request = await w.requestDoc((await w.storedOrder(id)).request!.id, driver.call);
+      expect((await deliverWithPhoto(driver.call, request.record.id, request.v)).statusCode).toBe(
+        200,
+      );
+    };
+    return { w, driver, docOf, give, deliver };
+  };
+
+  it('part-give#2: gives 6 of the cement, delivers them, gives the rest, and the parts add to the order’s total exactly', async () => {
+    const { w, give, deliver } = await parts();
+    const draft = await w.made();
+    const first = await give(draft.record.id, 'confirm', {
+      lines: [{ productId: w.ids.cement, quantity: 6 }],
+    });
+    expect(first.statusCode).toBe(200);
+    const sent = w.orderDoc(first).request!;
+    expect(sent.record.lines).toEqual([
+      expect.objectContaining({ code: 'VT-1', quantity: 6, amount: amountOf(95000, 6) }),
+    ]);
+    expect(sent.record.total).toBe(amountOf(95000, 6));
+
+    await deliver(draft.record.id);
+    const mid = await w.storedOrder(draft.record.id);
+    expect(mid).toMatchObject({ state: 'confirmed', request: null });
+    expect(mid.delivered).toEqual([
+      expect.objectContaining({ id: sent.record.id, number: sent.record.number }),
+    ]);
+    // read as the page does: still confirmed, with no delivery to open
+    expect((await w.read(DAY, draft.record.id)).record).toMatchObject({
+      state: 'confirmed',
+      request: null,
+    });
+
+    const rest = await give(draft.record.id, 'send');
+    expect(rest.statusCode).toBe(200);
+    const second = w.orderDoc(rest).request!.record;
+    expect(second.lines.map((line) => [line.code, line.quantity])).toEqual([
+      ['VT-1', 4],
+      ['VT-2', 2],
+    ]);
+    await deliver(draft.record.id);
+    const done = await w.storedOrder(draft.record.id);
+    expect(done).toMatchObject({ state: 'fulfilled' });
+    expect(done.delivered).toHaveLength(2);
+    const carried = [sent.record, second].flatMap((one) => one.lines.map((line) => line.amount));
+    expect(carried.reduce((sum, amount) => sum + amount, 0)).toBe(done.total);
+    expect(sent.record.total + second.total).toBe(done.total);
+  });
+
+  it('part-give#2: refuses a part past a line’s rest, a product that is not the order’s, and half of one, 400, writing nothing', async () => {
+    const { w, give } = await parts();
+    const draft = await w.made();
+    const refusals = await Promise.all(
+      [
+        [{ productId: w.ids.cement, quantity: 10.001 }],
+        [{ productId: w.ids.fee, quantity: 1 }],
+        [],
+        [
+          { productId: w.ids.cement, quantity: 1 },
+          { productId: w.ids.cement, quantity: 2 },
+        ],
+      ].map(async (lines) => (await give(draft.record.id, 'confirm', { lines })).statusCode),
+    );
+    expect(refusals).toEqual([400, 400, 400, 400]);
+    expect((await w.storedOrder(draft.record.id)).state).toBe('draft');
+  });
+
+  it('part-give#2: refuses a part once the order has PARTS_MAX of them, 400', async () => {
+    const { w, give } = await parts();
+    const draft = await w.made();
+    expect((await give(draft.record.id, 'confirm')).statusCode).toBe(200);
+    const stored = await w.storedOrder(draft.record.id);
+    const tiny = (at: number) => ({
+      id: newFiledId('deliveries', DAY, newId()),
+      number: `GH-${String(at + 1).padStart(5, '0')}`,
+      day: DAY,
+      lines: [{ ...stored.lines[0], quantity: 0.001, amount: 1 }],
+    });
+    await w.alterOrder(draft.record.id, {
+      request: null,
+      delivered: Array.from({ length: PARTS_MAX }, (_, at) => tiny(at)),
+    });
+    expect((await give(draft.record.id, 'send')).statusCode).toBe(400);
+  });
+
+  it('part-give#2: cancels the rest of an order with a part delivered, which keeps what was delivered and is done', async () => {
+    const { w, docOf, give, deliver } = await parts();
+    const draft = await w.made();
+    await give(draft.record.id, 'confirm', { lines: [{ productId: w.ids.cement, quantity: 6 }] });
+    await deliver(draft.record.id);
+    const doc = await docOf(draft.record.id);
+    const cancelled = await w.office.call.send('POST', orderRoutes.cancel(draft.record.id), {
+      version: doc.v,
+      reason: 'khách đổi ý',
+    });
+    expect(cancelled.statusCode).toBe(200);
+    const done = await w.storedOrder(draft.record.id);
+    expect(done).toMatchObject({
+      state: 'fulfilled',
+      request: null,
+      cancelReason: 'khách đổi ý',
+      total: amountOf(95000, 6),
+    });
+    expect(done.lines.map((line) => [line.code, line.quantity, line.amount])).toEqual([
+      ['VT-1', 6, amountOf(95000, 6)],
+    ]);
+  });
+
+  it('part-give#2: does not cancel an order with a part delivered while a delivery of it is live, 409', async () => {
+    const { w, docOf, give, deliver } = await parts();
+    const draft = await w.made();
+    await give(draft.record.id, 'confirm', { lines: [{ productId: w.ids.cement, quantity: 6 }] });
+    await deliver(draft.record.id);
+    await give(draft.record.id, 'send');
+    const doc = await docOf(draft.record.id);
+    const refused = await w.office.call.send('POST', orderRoutes.cancel(draft.record.id), {
+      version: doc.v,
+    });
+    expect(refused.statusCode).toBe(409);
+    expect((await w.storedOrder(draft.record.id)).state).toBe('confirmed');
+  });
+
+  it('part-give#2: a part delivered puts the order back at the status it stood at when it was given', async () => {
+    const own = {
+      ...DEMO_OWN_STATUSES,
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: { ...DEMO_OWN_STATUSES.kinds.order, goods: undefined },
+      },
+    };
+    const { w, docOf, give, deliver } = await parts(async (tenant) => {
+      await putPart(tenant.t.client, tenant.t.id, 'flow', own);
+    });
+    const draft = await w.made();
+    const alone = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
+      version: draft.v,
+    });
+    expect(alone.statusCode).toBe(200);
+    const moved = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {
+      version: (await docOf(draft.record.id)).v,
+      status: 'on-the-way',
+    });
+    expect(moved.statusCode).toBe(200);
+    const sent = await give(draft.record.id, 'send', {
+      lines: [{ productId: w.ids.sand, quantity: 1 }],
+    });
+    expect(sent.statusCode).toBe(200);
+    expect((await w.storedOrder(draft.record.id)).request).toMatchObject({ from: 'on-the-way' });
+    await deliver(draft.record.id);
+    expect(await w.storedOrder(draft.record.id)).toMatchObject({
+      state: 'confirmed',
+      status: 'on-the-way',
+      request: null,
+    });
+  });
+
+  it('part-give#2: a company that keeps stock is refused a part, 400 part-needs-goods, and given the whole rest as before', async () => {
+    const { w, give } = await parts(async (tenant) => {
+      await putPart(tenant.t.client, tenant.t.id, 'flow', DEMO_PREPARED);
+    });
+    const draft = await w.made();
+    const part = await give(draft.record.id, 'confirm', {
+      lines: [{ productId: w.ids.cement, quantity: 6 }],
+    });
+    expect(part.statusCode, part.body).toBe(400);
+    expect(part.json<{ details?: string }>().details).toBe('part-needs-goods');
+    expect((await w.storedOrder(draft.record.id)).state).toBe('draft');
+    const whole = await give(draft.record.id, 'confirm', {
+      lines: [
+        { productId: w.ids.cement, quantity: 10 },
+        { productId: w.ids.sand, quantity: 2 },
+      ],
+    });
+    expect(whole.statusCode).toBe(200);
   });
 });

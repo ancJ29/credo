@@ -47,6 +47,8 @@ type Existing = {
   mayCancel: boolean;
   /** The company confirms first: the draft is confirmed with no driver and day. */
   confirmFirst: boolean;
+  /** The company gives orders in parts (it keeps no stock). */
+  parts: boolean;
   /** The form holds typed changes not saved yet, or no longer does: the page keeps the form, whatever its width, while it does. */
   onDirty: (dirty: boolean) => void;
 };
@@ -464,6 +466,7 @@ function FormFields({
           choice={existing.choice}
           unsaved={dirty || inHand || badQuantity || badProduct}
           confirmFirst={existing.confirmFirst}
+          parts={existing.parts}
           mayEdit
           mayCancel={existing.mayCancel}
           onTheirs={existing.onTheirs}

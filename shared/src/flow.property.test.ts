@@ -9,6 +9,7 @@ import {
 } from './flow-config';
 import { type GoodsChange, goodsAt } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
+import { isWhole, type Order, restOf } from './orders';
 import { type Stock, stockAfter } from './stock';
 
 /** A small seeded generator, so a counterexample is the same every run. */
@@ -150,10 +151,27 @@ function presses(world: World, config: FlowConfig, random: Random, serial: { n: 
   const made = (order: FlowRecord) => {
     serial.n += 1;
     const id = `D${serial.n}`;
+    // a delivery carries the whole rest of its order, or now and then half of a line of it (a part)
+    const rest = restOf(order as unknown as Order);
+    const lines = random.chance(0.3)
+      ? [{ ...rest[0], quantity: Math.floor(thousandths(rest[0].quantity) / 2) / 1000 }].filter(
+          (one) => one.quantity > 0,
+        )
+      : rest;
     return {
       link: { id, day: DAY },
       made: [
-        { kind: 'request', record: { id, state: 'waiting', order: { id: order.id }, day: DAY } },
+        {
+          kind: 'request',
+          record: {
+            id,
+            number: `GH-${String(serial.n).padStart(5, '0')}`,
+            state: 'waiting',
+            order: { id: order.id },
+            day: DAY,
+            lines: lines.length > 0 ? lines : rest,
+          },
+        },
       ],
     };
   };
@@ -225,9 +243,29 @@ function problemsOf(world: World, config: FlowConfig): string[] {
         found.push(`${record.id} names a delivery that is gone`);
       if (record.state === 'cancelled' && delivery?.state === 'waiting')
         found.push(`${record.id} cancelled with a waiting delivery`);
+      // an order is fulfilled exactly when its parts add up
+      const parts = [...world.values()].filter(
+        (one) =>
+          one.kind === 'request' &&
+          one.record.state === 'delivered' &&
+          (one.record.order as { id: string }).id === record.id,
+      );
+      const whole = isWhole({
+        lines: record.lines,
+        delivered: parts.map((one) => ({ lines: one.record.lines })),
+      } as unknown as Order);
+      if (whole !== (record.state === 'fulfilled'))
+        found.push(`${record.id} ${record.state} though its parts ${whole ? 'add up' : 'do not'}`);
     } else if (record.state !== 'cancelled') {
       const order = get('order', (record.order as { id: string }).id);
       const named = (order?.request as { id: string } | null)?.id === record.id;
+      // a part delivered is kept by its order, whatever became of the order
+      const part =
+        record.state === 'delivered' &&
+        ((order as unknown as Order | undefined)?.delivered ?? []).some(
+          ({ id }) => id === record.id,
+        );
+      if (part) continue;
       if (!named || !['confirmed', 'fulfilled'].includes(order?.state ?? ''))
         found.push(`${record.id} is not its order's`);
     }

@@ -147,6 +147,8 @@ export function run(
         (b) => b.to === toStage && b.from.includes(now.state) && b.rule?.includes(cause.state),
       );
       if (!button) throw new Refused('no-button', at);
+      // the button's own condition: a rule whose button says no is passed
+      if (button.when && !button.when(now, cause)) continue;
       const done = button.apply ? button.apply(now, cause) : now;
       land(link.kind, settled({ ...done, state: toStage }, then.status), key, depth + 1);
     }

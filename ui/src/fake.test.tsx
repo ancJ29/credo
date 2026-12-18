@@ -1,6 +1,8 @@
 import { firstMade } from '../tests/made';
 import { driversIn, employeesOf, personOf, versionOf } from '../tests/staff';
 import {
+  type FlowConfig,
+  PARTS_MAX,
   stockReplySchema,
   dayCopy,
   sha256Hex,
@@ -6901,5 +6903,175 @@ describe('the fake Api’s stock figures', () => {
     expect(done.lines.map((one) => one.action)).toContain('product.count');
     const counted = (await api.getStock(product.id)).moves[0];
     expect(counted.by).toEqual({ id: lan.id, code: lan.code, name: lan.name });
+  });
+});
+
+describe('the fake Api’s orders given in parts', () => {
+  /** The office's calls and a driver's, on one fake: whoever the held handle names. */
+  const company = (flow?: FlowConfig) => {
+    const held = { client: 'fake.session' };
+    const api = createFakeApi({
+      device: { authId: () => held.client, operatorAuthId: () => null },
+      cue: parseCue(null),
+      ...(flow ? { flow } : {}),
+    });
+    const driver = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
+    const product = DEMO_PRODUCTS[1];
+    const orderOf = async (id: string) => {
+      const read = await api.ordersCopy(DEMO_TODAY, '');
+      if (!read.changed) throw new Error('a copy held at no version is sent');
+      return read.data.records.find((one) => one.record.id === id)!;
+    };
+    const draft = async (quantity: number) =>
+      (await firstMade(
+        api.createOrder({
+          id: newFiledId('orders', DEMO_TODAY, newId()),
+          customerId: DEMO_CUSTOMERS[0].id,
+          lines: [{ productId: product.id, quantity }],
+          extra: {},
+        }),
+      )) as { v: string; record: { id: string } };
+    /** The order given: confirmed from a draft, or sent again, with the part asked. */
+    const give = async (
+      id: string,
+      lines?: { productId: string; quantity: number }[],
+      call: 'confirmOrder' | 'sendOrder' = 'sendOrder',
+    ) =>
+      await api[call](id, {
+        id: deliveryId(),
+        version: (await orderOf(id)).v,
+        driverId: driver.id,
+        day: DEMO_TODAY,
+        ...(lines ? { lines } : {}),
+      });
+    const asDriver = async <T,>(act: () => Promise<T>) => {
+      held.client = `fake.session.${driver.id}`;
+      try {
+        return await act();
+      } finally {
+        held.client = 'fake.session';
+      }
+    };
+    const deliver = async (id: string) => {
+      const request = (await orderOf(id)).record.request!;
+      await asDriver(async () => {
+        const asked = await api.askPhotoAddress(request.id, photoAddressRequestOf(DEMO_WALK_PROOF));
+        await api.putPhoto(asked.kind === 'address' ? asked.url : '', DEMO_WALK_PROOF);
+        const read = await api.deliveriesCopy(DEMO_TODAY, '');
+        if (!read.changed) throw new Error('a copy held at no version is sent');
+        const held = read.data.records.find((one) => one.record.id === request.id)!;
+        expect((await api.deliver(request.id, { version: held.v })).kind).toBe('done');
+      });
+    };
+    const refused = async (call: () => Promise<unknown>) =>
+      await call().then(
+        () => null,
+        (error: unknown) => (error instanceof ApiError ? [error.status, error.detail] : 'other'),
+      );
+    return { api, product, draft, give, deliver, orderOf, refused };
+  };
+
+  it('part-give#2: gives 6 of 10, delivers them, gives the rest, and the parts add to the order’s total; a part past the rest or of another product is refused', async () => {
+    const { api, product, draft, give, deliver, orderOf, refused } = company();
+    const made = await draft(10);
+    const id = made.record.id;
+    const asked = (quantity: number, productId = product.id) => [{ productId, quantity }];
+    expect(await refused(() => give(id, asked(11), 'confirmOrder'))).toEqual([400, null]);
+    expect(await refused(() => give(id, asked(1, DEMO_PRODUCTS[2].id), 'confirmOrder'))).toEqual([
+      400,
+      null,
+    ]);
+
+    const first = await give(id, asked(6), 'confirmOrder');
+    if (first.kind !== 'done') throw new Error('the give was made');
+    expect(first.doc.request?.record.lines.map((one) => one.quantity)).toEqual([6]);
+    await deliver(id);
+    expect((await orderOf(id)).record).toMatchObject({ state: 'confirmed', request: null });
+    expect((await orderOf(id)).record.delivered).toHaveLength(1);
+
+    const second = await give(id);
+    if (second.kind !== 'done') throw new Error('the give was made');
+    expect(second.doc.request?.record.lines.map((one) => one.quantity)).toEqual([4]);
+    await deliver(id);
+    const done = (await orderOf(id)).record;
+    expect(done.state).toBe('fulfilled');
+    expect((first.doc.request?.record.total ?? 0) + (second.doc.request?.record.total ?? 0)).toBe(
+      done.total,
+    );
+    expect(api).toBeTruthy();
+  });
+
+  it('part-give#2: keeps at most PARTS_MAX parts: the next give is refused', async () => {
+    const { product, draft, give, deliver, refused } = company();
+    const made = await draft(100);
+    const id = made.record.id;
+    await give(id, [{ productId: product.id, quantity: 1 }], 'confirmOrder');
+    await deliver(id);
+    for (let part = 1; part < PARTS_MAX; part += 1) {
+      await give(id, [{ productId: product.id, quantity: 1 }]);
+      await deliver(id);
+    }
+    expect(await refused(() => give(id, [{ productId: product.id, quantity: 1 }]))).toEqual([
+      400,
+      null,
+    ]);
+  });
+
+  it('part-give#2: cancels the rest of an order with a part delivered, once none of it is live', async () => {
+    const { api, product, draft, give, deliver, orderOf } = company();
+    const made = await draft(10);
+    const id = made.record.id;
+    await give(id, [{ productId: product.id, quantity: 6 }], 'confirmOrder');
+    await deliver(id);
+    await give(id, [{ productId: product.id, quantity: 1 }]);
+
+    // a delivery of it is live: its rest is not cancelled over it
+    const live = await api.cancelOrder(id, { version: (await orderOf(id)).v, reason: 'đổi ý' });
+    expect(live.kind).toBe('conflict');
+    expect((await orderOf(id)).record.state).toBe('confirmed');
+
+    await deliver(id);
+    const done = await api.cancelOrder(id, { version: (await orderOf(id)).v, reason: 'đổi ý' });
+    expect(done.kind).toBe('done');
+    expect((await orderOf(id)).record).toMatchObject({
+      state: 'fulfilled',
+      request: null,
+      cancelReason: 'đổi ý',
+      lines: [expect.objectContaining({ quantity: 7 })],
+    });
+  });
+
+  it('part-give#2: a company that keeps stock is refused a part, 400 part-needs-goods, and given the whole rest', async () => {
+    const { product, draft, give, refused } = company(DEMO_PREPARED);
+    const made = await draft(10);
+    const id = made.record.id;
+    expect(
+      await refused(() => give(id, [{ productId: product.id, quantity: 6 }], 'confirmOrder')),
+    ).toEqual([400, 'part-needs-goods']);
+    const whole = await give(id, [{ productId: product.id, quantity: 10 }], 'confirmOrder');
+    expect(whole.kind).toBe('done');
+  });
+
+  it('part-give#2: the status the order stood at when it was given is the one a part delivered puts it back to', async () => {
+    const own = {
+      ...DEMO_OWN_STATUSES,
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: { ...DEMO_OWN_STATUSES.kinds.order, goods: undefined },
+      },
+    };
+    const { api, product, draft, give, deliver, orderOf } = company(own);
+    const made = await draft(10);
+    const id = made.record.id;
+    await api.confirmOrder(id, { version: made.v });
+    await api.moveOrderStatus(id, { version: (await orderOf(id)).v, status: 'on-the-way' });
+    await give(id, [{ productId: product.id, quantity: 4 }]);
+    expect((await orderOf(id)).record.request).toMatchObject({ from: 'on-the-way' });
+    await deliver(id);
+    expect((await orderOf(id)).record).toMatchObject({
+      state: 'confirmed',
+      status: 'on-the-way',
+      request: null,
+    });
   });
 });

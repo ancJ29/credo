@@ -10,6 +10,7 @@ import {
   LinesTable,
   linesLine,
   noRequestOf,
+  useDeliveredNotes,
   NoteLine,
   movedOf,
   useLineHeadings,
@@ -46,6 +47,7 @@ function GoodsRow({
   const lineRow = useLineRow();
   const { record: order } = doc;
   const moved = movedOf(doc, products);
+  const notes = useDeliveredNotes(order);
   return (
     <RecordSections
       // drawn again, open, once the products' copy shows a price moved
@@ -65,6 +67,7 @@ function GoodsRow({
           lines={order.lines.map((line) =>
             lineRow(line, {
               moved: moved.get(line.productId),
+              note: notes.get(line.productId),
               code: codes('products', { id: line.productId, code: line.code }),
             }),
           )}
@@ -128,6 +131,7 @@ export function OrderView({
   const { record: order } = doc;
   const { request } = order;
   const codes = useCodesNow(viewer, ['products']);
+  const notes = useDeliveredNotes(order);
   const none = noRequestOf(t, order);
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
   const customer = <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} />;
@@ -224,7 +228,7 @@ export function OrderView({
         <NoteLine note={order.note} />
       </SectionCard>
       <SectionCard icon={<IconPackage size={ICON_SIZES.inline} />} title={t('orders.lines')}>
-        <LinesTable lines={order.lines} total={order.total} codes={codes} />
+        <LinesTable lines={order.lines} total={order.total} codes={codes} notes={notes} />
       </SectionCard>
       <SectionCard icon={<IconTruck size={ICON_SIZES.inline} />} title={t('orders.sentTitle')}>
         {delivered ? <DeliveredBody page={viewer} order={order} fallback={sentWide} /> : sentWide}

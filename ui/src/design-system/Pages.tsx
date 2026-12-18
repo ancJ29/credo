@@ -2090,6 +2090,21 @@ function OrderSample({ confirming, pencil }: { confirming: boolean; pencil?: boo
               day={day}
               minDay={DAY}
               maxDay={addDays(DAY, 60)}
+              give={{
+                boxes: [
+                  {
+                    productId: lines[0].productId,
+                    name: lines[0].name,
+                    unit: lines[0].unit,
+                    rest: lines[0].quantity,
+                    text: '1',
+                    bad: false,
+                  },
+                ],
+                lines: undefined,
+                ready: true,
+              }}
+              onQuantity={NOTHING}
               onDriver={setDriverId}
               onDay={setDay}
             />
