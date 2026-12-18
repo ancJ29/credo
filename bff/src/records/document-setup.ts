@@ -38,16 +38,6 @@ export async function readDocumentSetup(
   return docOf(await readSettings(storage), kind);
 }
 
-/** How an order's and a request's codes are made now, from one read of the settings record: what the add
- * and the confirm read before they write. */
-export async function readDocumentSetups(storage: TenantStorage) {
-  const settings = await readSettings(storage);
-  return {
-    orders: docOf(settings, 'orders').setup,
-    deliveries: docOf(settings, 'deliveries').setup,
-  };
-}
-
 /**
  * The steps of a setup's save after the caller's own check: the other kind's prefix refused (a 400 saying
  * where), the version (a 409 holding the setup now), one write of the part alone. Gives the setup before and

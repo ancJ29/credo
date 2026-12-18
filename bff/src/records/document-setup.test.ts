@@ -4,11 +4,11 @@ import { memoryStorage } from '../../tests/memory-storage';
 import { putPart } from '../../tests/settings';
 import { HttpError } from '../errors';
 import { newId } from '../ids';
-import { readDocumentSetup, readDocumentSetups, saveDocumentSetup } from './document-setup';
+import { readDocumentSetup, saveDocumentSetup } from './document-setup';
 import { tenantStorage } from './records';
 
 describe('The code format of an order and of a request, as a part of the settings record each', () => {
-  it('reads none as the default at no version, and both kinds from one read', async () => {
+  it('reads none as the default at no version, and a stored part with its version', async () => {
     const { storage: store } = memoryStorage();
     const id = newId();
     const storage = tenantStorage(store, id);
@@ -16,16 +16,11 @@ describe('The code format of an order and of a request, as a part of the setting
       setup: NO_DOCUMENT_SETUPS.orders,
       version: '',
     });
-    expect(await readDocumentSetups(storage)).toEqual(NO_DOCUMENT_SETUPS);
 
     const setup = { numbering: { prefix: 'SO-', digits: 4 } };
     const v = await putPart(store, id, 'order-setup', setup);
     expect(await readDocumentSetup(storage, 'orders')).toEqual({ setup, version: v });
     expect(await readDocumentSetup(storage, 'deliveries')).toMatchObject({ version: '' });
-    expect(await readDocumentSetups(storage)).toEqual({
-      orders: setup,
-      deliveries: NO_DOCUMENT_SETUPS.deliveries,
-    });
   });
 
   it('answers a conflict holding the setup now where the part moved between the read and the write', async () => {

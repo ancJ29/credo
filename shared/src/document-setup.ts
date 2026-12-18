@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { type Numbering, numberingSchema } from './fields';
+import { numberingSchema } from './fields';
+import { ORDER_NUMBERING, REQUEST_NUMBERING } from './orders';
 import { tagSchema } from './wire';
 
 // How an order's and a delivery request's code is made, as the company's root sets it: a part of the
@@ -22,8 +23,8 @@ export type DocumentSetup = z.infer<typeof documentSetupSchema>;
 
 /** What a company that has saved none has: `DH-` and `GH-`, three digits. */
 export const NO_DOCUMENT_SETUPS: Record<DocumentSetupKind, DocumentSetup> = {
-  orders: { numbering: { prefix: 'DH-', digits: 3 } satisfies Numbering },
-  deliveries: { numbering: { prefix: 'GH-', digits: 3 } satisfies Numbering },
+  orders: { numbering: ORDER_NUMBERING },
+  deliveries: { numbering: REQUEST_NUMBERING },
 };
 
 /** A kind's setup with the tag it was read at: `''` for a company that has never saved one. */
