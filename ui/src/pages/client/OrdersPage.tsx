@@ -20,8 +20,8 @@ import { Link, useNavigate } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
-import { StatusBadge } from '../../components/atoms/StatusBadge';
-import { useStatusWords } from '../../flow';
+import { StatusMarked } from '../../parts/StatusMarked';
+import { useStateWord, useStatusWords } from '../../flow';
 import type { PageProps } from '../../page';
 import { DAYS_KEPT } from '../../copies';
 import { useCodesNow } from '../../codeNow';
@@ -32,8 +32,15 @@ import { useListNarrowing } from '../../parts/ListNarrowing';
 import { WaitingForMe } from '../../parts/WaitingForMe';
 import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { PageHeader } from '../../components/organisms/PageHeader';
-import { SearchRow } from '../../components/atoms/SearchRow';
-import { holdsTyped, searchSetup } from '../../listSearch';
+import { holdsTyped } from '../../listSearch';
+import {
+  keepsOrder,
+  ORDER_CLEARED,
+  orderIsLate,
+  orderIsUrgent,
+  orderSetup,
+} from '../../orderFilter';
+import { OrderFilterDrawer, orderBarFilters, orderFilters } from '../../parts/orderFilters';
 import { textIn } from '../../listSheet';
 import { groupsShown, pageOfRows } from '../../paging';
 import { useListState } from '../../useListState';
@@ -67,8 +74,18 @@ export function OrdersPage(page: PageProps) {
   const rows: Order[] = loaded.data ?? [];
   // The order whose quick view is open, found among all the orders read (every week on screen), so a search or a page changed under it never closes it.
   const quick = useQuick(rows, ({ id }) => id);
-  const state = useListState(searchSetup(page.lists, 'orders'));
+  const state = useListState(orderSetup(page.lists, 'orders'));
   const { criteria, rowsShown } = state;
+  const today = page.today();
+  const stateWord = useStateWord();
+  const filters = orderFilters(
+    criteria,
+    words.flow,
+    (key) => words.named('order', key) ?? stateWord(key),
+    t,
+  );
+  const filtered = filters.some(({ set }) => set);
+  const narrowed = criteria.q.trim() !== '' || filtered;
   const narrowing = useListNarrowing({
     list: state,
     words: {
@@ -79,12 +96,14 @@ export function OrdersPage(page: PageProps) {
       noMatch: t('orders.noMatch'),
     },
     phone,
+    narrowed,
+    alsoCleared: ORDER_CLEARED,
   });
   // The codes of today (`useCodesNow`): an order keeps the code it was written with, and is found by the customer's code
   // now as well; with no copy of the customers, or no right to see it, the kept code alone is read.
   const codes = useCodesNow(page, ['customers', 'products']);
   // Every typed word among an order's number, its customer's code (the kept one and today's), name and phone, its driver and its state's word, over the weeks shown (a phone also by its digits).
-  const found = rows.filter((order) => {
+  const typed = rows.filter((order) => {
     const phoneText = phoneShown(textIn(order.customer.extra['phone']));
     return holdsTyped(
       criteria.q,
@@ -101,6 +120,11 @@ export function OrdersPage(page: PageProps) {
       phoneText,
     );
   });
+  // Then the status, the day and the urgent ones the filters choose.
+  const found = typed.filter((order) => keepsOrder(order, criteria, words.flow, today));
+  /** How many orders the filters would keep with these criteria changed. */
+  const countWith = (patch: Partial<typeof criteria>) =>
+    typed.filter((order) => keepsOrder(order, { ...criteria, ...patch }, words.flow, today)).length;
   // From a tablet's width a page of `size` orders; on a phone the first rows, more at each press of "more".
   const { page: at, rows: pageRows } = pageOfRows(found, criteria.page, criteria.size);
   // No order in the weeks loaded: the empty line alone, with no search and no pager.
@@ -129,7 +153,14 @@ export function OrdersPage(page: PageProps) {
         key: order.id,
         name: `${order.number} · ${order.customer.name}`,
         line: [money(order.total), order.request?.driver.name].filter(Boolean).join(' · '),
-        tag: <StatusBadge status={order.state} word={words.of('order', order)} />,
+        tag: (
+          <StatusMarked
+            status={order.state}
+            word={words.of('order', order)}
+            late={orderIsLate(order, today)}
+            urgent={orderIsUrgent(order)}
+          />
+        ),
         onOpen: () => void navigate(`/orders/${order.id}`),
       })),
     }));
@@ -201,7 +232,12 @@ export function OrdersPage(page: PageProps) {
                     {money(order.total)}
                   </Table.Td>
                   <Table.Td style={ONE_LINE}>
-                    <StatusBadge status={order.state} word={words.of('order', order)} />
+                    <StatusMarked
+                      status={order.state}
+                      word={words.of('order', order)}
+                      late={orderIsLate(order, today)}
+                      urgent={orderIsUrgent(order)}
+                    />
                   </Table.Td>
                   <Table.Td>{order.request?.driver.name ?? ''}</Table.Td>
                 </Table.Tr>
@@ -221,8 +257,15 @@ export function OrdersPage(page: PageProps) {
           <ListTitleRow title={t('nav.orders')} add={nobody ? undefined : add} />
           {failed}
           <Stack gap={0}>
-            {!nobody && <SearchRow>{narrowing.searchBox}</SearchRow>}
-            <WaitingForMe page={page} searching={criteria.q !== ''} />
+            {!nobody && (
+              <OrderFilterDrawer
+                filters={filters}
+                lead={narrowing.searchBox}
+                countOf={(choosing) => countWith(choosing)}
+                narrow={state.narrow}
+              />
+            )}
+            <WaitingForMe page={page} searching={criteria.q !== '' || filtered} />
             {list}
           </Stack>
         </Stack>
@@ -243,7 +286,7 @@ export function OrdersPage(page: PageProps) {
       {!phone && !nobody && (
         <Text c="dimmed">{t('orders.since', { day: shownDay(from, language) })}</Text>
       )}
-      {!phone && !nobody && narrowing.bar()}
+      {!phone && !nobody && narrowing.bar(orderBarFilters(filters, state.narrow))}
       {!phone && list}
       {!phone && found.length > 0 && pager}
       {lastShown && (

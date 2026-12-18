@@ -1548,6 +1548,18 @@ export const en = {
     },
   },
   orders: {
+    late: 'Late',
+    urgent: 'Urgent',
+    filterTitle: 'Filter orders',
+    filterShow: 'Show {{count}} orders',
+    filterNone: 'No orders',
+    filterStatus: 'Status',
+    filterDay: 'Delivery day',
+    dayToday: 'Today',
+    dayTomorrow: 'Tomorrow',
+    dayNone: 'No day yet',
+    filterOnly: 'Only',
+    onlyUrgent: 'Urgent orders',
     toOrder: 'Back to the order',
     mayNotDeliver: '{{name}} is not allowed to deliver yet.',
     savedBefore:

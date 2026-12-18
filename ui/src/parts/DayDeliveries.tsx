@@ -3,12 +3,13 @@ import { Anchor } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
-import { StatusBadge } from '../components/atoms/StatusBadge';
 import { DataTable } from '../components/molecules/DataTable';
 import type { CodesNow } from '../codeNow';
 import { useMoney } from '../number';
 import { plainPress, useQuick } from '../quick';
+import { isLate, isUrgent } from '../deliveryMarks';
 import { DeliverySheet } from './DeliverySheet';
+import { StatusMarked } from './StatusMarked';
 import { addressOf } from './OrderParts';
 
 /** A delivery request's own page: the office's, or the driver's (`own`). The id says the day it was made, which finds it. */
@@ -44,6 +45,26 @@ export function useDeliveryQuick(
   return { open, sheet };
 }
 
+/** A request's state with its marks, today being `today`. */
+function Marked({
+  request,
+  word,
+  today,
+}: {
+  request: DeliveryRequest;
+  word: string | undefined;
+  today: string;
+}) {
+  return (
+    <StatusMarked
+      status={request.state}
+      word={word}
+      late={isLate(request, today)}
+      urgent={isUrgent(request)}
+    />
+  );
+}
+
 /** What a table of requests may say of one after its number. */
 const CELLS = {
   customer: { heading: 'orders.customer', oneLine: false, number: false },
@@ -63,6 +84,7 @@ export function DeliveryTable({
   label,
   sum,
   word,
+  today,
   onQuick,
 }: {
   requests: readonly DeliveryRequest[];
@@ -71,6 +93,8 @@ export function DeliveryTable({
   sum?: { words: string; total: number };
   /** The company's own word for where a delivery stands, where it has one. */
   word?: (request: DeliveryRequest) => string | undefined;
+  /** Today's day: the state is drawn with "Trễ" and "Gấp" where they hold. */
+  today: string;
   onQuick: (id: string) => void;
 }) {
   const { t } = useTranslation();
@@ -80,7 +104,7 @@ export function DeliveryTable({
     address: addressOf(request),
     order: request.order.number,
     total: money(request.total),
-    state: <StatusBadge status={request.state} word={word?.(request)} />,
+    state: <Marked request={request} word={word?.(request)} today={today} />,
   });
   return (
     <DataTable
@@ -114,13 +138,16 @@ export function DeliveryTable({
 
 /** One request as a phone's row: its number and customer, the line the page gives under them, its state as the tag
  * where the page asks for it, and the whole row the way to its page. */
-export function useDeliveryRow(word?: (request: DeliveryRequest) => string | undefined) {
+export function useDeliveryRow(
+  today: string,
+  word?: (request: DeliveryRequest) => string | undefined,
+) {
   const navigate = useNavigate();
   return (request: DeliveryRequest, line: string, { state = false }: { state?: boolean } = {}) => ({
     key: request.id,
     name: `${request.number} · ${request.customer.name}`,
     line,
-    ...(state ? { tag: <StatusBadge status={request.state} word={word?.(request)} /> } : {}),
+    ...(state ? { tag: <Marked request={request} word={word?.(request)} today={today} /> } : {}),
     onOpen: () => void navigate(deliveryPath(request)),
   });
 }

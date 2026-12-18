@@ -1544,6 +1544,18 @@ export const vi: Dictionary = {
     },
   },
   orders: {
+    late: 'Trễ',
+    urgent: 'Gấp',
+    filterTitle: 'Lọc đơn hàng',
+    filterShow: 'Xem {{count}} đơn',
+    filterNone: 'Không có đơn hàng',
+    filterStatus: 'Trạng thái',
+    filterDay: 'Ngày giao',
+    dayToday: 'Hôm nay',
+    dayTomorrow: 'Ngày mai',
+    dayNone: 'Chưa hẹn ngày',
+    filterOnly: 'Chỉ hiện',
+    onlyUrgent: 'Đơn gấp',
     toOrder: 'Về đơn hàng',
     mayNotDeliver: '{{name}} chưa có quyền giao hàng.',
     savedBefore:
