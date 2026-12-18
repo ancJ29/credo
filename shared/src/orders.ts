@@ -187,6 +187,11 @@ export type DeliveredPart = z.infer<typeof deliveredPartSchema>;
 /** Why an order or a delivery was cancelled, as the person gave it in their own words. */
 export const cancelReasonSchema = z.string().trim().min(1).max(200);
 
+/** That an order was put right (its lines, its note) or its delivery moved to another day while it waited, for the
+ * person who acts next to read and press "understood": when, and by whom (a name, as the history keeps it). */
+export const correctedSchema = z.strictObject({ at: z.number(), by: z.string().min(1).max(200) });
+export type Corrected = z.infer<typeof correctedSchema>;
+
 /** The office's line for the warehouse and the driver ("call before delivering"), trimmed and never empty. */
 export const NOTE_MAX = 500;
 export const noteSchema = z.string().trim().min(1).max(NOTE_MAX);
@@ -229,6 +234,8 @@ export const orderSchema = z.strictObject({
   dropped: z
     .strictObject({ number: requestNumberSchema, reason: cancelReasonSchema.optional() })
     .optional(),
+  /** That the order was corrected while no delivery was live, until its next person has read it. Written by the corrections alone. */
+  corrected: correctedSchema.optional(),
   /** The parts of the order delivered, one a delivery; none for an order delivered whole in one, or not yet. Written by the flow alone. */
   delivered: z.array(deliveredPartSchema).max(PARTS_MAX).optional(),
   /** The goods of the order left the warehouse and have not been received back: its delivery or the order itself was cancelled while they were out. They stay out whatever the status says, until "received back" clears this. Written by the flow alone. */
@@ -270,6 +277,8 @@ export const deliveryRequestSchema = z
     cancelReason: cancelReasonSchema.optional(),
     /** The order's note as it was when the order was given. */
     note: noteSchema.optional(),
+    /** That the order was corrected, or this delivery moved to another day, while it waited, until its driver has read it. */
+    corrected: correctedSchema.optional(),
     extra: extraSchema,
     schemaVersion: schemaVersionSchema.optional(),
   })
@@ -501,6 +510,46 @@ export const savedDeliverySchema = movedDeliverySchema.extend({
 });
 export type SavedDelivery = z.infer<typeof savedDeliverySchema>;
 
+/** Whether an order may still be put right: confirmed, its goods neither set aside nor gone, no part delivered, and
+ * its live delivery, if it has one, waiting at its stage's own status (nobody has started on it) and carrying the
+ * whole order, not a part. `live` is the delivery the order names, as its list holds it; none where it is not read. */
+export function correctable(
+  order: Pick<
+    Order,
+    'state' | 'goods' | 'restGoods' | 'goodsOut' | 'returning' | 'delivered' | 'request'
+  >,
+  live: Pick<DeliveryRequest, 'state' | 'status'> | null | undefined,
+): boolean {
+  if (order.state !== 'confirmed') return false;
+  if (order.goods !== undefined || order.restGoods !== undefined || order.returning === true) {
+    return false;
+  }
+  if ((order.goodsOut?.length ?? 0) > 0 || (order.delivered?.length ?? 0) > 0) return false;
+  if (order.request === null) return true;
+  if (order.request.part !== undefined) return false;
+  return live?.state === 'waiting' && live.status === undefined;
+}
+
+/** A confirmed order's correction over the version read: its lines by id and quantity, and the note as a save
+ * takes it (left out, the stored one stays; `''` removes it). */
+export const correctOrderRequestSchema = z.strictObject({
+  version: tagSchema,
+  lines: z
+    .array(z.strictObject({ productId: idSchema, quantity: quantitySchema }))
+    .min(1)
+    .max(LINES_MAX)
+    .refine(
+      (lines) => new Set(lines.map((line) => line.productId)).size === lines.length,
+      'a product once',
+    ),
+  note: z.string().trim().max(NOTE_MAX).optional(),
+});
+export type CorrectOrderRequest = z.infer<typeof correctOrderRequestSchema>;
+
+/** The corrected mark read by its next person, cleared: an order's or a delivery's, over the version read. */
+export const seenRequestSchema = z.strictObject({ version: tagSchema });
+export type SeenRequest = z.infer<typeof seenRequestSchema>;
+
 /** A draft's save: the customer and the lines by id and quantity, never a price or a total. A
  * product twice is refused. `version` is absent for the first save and is the tag read after it;
  * the two routes each hold it to one of those, below. */
@@ -641,6 +690,28 @@ export function priceLines(
       quantity,
       amount: amountOf(price, quantity),
     });
+  }
+  const total = lines.reduce((sum, line) => sum + line.amount, 0);
+  if (total > TOTAL_MAX) return { kind: 'too-large' };
+  return { kind: 'priced', lines, total };
+}
+
+/** The lines of a correction: a line the order held keeps its code, name, unit and price (only its quantity and so its
+ * amount change), a line added takes the product's as they are today. An id the list lacks and the order never held, or a
+ * total past `TOTAL_MAX`, prices nothing. */
+export function correctedLines(
+  held: readonly OrderLine[],
+  asked: readonly { productId: string; quantity: number }[],
+  products: readonly Product[],
+): Priced {
+  const lines: OrderLine[] = [];
+  for (const { productId, quantity } of asked) {
+    const kept = held.find((line) => line.productId === productId);
+    const product = products.find((candidate) => candidate.id === productId);
+    const source = kept ?? product;
+    if (!source) return { kind: 'unknown', productId };
+    const { code, name, unit, price } = source;
+    lines.push({ productId, code, name, unit, price, quantity, amount: amountOf(price, quantity) });
   }
   const total = lines.reduce((sum, line) => sum + line.amount, 0);
   if (total > TOTAL_MAX) return { kind: 'too-large' };

@@ -22,6 +22,7 @@ const WORD = {
   'order.send': 'history.by.orderSend',
   'order.cancel': 'history.by.orderCancel',
   'order.status': 'history.by.orderStatus',
+  'order.correct': 'history.by.orderCorrect',
   'delivery.deliver': 'history.order.delivered',
   'delivery.cancel': 'history.by.deliveryCancel',
   'delivery.day': 'history.by.deliveryDay',

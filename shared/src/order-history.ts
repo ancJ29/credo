@@ -19,6 +19,7 @@ export const ORDER_ACTIONS = [
   'order.send',
   'order.cancel',
   'order.status',
+  'order.correct',
   'delivery.deliver',
   'delivery.cancel',
   'delivery.day',

@@ -15,6 +15,10 @@ import {
   addDays,
   afterPart,
   asShown,
+  correctable,
+  correctedLines,
+  correctOrderRequestSchema,
+  seenRequestSchema,
   goesBack,
   deliveredOf,
   isWhole,
@@ -956,5 +960,142 @@ describe('an order delivered in parts', () => {
       orderSchema.safeParse({ ...base, delivered: parts.map(({ at: _at, ...one }) => one) })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('an order put right before its goods are set aside', () => {
+  const link = {
+    id: DEMO_DELIVERIES[0].id,
+    number: DEMO_DELIVERIES[0].number,
+    day: DEMO_DELIVERIES[0].day,
+    driver: DEMO_DELIVERIES[0].driver,
+  };
+  const confirmed: Order = {
+    ...DEMO_ORDERS.find((one) => one.state === 'confirmed')!,
+    request: link,
+  };
+  delete (confirmed as { goods?: unknown }).goods;
+  const waiting = { state: 'waiting' as const };
+
+  it('order-correct#1: is offered to a confirmed order whose goods are free, no part delivered and whose delivery waits at its stage’s own status', () => {
+    expect(correctable({ ...confirmed, request: null }, undefined)).toBe(true);
+    expect(correctable(confirmed, waiting)).toBe(true);
+    // nobody read: the delivery is not at hand
+    expect(correctable(confirmed, undefined)).toBe(false);
+    expect(correctable(confirmed, null)).toBe(false);
+    // somebody started on the delivery: its own status is a company’s
+    expect(correctable(confirmed, { state: 'waiting', status: 'picked-up' })).toBe(false);
+    expect(correctable(confirmed, { state: 'delivered' })).toBe(false);
+    // the delivery carries a part
+    expect(correctable({ ...confirmed, request: { ...link, part: [] } }, waiting)).toBe(false);
+  });
+
+  it('order-correct#2: is refused to any other state, to goods set aside or gone or coming back, and to an order with a part delivered', () => {
+    for (const state of ['draft', 'fulfilled', 'cancelled'] as const) {
+      expect(correctable({ ...confirmed, state, request: null }, null), state).toBe(false);
+    }
+    const free = { ...confirmed, request: null };
+    expect(correctable({ ...free, goods: 'held' }, null)).toBe(false);
+    expect(correctable({ ...free, goods: 'out' }, null)).toBe(false);
+    expect(correctable({ ...free, restGoods: 'held' }, null)).toBe(false);
+    expect(correctable({ ...free, goodsOut: [{ item: 'p', quantity: 1 }] }, null)).toBe(false);
+    expect(correctable({ ...free, goodsOut: [] }, null)).toBe(true);
+    expect(correctable({ ...free, returning: true }, null)).toBe(false);
+    expect(correctable({ ...free, delivered: [] }, null)).toBe(true);
+    expect(
+      correctable(
+        { ...free, delivered: [{ ...DEMO_ORDERS[0].lines, id: link.id } as never] },
+        null,
+      ),
+    ).toBe(false);
+  });
+
+  it('order-correct#3: a line kept keeps its code, name, unit and price and its amount follows its quantity; a line added takes the product’s today', () => {
+    const held = priceLines([{ productId: cement.id, quantity: 10 }], DEMO_PRODUCTS);
+    if (held.kind !== 'priced') throw new Error('priced');
+    const old = [{ ...held.lines[0], price: 1000, amount: 10000 }];
+    const done = correctedLines(
+      old,
+      [
+        { productId: cement.id, quantity: 4 },
+        { productId: fee.id, quantity: 1 },
+      ],
+      DEMO_PRODUCTS,
+    );
+    expect(done).toEqual({
+      kind: 'priced',
+      lines: [
+        { ...old[0], quantity: 4, amount: 4000 },
+        {
+          productId: fee.id,
+          code: fee.code,
+          name: fee.name,
+          unit: fee.unit,
+          price: fee.price,
+          quantity: 1,
+          amount: amountOf(fee.price, 1),
+        },
+      ],
+      total: 4000 + amountOf(fee.price, 1),
+    });
+    // a product the order held and the list lost is kept; one that neither holds is unknown
+    expect(correctedLines(old, [{ productId: cement.id, quantity: 1 }], [])).toMatchObject({
+      kind: 'priced',
+    });
+    expect(correctedLines(old, [{ productId: 'ghost', quantity: 1 }], DEMO_PRODUCTS)).toEqual({
+      kind: 'unknown',
+      productId: 'ghost',
+    });
+    expect(
+      correctedLines(
+        old,
+        [{ productId: cement.id, quantity: (TOTAL_MAX / 1000) * 2 }],
+        DEMO_PRODUCTS,
+      ),
+    ).toEqual({
+      kind: 'too-large',
+    });
+  });
+
+  it('order-correct#4: the bodies take a version and lines once a product, and the note as a save does', () => {
+    const lines = [{ productId: cement.id, quantity: 1 }];
+    expect(correctOrderRequestSchema.safeParse({ version: TAG, lines }).success).toBe(true);
+    expect(correctOrderRequestSchema.safeParse({ version: TAG, lines, note: '' }).success).toBe(
+      true,
+    );
+    expect(correctOrderRequestSchema.safeParse({ version: TAG, lines: [] }).success).toBe(false);
+    expect(
+      correctOrderRequestSchema.safeParse({ version: TAG, lines: [...lines, ...lines] }).success,
+    ).toBe(false);
+    expect(correctOrderRequestSchema.safeParse({ lines }).success).toBe(false);
+    expect(seenRequestSchema.safeParse({ version: TAG }).success).toBe(true);
+    expect(seenRequestSchema.safeParse({ version: TAG, extra: 1 }).success).toBe(false);
+    expect(orderRoutes.correct('o')).toBe('/api/orders/o/correct');
+    expect(orderRoutes.seen('o')).toBe('/api/orders/o/seen');
+    expect(deliveryRoutes.seen('d')).toBe('/api/deliveries/d/seen');
+  });
+
+  it('order-correct#5: an order given before parts, its lines and its delivery’s put right together, is delivered whole and read fulfilled, never as a part', () => {
+    const lines = priceLines([{ productId: cement.id, quantity: 4 }], DEMO_PRODUCTS);
+    if (lines.kind !== 'priced') throw new Error('priced');
+    const corrected: Order = {
+      ...confirmed,
+      lines: lines.lines,
+      total: lines.total,
+    };
+    const delivery = {
+      ...DEMO_DELIVERIES[0],
+      state: 'delivered' as const,
+      lines: lines.lines,
+      total: lines.total,
+      deliveredAt: 1,
+      corrected: { at: 1, by: 'An' },
+    };
+    expect(asShown(corrected, delivery)).toEqual({ ...corrected, state: 'fulfilled' });
+    expect(deliveryRequestSchema.safeParse(delivery).success).toBe(true);
+    expect(orderSchema.safeParse({ ...corrected, corrected: { at: 1, by: 'An' } }).success).toBe(
+      true,
+    );
+    expect(orderSchema.safeParse({ ...corrected, corrected: { at: 1 } }).success).toBe(false);
   });
 });

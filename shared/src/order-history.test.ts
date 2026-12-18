@@ -78,6 +78,19 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     expect(orderActOf(entry({ action: 'delivery.day' }))).toBeNull();
   });
 
+  it('order-correct#6: a correction is a line of the order’s history, with who made it', () => {
+    const corrected = entry({
+      action: 'order.correct',
+      memo: { by: 'Tuấn', before: null, after: { state: 'confirmed' }, outcome: 'saved' },
+    });
+    expect(orderActOf(corrected)).toEqual({
+      id: corrected.id,
+      action: 'order.correct',
+      at: '2026-12-13T09:00:00.000Z',
+      by: 'Tuấn',
+    });
+  });
+
   it('own-statuses#8: a move to another status names the status the record stands at after it', () => {
     const own = entry({
       action: 'order.status',

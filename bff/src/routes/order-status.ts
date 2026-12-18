@@ -1,18 +1,26 @@
 import {
+  correctable,
+  correctedLines,
+  correctOrderRequestSchema,
   FLOW_KINDS,
+  goneProduct,
   moveStatusRequestSchema,
+  notedAs,
+  type Order,
   orderRoutes,
   receivedBackRequestSchema,
+  seenRequestSchema,
   statusOf,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
-import { conflict, parse } from '../errors';
+import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { findFiled, listOf } from '../records/filed';
 import { readFlow } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
-import { changeAll, movedOf, mustFind } from '../records/whole';
+import { PRODUCT_LIST } from '../records/lists';
+import { change, changeAll, movedOf, mustFind, readWhole, saveOver } from '../records/whole';
 import { filedIdOf, type Deps } from './request';
 
 /** The order's move to another status, one route, beside the order routes it leaves (`orders.ts`). */
@@ -98,6 +106,97 @@ export function registerOrderStatusRoutes(
         ...entered(request, entry, saved),
         request: withdrawn && movedOf(withdrawn),
       };
+    },
+  );
+
+  /** A confirmed order's lines and note put right over the version read (`orders.canEdit`), before its goods are set
+   * aside: the order and its live delivery are one write (the delivery carries the same lines, total and note), and
+   * the one who acts next is told, by the mark `corrected` on the delivery or, with none live, on the order. A line
+   * kept keeps its price; a line added takes today's. An order that may no longer be put right (`correctable`) is a
+   * 409 as it is now. */
+  app.put(
+    orderRoutes.correct(':id'),
+    guarded(right('orders.canEdit'), { audit: 'order.correct', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(correctOrderRequestSchema, request.body);
+      const id = filedIdOf(request, 'orders');
+      const { storage } = request;
+      const held = await findFiled(storage, 'orders', id);
+      const link = held.record.request;
+      const products = (await readWhole(storage, PRODUCT_LIST)).records.map(({ record }) => record);
+      const who = whoOf(request);
+      const act = flowAct(
+        await readFlow(storage),
+        [
+          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
+          { kind: 'order', of: listOf('orders', id), pressed: id },
+        ],
+        (lookup) => {
+          const found = mustFind(lookup(listOf('orders', id)), id);
+          const live = link
+            ? lookup(listOf('deliveries', link.id)).records.find(
+                ({ record }) => record.id === link.id,
+              )?.record
+            : undefined;
+          if (found.v !== body.version || !correctable(found.record, live)) throw conflict(found);
+          const priced = correctedLines(found.record.lines, body.lines, products);
+          if (priced.kind !== 'priced') {
+            throw new HttpError(400, 'Bad request', {
+              details:
+                priced.kind === 'unknown'
+                  ? goneProduct(priced.productId)
+                  : 'a total the app can hold',
+            });
+          }
+          const corrected = { at: now(), by: who.name };
+          const { lines, total } = priced;
+          const { corrected: _read, ...rest } = found.record;
+          const next: Order = notedAs(
+            { ...rest, lines, total, ...(live ? {} : { corrected }) },
+            body.note,
+          );
+          return [
+            { kind: 'order', id, touch: next },
+            ...(live
+              ? [
+                  {
+                    kind: 'request' as const,
+                    id: live.id,
+                    touch: notedAs({ ...live, lines, total, corrected }, next.note ?? ''),
+                  },
+                ]
+              : []),
+          ];
+        },
+        stampOf(who, now(), dateNow()),
+      );
+      const done = await changeAll(request, act.parts, act.fresh);
+      entry.flowed(act.flowed());
+      const [withdrawn, saved] = link ? done : [null, done[0]];
+      return {
+        ...entered(request, entry, saved),
+        request: withdrawn && movedOf(withdrawn),
+      };
+    },
+  );
+
+  /** The order's own "corrected" mark read and cleared by its next person (`orders.canView`), over the version read.
+   * One already cleared, the version moved, is answered as it stands. */
+  app.post(
+    orderRoutes.seen(':id'),
+    guarded(right('orders.canView'), { audit: 'order.seen', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(seenRequestSchema, request.body);
+      const id = filedIdOf(request, 'orders');
+      const saved = await change(request, listOf('orders', id), (list) =>
+        saveOver(list, id, body.version, (found) => {
+          const { corrected: _read, ...rest } = found;
+          return rest;
+        }),
+      );
+      return { ...entered(request, entry, saved), request: null };
     },
   );
 }

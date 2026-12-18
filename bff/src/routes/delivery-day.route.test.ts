@@ -78,7 +78,11 @@ describe('A waiting delivery’s day changed in place', () => {
 
     expect(reply.statusCode).toBe(200);
     const saved = savedDeliverySchema.parse(reply.json());
-    expect(saved.record).toEqual({ ...todo.request.record, day: LATER });
+    expect(saved.record).toEqual({
+      ...todo.request.record,
+      day: LATER,
+      corrected: { at: expect.any(Number), by: expect.any(String) },
+    });
     expect(saved.v).not.toBe(todo.request.v);
     expect(saved.order).toBeNull();
     expect(await d.w.requestDoc(id)).toEqual({ v: saved.v, record: saved.record });

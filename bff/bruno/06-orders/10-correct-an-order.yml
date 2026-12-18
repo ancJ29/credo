@@ -1,0 +1,29 @@
+info:
+  name: Correct an order
+  type: http
+  seq: 10
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/orders/:id/correct"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "lines": [{ "productId": "{{productId}}", "quantity": 2 }], "note": "Gọi trước khi giao" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  A confirmed order put right before its goods are set aside: its lines (a line kept keeps its price, one added takes today's) and its note. Its waiting delivery, if any, is written with it and marked corrected for its driver; with none live the order carries the mark. An order that may no longer be put right is a 409 as it is now.

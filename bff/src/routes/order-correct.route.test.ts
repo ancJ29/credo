@@ -1,0 +1,233 @@
+import {
+  type ActivityEntry,
+  addDays,
+  closeRequestFor,
+  deliveryRoutes,
+  driverDay,
+  orderRoutes,
+  reconciliationRoutes,
+  savedOrderSchema,
+} from '@credo/shared';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { DAY, deliverWithPhoto, logTo, ordersTenant } from '../../tests/orders';
+
+let cs: RunningCStorage;
+beforeAll(async () => {
+  cs = await startCStorage(inject('cStorageBinary'));
+});
+afterAll(async () => {
+  await cs.stop();
+});
+
+/** A tenant with its office, a driver who signs in, and the calls a correction makes. */
+async function correctingTenant(options: Parameters<typeof ordersTenant>[1] = {}) {
+  const w = await ordersTenant(cs, options);
+  const tung = await w.t.staff('DRV-C', { department: { 'deliveries.canDeliver': true } });
+  const correct = (
+    id: string,
+    version: string,
+    body: object = {},
+    call: { send: typeof w.office.call.send } = w.office.call,
+  ) =>
+    call.send('PUT', orderRoutes.correct(id), {
+      version,
+      lines: [
+        { productId: w.ids.cement, quantity: 4 },
+        { productId: w.ids.fee, quantity: 1 },
+      ],
+      ...body,
+    });
+  /** An order given to the driver, the order as stored and its delivery. */
+  const given = async (over: object = {}) => {
+    const sent = await w.confirmed(await w.made(), tung, over);
+    const id = sent.record.id;
+    return { id, order: await w.storedOrder(id), version: sent.v };
+  };
+  const orderV = async (id: string) => (await w.read(DAY, id)).v;
+  return { w, tung, correct, given, orderV };
+}
+
+describe('A confirmed order put right before its goods are set aside', () => {
+  it('writes the order and its waiting delivery together: a line kept keeps its price, one added takes today’s, the delivery carries the same lines, total and note, and the driver is told', async () => {
+    const logged: ActivityEntry[] = [];
+    const d = await correctingTenant({ activity: logTo(logged) });
+    const { id, order } = await d.given();
+    // the cement was sold at another price when the order was made: it keeps it
+    await d.w.alterOrder(id, {
+      lines: order.lines.map((line) =>
+        line.productId === d.w.ids.cement ? { ...line, price: 1000, amount: 10000 } : line,
+      ),
+      total: 10000 + order.lines[1].amount,
+    });
+    const reply = await d.correct(id, await d.orderV(id), { note: 'Gọi trước khi giao' });
+    expect(reply.statusCode).toBe(200);
+    const saved = savedOrderSchema.parse(reply.json());
+    expect(saved.record.lines).toEqual([
+      { ...order.lines[0], price: 1000, quantity: 4, amount: 4000 },
+      expect.objectContaining({ productId: d.w.ids.fee, price: 50000, quantity: 1, amount: 50000 }),
+    ]);
+    expect(saved.record).toMatchObject({ total: 54000, note: 'Gọi trước khi giao' });
+    expect(saved.record).not.toHaveProperty('corrected');
+    const delivery = (await d.w.requestDoc(order.request!.id)).record;
+    expect(delivery).toMatchObject({
+      state: 'waiting',
+      lines: saved.record.lines,
+      total: 54000,
+      note: 'Gọi trước khi giao',
+      corrected: { at: expect.any(Number), by: expect.any(String) },
+    });
+    expect(saved.request?.record).toEqual(delivery);
+    expect(logged.find((one) => one.action === 'order.correct')).toMatchObject({
+      targetId: id,
+      memo: { outcome: 'saved' },
+    });
+    // the note taken off the order is taken off its delivery
+    const again = await d.correct(id, saved.v, { note: '' });
+    expect(again.statusCode).toBe(200);
+    expect((await d.w.requestDoc(order.request!.id)).record).not.toHaveProperty('note');
+  });
+
+  it('is judged against the order as it stands: a stale version, a bad line, a rest, goods set aside, a part given, a delivery started or delivered, and a cancelled order are refused', async () => {
+    const d = await correctingTenant();
+    const { id } = await d.given();
+    const version = await d.orderV(id);
+    expect((await d.correct(id, 'old')).statusCode).toBe(400);
+    expect(
+      (await d.correct(id, version, { lines: [{ productId: 'ghost', quantity: 1 }] })).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await d.correct(id, version, {
+          lines: [{ productId: d.w.ids.fee, quantity: 99999999999 }],
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect((await d.correct(id, version, { lines: [] })).statusCode).toBe(400);
+    expect((await d.correct(id, version, undefined, d.w.viewer.call)).statusCode).toBe(403);
+    // goods set aside
+    await d.w.alterOrder(id, { goods: 'held' });
+    // a version that moved since is a conflict whatever the order holds
+    expect((await d.correct(id, version)).statusCode).toBe(409);
+    expect((await d.correct(id, await d.orderV(id))).statusCode).toBe(409);
+    await d.w.alterOrder(id, { goods: undefined });
+    // a part given: the delivery carries a part of the order
+    const part = await d.w.confirmed(await d.w.made(), d.tung, {
+      lines: [{ productId: d.w.ids.cement, quantity: 4 }],
+    });
+    expect((await d.correct(part.record.id, await d.orderV(part.record.id))).statusCode).toBe(409);
+    // delivered, then cancelled
+    const sent = await d.given();
+    await deliverWithPhoto(
+      d.tung.call,
+      sent.order.request!.id,
+      (await d.w.requestDoc(sent.order.request!.id)).v,
+    );
+    expect((await d.correct(sent.id, await d.orderV(sent.id))).statusCode).toBe(409);
+    const open = await d.w.made();
+    const cancelled = await d.w.cancelled(open);
+    expect((await d.correct(open.record.id, cancelled.v)).statusCode).toBe(409);
+  });
+
+  it('marks the order itself where no delivery is live, a person reads it away, and the order is then given and delivered whole, never read as a part', async () => {
+    const d = await correctingTenant();
+    const { id, order } = await d.given();
+    const freed = await d.w.office.call.send('POST', deliveryRoutes.cancel(order.request!.id), {
+      version: (await d.w.requestDoc(order.request!.id)).v,
+    });
+    expect(freed.statusCode).toBe(200);
+    const done = await d.correct(id, await d.orderV(id));
+    expect(done.statusCode).toBe(200);
+    const saved = savedOrderSchema.parse(done.json());
+    expect(saved.request).toBeNull();
+    expect(saved.record.corrected).toEqual({ at: expect.any(Number), by: expect.any(String) });
+    const read = await d.w.office.call.send('POST', orderRoutes.seen(id), { version: saved.v });
+    expect(read.statusCode).toBe(200);
+    expect((await d.w.storedOrder(id)).corrected).toBeUndefined();
+    expect(
+      (await d.w.office.call.send('POST', orderRoutes.seen(id), { version: saved.v })).statusCode,
+    ).toBe(200);
+    expect(
+      (await d.w.office.call.send('POST', orderRoutes.seen(id), { version: 'nope' })).statusCode,
+    ).toBe(400);
+    expect(
+      (await d.w.someone.call.send('POST', orderRoutes.seen(id), { version: saved.v })).statusCode,
+    ).toBe(403);
+    // given again and delivered: the order is fulfilled with its corrected lines, no part
+    const sent = await d.w.office.call.send(
+      'POST',
+      orderRoutes.send(id),
+      d.w.sendBody({ v: await d.orderV(id), record: { day: DAY } }, d.tung, {}),
+    );
+    expect(sent.statusCode).toBe(200);
+    const request = (await d.w.storedOrder(id)).request!;
+    expect((await d.w.requestDoc(request.id)).record.lines).toEqual(saved.record.lines);
+    const delivered = await deliverWithPhoto(
+      d.tung.call,
+      request.id,
+      (await d.w.requestDoc(request.id)).v,
+    );
+    expect(delivered.statusCode).toBe(200);
+    const fulfilled = await d.w.read(DAY, id);
+    expect(fulfilled.record).toMatchObject({ state: 'fulfilled', total: 430000 });
+    expect(fulfilled.record.delivered).toBeUndefined();
+  });
+
+  it('keeps an order given before parts and corrected reading whole when its day is closed: the closed day cancels the delivery, the order keeps the corrected lines and is given and delivered whole', async () => {
+    const d = await correctingTenant();
+    const { id, order } = await d.given();
+    expect((await d.correct(id, await d.orderV(id))).statusCode).toBe(200);
+    const body = closeRequestFor(
+      driverDay(
+        (await d.w.dueOn(DAY)).map((one) => one.record),
+        d.tung.employee.id,
+      ),
+      0,
+    );
+    const closed = await d.w.office.call.send(
+      'POST',
+      reconciliationRoutes.close(DAY, d.tung.employee.id),
+      body,
+    );
+    expect(closed.statusCode).toBe(200);
+    expect(await d.w.storedOrder(id)).toMatchObject({
+      state: 'confirmed',
+      request: null,
+      total: 430000,
+    });
+    expect((await d.w.requestDoc(order.request!.id)).record.state).toBe('cancelled');
+  });
+});
+
+describe('A delivery’s day moved and read by its driver', () => {
+  it('marks the waiting delivery corrected, which only its own driver reads away', async () => {
+    const d = await correctingTenant();
+    const { order } = await d.given();
+    const id = order.request!.id;
+    const version = (await d.w.requestDoc(id)).v;
+    const moved = await d.w.office.call.send('POST', deliveryRoutes.day(id), {
+      version,
+      day: addDays(DAY, 1),
+    });
+    expect(moved.statusCode).toBe(200);
+    const marked = await d.w.requestDoc(id);
+    expect(marked.record.corrected).toEqual({ at: expect.any(Number), by: expect.any(String) });
+    // the same day again leaves it as it is
+    const same = await d.w.office.call.send('POST', deliveryRoutes.day(id), {
+      version: marked.v,
+      day: addDays(DAY, 1),
+    });
+    expect(same.statusCode).toBe(200);
+    expect((await d.w.requestDoc(id)).record.corrected).toEqual(marked.record.corrected);
+    const current = (await d.w.requestDoc(id)).v;
+    const seen = (call = d.tung.call, v = current) =>
+      call.send('POST', deliveryRoutes.seen(id), { version: v });
+    const other = await d.w.t.staff('DRV-X', { department: { 'deliveries.canDeliver': true } });
+    expect((await seen(other.call)).statusCode).toBe(403);
+    expect((await seen(d.w.office.call)).statusCode).toBe(403);
+    expect((await seen(d.tung.call, 'nope')).statusCode).toBe(400);
+    expect((await seen()).statusCode).toBe(200);
+    expect((await d.w.requestDoc(id)).record.corrected).toBeUndefined();
+    expect((await seen()).statusCode).toBe(200);
+  });
+});
