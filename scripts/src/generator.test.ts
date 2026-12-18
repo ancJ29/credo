@@ -40,6 +40,7 @@ import {
   type FiledKind,
   filedKindOf,
   madeOn,
+  numberOrder,
   copyRoute,
   dayCopy,
   type StoredClosedDays,
@@ -624,7 +625,7 @@ describe('the demo generator', () => {
         deliveredAt: request.deliveredAt,
       });
       const byNumber = <T extends { number: string }>(a: T, b: T) =>
-        a.number.localeCompare(b.number);
+        numberOrder(a.number, b.number);
       expect(orders.map(orderShape).sort(byNumber)).toEqual(
         DEMO_ORDERS.map(orderShape).sort(byNumber),
       );

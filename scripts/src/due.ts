@@ -6,6 +6,7 @@ import {
   HELD_COPIES_MAX,
   type HeldCopies,
   madeDaysFor,
+  numberOrder,
   SEND_BEHIND_DAYS,
   storedDeliveriesSchema,
 } from '@credo/shared';
@@ -36,5 +37,5 @@ export async function dueOn(ask: (held: HeldCopies) => Promise<CopiesReply>, day
   }
   return found
     .filter(({ record }) => record.day === day)
-    .sort((a, b) => a.record.number.localeCompare(b.record.number));
+    .sort((a, b) => numberOrder(a.record.number, b.record.number));
 }
