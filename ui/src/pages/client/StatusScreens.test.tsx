@@ -41,14 +41,38 @@ describe('the company’s own words and moves on the order’s and the delivery�
 
     expect(await screen.findByText(new RegExp(order.number))).toBeTruthy();
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
-    expect(await movesOf()).toEqual(['Đang giao']);
+    expect(await movesOf()).toEqual(['Chuyển sang Đang giao']);
 
-    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+    await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Đang giao' }));
 
     await waitFor(() => expect(chips()).toEqual(['Đang giao']));
     await waitFor(async () => expect(await movesOf()).toEqual(['Chờ giao']));
     await user.click(within(await row()).getByRole('button', { name: 'Chờ giao' }));
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
+  });
+
+  it('orders-round#next-step: the order page says its three steps in the company’s words, the status it stands at under its step, and the next move is the one filled button', async () => {
+    openApp(`/orders/${order.id}`, { ownStatuses: true, language: 'vi' });
+
+    const path = await screen.findByRole('group', { name: vi.orders.pathLabel });
+    const items = () => within(path).getAllByRole('listitem');
+    expect(items().map((one) => one.getAttribute('data-at'))).toEqual(['passed', 'here', 'ahead']);
+    expect(items().map((one) => one.textContent?.replace(/Đã qua|Chưa tới/, ''))).toEqual([
+      'Nháp',
+      'Chờ giao',
+      'Hoàn tất',
+    ]);
+    const filled = within(await row()).getByRole('button', { name: 'Chuyển sang Đang giao' });
+    expect(filled.getAttribute('data-variant')).toBe('filled');
+
+    await user.click(filled);
+    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
+    await waitFor(() => expect(items()[1].textContent).toBe('Chờ giaoĐang giao'));
+    expect(
+      within(await row())
+        .getAllByRole('button')
+        .map((one) => one.getAttribute('data-variant')),
+    ).toEqual(['default']);
   });
 
   it('own-statuses#8: a company that sets nothing reads today’s words and draws no row', async () => {
@@ -95,7 +119,7 @@ describe('the company’s own words and moves on the order’s and the delivery�
     });
 
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
-    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+    await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Đang giao' }));
 
     expect(await screen.findByText(vi.orders.statusMoveRefused)).toBeTruthy();
     expect(chips()).toEqual(['Chờ giao']);
@@ -120,11 +144,11 @@ describe('the company’s own words and moves on the order’s and the delivery�
     });
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
 
-    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+    await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Đang giao' }));
     expect(await screen.findByText(vi.orders.statusMoveFailed)).toBeTruthy();
-    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+    await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Đang giao' }));
     expect(await screen.findByText(vi.orders.statusMoveForbidden)).toBeTruthy();
-    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+    await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Đang giao' }));
     expect(await screen.findByText(vi.orders.conflict)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: vi.orders.showTheirs }));
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));

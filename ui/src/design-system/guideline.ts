@@ -4345,6 +4345,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'A line under the buttons that says why they wait.',
         },
+        {
+          prop: 'main',
+          is: 'content',
+          line: 'The one move the page makes its filled button, above the others, and the word it says; none keeps the row as it was.',
+        },
         { prop: 'onMove', is: 'content', line: 'What a press does, given the status’s key.' },
         {
           prop: 'says',
@@ -4379,6 +4384,49 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/MoveRow.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'OrderPath',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The strip’s words, “Các bước của đơn”.' },
+        {
+          prop: 'steps',
+          is: 'content',
+          line: 'The steps in order, each its key and word, whether the record has passed it, stands at it or has it ahead, and the company’s word for where it stands where that differs; none draws nothing.',
+        },
+        {
+          prop: 'words',
+          is: 'content',
+          line: 'What a reader of the screen hears for a passed step and one still ahead.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The gap between the label and the steps, and between a step and its icon.',
+          from: [{ table: 'SPACING', key: 'xs' }],
+        },
+        { what: 'The gap between two steps.', from: [{ table: 'SPACING', key: 'md' }] },
+        { what: 'The icon’s size.', from: [{ table: 'ICON_SIZES', key: 'field' }] },
+      ],
+      fixes: [
+        'A passed step is ticked in the success tone, the step the record stands at is a filled mark with its word bold, and a step ahead an empty mark with its word dimmed.',
+        'The step the record stands at is the list’s current step for a reader of the screen.',
+        'It knows no kind or status: the page gives it the steps.',
+      ],
+      states: [
+        { name: 'A draft', line: 'The first step filled, the others empty.' },
+        { name: 'Confirmed', line: 'The first ticked, the second filled, the last empty.' },
+        {
+          name: 'The company’s own status',
+          line: 'As confirmed, and the company’s word under the second.',
+        },
+        { name: 'Fulfilled', line: 'The first two ticked, the last filled.' },
+        { name: 'No steps', line: 'Nothing is drawn.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/OrderPath.test.tsx' },
       followed: 'yes',
       used: true,
     },
