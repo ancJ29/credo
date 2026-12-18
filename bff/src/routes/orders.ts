@@ -337,7 +337,8 @@ export function registerOrderRoutes(
       ...(from === 'confirmed' ? {} : { from }),
       ...partOfLink(order, given),
     };
-    const { dropped: _dropped, ...rest } = order;
+    // a give takes the goods as they stand: what was asked back is no longer
+    const { dropped: _dropped, returning: _returning, ...rest } = order;
     const confirmed: Order = {
       ...rest,
       state: 'confirmed',

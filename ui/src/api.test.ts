@@ -2237,6 +2237,23 @@ describe('the API client', () => {
       });
     });
 
+    it('failed-back: receives an order’s goods back with a POST to its own route, a 409 that carries the order is a result and one that carries none an error', async () => {
+      const { calls, api } = fake(json(sent), json({}, 409));
+
+      expect(await api.receiveOrderBack(order.id, { version })).toEqual({
+        kind: 'done',
+        doc: sent,
+      });
+      await expect(api.receiveOrderBack(order.id, { version })).rejects.toMatchObject({
+        status: 409,
+      });
+      expect([calls[0]?.init.method, calls[0]?.path]).toEqual([
+        'POST',
+        `/api/orders/${order.id}/received-back`,
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version });
+    });
+
     it('makes an order with a POST, and saves, confirms, sends again and cancels one over the version read, each to its own route', async () => {
       const { calls, api } = fake(
         json(saved, 201),
@@ -2357,6 +2374,20 @@ describe('the API client', () => {
         'POST',
         `/api/deliveries/${request.id}/status`,
       ]);
+    });
+
+    it('failed-back: says a delivery could not be made with a POST to its own route and the reason', async () => {
+      const { calls, api } = fake(json(cancelled));
+
+      expect(await api.failDelivery(request.id, { version, reason: 'Khách vắng' })).toEqual({
+        kind: 'done',
+        doc: cancelled,
+      });
+      expect([calls[0]?.init.method, calls[0]?.path]).toEqual([
+        'POST',
+        `/api/deliveries/${request.id}/fail`,
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version, reason: 'Khách vắng' });
     });
 
     it('reads a day’s copy at the version held and cancels a request over the version read (a 409 being a conflict)', async () => {

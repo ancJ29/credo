@@ -192,11 +192,13 @@ function presses(world: World, config: FlowConfig, random: Random, serial: { n: 
     if (order.state === 'draft' || (order.state === 'confirmed' && link === null)) {
       options.push(() => {
         const { link: made_, made: records } = made(order, order.state === 'draft');
+        // a give takes the goods as they stand: it clears what was asked back
+        const { returning: _returning, ...rest } = order;
         return {
           kind: 'order',
           id: order.id,
           button: order.state === 'draft' ? 'confirm' : 'send',
-          next: { ...order, request: made_ },
+          next: { ...rest, request: made_ },
           made: records,
         };
       });
@@ -207,6 +209,14 @@ function presses(world: World, config: FlowConfig, random: Random, serial: { n: 
         id: order.id,
         button: 'cancel',
         next: { ...order, request: null },
+      }));
+    }
+    // goods asked back are received back
+    if (order.returning === true) {
+      options.push(() => ({
+        kind: 'order',
+        id: order.id,
+        touch: (({ returning: _returning, ...rest }) => rest)(order),
       }));
     }
     const from = statusOf(FLOW_KINDS, config, 'order', order);
@@ -330,14 +340,25 @@ function goodsProblems(
   const found: string[] = [];
   for (const { kind, record } of world.values()) {
     if (kind !== 'order') continue;
-    if (['draft', 'cancelled'].includes(record.state) && record.goods !== undefined)
+    // goods asked back are out, whole, and stay out whatever the status says
+    if (record.returning !== undefined && record.returning !== true)
+      found.push(`${record.id} returns, but not as true`);
+    if (record.returning === true && (record.goods !== 'out' || record.restGoods !== undefined))
+      found.push(`${record.id} is returning with its goods not all out`);
+    if (
+      ['draft', 'cancelled'].includes(record.state) &&
+      record.goods !== undefined &&
+      record.returning !== true
+    )
       found.push(`${record.id} is ${record.state} and has a word`);
-    if (record.state === 'fulfilled' && (record.goods === 'held' || record.restGoods !== undefined))
+    if (
+      record.state === 'fulfilled' &&
+      record.returning !== true &&
+      (record.goods === 'held' || record.restGoods !== undefined)
+    )
       found.push(`${record.id} is done and holds`);
     if (record.state !== 'confirmed' && record.restGoods !== undefined)
       found.push(`${record.id} is ${record.state} and holds a rest`);
-    if (['draft', 'cancelled'].includes(record.state) && record.goods !== undefined)
-      found.push(`${record.id} is ${record.state} and has a word`);
     if (record.goods !== undefined && !['held', 'out'].includes(record.goods as string))
       found.push(`${record.id} has a word that is none`);
   }
@@ -348,6 +369,7 @@ function goodsProblems(
       : record.goods === 'out'
         ? 'out'
         : 'free';
+    if (record.returning === true) continue;
     if ((record.goods ?? 'free') !== word)
       found.push(`${record.id} holds ${String(record.goods)}, not ${word}`);
     // a company that keeps stock counts every part delivered as out, and a record that holds a rest has a word for it

@@ -593,7 +593,7 @@ describe("the flow engine on a company's goods", () => {
     const back = run(FLOW_KINDS, noTable, held, [{ kind: 'order', id: 'O1', move: 'confirmed' }]);
     expect(figures(goodsOf(back), { hand: 0, held: 3000 })).toEqual({ hand: 0, held: 0 });
     expect('goods' in recordOf(after(held, back), 'order', 'O1')).toBe(false);
-    // goods that are out stay out with no table, until a cancel
+    // goods that are out stay out with no table, and a cancel asks them back
     const out = worldOf(
       ['order', { ...order('confirmed', 'D1', 'on-the-way'), lines: THREE, goods: 'out' }],
       ['request', delivery('waiting', 'picked-up')],
@@ -602,7 +602,18 @@ describe("the flow engine on a company's goods", () => {
     expect(goodsOf(stays)).toEqual([]);
     expect(recordOf(after(out, stays), 'order', 'O1')).toMatchObject({ goods: 'out' });
     const gone = run(FLOW_KINDS, noTable, out, [cancelOrder(out)]);
-    expect(figures(goodsOf(gone), { hand: 7000, held: 0 })).toEqual({ hand: 10_000, held: 0 });
+    expect(goodsOf(gone)).toEqual([]);
+    const cancelled = after(out, gone);
+    expect(recordOf(cancelled, 'order', 'O1')).toMatchObject({ goods: 'out', returning: true });
+    // received back: the goods come home
+    const home = run(FLOW_KINDS, noTable, cancelled, [
+      {
+        kind: 'order',
+        id: 'O1',
+        touch: (({ returning: _gone, ...rest }) => rest)(recordOf(cancelled, 'order', 'O1')),
+      },
+    ]);
+    expect(figures(goodsOf(home), { hand: 7000, held: 0 })).toEqual({ hand: 10_000, held: 0 });
     // the table changed: the order settles from the word it carries
     const other = run(FLOW_KINDS, DEMO_PREPARED, held, [
       { kind: 'order', id: 'O1', move: 'prepared' },
@@ -663,6 +674,7 @@ describe("the flow engine on a company's goods", () => {
           lines: (record) => record.items as { item: string; quantity: number }[],
           out: () => [],
           rest: () => ({ lines: [], status: 'open' }),
+          pinned: () => false,
           at: { open: ['free', 'held'], shut: ['out'] },
         },
       },
@@ -754,17 +766,94 @@ describe('the flow engine on a company that confirms first', () => {
     expect(statusesOf(world)).toEqual(['fulfilled', 'delivered']);
   });
 
-  it('confirm-first#2: a delivery cancelled brings its order back to "Đã soạn hàng", its goods still set aside', () => {
+  it('confirm-first#2: a delivery cancelled brings its order back to "Đã soạn hàng", its goods out until they are received back', () => {
     const world = worldOf(
       ['order', { ...order('confirmed', 'D1', 'on-the-way'), lines: THREE, goods: 'out' }],
       ['request', delivery('waiting', 'picked-up')],
     );
     const cancelled = run(FLOW_KINDS, DEMO_WAREHOUSE, world, [cancelDelivery(world)]);
-    expect(statusesOf(after(world, cancelled))).toEqual(['prepared', 'cancelled']);
-    expect(figures(goodsOf(cancelled), { hand: 7000, held: 0 })).toEqual({
+    const next = after(world, cancelled);
+    expect(statusesOf(next)).toEqual(['prepared', 'cancelled']);
+    expect(recordOf(next, 'order', 'O1')).toMatchObject({ goods: 'out', returning: true });
+    expect(goodsOf(cancelled)).toEqual([]);
+  });
+});
+
+describe('the flow engine on goods coming back', () => {
+  const out = (extra: Record<string, unknown> = {}): World =>
+    worldOf(
+      [
+        'order',
+        { ...order('confirmed', 'D1', 'on-the-way'), lines: THREE, goods: 'out', ...extra },
+      ],
+      ['request', delivery('waiting', 'picked-up')],
+    );
+  const receive = (world: World): FlowPress => ({
+    kind: 'order',
+    id: 'O1',
+    touch: (({ returning: _gone, ...rest }) => rest)(recordOf(world, 'order', 'O1')),
+  });
+
+  it('failed-back#1: a delivery cancelled while its goods are out leaves its order returning; the touch that clears it settles the goods at the status, in place', () => {
+    const world = out();
+    const cancelled = run(FLOW_KINDS, DEMO_WAREHOUSE, world, [cancelDelivery(world)]);
+    const back = after(world, cancelled);
+    expect(recordOf(back, 'order', 'O1')).toMatchObject({
+      state: 'confirmed',
+      status: 'prepared',
+      goods: 'out',
+      returning: true,
+      request: null,
+    });
+    expect(goodsOf(cancelled)).toEqual([]);
+    // received back: no stage, no status moved, no rule; the goods go back to the word of "Đã soạn hàng"
+    const received = run(FLOW_KINDS, DEMO_WAREHOUSE, back, [receive(back)]);
+    expect(received).toMatchObject({ moved: [], passed: [] });
+    const settled = recordOf(after(back, received), 'order', 'O1');
+    expect(settled).toMatchObject({ state: 'confirmed', status: 'prepared', goods: 'held' });
+    expect(settled).not.toHaveProperty('returning');
+    expect(figures(goodsOf(received), { hand: 7000, held: 0 })).toEqual({
       hand: 10_000,
       held: 3000,
     });
+  });
+
+  it('failed-back#2: an order cancelled while its goods are out is returning, its goods out until received; received, they come back and the order stays cancelled', () => {
+    const world = out();
+    const cancelled = run(FLOW_KINDS, DEMO_WAREHOUSE, world, [cancelOrder(world)]);
+    const back = after(world, cancelled);
+    expect(recordOf(back, 'order', 'O1')).toMatchObject({ goods: 'out', returning: true });
+    expect(recordOf(back, 'request', 'D1').state).toBe('cancelled');
+    expect(goodsOf(cancelled)).toEqual([]);
+    const received = run(FLOW_KINDS, DEMO_WAREHOUSE, back, [receive(back)]);
+    const settled = recordOf(after(back, received), 'order', 'O1');
+    expect(settled).toMatchObject({ state: 'cancelled' });
+    expect(settled).not.toHaveProperty('goods');
+    expect(settled).not.toHaveProperty('returning');
+    expect(figures(goodsOf(received), { hand: 7000, held: 0 })).toEqual({ hand: 10_000, held: 0 });
+  });
+
+  it('failed-back#3: goods that never left are not asked for, and an order with a part held back asks for none', () => {
+    const held = worldOf(
+      ['order', { ...order('confirmed', 'D1', 'prepared'), lines: THREE, goods: 'held' }],
+      ['request', delivery('waiting')],
+    );
+    const dropped = after(held, run(FLOW_KINDS, DEMO_WAREHOUSE, held, [cancelDelivery(held)]));
+    expect(recordOf(dropped, 'order', 'O1')).not.toHaveProperty('returning');
+    const cancelled = after(held, run(FLOW_KINDS, DEMO_WAREHOUSE, held, [cancelOrder(held)]));
+    expect(recordOf(cancelled, 'order', 'O1')).not.toHaveProperty('returning');
+    const part = out({ restGoods: 'held' });
+    const partDropped = after(part, run(FLOW_KINDS, DEMO_WAREHOUSE, part, [cancelDelivery(part)]));
+    expect(recordOf(partDropped, 'order', 'O1')).not.toHaveProperty('returning');
+  });
+
+  it('failed-back#4: the delivery of another order, or one no longer named, leaves the order as it was', () => {
+    const world = worldOf(
+      ['order', { ...order('confirmed', 'D2', 'on-the-way'), lines: THREE, goods: 'out' }],
+      ['request', delivery('waiting', 'picked-up')],
+    );
+    const next = after(world, run(FLOW_KINDS, DEMO_WAREHOUSE, world, [cancelDelivery(world)]));
+    expect(recordOf(next, 'order', 'O1')).not.toHaveProperty('returning');
   });
 });
 

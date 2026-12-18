@@ -10,9 +10,12 @@ import {
 } from './demo';
 import {
   cancelRequestSchema,
+  failDeliveryRequestSchema,
+  receivedBackRequestSchema,
   addDays,
   afterPart,
   asShown,
+  goesBack,
   deliveredOf,
   isWhole,
   partOf,
@@ -381,6 +384,18 @@ describe('the lists and the routes', () => {
     expect(deliveryRoutes.day('b')).toBe('/api/deliveries/b/day');
     expect(deliveryRoutes.photo('b')).toBe('/api/deliveries/b/photo');
     expect(deliveryRoutes.photoAddress('b')).toBe('/api/deliveries/b/photo-address');
+    expect(deliveryRoutes.fail('b')).toBe('/api/deliveries/b/fail');
+    expect(orderRoutes.receivedBack('a')).toBe('/api/orders/a/received-back');
+  });
+
+  it('failed-back#6: a delivery that could not be made needs its reason, and goods received back need only the version', () => {
+    expect(failDeliveryRequestSchema.parse({ version: V, reason: '  Khách vắng ' })).toEqual({
+      version: V,
+      reason: 'Khách vắng',
+    });
+    expect(failDeliveryRequestSchema.safeParse({ version: V }).success).toBe(false);
+    expect(receivedBackRequestSchema.parse({ version: V })).toEqual({ version: V });
+    expect(receivedBackRequestSchema.safeParse({ version: V, more: 1 }).success).toBe(false);
   });
 
   it('own-statuses#16: a move carries the version read and a status key, and nothing else', () => {
@@ -740,6 +755,13 @@ describe('an order delivered in parts', () => {
     );
     expect(restOf(two)[0].quantity).toBe(0.3);
     expect(isWhole(withPart(two, carried(filed(3), restOf(two))))).toBe(true);
+  });
+
+  it('failed-back#5: goods ask to come back only where all that is left is out', () => {
+    expect(goesBack({ goods: 'out' })).toBe(true);
+    expect(goesBack({ goods: 'held' })).toBe(false);
+    expect(goesBack({})).toBe(false);
+    expect(goesBack({ goods: 'out', restGoods: 'held' })).toBe(false);
   });
 
   it('part-give#5: a part is added once, and an order delivered whole in one delivery keeps no parts', () => {

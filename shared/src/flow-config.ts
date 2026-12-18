@@ -70,6 +70,8 @@ export type GoodsKind = {
   out: (record: FlowRecord) => GoodsLine[];
   /** The lines held back while a part is on its way, and the status whose word they hold; no lines, no part on its way. */
   rest: (record: FlowRecord) => { lines: GoodsLine[]; status: string };
+  /** Whether the record's goods stay out whatever its status says (they left and nobody has received them back). */
+  pinned: (record: FlowRecord) => boolean;
   at: Record<string, readonly GoodsWord[]>;
 };
 

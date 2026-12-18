@@ -1,0 +1,29 @@
+info:
+  name: Could not deliver
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/deliveries/:id/fail"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{deliveryId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "reason": "Khách vắng" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The driver's own waiting delivery that could not be made: cancelled with a reason (required), its order freed. Only its own driver may press it; the office cancels with "Cancel a delivery". Goods of the order that are out are left to be received back.

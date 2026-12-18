@@ -53,6 +53,9 @@ import {
   REF_SEES,
   type Ref,
   type CancelRequest,
+  type FailDeliveryRequest,
+  failDeliveryRequestSchema,
+  type ReceivedBackRequest,
   type MoveDeliveryRequest,
   type MoveStatusRequest,
   mayMove,
@@ -1356,7 +1359,9 @@ export function createFakeApi({
       ...(from === 'confirmed' ? {} : { from }),
       ...partOfLink(found, given),
     };
-    const withoutDropped = ({ dropped: _dropped, ...rest }: Order): Order => rest;
+    // a give takes the goods as they stand: what was asked back is no longer
+    const withoutDropped = ({ dropped: _dropped, returning: _returning, ...rest }: Order): Order =>
+      rest;
     const { docs, moved, passed } = flowing(
       [
         {
@@ -3364,6 +3369,56 @@ export function createFakeApi({
           );
         },
         () => metIn(dayAt(madeOn(id)!), id),
+      ),
+
+    failDelivery: (id, request: FailDeliveryRequest) =>
+      call<DeliveryResult>(
+        'failDelivery',
+        () => {
+          const driver = mayDeliver();
+          if (requestAt(id).record.driver.id !== driver.id) throw new ApiError(403);
+          if (!failDeliveryRequestSchema.safeParse(request).success) throw new ApiError(400);
+          return settle(
+            'delivery.cancel',
+            id,
+            request.version,
+            (found) => cancelled(found, request.reason),
+            'cancel',
+          );
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+
+    receiveOrderBack: (id, request: ReceivedBackRequest) =>
+      call<OrderResult>(
+        'receiveOrderBack',
+        () => {
+          mayOnly('products.canEdit');
+          const list = ordersAt(dayOfOrder(id));
+          const found = orderAt(dayOfOrder(id), id);
+          const { returning: _back, ...next } = found.record;
+          // asked for nothing back: as it stands over a version that moved, else a conflict
+          if (found.record.returning !== true) {
+            return found.v !== request.version
+              ? { kind: 'done', doc: { ...standing(list, id), request: null } }
+              : metIn(list, id);
+          }
+          if (found.v !== request.version) return metIn(list, id);
+          const { docs, moved, passed } = flowing(
+            [{ kind: 'order', id, touch: next }],
+            [found.record.day],
+            [],
+          );
+          enter(
+            'order.received-back',
+            id,
+            null,
+            { number: found.record.number, day: found.record.day },
+            flowed({ moved, passed }),
+          );
+          return { kind: 'done', doc: { ...docs.get(id)!, request: null } as never };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
     moveDelivery: (id, request: MoveDeliveryRequest) =>

@@ -1,0 +1,29 @@
+info:
+  name: Receive the goods of an order back
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/orders/:id/received-back"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The goods of an order whose delivery or whose own cancel left them out, received back in the warehouse by whoever may count stock. An order that asks for nothing back is a 409 as it is now.

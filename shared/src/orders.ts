@@ -231,6 +231,8 @@ export const orderSchema = z.strictObject({
     .optional(),
   /** The parts of the order delivered, one a delivery; none for an order delivered whole in one, or not yet. Written by the flow alone. */
   delivered: z.array(deliveredPartSchema).max(PARTS_MAX).optional(),
+  /** The goods of the order left the warehouse and have not been received back: its delivery or the order itself was cancelled while they were out. They stay out whatever the status says, until "received back" clears this. Written by the flow alone. */
+  returning: z.literal(true).optional(),
   /** The server's day at the confirm, for the order's goods held with no driver and day (`confirmFirst`); none for one confirmed before. */
   confirmedOn: daySchema.optional(),
   madeAt: z.number(),
@@ -403,6 +405,11 @@ export function partOfLink(
   return whole ? {} : { part: given.map(({ productId, quantity }) => ({ productId, quantity })) };
 }
 
+/** Whether the goods of an order that is cancelled, or loses its delivery, are out of the warehouse and must come back:
+ * the whole of what is left is at the word `out` (no lines held back at a word of their own; a part received back is not asked for). */
+export const goesBack = (order: Pick<Order, 'goods' | 'restGoods'>) =>
+  order.goods === 'out' && order.restGoods === undefined;
+
 /** An order with the part this delivery carried added to what was delivered; one that holds it already is returned as it is. */
 export function withPart<T extends Pick<Order, 'delivered'>>(
   order: T,
@@ -566,6 +573,17 @@ export const cancelRequestSchema = z.strictObject({
   reason: cancelReasonSchema.optional(),
 });
 export type CancelRequest = z.infer<typeof cancelRequestSchema>;
+
+/** A driver's own waiting delivery that could not be made, over the version read: the reason is required. */
+export const failDeliveryRequestSchema = z.strictObject({
+  version: tagSchema,
+  reason: cancelReasonSchema,
+});
+export type FailDeliveryRequest = z.infer<typeof failDeliveryRequestSchema>;
+
+/** An order's goods received back in the warehouse, over the version read. */
+export const receivedBackRequestSchema = z.strictObject({ version: tagSchema });
+export type ReceivedBackRequest = z.infer<typeof receivedBackRequestSchema>;
 
 /** An order or a delivery moved to another of the company's statuses inside its stage, over the version read. */
 export const moveStatusRequestSchema = z.strictObject({
