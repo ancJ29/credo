@@ -472,6 +472,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '│   ├── /import (POST)',
         '│   └── /:id (PUT, DELETE)',
         '│       ├── /stock (GET, HEAD)',
+        '│       │   └── /received (POST)',
         '│       └── /count (POST)',
         '├── /api/auth/sign-in (POST)',
         '│   └── -qr (POST)',

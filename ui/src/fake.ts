@@ -3005,6 +3005,41 @@ export function createFakeApi({
         () => ({ kind: 'moved' as const, current: stockFiguresOf(id, true) }),
       ),
 
+    receiveStock: (id, request) =>
+      call(
+        'receiveStock',
+        () => {
+          mayOnly('products.canEdit');
+          const product = products.at(id);
+          if (!product) throw notFound();
+          if (!product.record.stocked) throw new ApiError(400);
+          const was = stockFiguresOf(id, true);
+          if (was.version !== request.version) return { kind: 'moved' as const, current: was };
+          const after = stockAfter(stock.records(), [
+            { product: id, hand: request.received, held: 0 },
+          ]);
+          stock.put(after.stock);
+          stockMoves.push({
+            id: newFiledId('stockMoves', DEMO_TODAY, newId()),
+            cause: { kind: 'received' },
+            by: stockBy(),
+            at: stockMinute(),
+            from: null,
+            to: null,
+            items: after.items,
+          });
+          const named = { code: product.record.code, name: product.record.name };
+          enter(
+            'product.receive',
+            id,
+            { ...named, hand: was.hand, held: was.held },
+            { ...named, hand: was.hand + request.received, held: was.held },
+          );
+          return { kind: 'received' as const, reply: stockReplyOf(id, true) };
+        },
+        () => ({ kind: 'moved' as const, current: stockFiguresOf(id, true) }),
+      ),
+
     deleteProduct: (id, version) =>
       call(
         'deleteProduct',

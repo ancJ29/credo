@@ -42,6 +42,8 @@ async function stockTenant(wrap?: (client: CStorageClient) => CStorageClient) {
   };
   const count = (id: string, counted: number, version: string, call = w.office.call) =>
     call.send('POST', productRoutes.count(id), { counted, version });
+  const receive = (id: string, received: number, version: string, call = w.office.call) =>
+    call.send('POST', productRoutes.received(id), { received, version });
   const counted = async (id: string, number: number, version: string) => {
     const got = await count(id, number, version);
     expect(got.statusCode).toBe(200);
@@ -65,7 +67,23 @@ async function stockTenant(wrap?: (client: CStorageClient) => CStorageClient) {
   /** The counts that stood: a refused one is entered too, with no change. */
   const counts = () =>
     logged.filter((one) => one.action === 'product.count' && one.memo.outcome === 'saved');
-  return { w, logged, read, reply, count, counted, put, stored, storedMoves, counts };
+  /** The goods received that stood. */
+  const receipts = () =>
+    logged.filter((one) => one.action === 'product.receive' && one.memo.outcome === 'saved');
+  return {
+    w,
+    logged,
+    read,
+    reply,
+    count,
+    counted,
+    receive,
+    put,
+    stored,
+    storedMoves,
+    counts,
+    receipts,
+  };
 }
 
 describe('A count of a product’s stock', () => {
@@ -397,5 +415,84 @@ describe('A product deleted, or its tick taken off, while goods are held', () =>
     expect(fresh).not.toBe(cement);
     const none: StockReply = await s.reply(fresh);
     expect(none).toMatchObject({ hand: 0, held: 0, moves: [] });
+  });
+});
+
+describe('Goods received on a product', () => {
+  it('goods-in: raises what is in the warehouse by the quantity, holds untouched, with one line that names the receipt, the person and the time, and the entry of the log', async () => {
+    const s = await stockTenant();
+    const { cement } = s.w.ids;
+    const first = await s.counted(cement, 10_000, '');
+    await s.put(cement, 10_000, 3_000);
+    const read = await s.reply(cement);
+
+    const got = await s.receive(cement, 2_500, read.version);
+
+    expect(got.statusCode).toBe(200);
+    const done = stockReplySchema.parse(got.json());
+    expect(done).toMatchObject({ hand: 12_500, held: 3_000, kept: true });
+    expect(done.moves[0]).toEqual({
+      id: expect.stringMatching(/^S20261028/) as string,
+      cause: { kind: 'received' },
+      by: { id: s.w.office.employee.id, code: 'OFFICE', name: s.w.office.employee.name },
+      at: Date.UTC(2026, 9, 28, 9, 0, 0),
+      from: null,
+      to: null,
+      hand: 2_500,
+      held: 0,
+      handNow: 12_500,
+      heldNow: 3_000,
+    });
+    expect(done.moves).toHaveLength(first.moves.length + 1);
+    expect(await s.reply(cement)).toEqual(done);
+    expect(await s.storedMoves()).toHaveLength(2);
+    expect(s.receipts()).toHaveLength(1);
+    expect(s.receipts()[0]).toMatchObject({
+      targetId: cement,
+      memo: {
+        outcome: 'saved',
+        before: { code: 'VT-1', hand: 10_000, held: 3_000 },
+        after: { code: 'VT-1', hand: 12_500, held: 3_000 },
+      },
+    });
+  });
+
+  it('goods-in: a receipt over a figure that moved is a 409 that carries the new figure, and writes nothing', async () => {
+    const s = await stockTenant();
+    const { cement } = s.w.ids;
+    const first = await s.counted(cement, 10_000, '');
+    await s.counted(cement, 11_000, first.version);
+
+    const late = await s.receive(cement, 1_000, first.version);
+
+    expect(late.statusCode).toBe(409);
+    expect(late.json<{ current: { hand: number } }>().current).toMatchObject({ hand: 11_000 });
+    expect(await s.storedMoves()).toHaveLength(2);
+    expect(s.receipts()).toEqual([]);
+  });
+
+  it('goods-in: is refused for one who may not edit products (403), a body that is no receipt (400), a product whose stock is not kept (400) and a product that is gone (404)', async () => {
+    const s = await stockTenant();
+    const { cement, fee } = s.w.ids;
+    expect((await s.receive(cement, 1_000, '', s.w.viewer.call)).statusCode).toBe(403);
+    expect((await s.receive(cement, 1_000, '', s.w.someone.call)).statusCode).toBe(403);
+    for (const body of [
+      { received: 0, version: '' },
+      { received: -1, version: '' },
+      { received: 1.5, version: '' },
+      { received: 10 ** 13, version: '' },
+      { received: 1_000 },
+      { received: 1_000, version: '', other: 1 },
+    ]) {
+      const bad = await s.w.office.call.send('POST', productRoutes.received(cement), body);
+      expect(bad.statusCode, JSON.stringify(body)).toBe(400);
+    }
+    const unkept = await s.receive(fee, 1_000, '');
+    expect(unkept.statusCode).toBe(400);
+    expect(unkept.json<{ details: string }>().details).toBe(STOCK_NOT_KEPT);
+    expect((await s.receive('nope', 1_000, '')).statusCode).toBe(404);
+    expect(await s.stored()).toEqual([]);
+    expect(await s.storedMoves()).toEqual([]);
+    expect(s.receipts()).toEqual([]);
   });
 });

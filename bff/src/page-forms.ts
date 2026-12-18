@@ -23,6 +23,7 @@ export const ACT_KINDS: Record<ActionId, KindName | null> = {
   'product.import': 'product',
   'product.delete': 'product',
   'product.count': 'product',
+  'product.receive': 'product',
   'order.create': 'order',
   'order.save': 'order',
   'order.confirm': 'order',

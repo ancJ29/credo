@@ -1,0 +1,31 @@
+info:
+  name: Receive goods of a product
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/products/:id/stock/received"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{productId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "received": 2000, "version": "{{stockVersion}}" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Goods that came in: raises what is on hand by the quantity, in thousandths (2000 is 2), a whole number above 0; what is held for orders stays. Send "A product's stock" first: it keeps the stock's version, and this request sends it back.
+  A product whose stock is not kept is a 400 `stock-not-kept`. A version that has moved is a 409 with the figures now.
+  Sent before "Delete a product", which removes the product.

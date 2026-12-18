@@ -1,7 +1,7 @@
 info:
   name: Delete a product
   type: http
-  seq: 7
+  seq: 11
 
 http:
   method: DELETE

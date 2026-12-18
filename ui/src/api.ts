@@ -113,6 +113,7 @@ import {
   productDocSchema,
   productRoutes,
   type CountRequest,
+  type ReceiveRequest,
   type StockFigures,
   stockFiguresSchema,
   type StockReply,
@@ -317,6 +318,10 @@ export type CloseDayResult = { kind: 'closed'; reconciliation: Reconciliation } 
 /** A count made, with the product's stock as it now stands, or the figures it met (the version moved): a conflict is a result. */
 export type CountResult =
   { kind: 'counted'; reply: StockReply } | { kind: 'moved'; current: StockFigures };
+
+/** Goods received, with the product's stock as it now stands, or the figures it met (the version moved): a conflict is a result. */
+export type ReceiveResult =
+  { kind: 'received'; reply: StockReply } | { kind: 'moved'; current: StockFigures };
 
 /** A staff setup or a person saved, or the version moved: a conflict is a result, not an error. */
 export type SaveStaffSetupResult = { kind: 'saved'; doc: StaffSetupDoc } | { kind: 'conflict' };
@@ -1625,6 +1630,18 @@ export function createApi({
       }
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'counted', reply: await read(response, stockReplySchema) };
+    },
+
+    /** Goods that came in, over the version read; a 409 carries the figures as they are now. */
+    async receiveStock(id: string, request: ReceiveRequest): Promise<ReceiveResult> {
+      const response = await send('POST', productRoutes.received(id), request);
+      if (response.status === 409) {
+        const current = await currentOf(response, stockFiguresSchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'moved', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'received', reply: await read(response, stockReplySchema) };
     },
 
     /** A driver's day closed with the requests the page showed and the cash handed in. */

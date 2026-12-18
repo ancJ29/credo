@@ -1,6 +1,6 @@
 import { newFiledId, type StockLine, type StockReply } from '@credo/shared';
 import { Stack } from '@mantine/core';
-import { type CountAnswer, ProductStock } from '../parts/ProductStock';
+import { type CountAnswer, ProductStock, type ReceiveAnswer } from '../parts/ProductStock';
 
 const ULID = '01ARYZ6S41TSV4RRFFQ69G5FAV';
 const PRODUCT = '01BX5ZZKBKACTAV9WEVGEMMVRY';
@@ -8,6 +8,8 @@ const AT = Date.UTC(2026, 11, 16, 9, 0, 0);
 const BY = { id: '01CCCCCCCCCCCCCCCCCCCCCCCC', code: 'EMP-0002', name: 'Lê Thị Lan' };
 /** The count a state never presses: bound, so that no body of its own waits for a call. */
 const NEVER = Promise.resolve.bind(Promise, 'counted') as () => Promise<CountAnswer>;
+/** The goods received a state never presses, bound the same way. */
+const NEVER_IN = Promise.resolve.bind(Promise, 'received') as () => Promise<ReceiveAnswer>;
 
 const line = (over: Partial<StockLine>): StockLine => ({
   id: newFiledId('stockMoves', '2026-12-16', ULID),
@@ -57,7 +59,9 @@ const box = (node: React.ReactNode) => <Stack p="md">{node}</Stack>;
 export const ProductStockStates = [
   {
     name: 'None yet',
-    node: box(<ProductStock reply={reply({})} unit="bao" canCount onCount={NEVER} />),
+    node: box(
+      <ProductStock reply={reply({})} unit="bao" canCount onCount={NEVER} onReceive={NEVER_IN} />,
+    ),
   },
   {
     name: 'Two figures and what moved them',
@@ -67,6 +71,7 @@ export const ProductStockStates = [
         unit="bao"
         canCount
         onCount={NEVER}
+        onReceive={NEVER_IN}
       />,
     ),
   },
@@ -78,12 +83,15 @@ export const ProductStockStates = [
         unit="bao"
         canCount
         onCount={NEVER}
+        onReceive={NEVER_IN}
       />,
     ),
   },
   {
     name: 'Below zero',
-    node: box(<ProductStock reply={SHORT} unit="bao" canCount onCount={NEVER} />),
+    node: box(
+      <ProductStock reply={SHORT} unit="bao" canCount onCount={NEVER} onReceive={NEVER_IN} />,
+    ),
   },
   {
     name: 'One who may not count',
@@ -93,6 +101,7 @@ export const ProductStockStates = [
         unit="bao"
         canCount={false}
         onCount={NEVER}
+        onReceive={NEVER_IN}
       />,
     ),
   },
@@ -104,6 +113,7 @@ export const ProductStockStates = [
         unit="bao"
         canCount
         onCount={NEVER}
+        onReceive={NEVER_IN}
         opened
         typed="12"
       />,
@@ -117,6 +127,7 @@ export const ProductStockStates = [
         unit="bao"
         canCount
         onCount={NEVER}
+        onReceive={NEVER_IN}
         opened
         typed="10"
       />,
@@ -134,6 +145,36 @@ export const ProductStockStates = [
         unit="bao"
         canCount={false}
         onCount={NEVER}
+        onReceive={NEVER_IN}
+      />,
+    ),
+  },
+  {
+    name: 'Goods received open',
+    node: box(
+      <ProductStock
+        reply={reply({ hand: 10_000, moves: [COUNTED] })}
+        unit="bao"
+        canCount
+        onCount={NEVER}
+        onReceive={NEVER_IN}
+        receiving
+        typed="5"
+      />,
+    ),
+  },
+  {
+    name: 'Goods received, in the history',
+    node: box(
+      <ProductStock
+        reply={reply({
+          hand: 15_000,
+          moves: [line({ cause: { kind: 'received' }, hand: 5_000, handNow: 15_000 }), COUNTED],
+        })}
+        unit="bao"
+        canCount
+        onCount={NEVER}
+        onReceive={NEVER_IN}
       />,
     ),
   },
@@ -145,6 +186,7 @@ export const ProductStockStates = [
         unit="bao"
         canCount
         onCount={NEVER}
+        onReceive={NEVER_IN}
         opened
         typed="12"
         said="moved"
@@ -159,6 +201,7 @@ export const ProductStockStates = [
         unit="bao"
         canCount
         onCount={NEVER}
+        onReceive={NEVER_IN}
         opened
         typed="12"
         said="failed"
@@ -167,11 +210,15 @@ export const ProductStockStates = [
   },
   {
     name: 'Being read',
-    node: box(<ProductStock reply={null} unit="bao" canCount onCount={NEVER} />),
+    node: box(
+      <ProductStock reply={null} unit="bao" canCount onCount={NEVER} onReceive={NEVER_IN} />,
+    ),
   },
   {
     name: 'The read failed',
-    node: box(<ProductStock reply="failed" unit="bao" canCount onCount={NEVER} />),
+    node: box(
+      <ProductStock reply="failed" unit="bao" canCount onCount={NEVER} onReceive={NEVER_IN} />,
+    ),
   },
   {
     name: 'Two figures, on a phone',
@@ -186,6 +233,7 @@ export const ProductStockStates = [
         unit="bao"
         canCount
         onCount={NEVER}
+        onReceive={NEVER_IN}
       />,
     ),
     phone: true as const,

@@ -47,7 +47,7 @@ export const stockSchema = z.strictObject({
 });
 export type Stock = z.infer<typeof stockSchema>;
 
-/** What one record of a change names as its cause: an order (its id and number) or a count. */
+/** What one record of a change names as its cause: an order (its id and number), a count or goods received. */
 export const stockCauseSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('order'),
@@ -55,6 +55,7 @@ export const stockCauseSchema = z.discriminatedUnion('kind', [
     number: z.string().min(1).max(40),
   }),
   z.strictObject({ kind: z.literal('count') }),
+  z.strictObject({ kind: z.literal('received') }),
 ]);
 export type StockCause = z.infer<typeof stockCauseSchema>;
 
@@ -222,7 +223,7 @@ export function movesOfProduct(
 }
 
 /** What a line names as its cause: an order (its id and number, to a viewer who may open orders, else
- * only that it was one) or a count. */
+ * only that it was one), a count or goods received. */
 export const stockLineCauseSchema = z.union([
   stockCauseSchema,
   z.strictObject({ kind: z.literal('order') }),
@@ -284,6 +285,13 @@ export const countRequestSchema = z.strictObject({
   version: z.string(),
 });
 export type CountRequest = z.infer<typeof countRequestSchema>;
+
+/** Goods received: what came in, in thousandths above 0, over the version the page read. */
+export const receiveRequestSchema = z.strictObject({
+  received: z.number().int().min(1).max(STOCK_MAX),
+  version: z.string(),
+});
+export type ReceiveRequest = z.infer<typeof receiveRequestSchema>;
 
 /** Why a count is refused for a product whose stock is not kept. */
 export const STOCK_NOT_KEPT = 'stock-not-kept';

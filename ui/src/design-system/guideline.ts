@@ -4258,7 +4258,17 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'What the page does with a count, in thousandths over the version read: it says kept, met a figure that moved, or failed.',
         },
+        {
+          prop: 'onReceive',
+          is: 'meaning',
+          line: 'What the page does with goods received, in thousandths over the version read: it says kept, met a figure that moved, or failed.',
+        },
         { prop: 'opened', is: 'meaning', line: 'The box begins open, for a state that shows it.' },
+        {
+          prop: 'receiving',
+          is: 'meaning',
+          line: 'The box that begins open is the goods received’s, not the count’s.',
+        },
         { prop: 'typed', is: 'content', line: 'What the open box begins with.' },
         {
           prop: 'said',
@@ -4299,6 +4309,14 @@ export const GUIDELINE: {
         },
         { name: 'One who may not count', line: 'The figures and lines, with no button.' },
         { name: 'The count open', line: 'The box with what was typed, and save and cancel.' },
+        {
+          name: 'Goods received open',
+          line: 'The box of the quantity received, with what was typed, and save and cancel; no line about what is held.',
+        },
+        {
+          name: 'Goods received, in the history',
+          line: 'A line that says how many were received and the figure in the warehouse now.',
+        },
         {
           name: 'The count open over goods held for orders',
           line: 'The box’s own description, under it and at the card’s width (the box alone is 180 wide), says how many are held and that they belong in the number, loaded ones too.',

@@ -11,6 +11,8 @@ import {
   STOCK_MOVE_KIND,
   type StockMove,
   holdsOfProduct,
+  receiveRequestSchema,
+  stockCauseSchema,
   stockAfter,
   stockMoveSchema,
   stockReplySchema,
@@ -342,6 +344,19 @@ describe('The records and what a page sends and reads', () => {
       records: [{ v: B, record: stamped(STOCK_MOVE_KIND, written) }],
     });
     expect(moves.records[0].record.schemaVersion).toBe(STOCK_MOVE_KIND.forms[0].version);
+  });
+
+  it('goods-in: reads goods received as a whole figure above 0 over a version, and a receipt as a cause with nothing else', () => {
+    expect(receiveRequestSchema.safeParse({ received: 1, version: '' }).success).toBe(true);
+    expect(receiveRequestSchema.safeParse({ received: STOCK_MAX, version: A }).success).toBe(true);
+    expect(receiveRequestSchema.safeParse({ received: 0, version: '' }).success).toBe(false);
+    expect(receiveRequestSchema.safeParse({ received: 1.5, version: '' }).success).toBe(false);
+    expect(receiveRequestSchema.safeParse({ received: STOCK_MAX + 1, version: '' }).success).toBe(
+      false,
+    );
+    expect(receiveRequestSchema.safeParse({ received: 1, version: '', x: 1 }).success).toBe(false);
+    expect(stockCauseSchema.safeParse({ kind: 'received' }).success).toBe(true);
+    expect(stockCauseSchema.safeParse({ kind: 'received', x: 1 }).success).toBe(false);
   });
 
   it('own-stock#13: read a count as a whole figure from 0 over a version, and a reply with its figures and lines', () => {

@@ -30,10 +30,12 @@ const signedOf = (thousandths: number, language: string) =>
 /** What a count asks of the page that holds it: counted in thousandths; the answer says whether it was
  * kept, met a figure that moved meanwhile (the page then holds the new one) or failed. */
 export type CountAnswer = 'counted' | 'moved' | 'failed';
+/** What goods received ask of the page that holds them: the same three answers, said by what was done. */
+export type ReceiveAnswer = 'received' | 'moved' | 'failed';
 
 /**
  * A product's two figures, the one in the warehouse and the one held for orders, the button that counts what
- * is on the shelf and the changes of the last days, each naming what moved the figures, who and when. The
+ * is on the shelf, the button that takes goods in and the changes of the last days, each naming what moved the figures, who and when. The
  * count is typed in units over the figures as the page read them: a figure that moved meanwhile says so and
  * shows the new one, and what was typed stays for the next press. Nothing is worked out here: the figures
  * and the lines are the server's, and a shortage is shown as it is, a figure below zero too. `reply` is none
@@ -45,7 +47,9 @@ export function ProductStock({
   unit,
   canCount,
   onCount,
+  onReceive,
   opened = false,
+  receiving = false,
   typed = '',
   said = null,
 }: {
@@ -53,13 +57,18 @@ export function ProductStock({
   unit: string;
   canCount: boolean;
   onCount: (thousandths: number, version: string) => Promise<CountAnswer>;
+  onReceive: (thousandths: number, version: string) => Promise<ReceiveAnswer>;
   opened?: boolean;
+  /** Begin with the box of goods received open, not the count's. */
+  receiving?: boolean;
   typed?: string;
   said?: 'moved' | 'failed' | null;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
-  const [open, setOpen] = useState(opened);
+  const [open, setOpen] = useState<'count' | 'receive' | null>(
+    receiving ? 'receive' : opened ? 'count' : null,
+  );
   const [text, setText] = useState(typed);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -77,9 +86,11 @@ export function ProductStock({
   const read = readNumberText(text, language, { minus: false, decimals: 3 });
   const counted = read.kind === 'bad' ? null : read.kind === 'none' ? null : read.value;
   const thousandths = counted === null ? null : Math.round(counted * 1000);
-  const fits = thousandths !== null && thousandths <= STOCK_MAX;
+  // Goods received are above 0; a count may be 0.
+  const fits =
+    thousandths !== null && thousandths <= STOCK_MAX && (open === 'count' || thousandths > 0);
   const close = () => {
-    setOpen(false);
+    setOpen(null);
     setText('');
     setTried(false);
     setMessage(null);
@@ -88,9 +99,12 @@ export function ProductStock({
     setTried(true);
     if (!fits) return;
     setBusy(true);
-    const answer = await onCount(thousandths, reply.version);
+    const answer =
+      open === 'receive'
+        ? await onReceive(thousandths, reply.version)
+        : await onCount(thousandths, reply.version);
     setBusy(false);
-    if (answer === 'counted') close();
+    if (answer === 'counted' || answer === 'received') close();
     else setMessage(answer);
   };
   // The small labels are capitals from 768 and plain words on a phone, as every field's label is.
@@ -111,6 +125,9 @@ export function ProductStock({
   /** What a change did, said by what moved: a count says what was counted (and, where the figure changed, by how much); goods out, back or held say how many and the figure now, and the held figure too where it moved in the same press. */
   const changeOf = (line: StockLine) => {
     const now = unitsOf(line.handNow, language);
+    if (line.cause.kind === 'received') {
+      return t('lists.stock.lineReceived', { n: unitsOf(line.hand, language), now });
+    }
     if (line.cause.kind === 'count') {
       return line.hand === 0
         ? t('lists.stock.lineSame', { now })
@@ -200,26 +217,37 @@ export function ProductStock({
         </Stack>
       ) : null}
       {canCount && !open ? (
-        <ActionButton meaning="other" onClick={() => setOpen(true)}>
-          {t('lists.stock.count')}
-        </ActionButton>
+        <Group gap="xs">
+          <ActionButton meaning="other" onClick={() => setOpen('count')}>
+            {t('lists.stock.count')}
+          </ActionButton>
+          <ActionButton meaning="other" onClick={() => setOpen('receive')}>
+            {t('lists.stock.receive')}
+          </ActionButton>
+        </Group>
       ) : null}
       {open ? (
         <Stack gap="xs">
           <TextInput
-            label={t('lists.stock.counted', { unit })}
+            label={t(open === 'receive' ? 'lists.stock.receiveBox' : 'lists.stock.counted', {
+              unit,
+            })}
             inputMode="decimal"
             autoComplete="off"
             // the box alone is 180 wide; the label, the line under it and the error take the card's width
             styles={{ wrapper: { width: 180 } }}
             inputWrapperOrder={['label', 'input', 'description', 'error']}
             description={
-              reply.held > 0
+              open === 'count' && reply.held > 0
                 ? t('lists.stock.heldLine', { held: unitsOf(reply.held, language), unit })
                 : undefined
             }
             value={text}
-            error={tried && !fits ? t('lists.stock.bad') : undefined}
+            error={
+              tried && !fits
+                ? t(open === 'receive' ? 'lists.stock.receiveBad' : 'lists.stock.bad')
+                : undefined
+            }
             onChange={(event) => setText(event.currentTarget.value)}
           />
           {message === 'moved' ? (
@@ -229,7 +257,7 @@ export function ProductStock({
           ) : null}
           {message === 'failed' ? (
             <FormMessage kind="error" standing>
-              {t('lists.stock.countFailed')}
+              {t(open === 'receive' ? 'lists.stock.receiveFailed' : 'lists.stock.countFailed')}
             </FormMessage>
           ) : null}
           <Group gap="xs">
@@ -237,7 +265,7 @@ export function ProductStock({
               {t('lists.stock.cancel')}
             </ActionButton>
             <ActionButton meaning="main" busy={busy} onClick={() => void press()}>
-              {t('lists.stock.save')}
+              {t(open === 'receive' ? 'lists.stock.receiveSave' : 'lists.stock.save')}
             </ActionButton>
           </Group>
         </Stack>
@@ -283,5 +311,30 @@ export function ProductStockOf({ page, id, unit }: { page: PageProps; id: string
     });
     return done?.kind ?? 'failed';
   };
-  return <ProductStock reply={reply} unit={unit} canCount={canCount} onCount={count} />;
+  const receive = async (thousandths: number, version: string): Promise<ReceiveAnswer> => {
+    const done = await write.run(async () => {
+      const answer = await api.receiveStock(id, { received: thousandths, version });
+      if (answer.kind === 'received') {
+        loaded.put(answer.reply);
+        return { kind: 'received' as const };
+      }
+      loaded.put({
+        ...answer.current,
+        moves: (reply as StockReply).moves,
+        holds: (reply as StockReply).holds,
+      });
+      await loaded.check();
+      return { kind: 'moved' as const };
+    });
+    return done?.kind ?? 'failed';
+  };
+  return (
+    <ProductStock
+      reply={reply}
+      unit={unit}
+      canCount={canCount}
+      onCount={count}
+      onReceive={receive}
+    />
+  );
 }

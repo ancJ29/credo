@@ -175,7 +175,7 @@ describe('a write marks the reads it changes stale', () => {
       );
       return client.getQueryState(['stock'])?.isInvalidated;
     };
-    for (const act of ['confirmOrder', 'cancelOrder', 'deliver', 'countStock']) {
+    for (const act of ['confirmOrder', 'cancelOrder', 'deliver', 'countStock', 'receiveStock']) {
       expect(await stale(act), act).toBe(true);
     }
     expect(await stale('saveCustomer')).toBe(false);

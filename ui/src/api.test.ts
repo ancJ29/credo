@@ -399,6 +399,38 @@ describe('the API client', () => {
     });
   });
 
+  it('Goods received are sent over the version read: a 409 that carries the figures is a result, one that carries none and a refusal are errors', async () => {
+    const id = demoId(7);
+    const version = demoId(8);
+    const reply = { id, kept: true, version, hand: 12_000, held: 0, moves: [], holds: [] };
+    const figures = { id, kept: true, version: demoId(9), hand: 7_000, held: 0 };
+    const { calls, api } = fake(
+      json(reply),
+      json({ error: 'Conflict', current: figures }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 400),
+    );
+
+    expect(await api.receiveStock(id, { received: 2_000, version })).toEqual({
+      kind: 'received',
+      reply,
+    });
+    expect(await api.receiveStock(id, { received: 1_000, version })).toEqual({
+      kind: 'moved',
+      current: figures,
+    });
+    await expect(api.receiveStock(id, { received: 1_000, version })).rejects.toMatchObject({
+      status: 409,
+    });
+    await expect(api.receiveStock(id, { received: 1_000, version })).rejects.toMatchObject({
+      status: 400,
+    });
+    expect(calls.map((call) => [call.init.method, call.path])).toEqual(
+      Array.from({ length: 4 }, () => ['POST', `/api/products/${id}/stock/received`]),
+    );
+    expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ received: 2_000, version });
+  });
+
   it('A product’s stock is read from its own route and counted over the version read: a 409 that carries the figures is a result, one that carries none, a refusal and a wrong shape are errors', async () => {
     const id = demoId(7);
     const version = demoId(8);
