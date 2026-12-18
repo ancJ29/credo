@@ -155,7 +155,7 @@ describe('the orders whose turn it is', () => {
     const number = document
       .getElementById(named.getAttribute('aria-describedby')!)!
       .querySelector('span')!
-      .textContent!.replace(/ ·$/, '');
+      .textContent.replace(/ ·$/, '');
     await user.click(named);
     expect(
       await screen.findByRole('heading', {

@@ -318,7 +318,7 @@ describe('the story of an order and its delivery, on a phone', () => {
     if (sent.kind !== 'done') throw new Error('the draft is sent');
     const delivery = sent.doc.request!;
     const listed = async () =>
-      (await screen.findByRole('button', { name: new RegExp(draft.number) })).textContent;
+      (await screen.findByRole('button', { description: new RegExp(draft.number) })).textContent;
 
     await goTo('orders');
     expect(await listed()).toContain('Chờ giao');
