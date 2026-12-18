@@ -25,6 +25,7 @@ import { type PageProps, useLoad } from '../page';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { FormMessage } from '../components/molecules/FormMessage';
+import { deliveredOf, type Give, giveOf } from '../givePart';
 import { numberOf, priceOf, useMoney } from '../number';
 import { RecordLines, type RecordLine } from '../components/organisms/RecordLines';
 import { DangerZone } from '../components/organisms/DangerZone';
@@ -120,11 +121,14 @@ export function LinesTable({
   rows,
   totalLabel,
   codes,
+  notes,
 }: {
   lines: readonly OrderLine[];
   total: number;
   rows?: boolean;
   totalLabel?: string;
+  /** What to say under a line, by product: how much of it was delivered. */
+  notes?: ReadonlyMap<string, string>;
   /** Each product's code as it is today (`useCodesNow`); none draws the codes the lines kept. */
   codes?: CodesNow;
 }) {
@@ -136,7 +140,10 @@ export function LinesTable({
     <RecordLines
       headings={headings}
       lines={lines.map((line) =>
-        lineRow(line, { code: codes?.('products', { id: line.productId, code: line.code }) }),
+        lineRow(line, {
+          code: codes?.('products', { id: line.productId, code: line.code }),
+          note: notes?.get(line.productId),
+        }),
       )}
       rows={rows}
       total={{ label: totalLabel ?? t('orders.total'), amount: money(total) }}
@@ -231,14 +238,33 @@ export const neverGiven = (order: Order) =>
   order.state === 'confirmed' &&
   order.request === null &&
   order.dropped === undefined &&
-  order.confirmedOn !== undefined;
+  order.confirmedOn !== undefined &&
+  !hasParts(order);
+
+/** Whether a part of the order was delivered: what is left of it is given again or cancelled. */
+export const hasParts = (order: Order) => (order.delivered?.length ?? 0) > 0;
+
+/** What a confirmed order says of each line a part of it was delivered of: "Đã giao 6/10 cái", by product. */
+export function useDeliveredNotes(order: Order) {
+  const { t, i18n } = useTranslation();
+  return new Map(
+    [...deliveredOf(order)].map(([productId, { done, all, unit }]) => [
+      productId,
+      t('orders.deliveredOf', {
+        done: numberOf(done, i18n.language),
+        all: numberOf(all, i18n.language),
+        unit,
+      }),
+    ]),
+  );
+}
 
 /** What an order says where its delivery would be, when it has none: why a cancelled order was cancelled, why its delivery was (and that it can be given again), or that none was made. */
 export function noRequestOf(t: TFunction, order: Order) {
   if (order.state === 'cancelled' && order.cancelReason !== undefined) {
     return t('orders.cancelledWhy', { reason: order.cancelReason });
   }
-  if (order.state !== 'confirmed') return t('orders.noRequest');
+  if (order.state !== 'confirmed' || hasParts(order)) return t('orders.noRequest');
   const { dropped } = order;
   if (neverGiven(order)) return t('orders.notGiven');
   return dropped?.reason === undefined
@@ -402,12 +428,17 @@ export function MovePanel({
   );
 }
 
+/** The part of an order a give carries, by product and quantity; none is the whole rest. */
+export type SendLines = { productId: string; quantity: number }[];
+
 /** What a person has chosen for a step that sends, kept by the page and not by the card or the dialog that asks it: the page draws one or the other by its width, and a change of width must not throw a choice away. The driver (`null` while nobody has touched the box, `''` a choice let go by hand, else the id chosen) and the day picked (none until picked: the day today unless the order's is later); `reset` forgets both, for a new version of the order. The window that adds a person (`adding`, with the words typed) is the page's too, for the same reason: it is drawn once, over the card or the dialog, and a turn of the window across 768 loses nothing typed in it. A person added is chosen at once (`add`), unless the window she was added in has closed; `added` says who and whether an earlier press had saved her, until the next choice. */
 export function useSendChoice(page: PageProps, minDay: string) {
   const [driverId, setDriverId] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ typed: string; window: number } | null>(null);
   const [added, setAdded] = useState<{ id: string; name: string; already: boolean } | null>(null);
+  /** What each line's box of the give holds as typed, by product; a line not typed is its whole rest. */
+  const [typed, setTyped] = useState<Record<string, string>>({});
   /** The window open now (its number), none once it is closed: an add's answer that comes after its window closed only fills the list. */
   const openWindow = useRef<number | null>(null);
   const windows = useRef(0);
@@ -421,6 +452,9 @@ export function useSendChoice(page: PageProps, minDay: string) {
       setAdded(null);
     },
     onDay: setPicked,
+    typed,
+    onQuantity: (productId: string, text: string) =>
+      setTyped((now) => ({ ...now, [productId]: text })),
     adding,
     /** Opens the window that adds a person, over the order, its name box starting with `typed`. */
     openAdding: (typed: string) => {
@@ -447,6 +481,7 @@ export function useSendChoice(page: PageProps, minDay: string) {
       setDriverId(keep ? keep.id : null);
       setAdded(keep);
       setPicked(null);
+      setTyped({});
     },
   };
 }
@@ -458,8 +493,12 @@ export function useSendBoxes(
   minDay: string,
   disabled: boolean,
   choice: SendChoice,
+  /** What of the order is left to deliver, for the give's boxes of a part; none draws none. */
+  rest?: readonly OrderLine[],
 ) {
   const loaded = useDrivers(page);
+  const { i18n } = useTranslation();
+  const give = rest && giveOf(rest, choice.typed, i18n.language);
   const { day, onDriver, onDay, adding, added } = choice;
   const { drivers } = loaded;
   const only = drivers.length === 1 ? drivers[0].id : null;
@@ -489,8 +528,11 @@ export function useSendBoxes(
     add: page.user.root ? { onAdd: choice.openAdding, open: adding !== null } : undefined,
     added,
     seesStaff: can(page.user, 'staff.canView'),
+    /** The give's boxes of a part, and what they say to send. */
+    give,
+    onQuantity: choice.onQuantity,
     // The one judge the server uses: the box's bounds above only keep a person inside it.
-    ready: driverId !== '' && sendableOn(minDay, today, day) && !disabled,
+    ready: driverId !== '' && sendableOn(minDay, today, day) && !disabled && (give?.ready ?? true),
   };
 }
 
@@ -505,6 +547,8 @@ export function SendForm({
   seesStaff = false,
   add,
   added,
+  give,
+  onQuantity,
   onDriver,
   onDay,
 }: {
@@ -523,6 +567,9 @@ export function SendForm({
   add?: { onAdd: (typed: string) => void; open: boolean };
   /** The person just added in that window: a line says whether she was saved by an earlier press, and where she may not deliver. */
   added?: { id: string; name: string; already: boolean } | null;
+  /** The boxes of a part, one a line of what is left to deliver; none, the whole rest is given as before. */
+  give?: Give;
+  onQuantity?: (productId: string, text: string) => void;
   onDriver: (id: string) => void;
   onDay: (day: string) => void;
 }) {
@@ -608,6 +655,21 @@ export function SendForm({
         value={day || null}
         onChange={(next) => onDay(next ?? '')}
       />
+      {give?.boxes.map((line) => (
+        <TextInput
+          key={line.productId}
+          label={`${t('orders.giveQuantity')} · ${line.name}`}
+          inputMode="decimal"
+          autoComplete="off"
+          w="100%"
+          maw={420}
+          value={line.text}
+          rightSection={<Text {...TYPE.caption}>{line.unit}</Text>}
+          rightSectionWidth={64}
+          error={line.bad ? t('orders.quantityBad') : undefined}
+          onChange={(event) => onQuantity?.(line.productId, event.currentTarget.value)}
+        />
+      ))}
       {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
     </Stack>
   );
@@ -623,6 +685,7 @@ export function SendPanel({
   busy,
   hint,
   choice,
+  rest,
   onSend,
 }: {
   page: PageProps;
@@ -636,13 +699,15 @@ export function SendPanel({
   hint?: string;
   /** The driver and the day chosen, the page's (see `useSendChoice`). */
   choice: SendChoice;
-  onSend: (driverId: string, day: string) => void;
+  /** What of the order is left to deliver: the give's boxes of a part. None draws none. */
+  rest?: readonly OrderLine[];
+  onSend: (driverId: string, day: string, lines?: SendLines) => void;
 }) {
-  const boxes = useSendBoxes(page, minDay, disabled, choice);
-  const { loaded, drivers, driverId, day, ready } = boxes;
+  const boxes = useSendBoxes(page, minDay, disabled, choice, rest);
+  const { loaded, drivers, driverId, day, ready, give } = boxes;
   const send = (event: SubmitEvent) => {
     event.preventDefault();
-    if (ready) onSend(driverId, day);
+    if (ready) onSend(driverId, day, give?.lines);
   };
   return (
     <SectionCard record title={title}>

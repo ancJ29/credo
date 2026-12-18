@@ -112,7 +112,13 @@ import {
   type PhotoReply,
   GONE_CUSTOMER,
   goneProduct,
+  keepsStock,
+  PARTS_MAX,
+  partOf,
   priceLines,
+  restOf,
+  thousandthsOf,
+  withoutRest,
   photoAddressRequestSchema,
   proofIsValid,
   normaliseEmployeeCode,
@@ -1223,18 +1229,23 @@ export function createFakeApi({
     const live = request && requestAt(request.id).record;
     const open = record.state === 'draft' || record.state === 'confirmed';
     if (found.v !== version || !open || live?.state === 'delivered') return metIn(list, id);
+    // an order with a part delivered keeps it: its rest is what is cancelled, once no delivery of it is live
+    const resting = (record.delivered?.length ?? 0) > 0;
+    if (resting && request) return metIn(list, id);
     const { docs, moved, passed } = flowing(
       [
         {
           kind: 'order',
           id,
-          button: 'cancel',
-          next: {
-            ...record,
-            state: 'cancelled',
-            request: null,
-            ...(reason === undefined ? {} : { cancelReason: reason }),
-          },
+          button: resting ? 'fulfil' : 'cancel',
+          next: resting
+            ? withoutRest(record, reason)
+            : {
+                ...record,
+                state: 'cancelled',
+                request: null,
+                ...(reason === undefined ? {} : { cancelReason: reason }),
+              },
         },
       ],
       [day],
@@ -1314,6 +1325,14 @@ export function createFakeApi({
       throw new ApiError(400);
     // A driver whose day is closed is sent nothing more for it.
     if (closedFor(request.day, driver.id)) throw new ApiError(400, true, null, DAY_CLOSED);
+    // The part this delivery carries: the whole rest, or the lines asked, each within its line's rest.
+    const given = partOf(found, request.lines);
+    if (!given || (found.delivered?.length ?? 0) >= PARTS_MAX) throw new ApiError(400);
+    // A company that keeps stock gives its orders whole, until the parts' goods are kept.
+    const thousandths = (lines: readonly { quantity: number }[]) =>
+      lines.reduce((sum, line) => sum + thousandthsOf(line.quantity), 0);
+    if (keepsStock(flowOf(DEMO_CODE).flow) && thousandths(given) !== thousandths(restOf(found)))
+      throw new ApiError(400, false, null, 'part-needs-goods');
     // An id this list holds for another request is a conflict, as the BFF has it.
     const taken = dayAt(madeOn(request.id)!).at(request.id);
     if (taken) throw new ApiError(409, true);
@@ -1326,13 +1345,23 @@ export function createFakeApi({
       driver,
       order: { id: found.id, day: found.day, number: found.number },
       customer: structuredClone(found.customer),
-      lines: structuredClone(found.lines),
-      total: found.total,
+      lines: structuredClone(given),
+      total: given.reduce((sum, line) => sum + line.amount, 0),
       madeAt: Date.now(),
       ...(found.note === undefined ? {} : { note: found.note }),
       extra: {},
     };
-    const link = { id: made.id, number: made.number, day: made.day, driver };
+    // the status the order stands at as it is given, which a part delivered brings it back to
+    const from = confirming
+      ? 'confirmed'
+      : statusOf(FLOW_KINDS, flowOf(DEMO_CODE).flow, 'order', found);
+    const link = {
+      id: made.id,
+      number: made.number,
+      day: made.day,
+      driver,
+      ...(from === 'confirmed' ? {} : { from }),
+    };
     const withoutDropped = ({ dropped: _dropped, ...rest }: Order): Order => rest;
     const { docs, moved, passed } = flowing(
       [

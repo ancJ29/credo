@@ -1,4 +1,4 @@
-import { newFiledId, type OrderDoc, type SavedOrder } from '@credo/shared';
+import { newFiledId, type OrderDoc, type OrderLine, restOf, type SavedOrder } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { IconPhone, IconRepeat, IconTruck } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
@@ -18,10 +18,12 @@ import { type Outcome, useSave } from '../useSave';
 import {
   CancelPanel,
   ConfirmPanel,
+  hasParts,
   neverGiven,
   orderReasons,
   type SendChoice,
   SendForm,
+  type SendLines,
   SendPanel,
   useSendBoxes,
 } from './OrderParts';
@@ -45,27 +47,34 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
    * found on its first day. Dropped when the server refused it or the order moved (a delivery made and then cancelled
    * keeps its id for good, so a send again makes a new one), so the next press makes it anew from the date as it stands. */
   const made = useRef<{ id: string; over: string } | null>(null);
-  const send = (doc: OrderDoc, confirming: boolean) => (driverId: string, day: string) =>
-    void run(
-      sending.run,
-      async () => {
-        if (made.current?.over !== doc.v) {
-          made.current = { id: newFiledId('deliveries', page.today(), newId()), over: doc.v };
-        }
-        const request = { id: made.current.id, version: doc.v, driverId, day };
-        const result = await (
-          confirming
-            ? page.api.confirmOrder(doc.record.id, request)
-            : page.api.sendOrder(doc.record.id, request)
-        ).catch((error: unknown) => {
-          if (error instanceof ApiError && error.status === 400) made.current = null;
-          throw error;
-        });
-        if (result.kind === 'conflict') made.current = null;
-        return result;
-      },
-      confirming ? 'confirmed' : 'sent',
-    );
+  const send =
+    (doc: OrderDoc, confirming: boolean) => (driverId: string, day: string, lines?: SendLines) =>
+      void run(
+        sending.run,
+        async () => {
+          if (made.current?.over !== doc.v) {
+            made.current = { id: newFiledId('deliveries', page.today(), newId()), over: doc.v };
+          }
+          const request = {
+            id: made.current.id,
+            version: doc.v,
+            driverId,
+            day,
+            ...(lines === undefined ? {} : { lines }),
+          };
+          const result = await (
+            confirming
+              ? page.api.confirmOrder(doc.record.id, request)
+              : page.api.sendOrder(doc.record.id, request)
+          ).catch((error: unknown) => {
+            if (error instanceof ApiError && error.status === 400) made.current = null;
+            throw error;
+          });
+          if (result.kind === 'conflict') made.current = null;
+          return result;
+        },
+        confirming ? 'confirmed' : 'sent',
+      );
   /** A draft confirmed with no driver and no day, for a company that confirms first. */
   const confirmAlone = (doc: OrderDoc) => () =>
     void run(
@@ -150,6 +159,7 @@ export function OrderActions({
   choice,
   unsaved,
   confirmFirst,
+  parts,
   mayEdit,
   mayCancel,
   onTheirs,
@@ -162,6 +172,8 @@ export function OrderActions({
   unsaved: boolean;
   /** The company confirms first: a draft is confirmed with no driver and day. */
   confirmFirst: boolean;
+  /** The company gives orders in parts (it keeps no stock): the give's boxes name each line's part. */
+  parts: boolean;
   /** Whoever changes orders: the confirm and the send again are drawn only then. */
   mayEdit: boolean;
   /** Whoever cancels orders: the cancel is drawn only then. */
@@ -172,6 +184,8 @@ export function OrderActions({
   const phone = usePhone();
   const { record: order } = doc;
   const { send, confirmAlone, cancel } = steps;
+  const rest = parts ? restOf(order) : undefined;
+  const resting = hasParts(order);
   // a phone's block under the quick acts is the cancel's alone; the send's is its dialog's
   const { busy, outcome } = phone ? steps.cancelling : steps;
 
@@ -202,22 +216,35 @@ export function OrderActions({
           hint={unsaved ? t('orders.saveFirst') : undefined}
           busy={busy}
           choice={choice}
+          rest={rest}
           onSend={send(doc, true)}
         />
       )}
       {mayEdit && !phone && order.state === 'confirmed' && order.request === null && (
         <SendPanel
           page={page}
-          title={t(neverGiven(order) ? 'orders.confirm' : 'orders.sendAgain')}
+          title={t(
+            resting ? 'orders.giveRest' : neverGiven(order) ? 'orders.confirm' : 'orders.sendAgain',
+          )}
           submit={t(neverGiven(order) ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit')}
           minDay={order.day}
           disabled={false}
           busy={busy}
           choice={choice}
+          rest={rest}
           onSend={send(doc, false)}
         />
       )}
-      {mayCancel && (
+      {mayCancel && resting && order.request === null && (
+        <CancelPanel
+          title={t('orders.cancelRest')}
+          text={t('orders.cancelRestText')}
+          confirm={t('orders.cancelRest')}
+          busy={busy}
+          onCancel={cancel(doc)}
+        />
+      )}
+      {mayCancel && !resting && (
         <CancelPanel
           title={t('orders.cancelOrder')}
           text={t(order.request ? 'orders.cancelOrderSentText' : 'orders.cancelOrderText')}
@@ -240,6 +267,7 @@ function SendDialog({
   busy,
   outcome,
   choice,
+  rest,
   onSend,
   onTheirs,
   onClose,
@@ -249,15 +277,17 @@ function SendDialog({
   submit: string;
   minDay: string;
   choice: SendChoice;
+  /** What of the order is left to deliver, for the give's boxes of a part; none draws none. */
+  rest?: readonly OrderLine[];
   busy: boolean;
   outcome: Outcome<OrderDoc>;
-  onSend: (driverId: string, day: string) => void;
+  onSend: (driverId: string, day: string, lines?: SendLines) => void;
   onTheirs: (current: OrderDoc) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const boxes = useSendBoxes(page, minDay, false, choice);
-  const { loaded, drivers, driverId, day, ready } = boxes;
+  const boxes = useSendBoxes(page, minDay, false, choice, rest);
+  const { loaded, drivers, driverId, day, ready, give } = boxes;
   // Decided once, as the boxes are first ready: wherever "Giao" can be pressed at the opening (the driver held or chosen) the window opens on it, not on a box whose list would open over the day. Never again: a later change would move the focus under her hands (and `Dialog` keeps to it).
   const [mainFirst, setMainFirst] = useState<boolean | null>(null);
   if (mainFirst === null && ready) setMainFirst(true);
@@ -273,7 +303,7 @@ function SendDialog({
           ? {
               main: {
                 label: submit,
-                onClick: () => ready && onSend(driverId, day),
+                onClick: () => ready && onSend(driverId, day, give?.lines),
                 disabled: !ready,
                 busy,
               },
@@ -295,6 +325,7 @@ export function OrderQuick({
   doc,
   may,
   confirmFirst,
+  parts,
   steps,
   choice,
   onTheirs,
@@ -304,6 +335,8 @@ export function OrderQuick({
   may: boolean;
   /** The company confirms first: a draft is confirmed with one press, no driver and day. */
   confirmFirst: boolean;
+  /** The company gives orders in parts (it keeps no stock): the give's boxes name each line's part. */
+  parts: boolean;
   steps: Steps;
   choice: SendChoice;
   onTheirs: (current: OrderDoc) => void;
@@ -323,7 +356,15 @@ export function OrderQuick({
     may && (confirming || (order.state === 'confirmed' && order.request === null))
       ? {
           key: confirming ? 'confirm' : 'send',
-          label: t(alone ? 'orders.confirmAlone' : first ? 'orders.confirm' : 'orders.sendAgain'),
+          label: t(
+            alone
+              ? 'orders.confirmAlone'
+              : hasParts(order)
+                ? 'orders.giveRest'
+                : first
+                  ? 'orders.confirm'
+                  : 'orders.sendAgain',
+          ),
           submit: t(first ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit'),
         }
       : null;
@@ -366,6 +407,7 @@ export function OrderQuick({
           busy={busy}
           outcome={outcome}
           choice={choice}
+          rest={parts ? restOf(order) : undefined}
           onSend={send(doc, confirming)}
           onTheirs={(current) => {
             setAsking(false);
