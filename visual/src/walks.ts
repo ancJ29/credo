@@ -96,7 +96,7 @@ export type Scene = {
   refusedSignUp?: string;
   /** A delivered request whose picture never arrived: the driver asked where to send it and delivered. */
   photoLost?: true;
-  /** A company as it is made, its owner alone in it and the first setup in this state: it speaks Vietnamese alone, so its scene and its steps are in Vietnamese whatever language the page draws. */
+  /** A company as it is made, its admin alone in it and the first setup in this state: it speaks Vietnamese alone, so its scene and its steps are in Vietnamese whatever language the page draws. */
   firstSetup?: 'open' | 'off' | 'begun';
   steps?: Step[];
 };
@@ -1273,8 +1273,8 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'firstSetup.title' }],
         },
         sentence: {
-          en: 'The first thing the owner of a company credo just made meets: the three suggested departments, the staff code, and the two ways on: make the departments, or go straight to an order',
-          vi: 'Điều đầu tiên chủ một công ty Credo vừa tạo gặp: ba phòng ban gợi ý, mã nhân viên và hai lối đi tiếp: tạo phòng ban, hoặc bỏ qua và tạo đơn hàng',
+          en: 'The first thing the admin of a company credo just made meets: the three suggested departments, the staff code, and the two ways on: make the departments, or go straight to an order',
+          vi: 'Điều đầu tiên quản trị của một công ty Credo vừa tạo gặp: ba phòng ban gợi ý, mã nhân viên và hai lối đi tiếp: tạo phòng ban, hoặc bỏ qua và tạo đơn hàng',
         },
         question:
           'Is this the first thing a new owner should meet, and would she know what to press?',
@@ -1298,7 +1298,7 @@ export const WALKS: Walk[] = [
           ],
         },
         sentence: {
-          en: 'The owner took two departments away, said ten people in the last and changed the staff code to USR- with four digits; the example follows',
+          en: 'The admin took two departments away, said ten people in the last and changed the staff code to USR- with four digits; the example follows',
           vi: 'Quản trị công ty bỏ hai phòng ban, nhập mười người ở phòng còn lại và đổi mã nhân viên thành USR- với bốn chữ số; ví dụ đổi theo',
         },
         question: 'Is it clear what the codes will be?',
