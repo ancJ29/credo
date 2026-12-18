@@ -1,4 +1,12 @@
-import { addDays, asShown, dayCopy, madeOn, ORDER_LIST_DAYS, type OrderDoc } from '@credo/shared';
+import {
+  addDays,
+  asShown,
+  dayCopy,
+  type DeliveryRequest,
+  madeOn,
+  ORDER_LIST_DAYS,
+  type OrderDoc,
+} from '@credo/shared';
 import { useCopies, useCopy, useSought } from './copies';
 import type { PageProps } from './page';
 
@@ -20,7 +28,10 @@ function useShown(page: PageProps, docs: readonly OrderDoc[], { every = false } 
   const read = new Map(
     days.map((day, at) => [day, requests.held[at]?.records.map(({ record }) => record)]),
   );
+  /** The delivery each confirmed order waits on, where its day is read: what its turn is read from beside the order's own. */
+  const lives = new Map<string, DeliveryRequest>();
   return {
+    lives,
     checkFailed: requests.heldFailed,
     refresh: requests.refresh,
     docs: docs.map((doc): OrderDoc => {
@@ -28,6 +39,7 @@ function useShown(page: PageProps, docs: readonly OrderDoc[], { every = false } 
       const held = request && read.get(madeOn(request.id) as string);
       if (!held) return doc;
       const live = held.find(({ id }) => id === request.id);
+      if (live?.state === 'waiting') lives.set(doc.record.id, live);
       return { ...doc, record: asShown(doc.record, live) };
     }),
   };
@@ -60,10 +72,12 @@ export function useOrders(page: PageProps, weeks: number) {
     answered.flatMap((week) => weekOf(week).filter(Boolean)).length -
     (answered.includes(0) && days.held[0] ? 1 : 0);
   const drawn = answered.includes(0) && read > 0;
-  const { docs, checkFailed } = useShown(page, drawn ? held : []);
+  const { docs, checkFailed, lives } = useShown(page, drawn ? held : []);
   return {
     status: drawn ? ('ready' as const) : days.status,
     data: drawn ? docs.map(({ record }) => record) : null,
+    /** The delivery an order waits on, where it is read. */
+    liveOf: (orderId: string) => lives.get(orderId),
     settled: days.status === 'ready',
     checkFailed: days.heldFailed || checkFailed,
     /** A day that was never read and could not be now is left out of the list; said only above a list that is drawn. */

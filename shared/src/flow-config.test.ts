@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_OWN_STATUSES, DEMO_PREPARED, DEMO_WAREHOUSE, ownFlowOf } from './demo';
+import {
+  DEMO_OWN_STATUSES,
+  DEMO_PREPARED,
+  DEMO_STAFF_SETUP,
+  DEMO_TURNS,
+  DEMO_WAREHOUSE,
+  ownFlowOf,
+} from './demo';
 import { checkFlow, type FlowConfig, type FlowKinds, flowConfigSchema } from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import { DEFAULT_FLOW } from './orders-flow';
@@ -115,6 +122,7 @@ describe('the check of a flow config', () => {
     expect(problemOf(FLOW_KINDS, on('order', false))).toBe('shape kinds.order.confirmFirst');
     expect(ownFlowOf('warehouse')).toBe(DEMO_WAREHOUSE);
     expect(ownFlowOf('prepared')).toBe(DEMO_PREPARED);
+    expect(ownFlowOf('turns')).toBe(DEMO_TURNS);
     expect(ownFlowOf('')).toBe(DEMO_OWN_STATUSES);
   });
 
@@ -136,7 +144,9 @@ describe('the check of a flow config', () => {
       with_({
         kinds: {
           task: {
-            statuses: [{ ...status('s-0', 'todo'), turn } as FlowConfig['kinds'][string]['statuses'][0]],
+            statuses: [
+              { ...status('s-0', 'todo'), turn } as FlowConfig['kinds'][string]['statuses'][0],
+            ],
             moves: [['todo', 's-0']],
           },
         },
@@ -144,6 +154,14 @@ describe('the check of a flow config', () => {
     expect(problemOf(TOYS, turned('01ARZ3NDEKTSV4RRFFQ69G5FAV'))).toBe('valid');
     expect(problemOf(TOYS, turned(undefined))).toBe('valid');
     expect(problemOf(TOYS, turned(7))).toBe('shape kinds.task.statuses.0.turn');
+  });
+
+  it('whose-turn#1: the demo company that names turns passes the check, each turn a department of the demo setup', () => {
+    expect(problemOf(FLOW_KINDS, DEMO_TURNS)).toBe('valid');
+    const ids = DEMO_STAFF_SETUP.departments.map(({ id }) => id);
+    const turns = DEMO_TURNS.kinds.order.statuses.flatMap(({ turn }) => (turn ? [turn] : []));
+    expect(turns).toHaveLength(3);
+    for (const turn of turns) expect(ids).toContain(turn);
   });
 
   it('own-statuses#9: refuses a shape the schema refuses, naming where', () => {

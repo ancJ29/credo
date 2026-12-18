@@ -1,4 +1,4 @@
-import { DEFAULT_FLOW, type Order } from '@credo/shared';
+import { DEFAULT_FLOW, flowKeySchema, type Order } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { encodeState } from './addressState';
 import {
@@ -9,6 +9,7 @@ import {
   orderIsUrgent,
   orderParamsOf,
   orderSetup,
+  ORDER_TURN,
   orderStateOf,
   type OrderCriteria,
 } from './orderFilter';
@@ -92,5 +93,28 @@ describe('the orders a filter keeps', () => {
     expect(keeps(todayOne, { status: 'confirmed', urgent: true })).toBe(true);
     expect(keeps(todayOne, { status: 'fulfilled' })).toBe(false);
     expect(keeps(delivered, { status: 'fulfilled' })).toBe(true);
+  });
+});
+
+describe('the orders in a department’s turn', () => {
+  const mine = (one: Order) => one.status === 'prepared';
+  it('whose-turn#3: the turn choice keeps the orders the viewer’s department holds, whatever their status, and combines with the day', () => {
+    const wait = order('confirmed', { day: '2026-12-17', given: '2026-12-17' }, 'prepared');
+    const other = order('confirmed', { day: '2026-12-17', given: '2026-12-17' });
+    const criteria = { ...none, status: ORDER_TURN };
+    expect(keepsOrder(wait, criteria, DEFAULT_FLOW, today, mine)).toBe(true);
+    expect(keepsOrder(other, criteria, DEFAULT_FLOW, today, mine)).toBe(false);
+    expect(keepsOrder(wait, { ...criteria, day: 'today' }, DEFAULT_FLOW, today, mine)).toBe(false);
+    // with no one to ask, nothing is the viewer's turn
+    expect(keepsOrder(wait, criteria, DEFAULT_FLOW, today)).toBe(false);
+    // an ordinary status is read as it always was, `mine` never asked
+    expect(keepsOrder(other, { ...none, status: 'confirmed' }, DEFAULT_FLOW, today, mine)).toBe(
+      true,
+    );
+  });
+
+  it('whose-turn#3: the choice’s value is no status key a company can make', () => {
+    expect(flowKeySchema.safeParse(ORDER_TURN).success).toBe(false);
+    expect(orderCriteriaOf(orderParamsOf({ ...none, status: ORDER_TURN })).status).toBe(ORDER_TURN);
   });
 });

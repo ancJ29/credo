@@ -37,7 +37,9 @@ export function isTurnOf(
   if (!department) return false;
   const at = (kind: string, record: FlowRecord) =>
     statusTurn(flow, kind, statusOf(FLOW_KINDS, flow, kind, record));
-  return at('order', order) === department || (!!delivery && at('request', delivery) === department);
+  return (
+    at('order', order) === department || (!!delivery && at('request', delivery) === department)
+  );
 }
 
 /** The company's word for where a record stands, or none (today's word stays). A status the company

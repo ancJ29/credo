@@ -9,6 +9,9 @@ import type { ListStateSetup } from './useListState';
 export const ORDER_DAYS = ['late', 'today', 'tomorrow', 'none'] as const;
 export type OrderDay = (typeof ORDER_DAYS)[number];
 
+/** The status the orders' filter chooses for "Cần bạn xử lý" (the orders in the viewer's department's turn): a value no status key can be, as keys are letters, digits and dashes. */
+export const ORDER_TURN = '*turn';
+
 /** What narrows the orders' list: the staff list's (the words, the page, the size), then the status (its key, none is every one), the delivery day (none is every day) and whether only the urgent show. */
 export type OrderCriteria = SearchCriteria & {
   status: string;
@@ -65,14 +68,17 @@ export const orderIsLate = (order: Order, today: string) => isLate(waitingLink(o
 /** Whether an order is urgent: its waiting delivery is for the day it was given. */
 export const orderIsUrgent = (order: Order) => isUrgent(waitingLink(order));
 
-/** Whether an order is kept by the status, the day and the urgent filters, today being `today`. */
+/** Whether an order is kept by the status, the day and the urgent filters, today being `today`. `mine` says whether an order is the viewer's department's turn, which the status "Cần bạn xử lý" (`ORDER_TURN`) keeps. */
 export function keepsOrder(
   order: Order,
   criteria: OrderCriteria,
   flow: FlowConfig,
   today: string,
+  mine: (order: Order) => boolean = () => false,
 ): boolean {
-  if (criteria.status && statusOf(FLOW_KINDS, flow, 'order', order) !== criteria.status) {
+  if (criteria.status === ORDER_TURN) {
+    if (!mine(order)) return false;
+  } else if (criteria.status && statusOf(FLOW_KINDS, flow, 'order', order) !== criteria.status) {
     return false;
   }
   if (criteria.urgent && !orderIsUrgent(order)) return false;
