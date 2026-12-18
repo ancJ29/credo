@@ -332,6 +332,38 @@ describe('a scene’s steps', () => {
     expect(out('done')).toBe('direct');
   });
 
+  it('press the control the step’s `or` names when the first is not on the page (a phone’s dock for a title row’s way back), and the first when it is', async () => {
+    host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    function Back({ wide }: { wide: boolean }) {
+      const [done, setDone] = useState('');
+      return (
+        <div>
+          {wide && (
+            <a href="#row" onClick={() => setDone('row')}>
+              Archive
+            </a>
+          )}
+          <a href="#dock" onClick={() => setDone('dock')}>
+            Save
+          </a>
+          <p data-testid="done">{done}</p>
+        </div>
+      );
+    }
+    act(() => root.render(<Back wide={false} />));
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
+
+    await runSteps(document.body, [{ press: 'archive.plain', or: 'form.save' }], WORDS, QUICK);
+    expect(out('done')).toBe('dock');
+
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    act(() => root.render(<Back wide />));
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
+    await runSteps(document.body, [{ press: 'archive.plain', or: 'form.save' }], WORDS, QUICK);
+    expect(out('done')).toBe('row');
+  });
+
   it('fail as a missing control does, naming it, when the control and its `via` are both missing', async () => {
     draw();
 

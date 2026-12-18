@@ -319,14 +319,17 @@ describe('a person’s page on a phone', () => {
     expect(basic()).not.toBeNull();
   });
 
-  it('the head is one title row, the short way back and the pencil, over the person; the chip only for a locked person', async () => {
+  it('the head is one title row, the pencil alone, over the person, the way back being the dock’s; the chip only for a locked person', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
 
-    const back = screen.getByRole('link', { name: words.staff.back });
-    expect(back.textContent).toBe(words.staff.title);
-    expect(back.getAttribute('href')).toBe('/staff');
+    expect(screen.queryByRole('link', { name: words.staff.back })).toBeNull();
+    const dock = within(screen.getByTestId('record-dock'));
+    expect(dock.getByRole('button', { name: words.dock.back })).toBeTruthy();
+    expect(dock.getByRole('link', { name: words.nav.staff }).getAttribute('href')).toBe('/staff');
+    expect(dock.getByRole('link', { name: words.nav.home }).getAttribute('href')).toBe('/home');
+    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
     expect(screen.queryByText(words.staff.chipActive)).toBeNull();
   });
 

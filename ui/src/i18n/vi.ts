@@ -36,11 +36,13 @@ export const vi: Dictionary = {
       'Khóa truy cập này không liên kết với tài khoản nào tại đây. Hãy đăng nhập bằng tên đăng nhập và mật khẩu.',
   },
   nav: {
+    home: 'Trang chủ',
     menu: 'Menu',
     hideMenu: 'Thu gọn menu',
     showMenu: 'Mở rộng menu',
     more: 'Khác',
     short: {
+      home: 'Trang chủ',
       myDeliveries: 'Của tôi',
       orders: 'Đơn hàng',
       deliveries: 'Giao hàng',
@@ -937,7 +939,7 @@ export const vi: Dictionary = {
     finishFailed: 'Kiểm tra mạng rồi thử lại.',
     made: 'Đã tạo {{departments}} và {{staff}}.',
     madeDepartments: 'Đã tạo {{departments}}.',
-    madeNext: 'Nhập tên rồi và gửi thông tin đăng nhập.',
+    madeNext: 'Nhập tên và gửi thông tin đăng nhập.',
     nameThem: 'Nhập tên nhanh',
     nothingMade: 'Công ty đã có phòng ban nên chưa tạo thêm.',
     reminderSetup: 'Chưa thiết lập phòng ban và nhân viên.',
@@ -947,6 +949,13 @@ export const vi: Dictionary = {
     reminderNamesOne: 'Còn {{count}} nhân viên chưa nhập tên.',
     reminderNamesAct: 'Nhập tên nhanh',
     reminderQuiet: 'Không hiện lại',
+  },
+  dock: {
+    back: 'Quay lại',
+    home: 'Trang chủ',
+  },
+  home: {
+    soon: 'Sắp có.',
   },
   parts: {
     close: 'Đóng',

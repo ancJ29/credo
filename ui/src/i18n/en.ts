@@ -35,11 +35,13 @@ export const en = {
       "This passkey isn't linked to an account here. Sign in with your username and password.",
   },
   nav: {
+    home: 'Home',
     menu: 'Menu',
     hideMenu: 'Collapse menu',
     showMenu: 'Expand menu',
     more: 'More',
     short: {
+      home: 'Home',
       myDeliveries: 'Mine',
       orders: 'Orders',
       deliveries: 'Delivery',
@@ -935,7 +937,7 @@ export const en = {
     finishFailed: 'Check your network, then try again.',
     made: '{{departments}} and {{staff}} were created.',
     madeDepartments: '{{departments}} were created.',
-    madeNext: 'Enter names, then send sign-in details.',
+    madeNext: 'Enter names and send sign-in details.',
     nameThem: 'Enter names quickly',
     nothingMade: 'The company already has departments, so nothing was added.',
     reminderSetup: 'Departments and staff are not set up yet.',
@@ -945,6 +947,13 @@ export const en = {
     reminderNamesOne: '{{count}} staff member has no name entered yet.',
     reminderNamesAct: 'Enter names quickly',
     reminderQuiet: 'Don’t show again',
+  },
+  dock: {
+    back: 'Back',
+    home: 'Home',
+  },
+  home: {
+    soon: 'Coming soon.',
   },
   parts: {
     close: 'Close',

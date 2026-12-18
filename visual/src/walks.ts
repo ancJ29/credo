@@ -51,6 +51,9 @@ export type Step =
       /** The press that brings this control to the page where it is not there yet (a menu's "…"
        * on a phone, where an act moved into it): pressed first, only when the control is missing. */
       via?: string;
+      /** The words of the control that stands where this one is not (a phone's record page draws a dock, whose list
+       * press takes the place of the title row's way back): looked for only while the first is not there. */
+      or?: string;
     }
   /** Replaces what is typed in the field with these words by `text`; `with` fills a word's `{{code}}`. */
   | { fill: string; text: string; with?: Record<string, string> }
@@ -1940,6 +1943,8 @@ export const WALKS: Walk[] = [
             { press: 'person.emailAdd' },
             { fill: 'person.emailNew', text: 'hung@minh-phat.example' },
             { press: 'parts.save' },
+            // A phone's record page has no app bar: its dock's list press (or the title row's way back) goes to the list, which has the menu.
+            { press: 'staff.back', or: 'nav.staff' },
             { press: 'root', text: true },
             { press: 'user.signOut' },
             { fill: 'auth.username', text: 'hung@minh-phat.example' },
@@ -2336,7 +2341,7 @@ export const WALKS: Walk[] = [
             ...FILLED_ADD_BY_OFFICE,
             { press: 'addPerson.submit' },
             { press: 'person.tab.signIn' },
-            { press: 'staff.back' },
+            { press: 'staff.back', or: 'nav.staff' },
             // The list is in given-name order, so her row is found by her name typed in the search: the ⋯ is then
             // the one row's.
             { fill: 'staff.search', text: 'Nguyễn Thị Lan' },

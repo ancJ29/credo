@@ -110,7 +110,7 @@ describe('the QR scan page', () => {
     expect(api.signInQr).toHaveBeenCalledExactlyOnceWith(bao.id, DEMO_QR_SECRET);
     expect(stop).toHaveBeenCalled();
     expect(
-      await screen.findByRole('heading', { level: 2, name: words.nav.orders }, READ),
+      await screen.findByRole('heading', { level: 2, name: words.nav.home }, READ),
     ).toBeTruthy();
   });
 

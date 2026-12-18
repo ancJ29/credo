@@ -251,13 +251,13 @@ describe('the app', () => {
     expect(getConfig).toHaveBeenCalledTimes(2);
   });
 
-  it('The root signs in and lands on the menu’s first page, the orders', async () => {
+  it('The root signs in and lands on the home page', async () => {
     const { api, device } = setup();
     await signInAs();
 
     expect(
-      (await screen.findByRole('heading', { level: 2, name: words.nav.orders })).textContent,
-    ).toBe(words.nav.orders);
+      (await screen.findByRole('heading', { level: 2, name: words.nav.home })).textContent,
+    ).toBe(words.nav.home);
     expect(api.signIn).toHaveBeenCalledExactlyOnceWith('root', 'pw');
     expect(device.authId()).toBe('d.s');
   });
@@ -540,7 +540,7 @@ describe('the app', () => {
 
   it('At a PC the menu toggle’s state is kept on the device', async () => {
     const { device } = setup({}, signedIn);
-    await screen.findByRole('heading', { level: 2, name: words.nav.orders });
+    await screen.findByRole('heading', { level: 2, name: words.nav.home });
     expect(device.menuShown()).toBe(true);
 
     await userEvent.click(screen.getByRole('button', { name: words.nav.hideMenu }));
@@ -566,10 +566,10 @@ describe('the app', () => {
     ).toBeTruthy();
   });
 
-  it('At a PC the address of More opens the person’s first page, and nothing there links to More', async () => {
+  it('At a PC the address of More opens the home page, and nothing there links to More', async () => {
     setup({}, signedIn, '/more');
 
-    expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: words.nav.home })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: words.nav.more })).toBeNull();
     expect(screen.queryByRole('link', { name: words.nav.more })).toBeNull();
   });
@@ -889,21 +889,29 @@ describe('the app', () => {
 
   it('A near miss of the gallery’s address is the client’s app', async () => {
     setup({}, signedIn, '/48b74d079/galleryx');
-    expect(await screen.findAllByRole('heading', { name: words.nav.orders })).not.toHaveLength(0);
+    expect(await screen.findAllByRole('heading', { name: words.nav.home })).not.toHaveLength(0);
     expect(screen.queryByRole('heading', { name: 'Design system' })).toBeNull();
 
     cleanup();
     setup({}, signedIn, '/48b74d079');
-    expect(await screen.findAllByRole('heading', { name: words.nav.orders })).not.toHaveLength(0);
+    expect(await screen.findAllByRole('heading', { name: words.nav.home })).not.toHaveLength(0);
   });
 
-  it('sends any other path to the first page', async () => {
+  it('sends any other path to the home page', async () => {
     const storage = memory({ ...linked, ...signedIn });
     const device = createDeviceStore(storage);
     const api = setup().api;
     drawApp(<App api={api} device={device} passkeys={noPasskeys} build="dev" test />, '/nowhere');
 
+    expect(await screen.findAllByRole('heading', { name: words.nav.home })).not.toHaveLength(0);
+  });
+
+  it('keeps the page a link names, the sign-in coming first: signed in, a link to an order opens that order, never the home page', async () => {
+    setup({}, {}, '/orders');
+    await signInAs();
+
     expect(await screen.findAllByRole('heading', { name: words.nav.orders })).not.toHaveLength(0);
+    expect(screen.queryByRole('heading', { level: 2, name: words.nav.home })).toBeNull();
   });
 
   it('A client’s link opens its sign-in in its name and colours, and the device keeps the code the link names, lowered and trimmed', async () => {

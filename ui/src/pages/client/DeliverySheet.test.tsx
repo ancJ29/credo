@@ -88,7 +88,8 @@ describe('the deliveries’ quick view, from the day’s list', () => {
       (await screen.findAllByRole('button', { name: new RegExp(waiting.number) }))[0],
     );
 
-    await onPage();
+    // a phone's record page draws the dock, whose back is its way out
+    await screen.findByRole('button', { name: words.dock.back });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
