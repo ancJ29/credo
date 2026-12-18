@@ -10,6 +10,13 @@
   flex-shrink: 0;
 }
 
+/* On a phone a tab keeps 8 px each side, so the three of the driver's page (the third, "Không giao · n", included) stand whole in 390 px; more tabs than fit scroll. */
+@media (--phone) {
+  .tab {
+    padding-inline: 8px;
+  }
+}
+
 /* Below 1200 a tab is at least 44 px tall to press. */
 @media (--not-wide) {
   .tab {

@@ -27,10 +27,16 @@ const heading = (number: string) =>
     level: 2,
     name: vi.orders.orderTitle.replace('{{number}}', number),
   });
-/** The names of the quick acts under the card, in the order they stand; none where the row is not drawn. */
+/** The names of the quick acts under the card, in the order they stand: the page's filled button (the step) over the row, then the row's; none where neither is drawn. */
 const acts = () => {
   const row = screen.queryByRole('group', { name: vi.orders.acts });
-  return row ? [...row.querySelectorAll('button, a')].map((act) => act.textContent) : [];
+  const main = [...document.querySelectorAll('[data-meaning="main"]')].map(
+    (act) => act.textContent,
+  );
+  return [
+    ...main,
+    ...(row ? [...row.querySelectorAll('button, a')].map((act) => act.textContent) : []),
+  ];
 };
 /** A folded row's press, named by its title. */
 const row = (title: string) => screen.findByRole('button', { name: title });
@@ -191,7 +197,7 @@ describe('an order on a phone, its steps', () => {
     atWidth('phone');
     const drawn = openApp(at(draftToday), { as: LAN, language: 'vi' });
     await heading(draftToday.number);
-    expect(acts()).toEqual([vi.staff.call, vi.orders.confirm]);
+    expect(acts()).toEqual([vi.orders.confirm, vi.staff.call]);
 
     await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
     const dialog = await screen.findByRole('dialog');
@@ -325,7 +331,7 @@ describe('an order on a phone, its steps', () => {
     atWidth('phone');
     const drawn = openApp(at(unsent), { as: LAN, language: 'vi' });
     await heading(unsent.number);
-    expect(acts()).toEqual([vi.staff.call, vi.orders.sendAgain]);
+    expect(acts()).toEqual([vi.orders.sendAgain, vi.staff.call]);
 
     await user.click(screen.getByRole('button', { name: vi.orders.sendAgain }));
     const dialog = await screen.findByRole('dialog');
@@ -442,7 +448,7 @@ describe('a draft on a phone', () => {
     await heading(draftToday.number);
 
     expect(await pencil()).toBeTruthy();
-    expect(acts()).toEqual([vi.staff.call, vi.orders.confirm]);
+    expect(acts()).toEqual([vi.orders.confirm, vi.staff.call]);
     for (const title of [vi.orders.details, vi.orders.lines, vi.orders.sentTitle]) {
       expect(folded(title)).toBeTruthy();
     }
