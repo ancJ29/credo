@@ -21,6 +21,7 @@ import { putDoc, putOrder } from '../copies';
 import { heldDays } from '../deliveryMarks';
 import { Tag } from '../components/atoms/Tag';
 import { useStateWord, useStatusWords } from '../flow';
+import { CustomerReturn } from './CustomerReturn';
 import { GoodsBack } from './GoodsBack';
 import { NeverSignedIn } from './NeverSignedIn';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
@@ -226,6 +227,12 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           )}
           <GoodsBack
             key={`back:${doc.v}`}
+            page={page}
+            doc={doc}
+            onDone={(saved) => putOrder(client, saved)}
+            onTheirs={onTheirs}
+          />
+          <CustomerReturn
             page={page}
             doc={doc}
             onDone={(saved) => putOrder(client, saved)}

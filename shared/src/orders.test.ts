@@ -12,6 +12,13 @@ import {
   cancelRequestSchema,
   failDeliveryRequestSchema,
   receivedBackRequestSchema,
+  orderReturnSchema,
+  returnableOf,
+  returnLineSchema,
+  returnProblem,
+  returnRequestSchema,
+  RETURNS_MAX,
+  withReturn,
   addDays,
   afterPart,
   asShown,
@@ -386,6 +393,7 @@ describe('the lists and the routes', () => {
     expect(deliveryRoutes.photoAddress('b')).toBe('/api/deliveries/b/photo-address');
     expect(deliveryRoutes.fail('b')).toBe('/api/deliveries/b/fail');
     expect(orderRoutes.receivedBack('a')).toBe('/api/orders/a/received-back');
+    expect(orderRoutes.return('a')).toBe('/api/orders/a/return');
   });
 
   it('failed-back#6: a delivery that could not be made needs its reason, and goods received back need only the version', () => {
@@ -956,5 +964,71 @@ describe('an order delivered in parts', () => {
       orderSchema.safeParse({ ...base, delivered: parts.map(({ at: _at, ...one }) => one) })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('A customer’s return of a fulfilled order', () => {
+  const V = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+  const done: Order = {
+    ...DEMO_ORDERS.find((one) => one.state === 'confirmed')!,
+    state: 'fulfilled',
+    lines: [
+      { ...DEMO_ORDERS[0].lines[0], productId: cement.id, quantity: 3 },
+      { ...DEMO_ORDERS[0].lines[0], productId: sand.id, quantity: 0.5 },
+    ],
+  };
+  const by = { id: null, code: null, name: 'root' };
+  const ask = (productId: string, quantity: number, good = 0) => ({ productId, quantity, good });
+
+  it('customer-return#4: a return line is a quantity from a thousandth and how much is still good, never more than came back', () => {
+    expect(returnLineSchema.safeParse(ask(cement.id, 2, 1.5)).success).toBe(true);
+    expect(returnLineSchema.safeParse(ask(cement.id, 2, 0)).success).toBe(true);
+    expect(returnLineSchema.safeParse(ask(cement.id, 2, 2.5)).success).toBe(false);
+    expect(returnLineSchema.safeParse(ask(cement.id, 0)).success).toBe(false);
+    expect(returnLineSchema.safeParse(ask(cement.id, 1, 0.0001)).success).toBe(false);
+    expect(returnLineSchema.safeParse({ ...ask(cement.id, 1), more: 1 }).success).toBe(false);
+    expect(
+      returnRequestSchema.safeParse({ version: V, lines: [ask(cement.id, 1, 1)] }).success,
+    ).toBe(true);
+    expect(returnRequestSchema.safeParse({ version: V, lines: [] }).success).toBe(false);
+    expect(returnRequestSchema.safeParse({ lines: [ask(cement.id, 1)] }).success).toBe(false);
+  });
+
+  it('customer-return#5: what may still come back is what was delivered less what earlier returns took, in thousandths', () => {
+    expect(returnableOf(done)).toEqual([
+      { productId: cement.id, quantity: 3 },
+      { productId: sand.id, quantity: 0.5 },
+    ]);
+    const after = withReturn(done, {
+      at: 1,
+      by,
+      lines: [ask(cement.id, 3), ask(sand.id, 0.1, 0.1)],
+    });
+    expect(returnableOf(after)).toEqual([{ productId: sand.id, quantity: 0.4 }]);
+    expect(returnableOf({ ...done, state: 'confirmed' })).toEqual([]);
+  });
+
+  it('customer-return#6: a return fits only a fulfilled order, names a product once and asks for no more than is left', () => {
+    expect(returnProblem(done, [ask(cement.id, 3, 1), ask(sand.id, 0.5)])).toBeNull();
+    expect(returnProblem({ ...done, state: 'confirmed' }, [ask(cement.id, 1)])).toBe(
+      'not-fulfilled',
+    );
+    expect(returnProblem(done, [ask(cement.id, 1), ask(cement.id, 1)])).toBe('twice');
+    expect(returnProblem(done, [ask(cement.id, 3.001)])).toBe('too-many');
+    expect(returnProblem(done, [ask(demoId(7), 1)])).toBe('too-many');
+    const after = withReturn(done, { at: 1, by, lines: [ask(cement.id, 3)] });
+    expect(returnProblem(after, [ask(cement.id, 0.001)])).toBe('too-many');
+  });
+
+  it('customer-return#7: an order keeps its returns beside its lines, at most RETURNS_MAX, and one with none is as it was', () => {
+    const one = { at: 1, by, lines: [ask(cement.id, 1, 1)] };
+    const kept = withReturn(done, one);
+    expect(kept.returns).toEqual([one]);
+    expect(withReturn(kept, one).returns).toHaveLength(2);
+    expect(orderReturnSchema.safeParse(one).success).toBe(true);
+    expect(orderSchema.safeParse(kept).error?.issues).toBeUndefined();
+    expect(orderSchema.safeParse(done).success).toBe(true);
+    const many = Array.from({ length: RETURNS_MAX + 1 }, () => one);
+    expect(orderSchema.safeParse({ ...done, returns: many }).success).toBe(false);
   });
 });

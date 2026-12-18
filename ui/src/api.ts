@@ -64,6 +64,7 @@ import {
   type CancelRequest,
   type FailDeliveryRequest,
   type ReceivedBackRequest,
+  type ReturnRequest,
   type MoveDeliveryRequest,
   type MoveStatusRequest,
   type CloseDayRequest,
@@ -1578,6 +1579,11 @@ export function createApi({
     /** The goods of an order that came back received in the warehouse; a 409 carries the order as it is now. */
     async receiveOrderBack(id: string, request: ReceivedBackRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.receivedBack(id), request);
+    },
+
+    /** A customer's return of a fulfilled order, over the version read; a 409 carries the order as it is now. */
+    async returnOrder(id: string, request: ReturnRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.return(id), request);
     },
 
     /** A waiting delivery's day changed in place, over the version read; a 409 carries it as it is now. */

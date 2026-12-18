@@ -525,6 +525,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       ├── /send (POST)',
         '│       ├── /status (POST)',
         '│       ├── /received-back (POST)',
+        '│       ├── /return (POST)',
         '│       └── /history (GET, HEAD)',
         '├── /api/sign-up (POST)',
         '├── /api/staff-setup (GET, HEAD, PUT)',

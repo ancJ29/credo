@@ -65,6 +65,15 @@ describe('the history of an order, on a phone', () => {
     ]);
   });
 
+  it('customer-return: a customer’s return is a line of the order in the words of the act', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([act({ id: 'r1', action: 'order.return' }), ...STORY]),
+    });
+    await user.click(await fold());
+    expect(await screen.findByRole('heading', { name: vi.history.by.orderReturn })).toBeTruthy();
+  });
+
   it('own-statuses#15: words a move to another status and the rule that moved the order, in the company’s own words and, where it names none, the state’s', async () => {
     openApp(at, {
       language: 'vi',

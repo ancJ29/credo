@@ -730,3 +730,116 @@ describe('Goods coming back under a company’s table', () => {
     expect((await receive()).statusCode).toBe(409);
   });
 });
+
+describe('A customer’s return of a delivered order', () => {
+  /** An order of three of the cement and one of the fee (no stock kept), delivered: the cement is out. */
+  async function delivered() {
+    const s = await stockTenant(DEMO_PREPARED);
+    const draft = await s.w.made({
+      lines: [
+        { productId: s.w.ids.cement, quantity: OWN_STOCK_QUANTITY },
+        { productId: s.w.ids.fee, quantity: 1 },
+      ],
+    });
+    const orderId = draft.record.id;
+    const order = await s.w.confirmed(draft, s.driver);
+    const id = order.record.request!.id;
+    await s.w.office.call.send('POST', orderRoutes.status(orderId), {
+      version: await s.orderV(orderId),
+      status: 'prepared',
+    });
+    await s.driver.call.send('POST', deliveryRoutes.status(id), {
+      version: (await s.w.requestDoc(id)).v,
+      status: 'picked-up',
+    });
+    expect((await s.deliver(id)).statusCode).toBe(200);
+    expect(await s.w.storedOrder(orderId)).toMatchObject({ state: 'fulfilled' });
+    const giveBack = async (lines: object[], version?: string, call = s.w.office.call) =>
+      await call.send('POST', orderRoutes.return(orderId), {
+        version: version ?? (await s.orderV(orderId)),
+        lines,
+      });
+    return { s, orderId, giveBack };
+  }
+
+  it('customer-return#1: the good part of a kept product goes back on the shelf, one change names the order, the fee’s part enters nothing, the order stays fulfilled with its return', async () => {
+    const { s, orderId, giveBack } = await delivered();
+    const { cement, fee } = s.w.ids;
+    expect(await s.figures()).toEqual([7, 0]);
+    const done = await giveBack([
+      { productId: cement, quantity: 2, good: 1.5 },
+      { productId: fee, quantity: 1, good: 1 },
+    ]);
+    expect(done.statusCode).toBe(200);
+    const stored = await s.w.storedOrder(orderId);
+    expect(stored).toMatchObject({ state: 'fulfilled' });
+    expect(stored.returns).toHaveLength(1);
+    expect(stored.returns![0].lines).toEqual([
+      { productId: cement, quantity: 2, good: 1.5 },
+      { productId: fee, quantity: 1, good: 1 },
+    ]);
+    expect(await s.figures()).toEqual([8.5, 0]);
+    const filed = (await s.moves()).filter(({ cause }) => cause.kind === 'return');
+    expect(filed).toHaveLength(1);
+    expect(filed[0].cause).toMatchObject({ kind: 'return', id: orderId });
+    expect(filed[0].items).toEqual([
+      { product: cement, hand: 1500, held: 0, handNow: 8500, heldNow: 0 },
+    ]);
+    // what is left to come back counts what came back: a second return of the rest is fine, past it is a 400
+    expect((await giveBack([{ productId: cement, quantity: 1.5, good: 0 }])).statusCode).toBe(400);
+    expect((await giveBack([{ productId: cement, quantity: 1, good: 1 }])).statusCode).toBe(200);
+    expect(await s.figures()).toEqual([9.5, 0]);
+    expect((await s.w.storedOrder(orderId)).returns).toHaveLength(2);
+  });
+
+  it('customer-return#2: a return refused changes nothing: too many, a product twice, more good than came back, a product not on the order, a person who may not edit orders, an order not fulfilled, a version read before another return', async () => {
+    const { s, orderId, giveBack } = await delivered();
+    const { cement, sand } = s.w.ids;
+    const none = async () => {
+      expect(await s.figures()).toEqual([7, 0]);
+      expect((await s.w.storedOrder(orderId)).returns).toBeUndefined();
+    };
+    expect((await giveBack([{ productId: cement, quantity: 4, good: 0 }])).statusCode).toBe(400);
+    expect(
+      (
+        await giveBack([
+          { productId: cement, quantity: 1, good: 0 },
+          { productId: cement, quantity: 1, good: 0 },
+        ])
+      ).statusCode,
+    ).toBe(400);
+    expect((await giveBack([{ productId: cement, quantity: 1, good: 2 }])).statusCode).toBe(400);
+    expect((await giveBack([{ productId: sand, quantity: 1, good: 0 }])).statusCode).toBe(400);
+    expect((await giveBack([])).statusCode).toBe(400);
+    await none();
+    expect(
+      (await giveBack([{ productId: cement, quantity: 1, good: 1 }], undefined, s.driver.call))
+        .statusCode,
+    ).toBe(403);
+    await none();
+    // an order not fulfilled is a conflict
+    const open = await s.w.confirmed(await s.draft(), s.driver);
+    const refused = await s.w.office.call.send('POST', orderRoutes.return(open.record.id), {
+      version: open.v,
+      lines: [{ productId: cement, quantity: 1, good: 1 }],
+    });
+    expect(refused.statusCode).toBe(409);
+    // read before another return was made, it is a conflict and nothing more is written
+    const read = await s.orderV(orderId);
+    expect((await giveBack([{ productId: cement, quantity: 1, good: 0 }])).statusCode).toBe(200);
+    const stale = await giveBack([{ productId: cement, quantity: 1, good: 1 }], read);
+    expect(stale.statusCode).toBe(409);
+    expect((await s.w.storedOrder(orderId)).returns).toHaveLength(1);
+    expect(await s.figures()).toEqual([7, 0]);
+  });
+
+  it('customer-return#3: a return with nothing still good saves the return and moves no figure and files no change', async () => {
+    const { s, orderId, giveBack } = await delivered();
+    expect((await giveBack([{ productId: s.w.ids.cement, quantity: 1, good: 0 }])).statusCode).toBe(
+      200,
+    );
+    expect((await s.w.storedOrder(orderId)).returns).toHaveLength(1);
+    expect(await s.figures()).toEqual([7, 0]);
+    expect((await s.moves()).some(({ cause }) => cause.kind === 'return')).toBe(false);
+  });
+});

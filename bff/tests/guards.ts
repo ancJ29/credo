@@ -82,6 +82,7 @@ export const GUARDS: Record<string, Rule> = {
   'POST /api/orders/:id/cancel': 'orders.canDelete',
   'POST /api/orders/:id/status': 'orders.canEdit',
   'POST /api/orders/:id/received-back': 'products.canEdit',
+  'POST /api/orders/:id/return': 'orders.canEdit',
   'GET /api/orders/:id/history': 'orders.canView',
   'POST /api/deliveries/:id/deliver': 'deliveries.canDeliver',
   'POST /api/deliveries/:id/cancel': 'deliveries.canDelete',

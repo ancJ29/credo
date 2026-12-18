@@ -128,6 +128,9 @@ export function ProductStock({
     if (line.cause.kind === 'received') {
       return t('lists.stock.lineReceived', { n: unitsOf(line.hand, language), now });
     }
+    if (line.cause.kind === 'return') {
+      return t('lists.stock.lineReturned', { n: unitsOf(line.hand, language), now });
+    }
     if (line.cause.kind === 'count') {
       return line.hand === 0
         ? t('lists.stock.lineSame', { now })
@@ -149,7 +152,7 @@ export function ProductStock({
   /** A change as a row of the history list: what it did in words, the order that moved it (its code a link where the person may open orders), who and when, under the day's grey heading. */
   const rowOf = (line: StockLine, at: number): ActLine => {
     const { day, time } = stamp(new Date(line.at).toISOString());
-    const order = line.cause.kind === 'order';
+    const order = line.cause.kind === 'order' || line.cause.kind === 'return';
     // An order is named (its number and page) to one who may open orders, else only that it was one.
     const named = 'number' in line.cause ? line.cause : null;
     const number = named === null ? null : String(named.number);

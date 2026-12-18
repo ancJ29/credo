@@ -833,6 +833,19 @@ describe('what a person did', () => {
     });
   });
 
+  it('customer-return: reads a customer’s return as the person’s own act on the order', () => {
+    expect(ACTIONS['order.return']).toBe('goods returned by a customer');
+    const back = entry(
+      'order.return',
+      { by: 'Lan', before: null, after: { number: 'DH-1', day: '2026-11-04' } },
+      'o-1',
+    );
+    expect(ownLineOf(back, { ...viewer, opens: () => true })).toMatchObject({
+      action: 'order.return',
+      ref: { kind: 'order', id: 'o-1', code: 'DH-1', day: '2026-11-04' },
+    });
+  });
+
   it('links a record only for who may open that kind: a viewer who sees customers and not orders gets the customer’s code and the order’s act alone', () => {
     const day = '2026-11-04';
     const sees = { ...viewer, opens: (kind: string) => kind === 'customer' };

@@ -184,6 +184,33 @@ export const deliveredPartSchema = z.strictObject({
 });
 export type DeliveredPart = z.infer<typeof deliveredPartSchema>;
 
+/** The most returns a fulfilled order keeps. */
+export const RETURNS_MAX = 20;
+
+/** A quantity of goods a customer brought back, from 0 (nothing of it is good), whole in thousandths. */
+const goodQuantitySchema = z
+  .number()
+  .min(0)
+  .max(QUANTITY_MAX)
+  .refine(wholeThousandths, 'at most three figures after the comma');
+
+/** A line of a customer's return: the product, how much came back and how much of that is still good. */
+export const returnLineSchema = z
+  .strictObject({ productId: idSchema, quantity: quantitySchema, good: goodQuantitySchema })
+  .refine(
+    (line) => thousandthsOf(line.good) <= thousandthsOf(line.quantity),
+    'no more good than returned',
+  );
+export type ReturnLine = z.infer<typeof returnLineSchema>;
+
+/** A return a customer made of a fulfilled order, kept on it: when, by whom it was recorded and its lines. */
+export const orderReturnSchema = z.strictObject({
+  at: z.number(),
+  by: z.strictObject({ id: idSchema.nullable(), code: codeSchema.nullable(), name: nameSchema }),
+  lines: z.array(returnLineSchema).min(1).max(LINES_MAX),
+});
+export type OrderReturn = z.infer<typeof orderReturnSchema>;
+
 /** Why an order or a delivery was cancelled, as the person gave it in their own words. */
 export const cancelReasonSchema = z.string().trim().min(1).max(200);
 
@@ -233,6 +260,8 @@ export const orderSchema = z.strictObject({
   delivered: z.array(deliveredPartSchema).max(PARTS_MAX).optional(),
   /** The goods of the order left the warehouse and have not been received back: its delivery or the order itself was cancelled while they were out. They stay out whatever the status says, until "received back" clears this. Written by the flow alone. */
   returning: z.literal(true).optional(),
+  /** The goods customers brought back after the delivery, oldest first; none for an order that nobody returned. The order stays fulfilled. Written by the return alone. */
+  returns: z.array(orderReturnSchema).max(RETURNS_MAX).optional(),
   /** The server's day at the confirm, for the order's goods held with no driver and day (`confirmFirst`); none for one confirmed before. */
   confirmedOn: daySchema.optional(),
   madeAt: z.number(),
@@ -584,6 +613,51 @@ export type FailDeliveryRequest = z.infer<typeof failDeliveryRequestSchema>;
 /** An order's goods received back in the warehouse, over the version read. */
 export const receivedBackRequestSchema = z.strictObject({ version: tagSchema });
 export type ReceivedBackRequest = z.infer<typeof receivedBackRequestSchema>;
+
+/** A customer's return of a fulfilled order, over the version read: per product what came back and how much is still good. */
+export const returnRequestSchema = z.strictObject({
+  version: tagSchema,
+  lines: z.array(returnLineSchema).min(1).max(LINES_MAX),
+});
+export type ReturnRequest = z.infer<typeof returnRequestSchema>;
+
+/** What of each product of a fulfilled order may still come back: what was delivered (its lines) less what returns took, in
+ * the order's own order; a product with nothing left is not named. An order not fulfilled has none. */
+export function returnableOf(order: Pick<Order, 'state' | 'lines' | 'returns'>): Quantity[] {
+  if (order.state !== 'fulfilled') return [];
+  const taken = new Map<string, number>();
+  for (const { lines } of order.returns ?? []) {
+    for (const { productId, quantity } of lines) {
+      taken.set(productId, (taken.get(productId) ?? 0) + thousandthsOf(quantity));
+    }
+  }
+  return order.lines.flatMap(({ productId, quantity }) => {
+    const left = thousandthsOf(quantity) - (taken.get(productId) ?? 0);
+    return left > 0 ? [{ productId, quantity: left / 1000 }] : [];
+  });
+}
+
+/** Whether a return fits the order: it is fulfilled, names each product once, and asks for no more of a product than
+ * is left to come back. Null where it does, else what is wrong. */
+export function returnProblem(
+  order: Pick<Order, 'state' | 'lines' | 'returns'>,
+  asked: readonly ReturnLine[],
+): 'not-fulfilled' | 'twice' | 'too-many' | null {
+  if (order.state !== 'fulfilled') return 'not-fulfilled';
+  if (new Set(asked.map(({ productId }) => productId)).size !== asked.length) return 'twice';
+  const left = returnableOf(order);
+  const fits = asked.every(({ productId, quantity }) => {
+    const room = left.find((one) => one.productId === productId);
+    return room !== undefined && thousandthsOf(quantity) <= thousandthsOf(room.quantity);
+  });
+  return fits ? null : 'too-many';
+}
+
+/** The order with a return added to those it keeps. */
+export const withReturn = <T extends Pick<Order, 'returns'>>(order: T, one: OrderReturn): T => ({
+  ...order,
+  returns: [...(order.returns ?? []), one],
+});
 
 /** An order or a delivery moved to another of the company's statuses inside its stage, over the version read. */
 export const moveStatusRequestSchema = z.strictObject({

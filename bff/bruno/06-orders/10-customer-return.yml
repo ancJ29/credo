@@ -1,0 +1,29 @@
+info:
+  name: A customer returns goods of an order
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/orders/:id/return"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "lines": [{ "productId": "{{productId}}", "quantity": 1, "good": 1 }] }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  A customer's return of a fulfilled order, by whoever may edit orders: per product what came back (up to what was delivered less what came back before) and how much of it is still good. The order stays fulfilled; the good part raises what is in the warehouse of a product whose stock is kept. No money moves. More than is left to come back is a 400; an order that is not fulfilled is a 409.
