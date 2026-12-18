@@ -506,6 +506,59 @@ describe('how far a delivery day may be', () => {
   });
 });
 
+describe('the made-days of a range of delivery days', () => {
+  const today = '2026-12-16';
+
+  it('One day is its 90 made-days as before, whether `to` is left out or is the day', () => {
+    expect(madeDaysFor('2026-12-10', today, '2026-12-10')).toEqual(
+      madeDaysFor('2026-12-10', today),
+    );
+    expect(madeDaysFor('2026-06-30', today, '2026-06-30')).toEqual(
+      madeDaysFor('2026-06-30', today),
+    );
+  });
+
+  it('A range is the union of its days’ windows, newest first, no day twice', () => {
+    const day = '2026-06-10';
+    const to = '2026-06-20';
+    const window = madeDaysFor(day, today, to);
+    const union = new Set<string>();
+    for (let at = day; at <= to; at = addDays(at, 1)) {
+      madeDaysFor(at, today).forEach((made) => union.add(made));
+    }
+    expect(window).toHaveLength(union.size);
+    expect([...window].sort()).toEqual([...union].sort());
+    expect(new Set(window).size).toBe(window.length);
+    expect(window).toEqual([...window].sort().reverse());
+    expect(window[0]).toBe(addDays(to, 29));
+  });
+
+  it('A range starting within the last 29 days is the same 90 made-days as today’s', () => {
+    expect(madeDaysFor('2026-11-25', today, '2026-12-16')).toEqual(
+      madeDaysFor('2026-12-16', today),
+    );
+  });
+
+  it('A 31-day range wholly before a month ago is 120 made-days', () => {
+    expect(madeDaysFor('2026-06-01', today, '2026-07-01')).toHaveLength(120);
+  });
+
+  it('Every made-day of every delivery that may be for a day of the range is in its window', () => {
+    const day = '2026-06-01';
+    const to = '2026-07-01';
+    const window = madeDaysFor(day, today, to);
+    for (let at = day; at <= to; at = addDays(at, 1)) {
+      for (
+        let made = addDays(at, -60);
+        made <= addDays(at, 29) && made <= today;
+        made = addDays(made, 1)
+      ) {
+        expect(window).toContain(made);
+      }
+    }
+  });
+});
+
 describe('the demo week', () => {
   it('One data set gives the fake and the stack’s generator the same week at fixed times; the fake build’s today is the data set’s', () => {
     for (const order of DEMO_ORDERS)

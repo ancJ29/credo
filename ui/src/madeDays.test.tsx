@@ -435,6 +435,21 @@ describe('the lists of the days they were made, read five days at a time', () =>
     await act(() => vi.advanceTimersByTimeAsync(10));
   });
 
+  it('reads the widened window of a range five at a time, newest first, and is whole at its oldest day', async () => {
+    const held = device();
+    const day = '2026-10-01';
+    const to = '2026-11-01';
+    const { result } = renderHook(() => useMadeDays('deliveries', day, held.page, to), {
+      wrapper: held.wrapper,
+    });
+    const window = madeDaysFor(day, addDays(TODAY, 1), to);
+    expect(window.length).toBe(MADE_DAYS + 31);
+    await waitFor(() => expect(result.current.whole).toBe(true), { timeout: 5000 });
+    expect(held.asked()).toEqual(window);
+    expect(result.current.docs).toHaveLength(window.length);
+    expect(result.current.line.readFrom).toBe(window[window.length - 1]);
+  });
+
   it('reads the days again from the first when it is reloaded', async () => {
     const held = device();
     const { result } = held.open();
