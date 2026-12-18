@@ -337,8 +337,8 @@ export function registerOrderRoutes(
       ...(from === 'confirmed' ? {} : { from }),
       ...partOfLink(order, given),
     };
-    // a give takes the goods as they stand: what was asked back is no longer
-    const { dropped: _dropped, returning: _returning, ...rest } = order;
+    // a give keeps goods that were asked back as they stand: they count again only once the warehouse receives them
+    const { dropped: _dropped, ...rest } = order;
     const confirmed: Order = {
       ...rest,
       state: 'confirmed',
@@ -409,8 +409,13 @@ export function registerOrderRoutes(
         if (found.v === body.version && !['draft', 'confirmed'].includes(found.record.state)) {
           throw conflict(found);
         }
-        // An order with a part delivered keeps it: its rest is what is cancelled, once no delivery of it is live.
-        if (found.v === body.version && found.record.delivered?.length && found.record.request) {
+        // An order with a part delivered keeps it: its rest is what is cancelled, once no delivery of it is live
+        // and none of its goods are still on their way back to the warehouse.
+        if (
+          found.v === body.version &&
+          found.record.delivered?.length &&
+          (found.record.request || found.record.returning)
+        ) {
           throw conflict(found);
         }
         return saveOver(list, id, body.version, (order) =>

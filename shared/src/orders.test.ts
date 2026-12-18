@@ -774,6 +774,16 @@ describe('an order delivered in parts', () => {
     expect(goesBack({ goods: 'held' })).toBe(false);
     expect(goesBack({})).toBe(false);
     expect(goesBack({ goods: 'out', restGoods: 'held' })).toBe(false);
+    expect(goesBack({ goods: 'out', request: null })).toBe(true);
+    // a part on its way: the rest held at a free word leaves no `restGoods`, and is not out
+    const link = { id: filed(1), number: 'GH-00001', day: '2026-01-01', driver: 'd1' };
+    expect(goesBack({ goods: 'out', request: { ...link } as never })).toBe(true);
+    expect(
+      goesBack({
+        goods: 'out',
+        request: { ...link, part: [{ productId: 'p', quantity: 1 }] } as never,
+      }),
+    ).toBe(false);
   });
 
   it('part-give#5: a part is added once, and an order delivered whole in one delivery keeps no parts', () => {

@@ -428,6 +428,7 @@ describe('the flow engine under random configs and presses', () => {
           pressed += 1;
           continue;
         }
+        const before = new Map(world);
         const result = run(FLOW_KINDS, config, world, [press]);
         expect(result, JSON.stringify({ config, press })).toHaveProperty('writes');
         if ('refused' in result) throw new Error('refused');
@@ -471,6 +472,15 @@ describe('the flow engine under random configs and presses', () => {
         const written = result.writes
           .filter(({ kind }) => kind === 'order')
           .map(({ record }) => record);
+        // goods are asked back only where all that is left was out: no part on its way, no rest held at a word
+        for (const record of written) {
+          const was = before.get(flowKey('order', record.id))?.record;
+          if (record.returning === true && was?.returning !== true) {
+            expect(was?.goods, label).toBe('out');
+            expect(was?.restGoods, label).toBeUndefined();
+            expect((was as unknown as Order).request?.part, label).toBeUndefined();
+          }
+        }
         expect(goodsProblems(world, config, written, result.goods), label).toEqual([]);
         // held is never below zero and equals the orders that hold; hand is the counts less the orders that are out
         expect(folded, label).toEqual(figuresOf(world));

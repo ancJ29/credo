@@ -7316,6 +7316,57 @@ describe('the fake Api’s orders given in parts', () => {
     expect((await orderOf(id)).record).toMatchObject({ state: 'fulfilled', goods: 'out' });
   });
 
+  it('failed-back: goods asked back stay asked back through a give, the rest cannot be cancelled while they are, and can once they are received back', async () => {
+    const { api, product, draft, give, deliver, orderOf } = company(DEMO_PREPARED);
+    const base = await api.getStock(product.id);
+    const figures = async () => {
+      const read = await api.getStock(product.id);
+      return [read.hand - base.hand, read.held - base.held];
+    };
+    const id = (await draft(10)).record.id;
+    await give(id, [{ productId: product.id, quantity: 6 }], 'confirmOrder');
+    const to = async (status: string) =>
+      await api.moveOrderStatus(id, { version: (await orderOf(id)).v, status });
+    await to('prepared');
+    await to('on-the-way');
+    await deliver(id);
+    await give(id);
+    await to('prepared');
+    await to('on-the-way');
+    expect(await figures()).toEqual([-10_000, 0]);
+    // the delivery of the rest is cancelled by the office: its four are asked back
+    const live = (await orderOf(id)).record.request!;
+    const read = await api.deliveriesCopy(DEMO_TODAY, '');
+    if (!read.changed) throw new Error('a copy held at no version is sent');
+    const delivery = read.data.records.find((one) => one.record.id === live.id)!;
+    expect((await api.cancelDelivery(live.id, { version: delivery.v })).kind).toBe('done');
+    expect((await orderOf(id)).record).toMatchObject({
+      goods: 'out',
+      returning: true,
+      request: null,
+    });
+    expect(await figures()).toEqual([-10_000, 0]);
+    // the rest is not cancelled over goods on their way back
+    const refused = await api.cancelOrder(id, { version: (await orderOf(id)).v });
+    expect(refused.kind).toBe('conflict');
+    expect((await orderOf(id)).record).toMatchObject({ state: 'confirmed', returning: true });
+    // a give keeps the mark and the figures
+    expect((await give(id)).kind).toBe('done');
+    expect((await orderOf(id)).record).toMatchObject({ goods: 'out', returning: true });
+    expect(await figures()).toEqual([-10_000, 0]);
+    // cancelled the live delivery again, received back, the goods count again and the rest may be cancelled
+    const again = (await orderOf(id)).record.request!;
+    const copy = await api.deliveriesCopy(DEMO_TODAY, '');
+    if (!copy.changed) throw new Error('a copy held at no version is sent');
+    const second = copy.data.records.find((one) => one.record.id === again.id)!;
+    expect((await api.cancelDelivery(again.id, { version: second.v })).kind).toBe('done');
+    expect((await api.receiveOrderBack(id, { version: (await orderOf(id)).v })).kind).toBe('done');
+    expect((await orderOf(id)).record).not.toHaveProperty('returning');
+    expect((await api.cancelOrder(id, { version: (await orderOf(id)).v })).kind).toBe('done');
+    expect((await orderOf(id)).record).toMatchObject({ state: 'fulfilled', request: null });
+    expect(await figures()).toEqual([-6000, 0]);
+  });
+
   it('part-give#2: the status the order stood at when it was given is the one a part delivered puts it back to', async () => {
     const own = {
       ...DEMO_OWN_STATUSES,
