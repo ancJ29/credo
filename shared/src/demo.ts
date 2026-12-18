@@ -7,15 +7,15 @@ import type { Customer, Product } from './lists';
 import {
   amountOf,
   addDays,
+  dayCode,
   type DeliveryRequest,
   type Driver,
   type Order,
   type OrderState,
-  numberText,
-  ORDER_PREFIX,
+  ORDER_NUMBERING,
   type Priced,
   priceLines,
-  REQUEST_PREFIX,
+  REQUEST_NUMBERING,
   type RequestState,
 } from './orders';
 import { driverDay, type Reconciliation } from './reconciliations';
@@ -993,7 +993,7 @@ const driverOf = (code: string): Driver => {
 };
 
 /** A week of the demo company's orders and their delivery requests at fixed times, ending on
- * `DEMO_TODAY`, numbered DH- and GH- in the order they were made. One data set for the fake and
+ * `DEMO_TODAY`, numbered DH- and GH- by the day each was made, from 001 on each day, in the order they were made. One data set for the fake and
  * the stack's generator; a request is made for each confirmed order, and one is cancelled since.
  * Each request of a past day was delivered, with a drawn photo, and its order is fulfilled; of
  * today's, one was delivered before the walk's 10:00 and the rest wait. */
@@ -1022,7 +1022,7 @@ const WEEK = (() => {
     const madeAt = atVietnam(day, spec.time);
     const order: Order = {
       id: newFiledId('orders', day, demoId(401 + index)),
-      number: numberText(ORDER_PREFIX, index + 1),
+      number: dayCode(ORDER_NUMBERING, day, orders.filter((one) => one.day === day).length + 1),
       day,
       state: spec.state,
       customer: structuredClone(customer),
@@ -1036,7 +1036,11 @@ const WEEK = (() => {
     if (spec.driver === undefined) return;
     const request: DeliveryRequest = {
       id: newFiledId('deliveries', day, demoId(501 + index)),
-      number: numberText(REQUEST_PREFIX, requests.length + 1),
+      number: dayCode(
+        REQUEST_NUMBERING,
+        day,
+        requests.filter((one) => one.order.day === day).length + 1,
+      ),
       day: addDays(DEMO_TODAY, spec.sentFor as number),
       state: spec.requestState ?? 'waiting',
       driver: driverOf(spec.driver),

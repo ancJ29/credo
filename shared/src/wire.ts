@@ -411,7 +411,9 @@ export function versionAfter(held: string, moved: CopyMoved): string {
 export const recordDocOf = <T extends z.ZodType>(record: T) =>
   z.strictObject({ v: tagSchema, record });
 /** A list stored whole, one record of the company's: its records in the order they were added (a
- * reader sorts for itself) and the last number given under each prefix of its codes. */
+ * reader sorts for itself) and the last number given under each prefix of its codes: the customers'
+ * and products' lists under each prefix, a day's orders under `orders` and a day's requests under
+ * `deliveries`, one count whatever the prefix. */
 export const storedListOf = <T extends z.ZodType>(doc: T) =>
   z.strictObject({ numbering: numbersGivenSchema.optional(), records: z.array(doc) });
 
