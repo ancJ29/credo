@@ -937,7 +937,7 @@ export const en = {
     finishFailed: 'Check your network, then try again.',
     made: '{{departments}} and {{staff}} were created.',
     madeDepartments: '{{departments}} were created.',
-    madeNext: 'Enter names, then send sign-in details.',
+    madeNext: 'Enter names and send sign-in details.',
     nameThem: 'Enter names quickly',
     nothingMade: 'The company already has departments, so nothing was added.',
     reminderSetup: 'Departments and staff are not set up yet.',

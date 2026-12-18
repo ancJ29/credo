@@ -939,7 +939,7 @@ export const vi: Dictionary = {
     finishFailed: 'Kiểm tra mạng rồi thử lại.',
     made: 'Đã tạo {{departments}} và {{staff}}.',
     madeDepartments: 'Đã tạo {{departments}}.',
-    madeNext: 'Nhập tên rồi và gửi thông tin đăng nhập.',
+    madeNext: 'Nhập tên và gửi thông tin đăng nhập.',
     nameThem: 'Nhập tên nhanh',
     nothingMade: 'Công ty đã có phòng ban nên chưa tạo thêm.',
     reminderSetup: 'Chưa thiết lập phòng ban và nhân viên.',
