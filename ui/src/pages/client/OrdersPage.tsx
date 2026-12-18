@@ -1,6 +1,7 @@
 import {
   addDays,
   can,
+  codeDayOf,
   type Language,
   ORDER_LIST_DAYS,
   type Order,
@@ -77,13 +78,14 @@ export function OrdersPage(page: PageProps) {
   const [weeks, setWeeks] = useState(() => keptWeeks(page.lists));
   const navigate = useNavigate();
   const phone = usePhone();
-  const loaded = useOrders(page, weeks);
+  const state = useListState(orderSetup(page.lists, 'orders'));
+  const { criteria, rowsShown } = state;
+  // A typed code names its day, read beside the weeks where it is before them.
+  const loaded = useOrders(page, weeks, codeDayOf(criteria.q));
   const words = useStatusWords(page);
   const rows: Order[] = loaded.data ?? [];
   // The order whose quick view is open, found among all the orders read (every week on screen), so a search or a page changed under it never closes it.
   const quick = useQuick(rows, ({ id }) => id);
-  const state = useListState(orderSetup(page.lists, 'orders'));
-  const { criteria, rowsShown } = state;
   const today = page.today();
   const stateWord = useStateWord();
   const turns = useTurns(page, words.flow);
@@ -237,7 +239,11 @@ export function OrdersPage(page: PageProps) {
           {t('orders.empty')}
         </PageState>
       ) : found.length === 0 ? (
-        narrowing.noMatch
+        loaded.seeking ? (
+          <PageState state="loading" />
+        ) : (
+          narrowing.noMatch
+        )
       ) : phone ? (
         <Stack gap="xs">
           <GroupedList groups={dayGroups()} />
