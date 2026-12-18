@@ -156,6 +156,9 @@ const CLOSED: Record<PartName, string[]> = {
   // read by the root's page and the copy of the lists' own fields alone: no call here
   'customer-setup': [],
   'product-setup': [],
+  // read by the root's two code pages and the add and the confirm of an order alone: no call here
+  'order-setup': [],
+  'delivery-setup': [],
   // read at the owner's opening alone, and a part that does not read is no one asked
   'first-setup': [],
   // read at a press that runs the flow alone: none of these calls
@@ -173,6 +176,8 @@ const ABSENT: Record<PartName, Record<string, number>> = {
   'staff-setup': {},
   'customer-setup': {},
   'product-setup': {},
+  'order-setup': {},
+  'delivery-setup': {},
   'first-setup': {},
   flow: {},
 };
