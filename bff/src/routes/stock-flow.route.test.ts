@@ -11,6 +11,7 @@ import {
   copyRoute,
   productRoutes,
   stockCopySchema,
+  stockReplySchema,
   storedStockMovesSchema,
   storedStockSchema,
 } from '@credo/shared';
@@ -398,5 +399,44 @@ describe('A day closed over several orders of one product', () => {
       orders.map(({ record }) => record.id).sort(),
     );
     expect(gave.flatMap(({ items }) => items.map(({ heldNow }) => heldNow))).toEqual([3000, 0]);
+  });
+
+  it('L5: the product’s page names each order that holds its goods, newest first, and an order that is delivered or cancelled leaves the list', async () => {
+    const s = await stockTenant(DEMO_PREPARED);
+    const holds = async () => {
+      const got = await s.w.t.rootCall.get(productRoutes.stock(s.w.ids.cement));
+      expect(got.statusCode).toBe(200);
+      return stockReplySchema.parse(got.json());
+    };
+    expect((await holds()).holds).toEqual([]);
+    const first = await s.w.confirmed(await s.draft(), s.driver);
+    const second = await s.w.confirmed(await s.draft(), s.driver);
+    for (const order of [first, second]) {
+      const sent = await s.w.office.call.send('POST', orderRoutes.status(order.record.id), {
+        version: await s.orderV(order.record.id),
+        status: 'prepared',
+      });
+      expect(sent.statusCode).toBe(200);
+    }
+    const reply = await holds();
+    expect(reply.held).toBe(6_000);
+    expect(reply.holds).toEqual([
+      { id: second.record.id, number: String(second.record.number), held: 3_000 },
+      { id: first.record.id, number: String(first.record.number), held: 3_000 },
+    ]);
+    // the stored record keeps them, a count beside leaves them
+    const counted = await s.w.t.rootCall.send('POST', productRoutes.count(s.w.ids.cement), {
+      counted: 12_000,
+      version: reply.version,
+    });
+    expect(counted.statusCode).toBe(200);
+    expect(stockReplySchema.parse(counted.json()).holds).toEqual(reply.holds);
+    const cancelled = await s.w.office.call.send('POST', orderRoutes.cancel(first.record.id), {
+      version: await s.orderV(first.record.id),
+    });
+    expect(cancelled.statusCode).toBe(200);
+    expect((await holds()).holds).toEqual([
+      { id: second.record.id, number: String(second.record.number), held: 3_000 },
+    ]);
   });
 });
