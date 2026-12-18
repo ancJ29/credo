@@ -127,7 +127,7 @@ export const byDriverThenNumber = (codes: CodesNow) => (a: DeliveryRequest, b: D
 /** The requests this person carries, drawn from the lists of the last `MADE_DAYS` the device reads `DAYS_A_BATCH` days at a
  * time (`useMadeDays`: a delivery is kept under the day it was made, not the day it is for, and may be for a day
  * `SEND_AHEAD_DAYS` on). `earlier` are those for a day before today still waiting, the oldest first, and `today` the day's own
- * that are not cancelled, those waiting first; each by number. Ready once the newest day is held and drawing what
+ * that are not cancelled, those waiting first; each by number. `all` is every one carried, whatever its day or state. Ready once the newest day is held and drawing what
  * is read so far; `whole` says that every day is, and until then the page draws no "there is none". */
 export function useCarried(page: PageProps) {
   const { user } = page;
@@ -143,6 +143,8 @@ export function useCarried(page: PageProps) {
     status: made.status,
     checkFailed: made.checkFailed && made.status === 'ready',
     reload: made.retry,
+    /** Every request this person carries, of any day and any state, by number. */
+    all: [...mine].sort((a, b) => a.number.localeCompare(b.number)),
     earlier: mine
       .filter((one) => one.day < day && waiting(one))
       .sort((a, b) => a.day.localeCompare(b.day) || a.number.localeCompare(b.number)),
