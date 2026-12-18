@@ -66,6 +66,7 @@ import {
   type ReceivedBackRequest,
   type CorrectOrderRequest,
   type SeenRequest,
+  type ReturnRequest,
   type MoveDeliveryRequest,
   type MoveStatusRequest,
   type CloseDayRequest,
@@ -1595,6 +1596,11 @@ export function createApi({
     /** A delivery's corrected mark read and cleared by its driver. */
     async seenDelivery(id: string, request: SeenRequest): Promise<DeliveryResult> {
       return await deliveryWrite(deliveryRoutes.seen(id), request);
+    },
+
+    /** A customer's return of a fulfilled order, over the version read; a 409 carries the order as it is now. */
+    async returnOrder(id: string, request: ReturnRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.return(id), request);
     },
 
     /** A waiting delivery's day changed in place, over the version read; a 409 carries it as it is now. */

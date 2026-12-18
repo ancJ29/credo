@@ -101,6 +101,8 @@ export const orderRoutes = {
   status: (id: string) => `${ROUTES.orders}/${id}/status`,
   /** The goods of a cancelled order or delivery received back in the warehouse. */
   receivedBack: (id: string) => `${ROUTES.orders}/${id}/received-back`,
+  /** A customer's return of a fulfilled order. */
+  return: (id: string) => `${ROUTES.orders}/${id}/return`,
   /** Who acted on the order, and when: names only. */
   history: (id: string) => `${ROUTES.orders}/${id}/history`,
 };

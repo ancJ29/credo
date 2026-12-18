@@ -33,6 +33,7 @@ export const ACT_KINDS: Record<ActionId, KindName | null> = {
   'order.received-back': 'order',
   'order.correct': 'order',
   'order.seen': 'order',
+  'order.return': 'order',
   'delivery.deliver': 'request',
   'delivery.cancel': 'request',
   'delivery.day': 'request',

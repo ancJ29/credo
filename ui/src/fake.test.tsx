@@ -839,6 +839,7 @@ describe('the fake Api', () => {
         'correctOrder',
         'seenOrder',
         'seenDelivery',
+        'returnOrder',
         'moveDelivery',
         'closeDay',
         'deliver',
@@ -4994,6 +4995,11 @@ describe('the fake Api’s orders and delivery requests', () => {
           version: await versionAt(api, sent.request!.day, sent.request!.id),
         }),
       receiveOrderBack: (api) => api.receiveOrderBack(sent.id, { version: OLD }),
+      returnOrder: (api) =>
+        api.returnOrder(sent.id, {
+          version: OLD,
+          lines: [{ productId: sent.lines[0].productId, quantity: 1, good: 0 }],
+        }),
     };
     const conflicting = [
       'saveOrder',
@@ -5002,6 +5008,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       'cancelOrder',
       'cancelDelivery',
       'receiveOrderBack',
+      'returnOrder',
     ];
 
     for (const [name, call] of Object.entries(calls)) {
@@ -5449,6 +5456,96 @@ describe('the fake Api’s deliveries', () => {
         await api.receiveOrderBack(mine.order.id, { version: (await orderNow()).v }),
       ).toMatchObject({ kind: 'conflict' });
       expect(await figures()).toEqual([10, 0]);
+    });
+
+    it('customer-return: a customer’s return of a delivered order keeps the return on the order, raises the good part of a kept product and only that, files one change naming the order, and is as the BFF has it', async () => {
+      const held = { client: office.client };
+      const api = createFakeApi({
+        device: { authId: () => held.client, operatorAuthId: () => null },
+        cue: null,
+        flow: DEMO_PREPARED,
+      });
+      const product = DEMO_PRODUCTS.find((one) => one.stocked)!.id;
+      const fee = DEMO_PRODUCTS.find((one) => !one.stocked)!.id;
+      const made = await firstMade(
+        api.createOrder({
+          id: newFiledId('orders', DEMO_TODAY, newId()),
+          customerId: DEMO_CUSTOMERS[0].id,
+          lines: [
+            { productId: product, quantity: OWN_STOCK_QUANTITY },
+            { productId: fee, quantity: 1 },
+          ],
+          extra: {},
+        }),
+      );
+      const orderId = made.record.id;
+      await api.confirmOrder(orderId, {
+        id: deliveryId(),
+        version: made.v,
+        driverId: DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id,
+        day: DEMO_TODAY,
+      });
+      const mine = (await requestsOn(api, DEMO_TODAY)).find((one) => one.order.id === orderId)!;
+      const orderNow = () => orderAt(api, mine.order.day, orderId);
+      const figures = async () => {
+        held.client = office.client;
+        const reply = await api.getStock(product);
+        return [reply.hand / 1000, reply.held / 1000];
+      };
+      const lines = (quantity: number, good: number) => [{ productId: product, quantity, good }];
+      // not fulfilled yet: a conflict, nothing written
+      expect(
+        await api.returnOrder(orderId, { version: (await orderNow()).v, lines: lines(1, 1) }),
+      ).toMatchObject({ kind: 'conflict' });
+      await api.moveOrderStatus(orderId, { version: (await orderNow()).v, status: 'prepared' });
+      held.client = tung.client;
+      await api.moveDeliveryStatus(mine.id, {
+        version: (await deliveryAt(api, DEMO_TODAY, mine.id)).v,
+        status: 'picked-up',
+      });
+      await sendPhoto(api, mine.id);
+      await api.deliver(mine.id, { version: (await deliveryAt(api, DEMO_TODAY, mine.id)).v });
+      expect((await orderNow()).record.state).toBe('fulfilled');
+      expect(await figures()).toEqual([7, 0]);
+
+      const version = (await orderNow()).v;
+      // whoever may edit orders: a driver may not; more than was delivered, or more good than came back, is a 400
+      held.client = tung.client;
+      expect(await status(api.returnOrder(orderId, { version, lines: lines(1, 1) }))).toBe(403);
+      held.client = office.client;
+      expect(await status(api.returnOrder(orderId, { version, lines: lines(4, 0) }))).toBe(400);
+      expect(await status(api.returnOrder(orderId, { version, lines: lines(1, 2) }))).toBe(400);
+      expect(await figures()).toEqual([7, 0]);
+      expect(
+        await api.returnOrder(orderId, {
+          version,
+          lines: [...lines(2, 1.5), { productId: fee, quantity: 1, good: 1 }],
+        }),
+      ).toMatchObject({ kind: 'done', doc: { record: { state: 'fulfilled' } } });
+      expect((await orderNow()).record.returns).toHaveLength(1);
+      expect(await figures()).toEqual([8.5, 0]);
+      const filed = (await api.getStock(product)).moves.filter(
+        ({ cause }) => cause.kind === 'return',
+      );
+      expect(filed).toHaveLength(1);
+      expect(filed[0]).toMatchObject({ hand: 1500, handNow: 8500, cause: { id: orderId } });
+      // read at the version before: a conflict; a return of nothing still good files no change and moves no figure
+      expect(await api.returnOrder(orderId, { version, lines: lines(1, 1) })).toMatchObject({
+        kind: 'conflict',
+      });
+      expect(
+        await api.returnOrder(orderId, { version: (await orderNow()).v, lines: lines(1, 0) }),
+      ).toMatchObject({ kind: 'done' });
+      expect(await figures()).toEqual([8.5, 0]);
+      expect(
+        (await api.getStock(product)).moves.filter(({ cause }) => cause.kind === 'return'),
+      ).toHaveLength(1);
+      // what is left is 0: no more may come back
+      expect(
+        await status(
+          api.returnOrder(orderId, { version: (await orderNow()).v, lines: lines(1, 0) }),
+        ),
+      ).toBe(400);
     });
 
     it('own-stock#4: a press is filed under the person who pressed, and a count made after it stands first', async () => {

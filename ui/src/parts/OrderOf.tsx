@@ -25,6 +25,7 @@ import { putDoc, putOrder } from '../copies';
 import { heldDays } from '../deliveryMarks';
 import { Tag } from '../components/atoms/Tag';
 import { useStateWord, useStatusWords } from '../flow';
+import { CustomerReturn } from './CustomerReturn';
 import { GoodsBack } from './GoodsBack';
 import { OrderCorrected } from './CorrectedNotice';
 import { OrderCorrect, OrderMoveDay } from './OrderCorrect';
@@ -251,6 +252,12 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 statusOf(FLOW_KINDS, words.flow, 'order', doc.record),
               ) === undefined || turns.isMine(doc.record)
             }
+            onDone={(saved) => putOrder(client, saved)}
+            onTheirs={onTheirs}
+          />
+          <CustomerReturn
+            page={page}
+            doc={doc}
             onDone={(saved) => putOrder(client, saved)}
             onTheirs={onTheirs}
           />

@@ -223,6 +223,20 @@ describe('A product’s changes', () => {
     expect(JSON.stringify(hidden)).not.toContain('DH-00042');
     expect(JSON.stringify(hidden)).not.toContain(order);
     expect(hidden[1]).toMatchObject({ held: 1_000, by, at: 5, from: null });
+    // a customer's return is named the same way
+    const back = move(7, [{ product: A, hand: 1_000, held: 0, handNow: 6_000, heldNow: 1_000 }], {
+      cause: { kind: 'return', id: order, number: 'DH-00042' },
+    });
+    expect(stockCauseSchema.safeParse({ kind: 'return', id: order, number: 'DH-1' }).success).toBe(
+      true,
+    );
+    expect(stockCauseSchema.safeParse({ kind: 'return' }).success).toBe(false);
+    expect(movesOfProduct([back], A, true)[0].cause).toEqual({
+      kind: 'return',
+      id: order,
+      number: 'DH-00042',
+    });
+    expect(movesOfProduct([back], A, false)[0].cause).toEqual({ kind: 'return' });
     expect(
       stockReplySchema.safeParse({
         id: A,

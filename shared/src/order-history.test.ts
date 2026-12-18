@@ -91,6 +91,14 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     });
   });
 
+  it('customer-return: a customer’s return is a line of the order, by whoever recorded it', () => {
+    const back = entry({
+      action: 'order.return',
+      memo: { by: 'Tuấn', before: null, after: { state: 'fulfilled' }, outcome: 'saved' },
+    });
+    expect(orderActOf(back)).toMatchObject({ action: 'order.return', by: 'Tuấn' });
+  });
+
   it('own-statuses#8: a move to another status names the status the record stands at after it', () => {
     const own = entry({
       action: 'order.status',

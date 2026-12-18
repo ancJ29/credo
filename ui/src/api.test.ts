@@ -2280,6 +2280,24 @@ describe('the API client', () => {
       });
     });
 
+    it('customer-return: returns goods of an order with a POST to its own route, the lines and the version in the body', async () => {
+      const { calls, api } = fake(json(sent), json({}, 409));
+      const lines = [{ productId: order.lines[0].productId, quantity: 1, good: 0.5 }];
+
+      expect(await api.returnOrder(order.id, { version, lines })).toEqual({
+        kind: 'done',
+        doc: sent,
+      });
+      await expect(api.returnOrder(order.id, { version, lines })).rejects.toMatchObject({
+        status: 409,
+      });
+      expect([calls[0]?.init.method, calls[0]?.path]).toEqual([
+        'POST',
+        `/api/orders/${order.id}/return`,
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version, lines });
+    });
+
     it('makes an order with a POST, and saves, confirms, sends again and cancels one over the version read, each to its own route', async () => {
       const { calls, api } = fake(
         json(saved, 201),

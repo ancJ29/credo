@@ -129,6 +129,7 @@ describe('a write marks the reads it changes stale', () => {
       'cancelDelivery',
       'failDelivery',
       'receiveOrderBack',
+      'returnOrder',
       'moveDelivery',
       'correctOrder',
       'seenOrder',

@@ -454,4 +454,29 @@ describe('A product’s stock', () => {
       screen.getByText(words.lineReceived.replace('{{n}}', '5').replace('{{now}}', '15')),
     ).toBeTruthy();
   });
+
+  it('customer-return: says in the history how many a customer returned and what stands now, the order named where it may be opened and said as an order where it may not', () => {
+    const order = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+    drawn({
+      reply: reply({
+        hand: 8_500,
+        moves: [
+          line({
+            cause: { kind: 'return', id: `O20261218${order}`, number: 'DH-00042' } as never,
+            hand: 1_500,
+            handNow: 8_500,
+          }),
+          line({ cause: { kind: 'return' }, hand: 500, handNow: 7_000 }),
+        ],
+      }),
+    });
+    expect(
+      screen.getByText(words.lineReturned.replace('{{n}}', '1.5').replace('{{now}}', '8.5')),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(words.lineReturned.replace('{{n}}', '0.5').replace('{{now}}', '7')),
+    ).toBeTruthy();
+    expect(screen.getByText(words.byOrderHidden)).toBeTruthy();
+    expect(screen.getByText('DH-00042')).toBeTruthy();
+  });
 });
