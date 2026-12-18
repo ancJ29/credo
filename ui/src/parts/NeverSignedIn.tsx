@@ -10,7 +10,7 @@ import { InviteDialog } from './InviteDialog';
 
 /**
  * The line on an order whose driver has never signed in, so cannot see it yet: drawn to everybody who reads the order, with
- * "Send invitation" for whoever may invite (the owner) where the company's invitations are on. A person of before holds no
+ * "Send sign-in details" for whoever may invite (the owner) where the company's invitations are on. A person of before holds no
  * mark and is read as signed in.
  */
 export function NeverSignedIn({ page, driver }: { page: PageProps; driver: Driver }) {

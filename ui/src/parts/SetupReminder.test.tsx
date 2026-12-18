@@ -131,7 +131,7 @@ describe('the reminders on the staff list', () => {
     expect(await screen.findByText(words.reminderSetup)).toBeTruthy();
   });
 
-  it('on a phone, from "Tạo đơn hàng luôn" to the line, the setup, the list opened again with the names reminder, and gone for good', async () => {
+  it('on a phone, from "Bỏ qua và tạo đơn hàng" to the line, the setup, the list opened again with the names reminder, and gone for good', async () => {
     atWidth('phone');
     const { api } = openApp('/orders', {
       language: 'vi',
@@ -176,7 +176,7 @@ describe('the reminders on the staff list', () => {
 describe('the setup reminder with people there', () => {
   const departmentsLine = () => screen.queryByText(words.reminderDepartments);
 
-  it('on a phone, "Tạo đơn hàng luôn", two people added, the list says there are no departments, the setup counts four further people, and the two stay as they are', async () => {
+  it('on a phone, "Bỏ qua và tạo đơn hàng", two people added, the list says there are no departments, the setup counts four further people, and the two stay as they are', async () => {
     atWidth('phone');
     const { api } = openApp('/orders', { language: 'vi', firstSetup: 'open', beside: <Go /> });
     await user.click(await screen.findByRole('button', { name: words.toOrder }));
@@ -190,7 +190,6 @@ describe('the setup reminder with people there', () => {
     expect(await screen.findByText(words.reminderDepartments)).toBeTruthy();
     expect(setupLine()).toBeNull();
     await user.click(screen.getByRole('link', { name: words.reminderSetupAct }));
-    expect(await screen.findByText(words.youWith.replace('{{staff}}', '2 nhân viên'))).toBeTruthy();
     const counts = await screen.findAllByRole('textbox', { name: words.number });
     await user.type(counts[0], '4');
     expect(screen.getByText(words.totalNew.replace('{{staff}}', '4 nhân viên'))).toBeTruthy();
@@ -202,8 +201,8 @@ describe('the setup reminder with people there', () => {
     const codes = kept.data.people.map(({ employee }) => [employee.name, employee.code]);
     expect(codes).toEqual(
       expect.arrayContaining([
-        ['Một', 'USR-0002'],
-        ['Hai', 'USR-0003'],
+        ['Một', 'NV-002'],
+        ['Hai', 'NV-003'],
       ]),
     );
     expect(codes).toHaveLength(7);
@@ -235,7 +234,7 @@ describe('the setup reminder with people there', () => {
             employee: {
               ...data.people[0].employee,
               id: 'x'.repeat(26),
-              code: 'USR-0002',
+              code: 'NV-002',
               owner: undefined,
               name,
             },
@@ -274,7 +273,7 @@ describe('the setup reminder with people there', () => {
   });
 
   it('shows the line on departments before the one on names, and the names once it is silenced', async () => {
-    await listed('phone', crowded({ ask: false, quiet: [] }, { name: 'USR-0002' }));
+    await listed('phone', crowded({ ask: false, quiet: [] }, { name: 'NV-002' }));
     expect(await screen.findByText(words.reminderDepartments)).toBeTruthy();
     expect(namesLine(1)).toBeNull();
 

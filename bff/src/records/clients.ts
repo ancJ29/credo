@@ -102,7 +102,7 @@ type NewClient = {
   /** The hash of the secret the owner's phone made, and until when it trades for her sign-in: kept
    * in a record of its own, with the root's generation it starts at. Only an approval hands it. */
   signUpKey?: { hash: string; expiresAt: number };
-  /** The company's owner, who becomes its first person (USR-0001, no department, position or right of
+  /** The company's owner, who becomes its first person (NV-001, no department, position or right of
    * her own) and the one the root's record links to: the operator's create and a sign-up's approval
    * give her, the data set, the demo and the terminal's making none, which leaves a root with no
    * person. `phone` is her number, kept only where it is a real one. */

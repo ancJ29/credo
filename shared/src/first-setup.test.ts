@@ -15,8 +15,8 @@ import {
 import { DELETED_KEY } from './staff';
 import { firstSetupViewSchema, meReplySchema, sessionReplySchema } from './wire';
 
-const NV3 = { prefix: 'NV-', digits: 3 };
-const plan = (people: number[], numbering = NV3) => ({
+const USR4 = { prefix: 'USR-', digits: 4 };
+const plan = (people: number[], numbering = USR4) => ({
   departments: people.map((count, at) => ({ name: `Phòng ${at}`, people: count })),
   numbering,
 });
@@ -33,92 +33,108 @@ describe('names alike', () => {
 
 describe('the codes of a plan', () => {
   it('follows the new format for her number, then the people after her', () => {
-    expect(codesFor(NV3, DEFAULT_NUMBERING, 'USR-0001', 10, [])).toEqual({
-      owner: 'NV-001',
-      first: 'NV-002',
-      last: 'NV-011',
+    expect(codesFor(USR4, DEFAULT_NUMBERING, 'NV-001', 10, [])).toEqual({
+      owner: 'USR-0001',
+      first: 'USR-0002',
+      last: 'USR-0011',
       fits: true,
     });
   });
 
   it('goes on after the codes held, whatever their format, and leaves theirs as they are', () => {
-    expect(codesFor(NV3, DEFAULT_NUMBERING, 'USR-0001', 2, ['USR-0002', 'USR-0003'])).toEqual({
-      owner: 'NV-001',
-      first: 'NV-002',
-      last: 'NV-003',
+    expect(codesFor(USR4, DEFAULT_NUMBERING, 'NV-001', 2, ['NV-002', 'NV-003'])).toEqual({
+      owner: 'USR-0001',
+      first: 'USR-0002',
+      last: 'USR-0003',
       fits: true,
     });
     expect(
-      codesFor(DEFAULT_NUMBERING, DEFAULT_NUMBERING, 'USR-0001', 2, ['USR-0002', 'USR-0003']),
+      codesFor(DEFAULT_NUMBERING, DEFAULT_NUMBERING, 'NV-001', 2, ['NV-002', 'NV-003']),
     ).toMatchObject({
-      first: 'USR-0004',
-      last: 'USR-0005',
+      first: 'NV-004',
+      last: 'NV-005',
     });
-    expect(codesFor(NV3, NV3, 'NV-001', 2, ['NV-050', 'NV-004'])).toMatchObject({
-      first: 'NV-051',
-      last: 'NV-052',
+    expect(codesFor(USR4, USR4, 'USR-0001', 2, ['USR-0050', 'USR-0004'])).toMatchObject({
+      first: 'USR-0051',
+      last: 'USR-0052',
     });
-    expect(codesFor(NV3, NV3, 'NV-001', 1, ['KH-007'])).toMatchObject({ first: 'NV-002' });
+    expect(codesFor(USR4, USR4, 'USR-0001', 1, ['KH-007'])).toMatchObject({ first: 'USR-0002' });
   });
 
   it('starts the first person after the others where hers is a word of her own', () => {
-    expect(codesFor(NV3, NV3, 'CHU', 1, ['NV-001', 'NV-002'])).toMatchObject({
+    expect(codesFor(USR4, USR4, 'CHU', 1, ['USR-0001', 'USR-0002'])).toMatchObject({
       owner: 'CHU',
-      first: 'NV-003',
+      first: 'USR-0003',
     });
   });
 
   it('leaves her code as it is where a colleague holds the one meant for her', () => {
-    expect(codesFor(NV3, DEFAULT_NUMBERING, 'USR-0001', 1, ['NV-001'])).toEqual({
-      owner: 'USR-0001',
-      first: 'NV-002',
-      last: 'NV-002',
+    expect(codesFor(USR4, DEFAULT_NUMBERING, 'NV-001', 1, ['USR-0001'])).toEqual({
+      owner: 'NV-001',
+      first: 'USR-0002',
+      last: 'USR-0002',
       fits: true,
     });
   });
 
   it('judges the last number against the digits, the people held counted in it', () => {
     const two = { prefix: 'NV-', digits: 2 };
-    expect(codesFor(two, DEFAULT_NUMBERING, 'USR-0001', 96, ['NV-002', 'NV-003']).fits).toBe(true);
-    expect(codesFor(two, DEFAULT_NUMBERING, 'USR-0001', 97, ['NV-002', 'NV-003'])).toMatchObject({
+    expect(codesFor(two, DEFAULT_NUMBERING, 'NV-001', 96, ['NV-002', 'NV-003']).fits).toBe(true);
+    expect(codesFor(two, DEFAULT_NUMBERING, 'NV-001', 97, ['NV-002', 'NV-003'])).toMatchObject({
       fits: false,
       last: 'NV-100',
     });
-    expect(codesFor(NV3, NV3, 'NV-001', 0, ['NV-999'])).toMatchObject({ first: null, fits: true });
-  });
-
-  it('reads her number under the format the company has now, else under the one every company is made with: USR-0001 under an operator’s NV- is still hers to follow', () => {
-    expect(codesFor(NV3, NV3, 'USR-0001', 10, [])).toEqual({
-      owner: 'NV-001',
-      first: 'NV-002',
-      last: 'NV-011',
+    expect(codesFor(USR4, USR4, 'USR-0001', 0, ['USR-0999'])).toMatchObject({
+      first: null,
       fits: true,
     });
-    expect(codesFor(DEFAULT_NUMBERING, NV3, 'NV-007', 1, [])).toMatchObject({ owner: 'USR-0007' });
-    expect(codesFor(NV3, NV3, 'CHU', 1, [])).toMatchObject({ owner: 'CHU', first: 'NV-001' });
+  });
+
+  it('reads her number under the format the company has now, else under the one every company is made with: NV-001 under an operator’s USR- is still hers to follow', () => {
+    expect(codesFor(USR4, USR4, 'NV-001', 10, [])).toEqual({
+      owner: 'USR-0001',
+      first: 'USR-0002',
+      last: 'USR-0011',
+      fits: true,
+    });
+    expect(codesFor(DEFAULT_NUMBERING, USR4, 'USR-0007', 1, [])).toMatchObject({ owner: 'NV-007' });
+    expect(codesFor(USR4, USR4, 'CHU', 1, [])).toMatchObject({ owner: 'CHU', first: 'USR-0001' });
+  });
+
+  it('leaves the owner of a company made before as she is, `USR-0001` with no format stored, and numbers the people `NV-`: no code twice', () => {
+    expect(codesFor(DEFAULT_NUMBERING, DEFAULT_NUMBERING, 'USR-0001', 2, ['USR-0002'])).toEqual({
+      owner: 'USR-0001',
+      first: 'NV-001',
+      last: 'NV-002',
+      fits: true,
+    });
+    expect(codesFor(USR4, DEFAULT_NUMBERING, 'USR-0001', 1, [])).toMatchObject({
+      owner: 'USR-0001',
+      first: 'USR-0002',
+    });
   });
 
   it('keeps the format when it is the same one', () => {
-    expect(codesFor(DEFAULT_NUMBERING, DEFAULT_NUMBERING, 'USR-0001', 2, [])).toEqual({
-      owner: 'USR-0001',
-      first: 'USR-0002',
-      last: 'USR-0003',
-      fits: true,
-    });
-  });
-
-  it('keeps a word of her own and starts the people at one', () => {
-    expect(codesFor(NV3, DEFAULT_NUMBERING, 'CHU', 3, [])).toEqual({
-      owner: 'CHU',
-      first: 'NV-001',
+    expect(codesFor(DEFAULT_NUMBERING, DEFAULT_NUMBERING, 'NV-001', 2, [])).toEqual({
+      owner: 'NV-001',
+      first: 'NV-002',
       last: 'NV-003',
       fits: true,
     });
   });
 
+  it('keeps a word of her own and starts the people at one', () => {
+    expect(codesFor(USR4, DEFAULT_NUMBERING, 'CHU', 3, [])).toEqual({
+      owner: 'CHU',
+      first: 'USR-0001',
+      last: 'USR-0003',
+      fits: true,
+    });
+  });
+
   it('says no first and no last for nobody, her own code still following', () => {
-    expect(codesFor(NV3, DEFAULT_NUMBERING, 'USR-0001', 0, [])).toEqual({
-      owner: 'NV-001',
+    expect(codesFor(USR4, DEFAULT_NUMBERING, 'NV-001', 0, [])).toEqual({
+      owner: 'USR-0001',
       first: null,
       last: null,
       fits: true,
@@ -127,14 +143,14 @@ describe('the codes of a plan', () => {
 
   it('holds 100 and 101 people only where the digits do: 99 under two digits are one too many, since she is the first', () => {
     const two = { prefix: 'NV-', digits: 2 };
-    expect(codesFor(two, DEFAULT_NUMBERING, 'USR-0001', 98, []).fits).toBe(true);
-    expect(codesFor(two, DEFAULT_NUMBERING, 'USR-0001', 99, [])).toMatchObject({
+    expect(codesFor(two, DEFAULT_NUMBERING, 'NV-001', 98, []).fits).toBe(true);
+    expect(codesFor(two, DEFAULT_NUMBERING, 'NV-001', 99, [])).toMatchObject({
       last: 'NV-100',
       fits: false,
     });
-    expect(
-      codesFor({ prefix: 'NV-', digits: 3 }, DEFAULT_NUMBERING, 'USR-0001', 100, []).fits,
-    ).toBe(true);
+    expect(codesFor({ prefix: 'NV-', digits: 3 }, DEFAULT_NUMBERING, 'NV-001', 100, []).fits).toBe(
+      true,
+    );
   });
 });
 
@@ -161,7 +177,7 @@ describe('the plan an owner sends', () => {
         { name: 'Kho', people: 1 },
         { name: ' kho', people: 1 },
       ],
-      numbering: NV3,
+      numbering: USR4,
     };
     const refused = firstSetupPlanSchema.safeParse(twice);
     expect(refused.success).toBe(false);
@@ -177,7 +193,7 @@ describe('the plan an owner sends', () => {
 
   it('refuses no name, a count below nought, and a number of people that is not whole', () => {
     expect(
-      firstSetupPlanSchema.safeParse({ departments: [{ name: ' ', people: 1 }], numbering: NV3 })
+      firstSetupPlanSchema.safeParse({ departments: [{ name: ' ', people: 1 }], numbering: USR4 })
         .success,
     ).toBe(false);
     expect(firstSetupPlanSchema.safeParse(plan([-1])).success).toBe(false);
@@ -231,7 +247,7 @@ describe('what is answered and what is kept', () => {
         departments: 2,
         people: [{ id, departmentId: id }],
         others: 2,
-        ownerCode: { from: 'USR-0001', to: 'NV-001' },
+        ownerCode: { from: 'NV-001', to: 'USR-0001' },
       },
       { state: 'done', departments: 2, people: 10 },
     ]) {

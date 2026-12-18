@@ -106,13 +106,13 @@ describe('the driver box of a step that sends', () => {
     expect(screen.queryByRole('option', { name: words.staff.add })).toBeNull();
   });
 
-  it('says "no name yet" under the code of a driver who has no name, and the name’s own code for a named one', async () => {
+  it('says "no name entered yet" under the code of a driver who has no name, and the name’s own code for a named one', async () => {
     render(
       <MantineProvider env="test">
         <I18nextProvider i18n={createI18n('vi')}>
           <SendForm
             drivers={[
-              { id: 'd1', code: 'USR-0005', name: 'USR-0005' },
+              { id: 'd1', code: 'NV-005', name: 'NV-005' },
               { id: 'd2', code: 'EMP-0005', name: 'Võ Thanh Tùng' },
             ]}
             driverId=""
@@ -129,7 +129,7 @@ describe('the driver box of a step that sends', () => {
     await userEvent.click(screen.getByRole('combobox', { name: words.orders.driver }));
 
     const unnamed = (await screen.findAllByRole('option')).find((one) =>
-      one.textContent?.includes('USR-0005'),
+      one.textContent?.includes('NV-005'),
     )!;
     expect(unnamed.textContent).toContain(words.staffNames.notNamed);
     const named = screen.getAllByRole('option').find((one) => one.textContent?.includes('Tùng'))!;

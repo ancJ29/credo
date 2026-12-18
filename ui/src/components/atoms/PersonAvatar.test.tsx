@@ -20,7 +20,7 @@ describe('PersonAvatar', () => {
   });
 
   it('draws the person icon in place of the letter for a person not named yet, and the letter for any other', () => {
-    const nameless = draw(<PersonAvatar name="USR-0005" letters="U" place="list" nameless />);
+    const nameless = draw(<PersonAvatar name="NV-005" letters="U" place="list" nameless />);
     expect(root(nameless.container).querySelector('svg.tabler-icon-user')).not.toBeNull();
     expect(root(nameless.container).textContent).toBe('');
     nameless.unmount();
@@ -30,7 +30,7 @@ describe('PersonAvatar', () => {
 
   it('draws the person icon about half the circle at each place, the page on a phone smaller', () => {
     const size = (place: 'row' | 'list' | 'page') => {
-      const drawn = draw(<PersonAvatar name="USR-1" letters="U" place={place} nameless />);
+      const drawn = draw(<PersonAvatar name="NV-1" letters="U" place={place} nameless />);
       const px = root(drawn.container).querySelector('svg')!.getAttribute('width');
       drawn.unmount();
       return px;

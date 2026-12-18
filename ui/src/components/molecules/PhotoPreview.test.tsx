@@ -32,7 +32,7 @@ describe('PhotoPreview', () => {
   });
 
   it('draws the person icon twice, no letter, for a person not named yet', () => {
-    const { container } = draw(<PhotoPreview name="USR-0007" letters="U" nameless />);
+    const { container } = draw(<PhotoPreview name="NV-007" letters="U" nameless />);
     expect(container.querySelectorAll('svg.tabler-icon-user')).toHaveLength(2);
     expect(screen.queryByText('U')).toBeNull();
   });

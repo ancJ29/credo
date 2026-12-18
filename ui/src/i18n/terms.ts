@@ -58,6 +58,63 @@ export const TERMS: Term[] = [
     variants: [/người vận hành/i, /quản trị viên (hệ thống|console)/i],
   },
   {
+    thing: "a company's owner, the person who signs it up",
+    use: 'quản trị',
+    variants: [/chủ công ty/i, /chủ tài khoản/i],
+  },
+  {
+    thing: 'what a staff person is sent to sign in',
+    use: 'thông tin đăng nhập',
+    variants: [/lời mời/i],
+    kept: [
+      {
+        at: 'team.invited',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      {
+        at: 'team.make',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      {
+        at: 'team.addedTitle',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      {
+        at: 'team.deleteIntro',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      {
+        at: 'passkey.joinFor',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      {
+        at: 'passkey.joinMadeByNone',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      {
+        at: 'passkey.dead',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+      {
+        at: 'operator.methodQrLine',
+        why: "an operator's own invitation in the console, not a staff person's sign-in",
+      },
+    ],
+  },
+  {
+    thing: "writing a person's name",
+    use: 'nhập tên',
+    variants: [/đặt tên/i],
+    kept: [
+      { at: 'passkey.keyOf', why: 'naming a passkey, not writing a person’s name' },
+      { at: 'passkey.renameEmpty', why: 'naming a passkey, not writing a person’s name' },
+      {
+        at: 'settings.file.flowWhy.wrong-stage',
+        why: 'a status named like a stage, not writing a person’s name',
+      },
+    ],
+  },
+  {
     thing: 'the money a delivery is to collect',
     use: 'tiền cần thu',
     variants: [/tiền cần nộp/i, /\bCOD\b/],

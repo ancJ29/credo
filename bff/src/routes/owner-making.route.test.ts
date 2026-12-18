@@ -69,7 +69,7 @@ async function operatorStack() {
 }
 
 describe('The operator’s create makes her the first person', () => {
-  it('writes her person USR-0001 with no department, position or right, and the root’s with the link, and no sign-in record of her person: she signs in by the root’s', async () => {
+  it('writes her person NV-001 with no department, position or right, and the root’s with the link, and no sign-in record of her person: she signs in by the root’s', async () => {
     const t = await operatorStack();
     const c = await t.made();
 
@@ -79,7 +79,7 @@ describe('The operator’s create makes her the first person', () => {
     const [person] = people;
     expect(person).toEqual({
       id: root.employeeId,
-      code: 'USR-0001',
+      code: 'NV-001',
       name: HER,
       department: null,
       position: null,
@@ -119,7 +119,7 @@ describe('The operator’s create makes her the first person', () => {
     expect(await partOf(t.client, made.id, 'first-setup')).toBeUndefined();
   });
 
-  it('the next person added is USR-0002, and the root signs in as her with every right', async () => {
+  it('the next person added is NV-002, and the root signs in as her with every right', async () => {
     const t = await operatorStack();
     const c = await t.made();
     const door = scoped(t.app, c.code);
@@ -137,7 +137,7 @@ describe('The operator’s create makes her the first person', () => {
 
     expect(added.statusCode).toBe(201);
     expect(added.json<{ employee: { employee: { code: string } } }>().employee.employee.code).toBe(
-      'USR-0002',
+      'NV-002',
     );
     const copy = staffCopySchema.parse(
       (
@@ -150,8 +150,8 @@ describe('The operator’s create makes her the first person', () => {
     );
     const people = copy.changed ? copy.data.people : [];
     expect(people.map(({ employee: one }) => [one.code, one.owner])).toEqual([
-      ['USR-0001', true],
-      ['USR-0002', undefined],
+      ['NV-001', true],
+      ['NV-002', undefined],
     ]);
   });
 
@@ -163,7 +163,7 @@ describe('The operator’s create makes her the first person', () => {
     const send = (method: 'POST' | 'PUT', url: string, payload: object) =>
       door.inject({ method, url, headers: withAuth(body.authId), payload });
     const [owner] = await storedPeople(t.client, c.id);
-    expect(owner.code).toBe('USR-0001');
+    expect(owner.code).toBe('NV-001');
 
     for (const code of ['ROOT', 'root']) {
       const add = await send('POST', '/api/employees', { name: 'Bình', code, extra: {} });
@@ -179,8 +179,8 @@ describe('The operator’s create makes her the first person', () => {
     });
     expect(change.statusCode).toBe(409);
     expect((await storedPeople(t.client, c.id)).map((one) => one.code).sort()).toEqual([
-      'USR-0001',
-      'USR-0002',
+      'NV-001',
+      'NV-002',
     ]);
   });
 
@@ -260,7 +260,7 @@ describe('A sign-up’s approval makes her the first person, with her phone', ()
     const config = (await partOf(t.client, line.id, 'config'))?.record;
     expect(config).toMatchObject({ languages: ['vi'], defaultLanguage: 'vi' });
     expect((await storedPeople(t.client, line.id))[0]).toMatchObject({
-      code: 'USR-0001',
+      code: 'NV-001',
       name: HER,
       extra: { phone: '0901234567' },
     });

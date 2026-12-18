@@ -63,7 +63,7 @@ describe('InviteDialog', () => {
     expect(issueInvite).toHaveBeenCalledWith('p1');
     expect(message.readOnly).toBe(true);
     expect(message.value).toBe(MESSAGE);
-    expect(screen.getByRole('dialog', { name: /Mời Tuấn vào ứng dụng/ })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: /Gửi thông tin đăng nhập cho Tuấn/ })).toBeTruthy();
     expect(
       screen.getByText(new RegExp(`${words.invite.once.replace('{{days}}', String(INVITE_DAYS))}`)),
     ).toBeTruthy();

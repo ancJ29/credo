@@ -250,24 +250,24 @@ describe('the staff list’s order, values and formulas', () => {
     const kho = DEMO_STAFF_SETUP.departments[0];
     const link = { id: kho.id, name: kho.name };
     const people = [
-      person('USR-0007', { code: 'USR-0007' }),
+      person('NV-007', { code: 'NV-007' }),
       person('Trần Thị Bình'),
-      person('USR-0005', { code: 'USR-0005' }),
+      person('NV-005', { code: 'NV-005' }),
       person('Phạm Quốc Huy'),
     ];
-    expect(sorted({}, people)).toEqual(['Trần Thị Bình', 'Phạm Quốc Huy', 'USR-0005', 'USR-0007']);
+    expect(sorted({}, people)).toEqual(['Trần Thị Bình', 'Phạm Quốc Huy', 'NV-005', 'NV-007']);
     for (const down of [false, true]) {
       expect(sorted({ sort: { by: 'name', down } }, people).slice(-2)).toEqual([
-        'USR-0005',
-        'USR-0007',
+        'NV-005',
+        'NV-007',
       ]);
     }
     const inKho = people.map((one) => ({ ...one, department: link }));
     expect(sorted({ sort: { by: 'unit', down: false } }, inKho)).toEqual([
       'Trần Thị Bình',
       'Phạm Quốc Huy',
-      'USR-0005',
-      'USR-0007',
+      'NV-005',
+      'NV-007',
     ]);
   });
 

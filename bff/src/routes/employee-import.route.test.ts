@@ -63,7 +63,7 @@ describe('A row carries a short name and personal items, kept as an add by hand 
 
     const results = await imported(t, [
       row({
-        code: 'NV-1',
+        code: 'USR-1',
         shortName: 'Lan',
         personal: {
           idCard: '000123456789',
@@ -72,7 +72,7 @@ describe('A row carries a short name and personal items, kept as an add by hand 
           address: '12 Lê Lợi',
         },
       }),
-      row({ code: 'NV-2', personal: { idCard: '1234' } }),
+      row({ code: 'USR-2', personal: { idCard: '1234' } }),
     ]);
 
     expect(results.map((result) => result.kind)).toEqual(['added', 'refused']);
@@ -97,22 +97,27 @@ describe('The rows that hold are added as people without a sign-in, each through
     const t = await staffTenant(cs);
 
     const results = await imported(t, [
-      row({ code: 'nv-1', name: 'One', extra: { note: 'a' } }),
-      row({ code: 'NV-2', name: 'Two' }),
+      row({ code: 'usr-1', name: 'One', extra: { note: 'a' } }),
+      row({ code: 'USR-2', name: 'Two' }),
     ]);
 
     expect(results.map((result) => result.kind)).toEqual(['added', 'added']);
     const [one, two] = results.map((result) =>
       result.kind === 'added' ? result.employee : (undefined as never),
     );
-    expect(one).toMatchObject({ code: 'NV-1', name: 'One', extra: { note: 'a' }, archived: false });
-    expect(two).toMatchObject({ code: 'NV-2', name: 'Two' });
-    expect(await codes(t.rootCall)).toEqual(['NV-1', 'NV-2']);
-    expect((await doc(t.rootCall, one.id)).signIn).toEqual({ name: 'NV-1', ready: false });
+    expect(one).toMatchObject({
+      code: 'USR-1',
+      name: 'One',
+      extra: { note: 'a' },
+      archived: false,
+    });
+    expect(two).toMatchObject({ code: 'USR-2', name: 'Two' });
+    expect(await codes(t.rootCall)).toEqual(['USR-1', 'USR-2']);
+    expect((await doc(t.rootCall, one.id)).signIn).toEqual({ name: 'USR-1', ready: false });
     // No password yet is no sign-in record at all.
     expect(await t.client.getRecord(t.keys.user(one.id))).toBeNull();
     expect(
-      (await signIn(t.app, { name: 'NV-1', password: 'any password at all' })).response.statusCode,
+      (await signIn(t.app, { name: 'USR-1', password: 'any password at all' })).response.statusCode,
     ).toBe(401);
   });
 
@@ -126,7 +131,7 @@ describe('The rows that hold are added as people without a sign-in, each through
     const position = saved.setup.positions[0];
 
     const [result] = await imported(t, [
-      row({ code: 'NV-1', departmentId: department.id, positionId: position.id }),
+      row({ code: 'USR-1', departmentId: department.id, positionId: position.id }),
     ]);
 
     expect(result).toMatchObject({
@@ -144,31 +149,25 @@ describe('The rows that hold are added as people without a sign-in, each through
     await recode(t.rootCall, first.employee.employee.id, first.employee.version, 'BOSS');
 
     // A numbered row first, so the call's list is read before the code is typed.
-    const results = await imported(t, [row(), row({ code: 'USR-0005' }), row(), row()]);
+    const results = await imported(t, [row(), row({ code: 'NV-005' }), row(), row()]);
 
     expect(
       results.map((result) => (result.kind === 'added' ? result.employee.code : result.reason)),
-    ).toEqual(['USR-0002', 'USR-0005', 'USR-0006', 'USR-0007']);
-    expect(await codes(t.rootCall)).toEqual([
-      'BOSS',
-      'USR-0002',
-      'USR-0005',
-      'USR-0006',
-      'USR-0007',
-    ]);
+    ).toEqual(['NV-002', 'NV-005', 'NV-006', 'NV-007']);
+    expect(await codes(t.rootCall)).toEqual(['BOSS', 'NV-002', 'NV-005', 'NV-006', 'NV-007']);
   });
 
   it('never numbers a row with a freed number: a code a change freed counts as given', async () => {
     const t = await staffTenant(cs);
     const first = await added(t.rootCall, { code: undefined });
-    expect(first.employee.employee.code).toBe('USR-0001');
+    expect(first.employee.employee.code).toBe('NV-001');
     await recode(t.rootCall, first.employee.employee.id, first.employee.version, 'BOSS');
 
     const results = await imported(t, [row(), row()]);
 
     expect(
       results.map((result) => (result.kind === 'added' ? result.employee.code : result.reason)),
-    ).toEqual(['USR-0002', 'USR-0003']);
+    ).toEqual(['NV-002', 'NV-003']);
   });
 
   it('writes the rows of a call once, however many they are, the last number drawn with them', async () => {
@@ -183,12 +182,12 @@ describe('The rows that hold are added as people without a sign-in, each through
       }),
     });
 
-    await imported(t, [row(), row(), row({ code: 'NV-1' }), row()]);
+    await imported(t, [row(), row(), row({ code: 'USR-1' }), row()]);
 
     expect(writes).toHaveLength(1);
-    expect(JSON.parse(writes[0])).toMatchObject({ numbering: { 'USR-': 3 } });
+    expect(JSON.parse(writes[0])).toMatchObject({ numbering: { 'NV-': 3 } });
     // a call none of whose rows hold writes nothing
-    await imported(t, [row({ code: 'NV-1' })]);
+    await imported(t, [row({ code: 'USR-1' })]);
     expect(writes).toHaveLength(1);
   });
 
@@ -200,8 +199,7 @@ describe('The rows that hold are added as people without a sign-in, each through
         async tags(names) {
           const tags = await client.tags(names);
           if (armed && names[0].endsWith('.employees.list') && --armed === 0) {
-            for (const code of ['USR-0001', 'USR-0002', 'USR-0003'])
-              await added(t.rootCall, { code });
+            for (const code of ['NV-001', 'NV-002', 'NV-003']) await added(t.rootCall, { code });
           }
           return tags;
         },
@@ -214,7 +212,7 @@ describe('The rows that hold are added as people without a sign-in, each through
 
     expect(
       results.map((result) => (result.kind === 'added' ? result.employee.code : result.reason)),
-    ).toEqual(['USR-0004']);
+    ).toEqual(['NV-004']);
   });
 
   it('refuses a row whose code is taken, in the company or by an earlier row of the call, and adds the rest', async () => {
@@ -223,9 +221,9 @@ describe('The rows that hold are added as people without a sign-in, each through
 
     const results = await imported(t, [
       row({ code: 'emp-1' }),
-      row({ code: 'NV-1', name: 'First' }),
-      row({ code: 'NV-1', name: 'Second' }),
-      row({ code: 'NV-2' }),
+      row({ code: 'USR-1', name: 'First' }),
+      row({ code: 'USR-1', name: 'Second' }),
+      row({ code: 'USR-2' }),
       row({ code: 'Root' }),
     ]);
 
@@ -237,9 +235,9 @@ describe('The rows that hold are added as people without a sign-in, each through
       'added',
       'taken',
     ]);
-    expect(await codes(t.rootCall)).toEqual(['EMP-1', 'NV-1', 'NV-2']);
+    expect(await codes(t.rootCall)).toEqual(['EMP-1', 'USR-1', 'USR-2']);
     const kept = await storedPeople(t.client, t.id);
-    expect(kept.find((person) => person.code === 'NV-1')?.name).toBe('First');
+    expect(kept.find((person) => person.code === 'USR-1')?.name).toBe('First');
     expect(kept.find((person) => person.code === 'EMP-1')?.name).toBe('Held');
   });
 
@@ -248,13 +246,13 @@ describe('The rows that hold are added as people without a sign-in, each through
     const unknown = newId();
 
     const results = await imported(t, [
-      row({ code: 'NV-1', departmentId: unknown }),
-      row({ code: 'NV-2', positionId: unknown }),
+      row({ code: 'USR-1', departmentId: unknown }),
+      row({ code: 'USR-2', positionId: unknown }),
       row({ code: 'has space' }),
-      { extra: {}, code: 'NV-3' },
-      row({ code: 'NV-4', password: 'x' }),
+      { extra: {}, code: 'USR-3' },
+      row({ code: 'USR-4', password: 'x' }),
       'a row that is no object',
-      row({ code: 'NV-5' }),
+      row({ code: 'USR-5' }),
     ]);
 
     expect(results.map((result) => (result.kind === 'added' ? 'added' : result.reason))).toEqual([
@@ -266,15 +264,17 @@ describe('The rows that hold are added as people without a sign-in, each through
       'invalid',
       'added',
     ]);
-    expect(await codes(t.rootCall)).toEqual(['NV-5']);
-    expect(await t.client.getRecord(t.keys.user('nv-1'))).toBeNull();
+    expect(await codes(t.rootCall)).toEqual(['USR-5']);
+    expect(await t.client.getRecord(t.keys.user('usr-1'))).toBeNull();
   });
 
   it('answers 400 to a call with no rows, with more than a call’s 100, or with a key it does not know, and adds no one', async () => {
     const t = await staffTenant(cs);
     const send = (payload: unknown) => t.rootCall.send('POST', IMPORT_ROUTE, payload);
 
-    const many = Array.from({ length: IMPORT_CALL_ROWS + 1 }, (_, at) => row({ code: `NV-${at}` }));
+    const many = Array.from({ length: IMPORT_CALL_ROWS + 1 }, (_, at) =>
+      row({ code: `USR-${at}` }),
+    );
     const answers = await Promise.all([
       send({ rows: [] }),
       send({ rows: many }),
@@ -292,7 +292,7 @@ describe('The rows that hold are added as people without a sign-in, each through
 
     const results = await imported(
       t,
-      Array.from({ length: IMPORT_CALL_ROWS }, (_, at) => row({ code: `NV-${at}` })),
+      Array.from({ length: IMPORT_CALL_ROWS }, (_, at) => row({ code: `USR-${at}` })),
     );
 
     expect(results.filter((result) => result.kind === 'added')).toHaveLength(IMPORT_CALL_ROWS);
@@ -312,7 +312,7 @@ describe('A call the store fails in adds none of its rows and is sent again whol
         },
       }),
     });
-    const rows = [row({ code: 'NV-1' }), row()];
+    const rows = [row({ code: 'USR-1' }), row()];
     fail = true;
     expect((await t.rootCall.send('POST', IMPORT_ROUTE, { rows })).statusCode).toBe(503);
     fail = false;
@@ -337,11 +337,11 @@ describe('A call the store fails in adds none of its rows and is sent again whol
     });
     lose = true;
 
-    const results = await imported(t, [row({ code: 'NV-1' }), row()]);
+    const results = await imported(t, [row({ code: 'USR-1' }), row()]);
     lose = false;
 
     expect(results.map((result) => result.kind)).toEqual(['added', 'added']);
-    expect(await codes(t.rootCall)).toEqual(['NV-1', 'USR-0001']);
+    expect(await codes(t.rootCall)).toEqual(['NV-001', 'USR-1']);
   });
 
   it('keeps the call’s own refused entry when a fault ends it, with no person stored', async () => {

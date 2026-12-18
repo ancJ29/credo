@@ -17,7 +17,7 @@ import { useSave } from '../../useSave';
 /** What the page reads of the staff until she touches anything, and holds after: the press empties the staff copy, and the form must not go with it. */
 type Held = {
   was: ReturnType<typeof staffConfig>['numbering'];
-  owner: { name: string; code: string };
+  owner: { code: string };
   /** The codes of everybody else there, not deleted: they stay as they are. */
   others: string[];
 };
@@ -27,7 +27,7 @@ function readOf(data: NonNullable<ReturnType<typeof useStaff>['data']>, page: Pa
   const mine = mineOf(data.people, page.user)!;
   return {
     was: staffConfig(data.setup).numbering,
-    owner: { name: mine.employee.name, code: mine.employee.code },
+    owner: { code: mine.employee.code },
     others: data.people
       .filter(({ employee }) => employee.id !== mine.employee.id && !isDeleted(employee))
       .map(({ employee }) => employee.code),
@@ -112,7 +112,6 @@ export function FirstSetupPage(page: PageProps) {
   return (
     <PageShell
       title={t('firstSetup.title')}
-      subtitle={t('firstSetup.hint')}
       status={shown ? 'ready' : loaded.status}
       onRetry={loaded.reload}
     >

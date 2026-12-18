@@ -19,7 +19,7 @@ const coded = ({ prefix, digits }: Numbering, number: number) =>
   `${prefix}${String(number).padStart(digits, '0')}`;
 
 /** What a plan's numbering makes of the codes. `owner` is her code once the press is made: a number of
- * the company's format now, else of the one every company is made with (`USR-`), follows the new format, a word of her own stays. `first` and `last` are
+ * the company's format now, else of the one every company is made with (`NV-`), follows the new format, a word of her own stays. `first` and `last` are
  * the codes of the people, none where there are none; `fits` is whether the digits hold the last number. */
 export type PlannedCodes = {
   owner: string;
