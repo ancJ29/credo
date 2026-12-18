@@ -132,6 +132,7 @@ import {
 import { closedOn, dayOf, deliveryAt, mineOn, requestsOn, versionAt } from '../tests/deliveries';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { parseQr } from '@credo/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { docIn, docsIn, recordsIn } from '../tests/lists';
 import { orderAt, orderDocsOn, weekOf } from '../tests/orders';
@@ -1055,6 +1056,29 @@ describe('the fake Api', () => {
 
     await operatorSets(api, { email: false });
     expect(await status(api.signIn('hung@minh-phat.example', 'pw'))).toBe(401);
+  });
+
+  it('C: The fake marks a person added as never signed in, and the first sign-in by code or by QR clears it, as the BFF does', async () => {
+    const api = fake('', BOTH);
+    const marked = async (id: string) => (await personOf(api, id)).employee.signedIn;
+    const first = await api.addEmployee({ name: 'Mới', code: 'new-1', extra: {} });
+    const second = await api.addEmployee({ name: 'Nữa', code: 'new-2', extra: {} });
+    const ids = [first, second].map((one) =>
+      one.kind === 'added' ? one.reply.employee.employee.id : '',
+    );
+    expect(await marked(ids[0])).toBe(false);
+
+    await api.signIn('new-1', 'pw');
+    expect(await marked(ids[0])).toBe(true);
+    await api.signIn('new-1', 'pw');
+    expect(await marked(ids[0])).toBe(true);
+
+    expect(await marked(ids[1])).toBe(false);
+    const issued = await api.issueQr(ids[1]);
+    const { secret } = parseQr(new URL(issued.link, 'http://x').searchParams.get('qr'))!;
+    await api.signInQr(ids[1], secret);
+    expect(await marked(ids[1])).toBe(true);
+    expect(await marked(DEMO_EMPLOYEES[1].id)).toBeUndefined();
   });
 
   it('C: The fake signs no one in by email while the company has the email sign-in off', async () => {

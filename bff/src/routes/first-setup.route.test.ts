@@ -492,12 +492,14 @@ describe('The press, and the cuts and races of its three writes', () => {
     const owner = people.find((one) => one.name === HER)!;
     expect(owner.code).toBe('NV-001');
     expect(owner.department).toBeNull();
+    expect(owner.signedIn).toBeUndefined();
     const setup = await t.operatorSetup();
     expect(setup.setup.departments.map((one) => one.name)).toEqual(['Văn phòng', 'Kho']);
     expect(setup.setup.numbering).toEqual(NV3);
     expect(new Set(setup.setup.departments.map((one) => one.colourSlot)).size).toBe(2);
     const named = people.filter((one) => one.name !== HER);
     expect(named.every((one) => one.name === one.code)).toBe(true);
+    expect(named.every((one) => one.signedIn === false)).toBe(true);
     expect(named.map((one) => one.department?.name).sort()).toEqual([
       'Kho',
       'Kho',

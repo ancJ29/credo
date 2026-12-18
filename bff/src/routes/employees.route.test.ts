@@ -473,7 +473,7 @@ describe('Someone allowed archives a person who left, after a check: they are st
       'POST',
       `/api/employees/${reply.employee.employee.id}/archive`,
       {
-        version: reply.employee.version,
+        version: (await doc(t.rootCall, reply.employee.employee.id)).version,
       },
     );
     expect(done.statusCode).toBe(200);
@@ -612,7 +612,7 @@ describe('Someone allowed switches a person who left back on: the flag goes over
     const off = savedDoc(
       (
         await t.rootCall.send('POST', `/api/employees/${id}/archive`, {
-          version: reply.employee.version,
+          version: (await doc(t.rootCall, id)).version,
         })
       ).json(),
     );
@@ -651,7 +651,7 @@ describe('A switch off that failed to end the sessions is mended by the switch b
 
     failKey = t.keys.user(id);
     const off = await t.rootCall.send('POST', `/api/employees/${id}/archive`, {
-      version: reply.employee.version,
+      version: (await doc(t.rootCall, id)).version,
     });
     failKey = '';
     // the person is locked and no generation was minted: the answer was a 503
@@ -1580,7 +1580,7 @@ describe('The root deletes a person, after a check: they are gone from every lis
     const own = await signIn(t.app, { name: code, password: reply.password as string });
     return {
       id: reply.employee.employee.id,
-      version: reply.employee.version,
+      version: (await doc(t.rootCall, reply.employee.employee.id)).version,
       password: reply.password as string,
       authId: own.body.authId,
     };

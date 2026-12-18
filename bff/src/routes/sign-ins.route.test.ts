@@ -510,6 +510,8 @@ describe('C: An email names the person by id in its own record', () => {
     });
     const lan = await person(t, { code: 'EMP-0001' });
     await withEmail(t, lan, 'lan@x.example');
+    // The first sign-in also marks the person as signed in, one write of the list: counted apart.
+    expect(await status(t, 'emp-0001', lan.password)).toBe(200);
 
     reads.length = 0;
     expect(await status(t, 'emp-0001', lan.password)).toBe(200);
@@ -568,7 +570,7 @@ describe('Switched off and back on, a person signs in as before', () => {
     expect(await status(t, 'emp-0001', lan.password)).toBe(200);
 
     const off = await t.rootCall.send('POST', `/api/employees/${lan.id}/archive`, {
-      version: lan.version,
+      version: (await doc(t.rootCall, lan.id)).version,
     });
     expect(await status(t, 'emp-0001', lan.password)).toBe(401);
     const on = await t.rootCall.send('POST', `/api/employees/${lan.id}/restore`, {
@@ -678,6 +680,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
       }),
     });
     const bao = await person(t, { code: 'EMP-0004' });
+    expect(await status(t, 'emp-0004', bao.password)).toBe(200);
     const code = await issued(t, bao.id);
 
     reads.length = 0;

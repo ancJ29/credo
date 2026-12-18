@@ -31,6 +31,8 @@ export type Who = {
   employeeId?: string | null;
   /** The person's code, set where the sign-in check has the person in hand; none for a root with no person. */
   code?: string | null;
+  /** True only for a person whose record holds `signedIn: false`: the sign-in that ends here is their first. */
+  neverSignedIn?: true;
   setup?: SetupRead;
 };
 
