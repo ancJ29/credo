@@ -10,12 +10,16 @@ import {
   photoObjectKey,
   recordKeys,
   stamped,
+  storedOf,
   storedPhotoRecordSchema,
   type PhotoRecord,
 } from '@credo/shared';
 import { newId } from '../ids';
 import type { Actor } from './actor';
 import { parsed, type TenantStorage } from './records';
+
+/** The link as it is read back: a field a later version added is kept, so a way back still shows the photo. */
+const storedLinkSchema = storedOf(deliveryPhotoRecordSchema);
 
 /** Whether a delivery has had a photo's address asked for: its link to the photo's object is there. */
 export async function hasPhotoRecord(storage: TenantStorage, id: string) {
@@ -29,7 +33,7 @@ export async function readPhoto(storage: TenantStorage, id: string) {
   const keys = recordKeys.tenant(storage.tenantId);
   const link = await storage.getRecord(keys.deliveryPhoto(id));
   if (!link) return null;
-  const { name, photo } = parsed(deliveryPhotoRecordSchema, 'a delivery photo', link);
+  const { name, photo } = parsed(storedLinkSchema, 'a delivery photo', link);
   const stored = photo ? await storage.getRecord(keys.photo(photo)) : null;
   const record = stored ? parsed(storedPhotoRecordSchema, 'a photo', stored) : null;
   // The place is in the record and in no answer; a record with no source is a file's.
@@ -72,7 +76,7 @@ export async function writePhoto(storage: TenantStorage, filing: PhotoFiling) {
   const objectOf = (id: string) => photoObjectKey({ env, code, kind: 'delivery', day, id, type });
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const link = await storage.getRecord(keys.deliveryPhoto(requestId));
-    const before = link ? parsed(deliveryPhotoRecordSchema, 'a delivery photo', link) : null;
+    const before = link ? parsed(storedLinkSchema, 'a delivery photo', link) : null;
     const prior = before?.photo;
     const id = prior !== undefined && objectOf(prior) === before?.name ? prior : newId();
     const same = id === prior;
