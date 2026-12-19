@@ -348,6 +348,13 @@ export const STATUS_BUTTON = {
   plain: { bg: '#eef1f5', hover: '#e3e7ec', text: '#1b2330' },
 } as const;
 
+/** The phone's orders list (the design agent's memo, section 7): the ink of the chosen chip and of the words under a row's name, and the ground of a day's head. Fixed values, like the status colours. */
+export const ORDER_ROWS = {
+  chosen: { bg: '#1b2330', text: '#ffffff' },
+  muted: '#5b6472',
+  head: '#f6f7f9',
+} as const;
+
 /** A step's colour as a CSS colour value for words and icons on a white or pale ground: its `text` value. */
 export const flowInk = (colour: FlowColour): string | undefined => flowTone(colour)?.text;
 

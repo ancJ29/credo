@@ -6,6 +6,7 @@ import {
   type Language,
   ORDER_LIST_DAYS,
   orderDayOf,
+  statusColour,
   type Order,
   phoneShown,
 } from '@credo/shared';
@@ -18,7 +19,8 @@ import { ActionRow } from '../../components/atoms/ActionRow';
 import { ONE_LINE, TableScroll } from '../../components/atoms/TableScroll';
 import { PageState } from '../../components/organisms/PageState';
 import { useState } from 'react';
-import { GroupedList } from '../../components/molecules/GroupedList';
+import { OrderChips, OrderPhoneList, type OrderGroup } from '../../parts/OrderPhoneList';
+import { flowTone, ORDER_ROWS } from '../../design-system/tokens';
 import { usePhone } from '../../usePhone';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
@@ -32,7 +34,6 @@ import type { PageProps } from '../../page';
 import { DAYS_KEPT } from '../../copies';
 import { customerCodeNow, useCodesNow } from '../../codeNow';
 import { seesPrices } from '../../sees';
-import { lineParts } from '../../lineParts';
 import { useOrders } from '../../orders';
 import { CopyFailed } from '../../parts/CopyAge';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -46,6 +47,7 @@ import { holdsTyped } from '../../listSearch';
 import {
   keepsOrder,
   ORDER_CLEARED,
+  ORDER_TURN,
   orderIsLate,
   orderIsUrgent,
   orderSetup,
@@ -172,6 +174,7 @@ export function OrdersPage(page: PageProps) {
   const marked = (order: Order) => (
     <StatusMarked
       status={order.state}
+      size="sm"
       word={words.of('order', order)}
       stepColour={words.colourOf('order', order)}
       stepIcon={words.iconOf('order', order)}
@@ -187,60 +190,79 @@ export function OrdersPage(page: PageProps) {
   const yoursShown = allYours ? yours : yours.slice(0, YOURS_FIRST);
   const yoursLeft = yours.length - yoursShown.length;
   const yoursTitle = `${t('orders.yourTurn')} · ${yours.length}`;
-  /** The orders found as one group a day, in the list's order (newest first), each titled by its day and the count found that day, cut to the first rows a phone shows; a row says its total and, once sent, its driver (the day is the group's). */
-  const dayGroups = () => {
+  /** A day's head: "Hôm nay · 19/12/2026 · 11 đơn", yesterday's "Hôm qua", any other the date alone, then the count. */
+  const dayHead = (day: string, count: number) => {
+    const named =
+      day === today
+        ? `${t('orders.dayToday')} · ${shownDay(day, language)}`
+        : day === addDays(today, -1)
+          ? `${t('orders.dayYesterday')} · ${shownDay(day, language)}`
+          : shownDay(day, language);
+    return t('orders.dayHead', { day: named, count });
+  };
+  /** The orders found as one group a day, in the list's order (newest first), cut to the first rows a phone shows; a row says its customer over its number and driver, its total over its status (the day is the group's). */
+  const dayGroups = (): OrderGroup[] => {
     const days = new Map<string, Order[]>();
     for (const order of found) days.set(order.day, [...(days.get(order.day) ?? []), order]);
     const groups = [...days].map(([day, orders]) => ({
       key: day,
-      title: `${shownDay(day, language)} · ${orders.length}`,
+      title: dayHead(day, orders.length),
       rows: orders,
     }));
-    const yourGroup = [
-      ...yoursShown.map((order) => ({
-        key: order.id,
-        name: order.customer.name,
-        line: lineParts([
-          order.number,
-          isWalkIn(order.customer) ? t('orders.walkIn') : undefined,
-          prices ? money(order.total) : undefined,
-        ]),
-        tag: marked(order),
-        onOpen: () => void navigate(`/orders/${order.id}`),
-      })),
-      ...(yoursLeft > 0
+    const rowOf = (order: Order, withDriver: boolean) => ({
+      key: order.id,
+      to: `/orders/${order.id}`,
+      name: order.customer.name,
+      line: [
+        order.number,
+        isWalkIn(order.customer) ? t('orders.walkIn') : undefined,
+        withDriver ? order.request?.driver.name : undefined,
+        withDriver && orderDayOf(order) !== order.day
+          ? t('orders.orderedOnRow', { day: shownDay(orderDayOf(order), language) })
+          : undefined,
+      ]
+        .filter((part) => part)
+        .join(' · '),
+      total: prices ? money(order.total) : undefined,
+      badge: marked(order),
+    });
+    return [
+      ...(yours.length > 0
         ? [
             {
-              key: 'your-more',
-              name: t('pager.more', { count: yoursLeft }),
-              onOpen: () => setAllYours(true),
+              key: 'your-turn',
+              title: yoursTitle,
+              rows: yoursShown.map((order) => rowOf(order, false)),
+              ...(yoursLeft > 0
+                ? {
+                    more: {
+                      label: t('pager.more', { count: yoursLeft }),
+                      onPress: () => setAllYours(true),
+                    },
+                  }
+                : {}),
             },
           ]
         : []),
-    ];
-    return [
-      ...(yours.length > 0 ? [{ key: 'your-turn', title: yoursTitle, rows: yourGroup }] : []),
       ...groupsShown(groups, rowsShown).map(({ key, title, rows: orders }) => ({
         key,
         title,
-        rows: orders.map((order) => ({
-          key: order.id,
-          name: order.customer.name,
-          line: lineParts([
-            order.number,
-            isWalkIn(order.customer) ? t('orders.walkIn') : undefined,
-            prices ? money(order.total) : undefined,
-            order.request?.driver.name,
-            orderDayOf(order) !== order.day
-              ? t('orders.orderedOnRow', { day: shownDay(orderDayOf(order), language) })
-              : undefined,
-          ]),
-          tag: marked(order),
-          onOpen: () => void navigate(`/orders/${order.id}`),
-        })),
+        rows: orders.map((order) => rowOf(order, true)),
       })),
     ];
   };
+  /** The phone's status chips: "Tất cả" and a chip for each status the filter names (never "Cần bạn xử lý", which has no colour of its own) that keeps an order, or is the one chosen. They set the filter's own status, through the same `narrow`, so the chip and "Lọc" are one state. */
+  const statusChoices = filters.find(({ key }) => key === 'status')?.choices ?? [];
+  const chips = statusChoices
+    .filter(({ value }) => value !== ORDER_TURN)
+    .map(({ value, label }) => ({
+      value,
+      label,
+      count: countWith({ status: value }),
+      solid:
+        flowTone(statusColour(words.flow, 'order', value) ?? 'hue-1')?.solid ?? ORDER_ROWS.muted,
+    }))
+    .filter(({ value, count }) => count > 0 || value === criteria.status);
 
   // A check that failed over the orders the device still holds.
   const failed = <CopyFailed failed={loaded.checkFailed} missed={loaded.dayMissed} />;
@@ -275,7 +297,7 @@ export function OrdersPage(page: PageProps) {
         )
       ) : phone ? (
         <Stack gap="xs">
-          <GroupedList groups={dayGroups()} />
+          <OrderPhoneList groups={dayGroups()} />
           {pager}
         </Stack>
       ) : (
@@ -340,6 +362,15 @@ export function OrdersPage(page: PageProps) {
                 lead={narrowing.searchBox}
                 countOf={(choosing) => countWith(choosing)}
                 narrow={state.narrow}
+              />
+            )}
+            {!nobody && (
+              <OrderChips
+                all={{ label: t('orders.chipAll'), count: countWith({ status: '' }) }}
+                chips={chips}
+                chosen={criteria.status}
+                onChoose={(status) => state.narrow({ status })}
+                label={t('orders.chipsLabel')}
               />
             )}
             <WaitingForMe page={page} searching={criteria.q !== '' || filtered} />
