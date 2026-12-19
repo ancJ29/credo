@@ -100,11 +100,8 @@ describe('a page whose re-read failed says so under its head', () => {
         as: LAN,
         override: (spied) => spied.checkCopies.mockRejectedValue(new ApiError(503)),
       });
-      // a phone's row is named by its customer, its code leading the grey line under it
-      const found = () =>
-        width === 'phone'
-          ? screen.findByRole('button', { description: new RegExp(any.order.number) })
-          : screen.findByRole('link', { name: new RegExp(any.order.number) });
+      // a phone's row is a link too, named by its customer with the grey line under it, the code leading that
+      const found = () => screen.findByRole('link', { name: new RegExp(any.order.number) });
       await found();
       expect(screen.queryByText(FAILED)).toBeNull();
 
