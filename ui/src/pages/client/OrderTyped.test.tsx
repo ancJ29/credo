@@ -53,7 +53,12 @@ const productBox = () =>
   screen.findByRole<HTMLInputElement>('combobox', { name: words.orders.product });
 /** Chooses the product, then waits for the focus the form moves on to the quantity, so that it does not land in the middle of what is typed next. */
 const chooseProduct = async (user: ReturnType<typeof userEvent.setup>) => {
-  await choose(user, await productBox(), named(PRODUCT));
+  await user.click(await productBox());
+  // the products arrive after the list opens, and a whole run's load keeps them past the default second
+  const list = await screen.findByRole('listbox');
+  await user.click(
+    await within(list).findByRole('option', { name: named(PRODUCT) }, { timeout: 10_000 }),
+  );
   await waitFor(() =>
     expect(document.activeElement).toBe(screen.getByLabelText(words.orders.quantity)),
   );
