@@ -499,6 +499,8 @@ export function useCopies<N extends CopyName>(
     heldFailed: queries.some((query) => query.isError && query.data !== undefined),
     /** A day could not be read and none is held for it: nothing of it is drawn. */
     dayMissed: missed.includes(true),
+    /** A first read is held back for want of a network: it starts when the line is back. */
+    paused: queries.some((query) => query.fetchStatus === 'paused'),
     refresh: () => queries.forEach((query) => void query.refetch()),
     reload: () => {
       for (const name of names) void client.resetQueries({ queryKey: keyOf(name), exact: true });
