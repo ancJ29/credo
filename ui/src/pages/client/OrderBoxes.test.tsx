@@ -1,7 +1,7 @@
 import { addDays } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { MantineProvider } from '@mantine/core';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { I18nextProvider } from 'react-i18next';
@@ -12,6 +12,17 @@ import { createI18n, DICTIONARIES } from '../../i18n';
 import { SendForm } from '../../parts/OrderParts';
 
 const words = DICTIONARIES.vi;
+
+/** The give window's own press: the page's press under it has the same name, so it is read inside the window. */
+const giveSubmit = () =>
+  within(screen.getByRole('dialog', { name: words.orders.confirm })).getByRole<HTMLButtonElement>(
+    'button',
+    { name: words.orders.confirmSubmit },
+  );
+const giveSubmitLater = async () =>
+  within(
+    await screen.findByRole('dialog', { name: words.orders.confirm }),
+  ).getByRole<HTMLButtonElement>('button', { name: words.orders.confirmSubmit });
 const DRIVER = 'Võ Thanh Tùng';
 const draftToday = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 
@@ -183,7 +194,7 @@ describe('the driver box of a step that sends', () => {
     // the confirm's press opens the dialog that holds the boxes
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     const box = await screen.findByRole('combobox', { name: words.orders.driver });
-    const confirm = screen.getByRole('button', { name: words.orders.confirmSubmit });
+    const confirm = giveSubmit();
     expect(confirm.hasAttribute('disabled')).toBe(true);
 
     await choose(user, box, named(DRIVER));
