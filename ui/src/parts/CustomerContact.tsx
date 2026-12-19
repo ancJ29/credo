@@ -1,8 +1,10 @@
 import {
+  ADDRESSES_MAX,
   ATTEMPTS,
   can,
   type Customer,
   customerIdOf,
+  customerPlaces,
   type CustomerDoc,
   filledFrom,
   isWalkIn,
@@ -10,11 +12,16 @@ import {
   type OrderCustomer,
   phoneIsValid,
   phoneShown,
+  samePlace,
 } from '@credo/shared';
-import { Stack, TextInput } from '@mantine/core';
+import { Anchor, Stack, Text, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { MapLink } from '../components/atoms/MapLink';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { newId } from '../ids';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { Dialog } from '../components/organisms/Dialog';
@@ -272,4 +279,127 @@ function Filled({
   const copy = useCopy('customers', page, { every: true });
   const doc = copy.data?.records.find(({ record }) => record.id === customerIdOf(customer));
   return <>{children(filledFrom(customer, doc?.record))}</>;
+}
+
+/**
+ * A delivery's address kept for its customer, from the office's delivery page: "Save the address for the customer" under the
+ * customer's block, drawn only for a customer who is a record the person may change, where the delivery's address is not empty
+ * and none of the customer's addresses is the same place. Confirmed, the address and its map link become the customer's
+ * main address (where there is none) or join their book; a full book (the main one and `ADDRESSES_MAX` others) draws the act
+ * disabled with its reason. A customer saved by someone else first is read again and the act judged again.
+ */
+export function KeepPlace({ page, customer }: { page: PageProps; customer: OrderCustomer }) {
+  if (isWalkIn(customer) || !mayFill(page.user)) return null;
+  return <Keep page={page} customer={customer} />;
+}
+
+function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
+  const { api } = page;
+  const { t } = useTranslation();
+  const phone = usePhone();
+  const client = useQueryClient();
+  const copy = useCopy('customers', page, { every: true });
+  const { busy, outcome, run } = useSave<null>(page);
+  const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [moved, setMoved] = useState(false);
+  const doc = copy.data?.records.find(({ record }) => record.id === customer.id) ?? null;
+  const address = textIn(customer.extra['address']).trim();
+  const mapUrl = textIn(customer.extra['mapUrl']).trim();
+  const places = doc === null ? [] : customerPlaces(doc.record);
+  const hasMain = doc !== null && textIn(doc.record.extra['address']).trim() !== '';
+  const book = places.slice(hasMain ? 1 : 0);
+  const full = hasMain && book.length >= ADDRESSES_MAX;
+  const offered =
+    doc !== null && address !== '' && !places.some((place) => samePlace(place, { address }));
+
+  async function keep() {
+    if (doc === null) return;
+    setMoved(false);
+    const extra = hasMain
+      ? {
+          ...doc.record.extra,
+          addresses: [...book, { id: newId(), address, ...(mapUrl ? { mapUrl } : {}) }],
+        }
+      : mergeExtra(doc.record.extra, { address, mapUrl: mapUrl || undefined });
+    const sent = await run(async () => {
+      const result = await api.saveCustomer(doc.record.id, {
+        version: doc.v,
+        name: doc.record.name,
+        extra,
+      });
+      return result.kind === 'conflict'
+        ? { kind: 'moved' as const, theirs: result.current }
+        : result;
+    });
+    if (sent === null) return;
+    if (sent.kind === 'moved') {
+      putDoc(client, 'customers', sent.theirs);
+      setMoved(true);
+      setOpen(false);
+      return;
+    }
+    putDoc(client, 'customers', sent.doc, sent.copy);
+    setSaved(true);
+    setOpen(false);
+  }
+
+  const problem =
+    outcome?.kind === 'failed'
+      ? t('lists.customers.saveFailed')
+      : outcome?.kind === 'forbidden'
+        ? t('lists.customers.saveForbidden')
+        : undefined;
+
+  return (
+    <Stack gap="sm">
+      {saved && (
+        <FormMessage kind="success">{t('contact.keepDone', { name: customer.name })}</FormMessage>
+      )}
+      {moved && (
+        <FormMessage kind="error">{t('contact.keepMoved', { name: customer.name })}</FormMessage>
+      )}
+      {offered && (
+        <>
+          <ActionButton
+            meaning="other"
+            wide={phone}
+            disabled={full}
+            onClick={() => {
+              setSaved(false);
+              setOpen(true);
+            }}
+          >
+            {t('contact.keep')}
+          </ActionButton>
+          {full && (
+            <Text size="sm">
+              {t('contact.keepFull', { max: ADDRESSES_MAX })}{' '}
+              <Anchor component={Link} to={`/customers/${customer.id}`}>
+                {customer.name}
+              </Anchor>
+            </Text>
+          )}
+        </>
+      )}
+      {open && offered && (
+        <Dialog
+          opened
+          sheet
+          onClose={() => setOpen(false)}
+          title={t('contact.keepTitle', { name: customer.name })}
+          problem={problem}
+          acts={{
+            main: { label: t('contact.keepSave'), onClick: () => void keep(), busy },
+            others: [{ label: t('parts.cancel'), onClick: () => setOpen(false) }],
+          }}
+        >
+          <Stack gap="xs">
+            <Text>{address}</Text>
+            {mapUrl !== '' && <MapLink url={mapUrl} />}
+          </Stack>
+        </Dialog>
+      )}
+    </Stack>
+  );
 }

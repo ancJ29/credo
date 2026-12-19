@@ -1949,6 +1949,13 @@ export const vi: Dictionary = {
     useFile: 'Dùng máy ảnh của điện thoại',
   },
   contact: {
+    keep: 'Lưu địa chỉ cho khách hàng',
+    keepTitle: 'Lưu địa chỉ cho {{name}}',
+    keepSave: 'Lưu địa chỉ',
+    keepDone: 'Đã lưu địa chỉ cho {{name}}.',
+    keepMoved: '{{name}} vừa được người khác sửa. Hãy xem lại rồi thử lại.',
+    keepFull:
+      'Khách hàng đã có đủ {{max}} địa chỉ giao hàng. Xóa bớt ở trang khách hàng để lưu thêm:',
     addBoth: 'Thêm số điện thoại, địa chỉ',
     addPhone: 'Thêm số điện thoại',
     addAddress: 'Thêm địa chỉ',

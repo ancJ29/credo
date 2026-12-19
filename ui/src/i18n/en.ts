@@ -1957,6 +1957,13 @@ export const en = {
     useFile: 'Use the phone’s own camera',
   },
   contact: {
+    keep: 'Save the address for the customer',
+    keepTitle: 'Save the address for {{name}}',
+    keepSave: 'Save address',
+    keepDone: 'Saved the address for {{name}}.',
+    keepMoved: '{{name}} was just changed by someone else. Check and try again.',
+    keepFull:
+      'This customer already has {{max}} delivery addresses. Remove some on the customer’s page to save more:',
     addBoth: 'Add a phone number and address',
     addPhone: 'Add a phone number',
     addAddress: 'Add an address',
