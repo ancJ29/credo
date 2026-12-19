@@ -6,8 +6,9 @@ import {
   type SavedDelivery,
   type SavedOrder,
 } from '@credo/shared';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MoveRow } from '../components/molecules/MoveRow';
+import { MoveRow, type RowAct, type RowTake } from '../components/molecules/MoveRow';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { nextMoveFor, useFlow, useStateWord } from '../flow';
 import type { PageProps } from '../page';
@@ -19,13 +20,17 @@ const REFUSED = 'flow:';
 /** The moves row of an order or a delivery: a button for each status the company's map allows from where it stands, for
  * whoever may move it, and nothing for a company that sets none. A press moves at once; a refusal is said under the
  * buttons, and a newer record (`onTheirs`) is shown on the press of its act. */
-function Moves<Doc extends { record: FlowRecord }, Done>({
+export function Moves<Doc extends { record: FlowRecord }, Done>({
   page,
   kind,
   doc,
   move,
   unsaved = false,
   filled = false,
+  acts,
+  take,
+  busy = false,
+  below,
   onDone,
   onTheirs,
 }: {
@@ -39,6 +44,14 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   unsaved?: boolean;
   /** The page draws no other main act: the next move is drawn filled above the row and left out of it. */
   filled?: boolean;
+  /** The page's own presses, drawn in the row after the moves (the confirm, the give): the one marked main is the row's filled button. */
+  acts?: readonly RowAct[];
+  /** The row's last button, the take-away (a cancel). */
+  take?: RowTake;
+  /** Another step of the page is under way: every button of the row waits. */
+  busy?: boolean;
+  /** What the page's own presses left, drawn under the buttons. */
+  below?: ReactNode;
   onDone: (saved: Done) => void;
   onTheirs: (current: Doc) => void;
 }) {
@@ -63,25 +76,30 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
       label={t('orders.statusMoves')}
       moves={moves.filter((move) => move !== next)}
       main={next}
-      busy={save.busy}
+      acts={acts}
+      take={take}
+      busy={save.busy || busy}
       disabled={unsaved}
       hint={unsaved ? t('orders.saveFirst') : undefined}
       onMove={(status) => {
         void save.run(() => move(status)).then((done) => done && onDone(done.doc));
       }}
       says={
-        <SaveMessage
-          outcome={outcome?.kind ?? null}
-          words={{
-            failed: refused ? t('orders.statusMoveRefused') : t('orders.statusMoveFailed'),
-            forbidden: t('orders.statusMoveForbidden'),
-            conflict: t('orders.conflict'),
-            reload: t('orders.showTheirs'),
-          }}
-          onReload={() =>
-            outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current)
-          }
-        />
+        <>
+          <SaveMessage
+            outcome={outcome?.kind ?? null}
+            words={{
+              failed: refused ? t('orders.statusMoveRefused') : t('orders.statusMoveFailed'),
+              forbidden: t('orders.statusMoveForbidden'),
+              conflict: t('orders.conflict'),
+              reload: t('orders.showTheirs'),
+            }}
+            onReload={() =>
+              outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current)
+            }
+          />
+          {below}
+        </>
       }
     />
   );
@@ -93,6 +111,10 @@ export function OrderMoves({
   doc,
   unsaved,
   filled,
+  acts,
+  take,
+  busy,
+  below,
   onDone,
   onTheirs,
 }: {
@@ -101,6 +123,12 @@ export function OrderMoves({
   unsaved: boolean;
   /** The page draws no other main act, so the next move is its filled button. */
   filled: boolean;
+  /** The page's own presses, drawn in the row after the moves. */
+  acts?: readonly RowAct[];
+  /** The row's last button, the cancel. */
+  take?: RowTake;
+  busy?: boolean;
+  below?: ReactNode;
   onDone: (saved: SavedOrder) => void;
   onTheirs: (current: OrderDoc) => void;
 }) {
@@ -112,6 +140,10 @@ export function OrderMoves({
       move={(status) => page.api.moveOrderStatus(doc.record.id, { version: doc.v, status })}
       unsaved={unsaved}
       filled={filled}
+      acts={acts}
+      take={take}
+      busy={busy}
+      below={below}
       onDone={onDone}
       onTheirs={onTheirs}
     />
@@ -122,11 +154,18 @@ export function OrderMoves({
 export function DeliveryMoves({
   page,
   doc,
+  take,
+  busy,
+  below,
   onDone,
   onTheirs,
 }: {
   page: PageProps;
   doc: DeliveryDoc;
+  /** The row's last button, the cancel. */
+  take?: RowTake;
+  busy?: boolean;
+  below?: ReactNode;
   onDone: (saved: SavedDelivery) => void;
   onTheirs: (current: DeliveryDoc) => void;
 }) {
@@ -136,6 +175,9 @@ export function DeliveryMoves({
       kind="request"
       doc={doc}
       move={(status) => page.api.moveDeliveryStatus(doc.record.id, { version: doc.v, status })}
+      take={take}
+      busy={busy}
+      below={below}
       onDone={onDone}
       onTheirs={onTheirs}
     />
