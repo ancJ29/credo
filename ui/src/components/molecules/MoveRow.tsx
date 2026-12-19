@@ -2,7 +2,7 @@ import type { FlowColour, FlowIcon } from '@credo/shared';
 import { Group, Stack, Text } from '@mantine/core';
 import { IconUserPlus } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
-import { ICON_SIZES, PHONE_QUERY, TYPE } from '../../design-system/tokens';
+import { ICON_SIZES, PHONE_QUERY, PRESS_QUERY, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
 import { useMatches } from '../../useMatches';
 
@@ -34,6 +34,7 @@ export function MoveRow({
   main,
   acts = [],
   take,
+  arranged = false,
   onMove,
   says,
 }: {
@@ -45,10 +46,13 @@ export function MoveRow({
   main?: Move;
   acts?: readonly RowAct[];
   take?: RowTake;
+  /** The order page's row: the main step, the plain press ("Giao đơn này"), then the outlined ones and the take-away, in two rows below 1200 and in one line from it. */
+  arranged?: boolean;
   onMove: (key: string) => void;
   says?: ReactNode;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
+  const stacked = useMatches(null, PRESS_QUERY);
   const filled = acts.find((act) => act.main === true);
   if (moves.length === 0 && main === undefined && acts.length === 0 && take === undefined)
     return null;
@@ -78,6 +82,136 @@ export function MoveRow({
         {filled.word}
       </ActionButton>
     ) : null;
+  if (arranged) {
+    // The order page's row, in the fixed order: the next step (filled), the plain press, the other moves and presses (outlined), the take-away.
+    const shown = acts.filter((act) => act !== filled || main !== undefined);
+    const plain = shown.filter((act) => act.colour === undefined);
+    const outlined = shown.filter((act) => act.colour !== undefined);
+    const press = (wide: boolean) => [
+      ...(mainButton === null
+        ? []
+        : [
+            {
+              key: 'main',
+              lead: true,
+              node:
+                main !== undefined ? (
+                  <ActionButton
+                    meaning="main"
+                    wide={wide}
+                    actColour={main.colour}
+                    actIcon={main.icon}
+                    busy={busy}
+                    disabled={disabled}
+                    onClick={() => onMove(main.key)}
+                  >
+                    {main.word}
+                  </ActionButton>
+                ) : (
+                  <ActionButton
+                    meaning="main"
+                    wide={wide}
+                    actColour={filled!.colour}
+                    actIcon={filled!.icon}
+                    busy={busy}
+                    disabled={disabled}
+                    onClick={filled!.onPress}
+                  >
+                    {filled!.word}
+                  </ActionButton>
+                ),
+            },
+          ]),
+      ...[
+        ...plain.map((act) => ({ act, move: undefined })),
+        ...moves.map((move) => ({ act: undefined, move })),
+        ...outlined.map((act) => ({ act, move: undefined })),
+      ].map(({ act, move }) => ({
+        key: act?.key ?? move!.key,
+        lead: act !== undefined && act.colour === undefined,
+        node: (
+          <ActionButton
+            meaning={act !== undefined && act.colour === undefined ? 'plain' : 'other'}
+            wide={wide}
+            actColour={act?.colour ?? move?.colour}
+            actIcon={act?.icon ?? move?.icon}
+            icon={act?.uiIcon === true ? <IconUserPlus size={ICON_SIZES.button} /> : undefined}
+            busy={busy}
+            disabled={disabled}
+            onClick={() => (act ? act.onPress() : onMove(move!.key))}
+          >
+            {act?.word ?? move!.word}
+          </ActionButton>
+        ),
+      })),
+      ...(take === undefined
+        ? []
+        : [
+            {
+              key: 'take',
+              lead: false,
+              node: (
+                <ActionButton
+                  meaning="other"
+                  wide={wide}
+                  actColour={take.colour ?? 'danger'}
+                  actIcon={take.icon ?? 'circle-x'}
+                  busy={busy}
+                  onClick={take.onPress}
+                >
+                  {take.word}
+                </ActionButton>
+              ),
+            },
+          ]),
+    ];
+    let buttons: ReactNode;
+    if (stacked) {
+      const all = press(true);
+      // Row 1: the main beside the plain press (1.4 to 1); the rest in rows of two, a lone one the whole width.
+      const first = all.filter((one) => one.lead).slice(0, 2);
+      const rest = all.filter((one) => !first.includes(one));
+      const rows = [
+        ...(first.length > 0 ? [first] : []),
+        ...Array.from({ length: Math.ceil(rest.length / 2) }, (_, at) =>
+          rest.slice(at * 2, at * 2 + 2),
+        ),
+      ];
+      buttons = rows.map((row, at) => (
+        <div key={row.map(({ key }) => key).join()} style={{ display: 'flex', gap: 8 }}>
+          {row.map(({ key, node }, place) => (
+            <div
+              key={key}
+              style={{
+                flex:
+                  at === 0 && first.length === 2 && place === 0 && mainButton !== null
+                    ? '1.4 1 0'
+                    : '1 1 0',
+                minWidth: 0,
+              }}
+            >
+              {node}
+            </div>
+          ))}
+        </div>
+      ));
+    } else {
+      buttons = (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {press(false).map(({ key, node }) => (
+            <div key={key}>{node}</div>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <Stack gap={8} role="group" aria-label={label} align={stacked ? 'stretch' : 'flex-end'}>
+        {buttons}
+        {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
+        {says}
+      </Stack>
+    );
+  }
   // On a phone the main is the whole width above the rest; from 768 everything is one wrapped line.
   return (
     <Stack gap="xs" role="group" aria-label={label}>

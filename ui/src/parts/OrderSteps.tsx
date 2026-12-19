@@ -1,4 +1,5 @@
 import {
+  FLOW_KINDS,
   type FlowColour,
   type Language,
   mayReopen,
@@ -9,7 +10,9 @@ import {
   type OrderLine,
   restOf,
   type SavedOrder,
+  statusOf,
 } from '@credo/shared';
+import { Stack } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type OrderResult } from '../api';
@@ -19,7 +22,18 @@ import { Dialog } from '../components/organisms/Dialog';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
 import { failedWords } from '../failedWords';
-import { nextMoveFor, useFlow, usePressActs, usePressColours, usePressIcons } from '../flow';
+import { flowPath } from '../flowView';
+import {
+  nextMoveFor,
+  useFlow,
+  usePressActs,
+  usePressColours,
+  usePressIcons,
+  useStateWord,
+  useStatusWords,
+} from '../flow';
+import { STATUS_COLOUR } from '../components/atoms/StatusBadge';
+import { StatusNote } from './OrderHead';
 import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
 import { type Outcome, useSave } from '../useSave';
@@ -213,6 +227,8 @@ export function OrderStatusRow({
   const iconOf = usePressIcons(page);
   const [asking, setAsking] = useState<'give' | 'cancel' | 'reopen' | null>(null);
   const flow = useFlow(page);
+  const words = useStatusWords(page);
+  const stateWord = useStateWord();
   const { send, confirmAlone, cancel, reopen, clearSend } = steps;
   const { record: order } = doc;
   const rest = restOf(order);
@@ -277,7 +293,9 @@ export function OrderStatusRow({
     });
   }
   const takeRest = mayCancel && resting && order.request === null && order.returning !== true;
-  const takeOrder = mayCancel && !resting;
+  // the engine's cancel is drawn only where it can be pressed: never on an order already delivered or cancelled
+  const takeOrder =
+    mayCancel && !resting && FLOW_KINDS.order.buttons.cancel.from.includes(order.state);
   const takeWord = takeRest ? t('orders.cancelRest') : (cancelAct ?? t('orders.cancelOrder'));
   const take: RowTake | undefined =
     takeRest || takeOrder
@@ -295,8 +313,23 @@ export function OrderStatusRow({
     : asking === 'reopen' || steps.reopening.outcome
       ? steps.reopening
       : steps.cancelling;
+  // Where no step is left to press, the row says why, in the status's own look: the end of the road (delivered, cancelled, a company's own last step) or a sent order that moves by itself.
+  const path = flowPath(FLOW_KINDS, flow, 'order').steps.map(({ key }) => key);
+  const here = path.indexOf(statusOf(FLOW_KINDS, flow, 'order', order));
+  const note =
+    order.state === 'cancelled'
+      ? t('orders.endNote.cancelled')
+      : order.state === 'fulfilled'
+        ? t('orders.endNote.fulfilled')
+        : here >= 0 && here === path.length - 1
+          ? t('orders.endNote.last')
+          : order.request !== null && !hasNext && !gives
+            ? t('orders.endNote.sent', {
+                word: words.named('order', 'fulfilled') ?? stateWord('fulfilled'),
+              })
+            : undefined;
   return (
-    <>
+    <Stack gap={8}>
       <OrderMoves
         page={page}
         doc={doc}
@@ -315,6 +348,14 @@ export function OrderStatusRow({
         onDone={onDone}
         onTheirs={onTheirs}
       />
+      {note !== undefined && (
+        <StatusNote
+          colour={words.colourOf('order', order) ?? STATUS_COLOUR[order.state]}
+          icon={words.iconOf('order', order)}
+        >
+          {note}
+        </StatusNote>
+      )}
       {gives && asking === 'give' && !alone && (
         <SendDialog
           page={page}
@@ -376,7 +417,7 @@ export function OrderStatusRow({
           onClose={closeAsk}
         />
       )}
-    </>
+    </Stack>
   );
 }
 

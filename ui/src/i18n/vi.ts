@@ -1724,6 +1724,13 @@ export const vi: Dictionary = {
     cancelOrderConfirm: 'Đồng ý, hủy đơn {{number}}',
     keep: 'Giữ lại đơn hàng',
     reopenText: 'Đơn về nháp để sửa rồi giao lại.',
+    tabInfo: 'Thông tin',
+    endNote: {
+      sent: 'Đơn sẽ tự chuyển sang {{word}} khi tài xế báo đã giao.',
+      fulfilled: 'Đơn đã giao xong. Không còn bước nào.',
+      cancelled: 'Đơn đã hủy. Yêu cầu giao hàng đang chờ cũng đã hủy theo.',
+      last: 'Đây là bước cuối của đơn. Không còn bước nào.',
+    },
     reopenSentText:
       'Đơn về nháp để sửa rồi giao lại. Yêu cầu giao hàng {{number}} đang chờ sẽ bị hủy, tài xế không còn thấy.',
     keepAsIs: 'Giữ nguyên',

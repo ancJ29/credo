@@ -30,6 +30,7 @@ export function Moves<Doc extends { record: FlowRecord }, Done>({
   acts,
   take,
   busy = false,
+  arranged = false,
   below,
   onDone,
   onTheirs,
@@ -50,6 +51,8 @@ export function Moves<Doc extends { record: FlowRecord }, Done>({
   take?: RowTake;
   /** Another step of the page is under way: every button of the row waits. */
   busy?: boolean;
+  /** The order page's arrangement of the row (`MoveRow`'s). */
+  arranged?: boolean;
   /** What the page's own presses left, drawn under the buttons. */
   below?: ReactNode;
   onDone: (saved: Done) => void;
@@ -79,6 +82,7 @@ export function Moves<Doc extends { record: FlowRecord }, Done>({
       main={next}
       acts={acts}
       take={take}
+      arranged={arranged}
       busy={save.busy || busy}
       disabled={unsaved}
       hint={unsaved ? t('orders.saveFirst') : undefined}
@@ -144,6 +148,7 @@ export function OrderMoves({
       acts={acts}
       take={take}
       busy={busy}
+      arranged
       below={below}
       onDone={onDone}
       onTheirs={onTheirs}

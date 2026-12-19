@@ -1,16 +1,11 @@
 import { type Language, type OrderAct, type OrderAction } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
-import { IconHistory } from '@tabler/icons-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActList, type ActKind, type ActLine } from '../components/atoms/ActList';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { SectionCard } from '../components/organisms/SectionCard';
 import { shownDay } from '../day';
-import { ICON_SIZES } from '../design-system/tokens';
 import { type PageProps, useLoad } from '../page';
-import { usePhone } from '../usePhone';
 import { isState, useStateWord, useStatusWords } from '../flow';
 import { Named, useStamp } from './PersonHistory';
 
@@ -135,8 +130,7 @@ function Body({ page, id, version }: { page: PageProps; id: string; version: str
   );
 }
 
-/** Who acted on an order, the last section of the order read: on a phone a folded row, read when it
- * is first opened; from 768 a card with "View history", read when pressed. */
+/** Who acted on an order, the history tab: read when the tab opens (only the open tab is drawn). */
 export function OrderHistory({
   page,
   id,
@@ -146,30 +140,5 @@ export function OrderHistory({
   id: string;
   version: string;
 }) {
-  const { t } = useTranslation();
-  const phone = usePhone();
-  const [asked, setAsked] = useState(false);
-  const body = <Body page={page} id={id} version={version} />;
-  if (phone) {
-    return (
-      <SectionCard
-        fold="history"
-        icon={<IconHistory size={ICON_SIZES.inline} />}
-        title={t('history.title')}
-      >
-        {body}
-      </SectionCard>
-    );
-  }
-  return (
-    <SectionCard icon={<IconHistory size={ICON_SIZES.inline} />} title={t('history.title')}>
-      {asked ? (
-        body
-      ) : (
-        <ActionButton meaning="other" onClick={() => setAsked(true)}>
-          {t('history.open')}
-        </ActionButton>
-      )}
-    </SectionCard>
-  );
+  return <Body page={page} id={id} version={version} />;
 }
