@@ -860,6 +860,7 @@ describe('the fake Api', () => {
         'sendOrder',
         'cancelOrder',
         'reopenOrder',
+        'markOrderUrgent',
         'moveOrderStatus',
         'moveDeliveryStatus',
         'deliveriesCopy',
@@ -5068,6 +5069,7 @@ describe('the fake Api’s orders and delivery requests', () => {
         }),
       cancelOrder: (api) => api.cancelOrder(order.id, { version: OLD }),
       reopenOrder: (api) => api.reopenOrder(sent.id, { version: OLD }),
+      markOrderUrgent: (api) => api.markOrderUrgent(order.id, { version: OLD, urgent: true }),
       deliveriesCopy: (api) => api.deliveriesCopy(DEMO_TODAY, ''),
       closedDaysCopy: (api) => api.closedDaysCopy(DEMO_TODAY, ''),
       cancelDelivery: async (api) =>
@@ -5087,6 +5089,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       'sendOrder',
       'cancelOrder',
       'reopenOrder',
+      'markOrderUrgent',
       'cancelDelivery',
       'receiveOrderBack',
       'returnOrder',

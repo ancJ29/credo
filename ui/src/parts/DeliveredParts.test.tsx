@@ -53,7 +53,7 @@ describe('what an order says where its delivery would be', () => {
     expect(noRequestOf(say, { ...parted, state: 'fulfilled' })).toBe(vi.orders.restCancelled);
     expect(noRequestOf(say, parted)).toBe(vi.orders.restNotGiven);
     expect(noRequestOf(say, { ...parted, dropped: { number: 'GH-00100', reason: 'Hết xe' } })).toBe(
-      'Yêu cầu GH-00100 đã bị hủy: Hết xe. ' + vi.orders.chooseAgain,
+      'Phiếu giao GH-00100 đã bị hủy: Hết xe. ' + vi.orders.chooseAgain,
     );
   });
 
