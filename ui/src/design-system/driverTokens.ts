@@ -42,6 +42,7 @@ export const driverVars = (press?: string): CSSProperties =>
     '--d-bar-plain': DRIVER.barPlain,
     '--d-done': DRIVER.doneBanner,
     '--d-cancelled': DRIVER.cancelBanner,
+    '--d-brand': 'var(--mantine-color-brand-filled)',
     '--d-success': flowTone('success')?.solid,
     '--d-danger': flowTone('danger')?.solid,
     '--press-bg': press,

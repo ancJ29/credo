@@ -11,7 +11,7 @@
   background: var(--mark-bg);
   color: var(--mark-ink);
   font-size: var(--mark-fz);
-  font-weight: 700;
+  font-weight: var(--credo-fw-700);
   line-height: 1;
   white-space: nowrap;
 }

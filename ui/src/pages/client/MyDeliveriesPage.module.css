@@ -19,15 +19,15 @@
   justify-content: center;
   height: 60px;
   line-height: 1.15;
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: var(--credo-fs-0_8125rem);
+  font-weight: var(--credo-fw-600);
   color: var(--d-ink);
   text-align: center;
 }
 
 .count {
-  font-size: 1.25rem;
-  font-weight: 800;
+  font-size: var(--credo-fs-1_25rem);
+  font-weight: var(--credo-fw-800);
 }
 
 .filters {
@@ -47,8 +47,8 @@
   background: var(--d-white);
   color: var(--d-ink);
   font: inherit;
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: var(--credo-fs-1rem);
+  font-weight: var(--credo-fw-700);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -70,8 +70,8 @@
 
 .head {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 800;
+  font-size: var(--credo-fs-1rem);
+  font-weight: var(--credo-fw-800);
   color: var(--d-ink);
 }
 
@@ -99,8 +99,8 @@
 .open {
   color: inherit;
   text-decoration: none;
-  font-size: 1.1875rem;
-  font-weight: 800;
+  font-size: var(--credo-fs-1_1875rem);
+  font-weight: var(--credo-fw-800);
   overflow-wrap: anywhere;
 }
 
@@ -119,8 +119,8 @@
 }
 
 .number {
-  font-size: 0.9375rem;
-  font-weight: 700;
+  font-size: var(--credo-fs-0_9375rem);
+  font-weight: var(--credo-fw-700);
 }
 
 .marks {
@@ -133,7 +133,7 @@
 .address {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 0.9375rem;
+  font-size: var(--credo-fs-0_9375rem);
   color: var(--d-soft);
   overflow-wrap: anywhere;
 }
@@ -154,13 +154,13 @@
 
 .note {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--credo-fs-0_875rem);
   color: var(--d-soft);
 }
 
 .since {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--credo-fs-0_875rem);
   color: var(--d-soft);
 }
 
@@ -174,14 +174,14 @@
 }
 
 .moneyLabel {
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: var(--credo-fs-0_875rem);
+  font-weight: var(--credo-fw-600);
   color: var(--d-soft);
 }
 
 .amount {
-  font-size: 1.3125rem;
-  font-weight: 800;
+  font-size: var(--credo-fs-1_3125rem);
+  font-weight: var(--credo-fw-800);
   font-variant-numeric: tabular-nums;
 }
 
@@ -203,8 +203,8 @@
   background: var(--d-white);
   color: var(--d-ink);
   font: inherit;
-  font-size: 1.0625rem;
-  font-weight: 700;
+  font-size: var(--credo-fs-1_0625rem);
+  font-weight: var(--credo-fw-700);
   text-align: start;
   cursor: pointer;
 }

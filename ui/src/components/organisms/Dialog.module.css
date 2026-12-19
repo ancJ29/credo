@@ -22,9 +22,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #c9d1da;
+  border: 1px solid var(--credo-day-card-edge);
   border-radius: 10px;
-  background: #eef1f5;
-  color: #1b2330;
+  background: var(--credo-day-chip);
+  color: var(--credo-day-ink);
   cursor: pointer;
 }
