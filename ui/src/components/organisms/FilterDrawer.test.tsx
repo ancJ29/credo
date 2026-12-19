@@ -201,4 +201,44 @@ describe('FilterDrawer', () => {
     expect(button.getAttribute('data-set')).toBe('true');
     expect(some.container.querySelector('[data-count]')!.textContent).toBe('2');
   });
+
+  it('lets a multi filter hold several choices at once: a press toggles its key in the list, “All” clears the list', () => {
+    const onApply = vi.fn();
+    draw(
+      <FilterDrawer
+        words={words}
+        groups={[
+          {
+            key: 'state',
+            label: 'State',
+            multi: true,
+            choices: [
+              { value: '', label: 'All' },
+              { value: 'new', label: 'New' },
+              { value: 'done', label: 'Done' },
+            ],
+            chosen: '',
+          },
+        ]}
+        set={0}
+        countOf={() => 4}
+        onApply={onApply}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    const on = (name: string) =>
+      screen.getByRole('checkbox', { name }).getAttribute('aria-checked');
+    expect(on('All')).toBe('true');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'New' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Done' }));
+    expect([on('All'), on('New'), on('Done')]).toEqual(['false', 'true', 'true']);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'New' }));
+    expect([on('All'), on('New'), on('Done')]).toEqual(['false', 'false', 'true']);
+    fireEvent.click(screen.getByRole('button', { name: 'Show 4 staff' }));
+    expect(onApply).toHaveBeenCalledWith({ state: 'done' });
+
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'All' }));
+    expect([on('All'), on('New'), on('Done')]).toEqual(['true', 'false', 'false']);
+  });
 });

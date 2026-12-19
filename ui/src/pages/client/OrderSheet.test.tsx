@@ -105,6 +105,34 @@ describe('the orders’ quick view', () => {
     expect((await sheetOf(unsent)).getByText(words.orders.notSent)).toBeTruthy();
   });
 
+  it('says the planned day of an order with no request, nothing delivered and not done, and none otherwise; a walk-in buyer’s order wears its tag', async () => {
+    if (!unsent) throw new Error('no such order in the data set');
+    const planned = { ...unsent, deliverOn: '2027-01-15' };
+    const part = {
+      id: sent.request!.id,
+      number: sent.request!.number,
+      day: sent.request!.day,
+      lines: sent.lines,
+    };
+    const walkIn = { ...draft, customer: { walkIn: true as const, name: 'Anh Ba', extra: {} } };
+    const cases = [
+      { order: planned, said: true },
+      { order: { ...planned, delivered: [part] }, said: false },
+      { order: { ...planned, state: 'fulfilled' as const }, said: false },
+    ];
+    for (const { order, said } of cases) {
+      const { unmount } = openApp('/orders', { as: LAN, language: 'vi', override: listing(order) });
+      await user.click(await numberOf(order));
+      const sheet = await sheetOf(order);
+      expect(!!sheet.queryByText(new RegExp(`${words.orders.deliverOn}: `))).toBe(said);
+      expect(sheet.queryByText(words.orders.walkIn)).toBeNull();
+      unmount();
+    }
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(walkIn) });
+    await user.click(await numberOf(walkIn));
+    expect((await sheetOf(walkIn)).getByText(words.orders.walkIn)).toBeTruthy();
+  });
+
   it('offers “Sửa” on a draft to whoever may edit, and on no other order', async () => {
     const orders = [draft, sent, ...(cancelled ? [cancelled] : [])];
     openApp('/orders', { as: LAN, language: 'vi', override: listing(...orders) });
