@@ -18,7 +18,8 @@ import {
   type Product,
   type SaveOrderRequest,
 } from '@credo/shared';
-import { Group, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
+import { Group, Stack, Switch, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { useNavigate, useSearchParams } from 'react-router';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -52,6 +53,9 @@ type Existing = {
   /** The form holds typed changes not saved yet, or no longer does: the page keeps the form, whatever its width, while it does. */
   onDirty: (dirty: boolean) => void;
 };
+
+/** The stages a new order's form has on a phone: customer, day, products, note. */
+const STAGES = 4;
 
 type Lines = { productId: string; quantity: number }[];
 
@@ -425,6 +429,94 @@ function FormFields({
     </Group>
   );
 
+  const customerPart = (
+    <>
+      <Switch
+        label={t('orders.walkIn')}
+        checked={walkInOn}
+        onChange={(event) => {
+          const on = event.currentTarget.checked;
+          setWalkInOn(on);
+          if (on) window.setTimeout(() => nameBox.current?.focus(), 60);
+        }}
+      />
+      {!walkInOn && (
+        <RecordPicker
+          label={t('orders.customer')}
+          placeholder={t('orders.chooseCustomer')}
+          required
+          records={pickableCustomers}
+          value={customerId}
+          onChange={setCustomerId}
+          noMatch={t('lists.customers.noMatch')}
+          add={
+            can(page.user, 'customers.canCreate')
+              ? {
+                  bare: t('lists.customers.newButton'),
+                  onAdd: (typed) => open('customer', typed),
+                }
+              : undefined
+          }
+        />
+      )}
+      {walkInOn && (
+        <>
+          <TextInput
+            ref={nameBox}
+            label={t('orders.walkInName')}
+            required
+            maxLength={NAME_MAX}
+            value={buyer.name}
+            onChange={(event) => setBuyer({ ...buyer, name: event.currentTarget.value })}
+          />
+          <PhoneInput
+            label={t('lists.columns.phone')}
+            value={buyer.phone}
+            onChange={(phoneText) => setBuyer({ ...buyer, phone: phoneText })}
+          />
+          <TextInput
+            label={t('lists.columns.address')}
+            maxLength={ADDRESS_MAX}
+            value={buyer.address}
+            onChange={(event) => setBuyer({ ...buyer, address: event.currentTarget.value })}
+          />
+          <MapBox
+            value={buyer.mapUrl}
+            onChange={(mapUrl) => setBuyer({ ...buyer, mapUrl })}
+            tried
+          />
+        </>
+      )}
+    </>
+  );
+  const linesPart = (
+    <>
+      {addRow}
+      {rows.length === 0 ? (
+        inHand ? null : (
+          <Text c="dimmed">{t('orders.noLines')}</Text>
+        )
+      ) : (
+        <RecordLines
+          headings={headings}
+          lines={rows}
+          prices={prices}
+          total={{ label: t('orders.total'), amount: money(total) }}
+        />
+      )}
+    </>
+  );
+  const noteBox = (
+    <Textarea
+      aria-label={t('orders.note')}
+      placeholder={t('orders.noteHint')}
+      rows={3}
+      maxLength={NOTE_MAX}
+      value={note}
+      onChange={(event) => setNote(event.currentTarget.value)}
+    />
+  );
+
   // A draft's two sections are the register's rows on a phone; a new order's, which has no register, are plain open rows.
   const sections = (
     <>
@@ -436,62 +528,7 @@ function FormFields({
         line={shownDay(day, language)}
       >
         <DetailField label={t('orders.day')} value={shownDay(day, language)} />
-        <Switch
-          label={t('orders.walkIn')}
-          checked={walkInOn}
-          onChange={(event) => {
-            const on = event.currentTarget.checked;
-            setWalkInOn(on);
-            if (on) window.setTimeout(() => nameBox.current?.focus(), 60);
-          }}
-        />
-        {!walkInOn && (
-          <RecordPicker
-            label={t('orders.customer')}
-            placeholder={t('orders.chooseCustomer')}
-            required
-            records={pickableCustomers}
-            value={customerId}
-            onChange={setCustomerId}
-            noMatch={t('lists.customers.noMatch')}
-            add={
-              can(page.user, 'customers.canCreate')
-                ? {
-                    bare: t('lists.customers.newButton'),
-                    onAdd: (typed) => open('customer', typed),
-                  }
-                : undefined
-            }
-          />
-        )}
-        {walkInOn && (
-          <>
-            <TextInput
-              ref={nameBox}
-              label={t('orders.walkInName')}
-              required
-              maxLength={NAME_MAX}
-              value={buyer.name}
-              onChange={(event) => setBuyer({ ...buyer, name: event.currentTarget.value })}
-            />
-            <PhoneInput
-              label={t('lists.columns.phone')}
-              value={buyer.phone}
-              onChange={(phoneText) => setBuyer({ ...buyer, phone: phoneText })}
-            />
-            <TextInput
-              label={t('lists.columns.address')}
-              maxLength={ADDRESS_MAX}
-              value={buyer.address}
-              onChange={(event) => setBuyer({ ...buyer, address: event.currentTarget.value })}
-            />
-            <MapBox
-              value={buyer.mapUrl}
-              onChange={(mapUrl) => setBuyer({ ...buyer, mapUrl })}
-              tried
-            />
-          </>
-        )}
+        {customerPart}
       </SectionCard>
       <SectionCard
         fold={existing ? 'lines' : undefined}
@@ -500,19 +537,7 @@ function FormFields({
         title={t('orders.lines')}
         line={linesLine(t, priced.length, prices ? money(total) : null)}
       >
-        {addRow}
-        {rows.length === 0 ? (
-          inHand ? null : (
-            <Text c="dimmed">{t('orders.noLines')}</Text>
-          )
-        ) : (
-          <RecordLines
-            headings={headings}
-            lines={rows}
-            prices={prices}
-            total={{ label: t('orders.total'), amount: money(total) }}
-          />
-        )}
+        {linesPart}
       </SectionCard>
       <Fold
         title={t('orders.note')}
@@ -520,14 +545,7 @@ function FormFields({
         startOpen={note !== ''}
         ruled={phone}
       >
-        <Textarea
-          aria-label={t('orders.note')}
-          placeholder={t('orders.noteHint')}
-          rows={3}
-          maxLength={NOTE_MAX}
-          value={note}
-          onChange={(event) => setNote(event.currentTarget.value)}
-        />
+        {noteBox}
       </Fold>
     </>
   );
@@ -541,6 +559,96 @@ function FormFields({
     >
       {t('orders.saveDraft')}
     </ActionButton>
+  );
+  // A new order on a phone is filled one stage at a time (`?step=N`, one history entry each); a draft's form and any width from 768 are one page.
+  const staged = phone && !existing;
+  const [params, setParams] = useSearchParams();
+  /** The stage's own boxes are valid by the form's rules: what "Tiếp" waits for. */
+  const stageReady = [
+    walkInOn ? buyerReady : customerId !== '',
+    true,
+    (lines.length > 0 || inHand) && !badQuantity && !badProduct,
+  ];
+  const asked = Number(params.get('step'));
+  const wanted = Number.isInteger(asked) && asked >= 1 && asked <= STAGES ? asked : 1;
+  // A stage whose earlier ones are not valid (a reload, an address typed) is not shown: the first unfinished one is.
+  const step = Math.min(wanted, stageReady.findIndex((ready) => !ready) + 1 || STAGES);
+  /** The stages this visit went forward through, so that "Quay lại" can take the history back one. */
+  const forward = useRef(0);
+  const navigate = useNavigate();
+  const goTo = (next: number) => {
+    const to = new URLSearchParams(params);
+    to.set('step', String(next));
+    setParams(to);
+  };
+  const stageName = [
+    t('orders.stage1'),
+    t('orders.stage2'),
+    t('orders.stage3'),
+    t('orders.stage4'),
+  ];
+  const stageBody = [
+    customerPart,
+    <DetailField key="day" label={t('orders.day')} value={shownDay(day, language)} />,
+    linesPart,
+    <>
+      {noteBox}
+      <Stack gap="xs">
+        <DetailField
+          label={t('orders.customer')}
+          value={
+            walkInOn
+              ? buyer.name.trim()
+              : (customers.find((one) => one.id === customerId)?.name ?? '')
+          }
+        />
+        <DetailField label={t('orders.day')} value={shownDay(day, language)} />
+        <DetailField
+          label={t('orders.lines')}
+          value={linesLine(t, priced.length, prices ? money(total) : null)}
+        />
+      </Stack>
+    </>,
+  ];
+  const stages = (
+    <Stack gap="md">
+      <Stack gap={2}>
+        <Text c="dimmed">{t('orders.stepHead', { n: step, count: STAGES })}</Text>
+        <Title order={2} size="h3">
+          {stageName[step - 1]}
+        </Title>
+      </Stack>
+      <Stack gap="md">{stageBody[step - 1]}</Stack>
+      {step === STAGES ? (
+        submit
+      ) : (
+        <ActionButton
+          meaning="main"
+          wide
+          disabled={!stageReady[step - 1]}
+          onClick={() => {
+            forward.current += 1;
+            goTo(step + 1);
+          }}
+        >
+          {t('orders.stepNext')}
+        </ActionButton>
+      )}
+      {step > 1 && (
+        <ActionButton
+          meaning="other"
+          wide
+          onClick={() => {
+            if (forward.current > 0) {
+              forward.current -= 1;
+              void navigate(-1);
+            } else goTo(step - 1);
+          }}
+        >
+          {t('orders.stepBack')}
+        </ActionButton>
+      )}
+    </Stack>
   );
   const main = (
     <Stack gap="lg" data-open-form>
@@ -557,8 +665,14 @@ function FormFields({
       {savedBefore !== null && (
         <FormMessage kind="warning">{t('orders.savedBefore', { name: savedBefore })}</FormMessage>
       )}
-      {phone ? <Stack gap={0}>{sections}</Stack> : sections}
-      {phone ? submit : <ActionRow>{submit}</ActionRow>}
+      {staged ? (
+        stages
+      ) : (
+        <>
+          {phone ? <Stack gap={0}>{sections}</Stack> : sections}
+          {phone ? submit : <ActionRow>{submit}</ActionRow>}
+        </>
+      )}
       {adding?.kind === 'customer' && (
         <AddRecordDialog
           kind="customers"
