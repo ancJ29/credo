@@ -74,6 +74,7 @@ const OFFICE_RIGHTS = {
   'deliveries.canView': true,
   'deliveries.canEdit': true,
   'deliveries.canDelete': true,
+  'prices.canView': true,
 };
 
 describe('Settings › Staff', () => {
@@ -188,6 +189,32 @@ describe('Settings › Staff', () => {
     await user.click(screen.getByRole('button', { name: edit(name) }));
 
     expect(screen.queryByRole('group', { name: edit(name) })).toBeNull();
+  });
+
+  it('A department is read against everybody’s rights: a tick that differs from them carries a dot saying so, one that agrees none', async () => {
+    openApp(PATH, {
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          base: { 'orders.canView': true },
+        })),
+    });
+    await title();
+    const office = await opened('Văn phòng');
+    const note = (label: string) => {
+      const box = office.getByRole('checkbox', { name: label });
+      return document.getElementById(box.getAttribute('aria-describedby') ?? '')?.textContent;
+    };
+
+    // the office sees orders as everybody does; it sees customers, which everybody's rights do not give
+    expect(note(words.permissions.orders_canView)).toBeUndefined();
+    expect(note(words.permissions.customers_canView)).toBe(words.permissions.differsBase);
+    // the price right is given to a company that stored none, so the office's tick agrees with it
+    expect(note(words.permissions.prices_canView)).toBeUndefined();
+
+    // a position reads its rights against everybody's too, once the company sets some
+    const trainee = await opened('Thực tập');
+    expect(trainee.getByRole('checkbox', { name: words.permissions.orders_canView })).toBeTruthy();
   });
 
   it('The removal of a unit waits for the staff copy: no count is shown and the button is off until it is held', async () => {
@@ -414,12 +441,13 @@ describe('Settings › Staff', () => {
       words.permissions.deliveries_canDelete,
       words.permissions.deliveries_canEdit,
       words.permissions.deliveries_canDeliver,
+      words.permissions.prices_canView,
     ];
     // a department takes each as a tick in its feature's box, in the catalogue's order (a box's second row after its first); a tick's name is its right's whole name
     const office = await opened('Văn phòng');
     const boxes = rightsIn(office);
     expect(boxes.map((box) => box.getAttribute('aria-label'))).toEqual(labels);
-    // staff: all but archiving; settings no; customers and products all but the delete, which nobody holds but the root until ticked; orders all; deliveries all but driving
+    // staff: all but archiving; settings no; customers and products all but the delete, which nobody holds but the root until ticked; orders all; deliveries all but driving, and prices seen
     expect(boxes.map((box) => box.checked)).toEqual([
       ...[true, true, true, false, true],
       false,
@@ -427,6 +455,7 @@ describe('Settings › Staff', () => {
       ...[true, true, true, false],
       ...[true, true, true, true],
       ...[true, true, true, false],
+      true,
     ]);
     // a position takes each as a tick too: its own value, else what its departments give, a dot where it differs
     const trainee = await opened('Thực tập');
