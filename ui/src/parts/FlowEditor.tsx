@@ -30,13 +30,7 @@ import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { Tooltip } from '../components/atoms/Tooltip';
 import { FormMessage } from '../components/molecules/FormMessage';
-import {
-  ICON_SIZES,
-  PRESS,
-  PRESS_QUERY,
-  TYPE,
-  WIDE_QUERY,
-} from '../design-system/tokens';
+import { ICON_SIZES, PRESS, PRESS_QUERY, TYPE, WIDE_QUERY } from '../design-system/tokens';
 import { useCredoWords, usePageWords, useStateWord } from '../flow';
 import {
   actIn,
@@ -267,7 +261,8 @@ function StatusPanel({
   const back = useMemo(() => wayBack(FLOW_KINDS, draft, kind, key), [draft, kind, key]);
   const goods = goodsAllowed(FLOW_KINDS, draft, kind, key);
   /** The name of a colour in the choice: the design's own name for it, in the language read. */
-  const colourName = (colour: FlowColour) => colourValues(colour)?.label[i18n.language === 'en' ? 'en' : 'vi'] ?? colour;
+  const colourName = (colour: FlowColour) =>
+    colourValues(colour)?.label[i18n.language === 'en' ? 'en' : 'vi'] ?? colour;
   const goodsWord = (one: string) => t(`flow.goods.${one}`, { defaultValue: one });
   const shown = startsRule(draft, kind) || choosing;
 

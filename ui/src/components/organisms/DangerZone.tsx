@@ -76,9 +76,7 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
                 <Stack gap={2}>
                   <Text
                     fw={WEIGHTS.emphasis}
-                    c={
-                      (row.colour === undefined ? undefined : flowInk(row.colour)) ?? TONES.danger
-                    }
+                    c={(row.colour === undefined ? undefined : flowInk(row.colour)) ?? TONES.danger}
                   >
                     {row.title}
                   </Text>

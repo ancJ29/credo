@@ -1,11 +1,19 @@
 import type { FlowColour, FlowIcon } from '@credo/shared';
 import { Button } from '@mantine/core';
-import { useContext, type ReactNode } from 'react';
+import { useContext, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { TONES, WEIGHTS } from '../../design-system/tokens';
+import {
+  flowIconNode,
+  flowTone,
+  PHONE_QUERY,
+  STATUS_BUTTON,
+  TONES,
+  WEIGHTS,
+} from '../../design-system/tokens';
 import { useSizedIcon } from '../../iconSizes';
 import { InRowOnPhone } from '../../inRowOnPhone';
-import { StatusButton } from './StatusButton';
+import { useMatches } from '../../useMatches';
+import classes from './ActionButton.module.css';
 
 // The looks of the four meanings: the main action filled, another the default look, a quiet one subtle, a danger red filled.
 const LOOKS = {
@@ -14,6 +22,127 @@ const LOOKS = {
   quiet: { variant: 'subtle' },
   danger: { variant: 'filled', color: TONES.danger },
 } as const;
+
+/**
+ * The button of an act that moves a record to a status, drawn from that status's one colour name (the badge's too):
+ * `filled` (the status's `solid` as ground, white words, pressed `hover`), `outline` (a white ground, `solid` words and
+ * edge, pressed `tint`) or `plain` (an act that moves no status: a grey ground, dark words, no colour). 44 px high
+ * (48 for the page's `main` one on a phone), corners 10, words 15 px at weight 600 on one line, the status's `icon` (or
+ * a UI icon, `uiIcon`) 18 px before them; disabled keeps its shape and colours at 0.45. An address makes it a link
+ * (`to` inside the app, `href` outside), busy shows the loader and takes no second press.
+ */
+export function StatusButton({
+  variant,
+  colour,
+  icon,
+  uiIcon,
+  children,
+  onClick,
+  to,
+  href,
+  submit,
+  busy,
+  disabled,
+  label,
+  wide,
+  main,
+  visibleFrom,
+  meaning,
+}: {
+  variant: 'filled' | 'outline' | 'plain';
+  /** The status's colour name; none for the plain look. */
+  colour?: FlowColour | undefined;
+  /** The status's icon, by its name in `FLOW_ICONS`. */
+  icon?: FlowIcon | undefined;
+  /** An icon that is not a status's (the give's user-plus), drawn at 18 px. */
+  uiIcon?: ReactNode;
+  children: string;
+  onClick?: () => void;
+  to?: string;
+  href?: string;
+  submit?: boolean;
+  busy?: boolean;
+  disabled?: boolean;
+  label?: string;
+  /** The width of its block. */
+  wide?: boolean;
+  /** The page's main button: on a phone 48 px high, 12 px of padding. */
+  main?: boolean;
+  visibleFrom?: 'sm' | 'lg';
+  /** Kept on the button for a reader of the page (`data-meaning`). */
+  meaning?: string;
+}) {
+  const phone = useMatches(null, PHONE_QUERY);
+  const values = colour === undefined ? undefined : flowTone(colour);
+  const { white, plain } = STATUS_BUTTON;
+  const look =
+    variant === 'plain' || values === undefined
+      ? {
+          bg: plain.bg,
+          hover: plain.hover,
+          text: plain.text,
+          edge: 'transparent',
+          hoverText: plain.text,
+        }
+      : variant === 'filled'
+        ? {
+            bg: values.solid,
+            hover: values.hover,
+            text: white,
+            edge: values.solid,
+            hoverText: white,
+          }
+        : {
+            bg: white,
+            hover: values.tint,
+            text: values.solid,
+            edge: values.solid,
+            hoverText: values.solid,
+          };
+  const shared = {
+    classNames: { root: classes.root },
+    style: {
+      '--button-height': phone && main === true ? '48px' : '44px',
+      '--button-padding-x': phone ? '12px' : '16px',
+      '--button-fz': '15px',
+      '--button-radius': '10px',
+      '--button-bg': look.bg,
+      '--button-hover': look.hover,
+      '--button-color': look.text,
+      '--button-hover-color': look.hoverText,
+      '--button-bd': `1.5px solid ${look.edge}`,
+      width: wide === true ? '100%' : 'fit-content',
+    } as CSSProperties,
+    fw: 600,
+    fullWidth: wide,
+    loading: busy,
+    disabled,
+    leftSection:
+      icon !== undefined && flowIconNode(icon, 18) !== undefined ? flowIconNode(icon, 18) : uiIcon,
+    'aria-label': label,
+    'data-meaning': meaning,
+    'data-colour': colour,
+    'data-look': variant,
+    visibleFrom,
+  } as const;
+  if (to !== undefined)
+    return (
+      <Button component={Link} to={to} {...shared}>
+        {children}
+      </Button>
+    );
+  if (href !== undefined)
+    return (
+      <Button component="a" href={href} {...shared}>
+        {children}
+      </Button>
+    );
+  return (
+    <Button type={submit ? 'submit' : undefined} onClick={onClick} {...shared}>
+      {children}
+    </Button>
+  );
+}
 
 /** The button a page offers an act with: its meaning (the main action, another, a quiet one, a danger, or a plain one that moves no status) decides its look, at one size and the width of its words, or the width of its block when it is wide (and always on a phone in an `ActionRow`, which makes it as high as any full-width button); an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press. Given an `actColour` (the colour name of the status the act moves a record to, one of the thirteen), a main is a `StatusButton` filled in it and another is outlined in it, with the status's own `actIcon` before its words; a `plain` one ("Giao đơn này", an act that moves no status) is a `StatusButton` plain; a quiet one and a danger never take a colour, and with none the button is drawn as it always was. */
 export function ActionButton({
@@ -53,8 +182,7 @@ export function ActionButton({
   // `visibleFrom`: the width from which it is drawn, decided by the stylesheet (Mantine's break), so a narrower screen never shows it.
   // A status's colour is worn by the main (filled) and another (outlined) only, and the plain look is its own.
   const status =
-    meaning === 'plain' ||
-    (actColour !== undefined && (meaning === 'main' || meaning === 'other'));
+    meaning === 'plain' || (actColour !== undefined && (meaning === 'main' || meaning === 'other'));
   if (status)
     return (
       <StatusButton
@@ -78,7 +206,7 @@ export function ActionButton({
       </StatusButton>
     );
   const shared = {
-    ...LOOKS[meaning as keyof typeof LOOKS],
+    ...LOOKS[meaning],
     size: 'sm',
     fw: WEIGHTS.emphasis,
     fullWidth: full,

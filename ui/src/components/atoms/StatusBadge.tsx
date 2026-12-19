@@ -1,7 +1,6 @@
 import { Badge } from '@mantine/core';
 import type { FlowColour, FlowIcon, OrderState, RequestState } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
-import type { CSSProperties } from 'react';
 import { flowIconNode, flowTone } from '../../design-system/tokens';
 import classes from './StatusBadge.module.css';
 
@@ -75,7 +74,7 @@ export function StatusBadge({
           '--badge-bg': colours.tint,
           '--badge-color': colours.text,
           '--badge-bd': `1px solid ${colours.border}`,
-        } as CSSProperties
+        }
       }
     >
       {word}

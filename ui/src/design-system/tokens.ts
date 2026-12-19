@@ -342,6 +342,12 @@ export const flowIconNode = (icon: FlowIcon, size = 12): ReactNode =>
     ? createElement(FLOW_ICON_PARTS[icon], { size, stroke: 2, 'aria-hidden': true })
     : undefined;
 
+/** A status button's grounds that carry no status colour: white (the filled one's words, the outline one's ground) and the plain look's ground, pressed ground and words ("Giao đơn này"). */
+export const STATUS_BUTTON = {
+  white: '#ffffff',
+  plain: { bg: '#eef1f5', hover: '#e3e7ec', text: '#1b2330' },
+} as const;
+
 /** A step's colour as a CSS colour value for words and icons on a white or pale ground: its `text` value. */
 export const flowInk = (colour: FlowColour): string | undefined => flowTone(colour)?.text;
 
