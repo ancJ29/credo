@@ -65,7 +65,7 @@ describe('the window that gives an order on a phone, with one person who can del
 
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     const dialog = within(await screen.findByRole('dialog'));
-    const submit = dialog.getByRole('button', { name: words.orders.confirmSubmit });
+    const submit = await dialog.findByRole('button', { name: words.orders.confirmSubmit });
 
     expect((await box()).value).toBe(DRIVER);
     expect(nothingFocused()).toBe(true);
@@ -142,7 +142,7 @@ describe('the window that gives an order on a phone, with one person who can del
     });
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     const dialog = within(await screen.findByRole('dialog'));
-    const submit = dialog.getByRole('button', { name: words.orders.confirmSubmit });
+    const submit = await dialog.findByRole('button', { name: words.orders.confirmSubmit });
     expect(nothingFocused()).toBe(true);
 
     await user.click(submit);
