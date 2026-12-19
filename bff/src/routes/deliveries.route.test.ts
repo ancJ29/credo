@@ -1189,19 +1189,36 @@ describe('A delivery’s photo is filed with its own record', () => {
     expect(record.receivedAt).toBe(d.w.t.time.now());
   });
 
+  it('keeps a time the page gives only within a day before and five minutes after the back end’s own, else files the back end’s time', async () => {
+    const d = await deliveryTenant();
+    const id = (await d.sentTo()).request.record.id;
+    const now = d.w.t.time.now();
+    const takenOf = async (takenAt: number) => {
+      expect((await d.ask(d.tung, id, { ...PHOTO_ASK, takenAt })).statusCode).toBe(200);
+      return (await recordOf(d, id)).takenAt;
+    };
+    expect(await takenOf(now - DAY_MS)).toBe(now - DAY_MS);
+    expect(await takenOf(now - DAY_MS - 1)).toBe(now);
+    expect(await takenOf(1)).toBe(now);
+    expect(await takenOf(now + 5 * 60_000)).toBe(now + 5 * 60_000);
+    expect(await takenOf(now + 5 * 60_000 + 1)).toBe(now);
+    expect(await takenOf(now - 1000)).toBe(now - 1000);
+  });
+
   it('keeps the photo’s id on a retry of the same day, and files a new photo under the new day on another, the earlier object left unreferenced', async () => {
     const d = await deliveryTenant();
     const id = (await d.sentTo()).request.record.id;
-    await d.ask(d.tung, id, { ...PHOTO_ASK, takenAt: 1 });
+    const t0 = d.w.t.time.now();
+    await d.ask(d.tung, id, { ...PHOTO_ASK, takenAt: t0 - 1 });
     const first = await recordOf(d, id);
 
-    await d.ask(d.tung, id, { ...PHOTO_ASK, bytes: 77, takenAt: 2 });
+    await d.ask(d.tung, id, { ...PHOTO_ASK, bytes: 77, takenAt: t0 - 2 });
     const retried = await recordOf(d, id);
     expect(retried.id).toBe(first.id);
-    expect(retried).toMatchObject({ key: first.key, bytes: 77, takenAt: 2 });
+    expect(retried).toMatchObject({ key: first.key, bytes: 77, takenAt: t0 - 2 });
 
     d.w.t.time.advance(DAY_MS);
-    expect((await d.ask(d.tung, id, { ...PHOTO_ASK, takenAt: 3 })).statusCode).toBe(200);
+    expect((await d.ask(d.tung, id, { ...PHOTO_ASK, takenAt: t0 })).statusCode).toBe(200);
     const next = await recordOf(d, id);
     expect(next.id).not.toBe(first.id);
     expect(next.key).toContain('/2026-10-29/');

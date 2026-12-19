@@ -9,6 +9,17 @@ import { readPhoto, writePhoto } from '../records/delivery-photos';
 import { mustBeDriver } from './deliveries';
 import { codeOf, filedIdOf, type Deps } from './request';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const AHEAD_MS = 5 * 60 * 1000;
+
+/** The time the phone gave the picture, kept only from a day before the back end's own time to five minutes
+ * after it (a phone's clock may be wrong); otherwise the back end's own time. */
+function takenWithin(takenAt: number | undefined, receivedAt: number) {
+  return takenAt !== undefined && takenAt >= receivedAt - DAY_MS && takenAt <= receivedAt + AHEAD_MS
+    ? takenAt
+    : receivedAt;
+}
+
 /** The routes of a delivery's photo: the driver asks where to send it, the office and the driver
  * ask where to read it. The back end signs after its own checks and never touches the picture. */
 export function registerDeliveryPhotoRoutes(
@@ -54,7 +65,7 @@ export function registerDeliveryPhotoRoutes(
         type: body.type,
         bytes: body.bytes,
         by: await actorOf(request),
-        takenAt: body.takenAt,
+        takenAt: takenWithin(body.takenAt, receivedAt),
         receivedAt,
         source: body.source,
         place: body.place,

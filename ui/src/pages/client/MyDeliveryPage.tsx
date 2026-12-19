@@ -34,7 +34,7 @@ import { useDelivery } from '../../sees';
 import { useSave } from '../../useSave';
 import { beganRead, placeBy } from '../../photo';
 import type { Picture, PlaceReading } from '../../photoTypes';
-import { TYPE, WEIGHTS } from '../../design-system/tokens';
+import { CAMERA_QUERY, TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
@@ -44,6 +44,7 @@ import { Panel } from '../../components/organisms/Panel';
 import { SaveMessage } from '../../components/organisms/SaveMessage';
 import { SectionCard } from '../../components/organisms/SectionCard';
 import { useCodesNow } from '../../codeNow';
+import { useMatches } from '../../useMatches';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import classes from './MyDeliveryPage.module.css';
@@ -78,6 +79,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const client = useQueryClient();
   const copy = useDelivery(page, { id }, { own: true });
   const phone = usePhone();
+  /** Whether the device is a phone (by touch and its shorter side), whichever way it is held: it takes the picture with the app's own camera. */
+  const hasCamera = useMatches(null, CAMERA_QUERY);
   // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
   const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
   const language = i18n.language as Language;
@@ -120,19 +123,20 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     try {
       // The frame is drawn at once, before the place is waited for, so the camera may stop.
       const shrinking = page.shrink(picture);
-      takenAt.current = Date.now();
+      const at = Date.now();
       const place = source === 'camera' ? await placeBy(reading.current) : null;
       const shrunk = await shrinking;
       made.current = { source, place };
+      takenAt.current = at;
       setPhoto(shrunk);
     } catch {
       setProblem('unusable');
     }
   }
 
-  /** Delivered, or Take again: on a phone the app's own camera opens and the place is asked for; from 768 the file input. */
+  /** Delivered, or Take again: on a phone (by its device, held either way) the app's own camera opens and the place is asked for; else the file input. */
   function takePicture() {
-    if (!phone) {
+    if (!hasCamera) {
       camera.current?.click();
       return;
     }
