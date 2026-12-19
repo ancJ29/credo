@@ -135,14 +135,14 @@ describe('one filled button a page: the order’s notices and day move', () => {
 
   it('the send of an order with no delivery is plain while the form is open, and filled again once it closes', async () => {
     const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
-    openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi' });
+    openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi', bareFlow: true });
     await heading(unsent.number);
-    await waitFor(() => expect(filled()).toContain(words.orders.sendAgainSubmit));
+    await waitFor(() => expect(filled()).toContain(words.orders.sendAgain));
     await user.click(await screen.findByRole('button', { name: words.orders.correct }));
     await screen.findByRole('button', { name: words.orders.correctSave });
     expect(filled()).toEqual([words.orders.correctSave]);
     await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
-    await waitFor(() => expect(filled()).toContain(words.orders.sendAgainSubmit));
+    await waitFor(() => expect(filled()).toContain(words.orders.sendAgain));
   });
 
   describe('a driver who also edits orders', () => {

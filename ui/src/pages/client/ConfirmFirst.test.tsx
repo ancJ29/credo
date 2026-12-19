@@ -115,3 +115,32 @@ describe('a company that confirms first, from 768', () => {
     expect(screen.getByText(words.orders.saveFirst)).toBeTruthy();
   });
 });
+
+describe('a company that sets nothing, from 768', () => {
+  it('confirm-first#6: confirms a draft with its one press, which reads “Mới”, and gives it with “Giao đơn này”, a driver and a day', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: onlyTung });
+    const status = () => document.querySelector('[data-status]')?.textContent;
+
+    // the draft's one press confirms at once, asking neither a driver nor a day
+    await user.click(await screen.findByRole('button', { name: 'Mới' }));
+    expect(await screen.findByText(words.orders.done.confirmedAlone)).toBeTruthy();
+    expect(Object.keys(drawn.api.confirmOrder.mock.calls[0][1])).toEqual(['version']);
+    await waitFor(() => expect(status()).toBe('Mới'));
+    expect(screen.queryByRole('combobox', { name: words.orders.driver })).toBeNull();
+
+    // "Giao đơn này" then opens the one dialog, her name held in the box
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(
+      (await dialog.findByRole<HTMLInputElement>('combobox', { name: words.orders.driver })).value,
+    ).toBe('Võ Thanh Tùng');
+    await user.click(dialog.getByRole('button', { name: words.orders.confirmSubmit }));
+
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
+    expect(Object.keys(drawn.api.sendOrder.mock.calls[0][1])).toEqual(
+      expect.arrayContaining(['driverId', 'day', 'version']),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});

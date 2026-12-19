@@ -31,6 +31,13 @@ const mark = { at: AT, by: 'Lan' };
 
 afterEach(() => atWidth('wide'));
 
+/** The press that opens the correction: a button on the page, and on a phone one of the ⋯ menu's. */
+const correctButton = async (width: 'phone' | 'wide') => {
+  if (width === 'phone')
+    await user.click(await screen.findByRole('button', { name: words.person.moreActs }));
+  return await screen.findByRole('button', { name: words.orders.correct });
+};
+
 describe('order-correct: a confirmed order put right', () => {
   it.each(['phone', 'wide'] as const)(
     'at %s: "Sửa đơn" opens the lines and the note, the save sends the version and the lines typed, and the form closes on the answer',
@@ -39,7 +46,7 @@ describe('order-correct: a confirmed order put right', () => {
       const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
       await heading(order.number);
       expect(drawn.api.correctOrder).not.toHaveBeenCalled();
-      await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+      await user.click(await correctButton(width));
       const boxes = await screen.findAllByLabelText(words.orders.quantity);
       // each line's box, and the box of the row that adds a product
       expect(boxes).toHaveLength(order.lines.length + 1);
@@ -62,8 +69,8 @@ describe('order-correct: a confirmed order put right', () => {
       expect(body.note).toBe('Gọi trước');
       expect(body.version.length).toBeGreaterThan(0);
       // the form is closed again, and the press to open it is drawn anew
-      expect(await screen.findByRole('button', { name: words.orders.correct })).toBeTruthy();
       expect(screen.queryByLabelText(words.orders.quantity)).toBeNull();
+      expect(await correctButton(width)).toBeTruthy();
     },
   );
 
@@ -83,7 +90,7 @@ describe('order-correct: a confirmed order put right', () => {
   });
 
   it('a product is added with its own quantity, a row is removed (never the last one), and a quantity that is no quantity shuts the save', async () => {
-    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
+    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', bareFlow: true });
     await heading(order.number);
     await user.click(await screen.findByRole('button', { name: words.orders.correct }));
     const rowBox = (await screen.findAllByLabelText(words.orders.quantity))[0];

@@ -38,13 +38,24 @@ const given = (back: boolean) => (spied: Spied, original: Api) =>
 
 afterEach(() => atWidth('wide'));
 
+/** The phone's "Sửa đơn" is in the ⋯ menu. */
+const openCorrect = async () => {
+  await user.click(await screen.findByRole('button', { name: words.person.moreActs }));
+  await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+};
+
 describe('a phone draws the order page’s one main act as its one filled button', () => {
   it.each([
     ['a confirmed order not yet given to a driver', false, words.orders.confirm],
     ['an order whose goods are coming back', true, words.orders.sendAgain],
   ] as const)('%s', async (_name, back, send) => {
     atWidth('phone');
-    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', override: given(back) });
+    openApp(`/orders/${order.id}`, {
+      as: OFFICE,
+      language: 'vi',
+      bareFlow: true,
+      override: given(back),
+    });
     await screen.findByRole('heading', {
       level: 2,
       name: words.orders.orderTitle.replace('{{number}}', order.number),
@@ -52,9 +63,12 @@ describe('a phone draws the order page’s one main act as its one filled button
     await screen.findByRole('button', { name: send });
     expect(filled().length).toBe(1);
     expect(screen.getByRole('button', { name: send }).getAttribute('data-meaning')).toBe('main');
+    // the filled act is in the status row, not apart from it
     expect(
-      screen.getByRole('group', { name: words.orders.acts }).querySelector('[data-meaning]'),
-    ).toBeNull();
+      within(screen.getByRole('group', { name: words.orders.statusMoves })).getByRole('button', {
+        name: send,
+      }),
+    ).toBeTruthy();
   });
 
   it.each([
@@ -62,17 +76,17 @@ describe('a phone draws the order page’s one main act as its one filled button
     ['plain while "Sửa lại đơn" is open', true],
   ] as const)('the send, %s, is pressed and the dialog asks', async (_name, correcting) => {
     atWidth('phone');
-    openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi' });
+    openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi', bareFlow: true });
     await screen.findByRole('heading', {
       level: 2,
       name: words.orders.orderTitle.replace('{{number}}', unsent.number),
     });
     if (correcting) {
-      await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+      await openCorrect();
       await screen.findByRole('button', { name: words.orders.correctSave });
     }
     const send = await screen.findByRole('button', { name: words.orders.sendAgain });
-    expect(send.getAttribute('data-meaning')).toBe(correcting ? null : 'main');
+    expect(send.getAttribute('data-meaning')).toBe(correcting ? 'plain' : 'main');
     await user.click(send);
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('button', { name: words.orders.sendAgainSubmit })).toBeTruthy();
@@ -80,15 +94,20 @@ describe('a phone draws the order page’s one main act as its one filled button
 
   it('the send of an order never given, while "Sửa lại đơn" is open, is plain and its press asks', async () => {
     atWidth('phone');
-    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', override: given(false) });
+    openApp(`/orders/${order.id}`, {
+      as: OFFICE,
+      language: 'vi',
+      bareFlow: true,
+      override: given(false),
+    });
     await screen.findByRole('heading', {
       level: 2,
       name: words.orders.orderTitle.replace('{{number}}', order.number),
     });
-    await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+    await openCorrect();
     await screen.findByRole('button', { name: words.orders.correctSave });
     const send = await screen.findByRole('button', { name: words.orders.confirm });
-    expect(send.getAttribute('data-meaning')).toBeNull();
+    expect(send.getAttribute('data-meaning')).toBe('plain');
     await user.click(send);
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('button', { name: words.orders.confirmSubmit })).toBeTruthy();

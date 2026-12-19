@@ -1,6 +1,6 @@
 import { DEFAULT_FLOW, type FlowConfig } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
@@ -110,9 +110,6 @@ describe('credo’s own presses read the act the company named', () => {
     atWidth('phone');
     const drawn = openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: flowIs() });
 
-    await user.click(
-      await screen.findByRole('button', { name: new RegExp(words.parts.dangerZone) }),
-    );
     await user.click(await screen.findByRole('button', { name: 'Bỏ đơn' }));
     await user.click(await screen.findByRole('radio', { name: words.orders.reasonChangedMind }));
     const sheet = within(await screen.findByRole('dialog'));
@@ -143,16 +140,22 @@ describe('credo’s own presses read the act the company named', () => {
     expect(drawn.api.cancelOrder).toHaveBeenCalledOnce();
 
     expect((await screen.findByRole('status')).textContent).toBe('Đã hủy đơn hàng.');
-    await user.click(await screen.findByRole('button', { name: words.history.open }));
+    await user.click(await screen.findByRole('tab', { name: words.history.title }));
     expect(await screen.findByRole('heading', { name: 'Hủy đơn hàng' })).toBeTruthy();
     expect(screen.queryByText(/Bỏ đơn/)).toBeNull();
   });
 
-  it('status-colors#S12: from 768 the order’s confirm card and cancel card say the act, the question first and its press with the number', async () => {
+  it('status-colors#S12: from 768 the order’s confirm dialog is titled by the act, and its cancel card says it, the question first and its press with the number', async () => {
     atWidth('wide');
     const drawn = openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: flowIs() });
 
-    expect(await screen.findByRole('heading', { name: 'Chốt đơn' })).toBeTruthy();
+    // the confirm's press opens one dialog, titled by the act
+    await user.click(await screen.findByRole('button', { name: 'Chốt đơn' }));
+    expect(
+      within(await screen.findByRole('dialog')).getByRole('heading', { name: 'Chốt đơn' }),
+    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.click(await screen.findByRole('button', { name: 'Bỏ đơn' }));
     expect(drawn.api.cancelOrder).not.toHaveBeenCalled();
     await user.click(await screen.findByRole('radio', { name: words.orders.reasonChangedMind }));
@@ -160,7 +163,7 @@ describe('credo’s own presses read the act the company named', () => {
     expect(drawn.api.cancelOrder).toHaveBeenCalledOnce();
   });
 
-  it('status-colors#S11: a company that confirms first reads the act on the card’s title and its one press, and “Xác nhận đơn” where none is named', async () => {
+  it('status-colors#S11: a company that confirms first reads the act on its one press, and “Xác nhận đơn” where none is named', async () => {
     atWidth('wide');
     const withAct = openApp(`/orders/${draft.id}`, {
       as: LAN,
@@ -179,8 +182,7 @@ describe('credo’s own presses read the act the company named', () => {
         },
       })),
     });
-    expect(await screen.findByRole('heading', { name: 'Chốt đơn' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Chốt đơn' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Chốt đơn' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.orders.confirmAlone })).toBeNull();
     withAct.unmount();
 

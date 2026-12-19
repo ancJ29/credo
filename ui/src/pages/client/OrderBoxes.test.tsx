@@ -178,8 +178,10 @@ describe('the driver box of a step that sends', () => {
   });
 
   it('keeps the driver on a second press of the chosen driver, and Confirm stays on', async () => {
-    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi' });
+    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi', bareFlow: true });
     const user = userEvent.setup({ delay: null });
+    // the confirm's press opens the dialog that holds the boxes
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     const box = await screen.findByRole('combobox', { name: words.orders.driver });
     const confirm = screen.getByRole('button', { name: words.orders.confirmSubmit });
     expect(confirm.hasAttribute('disabled')).toBe(true);
