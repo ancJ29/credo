@@ -156,14 +156,15 @@ describe('the first order of a new owner who goes straight to it', () => {
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
 
-    // given to herself: her name is in the box and the focus is on "Giao"
+    // given to herself: her name is in the box and "Giao" is ready, nothing focused (a phone's window opens quiet)
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     const dialog = within(await screen.findByRole('dialog'));
     const give = dialog.getByRole('button', { name: words.orders.confirmSubmit });
-    await waitFor(() => expect(document.activeElement).toBe(give));
+    expect(document.activeElement).not.toBe(give);
     expect(
       dialog.getByRole<HTMLInputElement>('combobox', { name: words.orders.driver }).value,
     ).toBe('Nguyễn Thị Hoa');
+    expect(give.hasAttribute('disabled')).toBe(false);
     await user.click(give);
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
 

@@ -209,6 +209,20 @@ describe('the history of an order, on a phone', () => {
     }
   });
 
+  it('words the urgent mark and the taking of it off, each as the line the mark made', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([
+        act({ id: 'u2', action: 'order.urgent', urgent: false }),
+        act({ id: 'u1', action: 'order.urgent', urgent: true }),
+      ]),
+    });
+    await user.click(await fold());
+
+    expect(await screen.findByRole('heading', { name: vi.history.order.urgentOn })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: vi.history.order.urgentOff })).toBeTruthy();
+  });
+
   it('a cancel’s line ends with the reason that was given, and one given none ends with the act alone', async () => {
     openApp(at, {
       language: 'vi',

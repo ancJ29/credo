@@ -860,6 +860,7 @@ describe('the fake Api', () => {
         'sendOrder',
         'cancelOrder',
         'reopenOrder',
+        'markOrderUrgent',
         'moveOrderStatus',
         'moveDeliveryStatus',
         'deliveriesCopy',
@@ -5068,6 +5069,7 @@ describe('the fake Api’s orders and delivery requests', () => {
         }),
       cancelOrder: (api) => api.cancelOrder(order.id, { version: OLD }),
       reopenOrder: (api) => api.reopenOrder(sent.id, { version: OLD }),
+      markOrderUrgent: (api) => api.markOrderUrgent(order.id, { version: OLD, urgent: true }),
       deliveriesCopy: (api) => api.deliveriesCopy(DEMO_TODAY, ''),
       closedDaysCopy: (api) => api.closedDaysCopy(DEMO_TODAY, ''),
       cancelDelivery: async (api) =>
@@ -5087,6 +5089,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       'sendOrder',
       'cancelOrder',
       'reopenOrder',
+      'markOrderUrgent',
       'cancelDelivery',
       'receiveOrderBack',
       'returnOrder',
@@ -7802,6 +7805,75 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     held.client = `fake.session.${driver.id}`;
     try {
       expect(await status(api.reopenOrder(part.record.id, { version: delivered.v }))).toBe(403);
+    } finally {
+      held.client = 'fake.session';
+    }
+  });
+
+  it('An order is marked urgent and taken off urgent over its version: a draft and a sent order alike, the waiting request carrying the flag in its copy; a version that moved, a finished order, a driver and a wrong request are answered as the BFF does', async () => {
+    const api = fake('', held);
+    const draft = await draftOf(api);
+
+    // a draft: the flag is set, and taken off again
+    const marked = await api.markOrderUrgent(draft.record.id, { version: draft.v, urgent: true });
+    if (marked.kind !== 'done') throw new Error('the order was marked');
+    expect(marked.doc.record.urgent).toBe(true);
+    const off = await api.markOrderUrgent(draft.record.id, {
+      version: marked.doc.v,
+      urgent: false,
+    });
+    if (off.kind !== 'done') throw new Error('the mark was taken off');
+    expect(off.doc.record).not.toHaveProperty('urgent');
+
+    // a version that moved: one already as asked is answered as it stands, any other is a conflict
+    expect(
+      await api.markOrderUrgent(draft.record.id, { version: draft.v, urgent: false }),
+    ).toMatchObject({ kind: 'done' });
+    expect(
+      await api.markOrderUrgent(draft.record.id, { version: draft.v, urgent: true }),
+    ).toMatchObject({ kind: 'conflict' });
+
+    // sent: its waiting request's copy of the order carries the flag, and loses it
+    const other = await draftOf(api);
+    const sent = await api.confirmOrder(other.record.id, give('', other.v));
+    if (sent.kind !== 'done' || !sent.doc.request) throw new Error('the order was sent');
+    const flagged = await api.markOrderUrgent(other.record.id, {
+      version: sent.doc.v,
+      urgent: true,
+    });
+    if (flagged.kind !== 'done') throw new Error('the order was marked');
+    expect(flagged.doc.request?.record.order.urgent).toBe(true);
+    expect((await deliveryAt(api, TODAY, sent.doc.request.record.id)).record.order.urgent).toBe(
+      true,
+    );
+    const unflagged = await api.markOrderUrgent(other.record.id, {
+      version: flagged.doc.v,
+      urgent: false,
+    });
+    if (unflagged.kind !== 'done') throw new Error('the mark was taken off');
+    expect(
+      (await deliveryAt(api, TODAY, sent.doc.request.record.id)).record.order,
+    ).not.toHaveProperty('urgent');
+
+    // a cancelled order is finished: a conflict
+    const gone = await draftOf(api);
+    const cancelled = await api.cancelOrder(gone.record.id, { version: gone.v });
+    if (cancelled.kind !== 'done') throw new Error('the order was cancelled');
+    expect(
+      await api.markOrderUrgent(gone.record.id, { version: cancelled.doc.v, urgent: true }),
+    ).toMatchObject({ kind: 'conflict' });
+
+    // a request that is no request is a 400, and a driver does not edit orders
+    expect(
+      await status(
+        api.markOrderUrgent(draft.record.id, { version: off.doc.v, urgent: 'yes' as never }),
+      ),
+    ).toBe(400);
+    held.client = `fake.session.${driver.id}`;
+    try {
+      expect(
+        await status(api.markOrderUrgent(draft.record.id, { version: off.doc.v, urgent: true })),
+      ).toBe(403);
     } finally {
       held.client = 'fake.session';
     }

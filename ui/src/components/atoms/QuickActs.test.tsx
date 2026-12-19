@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { flowInk } from '../../design-system/tokens';
 import { QuickActs } from './QuickActs';
 
 describe('QuickActs', () => {
@@ -103,10 +104,15 @@ describe('QuickActs', () => {
     );
     const iconOf = (name: string) =>
       screen.getByRole(name === 'Gọi' ? 'link' : 'button', { name }).firstElementChild!;
-    expect(iconOf('Chốt đơn').getAttribute('style')).toContain('color: var(--credo-dept-2)');
-    expect(iconOf('Gọi').getAttribute('style')).toContain(
-      'color: var(--mantine-color-success-filled)',
-    );
+    // the icon wears the design's ink for the colour, read as the browser keeps it
+    const inkOf = (colour: FlowColour) => {
+      const probe = document.createElement('i');
+      probe.style.color = flowInk(colour)!;
+      return `color: ${probe.style.color}`;
+    };
+    expect(inkOf('hue-2')).not.toBe('color: ');
+    expect(iconOf('Chốt đơn').getAttribute('style')).toContain(inkOf('hue-2'));
+    expect(iconOf('Gọi').getAttribute('style')).toContain(inkOf('success'));
     expect(iconOf('Khác').hasAttribute('style')).toBe(false);
     // a colour no list holds draws no colour
     expect(iconOf('Lạ').hasAttribute('style')).toBe(false);

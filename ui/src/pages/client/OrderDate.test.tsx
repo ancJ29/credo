@@ -138,10 +138,7 @@ describe('the order’s date and its planned delivery day on the form', () => {
     ).toBe(false);
   });
 
-  // KNOWN FAULT, reported to the campaign (sr-tests U3): an order date left empty takes the whole form down, `shownDay('')` in the
-  // order's last stage (`OrderForm.tsx`, the summary, built at every width) throws "Invalid time value". The test is the right
-  // behaviour: it fails today, so `it.fails` holds it green; once the summary skips an empty day, change `it.fails` to `it`.
-  it.fails('an order date left empty is no date: the save waits and the form stays', async () => {
+  it('an order date left empty is no date: the save waits and the form stays', async () => {
     openApp('/orders/new', { as: LAN, language: 'vi' });
     await filled();
 

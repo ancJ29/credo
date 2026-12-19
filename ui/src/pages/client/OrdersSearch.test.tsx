@@ -255,9 +255,10 @@ describe('the orders’ search and pages', () => {
     expect(document.activeElement).not.toBe(box());
     expect(screen.queryByRole('button', { name: words.parts.cancel })).toBeNull();
     await user.type(box(), 'hoai nam');
-    // orders 16 and 13 on the 4th, 11 and 9 on the 3rd, 6 and 2
+    // the urgent one among them is a group of its own above the days; then order 16 or 13 on the 4th, 11 and 9 on the 3rd, 6 and 2
     expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
-      dayHeadOf('2026-11-04', 2),
+      words.orders.urgentGroup.replace('{{count}}', '1'),
+      dayHeadOf('2026-11-04', 1),
       dayHeadOf('2026-11-03', 2),
       dayHeadOf('2026-11-01', 1),
       dayHeadOf('2026-10-29', 1),

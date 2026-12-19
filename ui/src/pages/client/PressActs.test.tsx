@@ -83,8 +83,10 @@ describe('credo’s own presses read the act the company named', () => {
     await user.click(await screen.findByRole('button', { name: 'Chốt đơn' }));
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByRole('heading', { name: 'Chốt đơn' })).toBeTruthy();
-    expect(dialog.getByRole('button', { name: words.orders.confirmSubmit })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.orders.confirm })).toBeNull();
+    const submit = dialog.getByRole('button', { name: words.orders.confirmSubmit });
+    expect(submit).toBeTruthy();
+    // credo's own word is the window's press alone (it has the confirm's word too): the page's press is the company's
+    expect(screen.queryAllByRole('button', { name: words.orders.confirm })).toEqual([submit]);
   });
 
   it('status-colors#S11: a confirmed order never given is sent in credo’s words, whatever the confirm is called', async () => {

@@ -2385,6 +2385,25 @@ describe('the API client', () => {
       expect(JSON.parse(calls[2]?.init.body as string)).toEqual(send);
     });
 
+    it('marks an order urgent and takes the mark off with a POST over the version read, to the urgent route; a refusal is an error', async () => {
+      const { calls, api } = fake(json(saved), json(saved), json({}, 409));
+
+      expect(await api.markOrderUrgent(order.id, { version, urgent: true })).toEqual({
+        kind: 'done',
+        doc: saved,
+      });
+      expect((await api.markOrderUrgent(order.id, { version, urgent: false })).kind).toBe('done');
+      await expect(api.markOrderUrgent(order.id, { version, urgent: true })).rejects.toMatchObject({
+        status: 409,
+      });
+
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual(
+        Array(3).fill(['POST', `/api/orders/${order.id}/urgent`]),
+      );
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version, urgent: true });
+      expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ version, urgent: false });
+    });
+
     it('sends the delivery’s id the page made, as it made it', async () => {
       const { calls, api } = fake(json(sent));
       const id = newFiledId('deliveries', '2026-11-04', demoId(7));

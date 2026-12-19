@@ -15,9 +15,9 @@ import classes from './OrderHead.module.css';
 export const initialsOf = (name: string) =>
   name
     .split(/\s+/)
-    .filter((word) => /\p{L}/u.test(word))
+    .flatMap((word) => word.match(/\p{L}/u) ?? [])
     .slice(0, 2)
-    .map((word) => (word.match(/\p{L}/u) ?? [''])[0].toUpperCase())
+    .map((letter) => letter.toUpperCase())
     .join('');
 
 /** The note an order's page says where no step is left to press, in its status's own tint, words and icon. */

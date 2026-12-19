@@ -295,7 +295,7 @@ describe('Settings › Statuses and rules', () => {
     await user.click(screen.getByRole('button', { name: vi.settings.save }));
     expect(await screen.findByText(vi.setup.saved)).toBeTruthy();
 
-    // an order at “Chờ giao” now offers it, in the path's order: the new step comes before “Đang giao”
+    // an order at “Chờ giao” now offers it, in the path's order: the new step comes before “Đang giao” (the way back to draft is in the ⋯ menu and the cancel is the page's last part)
     await user.click(screen.getByRole('link', { name: 'order' }));
     const moves = await screen.findByRole('group', { name: vi.orders.statusMoves });
     await waitFor(() =>
@@ -303,7 +303,7 @@ describe('Settings › Statuses and rules', () => {
         within(moves)
           .getAllByRole('button')
           .map((one) => one.textContent),
-      ).toEqual(['Chuyển sang Đã soạn hàng', 'Bắt đầu giao', 'Chuyển về nháp', 'Hủy đơn hàng']),
+      ).toEqual(['Chuyển sang Đã soạn hàng', 'Bắt đầu giao']),
     );
     await user.click(within(moves).getByRole('button', { name: 'Chuyển sang Đã soạn hàng' }));
     await waitFor(() =>
@@ -417,7 +417,7 @@ describe('Settings › Statuses and rules', () => {
       within(await screen.findByRole('group', { name: vi.orders.statusMoves }))
         .getAllByRole('button')
         .map((one) => one.textContent),
-    ).toEqual(['Chuyển sang Chờ giao', 'Chuyển về nháp', 'Hủy đơn hàng']);
+    ).toEqual(['Chuyển sang Chờ giao']);
 
     // the delivery's step keeps the name the demo gave it
     await user.click(screen.getByRole('link', { name: 'delivery' }));

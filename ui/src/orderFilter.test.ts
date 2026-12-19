@@ -26,11 +26,17 @@ const none: OrderCriteria = {
 };
 const today = '2026-12-18';
 const id = (day: string) => `D${day.replaceAll('-', '')}01ARZ3NDEKTSV4RRFFQ69G5FAV`;
-/** An order as the filter reads it: its state and, where it has a delivery, the day that is for and the day it was given. */
-const order = (state: string, request?: { day: string; given: string }, status?: string) =>
+/** An order as the filter reads it: its state, the flag a person set for urgent and, where it has a delivery, the day that is for and the day it was given. */
+const order = (
+  state: string,
+  request?: { day: string; given: string },
+  status?: string,
+  urgent = false,
+) =>
   ({
     state,
     ...(status ? { status } : {}),
+    ...(urgent ? { urgent: true } : {}),
     request: request ? { id: id(request.given), day: request.day } : null,
   }) as unknown as Order;
 const keeps = (one: Order, criteria: Partial<OrderCriteria>) =>
@@ -60,18 +66,27 @@ describe('the orders’ criteria in the address', () => {
 
 describe('the orders a filter keeps', () => {
   const lateOne = order('confirmed', { day: '2026-12-17', given: '2026-12-10' });
-  const todayOne = order('confirmed', { day: today, given: today });
+  // "Gấp" is the flag a person set, whatever the days: this one is flagged, the late one is not
+  const todayOne = order('confirmed', { day: today, given: today }, undefined, true);
   const tomorrowOne = order('confirmed', { day: '2026-12-19', given: today });
   const unplanned = order('confirmed');
   const delivered = order('fulfilled', { day: '2026-12-01', given: '2026-12-01' });
+  const deliveredFlagged = order(
+    'fulfilled',
+    { day: '2026-12-01', given: '2026-12-01' },
+    undefined,
+    true,
+  );
 
-  it('order-marks#1: an order is late or urgent only while its delivery waits, that is while it is confirmed', () => {
+  it('order-marks#1: an order is late only while its delivery waits, and urgent only while it is open and flagged', () => {
     expect(orderIsLate(lateOne, today)).toBe(true);
     expect(orderIsLate(todayOne, today)).toBe(false);
     expect(orderIsLate(delivered, today)).toBe(false);
     expect(orderIsUrgent(todayOne)).toBe(true);
     expect(orderIsUrgent(lateOne)).toBe(false);
     expect(orderIsUrgent(delivered)).toBe(false);
+    // a flag stays on a finished order, which is no longer urgent
+    expect(orderIsUrgent(deliveredFlagged)).toBe(false);
     expect(orderIsUrgent(unplanned)).toBe(false);
   });
 

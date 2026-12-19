@@ -16,6 +16,12 @@ import { CHECK_EVERY_MS } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
+
+/** The give window's own press: the page's press under it has the same name, so it is read inside the window. */
+const giveSubmitLater = async () =>
+  within(
+    await screen.findByRole('dialog', { name: words.orders.confirm }),
+  ).getByRole<HTMLButtonElement>('button', { name: words.orders.confirmSubmit });
 const user = userEvent.setup({ delay: null });
 const OWNER = 'Nguyễn Thị Hoa';
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
@@ -31,7 +37,7 @@ const optionNamed = async (name: string | RegExp) =>
   await within(await screen.findByRole('listbox')).findByRole('option', { name });
 const dialogOf = async (title: string) =>
   within(await screen.findByRole('dialog', { name: starting(title) }));
-const give = () => screen.findByRole('button', { name: words.orders.confirmSubmit });
+const give = () => giveSubmitLater();
 
 type Options = { override?: (spied: Spied, original: Api) => void };
 

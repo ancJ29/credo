@@ -31,6 +31,13 @@ import { numberOf } from '../../number';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
+
+/** The give window's own press: the page's press under it has the same name, so it is read inside the window. */
+const giveSubmit = () =>
+  within(screen.getByRole('dialog', { name: words.orders.confirm })).getByRole<HTMLButtonElement>(
+    'button',
+    { name: words.orders.confirmSubmit },
+  );
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 const FIRST = DEMO_CUSTOMERS[0].name;
 const SECOND = DEMO_CUSTOMERS[1].name;
@@ -252,11 +259,11 @@ describe('a name typed over the one chosen lets the choice go and keeps what was
     openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi', bareFlow: true });
     const box = await driverBox(user);
     await choose(user, box, named(DRIVER));
-    expect(button(words.orders.confirmSubmit).disabled).toBe(false);
+    expect(giveSubmit().disabled).toBe(false);
 
     await user.type(box, 'a');
     expect(box.value).toBe(`${DRIVER}a`);
-    expect(button(words.orders.confirmSubmit).disabled).toBe(true);
+    expect(giveSubmit().disabled).toBe(true);
   });
 });
 
@@ -331,7 +338,7 @@ describe('every box of an order says to choose from the list when it is left wit
     await user.type(box, 'Võ');
     await user.tab();
     expect(screen.getByText(words.lists.pickFromList)).toBeTruthy();
-    expect(button(words.orders.confirmSubmit).disabled).toBe(true);
+    expect(giveSubmit().disabled).toBe(true);
   });
 });
 

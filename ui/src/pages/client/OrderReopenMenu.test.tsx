@@ -1,0 +1,67 @@
+import { DEMO_ORDERS } from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { openApp } from '../../../tests/open';
+import { atWidth, hideByWidthNow, type Width } from '../../../tests/width';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.vi;
+const user = userEvent.setup({ delay: null });
+const LAN = 'EMP-0001';
+const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
+const REOPEN = 'Chuyển về nháp';
+
+beforeEach(hideByWidthNow);
+
+/** The page's "⋯" menu, opened at a width: a phone's is a sheet of buttons, the others' a menu of items. */
+const menuOf = async (width: Width) => {
+  await user.click(await screen.findByRole('button', { name: words.person.moreActs }));
+  return width === 'phone'
+    ? within(await screen.findByRole('dialog', { name: words.person.moreActs }))
+    : within(await screen.findByRole('menu'));
+};
+
+describe('an order taken back to draft from the page’s “⋯” menu', () => {
+  it.each(['phone', 'wide'] as const)(
+    'at %s: the menu holds “Chuyển về nháp”, never a button of the status row; its press asks once, and a yes moves the order back',
+    async (width) => {
+      atWidth(width);
+      const drawn = openApp(`/orders/${unsent.id}`, { as: LAN, language: 'vi' });
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.orders.orderTitle.replace('{{number}}', unsent.number),
+      });
+      expect(screen.queryByRole('button', { name: REOPEN })).toBeNull();
+
+      const menu = await menuOf(width);
+      await user.click(menu.getByRole(width === 'phone' ? 'button' : 'menuitem', { name: REOPEN }));
+
+      const ask = within(await screen.findByRole('dialog', { name: REOPEN }));
+      expect(ask.getByText(words.orders.reopenText)).toBeTruthy();
+      expect(drawn.api.reopenOrder).not.toHaveBeenCalled();
+      await user.click(ask.getByRole('button', { name: REOPEN }));
+      await waitFor(() => expect(drawn.api.reopenOrder).toHaveBeenCalledOnce());
+      expect(await screen.findByText(words.orders.done.reopened)).toBeTruthy();
+    },
+  );
+
+  it('asks again at the next press of the menu’s item, and a “Giữ nguyên” leaves the order as it is', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/orders/${unsent.id}`, { as: LAN, language: 'vi', bareFlow: true });
+    await screen.findByRole('heading', {
+      level: 2,
+      name: words.orders.orderTitle.replace('{{number}}', unsent.number),
+    });
+
+    for (const _ of [1, 2]) {
+      const menu = await menuOf('wide');
+      await user.click(menu.getByRole('menuitem', { name: REOPEN }));
+      const ask = within(await screen.findByRole('dialog', { name: REOPEN }));
+      await user.click(ask.getByRole('button', { name: words.orders.keepAsIs }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: REOPEN })).toBeNull());
+    }
+
+    expect(drawn.api.reopenOrder).not.toHaveBeenCalled();
+  });
+});

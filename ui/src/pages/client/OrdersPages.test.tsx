@@ -33,6 +33,7 @@ import { atWidth } from '../../../tests/width';
 import { turns } from '../../../tests/turn';
 import { type Api, ApiError } from '../../api';
 import { shownDay } from '../../day';
+import { orderIsUrgent } from '../../orderFilter';
 
 import { DICTIONARIES } from '../../i18n';
 
@@ -116,7 +117,11 @@ describe('the orders list', () => {
       words.orders.stateHeading,
       words.orders.driver,
     ]);
-    const newest = [...DEMO_ORDERS].sort(newestOrdersFirst);
+    // the urgent orders come first, whatever their day; the rest newest first
+    const newest = [
+      ...DEMO_ORDERS.filter(orderIsUrgent).sort(newestOrdersFirst),
+      ...DEMO_ORDERS.filter((one) => !orderIsUrgent(one)).sort(newestOrdersFirst),
+    ];
     expect(rows().slice(1)).toEqual(
       newest.map((one) => [
         one.number,
@@ -130,10 +135,8 @@ describe('the orders list', () => {
           fulfilled: words.orders.state.fulfilled,
           cancelled: words.orders.state.cancelled,
         }[one.state] +
-          // a waiting delivery for the day it was given carries "Gấp"
-          (one.state === 'confirmed' && one.request && one.request.day === madeOn(one.request.id)
-            ? words.orders.urgent
-            : ''),
+          // an order a person marked urgent, still open, carries "Gấp"
+          (orderIsUrgent(one) ? words.orders.urgent : ''),
         one.request?.driver.name ?? '',
       ]),
     );
@@ -315,7 +318,6 @@ describe('the orders list', () => {
 
 describe('the orders list on a phone', () => {
   const sorted = [...DEMO_ORDERS].sort(newestOrdersFirst);
-  const days = [...new Set(sorted.map((one) => one.day))];
 
   it('the orders are grouped by day, newest first, each group headed by its day and its count', async () => {
     atWidth('phone');
@@ -323,13 +325,19 @@ describe('the orders list on a phone', () => {
 
     await phoneRow(draftToday.number);
     expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual(
-      days.map((one) =>
+    // the urgent orders are one group above the days, each once; the days count the rest
+    const urgent = DEMO_ORDERS.filter(orderIsUrgent);
+    const rest = sorted.filter((order) => !orderIsUrgent(order));
+    expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
+      ...(urgent.length > 0
+        ? [words.orders.urgentGroup.replace('{{count}}', String(urgent.length))]
+        : []),
+      ...[...new Set(rest.map((one) => one.day))].map((one) =>
         words.orders.dayHead
           .replace('{{day}}', dayNamed(one))
-          .replace('{{count}}', String(sorted.filter((order) => order.day === one).length)),
+          .replace('{{count}}', String(rest.filter((order) => order.day === one).length)),
       ),
-    );
+    ]);
   });
 
   it('an order’s row says its total and, once sent, its driver; never its day', async () => {
@@ -523,7 +531,9 @@ describe('a new order', () => {
       await screen.findByRole('combobox', { name: words.orders.driver }),
       named('Võ Thanh Tùng'),
     );
-    await userEvent.click(screen.getByRole('button', { name: words.orders.confirmSubmit }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: words.orders.confirmSubmit }),
+    );
     await waitFor(() =>
       expect(
         screen
@@ -778,17 +788,18 @@ const inOrder = (...blocks: HTMLElement[]) =>
   );
 
 describe('the order’s page on the cards', () => {
-  it('A draft reads in one order at every width: the status row of its acts under the head, then the day, customer and lines, then the save', async () => {
+  it('A draft reads in one order at every width: the status row of its act under the head, then the day, customer and lines, then the save, and the cancel last', async () => {
     openApp(at(draftToday), { as: LAN });
     await formReady();
 
     expect(
       inOrder(
         screen.getByRole('button', { name: DEFAULT_ACTS.draft }),
-        screen.getByRole('button', { name: DEFAULT_ACTS.cancel }),
         block(words.orders.details),
         block(words.orders.lines),
         screen.getByRole('button', { name: words.orders.saveDraft }),
+        // the take-away is the page's last part
+        screen.getByRole('button', { name: DEFAULT_ACTS.cancel }),
       ),
     ).toBe(true);
   });
@@ -801,19 +812,15 @@ describe('the order’s page on the cards', () => {
   });
 
   it.each([
-    [
-      'a confirmed order sent',
-      sentToday,
-      [DEFAULT_ACTS.next, DEFAULT_ACTS.reopen, DEFAULT_ACTS.cancel],
-    ],
+    ['a confirmed order sent', sentToday, [DEFAULT_ACTS.next]],
     [
       'a confirmed order whose request is gone',
       unsent,
-      [DEFAULT_ACTS.next, words.orders.sendAgain, DEFAULT_ACTS.reopen, DEFAULT_ACTS.cancel],
+      [DEFAULT_ACTS.next, words.orders.sendAgain],
     ],
     ['a cancelled order', cancelledOrder, []],
   ])(
-    '%s reads in one order: its status row under the head, then its tabs, the request in the first',
+    '%s reads in one order: its status row under the head, then its tabs, the request in the first, and the cancel last',
     async (_, order, steps) => {
       openApp(at(order), { as: LAN });
       await heading(orderTitle(order.number));
@@ -823,7 +830,13 @@ describe('the order’s page on the cards', () => {
       const tabs = [words.orders.tabInfo, words.orders.lines, words.history.title].map((name) =>
         screen.getByRole('tab', { name }),
       );
-      expect(inOrder(...acts, ...tabs, block(words.orders.sentTitle))).toBe(true);
+      // the cancel is the page's last part (a cancelled order has none); "Back to draft" is in the "⋯" menu, not a button
+      const cancel = screen.queryByRole('button', { name: DEFAULT_ACTS.cancel });
+      expect(cancel === null).toBe(order === cancelledOrder);
+      expect(screen.queryByRole('button', { name: DEFAULT_ACTS.reopen })).toBeNull();
+      expect(
+        inOrder(...acts, ...tabs, block(words.orders.sentTitle), ...(cancel ? [cancel] : [])),
+      ).toBe(true);
     },
   );
 
@@ -939,7 +952,9 @@ describe('confirming an order', () => {
   const openGive = async () =>
     userEvent.click(await screen.findByRole('button', { name: words.orders.confirm }));
   const driverField = () => screen.findByRole('combobox', { name: words.orders.driver });
-  const confirmButton = () => screen.getByRole('button', { name: words.orders.confirmSubmit });
+  // the window's own press: the page's press under it has the same name
+  const confirmButton = () =>
+    within(screen.getByRole('dialog')).getByRole('button', { name: words.orders.confirmSubmit });
 
   it('Confirm asks for the driver, among the people allowed to deliver who have not left, and the day, today unless another is picked, never before the order’s; the order is confirmed and its request made, and the order shows the request’s number, driver and day', async () => {
     const drawn = openApp(at(draftToday), { as: LAN, bareFlow: true });
@@ -1090,7 +1105,11 @@ describe('confirming an order', () => {
     await openGive();
 
     expect(await screen.findByText(words.orders.noDrivers)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.orders.confirmSubmit })).toBeNull();
+    expect(
+      within(screen.getByRole('dialog')).queryByRole('button', {
+        name: words.orders.confirmSubmit,
+      }),
+    ).toBeNull();
     // whoever may see the staff is taken to them
     expect(
       (await screen.findByRole('link', { name: words.orders.openStaff })).getAttribute('href'),
@@ -1210,7 +1229,7 @@ describe('confirming an order', () => {
     await openGive();
     await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
 
-    await userEvent.click(await screen.findByRole('button', { name: words.orders.confirmSubmit }));
+    await userEvent.click(confirmButton());
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.sendForbidden);
     expect(

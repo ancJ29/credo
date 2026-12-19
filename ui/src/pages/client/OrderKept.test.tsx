@@ -1,6 +1,6 @@
 import { DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { addDays, customerIdOf, DAY_CLOSED, isWalkIn, type OrderCustomer } from '@credo/shared';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +18,13 @@ afterEach(() => {
 });
 
 const words = DICTIONARIES.vi;
+
+/** The give window's own press: the page's press under it has the same name, so it is read inside the window. */
+const giveSubmit = () =>
+  within(screen.getByRole('dialog', { name: words.orders.confirm })).getByRole<HTMLButtonElement>(
+    'button',
+    { name: words.orders.confirmSubmit },
+  );
 const DRIVER = 'Võ Thanh Tùng';
 const LAN = 'EMP-0001';
 const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
@@ -34,7 +41,7 @@ const buyerOf = (order: { customer: OrderCustomer }) => {
 const driverBox = () =>
   screen.findByRole<HTMLInputElement>('combobox', { name: words.orders.driver });
 const dayBox = () => screen.getByLabelText<HTMLInputElement>(words.orders.sendDay);
-const confirm = () => screen.getByRole('button', { name: words.orders.confirmSubmit });
+const confirm = () => giveSubmit();
 const turnTo = (width: 'wide' | 'phone') => {
   act(() => {
     atWidth(width);

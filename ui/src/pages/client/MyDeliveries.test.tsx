@@ -189,16 +189,19 @@ describe('My deliveries', () => {
   });
 
   it('groups a waiting tab late, today, tomorrow and later, each with its count, and marks a late or an urgent card', async () => {
-    const make = (n: number, day: string, made: string) => ({
+    // "Gấp" is the order's own flag (a person marked it), never a rule on dates
+    const make = (n: number, day: string, made: string, urgent = false) => ({
       ...waiting,
       id: newFiledId('deliveries', made, demoId(820 + n)),
       number: `GH-9002${n}`,
       day,
+      order: { ...waiting.order, ...(urgent ? { urgent: true as const } : {}) },
     });
     const late = make(1, addDays(DEMO_TODAY, -2), addDays(DEMO_TODAY, -5));
-    const today = make(2, DEMO_TODAY, DEMO_TODAY);
+    const today = make(2, DEMO_TODAY, DEMO_TODAY, true);
     const tomorrow = make(3, addDays(DEMO_TODAY, 1), addDays(DEMO_TODAY, -1));
     const later = make(4, addDays(DEMO_TODAY, 3), addDays(DEMO_TODAY, -1));
+    expect(late.order.urgent).toBeUndefined();
     openApp('/my-deliveries', {
       as: TUNG,
       override: (spied) => holdRequests(spied, [late, today, tomorrow, later]),
