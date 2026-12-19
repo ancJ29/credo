@@ -1,4 +1,4 @@
-import type { Dictionary } from './en';
+import type { Dictionary } from './en.ts';
 
 export const vi: Dictionary = {
   app: { name: 'Credo' },

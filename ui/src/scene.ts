@@ -1,4 +1,4 @@
-import type { Language } from '@credo/shared';
+import { BARE_FLOW, type Language } from '@credo/shared';
 import {
   DEMO_CODE,
   DEMO_EMPLOYEES,
@@ -62,6 +62,8 @@ type SceneOptions = {
   refusedSignUp?: string;
   /** The company runs the second config: its own statuses and the rule between an order and its delivery. */
   ownStatuses?: boolean | 'prepared' | 'warehouse' | 'turns';
+  /** The company runs credo's own confirm and give press: the legacy statuses without confirm-first. */
+  bareFlow?: true;
   language: Language;
 };
 
@@ -98,6 +100,7 @@ export function sceneParts({
   photoLost,
   refusedSignUp,
   ownStatuses,
+  bareFlow,
   language,
 }: SceneOptions) {
   const found = as === undefined ? null : DEMO_EMPLOYEES.find((person) => person.code === as);
@@ -125,7 +128,7 @@ export function sceneParts({
       noQr,
       photoLost,
       refused: refusedSignUp === undefined ? [] : [refusedSignUp],
-      ...(ownStatuses ? { flow: ownFlowOf(ownStatuses) } : {}),
+      ...(ownStatuses ? { flow: ownFlowOf(ownStatuses) } : bareFlow ? { flow: BARE_FLOW } : {}),
     }),
     device,
     passkeys: createFakePasskeys({ cue: parsed }),

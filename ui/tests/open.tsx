@@ -39,6 +39,8 @@ type Options = {
   photoLost?: boolean;
   /** The company runs the second config: its own statuses and the rule between an order and its delivery. */
   ownStatuses?: boolean | 'prepared' | 'warehouse' | 'turns';
+  /** The company runs credo's own confirm and give press: the legacy statuses without confirm-first. */
+  bareFlow?: true;
   language?: 'en' | 'vi';
   /** The phone's today, when it is not the data set's: a later day leaves the data set's own as earlier ones. A function is read at each use, so a test can move the date under the page. */
   today?: string | (() => string);
@@ -77,6 +79,7 @@ export function openApp(
     firstSetup,
     photoLost,
     ownStatuses,
+    bareFlow,
     language = 'en',
     today: phoneToday,
     shrink,
@@ -100,6 +103,7 @@ export function openApp(
     firstSetup,
     photoLost,
     ownStatuses,
+    bareFlow,
     language,
   });
   const { api, device, passkeys, build } = parts;

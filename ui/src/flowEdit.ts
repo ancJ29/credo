@@ -319,10 +319,6 @@ export function setTurn(
 export const colourIn = (draft: FlowDraft, kind: string, key: string) =>
   kindOf(draft.config, kind).statuses.find((one) => one.key === key)?.colour;
 
-/** The icon a status of the draft is given, none where none. */
-export const iconIn = (draft: FlowDraft, kind: string, key: string) =>
-  kindOf(draft.config, kind).statuses.find((one) => one.key === key)?.icon;
-
 /** A status's colour set to a name of the thirteen, or to none (`null`: its stage's colour). A stage's own status that is given a colour is listed with `fallback`, credo's own word in both languages; where the colour is taken off and nothing else of the company's is left on it, it is unlisted again. */
 export function setColour(
   kinds: FlowKinds,
