@@ -205,11 +205,11 @@ describe('a phone and an address added from the delivery', () => {
     record.extra = { phone: '0909999999', address: ADDRESS };
     open({ phone: '0909000111' });
 
-    expect(await screen.findByText('0909-000-111')).toBeTruthy();
-    expect(screen.queryByText('0909-999-999')).toBeNull();
+    // the driver's page reads the copy's phone as the call's number, never the list's newer one
     expect(
-      await screen.findByText(words.orders.address.replace('{{address}}', ADDRESS)),
-    ).toBeTruthy();
+      (await screen.findByRole('link', { name: words.myDeliveries.call })).getAttribute('href'),
+    ).toBe('tel:0909000111');
+    expect(await screen.findByText(ADDRESS)).toBeTruthy();
   });
 
   it('a customer deleted since has no act', async () => {
