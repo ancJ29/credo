@@ -697,12 +697,20 @@ const mended = (word: { vi: string; en: string }) => ({
 });
 const sameName = (one: string, other: string) => one.toLowerCase() === other.toLowerCase();
 
+/** The words a page says besides credo's presses: the sends of a confirmed order (`sends`, in both languages) and a led step's default button, “Chuyển sang” and its name (`next`). */
+export type PageWords = {
+  sends: (kind: string) => { vi: string; en: string }[];
+  next: (name: string, language: Language) => string;
+};
+const NO_PAGE_WORDS: PageWords = { sends: () => [], next: () => '' };
+
 /** What the person has still to give: every status of the company's with no name, a name another status of the kind already has (two equal buttons could not be told apart), and a button name that another button of the kind says as it is shown: another step's act, or the words of credo's press (`credo`: the page's words for the press of a kind's button in a language, said where the company confirms first or not) at a stage's own step that names no act. Only the languages the page shows are compared: a name the company never reads is no reason to refuse. */
 export function missing(
   kinds: FlowKinds,
   draft: FlowDraft,
   languages: readonly Language[] = ['vi', 'en'],
   credo: (kind: string, button: string, language: Language, alone: boolean) => string = () => '',
+  page: PageWords = NO_PAGE_WORDS,
 ): Missing[] {
   return Object.entries(draft.config.kinds).flatMap(([kind, { statuses }]) => {
     if (!kinds[kind]) return [];
@@ -725,16 +733,31 @@ export function missing(
         ? []
         : [{ vi: credo(kind, button, 'vi', alone), en: credo(kind, button, 'en', alone) }];
     });
+    const sends = page.sends(kind);
     // an act is shown where a press lands: a stage's own step one of credo's presses lands on, or a step a way leads to
     const moves = settled(kinds, draft).kinds[kind].moves;
     const drawn = statuses.filter(
       ({ key, act }) =>
         act && (moves.some(([, to]) => to === key) || pressesLanding(kinds, kind, key).length > 0),
     );
+    // a led step with no act of its own says “Chuyển sang” and its name
+    const ledDefaults = statuses
+      .filter(
+        ({ key, act }) =>
+          !act &&
+          moves.some(([, to]) => to === key) &&
+          pressesLanding(kinds, kind, key).length === 0,
+      )
+      .map(({ word }) => {
+        const named = mended(word);
+        return { vi: page.next(named.vi, 'vi'), en: page.next(named.en, 'en') };
+      });
     const acts = drawn.flatMap(({ key, act }): Missing[] => {
       const one = mended(act!);
       const them = [
         ...shown,
+        ...sends,
+        ...ledDefaults,
         ...drawn
           .slice(
             0,

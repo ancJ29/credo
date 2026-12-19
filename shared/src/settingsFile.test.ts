@@ -841,10 +841,13 @@ describe('the statuses and rules part', () => {
         },
       },
     });
-    const written = JSON.parse(
-      settingsFileOf({ flow: coloured('hue-9') as never }, 'minh-phat'),
-    ) as { flow: object };
-    expect(written.flow).toEqual(coloured('hue-9'));
+    const file = settingsFileOf({ flow: coloured('hue-9') as never }, 'minh-phat');
+    expect((JSON.parse(file) as { flow: object }).flow).toEqual(coloured('hue-9'));
+    expect(readSettingsFile(file)).toEqual({
+      kind: 'read',
+      company: 'minh-phat',
+      parts: { flow: coloured('hue-9') },
+    });
     expect(refusedWith(v4(coloured('#ff0000')))).toEqual([
       { kind: 'flow', problem: 'shape', at: expect.any(String) as string },
     ]);
@@ -864,10 +867,13 @@ describe('the statuses and rules part', () => {
       },
     });
     const kept = { vi: 'Chốt đơn', en: 'Lock it' };
-    const written = JSON.parse(settingsFileOf({ flow: acting(kept) as never }, 'minh-phat')) as {
-      flow: object;
-    };
-    expect(written.flow).toEqual(acting(kept));
+    const file = settingsFileOf({ flow: acting(kept) as never }, 'minh-phat');
+    expect((JSON.parse(file) as { flow: object }).flow).toEqual(acting(kept));
+    expect(readSettingsFile(file)).toEqual({
+      kind: 'read',
+      company: 'minh-phat',
+      parts: { flow: acting(kept) },
+    });
     expect(refusedWith(v4(acting({ vi: '', en: 'x' })))).toEqual([
       { kind: 'flow', problem: 'shape', at: expect.any(String) as string },
     ]);
@@ -886,12 +892,13 @@ describe('the statuses and rules part', () => {
         },
       },
     });
-    const written = JSON.parse(
-      settingsFileOf({ flow: colouring('hue-5') as never }, 'minh-phat'),
-    ) as {
-      flow: object;
-    };
-    expect(written.flow).toEqual(colouring('hue-5'));
+    const file = settingsFileOf({ flow: colouring('hue-5') as never }, 'minh-phat');
+    expect((JSON.parse(file) as { flow: object }).flow).toEqual(colouring('hue-5'));
+    expect(readSettingsFile(file)).toEqual({
+      kind: 'read',
+      company: 'minh-phat',
+      parts: { flow: colouring('hue-5') },
+    });
     expect(refusedWith(v4(colouring('#ff0000')))).toEqual([
       { kind: 'flow', problem: 'shape', at: expect.any(String) as string },
     ]);

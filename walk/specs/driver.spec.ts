@@ -224,7 +224,9 @@ async function walk(page: Page, language: Language, width: number) {
   await opened({ path: '/my-deliveries', cue: 'deliver:503' });
   await takePhoto();
   await press(words.myDeliveries.send);
-  await expect(page.getByRole('alert')).toContainText(words.myDeliveries.sendFailed);
+  await expect(page.getByRole('alert')).toContainText(
+    words.myDeliveries.sendFailed.replace('{{button}}', words.myDeliveries.send),
+  );
   await at('driver-5-send-failed');
   await page.unroute('**/api/deliveries/*/deliver');
 

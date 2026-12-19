@@ -7,6 +7,7 @@ import { openApp, type Spied } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
+import { TONES } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -200,6 +201,12 @@ describe('credo’s own presses wear the colour the company gave their button', 
     expect(
       screen.getByRole('button', { name: words.myDeliveries.again }).hasAttribute('data-colour'),
     ).toBe(false);
+    // the failed press keeps the page’s look: no colour of the company’s, its own danger tone
+    await user.click(screen.getByRole('button', { name: words.parts.dangerZone }));
+    const fail = await screen.findByRole('button', { name: words.myDeliveries.fail });
+    expect(fail.hasAttribute('data-colour')).toBe(false);
+    expect(fail.getAttribute('style') ?? '').not.toContain('--credo-dept');
+    expect(fail.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.danger}`);
   });
 
   it('status-colors#S14: with no colour given no press of credo’s wears one, as before', async () => {

@@ -493,6 +493,12 @@ describe('Settings › Statuses and rules', () => {
     expect(
       within(bar).getByText(vi.flow.edit.actTwice.replace('{{name}}', 'Bắt đầu giao')),
     ).toBeTruthy();
+    // the press that opens the step names the step (“Đang giao”, the later of the two), not its button
+    expect(
+      within(bar).getByRole('button', {
+        name: vi.flow.edit.openStep.replace('{{name}}', 'Đang giao'),
+      }),
+    ).toBeTruthy();
     fireEvent.submit(bar.closest('form')!);
     expect(api.saveFlowSetup).not.toHaveBeenCalled();
   });

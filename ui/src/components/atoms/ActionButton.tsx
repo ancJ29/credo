@@ -49,11 +49,12 @@ export function ActionButton({
   const full = wide || inRowOnPhone;
   // `visibleFrom`: the width from which it is drawn, decided by the stylesheet (Mantine's break), so a narrower screen never shows it.
   // A colour is worn by the main (filled) and another (outlined) only; the pick's name is kept on the button for a reader of the page.
+  const tone = actColour === undefined ? undefined : flowTone(actColour);
   const worn =
-    actColour !== undefined && (meaning === 'main' || meaning === 'other')
+    tone !== undefined && (meaning === 'main' || meaning === 'other')
       ? ({
           variant: meaning === 'main' ? 'filled' : 'outline',
-          color: flowTone(actColour),
+          color: tone,
           'data-colour': actColour,
         } as const)
       : {};

@@ -49,9 +49,8 @@ export function StatusBadge({
       variant="light"
       tt="none"
       color={
-        stepColour === undefined
-          ? TONES[known ? STATUS_TONE[status] : 'info']
-          : flowTone(stepColour)
+        (stepColour === undefined ? undefined : flowTone(stepColour)) ??
+        TONES[known ? STATUS_TONE[status] : 'info']
       }
       data-status={status}
       classNames={{ root: classes.root, label: classes.label }}

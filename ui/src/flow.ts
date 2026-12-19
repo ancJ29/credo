@@ -18,6 +18,7 @@ import {
 } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { useCopy } from './copies';
+import type { PageWords } from './flowEdit';
 import { flowPath } from './flowView';
 import type { PageProps } from './page';
 
@@ -68,6 +69,22 @@ export function useCredoWords() {
       alone && button === 'confirm' ? 'orders.confirmAlone' : `flow.button.${kind}.${button}`,
       { defaultValue: button },
     );
+}
+
+/** What the editor compares a button name with besides credo's presses: a confirmed order's sends (“Giao đơn này”, “Giao lại đơn này”, “Giao phần còn lại”) and a led step's default, “Chuyển sang” and its name. */
+export function usePageWords(): PageWords {
+  const { i18n } = useTranslation();
+  const send = (key: 'orders.confirm' | 'orders.sendAgain' | 'orders.giveRest') => ({
+    vi: i18n.getFixedT('vi')(key),
+    en: i18n.getFixedT('en')(key),
+  });
+  return {
+    sends: (kind) =>
+      kind === 'order'
+        ? [send('orders.confirm'), send('orders.sendAgain'), send('orders.giveRest')]
+        : [],
+    next: (name, language) => i18n.getFixedT(language)('orders.nextTo', { status: name }),
+  };
 }
 
 const STATES: readonly string[] = [...ORDER_STATES, ...REQUEST_STATES];

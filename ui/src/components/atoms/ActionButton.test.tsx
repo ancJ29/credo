@@ -1,4 +1,4 @@
-import { CREDO_COLOUR, FLOW_COLOURS } from '@credo/shared';
+import { CREDO_COLOUR, FLOW_COLOURS, type FlowColour } from '@credo/shared';
 import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { IconRefresh } from '@tabler/icons-react';
@@ -18,20 +18,39 @@ const draw = (node: React.ReactNode) =>
     </MantineProvider>,
   );
 
+/** The markup a bare button drew before a colour could be given: a fixed string, the button's own element. */
+const BEFORE = {
+  main: '<button style="--button-height: var(--button-height-sm); --button-padding-x: var(--button-padding-x-sm); --button-fz: var(--mantine-font-size-sm); --button-bg: var(--mantine-color-brand-filled); --button-hover: var(--mantine-color-brand-filled-hover); --button-color: var(--mantine-color-white); --button-bd: calc(0.0625rem * var(--mantine-scale)) solid transparent; width: fit-content; font-weight: 600;" class="mantine-focus-auto mantine-active _press_d4c859 m_77c9d27d mantine-Button-root m_87cf2631 mantine-UnstyledButton-root" data-variant="filled" data-size="sm" type="button" data-meaning="main"><span class="m_80f1301b mantine-Button-inner"><span class="m_811560b9 mantine-Button-label">Act</span></span></button>',
+  other:
+    '<button style="--button-height: var(--button-height-sm); --button-padding-x: var(--button-padding-x-sm); --button-fz: var(--mantine-font-size-sm); --button-bg: var(--mantine-color-default); --button-hover: var(--mantine-color-default-hover); --button-color: var(--mantine-color-default-color); --button-bd: calc(0.0625rem * var(--mantine-scale)) solid var(--mantine-color-default-border); width: fit-content; font-weight: 600;" class="mantine-focus-auto mantine-active _press_d4c859 m_77c9d27d mantine-Button-root m_87cf2631 mantine-UnstyledButton-root" data-variant="default" data-size="sm" type="button" data-meaning="other"><span class="m_80f1301b mantine-Button-inner"><span class="m_811560b9 mantine-Button-label">Act</span></span></button>',
+  quiet:
+    '<button style="--button-height: var(--button-height-sm); --button-padding-x: var(--button-padding-x-sm); --button-fz: var(--mantine-font-size-sm); --button-bg: transparent; --button-hover: var(--mantine-color-brand-light-hover); --button-color: var(--mantine-color-brand-light-color); --button-bd: calc(0.0625rem * var(--mantine-scale)) solid transparent; width: fit-content; font-weight: 600;" class="mantine-focus-auto mantine-active _press_d4c859 m_77c9d27d mantine-Button-root m_87cf2631 mantine-UnstyledButton-root" data-variant="subtle" data-size="sm" type="button" data-meaning="quiet"><span class="m_80f1301b mantine-Button-inner"><span class="m_811560b9 mantine-Button-label">Act</span></span></button>',
+  danger:
+    '<button style="--button-height: var(--button-height-sm); --button-padding-x: var(--button-padding-x-sm); --button-fz: var(--mantine-font-size-sm); --button-bg: var(--mantine-color-danger-filled); --button-hover: var(--mantine-color-danger-filled-hover); --button-color: var(--mantine-color-white); --button-bd: calc(0.0625rem * var(--mantine-scale)) solid transparent; width: fit-content; font-weight: 600;" class="mantine-focus-auto mantine-active _press_d4c859 m_77c9d27d mantine-Button-root m_87cf2631 mantine-UnstyledButton-root" data-variant="filled" data-size="sm" type="button" data-meaning="danger"><span class="m_80f1301b mantine-Button-inner"><span class="m_811560b9 mantine-Button-label">Act</span></span></button>',
+} as const;
+
 describe('ActionButton', () => {
   it('status-colors#S14: a button given no colour draws exactly as before, and none of the thirteen leaves a trace on it', () => {
     for (const meaning of ['main', 'other', 'quiet', 'danger'] as const) {
-      const bare = draw(<ActionButton meaning={meaning}>Act</ActionButton>);
-      const before = bare.container.innerHTML;
-      bare.unmount();
-      const left = draw(
+      const { unmount } = draw(
         <ActionButton meaning={meaning} actColour={undefined}>
           Act
         </ActionButton>,
       );
-      expect(left.container.innerHTML, meaning).toBe(before);
-      expect(before, meaning).not.toContain('data-colour');
-      left.unmount();
+      expect(screen.getByRole('button').outerHTML, meaning).toBe(BEFORE[meaning]);
+      unmount();
+    }
+  });
+
+  it('status-colors#S14: a colour no list holds (an inherited name) leaves the button as before', () => {
+    for (const meaning of ['main', 'other'] as const) {
+      const { unmount } = draw(
+        <ActionButton meaning={meaning} actColour={'constructor' as FlowColour}>
+          Act
+        </ActionButton>,
+      );
+      expect(screen.getByRole('button').outerHTML, meaning).toBe(BEFORE[meaning]);
+      unmount();
     }
   });
 
@@ -54,7 +73,7 @@ describe('ActionButton', () => {
       expect(filled.getAttribute('data-colour'), colour).toBe(colour);
       expect(outlined.getAttribute('data-colour'), colour).toBe(colour);
       // the colour is Mantine's own pick for the theme colour, or the department's hue where it is a variable
-      const tone = flowTone(colour);
+      const tone = flowTone(colour)!;
       const wearing = (button: HTMLElement) =>
         tone.startsWith('var(')
           ? expect(button.getAttribute('style') ?? '', colour).toContain(tone)
@@ -73,16 +92,13 @@ describe('ActionButton', () => {
 
   it('status-colors#S14: a quiet one and a danger never take a colour', () => {
     for (const meaning of ['quiet', 'danger'] as const) {
-      const bare = draw(<ActionButton meaning={meaning}>Act</ActionButton>);
-      const before = bare.container.innerHTML;
-      bare.unmount();
-      const coloured = draw(
+      const { unmount } = draw(
         <ActionButton meaning={meaning} actColour="hue-4">
           Act
         </ActionButton>,
       );
-      expect(coloured.container.innerHTML, meaning).toBe(before);
-      coloured.unmount();
+      expect(screen.getByRole('button').outerHTML, meaning).toBe(BEFORE[meaning]);
+      unmount();
     }
   });
 

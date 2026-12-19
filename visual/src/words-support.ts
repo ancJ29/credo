@@ -197,7 +197,8 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   // the preview and its buttons exist only once the photo was chosen
   'driver-deliveries:driver-3-photo': (w) => `heading: ${w.myDeliveries.photoTitle}`,
   'driver-deliveries:driver-4-delivered': (w) => `status: ${w.myDeliveries.done}`,
-  'driver-deliveries:driver-5-send-failed': (w) => `alert: ${w.myDeliveries.sendFailed}`,
+  'driver-deliveries:driver-5-send-failed': (w) =>
+    `alert: ${w.myDeliveries.sendFailed.replace('{{button}}', w.myDeliveries.send)}`,
   'driver-deliveries:driver-6-cancelled': (w) => `alert: ${w.myDeliveries.cancelled}`,
   'office-reconcile:reconcile-1-requests': (w) =>
     `link: ${w.reconcile.openFor.replace('{{name}}', 'Võ Thanh Tùng')}`,
