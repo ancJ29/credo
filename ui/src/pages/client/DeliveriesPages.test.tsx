@@ -146,6 +146,15 @@ describe('the delivery requests', () => {
     expect(open.getAttribute('href')).toMatch(/^\/deliveries\/D20261103/);
   });
 
+  it('on a tablet the day box sits under the title, not in the header, and the requests are still read', async () => {
+    atWidth('rows');
+    openApp('/deliveries', { as: LAN });
+
+    expect(await heading(words.nav.deliveries)).toBeTruthy();
+    expect(screen.getByLabelText(words.orders.sendDay)).toBeTruthy();
+    expect(await screen.findAllByRole('heading', { level: 3 })).not.toHaveLength(0);
+  });
+
   it('keeps a request’s code, its order’s code, its amount and its state on one line, so a tablet’s table leaves the customer and the address to wrap', async () => {
     openApp('/deliveries', { as: LAN });
     const table = await screen.findByRole('table', { name: 'Võ Thanh Tùng' });

@@ -45,6 +45,27 @@ const nobody = (seesStaff: boolean) =>
   );
 
 describe('the driver box of a step that sends', () => {
+  it('says its hint under the boxes when it is given one', () => {
+    render(
+      <MantineProvider env="test">
+        <I18nextProvider i18n={createI18n('vi')}>
+          <SendForm
+            drivers={[{ id: 'd1', code: 'EMP-0005', name: 'Võ Thanh Tùng' }]}
+            driverId=""
+            day={DEMO_TODAY}
+            minDay={DEMO_TODAY}
+            maxDay={addDays(DEMO_TODAY, 60)}
+            hint="Chọn tài xế trước"
+            onDriver={() => {}}
+            onDay={() => {}}
+          />
+        </I18nextProvider>
+      </MantineProvider>,
+    );
+
+    expect(screen.getByText('Chọn tài xế trước')).toBeTruthy();
+  });
+
   it('is drawn as wide as the day box beside it, never at an input’s own width', () => {
     render(
       <MantineProvider env="test">
