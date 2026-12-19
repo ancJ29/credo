@@ -14,7 +14,7 @@ import type { EditAct } from '../molecules/RecordActs';
 import { TitleRow, type TitleBack } from '../molecules/TitleRow';
 import classes from './PageHeader.module.css';
 
-/** A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block (given `docked`, the way back is the page's dock's, the row holds the edit alone and is not drawn without one): the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened). */
+/** A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block (given `docked`, the way back is the page's dock's and no row is drawn: the edit stands at the end of the title's own line, via `headAct`, the chip after the title where it fits): the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened). */
 export function PageHeader({
   title,
   actions,
@@ -30,6 +30,7 @@ export function PageHeader({
   docked,
   level = 'page',
   phoneBack,
+  headAct,
 }: {
   title: string;
   actions?: ReactNode;
@@ -45,6 +46,7 @@ export function PageHeader({
   docked?: boolean;
   level?: 'list' | 'page';
   phoneBack?: TitleBack;
+  headAct?: ReactNode;
 }) {
   // `phoneBack`: the way back a phone's title row draws where the page has no `back` of its own (More's, for a page a row of the More page opened), the page's title at its side. `level`: the title's size, the page's own: `'list'` (a tab page's or a list's) draws the list title's size on a phone, `'page'` (a form's or a record's, the default) the page title's, with a way back before it or not. `card`: a record's head on a phone (with `back`): the title row (the way back named by `card.parent`, the edit's pencil or its cancel at its end) over the lead block, which keeps the title, the chip of a status other than `'active'`, and the line of words, code and unit; without `card` every form is as before. `back`: the way back to the parent: a link above the heading on a PC, on a phone the chevron and the parent's name in the one title row that holds the title (the name always drawn, the title taking a second line where it is long). `phoneAct`: the page's main act on a phone, the accent icon at the title row's end. `titleless`: the title is already drawn (a phone's title row).
   const [node, watch] = useState<HTMLDivElement | null>(null);
@@ -69,44 +71,45 @@ export function PageHeader({
       </Stack>
     );
     const { edit } = card;
+    const hasActs = !!(edit || card.more);
+    const acts = hasActs ? (
+      edit?.editing ? (
+        <ActionButton meaning="quiet" onClick={edit.onStop}>
+          {edit.stop}
+        </ActionButton>
+      ) : card.more ? (
+        // Where the page has other acts, the pencil is the menu's first act: one "⋯" in the corner.
+        <ActionMenu
+          label={card.more.label}
+          acts={[
+            ...(edit
+              ? [
+                  {
+                    label: edit.edit,
+                    icon: <IconPencil size={ICON_SIZES.field} />,
+                    onClick: edit.onEdit,
+                  },
+                ]
+              : []),
+            ...card.more.acts,
+          ]}
+        />
+      ) : edit ? (
+        <IconAction
+          accent
+          label={edit.edit}
+          icon={<IconPencil size={ICON_SIZES.bar} />}
+          onClick={edit.onEdit}
+        />
+      ) : undefined
+    ) : undefined;
     return (
       <>
-        {/* A docked record's way back is the dock's, so its title row holds the edit alone, and none where there is no edit. */}
-        {(!docked || edit || card.more) && (
+        {/* A docked record's way back is the dock's, and its edit (the pencil, the "⋯" or the cancel) stands at the end of the title's own line, so no row holds it alone. */}
+        {!docked && (
           <TitleRow
-            back={docked ? undefined : { to: back.href, label: back.children, words: card.parent }}
-            acts={
-              (edit || card.more) &&
-              (edit?.editing ? (
-                <ActionButton meaning="quiet" onClick={edit.onStop}>
-                  {edit.stop}
-                </ActionButton>
-              ) : card.more ? (
-                // Where the page has other acts, the pencil is the menu's first act: one "⋯" in the corner.
-                <ActionMenu
-                  label={card.more.label}
-                  acts={[
-                    ...(edit
-                      ? [
-                          {
-                            label: edit.edit,
-                            icon: <IconPencil size={ICON_SIZES.field} />,
-                            onClick: edit.onEdit,
-                          },
-                        ]
-                      : []),
-                    ...card.more.acts,
-                  ]}
-                />
-              ) : edit ? (
-                <IconAction
-                  accent
-                  label={edit.edit}
-                  icon={<IconPencil size={ICON_SIZES.bar} />}
-                  onClick={edit.onEdit}
-                />
-              ) : undefined)
-            }
+            back={{ to: back.href, label: back.children, words: card.parent }}
+            acts={acts}
           />
         )}
         <PageHeader
@@ -116,6 +119,7 @@ export function PageHeader({
           statusColour={statusColour}
           subtitle={line}
           lead={lead}
+          headAct={docked ? acts : undefined}
         />
       </>
     );
@@ -171,6 +175,15 @@ export function PageHeader({
     status ? (
       <StatusBadge status={status} word={statusWord} stepColour={statusColour} />
     ) : null
+  ) : headAct ? (
+    // A phone's record: the title and its chip (the chip after the title where it fits, under it where the title is long) and, at the line's end and its top, the edit.
+    <div className={classes.headRow} data-lead={lead ? '' : undefined}>
+      <div className={classes.headTitle}>
+        <Title {...titleStyle}>{title}</Title>
+        {status && <StatusBadge status={status} word={statusWord} stepColour={statusColour} />}
+      </div>
+      <div className={classes.headAct}>{headAct}</div>
+    </div>
   ) : status ? (
     <Group gap="xs" align="center">
       <Title {...titleStyle}>{title}</Title>

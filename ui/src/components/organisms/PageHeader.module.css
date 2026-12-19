@@ -49,3 +49,29 @@
     flex: 0 0 auto;
   }
 }
+
+/* A phone's record head: the title and its chip on one line (the chip wraps under a long title), the edit at the line's end and top, 8 px into the page's side (not inside a picture's text). */
+.headRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-xs);
+}
+
+.headTitle {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.headAct {
+  flex: none;
+  display: flex;
+  margin-inline-end: calc(-8px * var(--credo-scale, 1));
+}
+
+.headRow[data-lead] .headAct {
+  margin-inline-end: 0;
+}
