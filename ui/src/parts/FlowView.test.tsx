@@ -221,7 +221,7 @@ describe('FlowView', () => {
     expect(confirmed.getByText(`Khi bấm “${flow.button.order.confirm}”`)).toBeTruthy();
     // the delivery cancelled leaves the order where a confirmed order stands: said at that step, with the delivery's icon before it
     expect(confirmed.getByText(/Tự động, khi/)).toBeTruthy();
-    expect(confirmed.getByText(`yêu cầu giao hàng chuyển sang “${states.cancelled}”`)).toBeTruthy();
+    expect(confirmed.getByText(`phiếu giao hàng chuyển sang “${states.cancelled}”`)).toBeTruthy();
     // a button that may be pressed at every step before the end says so
     const cancelled = stepOf(pathOf('order'), states.cancelled);
     expect(
@@ -248,7 +248,7 @@ describe('FlowView', () => {
     ).toBeTruthy();
     // a delivery that is cancelled changes nothing of the order: no rule is said at any step
     expect(
-      within(orders).queryByText(/Tự động, khi yêu cầu giao hàng chuyển sang “Đã hủy”/),
+      within(orders).queryByText(/Tự động, khi phiếu giao hàng chuyển sang “Đã hủy”/),
     ).toBeNull();
     expect(stepOf(orders, 'Đã giao').getByText(/Tự động, khi/).textContent).toContain('“Đã giao”');
     // the four steps of one stage each lead to the next one only; the last leads nowhere
