@@ -64,6 +64,11 @@ import {
   type CorrectOrderRequest,
   seenRequestSchema,
   type SeenRequest,
+  type UrgentOrderRequest,
+  urgentOrderRequestSchema,
+  orderOpen,
+  requestOrderOf,
+  asShown,
   type ReturnRequest,
   returnRequestSchema,
   returnProblem,
@@ -1421,12 +1426,7 @@ export function createFakeApi({
       day: request.day,
       state: 'waiting',
       driver,
-      order: {
-        id: found.id,
-        day: found.day,
-        ...(found.orderedOn === undefined ? {} : { orderedOn: found.orderedOn }),
-        number: found.number,
-      },
+      order: requestOrderOf(found),
       customer: structuredClone(withPlace(found.customer, request.place)),
       lines: structuredClone(given),
       total: given.reduce((sum, line) => sum + line.amount, 0),
@@ -3296,6 +3296,7 @@ export function createFakeApi({
             madeAt: Date.now(),
             extra: structuredClone(request.extra),
             ...(request.note ? { note: request.note } : {}),
+            ...(request.urgent ? { urgent: true as const } : {}),
             ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
           },
           request,
@@ -3687,6 +3688,56 @@ export function createFakeApi({
           const saved = putIn(list, rest);
           enter('order.seen', id, null, { number: rest.number, day });
           return { kind: 'done', doc: { ...saved, request: null } };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    markOrderUrgent: (id, request: UrgentOrderRequest) =>
+      call<OrderResult>(
+        'markOrderUrgent',
+        () => {
+          mayOnly('orders.canEdit');
+          if (!urgentOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          const link = found.record.request;
+          const live = link ? requestAt(link.id).record : undefined;
+          // finished as it is shown: a conflict, as the BFF has it
+          if (!orderOpen(asShown(found.record, live))) return metIn(list, id);
+          const flagged = <R extends { urgent?: true }>(record: R): R => {
+            const { urgent: _was, ...rest } = record;
+            return (request.urgent ? { ...rest, urgent: true } : rest) as R;
+          };
+          const next = flagged(found.record);
+          // over a version that moved: one already as asked is answered as it stands, any other is a conflict
+          if (found.v !== request.version) {
+            return (next.urgent ?? false) === (found.record.urgent ?? false)
+              ? { kind: 'done', doc: { ...standing(list, id), request: null } }
+              : metIn(list, id);
+          }
+          const waiting = live?.state === 'waiting' ? live : undefined;
+          const { docs } = flowing(
+            [
+              { kind: 'order', id, touch: next },
+              ...(waiting
+                ? [
+                    {
+                      kind: 'request' as const,
+                      id: waiting.id,
+                      touch: { ...waiting, order: flagged(waiting.order) },
+                    },
+                  ]
+                : []),
+            ],
+            [day],
+            link ? [madeOn(link.id)!] : [],
+          );
+          enter('order.urgent', id, found.record, next);
+          return {
+            kind: 'done',
+            doc: { ...docs.get(id)!, request: (waiting && docs.get(waiting.id)) ?? null } as never,
+          };
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
