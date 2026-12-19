@@ -65,17 +65,15 @@ export function StatusBadge({
       data-status={status}
       data-size={size}
       classNames={{ root: classes.root, label: classes.label, section: classes.section }}
-      style={
-        {
-          '--badge-height': `${SIZES[size].height}px`,
-          '--badge-fz': `${SIZES[size].text}px`,
-          '--badge-padding-x': '9px',
-          '--badge-radius': '7px',
-          '--badge-bg': colours.tint,
-          '--badge-color': colours.text,
-          '--badge-bd': `1px solid ${colours.border}`,
-        }
-      }
+      style={{
+        '--badge-height': `${SIZES[size].height}px`,
+        '--badge-fz': `${SIZES[size].text}px`,
+        '--badge-padding-x': '9px',
+        '--badge-radius': '7px',
+        '--badge-bg': colours.tint,
+        '--badge-color': colours.text,
+        '--badge-bd': `1px solid ${colours.border}`,
+      }}
     >
       {word}
     </Badge>
