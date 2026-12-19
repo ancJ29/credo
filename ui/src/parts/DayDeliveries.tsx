@@ -1,5 +1,5 @@
 import type { DeliveryRequest, FlowColour, FlowIcon } from '@credo/shared';
-import { Anchor } from '@mantine/core';
+import { Anchor, Group } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
@@ -11,6 +11,8 @@ import { plainPress, useQuick } from '../quick';
 import { isLate, isUrgent } from '../deliveryMarks';
 import { DeliverySheet } from './DeliverySheet';
 import { StatusMarked } from './StatusMarked';
+import { NoteMark } from '../components/atoms/NoteMark';
+import { StatusBadge } from '../components/atoms/StatusBadge';
 import { addressOf, mapUrlOf } from './OrderParts';
 import { MapLink } from '../components/atoms/MapLink';
 import classes from './DayDeliveries.module.css';
@@ -71,13 +73,25 @@ function Marked({
   colour,
   icon,
   today,
+  pills = false,
 }: {
   request: DeliveryRequest;
   word: string | undefined;
   colour: FlowColour | undefined;
   icon: FlowIcon | undefined;
   today: string;
+  /** The marks are the solid pills of `NoteMark`, after the badge on one line, in place of the tags. */
+  pills?: boolean;
 }) {
+  if (pills) {
+    return (
+      <Group gap={6} wrap="nowrap" component="span">
+        <StatusBadge status={request.state} word={word} stepColour={colour} stepIcon={icon} />
+        {isLate(request, today) && <NoteMark kind="late" />}
+        {isUrgent(request) && <NoteMark kind="urgent" />}
+      </Group>
+    );
+  }
   return (
     <StatusMarked
       status={request.state}
@@ -114,6 +128,7 @@ export function DeliveryTable({
   icon,
   today,
   onQuick,
+  pills,
 }: {
   requests: readonly DeliveryRequest[];
   cells: readonly Cell[];
@@ -128,6 +143,8 @@ export function DeliveryTable({
   /** Today's day: the state is drawn with "Trễ" and "Gấp" where they hold. */
   today: string;
   onQuick: (id: string) => void;
+  /** The marks are drawn as `NoteMark`'s solid pills after the badge; left out, the tags as before. */
+  pills?: boolean;
 }) {
   const { t } = useTranslation();
   const money = useMoney();
@@ -153,6 +170,7 @@ export function DeliveryTable({
         colour={colour?.(request)}
         icon={icon?.(request)}
         today={today}
+        pills={pills}
       />
     ),
   });

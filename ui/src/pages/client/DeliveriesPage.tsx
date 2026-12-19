@@ -1,23 +1,25 @@
 import { dayCopy, daySchema, type DeliveryRequest, driverDay, type Language } from '@credo/shared';
-import { Group, Stack, Text } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { MOST_DAYS, together, useCopy } from '../../copies';
 import { shownDay } from '../../day';
 import { useCodesNow } from '../../codeNow';
 import { seesCollect, seesPrices, useDeliveriesFor } from '../../sees';
-import { DaysBox } from '../../parts/DaysBox';
+import { NotesCard, sortedNotes } from '../../parts/NotesCard';
+import { NotesDay, openDayBox } from '../../parts/NotesDay';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
 import type { PageProps } from '../../page';
-import { useGapText } from '../../ReconcileParts';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { SectionCard } from '../../components/organisms/SectionCard';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { TitleRow } from '../../components/molecules/TitleRow';
 import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
+import { useMatches } from '../../useMatches';
+import { WIDE_QUERY } from '../../design-system/tokens';
 import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
 import { useStatusWords } from '../../flow';
@@ -85,9 +87,8 @@ export function DeliveriesPage(page: PageProps) {
     page.lists?.write('deliveryDays', inRange ? { day, to } : {});
   }, [page.lists, inRange, day, to]);
   const language = i18n.language as Language;
-  const gapText = useGapText();
-  const navigate = useNavigate();
   const phone = usePhone();
+  const wide = useMatches(null, WIDE_QUERY);
   const codes = useCodesNow(page, ['customers', 'products', 'staff']);
   const copy = useDeliveriesFor(page, day, codes, to);
   const { made } = copy;
@@ -113,32 +114,31 @@ export function DeliveriesPage(page: PageProps) {
   const rowOf = useDeliveryRow(page.today(), wordOf, colourOf, iconOf);
   const drivers = [...new Map(rows.map((row) => [row.driver.id, row.driver])).values()];
 
+  const control = (
+    <NotesDay
+      day={day}
+      to={to}
+      today={page.today()}
+      error={
+        longer > MOST_DAYS ? t('fields.daysTooMany', { most: MOST_DAYS, n: longer }) : undefined
+      }
+      onChange={(next) =>
+        setParams(
+          next.to > next.day ? { [DAY_KEY]: next.day, [TO_KEY]: next.to } : { [DAY_KEY]: next.day },
+          { replace: true },
+        )
+      }
+    />
+  );
+
   return (
     <Stack gap="lg">
       {phone ? (
         <TitleRow title={t('nav.deliveries')} />
       ) : (
-        <PageHeader title={t('nav.deliveries')} />
+        <PageHeader title={t('nav.deliveries')} actions={wide ? control : undefined} />
       )}
-      <DaysBox
-        label={t('orders.sendDay')}
-        w="100%"
-        maw={280}
-        day={day}
-        to={to}
-        most={MOST_DAYS}
-        error={
-          longer > MOST_DAYS ? t('fields.daysTooMany', { most: MOST_DAYS, n: longer }) : undefined
-        }
-        onChange={(next) =>
-          setParams(
-            next.to > next.day
-              ? { [DAY_KEY]: next.day, [TO_KEY]: next.to }
-              : { [DAY_KEY]: next.day },
-            { replace: true },
-          )
-        }
-      />
+      {!wide && control}
       <CopyFailed failed={copy.checkFailed || (!inRange && closedCopy.checkFailed)} />
       <Loaded
         status={inRange ? copy.status : together(copy.status, closedCopy.status)}
@@ -150,9 +150,17 @@ export function DeliveriesPage(page: PageProps) {
         <MadeDays {...made.line} />
         {rows.length === 0 ? (
           // Until every day is read the day may hold requests made earlier: no "there is none" before.
-          made.whole && (
-            <Text c="dimmed">{t(inRange ? 'orders.noRequestsDays' : 'orders.noRequests')}</Text>
-          )
+          made.whole &&
+          (inRange ? (
+            <Text c="dimmed">{t('orders.noRequestsDays')}</Text>
+          ) : (
+            <Stack gap="sm" align="flex-start">
+              <Text>{t('orders.noNotes')}</Text>
+              <ActionButton meaning="other" onClick={openDayBox}>
+                {t('orders.pickOtherDay')}
+              </ActionButton>
+            </Stack>
+          ))
         ) : inRange ? (
           phone ? (
             <GroupedList
@@ -182,90 +190,44 @@ export function DeliveriesPage(page: PageProps) {
                   cells={withTotal(['driver', 'customer', 'address', 'order'], collects)}
                   label={shownDay(one, language)}
                   onQuick={quick.open}
+                  pills
                 />
               </SectionCard>
             ))
           )
-        ) : phone ? (
-          <GroupedList
-            groups={drivers.map((driver) => {
-              const mine = rows.filter((row) => row.driver.id === driver.id);
-              const closed = closedDays.find((one) => one.driver.id === driver.id);
-              return {
-                key: driver.id,
-                // A count, like a sum, is of every day's requests: drawn only once all are read.
-                title: made.whole ? `${driver.name} · ${mine.length}` : driver.name,
-                rows: [
-                  {
-                    key: `day-${driver.id}`,
-                    name: t('reconcile.open'),
-                    line: closed
-                      ? t('reconcile.dayClosedGap', { gap: gapText(closed.difference) })
-                      : made.whole && collects
-                        ? t('reconcile.bringBack', {
-                            total: money(driverDay(rows, driver.id).toCollect),
-                          })
-                        : undefined,
-                    onOpen: () => void navigate(`/deliveries/${day}/drivers/${driver.id}`),
-                  },
-                  ...mine.map((one) =>
-                    rowOf(one, [collects ? money(one.total) : undefined], { state: true }),
-                  ),
-                ],
-              };
-            })}
-          />
         ) : (
-          drivers.map((driver) => {
-            const mine = rows.filter((row) => row.driver.id === driver.id);
-            const figures = driverDay(rows, driver.id);
-            const closed = closedDays.find((one) => one.driver.id === driver.id);
-            return (
-              <SectionCard key={driver.id} record title={driver.name}>
-                <Stack gap="sm">
-                  <Group justify="space-between" align="flex-end">
-                    <Stack gap={2}>
-                      {made.whole && (
-                        <Text>
-                          {/* A closed day's sum is the one it was closed on: a delivery made beside it is not in it. */}
-                          {collects &&
-                            `${t('reconcile.bringBack', {
-                              total: money(closed ? closed.toCollect : figures.toCollect),
-                            })} · `}
-                          {t('reconcile.deliveredOf', {
-                            n: figures.delivered.length,
-                            m: figures.delivered.length + figures.waiting.length,
-                          })}
-                        </Text>
-                      )}
-                      <Text c="dimmed">
-                        {closed
-                          ? t('reconcile.dayClosedGap', { gap: gapText(closed.difference) })
-                          : t('reconcile.dayOpen')}
-                      </Text>
-                    </Stack>
-                    <ActionButton
-                      meaning="other"
-                      to={`/deliveries/${day}/drivers/${driver.id}`}
-                      label={t('reconcile.openFor', { name: driver.name })}
-                    >
-                      {t('reconcile.open')}
-                    </ActionButton>
-                  </Group>
-                  <DeliveryTable
-                    requests={mine}
-                    word={wordOf}
-                    colour={colourOf}
-                    icon={iconOf}
-                    today={page.today()}
-                    cells={withTotal(['customer', 'address', 'order'], collects)}
-                    label={driver.name}
-                    onQuick={quick.open}
-                  />
-                </Stack>
-              </SectionCard>
-            );
-          })
+          <Stack gap="md">
+            {drivers.map((driver) => {
+              const mine = sortedNotes(
+                rows.filter((row) => row.driver.id === driver.id),
+                page.today(),
+              );
+              const figures = driverDay(rows, driver.id);
+              const closed = closedDays.find((one) => one.driver.id === driver.id);
+              return (
+                <NotesCard
+                  key={driver.id}
+                  driver={driver}
+                  notes={mine}
+                  day={day}
+                  today={page.today()}
+                  whole={made.whole}
+                  wide={wide}
+                  collects={collects}
+                  // A closed day's sum is the one it was closed on: a delivery made beside it is not in it.
+                  toCollect={closed ? closed.toCollect : figures.toCollect}
+                  delivered={figures.delivered.length}
+                  closed={closed}
+                  language={language}
+                  cells={withTotal(['customer', 'address', 'order'], collects)}
+                  word={wordOf}
+                  colour={colourOf}
+                  icon={iconOf}
+                  onQuick={quick.open}
+                />
+              );
+            })}
+          </Stack>
         )}
       </Loaded>
       {quick.sheet}
