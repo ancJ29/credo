@@ -158,6 +158,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           }}
           recordStatus={request.state}
           recordWord={words.of('request', request)}
+          recordColour={words.colourOf('request', request)}
           status="ready"
           onRetry={copy.reload}
         >

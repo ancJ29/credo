@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_OWN_STATUSES } from './demo';
+import { DEMO_OWN_STATUSES, DEMO_STAFF_SETUP, DEMO_TURNS } from './demo';
 import {
   isTurnOf,
   mayMove,
   movesFrom,
   setsTurns,
+  statusColour,
+  statusColourOf,
   statusTurn,
   statusWord,
   statusWordOf,
@@ -43,6 +45,34 @@ describe('the company words on the read side', () => {
     );
     expect(statusWordOf(DEFAULT_FLOW, 'order', order('confirmed'), 'vi')).toBeUndefined();
     expect(statusWord(DEMO_OWN_STATUSES, 'nothing', 'x', 'vi')).toBeUndefined();
+  });
+});
+
+describe('the company colours on the read side', () => {
+  it('status-colors#S2: a record reads in the colour of its status, in either kind', () => {
+    expect(statusColourOf(DEMO_OWN_STATUSES, 'order', order('confirmed', 'on-the-way'))).toBe(
+      'hue-3',
+    );
+    expect(statusColourOf(DEMO_OWN_STATUSES, 'request', delivery('waiting', 'picked-up'))).toBe(
+      'hue-3',
+    );
+    expect(statusColour(DEMO_OWN_STATUSES, 'order', 'on-the-way')).toBe('hue-3');
+  });
+
+  it('status-colors#S2: a step with no colour, a removed step, an unlisted stage and a kind the company lacks read none, so the stage’s colour stands', () => {
+    expect(statusColourOf(DEMO_OWN_STATUSES, 'order', order('confirmed'))).toBeUndefined();
+    expect(statusColourOf(DEMO_OWN_STATUSES, 'order', order('confirmed', 'gone'))).toBeUndefined();
+    expect(statusColourOf(DEFAULT_FLOW, 'order', order('draft'))).toBeUndefined();
+    expect(statusColour(DEMO_OWN_STATUSES, 'nothing', 'x')).toBeUndefined();
+  });
+
+  it('status-colors#15: the demo company that names turns gives each step the hue of its department', () => {
+    const hues = DEMO_TURNS.kinds.order.statuses.flatMap(({ turn, colour }) => {
+      const slot = DEMO_STAFF_SETUP.departments.find(({ id }) => id === turn)?.colourSlot;
+      return turn ? [[colour, `hue-${slot}`]] : [];
+    });
+    expect(hues).toHaveLength(3);
+    for (const [colour, hue] of hues) expect(colour).toBe(hue);
   });
 });
 

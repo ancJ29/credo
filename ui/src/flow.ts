@@ -9,6 +9,8 @@ import {
   REQUEST_STATES,
   type RequestState,
   statusOf,
+  statusColour,
+  statusColourOf,
   statusWord,
   statusWordOf,
 } from '@credo/shared';
@@ -34,6 +36,15 @@ export function useStatusWords(page: PageProps) {
     flow,
     of: (kind: 'order' | 'request', record: FlowRecord) =>
       statusWordOf(flow, kind, record, language),
+    /** The company's colour for where a record stands, or none (its stage's colour stands). */
+    colourOf: (kind: 'order' | 'request', record: FlowRecord) => statusColourOf(flow, kind, record),
+    /** Where a record stands as the chip draws it: the company's word and colour together, each none where the company names none (spread into a `StatusBadge`). */
+    chip: (kind: 'order' | 'request', record: FlowRecord) => ({
+      word: statusWordOf(flow, kind, record, language),
+      colour: statusColourOf(flow, kind, record),
+    }),
+    /** The colour of a status by its key. */
+    colourNamed: (kind: 'order' | 'request', key: string) => statusColour(flow, kind, key),
     /** The word of a status by its key, as a history line names it. */
     named: (kind: 'order' | 'request', key: string) => statusWord(flow, kind, key, language),
   };

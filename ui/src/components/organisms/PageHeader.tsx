@@ -1,6 +1,7 @@
 import { Group, Stack, Text, Title } from '@mantine/core';
 import { IconPencil } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
+import type { FlowColour } from '@credo/shared';
 import { useMatches } from '../../useMatches';
 import { BackLink } from '../atoms/BackLink';
 import { IconAction } from '../atoms/IconAction';
@@ -18,6 +19,7 @@ export function PageHeader({
   actions,
   status,
   statusWord,
+  statusColour,
   subtitle,
   lead,
   back,
@@ -32,6 +34,7 @@ export function PageHeader({
   actions?: ReactNode;
   status?: Status;
   statusWord?: string | undefined;
+  statusColour?: FlowColour | undefined;
   subtitle?: ReactNode;
   lead?: ReactNode;
   back?: WayBack;
@@ -92,6 +95,7 @@ export function PageHeader({
           title={title}
           status={status === 'active' ? undefined : status}
           statusWord={statusWord}
+          statusColour={statusColour}
           subtitle={line}
           lead={lead}
         />
@@ -121,6 +125,7 @@ export function PageHeader({
             actions={rest}
             status={status}
             statusWord={statusWord}
+            statusColour={statusColour}
             subtitle={subtitle}
           />
         )}
@@ -137,6 +142,7 @@ export function PageHeader({
           actions={actions}
           status={status}
           statusWord={statusWord}
+          statusColour={statusColour}
           subtitle={subtitle}
         />
       </Stack>
@@ -145,12 +151,12 @@ export function PageHeader({
   const titleStyle = level === 'list' && phone ? TYPE.listTitle : TYPE.pageTitle;
   const heading = titleless ? (
     status ? (
-      <StatusBadge status={status} word={statusWord} />
+      <StatusBadge status={status} word={statusWord} colour={statusColour} />
     ) : null
   ) : status ? (
     <Group gap="xs" align="center">
       <Title {...titleStyle}>{title}</Title>
-      <StatusBadge status={status} word={statusWord} />
+      <StatusBadge status={status} word={statusWord} colour={statusColour} />
     </Group>
   ) : (
     <Title {...titleStyle}>{title}</Title>

@@ -1,4 +1,4 @@
-import type { DeliveryRequest, Language } from '@credo/shared';
+import type { DeliveryRequest, FlowColour, Language } from '@credo/shared';
 import { phoneShown } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
@@ -12,6 +12,7 @@ import { LinesTable } from './OrderParts';
 export function DeliverySheet({
   request,
   word,
+  colour,
   own,
   codes,
   onClose,
@@ -20,6 +21,7 @@ export function DeliverySheet({
   request: DeliveryRequest;
   /** The company's own word for where the delivery stands, where it has one. */
   word?: string | undefined;
+  colour?: FlowColour | undefined;
   own?: boolean;
   /** The customer's and the goods' codes as they are today (`useCodesNow`). */
   codes: CodesNow;
@@ -35,7 +37,7 @@ export function DeliverySheet({
       opened
       onClose={onClose}
       title={t('orders.requestTitle', { number: request.number })}
-      tags={<StatusBadge status={request.state} word={word} />}
+      tags={<StatusBadge status={request.state} word={word} colour={colour} />}
       line={`${customer.name} · ${shownDay(request.day, language)}`}
       acts={[]}
       sections={[

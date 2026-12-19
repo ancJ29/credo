@@ -2,6 +2,8 @@ import {
   DEFAULT_FLOW,
   FLOW_KINDS,
   FLOW_LIMITS,
+  FLOW_COLOURS,
+  type FlowColour,
   type FlowConfig,
   type Language,
   statusStages,
@@ -22,6 +24,7 @@ import { IconArrowDown, IconArrowUp, IconPencil, IconPlus } from '@tabler/icons-
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { Tooltip } from '../components/atoms/Tooltip';
@@ -33,6 +36,7 @@ import {
   canAdd,
   canMove,
   changed,
+  colourIn,
   declaredRule,
   type FlowDraft,
   goodsAllowed,
@@ -47,6 +51,7 @@ import {
   offered,
   removeStatus,
   renameStatus,
+  setColour,
   setConfirmFirst,
   setGoods,
   setMove,
@@ -77,6 +82,12 @@ function wordIn(config: FlowConfig, kind: string, key: string, language: Languag
     undefined
   );
 }
+
+/** A department's hue (`hue-<its colour slot>`), none for an id no department holds. */
+const hueOf = (departments: readonly TurnDepartment[], id: string): FlowColour | undefined => {
+  const slot = departments.find((one) => one.id === id)?.colourSlot;
+  return slot === undefined ? undefined : (`hue-${slot}` as FlowColour);
+};
 
 /** What one open step holds: its name (one box where the company uses one language, two where it uses both), where the goods are, where it sends the other kind, the ways a press moves it, and its acts (up, down, remove). */
 function StatusPanel({
@@ -197,6 +208,22 @@ function StatusPanel({
       : null;
   const back = useMemo(() => wayBack(FLOW_KINDS, draft, kind, key), [draft, kind, key]);
   const goods = goodsAllowed(FLOW_KINDS, draft, kind, key);
+  /** The name of a colour in the choice: a meaning's own word, a hue named after the department that holds it, else its number. */
+  const colourName = (colour: FlowColour) => {
+    if (!colour.startsWith('hue-')) {
+      return {
+        info: t('flow.edit.colourInfo'),
+        success: t('flow.edit.colourSuccess'),
+        warning: t('flow.edit.colourWarning'),
+        danger: t('flow.edit.colourDanger'),
+      }[colour as 'info' | 'success' | 'warning' | 'danger'];
+    }
+    const n = Number(colour.slice(4));
+    const holder = departments.find(({ colourSlot }) => colourSlot === n);
+    return holder
+      ? t('flow.edit.colourOf', { name: holder.name })
+      : t('flow.edit.colourHue', { n });
+  };
   const goodsWord = (one: string) => t(`flow.goods.${one}`, { defaultValue: one });
   const shown = startsRule(draft, kind) || choosing;
 
@@ -233,14 +260,46 @@ function StatusPanel({
           ]}
           onChange={(to) =>
             onChange(
-              setTurn(FLOW_KINDS, draft, kind, key, to || null, {
-                vi: placeholder('vi'),
-                en: placeholder('en'),
-              }),
+              setTurn(
+                FLOW_KINDS,
+                draft,
+                kind,
+                key,
+                to || null,
+                { vi: placeholder('vi'), en: placeholder('en') },
+                (department) => hueOf(departments, department),
+              ),
             )
           }
         />
       )}
+      <Select
+        label={t('flow.edit.colour')}
+        allowDeselect={false}
+        value={colourIn(draft, kind, key) ?? ''}
+        data={[
+          { value: '', label: t('flow.edit.colourDefault') },
+          ...FLOW_COLOURS.map((colour) => ({
+            value: colour,
+            label: colourName(colour),
+          })),
+        ]}
+        renderOption={({ option }) => (
+          <StatusBadge
+            status={step.stage as Status}
+            word={option.label}
+            colour={option.value === '' ? undefined : (option.value as FlowColour)}
+          />
+        )}
+        onChange={(to) =>
+          onChange(
+            setColour(FLOW_KINDS, draft, kind, key, (to || null) as FlowColour | null, {
+              vi: placeholder('vi'),
+              en: placeholder('en'),
+            }),
+          )
+        }
+      />
       {offer && only !== null && (
         <Text>{t('flow.edit.ruleFixed', { kind: ofLink, status: nameOf(link, only) })}</Text>
       )}

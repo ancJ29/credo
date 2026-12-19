@@ -1,7 +1,7 @@
 import type { TenantConfig } from './config';
 import { DEMO_PROOFS } from './demo-proofs';
 import type { CustomField, StaffSwitches } from './fields';
-import type { FlowConfig } from './flow-config';
+import type { FlowColour, FlowConfig } from './flow-config';
 import { newFiledId } from './ids';
 import type { Customer, Product } from './lists';
 import {
@@ -1147,7 +1147,12 @@ export const DEMO_OWN_STATUSES: FlowConfig = {
     order: {
       statuses: [
         { key: 'confirmed', stage: 'confirmed', word: { vi: 'Chờ giao', en: 'To deliver' } },
-        { key: 'on-the-way', stage: 'confirmed', word: { vi: 'Đang giao', en: 'On its way' } },
+        {
+          key: 'on-the-way',
+          stage: 'confirmed',
+          word: { vi: 'Đang giao', en: 'On its way' },
+          colour: 'hue-3',
+        },
         { key: 'fulfilled', stage: 'fulfilled', word: { vi: 'Hoàn tất', en: 'Done' } },
       ],
       moves: [
@@ -1159,7 +1164,12 @@ export const DEMO_OWN_STATUSES: FlowConfig = {
     request: {
       statuses: [
         { key: 'waiting', stage: 'waiting', word: { vi: 'Chờ lấy hàng', en: 'To pick up' } },
-        { key: 'picked-up', stage: 'waiting', word: { vi: 'Đang giao', en: 'On its way' } },
+        {
+          key: 'picked-up',
+          stage: 'waiting',
+          word: { vi: 'Đang giao', en: 'On its way' },
+          colour: 'hue-3',
+        },
       ],
       moves: [
         ['waiting', 'picked-up'],
@@ -1258,12 +1268,14 @@ export const DEMO_TURNS: FlowConfig = {
     order: {
       ...DEMO_WAREHOUSE.kinds.order,
       statuses: DEMO_WAREHOUSE.kinds.order.statuses.map((one) => {
-        const turn: Record<string, string> = {
-          confirmed: DEPARTMENTS.warehouse,
-          prepared: DEPARTMENTS.office,
-          'on-the-way': DEPARTMENTS.delivery,
+        // each step takes its department's turn and its department's hue (colour slots 1, 7 and 5 of the staff above)
+        const turn: Record<string, [string, FlowColour]> = {
+          confirmed: [DEPARTMENTS.warehouse, 'hue-1'],
+          prepared: [DEPARTMENTS.office, 'hue-7'],
+          'on-the-way': [DEPARTMENTS.delivery, 'hue-5'],
         };
-        return turn[one.key] === undefined ? one : { ...one, turn: turn[one.key] };
+        const given = turn[one.key];
+        return given === undefined ? one : { ...one, turn: given[0], colour: given[1] };
       }),
     },
   },

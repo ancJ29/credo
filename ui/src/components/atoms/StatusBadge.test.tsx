@@ -1,4 +1,4 @@
-import { ORDER_STATES, REQUEST_STATES } from '@credo/shared';
+import { FLOW_COLOURS, type FlowColour, ORDER_STATES, REQUEST_STATES } from '@credo/shared';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Providers } from '../../frame/Providers';
@@ -83,21 +83,37 @@ describe('StatusBadge', () => {
   });
 });
 
-describe('StatusBadge, a department’s turn', () => {
-  it('draws the chip in the department’s colour when given its slot, as before without one', () => {
-    const slotted = render(
+describe('StatusBadge, a company’s colour', () => {
+  const styleOf = (colour?: FlowColour) => {
+    const view = render(
       <Providers colour="#2f7d6d" language="en" test>
-        <StatusBadge status="confirmed" slot={3} />
+        <StatusBadge status="confirmed" colour={colour} />
       </Providers>,
     );
-    const style = screen.getByText(WORD.confirmed).closest('[data-status]')?.getAttribute('style');
-    expect(style).toContain('--credo-dept-3');
-    expect(style).not.toContain(`--mantine-color-${TONES.warning}-`);
-    slotted.unmount();
-    const plain = draw('confirmed');
-    const before = screen.getByText(WORD.confirmed).closest('[data-status]')?.getAttribute('style');
-    expect(before).toContain(`--mantine-color-${TONES.warning}-`);
-    expect(before).not.toContain('--credo-dept');
-    plain.unmount();
+    const badge = screen.getByText(WORD.confirmed).closest('[data-status]') as HTMLElement;
+    const found = { style: badge.getAttribute('style') ?? '', html: view.container.innerHTML };
+    view.unmount();
+    return found;
+  };
+
+  it('status-colors#S1: draws exactly as before with no colour given', () => {
+    const none = styleOf();
+    expect(none.style).toContain(`--mantine-color-${TONES.warning}-`);
+    expect(none.style).not.toContain('--credo-dept');
+    expect(styleOf(undefined).html).toBe(none.html);
+  });
+
+  it('status-colors#S1: draws each of the thirteen in its own colour: the four meanings in their tones, the nine hues in the departments’ colours', () => {
+    const drawn = new Set<string>();
+    for (const colour of FLOW_COLOURS) {
+      const { style } = styleOf(colour);
+      drawn.add(style);
+      if (colour.startsWith('hue-')) {
+        expect(style, colour).toContain(`--credo-dept-${colour.slice(4)}`);
+      } else {
+        expect(style, colour).toContain(`--mantine-color-${TONES[colour as keyof typeof TONES]}-`);
+      }
+    }
+    expect(drawn.size).toBe(13);
   });
 });

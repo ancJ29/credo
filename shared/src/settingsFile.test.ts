@@ -828,6 +828,26 @@ describe('the statuses and rules part', () => {
   const v4 = (flow: unknown) =>
     text({ format: 'credo-settings', version: 4, company: 'minh-phat', flow });
 
+  it('status-colors#S3: carries a step’s colour out and in, and refuses one outside the list as a shape', () => {
+    const coloured = (colour: string): unknown => ({
+      ...DEMO_OWN_STATUSES,
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: {
+          ...DEMO_OWN_STATUSES.kinds.order,
+          statuses: DEMO_OWN_STATUSES.kinds.order.statuses.map((one) =>
+            one.key === 'confirmed' ? { ...one, colour } : one,
+          ),
+        },
+      },
+    });
+    const written = JSON.parse(settingsFileOf({ flow: coloured('hue-9') as never }, 'minh-phat'));
+    expect((written as { flow: object }).flow).toEqual(coloured('hue-9'));
+    expect(refusedWith(v4(coloured('#ff0000')))).toEqual([
+      { kind: 'flow', problem: 'shape', at: expect.any(String) as string },
+    ]);
+  });
+
   it('own-statuses#17: carries the company’s config out and in, whole, in the schema’s key order, and a company with none writes the default whole', () => {
     for (const flow of [DEMO_OWN_STATUSES, DEFAULT_FLOW]) {
       const written = settingsFileOf({ flow }, 'minh-phat');

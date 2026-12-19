@@ -1,4 +1,4 @@
-import type { DeliveryRequest } from '@credo/shared';
+import type { DeliveryRequest, FlowColour } from '@credo/shared';
 import { Anchor } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,7 +27,12 @@ export function useDeliveryQuick(
   {
     own = false,
     word,
-  }: { own?: boolean; word?: (request: DeliveryRequest) => string | undefined } = {},
+    colour,
+  }: {
+    own?: boolean;
+    word?: (request: DeliveryRequest) => string | undefined;
+    colour?: (request: DeliveryRequest) => FlowColour | undefined;
+  } = {},
 ): { open: (id: string) => void; sheet: ReactNode } {
   const navigate = useNavigate();
   const { shown, open, close } = useQuick(requests, ({ id }) => id);
@@ -37,6 +42,7 @@ export function useDeliveryQuick(
       codes={codes}
       request={shown}
       word={word?.(shown)}
+      colour={colour?.(shown)}
       onClose={close}
       onOpen={() => {
         close();
@@ -51,16 +57,19 @@ export function useDeliveryQuick(
 function Marked({
   request,
   word,
+  colour,
   today,
 }: {
   request: DeliveryRequest;
   word: string | undefined;
+  colour: FlowColour | undefined;
   today: string;
 }) {
   return (
     <StatusMarked
       status={request.state}
       word={word}
+      colour={colour}
       late={isLate(request, today)}
       urgent={isUrgent(request)}
     />
@@ -87,6 +96,7 @@ export function DeliveryTable({
   label,
   sum,
   word,
+  colour,
   today,
   onQuick,
 }: {
@@ -96,6 +106,8 @@ export function DeliveryTable({
   sum?: { words: string; total: number };
   /** The company's own word for where a delivery stands, where it has one. */
   word?: (request: DeliveryRequest) => string | undefined;
+  /** The company's own colour for where a delivery stands, where it has one. */
+  colour?: (request: DeliveryRequest) => FlowColour | undefined;
   /** Today's day: the state is drawn with "Trễ" and "Gấp" where they hold. */
   today: string;
   onQuick: (id: string) => void;
@@ -108,7 +120,9 @@ export function DeliveryTable({
     address: addressOf(request),
     order: request.order.number,
     total: money(request.total),
-    state: <Marked request={request} word={word?.(request)} today={today} />,
+    state: (
+      <Marked request={request} word={word?.(request)} colour={colour?.(request)} today={today} />
+    ),
   });
   // The range's table, with the driver's column, is the widest: it gives back room at a tablet's width.
   const tight = cells.includes('driver');
@@ -149,6 +163,7 @@ export function DeliveryTable({
 export function useDeliveryRow(
   today: string,
   word?: (request: DeliveryRequest) => string | undefined,
+  colour?: (request: DeliveryRequest) => FlowColour | undefined,
 ) {
   const navigate = useNavigate();
   return (
@@ -159,7 +174,18 @@ export function useDeliveryRow(
     key: request.id,
     name: request.customer.name,
     line: lineParts([request.number, ...rest]),
-    ...(state ? { tag: <Marked request={request} word={word?.(request)} today={today} /> } : {}),
+    ...(state
+      ? {
+          tag: (
+            <Marked
+              request={request}
+              word={word?.(request)}
+              colour={colour?.(request)}
+              today={today}
+            />
+          ),
+        }
+      : {}),
     onOpen: () => void navigate(deliveryPath(request)),
   });
 }

@@ -1,4 +1,4 @@
-import type { Language, Order } from '@credo/shared';
+import type { FlowColour, Language, Order } from '@credo/shared';
 import { phoneShown } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +17,7 @@ export type OrderAct = 'open' | 'edit';
 export function OrderSheet({
   order,
   word,
+  colour,
   mayEdit,
   codes,
   onClose,
@@ -25,6 +26,7 @@ export function OrderSheet({
   order: Order;
   /** The company's own word for where the order stands, where it has one. */
   word?: string | undefined;
+  colour?: FlowColour | undefined;
   mayEdit: boolean;
   /** The customer's and the goods' codes as they are today (`useCodesNow`). */
   codes: CodesNow;
@@ -47,7 +49,7 @@ export function OrderSheet({
       opened
       onClose={onClose}
       title={t('orders.orderTitle', { number: order.number })}
-      tags={<StatusBadge status={order.state} word={word} />}
+      tags={<StatusBadge status={order.state} word={word} colour={colour} />}
       line={`${customer.name} · ${shownDay(order.day, language)}`}
       acts={
         mayEdit && order.state === 'draft'

@@ -7,7 +7,13 @@ import {
   DEMO_WAREHOUSE,
   ownFlowOf,
 } from './demo';
-import { checkFlow, type FlowConfig, type FlowKinds, flowConfigSchema } from './flow-config';
+import {
+  checkFlow,
+  FLOW_COLOURS,
+  type FlowConfig,
+  type FlowKinds,
+  flowConfigSchema,
+} from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import { DEFAULT_FLOW } from './orders-flow';
 
@@ -162,6 +168,28 @@ describe('the check of a flow config', () => {
     const turns = DEMO_TURNS.kinds.order.statuses.flatMap(({ turn }) => (turn ? [turn] : []));
     expect(turns).toHaveLength(3);
     for (const turn of turns) expect(ids).toContain(turn);
+  });
+
+  it('status-colors#3: a status may name one of the thirteen colours, and a name outside the list is refused as a shape', () => {
+    expect(FLOW_COLOURS).toHaveLength(13);
+    const coloured = (colour: unknown): FlowConfig =>
+      with_({
+        kinds: {
+          task: {
+            statuses: [
+              { ...status('s-0', 'todo'), colour } as FlowConfig['kinds'][string]['statuses'][0],
+            ],
+            moves: [['todo', 's-0']],
+          },
+        },
+      });
+    for (const colour of [...FLOW_COLOURS, undefined]) {
+      expect(problemOf(TOYS, coloured(colour))).toBe('valid');
+    }
+    expect(problemOf(TOYS, coloured('#ff0000'))).toBe('shape kinds.task.statuses.0.colour');
+    expect(problemOf(TOYS, coloured('hue-10'))).toBe('shape kinds.task.statuses.0.colour');
+    expect(problemOf(FLOW_KINDS, DEMO_OWN_STATUSES)).toBe('valid');
+    expect(problemOf(FLOW_KINDS, DEMO_TURNS)).toBe('valid');
   });
 
   it('own-statuses#9: refuses a shape the schema refuses, naming where', () => {

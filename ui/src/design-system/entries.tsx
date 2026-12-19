@@ -1,4 +1,4 @@
-import { avatarLetters } from '@credo/shared';
+import { avatarLetters, FLOW_COLOURS, type FlowColour } from '@credo/shared';
 import {
   Badge,
   Box,
@@ -209,20 +209,31 @@ function HeaderLogoSample({ logo, logoOnColour }: { logo?: string; logoOnColour?
   );
 }
 
+/** One badge in each of the thirteen colours a company may give a step, each named by its name in the list. */
+function ColourRow() {
+  return (
+    <Group>
+      {FLOW_COLOURS.map((colour) => (
+        <StatusBadge key={colour} status="confirmed" word={colour} colour={colour} />
+      ))}
+    </Group>
+  );
+}
+
 /** Each status of a row, as the person reads it: the part draws its words from the stage's dictionary. */
 function StatusRow({
   statuses,
   words = {},
-  slots = {},
+  colours = {},
 }: {
   statuses: Status[];
   words?: Partial<Record<Status, string>>;
-  slots?: Partial<Record<Status, number>>;
+  colours?: Partial<Record<Status, FlowColour>>;
 }) {
   return (
     <Group>
       {statuses.map((status) => (
-        <StatusBadge key={status} status={status} word={words[status]} slot={slots[status]} />
+        <StatusBadge key={status} status={status} word={words[status]} colour={colours[status]} />
       ))}
     </Group>
   );
@@ -928,7 +939,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The shell of a page: a way back above, its heading with the record’s status chip and what acts on it beside, then its body, drawn only when its data is ready. Given `card` and a way back, a record’s page on a phone draws the title row with the edit over its card, as PageHeader does.',
     props:
-      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · recordWord?: string | undefined · subtitle?: ReactNode · lead?: ReactNode · head?: ReactNode · card?: RecordCard · level?: 'list' | 'page' · children: ReactNode",
+      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · recordWord?: string | undefined · recordColour?: FlowColour | undefined · subtitle?: ReactNode · lead?: ReactNode · head?: ReactNode · card?: RecordCard · level?: 'list' | 'page' · children: ReactNode",
     useWhen: ['A signed-in page loads its data and shows it under its title.'],
     dontUseWhen: [
       'A page before sign-in: that is DoorCard’s.',
@@ -1685,8 +1696,8 @@ export const ENTRIES: Entry[] = [
     name: 'StatusBadge',
     kind: 'Marks',
     description:
-      'A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. `slot` (1 to 9, the colour slot of the department whose turn the status is) draws the chip in that department’s colour in place of the stage’s. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.',
-    props: 'status: Status · word?: string | undefined · slot?: number | undefined',
+      'A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. `colour` (a name of the company’s thirteen, `FLOW_COLOURS`) draws the chip in that colour in place of the stage’s. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.',
+    props: 'status: Status · word?: string | undefined · colour?: FlowColour | undefined',
     useWhen: ['A record’s status is shown as a chip beside its name or in its row.'],
     dontUseWhen: [
       'A message to the person: that is FormMessage’s.',
@@ -1713,14 +1724,18 @@ export const ENTRIES: Entry[] = [
         ),
       },
       {
-        name: 'In a department’s turn',
+        name: 'In the company’s colours',
         node: (
           <StatusRow
             statuses={['confirmed', 'waiting', 'fulfilled']}
             words={{ confirmed: 'Chờ soạn hàng', waiting: 'Chờ lấy hàng', fulfilled: 'Hoàn tất' }}
-            slots={{ confirmed: 1, waiting: 7 }}
+            colours={{ confirmed: 'hue-1', waiting: 'hue-7', fulfilled: 'info' }}
           />
         ),
+      },
+      {
+        name: 'The thirteen colours',
+        node: <ColourRow />,
       },
     ],
   },
@@ -3099,7 +3114,7 @@ export const ENTRIES: Entry[] = [
     description:
       "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block (given `docked`, the way back is the page's dock's, the row holds the edit alone and is not drawn without one): the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
     props:
-      "title: string · actions?: ReactNode · status?: Status · statusWord?: string | undefined · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · docked?: boolean · level?: 'list' | 'page' · phoneBack?: TitleBack",
+      "title: string · actions?: ReactNode · status?: Status · statusWord?: string | undefined · statusColour?: FlowColour | undefined · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · docked?: boolean · level?: 'list' | 'page' · phoneBack?: TitleBack",
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
     dontUseWhen: [
       "A section inside the page: that is SectionTitle's.",

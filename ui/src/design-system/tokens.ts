@@ -1,4 +1,4 @@
-import { BREAK_QUERIES } from '@credo/shared';
+import { BREAK_QUERIES, type FlowColour } from '@credo/shared';
 import { SCALE_VAR } from '../textScale';
 
 /** The brand's gradient button and the sign-in doors' sweep (`--credo-header-gradient`): shade 7 to shade 9, at 135 degrees. The signed-in header is flat (`--credo-header-ground`). */
@@ -292,6 +292,12 @@ export const deptName = (slot: number) => `dept-${slot}`;
 
 /** A department's colour as a CSS value (`var(--credo-dept-<slot>)`), by its slot, 1 to 9: what every part that draws a department in its colour reads. */
 export const deptColour = (slot: number) => `var(--credo-${deptName(slot)})`;
+
+/** A step's colour, by its name in the company's flow (`FLOW_COLOURS`), as the theme draws it: one of the app's four tones, or one of the nine department hues. The one place a name becomes a colour. */
+export const flowTone = (colour: FlowColour): string =>
+  colour.startsWith('hue-')
+    ? deptColour(Number(colour.slice(4)))
+    : TONES[colour as keyof typeof TONES];
 
 /** A length in px grown by the text size, as a phone's larger text grows it: `calc(<px>px * var(--credo-scale, 1))`. */
 export const scaledPx = (px: number) => `calc(${px}px * var(${SCALE_VAR}, 1))`;

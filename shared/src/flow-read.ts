@@ -1,5 +1,5 @@
 import type { Language } from './config';
-import type { FlowConfig, FlowKinds, FlowRecord } from './flow-config';
+import type { FlowColour, FlowConfig, FlowKinds, FlowRecord } from './flow-config';
 import { statusOf } from './flow';
 import { FLOW_KINDS } from './kinds';
 import { can, type PermissionLayer } from './permissions';
@@ -21,6 +21,24 @@ export function statusWord(
 /** The department whose turn it is at a status of a kind (its id), or none where the company names none. */
 export function statusTurn(flow: FlowConfig, kind: string, status: string): string | undefined {
   return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.turn;
+}
+
+/** The colour the company gave a status of a kind, or none (the status's stage colour stands). */
+export function statusColour(
+  flow: FlowConfig,
+  kind: string,
+  status: string,
+): FlowColour | undefined {
+  return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.colour;
+}
+
+/** The company's colour for where a record stands, or none. A status the company removed reads as its stage's own, which has none. */
+export function statusColourOf(
+  flow: FlowConfig,
+  kind: string,
+  record: FlowRecord,
+): FlowColour | undefined {
+  return statusColour(flow, kind, statusOf(FLOW_KINDS, flow, kind, record));
 }
 
 /** Whether a company names a turn at any status of any kind. */
