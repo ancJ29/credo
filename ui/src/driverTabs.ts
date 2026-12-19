@@ -42,8 +42,8 @@ export const groupOf = (request: DeliveryRequest, today: string): WaitingGroup =
         ? 'tomorrow'
         : 'later';
 
-/** What "Lọc" narrows a waiting tab by: the delivery day (none is every day) and whether only the urgent show. */
-export type DriverFilter = { day: '' | 'late' | 'today' | 'tomorrow'; urgent: boolean };
+/** What "Lọc" narrows a waiting tab by: the delivery day, one of the four groups (none is every day) and whether only the urgent show. */
+export type DriverFilter = { day: '' | WaitingGroup; urgent: boolean };
 
 /** No filter set. */
 export const NO_FILTER: DriverFilter = { day: '', urgent: false };
