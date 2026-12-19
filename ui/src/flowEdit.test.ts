@@ -1,5 +1,6 @@
 import {
   checkFlow,
+  BARE_FLOW,
   DEFAULT_FLOW,
   FLOW_KINDS,
   FLOW_LIMITS,
@@ -159,13 +160,15 @@ describe('the draft of a flow config', () => {
       'new-1',
       name('On the way'),
     );
+    // the default's own seven stay, and the key held before the reset is still kept out of the new one
     expect(sent(FLOW_KINDS, named).kinds.order.statuses.map(({ key }) => key)).toEqual([
+      ...DEFAULT_FLOW.kinds.order.statuses.map(({ key }) => key),
       'on-the-way-2',
     ]);
   });
 
   it('flow-editor#2: keeps two new statuses apart and a stand-in key off every held one', () => {
-    const first = addStatus(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed');
+    const first = addStatus(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed');
     const second = addStatus(FLOW_KINDS, first, 'order', 'confirmed');
     expect(second.fresh).toEqual(['order/new-1', 'order/new-2']);
     const same = renameStatus(
@@ -179,10 +182,10 @@ describe('the draft of a flow config', () => {
       'soan',
       'soan-2',
     ]);
-    expect(addStatus(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'fulfilled')).toEqual(
-      draftOf(DEFAULT_FLOW),
+    expect(addStatus(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'fulfilled')).toEqual(
+      draftOf(BARE_FLOW),
     );
-    expect(addStatus(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'nothing', 'confirmed').fresh).toEqual([]);
+    expect(addStatus(FLOW_KINDS, draftOf(BARE_FLOW), 'nothing', 'confirmed').fresh).toEqual([]);
   });
 
   it('flow-editor#3: takes a removed status’s ways and rules with it, counts the rules, and gives a way to one it cut off', () => {
@@ -193,7 +196,7 @@ describe('the draft of a flow config', () => {
     expect(gone.config.rules.map(({ key }) => key)).not.toContain('on-its-way');
     expect(valid(FLOW_KINDS, sent(FLOW_KINDS, gone))).toBe(true);
     // a chain: own > a > b: removing a leaves b with no way, which the page gives from the stage's own
-    let chain = draftOf(DEFAULT_FLOW);
+    let chain = draftOf(BARE_FLOW);
     chain = addStatus(FLOW_KINDS, chain, 'order', 'confirmed');
     chain = addStatus(FLOW_KINDS, chain, 'order', 'confirmed');
     chain = setMove(FLOW_KINDS, chain, 'order', 'confirmed', 'new-2', false);
@@ -214,7 +217,7 @@ describe('the draft of a flow config', () => {
   });
 
   it('flow-editor#6: keeps a choice already stored that the check would refuse, so that the page does not lose what support wrote', () => {
-    const odd = setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'request', 'waiting', 'fulfilled');
+    const odd = setRule(FLOW_KINDS, draftOf(BARE_FLOW), 'request', 'waiting', 'fulfilled');
     expect(offered(FLOW_KINDS, odd, 'request', 'waiting')?.choices).toEqual([
       { to: null, circle: false },
       { to: 'confirmed', circle: false },
@@ -238,7 +241,7 @@ describe('the draft of a flow config', () => {
   });
 
   it('flow-editor#4: adds the ways a chosen rule needs, takes them with it, and leaves the stored ones', () => {
-    let draft = addStatus(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed');
+    let draft = addStatus(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed');
     draft = setMove(FLOW_KINDS, draft, 'order', 'new-1', 'confirmed', false);
     // the default's rule (a delivery cancelled leaves its order confirmed) needs the way back
     expect(movesOf(draft.config, 'order')).toEqual(['confirmed>new-1']);
@@ -305,7 +308,7 @@ describe('the draft of a flow config', () => {
   });
 
   it('flow-editor#6: offers each status only what the check allows: none in a draft or a finished order, one answer where a delivery is delivered, no “stays” at a cancelled one, a circle greyed', () => {
-    const draft = draftOf(DEFAULT_FLOW);
+    const draft = draftOf(BARE_FLOW);
     expect(offered(FLOW_KINDS, draft, 'order', 'draft')).toBeNull();
     expect(offered(FLOW_KINDS, draft, 'order', 'fulfilled')).toBeNull();
     expect(offered(FLOW_KINDS, draft, 'order', 'nothing')).toBeNull();
@@ -378,7 +381,7 @@ describe('the draft of a flow config', () => {
     // a stage's own status: a word of the company's listed, emptied it is credo's again
     const own = renameStatus(
       FLOW_KINDS,
-      draftOf(DEFAULT_FLOW),
+      draftOf(BARE_FLOW),
       'order',
       'confirmed',
       name('Chờ giao'),
@@ -459,7 +462,7 @@ describe('the draft of a flow config', () => {
   });
 
   it('flow-ux#11: stops adding at the most a kind may hold, with every way between its 20 statuses and the check passing, and says a draft that is over', () => {
-    let draft = draftOf(DEFAULT_FLOW);
+    let draft = draftOf(BARE_FLOW);
     for (let at = 0; at < FLOW_LIMITS.statuses; at += 1) {
       draft = addStatus(FLOW_KINDS, draft, 'order', 'confirmed');
     }
@@ -475,9 +478,9 @@ describe('the draft of a flow config', () => {
     );
     expect(valid(FLOW_KINDS, sent(FLOW_KINDS, named))).toBe(true);
     const rules = {
-      ...DEFAULT_FLOW,
+      ...BARE_FLOW,
       rules: Array.from({ length: FLOW_LIMITS.rules + 1 }, (_, at) => ({
-        ...DEFAULT_FLOW.rules[0],
+        ...BARE_FLOW.rules[0],
         key: `r-${at}`,
       })),
     };
@@ -524,9 +527,9 @@ describe('the draft of a flow config', () => {
 
   it('flow-editor#2: settles a config of a kind it does not know, or a rule that names one, as it is', () => {
     const odd = {
-      kinds: { ...DEFAULT_FLOW.kinds, other: { statuses: [], moves: [] } },
+      kinds: { ...BARE_FLOW.kinds, other: { statuses: [], moves: [] } },
       rules: [
-        ...DEFAULT_FLOW.rules,
+        ...BARE_FLOW.rules,
         {
           key: 'x',
           when: { kind: 'nothing', status: 'a' },
@@ -575,8 +578,8 @@ describe('the goods of a draft', () => {
     expect(goodsAllowed(FLOW_KINDS, draft, 'order', 'draft')).toBeNull();
     expect(goodsAllowed(FLOW_KINDS, draft, 'request', 'waiting')).toBeNull();
     expect(goodsAllowed(FLOW_KINDS, draft, 'order', 'nothing')).toBeNull();
-    expect(goodsAllowed(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed')).toBeNull();
-    expect(goodsOf(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed')).toBeNull();
+    expect(goodsAllowed(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed')).toBeNull();
+    expect(goodsOf(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed')).toBeNull();
   });
 
   it('flow-editor#14: places a word at a status only where its stage allows it', () => {
@@ -588,7 +591,7 @@ describe('the goods of a draft', () => {
     expect(setGoods(FLOW_KINDS, draft, 'order', 'fulfilled', 'held')).toBe(draft);
     expect(setGoods(FLOW_KINDS, draft, 'order', 'confirmed', 'sold')).toBe(draft);
     expect(setGoods(FLOW_KINDS, draft, 'request', 'waiting', 'held')).toBe(draft);
-    const none = draftOf(DEFAULT_FLOW);
+    const none = draftOf(BARE_FLOW);
     expect(setGoods(FLOW_KINDS, none, 'order', 'confirmed', 'held')).toBe(none);
   });
 
@@ -599,12 +602,12 @@ describe('the goods of a draft', () => {
   });
 
   it('confirm-first#3: turns confirming first on and off for orders, sent as the check holds it, and leaves a kind with no confirm button alone', () => {
-    const none = draftOf(DEFAULT_FLOW);
+    const none = draftOf(BARE_FLOW);
     const on = setConfirmFirst(FLOW_KINDS, none, 'order', true);
     expect(confirmsFirst(on, 'order')).toBe(true);
     expect(sent(FLOW_KINDS, on).kinds.order.confirmFirst).toBe(true);
     expect(valid(FLOW_KINDS, sent(FLOW_KINDS, on))).toBe(true);
-    expect(changed(FLOW_KINDS, DEFAULT_FLOW, on)).toEqual(['order']);
+    expect(changed(FLOW_KINDS, BARE_FLOW, on)).toEqual(['order']);
     const off = setConfirmFirst(FLOW_KINDS, draftOf(DEMO_WAREHOUSE), 'order', false);
     expect(confirmsFirst(off, 'order')).toBe(false);
     expect(off.config.kinds.order).not.toHaveProperty('confirmFirst');
@@ -615,13 +618,13 @@ describe('the goods of a draft', () => {
   });
 
   it('flow-editor#14: turns the keeping on (each status takes the first word of its stage that does something) and off (the table goes), and the default keeps none', () => {
-    const none = draftOf(DEFAULT_FLOW);
+    const none = draftOf(BARE_FLOW);
     const on = keepGoods(FLOW_KINDS, none, 'order', true);
     expect(keepsGoods(on, 'order')).toBe(true);
     expect(kept(on.config)).toMatchObject({ confirmed: 'held', fulfilled: 'out' });
     expect(Object.keys(kept(on.config) ?? {})).not.toContain('draft');
     expect(valid(FLOW_KINDS, sent(FLOW_KINDS, on))).toBe(true);
-    expect(changed(FLOW_KINDS, DEFAULT_FLOW, on)).toEqual(['order']);
+    expect(changed(FLOW_KINDS, BARE_FLOW, on)).toEqual(['order']);
     // a status made after it takes its stage's word
     const added = renameStatus(
       FLOW_KINDS,
@@ -666,7 +669,7 @@ describe('the goods of a draft', () => {
     });
     // a company that keeps no table gets none
     expect(
-      addStatus(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed').config.kinds.order,
+      addStatus(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed').config.kinds.order,
     ).not.toHaveProperty('goods');
   });
 
@@ -814,7 +817,7 @@ describe('the path of a draft', () => {
     ]);
     expect(valid(FLOW_KINDS, long)).toBe(true);
     // after the draft: a step before the confirm, in the draft's stage
-    const draftStage = after(DEFAULT_FLOW, 'draft', 'draft');
+    const draftStage = after(BARE_FLOW, 'draft', 'draft');
     expect(canAdd(FLOW_KINDS, draftStage, 'order', 'draft')).toBe(true);
     expect(keysOf(reload(draftStage).config).slice(0, 3)).toEqual([
       'draft',
@@ -834,7 +837,7 @@ describe('the path of a draft', () => {
       expect(ways).toContain(`new-1>${other}`);
     }
     expect(ways.filter((way) => way.includes('new-1'))).toHaveLength(4);
-    expect(movesOf(settled(FLOW_KINDS, after(DEFAULT_FLOW, 'draft', 'draft')), 'order')).toEqual([
+    expect(movesOf(settled(FLOW_KINDS, after(BARE_FLOW, 'draft', 'draft')), 'order')).toEqual([
       'draft>new-1',
       'new-1>draft',
     ]);
@@ -895,7 +898,7 @@ describe('the path of a draft', () => {
       name('Xong'),
     );
     expect(changed(FLOW_KINDS, DEMO_PREPARED, unlisted)).toEqual(['order']);
-    const bare = renameStatus(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', name('Chờ'));
+    const bare = renameStatus(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed', name('Chờ'));
     const again = renameStatus(FLOW_KINDS, bare, 'order', 'confirmed', name('Chờ giao'));
     expect(changed(FLOW_KINDS, bare.config, again)).toEqual(['order']);
     expect(changed(FLOW_KINDS, bare.config, bare)).toEqual([]);
@@ -985,13 +988,10 @@ describe('the path of a draft', () => {
   it('flow-ux#12: knows a kind that starts a rule, in the draft or in credo’s default, so that the choice is drawn at every step of it, and none for a kind that starts none', () => {
     const draft = draftOf(EXAMPLE);
     expect(startsRule(draft, 'request')).toBe(true);
-    expect(startsRule(draftOf(DEFAULT_FLOW), 'request')).toBe(true);
-    expect(startsRule(draftOf(DEFAULT_FLOW), 'order')).toBe(false);
+    expect(startsRule(draftOf(BARE_FLOW), 'request')).toBe(true);
+    expect(startsRule(draftOf(BARE_FLOW), 'order')).toBe(false);
     expect(
-      startsRule(
-        setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting'),
-        'order',
-      ),
+      startsRule(setRule(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed', 'waiting'), 'order'),
     ).toBe(true);
     expect(startsRule(draftOf({ kinds: {}, rules: [] }), 'order')).toBe(false);
   });
@@ -1016,7 +1016,7 @@ describe('whose turn, in the draft', () => {
   });
 
   it('whose-turn#1: lists a stage’s own status with credo’s word when it names a turn, and unlists it again at none', () => {
-    const turned = setTurn(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', D, credo);
+    const turned = setTurn(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed', D, credo);
     expect(turned.config.kinds.order.statuses).toEqual([
       { key: 'confirmed', stage: 'confirmed', word: credo, turn: D },
     ]);
@@ -1031,13 +1031,13 @@ describe('whose turn, in the draft', () => {
   });
 
   it('whose-turn#1: changes nothing at a key no status holds, or where there is no turn to take off', () => {
-    const base = draftOf(DEFAULT_FLOW);
+    const base = draftOf(BARE_FLOW);
     expect(setTurn(FLOW_KINDS, base, 'order', 'nowhere', D, credo)).toBe(base);
     expect(setTurn(FLOW_KINDS, base, 'order', 'confirmed', null, credo)).toBe(base);
   });
 
   it('whose-turn#1: emptying both boxes of a status that names a turn keeps it with credo’s word; without a turn the status is unlisted as before', () => {
-    const turned = setTurn(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', D, credo);
+    const turned = setTurn(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed', D, credo);
     const emptied = renameStatus(
       FLOW_KINDS,
       renameStatus(FLOW_KINDS, turned, 'order', 'confirmed', { vi: 'X', en: 'Y' }),
@@ -1049,7 +1049,7 @@ describe('whose turn, in the draft', () => {
     expect(emptied.config.kinds.order.statuses).toEqual([
       { key: 'confirmed', stage: 'confirmed', word: credo, turn: D },
     ]);
-    const plain = renameStatus(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', {
+    const plain = renameStatus(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed', {
       vi: 'X',
       en: 'Y',
     });
@@ -1093,7 +1093,7 @@ describe('a step’s colour, in the draft', () => {
   });
 
   it('status-colors#S5: lists a stage’s own step with credo’s word while it holds a colour, and unlists it when the last thing of the company’s goes', () => {
-    const base = draftOf(DEFAULT_FLOW);
+    const base = draftOf(BARE_FLOW);
     const coloured = setColour(FLOW_KINDS, base, 'order', 'confirmed', 'danger', credo);
     expect(coloured.config.kinds.order.statuses).toEqual([
       { key: 'confirmed', stage: 'confirmed', word: credo, colour: 'danger' },
@@ -1126,7 +1126,7 @@ describe('a step’s colour, in the draft', () => {
   });
 
   it('status-colors#S5: changes nothing at a key no status holds, or where there is no colour to take off', () => {
-    const base = draftOf(DEFAULT_FLOW);
+    const base = draftOf(BARE_FLOW);
     expect(setColour(FLOW_KINDS, base, 'order', 'nowhere', 'info', credo)).toBe(base);
     expect(setColour(FLOW_KINDS, base, 'order', 'confirmed', null, credo)).toBe(base);
   });
@@ -1172,15 +1172,7 @@ describe('a step’s colour, in the draft', () => {
   });
 
   it('status-colors#S4: a stage’s own step given a turn is listed with the department’s hue, and unlisted again once the turn goes and nothing else is left', () => {
-    const turned = setTurn(
-      FLOW_KINDS,
-      draftOf(DEFAULT_FLOW),
-      'order',
-      'confirmed',
-      D,
-      credo,
-      hueOf,
-    );
+    const turned = setTurn(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed', D, credo, hueOf);
     expect(turned.config.kinds.order.statuses).toEqual([
       { key: 'confirmed', stage: 'confirmed', word: credo, turn: D, colour: 'hue-1' },
     ]);
@@ -1190,8 +1182,8 @@ describe('a step’s colour, in the draft', () => {
     ).toEqual([]);
     // a hue-less department lists it with no colour
     expect(
-      setTurn(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'x', credo, hueOf).config
-        .kinds.order.statuses,
+      setTurn(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed', 'x', credo, hueOf).config.kinds
+        .order.statuses,
     ).toEqual([{ key: 'confirmed', stage: 'confirmed', word: credo, turn: 'x' }]);
   });
 });
@@ -1232,7 +1224,7 @@ describe('the colour of a step’s button', () => {
     expect(at(turned, 'on-the-way')).toMatchObject({ turn: 'dept-1', actColour: 'danger' });
     const fresh = setTurn(
       FLOW_KINDS,
-      draftOf(DEFAULT_FLOW),
+      draftOf(BARE_FLOW),
       'order',
       'confirmed',
       'dept-1',
@@ -1243,7 +1235,7 @@ describe('the colour of a step’s button', () => {
   });
 
   it('status-colors#S5: lists a stage’s own step with credo’s word while it holds a button colour, and unlists it when the last thing of the company’s goes', () => {
-    const base = draftOf(DEFAULT_FLOW);
+    const base = draftOf(BARE_FLOW);
     const coloured = setActColour(FLOW_KINDS, base, 'order', 'confirmed', 'danger', credo);
     expect(coloured.config.kinds.order.statuses).toEqual([
       { key: 'confirmed', stage: 'confirmed', word: credo, actColour: 'danger' },
@@ -1272,7 +1264,7 @@ describe('the colour of a step’s button', () => {
   });
 
   it('status-colors#S5: changes nothing at a key no status holds, or where there is no button colour to take off', () => {
-    const base = draftOf(DEFAULT_FLOW);
+    const base = draftOf(BARE_FLOW);
     expect(setActColour(FLOW_KINDS, base, 'order', 'nowhere', 'danger', credo)).toBe(base);
     expect(setActColour(FLOW_KINDS, base, 'order', 'confirmed', null, credo)).toBe(base);
   });
@@ -1350,7 +1342,7 @@ describe('the act of a step’s button', () => {
   });
 
   it('status-colors#S5: lists a stage’s own step with credo’s word while it holds an act, and unlists it when the last thing of the company’s goes', () => {
-    const base = draftOf(DEFAULT_FLOW);
+    const base = draftOf(BARE_FLOW);
     const acted = setAct(FLOW_KINDS, base, 'order', 'confirmed', name('Chốt đơn'), credo);
     expect(acted.config.kinds.order.statuses).toEqual([
       { key: 'confirmed', stage: 'confirmed', word: credo, act: name('Chốt đơn') },
@@ -1379,7 +1371,7 @@ describe('the act of a step’s button', () => {
   });
 
   it('status-colors#S5: changes nothing at a key no status holds, or where there is no act to take off', () => {
-    const base = draftOf(DEFAULT_FLOW);
+    const base = draftOf(BARE_FLOW);
     expect(setAct(FLOW_KINDS, base, 'order', 'nowhere', name('x'), credo)).toBe(base);
     expect(setAct(FLOW_KINDS, base, 'order', 'confirmed', name(''), credo)).toBe(base);
   });

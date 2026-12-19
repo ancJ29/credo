@@ -1,4 +1,5 @@
 import {
+  BARE_FLOW,
   DEFAULT_FLOW,
   FLOW_KINDS,
   FLOW_COLOURS,
@@ -66,9 +67,9 @@ const word = (text: string) => ({ vi: text, en: text });
 /** Three configs written as support might: a rule from the order to its delivery, no rule at a cancelled delivery, ways nobody needs. */
 const BY_HAND: Record<string, FlowConfig> = {
   'a rule from the order to its delivery': {
-    ...DEFAULT_FLOW,
+    ...BARE_FLOW,
     rules: [
-      ...DEFAULT_FLOW.rules,
+      ...BARE_FLOW.rules,
       {
         key: 'order-asks',
         when: { kind: 'order', status: 'confirmed' },
@@ -76,7 +77,7 @@ const BY_HAND: Record<string, FlowConfig> = {
       },
     ],
   },
-  'no rule at a cancelled delivery': { ...DEFAULT_FLOW, rules: [DEFAULT_FLOW.rules[0]] },
+  'no rule at a cancelled delivery': { ...BARE_FLOW, rules: [BARE_FLOW.rules[0]] },
   'ways nobody needs': {
     kinds: {
       order: {
@@ -93,9 +94,9 @@ const BY_HAND: Record<string, FlowConfig> = {
           ['confirmed', 'c-third'],
         ],
       },
-      request: DEFAULT_FLOW.kinds.request,
+      request: BARE_FLOW.kinds.request,
     },
-    rules: DEFAULT_FLOW.rules,
+    rules: BARE_FLOW.rules,
   },
 };
 /** The example that keeps goods, with the orders' statuses made up to 19 (the limit is 20, and its ways 420), so that a walk meets the limits. */
@@ -114,6 +115,7 @@ function nearLimits(): FlowConfig {
 
 const STARTS: Record<string, FlowConfig> = {
   'the default': DEFAULT_FLOW,
+  'the engine’s own, no step of a company’s': BARE_FLOW,
   'the example’s own': DEMO_OWN_STATUSES,
   'one that sets goods aside when prepared': DEMO_PREPARED,
   'one near the limits': nearLimits(),
@@ -232,9 +234,8 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
       expect(room, `seed ${seed} step ${step} ${act}: ${kind}/${key}`).toBe(moved !== draft);
       draft = moved;
       // a move touches no way and no word: what is sent differs only in the order
-      expect(settled(FLOW_KINDS, moved).kinds[kind]?.moves ?? []).toEqual(
-        settled(FLOW_KINDS, before).kinds[kind]?.moves ?? [],
-      );
+      // (the stored ways, not what `settled` adds: it adds a way from the stage's own to the first status in the list that no way reaches, so the list's order moves that one)
+      expect(moved.config.kinds[kind]?.moves ?? []).toEqual(before.config.kinds[kind]?.moves ?? []);
       // and moving it back puts the config back (no change is seen by the page)
       if (room) {
         const back = moveStatus(FLOW_KINDS, moved, kind, key, act === 'up' ? 'down' : 'up');
