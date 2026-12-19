@@ -3238,6 +3238,11 @@ export function createFakeApi({
         }
         // The fake's own date is the data set's today, as the page's is.
         if (isWrongDate(request.id, DEMO_TODAY)) throw new ApiError(400, true, null, WRONG_DATE);
+        // The order it is copied from is one of the company's, else a bad link.
+        const original = request.copiedFrom
+          ? ordersAt(madeOn(request.copiedFrom) ?? '').at(request.copiedFrom)?.record
+          : undefined;
+        if (request.copiedFrom && !original) throw new ApiError(400);
         const made: Order = {
           id: request.id,
           number: dayCode(
@@ -3252,6 +3257,7 @@ export function createFakeApi({
           madeAt: Date.now(),
           extra: structuredClone(request.extra),
           ...(request.note ? { note: request.note } : {}),
+          ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
         };
         enter('order.create', made.id, null, { number: made.number, day: made.day });
         return {

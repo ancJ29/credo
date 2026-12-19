@@ -180,6 +180,15 @@ export function registerOrderRoutes(
       if (standing) return again(standing, standingCopy);
       mustBeToday(id, dateNow());
       const { customer, lines, total } = await priced(storage, body);
+      // The order it is copied from is one of this company's, else a bad link; its number is kept beside its id as a memo.
+      const original = body.copiedFrom
+        ? (await readWhole(storage, listOf('orders', body.copiedFrom))).records.find(
+            ({ record }) => record.id === body.copiedFrom,
+          )?.record
+        : undefined;
+      if (body.copiedFrom && !original) {
+        throw new HttpError(400, 'Bad request', { details: 'an order of the company to copy' });
+      }
       // How the code is made, read once before the write: a save of it during this add applies to the next.
       const numbering = (await readDocumentSetup(storage, 'orders')).setup.numbering;
       const { put, answer, copy } = await change(request, listOf('orders', id), (list) => {
@@ -200,6 +209,7 @@ export function registerOrderRoutes(
           madeAt: now(),
           extra: body.extra,
           ...(body.note ? { note: body.note } : {}),
+          ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
         };
         return { put: [order], numbering: { ...list.numbering, orders: count }, answer: null };
       });

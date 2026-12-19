@@ -3,6 +3,7 @@ import {
   filedKindOf,
   madeOn,
   newFiledId,
+  type OrderDoc,
   type SavedOrder,
   type SaveOrderRequest,
 } from '@credo/shared';
@@ -10,8 +11,8 @@ import { Stack } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
-import { Editor } from '../../parts/OrderForm';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { type CopyStart, Editor } from '../../parts/OrderForm';
 import { putDoc, putOrder } from '../../copies';
 import { ApiError } from '../../api';
 import { NotThere } from '../../parts/NotThere';
@@ -21,9 +22,47 @@ import { useRecordEdit } from '../../useRecordEdit';
 import type { PageProps } from '../../page';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { OrderOf, SaveSays } from '../../parts/OrderOf';
+import { Loaded } from '../../frame/Loaded';
+import { useOrder } from '../../orders';
 
-/** A new order: the form, and the order's own page once it is saved. */
+/** A new order: the form, and the order's own page once it is saved. With `?copy=<order id>` the form starts as a copy of that order. */
 export function NewOrderPage(page: PageProps) {
+  const [params] = useSearchParams();
+  const from = params.get('copy');
+  return from !== null && filedKindOf(from) === 'orders' && madeOn(from) !== null ? (
+    <CopyOrderPage page={page} id={from} />
+  ) : (
+    <NewOrder page={page} start={undefined} />
+  );
+}
+
+/** What a copy starts from: the original's customer, lines, note and extra fields, never its number, day, state or what came after. */
+const startOf = ({ record }: OrderDoc): CopyStart => ({
+  customerId: record.customer.id,
+  lines: record.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+  note: record.note ?? '',
+  extra: structuredClone(record.extra),
+  from: { id: record.id, number: record.number },
+});
+
+/** The original is read first, then the form starts from it; an order that is not there is said so. */
+function CopyOrderPage({ page, id }: { page: PageProps; id: string }) {
+  const { t } = useTranslation();
+  const copy = useOrder(page, id);
+  return (
+    <Loaded status={copy.status} onRetry={copy.reload}>
+      {copy.doc === null ? (
+        <NotThere back={{ href: '/orders', children: t('orders.back') }}>
+          {t('orders.orderNotThere')}
+        </NotThere>
+      ) : (
+        <NewOrder page={page} start={startOf(copy.doc)} />
+      )}
+    </Loaded>
+  );
+}
+
+function NewOrder({ page, start }: { page: PageProps; start: CopyStart | undefined }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -32,7 +71,7 @@ export function NewOrderPage(page: PageProps) {
    * answer, midnight between, is the same order, found on its first day. Dropped when the BFF refuses it, so the next press
    * makes it anew from the date as it stands then (a device whose date was wrong and is set right). */
   const made = useRef<string | null>(null);
-  const create = (request: SaveOrderRequest) =>
+  const create = (request: SaveOrderRequest & { copiedFrom?: string }) =>
     void record.save(
       async () => {
         const id = (made.current ??= newFiledId('orders', page.today(), newId()));
@@ -66,7 +105,7 @@ export function NewOrderPage(page: PageProps) {
     <Stack gap="lg">
       <PageHeader title={t('orders.newTitle')} />
       <SaveSays outcome={record.outcome} detail={record.detail} onReload={record.clear} />
-      <Editor page={page} existing={null} saving={record.saving} onSave={create} />
+      <Editor page={page} existing={null} saving={record.saving} onSave={create} copy={start} />
     </Stack>
   );
 }
