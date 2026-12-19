@@ -153,9 +153,9 @@ export const REQUEST_FLOW: FlowKind = {
   },
 };
 
-/** What a company that sets nothing runs: today's two automatic things, as rules. A delivery delivered
- * fulfils its order; one cancelled leaves its order where a confirmed order stands. */
-export const DEFAULT_FLOW: FlowConfig = {
+/** The engine's own, with no step of a company's: today's two automatic things, as rules. A delivery
+ * delivered fulfils its order; one cancelled leaves its order where a confirmed order stands. */
+export const BARE_FLOW: FlowConfig = {
   kinds: { order: { statuses: [], moves: [] }, request: { statuses: [], moves: [] } },
   rules: [
     {
@@ -169,4 +169,59 @@ export const DEFAULT_FLOW: FlowConfig = {
       then: { link: 'order', status: 'confirmed' },
     },
   ],
+};
+
+/** What a company that sets nothing runs: the legacy app's default order statuses (new, confirmed, ready,
+ * shipped, delivered, cancelled), their words and colours (the nearest of credo's, never a hex) and the
+ * button each carries; the company confirms first, and the steps go forward only. */
+export const DEFAULT_FLOW: FlowConfig = {
+  kinds: {
+    order: {
+      confirmFirst: true,
+      statuses: [
+        {
+          key: 'confirmed',
+          stage: 'confirmed',
+          word: { vi: 'Mới', en: 'New' },
+          colour: 'hue-4',
+          act: { vi: 'Mới', en: 'New' },
+        },
+        {
+          key: 'accepted',
+          stage: 'confirmed',
+          word: { vi: 'Đã xác nhận', en: 'Confirmed' },
+          colour: 'hue-2',
+          act: { vi: 'Xác nhận', en: 'Confirm' },
+        },
+        {
+          key: 'ready',
+          stage: 'confirmed',
+          word: { vi: 'Có hàng', en: 'In stock' },
+          colour: 'hue-1',
+          act: { vi: 'Có hàng', en: 'Mark ready' },
+        },
+        {
+          key: 'shipped',
+          stage: 'confirmed',
+          word: { vi: 'Đã gửi', en: 'Shipped' },
+          colour: 'warning',
+          act: { vi: 'Gửi hàng', en: 'Ship' },
+        },
+        { key: 'fulfilled', stage: 'fulfilled', word: { vi: 'Đã giao', en: 'Delivered' } },
+        {
+          key: 'cancelled',
+          stage: 'cancelled',
+          word: { vi: 'Đã hủy', en: 'Cancelled' },
+          act: { vi: 'Hủy', en: 'Cancel' },
+        },
+      ],
+      moves: [
+        ['confirmed', 'accepted'],
+        ['accepted', 'ready'],
+        ['ready', 'shipped'],
+      ],
+    },
+    request: { statuses: [], moves: [] },
+  },
+  rules: BARE_FLOW.rules.slice(0, 1),
 };

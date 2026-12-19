@@ -1,5 +1,6 @@
 import {
   checkFlowMeaning,
+  BARE_FLOW,
   DEFAULT_FLOW,
   type FlowColour,
   type FlowConfig,
@@ -895,7 +896,7 @@ export function offered(
 
 /** The one answer the kinds' own declaration gives for where a stage sends the linked record (a finished delivery: its order's finish), whatever a company's config says; `null` where it gives more than one. */
 export function declaredRule(kinds: FlowKinds, kind: string, stage: string): string | null {
-  const offer = offered(kinds, draftOf(DEFAULT_FLOW), kind, stage);
+  const offer = offered(kinds, draftOf(BARE_FLOW), kind, stage);
   const choices = offer?.choices ?? [];
   return choices.length === 1 && choices[0].to !== null ? choices[0].to : null;
 }
