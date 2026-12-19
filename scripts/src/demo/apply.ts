@@ -398,6 +398,12 @@ async function unlessChanged<T>(
   return reply.json() as T;
 }
 
+/** How far a day is applied. `until` is the moment of the run, for a day not yet over (`previewToday`): an event
+ * after it is not made, and an order is made only if every one of its events up to its end here is
+ * before it, so a run never leaves one half done. `known` is a day an earlier run previewed: what it
+ * wrote is the seed's own, left without a word. */
+type Within = { until?: number; known?: boolean };
+
 /** What a day's orders did, for the log. */
 type OrderStats = { saved: number; sent: number; cancelled: number; drafts: number };
 
@@ -411,6 +417,7 @@ async function dayOrders(
   day: string,
   skipped: string[],
   log: Log,
+  within: Within = {},
 ): Promise<OrderStats> {
   const stats: OrderStats = { saved: 0, sent: 0, cancelled: 0, drafts: 0 };
   const planned = plannedOrders(copy.client, copy.scenario, day);
@@ -452,6 +459,9 @@ async function dayOrders(
     return closedOn.get(date)!;
   };
   for (const plan of planned) {
+    // the last event of the order's own, which must have come before the run's moment
+    const ends = plan.outcome === 'cancelled' ? plan.cancelAt : plan.sentAt || plan.madeAt;
+    if (within.until !== undefined && ends > within.until) continue;
     const customer = customers.records.find(({ record }) => record.code === plan.customer)?.record;
     const lines = plan.lines.map((line) => ({
       productId: products.records.find(({ record }) => record.code === line.product)?.record.id,
@@ -467,8 +477,12 @@ async function dayOrders(
       continue;
     }
     if (held.has(`${plan.customer}|${plan.madeAt}`)) {
-      skipped.push(`the order of ${plan.customer} on ${day} is already there`);
-      log(`${copy.code}: the order of ${plan.customer} on ${day} is already there, left as it is`);
+      if (!within.known && within.until === undefined) {
+        skipped.push(`the order of ${plan.customer} on ${day} is already there`);
+        log(
+          `${copy.code}: the order of ${plan.customer} on ${day} is already there, left as it is`,
+        );
+      }
       continue;
     }
     driver.at(plan.madeAt);
@@ -556,9 +570,12 @@ async function dayDeliveries(
   day: string,
   skipped: string[],
   log: Log,
+  within: Within = {},
 ): Promise<DeliveryStats> {
   const stats: DeliveryStats = { delivered: 0, largest: 0 };
-  const planned = plannedDeliveries(copy.client, copy.scenario, day);
+  const planned = plannedDeliveries(copy.client, copy.scenario, day).filter(
+    (plan) => within.until === undefined || plan.deliverAt <= within.until,
+  );
   if (planned.length === 0) return stats;
   const { records } = await deliveriesOn(driver, day);
   const drivers = await deliverersOf(driver);
@@ -571,8 +588,10 @@ async function dayDeliveries(
     if (!doc) continue;
     const { v: version, record: request } = doc;
     if (request.state !== 'waiting') {
-      skipped.push(`${request.number} is already ${request.state}`);
-      log(`${copy.code}: ${request.number} is already ${request.state}, left as it is`);
+      if (!within.known && within.until === undefined) {
+        skipped.push(`${request.number} is already ${request.state}`);
+        log(`${copy.code}: ${request.number} is already ${request.state}, left as it is`);
+      }
       continue;
     }
     // A driver the seed reads as archived or no longer allowed to deliver is what their users
@@ -695,6 +714,37 @@ async function dayCloses(
 }
 
 /**
+ * Today, as far as the run's moment `now` goes, so a copy shown today looks like a company at work:
+ * the orders of today's plan made, sent or cancelled by `now`, today's requests delivered whose time has
+ * come, and with them the orders the plans of the days before made for the days ahead (they wait, sent to
+ * a driver, for their day). Today is not a day of the ledger: it stays at yesterday. The next run applies
+ * today as a day, whose plan is the same one, so what is here is found and left (an order by its customer
+ * and its time, a request by its state), and the rest of the day is made then: nothing is written twice and
+ * nothing here clashes. An order is made only whole (every event up to its end before `now`), so a day
+ * never holds one half done. A run again the same day adds only what the moment has since passed.
+ */
+async function previewToday(
+  driver: Driver,
+  copy: MappedCopy,
+  today: string,
+  now: number,
+  blocks: readonly SeedBlock[],
+  log: Log,
+) {
+  // what a person left of the seed's own is not told again: this is the day's second look
+  const quiet: string[] = [];
+  await driver.open(atMinute(today, OPENING_MINUTE));
+  try {
+    await dayOrders(driver, copy, today, quiet, log, { until: now });
+    if (blocks.includes('deliveries')) {
+      await dayDeliveries(driver, copy, today, quiet, log, { until: now });
+    }
+  } finally {
+    await driver.close();
+  }
+}
+
+/**
  * Brings one mapped copy up to yesterday. A client with no ledger is filled only if it holds what
  * the operator's create left; the ledger is written first, so two runs cannot both start a fill.
  * Each missed day after the ledger's last is applied in order, the BFF's clock at each event's time,
@@ -708,6 +758,8 @@ export async function applyCopy(
   today: string,
   log: Log = () => undefined,
   photos: PhotoSink = FORGETTING_SINK,
+  /** The moment of the run, in milliseconds: given, today's own orders and deliveries up to it are made too (`previewToday`). */
+  now?: number,
 ): Promise<Report> {
   const through = addDays(today, -1);
   const skipped: string[] = [];
@@ -793,9 +845,11 @@ export async function applyCopy(
       log(`${copy.code}: ${day} applied, ${events.length} events`);
       // Each block needs the one before it: a day's orders, then the requests delivered, then the
       // drivers' days closed.
-      if (blocks.includes('orders')) await dayOrders(driver, copy, day, skipped, log);
+      // The first day a run applies may be the day the run before it previewed, as `today`.
+      const known = day === missed[0];
+      if (blocks.includes('orders')) await dayOrders(driver, copy, day, skipped, log, { known });
       if (blocks.includes('deliveries')) {
-        const stats = await dayDeliveries(driver, copy, day, skipped, log);
+        const stats = await dayDeliveries(driver, copy, day, skipped, log, { known });
         delivered.delivered += stats.delivered;
         delivered.largest = Math.max(delivered.largest, stats.largest);
       }
@@ -814,6 +868,9 @@ export async function applyCopy(
     if (next === null) return done('refused', 'the ledger moved under the run, stopped');
     tag = next;
     days.push(day);
+  }
+  if (now !== undefined && ledger.filled && blocks.includes('orders')) {
+    await previewToday(driver, copy, today, now, blocks, log);
   }
   if (delivered.delivered > 0) {
     log(
@@ -847,7 +904,15 @@ export async function startDemo(
       });
       if (made === 'taken') throw new Error(`${copy.code}: the service already holds it`);
       for (const back of [3, 2, 1, 0]) {
-        const report = await applyCopy(storage, copy, addDays(today, -back), undefined, photos);
+        // the last run is today's, which also makes today as far as the moment goes
+        const report = await applyCopy(
+          storage,
+          copy,
+          addDays(today, -back),
+          undefined,
+          photos,
+          back === 0 ? Date.now() : undefined,
+        );
         if (report.status !== 'ok') throw new Error(`${copy.code}: ${report.note}`);
       }
       return { ...copy, rootPassword: made.password };

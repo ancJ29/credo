@@ -75,15 +75,7 @@ export function plannedOrders(client: string, scenario: ScenarioId, day: string)
   const count = orders.perDay - spread + s.int(2 * spread + 1);
   const planned = Array.from({ length: count }, (): PlannedOrder => {
     const customer = s.pick(customers);
-    const chosen = new Set<string>();
-    const wanted = within(s, orders.lines);
-    while (chosen.size < wanted) chosen.add(s.pick(stocked).code);
-    const codes = [...chosen];
-    if (services.length > 0 && s.chance(orders.serviceLine)) codes.push(s.pick(services).code);
-    const lines = codes.map((product) => ({
-      product,
-      quantity: within(s, orders.quantities[unitOf.get(product)!] ?? orders.otherQuantity),
-    }));
+    const lines = linesOf(s, orders, stocked, services, unitOf);
     const minute = within(s, orders.made);
     const madeAt = atMinute(day, minute) + secondsOf(s);
     const drawn = s.next();
@@ -116,14 +108,96 @@ export function plannedOrders(client: string, scenario: ScenarioId, day: string)
       photoDraw,
     };
   });
-  return planned.sort((a, b) => a.madeAt - b.madeAt);
+  return [...planned, ...aheadMadeOn(client, scenario, day)].sort((a, b) => a.madeAt - b.madeAt);
+}
+
+type Orders = (typeof SCENARIOS)[ScenarioId]['orders'];
+type Product = { code: string; unit: string };
+
+/** The lines of one order: some stocked products and, at the scenario's odds, one service. */
+function linesOf(
+  s: Stream,
+  orders: Orders,
+  stocked: Product[],
+  services: Product[],
+  unitOf: Map<string, string>,
+) {
+  const chosen = new Set<string>();
+  const wanted = within(s, orders.lines);
+  while (chosen.size < wanted) chosen.add(s.pick(stocked).code);
+  const codes = [...chosen];
+  if (services.length > 0 && s.chance(orders.serviceLine)) codes.push(s.pick(services).code);
+  return codes.map((product) => ({
+    product,
+    quantity: within(s, orders.quantities[unitOf.get(product)!] ?? orders.otherQuantity),
+  }));
+}
+
+/** How many days ahead the orders made ahead reach: a week. */
+const AHEAD_DAYS = 7;
+
+/**
+ * The orders confirmed ahead for one delivery day: a pure function of the client, its scenario and
+ * that day, none for a Sunday. Each working day has one made a week before it (so a copy run today
+ * holds one for every one of the next seven days) and about half a day a second, made two to six days
+ * before it; each is sent to a driver at once and delivered on its day, so the run of that day finds
+ * its request waiting and delivers it. An order whose made-day would be a Sunday is made the working day
+ * before. Each is made by its own day's plan (`plannedOrders`), never by a run of its own: the copy's
+ * ledger needs nothing for them, and a run that finds one there leaves it.
+ */
+function aheadFor(client: string, scenario: ScenarioId, target: string) {
+  if (isSunday(target)) return [];
+  const { orders, deliveries } = SCENARIOS[scenario];
+  const { customers, stocked, services } = held(client, scenario);
+  const unitOf = new Map([...stocked, ...services].map((one) => [one.code, one.unit]));
+  const s = streamOf(client, scenario, 'ahead', target);
+  const ahead = [AHEAD_DAYS, ...(s.chance(0.5) ? [2 + s.int(AHEAD_DAYS - 2)] : [])];
+  return ahead.map((days) => {
+    const made = addDays(target, -days);
+    const madeDay = isSunday(made) ? previousWorkingDay(made) : made;
+    const customer = s.pick(customers);
+    const lines = linesOf(s, orders, stocked, services, unitOf);
+    const madeAt = atMinute(madeDay, within(s, orders.made)) + secondsOf(s);
+    const sentAt = madeAt + within(s, orders.toSend) * MINUTE;
+    const driverDraw = s.next();
+    const deliverAt = atMinute(target, within(s, deliveries.laterDay)) + secondsOf(s);
+    const photoDraw = s.next();
+    const order: PlannedOrder = {
+      customer,
+      lines,
+      madeAt,
+      outcome: 'confirmed',
+      sentAt,
+      sendFor: target,
+      driverDraw,
+      cancelAt: 0,
+      deliverAt,
+      photoDraw,
+    };
+    return { madeDay, order };
+  });
+}
+
+/** The orders a day makes for the days ahead (`aheadFor`). */
+function aheadMadeOn(client: string, scenario: ScenarioId, day: string) {
+  return Array.from({ length: AHEAD_DAYS }, (_, at) => addDays(day, at + 2))
+    .flatMap((target) => aheadFor(client, scenario, target))
+    .filter((one) => one.madeDay === day)
+    .map((one) => one.order);
 }
 
 /** The requests planned for a day: those sent for it from the working day before and from the day
  * itself, to be delivered, in the order of their delivery times. */
 export function plannedDeliveries(client: string, scenario: ScenarioId, day: string) {
-  return [previousWorkingDay(day), day]
-    .flatMap((made) => plannedOrders(client, scenario, made))
+  return [
+    ...[previousWorkingDay(day), day].flatMap((made) => plannedOrders(client, scenario, made)),
+    ...aheadFor(client, scenario, day).map((one) => one.order),
+  ]
+    .filter(
+      (order, at, all) =>
+        all.findIndex((one) => one.customer === order.customer && one.sentAt === order.sentAt) ===
+        at,
+    )
     .filter((order) => order.outcome === 'confirmed' && order.sendFor === day)
     .sort((a, b) => a.deliverAt - b.deliverAt);
 }
