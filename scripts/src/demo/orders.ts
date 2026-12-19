@@ -1,4 +1,5 @@
-import { addDays, atMinute, isSunday } from './days';
+import { fateOfSlot, type OpenFate, slotOf } from '../demo-status';
+import { addDays, atMinute, isSunday, vietnamToday } from './days';
 import { customersOf, productsOf } from './lists';
 import { SCENARIOS, type ScenarioId } from './scenarios';
 import { type Stream, streamOf } from './stream';
@@ -200,4 +201,23 @@ export function plannedDeliveries(client: string, scenario: ScenarioId, day: str
     )
     .filter((order) => order.outcome === 'confirmed' && order.sendFor === day)
     .sort((a, b) => a.deliverAt - b.deliverAt);
+}
+
+/**
+ * What the default flow's open steps make of a planned order, on a run whose today is `today`, or null where the order
+ * runs its course (delivered, cancelled, a draft). The same rule as the local copy's days (`demo-status.ts`): an order
+ * given its delivery note and waiting is one sent for today or a later day (so its day, once past, delivers it as
+ * any other); one not yet given a note is one made yesterday or today.
+ */
+export function openFateOf(
+  client: string,
+  scenario: ScenarioId,
+  plan: PlannedOrder,
+  today: string,
+): OpenFate | null {
+  if (plan.outcome !== 'confirmed') return null;
+  const fate = fateOfSlot(slotOf(`${client}|${scenario}|${plan.madeAt}|${plan.customer}`));
+  if (!fate) return null;
+  if (fate.given) return plan.sendFor >= today ? fate : null;
+  return vietnamToday(plan.madeAt) >= addDays(today, -1) ? fate : null;
 }
