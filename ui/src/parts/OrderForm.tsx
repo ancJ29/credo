@@ -54,6 +54,15 @@ type Existing = {
 
 type Lines = { productId: string; quantity: number }[];
 
+/** What a new order starts from when it is a copy: the original's customer, lines, note and extra fields, and where it came from. */
+export type CopyStart = {
+  customerId: string;
+  lines: Lines;
+  note: string;
+  extra: SaveOrderRequest['extra'];
+  from: { id: string; number: string };
+};
+
 /** The window the order's add row opened over it: a customer's or a product's, with what was typed. */
 type Adding = { kind: 'customer' | 'product'; typed: string; window: number };
 
@@ -84,15 +93,18 @@ function FormFields({
   products,
   saving,
   onSave,
+  copy,
 }: {
   page: PageProps;
+  /** A new order started as a copy of another. */
+  copy?: CopyStart;
   /** The draft being changed and what its page does with a step; none for a new order. */
   existing: Existing | null;
   customers: Customer[];
   products: Product[];
   saving: boolean;
   /** What the boxes hold (over the version they were drawn from, for a draft) and the rows the save changes. */
-  onSave: (request: SaveOrderRequest, changed: string[]) => void;
+  onSave: (request: SaveOrderRequest & { copiedFrom?: string }, changed: string[]) => void;
 }) {
   const latest = existing?.doc ?? null;
   // The order the form was drawn from: a save goes out over its version, never over a newer one that
@@ -107,9 +119,22 @@ function FormFields({
   const prices = seesPrices(page.user);
   const lineRow = useLineRow(prices);
   const day = doc?.record.day ?? page.today();
-  const [customerId, setCustomerId] = useState(doc?.record.customer.id ?? '');
-  const [lines, setLines] = useState<Lines>(() => linesOf(doc));
-  const [note, setNote] = useState(noteOf(doc));
+  // A copy keeps the lines whose product still exists and the customer if it still does; the page says how many lines were left out.
+  const copied = useMemo(
+    () =>
+      copy
+        ? {
+            customerId: customers.some((one) => one.id === copy.customerId) ? copy.customerId : '',
+            lines: copy.lines.filter((line) => products.some((one) => one.id === line.productId)),
+          }
+        : null,
+    // The start is read once: the form is the person's from then on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const [customerId, setCustomerId] = useState(copied?.customerId ?? doc?.record.customer.id ?? '');
+  const [lines, setLines] = useState<Lines>(() => copied?.lines ?? linesOf(doc));
+  const [note, setNote] = useState(copy?.note ?? noteOf(doc));
   const [productId, setProductId] = useState('');
   /** What the quantity box holds, as typed: nothing until a quantity is typed, which counts as one. */
   const [quantityText, setQuantityText] = useState('');
@@ -219,7 +244,7 @@ function FormFields({
   const noteHeld = (order: OrderDoc | null) => note.trim() === noteOf(order);
   const holds = (order: OrderDoc | null) =>
     customerHeld(order) && linesHeld(order) && noteHeld(order);
-  const dirty = !holds(doc);
+  const dirty = !holds(doc) || copy !== undefined;
   // What the page is told also counts the add row (a product chosen, a quantity typed, not added yet):
   // a person typed it, and a narrowing window must not let it go. The newer-order line below keeps
   // reading `dirty` alone; the steps beside the form also count a product in hand (`inHand`), which a
@@ -267,7 +292,8 @@ function FormFields({
       {
         customerId,
         lines: sent,
-        extra: doc?.record.extra ?? {},
+        extra: doc?.record.extra ?? copy?.extra ?? {},
+        ...(copy ? { copiedFrom: copy.from.id } : {}),
         ...(noteHeld(null) && noteHeld(doc) ? {} : { note: note.trim() }),
         ...(doc ? { version: doc.v } : {}),
       },
@@ -415,6 +441,16 @@ function FormFields({
   );
   const main = (
     <Stack gap="lg" data-open-form>
+      {copy && (
+        <Stack gap={4}>
+          <Text>{t('orders.copiedFrom', { number: copy.from.number })}</Text>
+          {copied && copied.lines.length < copy.lines.length && (
+            <FormMessage kind="info">
+              {t('orders.copyLeftOut', { count: copy.lines.length - copied.lines.length })}
+            </FormMessage>
+          )}
+        </Stack>
+      )}
       {savedBefore !== null && (
         <FormMessage kind="warning">{t('orders.savedBefore', { name: savedBefore })}</FormMessage>
       )}
@@ -483,7 +519,8 @@ export function Editor(props: {
   page: PageProps;
   existing: Existing | null;
   saving: boolean;
-  onSave: (request: SaveOrderRequest, changed: string[]) => void;
+  onSave: (request: SaveOrderRequest & { copiedFrom?: string }, changed: string[]) => void;
+  copy?: CopyStart;
 }) {
   const customers = useCopy('customers', props.page, { every: true });
   const products = useCopy('products', props.page, { every: true });
