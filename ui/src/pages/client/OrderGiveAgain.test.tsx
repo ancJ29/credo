@@ -20,6 +20,16 @@ describe('an order whose delivery note was cancelled', () => {
   it('is offered to be given again, in the default flow, where it was offered no give while its note stood', async () => {
     atWidth('wide');
     const request = sent.request!;
+    // while its note stands the order offers no give
+    openApp(`/orders/${sent.id}`, { as: LAN, language: 'vi' });
+    await screen.findByRole('heading', {
+      level: 2,
+      name: words.orders.orderTitle.replace('{{number}}', sent.number),
+    });
+    expect(screen.queryByRole('button', { name: words.orders.sendAgain })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.orders.confirm })).toBeNull();
+    document.body.innerHTML = '';
+
     const drawn = openApp(`/orders/${sent.id}`, {
       as: LAN,
       language: 'vi',

@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { createI18n, DICTIONARIES } from '../i18n';
-import { DeliveredParts } from './DeliveredOrder';
+import { sceneParts } from '../scene';
+import { DeliveredParts, OrderCustomer } from './DeliveredOrder';
 import { noRequestOf } from './OrderParts';
 
 const vi = DICTIONARIES.vi;
@@ -59,5 +60,32 @@ describe('what an order says where its delivery would be', () => {
 
   it('with parts and neither state: no request was made', () => {
     expect(noRequestOf(say, { ...parted, state: 'cancelled' })).toBe(vi.orders.noRequest);
+  });
+});
+
+describe('the customer an order’s page draws', () => {
+  const cancelled = DEMO_ORDERS.find((one) => one.state === 'cancelled')!;
+  const pageOf = () => {
+    const { api, shrink } = sceneParts({ language: 'vi' });
+    return {
+      api,
+      user: { name: 'root', root: true, permissions: {} },
+      onSignedOut: () => {},
+      onForbidden: () => {},
+      today: () => '2026-11-04',
+      shrink,
+    };
+  };
+  const name = new RegExp(cancelled.customer.name);
+
+  it('draws every line of the customer where its head draws none, and leaves out those the head already shows', async () => {
+    const whole = draw(<OrderCustomer page={pageOf()} order={cancelled} seesDeliveries />, 'vi');
+    expect(await screen.findByText(name)).toBeTruthy();
+    whole.unmount();
+
+    draw(<OrderCustomer page={pageOf()} order={cancelled} seesDeliveries inHead />, 'vi');
+    // the code stays (the head draws no code); the name the head draws is left out
+    await screen.findByText(new RegExp(String(cancelled.customer.code)));
+    expect(screen.queryByText(name)).toBeNull();
   });
 });
