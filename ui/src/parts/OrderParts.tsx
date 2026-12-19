@@ -1046,7 +1046,13 @@ export function SendForm({
                   autoComplete="off"
                   w={SEND_WINDOW.quantityW}
                   value={line.text}
-                  styles={{ input: { height: 48, textAlign: 'right', fontSize: 'var(--mantine-font-size-md)' } }}
+                  styles={{
+                    input: {
+                      height: 48,
+                      textAlign: 'right',
+                      fontSize: 'var(--mantine-font-size-md)',
+                    },
+                  }}
                   error={line.bad}
                   onChange={(event) => onQuantity?.(line.productId, event.currentTarget.value)}
                 />
