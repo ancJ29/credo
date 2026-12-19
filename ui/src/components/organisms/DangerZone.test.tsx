@@ -1,3 +1,4 @@
+import type { FlowColour } from '@credo/shared';
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -77,6 +78,13 @@ describe('DangerZone', () => {
           { ...rows(vi.fn(), vi.fn())[0], colour: 'info' },
           { ...rows(vi.fn(), vi.fn())[1], colour: 'hue-4' },
           { title: 'Close', line: 'Shut it', icon: <svg />, onAct: vi.fn() },
+          {
+            title: 'Odd',
+            line: 'A colour no list holds',
+            icon: <svg />,
+            onAct: vi.fn(),
+            colour: 'constructor' as FlowColour,
+          },
         ]}
       />,
     );
@@ -88,6 +96,7 @@ describe('DangerZone', () => {
     expect(style('Lock the account')).toContain('--mantine-color-gray-text');
     expect(style('Delete')).toContain('var(--credo-dept-4)');
     expect(style('Close')).toContain(`--mantine-color-${TONES.danger}`);
+    expect(style('Odd')).toContain(`--mantine-color-${TONES.danger}`);
     const title = screen.getByText('Delete', { selector: 'p' });
     expect(title.getAttribute('style') ?? '').toContain('var(--credo-dept-4)');
     expect(screen.getByText('Close', { selector: 'p' }).getAttribute('style') ?? '').toContain(

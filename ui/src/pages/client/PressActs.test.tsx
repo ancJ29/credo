@@ -122,6 +122,32 @@ describe('credo’s own presses read the act the company named', () => {
     expect(drawn.api.cancelOrder).toHaveBeenCalledOnce();
   });
 
+  it('status-colors#S12: after a cancel pressed by the act’s name, the message and the history line are credo’s own words, as without an act', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) => {
+        flowIs()(spied, original);
+        spied.orderHistory.mockResolvedValue({
+          lines: [
+            { id: 'c1', action: 'order.cancel', at: `${DEMO_TODAY}T09:00:00.000Z`, by: 'Tuấn' },
+          ],
+        });
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Bỏ đơn' }));
+    await user.click(await screen.findByRole('radio', { name: words.orders.reasonChangedMind }));
+    await user.click(await screen.findByRole('button', { name: `Bỏ đơn ${draft.number}` }));
+    expect(drawn.api.cancelOrder).toHaveBeenCalledOnce();
+
+    expect((await screen.findByRole('status')).textContent).toBe('Đã hủy đơn hàng.');
+    await user.click(await screen.findByRole('button', { name: words.history.open }));
+    expect(await screen.findByRole('heading', { name: 'Hủy đơn hàng' })).toBeTruthy();
+    expect(screen.queryByText(/Bỏ đơn/)).toBeNull();
+  });
+
   it('status-colors#S12: from 768 the order’s confirm card and cancel card say the act, the question first and its press with the number', async () => {
     atWidth('wide');
     const drawn = openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: flowIs() });

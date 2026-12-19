@@ -1444,6 +1444,42 @@ describe('the act of a step’s button', () => {
     expect(missing(FLOW_KINDS, named('Giao đơn này', false))).toEqual([]);
   });
 
+  it('status-colors#S9: the sends of a confirmed order and a led step’s default button count as shown, in the languages shown, for the order alone', () => {
+    const page = {
+      sends: (kind: string) =>
+        kind === 'order'
+          ? [
+              { vi: 'Giao đơn này', en: 'Send this order' },
+              { vi: 'Giao lại đơn này', en: 'Send this order again' },
+              { vi: 'Giao phần còn lại', en: 'Send the rest' },
+            ]
+          : [],
+      next: (word: string, language: string) =>
+        `${language === 'vi' ? 'Chuyển sang' : 'Move to'} ${word}`,
+    };
+    const base = draftOf(DEMO_PREPARED);
+    const onTheWay = at(base, 'on-the-way')!.word;
+    const named = (act: { vi: string; en: string }, kind = 'order', key = 'prepared') =>
+      setAct(FLOW_KINDS, base, kind, key, act, credo);
+    const run = (draft: typeof base, languages: ('vi' | 'en')[] = ['vi', 'en']) =>
+      missing(FLOW_KINDS, draft, languages, words, page);
+    const twice = [{ kind: 'order', key: 'prepared', why: 'actTwice' }];
+    expect(run(named(name('Giao lại đơn này')))).toEqual(twice);
+    expect(run(named(name('giao phần còn lại')))).toEqual(twice);
+    expect(run(named({ vi: 'Soạn', en: 'Send the rest' }), ['en'])).toEqual(twice);
+    expect(run(named({ vi: 'Soạn', en: 'Send the rest' }), ['vi'])).toEqual([]);
+    // a led step that names no act says “Chuyển sang” and its name
+    expect(run(named(name(`Chuyển sang ${onTheWay.vi}`)))).toEqual(twice);
+    expect(run(named({ vi: 'Soạn', en: `Move to ${onTheWay.en}` }), ['en'])).toEqual(twice);
+    expect(run(named(name('Chuyển sang nơi khác')))).toEqual([]);
+    // the same words on the delivery are another page's
+    expect(
+      run(setAct(FLOW_KINDS, base, 'request', 'picked-up', name('Giao lại đơn này'), credo)),
+    ).toEqual([]);
+    // no page words given: nothing of the page's is compared
+    expect(missing(FLOW_KINDS, named(name('Giao lại đơn này')), ['vi', 'en'], words)).toEqual([]);
+  });
+
   it('status-colors#S13: an act at a step no press lands on and no way leads to is read nowhere, and is never refused for being said twice', () => {
     const lone = setAct(
       FLOW_KINDS,

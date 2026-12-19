@@ -83,6 +83,10 @@ describe('StatusBadge', () => {
   });
 });
 
+/** The badge's own element as it was drawn before a company could give a colour. */
+const BEFORE =
+  '<div style="--badge-radius: calc(0.25rem * var(--mantine-scale)); --badge-bg: var(--mantine-color-warning-light); --badge-color: var(--mantine-color-warning-light-color); --badge-bd: calc(0.0625rem * var(--mantine-scale)) solid transparent; text-transform: none;" class="_root_0cad96 m_347db0ec mantine-Badge-root" data-variant="light" data-status="confirmed"><span class="_label_0cad96 m_5add502a mantine-Badge-label">Confirmed</span></div>';
+
 describe('StatusBadge, a company’s colour', () => {
   const styleOf = (colour?: FlowColour) => {
     const view = render(
@@ -91,7 +95,7 @@ describe('StatusBadge, a company’s colour', () => {
       </Providers>,
     );
     const badge = screen.getByText(WORD.confirmed).closest('[data-status]') as HTMLElement;
-    const found = { style: badge.getAttribute('style') ?? '', html: view.container.innerHTML };
+    const found = { style: badge.getAttribute('style') ?? '', html: badge.outerHTML };
     view.unmount();
     return found;
   };
@@ -100,7 +104,9 @@ describe('StatusBadge, a company’s colour', () => {
     const none = styleOf();
     expect(none.style).toContain(`--mantine-color-${TONES.warning}-`);
     expect(none.style).not.toContain('--credo-dept');
-    expect(styleOf(undefined).html).toBe(none.html);
+    expect(none.html).toBe(BEFORE);
+    // a colour no list holds (an inherited name) leaves the stage's tone
+    expect(styleOf('constructor' as FlowColour).html).toBe(BEFORE);
   });
 
   it('status-colors#S1: draws each of the thirteen in its own colour: the four meanings in their tones, the nine hues in the departments’ colours', () => {

@@ -1,4 +1,4 @@
-import { BREAK_QUERIES, type FlowColour } from '@credo/shared';
+import { BREAK_QUERIES, FLOW_COLOURS, type FlowColour } from '@credo/shared';
 import { SCALE_VAR } from '../textScale';
 
 /** The brand's gradient button and the sign-in doors' sweep (`--credo-header-gradient`): shade 7 to shade 9, at 135 degrees. The signed-in header is flat (`--credo-header-ground`). */
@@ -293,15 +293,18 @@ export const deptName = (slot: number) => `dept-${slot}`;
 /** A department's colour as a CSS value (`var(--credo-dept-<slot>)`), by its slot, 1 to 9: what every part that draws a department in its colour reads. */
 export const deptColour = (slot: number) => `var(--credo-${deptName(slot)})`;
 
-/** A step's colour, by its name in the company's flow (`FLOW_COLOURS`), as the theme draws it: one of the app's four tones, or one of the nine department hues. The one place a name becomes a colour. */
-export const flowTone = (colour: FlowColour): string =>
-  colour.startsWith('hue-')
+/** A step's colour, by its name in the company's flow (`FLOW_COLOURS`), as the theme draws it: one of the app's four tones, or one of the nine department hues; none where the name is not one of them (a stored name an older or newer release made, or an inherited one such as `constructor`), and the part keeps its own look. The one place a name becomes a colour. */
+export const flowTone = (colour: FlowColour): string | undefined => {
+  if (!(FLOW_COLOURS as readonly string[]).includes(colour)) return undefined;
+  return colour.startsWith('hue-')
     ? deptColour(Number(colour.slice(4)))
     : TONES[colour as keyof typeof TONES];
+};
 
 /** A step's colour as a CSS colour value, for a style that Mantine's colour props do not reach: a department hue's variable, or the theme colour's main shade (7) as its variable. */
-export const flowInk = (colour: FlowColour): string => {
+export const flowInk = (colour: FlowColour): string | undefined => {
   const tone = flowTone(colour);
+  if (tone === undefined) return undefined;
   return tone.startsWith('var(') ? tone : `var(--mantine-color-${tone}-filled)`;
 };
 

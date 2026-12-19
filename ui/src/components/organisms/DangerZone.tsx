@@ -66,7 +66,7 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
                 aria-label={row.title}
                 aria-describedby={`${id}-${at}`}
                 onClick={row.onAct}
-                c={row.colour === undefined ? TONES.danger : flowTone(row.colour)}
+                c={(row.colour === undefined ? undefined : flowTone(row.colour)) ?? TONES.danger}
                 py="xs"
                 style={{ minHeight: PRESS, display: 'flex', alignItems: 'flex-start', gap: 12 }}
               >
@@ -76,7 +76,9 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
                 <Stack gap={2}>
                   <Text
                     fw={WEIGHTS.emphasis}
-                    c={row.colour === undefined ? TONES.danger : flowTone(row.colour)}
+                    c={
+                      (row.colour === undefined ? undefined : flowTone(row.colour)) ?? TONES.danger
+                    }
                   >
                     {row.title}
                   </Text>

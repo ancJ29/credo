@@ -38,7 +38,7 @@ import {
   TYPE,
   WIDE_QUERY,
 } from '../design-system/tokens';
-import { useCredoWords, useStateWord } from '../flow';
+import { useCredoWords, usePageWords, useStateWord } from '../flow';
 import {
   actColourIn,
   actIn,
@@ -146,7 +146,8 @@ function StatusPanel({
     en: '',
   };
   const credo = useCredoWords();
-  const problems = missing(FLOW_KINDS, draft, languages, credo).filter(
+  const pageWords = usePageWords();
+  const problems = missing(FLOW_KINDS, draft, languages, credo, pageWords).filter(
     (one) => one.kind === kind && one.key === key,
   );
   const problem = problems.find((one) => one.why !== 'actTwice');

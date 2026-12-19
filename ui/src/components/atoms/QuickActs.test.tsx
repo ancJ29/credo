@@ -1,3 +1,4 @@
+import type { FlowColour } from '@credo/shared';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -90,6 +91,13 @@ describe('QuickActs', () => {
           { key: 'a', label: 'Chốt đơn', icon: <svg />, onClick: vi.fn(), colour: 'hue-2' },
           { key: 'b', label: 'Gọi', icon: <svg />, href: 'tel:0901', colour: 'success' },
           { key: 'c', label: 'Khác', icon: <svg />, onClick: vi.fn() },
+          {
+            key: 'd',
+            label: 'Lạ',
+            icon: <svg />,
+            onClick: vi.fn(),
+            colour: 'constructor' as FlowColour,
+          },
         ]}
       />,
     );
@@ -100,6 +108,8 @@ describe('QuickActs', () => {
       'color: var(--mantine-color-success-filled)',
     );
     expect(iconOf('Khác').hasAttribute('style')).toBe(false);
+    // a colour no list holds draws no colour
+    expect(iconOf('Lạ').hasAttribute('style')).toBe(false);
     expect(container.querySelectorAll('span[style]')).toHaveLength(2);
   });
 });
