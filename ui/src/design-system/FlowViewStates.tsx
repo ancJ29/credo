@@ -2,6 +2,7 @@ import { DEFAULT_FLOW } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { FlowView } from '../parts/FlowView';
 import {
+  ACT_FLOW,
   CONFIRM_FIRST_FLOW,
   LIMITED_FLOW,
   SAMPLE_DEPARTMENTS,
@@ -57,6 +58,14 @@ export const FlowViewStates = [
     node: (
       <Stack p="md">
         <FlowView config={COLOUR_FLOW} />
+      </Stack>
+    ),
+  },
+  {
+    name: 'Button names given to its statuses',
+    node: (
+      <Stack p="md">
+        <FlowView config={ACT_FLOW} />
       </Stack>
     ),
   },

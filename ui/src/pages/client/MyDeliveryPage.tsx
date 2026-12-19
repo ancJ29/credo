@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { putDelivery, putDoc } from '../../copies';
-import { useStatusWords } from '../../flow';
+import { usePressActs, useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
 import { DeliveryCorrected } from '../../parts/CorrectedNotice';
 import { shownDay } from '../../day';
@@ -92,6 +92,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const movedTo = request?.state === 'waiting' && request.day !== shownFor ? request.day : null;
   const codes = useCodesNow(page, ['products']);
   const words = useStatusWords(page);
+  // “Báo đã giao”: the act the company named for the delivered step, else credo's words
+  const deliverAct = usePressActs(page)('request', 'deliver') ?? t('myDeliveries.send');
 
   async function choose(file: File | undefined) {
     if (!file) return;
@@ -240,12 +242,17 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               )}
               {movedTo !== null && (
                 <FormMessage kind="warning">
-                  {t('myDeliveries.dayMoved', { day: shownDay(movedTo, language) })}
+                  {t('myDeliveries.dayMoved', {
+                    day: shownDay(movedTo, language),
+                    button: deliverAct,
+                  })}
                 </FormMessage>
               )}
               {outcome !== null && (
                 <FormMessage kind="error">
-                  {t(detail === DAY_CLOSED ? 'myDeliveries.dayClosed' : 'myDeliveries.sendFailed')}
+                  {detail === DAY_CLOSED
+                    ? t('myDeliveries.dayClosed')
+                    : t('myDeliveries.sendFailed', { button: deliverAct })}
                 </FormMessage>
               )}
               {photo === null ? (
@@ -276,7 +283,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                       busy={busy}
                       onClick={() => void send(doc!.v)}
                     >
-                      {t('myDeliveries.send')}
+                      {deliverAct}
                     </ActionButton>
                     <ActionButton
                       meaning="other"

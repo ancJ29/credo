@@ -87,13 +87,17 @@ export const RecordActsStates: State[] = [
   { name: 'A locked person', node: <RecordActsSample state="A locked person" /> },
 ];
 
-/** The moves a company's own map allows from where a record stands, as the company words them. */
-const SAMPLE_MOVES: Record<'one' | 'three', Move[]> = {
-  one: [{ key: 'on-the-way', word: 'Đang giao' }],
+/** The moves a company's own map allows from where a record stands, each button named for its act: the company's own where it named one, else “Chuyển sang” and the status's name. */
+const SAMPLE_MOVES: Record<'one' | 'three' | 'none named', Move[]> = {
+  'none named': [
+    { key: 'on-the-way', word: 'Chuyển sang Đang giao' },
+    { key: 'confirmed', word: 'Chuyển sang Chờ giao' },
+  ],
+  one: [{ key: 'on-the-way', word: 'Bắt đầu giao' }],
   three: [
-    { key: 'on-the-way', word: 'Đang giao' },
-    { key: 'at-the-door', word: 'Đã đến nơi' },
-    { key: 'confirmed', word: 'Chờ giao' },
+    { key: 'on-the-way', word: 'Bắt đầu giao' },
+    { key: 'at-the-door', word: 'Chuyển sang Đã đến nơi' },
+    { key: 'confirmed', word: 'Chuyển sang Chờ giao' },
   ],
 };
 
@@ -101,14 +105,17 @@ const SAMPLE_MOVES: Record<'one' | 'three', Move[]> = {
 function MoveRowSample({
   state,
 }: {
-  state: 'none' | 'one' | 'three' | 'busy' | 'held' | 'refused';
+  state: 'none' | 'one' | 'three' | 'unnamed' | 'busy' | 'held' | 'refused';
 }) {
   const { t } = useTranslation();
-  const moves = state === 'none' ? [] : SAMPLE_MOVES[state === 'one' ? 'one' : 'three'];
+  const moves =
+    state === 'none'
+      ? []
+      : SAMPLE_MOVES[state === 'one' ? 'one' : state === 'unnamed' ? 'none named' : 'three'];
   return (
     <Box w={480} maw="100%">
       <MoveRow
-        label={t('orders.statusMoveTo')}
+        label={t('orders.statusMoves')}
         moves={moves}
         busy={state === 'busy'}
         disabled={state === 'held'}
@@ -128,6 +135,7 @@ export const MoveRowStates: State[] = [
   { name: 'No move', node: <MoveRowSample state="none" /> },
   { name: 'One move', node: <MoveRowSample state="one" /> },
   { name: 'Three moves', node: <MoveRowSample state="three" /> },
+  { name: 'No act named', node: <MoveRowSample state="unnamed" /> },
   { name: 'Busy', node: <MoveRowSample state="busy" /> },
   { name: 'Held', node: <MoveRowSample state="held" /> },
   { name: 'Refused', node: <MoveRowSample state="refused" /> },

@@ -30,8 +30,9 @@ import { Tag } from '../components/atoms/Tag';
 import { Tooltip } from '../components/atoms/Tooltip';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { ICON_SIZES, PRESS, PRESS_QUERY, TYPE, WIDE_QUERY } from '../design-system/tokens';
-import { useStateWord } from '../flow';
+import { useCredoWords, useStateWord } from '../flow';
 import {
+  actIn,
   addStatus,
   canAdd,
   canMove,
@@ -51,6 +52,7 @@ import {
   offered,
   removeStatus,
   renameStatus,
+  setAct,
   setColour,
   setConfirmFirst,
   setGoods,
@@ -133,9 +135,11 @@ function StatusPanel({
     vi: '',
     en: '',
   };
-  const problem = missing(FLOW_KINDS, draft, languages).find(
+  const credo = useCredoWords();
+  const problems = missing(FLOW_KINDS, draft, languages, credo).filter(
     (one) => one.kind === kind && one.key === key,
   );
+  const problem = problems.find((one) => one.why !== 'actTwice');
   const placeholder = (language: Language) =>
     own ? i18n.getFixedT(language)(`orders.state.${key}`, { defaultValue: stateWord(key) }) : '';
   const single = languages.length === 1 ? languages[0] : null;
@@ -171,6 +175,51 @@ function StatusPanel({
               key,
               single === null
                 ? { ...word, [language]: typed }
+                : { vi: language === 'vi' ? typed : '', en: language === 'en' ? typed : '' },
+              { vi: placeholder('vi'), en: placeholder('en') },
+            ),
+          );
+        }}
+      />
+    );
+  };
+
+  // the button's name is asked where a press lands: a stage's own step one of credo's presses lands on, or a step a way leads to
+  const pressed = step.how.buttons[0]?.button;
+  const offersAct = pressed !== undefined || step.led;
+  const act = actIn(draft, kind, key);
+  const actPlaceholder = (language: Language) =>
+    pressed === undefined
+      ? i18n.getFixedT(language)('orders.nextTo', {
+          status: wordIn(draft.config, kind, key, language) ?? nameOf(kind, key),
+        })
+      : credo(kind, pressed, language, confirmsFirst(draft, kind));
+  const actBox = (label: string, language: Language) => {
+    const first = single !== null || language === languages[0];
+    return (
+      <TextInput
+        key={`act-${language}`}
+        label={label}
+        maxLength={FLOW_LIMITS.name}
+        placeholder={actPlaceholder(language)}
+        value={single === null ? act[language] : act[single] || act[single === 'vi' ? 'en' : 'vi']}
+        error={
+          first && problems.some((one) => one.why === 'actTwice')
+            ? t('flow.edit.actTwice', {
+                name: [act[languages[0]], act.vi, act.en].find((one) => one.trim() !== '')!.trim(),
+              })
+            : undefined
+        }
+        onChange={(event) => {
+          const typed = event.currentTarget.value;
+          onChange(
+            setAct(
+              FLOW_KINDS,
+              draft,
+              kind,
+              key,
+              single === null
+                ? { ...act, [language]: typed }
                 : { vi: language === 'vi' ? typed : '', en: language === 'en' ? typed : '' },
               { vi: placeholder('vi'), en: placeholder('en') },
             ),
@@ -238,6 +287,15 @@ function StatusPanel({
           <Text {...TYPE.caption}>{t('flow.edit.nameHint')}</Text>
         </>
       )}
+      {offersAct &&
+        (single !== null ? (
+          actBox(t('flow.edit.act'), single)
+        ) : (
+          <>
+            {actBox(t('flow.edit.actVi'), 'vi')}
+            {actBox(t('flow.edit.actEn'), 'en')}
+          </>
+        ))}
       {goods &&
         (goods.length === 1 ? (
           <Text>{t('flow.edit.goodsFixed', { word: goodsWord(goods[0]) })}</Text>

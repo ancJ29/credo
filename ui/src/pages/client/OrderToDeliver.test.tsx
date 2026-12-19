@@ -81,7 +81,7 @@ describe('the order’s page leads its driver to the delivery', () => {
     openApp(at(order), { as: TUNG, ownStatuses: true, language: 'vi' });
 
     const open = await screen.findByRole('link', { name: words.myDeliveries.open });
-    const moves = await screen.findByRole('group', { name: words.orders.statusMoveTo });
+    const moves = await screen.findByRole('group', { name: words.orders.statusMoves });
 
     expect(open.compareDocumentPosition(moves) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

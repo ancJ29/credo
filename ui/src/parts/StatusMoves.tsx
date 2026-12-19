@@ -47,17 +47,21 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   const stateWord = useStateWord();
   const save = useSave<Doc>(page);
   const { user } = page;
+  // every button names an act: the step's own, or “Chuyển sang” and its name, never the name alone
   const moves = movesFor(user, flow, kind, doc.record, i18n.language as Language).map(
-    ({ key, word }) => ({ key, word: word ?? stateWord(key) }),
+    ({ key, word, act }) => ({
+      key,
+      word: act ?? t('orders.nextTo', { status: word ?? stateWord(key) }),
+    }),
   );
   const next = filled ? nextMoveFor(flow, kind, doc.record, moves) : undefined;
   const { outcome } = save;
   const refused = save.detail?.startsWith(REFUSED);
   return (
     <MoveRow
-      label={t('orders.statusMoveTo')}
+      label={t('orders.statusMoves')}
       moves={moves.filter((move) => move !== next)}
-      main={next && { key: next.key, word: t('orders.nextTo', { status: next.word }) }}
+      main={next}
       busy={save.busy}
       disabled={unsaved}
       hint={unsaved ? t('orders.saveFirst') : undefined}

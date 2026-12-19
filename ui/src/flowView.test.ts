@@ -275,3 +275,27 @@ describe('flowPath', () => {
     expect(open.steps).toHaveLength(5);
   });
 });
+
+describe('a step’s button name', () => {
+  it('status-colors#S13: reads each row’s act and whether a way of the company leads to it, and the path hands them to its step', () => {
+    const rows = flowRows(FLOW_KINDS, DEMO_OWN_STATUSES, 'order').map(({ key, act, led }) => [
+      key,
+      act?.vi ?? null,
+      led,
+    ]);
+    expect(rows).toEqual([
+      ['draft', null, false],
+      ['confirmed', null, true],
+      ['on-the-way', 'Bắt đầu giao', true],
+      ['fulfilled', null, false],
+      ['cancelled', null, false],
+    ]);
+    const steps = flowPath(FLOW_KINDS, DEMO_OWN_STATUSES, 'order').steps;
+    expect(steps.map(({ key, act, led }) => [key, act?.en ?? null, led])).toEqual([
+      ['draft', null, false],
+      ['confirmed', null, true],
+      ['on-the-way', 'Start delivery', true],
+      ['fulfilled', null, false],
+    ]);
+  });
+});

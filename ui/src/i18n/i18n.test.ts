@@ -40,6 +40,7 @@ describe('the Vietnamese dictionary', () => {
       'operator.companyTitle',
       'operator.docsLink',
       'operator.walksLink',
+      'orders.actOn',
       'orders.lineEach',
       'pager.range',
       'settings.logo',

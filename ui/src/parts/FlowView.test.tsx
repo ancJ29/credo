@@ -1,4 +1,4 @@
-import { DEFAULT_FLOW, type FlowKinds } from '@credo/shared';
+import { DEFAULT_FLOW, type FlowConfig, type FlowKinds } from '@credo/shared';
 import { DEMO_OWN_STATUSES, DEMO_PREPARED, DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -62,6 +62,62 @@ describe('FlowView, a step’s colour', () => {
     draw(<FlowView config={DEFAULT_FLOW} />, 'vi');
     for (const one of styleOf(states.draft, pathOf('order')))
       expect(one).not.toContain('--credo-dept');
+  });
+});
+
+describe('FlowView, a step’s button name', () => {
+  const withActs: FlowConfig = {
+    ...DEMO_OWN_STATUSES,
+    kinds: {
+      ...DEMO_OWN_STATUSES.kinds,
+      order: {
+        ...DEMO_OWN_STATUSES.kinds.order,
+        statuses: DEMO_OWN_STATUSES.kinds.order.statuses.map((one) =>
+          one.key === 'confirmed' ? { ...one, act: { vi: 'Chốt đơn', en: 'Lock it' } } : one,
+        ),
+      },
+    },
+  };
+
+  it('status-colors#S8: says at a step of the company’s own how it is pressed to, by its act, and at a stage’s own step the act in place of credo’s words', () => {
+    draw(<FlowView config={withActs} />, 'vi');
+    expect(stepOf(pathOf('order'), 'Đang giao').getByText('Khi bấm “Bắt đầu giao”')).toBeTruthy();
+    const confirmed = stepOf(pathOf('order'), 'Chờ giao');
+    expect(confirmed.getByText('Khi bấm “Chốt đơn”')).toBeTruthy();
+    expect(confirmed.queryByText(`Khi bấm “${flow.button.order.confirm}”`)).toBeNull();
+    cleanup();
+    draw(<FlowView config={withActs} />, 'en');
+    expect(
+      stepOf(
+        screen.getByRole('list', { name: DICTIONARIES.en.flow.kind.order }),
+        'On its way',
+      ).getByText(DICTIONARIES.en.flow.path.press.replace('{{button}}', 'Start delivery')),
+    ).toBeTruthy();
+  });
+
+  it('status-colors#S8: a company that confirms first reads “Xác nhận đơn” at the confirm, where it never shows “Giao đơn này”', () => {
+    draw(<FlowView config={DEMO_WAREHOUSE} />, 'vi');
+    const confirmed = stepOf(pathOf('order'), 'Chờ kho');
+    expect(confirmed.getByText(`Khi bấm “${DICTIONARIES.vi.orders.confirmAlone}”`)).toBeTruthy();
+    expect(confirmed.queryByText(`Khi bấm “${flow.button.order.confirm}”`)).toBeNull();
+  });
+
+  it('status-colors#S8: a step no way leads to says nothing of its act, and a step with none says nothing', () => {
+    const lone: FlowConfig = {
+      ...withActs,
+      kinds: {
+        ...withActs.kinds,
+        order: {
+          ...withActs.kinds.order,
+          statuses: withActs.kinds.order.statuses.map((one) =>
+            one.key === 'on-the-way' ? { ...one, act: undefined } : one,
+          ),
+          moves: [],
+        },
+      },
+    };
+    draw(<FlowView config={lone} />, 'vi');
+    expect(stepOf(pathOf('order'), 'Đang giao').queryByText(/^Khi bấm/)).toBeNull();
   });
 });
 

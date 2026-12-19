@@ -76,15 +76,27 @@ export function FlowPath({
   const list = (items: string[]) =>
     `${items.slice(0, -1).join(', ')} ${t('flow.path.and')} ${items.at(-1)}`;
 
+  // the act the company named for a step's button, in this language or else the other's
+  const actOf = (step: FlowStep) =>
+    [step.act?.[language], step.act?.vi, step.act?.en].find((one) => one?.trim())?.trim();
+  // credo's words for its press, which the company that confirms first never sees as “Giao đơn này”
+  const credoWord = (button: string) =>
+    button === 'confirm' && config.kinds[kind]?.confirmFirst === true
+      ? t('orders.confirmAlone')
+      : t(`flow.button.${kind}.${button}`, { defaultValue: button });
+
   const how = (step: FlowStep) => (
     <>
       {step.how.buttons.map(({ button, anywhere }) => (
         <Text key={button} {...TYPE.caption}>
           {t(anywhere ? 'flow.path.pressAny' : 'flow.path.press', {
-            button: t(`flow.button.${kind}.${button}`, { defaultValue: button }),
+            button: actOf(step) ?? credoWord(button),
           })}
         </Text>
       ))}
+      {step.how.buttons.length === 0 && step.led && actOf(step) !== undefined && (
+        <Text {...TYPE.caption}>{t('flow.path.press', { button: actOf(step) })}</Text>
+      )}
       {step.how.rules.length > 0 && (
         <Text {...TYPE.caption}>
           {t('flow.path.auto')}{' '}

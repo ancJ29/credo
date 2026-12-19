@@ -9,6 +9,7 @@ import {
 import { DEMO_OWN_STATUSES, DEMO_PREPARED, DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import {
+  actIn,
   addStatus,
   canAdd,
   canMove,
@@ -33,6 +34,7 @@ import {
   setGoods,
   setMove,
   setRule,
+  setAct,
   setColour,
   setTurn,
   settled,
@@ -1189,5 +1191,184 @@ describe('a step’s colour, in the draft', () => {
       setTurn(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'x', credo, hueOf).config
         .kinds.order.statuses,
     ).toEqual([{ key: 'confirmed', stage: 'confirmed', word: credo, turn: 'x' }]);
+  });
+});
+
+describe('the act of a step’s button', () => {
+  const credo = { vi: 'Chờ giao', en: 'To deliver' };
+  const name = (one: string) => ({ vi: one, en: one });
+  const start = () => draftOf(DEMO_OWN_STATUSES);
+  const at = (draft: { config: FlowConfig }, key: string) =>
+    draft.config.kinds.order.statuses.find((one) => one.key === key);
+  /** credo's words for its press as the page says them, in both languages. */
+  const words = (_kind: string, button: string, _language: string, alone: boolean) =>
+    alone && button === 'confirm'
+      ? 'Xác nhận đơn'
+      : (({ confirm: 'Giao đơn này', cancel: 'Hủy đơn hàng' } as Record<string, string>)[button] ??
+        '');
+
+  it('status-colors#S5: names and takes off the act of a step, sends it mended, and reads it back as typed', () => {
+    expect(actIn(start(), 'order', 'on-the-way')).toEqual({
+      vi: 'Bắt đầu giao',
+      en: 'Start delivery',
+    });
+    expect(actIn(start(), 'order', 'confirmed')).toEqual({ vi: '', en: '' });
+    const typed = setAct(
+      FLOW_KINDS,
+      start(),
+      'order',
+      'on-the-way',
+      { vi: 'Đi giao', en: '' },
+      credo,
+    );
+    expect(actIn(typed, 'order', 'on-the-way')).toEqual({ vi: 'Đi giao', en: '' });
+    expect(at({ config: sent(FLOW_KINDS, typed) }, 'on-the-way')?.act).toEqual(name('Đi giao'));
+    expect(changed(FLOW_KINDS, DEMO_OWN_STATUSES, typed)).toEqual(['order']);
+    expect(changed(FLOW_KINDS, DEMO_OWN_STATUSES, start())).toEqual([]);
+    const off = setAct(FLOW_KINDS, typed, 'order', 'on-the-way', { vi: ' ', en: '' }, credo);
+    expect(at(off, 'on-the-way')).not.toHaveProperty('act');
+    expect(at(off, 'on-the-way')).toBeDefined();
+  });
+
+  it('status-colors#S5: an act that is the same in both languages opens with the second empty, so that renaming the first renames both', () => {
+    const same = {
+      ...DEMO_OWN_STATUSES,
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: {
+          ...DEMO_OWN_STATUSES.kinds.order,
+          statuses: DEMO_OWN_STATUSES.kinds.order.statuses.map((one) =>
+            one.key === 'on-the-way' ? { ...one, act: name('Giao') } : one,
+          ),
+        },
+      },
+    };
+    expect(actIn(draftOf(same), 'order', 'on-the-way')).toEqual({ vi: 'Giao', en: '' });
+    // a word that repeats and an act that does not, and the other way round
+    const wordOnly = {
+      ...same,
+      kinds: {
+        ...same.kinds,
+        order: {
+          ...same.kinds.order,
+          statuses: same.kinds.order.statuses.map((one) =>
+            one.key === 'on-the-way'
+              ? { ...one, word: name('Đang'), act: { vi: 'Giao', en: 'Go' } }
+              : one,
+          ),
+        },
+      },
+    };
+    expect(at(draftOf(wordOnly), 'on-the-way')).toMatchObject({
+      word: { vi: 'Đang', en: '' },
+      act: { vi: 'Giao', en: 'Go' },
+    });
+  });
+
+  it('status-colors#S5: lists a stage’s own step with credo’s word while it holds an act, and unlists it when the last thing of the company’s goes', () => {
+    const base = draftOf(DEFAULT_FLOW);
+    const acted = setAct(FLOW_KINDS, base, 'order', 'confirmed', name('Chốt đơn'), credo);
+    expect(acted.config.kinds.order.statuses).toEqual([
+      { key: 'confirmed', stage: 'confirmed', word: credo, act: name('Chốt đơn') },
+    ]);
+    // a colour keeps it while the act goes, and an act keeps it while the colour goes
+    const coloured = setColour(FLOW_KINDS, acted, 'order', 'confirmed', 'danger', credo);
+    expect(
+      at(setAct(FLOW_KINDS, coloured, 'order', 'confirmed', name(''), credo), 'confirmed'),
+    ).toMatchObject({ colour: 'danger' });
+    expect(
+      at(setColour(FLOW_KINDS, coloured, 'order', 'confirmed', null, credo), 'confirmed'),
+    ).toMatchObject({ act: name('Chốt đơn') });
+    // emptying both name boxes keeps it while an act is held
+    expect(
+      renameStatus(FLOW_KINDS, acted, 'order', 'confirmed', { vi: '', en: '' }, credo).config.kinds
+        .order.statuses,
+    ).toEqual([{ key: 'confirmed', stage: 'confirmed', word: credo, act: name('Chốt đơn') }]);
+    expect(
+      setAct(FLOW_KINDS, acted, 'order', 'confirmed', { vi: '', en: '' }, credo).config.kinds.order
+        .statuses,
+    ).toEqual([]);
+    // a step of the company's stays listed when its act goes
+    expect(
+      at(setAct(FLOW_KINDS, start(), 'order', 'on-the-way', name(''), credo), 'on-the-way'),
+    ).toBeDefined();
+  });
+
+  it('status-colors#S5: changes nothing at a key no status holds, or where there is no act to take off', () => {
+    const base = draftOf(DEFAULT_FLOW);
+    expect(setAct(FLOW_KINDS, base, 'order', 'nowhere', name('x'), credo)).toBe(base);
+    expect(setAct(FLOW_KINDS, base, 'order', 'confirmed', name(''), credo)).toBe(base);
+  });
+
+  it('status-colors#S9: a button name two steps share is said at the later one, in the languages shown, and the same name in two kinds is not refused', () => {
+    const two = (act: { vi: string; en: string }) =>
+      setAct(
+        FLOW_KINDS,
+        setAct(FLOW_KINDS, draftOf(DEMO_PREPARED), 'order', 'prepared', name('Soạn hàng'), credo),
+        'order',
+        'on-the-way',
+        act,
+        credo,
+      );
+    expect(missing(FLOW_KINDS, two(name('Đi giao')), ['vi', 'en'], words)).toEqual([]);
+    expect(missing(FLOW_KINDS, two(name('soạn hàng')), ['vi', 'en'], words)).toEqual([
+      { kind: 'order', key: 'on-the-way', why: 'actTwice' },
+    ]);
+    // only the languages shown are compared
+    expect(missing(FLOW_KINDS, two({ vi: 'Soạn hàng', en: 'Go' }), ['en'], words)).toEqual([]);
+    expect(missing(FLOW_KINDS, two({ vi: 'Soạn hàng', en: 'Go' }), ['vi'], words)).toEqual([
+      { kind: 'order', key: 'on-the-way', why: 'actTwice' },
+    ]);
+    // the same name on the delivery is another kind's button
+    const other = setAct(
+      FLOW_KINDS,
+      two(name('Đi giao')),
+      'request',
+      'picked-up',
+      name('Soạn hàng'),
+      credo,
+    );
+    expect(missing(FLOW_KINDS, other, ['vi', 'en'], words)).toEqual([]);
+  });
+
+  it('status-colors#S9: credo’s words count as shown: a step named like the confirm, or like “Xác nhận đơn” where the company confirms first, is refused while the confirm keeps them', () => {
+    const named = (act: string, first: boolean) =>
+      setConfirmFirst(
+        FLOW_KINDS,
+        setAct(FLOW_KINDS, draftOf(DEMO_PREPARED), 'order', 'prepared', name(act), credo),
+        'order',
+        first,
+      );
+    expect(missing(FLOW_KINDS, named('Giao đơn này', false), ['vi', 'en'], words)).toEqual([
+      { kind: 'order', key: 'prepared', why: 'actTwice' },
+    ]);
+    expect(missing(FLOW_KINDS, named('Giao đơn này', true), ['vi', 'en'], words)).toEqual([]);
+    expect(missing(FLOW_KINDS, named('Xác nhận đơn', true), ['vi', 'en'], words)).toEqual([
+      { kind: 'order', key: 'prepared', why: 'actTwice' },
+    ]);
+    // once the confirm's own step names an act, credo's words are no longer shown there
+    const renamed = setAct(
+      FLOW_KINDS,
+      named('Giao đơn này', false),
+      'order',
+      'confirmed',
+      name('Chốt đơn'),
+      credo,
+    );
+    expect(missing(FLOW_KINDS, renamed, ['vi', 'en'], words)).toEqual([]);
+    // no words given: nothing of credo's is compared
+    expect(missing(FLOW_KINDS, named('Giao đơn này', false))).toEqual([]);
+  });
+
+  it('status-colors#S13: an act at a step no press lands on and no way leads to is read nowhere, and is never refused for being said twice', () => {
+    const lone = setAct(
+      FLOW_KINDS,
+      setAct(FLOW_KINDS, draftOf(DEMO_OWN_STATUSES), 'order', 'fulfilled', name('Xong'), credo),
+      'order',
+      'on-the-way',
+      name('Xong'),
+      credo,
+    );
+    expect(missing(FLOW_KINDS, lone, ['vi', 'en'], words)).toEqual([]);
   });
 });

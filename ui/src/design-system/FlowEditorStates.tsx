@@ -5,6 +5,7 @@ import { addStatus, draftOf, type FlowDraft, renameStatus } from '../flowEdit';
 import type { TurnDepartment } from '../flowView';
 import { FlowEditor } from '../parts/FlowEditor';
 import {
+  ACT_FLOW,
   CONFIRM_FIRST_FLOW,
   COLOUR_FLOW,
   SAMPLE_DEPARTMENTS,
@@ -77,6 +78,10 @@ export const FlowEditorStates = [
     node: (
       <Held start={draftOf(COLOUR_FLOW)} open="order/on-the-way" departments={SAMPLE_DEPARTMENTS} />
     ),
+  },
+  {
+    name: 'A button name given, a status open',
+    node: <Held start={draftOf(ACT_FLOW)} open="order/on-the-way" />,
   },
   {
     name: 'A new status open',

@@ -245,7 +245,9 @@ function Request({ step }: { step: Step }) {
         {(step === 'photo' || step === 'failed') && (
           <Stack gap="sm">
             {step === 'failed' && (
-              <FormMessage kind="error">{t('myDeliveries.sendFailed')}</FormMessage>
+              <FormMessage kind="error">
+                {t('myDeliveries.sendFailed', { button: t('myDeliveries.send') })}
+              </FormMessage>
             )}
             <Title order={3} {...TYPE.rowTitle}>
               {t('myDeliveries.photoTitle')}

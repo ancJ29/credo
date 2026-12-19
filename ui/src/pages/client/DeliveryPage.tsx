@@ -18,7 +18,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { deliveriesBack } from './DeliveriesPage';
 import { putDelivery, putDoc } from '../../copies';
-import { useStatusWords } from '../../flow';
+import { usePressActs, useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
@@ -93,6 +93,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const request = doc?.record;
   const codes = useCodesNow(page, ['products']);
   const words = useStatusWords(page);
+  const cancelAct = usePressActs(page)('request', 'cancel');
   // The way to the order is a link only for whoever may open orders; others read its number as words.
   const mayOpenOrder = can(page.user, 'orders.canView');
 
@@ -308,9 +309,13 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           )}
           {request.state === 'waiting' && can(page.user, 'deliveries.canDelete') && (
             <CancelPanel
-              title={t('orders.cancelRequest')}
+              title={cancelAct ?? t('orders.cancelRequest')}
               text={t('orders.cancelRequestText')}
-              confirm={t('orders.cancelRequestConfirm', { number: request.number })}
+              confirm={
+                cancelAct === undefined
+                  ? t('orders.cancelRequestConfirm', { number: request.number })
+                  : t('orders.actOn', { act: cancelAct, number: request.number })
+              }
               busy={busy}
               reasons={deliveryReasons(t)}
               onCancel={(reason) => void cancel(doc!.v, reason)}
