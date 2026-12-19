@@ -278,6 +278,10 @@ export type StartOptions = {
    * service after the data set's own records are made (about 144 entries, over a long call). `pnpm
    * local` alone sets it, by its own name, beside `moreDemoPeople`; neither is read from the other. */
   demoLog?: boolean;
+  /** The demo company's orders and delivery requests on the days around the day of the run (two weeks
+   * before to one week ahead), made after the data set's own week. `pnpm local` alone sets it, by its own
+   * name; never read from another option, so the fake's and the walks' data stays the data set's week. */
+  daysAround?: boolean;
   /** Stands the stack up again on data a stopped stack left: the keys that open it, kept from the
    * first start, and what the first start printed. The demo set is not made again, so the people
    * and the operator's session are not known to the resumed stack. */
@@ -372,6 +376,7 @@ export async function startStack(
           options.demoLog
             ? createActivityClient({ baseUrl: auditUrl, key: auditKey, timeoutMs: 30_000 })
             : undefined,
+          options.daysAround ? Date.now() : undefined,
         );
     if (seededDemo && options.localSignIns) {
       await setDemoRootPassword(storage, options.localSignIns.rootPassword);
