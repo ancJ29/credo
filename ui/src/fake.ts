@@ -1421,7 +1421,12 @@ export function createFakeApi({
       day: request.day,
       state: 'waiting',
       driver,
-      order: { id: found.id, day: found.day, number: found.number },
+      order: {
+        id: found.id,
+        day: found.day,
+        ...(found.orderedOn === undefined ? {} : { orderedOn: found.orderedOn }),
+        number: found.number,
+      },
       customer: structuredClone(withPlace(found.customer, request.place)),
       lines: structuredClone(given),
       total: given.reduce((sum, line) => sum + line.amount, 0),
@@ -3765,7 +3770,8 @@ export function createFakeApi({
           const found = requestAt(id);
           const { record } = found;
           if (record.state !== 'waiting') return metIn(list, id);
-          if (!sendableOn(record.order.day, madeOn(id)!, request.day)) throw new ApiError(400);
+          if (!sendableOn(orderDayOf(record.order), madeOn(id)!, request.day))
+            throw new ApiError(400);
           if (closedFor(request.day, record.driver.id)) {
             throw new ApiError(400, true, null, DAY_CLOSED);
           }
