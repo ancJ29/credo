@@ -29,7 +29,7 @@ export function companyConfig(client: string, name: string): TenantConfig {
     colour: colourOf(client),
     whiteHeader: false,
     whiteMenu: false,
-    menuIcons: false,
+    menuIcons: true,
     languages: ['vi', 'en'],
     defaultLanguage: 'vi',
     formattedName: '',
