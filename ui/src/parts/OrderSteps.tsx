@@ -10,7 +10,6 @@ import {
   type OrderLine,
   restOf,
   type SavedOrder,
-  statusOf,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { type ReactNode, useRef, useState } from 'react';
@@ -23,7 +22,6 @@ import { Dialog } from '../components/organisms/Dialog';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
 import { failedWords } from '../failedWords';
-import { flowPath } from '../flowView';
 import {
   nextMoveFor,
   useFlow,
@@ -346,20 +344,16 @@ export function OrderStatusRow({
   // the confirm made at once says what it left under the row, else the reopen's outcome; the give's dialog says its own, and the cancel's outcome is said under the cancel
   const said = alone ? steps.sending : steps.reopening;
   // Where no step is left to press, the row says why, in the status's own look: the end of the road (delivered, cancelled, a company's own last step) or a sent order that moves by itself.
-  const path = flowPath(FLOW_KINDS, flow, 'order').steps.map(({ key }) => key);
-  const here = path.indexOf(statusOf(FLOW_KINDS, flow, 'order', order));
   const note =
     order.state === 'cancelled'
       ? t('orders.endNote.cancelled')
       : order.state === 'fulfilled'
         ? t('orders.endNote.fulfilled')
-        : here >= 0 && here === path.length - 1
-          ? t('orders.endNote.last')
-          : order.request !== null && !hasNext && !gives
-            ? t('orders.endNote.sent', {
-                word: words.named('order', 'fulfilled') ?? stateWord('fulfilled'),
-              })
-            : undefined;
+        : order.request !== null && !hasNext && !gives
+          ? t('orders.endNote.sent', {
+              word: words.named('order', 'fulfilled') ?? stateWord('fulfilled'),
+            })
+          : undefined;
   const cancelling = take !== undefined && (
     <CancelAsk
       asking={asking === 'cancel'}

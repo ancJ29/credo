@@ -1745,7 +1745,6 @@ export const vi: Dictionary = {
       sent: 'Đơn sẽ tự chuyển sang {{word}} khi tài xế báo đã giao.',
       fulfilled: 'Đơn đã giao xong. Không còn bước nào.',
       cancelled: 'Đơn đã hủy. Phiếu giao hàng đang chờ cũng đã hủy theo.',
-      last: 'Đây là bước cuối của đơn. Không còn bước nào.',
     },
     reopenSentText:
       'Đơn về nháp để sửa rồi giao lại. Phiếu giao hàng {{number}} đang chờ sẽ bị hủy, tài xế không còn thấy.',
