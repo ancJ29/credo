@@ -45,6 +45,15 @@ export const TERMS: Term[] = [
       },
       { at: 'orders.empty', why: "an order's customer, said beside its product in the empty page" },
       { at: 'orders.searchPlaceholder', why: "an order's customer, the search box's hint" },
+      {
+        at: 'orders.walkInLine',
+        why: "a company's own customer list, said of a walk-in buyer who is not on it",
+      },
+      { at: 'orders.stage1', why: "an order's customer, the first stage of its form on a phone" },
+      {
+        at: 'contact.keep',
+        why: "a company's own customer, the press that saves an address for them and the line when their addresses are full",
+      },
     ],
   },
   {

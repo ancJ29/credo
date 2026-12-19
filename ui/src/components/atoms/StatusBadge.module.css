@@ -4,7 +4,7 @@
   max-width: none;
   overflow: visible;
   column-gap: 5px;
-  font-weight: 600;
+  font-weight: var(--credo-weight-emphasis);
   letter-spacing: 0;
   text-transform: none;
 }
