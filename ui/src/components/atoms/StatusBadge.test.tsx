@@ -1,11 +1,18 @@
-import { FLOW_COLOURS, type FlowColour, ORDER_STATES, REQUEST_STATES } from '@credo/shared';
+import {
+  colourValues,
+  FLOW_COLOURS,
+  type FlowColour,
+  type FlowIcon,
+  ORDER_STATES,
+  REQUEST_STATES,
+} from '@credo/shared';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Providers } from '../../frame/Providers';
 import { GUIDELINE } from '../../design-system/guideline';
 import { TONES } from '../../design-system/tokens';
 import { en } from '../../i18n/en';
-import { STATUS_TONE, STATUSES, StatusBadge, type Status } from './StatusBadge';
+import { STATUS_COLOUR, STATUSES, StatusBadge, type Status } from './StatusBadge';
 
 const draw = (status: Status) =>
   render(
@@ -27,19 +34,21 @@ const WORD: Record<Status, string> = {
 };
 
 describe('StatusBadge', () => {
-  it('takes every status the records carry, each with one tone and one word', () => {
+  it('takes every status the records carry, each with one colour name and one word', () => {
     // A set that found nothing would quiet the loop below.
     expect(STATUSES.length).toBeGreaterThan(6);
     for (const carried of [...ORDER_STATES, ...REQUEST_STATES, 'active', 'inactive'])
       expect(STATUSES, carried).toContain(carried);
-    expect(Object.keys(STATUS_TONE).sort()).toEqual([...STATUSES].sort());
+    expect(Object.keys(STATUS_COLOUR).sort()).toEqual([...STATUSES].sort());
     for (const status of STATUSES) {
       const { unmount } = draw(status);
       const badge = screen.getByText(WORD[status]);
       expect(badge.closest('[data-status]')?.getAttribute('data-status'), status).toBe(status);
-      expect(badge.closest('[data-status]')?.getAttribute('style'), status).toContain(
-        `--mantine-color-${TONES[STATUS_TONE[status]]}-`,
-      );
+      const values = colourValues(STATUS_COLOUR[status])!;
+      const style = badge.closest('[data-status]')?.getAttribute('style');
+      expect(style, status).toContain(`--badge-bg: ${values.tint}`);
+      expect(style, status).toContain(`--badge-color: ${values.text}`);
+      expect(style, status).toContain(`--badge-bd: 1px solid ${values.border}`);
       unmount();
     }
   });
@@ -52,14 +61,14 @@ describe('StatusBadge', () => {
     );
   });
 
-  it('draws a state it has no word for as the state itself, in the quiet tone', () => {
+  it('draws a state it has no word for as the state itself, in the quiet colour', () => {
     draw('sent-on' as Status);
     const badge = screen.getByText('sent-on').closest('[data-status]');
     expect(badge?.getAttribute('data-status')).toBe('sent-on');
-    expect(badge?.getAttribute('style')).toContain(`--mantine-color-${TONES.info}-`);
+    expect(badge?.getAttribute('style')).toContain(`--badge-bg: ${colourValues('hue-1')!.tint}`);
   });
 
-  it('own-statuses#12: says the company’s own word in the status’s tone, and the state’s own word where it gives none', () => {
+  it('own-statuses#12: says the company’s own word in the status’s colour, and the state’s own word where it gives none', () => {
     const { rerender } = render(
       <Providers colour="#2f7d6d" language="en" test>
         <StatusBadge status="confirmed" word="Đang giao" />
@@ -67,7 +76,7 @@ describe('StatusBadge', () => {
     );
     const badge = screen.getByText('Đang giao').closest('[data-status]');
     expect(badge?.getAttribute('data-status')).toBe('confirmed');
-    expect(badge?.getAttribute('style')).toContain(`--mantine-color-${TONES.warning}-`);
+    expect(badge?.getAttribute('style')).toContain(`--badge-bg: ${colourValues('info')!.tint}`);
     rerender(
       <Providers colour="#2f7d6d" language="en" test>
         <StatusBadge status="confirmed" word={undefined} />
@@ -76,50 +85,77 @@ describe('StatusBadge', () => {
     expect(screen.getByText(en.orders.state.confirmed)).toBeTruthy();
   });
 
-  it('its contract’s states name each status and the tone the part draws it at', () => {
+  it('its contract’s states name each status, each at a tone the theme holds', () => {
     const states = GUIDELINE.contracts.find((contract) => contract.part === 'StatusBadge')!.states;
     expect(states.map((state) => state.name)).toEqual([...STATUSES]);
-    for (const { name, tone } of states) expect(tone, name).toBe(STATUS_TONE[name as Status]);
+    for (const { name, tone } of states) expect(Object.keys(TONES), name).toContain(tone);
   });
 });
 
-/** The badge's own element as it was drawn before a company could give a colour. */
-const BEFORE =
-  '<div style="--badge-radius: calc(0.25rem * var(--mantine-scale)); --badge-bg: var(--mantine-color-warning-light); --badge-color: var(--mantine-color-warning-light-color); --badge-bd: calc(0.0625rem * var(--mantine-scale)) solid transparent; text-transform: none;" class="_root_0cad96 m_347db0ec mantine-Badge-root" data-variant="light" data-status="confirmed"><span class="_label_0cad96 m_5add502a mantine-Badge-label">Confirmed</span></div>';
-
-describe('StatusBadge, a company’s colour', () => {
-  const styleOf = (colour?: FlowColour) => {
+describe('StatusBadge, a company’s colour, icon and size', () => {
+  const drawn = (props: {
+    stepColour?: FlowColour;
+    stepIcon?: FlowIcon;
+    size?: 'md' | 'sm' | 'xs';
+  }) => {
     const view = render(
       <Providers colour="#2f7d6d" language="en" test>
-        <StatusBadge status="confirmed" stepColour={colour} />
+        <StatusBadge status="confirmed" {...props} />
       </Providers>,
     );
     const badge = screen.getByText(WORD.confirmed).closest('[data-status]') as HTMLElement;
-    const found = { style: badge.getAttribute('style') ?? '', html: badge.outerHTML };
-    view.unmount();
-    return found;
+    const found = { style: badge.getAttribute('style') ?? '', badge };
+    return { ...found, view };
   };
 
-  it('status-colors#S1: draws exactly as before with no colour given', () => {
-    const none = styleOf();
-    expect(none.style).toContain(`--mantine-color-${TONES.warning}-`);
-    expect(none.style).not.toContain('--credo-dept');
-    expect(none.html).toBe(BEFORE);
-    // a colour no list holds (an inherited name) leaves the stage's tone
-    expect(styleOf('constructor' as FlowColour).html).toBe(BEFORE);
+  it('status-colors#S1: draws in its stage’s own colour with none given, and a name no list holds leaves it there', () => {
+    const own = colourValues(STATUS_COLOUR.confirmed)!;
+    for (const colour of [undefined, 'constructor' as FlowColour]) {
+      const { style, view } = drawn(colour === undefined ? {} : { stepColour: colour });
+      expect(style, String(colour)).toContain(`--badge-bg: ${own.tint}`);
+      expect(style, String(colour)).toContain(`--badge-color: ${own.text}`);
+      expect(style, String(colour)).toContain(`--badge-bd: 1px solid ${own.border}`);
+      view.unmount();
+    }
   });
 
-  it('status-colors#S1: draws each of the thirteen in its own colour: the four meanings in their tones, the nine hues in the departments’ colours', () => {
-    const drawn = new Set<string>();
+  it('status-colors#S1: draws each of the thirteen in its own fixed values: a tint ground, a border and the text', () => {
+    const seen = new Set<string>();
     for (const colour of FLOW_COLOURS) {
-      const { style } = styleOf(colour);
-      drawn.add(style);
-      if (colour.startsWith('hue-')) {
-        expect(style, colour).toContain(`--credo-dept-${colour.slice(4)}`);
-      } else {
-        expect(style, colour).toContain(`--mantine-color-${TONES[colour as keyof typeof TONES]}-`);
-      }
+      const values = colourValues(colour)!;
+      const { style, view } = drawn({ stepColour: colour });
+      seen.add(style);
+      expect(style, colour).toContain(`--badge-bg: ${values.tint}`);
+      expect(style, colour).toContain(`--badge-color: ${values.text}`);
+      expect(style, colour).toContain(`--badge-bd: 1px solid ${values.border}`);
+      view.unmount();
     }
-    expect(drawn.size).toBe(13);
+    expect(seen.size).toBe(13);
+  });
+
+  it('draws its three sizes, and the icon of a step before the word at the size’s icon', () => {
+    const sizes = {
+      md: { height: 26, text: 13, icon: 15 },
+      sm: { height: 24, text: 12, icon: 14 },
+      xs: { height: 22, text: 12, icon: 13 },
+    } as const;
+    for (const size of ['md', 'sm', 'xs'] as const) {
+      const { style, badge, view } = drawn({ size, stepIcon: 'truck' });
+      expect(badge.getAttribute('data-size'), size).toBe(size);
+      expect(style, size).toContain(`--badge-height: ${sizes[size].height}px`);
+      expect(style, size).toContain(`--badge-fz: ${sizes[size].text}px`);
+      const icon = badge.querySelector('svg');
+      expect(icon?.getAttribute('width'), size).toBe(String(sizes[size].icon));
+      expect(icon?.getAttribute('aria-hidden'), size).toBe('true');
+      view.unmount();
+    }
+  });
+
+  it('draws no icon where none is given or the name is no icon’s', () => {
+    for (const stepIcon of [undefined, 'constructor' as FlowIcon]) {
+      const { badge, view } = drawn(stepIcon === undefined ? {} : { stepIcon });
+      expect(badge.querySelector('svg'), String(stepIcon)).toBeNull();
+      view.unmount();
+    }
   });
 });

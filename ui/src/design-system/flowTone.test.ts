@@ -1,18 +1,16 @@
-import { FLOW_COLOURS, type FlowColour } from '@credo/shared';
+import { FLOW_COLOURS, type FlowColour, STATUS_COLOURS } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { flowInk, flowTone, TONES } from './tokens';
+import { flowInk, flowTone } from './tokens';
 
 describe('flowTone and flowInk', () => {
-  it('status-colors#S14: each of the thirteen names has a colour, the hues as the departments’ variables and the four as the theme’s tones', () => {
+  it('status-colors#S14: each of the thirteen names has its fixed values from the one table, and its ink is the text value', () => {
     for (const colour of FLOW_COLOURS) {
       const tone = flowTone(colour);
-      expect(tone, colour).toBeDefined();
-      expect(flowInk(colour), colour).toBe(
-        tone!.startsWith('var(') ? tone : `var(--mantine-color-${tone}-filled)`,
-      );
+      expect(tone, colour).toBe(STATUS_COLOURS[colour]);
+      expect(flowInk(colour), colour).toBe(STATUS_COLOURS[colour].text);
     }
-    expect(flowTone('hue-3')).toBe('var(--credo-dept-3)');
-    expect(flowTone('warning')).toBe(TONES.warning);
+    expect(flowTone('hue-3')?.solid).toMatch(/^#[0-9a-f]{6}$/);
+    expect(flowTone('warning')?.text).toBe(STATUS_COLOURS.warning.text);
   });
 
   it('status-colors#S14: a name not among the thirteen (a newer release’s, a hue beyond the nine, an inherited one) has no colour', () => {

@@ -1,3 +1,4 @@
+import { colourValues } from '@credo/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -279,7 +280,10 @@ describe('Dialog', () => {
     const { unmount } = draw(<Dialog {...base} acts={coloured} />);
     const main = screen.getByRole('button', { name: 'Set' });
     expect(main.getAttribute('data-colour')).toBe('hue-5');
-    expect(main.getAttribute('style') ?? '').toContain('var(--credo-dept-5)');
+    expect(main.getAttribute('data-look')).toBe('filled');
+    expect(main.getAttribute('style') ?? '').toContain(
+      `--button-bg: ${colourValues('hue-5')!.solid}`,
+    );
     unmount();
 
     draw(<Dialog {...base} acts={{ ...coloured, danger: true }} />);
