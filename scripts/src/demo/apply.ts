@@ -956,6 +956,7 @@ export type DemoCopy = MappedCopy & { rootPassword: string };
 export async function startDemo(
   storage: CStorageClient,
   today: string,
+  now: () => number,
   partner?: string,
   photos?: PhotoSink,
 ): Promise<DemoCopy[]> {
@@ -966,7 +967,7 @@ export async function startDemo(
       const made = await createClient(storage, {
         code: copy.code,
         name: copy.company,
-        madeAt: Date.now(),
+        madeAt: now(),
       });
       if (made === 'taken') throw new Error(`${copy.code}: the service already holds it`);
       for (const back of [3, 2, 1, 0]) {
@@ -977,7 +978,7 @@ export async function startDemo(
           addDays(today, -back),
           undefined,
           photos,
-          back === 0 ? Date.now() : undefined,
+          back === 0 ? now() : undefined,
         );
         if (report.status !== 'ok') throw new Error(`${copy.code}: ${report.note}`);
       }
