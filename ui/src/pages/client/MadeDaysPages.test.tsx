@@ -1,6 +1,6 @@
 import { addDays } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { deliveriesAddress } from './DeliveriesPage';
@@ -16,7 +16,7 @@ const words = DICTIONARIES.en;
 const LAN = 'EMP-0001';
 const TUNG = DEMO_DELIVERIES.find((one) => one.driver.code === 'EMP-0005')!.driver;
 /** A day nobody delivers on, whose list is the same last 90 days. */
-const BRING = new RegExp(DICTIONARIES.en.reconcile.bringBack.split('{{total}}')[0].trim());
+const BRING = new RegExp(DICTIONARIES.en.orders.collectTotal);
 const EMPTY = addDays(DEMO_TODAY, 5);
 /** The days of the window newest first: the first batch is held, the others come when `rest` says. */
 const window = [...windowFor(DEMO_TODAY)].reverse();
@@ -48,13 +48,13 @@ describe('the office’s deliveries while the days are read five at a time', () 
     const line = await screen.findByRole('status');
     expect(line.textContent).toMatch(growingLine());
     expect(screen.getByLabelText(words.orders.sendDay)).toBeTruthy();
-    expect(screen.queryByText(words.orders.noRequests)).toBeNull();
+    expect(screen.queryByText(words.orders.noNotes)).toBeNull();
     expect(drawn.api.deliveriesCopy).toHaveBeenCalledTimes(2 * DAYS_A_BATCH);
     expect(screen.queryByText(BRING)).toBeNull();
 
     letGo();
 
-    expect(await screen.findByText(words.orders.noRequests)).toBeTruthy();
+    expect(await screen.findByText(words.orders.noNotes)).toBeTruthy();
     await wholeLine();
     expect(screen.queryByRole('status')).toBeNull();
   });
@@ -71,7 +71,12 @@ describe('the office’s deliveries while the days are read five at a time', () 
 
     const groups = await screen.findAllByRole('heading', { level: 3 });
     expect(groups.map((one) => one.textContent)).toEqual(['Võ Thanh Tùng', 'Đặng Hoài Nam']);
-    expect(screen.queryByText(BRING)).toBeNull();
+    // no count beside a name, and no sum on the close row, until every day is read
+    const COUNT = /^\d+ notes/;
+    expect(screen.queryByText(COUNT)).toBeNull();
+    const closeRows = () => screen.getAllByRole('link', { name: /^Reconcile/ });
+    expect(closeRows().length).toBeGreaterThan(0);
+    for (const row of closeRows()) expect(row.textContent).not.toContain('VND');
 
     letGo();
     await wholeLine();
@@ -79,8 +84,18 @@ describe('the office’s deliveries while the days are read five at a time', () 
       DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY && one.driver.code === code).length;
     expect(
       (await screen.findAllByRole('heading', { level: 3 })).map((one) => one.textContent),
-    ).toEqual([`Võ Thanh Tùng · ${count('EMP-0005')}`, `Đặng Hoài Nam · ${count('EMP-0006')}`]);
-    expect(screen.getAllByText(BRING).length).toBeGreaterThan(0);
+    ).toEqual(['Võ Thanh Tùng', 'Đặng Hoài Nam']);
+    for (const [name, code] of [
+      ['Võ Thanh Tùng', 'EMP-0005'],
+      ['Đặng Hoài Nam', 'EMP-0006'],
+    ]) {
+      expect(
+        within(screen.getByRole('region', { name })).getByText(
+          words.orders.notesOf.replace('{{n}}', String(count(code))),
+        ),
+      ).toBeTruthy();
+    }
+    expect(closeRows().some((row) => row.textContent.includes('VND'))).toBe(true);
   });
 
   it('stops at a batch that could not be read: the line says so with “Try again”, which reads on', async () => {
@@ -94,7 +109,7 @@ describe('the office’s deliveries while the days are read five at a time', () 
     expect(
       await screen.findByText(/^Not all loaded: so far only deliveries made from/),
     ).toBeTruthy();
-    expect(screen.queryByText(words.orders.noRequests)).toBeNull();
+    expect(screen.queryByText(words.orders.noNotes)).toBeNull();
     expect(await screen.findByRole('button', { name: words.common.retry })).toBeTruthy();
   });
 });
@@ -109,18 +124,14 @@ describe('a driver’s day while the days are read five at a time', () => {
       },
     });
 
-    expect(
-      await screen.findByRole('heading', {
-        level: 2,
-        name: words.reconcile.title.replace('{{name}}', TUNG.name),
-      }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: words.reconcile.open })).toBeTruthy();
+    expect(await screen.findByText(new RegExp(`^${TUNG.name} · `))).toBeTruthy();
     expect((await screen.findByRole('status')).textContent).toMatch(growingLine());
     // no sum, no count, no cash box, no close, and no “none”
     expect(screen.queryByLabelText(words.reconcile.cash)).toBeNull();
     expect(screen.queryByRole('button', { name: words.reconcile.close })).toBeNull();
     expect(screen.queryByText(words.reconcile.noDelivered)).toBeNull();
-    expect(screen.queryByText(BRING)).toBeNull();
+    expect(screen.queryByText(words.reconcile.totalNotes.replace('{{n}}', '1'))).toBeNull();
 
     letGo();
 

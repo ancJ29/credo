@@ -1,12 +1,20 @@
-import { DEFAULT_FLOW, FLOW_KINDS, type FlowConfig, type Language } from '@credo/shared';
+import {
+  BARE_FLOW,
+  DEFAULT_FLOW,
+  FLOW_KINDS,
+  type FlowColour,
+  type FlowConfig,
+  type Language,
+} from '@credo/shared';
 import { DEMO_OWN_STATUSES, DEMO_STAFF_SETUP, DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
-import { choose, optionsOf } from '../../tests/choose';
+import { choose } from '../../tests/choose';
 import { atWidth } from '../../tests/width';
+import { flowTone } from '../design-system/tokens';
 import { DICTIONARIES } from '../i18n';
 import { addStatus, draftOf, type FlowDraft, sent, setRule } from '../flowEdit';
 import type { TurnDepartment } from '../flowView';
@@ -81,6 +89,8 @@ const plusName = (name: string) => edit.add.replace('{{name}}', name);
 const plusAfter = (name: string, at = 0) =>
   user.click(screen.getAllByRole('button', { name: plusName(name) })[at]);
 const nameBox = () => screen.getByRole<HTMLInputElement>('textbox', { name: edit.name });
+const stepsOfOrder = () =>
+  within(screen.getByRole('list', { name: words.flow.kind.order })).getAllByRole('listitem');
 const stepsOf = (kind: 'order' | 'request') =>
   within(screen.getByRole('list', { name: words.flow.kind[kind] }))
     .getAllByRole('listitem')
@@ -146,7 +156,7 @@ describe('FlowEditor', () => {
   });
 
   it('flow-ux#9: offers no add where a kind holds the most steps it may', () => {
-    let full = draftOf(DEFAULT_FLOW);
+    let full = draftOf(BARE_FLOW);
     for (let at = 0; at < 20; at += 1) full = addStatus(FLOW_KINDS, full, 'order', 'confirmed');
     show(full);
     expect(screen.getAllByRole('button', { name: /^Thêm bước sau/ })).toHaveLength(1);
@@ -229,9 +239,9 @@ describe('FlowEditor', () => {
             ['b-second', 'confirmed'],
           ],
         },
-        request: DEFAULT_FLOW.kinds.request,
+        request: BARE_FLOW.kinds.request,
       },
-      rules: [DEFAULT_FLOW.rules[0]],
+      rules: [BARE_FLOW.rules[0]],
     };
     show(free);
     await openRow('Một');
@@ -266,9 +276,9 @@ describe('FlowEditor', () => {
             ['a-first', 'b-second'],
           ],
         },
-        request: DEFAULT_FLOW.kinds.request,
+        request: BARE_FLOW.kinds.request,
       },
-      rules: [DEFAULT_FLOW.rules[0]],
+      rules: [BARE_FLOW.rules[0]],
     };
     show(lone);
     // the stage's own step reaches "Một" by the only way there is: no tick, a line with its reason
@@ -341,7 +351,7 @@ describe('FlowEditor', () => {
   });
 
   it('flow-ux#12: draws a rule from the order to its delivery as support wrote it, at the order’s step, and keeps it', () => {
-    const written = setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting');
+    const written = setRule(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed', 'waiting');
     show(written, { open: 'order/confirmed' });
     expect(
       screen.getByRole<HTMLInputElement>('combobox', {
@@ -352,7 +362,7 @@ describe('FlowEditor', () => {
   });
 
   it('flow-ux#12: says where a choice would make the rules go round, in its own line of the list', async () => {
-    show(setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting'), {
+    show(setRule(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed', 'waiting'), {
       open: 'request/waiting',
     });
     await user.click(
@@ -368,17 +378,11 @@ describe('FlowEditor', () => {
   });
 
   it('flow-ux#12: offers no choice where no record can be found, and says an answer that is the only one as a line', async () => {
-    show(DEFAULT_FLOW);
+    show(BARE_FLOW);
     await openRow(states.fulfilled);
     await openRow(states.draft);
-    // the colour is chosen at every open step; no choice of where the other kind goes is
-    expect(
-      screen
-        .queryAllByRole('combobox')
-        .filter(
-          (one) => !(one as HTMLInputElement).labels?.[0]?.textContent?.startsWith(edit.colour),
-        ),
-    ).toHaveLength(0);
+    // no choice of where the other kind goes is offered (the colour is a picker on the line, no box)
+    expect(screen.queryAllByRole('combobox')).toHaveLength(0);
     expect(screen.queryAllByRole('button', { name: /^Tự động chuyển/ })).toHaveLength(0);
     // the delivery's cancelled stage comes after the order's, the second “cancelled” row
     await openRow(states.cancelled, 1);
@@ -463,9 +467,9 @@ describe('FlowEditor', () => {
 
   it('flow-ux#13: names a step by the other language where this one’s box is empty, and shows it in the one box', () => {
     const english: FlowConfig = {
-      ...DEFAULT_FLOW,
+      ...BARE_FLOW,
       kinds: {
-        ...DEFAULT_FLOW.kinds,
+        ...BARE_FLOW.kinds,
         order: {
           statuses: [{ key: 'confirmed', stage: 'confirmed', word: { vi: '', en: 'To deliver' } }],
           moves: [],
@@ -615,7 +619,7 @@ describe('FlowEditor', () => {
   });
 
   it('flow-ux#15: keeps and deducts the order’s goods by a tick under the card’s head: on, each step takes its stage’s word; off, the table goes with one line', async () => {
-    show(DEFAULT_FLOW);
+    show(BARE_FLOW);
     const tick = () => screen.getByRole<HTMLInputElement>('checkbox', { name: edit.goodsKeep });
     expect(tick().checked).toBe(false);
     expect(screen.getAllByRole('checkbox', { name: edit.goodsKeep })).toHaveLength(1);
@@ -651,7 +655,7 @@ describe('FlowEditor', () => {
   });
 
   it('confirm-first#3: a tick under the orders’ head turns confirming first on and off, and the deliveries have none', async () => {
-    show(DEFAULT_FLOW);
+    show(BARE_FLOW);
     const name = words.flow.confirmFirst;
     const tick = () => screen.getByRole<HTMLInputElement>('checkbox', { name });
     expect(screen.getAllByRole('checkbox', { name })).toHaveLength(1);
@@ -715,7 +719,7 @@ describe('FlowEditor', () => {
   });
 
   it('flow-ux#15: says nothing of records at steps of their own where the company has none', async () => {
-    show(setRule(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'waiting'));
+    show(setRule(FLOW_KINDS, draftOf(BARE_FLOW), 'order', 'confirmed', 'waiting'));
     await user.click(screen.getByRole('button', { name: edit.default }));
     expect(screen.queryByText(edit.defaultOwn)).toBeNull();
     expect(screen.queryByText(edit.goodsOff)).toBeNull();
@@ -752,7 +756,7 @@ describe('FlowEditor, whose turn', () => {
   });
 
   it('whose-turn#2: lists a stage’s own status that names a turn with credo’s word, unlists it when the turn is taken off, and keeps it when its boxes are emptied', async () => {
-    show(DEFAULT_FLOW, { open: 'order/confirmed', departments: DEPARTMENTS });
+    show(BARE_FLOW, { open: 'order/confirmed', departments: DEPARTMENTS });
     await choose(user, turnBox(), DEPARTMENTS[1].name);
     const own = () => sentNow().kinds.order.statuses.find(({ key }) => key === 'confirmed');
     expect(own()).toEqual({
@@ -791,63 +795,98 @@ describe('FlowEditor, whose turn', () => {
 });
 
 describe('FlowEditor, a step’s colour', () => {
-  const colourBox = () => screen.getByRole<HTMLInputElement>('combobox', { name: edit.colour });
+  const colourOf = (name: string) => edit.colourOf.replace('{{name}}', name);
+  /** A step's picker, the trigger on its line (the `at`th of those named so). */
+  const trigger = (name: string, at = 0) =>
+    screen.getAllByRole('button', { name: colourOf(name) })[at];
+  const swatches = (name: string) => within(screen.getByRole('group', { name: colourOf(name) }));
+  const open = async (name: string, at = 0) => {
+    await user.click(trigger(name, at));
+    return screen.findByRole('group', { name: colourOf(name) });
+  };
+  /** Opens a step's picker and presses the swatch of `colour`. */
+  const pick = async (name: string, colour: string, at = 0) => {
+    await open(name, at);
+    await user.click(swatches(name).getByRole('button', { name: new RegExp(`\\(${colour}\\)$`) }));
+  };
   const own = (key = 'on-the-way') => sentNow().kinds.order.statuses.find((one) => one.key === key);
 
-  it('status-colors#S3: offers the thirteen colours under the step’s name, the default first, each hue named after its department or by its number, each drawn as the step’s badge', async () => {
-    show(DEMO_OWN_STATUSES, { open: 'order/confirmed', departments: DEPARTMENTS });
-    expect(colourBox().value).toBe(edit.colourDefault);
-    const names = await optionsOf(user, colourBox());
-    expect(names).toEqual([
-      edit.colourDefault,
-      edit.colourInfo,
-      edit.colourSuccess,
-      edit.colourWarning,
-      edit.colourDanger,
-      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
-        const holder = DEPARTMENTS.find(({ colourSlot }) => colourSlot === n);
-        return holder
-          ? edit.colourOf.replace('{{name}}', holder.name)
-          : edit.colourHue.replace('{{n}}', String(n));
-      }),
-    ]);
-    await user.click(colourBox());
-    const badges = within(await screen.findByRole('listbox'))
-      .getAllByRole('option')
-      .map((option) => option.querySelector('[data-status]')?.getAttribute('style') ?? '');
-    expect(badges).toHaveLength(14);
-    expect(badges[0]).toContain('--mantine-color-warning-');
-    expect(badges[5]).toContain('--credo-dept-1');
-    expect(badges[13]).toContain('--credo-dept-9');
+  it('status-colors#S3: puts a picker on the line of every step, of both kinds, each showing the colour that step is drawn in, its name and its code name', () => {
+    show(DEMO_OWN_STATUSES);
+    // one picker a step: the order's four steps and exit, the delivery's four
+    expect(screen.getAllByRole('button', { name: /^Màu của / })).toHaveLength(9);
+    // a step with none of its own reads its stage's colour; one the company coloured, its own
+    expect(trigger('Chờ giao').textContent).toBe('Xanh dương' + 'info');
+    expect(trigger('Đang giao', 0).textContent).toBe('Tím' + 'hue-3');
+    expect(trigger(states.cancelled, 0).textContent).toBe('Đỏ' + 'danger');
+    expect(trigger('Chờ giao').getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('status-colors#S3: the choice sets the step’s colour, sends it, and “Màu mặc định” takes it off', async () => {
-    show(DEMO_OWN_STATUSES, { open: 'order/confirmed' });
-    expect(own('confirmed')).not.toHaveProperty('colour');
-    await choose(user, colourBox(), edit.colourHue.replace('{{n}}', '4'));
-    expect(own('confirmed')).toMatchObject({ colour: 'hue-4' });
-    // the path draws the step's name as its badge in that colour
+  it('status-colors#S3: opens thirteen swatches, the step’s colour ringed and the others not, in the design’s order, each named by its colour and its code name', async () => {
+    show(DEMO_OWN_STATUSES);
+    await open('Đang giao', 0);
+    expect(trigger('Đang giao', 0).getAttribute('aria-expanded')).toBe('true');
+    const all = swatches('Đang giao').getAllByRole('button');
+    expect(all).toHaveLength(13);
+    expect(all.map((one) => one.getAttribute('aria-label'))).toEqual(
+      [
+        ['Xanh dương', 'info'],
+        ['Xanh lá', 'success'],
+        ['Hổ phách', 'warning'],
+        ['Đỏ', 'danger'],
+        ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [
+          flowTone(`hue-${n}` as FlowColour)!.label.vi,
+          `hue-${n}`,
+        ]),
+      ].map(([label, code]) => `${label} (${code})`),
+    );
+    expect(all.filter((one) => one.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
     expect(
-      within(screen.getByRole('list', { name: words.flow.kind.order }))
-        .getAllByText('Chờ giao')[0]
-        .closest('[data-status]')
-        ?.getAttribute('style'),
-    ).toContain('--credo-dept-4');
-    await choose(user, colourBox(), edit.colourDefault);
+      swatches('Đang giao')
+        .getByRole('button', { name: /\(hue-3\)$/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    // the picker is no free colour: no text box or colour field comes with it
+    expect(swatches('Đang giao').queryByRole('textbox')).toBeNull();
+  });
+
+  it('status-colors#S3: the choice sets the step’s colour, sends it, closes the picker, and the path draws the step’s name as its badge in that colour', async () => {
+    show(DEMO_OWN_STATUSES);
     expect(own('confirmed')).not.toHaveProperty('colour');
+    await pick('Chờ giao', 'hue-4');
+    expect(own('confirmed')).toMatchObject({ colour: 'hue-4' });
+    expect(screen.queryByRole('group', { name: colourOf('Chờ giao') })).toBeNull();
+    expect(trigger('Chờ giao').textContent).toBe('Hồng' + 'hue-4');
+    const list = screen.getByRole('list', { name: words.flow.kind.order });
+    const badge = within(list)
+      .getAllByText('Chờ giao')
+      .map((one) => one.closest('[data-status]'))
+      .find((one) => one !== null);
+    expect(badge?.getAttribute('style')).toContain(`--badge-bg: ${flowTone('hue-4')!.tint}`);
+  });
+
+  it('status-colors#S3: the button the step is pressed with, drawn on its line, takes the step’s colour at once', async () => {
+    show(DEMO_OWN_STATUSES);
+    const preview = () =>
+      stepsOfOrder()
+        .find((one) => one.querySelector('[data-status]')?.textContent === 'Đang giao')!
+        .querySelector('[data-colour]');
+    expect(preview()?.getAttribute('data-colour')).toBe('hue-3');
+    await pick('Đang giao', 'hue-7');
+    expect(preview()?.getAttribute('data-colour')).toBe('hue-7');
+    expect(preview()?.textContent).toBe('Bắt đầu giao');
+    expect(own()).toMatchObject({ colour: 'hue-7' });
   });
 
   it('status-colors#S5: a stage’s own step given a colour is listed with credo’s word, and a finished one may have one too', async () => {
-    show(DEFAULT_FLOW, { open: 'order/fulfilled' });
-    await choose(user, colourBox(), edit.colourInfo);
+    show(BARE_FLOW);
+    await pick(states.fulfilled, 'info');
     expect(own('fulfilled')).toEqual({
       key: 'fulfilled',
       stage: 'fulfilled',
       word: { vi: states.fulfilled, en: DICTIONARIES.en.orders.state.fulfilled },
       colour: 'info',
     });
-    await choose(user, colourBox(), edit.colourDefault);
-    expect(own('fulfilled')).toBeUndefined();
   });
 
   it('status-colors#S4: a department given as a step’s turn gives it the department’s hue, and a colour picked by hand stays', async () => {
@@ -855,7 +894,7 @@ describe('FlowEditor, a step’s colour', () => {
     const turn = () => screen.getByRole<HTMLInputElement>('combobox', { name: words.flow.turn });
     await choose(user, turn(), DEPARTMENTS[1].name);
     expect(own('confirmed')).toMatchObject({ colour: `hue-${DEPARTMENTS[1].colourSlot}` });
-    await choose(user, colourBox(), edit.colourDanger);
+    await pick('Chờ giao', 'danger');
     await choose(user, turn(), DEPARTMENTS[2].name);
     expect(own('confirmed')).toMatchObject({ turn: DEPARTMENTS[2].id, colour: 'danger' });
   });
@@ -881,6 +920,13 @@ describe('FlowEditor, a step’s colour', () => {
       colour: `hue-${DEPARTMENTS[0].colourSlot}`,
     });
   });
+
+  it('status-colors#S3: no colour is chosen from the step’s open panel: it holds no colour box and none for the button', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way' });
+    await screen.findByRole('group', { name: pencilName('Đang giao') });
+    expect(panel('Đang giao').queryByRole('combobox', { name: /Màu/ })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: /Màu/ })).toBeNull();
+  });
 });
 
 describe('FlowEditor, a step’s button name', () => {
@@ -889,21 +935,22 @@ describe('FlowEditor, a step’s button name', () => {
     sentNow().kinds[kind].statuses.find((one) => one.key === key);
 
   it('status-colors#S13: offers the button’s name at every step a press lands on, and at no other', () => {
-    // credo's presses land on the confirmed and the cancelled order, the delivered and the cancelled delivery
+    // credo's presses land on the confirmed, the draft (the way back) and the cancelled order, the delivered and the cancelled delivery
     for (const open of [
       'order/confirmed',
+      'order/draft',
       'order/cancelled',
       'request/delivered',
       'request/cancelled',
     ]) {
-      show(DEFAULT_FLOW, { open });
+      show(BARE_FLOW, { open });
       expect(box(edit.actVi), open).not.toBeNull();
       expect(box(edit.actEn), open).not.toBeNull();
       cleanup();
     }
-    // no press lands on a first step, or on a finish only a rule reaches, and no way of the company leads there
-    for (const open of ['order/draft', 'order/fulfilled', 'request/waiting']) {
-      show(DEFAULT_FLOW, { open });
+    // no press lands on a finish only a rule reaches, or on a first step of the delivery, and no way of the company leads there
+    for (const open of ['order/fulfilled', 'request/waiting']) {
+      show(BARE_FLOW, { open });
       expect(box(edit.actVi), open).toBeNull();
       cleanup();
     }
@@ -981,7 +1028,7 @@ describe('FlowEditor, a step’s button name', () => {
   });
 
   it('status-colors#S5: a stage’s own step given a button name is listed with credo’s word, and unlisted again once it is emptied', async () => {
-    show(DEFAULT_FLOW, { open: 'order/cancelled' });
+    show(BARE_FLOW, { open: 'order/cancelled' });
     await user.type(box(edit.actVi)!, 'Bỏ đơn');
     expect(own('cancelled')).toEqual({
       key: 'cancelled',
@@ -1010,90 +1057,6 @@ describe('FlowEditor, a step’s button name', () => {
     expect(
       screen.getByText(edit.actTwice.replace('{{name}}', words.flow.button.order.confirm)),
     ).toBeTruthy();
-  });
-});
-
-describe('FlowEditor, a step’s button colour', () => {
-  const colourBox = () =>
-    screen.queryByRole<HTMLInputElement>('combobox', { name: edit.actColour });
-  const own = (key: string, kind: 'order' | 'request' = 'order') =>
-    sentNow().kinds[kind].statuses.find((one) => one.key === key);
-
-  it('status-colors#S13: offers the button’s colour at every step the button’s name is offered at, and at no other', () => {
-    for (const open of [
-      'order/confirmed',
-      'order/cancelled',
-      'request/delivered',
-      'request/cancelled',
-    ]) {
-      show(DEFAULT_FLOW, { open });
-      expect(colourBox(), open).not.toBeNull();
-      cleanup();
-    }
-    for (const open of ['order/draft', 'order/fulfilled', 'request/waiting']) {
-      show(DEFAULT_FLOW, { open });
-      expect(colourBox(), open).toBeNull();
-      cleanup();
-    }
-    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way' });
-    expect(colourBox()).not.toBeNull();
-  });
-
-  it('status-colors#S3: offers “Mặc định” first and the thirteen after it, each hue named after its department or by its number, each drawn as a filled button in its colour', async () => {
-    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way', departments: DEPARTMENTS });
-    expect(colourBox()!.value).toBe(edit.actColourDefault);
-    const names = await optionsOf(user, colourBox()!);
-    expect(names).toEqual([
-      edit.actColourDefault,
-      edit.colourInfo,
-      edit.colourSuccess,
-      edit.colourWarning,
-      edit.colourDanger,
-      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
-        const holder = DEPARTMENTS.find(({ colourSlot }) => colourSlot === n);
-        return holder
-          ? edit.colourOf.replace('{{name}}', holder.name)
-          : edit.colourHue.replace('{{n}}', String(n));
-      }),
-    ]);
-    await user.click(colourBox()!);
-    const options = within(await screen.findByRole('listbox')).getAllByRole('option');
-    const swatches = options.map((option) => option.querySelector('.mantine-Badge-root'));
-    expect(swatches[0]).toBeNull();
-    expect(swatches.slice(1).every((one) => one?.getAttribute('data-variant') === 'filled')).toBe(
-      true,
-    );
-    expect(swatches[5]?.getAttribute('style')).toContain('--credo-dept-1');
-    expect(swatches[13]?.getAttribute('style')).toContain('--credo-dept-9');
-  });
-
-  it('status-colors#S3: the choice sets the button’s colour and sends it, apart from the step’s own colour, and “Mặc định” takes it off', async () => {
-    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way' });
-    expect(own('on-the-way')).not.toHaveProperty('actColour');
-    await choose(user, colourBox()!, edit.colourHue.replace('{{n}}', '7'));
-    expect(own('on-the-way')).toMatchObject({ colour: 'hue-3', actColour: 'hue-7' });
-    // the path says the press in that colour
-    const press = within(screen.getByRole('list', { name: words.flow.kind.order }))
-      .getAllByText('Bắt đầu giao')
-      .find((one) => one.getAttribute('data-colour') !== null);
-    expect(press?.getAttribute('data-colour')).toBe('hue-7');
-    expect(press?.getAttribute('style')).toContain('--credo-dept-7');
-    await choose(user, colourBox()!, edit.actColourDefault);
-    expect(own('on-the-way')).not.toHaveProperty('actColour');
-    expect(own('on-the-way')).toBeDefined();
-  });
-
-  it('status-colors#S5: a stage’s own step given a button colour is listed with credo’s word, and unlisted again once the colour goes', async () => {
-    show(DEFAULT_FLOW, { open: 'order/cancelled' });
-    await choose(user, colourBox()!, edit.colourInfo);
-    expect(own('cancelled')).toEqual({
-      key: 'cancelled',
-      stage: 'cancelled',
-      word: { vi: states.cancelled, en: DICTIONARIES.en.orders.state.cancelled },
-      actColour: 'info',
-    });
-    await choose(user, colourBox()!, edit.actColourDefault);
-    expect(own('cancelled')).toBeUndefined();
   });
 });
 

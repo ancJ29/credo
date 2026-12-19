@@ -260,9 +260,8 @@ export function daysAround(today: string): DaySpec[] {
   let at = 0;
   for (const one of all) {
     if (one.kind !== 'waiting') continue;
-    const fate = fateOfSlot(UNGIVEN_START + (at % OPEN_COUNT));
+    const fate = fateOfSlot(UNGIVEN_START + (at % OPEN_COUNT))!;
     at += 1;
-    if (!fate) continue;
     one.status = fate.status;
     if (fate.urgent && one.day >= addDays(today, -1)) one.urgent = true;
   }

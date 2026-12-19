@@ -1,6 +1,6 @@
 import { DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
-import { addDays, DAY_CLOSED } from '@credo/shared';
-import { act, screen, waitFor } from '@testing-library/react';
+import { addDays, customerIdOf, DAY_CLOSED, isWalkIn, type OrderCustomer } from '@credo/shared';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,17 +18,32 @@ afterEach(() => {
 });
 
 const words = DICTIONARIES.vi;
+
+/** The give window is titled by the act and the order it is for, so its name is read by its start. */
+const giveTitle = new RegExp(`^${words.orders.confirm}`);
+
+/** The give window's own press: the page's press under it has the same name, so it is read inside the window. */
+const giveSubmit = () =>
+  within(screen.getByRole('dialog', { name: giveTitle })).getByRole<HTMLButtonElement>('button', {
+    name: words.orders.confirmSubmit,
+  });
 const DRIVER = 'Võ Thanh Tùng';
 const LAN = 'EMP-0001';
 const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
 const at = (order: { day: string; id: string }) => `/orders/${order.id}`;
 const user = userEvent.setup({ delay: null });
+/** An order's customer, who is on the customers' list (the data set's orders all are). */
+const buyerOf = (order: { customer: OrderCustomer }) => {
+  const { customer } = order;
+  if (isWalkIn(customer)) throw new Error('the data set holds no walk-in');
+  return customer;
+};
 
 const driverBox = () =>
   screen.findByRole<HTMLInputElement>('combobox', { name: words.orders.driver });
 const dayBox = () => screen.getByLabelText<HTMLInputElement>(words.orders.sendDay);
-const confirm = () => screen.getByRole('button', { name: words.orders.confirmSubmit });
+const confirm = () => giveSubmit();
 const turnTo = (width: 'wide' | 'phone') => {
   act(() => {
     atWidth(width);
@@ -46,10 +61,13 @@ const pause = (ms: number) =>
   });
 const tomorrow = addDays(DEMO_TODAY, 1);
 
-/** The draft is open at a computer's width, a driver chosen and the day moved to tomorrow. */
+/** The order is open at a computer's width, its confirm's (or give again's) dialog open, a driver chosen and the day moved to tomorrow. */
 async function chosen(path = at(draft), options: Parameters<typeof openApp>[1] = {}) {
   atWidth('wide');
-  const drawn = openApp(path, { as: LAN, language: 'vi', ...options });
+  const drawn = openApp(path, { as: LAN, language: 'vi', bareFlow: true, ...options });
+  // the confirm and the give open one dialog at every width
+  const press = path === at(draft) ? words.orders.confirm : words.orders.sendAgain;
+  await user.click(await screen.findByRole('button', { name: press }));
   await choose(user, await driverBox(), named(DRIVER));
   typeDay(dayBox(), tomorrow);
   return drawn;
@@ -72,6 +90,17 @@ describe('what a person chose or typed on an order stays when the window’s wid
     turnTo('wide');
 
     expect(await driverBox()).toBeTruthy();
+    expect(shown()).toEqual(KEPT);
+  });
+
+  it('keeps the dialog itself open through the turn, with no press to open it again', async () => {
+    await chosen();
+
+    turnTo('phone');
+    expect(screen.getByRole('dialog', { name: giveTitle })).toBeTruthy();
+    turnTo('wide');
+
+    expect(screen.getByRole('dialog', { name: giveTitle })).toBeTruthy();
     expect(shown()).toEqual(KEPT);
   });
 
@@ -135,7 +164,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
   it('keeps a draft’s unsaved line: at a phone’s width the form is still there with its Hủy, and back wide the line is still there', async () => {
     atWidth('wide');
-    openApp(at(draft), { as: LAN, language: 'vi' });
+    openApp(at(draft), { as: LAN, language: 'vi', bareFlow: true });
     const added = DEMO_PRODUCTS.find(
       (one) => !draft.lines.some((line) => line.productId === one.id),
     )!;
@@ -162,7 +191,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
   it('keeps a product chosen and a quantity typed in the add row, not added, through a phone’s width and back', async () => {
     atWidth('wide');
-    openApp(at(draft), { as: LAN, language: 'vi' });
+    openApp(at(draft), { as: LAN, language: 'vi', bareFlow: true });
     const added = DEMO_PRODUCTS.find(
       (one) => !draft.lines.some((line) => line.productId === one.id),
     )!;
@@ -183,7 +212,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
   it('keeps a product name typed and not chosen through a phone’s width and back, and does not take the box’s first emptying for the person’s', async () => {
     atWidth('wide');
-    openApp(at(draft), { as: LAN, language: 'vi' });
+    openApp(at(draft), { as: LAN, language: 'vi', bareFlow: true });
     const productBox = () =>
       screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.product });
     await user.type(await screen.findByRole('combobox', { name: words.orders.product }), 'zzz');
@@ -203,9 +232,8 @@ describe('what a person chose or typed on an order stays when the window’s wid
   it('opens the confirm’s dialog at a phone’s width with the driver and the day chosen wide', async () => {
     await chosen();
 
+    // the dialog is the page's: it is still open on a phone's width, with no press
     turnTo('phone');
-    // the quick act is a button (`OrderPhone.test.tsx`): no lookup waits for a link that is never drawn
-    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
 
     expect(await driverBox()).toBeTruthy();
     expect(shown()).toEqual(KEPT);
@@ -213,6 +241,8 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
   it('keeps the driver and the day through this page’s own save: it is a new version, but her own', async () => {
     await chosen();
+    // the dialog covers the form: it is closed to save, and the choice waits for the press again
+    await user.click(screen.getByRole('button', { name: words.parts.close }));
     const added = DEMO_PRODUCTS.find(
       (one) => !draft.lines.some((line) => line.productId === one.id),
     )!;
@@ -227,6 +257,8 @@ describe('what a person chose or typed on an order stays when the window’s wid
     expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
 
     await pause(150);
+    // the dialog was closed by hand: the press opens it again, with the choice kept
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     expect(shown()).toEqual(KEPT);
   });
 
@@ -236,6 +268,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
     await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     expect(shown()).toEqual({ driver: '', day: boxDay(DEMO_TODAY), confirm: 'off' });
   });
 });
@@ -243,14 +276,14 @@ describe('what a person chose or typed on an order stays when the window’s wid
 describe('an order’s page starts fresh when the address goes straight to another order', () => {
   it('shows the second draft’s own customer, without the first one’s “saved” outcome', async () => {
     const other = DEMO_ORDERS.find(
-      (one) => one.state === 'draft' && one.customer.id !== draft.customer.id,
+      (one) => one.state === 'draft' && customerIdOf(one.customer) !== customerIdOf(draft.customer),
     )!;
     function Go() {
       const navigate = useNavigate();
       return <button onClick={() => void navigate(at(other))}>go to the other order</button>;
     }
     atWidth('wide');
-    openApp(at(draft), { as: LAN, language: 'vi', beside: <Go /> });
+    openApp(at(draft), { as: LAN, language: 'vi', bareFlow: true, beside: <Go /> });
     const added = DEMO_PRODUCTS.find(
       (one) => !draft.lines.some((line) => line.productId === one.id),
     )!;
@@ -276,12 +309,16 @@ describe('an order’s page starts fresh when the address goes straight to anoth
 
 describe('an old order shows the codes of today, and the kept ones where today’s cannot be read', () => {
   const sent = DEMO_ORDERS.find((one) => one.state === 'fulfilled' && one.lines.length > 0)!;
+  const sentBuyer = buyerOf(sent);
   const product = sent.lines[0];
   const now = { customer: 'KH-7001', product: 'SP-7001' };
+  /** The goods are the page's second tab; the first holds the customer. */
+  const openLines = async () =>
+    user.click(await screen.findByRole('tab', { name: words.orders.lines }));
   const moved = {
     override: (spied: Spied, original: Api) =>
       changeCodes(spied, original, {
-        customers: { [sent.customer.id]: now.customer },
+        customers: { [sentBuyer.id]: now.customer },
         products: { [product.productId]: now.product },
       }),
   };
@@ -291,8 +328,9 @@ describe('an old order shows the codes of today, and the kept ones where today�
     openApp(at(sent), { as: LAN, language: 'vi', ...moved });
 
     expect(await screen.findByText(now.customer)).toBeTruthy();
+    expect(screen.queryByText(sentBuyer.code)).toBeNull();
+    await openLines();
     expect(await screen.findByText(`${now.product} · ${product.name}`)).toBeTruthy();
-    expect(screen.queryByText(sent.customer.code)).toBeNull();
     expect(screen.queryByText(`${product.code} · ${product.name}`)).toBeNull();
   });
 
@@ -307,7 +345,8 @@ describe('an old order shows the codes of today, and the kept ones where today�
       },
     });
 
-    expect(await screen.findByText(sent.customer.code)).toBeTruthy();
+    expect(await screen.findByText(sentBuyer.code)).toBeTruthy();
+    await openLines();
     expect(await screen.findByText(`${product.code} · ${product.name}`)).toBeTruthy();
   });
 
@@ -322,7 +361,8 @@ describe('an old order shows the codes of today, and the kept ones where today�
       },
     });
 
-    expect(await screen.findByText(sent.customer.code)).toBeTruthy();
+    expect(await screen.findByText(sentBuyer.code)).toBeTruthy();
+    await openLines();
     expect(await screen.findByText(`${product.code} · ${product.name}`)).toBeTruthy();
   });
 
@@ -337,16 +377,16 @@ describe('an old order shows the codes of today, and the kept ones where today�
           if (!read.changed) return read;
           // The order's customer is deleted; another customer now holds their code.
           const records = read.data.records
-            .filter(({ record }) => record.id !== sent.customer.id)
+            .filter(({ record }) => record.id !== sentBuyer.id)
             .map((doc, at) =>
-              at === 0 ? { ...doc, record: { ...doc.record, code: sent.customer.code } } : doc,
+              at === 0 ? { ...doc, record: { ...doc.record, code: sentBuyer.code } } : doc,
             );
           return { ...read, data: { ...read.data, records } };
         }),
     });
 
-    const shown = await screen.findAllByText(sent.customer.code);
+    const shown = await screen.findAllByText(sentBuyer.code);
     expect(shown).toHaveLength(1);
-    await waitFor(() => expect(screen.getAllByText(sent.customer.name).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(sentBuyer.name).length).toBeGreaterThan(0));
   });
 });

@@ -8,7 +8,7 @@ import {
   type OrderHistoryReply,
   phoneShown,
 } from '@credo/shared';
-import { ActionIcon, Box, Divider, Group, Stack, Text, Title } from '@mantine/core';
+import { ActionIcon, Box, Divider, Group, Stack, Text } from '@mantine/core';
 import {
   IconCalendar,
   IconCircleX,
@@ -25,6 +25,7 @@ import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
 import { BackLink } from '../../components/atoms/BackLink';
 import { NoteMark } from '../../components/atoms/NoteMark';
 import { NAME_MARK, NamedIn, PersonName } from '../../components/atoms/PersonName';
+import { TitleRow } from '../../components/molecules/TitleRow';
 import { flowIconNode, flowTone, PRESS, TYPE } from '../../design-system/tokens';
 import { dayOf, minuteOf, shownDay } from '../../day';
 import { useMoney, numberOf } from '../../number';
@@ -47,16 +48,16 @@ const BOX_OF = {
 const whole = (text: string) => text.replaceAll('-', '\u2011');
 
 /** The two letters a customer's circle holds: the first letters of the last two words of their name (one word, its first letter). */
-export function initialsOf(name: string) {
+function initialsOf(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean).slice(-2);
   return words
-    .map((word) => Array.from(word)[0] ?? '')
+    .map((word) => [...word].slice(0, 1).join(''))
     .join('')
     .toLocaleUpperCase();
 }
 
 /** Whether a note is late: it still waits and its day has passed. */
-export const isLate = (request: Pick<DeliveryRequest, 'state' | 'day'>, today: string) =>
+const isLate = (request: Pick<DeliveryRequest, 'state' | 'day'>, today: string) =>
   request.state === 'waiting' && request.day < today;
 
 /** The head of a delivery note's page: the way back (from 768), the number with its "⋯" menu, the badge with its marks and the day, then the driver's and the order's lines. */
@@ -84,11 +85,9 @@ export function NoteHead({
     <Stack gap="xs">
       {back && <BackLink href={back.href}>{back.words}</BackLink>}
       <Group justify="space-between" wrap="nowrap" align="flex-start" gap="sm">
-        <Group gap="xs" style={{ flex: 1, minWidth: 0 }}>
-          <Title {...TYPE.pageTitle} style={{ overflowWrap: 'anywhere' }}>
-            {t('orders.requestHead', { number: request.number })}
-          </Title>
-        </Group>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <TitleRow title={t('orders.requestHead', { number: request.number })} level="page" />
+        </div>
         <ActionMenu label={t('orders.requestActs')} acts={menu} />
       </Group>
       <Group gap="xs" align="center">
@@ -180,7 +179,7 @@ export function CustomerCard({ page, customer }: { page: PageProps; customer: Or
 }
 
 /** The box that says where the note stands, in the status's tint: its icon, its title in bold and a line under it. */
-export function StatusBox({
+function StatusBox({
   state,
   colour,
   icon,

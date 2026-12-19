@@ -2,6 +2,7 @@ import {
   GROUP_FIELDS,
   isHexColour,
   languagesAreValid,
+  sameValue as sameShared,
   type TenantConfig,
   type UserView,
 } from '@credo/shared';
@@ -212,11 +213,11 @@ export function withGroup(
   return next as TenantConfig;
 }
 
-/** Whether two values of a field are the same: a list is the same in any order, as the checkboxes may reorder the languages. */
+/** Whether two values of a field are the same: a list is the same in any order, as the checkboxes may reorder the languages, and a record's keys in any order. */
 export const sameValue = (a: unknown, b: unknown): boolean => {
-  const key = (value: unknown) =>
-    JSON.stringify(Array.isArray(value) ? [...(value as unknown[])].sort() : value);
-  return key(a) === key(b);
+  const sorted = (value: unknown) =>
+    Array.isArray(value) ? [...(value as unknown[])].sort() : value;
+  return sameShared(sorted(a), sorted(b));
 };
 
 /** The fields of a group that differ between the stored settings and the draft; none for a group that keeps its own record. */

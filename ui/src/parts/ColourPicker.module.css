@@ -1,4 +1,4 @@
-/* The colour picker: the trigger 44 px high, thirteen swatches of 44 × 44 with a 30 px chip; the chosen one a 2 px ring and a white tick. The swatches' own colours are set in the component (a status's fixed values); the ring is the design's #1b2330. */
+/* The colour picker: the trigger 44 px high, thirteen swatches of 44 × 44 with a 30 px chip; the chosen one a 2 px ring and a white tick. The swatches' own colours are set in the component (a status's fixed values); the ring is the design's ink. */
 .trigger {
   display: inline-flex;
   align-items: center;
@@ -26,12 +26,12 @@
 }
 
 .label {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: var(--credo-weight-emphasis);
 }
 
 .code {
-  font-size: 12px;
+  font-size: var(--mantine-font-size-xs);
   font-family: ui-monospace, monospace;
   color: var(--credo-text-muted);
 }
@@ -58,11 +58,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
+  color: var(--credo-on-chip);
 }
 
 .choice[data-chosen='true'] .chip {
   box-shadow:
     0 0 0 2px var(--credo-surface),
-    0 0 0 4px #1b2330;
+    0 0 0 4px var(--credo-ring);
 }

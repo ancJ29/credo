@@ -1,3 +1,5 @@
+import { BARE_FLOW, DEFAULT_FLOW } from '@credo/shared';
+import { ownFlowOf } from '@credo/shared/demo';
 import { personOf } from '../tests/staff';
 import { DEMO_CODE, DEMO_EMPLOYEES, DEMO_OPERATOR_ID, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
@@ -145,5 +147,18 @@ describe('a scene’s parts', () => {
     expect(holder.getAttribute('data-mantine-color-scheme')).toBe('light');
     // the page's own element is left alone, both while the app boots and once it is drawn
     expect(document.documentElement.getAttribute('data-mantine-color-scheme')).toBeNull();
+  });
+});
+
+describe('a scene’s bare flow', () => {
+  it('runs credo’s own confirm and give press when asked, the default’s otherwise', async () => {
+    const bare = await sceneParts({ bareFlow: true, language: 'en' }).api.getFlowSetup();
+    const plain = await sceneParts({ language: 'en' }).api.getFlowSetup();
+
+    expect(bare.flow).toEqual(BARE_FLOW);
+    expect(plain.flow).toEqual(DEFAULT_FLOW);
+    expect(
+      (await sceneParts({ ownStatuses: true, language: 'en' }).api.getFlowSetup()).flow,
+    ).toEqual(ownFlowOf(true));
   });
 });

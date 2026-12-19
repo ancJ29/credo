@@ -135,14 +135,14 @@ describe('one filled button a page: the order’s notices and day move', () => {
 
   it('the send of an order with no delivery is plain while the form is open, and filled again once it closes', async () => {
     const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
-    openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi' });
+    openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi', bareFlow: true });
     await heading(unsent.number);
-    await waitFor(() => expect(filled()).toContain(words.orders.sendAgainSubmit));
+    await waitFor(() => expect(filled()).toContain(words.orders.sendAgain));
     await user.click(await screen.findByRole('button', { name: words.orders.correct }));
     await screen.findByRole('button', { name: words.orders.correctSave });
     expect(filled()).toEqual([words.orders.correctSave]);
     await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
-    await waitFor(() => expect(filled()).toContain(words.orders.sendAgainSubmit));
+    await waitFor(() => expect(filled()).toContain(words.orders.sendAgain));
   });
 
   describe('a driver who also edits orders', () => {
@@ -184,7 +184,11 @@ describe('one filled button a page: the order’s notices and day move', () => {
         }),
     });
     await screen.findByText(/^Đơn vừa được sửa lúc/);
-    expect(filled()).toEqual([words.myDeliveries.deliver]);
+    // the driver's page draws its presses in its bottom bar, whose filled one is the tone "main" (not the shared data-meaning)
+    expect(
+      [...document.querySelectorAll('[data-tone="main"]')].map((one) => one.textContent),
+    ).toEqual([words.myDeliveries.deliver]);
+    expect(filled()).toEqual([]);
     expect(screen.getByRole('button', { name: words.orders.seen })).toBeTruthy();
   });
 });

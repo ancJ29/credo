@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { colourValues } from '@credo/shared';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
@@ -107,6 +108,27 @@ describe('Dialog', () => {
     );
 
     expect(markup()).toBe(without);
+  });
+
+  it('given `quiet` it opens with no box marked or focused, and a box takes the focus as usual once pressed', async () => {
+    vi.useFakeTimers();
+    try {
+      draw(
+        <Dialog {...base} quiet>
+          <input aria-label="first" />
+        </Dialog>,
+      );
+      // past every moment the window takes to settle its focus
+      await vi.advanceTimersByTimeAsync(1000);
+
+      const box = screen.getByRole('textbox', { name: 'first' });
+      expect(document.activeElement).not.toBe(box);
+      expect(box.hasAttribute('data-autofocus')).toBe(false);
+      act(() => box.focus());
+      expect(document.activeElement).toBe(box);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('given `mainFirst` it opens on its main act, boxes filled in, and Tab goes on from there', async () => {
@@ -279,7 +301,10 @@ describe('Dialog', () => {
     const { unmount } = draw(<Dialog {...base} acts={coloured} />);
     const main = screen.getByRole('button', { name: 'Set' });
     expect(main.getAttribute('data-colour')).toBe('hue-5');
-    expect(main.getAttribute('style') ?? '').toContain('var(--credo-dept-5)');
+    expect(main.getAttribute('data-look')).toBe('filled');
+    expect(main.getAttribute('style') ?? '').toContain(
+      `--button-bg: ${colourValues('hue-5')!.solid}`,
+    );
     unmount();
 
     draw(<Dialog {...base} acts={{ ...coloured, danger: true }} />);

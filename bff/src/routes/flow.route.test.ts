@@ -1,4 +1,5 @@
 import {
+  BARE_FLOW,
   type ClientFlowReply,
   clientFlowReplySchema,
   DEFAULT_FLOW,
@@ -49,8 +50,10 @@ async function setup(options: Options = {}) {
 }
 
 const clone = (flow: FlowConfig): FlowConfig => structuredClone(flow);
-const withRules = (rules: unknown[]) => ({ ...clone(DEFAULT_FLOW), rules });
-const [FULFILS, FREES] = DEFAULT_FLOW.rules;
+// the rules' own refusals are read on the bare flow, whose statuses are stages alone (the default names real ones)
+const withRules = (rules: unknown[]) => ({ ...clone(BARE_FLOW), rules });
+// the default holds the first rule alone (the order's fulfil), so the cancel's rule is the bare flow's second
+const [FULFILS, FREES] = BARE_FLOW.rules;
 
 /** Each way a config is refused at its save, with the reason the answer names (the memo's test 6 among them). */
 const REFUSED: [string, unknown, string][] = [

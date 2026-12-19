@@ -1,6 +1,6 @@
 import type { CustomerDoc } from '@credo/shared';
-import { addDays, ATTEMPTS } from '@credo/shared';
-import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
+import { addDays, ATTEMPTS, customerIdOf } from '@credo/shared';
+import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -19,7 +19,7 @@ const todays = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY && one.dri
 const waiting = todays.find((one) => one.state === 'waiting')!;
 const delivered = todays.find((one) => one.state === 'delivered')!;
 const at = (request: { day: string; id: string }) => `/my-deliveries/${request.id}`;
-const record = DEMO_CUSTOMERS.find((one) => one.id === waiting.customer.id)!;
+const record = DEMO_CUSTOMERS.find((one) => one.id === customerIdOf(waiting.customer)!)!;
 const PHONE = '0903111001';
 const ADDRESS = '12 Nguyễn Trãi, Quận 5';
 
@@ -205,11 +205,11 @@ describe('a phone and an address added from the delivery', () => {
     record.extra = { phone: '0909999999', address: ADDRESS };
     open({ phone: '0909000111' });
 
-    expect(await screen.findByText('0909-000-111')).toBeTruthy();
-    expect(screen.queryByText('0909-999-999')).toBeNull();
+    // the driver's page reads the copy's phone as the call's number, never the list's newer one
     expect(
-      await screen.findByText(words.orders.address.replace('{{address}}', ADDRESS)),
-    ).toBeTruthy();
+      (await screen.findByRole('link', { name: words.myDeliveries.call })).getAttribute('href'),
+    ).toBe('tel:0909000111');
+    expect(await screen.findByText(ADDRESS)).toBeTruthy();
   });
 
   it('a customer deleted since has no act', async () => {
@@ -431,5 +431,167 @@ describe('the office’s page of a waiting delivery', () => {
     });
     expect(await screen.findByText(delivered.number, { exact: false })).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.myDeliveries.open })).toBeNull();
+  });
+});
+
+describe('the place a delivery went to, kept for the customer', () => {
+  const PLACE = '5 Hai Bà Trưng, Quận 1';
+  const MAP = 'https://maps.app.goo.gl/abc123';
+  const MINE = '12 Nguyễn Trãi, Quận 5';
+  /** The office's page of the delivery, opened by someone who may see deliveries and change customers. */
+  const rights = () => {
+    atWidth('wide');
+    driver.permissions = {
+      'customers.canView': true,
+      'customers.canEdit': true,
+      'deliveries.canView': true,
+    };
+  };
+  const open = (extra: Record<string, unknown>, more?: (spied: Spied) => void) =>
+    openApp(`/deliveries/${waiting.id}`, {
+      as: TUNG,
+      language: 'vi',
+      override: (spied) => {
+        copyOf(extra)(spied);
+        more?.(spied);
+      },
+    });
+  const answeredSaved = (spied: Spied) =>
+    spied.saveCustomer.mockImplementation((_id, request) =>
+      Promise.resolve({
+        kind: 'saved' as const,
+        doc: saved('c10', request.extra),
+        copy: { before: 'l9', after: 'l10' },
+      }),
+    );
+
+  it('a place the customer does not hold has its act, which asks once with the place and its map link, and saves it as one more address beside the main one', async () => {
+    rights();
+    record.extra = { phone: PHONE, address: MINE };
+    const drawn = open({ phone: PHONE, address: PLACE, mapUrl: MAP }, answeredSaved);
+    const { v } = await docIn(drawn.api, 'customers', record.id);
+
+    await press(words.contact.keep);
+    const asked = await windowOf();
+    expect(
+      asked.getByRole('heading', {
+        name: words.contact.keepTitle.replace('{{name}}', record.name),
+      }),
+    ).toBeTruthy();
+    expect(asked.getByText(PLACE)).toBeTruthy();
+    expect(asked.getByRole('link', { name: words.places.view }).getAttribute('href')).toBe(MAP);
+    await user.click(asked.getByRole('button', { name: words.parts.cancel }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(drawn.api.saveCustomer).not.toHaveBeenCalled();
+
+    await press(words.contact.keep);
+    await user.click((await windowOf()).getByRole('button', { name: words.contact.keepSave }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(drawn.api.saveCustomer).toHaveBeenCalledExactlyOnceWith(record.id, {
+      version: v,
+      name: record.name,
+      extra: {
+        phone: PHONE,
+        address: MINE,
+        addresses: [{ id: expect.any(String) as string, address: PLACE, mapUrl: MAP }],
+      },
+    });
+    expect(
+      await screen.findByText(words.contact.keepDone.replace('{{name}}', record.name)),
+    ).toBeTruthy();
+    // it is held now: no second act
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: words.contact.keep })).toBeNull(),
+    );
+  });
+
+  it('a customer with no main address takes the place as the main one, its link with it; a place with no link keeps none', async () => {
+    rights();
+    record.extra = { phone: PHONE };
+    const drawn = open({ phone: PHONE, address: PLACE }, answeredSaved);
+    const { v } = await docIn(drawn.api, 'customers', record.id);
+
+    await press(words.contact.keep);
+    expect((await windowOf()).queryByRole('link', { name: words.places.view })).toBeNull();
+    await user.click((await windowOf()).getByRole('button', { name: words.contact.keepSave }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(drawn.api.saveCustomer).toHaveBeenCalledExactlyOnceWith(record.id, {
+      version: v,
+      name: record.name,
+      extra: { phone: PHONE, address: PLACE },
+    });
+  });
+
+  it('a place the customer holds already is not offered, and nor is one to whoever may not change customers', async () => {
+    rights();
+    record.extra = { phone: PHONE, address: MINE };
+    const same = open({ phone: PHONE, address: MINE });
+    await screen.findByText(waiting.customer.name);
+    expect(screen.queryByRole('button', { name: words.contact.keep })).toBeNull();
+    same.unmount();
+
+    driver.permissions = { 'customers.canView': true, 'deliveries.canView': true };
+    open({ phone: PHONE, address: PLACE });
+    await screen.findByText(waiting.customer.name);
+    expect(screen.queryByRole('button', { name: words.contact.keep })).toBeNull();
+  });
+
+  it('a full book offers no press and says where to make room; a customer changed meanwhile says to look again; a save that fails says so', async () => {
+    rights();
+    const book = Array.from({ length: 10 }, (_, at) => ({
+      id: demoId(9100 + at),
+      address: `${at + 1} Lý Thường Kiệt`,
+    }));
+    record.extra = { phone: PHONE, address: MINE, addresses: book };
+    const full = open({ phone: PHONE, address: PLACE });
+    const press1 = await screen.findByRole('button', { name: words.contact.keep });
+    expect(press1.hasAttribute('disabled')).toBe(true);
+    expect(
+      screen
+        .getAllByRole('link', { name: record.name })
+        .some((one) => one.getAttribute('href') === `/customers/${record.id}`),
+    ).toBe(true);
+    full.unmount();
+
+    record.extra = { phone: PHONE, address: MINE };
+    const moving = open({ phone: PHONE, address: PLACE }, (spied) =>
+      spied.saveCustomer.mockResolvedValue({
+        kind: 'conflict',
+        current: saved('c9', { phone: PHONE, address: MINE, note: 'x' }),
+      }),
+    );
+    await press(words.contact.keep);
+    await user.click((await windowOf()).getByRole('button', { name: words.contact.keepSave }));
+    expect(
+      await screen.findByText(words.contact.keepMoved.replace('{{name}}', record.name)),
+    ).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    moving.unmount();
+
+    open({ phone: PHONE, address: PLACE }, (spied) =>
+      spied.saveCustomer.mockRejectedValue(new ApiError(503)),
+    );
+    await press(words.contact.keep);
+    const form = await windowOf();
+    await user.click(form.getByRole('button', { name: words.contact.keepSave }));
+    expect(await form.findByText(words.lists.customers.saveFailed)).toBeTruthy();
+    await user.click(form.getByRole('button', { name: words.parts.cancel }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a save refused as forbidden says so in the window, and Escape closes the window without a save', async () => {
+    rights();
+    record.extra = { phone: PHONE, address: MINE };
+    const drawn = open({ phone: PHONE, address: PLACE }, (spied) =>
+      spied.saveCustomer.mockRejectedValue(new ApiError(403)),
+    );
+    await press(words.contact.keep);
+    const form = await windowOf();
+    await user.click(form.getByRole('button', { name: words.contact.keepSave }));
+    expect(await form.findByText(words.lists.customers.saveForbidden)).toBeTruthy();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(drawn.api.saveCustomer).toHaveBeenCalledTimes(1);
   });
 });

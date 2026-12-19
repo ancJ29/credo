@@ -63,10 +63,10 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     expect(screen.queryByRole('dialog', { name: vi_.camera.title })).toBeNull();
     expect(feeds).toHaveLength(1);
     expect(vi.mocked(feeds[0].stop)).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: vi_.myDeliveries.again })).toBeTruthy();
+    expect(screen.getByRole('button', { name: vi_.myDeliveries.retake })).toBeTruthy();
 
     // take again opens the camera afresh and asks for the place afresh
-    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.again }));
+    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.retake }));
     expect(await screen.findByRole('dialog', { name: vi_.camera.title })).toBeTruthy();
     expect(place).toHaveBeenCalledTimes(2);
     expect(feeds).toHaveLength(2);
@@ -94,7 +94,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       source: 'camera',
       place: FIX.place,
     });
-    expect((await screen.findByRole('status')).textContent).toBe(vi_.myDeliveries.done);
+    expect(await screen.findByText(vi_.myDeliveries.done)).toBeTruthy();
     // the answer names how it was made and never where
     const read = await drawn.api.getDeliveryPhoto(waiting.id);
     expect(read.taken?.source).toBe('camera');
@@ -140,7 +140,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       source: 'camera',
       placeMissing: 'denied',
     });
-    expect((await screen.findByRole('status')).textContent).toBe(vi_.myDeliveries.done);
+    expect(await screen.findByText(vi_.myDeliveries.done)).toBeTruthy();
   });
 
   it('goes without a place where the page has no way to one, and gives up a fix that has not come three seconds after the shutter', async () => {
@@ -188,7 +188,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     expect(ask.source).toBe('file');
     expect(ask).not.toHaveProperty('place');
     expect(ask).not.toHaveProperty('placeMissing');
-    expect((await screen.findByRole('status')).textContent).toBe(vi_.myDeliveries.done);
+    expect(await screen.findByText(vi_.myDeliveries.done)).toBeTruthy();
     // the office reads that it was sent from a file
     expect(
       await screen.findByText(new RegExp(`^${waiting.driver.name} gửi từ tệp lúc `)),
@@ -231,7 +231,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
 
       vi.setSystemTime(first + 60_000);
-      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.again }));
+      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.retake }));
       await userEvent.click(await shutter());
       expect((await screen.findByRole('alert')).textContent).toBe(vi_.myDeliveries.unusable);
       expect(screen.getByRole('img', { name: vi_.myDeliveries.photoAlt })).toBeTruthy();
@@ -265,7 +265,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
 
       vi.setSystemTime(first + 60_000);
-      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.again }));
+      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.retake }));
       await userEvent.click(await shutter());
       // the retake waits for its place; the first photo stays and is sent as it was made
       await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));

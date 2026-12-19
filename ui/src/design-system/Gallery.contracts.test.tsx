@@ -205,6 +205,7 @@ describe('Gallery', () => {
       'With the company’s own word',
       'In the company’s colours',
       'The thirteen colours',
+      'The driver’s size',
     ]);
     const chips = [...document.querySelectorAll('[data-status]')];
     expect(chips.map((chip) => chip.getAttribute('data-status'))).toEqual([
@@ -224,6 +225,9 @@ describe('Gallery', () => {
       'waiting',
       'fulfilled',
       ...FLOW_COLOURS.map(() => 'confirmed'),
+      'waiting',
+      'delivered',
+      'cancelled',
     ]);
     const { state } = DICTIONARIES.vi.orders;
     expect(chips.map((chip) => chip.textContent)).toEqual([
@@ -244,6 +248,10 @@ describe('Gallery', () => {
       'Chờ lấy hàng',
       'Hoàn tất',
       ...FLOW_COLOURS,
+      // the driver's size: a delivery request's three statuses
+      state.waiting,
+      state.delivered,
+      state.cancelled,
     ]);
     expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
   });

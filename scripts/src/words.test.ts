@@ -397,7 +397,7 @@ describe('words in', () => {
       world.viFile,
       vi
         .replace("\n    orders: 'Đơn hàng',", "\n    orders: 'Đơn',")
-        .replace("    deliveries: 'Yêu cầu giao hàng',\n", ''),
+        .replace("    deliveries: 'Phiếu giao hàng',\n", ''),
     );
     const file = await world.returned((rows) => {
       world.edit('nav.orders', 2, 'Đơn đặt hàng')(rows);

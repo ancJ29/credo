@@ -1,4 +1,4 @@
-import type { FlowColour } from '@credo/shared';
+import { colourValues, type FlowColour } from '@credo/shared';
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,13 @@ import { DICTIONARIES } from '../../i18n';
 import { DangerZone } from './DangerZone';
 
 const words = DICTIONARIES.en.parts;
+
+/** A colour value as the browser reads it back from a style (jsdom turns a hex into `rgb(...)`). */
+const asStyled = (value: string) => {
+  const probe = document.createElement('div');
+  probe.style.color = value;
+  return probe.style.color;
+};
 
 const rows = (lock: () => void, remove: () => void) => [
   { title: 'Lock the account', line: 'Disable the sign-in', icon: <svg />, onAct: lock },
@@ -93,12 +100,12 @@ describe('DangerZone', () => {
     fireEvent.click(zone);
     const style = (name: string) =>
       screen.getByRole('button', { name, hidden: true }).getAttribute('style') ?? '';
-    expect(style('Lock the account')).toContain('--mantine-color-gray-text');
-    expect(style('Delete')).toContain('var(--credo-dept-4)');
+    expect(style('Lock the account')).toContain(asStyled(colourValues('info')!.text));
+    expect(style('Delete')).toContain(asStyled(colourValues('hue-4')!.text));
     expect(style('Close')).toContain(`--mantine-color-${TONES.danger}`);
     expect(style('Odd')).toContain(`--mantine-color-${TONES.danger}`);
     const title = screen.getByText('Delete', { selector: 'p' });
-    expect(title.getAttribute('style') ?? '').toContain('var(--credo-dept-4)');
+    expect(title.getAttribute('style') ?? '').toContain(asStyled(colourValues('hue-4')!.text));
     expect(screen.getByText('Close', { selector: 'p' }).getAttribute('style') ?? '').toContain(
       `--mantine-color-${TONES.danger}`,
     );

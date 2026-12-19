@@ -4,6 +4,7 @@ import {
   copyRoute,
   dayCopy,
   CStorageError,
+  customerIdOf,
   type CStorageClient,
   deliveryRoutes,
   type OrderDoc,
@@ -525,7 +526,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     f.plan.readsFailAfterThrow = true;
 
     const reply = await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
-      customerId: draft.record.customer.id,
+      customerId: customerIdOf(draft.record.customer) ?? undefined,
       lines: draft.record.lines.map(({ productId, quantity }) => ({ productId, quantity })),
       extra: {},
       version: draft.v,

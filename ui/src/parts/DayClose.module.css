@@ -25,29 +25,6 @@
   }
 }
 
-.head {
-  margin-block-end: 4px;
-}
-
-.title {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.2;
-  color: #1b2330;
-}
-
-.sub {
-  margin: 4px 0 0;
-  font-size: 15px;
-  color: #4a5361;
-}
-
-.name {
-  font-weight: 700;
-  color: var(--credo-brand-text);
-}
-
 .closed {
   display: flex;
   gap: 12px;
@@ -56,19 +33,19 @@
   border-radius: 12px;
   background: var(--tone-bg);
   color: var(--tone-ink);
-  font-size: 15px;
+  font-size: var(--credo-fs-15px);
 }
 
 .closedTitle {
-  font-size: 17px;
-  font-weight: 800;
+  font-size: var(--credo-fs-17px);
+  font-weight: var(--credo-fw-800);
 }
 
 .card {
   box-sizing: border-box;
-  border: 1px solid #e3e7ec;
+  border: 1px solid var(--credo-day-line);
   border-radius: 14px;
-  background: #ffffff;
+  background: var(--credo-day-white);
   overflow: hidden;
 }
 
@@ -84,21 +61,21 @@
 }
 
 .label {
-  font-size: 15px;
-  font-weight: 700;
-  color: #1b2330;
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-700);
+  color: var(--credo-day-ink);
 }
 
 .small {
-  font-size: 13px;
-  color: #4a5361;
+  font-size: var(--credo-fs-13px);
+  color: var(--credo-day-muted);
 }
 
 .amount {
-  font-size: 22px;
-  font-weight: 800;
+  font-size: var(--credo-fs-22px);
+  font-weight: var(--credo-fw-800);
   font-variant-numeric: tabular-nums;
-  color: #1b2330;
+  color: var(--credo-day-ink);
   text-align: end;
   overflow-wrap: anywhere;
 }
@@ -106,24 +83,24 @@
 .line {
   height: 1px;
   margin: 12px 0;
-  background: #e3e7ec;
+  background: var(--credo-day-line);
 }
 
 /* The cash box: 56 high, a 1.5 px edge, the figure 22 at weight 700 on the right. */
 .cash {
   height: 56px;
   min-height: 56px;
-  border: 1.5px solid #8a93a0;
+  border: 1.5px solid var(--credo-day-edge);
   border-radius: 12px;
-  font-size: 22px;
-  font-weight: 700;
+  font-size: var(--credo-fs-22px);
+  font-weight: var(--credo-fw-700);
   text-align: end;
   font-variant-numeric: tabular-nums;
-  color: #0f1620;
+  color: var(--credo-day-deep);
 }
 
 .cash::placeholder {
-  color: #8a93a0;
+  color: var(--credo-day-edge);
 }
 
 .help {
@@ -149,24 +126,24 @@
 .gapLabel {
   flex: 1;
   min-width: 0;
-  font-size: 17px;
-  font-weight: 800;
+  font-size: var(--credo-fs-17px);
+  font-weight: var(--credo-fw-800);
 }
 
 .gapAmount {
-  font-size: 18px;
-  font-weight: 800;
+  font-size: var(--credo-fs-18px);
+  font-weight: var(--credo-fw-800);
   font-variant-numeric: tabular-nums;
 }
 
 .closedCash {
   margin-block-start: 6px;
   margin-block-end: 12px;
-  font-size: 22px;
-  font-weight: 800;
+  font-size: var(--credo-fs-22px);
+  font-weight: var(--credo-fw-800);
   font-variant-numeric: tabular-nums;
   text-align: end;
-  color: #1b2330;
+  color: var(--credo-day-ink);
 }
 
 .listHead {
@@ -175,23 +152,23 @@
   justify-content: space-between;
   gap: 12px;
   padding: 14px 16px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #1b2330;
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-700);
+  color: var(--credo-day-ink);
 }
 
 .listLine {
   display: block;
   margin-block-start: 2px;
-  font-size: 13px;
-  font-weight: 400;
-  color: #8a0013;
+  font-size: var(--credo-fs-13px);
+  font-weight: var(--credo-fw-400);
+  color: var(--credo-day-late);
 }
 
 .listCols {
-  font-size: 13px;
-  font-weight: 400;
-  color: #4a5361;
+  font-size: var(--credo-fs-13px);
+  font-weight: var(--credo-fw-400);
+  color: var(--credo-day-muted);
   white-space: nowrap;
 }
 
@@ -203,13 +180,13 @@
   box-sizing: border-box;
   min-height: 56px;
   padding: 10px 16px;
-  border-top: 1px solid #e3e7ec;
+  border-top: 1px solid var(--credo-day-line);
   color: inherit;
   text-decoration: none;
 }
 
 .row:hover {
-  background: #f4f6f9;
+  background: var(--credo-day-ground);
 }
 
 .who {
@@ -218,29 +195,29 @@
 
 .customer {
   display: block;
-  font-size: 15px;
-  font-weight: 600;
-  color: #1b2330;
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-600);
+  color: var(--credo-day-ink);
   overflow-wrap: anywhere;
 }
 
 .number {
   display: block;
-  font-size: 13px;
-  color: #4a5361;
+  font-size: var(--credo-fs-13px);
+  color: var(--credo-day-muted);
 }
 
 .right {
   flex: none;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-700);
   font-variant-numeric: tabular-nums;
-  color: #1b2330;
+  color: var(--credo-day-ink);
 }
 
 /* The confirm's three rows, in the gap's colours on the last. */
 .sums {
-  border: 1px solid #e3e7ec;
+  border: 1px solid var(--credo-day-line);
   border-radius: 12px;
   overflow: hidden;
 }
@@ -250,21 +227,21 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  font-size: 15px;
+  font-size: var(--credo-fs-15px);
 }
 
 .sum + .sum {
-  border-top: 1px solid #e3e7ec;
+  border-top: 1px solid var(--credo-day-line);
 }
 
 .sumGap {
   background: var(--tone-bg);
   color: var(--tone-ink);
-  font-weight: 800;
+  font-weight: var(--credo-fw-800);
 }
 
 .sumAmount {
-  font-weight: 700;
+  font-weight: var(--credo-fw-700);
   font-variant-numeric: tabular-nums;
 }
 
@@ -276,7 +253,7 @@
   border-radius: 12px;
   background: var(--tone-bg);
   color: var(--tone-ink);
-  font-size: 15px;
+  font-size: var(--credo-fs-15px);
   line-height: 1.4;
 }
 
@@ -290,13 +267,13 @@
 .buttons > * {
   height: 52px;
   border-radius: 12px;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-700);
 }
 
 .keep {
-  background: #eef1f5;
-  color: #1b2330;
+  background: var(--credo-day-chip);
+  color: var(--credo-day-ink);
 }
 
 /* The bar's back press: a square of the bar's height on a grey ground. */
@@ -305,27 +282,27 @@
   align-items: center;
   justify-content: center;
   border-radius: 12px;
-  background: #eef1f5;
-  color: #1b2330;
+  background: var(--credo-day-chip);
+  color: var(--credo-day-ink);
 }
 
 .barMain {
   height: 52px;
   border-radius: 12px;
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--credo-fs-17px);
+  font-weight: var(--credo-fw-700);
 }
 
 .barMain:disabled,
 .barMain[data-disabled] {
-  background: #e3e7ec;
-  color: #5b6472;
+  background: var(--credo-day-line);
+  color: var(--credo-day-quiet);
   opacity: 1;
 }
 
 /* No sum typed yet: the page's grey. */
 .gap[data-gap='empty'] {
-  --tone-bg: #f4f6f9;
-  --tone-edge: #e3e7ec;
-  --tone-ink: #4a5361;
+  --tone-bg: var(--credo-day-ground);
+  --tone-edge: var(--credo-day-line);
+  --tone-ink: var(--credo-day-muted);
 }

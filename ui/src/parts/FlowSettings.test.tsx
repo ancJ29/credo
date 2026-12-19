@@ -1,4 +1,4 @@
-import { DEFAULT_FLOW } from '@credo/shared';
+import { DEFAULT_FLOW, FLOW_COLOURS } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_OWN_STATUSES, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,6 +8,7 @@ import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
 import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
+import { flowTone } from '../design-system/tokens';
 import { DICTIONARIES } from '../i18n';
 
 const words = DICTIONARIES.en;
@@ -120,7 +121,7 @@ describe('Settings › Statuses and rules', () => {
   });
 
   it('whose-turn#2: names a department of the staff’s setup at a status, saves it, and reads it in the department’s colour', async () => {
-    const { api } = openApp(PATH);
+    const { api } = openApp(PATH, { bareFlow: true });
     await ready();
 
     await press(words.person.edit);
@@ -294,7 +295,7 @@ describe('Settings › Statuses and rules', () => {
     await user.click(screen.getByRole('button', { name: vi.settings.save }));
     expect(await screen.findByText(vi.setup.saved)).toBeTruthy();
 
-    // an order at “Chờ giao” now offers it, in the path's order: the new step comes before “Đang giao”
+    // an order at “Chờ giao” now offers it, in the path's order: the new step comes before “Đang giao” (the way back to draft is in the ⋯ menu and the cancel is the page's last part)
     await user.click(screen.getByRole('link', { name: 'order' }));
     const moves = await screen.findByRole('group', { name: vi.orders.statusMoves });
     await waitFor(() =>
@@ -317,9 +318,13 @@ describe('Settings › Statuses and rules', () => {
     const order = DEMO_DELIVERIES.find(
       (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0005',
     )!.order;
+    // each badge's colour, read from its ground: the one name of the thirteen whose tint it is
     const hues = () =>
       [...document.querySelectorAll('[data-status]')].map(
-        (one) => /--credo-dept-(\d)/.exec(one.getAttribute('style') ?? '')?.[1] ?? '-',
+        (one) =>
+          FLOW_COLOURS.find((colour) =>
+            (one.getAttribute('style') ?? '').includes(`--badge-bg: ${flowTone(colour)!.tint}`),
+          ) ?? '-',
       );
     openApp(PATH, {
       ownStatuses: true,
@@ -332,25 +337,30 @@ describe('Settings › Statuses and rules', () => {
       ),
     });
     await user.click(await screen.findByRole('button', { name: vi.person.edit }));
+    // the step's picker on its line: the swatch of the fourth hue
     await user.click(
       (
         await screen.findAllByRole('button', {
-          name: vi.setup.edit.replace('{{name}}', 'Chờ giao'),
+          name: vi.flow.edit.colourOf.replace('{{name}}', 'Chờ giao'),
         })
       )[0],
     );
-    await choose(
-      user,
-      await screen.findByRole<HTMLInputElement>('combobox', { name: vi.flow.edit.colour }),
-      vi.flow.edit.colourHue.replace('{{n}}', '4'),
+    await user.click(
+      await within(
+        await screen.findByRole('group', {
+          name: vi.flow.edit.colourOf.replace('{{name}}', 'Chờ giao'),
+        }),
+      ).findByRole('button', {
+        name: /\(hue-4\)$/,
+      }),
     );
     await user.click(screen.getByRole('button', { name: vi.settings.save }));
     expect(await screen.findByText(vi.setup.saved)).toBeTruthy();
 
     await user.click(screen.getByRole('link', { name: 'orders' }));
-    await waitFor(() => expect(hues()).toContain('4'));
+    await waitFor(() => expect(hues()).toContain('hue-4'));
     await user.click(screen.getByRole('link', { name: 'order' }));
-    await waitFor(() => expect(hues()).toEqual(['4']));
+    await waitFor(() => expect(hues()).toEqual(['hue-4']));
   });
   it('status-colors#S10: the root names the buttons of “Đang giao” and “Chờ giao” on a phone, saves, and a draft, the order and the delivery offer those names while the badges keep the steps’ names', async () => {
     atWidth('phone');
@@ -389,11 +399,13 @@ describe('Settings › Statuses and rules', () => {
     await user.click(screen.getByRole('button', { name: vi.settings.save }));
     expect(await screen.findByText(vi.setup.saved)).toBeTruthy();
 
-    // a draft offers the confirm by its act, whose dialog is titled by it
+    // a draft offers the confirm by its act; the window it opens is credo's own "Tạo phiếu giao"
     await user.click(screen.getByRole('link', { name: 'draft' }));
     await user.click(await screen.findByRole('button', { name: 'Chốt đơn' }));
     expect(
-      within(await screen.findByRole('dialog')).getByRole('heading', { name: 'Chốt đơn' }),
+      within(await screen.findByRole('dialog')).getByRole('heading', {
+        name: new RegExp(`^${vi.orders.confirm}`),
+      }),
     ).toBeTruthy();
     await user.keyboard('{Escape}');
 
@@ -414,37 +426,26 @@ describe('Settings › Statuses and rules', () => {
     expect(await screen.findByRole('button', { name: 'Đã lấy hàng' })).toBeTruthy();
   });
 
-  it('status-colors#S10: the root gives the delivery’s “Đang giao” button a colour and “Hủy đơn hàng” grey on a phone, saves, and the delivery offers its button outlined in that colour while the order’s cancel is grey in the danger zone and its sheet’s last press stays red', async () => {
+  it('status-colors#S10: the root gives the delivery’s “Đang giao” step a colour on a phone, saves, and the delivery offers its button outlined in that colour', async () => {
     atWidth('phone');
     const vi = DICTIONARIES.vi;
     const delivery = DEMO_DELIVERIES.find(
       (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0005',
     )!;
-    const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
     openApp(PATH, {
       ownStatuses: true,
       language: 'vi',
-      beside: (
-        <>
-          <Link to={`/orders/${draft.id}`}>draft</Link>
-          <Link to={`/deliveries/${delivery.id}`}>delivery</Link>
-        </>
-      ),
+      beside: <Link to={`/deliveries/${delivery.id}`}>delivery</Link>,
     });
     await user.click(await screen.findByRole('button', { name: vi.person.edit }));
-    const open = async (name: string, at: number) =>
-      await user.click(
-        (await screen.findAllByRole('button', { name: vi.setup.edit.replace('{{name}}', name) }))[
-          at
-        ],
-      );
-    const colourBox = async () =>
-      await screen.findByRole<HTMLInputElement>('combobox', { name: vi.flow.edit.actColour });
-    // the delivery's “Đang giao” is the second of that name, the order's cancelled the first “Đã hủy”
-    await open('Đang giao', 1);
-    await choose(user, await colourBox(), vi.flow.edit.colourWarning);
-    await open('Đã hủy', 0);
-    await choose(user, await colourBox(), vi.flow.edit.colourInfo);
+    // the delivery's “Đang giao” is the second of that name: its picker, then the amber swatch
+    const name = vi.flow.edit.colourOf.replace('{{name}}', 'Đang giao');
+    await user.click((await screen.findAllByRole('button', { name }))[1]);
+    await user.click(
+      await within(await screen.findByRole('group', { name })).findByRole('button', {
+        name: /\(warning\)$/,
+      }),
+    );
     await user.click(screen.getByRole('button', { name: vi.settings.save }));
     expect(await screen.findByText(vi.setup.saved)).toBeTruthy();
 
@@ -453,22 +454,7 @@ describe('Settings › Statuses and rules', () => {
     const moves = await screen.findByRole('group', { name: vi.orders.statusMoves });
     const picked = await within(moves).findByRole('button', { name: 'Đã lấy hàng' });
     expect(picked.getAttribute('data-colour')).toBe('warning');
-    expect(picked.getAttribute('data-variant')).toBe('outline');
-
-    // the order's cancel is grey under the danger zone, whose title stays red, and its sheet's last press is red
-    await user.click(screen.getByRole('link', { name: 'draft' }));
-    const zone = await screen.findByRole('button', { name: new RegExp(vi.parts.dangerZone) });
-    expect(zone.getAttribute('style') ?? '').not.toContain('gray');
-    await user.click(zone);
-    const row = await screen.findByRole('button', { name: vi.orders.cancelOrder });
-    expect(row.getAttribute('style') ?? '').toContain('--mantine-color-gray-text');
-    await user.click(row);
-    await user.click(await screen.findByRole('radio', { name: vi.orders.reasonChangedMind }));
-    const last = within(await screen.findByRole('dialog')).getByRole('button', {
-      name: vi.orders.cancelOrderConfirm.replace('{{number}}', draft.number),
-    });
-    expect(last.hasAttribute('data-colour')).toBe(false);
-    expect(last.getAttribute('style') ?? '').toContain('--mantine-color-danger-');
+    expect(picked.getAttribute('data-look')).toBe('outline');
   });
 
   it('status-colors#S9: says a button name used for two steps in the save bar, and sends nothing until it is changed', async () => {

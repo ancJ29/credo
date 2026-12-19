@@ -52,9 +52,12 @@ export function useUrgent(
           conflict: t('orders.conflict'),
           reload: t('orders.showTheirs'),
         }}
-        onReload={() =>
-          outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current)
-        }
+        onReload={() => {
+          if (outcome?.kind !== 'conflict' || !outcome.current) return;
+          onTheirs(outcome.current);
+          // their order is drawn: the press's own message goes with it
+          save.clear();
+        }}
       />
     ),
   };

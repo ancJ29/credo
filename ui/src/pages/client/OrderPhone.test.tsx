@@ -1,5 +1,5 @@
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
-import { addDays, type OrderDoc, phoneShown } from '@credo/shared';
+import { addDays, isWalkIn, type OrderDoc } from '@credo/shared';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -22,24 +22,50 @@ const many = DEMO_ORDERS.find(
 const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
 const cancelled = DEMO_ORDERS.find((one) => one.state === 'cancelled')!;
 const at = (order: { day: string; id: string }) => `/orders/${order.id}`;
+/** A demo order's customer, a record of the list (the demo holds no walk-in buyer). */
+const customerOf = ({ customer }: OrderDoc['record']) => {
+  if (isWalkIn(customer)) throw new Error('a demo order is a customer’s');
+  return customer;
+};
 const heading = (number: string) =>
   screen.findByRole('heading', {
     level: 2,
     name: vi.orders.orderTitle.replace('{{number}}', number),
   });
-/** The names of the quick acts under the card, in the order they stand: the page's filled button (the step) over the row, then the row's; none where neither is drawn. */
-const acts = () => {
-  const row = screen.queryByRole('group', { name: vi.orders.acts });
-  const main = [...document.querySelectorAll('[data-meaning="main"]')].map(
-    (act) => act.textContent,
-  );
-  return [
-    ...main,
-    ...(row ? [...row.querySelectorAll('button, a')].map((act) => act.textContent) : []),
-  ];
+/** The names of the status row's buttons, in the order they stand (the next move filled, the moves, the cancel last); none where the row is not drawn. */
+const moves = () => {
+  const group = screen.queryByRole('group', { name: vi.orders.statusMoves });
+  return group ? [...group.querySelectorAll('button, a')].map((act) => act.textContent) : [];
 };
-/** A folded row's press, named by its title. */
-const row = (title: string) => screen.findByRole('button', { name: title });
+/** The "⋯" menu's acts, opened (a phone's is a sheet of buttons): the edit of a draft, the copy, the correction, the day and the call, as the person sees them. */
+const menu = async () => {
+  await user.click(await screen.findByRole('button', { name: vi.person.moreActs }));
+  const sheet = within(await screen.findByRole('dialog', { name: vi.person.moreActs }));
+  return sheet
+    .getAllByRole('button')
+    .filter((act) => act.getAttribute('aria-label') !== vi.parts.close)
+    .map((act) => act.textContent);
+};
+/** A press in the ⋯ menu's sheet. */
+const inMenu = async (act: string) => {
+  await menu();
+  await user.click(
+    within(await screen.findByRole('dialog', { name: vi.person.moreActs })).getByRole('button', {
+      name: act,
+    }),
+  );
+};
+/** The cancel: the page's last part, after the tabs, not a button of the status row. */
+const cancelPress = () => screen.findByRole('button', { name: vi.orders.cancelOrder });
+/** Whether the cancel (by default flow's word, else the legacy one) is drawn after the tabs' open panel, the page's last part. */
+const cancelIsLast = (name: string = vi.orders.cancelOrder) =>
+  Boolean(
+    screen.getByRole('tabpanel').compareDocumentPosition(screen.getByRole('button', { name })) &
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+/** A tab's press, named by its title. */
+const tab = (title: string) => screen.findByRole('tab', { name: title });
+const panel = () => screen.getByRole('tabpanel');
 /** The order read as the api gives it, then changed by `change`. */
 const changing = (change: (doc: OrderDoc) => OrderDoc) => (spied: Spied, original: Api) =>
   changeOrders(spied, original, change);
@@ -66,7 +92,7 @@ const MAY_SEE = {
 beforeEach(hideByWidthNow);
 
 describe('an order on a phone, read', () => {
-  it('is a card: the way back to the orders, the number with its state, the customer as its line and no code', async () => {
+  it('is a head: the number with the state, the day and the total, the customer as a card with their name and phone, and no code', async () => {
     atWidth('phone');
     openApp(at(sentToday), { as: LAN, language: 'vi' });
     const title = await heading(sentToday.number);
@@ -75,74 +101,71 @@ describe('an order on a phone, read', () => {
     const dock = within(screen.getByTestId('record-dock'));
     expect(dock.getByRole('button', { name: vi.dock.back })).toBeTruthy();
     expect(dock.getByRole('link', { name: vi.nav.orders }).getAttribute('href')).toBe('/orders');
-    const card = title.parentElement!.parentElement!.textContent ?? '';
-    expect(card).toContain(vi.orders.state.confirmed);
-    expect(card).toContain(sentToday.customer.name);
-    expect(card).not.toContain(sentToday.customer.code);
+    const head = title.closest('[class*="_head_"]')!.textContent ?? '';
+    // a company that sets nothing names a confirmed order's first status "Mới"
+    expect(head).toContain('Mới');
+    expect(head).toContain(sentToday.customer.name);
+    expect(head).toContain(sentToday.customer.extra['phone'] as string);
+    expect(head).not.toContain(customerOf(sentToday).code);
   });
 
-  it('is a register of three folded rows, each with its grey line, and the danger row last', async () => {
+  it('is the status row under the head, the next move filled, and the tabs with the cancel last: information first and open, then the products, then the history', async () => {
     atWidth('phone');
     openApp(at(many), { as: LAN, language: 'vi' });
     await heading(many.number);
 
-    const details = await row(vi.orders.details);
-    expect(details.getAttribute('aria-expanded')).toBe('false');
-    expect(details.textContent).toContain('/');
-    const goods = await row(vi.orders.lines);
-    expect(goods.textContent).toContain(
-      vi.orders.linesHeld.replace('{{count}}', String(many.lines.length)).split('{{total}}')[0],
-    );
-    const sent = await row(vi.orders.sentTitle);
-    expect(sent.textContent).toContain(
-      vi.orders.byDriver.replace('{{name}}', many.request!.driver.name),
-    );
-    const names = screen.getAllByRole('button', { expanded: false }).map((one) => one.textContent);
-    expect(names.at(-1)).toContain(vi.parts.dangerZone);
+    // the row holds the next move only: "Chuyển về nháp" is in the ⋯ menu, "Hủy" is the page's last part
+    expect(moves()).toEqual(['Xác nhận']);
+    expect(cancelIsLast('Hủy')).toBe(true);
+    expect(await menu()).toContain('Chuyển về nháp');
+    await user.keyboard('{Escape}');
+    const tabs = (await screen.findAllByRole('tab')).map((one) => one.textContent);
+    expect(tabs).toEqual([vi.orders.tabInfo, vi.orders.lines, vi.history.title]);
+    expect((await tab(vi.orders.tabInfo)).getAttribute('aria-selected')).toBe('true');
+    expect((await tab(vi.orders.lines)).getAttribute('aria-selected')).toBe('false');
+    expect(screen.queryByRole('button', { name: vi.parts.dangerZone })).toBeNull();
   });
 
-  it('opens the details row to the day and the customer with the number, the goods row to the lines and the total', async () => {
+  it('opens the information tab to the customer’s details and the request, the products tab to the lines and the total', async () => {
     atWidth('phone');
     openApp(at(sentToday), { as: LAN, language: 'vi' });
     await heading(sentToday.number);
 
-    await user.click(await row(vi.orders.details));
-    expect((await row(vi.orders.details)).getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText(vi.orders.day)).toBeTruthy();
-    expect(screen.getByText(phoneShown(sentToday.customer.extra['phone'] as string))).toBeTruthy();
-    await user.click(await row(vi.orders.lines));
-    expect(screen.getByText(sentToday.lines[0].name, { exact: false })).toBeTruthy();
-    expect(screen.getByText(vi.orders.total)).toBeTruthy();
+    expect(within(panel()).getByText(customerOf(sentToday).code)).toBeTruthy();
+    expect(within(panel()).getByText(vi.orders.sentTitle)).toBeTruthy();
+    await user.click(await tab(vi.orders.lines));
+    expect((await tab(vi.orders.lines)).getAttribute('aria-selected')).toBe('true');
+    expect(within(panel()).getByText(sentToday.lines[0].name, { exact: false })).toBeTruthy();
+    expect(within(panel()).getByText(vi.orders.total)).toBeTruthy();
   });
 
-  it('opens the request row to one press with its number and driver, which opens the request', async () => {
+  it('opens the request in the information tab with one press on its number, beside its driver and day', async () => {
     atWidth('phone');
     openApp(at(sentToday), { as: LAN, language: 'vi' });
     await heading(sentToday.number);
 
-    await user.click(await row(vi.orders.sentTitle));
-    await user.click(
-      await screen.findByRole('link', {
-        name: new RegExp(`^${sentToday.request!.number}`),
-      }),
-    );
+    const request = await within(panel()).findByRole('link', {
+      name: new RegExp(`^${sentToday.request!.number}`),
+    });
+    expect(request.textContent).toContain(vi.orders.forDay.split('{{')[0]);
+    expect(within(panel()).getByText(sentToday.request!.driver.name)).toBeTruthy();
+    await user.click(request);
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: vi.orders.requestTitle.replace('{{number}}', sentToday.request!.number),
+        name: vi.orders.requestHead.replace('{{number}}', sentToday.request!.number),
       }),
     ).toBeTruthy();
   });
 
-  it('says in its row that an unsent order has no request, whole when it is opened', async () => {
+  it('says in its information tab that an unsent order has no request, and has no step', async () => {
     atWidth('phone');
     openApp(at(cancelled), { as: LAN, language: 'vi' });
     await heading(cancelled.number);
 
-    expect((await row(vi.orders.sentTitle)).textContent).toContain(vi.orders.noRequest);
-    await user.click(await row(vi.orders.sentTitle));
-    expect(screen.getAllByText(vi.orders.noRequest)).toHaveLength(2);
-    // a cancelled order has no step: no quick act but the call, no danger row
+    expect(await within(panel()).findByText(vi.orders.noRequest)).toBeTruthy();
+    // a cancelled order has no step left
+    expect(moves()).toEqual([]);
     expect(screen.queryByRole('button', { name: vi.parts.dangerZone })).toBeNull();
   });
 
@@ -151,26 +174,27 @@ describe('an order on a phone, read', () => {
     expect(sentToday.lines).toHaveLength(1);
     openApp(at(sentToday), { as: LAN, language: 'vi' });
     await heading(sentToday.number);
-    expect((await row(vi.orders.lines)).textContent).toContain(
-      vi.orders.linesHeldOne.replace('{{count}}', '1').split('{{total}}')[0],
-    );
+    await user.click(await tab(vi.orders.lines));
+    expect(within(panel()).getAllByText(sentToday.lines[0].name, { exact: false })).toHaveLength(1);
   });
 
-  it('calls the customer where a number is held, and draws no call where none is', async () => {
+  it('calls the customer from the ⋯ menu where a number is held, and draws no call where none is', async () => {
     atWidth('phone');
     openApp(at(sentToday), { as: LAN, language: 'vi' });
     await heading(sentToday.number);
-    expect(acts()).toEqual([vi.staff.call]);
-    expect(screen.getByRole('link', { name: vi.staff.call }).getAttribute('href')).toBe(
-      `tel:${(sentToday.customer.extra['phone'] as string).replace(/\D/g, '')}`,
-    );
+    expect(await menu()).toContain(vi.staff.call);
+    cleanup();
+
+    openApp(at(unsent), { as: LAN, language: 'vi', override: changing(withoutNumber) });
+    await heading(unsent.number);
+    expect(await menu()).not.toContain(vi.staff.call);
   });
 
-  it('draws no call where no number is held: a reader who may only see has no quick act at all, and the office only its step', async () => {
+  it('gives the office a step with no number held, and a reader who may only see no step, no ⋯ menu where nothing is left in it', async () => {
     atWidth('phone');
     openApp(at(unsent), { as: LAN, language: 'vi', override: changing(withoutNumber) });
     await heading(unsent.number);
-    expect(acts()).toEqual([vi.orders.sendAgain]);
+    expect(moves()).toContain(vi.orders.sendAgain);
     cleanup();
 
     openApp(at(draftToday), {
@@ -181,15 +205,17 @@ describe('an order on a phone, read', () => {
       },
     });
     await heading(draftToday.number);
-    expect(screen.queryByRole('group', { name: vi.orders.acts })).toBeNull();
+    expect(moves()).toEqual([]);
     expect(screen.queryByRole('button', { name: vi.parts.dangerZone })).toBeNull();
+    expect(screen.queryByRole('button', { name: vi.person.moreActs })).toBeNull();
   });
 
   it('a reader who may only see gets the call and no step', async () => {
     atWidth('phone');
     openApp(at(draftToday), { language: 'vi', ...MAY_SEE });
     await heading(draftToday.number);
-    expect(acts()).toEqual([vi.staff.call]);
+    expect(moves()).toEqual([]);
+    expect(await menu()).toEqual([vi.staff.call]);
     expect(screen.queryByRole('button', { name: vi.orders.confirm })).toBeNull();
   });
 });
@@ -197,9 +223,11 @@ describe('an order on a phone, read', () => {
 describe('an order on a phone, its steps', () => {
   it('confirms a draft from its quick act: a dialog asks the driver and the day, and the page says it is done', async () => {
     atWidth('phone');
-    const drawn = openApp(at(draftToday), { as: LAN, language: 'vi' });
+    // a company on credo's own press: the confirm asks the driver and the day in a dialog
+    const drawn = openApp(at(draftToday), { as: LAN, language: 'vi', bareFlow: true });
     await heading(draftToday.number);
-    expect(acts()).toEqual([vi.orders.confirm, vi.staff.call]);
+    expect(moves()).toEqual([vi.orders.confirm]);
+    expect(cancelIsLast()).toBe(true);
 
     await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
     const dialog = await screen.findByRole('dialog');
@@ -223,7 +251,7 @@ describe('an order on a phone, its steps', () => {
 
   it('draws the newer order a pull brings after the page itself wrote one', async () => {
     atWidth('phone');
-    const drawn = openApp(at(draftToday), { as: LAN, language: 'vi' });
+    const drawn = openApp(at(draftToday), { as: LAN, language: 'vi', bareFlow: true });
     await heading(draftToday.number);
     await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
     const dialog = await screen.findByRole('dialog');
@@ -249,7 +277,12 @@ describe('an order on a phone, its steps', () => {
 
   it('says a confirm failed inside the dialog, which stays, and forgets it when the dialog is closed', async () => {
     atWidth('phone');
-    openApp(at(draftToday), { as: LAN, language: 'vi', cue: 'confirmOrder:503' });
+    openApp(at(draftToday), {
+      as: LAN,
+      language: 'vi',
+      bareFlow: true,
+      cue: 'confirmOrder:503',
+    });
     await heading(draftToday.number);
     await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
     const dialog = await screen.findByRole('dialog');
@@ -270,7 +303,12 @@ describe('an order on a phone, its steps', () => {
 
   it('says a failed confirm once on the whole page, not in the dialog and again under it', async () => {
     atWidth('phone');
-    openApp(at(draftToday), { as: LAN, language: 'vi', cue: 'confirmOrder:503' });
+    openApp(at(draftToday), {
+      as: LAN,
+      language: 'vi',
+      bareFlow: true,
+      cue: 'confirmOrder:503',
+    });
     await heading(draftToday.number);
     await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
     const dialog = await screen.findByRole('dialog');
@@ -287,10 +325,14 @@ describe('an order on a phone, its steps', () => {
 
   it('keeps a failed cancel’s message out of the confirm’s dialog and on the page after that dialog closes', async () => {
     atWidth('phone');
-    const drawn = openApp(at(draftToday), { as: LAN, language: 'vi', cue: 'cancelOrder:503' });
+    const drawn = openApp(at(draftToday), {
+      as: LAN,
+      language: 'vi',
+      bareFlow: true,
+      cue: 'cancelOrder:503',
+    });
     await heading(draftToday.number);
-    await user.click(await row(vi.parts.dangerZone));
-    await user.click(await screen.findByRole('button', { name: vi.orders.cancelOrder }));
+    await user.click(await cancelPress());
     await user.click(await screen.findByRole('radio', { name: vi.orders.reasonChangedMind }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
@@ -321,7 +363,7 @@ describe('an order on a phone, its steps', () => {
 
   it('says there is no one to send to when no one may deliver', async () => {
     atWidth('phone');
-    openApp(at(draftToday), { as: LAN, language: 'vi', noDrivers: true });
+    openApp(at(draftToday), { as: LAN, language: 'vi', bareFlow: true, noDrivers: true });
     await heading(draftToday.number);
     await user.click(await screen.findByRole('button', { name: vi.orders.confirm }));
     const dialog = await screen.findByRole('dialog');
@@ -331,9 +373,11 @@ describe('an order on a phone, its steps', () => {
 
   it('sends an order again from its quick act once its request is gone, and the act leaves with it', async () => {
     atWidth('phone');
-    const drawn = openApp(at(unsent), { as: LAN, language: 'vi' });
+    const drawn = openApp(at(unsent), { as: LAN, language: 'vi', bareFlow: true });
     await heading(unsent.number);
-    expect(acts()).toEqual([vi.orders.sendAgain, vi.staff.call]);
+    expect(moves()).toContain(vi.orders.sendAgain);
+    expect(moves()).not.toContain(vi.orders.cancelOrder);
+    expect(cancelIsLast()).toBe(true);
 
     await user.click(screen.getByRole('button', { name: vi.orders.sendAgain }));
     const dialog = await screen.findByRole('dialog');
@@ -369,13 +413,12 @@ describe('an order on a phone, its steps', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('cancels from the danger row of the register, asked once in a sheet', async () => {
+  it('cancels from the status row’s last button, asked once in a sheet', async () => {
     atWidth('phone');
-    const drawn = openApp(at(sentToday), { as: LAN, language: 'vi' });
+    const drawn = openApp(at(sentToday), { as: LAN, language: 'vi', bareFlow: true });
     await heading(sentToday.number);
 
-    await user.click(await row(vi.parts.dangerZone));
-    await user.click(await screen.findByRole('button', { name: vi.orders.cancelOrder }));
+    await user.click(await cancelPress());
     await user.click(await screen.findByRole('radio', { name: vi.orders.reasonChangedMind }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
@@ -388,24 +431,22 @@ describe('an order on a phone, its steps', () => {
 
   it('lets the sheet go with its close, nothing cancelled', async () => {
     atWidth('phone');
-    const drawn = openApp(at(sentToday), { as: LAN, language: 'vi' });
+    const drawn = openApp(at(sentToday), { as: LAN, language: 'vi', bareFlow: true });
     await heading(sentToday.number);
 
-    await user.click(await row(vi.parts.dangerZone));
-    await user.click(await screen.findByRole('button', { name: vi.orders.cancelOrder }));
+    await user.click(await cancelPress());
     const sheet = await screen.findByRole('dialog');
     await user.click(within(sheet).getByRole('button', { name: vi.parts.close }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(drawn.api.cancelOrder).not.toHaveBeenCalled();
   });
 
-  it('says a cancel failed above the danger row, and keeps the draft read under its card', async () => {
+  it('says a cancel failed above the tabs, and keeps the draft read under its head', async () => {
     atWidth('phone');
-    openApp(at(draftToday), { as: LAN, language: 'vi', cue: 'cancelOrder:503' });
+    openApp(at(draftToday), { as: LAN, language: 'vi', bareFlow: true, cue: 'cancelOrder:503' });
     await heading(draftToday.number);
 
-    await user.click(await row(vi.parts.dangerZone));
-    await user.click(await screen.findByRole('button', { name: vi.orders.cancelOrder }));
+    await user.click(await cancelPress());
     await user.click(await screen.findByRole('radio', { name: vi.orders.reasonChangedMind }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
@@ -418,11 +459,10 @@ describe('an order on a phone, its steps', () => {
 
   it('says a cancel the server refuses is not allowed, in the cancel’s words', async () => {
     atWidth('phone');
-    openApp(at(draftToday), { as: LAN, language: 'vi', cue: 'cancelOrder:403' });
+    openApp(at(draftToday), { as: LAN, language: 'vi', bareFlow: true, cue: 'cancelOrder:403' });
     await heading(draftToday.number);
 
-    await user.click(await row(vi.parts.dangerZone));
-    await user.click(await screen.findByRole('button', { name: vi.orders.cancelOrder }));
+    await user.click(await cancelPress());
     await user.click(await screen.findByRole('radio', { name: vi.orders.reasonChangedMind }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
@@ -438,41 +478,43 @@ describe('an order on a phone, its steps', () => {
 const draftYesterday = DEMO_ORDERS.find(
   (one) => one.day === addDays(DEMO_TODAY, -1) && one.state === 'draft',
 )!;
-/** The pencil of the card. */
-const pencil = () => screen.findByRole('button', { name: vi.person.edit });
-/** The goods row's grey line and its state, read by the row's press. */
-const folded = (title: string) => screen.getByRole('button', { name: title, expanded: false });
+/** The edit of a draft is the first act of the ⋯ menu: pressed, the boxes open. */
+const pencil = () => inMenu(vi.person.edit);
 
 describe('a draft on a phone', () => {
-  it('is read first: the pencil in the card, the call and Confirm under it, the three rows folded, the danger row last, and no box', async () => {
+  it('is read first: the status row with "Mới", the three tabs, the cancel last, the edit in the ⋯ menu, and no box', async () => {
     atWidth('phone');
     openApp(at(draftToday), { as: LAN, language: 'vi' });
     await heading(draftToday.number);
 
-    expect(await pencil()).toBeTruthy();
-    expect(acts()).toEqual([vi.orders.confirm, vi.staff.call]);
-    for (const title of [vi.orders.details, vi.orders.lines, vi.orders.sentTitle]) {
-      expect(folded(title)).toBeTruthy();
-    }
-    const names = screen.getAllByRole('button', { expanded: false }).map((one) => one.textContent);
-    expect(names.at(-1)).toContain(vi.parts.dangerZone);
+    // a company that sets nothing confirms a draft with one press, its first status's act
+    expect(moves()).toEqual(['Mới']);
+    expect(cancelIsLast('Hủy')).toBe(true);
+    // the phone's menu holds the urgent mark too (the page's other presses have none for it)
+    expect(await menu()).toEqual([
+      vi.person.edit,
+      vi.orders.urgentOn,
+      vi.orders.copy,
+      vi.staff.call,
+    ]);
+    expect(screen.getAllByRole('tab')).toHaveLength(3);
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('button', { name: vi.orders.saveDraft })).toBeNull();
   });
 
-  it('is read without the pencil by whoever may only see', async () => {
+  it('is read without the edit by whoever may only see', async () => {
     atWidth('phone');
     openApp(at(draftToday), { language: 'vi', ...MAY_SEE });
     await heading(draftToday.number);
 
-    expect(screen.queryByRole('button', { name: vi.person.edit })).toBeNull();
+    expect(await menu()).not.toContain(vi.person.edit);
   });
 
-  it('opens every box behind the pencil: the customer, the product with its quantity and add, each line with its removal, the save full width at the foot, and no quick act or danger row', async () => {
+  it('opens every box behind the edit: the customer, the product with its quantity and add, each line with its removal, the save full width at the foot, and the way out in the title row', async () => {
     atWidth('phone');
     openApp(at(draftToday), { as: LAN, language: 'vi' });
     await heading(draftToday.number);
-    await user.click(await pencil());
+    await pencil();
 
     expect(
       await screen.findByRole('combobox', { name: new RegExp(`^${vi.orders.customer}`) }),
@@ -488,28 +530,24 @@ describe('a draft on a phone', () => {
       }),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: vi.orders.saveDraft }).style.width).toBe('100%');
-    expect(screen.getByRole('button', { name: vi.person.stopEdit })).toBeTruthy();
-    expect(screen.queryByRole('group', { name: vi.orders.acts })).toBeNull();
-    expect(screen.queryByRole('button', { name: vi.parts.dangerZone })).toBeNull();
-    expect(screen.queryByRole('button', { name: vi.orders.details })).toBeNull();
+    expect(screen.getAllByRole('button', { name: vi.person.stopEdit }).length).toBeGreaterThan(0);
+    // the form is drawn in place of the tabs, and a draft not saved waits its confirm
+    expect(screen.queryByRole('tab')).toBeNull();
   });
 
-  it('reads a moved price under its line with the goods row open, before the confirm, and no word of it where nothing moved', async () => {
+  it('reads a moved price under its line in the products tab, before the confirm, and no word of it where nothing moved', async () => {
     atWidth('phone');
     openApp(at(draftYesterday), { as: LAN, language: 'vi' });
     await heading(draftYesterday.number);
 
-    expect(
-      await screen.findByRole('button', { name: vi.orders.lines, expanded: true }),
-    ).toBeTruthy();
-    expect(screen.getAllByText(priceMoved)).toHaveLength(1);
-    expect(folded(vi.orders.details)).toBeTruthy();
+    await user.click(await tab(vi.orders.lines));
+    expect(await screen.findAllByText(priceMoved)).toHaveLength(1);
     cleanup();
 
     openApp(at(draftToday), { as: LAN, language: 'vi' });
     await heading(draftToday.number);
-    expect(await row(vi.orders.lines)).toBeTruthy();
-    expect(folded(vi.orders.lines)).toBeTruthy();
+    await user.click(await tab(vi.orders.lines));
+    expect(within(panel()).getByText(vi.orders.total)).toBeTruthy();
     expect(screen.queryAllByText(priceMoved)).toHaveLength(0);
   });
 
@@ -517,7 +555,7 @@ describe('a draft on a phone', () => {
     atWidth('phone');
     openApp(at(draftYesterday), { as: LAN, language: 'vi' });
     await heading(draftYesterday.number);
-    await user.click(await pencil());
+    await pencil();
 
     expect(await screen.findAllByText(priceMoved)).toHaveLength(1);
     const first = draftYesterday.lines[0];
@@ -526,25 +564,26 @@ describe('a draft on a phone', () => {
     );
     expect(screen.queryAllByText(priceMoved)).toHaveLength(0);
 
-    await user.click(screen.getByRole('button', { name: vi.person.stopEdit }));
-    // the goods row is open where a price moved
-    expect(screen.getByRole('button', { name: vi.orders.lines, expanded: true })).toBeTruthy();
-    expect(screen.getByText(first.name, { exact: false })).toBeTruthy();
+    // the way out is the title row's, "Hủy"; the status row's cancel is another button of the same word
+    await user.click(screen.getAllByRole('button', { name: vi.person.stopEdit })[0]);
+    // the line is back in the products tab
+    await user.click(await tab(vi.orders.lines));
+    expect(within(panel()).getByText(first.name, { exact: false })).toBeTruthy();
   });
 
-  it('saves with Lưu nháp and reads again with the row it changed open and the other closed', async () => {
+  it('saves with Lưu nháp and reads again, the tabs back with the information first', async () => {
     atWidth('phone');
     const drawn = openApp(at(draftYesterday), { as: LAN, language: 'vi' });
     await heading(draftYesterday.number);
-    await user.click(await pencil());
+    await pencil();
     await user.click(await screen.findByRole('button', { name: vi.orders.saveDraft }));
 
     expect(drawn.api.saveOrder).toHaveBeenCalledOnce();
     expect((await screen.findByRole('status')).textContent).toBe(vi.orders.done.saved);
     expect(screen.queryByRole('button', { name: vi.orders.saveDraft })).toBeNull();
-    expect(screen.getByRole('button', { name: vi.orders.lines, expanded: true })).toBeTruthy();
-    expect(folded(vi.orders.details)).toBeTruthy();
+    expect((await tab(vi.orders.tabInfo)).getAttribute('aria-selected')).toBe('true');
     // a moved price applied: the note is gone with the form
+    await user.click(await tab(vi.orders.lines));
     expect(screen.queryAllByText(priceMoved)).toHaveLength(0);
   });
 
@@ -552,8 +591,8 @@ describe('a draft on a phone', () => {
     atWidth('phone');
     const drawn = openApp(at(draftToday), { as: LAN, language: 'vi' });
     await heading(draftToday.number);
-    await user.click(await pencil());
-    const other = DEMO_CUSTOMERS.find((one) => one.id !== draftToday.customer.id)!;
+    await pencil();
+    const other = DEMO_CUSTOMERS.find((one) => one.id !== customerOf(draftToday).id)!;
     await choose(
       user,
       await screen.findByRole('combobox', { name: new RegExp(`^${vi.orders.customer}`) }),
@@ -579,12 +618,12 @@ describe('a draft on a phone', () => {
     expect(redrawn).toEqual([]);
   });
 
-  it('opens the details row when the customer was changed', async () => {
+  it('names the customer changed in the head once saved, the information tab open', async () => {
     atWidth('phone');
     const drawn = openApp(at(draftToday), { as: LAN, language: 'vi' });
     await heading(draftToday.number);
-    await user.click(await pencil());
-    const other = DEMO_CUSTOMERS.find((one) => one.id !== draftToday.customer.id)!;
+    await pencil();
+    const other = DEMO_CUSTOMERS.find((one) => one.id !== customerOf(draftToday).id)!;
     await choose(
       user,
       await screen.findByRole('combobox', { name: new RegExp(`^${vi.orders.customer}`) }),
@@ -593,17 +632,15 @@ describe('a draft on a phone', () => {
     await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
 
     await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
-    expect(
-      await screen.findByRole('button', { name: vi.orders.details, expanded: true }),
-    ).toBeTruthy();
-    expect(folded(vi.orders.lines)).toBeTruthy();
+    expect(await screen.findByRole('link', { name: new RegExp(`^${other.name}`) })).toBeTruthy();
+    expect((await tab(vi.orders.tabInfo)).getAttribute('aria-selected')).toBe('true');
   });
 
   it('says a save over someone else’s newer order, keeps what was typed and reads theirs again on the act', async () => {
     atWidth('phone');
     const drawn = openApp(at(draftToday), { as: LAN, language: 'vi', cue: 'saveOrder:409' });
     await heading(draftToday.number);
-    await user.click(await pencil());
+    await pencil();
     await user.click(
       await screen.findByRole('button', {
         name: vi.orders.removeLine.replace('{{name}}', draftToday.lines[0].name),
@@ -633,8 +670,8 @@ describe('a draft on a phone', () => {
     atWidth('phone');
     openApp(at(draftToday), { as: LAN, language: 'vi', cue: 'saveOrder:403' });
     await heading(draftToday.number);
-    await user.click(await pencil());
-    const other = DEMO_CUSTOMERS.find((one) => one.id !== draftToday.customer.id)!;
+    await pencil();
+    const other = DEMO_CUSTOMERS.find((one) => one.id !== customerOf(draftToday).id)!;
     await choose(
       user,
       await screen.findByRole('combobox', { name: new RegExp(`^${vi.orders.customer}`) }),
@@ -643,5 +680,156 @@ describe('a draft on a phone', () => {
     await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(vi.orders.saveForbidden);
+  });
+});
+
+const FIRST = DEMO_CUSTOMERS[0];
+const PRODUCT = DEMO_PRODUCTS[0];
+const stage = (n: number) =>
+  vi.orders.stepHead.replace('{{n}}', String(n)).replace('{{count}}', '4');
+const next = () => screen.findByRole<HTMLButtonElement>('button', { name: vi.orders.stepNext });
+const back = () => screen.getByRole('button', { name: vi.orders.stepBack });
+const customerBox = () =>
+  screen.findByRole<HTMLInputElement>('combobox', {
+    name: new RegExp(`^${vi.orders.customer}`),
+  });
+const productBox = () =>
+  screen.findByRole<HTMLInputElement>('combobox', { name: vi.orders.product });
+const textBox = (name: string) =>
+  screen.getByRole<HTMLInputElement>('textbox', { name: new RegExp(`^${name}`) });
+
+describe('a new order on a phone, in four stages', () => {
+  it('goes a stage at a time, "Tiếp" waiting for what its stage needs, "Quay lại" going back with what was typed kept', async () => {
+    atWidth('phone');
+    const drawn = openApp('/orders/new', { as: LAN, language: 'vi' });
+
+    // the customer first: nothing to go back to, and nothing to go on with
+    expect(await screen.findByText(stage(1))).toBeTruthy();
+    expect(screen.getByRole('heading', { name: vi.orders.stage1 })).toBeTruthy();
+    expect((await next()).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: vi.orders.stepBack })).toBeNull();
+    await choose(user, await customerBox(), named(FIRST.name));
+    expect((await next()).disabled).toBe(false);
+    await user.click(await next());
+
+    // the day: both boxes are valid as they start
+    expect(await screen.findByText(stage(2))).toBeTruthy();
+    expect(screen.getByRole('heading', { name: vi.orders.stage2 })).toBeTruthy();
+    expect(textBox(vi.orders.day)).toBeTruthy();
+    expect(textBox(vi.orders.deliverOn).value).toBe('');
+    await user.click(await next());
+
+    // the products: nothing to go on with until a line or a product in hand, and none while the quantity is no number
+    expect(await screen.findByText(stage(3))).toBeTruthy();
+    expect((await next()).disabled).toBe(true);
+    await choose(user, await productBox(), named(PRODUCT.name));
+    await waitFor(async () => expect((await next()).disabled).toBe(false));
+    const quantity = screen.getByLabelText<HTMLInputElement>(vi.orders.quantity);
+    await user.type(quantity, 'abc');
+    expect((await next()).disabled).toBe(true);
+    await user.clear(quantity);
+    await user.type(quantity, '3');
+    await user.click(screen.getByRole('button', { name: vi.orders.addLine }));
+    await user.click(await next());
+
+    // the note, with the order read back, and the save
+    expect(await screen.findByText(stage(4))).toBeTruthy();
+    expect(screen.getByRole('heading', { name: vi.orders.stage4 })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: vi.orders.note })).toBeTruthy();
+    expect(screen.getByText(FIRST.name)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: vi.orders.stepNext })).toBeNull();
+
+    // back is the history's: the lines and the customer are as they were left
+    await user.click(back());
+    expect(await screen.findByText(stage(3))).toBeTruthy();
+    expect(screen.getAllByText(PRODUCT.name, { exact: false }).length).toBeGreaterThan(0);
+    await user.click(back());
+    await user.click(back());
+    expect(await screen.findByText(stage(1))).toBeTruthy();
+    expect((await customerBox()).value).toBe(FIRST.name);
+    await user.click(await next());
+    await user.click(await next());
+    await user.click(await next());
+    await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
+
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.createOrder.mock.calls[0]?.[0]).toMatchObject({
+      customerId: FIRST.id,
+      lines: [{ productId: PRODUCT.id, quantity: 3 }],
+    });
+  });
+
+  it('shows the first stage whose earlier ones are not finished, whatever the address asks', async () => {
+    atWidth('phone');
+    openApp('/orders/new?step=3', { as: LAN, language: 'vi' });
+    expect(await screen.findByText(stage(1))).toBeTruthy();
+    cleanup();
+
+    // a step that is no stage reads as the first
+    openApp('/orders/new?step=9', { as: LAN, language: 'vi' });
+    expect(await screen.findByText(stage(1))).toBeTruthy();
+    cleanup();
+    openApp('/orders/new?step=two', { as: LAN, language: 'vi' });
+    expect(await screen.findByText(stage(1))).toBeTruthy();
+  });
+
+  it('is opened at a stage by its address where the stages before it are done, and "Quay lại" there steps back by address', async () => {
+    atWidth('phone');
+    openApp(`/orders/new?copy=${sentToday.id}&step=2`, { as: LAN, language: 'vi' });
+
+    expect(await screen.findByText(stage(2))).toBeTruthy();
+    await user.click(back());
+    expect(await screen.findByText(stage(1))).toBeTruthy();
+    expect((await customerBox()).value).toBe(sentToday.customer.name);
+  });
+
+  it('takes a walk-in buyer in place of a customer: the name first, the phone and the map link checked, the buyer read back and sent', async () => {
+    atWidth('phone');
+    const drawn = openApp('/orders/new', { as: LAN, language: 'vi' });
+    await user.click(await screen.findByRole('switch', { name: vi.orders.walkIn }));
+
+    expect(
+      screen.queryByRole('combobox', { name: new RegExp(`^${vi.orders.customer}`) }),
+    ).toBeNull();
+    expect((await next()).disabled).toBe(true);
+    await user.type(textBox(vi.orders.walkInName), 'Anh Bảy');
+    expect((await next()).disabled).toBe(false);
+    await user.type(textBox(vi.lists.columns.phone), '123');
+    expect((await next()).disabled).toBe(true);
+    await user.clear(textBox(vi.lists.columns.phone));
+    await user.type(textBox(vi.lists.columns.phone), '0909123456');
+    await user.type(textBox(vi.lists.columns.address), '12 Lê Lợi');
+    await user.click(screen.getByRole('button', { name: vi.places.addLink }));
+    await user.type(textBox(vi.places.link), 'not a link');
+    expect((await next()).disabled).toBe(true);
+    await user.clear(textBox(vi.places.link));
+    await user.type(textBox(vi.places.link), 'https://maps.app.goo.gl/abc');
+    expect((await next()).disabled).toBe(false);
+
+    // the switch off and on again keeps what was typed
+    await user.click(screen.getByRole('switch', { name: vi.orders.walkIn }));
+    expect(await customerBox()).toBeTruthy();
+    expect((await next()).disabled).toBe(true);
+    await user.click(screen.getByRole('switch', { name: vi.orders.walkIn }));
+    expect(textBox(vi.orders.walkInName).value).toBe('Anh Bảy');
+
+    await user.click(await next());
+    await user.click(await next());
+    await choose(user, await productBox(), named(PRODUCT.name));
+    await user.click(await next());
+    expect(await screen.findByText('Anh Bảy')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
+
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.createOrder.mock.calls[0]?.[0]).toMatchObject({
+      walkIn: {
+        name: 'Anh Bảy',
+        phone: '0909123456',
+        address: '12 Lê Lợi',
+        mapUrl: 'https://maps.app.goo.gl/abc',
+      },
+      lines: [{ productId: PRODUCT.id, quantity: 1 }],
+    });
+    expect(drawn.api.createOrder.mock.calls[0]?.[0]).not.toHaveProperty('customerId');
   });
 });

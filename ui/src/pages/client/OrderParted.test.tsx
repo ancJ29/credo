@@ -38,6 +38,8 @@ function story(width: 'phone' | 'wide' = 'phone', ownStatuses?: 'prepared') {
     language: 'vi',
     override: onlyTung,
     ownStatuses,
+    // the dialog that gives the order is the subject, not what a company that sets nothing sees
+    ...(ownStatuses === undefined ? { bareFlow: true as const } : {}),
     beside: (
       <>
         <Link to="/orders">orders</Link>
@@ -89,11 +91,8 @@ function story(width: 'phone' | 'wide' = 'phone', ownStatuses?: 'prepared') {
   return { api, give, deliver, reread, lastGive };
 }
 
-/** The phone's folded request row, opened where it is not. */
-const openRequest = async () => {
-  const fold = await screen.findByRole('button', { name: new RegExp(`^${vi.orders.sentTitle}`) });
-  if (fold.getAttribute('aria-expanded') !== 'true') await user.click(fold);
-};
+/** The order's tabs: the information holds the delivery request, the products the lines. */
+const openTab = async (name: string) => user.click(await screen.findByRole('tab', { name }));
 
 describe('an order given in parts, on a phone', () => {
   it('part-give#3: gives 1 of 2, delivers it, gives the rest, delivers it, and the order is fulfilled', async () => {
@@ -109,10 +108,11 @@ describe('an order given in parts, on a phone', () => {
 
     // delivered, the order is still open: what was delivered is said on its line, and what is left is given again
     await reread();
+    await openTab(vi.orders.lines);
     expect(await screen.findAllByText(`Đã giao 1/${line.quantity} ${unit}`)).not.toHaveLength(0);
     expect(screen.queryByRole('button', { name: vi.orders.sendAgain })).toBeNull();
     // between the parts the order lists the delivered part, a link to its delivery, and says the rest is not given: never that no request was made
-    await openRequest();
+    await openTab(vi.orders.tabInfo);
     expect(
       (
         await screen.findByRole('link', { name: new RegExp(`^${first.request.number}`) })
@@ -133,7 +133,7 @@ describe('an order given in parts, on a phone', () => {
       expect(document.querySelector('[data-status]')?.textContent).toBe(vi.orders.state.fulfilled),
     );
     expect(screen.queryByRole('button', { name: vi.orders.giveRest })).toBeNull();
-    await openRequest();
+    await openTab(vi.orders.tabInfo);
     // both parts are listed, the rest says nothing more
     for (const part of [first.request, rest.request])
       expect(screen.getByRole('link', { name: new RegExp(`^${part.number}`) })).toBeTruthy();
@@ -153,7 +153,6 @@ describe('an order given in parts, on a phone', () => {
 
     // in place of its cancel
     expect(screen.queryByRole('button', { name: vi.orders.cancelOrder })).toBeNull();
-    await user.click(await screen.findByRole('button', { name: vi.parts.dangerZone }));
     await user.click(await screen.findByRole('button', { name: vi.orders.cancelRest }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: vi.orders.cancelRest }),
@@ -165,7 +164,7 @@ describe('an order given in parts, on a phone', () => {
       expect(document.querySelector('[data-status]')?.textContent).toBe(vi.orders.state.fulfilled),
     );
     // the delivered part stays reachable, and the order says the rest was cancelled, never that no request was made
-    await openRequest();
+    await openTab(vi.orders.tabInfo);
     expect((await screen.findAllByText(vi.orders.restCancelled)).length).toBeGreaterThan(0);
     expect(
       (await screen.findByRole('link', { name: new RegExp(`^${part.number}`) })).getAttribute(
@@ -200,15 +199,13 @@ describe('an order given in parts, on a phone', () => {
     expect((await api.cancelDelivery(rest.request.id, { version: delivery.v })).kind).toBe('done');
     await reread();
     await screen.findByRole('button', { name: vi.orders.receivedBack });
-    // nothing is left in the danger zone, so it is not drawn
-    expect(screen.queryByRole('button', { name: vi.parts.dangerZone })).toBeNull();
+    // the row draws no cancel of the rest while its goods are on their way back
     expect(screen.queryByRole('button', { name: vi.orders.cancelRest })).toBeNull();
     await user.click(screen.getByRole('button', { name: vi.orders.receivedBack }));
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: vi.orders.receivedBack })).toBeNull(),
     );
     await reread();
-    await user.click(await screen.findByRole('button', { name: vi.parts.dangerZone }));
     expect(await screen.findByRole('button', { name: vi.orders.cancelRest })).toBeTruthy();
   });
 
@@ -229,39 +226,38 @@ describe('an order given in parts, on a phone', () => {
 });
 
 describe('an order given in parts, from 768', () => {
-  it('part-give#3: gives a part from the card, gives the rest from its card, and cancels the rest of another from its card', async () => {
-    const { api, deliver, reread, lastGive } = story('wide');
-    const press = async (name: string) =>
-      await user.click(await screen.findByRole('button', { name }));
-    const typed = async () => await screen.findByRole('textbox', { name: box });
+  it('part-give#3: gives a part from the dialog, gives the rest from its dialog, and the cancel is the rest’s', async () => {
+    const { api, give, deliver, reread, lastGive } = story('wide');
 
-    // the card's box holds the whole line; a part is typed over it
-    await user.clear(await typed());
-    await user.type(await typed(), '1');
-    await press(vi.orders.confirmSubmit);
+    // the dialog's box holds the whole line; a part is typed over it
+    await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');
     await waitFor(() => expect(api.confirmOrder).toHaveBeenCalledOnce());
     await deliver((await lastGive('confirmOrder')).request.id);
     await reread();
 
-    // the rest: its card is "Giao phần còn lại", its box holds what is left, and the cancel is the rest's
-    expect(((await typed()) as HTMLInputElement).value).toBe(String(line.quantity - 1));
+    // the rest: its press is "Giao phần còn lại", its box holds what is left, and the cancel is the rest's
     expect(screen.queryByRole('button', { name: vi.orders.cancelOrder })).toBeNull();
-    await press(vi.orders.sendAgainSubmit);
+    await user.click(await screen.findByRole('button', { name: vi.orders.giveRest }));
+    const typed = await within(await screen.findByRole('dialog')).findByRole('textbox', {
+      name: box,
+    });
+    expect((typed as HTMLInputElement).value).toBe(String(line.quantity - 1));
+    await user.click(screen.getByRole('button', { name: vi.orders.sendAgainSubmit }));
     await waitFor(() => expect(api.sendOrder).toHaveBeenCalledOnce());
     expect((await lastGive('sendOrder')).body).not.toHaveProperty('lines');
   });
 
-  it('part-give#3: cancels the rest from the card, asked once', async () => {
-    const { api, deliver, reread, lastGive } = story('wide');
-    await user.clear(await screen.findByRole('textbox', { name: box }));
-    await user.type(await screen.findByRole('textbox', { name: box }), '1');
-    await user.click(await screen.findByRole('button', { name: vi.orders.confirmSubmit }));
+  it('part-give#3: cancels the rest from its row, asked once', async () => {
+    const { api, give, deliver, reread, lastGive } = story('wide');
+    await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');
     await waitFor(() => expect(api.confirmOrder).toHaveBeenCalledOnce());
     await deliver((await lastGive('confirmOrder')).request.id);
     await reread();
 
     await user.click(await screen.findByRole('button', { name: vi.orders.cancelRest }));
-    await user.click(await screen.findByRole('button', { name: vi.orders.cancelRest }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: vi.orders.cancelRest }),
+    );
     await waitFor(() => expect(api.cancelOrder).toHaveBeenCalledOnce());
     await waitFor(() =>
       expect(document.querySelector('[data-status]')?.textContent).toBe(vi.orders.state.fulfilled),
@@ -269,11 +265,8 @@ describe('an order given in parts, from 768', () => {
   });
 
   it('part-goods#2: a company that keeps stock is offered the boxes of a part, and gives one', async () => {
-    const { api, lastGive } = story('wide', 'prepared');
-    const typed = await screen.findByRole('textbox', { name: box });
-    await user.clear(typed);
-    await user.type(typed, '1');
-    await user.click(await screen.findByRole('button', { name: vi.orders.confirmSubmit }));
+    const { api, give, lastGive } = story('wide', 'prepared');
+    await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');
     await waitFor(() => expect(api.confirmOrder).toHaveBeenCalledOnce());
     expect((await lastGive('confirmOrder')).body).toMatchObject({
       lines: [{ productId: line.productId, quantity: 1 }],

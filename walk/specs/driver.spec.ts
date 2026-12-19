@@ -206,8 +206,9 @@ async function walk(page: Page, language: Language, width: number) {
       await panel.getByRole('button', { name: words.myDeliveries.open, exact: true }).click();
       await expect(panel).toHaveCount(0);
     }
+    // the driver's page heads itself with the note's number alone, a first-level heading
     await expect(
-      title(words.orders.requestTitle.replace('{{number}}', waiting.number)),
+      page.getByRole('heading', { level: 1, name: waiting.number, exact: true }),
     ).toBeVisible();
     return client;
   };
@@ -245,7 +246,8 @@ async function walk(page: Page, language: Language, width: number) {
   await opened({ path: '/my-deliveries' });
   await takePhoto();
   await press(words.myDeliveries.send);
-  await expect(page.getByRole('status')).toContainText(words.myDeliveries.done);
+  // the done banner is a block of the page, no status
+  await expect(page.getByRole('main')).toContainText(words.myDeliveries.done);
   const proof = page.getByRole('img', { name: words.orders.proofAlt });
   await expect(proof).toBeVisible();
   await expect(proof).toHaveJSProperty('complete', true);
@@ -277,9 +279,7 @@ async function walk(page: Page, language: Language, width: number) {
   await opened({ path: '/my-deliveries', cue: 'deliver:503' });
   await takePhoto();
   await press(words.myDeliveries.send);
-  await expect(page.getByRole('alert')).toContainText(
-    words.myDeliveries.sendFailed.replace('{{button}}', words.myDeliveries.send),
-  );
+  await expect(page.getByRole('alert')).toContainText(words.myDeliveries.unsentText);
   await at('driver-5-send-failed');
   await page.unroute('**/api/deliveries/*/deliver');
 
@@ -289,7 +289,7 @@ async function walk(page: Page, language: Language, width: number) {
   await takePhoto();
   if (client) await officeCancels(page, client);
   await press(words.myDeliveries.send);
-  await expect(page.getByRole('alert')).toContainText(words.myDeliveries.cancelled);
+  await expect(page.getByRole('alert')).toContainText(words.myDeliveries.cancelledTitle);
   await at('driver-6-cancelled');
 }
 

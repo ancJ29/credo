@@ -1,0 +1,113 @@
+import { screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { draw } from '../../tests/render';
+import { atWidth } from '../../tests/width';
+import { initialsOf, OrderHead, StatusNote } from './OrderHead';
+
+const head = (over: Partial<Parameters<typeof OrderHead>[0]> = {}) => (
+  <OrderHead
+    number="DH-261219-001"
+    status="confirmed"
+    statusWord="Mới"
+    statusColour="info"
+    statusIcon="file-plus"
+    facts="19/12/2026 · 1.200.000"
+    menu={<button type="button">menu</button>}
+    customer={{ name: 'Cửa hàng Hưng Thịnh', to: '/customers/c1', reach: '0901 234 567' }}
+    back={{ href: '/orders', children: 'Đơn hàng', parent: 'Đơn hàng' }}
+    buttons={<button type="button">press</button>}
+    {...over}
+  />
+);
+
+describe('initialsOf', () => {
+  it('takes the first letter of the first two words, in capitals', () => {
+    expect(initialsOf('Cửa hàng Hưng Thịnh')).toBe('CH');
+    expect(initialsOf('minh')).toBe('M');
+    expect(initialsOf('đại lý')).toBe('ĐL');
+  });
+
+  it('passes over a word with no letter, and says nothing for a name with none', () => {
+    expect(initialsOf('24/7 Phát')).toBe('P');
+    expect(initialsOf('  ')).toBe('');
+    expect(initialsOf('')).toBe('');
+  });
+});
+
+describe('StatusNote', () => {
+  it('says its words as a note, with the status’s icon where it has one', () => {
+    draw(
+      <StatusNote colour="info" icon="file-plus">
+        Đơn đã giao
+      </StatusNote>,
+    );
+
+    const note = screen.getByRole('note');
+    expect(note.textContent).toBe('Đơn đã giao');
+    expect(note.querySelector('svg')).not.toBeNull();
+  });
+
+  it('draws no icon where it has none', () => {
+    draw(<StatusNote colour="success">Xong</StatusNote>);
+
+    expect(screen.getByRole('note').querySelector('svg')).toBeNull();
+  });
+});
+
+describe('OrderHead', () => {
+  it('on a phone draws the number with the menu beside it, the badge and facts, the customer’s card and the buttons, and no way back', () => {
+    atWidth('phone');
+    draw(head());
+
+    const title = screen.getByRole('heading', { level: 2, name: 'DH-261219-001' });
+    expect(within(title.parentElement!).getByRole('button', { name: 'menu' })).toBeTruthy();
+    expect(screen.getByText('Mới')).toBeTruthy();
+    expect(screen.getByText('19/12/2026 · 1.200.000')).toBeTruthy();
+    expect(screen.getByText('CH').getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByRole('link', { name: 'Cửa hàng Hưng Thịnh' }).getAttribute('href')).toBe(
+      '/customers/c1',
+    );
+    expect(screen.getByText('0901 234 567')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'press' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Đơn hàng' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'menu' })).toHaveLength(1);
+  });
+
+  it('on a phone editing a draft keeps the title row: the way back and the stop', () => {
+    atWidth('phone');
+    draw(head({ stopEdit: <button type="button">Hủy sửa</button> }));
+
+    expect(screen.getByRole('link', { name: 'Đơn hàng' }).getAttribute('href')).toBe('/orders');
+    expect(screen.getByRole('button', { name: 'Hủy sửa' })).toBeTruthy();
+  });
+
+  it('on a tablet keeps its link back above the head, and the menu at the title', () => {
+    atWidth('rows');
+    draw(head());
+
+    expect(screen.getByRole('link', { name: 'Đơn hàng' }).getAttribute('href')).toBe('/orders');
+    const title = screen.getByRole('heading', { level: 2, name: 'DH-261219-001' });
+    expect(within(title.parentElement!).getByRole('button', { name: 'menu' })).toBeTruthy();
+  });
+
+  it('on a computer puts the buttons and the menu on the number’s line, and the card under it', () => {
+    atWidth('wide');
+    draw(head({ tags: <span>nhãn</span> }));
+
+    const title = screen.getByRole('heading', { level: 2, name: 'DH-261219-001' });
+    expect(within(title.parentElement!).queryByRole('button', { name: 'menu' })).toBeNull();
+    const buttons = screen.getByRole('button', { name: 'press' }).parentElement!;
+    expect(within(buttons).getByRole('button', { name: 'menu' })).toBeTruthy();
+    expect(screen.getByText('nhãn')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Cửa hàng Hưng Thịnh' })).toBeTruthy();
+  });
+
+  it('draws the customer’s name bold alone, with no link and no chevron, where it has no page, and no line for a place it lacks', () => {
+    atWidth('wide');
+    draw(head({ customer: { name: 'Khách lẻ', reach: '' } }));
+
+    expect(screen.queryByRole('link', { name: 'Khách lẻ' })).toBeNull();
+    expect(screen.getByText('Khách lẻ')).toBeTruthy();
+    expect(screen.getByText('Khách lẻ').nextElementSibling).toBeNull();
+  });
+});

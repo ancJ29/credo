@@ -146,12 +146,10 @@ export function staffPartsOf(
   setup: Partial<StaffSetup> & Pick<StaffSetup, 'departments' | 'positions'>,
 ): Pick<ClientConfiguration, (typeof STAFF_PARTS)[number]> {
   const { customFields, numbering } = staffConfig(setup);
+  const layer = commonLayer(setup.base);
   return {
     departments: setup.departments.map(({ name, permissions }) =>
-      fileUnitOf({
-        name,
-        permissions: setup.base ? comesTo(permissions, commonLayer(setup.base) ?? {}) : permissions,
-      }),
+      fileUnitOf({ name, permissions: layer ? comesTo(permissions, layer) : permissions }),
     ),
     positions: setup.positions.map(fileUnitOf),
     customFields,

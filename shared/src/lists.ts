@@ -37,8 +37,14 @@ export type Customer = z.infer<typeof customerSchema>;
 export const ADDRESS_MAX = 500;
 export const ADDRESSES_MAX = 10;
 
-/** Whether `url` is a Google Maps link: `https:` on `maps.app.goo.gl`, `goo.gl/maps`, `maps.google.*`, or `google.*` under
- * `/maps`, at most `ADDRESS_MAX` characters. */
+/** The country part of a Google domain: `com`, a two-letter country (`de`), or `com`/`co` and a country (`com.vn`, `co.uk`). */
+const GOOGLE_COUNTRY = '(?:com|[a-z]{2}|com?\\.[a-z]{2})';
+const MAPS_HOST = new RegExp(`^maps\\.google\\.${GOOGLE_COUNTRY}$`);
+const GOOGLE_HOST = new RegExp(`^(?:www\\.)?google\\.${GOOGLE_COUNTRY}$`);
+
+/** Whether `url` is a Google Maps link: `https:` on `maps.app.goo.gl`, `goo.gl/maps`, `maps.google.<country>`, or
+ * `google.<country>` (with or without `www.`) under `/maps`, at most `ADDRESS_MAX` characters. A host that only starts
+ * like one (`maps.google.com.evil`) is refused. */
 export const mapUrlIsValid = (url: string) => {
   if (url.length > ADDRESS_MAX) return false;
   const parsed = URL.canParse(url) ? new URL(url) : null;
@@ -48,8 +54,8 @@ export const mapUrlIsValid = (url: string) => {
   return (
     host === 'maps.app.goo.gl' ||
     (host === 'goo.gl' && underMaps) ||
-    /^maps\.google\.[a-z.]+$/.test(host) ||
-    (/^(www\.)?google\.[a-z.]+$/.test(host) && underMaps)
+    MAPS_HOST.test(host) ||
+    (GOOGLE_HOST.test(host) && underMaps)
   );
 };
 

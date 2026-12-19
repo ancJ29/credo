@@ -97,9 +97,8 @@ async function priced(
   const [customer, products] = await Promise.all([
     body.walkIn
       ? walkInCopyOf(body.walkIn)
-      : body.customerId === undefined
-        ? undefined
-        : customerOf(storage, body.customerId),
+      : // Both callers parse with a schema that names a customer or a walk-in buyer, one of the two.
+        customerOf(storage, body.customerId as string),
     productsOf(storage),
   ]);
   const lines = priceLines(body.lines, products);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   can,
+  commonLayer,
   differences,
   layersOf,
   PERMISSIONS,
@@ -38,15 +39,17 @@ describe('permissions', () => {
     const setup = { departments: [department], positions: [position], base };
     const own = { 'staff.canEdit': true };
 
+    // the company's layer is read with the price right a layer stored before it gives
+    const common = { 'prices.canView': true, ...base };
     expect(layersOf(setup, { departmentId: 'd1', positionId: 'p1', own })).toEqual([
-      base,
+      common,
       department.permissions,
       position.permissions,
       own,
     ]);
     // none, and one since removed, add an empty layer in their place
     expect(layersOf(setup, { departmentId: null, positionId: 'gone', own })).toEqual([
-      base,
+      common,
       {},
       {},
       own,
@@ -119,6 +122,30 @@ describe('permissions', () => {
     );
   });
 
+  it('the company’s layer is read with the price right a layer stored before it gives, and a company with no layer has none; a layer that names the right keeps its word', () => {
+    expect(commonLayer(undefined)).toBeUndefined();
+    expect(commonLayer({})).toEqual({ 'prices.canView': true });
+    expect(commonLayer({ 'staff.canView': true })).toEqual({
+      'prices.canView': true,
+      'staff.canView': true,
+    });
+    expect(commonLayer({ 'prices.canView': false })).toEqual({ 'prices.canView': false });
+    // a company already made keeps its prices until its owner takes the right away
+    const kept = layersOf({ departments: [], positions: [], base: {} }, { own: {} });
+    expect(resolvePermissions(kept)['prices.canView']).toBe(true);
+    const taken = layersOf(
+      { departments: [], positions: [], base: { 'prices.canView': false } },
+      { own: {} },
+    );
+    expect(resolvePermissions(taken)['prices.canView']).toBe(false);
+    // no layer, no right
+    expect(
+      resolvePermissions(layersOf({ departments: [], positions: [] }, { own: {} }))[
+        'prices.canView'
+      ],
+    ).toBe(false);
+  });
+
   it('Piece 2’s permissions are to see the staff list, to add a person, to change a person’s name and details, and to archive a person; the root sets them at any of the three levels', () => {
     expect(PERMISSIONS).toEqual([
       'staff.canView',
@@ -143,8 +170,9 @@ describe('permissions', () => {
       'deliveries.canEdit',
       'deliveries.canDelete',
       'deliveries.canDeliver',
+      'prices.canView',
     ]);
-    expect(PERMISSIONS).toHaveLength(22);
+    expect(PERMISSIONS).toHaveLength(23);
     // each of the three levels takes any of them, and nothing the catalogue lacks
     const everything = Object.fromEntries(PERMISSIONS.map((id) => [id, true]));
     expect(permissionLayerSchema.safeParse(everything).success).toBe(true);
@@ -235,6 +263,7 @@ describe('permissions', () => {
       'products',
       'orders',
       'deliveries',
+      'prices',
     ]);
     expect(PERMISSION_AREAS.flatMap(permissionsOf)).toEqual([...PERMISSIONS]);
     expect(permissionsOf('deliveries')).toEqual([

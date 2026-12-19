@@ -329,13 +329,13 @@ describe('A customer’s and a product’s code changed breaks no order: they ar
     });
     expect([renamed.statusCode, recoded.statusCode]).toEqual([200, 200]);
 
-    expect((await w.storedOrder(before.record.id)).customer.code).toBe('KH-1');
+    expect((await w.storedOrder(before.record.id)).customer).toMatchObject({ code: 'KH-1' });
     const saved = await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
       ...w.resaveBody(),
       version: draft.v,
     });
     expect(saved.statusCode).toBe(200);
-    expect((await w.storedOrder(draft.record.id)).customer.code).toBe('KHACH-1');
+    expect((await w.storedOrder(draft.record.id)).customer).toMatchObject({ code: 'KHACH-1' });
 
     const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
     const sent = await w.confirmed(before, driver);

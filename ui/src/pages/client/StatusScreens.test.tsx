@@ -1,4 +1,11 @@
-import { type FlowConfig, madeOn, newFiledId, photoAddressRequestOf } from '@credo/shared';
+import {
+  type FlowConfig,
+  madeOn,
+  newFiledId,
+  photoAddressRequestOf,
+  STAGE_LOOKS,
+  STATUS_COLOURS,
+} from '@credo/shared';
 import {
   DEMO_DELIVERIES,
   DEMO_EMPLOYEES,
@@ -32,6 +39,9 @@ const { order } = mine;
 const chips = () => [...document.querySelectorAll('[data-status]')].map((one) => one.textContent);
 /** The moves row, found by its label. */
 const row = () => screen.findByRole('group', { name: vi.orders.statusMoves });
+/** The row's last press, plain: the urgent mark. "Chuyển về nháp" is in the ⋯ menu and the cancel is the page's last part, neither in the row. */
+const URGENT = vi.orders.urgentOn;
+const CANCEL = vi.flow.button.order.cancel;
 const movesOf = async () =>
   within(await row())
     .getAllByRole('button')
@@ -43,45 +53,53 @@ describe('the company’s own words and moves on the order’s and the delivery�
 
     expect(await screen.findByText(new RegExp(order.number))).toBeTruthy();
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
-    expect(await movesOf()).toEqual(['Bắt đầu giao']);
+    expect(await movesOf()).toEqual(['Bắt đầu giao', URGENT]);
+    // the cancel is not in the row: it is the page's last part
+    expect(within(await row()).queryByRole('button', { name: CANCEL })).toBeNull();
+    expect(screen.getByRole('button', { name: CANCEL })).toBeTruthy();
 
     await user.click(within(await row()).getByRole('button', { name: 'Bắt đầu giao' }));
 
     await waitFor(() => expect(chips()).toEqual(['Đang giao']));
-    await waitFor(async () => expect(await movesOf()).toEqual(['Chuyển sang Chờ giao']));
+    await waitFor(async () => expect(await movesOf()).toEqual([URGENT, 'Chuyển sang Chờ giao']));
     await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Chờ giao' }));
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
   });
 
-  it('orders-round#next-step: the order page says its three steps in the company’s words, the status it stands at under its step, and the next move is the one filled button', async () => {
+  it('orders-round#next-step: the order page says the status it stands at in the company’s word, and the next move is the one filled button', async () => {
     openApp(`/orders/${order.id}`, { ownStatuses: true, language: 'vi' });
 
-    const path = await screen.findByRole('group', { name: vi.orders.pathLabel });
-    const items = () => within(path).getAllByRole('listitem');
-    expect(items().map((one) => one.getAttribute('data-at'))).toEqual(['passed', 'here', 'ahead']);
-    expect(items().map((one) => one.textContent?.replace(/Đã qua|Chưa tới/, ''))).toEqual([
-      'Nháp',
-      'Chờ giao',
-      'Hoàn tất',
-    ]);
+    await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
     const filled = within(await row()).getByRole('button', { name: 'Bắt đầu giao' });
-    expect(filled.getAttribute('data-variant')).toBe('filled');
-
-    await user.click(filled);
-    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
-    await waitFor(() => expect(items()[1].textContent).toBe('Chờ giaoĐang giao'));
+    expect(filled.getAttribute('data-look')).toBe('filled');
     expect(
       within(await row())
         .getAllByRole('button')
-        .map((one) => one.getAttribute('data-variant')),
-    ).toEqual(['default']);
+        .filter((one) => one.getAttribute('data-look') === 'filled'),
+    ).toHaveLength(1);
+
+    await user.click(filled);
+    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
+    await waitFor(async () =>
+      expect(
+        within(await row())
+          .getAllByRole('button')
+          .map((one) => one.getAttribute('data-look')),
+      ).toEqual(['plain', 'outline']),
+    );
   });
 
-  it('own-statuses#8: a company that sets nothing reads today’s words and draws no row', async () => {
+  it('own-statuses#8: a company that sets nothing reads the legacy words: “Mới”, and the row of its next step and the urgent mark, the cancel last on the page', async () => {
     openApp(`/orders/${order.id}`, { language: 'vi' });
 
-    await waitFor(() => expect(chips()).toEqual([vi.orders.state.confirmed]));
-    expect(screen.queryByRole('group', { name: vi.orders.statusMoves })).toBeNull();
+    await waitFor(() => expect(chips()).toEqual(['Mới']));
+    expect(await movesOf()).toEqual(['Xác nhận', URGENT]);
+    // the cancel is the page's last part, after the row and not in it
+    const cancel = screen.getByRole('button', { name: 'Hủy' });
+    expect(within(await row()).queryByRole('button', { name: 'Hủy' })).toBeNull();
+    expect(
+      Boolean((await row()).compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
   });
 
   it('own-statuses#8: the driver moves the delivery on from the phone’s page, and the chip says so in the company’s word', async () => {
@@ -96,7 +114,7 @@ describe('the company’s own words and moves on the order’s and the delivery�
     expect(await movesOf()).toEqual(['Chuyển sang Chờ lấy hàng']);
   });
 
-  it('status-colors#S14: the driver’s Đã lấy hàng wears the hue the demo company gave it, outlined, and the order’s Bắt đầu giao, given none, keeps the default look', async () => {
+  it('status-colors#S14: the driver’s Đã lấy hàng wears the hue the demo company gave it, outlined, and the order’s Bắt đầu giao wears it filled', async () => {
     atWidth('phone');
     const driver = openApp(`/my-deliveries/${mine.id}`, {
       as: TUNG,
@@ -105,13 +123,13 @@ describe('the company’s own words and moves on the order’s and the delivery�
     });
     const picked = within(await row()).getByRole('button', { name: 'Đã lấy hàng' });
     expect(picked.getAttribute('data-colour')).toBe('hue-3');
-    expect(picked.getAttribute('data-variant')).toBe('outline');
+    expect(picked.getAttribute('data-look')).toBe('outline');
     driver.unmount();
 
     openApp(`/orders/${order.id}`, { ownStatuses: true, language: 'vi' });
     const start = within(await row()).getByRole('button', { name: 'Bắt đầu giao' });
-    expect(start.hasAttribute('data-colour')).toBe(false);
-    expect(['filled', 'default']).toContain(start.getAttribute('data-variant'));
+    expect(start.getAttribute('data-colour')).toBe('hue-3');
+    expect(start.getAttribute('data-look')).toBe('filled');
   });
 
   it('own-statuses#8: the office moves the delivery from its page, and the order it follows reads the company’s word at once', async () => {
@@ -218,7 +236,7 @@ describe('the moves where the company names only some statuses', () => {
     });
 
     await waitFor(async () =>
-      expect(await movesOf()).toEqual([`Chuyển sang ${vi.orders.state.confirmed}`]),
+      expect(await movesOf()).toEqual([URGENT, `Chuyển sang ${vi.orders.state.confirmed}`]),
     );
     expect(chips()).toEqual(['Đang giao']);
   });
@@ -340,7 +358,7 @@ describe('the story of an order and its delivery, on a phone', () => {
     if (sent.kind !== 'done') throw new Error('the draft is sent');
     const delivery = sent.doc.request!;
     const listed = async () =>
-      (await screen.findByRole('button', { description: new RegExp(draft.number) })).textContent;
+      (await screen.findByRole('link', { name: new RegExp(draft.number) })).textContent;
 
     await goTo('orders');
     expect(await listed()).toContain('Chờ giao');
@@ -371,14 +389,14 @@ describe('the story of an order and its delivery, on a phone', () => {
     await goTo('the order');
     await waitFor(() => expect(chips()).toEqual(['Hoàn tất']));
     expect(screen.queryByRole('group', { name: vi.orders.statusMoves })).toBeNull();
-    await user.click(await screen.findByRole('button', { name: vi.history.title }));
+    await user.click(await screen.findByRole('tab', { name: vi.history.title }));
     const titles = await screen.findAllByRole('heading', {
       name: /Chuyển sang|tự động|Đã giao/,
     });
     expect(titles.map((one) => one.textContent)).toEqual([
       'Hoàn tất, tự động sau khi giao',
       vi.history.order.delivered,
-      'Đang giao, tự động theo yêu cầu giao hàng',
+      'Đang giao, tự động theo phiếu giao hàng',
       'Chuyển sang Đang giao',
     ]);
   });
@@ -387,22 +405,21 @@ describe('the story of an order and its delivery, on a phone', () => {
 describe('the colour a company gives a status, on every screen of one order', () => {
   beforeEach(hideByWidthNow);
 
-  /** The `--credo-dept-<n>` of each chip a page draws, the stage’s colour (none) where the chip has no hue. */
-  const hues = () =>
-    [...document.querySelectorAll('[data-status]')].map(
-      (one) => /--credo-dept-(\d)/.exec(one.getAttribute('style') ?? '')?.[1] ?? '-',
-    );
+  /** The colour name of a chip: the one whose table values are its ground, none where it has no colour of the table's. */
+  const hueOf = (chip: Element) => {
+    const ground = /--badge-bg: (#[0-9a-f]+)/.exec(chip.getAttribute('style') ?? '')?.[1];
+    return Object.entries(STATUS_COLOURS).find(([, values]) => values.tint === ground)?.[0] ?? '-';
+  };
+  /** The colour name of each chip a page draws. */
+  const hues = () => [...document.querySelectorAll('[data-status]')].map(hueOf);
 
-  it('status-colors#S7: an order’s page shows “Chờ giao” in orange and, once moved, “Đang giao” in its step’s hue', async () => {
+  it('status-colors#S7: an order’s page shows “Chờ giao” in its stage’s blue and, once moved, “Đang giao” in its step’s hue', async () => {
     openApp(`/orders/${order.id}`, { ownStatuses: true, language: 'vi' });
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
-    expect(hues()).toEqual(['-']);
-    expect(document.querySelector('[data-status]')?.getAttribute('style')).toContain(
-      '--mantine-color-warning-',
-    );
+    expect(hues()).toEqual([STAGE_LOOKS['confirmed'].colour]);
     await user.click(within(await row()).getByRole('button', { name: 'Bắt đầu giao' }));
     await waitFor(() => expect(chips()).toEqual(['Đang giao']));
-    expect(hues()).toEqual(['3']);
+    expect(hues()).toEqual(['hue-3']);
   });
 
   it('status-colors#S7: the list and its quick view draw the order in its step’s hue', async () => {
@@ -416,13 +433,11 @@ describe('the colour a company gives a status, on every screen of one order', ()
     });
     await user.click(await screen.findByRole('link', { name: order.number }));
     const sheet = await screen.findByRole('dialog');
-    expect(
-      within(sheet).getByText('Đang giao').closest('[data-status]')?.getAttribute('style'),
-    ).toContain('--credo-dept-3');
-    expect(hues().filter((one) => one === '3')).toHaveLength(2);
+    expect(hueOf(within(sheet).getByText('Đang giao').closest('[data-status]')!)).toBe('hue-3');
+    expect(hues().filter((one) => one === 'hue-3')).toHaveLength(2);
   });
 
-  it('status-colors#S7: the driver’s list draws a delivery at “Đang giao” in its step’s hue', async () => {
+  it('status-colors#S7: the driver’s list holds a delivery at “Đang giao” under that step’s own tab, and a waiting card draws no chip', async () => {
     atWidth('phone');
     const onTheWay = { ...mine, status: 'picked-up' };
     openApp('/my-deliveries', {
@@ -431,7 +446,10 @@ describe('the colour a company gives a status, on every screen of one order', ()
       language: 'vi',
       override: (spied) => holdRequests(spied, [onTheWay]),
     });
-    await waitFor(() => expect(chips()).toContain('Đang giao'));
-    expect(hues()).toContain('3');
+    // a waiting-stage delivery is told by its tab (the company's word for the step), never by a chip on its card
+    const tab = await screen.findByRole('radio', { name: 'Đang giao' });
+    expect((tab as HTMLInputElement).checked).toBe(true);
+    expect(await screen.findByText(onTheWay.number)).toBeTruthy();
+    expect(chips()).toEqual([]);
   });
 });

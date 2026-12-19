@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import * as everything from './index';
 import { customerSchema, storedCustomersSchema } from './lists';
-import { orderSchema, storedOrdersSchema } from './orders';
+import { ORDER_KIND, orderSchema, storedOrdersSchema } from './orders';
+import { newestOf } from './schema-forms';
 import { employeeSchema } from './staff';
 import { storedAs, storedOf } from './stored';
 
@@ -49,8 +50,9 @@ describe('storedOf', () => {
       extra: {},
     };
     expect(storedOf(orderSchema).parse(order)).toEqual(order);
+    // a record with no form is read as the first and stamped with the kind's newest, the rest kept
     expect(storedOf(storedOrdersSchema).parse({ records: [{ v: 'v', record: order }] })).toEqual({
-      records: [{ v: 'v', record: order }],
+      records: [{ v: 'v', record: { ...order, schemaVersion: newestOf(ORDER_KIND) } }],
     });
 
     const person = {

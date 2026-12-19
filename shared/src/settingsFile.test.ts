@@ -9,7 +9,7 @@ import {
 } from './fields';
 import { DEMO_OWN_STATUSES } from './demo';
 import { DEFAULT_FLOW } from './orders-flow';
-import { PERMISSIONS, type PermissionLayer, resolvePermissions } from './permissions';
+import { PERMISSIONS, commonLayer, type PermissionLayer, resolvePermissions } from './permissions';
 import { keptSetupParts, type StaffSetup } from './staff';
 import type { SignInMethods } from './sign-in-methods';
 import {
@@ -304,7 +304,7 @@ describe('a settings file read', () => {
           ...config,
           whiteHeader: false,
           whiteMenu: false,
-          menuIcons: false,
+          menuIcons: true,
           formattedName: '',
           description: '',
         },
@@ -919,7 +919,7 @@ describe('the statuses and rules part', () => {
   });
 
   it('own-statuses#17: a file whose config is refused names the reason and where, with the file’s other parts read', () => {
-    const noWay = { ...DEFAULT_FLOW, rules: [DEFAULT_FLOW.rules[1]] };
+    const noWay = { ...DEFAULT_FLOW, rules: [] };
     expect(refusedWith(v4(noWay))).toEqual([
       { kind: 'flow', problem: 'unentered', at: expect.any(String) as string },
     ]);
@@ -1186,7 +1186,7 @@ describe('a file between companies with and without the layer everybody has', ()
   };
   const comesTo = (setup: StaffSetup, name: string) =>
     resolvePermissions([
-      setup.base ?? {},
+      commonLayer(setup.base) ?? {},
       setup.departments.find((one) => one.name === name)?.permissions ?? {},
     ]);
   /** The file a company writes, read back, merged into another company's setup. */

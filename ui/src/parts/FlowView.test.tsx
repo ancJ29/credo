@@ -1,4 +1,10 @@
-import { DEFAULT_FLOW, type FlowConfig, type FlowKinds } from '@credo/shared';
+import {
+  BARE_FLOW,
+  DEFAULT_FLOW,
+  type FlowColour,
+  type FlowConfig,
+  type FlowKinds,
+} from '@credo/shared';
 import { DEMO_OWN_STATUSES, DEMO_PREPARED, DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -6,6 +12,7 @@ import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { SAMPLE_DEPARTMENTS, TURN_FLOW } from '../design-system/flowSample';
+import { flowTone } from '../design-system/tokens';
 import { FlowPath } from './FlowPath';
 import { FlowView } from './FlowView';
 
@@ -17,13 +24,17 @@ afterEach(() => atWidth('wide'));
 
 /** One kind's card: its list of steps, named by the kind. */
 const pathOf = (kind: 'order' | 'request') => screen.getByRole('list', { name: flow.kind[kind] });
-const stepOf = (list: HTMLElement, name: string) => {
+/** The step whose own badge reads `name` (a name is also read at the steps that lead to it, in “Chuyển được sang”). */
+const stepItem = (list: HTMLElement, name: string) => {
   const found = within(list)
-    .getAllByText(name)
-    .map((one) => one.closest('li'))
-    .find((one) => one !== null);
-  return within(found!);
+    .getAllByRole('listitem')
+    .find((one) => one.querySelector('[data-status]')?.textContent === name);
+  expect(found, name).toBeDefined();
+  return found!;
 };
+const stepOf = (list: HTMLElement, name: string) => within(stepItem(list, name));
+/** A badge's ground, the tint of its colour's fixed values (the design's table), as the badge writes it. */
+const tintOf = (colour: FlowColour) => `--badge-bg: ${flowTone(colour)!.tint}`;
 
 describe('FlowView, whose turn', () => {
   it('whose-turn#2: says at a step whose turn it is, in the department’s colour, and says nothing where the page knows no department or a department is gone', () => {
@@ -43,6 +54,7 @@ describe('FlowView, whose turn', () => {
 });
 
 describe('FlowView, a step’s colour', () => {
+  /** The style of each badge that reads `name`: the step's own and the lines that name the step. */
   const styleOf = (name: string, list: HTMLElement) =>
     within(list)
       .getAllByText(name)
@@ -50,18 +62,30 @@ describe('FlowView, a step’s colour', () => {
 
   it('status-colors#S1: draws each step’s name as its badge in the colour the company gave it, the stage’s where none, and the line to the other kind in the colour of the step it names', () => {
     draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
-    // the order's “Đang giao” has a hue; its “Chờ giao” and “Hoàn tất” read their stage's
-    expect(styleOf('Đang giao', pathOf('order'))[0]).toContain('--credo-dept-3');
-    expect(styleOf('Chờ giao', pathOf('order'))[0]).toContain('--mantine-color-warning-');
-    // the delivery's “Đang giao” says that the order moves to its own “Đang giao”, a badge in the same hue
+    // the order's “Đang giao” has a hue; its “Chờ giao” reads its stage's (the table's values, no variable)
+    expect(styleOf('Đang giao', pathOf('order'))).toEqual([
+      expect.stringContaining(tintOf('hue-3')),
+      expect.stringContaining(tintOf('hue-3')),
+    ]);
+    expect(
+      stepItem(pathOf('order'), 'Chờ giao').querySelector('[data-status]')?.getAttribute('style'),
+    ).toContain(tintOf('info'));
+    // the delivery's “Đang giao” is read at the step before it (“Chuyển được sang”), at its own and, as the order moves to its own “Đang giao”, in that line: each in the same hue
     expect(styleOf('Đang giao', pathOf('request'))).toEqual([
-      expect.stringContaining('--credo-dept-3'),
-      expect.stringContaining('--credo-dept-3'),
+      expect.stringContaining(tintOf('hue-3')),
+      expect.stringContaining(tintOf('hue-3')),
+      expect.stringContaining(tintOf('hue-3')),
     ]);
     cleanup();
+    // credo's default gives each of its steps its own colour: the draft's slate, “Mới” the blue, “Đã giao” the green
     draw(<FlowView config={DEFAULT_FLOW} />, 'vi');
-    for (const one of styleOf(states.draft, pathOf('order')))
-      expect(one).not.toContain('--credo-dept');
+    const own = (name: string) =>
+      stepItem(pathOf('order'), name).querySelector('[data-status]')?.getAttribute('style');
+    expect(own(states.draft)).toContain(tintOf('hue-1'));
+    expect(own('Mới')).toContain(tintOf('info'));
+    expect(own('Đã gửi')).toContain(tintOf('warning'));
+    expect(own('Đã giao')).toContain(tintOf('success'));
+    expect(own('Đã hủy')).toContain(tintOf('danger'));
   });
 });
 
@@ -95,49 +119,30 @@ describe('FlowView, a step’s button name', () => {
     ).toBeTruthy();
   });
 
-  it('status-colors#S14: a press’s name on the path is drawn in the colour given to its button, at a step of the company’s, at a stage’s own step and where it may be pressed at any step, and the rest of the line is plain', () => {
-    const cancelled = {
-      key: 'cancelled',
-      stage: 'cancelled',
-      word: { vi: 'Đã hủy', en: 'Cancelled' },
-      actColour: 'danger' as const,
-    };
-    const config: FlowConfig = {
-      ...DEMO_OWN_STATUSES,
-      kinds: {
-        ...DEMO_OWN_STATUSES.kinds,
-        order: {
-          ...DEMO_OWN_STATUSES.kinds.order,
-          statuses: [
-            ...DEMO_OWN_STATUSES.kinds.order.statuses.map((one) =>
-              one.key === 'on-the-way' ? { ...one, actColour: 'hue-7' as const } : one,
-            ),
-            cancelled,
-          ],
-        },
-      },
-    };
-    draw(<FlowView config={config} />, 'vi');
-    const inColour = (list: HTMLElement, name: string, colour: string) => {
-      const found = within(list)
-        .getAllByText(name)
-        .find((one) => one.getAttribute('data-colour') === colour);
-      expect(found, name).toBeDefined();
-      return found!;
-    };
-    const way = inColour(pathOf('order'), 'Bắt đầu giao', 'hue-7');
-    expect(way.getAttribute('style')).toContain('--credo-dept-7');
-    expect(way.parentElement?.textContent).toBe('Khi bấm “Bắt đầu giao”');
-    const any = inColour(pathOf('order'), flow.button.order.cancel, 'danger');
-    expect(any.parentElement?.textContent).toBe(
-      flow.path.pressAny.replace('{{button}}', flow.button.order.cancel),
-    );
-    // the request's own Đã lấy hàng takes the demo's hue
-    inColour(pathOf('request'), 'Đã lấy hàng', 'hue-3');
-    // a coloured name breaks its line into parts: no element holds the whole line as one text
+  it('status-colors#S14: the button a step is pressed with is drawn at that step beside its name, filled in the step’s colour (outlined at an exit), and its line says how it is pressed in plain words', () => {
+    draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
+    const previewOf = (item: HTMLElement) => item.querySelector<HTMLElement>('[data-colour]');
+    // a step of the company’s own: its act, in its own hue
+    const way = previewOf(stepItem(pathOf('order'), 'Đang giao'));
+    expect(way?.textContent).toBe('Bắt đầu giao');
+    expect(way?.getAttribute('data-colour')).toBe('hue-3');
+    expect(way?.getAttribute('data-look')).toBe('filled');
+    // the press line says the same name, as one plain text
+    expect(stepOf(pathOf('order'), 'Đang giao').getByText('Khi bấm “Bắt đầu giao”')).toBeTruthy();
+    // an exit: outlined, in the colour of the stage’s own name, and “at any step”
+    const cancel = previewOf(stepItem(pathOf('order'), 'Đã hủy'));
+    expect(cancel?.textContent).toBe(flow.button.order.cancel);
+    expect(cancel?.getAttribute('data-colour')).toBe('danger');
+    expect(cancel?.getAttribute('data-look')).toBe('outline');
     expect(
-      within(pathOf('order')).queryAllByText(flow.path.press.replace('{{button}}', 'Bắt đầu giao')),
-    ).toHaveLength(0);
+      stepOf(pathOf('order'), 'Đã hủy').getByText(
+        flow.path.pressAny.replace('{{button}}', flow.button.order.cancel),
+      ),
+    ).toBeTruthy();
+    // the delivery's own “Đã lấy hàng” takes the demo's hue
+    expect(previewOf(stepItem(pathOf('request'), 'Đang giao'))?.getAttribute('data-colour')).toBe(
+      'hue-3',
+    );
   });
 
   it('status-colors#S8: a company that confirms first reads “Xác nhận đơn” at the confirm, where it never shows “Giao đơn này”', () => {
@@ -180,11 +185,27 @@ describe('FlowView', () => {
 
     expect(screen.getByText(flow.default)).toBeTruthy();
     const orders = within(pathOf('order')).getAllByRole('listitem');
-    expect(orders.map((one) => one.textContent?.slice(0, 1))).toEqual(['1', '2', '3', '×']);
-    expect(orders[0].textContent).toContain(states.draft);
-    expect(orders[2].textContent).toContain(states.fulfilled);
+    expect(orders.map((one) => one.textContent?.slice(0, 1))).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '×',
+    ]);
+    // the legacy app's statuses by their words, the four of one stage going forward
+    expect(orders.map((one) => one.querySelector('[data-status]')?.textContent)).toEqual([
+      states.draft,
+      'Mới',
+      'Đã xác nhận',
+      'Có hàng',
+      'Đã gửi',
+      'Đã giao',
+      'Đã hủy',
+    ]);
     // the other end stands under the steps, with an × and no number
-    const cancelled = stepOf(pathOf('order'), states.cancelled);
+    const cancelled = stepOf(pathOf('order'), 'Đã hủy');
     expect(cancelled.getByText('×')).toBeTruthy();
     // no table, no rules section, no stage column
     expect(screen.queryByRole('table')).toBeNull();
@@ -194,13 +215,13 @@ describe('FlowView', () => {
   });
 
   it('flow-ux#3: says at a step how a record gets there: the buttons that land there and every rule that leads there', () => {
-    draw(<FlowView config={DEFAULT_FLOW} />, 'vi');
+    draw(<FlowView config={BARE_FLOW} />, 'vi');
 
     const confirmed = stepOf(pathOf('order'), states.confirmed);
     expect(confirmed.getByText(`Khi bấm “${flow.button.order.confirm}”`)).toBeTruthy();
     // the delivery cancelled leaves the order where a confirmed order stands: said at that step, with the delivery's icon before it
     expect(confirmed.getByText(/Tự động, khi/)).toBeTruthy();
-    expect(confirmed.getByText(`yêu cầu giao hàng chuyển sang “${states.cancelled}”`)).toBeTruthy();
+    expect(confirmed.getByText(`phiếu giao hàng chuyển sang “${states.cancelled}”`)).toBeTruthy();
     // a button that may be pressed at every step before the end says so
     const cancelled = stepOf(pathOf('order'), states.cancelled);
     expect(
@@ -209,6 +230,32 @@ describe('FlowView', () => {
     // a kind with one step before the end says no such thing
     const deliveryCancelled = stepOf(pathOf('request'), states.cancelled);
     expect(deliveryCancelled.getByText(`Khi bấm “${flow.button.request.cancel}”`)).toBeTruthy();
+  });
+
+  it('flow-ux#3: says at each step of credo’s default the name of the press that reaches it, a cancelled delivery leaving the order where it stands, and the way back to draft at every step but the last', () => {
+    draw(<FlowView config={DEFAULT_FLOW} />, 'vi');
+
+    const orders = pathOf('order');
+    expect(stepOf(orders, 'Mới').getByText('Khi bấm “Mới”')).toBeTruthy();
+    expect(stepOf(orders, 'Đã xác nhận').getByText('Khi bấm “Xác nhận”')).toBeTruthy();
+    expect(stepOf(orders, 'Có hàng').getByText('Khi bấm “Có hàng”')).toBeTruthy();
+    expect(stepOf(orders, 'Đã gửi').getByText('Khi bấm “Gửi hàng”')).toBeTruthy();
+    expect(
+      stepOf(orders, states.draft).getByText(`Khi bấm “${flow.button.order.reopen}”`),
+    ).toBeTruthy();
+    expect(
+      stepOf(orders, 'Đã hủy').getByText('Khi bấm “Hủy”, ở bất kỳ bước nào trước đó'),
+    ).toBeTruthy();
+    // a delivery that is cancelled changes nothing of the order: no rule is said at any step
+    expect(
+      within(orders).queryByText(/Tự động, khi phiếu giao hàng chuyển sang “Đã hủy”/),
+    ).toBeNull();
+    expect(stepOf(orders, 'Đã giao').getByText(/Tự động, khi/).textContent).toContain('“Đã giao”');
+    // the four steps of one stage each lead to the next one only; the last leads nowhere
+    expect(
+      stepOf(orders, 'Có hàng').getByText(`${flow.path.goes.replace('{{names}}', 'Đã gửi')}`),
+    ).toBeTruthy();
+    expect(stepOf(orders, 'Đã gửi').getByText(flow.path.goesNone)).toBeTruthy();
   });
 
   it('flow-ux#4: says what a step does to the other kind, with its badge, and what the code always does in grey', () => {
@@ -234,13 +281,8 @@ describe('FlowView', () => {
       screen.getByText(flow.path.free.replace('{{steps}}', `2 ${flow.path.and} 3`)),
     ).toBeTruthy();
     expect(screen.queryByText('on-the-way')).toBeNull();
-    // the company's word stands in its stage's colour
-    expect(
-      within(pathOf('order'))
-        .getAllByText('Chờ giao')[0]
-        .closest('li')
-        ?.textContent?.startsWith('2'),
-    ).toBe(true);
+    // the company's word is the second step, its own badge
+    expect(stepItem(pathOf('order'), 'Chờ giao').textContent?.startsWith('2')).toBe(true);
   });
 
   it('flow-ux#6: lists three free steps with “và” before the last, and, where a way is missing, says at each step where it may go and no free line', () => {
@@ -325,15 +367,17 @@ describe('FlowView', () => {
   });
 
   it('flow-ux#8: draws the cards one under another below 1200, and two a row from it', () => {
-    const { container, unmount } = draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
-    expect(
-      container.querySelector('[class*="SimpleGrid"], .mantine-SimpleGrid-root'),
-    ).not.toBeNull();
-    unmount();
-    atWidth('rows');
-    draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
-    expect(pathOf('order')).toBeTruthy();
-    expect(pathOf('request')).toBeTruthy();
+    // the cards stand in one wrapping row (its CSS: the first takes the room, the others a narrower share), the same at every width
+    for (const width of ['wide', 'rows'] as const) {
+      atWidth(width);
+      const { container, unmount } = draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
+      const cards = container.querySelector('[class*="cards"]');
+      expect(cards, width).not.toBeNull();
+      expect(cards?.children).toHaveLength(2);
+      expect(cards?.contains(pathOf('order'))).toBe(true);
+      expect(cards?.contains(pathOf('request'))).toBe(true);
+      unmount();
+    }
   });
 });
 
@@ -368,14 +412,41 @@ describe('FlowPath', () => {
     ).toEqual(['1', '2', '×']);
     expect(within(list).getByText('Khi bấm “post”')).toBeTruthy();
     expect(within(list).getByText('parcel chuyển sang “sent”')).toBeTruthy();
-    expect(within(list).getByText('sent')).toBeTruthy();
+    // “sent” is the step’s own badge and, at the step before it, the step it leads to
+    expect(within(list).getAllByText('sent')).toHaveLength(2);
+    expect(stepItem(list, 'sent').textContent).toContain('sent');
+  });
+
+  it('flow-ux#3: a step that is an exit, with a button of its own back to a numbered step, says it goes there; an exit whose buttons leave nothing says nothing', () => {
+    const toy: FlowKinds = {
+      parcel: {
+        starts: ['packed'],
+        ends: ['sent', 'lost'],
+        stands: { packed: null, sent: null, lost: null },
+        buttons: {
+          post: { from: ['packed'], to: 'sent' },
+          retry: { from: ['lost'], to: 'packed' },
+        },
+        link: { kind: 'parcel', idOf: () => null, live: () => false },
+      },
+    };
+    draw(<FlowPath kind="parcel" kinds={toy} config={{ kinds: {}, rules: [] }} />, 'vi');
+    const list = screen.getByRole('list', { name: 'parcel' });
+    // “lost” is an exit (no number): its button leads back to the first step, so its line says so; “sent” leads nowhere
+    expect(within(stepItem(list, 'lost')).getByText(flow.path.goesTo)).toBeTruthy();
+    expect(within(stepItem(list, 'sent')).queryByText(flow.path.goesTo)).toBeNull();
   });
 
   it('words-details#1: each button the page names is worded as the button the screen draws, in both languages', () => {
     for (const language of ['vi', 'en'] as const) {
       const dictionary = DICTIONARIES[language];
       expect(dictionary.flow.button).toEqual({
-        order: { confirm: dictionary.orders.confirm, cancel: dictionary.orders.cancelOrder },
+        order: {
+          confirm: dictionary.orders.confirm,
+          // the press that takes a confirmed order back to a draft, worded here alone
+          reopen: language === 'vi' ? 'Chuyển về nháp' : 'Back to draft',
+          cancel: dictionary.orders.cancelOrder,
+        },
         request: { deliver: dictionary.myDeliveries.send, cancel: dictionary.orders.cancelRequest },
       });
     }

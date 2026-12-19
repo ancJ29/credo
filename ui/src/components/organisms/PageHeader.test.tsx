@@ -1,5 +1,5 @@
 import { MantineProvider } from '@mantine/core';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
@@ -367,6 +367,98 @@ describe('PageHeader', () => {
       expect(document.querySelector('[data-status="draft"]')!.parentElement).toBe(
         title.parentElement,
       );
+    });
+
+    it('a name given bold is the words, a link where the card says where, and the code still after it', () => {
+      drawn({ card: card({ wordsBold: true, wordsTo: '/customers/c1', words: 'Minh Phát' }) });
+
+      const name = screen.getByRole('link', { name: 'Minh Phát' });
+      expect(name.getAttribute('href')).toBe('/customers/c1');
+      expect(name.parentElement?.textContent).toBe('Minh Phát · EMP-0002');
+    });
+
+    it('a name given bold with no page is bold alone, and with no code it is the line', () => {
+      drawn({
+        card: card({ wordsBold: true, code: undefined, unit: undefined, words: 'Khách lẻ' }),
+      });
+
+      expect(screen.queryByRole('link', { name: 'Khách lẻ' })).toBeNull();
+      expect(screen.getByText('Khách lẻ').parentElement?.textContent).toBe('Khách lẻ');
+    });
+
+    it('a name given bold with no words draws the code alone', () => {
+      drawn({ card: card({ wordsBold: true, words: undefined, unit: undefined }) });
+
+      expect(screen.getByText('EMP-0002').parentElement?.textContent).toBe('EMP-0002');
+    });
+
+    it('where the page has other acts the row ends in one “⋯” menu: the edit first, then those acts', async () => {
+      const reading = edit(false);
+      const other = vi.fn();
+      drawn({
+        card: card({
+          edit: reading,
+          more: { label: 'More', acts: [{ label: 'Cancel order', onClick: other }] },
+        }),
+      });
+
+      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'More' }));
+      const sheet = within(await screen.findByRole('dialog'));
+      const rows = sheet
+        .getAllByRole('button')
+        .map((one) => one.textContent)
+        .filter((words) => ['Edit', 'Cancel order'].includes(words ?? ''));
+      expect(rows).toEqual(['Edit', 'Cancel order']);
+      await userEvent.click(sheet.getByRole('button', { name: 'Edit' }));
+      expect(reading.onEdit).toHaveBeenCalledOnce();
+    });
+
+    it('the menu holds the other acts alone where there is no edit, and the cancel replaces it while editing', async () => {
+      drawn({
+        card: card({
+          edit: undefined,
+          more: { label: 'More', acts: [{ label: 'Cancel order', onClick: vi.fn() }] },
+        }),
+      });
+      await userEvent.click(screen.getByRole('button', { name: 'More' }));
+      const sheet = within(await screen.findByRole('dialog'));
+      expect(sheet.getByRole('button', { name: 'Cancel order' })).toBeTruthy();
+      expect(sheet.queryByRole('button', { name: 'Edit' })).toBeNull();
+      cleanup();
+
+      drawn({
+        card: card({
+          edit: edit(true),
+          more: { label: 'More', acts: [{ label: 'Cancel order', onClick: vi.fn() }] },
+        }),
+      });
+      expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    });
+
+    it('docked, the way back is the dock’s: no row, and the edit stands at the end of the title’s own line with the chip', () => {
+      drawn({ docked: true, status: 'inactive' });
+
+      expect(screen.queryByRole('link', { name: 'Back to staff' })).toBeNull();
+      const title = screen.getByRole('heading', { name: 'Bob Smith' });
+      const pencil = screen.getByRole('button', { name: 'Edit' });
+      expect(title.closest('div')!.parentElement!.contains(pencil)).toBe(true);
+      expect(document.querySelector('[data-status="inactive"]')).not.toBeNull();
+    });
+
+    it('docked with no chip (an active record) draws the title and the act alone', () => {
+      drawn({ docked: true, lead: undefined });
+
+      expect(screen.getByRole('heading', { name: 'Bob Smith' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
+      expect(document.querySelector('[data-status]')).toBeNull();
+    });
+
+    it('a status’s icon is drawn in its chip, docked or not', () => {
+      drawn({ docked: true, status: 'inactive', statusIcon: 'package' });
+
+      expect(document.querySelector('[data-status="inactive"] svg')).not.toBeNull();
     });
 
     it('is not drawn from 768: the way back is a link above the title, as without a card', () => {

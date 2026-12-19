@@ -131,6 +131,7 @@ import {
   TagStates,
   CountBoxStates,
   MapLinkStates,
+  PersonNameStates,
   PageStateStates,
   PanelStates,
   TableScrollStates,
@@ -1190,6 +1191,7 @@ export const ENTRIES: Entry[] = [
       'FormMessage',
       'ActionButton',
       'SectionCard',
+      'PersonName',
     ],
     useWhen: [
       'You are about to build a page a person reads on a phone, outdoors, with a thumb.',
@@ -1384,6 +1386,7 @@ export const ENTRIES: Entry[] = [
       'SaveBar',
       'SaveMessage',
       'PersonAvatar',
+      'PersonName',
       'Tag',
       'GroupedList',
       'MenuRow',
@@ -1723,9 +1726,9 @@ export const ENTRIES: Entry[] = [
     name: 'StatusBadge',
     kind: 'Marks',
     description:
-      'A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. `stepColour` (a name of the company’s thirteen, `FLOW_COLOURS`) draws the chip in that colour in place of the stage’s; `stepIcon` (a name of `FLOW_ICONS`) draws that icon before the word. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.',
+      "A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. Drawn from one colour name's fixed values (the tint as ground, the border, the text): a status the company gave none is drawn in its stage's own name. `stepColour` (a name of the company’s thirteen, `FLOW_COLOURS`) draws the chip in that colour in place of the stage’s; `stepIcon` (a name of `FLOW_ICONS`) draws that icon before the word, in the text's colour; `size` (`md`, `sm` for a list row, `xs` for a chip in a line, `driver` for the driver's phone) is its height. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.",
     props:
-      "status: Status · word?: string | undefined · stepColour?: FlowColour | undefined · stepIcon?: FlowIcon | undefined · size?: 'md' | 'sm' | 'xs' | 'driver'",
+      'status: Status · word?: string | undefined · stepColour?: FlowColour | undefined · stepIcon?: FlowIcon | undefined · size?: keyof typeof SIZES',
     useWhen: ['A record’s status is shown as a chip beside its name or in its row.'],
     dontUseWhen: [
       'A message to the person: that is FormMessage’s.',
@@ -1782,7 +1785,7 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (“Trễ”) or urgent (“Gấp”): a solid pill with white words and an icon, in the danger’s or the warning’s solid colour. It is not a status, so it is never drawn like the pale badge. `size` is the office’s (20 high) or the driver’s phone’s (28 high). Its words are never cut.',
+      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with white words and an icon, never a status\'s pale badge. `size` is `office` (20 high, words 11) or `driver` (28 high, words 14). Its words are the dictionary\'s `orders.late` and `orders.urgent`; it is never cut.',
     props: "kind: 'late' | 'urgent' · size?: 'office' | 'driver'",
     useWhen: ['A delivery note is late or urgent: beside its number or its status.'],
     dontUseWhen: [
@@ -1852,6 +1855,23 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'Links',
     states: MapLinkStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'PersonName',
+    kind: 'Marks',
+    description:
+      "A person's or a customer's name as an order or a delivery names them: bold, and a link to their page where `to` says it (whoever may open it); a name with no page to go to (a walk-in buyer, a person with no right to open it, a name the log kept with no id) is bold alone. `onClick` is for a window that closes as the link is followed.",
+    props: 'name: string · to?: string | undefined · onClick?: () => void',
+    useWhen: [
+      'A person’s or a customer’s name stands in an order, a delivery or a history line, where it may open their page.',
+    ],
+    dontUseWhen: [
+      'A name in a form or a table’s own cell: that is plain text.',
+      'A link inside a sentence of the page’s own: that is Mantine’s own link, under Links.',
+    ],
+    instead: 'Links',
+    states: PersonNameStates,
   },
   {
     group: 'Atoms',
@@ -2172,9 +2192,9 @@ export const ENTRIES: Entry[] = [
     name: 'ActionButton',
     kind: 'Buttons',
     description:
-      'The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide (and always on a phone in an `ActionRow`, which makes it as high as any full-width button); an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press. Given an `actColour` (a company’s pick for the act, one of the thirteen), a main is filled in it with white words and another is outlined in it, a white ground, its words and edge in the colour; a quiet one and a danger never take it, and with none the button is drawn as it always was.',
+      'The button a page offers an act with: its meaning (the main action, another, a quiet one, a danger, or a plain one that moves no status) decides its look, at one size and the width of its words, or the width of its block when it is wide (and always on a phone in an `ActionRow`, which makes it as high as any full-width button); an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press. Given an `actColour` (the colour name of the status the act moves a record to, one of the thirteen), a main is a `StatusButton` filled in it and another is outlined in it, with the status\'s own `actIcon` before its words; a `plain` one ("Giao đơn này", an act that moves no status) is a `StatusButton` plain; a quiet one and a danger never take a colour, and with none the button is drawn as it always was.',
     props:
-      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean · visibleFrom?: 'sm' | 'lg' · actColour?: FlowColour",
+      "meaning: 'main' | 'other' | 'quiet' | 'danger' | 'plain' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean · visibleFrom?: 'sm' | 'lg' · actColour?: FlowColour · actIcon?: FlowIcon",
     useWhen: [
       'A page offers an act: one main action a page, the others as other or quiet.',
       'A delete’s last step, on the page that confirms it, is a danger.',
@@ -2312,8 +2332,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordLines',
     kind: 'Lists',
     description:
-      'A record’s goods read whole: from 768 a table under its headings, the three numbers at the right and the total’s label in the quantity column beside its amount, in bold; on a phone one ruled list edge to edge, each row the name over its grey `each` line with the `sum` at its end, the total last in bold, a long name wrapping, never cut. A line may carry a `note` (a line in the warning tone: under the price from 768, under the grey line on a phone) and an `act` (a plain quiet button: the table’s last column from 768, with no heading, under the amount at the row’s end on a phone, 44 px), for the goods of a record being edited. With `rows` the phone’s ruled list is drawn at every width, for goods in a narrow place (a quick view’s panel, 480 px) where a table of five columns would not fit. It takes its words as props.',
-    props: 'headings: Headings · lines: RecordLine[] · total: Total · rows?: boolean',
+      "A record’s goods read whole: from 768 a table under its headings, the three numbers at the right and the total’s label in the quantity column beside its amount, in bold; on a phone one ruled list edge to edge, each row the name over its grey `each` line with the `sum` at its end, the total last in bold, a long name wrapping, never cut. A line may carry a `note` (a line in the warning tone: under the price from 768, under the grey line on a phone) and an `act` (a plain quiet button: the table’s last column from 768, with no heading, under the amount at the row’s end on a phone, 44 px), for the goods of a record being edited. With `rows` the phone’s ruled list is drawn at every width, for goods in a narrow place (a quick view’s panel, 480 px) where a table of five columns would not fit. Given `prices` false the price and amount columns and each row's sum are not drawn, and given `totalShown` false the total is not (a person who does not see prices, but the sum a delivery collects); both default to drawing all, as before. It takes its words as props.",
+    props:
+      'headings: Headings · lines: RecordLine[] · total: Total · rows?: boolean · prices?: boolean · totalShown?: boolean',
     useWhen: [
       'An order or a request is read: its goods, line by line, with the total last.',
       'The lines of an order being edited: each with its removal and, where its price moved, the note.',
@@ -2767,9 +2788,9 @@ export const ENTRIES: Entry[] = [
     name: 'Dialog',
     kind: 'Overlays',
     description:
-      "The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size) and the subject under it, what it holds, an optional problem and a foot of acts (the main one drawn in the colour it is given, never in a danger's; on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `bar` a phone’s full-screen foot is the bottom bar (a square back press, then the main act); given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has; given `mainFirst` it opens with its main act focused in place of its first box (for a dialog whose boxes come filled in).",
+      "The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size) and the subject under it, what it holds, an optional problem and a foot of acts (the main one drawn in the colour it is given, never in a danger's; on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has; given `mainFirst` it opens with its main act focused in place of its first box (for a dialog whose boxes come filled in); given `bar` (the label of its back press, and a `draw` that sets the back press and the main act in the app's `BottomBar`, which a part of this level cannot import), on a phone's full screen the foot is that bar (a square back press that closes the dialog, then the main act filling the rest) in place of the stacked buttons, and drawn as before without it.",
     props:
-      'opened: boolean · onClose: () => void · title: string · subject?: string · acts?: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · wide?: boolean · hold?: boolean · mainFirst?: boolean · bar?: { back: string; draw: (back: ReactNode, main: ReactNode) => ReactNode } · children?: ReactNode',
+      "opened: boolean · onClose: () => void · title: string · subject?: string · acts?: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · wide?: boolean · hold?: boolean · mainFirst?: boolean · /** Opens with no box focused (a box's list or the keyboard would open over what the window shows); a press on a box does as usual. */ · quiet?: boolean · /** A phone's full-screen foot as a `BottomBar`: the accessible name of its back press, and the call that draws the bar round the back press and the main act. None: the stacked buttons, as before. */ · bar?: { back: string · draw: (back: ReactNode, main: ReactNode) => ReactNode } · children?: ReactNode",
     useWhen: [
       'An act on one record asks for words or a check over the page it came from: a password, a code, switching a person off.',
       'A made value is handed back once, with its copy button.',
@@ -2966,9 +2987,9 @@ export const ENTRIES: Entry[] = [
     name: 'MoveRow',
     kind: 'Buttons',
     description:
-      'The moves a record allows from where it stands: one button for each status the company’s map allows, each named for its act (the status’s own act, or “Chuyển sang” and its name), a press moving at once and asking nothing, drawn in the colour the company gave it where it gave one (the main filled, another outlined). The label names the group for a screen reader and is not drawn. Busy while a move is made, it takes no second press; `disabled` takes every press while the page cannot move yet, and `hint` says why under the buttons; what the move left (a refusal, a newer record) is `says`, drawn under the buttons. A move given as `main` is the page’s one filled button, above the others (the whole width on a phone), pressed as any other; the row then keeps the rest. With no move to offer it draws nothing, so a company that sets none has no row.',
+      "The moves a record allows from where it stands: one button for each status the company’s map allows, each named for its act (the status’s own act, or “Chuyển sang” and its name), a press moving at once and asking nothing, drawn in the colour the company gave it where it gave one (the main filled, another outlined). The label names the group for a screen reader and is not drawn. Busy while a move is made, it takes no second press; `disabled` takes every press while the page cannot move yet, and `hint` says why under the buttons; what the move left (a refusal, a newer record) is `says`, drawn under the buttons. Given `acts` (the page's own presses: the confirm, the give) they are drawn after the moves, and the one marked `main` is the filled button; given `take` it is the row's last button, outlined in red with its circle-X so colour is never its only sign. A move given as `main` is the page’s one filled button, above the others (the whole width on a phone), pressed as any other; the row then keeps the rest. With no move to offer it draws nothing, so a company that sets none has no row.",
     props:
-      'label: string · moves: readonly Move[] · busy: boolean · disabled?: boolean · hint?: string · main?: Move · onMove: (key: string) => void · says?: ReactNode',
+      'label: string · moves: readonly Move[] · busy: boolean · disabled?: boolean · hint?: string · main?: Move · acts?: readonly RowAct[] · take?: RowTake · /** The order page\'s row: the main step, the plain press ("Giao đơn này"), then the outlined ones and the take-away, in two rows below 1200 and in one line from it. */ · arranged?: boolean · onMove: (key: string) => void · says?: ReactNode',
     useWhen: [
       'A record’s page offers the statuses its company allows it to move to inside its stage.',
     ],
@@ -3179,7 +3200,7 @@ export const ENTRIES: Entry[] = [
     name: 'BottomBar',
     kind: 'Overlays',
     description:
-      'The fixed bar at the foot of a page whose one main action sits at the bottom (a window that creates, the driver’s note, the day’s close): white, a line above it, the back press first (52 square, 56 for the driver) and the main press filling the rest. While it is drawn the floating back, section and home buttons are not, and the page keeps room under it.',
+      "The fixed bar at the foot of a page that has a main action (a \"Tạo phiếu giao\" window, the driver's note, the day's close): white, a line above it, over the page's content. Its children are laid out in one row, the first (a back press, 52 px square, or 56 for `driver`) at its own size and the last, the main press, filling the rest. `driver` has more room under it (28 px) for the phone's safe area. While it is drawn the floating back, section and home buttons are not (the shell is told), and the phone's bottom bar is left out; a block as tall as the bar is drawn in the page's flow, so nothing hides behind it. Pages without a bar keep the floating buttons.",
     props: "variant?: 'office' | 'driver' · children: ReactNode",
     useWhen: ['A page has a main action at its foot that the floating buttons would cover.'],
     dontUseWhen: [
@@ -3227,9 +3248,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageHeader',
     kind: 'Headings',
     description:
-      "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block (given `docked`, the way back is the page's dock's, the row holds the edit alone and is not drawn without one): the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
+      "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block (given `docked`, the way back is the page's dock's and no row is drawn: the edit stands at the end of the title's own line, via `headAct`, the chip after the title where it fits): the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
     props:
-      "title: string · actions?: ReactNode · status?: Status · statusWord?: string | undefined · statusColour?: FlowColour | undefined · statusIcon?: FlowIcon | undefined · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · docked?: boolean · level?: 'list' | 'page' · phoneBack?: TitleBack",
+      "title: string · actions?: ReactNode · status?: Status · statusWord?: string | undefined · statusColour?: FlowColour | undefined · statusIcon?: FlowIcon | undefined · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · docked?: boolean · level?: 'list' | 'page' · phoneBack?: TitleBack · headAct?: ReactNode",
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
     dontUseWhen: [
       "A section inside the page: that is SectionTitle's.",

@@ -21,10 +21,15 @@ import {
 const base = DEMO_DELIVERIES[0];
 const request = (number: string, day: string, state: string, extra = {}): DeliveryRequest =>
   ({ ...base, id: `${day}-${number}`, number, day, state, ...extra }) as DeliveryRequest;
-const made = (number: string, day: string, madeOn: string) => ({
-  ...request(number, day, 'waiting'),
-  id: newFiledId('deliveries', madeOn, demoId(900)),
-});
+/** A waiting delivery made on `madeOn`; urgent where the person who made its order marked it so (a flag, never a rule on dates). */
+const made = (number: string, day: string, madeOn: string, urgent = false) => {
+  const one = request(number, day, 'waiting');
+  return {
+    ...one,
+    id: newFiledId('deliveries', madeOn, demoId(900)),
+    order: { ...one.order, ...(urgent ? { urgent: true as const } : {}) },
+  };
+};
 
 describe('the driver’s tabs', () => {
   it('are the waiting stage’s statuses in path order, then delivered, then cancelled; a company’s own are there, and a tab is waiting unless it is a finish', () => {
@@ -110,7 +115,7 @@ describe('the groups and the filter', () => {
   const today = DEMO_TODAY;
   it('put a waiting delivery late, today, tomorrow or later, and the filter keeps by day and by urgent', () => {
     const late = made('L', addDays(today, -1), addDays(today, -4));
-    const now = made('T', today, today);
+    const now = made('T', today, today, true);
     const next = made('N', addDays(today, 1), addDays(today, -2));
     const far = made('F', addDays(today, 2), addDays(today, -2));
     expect([late, now, next, far].map((one) => groupOf(one, today))).toEqual([
@@ -123,7 +128,9 @@ describe('the groups and the filter', () => {
       [late, now, next, far].filter((one) => passes(one, filter, today)).map((one) => one.number);
     expect(keep(NO_FILTER)).toEqual(['L', 'T', 'N', 'F']);
     expect(keep({ day: 'late', urgent: false })).toEqual(['L']);
+    expect(keep({ day: 'today', urgent: false })).toEqual(['T']);
     expect(keep({ day: 'tomorrow', urgent: false })).toEqual(['N']);
+    expect(keep({ day: 'later', urgent: false })).toEqual(['F']);
     expect(keep({ day: '', urgent: true })).toEqual(['T']);
     expect(keep({ day: 'late', urgent: true })).toEqual([]);
   });

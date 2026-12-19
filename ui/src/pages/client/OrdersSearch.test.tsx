@@ -1,3 +1,4 @@
+import { customerIdOf } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import {
   addDays,
@@ -7,7 +8,7 @@ import {
   ORDER_LIST_DAYS,
   ORDER_NUMBERING,
 } from '@credo/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,6 +41,12 @@ const SLOW = { timeout: 20_000 };
 const ord = (n: number) => DEMO_ORDERS[n - 1].number;
 const scope = { client: 'minh-phat', person: 'root' };
 const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
+/** The customer the demo's draft was written for (a customer's record, never a walk-in buyer). */
+const draftCustomer = (() => {
+  const { customer } = draft;
+  if ('walkIn' in customer) throw new Error('the demo’s draft is for a customer');
+  return customer;
+})();
 
 const day = (value: string) =>
   new Intl.DateTimeFormat('en-GB', {
@@ -60,6 +67,8 @@ const address = () => screen.getByLabelText('address').textContent;
 /** The day a far order was made, well before the weeks shown, and its code. */
 const FAR = addDays(DEMO_TODAY, -40);
 const FAR_CODE = dayCode(ORDER_NUMBERING, FAR, 3);
+/** The numbers of the two drafts a `placed` fixture adds. */
+const [WALK_IN, PLACED] = ['DH-9WALK', 'DH-9PLCD'];
 
 type Fixture = {
   /** One order made on `FAR`, coded as the third of its day. */
@@ -68,6 +77,8 @@ type Fixture = {
   clones?: number;
   /** No order in any week. */
   none?: boolean;
+  /** Two drafts of today more: a walk-in buyer's, and one placed the day before it was typed in. */
+  placed?: boolean;
   /** One order of the week before, of a customer no order of the first week has. */
   older?: boolean;
   lists?: ListKeep;
@@ -81,7 +92,7 @@ type Fixture = {
 /** The orders page as the app routes it at `path`, over the week `fixture` says. */
 function drawn(
   path: string,
-  { clones, none, older, far, lists, as = root, gate, codeNow }: Fixture = {},
+  { clones, none, placed, older, far, lists, as = root, gate, codeNow }: Fixture = {},
 ) {
   const { api, shrink } = sceneParts({ language: 'en' });
   if (codeNow !== undefined) {
@@ -91,7 +102,7 @@ function drawn(
       const copy = await original(version);
       if (!copy.changed) return copy;
       const records = copy.data.records.map((one) =>
-        one.record.id === draft.customer.id
+        one.record.id === draftCustomer.id
           ? { ...one, record: { ...one.record, code: codeNow } }
           : one,
       );
@@ -132,6 +143,21 @@ function drawn(
               ]
             : [],
       );
+    }
+    if (placed && day === DEMO_TODAY) {
+      const read = await original(day, version);
+      if (!read.changed) return read;
+      const more: Order[] = [
+        {
+          ...draft,
+          id: demoId(9201),
+          number: WALK_IN,
+          customer: { walkIn: true, name: 'Khách lẻ', extra: {} },
+        },
+        { ...draft, id: demoId(9202), number: PLACED, orderedOn: addDays(DEMO_TODAY, -1) },
+      ];
+      const records = more.map((record, at) => ({ v: demoId(9300 + at), record }));
+      return { ...read, data: { records: [...read.data.records, ...records] } };
     }
     if (clones === undefined) return await original(day, version);
     return holding(
@@ -180,11 +206,11 @@ function drawn(
 }
 
 const sorted = [...DEMO_ORDERS].sort(newestOrdersFirst);
-/** An order's phone row: its customer's name for its name, its number first on the grey line under it. */
-const named = (order: Order) => ({
-  name: order.customer.name,
-  description: new RegExp(`^${order.number}`),
+/** The phone's row of the order with this number: the whole row is a link, its line under the customer's name holding the number. */
+const rowOf = (number: string) => ({
+  name: (_: string, element: Element) => (element.textContent ?? '').includes(number),
 });
+const named = (order: Order) => rowOf(order.number);
 /** The numbers of the table's rows, or of a phone's rows by the number each names. */
 const numbers = () =>
   screen
@@ -193,13 +219,25 @@ const numbers = () =>
     .map((row) => row.querySelector('td')?.textContent);
 const phoneRows = () =>
   screen
-    .getAllByRole('button')
-    .filter((button) => button.getAttribute('aria-labelledby')?.endsWith('-name'));
+    .getAllByRole('link')
+    .filter((link) => /^\/orders\/(?!new$)/.test(link.getAttribute('href') ?? ''));
 const box = () => screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
 const search = async (text: string) => {
   await user.clear(box());
   await user.type(box(), `${text}{Enter}`);
 };
+/** A day group's head on a phone: today's and yesterday's named, then the day and the count found. */
+const dayHeadOf = (value: string, count: number) =>
+  words.orders.dayHead
+    .replace(
+      '{{day}}',
+      value === DEMO_TODAY
+        ? `${words.orders.dayToday} · ${day(value)}`
+        : value === addDays(DEMO_TODAY, -1)
+          ? `${words.orders.dayYesterday} · ${day(value)}`
+          : day(value),
+    )
+    .replace('{{count}}', String(count));
 const earlier = () => screen.queryByRole('button', { name: words.orders.earlier });
 
 describe('the orders’ search and pages', () => {
@@ -208,7 +246,7 @@ describe('the orders’ search and pages', () => {
   it('on a phone the orders’ title row holds the title and, for whoever may edit orders, the “+”, with the search box always shown under it, no icon and no “Cancel”; a search narrows the day groups, each headed by its day and the count found that day, and writes the search in the address’s f', async () => {
     atWidth('phone');
     drawn('/orders');
-    await screen.findByRole('button', named(sorted[0]));
+    await screen.findByRole('link', named(sorted[0]));
     expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     expect(screen.getByRole('link', { name: words.orders.new })).toBeTruthy();
     expect(phoneRows()).toHaveLength(DEMO_ORDERS.length);
@@ -217,12 +255,13 @@ describe('the orders’ search and pages', () => {
     expect(document.activeElement).not.toBe(box());
     expect(screen.queryByRole('button', { name: words.parts.cancel })).toBeNull();
     await user.type(box(), 'hoai nam');
-    // orders 16 and 13 on the 4th, 11 and 9 on the 3rd, 6 and 2
+    // the urgent one among them is a group of its own above the days; then order 16 or 13 on the 4th, 11 and 9 on the 3rd, 6 and 2
     expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
-      `${day('2026-11-04')} · 2`,
-      `${day('2026-11-03')} · 2`,
-      `${day('2026-11-01')} · 1`,
-      `${day('2026-10-29')} · 1`,
+      words.orders.urgentGroup.replace('{{count}}', '1'),
+      dayHeadOf('2026-11-04', 1),
+      dayHeadOf('2026-11-03', 2),
+      dayHeadOf('2026-11-01', 1),
+      dayHeadOf('2026-10-29', 1),
     ]);
     expect(phoneRows()).toHaveLength(6);
     expect(readable(address())).toBe('?{"q":"hoai nam"}');
@@ -238,14 +277,14 @@ describe('the orders’ search and pages', () => {
     atWidth('rows');
     drawn('/orders', { codeNow: 'MOI-77' });
     await screen.findByText(ord(16), {}, SLOW);
-    const ofCustomer = DEMO_ORDERS.filter((order) => order.customer.id === draft.customer.id).map(
-      (order) => order.number,
-    );
+    const ofCustomer = DEMO_ORDERS.filter(
+      (order) => customerIdOf(order.customer) === draftCustomer.id,
+    ).map((order) => order.number);
     expect(ofCustomer.length).toBeGreaterThan(0);
 
     await search('moi-77');
     await waitFor(() => expect(numbers().sort()).toEqual(ofCustomer.sort()));
-    await search(draft.customer.code);
+    await search(draftCustomer.code);
     await waitFor(() => expect(numbers().sort()).toEqual(ofCustomer.sort()));
   });
 
@@ -253,7 +292,7 @@ describe('the orders’ search and pages', () => {
     atWidth('rows');
     drawn('/orders', { codeNow: null });
     await screen.findByText(ord(16), {}, SLOW);
-    await search(draft.customer.code);
+    await search(draftCustomer.code);
     await waitFor(() => expect(numbers().length).toBeGreaterThan(0));
     await search('moi-77');
     expect(await screen.findByText(words.orders.noMatch)).toBeTruthy();
@@ -262,14 +301,14 @@ describe('the orders’ search and pages', () => {
   it('on a phone a press on an order’s row opens it', async () => {
     atWidth('phone');
     drawn('/orders');
-    await user.click(await screen.findByRole('button', named(sorted[0])));
+    await user.click(await screen.findByRole('link', named(sorted[0])));
     expect(await screen.findByText('an order opened')).toBeTruthy();
   });
 
   it('a phone’s title row without the “+” for whoever may not edit orders', async () => {
     atWidth('phone');
     drawn('/orders', { as: viewer });
-    await screen.findByRole('button', named(sorted[0]));
+    await screen.findByRole('link', named(sorted[0]));
     expect(box()).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.orders.new })).toBeNull();
   });
@@ -340,7 +379,7 @@ describe('the orders’ search and pages', () => {
   it('on a phone “Clear filters” under a search that finds nothing empties the box and gives every day back, the title and the box staying', async () => {
     atWidth('phone');
     drawn('/orders');
-    await screen.findByRole('button', named(sorted[0]));
+    await screen.findByRole('link', named(sorted[0]));
     await user.type(box(), 'zzzz');
     expect(screen.getByText(words.orders.noMatch)).toBeTruthy();
 
@@ -385,7 +424,7 @@ describe('the orders’ search and pages', () => {
     await screen.findByRole('button', { name: pagerWords.more(1) });
     expect(phoneRows()).toHaveLength(20);
     expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
-      `${day(DEMO_TODAY)} · 21`,
+      dayHeadOf(DEMO_TODAY, 21),
     ]);
     expect(earlier()).toBeNull();
 
@@ -395,7 +434,7 @@ describe('the orders’ search and pages', () => {
     expect(address()).toBe('');
 
     await user.click(earlier()!);
-    await screen.findByRole('button', { name: 'Khách cũ', description: /^DH-00099/ });
+    await screen.findByRole('link', rowOf('DH-00099'));
     expect(phoneRows()).toHaveLength(22);
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
   });
@@ -433,10 +472,7 @@ describe('the orders’ search and pages', () => {
     );
     atWidth('phone');
     drawn('/orders', { lists });
-    await screen.findByRole('button', {
-      name: 'Nhà thầu Bảo Long',
-      description: new RegExp(`^${ord(12)}`),
-    });
+    await screen.findByRole('link', rowOf(ord(12)));
     await waitFor(() => expect(readable(address())).toBe('?{"q":"bao long"}'));
     expect(box().value).toBe('bao long');
     expect(phoneRows()).toHaveLength(2);
@@ -591,16 +627,12 @@ describe('the orders’ search and pages', () => {
   it('a typed code of an order made long before the weeks shown finds it at a phone under its own day, and nothing opens by itself', async () => {
     atWidth('phone');
     const { strays } = drawn('/orders', { far: true });
-    await screen.findByRole('button', named(sorted[0]), SLOW);
+    await screen.findByRole('link', named(sorted[0]), SLOW);
     expect(strays()).toEqual([]);
     await search(FAR_CODE);
-    const found = await screen.findByRole(
-      'button',
-      { name: 'Khách xa', description: new RegExp(`^${FAR_CODE}`) },
-      SLOW,
-    );
+    const found = await screen.findByRole('link', rowOf(FAR_CODE), SLOW);
     expect(found).toBeTruthy();
-    expect(screen.getByText(new RegExp(`${day(FAR)}.* · 1$`))).toBeTruthy();
+    expect(screen.getByText(dayHeadOf(FAR, 1))).toBeTruthy();
     expect(strays()).toEqual([FAR]);
     expect(screen.queryByText('an order opened')).toBeNull();
     expect(address()).not.toContain('orders/');
@@ -652,4 +684,26 @@ describe('the orders’ search and pages', () => {
     release();
     await waitFor(() => expect(numbers()).toEqual([FAR_CODE]), SLOW);
   }, 30_000);
+
+  it('a walk-in buyer is marked beside the name in the table, and is found by that word', async () => {
+    atWidth('rows');
+    drawn('/orders', { placed: true });
+    const cell = (await screen.findByText(WALK_IN, {}, SLOW)).closest('tr')!;
+    expect(within(cell).getByText(words.orders.walkIn)).toBeTruthy();
+
+    await search(words.orders.walkIn);
+    await waitFor(() => expect(numbers()).toEqual([WALK_IN]));
+  });
+
+  it('on a phone a walk-in buyer is marked on the row’s grey line, and an order placed on another day than it was typed in says when', async () => {
+    atWidth('phone');
+    drawn('/orders', { placed: true });
+    const walkIn = await screen.findByRole('link', rowOf(WALK_IN), SLOW);
+    expect(walkIn.textContent).toContain(`${WALK_IN} · ${words.orders.walkIn}`);
+    const placed = screen.getByRole('link', rowOf(PLACED));
+    expect(placed.textContent).toContain(
+      words.orders.orderedOnRow.replace('{{day}}', day(addDays(DEMO_TODAY, -1))),
+    );
+    expect(walkIn.textContent).not.toContain(words.orders.orderedOnRow.split('{{day}}')[0]);
+  });
 });

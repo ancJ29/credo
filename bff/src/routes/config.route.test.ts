@@ -207,7 +207,7 @@ describe('A save over a newer one is refused, 409, and the page offers the newer
 const SWITCHES = ['whiteHeader', 'whiteMenu', 'menuIcons'] as const;
 
 describe('The root turns the white header, the white menu and the menu’s icons on, each apart', () => {
-  it('reads a record stored before the three existed as all three off', async () => {
+  it('reads a record stored before the three existed as the two white ones off and the icons on', async () => {
     const t = await rootSession();
     const { whiteHeader, whiteMenu, menuIcons, ...before } = company;
     expect([whiteHeader, whiteMenu, menuIcons]).toEqual([false, false, false]);
@@ -215,7 +215,7 @@ describe('The root turns the white header, the white menu and the menu’s icons
     const read = await t.read();
     expect(read.statusCode).toBe(200);
     const config = configDocSchema.parse(read.json()).config;
-    expect(SWITCHES.map((name) => config[name])).toEqual([false, false, false]);
+    expect(SWITCHES.map((name) => config[name])).toEqual([false, false, true]);
   });
 
   it('saves any one on and reads back so, the other two off, for every caller', async () => {

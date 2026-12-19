@@ -32,6 +32,8 @@ import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
 import { turns } from '../../../tests/turn';
 import { type Api, ApiError } from '../../api';
+import { shownDay } from '../../day';
+import { orderIsUrgent } from '../../orderFilter';
 
 import { DICTIONARIES } from '../../i18n';
 
@@ -66,6 +68,18 @@ const rows = () =>
   within(screen.getByRole('table'))
     .getAllByRole('row')
     .map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent));
+
+/** A phone's row of an order: the whole row is the link to it, its line naming the number. */
+const phoneRow = (number: string) =>
+  screen.findByRole('link', { name: (_, element) => element.textContent.includes(number) });
+
+/** A day's group head's day: "Today · 19 Dec 2026", "Yesterday · …", or the day alone. */
+const dayNamed = (value: string) =>
+  value === DEMO_TODAY
+    ? `${words.orders.dayToday} · ${shownDay(value, 'en')}`
+    : value === addDays(DEMO_TODAY, -1)
+      ? `${words.orders.dayYesterday} · ${shownDay(value, 'en')}`
+      : shownDay(value, 'en');
 
 const draftToday = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 const draftOlder = DEMO_ORDERS.find((one) => one.day !== DEMO_TODAY && one.state === 'draft')!;
@@ -103,7 +117,11 @@ describe('the orders list', () => {
       words.orders.stateHeading,
       words.orders.driver,
     ]);
-    const newest = [...DEMO_ORDERS].sort(newestOrdersFirst);
+    // the urgent orders come first, whatever their day; the rest newest first
+    const newest = [
+      ...DEMO_ORDERS.filter(orderIsUrgent).sort(newestOrdersFirst),
+      ...DEMO_ORDERS.filter((one) => !orderIsUrgent(one)).sort(newestOrdersFirst),
+    ];
     expect(rows().slice(1)).toEqual(
       newest.map((one) => [
         one.number,
@@ -112,14 +130,13 @@ describe('the orders list', () => {
         money(one.total),
         {
           draft: words.orders.state.draft,
-          confirmed: words.orders.state.confirmed,
+          // a company that sets nothing runs the legacy statuses: a confirmed order is "New"
+          confirmed: 'New',
           fulfilled: words.orders.state.fulfilled,
           cancelled: words.orders.state.cancelled,
         }[one.state] +
-          // a waiting delivery for the day it was given carries "Gấp"
-          (one.state === 'confirmed' && one.request && one.request.day === madeOn(one.request.id)
-            ? words.orders.urgent
-            : ''),
+          // an order a person marked urgent, still open, carries "Gấp"
+          (orderIsUrgent(one) ? words.orders.urgent : ''),
         one.request?.driver.name ?? '',
       ]),
     );
@@ -301,38 +318,38 @@ describe('the orders list', () => {
 
 describe('the orders list on a phone', () => {
   const sorted = [...DEMO_ORDERS].sort(newestOrdersFirst);
-  const days = [...new Set(sorted.map((one) => one.day))];
 
   it('the orders are grouped by day, newest first, each group headed by its day and its count', async () => {
     atWidth('phone');
     openApp('/orders', { as: LAN });
 
-    await screen.findByRole('button', {
-      name: draftToday.customer.name,
-      description: new RegExp(`^${draftToday.number}`),
-    });
+    await phoneRow(draftToday.number);
     expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual(
-      days.map((one) => `${day(one)} · ${sorted.filter((order) => order.day === one).length}`),
-    );
+    // the urgent orders are one group above the days, each once; the days count the rest
+    const urgent = DEMO_ORDERS.filter(orderIsUrgent);
+    const rest = sorted.filter((order) => !orderIsUrgent(order));
+    expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
+      ...(urgent.length > 0
+        ? [words.orders.urgentGroup.replace('{{count}}', String(urgent.length))]
+        : []),
+      ...[...new Set(rest.map((one) => one.day))].map((one) =>
+        words.orders.dayHead
+          .replace('{{day}}', dayNamed(one))
+          .replace('{{count}}', String(rest.filter((order) => order.day === one).length)),
+      ),
+    ]);
   });
 
   it('an order’s row says its total and, once sent, its driver; never its day', async () => {
     atWidth('phone');
     openApp('/orders', { as: LAN });
 
-    const sent = await screen.findByRole('button', {
-      name: sentToday.customer.name,
-      description: new RegExp(`^${sentToday.number}`),
-    });
-    expect(sent.textContent).toContain(
-      `${sentToday.number} · ${money(sentToday.total)} · ${sentToday.request!.driver.name}`,
-    );
-    const open = await screen.findByRole('button', {
-      name: unsent.customer.name,
-      description: new RegExp(`^${unsent.number}`),
-    });
-    expect(open.textContent).toContain(`${unsent.number} · ${money(unsent.total)}`);
+    const sent = await phoneRow(sentToday.number);
+    expect(sent.textContent).toContain(`${sentToday.number} · ${sentToday.request!.driver.name}`);
+    expect(sent.textContent).toContain(money(sentToday.total));
+    const open = await phoneRow(unsent.number);
+    expect(open.textContent).toContain(unsent.number);
+    expect(open.textContent).toContain(money(unsent.total));
     expect(within(sent).queryByText(new RegExp(day(sentToday.day)))).toBeNull();
   });
 
@@ -375,10 +392,7 @@ describe('the orders list on a phone', () => {
       },
     });
 
-    await screen.findByRole('button', {
-      name: draftToday.customer.name,
-      description: new RegExp(`^${draftToday.number}`),
-    });
+    await phoneRow(draftToday.number);
     expect(screen.queryByText((text) => text.startsWith(sinceWords))).toBeNull();
     const before = screen.getAllByRole('heading', { level: 3 }).length;
 
@@ -463,7 +477,8 @@ describe('a new order', () => {
     cleanupPage();
 
     // a confirmed order shows the prices and the customer it was saved with, not the lists' now
-    openApp(at(sentToday), {
+    // the lines are the page's second tab
+    openApp(`${at(sentToday)}?tab=lines`, {
       as: LAN,
       override: (spied) =>
         holdOrders(spied, [{ ...changed, customer: { ...changed.customer, name: 'Tên cũ' } }]),
@@ -475,7 +490,7 @@ describe('a new order', () => {
   });
 
   it('An order is saved as a draft and changed again, or confirmed; once confirmed it is not changed', async () => {
-    const drawn = openApp('/orders/new', { as: LAN });
+    const drawn = openApp('/orders/new', { as: LAN, bareFlow: true });
     await heading(words.orders.newTitle);
     await customerBox();
     expect(
@@ -510,12 +525,15 @@ describe('a new order', () => {
     expect(drawn.api.saveOrder.mock.calls[0]?.[1].version).toEqual(expect.any(String));
 
     // confirmed: the page reads, and offers no change
+    await userEvent.click(await screen.findByRole('button', { name: words.orders.confirm }));
     await choose(
       userEvent,
       await screen.findByRole('combobox', { name: words.orders.driver }),
       named('Võ Thanh Tùng'),
     );
-    await userEvent.click(screen.getByRole('button', { name: words.orders.confirmSubmit }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: words.orders.confirmSubmit }),
+    );
     await waitFor(() =>
       expect(
         screen
@@ -758,6 +776,8 @@ describe('an order opened a second time', () => {
   });
 });
 
+/** The words of the acts a company that sets nothing sees on the status row: the legacy statuses' own buttons. */
+const DEFAULT_ACTS = { draft: 'New', next: 'Confirm', reopen: 'Back to draft', cancel: 'Cancel' };
 const block = (name: string) => screen.getByRole('heading', { level: 3, name });
 /** Blocks read top to bottom: each follows the one before it in the page. */
 const inOrder = (...blocks: HTMLElement[]) =>
@@ -768,19 +788,18 @@ const inOrder = (...blocks: HTMLElement[]) =>
   );
 
 describe('the order’s page on the cards', () => {
-  it('A draft reads in one order at every width: the day, customer and lines, the save, then the confirm and the cancel', async () => {
+  it('A draft reads in one order at every width: the status row of its act under the head, then the day, customer and lines, then the save, and the cancel last', async () => {
     openApp(at(draftToday), { as: LAN });
     await formReady();
-    // the confirm panel draws after the drivers load, a call of its own the form does not wait for
-    await screen.findByRole('heading', { level: 3, name: words.orders.confirm });
 
     expect(
       inOrder(
+        screen.getByRole('button', { name: DEFAULT_ACTS.draft }),
         block(words.orders.details),
         block(words.orders.lines),
         screen.getByRole('button', { name: words.orders.saveDraft }),
-        block(words.orders.confirm),
-        block(words.orders.cancelOrder),
+        // the take-away is the page's last part
+        screen.getByRole('button', { name: DEFAULT_ACTS.cancel }),
       ),
     ).toBe(true);
   });
@@ -793,31 +812,31 @@ describe('the order’s page on the cards', () => {
   });
 
   it.each([
-    ['a confirmed order sent', sentToday, [words.orders.cancelOrder]],
+    ['a confirmed order sent', sentToday, [DEFAULT_ACTS.next]],
     [
       'a confirmed order whose request is gone',
       unsent,
-      [words.orders.sendAgain, words.orders.cancelOrder],
+      [DEFAULT_ACTS.next, words.orders.sendAgain],
     ],
     ['a cancelled order', cancelledOrder, []],
   ])(
-    '%s reads in one order: its facts, its lines, its request, then its steps',
+    '%s reads in one order: its status row under the head, then its tabs, the request in the first, and the cancel last',
     async (_, order, steps) => {
       openApp(at(order), { as: LAN });
       await heading(orderTitle(order.number));
 
+      // the steps' buttons come first, in the row's order, the tabs after them
+      const acts = steps.map((step) => screen.getByRole('button', { name: step }));
+      const tabs = [words.orders.tabInfo, words.orders.lines, words.history.title].map((name) =>
+        screen.getByRole('tab', { name }),
+      );
+      // the cancel is the page's last part (a cancelled order has none); "Back to draft" is in the "⋯" menu, not a button
+      const cancel = screen.queryByRole('button', { name: DEFAULT_ACTS.cancel });
+      expect(cancel === null).toBe(order === cancelledOrder);
+      expect(screen.queryByRole('button', { name: DEFAULT_ACTS.reopen })).toBeNull();
       expect(
-        inOrder(
-          block(words.orders.details),
-          block(words.orders.lines),
-          block(words.orders.sentTitle),
-        ),
+        inOrder(...acts, ...tabs, block(words.orders.sentTitle), ...(cancel ? [cancel] : [])),
       ).toBe(true);
-      // a step's panel draws after the drivers load, a call of its own the order's heading does not wait for
-      for (const step of steps) {
-        await screen.findByRole('heading', { level: 3, name: step });
-        expect(inOrder(block(words.orders.sentTitle), block(step))).toBe(true);
-      }
     },
   );
 
@@ -830,7 +849,12 @@ describe('the order’s page on the cards', () => {
     });
     await heading(orderTitle(draftToday.number));
 
-    expect(inOrder(block(words.orders.details), block(words.orders.sentTitle))).toBe(true);
+    expect(
+      inOrder(
+        screen.getByRole('tab', { name: words.orders.tabInfo }),
+        block(words.orders.sentTitle),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -846,31 +870,29 @@ describe('an order read', () => {
     await formReady();
     expect((field(words.orders.customer) as HTMLInputElement).value).toBe(draftToday.customer.name);
     expect(rows()[1]?.[0]).toContain(draftToday.lines[0].name);
-    expect(
-      await screen.findByRole('heading', { level: 3, name: words.orders.confirm }),
-    ).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 3, name: words.orders.cancelOrder })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: DEFAULT_ACTS.draft })).toBeTruthy();
+    expect(screen.getByRole('button', { name: DEFAULT_ACTS.cancel })).toBeTruthy();
     cleanupPage();
 
     openApp(at(sentToday), { as: LAN });
     expect(await heading(orderTitle(sentToday.number))).toBeTruthy();
     expect(
-      screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
+      // the legacy statuses call a confirmed order "New"
+      screen.getAllByText('New').some((one) => one.closest('[data-status]')),
     ).toBe(true);
     expect(screen.getByText(sentToday.customer.name)).toBeTruthy();
-    expect(screen.getByText(phoneShown(sentToday.customer.extra['phone'] as string))).toBeTruthy();
+    // the head's customer line holds the phone with the address
+    expect(document.body.textContent).toContain(sentToday.customer.extra['phone'] as string);
     const link = screen.getByRole('link', { name: sentToday.request!.number });
     expect(link.getAttribute('href')).toBe(`/deliveries/${sentToday.request!.id}`);
-    expect(
-      screen.getByText(words.orders.byDriver.replace('{{name}}', sentToday.request!.driver.name), {
-        exact: false,
-      }),
-    ).toBeTruthy();
+    expect(document.body.textContent).toContain(
+      words.orders.byDriver.replace('{{name}}', sentToday.request!.driver.name),
+    );
     // it has a live request, so no second one is offered
-    expect(screen.queryByRole('heading', { level: 3, name: words.orders.sendAgain })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.orders.sendAgain })).toBeNull();
   });
 
-  it('from 768 the way back to the orders stands above the title, and a step is a card of its own with the ask in it', async () => {
+  it('from 768 the way back to the orders stands above the title, and a step is a button of the status row that opens its ask', async () => {
     openApp(at(unsent), { as: LAN });
     const title = await heading(orderTitle(unsent.number));
 
@@ -878,8 +900,9 @@ describe('an order read', () => {
     expect(back.getAttribute('href')).toBe('/orders');
     expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole('group', { name: words.orders.acts })).toBeNull();
-    const card = (await heading(words.orders.sendAgain, 3)).closest('section')!;
-    expect(within(card).getByRole('button', { name: words.orders.sendAgainSubmit })).toBeTruthy();
+    await userEvent.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
+    const ask = await screen.findByRole('dialog');
+    expect(within(ask).getByRole('button', { name: words.orders.sendAgainSubmit })).toBeTruthy();
   });
 
   it('shows a cancelled order and a draft to someone who may only see as read, without a step to take', async () => {
@@ -925,13 +948,19 @@ describe('an order read', () => {
 });
 
 describe('confirming an order', () => {
+  /** A company that sets no flow of confirm-first presses "Deliver this order" to open the dialog of the driver and the day. */
+  const openGive = async () =>
+    userEvent.click(await screen.findByRole('button', { name: words.orders.confirm }));
   const driverField = () => screen.findByRole('combobox', { name: words.orders.driver });
-  const confirmButton = () => screen.getByRole('button', { name: words.orders.confirmSubmit });
+  // the window's own press: the page's press under it has the same name
+  const confirmButton = () =>
+    within(screen.getByRole('dialog')).getByRole('button', { name: words.orders.confirmSubmit });
 
   it('Confirm asks for the driver, among the people allowed to deliver who have not left, and the day, today unless another is picked, never before the order’s; the order is confirmed and its request made, and the order shows the request’s number, driver and day', async () => {
-    const drawn = openApp(at(draftToday), { as: LAN });
+    const drawn = openApp(at(draftToday), { as: LAN, bareFlow: true });
     await heading(orderTitle(draftToday.number));
     await formReady();
+    await openGive();
 
     // the drivers: those allowed to deliver, not the office, the warehouse or the one who left
     expect(await optionsOf(userEvent, await driverField())).toEqual([
@@ -967,20 +996,17 @@ describe('confirming an order', () => {
       screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
     ).toBe(true);
     expect(screen.getByRole('link', { name: number })).toBeTruthy();
-    expect(
-      screen.getByText(words.orders.byDriver.replace('{{name}}', driver.name), { exact: false }),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(words.orders.forDay.replace('{{day}}', day(addDays(DEMO_TODAY, 1))), {
-        exact: false,
-      }),
-    ).toBeTruthy();
+    // the information tab's request line names the driver (a link to the person) and the day it is for
+    const sent = document.body.textContent ?? '';
+    expect(sent).toContain(words.orders.byDriver.replace('{{name}}', driver.name));
+    expect(sent).toContain(words.orders.forDay.replace('{{day}}', day(addDays(DEMO_TODAY, 1))));
   });
 
   it('keeps the order’s own day as the least when it is later than today, and a day that is cleared sends nothing', async () => {
-    openApp(at(draftOlder), { as: LAN });
+    openApp(at(draftOlder), { as: LAN, bareFlow: true });
     await heading(orderTitle(draftOlder.number));
     await formReady();
+    await openGive();
     const dayField = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
     expect(dayField.value).toBe(boxDay(DEMO_TODAY));
     typeDay(dayField, addDays(draftOlder.day, -1));
@@ -993,9 +1019,10 @@ describe('confirming an order', () => {
   });
 
   it('takes no day after 60 days from the day it is made, nor before 29 days back: a day typed outside is refused in words, and the box keeps the day it had', async () => {
-    const drawn = openApp(at(draftToday), { as: LAN });
+    const drawn = openApp(at(draftToday), { as: LAN, bareFlow: true });
     await heading(orderTitle(draftToday.number));
     await formReady();
+    await openGive();
     await choose(userEvent, await driverField(), named('Đặng Hoài Nam'));
     const dayField = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
 
@@ -1015,9 +1042,10 @@ describe('confirming an order', () => {
 
     // an order made long ago: a delivery is never for a day more than 29 days before the one it is made on
     const later = addDays(DEMO_TODAY, 40);
-    openApp(at(draftToday), { as: LAN, today: later });
+    openApp(at(draftToday), { as: LAN, bareFlow: true, today: later });
     await heading(orderTitle(draftToday.number));
     await formReady();
+    await openGive();
     const box = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
     typeDay(box, addDays(later, -30));
     expect(
@@ -1037,10 +1065,12 @@ describe('confirming an order', () => {
     };
     const drawn = openApp(at(ordered), {
       as: LAN,
+      bareFlow: true,
       override: (spied) => holdOrders(spied, [ordered]),
     });
     await heading(orderTitle(draftToday.number));
     await formReady();
+    await openGive();
 
     const dayField = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
     expect(dayField.value).toBe(boxDay(later));
@@ -1050,11 +1080,11 @@ describe('confirming an order', () => {
   });
 
   it('holds Confirm until what was changed is saved', async () => {
-    openApp(at(draftToday), { as: LAN });
+    openApp(at(draftToday), { as: LAN, bareFlow: true });
     await heading(orderTitle(draftToday.number));
     await formReady();
-    await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
-    expect(confirmButton().hasAttribute('disabled')).toBe(false);
+    const deliver = () => screen.getByRole('button', { name: words.orders.confirm });
+    expect(deliver().hasAttribute('disabled')).toBe(false);
 
     await userEvent.click(
       await screen.findByRole('button', {
@@ -1064,17 +1094,22 @@ describe('confirming an order', () => {
     await choose(userEvent, field(words.orders.product), productName(DEMO_PRODUCTS[1]));
     await userEvent.click(screen.getByRole('button', { name: words.orders.addLine }));
 
-    expect(confirmButton().hasAttribute('disabled')).toBe(true);
+    expect(deliver().hasAttribute('disabled')).toBe(true);
     expect(screen.getByText(words.orders.saveFirst)).toBeTruthy();
   });
 
   it('With no one allowed to deliver, Confirm says to ask the admin', async () => {
-    const drawn = openApp(at(draftToday), { as: LAN, noDrivers: true });
+    const drawn = openApp(at(draftToday), { as: LAN, bareFlow: true, noDrivers: true });
     await heading(orderTitle(draftToday.number));
     await formReady();
+    await openGive();
 
     expect(await screen.findByText(words.orders.noDrivers)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.orders.confirmSubmit })).toBeNull();
+    expect(
+      within(screen.getByRole('dialog')).queryByRole('button', {
+        name: words.orders.confirmSubmit,
+      }),
+    ).toBeNull();
     // whoever may see the staff is taken to them
     expect(
       (await screen.findByRole('link', { name: words.orders.openStaff })).getAttribute('href'),
@@ -1085,6 +1120,7 @@ describe('confirming an order', () => {
   it('The one signed in can be chosen to deliver, and a part of the name finds the person', async () => {
     openApp(at(draftToday), {
       as: LAN,
+      bareFlow: true,
       override: (spied, original) =>
         spied.staffCopy.mockImplementation(async (version) => {
           const copy = await original.staffCopy(version);
@@ -1098,6 +1134,7 @@ describe('confirming an order', () => {
     });
     await heading(orderTitle(draftToday.number));
     await formReady();
+    await openGive();
     const user = userEvent.setup({ delay: null });
     const field = await driverField();
     await user.click(field);
@@ -1117,6 +1154,7 @@ describe('confirming an order', () => {
   it('A confirm refused because a product of the draft was deleted says which product is gone and that the line must come off, and keeps what was typed', async () => {
     openApp(at(draftToday), {
       as: LAN,
+      bareFlow: true,
       override: (spied) =>
         spied.confirmOrder.mockRejectedValue(
           new ApiError(400, false, null, goneProduct(DEMO_PRODUCTS[0].id, 'VT-001')),
@@ -1124,6 +1162,7 @@ describe('confirming an order', () => {
     });
     await heading(orderTitle(draftToday.number));
     await formReady();
+    await openGive();
     await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
 
     await userEvent.click(confirmButton());
@@ -1168,9 +1207,10 @@ describe('confirming an order', () => {
   });
 
   it('A confirm that fails says so and keeps what was typed', async () => {
-    openApp(at(draftToday), { as: LAN, cue: 'confirmOrder:503' });
+    openApp(at(draftToday), { as: LAN, bareFlow: true, cue: 'confirmOrder:503' });
     await heading(orderTitle(draftToday.number));
     await formReady();
+    await openGive();
     await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
 
     await userEvent.click(confirmButton());
@@ -1183,12 +1223,13 @@ describe('confirming an order', () => {
   });
 
   it('A confirm the server refuses says the send is not allowed', async () => {
-    openApp(at(draftToday), { as: LAN, cue: 'confirmOrder:403' });
+    openApp(at(draftToday), { as: LAN, bareFlow: true, cue: 'confirmOrder:403' });
     await heading(orderTitle(draftToday.number));
     await formReady();
+    await openGive();
     await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
 
-    await userEvent.click(await screen.findByRole('button', { name: words.orders.confirmSubmit }));
+    await userEvent.click(confirmButton());
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.sendForbidden);
     expect(
@@ -1222,9 +1263,10 @@ describe('confirming an order', () => {
   });
 
   it('A confirm over someone else’s newer one is refused too, and theirs is offered', async () => {
-    openApp(at(draftToday), { as: LAN, cue: 'confirmOrder:409' });
+    openApp(at(draftToday), { as: LAN, bareFlow: true, cue: 'confirmOrder:409' });
     await heading(orderTitle(draftToday.number));
     await formReady();
+    await openGive();
     await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
 
     await userEvent.click(confirmButton());
@@ -1241,6 +1283,7 @@ describe('confirming an order', () => {
     const theirs = { v: demoId(7011), record: { ...sentToday, id: draftToday.id } };
     const drawn = openApp(at(draftToday), {
       as: LAN,
+      bareFlow: true,
       override: (spied, original) => {
         spied.confirmOrder.mockResolvedValue({ kind: 'conflict', current: theirs });
         readAgain(spied, original, () => new Promise(() => {}));
@@ -1248,6 +1291,7 @@ describe('confirming an order', () => {
     });
     await heading(orderTitle(draftToday.number));
     await formReady();
+    await openGive();
     await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
     await userEvent.click(confirmButton());
     const reads = orderDaysRead(drawn.api).length;
@@ -1280,7 +1324,7 @@ describe('confirming an order', () => {
 
 describe('cancelling and sending again', () => {
   it('The office cancels a draft, or a confirmed order whose request still waits, after a check; its request is cancelled with it, and the order stays in the list as cancelled, under its number', async () => {
-    const drawn = openApp(at(sentToday), { as: LAN });
+    const drawn = openApp(at(sentToday), { as: LAN, bareFlow: true });
     await heading(orderTitle(sentToday.number));
 
     // a check first: nothing is cancelled by the first press
@@ -1308,12 +1352,12 @@ describe('cancelling and sending again', () => {
     expect((await deliveryAt(drawn.api, day, id)).record.state).toBe('cancelled');
     // and the order is still in the list under its number
     drawn.unmount();
-    openApp('/orders', { as: LAN });
+    openApp('/orders', { as: LAN, bareFlow: true });
     expect(await screen.findByText(sentToday.number)).toBeTruthy();
   });
 
   it('A cancel asks why first: its main waits for a reason, "another reason" opens a box whose words are the reason, and the cancelled order reads it', async () => {
-    const drawn = openApp(at(sentToday), { as: LAN });
+    const drawn = openApp(at(sentToday), { as: LAN, bareFlow: true });
     await heading(orderTitle(sentToday.number));
     const confirm = words.orders.cancelOrderConfirm.replace('{{number}}', sentToday.number);
 
@@ -1337,7 +1381,7 @@ describe('cancelling and sending again', () => {
   });
 
   it('back on the list after a cancel that went through, the order is drawn cancelled from the copies held: no day is asked for again', async () => {
-    const { api } = openApp('/orders', { as: LAN });
+    const { api } = openApp('/orders', { as: LAN, bareFlow: true });
     await userEvent.click(await screen.findByRole('link', { name: sentToday.number }));
     await userEvent.click(await screen.findByRole('button', { name: words.parts.openPage }));
     await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelOrder }));
@@ -1363,15 +1407,11 @@ describe('cancelling and sending again', () => {
     expect(read()).toEqual(before);
   });
 
-  it('on a phone the cancel sits in the folded danger zone: its press opens a sheet that asks once, Keep closes it, the main cancels and the page says so', async () => {
+  it('on a phone the cancel sits in the head’s status row: its press opens a sheet that asks once, Keep closes it, the main cancels and the page says so', async () => {
     atWidth('phone');
-    const drawn = openApp(at(sentToday), { as: LAN });
+    const drawn = openApp(at(sentToday), { as: LAN, bareFlow: true });
     await heading(orderTitle(sentToday.number));
 
-    const zone = await screen.findByRole('button', { name: words.parts.dangerZone });
-    expect(zone.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('button', { name: words.orders.cancelOrder })).toBeNull();
-    await userEvent.click(zone);
     await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelOrder }));
     const sheet = await screen.findByRole('dialog');
     expect(within(sheet).getByText(words.orders.cancelOrderSentText)).toBeTruthy();
@@ -1399,7 +1439,7 @@ describe('cancelling and sending again', () => {
   });
 
   it('A cancel the server refuses says the cancel is not allowed', async () => {
-    openApp(at(draftToday), { as: LAN, cue: 'cancelOrder:403' });
+    openApp(at(draftToday), { as: LAN, bareFlow: true, cue: 'cancelOrder:403' });
     await heading(orderTitle(draftToday.number));
     await formReady();
     await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelOrder }));
@@ -1419,7 +1459,7 @@ describe('cancelling and sending again', () => {
   });
 
   it('cancels a draft the same way, and says when the cancel did not go through', async () => {
-    openApp(at(draftToday), { as: LAN, cue: 'cancelOrder:503' });
+    openApp(at(draftToday), { as: LAN, bareFlow: true, cue: 'cancelOrder:503' });
     await heading(orderTitle(draftToday.number));
     await formReady();
     await userEvent.click(screen.getByRole('button', { name: words.orders.cancelOrder }));
@@ -1440,13 +1480,14 @@ describe('cancelling and sending again', () => {
   });
 
   it('The office cancels a waiting request after a check; the order stays confirmed and offers to send it again, to a driver and a day, as a new request with a new number', async () => {
-    const drawn = openApp(at(unsent), { as: LAN });
+    const drawn = openApp(at(unsent), { as: LAN, bareFlow: true });
     await heading(orderTitle(unsent.number));
 
     expect(
       screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
     ).toBe(true);
     expect(screen.getByText(words.orders.notSent)).toBeTruthy();
+    await userEvent.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
     await choose(
       userEvent,
       await screen.findByRole('combobox', { name: words.orders.driver }),
@@ -1465,7 +1506,7 @@ describe('cancelling and sending again', () => {
     expect(
       DEMO_DELIVERIES.some((one) => one.order.id === unsent.id && one.state === 'cancelled'),
     ).toBe(true);
-    expect(screen.queryByRole('heading', { level: 3, name: words.orders.sendAgain })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.orders.sendAgain })).toBeNull();
   });
 });
 

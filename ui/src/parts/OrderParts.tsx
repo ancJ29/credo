@@ -640,12 +640,10 @@ export function useSendBoxes(
   customer?: OrderCustomer,
 ) {
   const loaded = useDrivers(page);
+  const customerId = customer ? customerIdOf(customer) : null;
   const customers = useCopy('customers', page, {
     every: true,
-    enabled:
-      customer !== undefined &&
-      customerIdOf(customer) !== null &&
-      can(page.user, 'customers.canView'),
+    enabled: customerId !== null && can(page.user, 'customers.canView'),
   });
   const { i18n } = useTranslation();
   const give = rest && giveOf(rest, choice.typed, i18n.language);
@@ -666,9 +664,10 @@ export function useSendBoxes(
   const last = addDays(today, SEND_AHEAD_DAYS);
   const ownAddress = customer ? textIn(customer.extra['address']) : '';
   const ownMap = customer ? textIn(customer.extra['mapUrl']) : '';
-  const record = customers.data?.records.find(
-    ({ record: one }) => one.id === (customer ? customerIdOf(customer) : null),
-  )?.record;
+  const record =
+    customerId === null
+      ? undefined
+      : customers.data?.records.find(({ record: one }) => one.id === customerId)?.record;
   const others = (record ? customerPlaces(record) : []).filter(
     (one) => !samePlace(one, { address: ownAddress }),
   );
@@ -1046,7 +1045,13 @@ export function SendForm({
                   autoComplete="off"
                   w={SEND_WINDOW.quantityW}
                   value={line.text}
-                  styles={{ input: { height: 48, textAlign: 'right', fontSize: '1rem' } }}
+                  styles={{
+                    input: {
+                      height: 48,
+                      textAlign: 'right',
+                      fontSize: 'var(--mantine-font-size-md)',
+                    },
+                  }}
                   error={line.bad}
                   onChange={(event) => onQuantity?.(line.productId, event.currentTarget.value)}
                 />

@@ -520,9 +520,15 @@ async function dayOrders(
     // A driver whose day is closed is sent nothing more for it (the BFF refuses with a 400): left
     // out, so the order goes to another driver, and the draw is as it was where nothing is closed.
     const closed = await closedFor(plan.sendFor);
-    const eligible = drivers.filter(
-      (one) => !leaversOn(plan.sendFor).has(one.code) && !closed.has(one.id),
-    );
+    // A driver who leaves on any day from the one the order is made to the one it is sent for would not
+    // be there to deliver it, so none of those days' leavers is drawn.
+    const leaves = (code: string) => {
+      for (let one = day; one <= plan.sendFor; one = addDays(one, 1)) {
+        if (leaversOn(one).has(code)) return true;
+      }
+      return false;
+    };
+    const eligible = drivers.filter((one) => !leaves(one.code) && !closed.has(one.id));
     if (eligible.length === 0) {
       skipped.push(`${saved.record.number}: no driver who delivers, left a draft`);
       log(`${copy.code}: ${saved.record.number}: no driver who delivers, left a draft`);
@@ -950,6 +956,7 @@ export type DemoCopy = MappedCopy & { rootPassword: string };
 export async function startDemo(
   storage: CStorageClient,
   today: string,
+  now: () => number,
   partner?: string,
   photos?: PhotoSink,
 ): Promise<DemoCopy[]> {
@@ -960,7 +967,7 @@ export async function startDemo(
       const made = await createClient(storage, {
         code: copy.code,
         name: copy.company,
-        madeAt: Date.now(),
+        madeAt: now(),
       });
       if (made === 'taken') throw new Error(`${copy.code}: the service already holds it`);
       for (const back of [3, 2, 1, 0]) {
@@ -971,7 +978,7 @@ export async function startDemo(
           addDays(today, -back),
           undefined,
           photos,
-          back === 0 ? Date.now() : undefined,
+          back === 0 ? now() : undefined,
         );
         if (report.status !== 'ok') throw new Error(`${copy.code}: ${report.note}`);
       }

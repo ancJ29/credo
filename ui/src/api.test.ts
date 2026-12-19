@@ -2,8 +2,11 @@ import {
   addDays,
   CALL_WAIT_MS,
   CLOSED_DAY_KIND,
+  customerIdOf,
   DEFAULT_FLOW,
   newestOf,
+  ORDER_KIND,
+  REQUEST_KIND,
   HELD_COPIES_MAX,
   LIST_FULL,
   PAGE_BEHIND,
@@ -972,7 +975,12 @@ describe('the API client', () => {
 
     it('reads a record from a save’s answer and from a 409’s as it came, whole', async () => {
       const newer = { ...DEMO_ORDERS[0], nextField: 1, schemaVersion: '29990101-0000-ffff' };
-      const written = { day: newer.day, customerId: newer.customer.id, extra: {}, version: tag };
+      const written = {
+        day: newer.day,
+        customerId: customerIdOf(newer.customer) ?? '',
+        extra: {},
+        version: tag,
+      };
       const request = { ...written, lines: [{ productId: newer.lines[0].productId, quantity: 1 }] };
       const { api } = fake(
         json({ v: tag, record: newer, copy: { before: tag, after: tag }, request: null }),
@@ -2184,8 +2192,9 @@ describe('the API client', () => {
   });
 
   describe('the orders’ and the delivery requests’ calls', () => {
-    const order = DEMO_ORDERS[0];
-    const request = DEMO_DELIVERIES[0];
+    // the client reads a record with the schema version it was written at, stamped when the file holds none
+    const order = { ...DEMO_ORDERS[0], schemaVersion: newestOf(ORDER_KIND) };
+    const request = { ...DEMO_DELIVERIES[0], schemaVersion: newestOf(REQUEST_KIND) };
     const orderDoc = { v: demoId(95), record: order };
     const version = demoId(99);
     const requestDoc = { v: demoId(98), record: request };
@@ -2195,7 +2204,7 @@ describe('the API client', () => {
     const sent = { ...orderDoc, copy, request: { ...requestDoc, copy } };
     const cancelled = { ...requestDoc, copy, order: { ...orderDoc, copy } };
     const save = {
-      customerId: order.customer.id,
+      customerId: customerIdOf(order.customer) ?? '',
       lines: [{ productId: order.lines[0].productId, quantity: 1 }],
       extra: {},
     };
@@ -2339,6 +2348,8 @@ describe('the API client', () => {
         json(sent),
         json({}, 400),
         json({}, 403),
+        json(saved),
+        json({}, 409),
       );
 
       expect(await api.createOrder(first)).toEqual({ kind: 'done', doc: saved });
@@ -2364,9 +2375,33 @@ describe('the API client', () => {
         ['POST', `${path}/send`],
         ['POST', `${path}/cancel`],
       ]);
+      // a confirmed order taken back to draft, over the version read; a refusal is an error
+      expect(await api.reopenOrder(order.id, { version })).toEqual({ kind: 'done', doc: saved });
+      await expect(api.reopenOrder(order.id, { version })).rejects.toMatchObject({ status: 409 });
+      expect([calls[7]?.init.method, calls[7]?.path]).toEqual(['POST', `${path}/reopen`]);
+      expect(JSON.parse(calls[7]?.init.body as string)).toEqual({ version });
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ ...save, version });
       // the delivery's id is the page's own, sent as it made it
       expect(JSON.parse(calls[2]?.init.body as string)).toEqual(send);
+    });
+
+    it('marks an order urgent and takes the mark off with a POST over the version read, to the urgent route; a refusal is an error', async () => {
+      const { calls, api } = fake(json(saved), json(saved), json({}, 409));
+
+      expect(await api.markOrderUrgent(order.id, { version, urgent: true })).toEqual({
+        kind: 'done',
+        doc: saved,
+      });
+      expect((await api.markOrderUrgent(order.id, { version, urgent: false })).kind).toBe('done');
+      await expect(api.markOrderUrgent(order.id, { version, urgent: true })).rejects.toMatchObject({
+        status: 409,
+      });
+
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual(
+        Array(3).fill(['POST', `/api/orders/${order.id}/urgent`]),
+      );
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version, urgent: true });
+      expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ version, urgent: false });
     });
 
     it('sends the delivery’s id the page made, as it made it', async () => {

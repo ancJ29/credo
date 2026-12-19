@@ -76,7 +76,8 @@ describe('a person’s page on a phone', () => {
     openApp(at('EMP-0002'));
     const title = await heading('EMP-0002');
 
-    const line = title.parentElement!.parentElement!.textContent ?? '';
+    // the title and its edit share one head row, so the line under them is the row's sibling: read the block that holds both
+    const line = title.parentElement!.parentElement!.parentElement!.textContent ?? '';
     expect(line).toContain(person('EMP-0002').code);
     expect(line).not.toContain('0903 111 002');
   });
