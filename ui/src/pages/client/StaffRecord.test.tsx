@@ -33,7 +33,12 @@ const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
 /** A label that carries a star is found by its word at the start, as the dictionary spells it. */
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
-vi.mock('../../photo', () => ({ shrinkToPhoto: vi.fn(), shrinkToProof: vi.fn() }));
+vi.mock('../../photo', () => ({
+  shrinkToPhoto: vi.fn(),
+  shrinkToProof: vi.fn(),
+  openCamera: vi.fn(),
+  readPlace: vi.fn(),
+}));
 
 /** One user for the file, with no wait on the event loop between the actions it makes: the default
  * `delay: 0` hands control back to the loop after every key and click, which a loaded machine
