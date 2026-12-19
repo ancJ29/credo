@@ -231,6 +231,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     : undefined;
 
   // The page's own main act, besides the next move: the press to the driver's page, or the confirm and the send (a card, a dialog or a quick act).
+  // Where a company confirms first, a confirmed order's give is not one: the row's next step is filled, the give only at a step with none.
   const otherMain =
     doc !== null &&
     (correcting ||
@@ -239,7 +240,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         opensToDeliver(page.user, { ...doc.record.request, state: 'waiting' })) ||
       (editor &&
         (doc.record.state === 'draft' ||
-          (doc.record.state === 'confirmed' && doc.record.request === null))));
+          (doc.record.state === 'confirmed' && doc.record.request === null && !confirmFirst))));
 
   // The notices' acts, each filled only where nothing before it is: the page has one filled button.
   const backMain = doc !== null && !otherMain && mayReceiveBack(page, doc);
