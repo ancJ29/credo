@@ -6,6 +6,7 @@ import {
   type ClientSignInMethodsReply,
   type ConfigDoc,
   type CustomField,
+  DEFAULT_FLOW,
   type ListSetupDoc,
   type ClientStaffSetupReply,
   MAX_CUSTOM_FIELDS,
@@ -774,6 +775,14 @@ describe('a client’s settings as a file, for the operator', () => {
         ).toBeTruthy();
         expect(screen.queryByTestId('save-bar')).toBeNull();
         expect(api.setFlow).not.toHaveBeenCalled();
+      });
+
+      it('own-statuses#17: a file with the default says nothing changes', async () => {
+        open();
+        await screen.findByRole('heading', { level: 2 });
+
+        await choose(textFile(settingsFileOf({ flow: DEFAULT_FLOW }, 'hoa-sen')));
+        expect(await screen.findByText(file.same)).toBeTruthy();
       });
     });
 
