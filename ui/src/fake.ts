@@ -1413,7 +1413,7 @@ export function createFakeApi({
       state: 'waiting',
       driver,
       order: { id: found.id, day: found.day, number: found.number },
-      customer: structuredClone(found.customer),
+      customer: structuredClone(withPlace(found.customer, request.place)),
       lines: structuredClone(given),
       total: given.reduce((sum, line) => sum + line.amount, 0),
       madeAt: Date.now(),

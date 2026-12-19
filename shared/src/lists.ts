@@ -80,6 +80,12 @@ export const customerPlaces = (customer: {
   return [...main, ...book.slice(0, ADDRESSES_MAX)];
 };
 
+/** Whether two addresses are the same place: trimmed, runs of spaces as one, letter case ignored; the map link is not compared. */
+export const samePlace = (a: { address: string }, b: { address: string }) => {
+  const norm = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+  return norm(a.address) === norm(b.address);
+};
+
 /** The most a unit is: a bag, a tonne, a thousand bricks. */
 export const UNIT_MAX = 20;
 /** A price in whole đồng, above zero and no more than 10¹². */
