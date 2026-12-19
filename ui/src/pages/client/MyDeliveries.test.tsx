@@ -260,6 +260,24 @@ describe('My deliveries', () => {
     expect(tab(flowWord('request', 'waiting'), 4)).toBeTruthy();
   });
 
+  it('closes the filter sheet without choosing, and keeps every day', async () => {
+    openApp('/my-deliveries', { as: TUNG });
+    await cardsOn();
+    const open = () =>
+      screen.getByRole('button', {
+        name: words.myDeliveries.filterDay.replace('{{day}}', words.myDeliveries.allDays),
+      });
+
+    await userEvent.click(open());
+    expect(await screen.findByRole('radio', { name: words.orders.late })).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('radio', { name: words.orders.late })).toBeNull(),
+    );
+    expect(open()).toBeTruthy();
+  });
+
   it('says it is empty on a day with none, reads a customer with no address as a blank line, and tries again after a failure', async () => {
     openApp('/my-deliveries', {
       as: TUNG,
@@ -501,6 +519,21 @@ describe('a request opened on the phone, as a card', () => {
     expect(screen.getByRole('link', { name: words.myDeliveries.toList }).getAttribute('href')).toBe(
       '/my-deliveries',
     );
+  });
+
+  it('marks an urgent waiting request “Gấp” beside its number, and says there is nothing to collect where the total is nothing', async () => {
+    atWidth('phone');
+    openApp(at(waiting), {
+      as: TUNG,
+      override: (spied) =>
+        holdRequests(spied, [
+          { ...waiting, total: 0, order: { ...waiting.order, urgent: true as const } },
+        ]),
+    });
+
+    expect(await numbered(waiting.number)).toBeTruthy();
+    expect(screen.getByText(words.orders.urgent)).toBeTruthy();
+    expect(screen.getByText(words.myDeliveries.noCollect)).toBeTruthy();
   });
 
   it('on a PC the page is the same card: the number, the customer, the goods and the main press', async () => {
