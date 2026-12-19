@@ -22,9 +22,11 @@ import classes from './NotesCard.module.css';
 const lettersOf = (name: string) =>
   name
     .split(/\s+/)
-    .filter((word) => /\p{L}/u.test(word))
+    .flatMap((word) => {
+      const letter = /\p{L}/u.exec(word);
+      return letter ? [letter[0].toUpperCase()] : [];
+    })
     .slice(-2)
-    .map((word) => (word.match(/\p{L}/u) ?? [''])[0].toUpperCase())
     .join('');
 
 /** The notes of a day in the order a driver's card draws them: late first, then urgent, then the rest by number. */
