@@ -72,7 +72,7 @@ function NewOrder({ page, start }: { page: PageProps; start: CopyStart | undefin
    * answer, midnight between, is the same order, found on its first day. Dropped when the BFF refuses it, so the next press
    * makes it anew from the date as it stands then (a device whose date was wrong and is set right). */
   const made = useRef<string | null>(null);
-  const create = (request: SaveOrderRequest & { copiedFrom?: string }) =>
+  const create = (request: SaveOrderRequest & { copiedFrom?: string; urgent?: true }) =>
     void record.save(
       async () => {
         const id = (made.current ??= newFiledId('orders', page.today(), newId()));
