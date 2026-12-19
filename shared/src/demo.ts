@@ -1171,6 +1171,7 @@ export const DEMO_OWN_STATUSES: FlowConfig = {
           word: { vi: 'Đang giao', en: 'On its way' },
           colour: 'hue-3',
           act: { vi: 'Đã lấy hàng', en: 'Picked up' },
+          actColour: 'hue-3',
         },
       ],
       moves: [

@@ -214,6 +214,28 @@ describe('the check of a flow config', () => {
     ]) {
       expect(problemOf(TOYS, acting(bad))).toMatch(/^shape kinds\.task\.statuses\.0\.act/);
     }
+  });
+
+  it('status-colors#3: a status may give its button one of the thirteen colours, and a hex or a name outside the list is refused as a shape', () => {
+    const coloured = (actColour: unknown): FlowConfig =>
+      with_({
+        kinds: {
+          task: {
+            statuses: [
+              {
+                ...status('s-0', 'todo'),
+                actColour,
+              } as FlowConfig['kinds'][string]['statuses'][0],
+            ],
+            moves: [['todo', 's-0']],
+          },
+        },
+      });
+    for (const colour of [...FLOW_COLOURS, undefined]) {
+      expect(problemOf(TOYS, coloured(colour))).toBe('valid');
+    }
+    expect(problemOf(TOYS, coloured('#ff0000'))).toBe('shape kinds.task.statuses.0.actColour');
+    expect(problemOf(TOYS, coloured('hue-10'))).toBe('shape kinds.task.statuses.0.actColour');
     expect(problemOf(FLOW_KINDS, DEMO_OWN_STATUSES)).toBe('valid');
     expect(problemOf(FLOW_KINDS, DEMO_TURNS)).toBe('valid');
   });

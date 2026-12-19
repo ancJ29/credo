@@ -7,6 +7,7 @@ import {
   setsTurns,
   statusColour,
   statusAct,
+  statusActColour,
   statusColourOf,
   statusTurn,
   statusWord,
@@ -80,11 +81,11 @@ describe('the company colours on the read side', () => {
 describe('the moves a person may make', () => {
   it('own-statuses#16: gives the statuses the map allows from where the record stands, with the company word', () => {
     expect(movesFrom(DEMO_OWN_STATUSES, 'order', order('confirmed'), office, 'vi')).toEqual([
-      { key: 'on-the-way', word: 'Đang giao', act: 'Bắt đầu giao' },
+      { key: 'on-the-way', word: 'Đang giao', act: 'Bắt đầu giao', actColour: undefined },
     ]);
     expect(
       movesFrom(DEMO_OWN_STATUSES, 'order', order('confirmed', 'on-the-way'), office, 'en'),
-    ).toEqual([{ key: 'confirmed', word: 'To deliver', act: undefined }]);
+    ).toEqual([{ key: 'confirmed', word: 'To deliver', act: undefined, actColour: undefined }]);
   });
 
   it('own-statuses#16: a company that sets nothing, or a record with no move from here, offers none', () => {
@@ -135,7 +136,7 @@ describe('the moves a person may make', () => {
     ).toBe(true);
     expect(movesFrom(DEMO_OWN_STATUSES, 'request', delivery('waiting'), other, 'vi')).toEqual([]);
     expect(movesFrom(DEMO_OWN_STATUSES, 'request', delivery('waiting'), driver, 'vi')).toEqual([
-      { key: 'picked-up', word: 'Đang giao', act: 'Đã lấy hàng' },
+      { key: 'picked-up', word: 'Đang giao', act: 'Đã lấy hàng', actColour: 'hue-3' },
     ]);
   });
 
@@ -149,12 +150,14 @@ describe('the moves a person may make', () => {
               stage: 'confirmed',
               word: { vi: 'Chờ', en: 'Wait' },
               act: { vi: 'Chốt đơn', en: 'Lock it' },
+              actColour: 'danger' as const,
             },
             {
               key: 'a',
               stage: 'confirmed',
               word: { vi: 'A', en: 'A' },
               act: { vi: 'Làm A', en: 'Do A' },
+              actColour: 'hue-2' as const,
             },
             { key: 'b', stage: 'confirmed', word: { vi: 'B', en: 'B' } },
           ],
@@ -180,18 +183,22 @@ describe('the moves a person may make', () => {
       rules: [],
     };
     expect(movesFrom(named, 'order', order('confirmed', 'a'), office, 'vi')).toEqual([
-      { key: 'confirmed', word: 'Chờ', act: undefined },
-      { key: 'b', word: 'B', act: undefined },
+      { key: 'confirmed', word: 'Chờ', act: undefined, actColour: undefined },
+      { key: 'b', word: 'B', act: undefined, actColour: undefined },
     ]);
     expect(movesFrom(named, 'order', order('confirmed'), office, 'en')).toEqual([
-      { key: 'a', word: 'A', act: 'Do A' },
+      { key: 'a', word: 'A', act: 'Do A', actColour: 'hue-2' },
     ]);
     expect(movesFrom(named, 'request', delivery('waiting', 'c'), driver, 'vi')).toEqual([
-      { key: 'waiting', word: 'Chờ', act: 'Chờ lại' },
+      { key: 'waiting', word: 'Chờ', act: 'Chờ lại', actColour: undefined },
     ]);
     expect(statusAct(named, 'order', 'confirmed', 'vi')).toBe('Chốt đơn');
     expect(statusAct(named, 'order', 'b', 'vi')).toBeUndefined();
     expect(statusAct(named, 'nothing', 'b', 'vi')).toBeUndefined();
+    expect(statusActColour(named, 'order', 'a')).toBe('hue-2');
+    expect(statusActColour(named, 'order', 'confirmed')).toBe('danger');
+    expect(statusActColour(named, 'order', 'b')).toBeUndefined();
+    expect(statusActColour(named, 'nothing', 'b')).toBeUndefined();
   });
 
   it('status-colors#15: the demo company names the act of its two Đang giao steps, and no stage’s own step', () => {
@@ -201,6 +208,15 @@ describe('the moves a person may make', () => {
       );
     expect(acts('order')).toEqual([['on-the-way', 'Bắt đầu giao']]);
     expect(acts('request')).toEqual([['picked-up', 'Đã lấy hàng']]);
+  });
+
+  it('status-colors#15: the demo company colours the delivery’s Đã lấy hàng button with its step’s hue, and no other button', () => {
+    const coloured = (kind: 'order' | 'request') =>
+      DEMO_OWN_STATUSES.kinds[kind].statuses.flatMap(({ key, actColour }) =>
+        actColour ? [[key, actColour]] : [],
+      );
+    expect(coloured('order')).toEqual([]);
+    expect(coloured('request')).toEqual([['picked-up', 'hue-3']]);
   });
 });
 
