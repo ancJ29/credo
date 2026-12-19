@@ -1,6 +1,5 @@
 import {
   FLOW_KINDS,
-  type FlowColour,
   type Language,
   mayReopen,
   newFiledId,
@@ -19,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError, type OrderResult } from '../api';
 import { newId } from '../ids';
 import type { RowAct, RowTake } from '../components/molecules/MoveRow';
+import { BottomBar } from '../components/organisms/BottomBar';
 import { Dialog } from '../components/organisms/Dialog';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
@@ -436,7 +436,11 @@ export function OrderStatusRow({
       {gives && asking === 'give' && !alone && (
         <SendDialog
           page={page}
-          title={giveLabel}
+          title={t('orders.confirmSubmit')}
+          subject={t('orders.sendSubject', {
+            number: order.number,
+            name: order.customer.name,
+          })}
           submit={t(first ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit')}
           minDay={orderDayOf(order)}
           busy={steps.sending.busy}
@@ -444,7 +448,6 @@ export function OrderStatusRow({
           choice={choice}
           rest={rest}
           customer={order.customer}
-          colour={giveColour}
           onSend={send(doc, confirming)}
           onTheirs={(current) => {
             closeAsk();
@@ -480,6 +483,7 @@ export function OrderStatusRow({
 function SendDialog({
   page,
   title,
+  subject,
   submit,
   minDay,
   busy,
@@ -487,16 +491,15 @@ function SendDialog({
   choice,
   rest,
   customer,
-  colour,
   onSend,
   onTheirs,
   onClose,
 }: {
   page: PageProps;
   title: string;
+  /** The line under the title: the order's number and its customer. */
+  subject: string;
   submit: string;
-  /** The colour the company gave the confirm's button, where this dialog is the confirm's; none keeps the page's look. */
-  colour?: FlowColour;
   minDay: string;
   choice: SendChoice;
   /** What of the order is left to deliver, for the give's boxes of a part; none draws none. */
@@ -522,6 +525,16 @@ function SendDialog({
       opened
       onClose={onClose}
       title={title}
+      subject={subject}
+      bar={{
+        back: t('orders.sendBack'),
+        draw: (back, main) => (
+          <BottomBar>
+            {back}
+            {main}
+          </BottomBar>
+        ),
+      }}
       mainFirst={mainFirst === true}
       quiet={touch}
       hold={choice.adding !== null}
@@ -533,7 +546,6 @@ function SendDialog({
                 onClick: () => ready && onSend(driverId, day, give?.lines, place),
                 disabled: !ready,
                 busy,
-                colour,
               },
             }
           : undefined
