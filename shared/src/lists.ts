@@ -33,6 +33,53 @@ export const customerSchema = z.strictObject({
 });
 export type Customer = z.infer<typeof customerSchema>;
 
+/** The most letters of an address, and the most delivery addresses a customer's book holds besides the main one. */
+export const ADDRESS_MAX = 500;
+export const ADDRESSES_MAX = 10;
+
+/** Whether `url` is a Google Maps link: `https:` on `maps.app.goo.gl`, `goo.gl/maps`, `maps.google.*`, or `google.*` under
+ * `/maps`, at most `ADDRESS_MAX` characters. */
+export const mapUrlIsValid = (url: string) => {
+  if (url.length > ADDRESS_MAX) return false;
+  const parsed = URL.canParse(url) ? new URL(url) : null;
+  if (parsed?.protocol !== 'https:') return false;
+  const { hostname: host, pathname: path } = parsed;
+  const underMaps = path === '/maps' || path.startsWith('/maps/');
+  return (
+    host === 'maps.app.goo.gl' ||
+    (host === 'goo.gl' && underMaps) ||
+    /^maps\.google\.[a-z.]+$/.test(host) ||
+    (/^(www\.)?google\.[a-z.]+$/.test(host) && underMaps)
+  );
+};
+
+/** One delivery address of a customer's book: an id made on the page, the address and, where it has one, its map link. */
+export const deliveryPlaceSchema = z.strictObject({
+  id: idSchema,
+  address: z.string().trim().min(1).max(ADDRESS_MAX),
+  mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
+});
+export type DeliveryPlace = z.infer<typeof deliveryPlaceSchema>;
+
+/** A customer's addresses, the main one first (`extra.address`, with `extra.mapUrl`), then its book (`extra.addresses`), a
+ * malformed entry skipped. */
+export const customerPlaces = (customer: {
+  extra: Record<string, unknown>;
+}): { address: string; mapUrl?: string; id?: string }[] => {
+  const { address, mapUrl, addresses } = customer.extra;
+  const main =
+    typeof address === 'string' && address.trim() !== ''
+      ? [{ address: address.trim(), ...(typeof mapUrl === 'string' && mapUrl ? { mapUrl } : {}) }]
+      : [];
+  const book = Array.isArray(addresses)
+    ? addresses.flatMap((entry) => {
+        const read = deliveryPlaceSchema.safeParse(entry);
+        return read.success ? [read.data] : [];
+      })
+    : [];
+  return [...main, ...book.slice(0, ADDRESSES_MAX)];
+};
+
 /** The most a unit is: a bag, a tonne, a thousand bricks. */
 export const UNIT_MAX = 20;
 /** A price in whole đồng, above zero and no more than 10¹². */

@@ -18,6 +18,8 @@ const RESERVED_KEYS = [
   'startDate',
   'birthDate',
   'address',
+  'mapUrl',
+  'addresses',
   DELETED_KEY,
   'constructor',
   'prototype',

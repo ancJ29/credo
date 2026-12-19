@@ -36,6 +36,7 @@ import { NumberingFields } from '../components/molecules/NumberingFields';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { CountBox } from '../components/atoms/CountBox';
+import { MapLink } from '../components/atoms/MapLink';
 import { Tag } from '../components/atoms/Tag';
 import { RightsBox, RightsKey } from '../components/organisms/RightsBox';
 import { PERMISSION_LABEL, rightsBoxes } from '../permissionLabels';
@@ -619,6 +620,11 @@ function CountBoxSample({ state: { name } }: { state: PartState }) {
 
 /** A count box empty, with a number, locked, and wrong. */
 export const CountBoxStates = platesOf('CountBox', (state) => <CountBoxSample state={state} />);
+
+/** A map link as the screens draw it: the pin and "Xem bản đồ", pressed to open the map in a new tab. */
+export const MapLinkStates = platesOf('MapLink', () => (
+  <MapLink url="https://maps.app.goo.gl/credo" />
+));
 
 /** A tag in the brand's tone, one in each meaning's, and one with a value. */
 export const TagStates = platesOf('Tag', (state) => <TagSample state={state} />);
