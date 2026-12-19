@@ -2985,7 +2985,7 @@ export const WALKS: Walk[] = [
           steps: [
             { press: 'orders.cancelRequest' },
             { press: 'orders.reasonAway' },
-            { press: 'orders.cancelRequestConfirm', with: { number: WAITING_TODAY.number } },
+            { press: 'orders.cancelNoteConfirm' },
             { press: 'orders.openOrder' },
             // the order's page is read before its give again is drawn
             { wait: 'orders.sendAgain' },
