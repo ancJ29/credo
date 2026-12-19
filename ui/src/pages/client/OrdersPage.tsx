@@ -2,12 +2,14 @@ import {
   addDays,
   can,
   codeDayOf,
+  isWalkIn,
   type Language,
   ORDER_LIST_DAYS,
   type Order,
   phoneShown,
 } from '@credo/shared';
-import { Anchor, Stack, Table, Text } from '@mantine/core';
+import { Anchor, Group, Stack, Table, Text } from '@mantine/core';
+import { Tag } from '../../components/atoms/Tag';
 import { DataTable } from '../../components/molecules/DataTable';
 import { IconClipboardList, IconPlus } from '@tabler/icons-react';
 import { ICON_SIZES } from '../../design-system/tokens';
@@ -27,7 +29,7 @@ import { StatusMarked } from '../../parts/StatusMarked';
 import { useStateWord, useStatusWords } from '../../flow';
 import type { PageProps } from '../../page';
 import { DAYS_KEPT } from '../../copies';
-import { useCodesNow } from '../../codeNow';
+import { customerCodeNow, useCodesNow } from '../../codeNow';
 import { seesPrices } from '../../sees';
 import { lineParts } from '../../lineParts';
 import { useOrders } from '../../orders';
@@ -125,8 +127,8 @@ export function OrdersPage(page: PageProps) {
       criteria.q,
       [
         order.number,
-        order.customer.code,
-        codes('customers', order.customer),
+        isWalkIn(order.customer) ? t('orders.walkIn') : order.customer.code,
+        customerCodeNow(codes, order.customer),
         order.customer.name,
         phoneText,
         order.request?.driver.name ?? '',
@@ -155,6 +157,16 @@ export function OrdersPage(page: PageProps) {
   const from = addDays(page.today(), 1 - weeks * ORDER_LIST_DAYS);
 
   /** An order's status as a chip with its marks, in the company's colour for the step where it names one. */
+  /** An order's customer cell: the name, with "Khách lẻ" beside it for a walk-in buyer. */
+  const customerCell = (order: Order) =>
+    isWalkIn(order.customer) ? (
+      <Group gap="xs" wrap="wrap">
+        {order.customer.name}
+        <Tag>{t('orders.walkIn')}</Tag>
+      </Group>
+    ) : (
+      order.customer.name
+    );
   const marked = (order: Order) => (
     <StatusMarked
       status={order.state}
@@ -185,7 +197,11 @@ export function OrdersPage(page: PageProps) {
       ...yoursShown.map((order) => ({
         key: order.id,
         name: order.customer.name,
-        line: lineParts([order.number, prices ? money(order.total) : undefined]),
+        line: lineParts([
+          order.number,
+          isWalkIn(order.customer) ? t('orders.walkIn') : undefined,
+          prices ? money(order.total) : undefined,
+        ]),
         tag: marked(order),
         onOpen: () => void navigate(`/orders/${order.id}`),
       })),
@@ -209,6 +225,7 @@ export function OrdersPage(page: PageProps) {
           name: order.customer.name,
           line: lineParts([
             order.number,
+            isWalkIn(order.customer) ? t('orders.walkIn') : undefined,
             prices ? money(order.total) : undefined,
             order.request?.driver.name,
           ]),
@@ -286,7 +303,7 @@ export function OrdersPage(page: PageProps) {
                     </Anchor>
                   </Table.Td>
                   <Table.Td style={ONE_LINE}>{shownDay(order.day, language)}</Table.Td>
-                  <Table.Td>{order.customer.name}</Table.Td>
+                  <Table.Td>{customerCell(order)}</Table.Td>
                   {prices && (
                     <Table.Td ta="right" style={ONE_LINE}>
                       {money(order.total)}
@@ -363,7 +380,7 @@ export function OrdersPage(page: PageProps) {
                   >
                     {order.number}
                   </Anchor>,
-                  order.customer.name,
+                  customerCell(order),
                   marked(order),
                 ],
               }))}

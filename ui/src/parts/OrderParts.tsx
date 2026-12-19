@@ -3,6 +3,7 @@ import {
   can,
   type DeliveryRequest,
   type FlowColour,
+  isWalkIn,
   type Language,
   mapUrlIsValid,
   type Order,
@@ -28,6 +29,7 @@ import { dayOf, minuteOf } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
+import { Tag } from '../components/atoms/Tag';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { deliveredOf, type Give, giveOf } from '../givePart';
@@ -53,7 +55,7 @@ export const mapUrlOf = ({ customer }: Pick<DeliveryRequest, 'customer'>) => {
 /** A customer as an order kept them: name and code, phone and address when there are any. The name is as written; `code` is the customer's code today where the page has it, else the one kept. */
 export function CustomerBlock({
   customer,
-  code = customer.code,
+  code = isWalkIn(customer) ? '' : customer.code,
 }: {
   customer: DeliveryRequest['customer'];
   code?: string;
@@ -65,7 +67,7 @@ export function CustomerBlock({
   return (
     <Stack gap={2}>
       <Text {...TYPE.bodyStrong}>{customer.name}</Text>
-      <Text {...TYPE.caption}>{code}</Text>
+      {isWalkIn(customer) ? <Tag>{t('orders.walkIn')}</Tag> : <Text {...TYPE.caption}>{code}</Text>}
       {phone !== '' && <PhoneText phone={phone} />}
       {address !== '' && <Text size="sm">{t('orders.address', { address })}</Text>}
       {mapUrl !== '' && <MapLink url={mapUrl} />}

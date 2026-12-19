@@ -1,17 +1,24 @@
 import {
+  ADDRESS_MAX,
   can,
   type Customer,
+  customerIdOf,
+  isWalkIn,
   type Language,
+  normalisePhone,
+  type OrderCustomer,
   type OrderDoc,
+  phoneIsValid,
   phoneShown,
   addQuantities,
   amountOf,
+  NAME_MAX,
   NOTE_MAX,
   QUANTITY_MAX,
   type Product,
   type SaveOrderRequest,
 } from '@credo/shared';
-import { Group, Stack, Text, Textarea } from '@mantine/core';
+import { Group, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +42,8 @@ import { linesLine, movedOf, type SendChoice, useLineHeadings, useLineRow } from
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
 import { QuantityBox } from './QuantityBox';
+import { MapBox, mapUrlTyped } from './MapBox';
+import { PhoneInput } from '../components/atoms/PhoneInput';
 import { type Pickable, RecordPicker } from './RecordPicker';
 
 /** An order already saved, with what its page does when a step goes through and when someone's
@@ -54,9 +63,33 @@ type Existing = {
 
 type Lines = { productId: string; quantity: number }[];
 
+/** The id the customer box holds while "Khách lẻ" is chosen: no record's id (a record's is 26 letters and digits), and never sent. */
+const WALK_IN = '~';
+
+/** A walk-in buyer as the four boxes hold them: the phone as its digits. */
+export type Buyer = { name: string; phone: string; address: string; mapUrl: string };
+const NO_BUYER: Buyer = { name: '', phone: '', address: '', mapUrl: '' };
+
+/** The buyer an order's customer copy holds, as the boxes hold them; none for a customer's copy. */
+export const buyerOf = (customer: OrderCustomer | undefined): Buyer =>
+  customer && isWalkIn(customer)
+    ? {
+        name: customer.name,
+        phone: normalisePhone(textIn(customer.extra['phone'])),
+        address: textIn(customer.extra['address']),
+        mapUrl: textIn(customer.extra['mapUrl']),
+      }
+    : NO_BUYER;
+
+/** What the customer box holds for an order: "Khách lẻ" for a walk-in buyer, else the customer's id. */
+const choiceOf = (customer: OrderCustomer | undefined) =>
+  customer ? (customerIdOf(customer) ?? WALK_IN) : '';
+
 /** What a new order starts from when it is a copy: the original's customer, lines, note and extra fields, and where it came from. */
 export type CopyStart = {
   customerId: string;
+  /** The original's buyer where it was for a walk-in (`customerId` is then empty). */
+  walkIn?: Buyer;
   lines: Lines;
   note: string;
   extra: SaveOrderRequest['extra'];
@@ -124,7 +157,11 @@ function FormFields({
     () =>
       copy
         ? {
-            customerId: customers.some((one) => one.id === copy.customerId) ? copy.customerId : '',
+            customerId: copy.walkIn
+              ? WALK_IN
+              : customers.some((one) => one.id === copy.customerId)
+                ? copy.customerId
+                : '',
             lines: copy.lines.filter((line) => products.some((one) => one.id === line.productId)),
           }
         : null,
@@ -132,7 +169,10 @@ function FormFields({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-  const [customerId, setCustomerId] = useState(copied?.customerId ?? doc?.record.customer.id ?? '');
+  const [customerId, setCustomerId] = useState(copied?.customerId ?? choiceOf(doc?.record.customer));
+  /** The walk-in buyer's four boxes: kept while another customer is chosen, never sent then. */
+  const [buyer, setBuyer] = useState<Buyer>(copy?.walkIn ?? buyerOf(doc?.record.customer));
+  const nameBox = useRef<HTMLInputElement>(null);
   const [lines, setLines] = useState<Lines>(() => copied?.lines ?? linesOf(doc));
   const [note, setNote] = useState(copy?.note ?? noteOf(doc));
   const [productId, setProductId] = useState('');
@@ -208,8 +248,16 @@ function FormFields({
   ];
   // Each list's lines are made once for the list, never at a key typed: a company may hold ten thousand of each.
   const pickableCustomers = useMemo(
-    () =>
-      customers.map((one): Pickable => {
+    () => [
+      // "Khách lẻ" is the first row: no record behind it, found by either language's word.
+      {
+        id: WALK_IN,
+        name: t('orders.walkIn'),
+        line: t('orders.walkInLine'),
+        words: [t('orders.walkIn'), 'Khách lẻ', 'Walk-in customer'],
+        phone: '',
+      } satisfies Pickable,
+      ...customers.map((one): Pickable => {
         const phoneText = phoneShown(textIn(one.extra['phone']));
         return {
           id: one.id,
@@ -219,7 +267,8 @@ function FormFields({
           phone: phoneText,
         };
       }),
-    [customers],
+    ],
+    [customers, t],
   );
   const pickableProducts = useMemo(
     () =>
@@ -238,7 +287,17 @@ function FormFields({
     products.find((one) => one.id === lastLine?.productId)?.unit ??
     products.at(-1)?.unit ??
     t('lists.products.firstUnit');
-  const customerHeld = (order: OrderDoc | null) => customerId === (order?.record.customer.id ?? '');
+  const buyerHeld = (order: OrderDoc | null) => {
+    const kept = buyerOf(order?.record.customer);
+    return (
+      buyer.name.trim() === kept.name &&
+      buyer.phone === kept.phone &&
+      buyer.address.trim() === kept.address &&
+      buyer.mapUrl.trim() === kept.mapUrl
+    );
+  };
+  const customerHeld = (order: OrderDoc | null) =>
+    customerId === choiceOf(order?.record.customer) && (customerId !== WALK_IN || buyerHeld(order));
   const linesHeld = (order: OrderDoc | null) =>
     JSON.stringify(lines) === JSON.stringify(linesOf(order));
   const noteHeld = (order: OrderDoc | null) => note.trim() === noteOf(order);
@@ -260,14 +319,18 @@ function FormFields({
   // save just made): then the form follows it.
   if (latest && doc && latest.v !== doc.v && (!dirty || holds(latest))) {
     setDoc(latest);
-    setCustomerId(latest.record.customer.id);
+    setCustomerId(choiceOf(latest.record.customer));
+    setBuyer(buyerOf(latest.record.customer));
     setLines(linesOf(latest));
     setNote(noteOf(latest));
   }
   // A product chosen and not yet pressed into the list is a line when the order is saved.
   const inHand = productId !== '';
   const badProduct = !inHand && productText.trim() !== '';
-  const complete = customerId !== '' && (lines.length > 0 || inHand);
+  const buyerReady =
+    buyer.name.trim() !== '' && phoneIsValid(buyer.phone) && mapUrlTyped(buyer.mapUrl);
+  const complete =
+    customerId !== '' && (customerId !== WALK_IN || buyerReady) && (lines.length > 0 || inHand);
   // a moved price is a change a save makes, though nothing was typed
   const worthSaving = dirty || repriced || inHand;
   /** The box is left: its text is written anew the way it was understood ("2.5" is "2,5"), without a thousands mark. */
@@ -290,7 +353,18 @@ function FormFields({
     if (inHand) addLine();
     onSave(
       {
-        customerId,
+        ...(customerId === WALK_IN
+          ? {
+              walkIn: {
+                name: buyer.name.trim(),
+                phone: buyer.phone,
+                ...(buyer.address.trim() ? { address: buyer.address.trim() } : {}),
+                ...(buyer.address.trim() && buyer.mapUrl.trim()
+                  ? { mapUrl: buyer.mapUrl.trim() }
+                  : {}),
+              },
+            }
+          : { customerId }),
         lines: sent,
         extra: doc?.record.extra ?? copy?.extra ?? {},
         ...(copy ? { copiedFrom: copy.from.id } : {}),
@@ -378,7 +452,10 @@ function FormFields({
           required
           records={pickableCustomers}
           value={customerId}
-          onChange={setCustomerId}
+          onChange={(id) => {
+            setCustomerId(id);
+            if (id === WALK_IN) window.setTimeout(() => nameBox.current?.focus(), 60);
+          }}
           noMatch={t('lists.customers.noMatch')}
           add={
             can(page.user, 'customers.canCreate')
@@ -389,6 +466,35 @@ function FormFields({
               : undefined
           }
         />
+        {customerId === WALK_IN && (
+          <>
+            <TextInput
+              ref={nameBox}
+              label={t('orders.walkInName')}
+              required
+              maxLength={NAME_MAX}
+              value={buyer.name}
+              onChange={(event) => setBuyer({ ...buyer, name: event.currentTarget.value })}
+            />
+            <PhoneInput
+              label={t('lists.columns.phone')}
+              required
+              value={buyer.phone}
+              onChange={(phoneText) => setBuyer({ ...buyer, phone: phoneText })}
+            />
+            <TextInput
+              label={t('lists.columns.address')}
+              maxLength={ADDRESS_MAX}
+              value={buyer.address}
+              onChange={(event) => setBuyer({ ...buyer, address: event.currentTarget.value })}
+            />
+            <MapBox
+              value={buyer.mapUrl}
+              onChange={(mapUrl) => setBuyer({ ...buyer, mapUrl })}
+              tried
+            />
+          </>
+        )}
       </SectionCard>
       <SectionCard
         fold={existing ? 'lines' : undefined}

@@ -84,7 +84,9 @@ import {
   copyPartsOf,
   daySchema,
   deliveryRequestSchema,
+  customerIdOf,
   filledFrom,
+  isWalkIn,
   deliveryIdsOf,
   orderActsOf,
   type Driver,
@@ -133,6 +135,7 @@ import {
   partOf,
   partOfLink,
   priceLines,
+  walkInCopyOf,
   withoutRest,
   photoAddressRequestSchema,
   proofIsValid,
@@ -1257,7 +1260,11 @@ export function createFakeApi({
     request: SaveOrderRequest,
     held: readonly { productId: string; code: string }[] = [],
   ) => {
-    const customer = customers.at(request.customerId)?.record;
+    const customer = request.walkIn
+      ? walkInCopyOf(request.walkIn)
+      : request.customerId === undefined
+        ? undefined
+        : customers.at(request.customerId)?.record;
     const lines = priceLines(request.lines, products.records());
     if (!customer) throw new ApiError(400, false, null, GONE_CUSTOMER);
     if (lines.kind === 'unknown')
@@ -1268,6 +1275,7 @@ export function createFakeApi({
         goneProduct(lines.productId, held.find((line) => line.productId === lines.productId)?.code),
       );
     if (lines.kind !== 'priced') throw new ApiError(400);
+    if (isWalkIn(customer)) return { customer, lines: lines.lines, total: lines.total };
     // The customer's other addresses stay in their book: they do not travel in every order and delivery.
     const { addresses: _book, ...extra } = structuredClone(customer.extra);
     return {
@@ -1325,7 +1333,9 @@ export function createFakeApi({
   };
   /** A draft's customer and each product of its lines are still in the lists, else a 400, as the BFF holds it. */
   const mustStillHold = (order: Order) => {
-    if (!customers.at(order.customer.id)) throw new ApiError(400, false, null, GONE_CUSTOMER);
+    const customerId = customerIdOf(order.customer);
+    if (customerId !== null && !customers.at(customerId))
+      throw new ApiError(400, false, null, GONE_CUSTOMER);
     const gone = order.lines.find((line) => !products.at(line.productId));
     if (gone) throw new ApiError(400, false, null, goneProduct(gone.productId, gone.code));
   };
@@ -3349,7 +3359,7 @@ export function createFakeApi({
           // A driver who may see and change customers fixes where the delivery went, as the BFF does.
           const user = signedInUser(device.authId()!);
           const fills = can(user, 'customers.canView') && can(user, 'customers.canEdit');
-          const record = fills ? customers.at(found.customer.id)?.record : null;
+          const record = fills ? customers.at(customerIdOf(found.customer) ?? '')?.record : null;
           const deliver = (one: DeliveryRequest) => ({
             ...delivered(one),
             customer: filledFrom(one.customer, record),

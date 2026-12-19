@@ -314,7 +314,7 @@ export type WalkInRequest = z.infer<typeof walkInRequestSchema>;
 export function walkInCopyOf(request: WalkInRequest): WalkIn {
   const extra: Record<string, unknown> = { phone: request.phone };
   if (request.address) extra['address'] = request.address;
-  if (request.mapUrl) extra['mapUrl'] = request.mapUrl;
+  if (request.address && request.mapUrl) extra['mapUrl'] = request.mapUrl;
   return { walkIn: true, name: request.name, extra };
 }
 
