@@ -1,5 +1,6 @@
 import {
   type FlowColour,
+  mayReopen,
   newFiledId,
   type OrderDoc,
   type OrderLine,
@@ -35,7 +36,7 @@ import {
 } from './OrderParts';
 
 /** What the page tells after a step that went through. */
-export type Done = 'confirmed' | 'confirmedAlone' | 'sent' | 'cancelled';
+export type Done = 'confirmed' | 'confirmedAlone' | 'sent' | 'cancelled' | 'reopened';
 
 /** The steps an order's page takes, one at a time: what a step that sends or cancels asks of the api, and what the page says when it goes through. Held by the page, since the page draws the steps' card or dialog by its width and a failed step's message and its busy must outlive that. */
 export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done) => void) {
@@ -43,6 +44,7 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
   // cancel's are the page's danger row's, and neither shows the other's.
   const sending = useSave<OrderDoc>(page);
   const cancelling = useSave<OrderDoc>(page);
+  const reopening = useSave<OrderDoc>(page);
 
   async function run(save: typeof sending.run, call: () => Promise<OrderResult>, done: Done) {
     const result = await save(call);
@@ -94,6 +96,13 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
       () => page.api.cancelOrder(doc.record.id, { version: doc.v, reason }),
       'cancelled',
     );
+  /** A confirmed order taken back to draft; its waiting delivery is cancelled with it. */
+  const reopen = (doc: OrderDoc) => () =>
+    void run(
+      reopening.run,
+      () => page.api.reopenOrder(doc.record.id, { version: doc.v }),
+      'reopened',
+    );
   // A refusal is said by the page itself (`refusal`): a 403 makes the app read the person again, so the right
   // that was refused may be gone and with it the card or dialog that held the step. The step's own block
   // and dialog say every other outcome.
@@ -103,25 +112,31 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
   });
   const quietSending = calm(sending);
   const quietCancelling = calm(cancelling);
+  const quietReopening = calm(reopening);
   return {
     sending: quietSending,
     cancelling: quietCancelling,
+    reopening: quietReopening,
     refusal:
       sending.outcome?.kind === 'forbidden'
         ? ('orders.sendForbidden' as const)
         : cancelling.outcome?.kind === 'forbidden'
           ? ('orders.cancelOrderForbidden' as const)
-          : null,
+          : reopening.outcome?.kind === 'forbidden'
+            ? ('orders.reopenForbidden' as const)
+            : null,
     // from 768 one card reads both: it is busy while either runs and says the one that failed
-    busy: sending.busy || cancelling.busy,
-    outcome: quietSending.outcome ?? quietCancelling.outcome,
+    busy: sending.busy || cancelling.busy || reopening.busy,
+    outcome: quietSending.outcome ?? quietCancelling.outcome ?? quietReopening.outcome,
     send,
     confirmAlone,
     cancel,
+    reopen,
     clearSend: sending.clear,
     clear: () => {
       sending.clear();
       cancelling.clear();
+      reopening.clear();
     },
   };
 }
@@ -191,8 +206,8 @@ export function OrderStatusRow({
   const { t } = useTranslation();
   const actOf = usePressActs(page);
   const colourOf = usePressColours(page);
-  const [asking, setAsking] = useState<'give' | 'cancel' | null>(null);
-  const { send, confirmAlone, cancel, clearSend } = steps;
+  const [asking, setAsking] = useState<'give' | 'cancel' | 'reopen' | null>(null);
+  const { send, confirmAlone, cancel, reopen, clearSend } = steps;
   const { record: order } = doc;
   const rest = restOf(order);
   const resting = hasParts(order);
@@ -230,6 +245,18 @@ export function OrderStatusRow({
         },
       ]
     : [];
+  // a confirmed order whose goods have not left goes back to draft, before the take-away
+  const reopens = mayEdit && mayReopen(order);
+  const reopenAct = actOf('order', 'reopen');
+  const reopenWord = reopenAct ?? t('flow.button.order.reopen');
+  if (reopens) {
+    acts.push({
+      key: 'reopen',
+      word: reopenWord,
+      colour: colourOf('order', 'reopen'),
+      onPress: () => setAsking('reopen'),
+    });
+  }
   const takeRest = mayCancel && resting && order.request === null && order.returning !== true;
   const takeOrder = mayCancel && !resting;
   const takeWord = takeRest ? t('orders.cancelRest') : (cancelAct ?? t('orders.cancelOrder'));
@@ -243,14 +270,18 @@ export function OrderStatusRow({
       : undefined;
   const closeAsk = () => setAsking(null);
   // the confirm made at once says what it left under the row; the give's dialog says its own, and so does the cancel's outcome here
-  const said = alone ? steps.sending : steps.cancelling;
+  const said = alone
+    ? steps.sending
+    : asking === 'reopen' || steps.reopening.outcome
+      ? steps.reopening
+      : steps.cancelling;
   return (
     <>
       <OrderMoves
         page={page}
         doc={doc}
         unsaved={unsaved}
-        filled={filled && acts.length === 0}
+        filled={filled && !gives}
         acts={acts}
         take={take}
         busy={steps.busy}
@@ -285,6 +316,21 @@ export function OrderStatusRow({
             closeAsk();
             clearSend();
           }}
+        />
+      )}
+      {reopens && (
+        <CancelAsk
+          calm
+          asking={asking === 'reopen'}
+          title={reopenWord}
+          text={t(order.request ? 'orders.reopenSentText' : 'orders.reopenText', {
+            number: order.request?.number,
+          })}
+          confirm={reopenWord}
+          keep={t('orders.keepAsIs')}
+          busy={steps.reopening.busy}
+          onCancel={reopen(doc)}
+          onClose={closeAsk}
         />
       )}
       {take !== undefined && (
