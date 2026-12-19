@@ -24,6 +24,7 @@ import { SaveMessage } from '../components/organisms/SaveMessage';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { putDelivery, putDoc, useCopy } from '../copies';
 import { shownDay } from '../day';
+import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
@@ -63,6 +64,7 @@ export function OrderCorrect({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const money = useMoney();
+  const prices = seesPrices(page.user);
   const products = useCopy('products', page, { every: true });
   const save = useSave<OrderDoc>(page);
   const [open, setOpen] = useState(false);
@@ -84,11 +86,11 @@ export function OrderCorrect({
       list.map((one: Product): Pickable => ({
         id: one.id,
         name: one.name,
-        line: `${t('lists.products.priceLine', { price: money(one.price), unit: one.unit })} · ${one.code}`,
+        line: `${prices ? t('lists.products.priceLine', { price: money(one.price), unit: one.unit }) : one.unit} · ${one.code}`,
         words: [one.name, one.code, one.unit],
         phone: '',
       })),
-    [list, t, money],
+    [list, t, money, prices],
   );
   const named = (id: string) => {
     const one =

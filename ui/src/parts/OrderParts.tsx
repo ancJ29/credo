@@ -84,8 +84,8 @@ export const movedOf = (doc: OrderDoc | null, products: readonly Product[] | nul
     }),
   );
 
-/** An order line as the goods' row shows it, the one way for the table, the phone's read and the form: the "code · name", the quantity, its unit and price, the amount; given `moved` (the price its product holds now) a note says so, given `note` that note instead, and given `act` a press that removes the line. */
-export function useLineRow() {
+/** An order line as the goods' row shows it, the one way for the table, the phone's read and the form: the "code · name", the quantity, its unit and price, the amount; given `moved` (the price its product holds now) a note says so, given `note` that note instead, and given `act` a press that removes the line; with `prices` false its grey line says the quantity alone and no note of a moved price is made. */
+export function useLineRow(prices = true) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   return (
@@ -98,15 +98,17 @@ export function useLineRow() {
     price: priceOf(line.price, i18n.language),
     quantity: numberOf(line.quantity, i18n.language),
     amount: priceOf(line.amount, i18n.language),
-    each: t('orders.lineEach', {
-      quantity: numberOf(line.quantity, i18n.language),
-      unit: line.unit,
-      price: money(line.price),
-    }),
+    each: prices
+      ? t('orders.lineEach', {
+          quantity: numberOf(line.quantity, i18n.language),
+          unit: line.unit,
+          price: money(line.price),
+        })
+      : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
     sum: money(line.amount),
     note:
       more.note ??
-      (more.moved === undefined
+      (!prices || more.moved === undefined
         ? undefined
         : t('orders.priceMoved', { price: priceOf(more.moved, i18n.language) })),
     act: more.act && {
@@ -125,6 +127,8 @@ export function LinesTable({
   totalLabel,
   codes,
   notes,
+  prices = true,
+  totalShown = prices,
 }: {
   lines: readonly OrderLine[];
   total: number;
@@ -134,11 +138,15 @@ export function LinesTable({
   notes?: ReadonlyMap<string, string>;
   /** Each product's code as it is today (`useCodesNow`); none draws the codes the lines kept. */
   codes?: CodesNow;
+  /** Draw prices and amounts: off for a person who does not see prices. */
+  prices?: boolean;
+  /** Draw the total: it follows `prices`, and a delivery's sum to collect is drawn to more people. */
+  totalShown?: boolean;
 }) {
   const { t } = useTranslation();
   const money = useMoney();
   const headings = useLineHeadings();
-  const lineRow = useLineRow();
+  const lineRow = useLineRow(prices);
   return (
     <RecordLines
       headings={headings}
@@ -149,6 +157,8 @@ export function LinesTable({
         }),
       )}
       rows={rows}
+      prices={prices}
+      totalShown={totalShown}
       total={{ label: totalLabel ?? t('orders.total'), amount: money(total) }}
     />
   );
@@ -867,5 +877,7 @@ export function ProofPhoto({
 const PROOF_WIDTH = 420;
 
 /** The grey line of the goods' row: how many items and what they come to. */
-export const linesLine = (t: TFunction, count: number, total: string) =>
-  t(count === 1 ? 'orders.linesHeldOne' : 'orders.linesHeld', { count, total });
+export const linesLine = (t: TFunction, count: number, total: string | null) =>
+  total === null
+    ? t(count === 1 ? 'orders.linesCountOne' : 'orders.linesCount', { count })
+    : t(count === 1 ? 'orders.linesHeldOne' : 'orders.linesHeld', { count, total });

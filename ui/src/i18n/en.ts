@@ -1626,6 +1626,8 @@ export const en = {
     acts: 'Order actions',
     linesHeld: '{{count}} items, {{total}}',
     linesHeldOne: '1 item, {{total}}',
+    linesCount: '{{count}} items',
+    linesCountOne: '1 item',
     since: 'From {{day}}',
     emptyDays: 'No orders in the last {{days}} days',
     empty: 'Customers and products can be added right in the order.',

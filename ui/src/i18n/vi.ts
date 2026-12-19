@@ -1619,6 +1619,8 @@ export const vi: Dictionary = {
     acts: 'Thao tác với đơn hàng',
     linesHeld: '{{count}} sản phẩm, {{total}}',
     linesHeldOne: '{{count}} sản phẩm, {{total}}',
+    linesCount: '{{count}} sản phẩm',
+    linesCountOne: '{{count}} sản phẩm',
     since: 'Từ {{day}}',
     emptyDays: 'Không có đơn hàng nào trong {{days}} ngày qua',
     empty: 'Khách hàng và sản phẩm thêm được ngay trong đơn.',

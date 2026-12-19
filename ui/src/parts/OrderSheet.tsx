@@ -20,6 +20,7 @@ export function OrderSheet({
   colour,
   mayEdit,
   codes,
+  prices = true,
   onClose,
   onAct,
 }: {
@@ -30,6 +31,8 @@ export function OrderSheet({
   mayEdit: boolean;
   /** The customer's and the goods' codes as they are today (`useCodesNow`). */
   codes: CodesNow;
+  /** Draw prices, amounts and the total: off for a person who does not see prices. */
+  prices?: boolean;
   onClose: () => void;
   onAct: (act: OrderAct) => void;
 }) {
@@ -74,7 +77,11 @@ export function OrderSheet({
         },
         {
           title: t('orders.lines'),
-          body: <LinesTable lines={order.lines} total={order.total} rows codes={codes} />,
+          body: <LinesTable lines={order.lines} total={order.total}
+            rows
+            codes={codes}
+            prices={prices}
+          />,
         },
         { title: t('orders.sentTitle'), body: said },
       ]}

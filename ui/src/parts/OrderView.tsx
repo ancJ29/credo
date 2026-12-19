@@ -26,6 +26,7 @@ import { RecordSections, SectionCard } from '../components/organisms/SectionCard
 import { DetailField } from '../components/molecules/DetailField';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { usePhone } from '../usePhone';
+import { seesPrices } from '../sees';
 import { ICON_SIZES } from '../design-system/tokens';
 import { type CodesNow, useCodesNow } from '../codeNow';
 
@@ -35,9 +36,11 @@ function GoodsRow({
   products,
   codes,
   keptOpen,
+  prices,
 }: {
   doc: OrderDoc;
   products: readonly Product[] | null;
+  prices: boolean;
   /** Each product's code as it is today. */
   codes: CodesNow;
   keptOpen: readonly string[];
@@ -45,9 +48,9 @@ function GoodsRow({
   const { t } = useTranslation();
   const money = useMoney();
   const headings = useLineHeadings();
-  const lineRow = useLineRow();
+  const lineRow = useLineRow(prices);
   const { record: order } = doc;
-  const moved = movedOf(doc, products);
+  const moved = prices ? movedOf(doc, products) : new Map<string, number>();
   const notes = useDeliveredNotes(order);
   return (
     <RecordSections
@@ -61,7 +64,7 @@ function GoodsRow({
         fold="lines"
         icon={<IconPackage size={ICON_SIZES.inline} />}
         title={t('orders.lines')}
-        line={linesLine(t, order.lines.length, money(order.total))}
+        line={linesLine(t, order.lines.length, prices ? money(order.total) : null)}
       >
         <RecordLines
           headings={headings}
@@ -72,6 +75,7 @@ function GoodsRow({
               code: codes('products', { id: line.productId, code: line.code }),
             }),
           )}
+          prices={prices}
           total={{ label: t('orders.total'), amount: money(order.total) }}
         />
       </SectionCard>
@@ -85,11 +89,13 @@ function DraftGoodsRow({
   doc,
   codes,
   keptOpen,
+  prices,
 }: {
   page: PageProps;
   doc: OrderDoc;
   codes: CodesNow;
   keptOpen: readonly string[];
+  prices: boolean;
 }) {
   const products = useCopy('products', page, { every: true });
   return (
@@ -97,6 +103,7 @@ function DraftGoodsRow({
       doc={doc}
       codes={codes}
       keptOpen={keptOpen}
+      prices={prices}
       products={products.data ? products.data.records.map(({ record }) => record) : null}
     />
   );
@@ -132,6 +139,7 @@ export function OrderView({
   const { record: order } = doc;
   const { request } = order;
   const codes = useCodesNow(viewer, ['products']);
+  const prices = seesPrices(viewer.user);
   const notes = useDeliveredNotes(order);
   const none = noRequestOf(t, order);
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
@@ -211,9 +219,21 @@ export function OrderView({
               <NoteLine note={order.note} />
             </SectionCard>
             {page ? (
-              <DraftGoodsRow page={page} doc={doc} codes={codes} keptOpen={keptOpen} />
+              <DraftGoodsRow
+                page={page}
+                doc={doc}
+                codes={codes}
+                keptOpen={keptOpen}
+                prices={prices}
+              />
             ) : (
-              <GoodsRow doc={doc} products={null} codes={codes} keptOpen={keptOpen} />
+              <GoodsRow
+                doc={doc}
+                products={null}
+                codes={codes}
+                keptOpen={keptOpen}
+                prices={prices}
+              />
             )}
             <SectionCard
               fold="request"
@@ -242,7 +262,13 @@ export function OrderView({
         <NoteLine note={order.note} />
       </SectionCard>
       <SectionCard icon={<IconPackage size={ICON_SIZES.inline} />} title={t('orders.lines')}>
-        <LinesTable lines={order.lines} total={order.total} codes={codes} notes={notes} />
+        <LinesTable
+          lines={order.lines}
+          total={order.total}
+          codes={codes}
+          notes={notes}
+          prices={prices}
+        />
       </SectionCard>
       <SectionCard icon={<IconTruck size={ICON_SIZES.inline} />} title={t('orders.sentTitle')}>
         {sentOf(sentWide, <DeliveredBody page={viewer} order={order} fallback={sentWide} />)}
