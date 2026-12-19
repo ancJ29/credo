@@ -179,28 +179,30 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           onMove={(day) => void move(note.v, day)}
         />
       ) : null;
-    const tabs: PageTab[] = [
-      ...(one.state === 'delivered'
+    const info: PageTab = {
+      value: 'info',
+      label: t('orders.tabInfo'),
+      panel: <NoteInfo total={one.total} collects={collects} note={one.note} move={move_} />,
+    };
+    const lines: PageTab = {
+      value: 'lines',
+      label: t('orders.lines'),
+      panel: <NoteLines request={one} codes={codes} prices={prices} totalShown={collects} />,
+    };
+    // A delivered note's proof comes first; the tuple's type says there is always a first tab.
+    const tabs: [PageTab, ...PageTab[]] =
+      one.state === 'delivered'
         ? [
             {
               value: 'proof',
               label: t('orders.proofTitle'),
               panel: <ProofPhoto page={page} id={one.id} bare />,
             },
+            info,
+            lines,
           ]
-        : []),
-      {
-        value: 'info',
-        label: t('orders.tabInfo'),
-        panel: <NoteInfo total={one.total} collects={collects} note={one.note} move={move_} />,
-      },
-      {
-        value: 'lines',
-        label: t('orders.lines'),
-        panel: <NoteLines request={one} codes={codes} prices={prices} totalShown={collects} />,
-      },
-    ];
-    const value = tabs.some((tab) => tab.value === opened) ? opened! : (tabs[0]?.value ?? 'info');
+        : [info, lines];
+    const value = tabs.some((tab) => tab.value === opened) ? opened! : tabs[0].value;
     const head = (
       <NoteHead
         request={one}
