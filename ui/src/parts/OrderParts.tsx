@@ -4,6 +4,7 @@ import {
   type DeliveryRequest,
   type FlowColour,
   type Language,
+  mapUrlIsValid,
   type Order,
   type OrderDoc,
   type OrderLine,
@@ -19,6 +20,7 @@ import { DayBox } from './DayBox';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { codeOrNotNamed } from '../staffNames';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { MapLink } from '../components/atoms/MapLink';
 import { IconCircleX } from '@tabler/icons-react';
 import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +44,12 @@ import type { CodesNow } from '../codeNow';
 /** The address a delivery request's customer was kept with, empty where there is none. */
 export const addressOf = ({ customer }: DeliveryRequest) => textIn(customer.extra['address']);
 
+/** The Google Maps link a delivery request's customer was kept with, empty where there is none or it is not a map link. */
+export const mapUrlOf = ({ customer }: Pick<DeliveryRequest, 'customer'>) => {
+  const url = textIn(customer.extra['mapUrl']);
+  return mapUrlIsValid(url) ? url : '';
+};
+
 /** A customer as an order kept them: name and code, phone and address when there are any. The name is as written; `code` is the customer's code today where the page has it, else the one kept. */
 export function CustomerBlock({
   customer,
@@ -53,12 +61,14 @@ export function CustomerBlock({
   const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
   const address = textIn(customer.extra['address']);
+  const mapUrl = address === '' ? '' : mapUrlOf({ customer });
   return (
     <Stack gap={2}>
       <Text {...TYPE.bodyStrong}>{customer.name}</Text>
       <Text {...TYPE.caption}>{code}</Text>
       {phone !== '' && <PhoneText phone={phone} />}
       {address !== '' && <Text size="sm">{t('orders.address', { address })}</Text>}
+      {mapUrl !== '' && <MapLink url={mapUrl} />}
     </Stack>
   );
 }

@@ -100,7 +100,9 @@ async function priced(
   if (lines.kind !== 'priced') {
     throw new HttpError(400, 'Bad request', { details: 'a customer and products of the lists' });
   }
-  return { customer, lines: lines.lines, total: lines.total };
+  // The customer's other addresses stay in their book: they do not travel in every order and delivery.
+  const { addresses: _book, ...extra } = customer.extra;
+  return { customer: { ...customer, extra }, lines: lines.lines, total: lines.total };
 }
 
 /** A draft's customer and each product of its lines are still in the lists, else a 400 that names the first one gone. */

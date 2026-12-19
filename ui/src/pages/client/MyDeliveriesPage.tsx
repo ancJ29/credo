@@ -31,7 +31,8 @@ import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
 import { useCodesNow } from '../../codeNow';
 import { deliveryPath, useDeliveryQuick } from '../../parts/DayDeliveries';
-import { addressOf, NoteLine } from '../../parts/OrderParts';
+import { MapLink } from '../../components/atoms/MapLink';
+import { addressOf, mapUrlOf, NoteLine } from '../../parts/OrderParts';
 import { plainPress } from '../../quick';
 import { seesPrices, useCarried } from '../../sees';
 import { usePhone } from '../../usePhone';
@@ -100,6 +101,12 @@ export function MyDeliveriesPage(page: PageProps) {
         )}
         <Text>{request.customer.name}</Text>
         <Text {...TYPE.caption}>{addressOf(request)}</Text>
+        {addressOf(request) !== '' && mapUrlOf(request) !== '' && (
+          // A press on the link opens the map, not the card.
+          <div onClick={(event) => event.stopPropagation()}>
+            <MapLink url={mapUrlOf(request)} />
+          </div>
+        )}
         <NoteLine note={request.note} />
         {request.state === 'waiting' && request.corrected && (
           <div>

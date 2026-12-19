@@ -11,7 +11,8 @@ import { plainPress, useQuick } from '../quick';
 import { isLate, isUrgent } from '../deliveryMarks';
 import { DeliverySheet } from './DeliverySheet';
 import { StatusMarked } from './StatusMarked';
-import { addressOf } from './OrderParts';
+import { addressOf, mapUrlOf } from './OrderParts';
+import { MapLink } from '../components/atoms/MapLink';
 import classes from './DayDeliveries.module.css';
 
 /** A delivery request's own page: the office's, or the driver's (`own`). The id says the day it was made, which finds it. */
@@ -124,7 +125,16 @@ export function DeliveryTable({
   const drawn = (request: DeliveryRequest): Record<Cell, ReactNode> => ({
     driver: request.driver.name,
     customer: request.customer.name,
-    address: addressOf(request),
+    address: (
+      <>
+        {addressOf(request)}
+        {addressOf(request) !== '' && mapUrlOf(request) !== '' && (
+          <div onClick={(event) => event.stopPropagation()}>
+            <MapLink url={mapUrlOf(request)} />
+          </div>
+        )}
+      </>
+    ),
     order: request.order.number,
     total: money(request.total),
     state: (
