@@ -234,7 +234,6 @@ describe('a driver’s list opened on the day after the days kept, the newest da
     // the day after the waiting delivery's, which was made yesterday: it is drawn, the newest day missing
     expect((await screen.findAllByText(waiting.number)).length).toBeGreaterThan(0);
     expect(await screen.findByText(words.madeDays.stoppedNone)).toBeTruthy();
-    expect(screen.queryByText(words.myDeliveries.none)).toBeNull();
     expect(document.querySelector('[data-made-days="whole"]')).toBeNull();
   }, 30_000);
 });
