@@ -14,7 +14,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Anchor, Group, Text } from '@mantine/core';
+import { Anchor, Text } from '@mantine/core';
 import { IconCopy } from '@tabler/icons-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { failedWords } from '../failedWords';
@@ -44,7 +44,6 @@ import { useBefore } from '../useBefore';
 import { useRecordEdit } from '../useRecordEdit';
 import { SaveMessage, type RecordOutcome } from '../components/organisms/SaveMessage';
 import { type EditAct, RecordActs } from '../components/molecules/RecordActs';
-import { ActionMenu } from '../components/atoms/ActionMenu';
 import { ICON_SIZES } from '../design-system/tokens';
 import type { PageProps } from '../page';
 import { CopyFailed } from './CopyAge';
@@ -230,7 +229,12 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           recordWord={words.of('order', doc.record)}
           recordColour={words.colourOf('order', doc.record)}
           back={{ href: '/orders', children: t('orders.back') }}
-          card={{ words: doc.record.customer.name, parent: t('nav.orders'), edit }}
+          card={{
+            words: doc.record.customer.name,
+            parent: t('nav.orders'),
+            edit,
+            more: copyAct.length > 0 ? { label: t('person.moreActs'), acts: copyAct } : undefined,
+          }}
           subtitle={
             held ? <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag> : undefined
           }
@@ -243,11 +247,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           onRetry={copy.reload}
         >
           {pulling}
-          {phone && copyAct.length > 0 && (
-            <Group justify="flex-end">
-              <ActionMenu label={t('person.moreActs')} acts={copyAct} />
-            </Group>
-          )}
           {doc.record.copiedFrom && (
             <Text>
               <Anchor component={Link} to={`/orders/${doc.record.copiedFrom.id}`}>

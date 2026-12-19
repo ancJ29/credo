@@ -8,6 +8,7 @@ import { IconAction } from '../atoms/IconAction';
 import { StatusBadge, type Status } from '../atoms/StatusBadge';
 import { type Unit, UnitWords } from '../atoms/UnitWords';
 import { ActionButton } from '../atoms/ActionButton';
+import { ActionMenu, type MenuAct } from '../atoms/ActionMenu';
 import { ICON_SIZES, PHONE_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
 import type { EditAct } from '../molecules/RecordActs';
 import { TitleRow, type TitleBack } from '../molecules/TitleRow';
@@ -71,23 +72,40 @@ export function PageHeader({
     return (
       <>
         {/* A docked record's way back is the dock's, so its title row holds the edit alone, and none where there is no edit. */}
-        {(!docked || edit) && (
+        {(!docked || edit || card.more) && (
           <TitleRow
             back={docked ? undefined : { to: back.href, label: back.children, words: card.parent }}
             acts={
-              edit &&
-              (edit.editing ? (
+              (edit || card.more) &&
+              (edit?.editing ? (
                 <ActionButton meaning="quiet" onClick={edit.onStop}>
                   {edit.stop}
                 </ActionButton>
-              ) : (
+              ) : card.more ? (
+                // Where the page has other acts, the pencil is the menu's first act: one "⋯" in the corner.
+                <ActionMenu
+                  label={card.more.label}
+                  acts={[
+                    ...(edit
+                      ? [
+                          {
+                            label: edit.edit,
+                            icon: <IconPencil size={ICON_SIZES.field} />,
+                            onClick: edit.onEdit,
+                          },
+                        ]
+                      : []),
+                    ...card.more.acts,
+                  ]}
+                />
+              ) : edit ? (
                 <IconAction
                   accent
                   label={edit.edit}
                   icon={<IconPencil size={ICON_SIZES.bar} />}
                   onClick={edit.onEdit}
                 />
-              ))
+              ) : undefined)
             }
           />
         )}
@@ -194,4 +212,6 @@ export type RecordCard = {
   unit?: Unit;
   parent: string;
   edit?: EditAct;
+  // The page's other acts: where it has any, the title row's end is one "⋯" menu holding the edit first and these, not the pencil.
+  more?: { label: string; acts: MenuAct[] };
 };
