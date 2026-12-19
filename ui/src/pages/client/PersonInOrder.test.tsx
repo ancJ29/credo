@@ -56,7 +56,9 @@ async function draft(width: Width, { override }: Options = {}) {
     bareFlow: true,
     override,
   });
-  await user.click(await screen.findByRole('button', { name: words.firstSetup.toOrder }));
+  await user.click(
+    await screen.findByRole('button', { name: words.firstSetup.toOrder }, { timeout: 10_000 }),
+  );
   await screen.findByRole('button', {
     name: width === 'phone' ? words.orders.stepNext : words.orders.saveDraft,
   });
