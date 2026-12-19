@@ -209,7 +209,9 @@ export function ContactBlock({
 }) {
   const code = customerCodeNow(useCodesNow(page, ['customers']), customer);
   if (!fill || !mayFill(page.user)) {
-    return <CustomerBlock customer={customer} code={code} to={customerPathFor(page.user, customer)} />;
+    return (
+      <CustomerBlock customer={customer} code={code} to={customerPathFor(page.user, customer)} />
+    );
   }
   return <FilledBlock page={page} customer={customer} code={code} act={act} />;
 }

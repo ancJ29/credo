@@ -366,7 +366,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               onDone={(saved) => putOrder(client, saved)}
               onTheirs={onTheirs}
               onOpen={setCorrecting}
-              asked={askedCorrect}
+              pressed={askedCorrect}
               quiet={phone}
             />
           )}

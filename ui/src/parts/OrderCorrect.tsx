@@ -54,7 +54,7 @@ export function OrderCorrect({
   onDone,
   onTheirs,
   onOpen,
-  asked = 0,
+  pressed = 0,
   quiet = false,
 }: {
   page: PageProps;
@@ -64,7 +64,7 @@ export function OrderCorrect({
   /** Told while the form is open (and false once it closes or the part goes): the page's one filled button is its save then. */
   onOpen: (open: boolean) => void;
   /** A phone's menu item "Sửa đơn" pressed: each press opens the form. */
-  asked?: number;
+  pressed?: number;
   /** The press that opens the form is the head's menu item (a phone): no button is drawn here. */
   quiet?: boolean;
 }) {
@@ -75,9 +75,12 @@ export function OrderCorrect({
   const products = useCopy('products', page, { every: true });
   const save = useSave<OrderDoc>(page);
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (asked > 0) setOpen(true);
-  }, [asked]);
+  // Each press of the menu's item opens the form, once.
+  const [seen, setSeen] = useState(pressed);
+  if (seen !== pressed) {
+    setSeen(pressed);
+    setOpen(true);
+  }
   useEffect(() => {
     onOpen(open);
     return () => onOpen(false);
