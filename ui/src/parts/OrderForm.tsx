@@ -263,7 +263,7 @@ function FormFields({
         };
       }),
     ],
-    [customers, t],
+    [customers],
   );
   const pickableProducts = useMemo(
     () =>
