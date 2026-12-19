@@ -21,4 +21,9 @@ describe('lineParts', () => {
     const { container } = render(<p>{lineParts(['GH-261103-002', undefined, ''])}</p>);
     expect(container.textContent).toBe('GH-261103-002');
   });
+
+  it('gives no line at all where no part is left, so a row draws its placeholder and no empty description', () => {
+    expect(lineParts([])).toBeUndefined();
+    expect(lineParts([undefined, ''])).toBeUndefined();
+  });
 });

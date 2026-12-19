@@ -11,7 +11,7 @@ import {
   newFiledId,
 } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, demoId } from '@credo/shared/demo';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -241,6 +241,69 @@ describe('the orders of a day a typed code names', () => {
     await waitFor(() => expect(result.current.settled).toBe(true));
     expect(result.current.data).toEqual([far]);
     expect(daysRead(ordersCopy).filter((day) => day === FAR)).toHaveLength(1);
+  });
+
+  it('stays shown while "Earlier" steps toward its week and that week’s other days are still being read, and is no “no match”', async () => {
+    const { ordersCopy, page, wrapper } = device([docOf(far)]);
+    const answer = ordersCopy.getMockImplementation()!;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    // the far day answers at once; every other day beyond the first week is held back
+    const nearest = addDays(DEMO_TODAY, 1 - ORDER_LIST_DAYS);
+    ordersCopy.mockImplementation(async (day, ...rest) => {
+      if (day < nearest && day !== FAR) await held;
+      return answer(day, ...rest);
+    });
+    const { result, rerender } = renderHook(({ weeks }) => useOrders(page, weeks, FAR), {
+      wrapper,
+      initialProps: { weeks: 1 },
+    });
+    await waitFor(() => expect(result.current.data).toEqual([far]));
+
+    // six weeks asked: the far day falls inside the sixth, which is not drawn yet
+    rerender({ weeks: 6 });
+    await waitFor(() => expect(daysRead(ordersCopy)).toContain(addDays(DEMO_TODAY, -20)));
+    expect(result.current.data).toEqual([far]);
+    expect(result.current.seeking).toBe(false);
+    expect(result.current.settled).toBe(false);
+
+    release();
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.data).toEqual([far]);
+    expect(daysRead(ordersCopy).filter((day) => day === FAR)).toHaveLength(1);
+  });
+
+  it('is not being sought while its read waits for the network, so the page says there is no match', async () => {
+    const { ordersCopy, page, wrapper } = device([docOf(draft), docOf(far)]);
+    const { result, rerender } = renderHook(({ named }) => useOrders(page, 1, named), {
+      wrapper,
+      initialProps: { named: undefined as string | undefined },
+    });
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    onlineManager.setOnline(false);
+    try {
+      act(() => rerender({ named: FAR }));
+      expect(daysRead(ordersCopy)).not.toContain(FAR);
+      expect(result.current).toMatchObject({ data: [draft], seeking: false });
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    await waitFor(() => expect(result.current.data).toEqual([draft, far]));
+  });
+
+  it('says a failed check of the far day', async () => {
+    const { client, ordersCopy, page, wrapper } = device([docOf(draft), docOf(far)]);
+    const { result } = renderHook(() => useOrders(page, 1, FAR), { wrapper });
+    await waitFor(() => expect(result.current.data).toEqual([draft, far]));
+    expect(result.current.checkFailed).toBe(false);
+
+    const answer = ordersCopy.getMockImplementation()!;
+    ordersCopy.mockImplementation((day, ...rest) =>
+      day === FAR ? Promise.reject(new ApiError(503)) : answer(day, ...rest),
+    );
+    await act(() => client.refetchQueries());
+    await waitFor(() => expect(result.current.checkFailed).toBe(true));
+    expect(result.current.data).toEqual([draft, far]);
   });
 
   it('adds no day where it is none, inside the weeks or after tomorrow', async () => {

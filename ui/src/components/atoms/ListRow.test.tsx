@@ -295,4 +295,12 @@ describe('ListRow', () => {
       .getAttribute('width');
     expect(Number(icon)).toBe(ICON_SIZES.field);
   });
+
+  it('a row that fits draws as before: its words, then its tag, in the one grey line (the stylesheet’s wrap is seen in the pins)', () => {
+    draw(<Held over={{ line: 'DH-1 · 3 đ', tag: <b>Trial</b>, acts: [] }} />);
+    const line = screen.getByText('Trial').parentElement!;
+    expect([...line.children].map((child) => child.textContent)).toEqual(['DH-1 · 3 đ', 'Trial']);
+    expect(line.firstElementChild?.id).toMatch(/-line$/);
+    expect(line.lastElementChild?.tagName).toBe('B');
+  });
 });

@@ -79,7 +79,11 @@ export function useOrders(page: PageProps, weeks: number, named?: string) {
     answered.flatMap((week) => weekOf(week).filter(Boolean)).length -
     (answered.includes(0) && days.held[0] ? 1 : 0);
   const drawn = answered.includes(0) && read > 0;
-  const beyond = named !== undefined && named < addDays(today, 1 - weeks * ORDER_LIST_DAYS);
+  // Beyond the weeks drawn, not the weeks asked for: a week is drawn once its seven days answer, so a day inside a week still
+  // being read is held by its own read until the week is drawn.
+  const reached = answered.findIndex((week, at) => week !== at);
+  const drawnWeeks = reached === -1 ? answered.length : reached;
+  const beyond = named !== undefined && named < addDays(today, 1 - drawnWeeks * ORDER_LIST_DAYS);
   const far = useCopies(beyond ? [dayCopy('orders', named)] : [], page);
   const { docs, checkFailed, lives } = useShown(
     page,
@@ -89,11 +93,11 @@ export function useOrders(page: PageProps, weeks: number, named?: string) {
     status: drawn ? ('ready' as const) : days.status,
     data: drawn ? docs.map(({ record }) => record) : null,
     /** The day a typed code names is being read. */
-    seeking: drawn && far.status === 'loading',
+    seeking: drawn && far.status === 'loading' && !far.paused,
     /** The delivery an order waits on, where it is read. */
     liveOf: (orderId: string) => lives.get(orderId),
     settled: days.status === 'ready',
-    checkFailed: days.heldFailed || checkFailed,
+    checkFailed: days.heldFailed || far.heldFailed || checkFailed,
     /** A day that was never read and could not be now is left out of the list; said only above a list that is drawn. */
     dayMissed: (days.dayMissed || far.dayMissed) && drawn,
     /** How many days the list was read from: an empty list speaks for these and no more. */
