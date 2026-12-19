@@ -413,7 +413,12 @@ export function registerOrderRoutes(
           day: body.day,
           state: 'waiting',
           driver,
-          order: { id, day, number: order.number },
+          order: {
+            id,
+            day,
+            ...(order.orderedOn === undefined ? {} : { orderedOn: order.orderedOn }),
+            number: order.number,
+          },
           customer: withPlace(order.customer, body.place),
           lines: given,
           total: given.reduce((sum, line) => sum + line.amount, 0),
