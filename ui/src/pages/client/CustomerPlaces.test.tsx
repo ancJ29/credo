@@ -1,0 +1,223 @@
+import { DEMO_CUSTOMERS } from '@credo/shared/demo';
+import { ADDRESS_MAX, ADDRESSES_MAX, type CustomerDoc } from '@credo/shared';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { docIn } from '../../../tests/lists';
+import { openApp, type Spied } from '../../../tests/open';
+import type { Api } from '../../api';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.en;
+const user = userEvent.setup({ delay: null });
+const one = DEMO_CUSTOMERS[0];
+const MAIN = 'https://maps.app.goo.gl/main';
+const SIDE = 'https://maps.app.goo.gl/side';
+const SIDE_ID = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+
+/** The customer's copy as the page first reads it, its extra changed. */
+const withExtra =
+  (change: (extra: Record<string, unknown>) => Record<string, unknown>) =>
+  (spied: Spied, original: Api) =>
+    spied.customersCopy.mockImplementationOnce(async (version) => {
+      const read = await original.customersCopy(version);
+      return read.changed
+        ? {
+            ...read,
+            data: {
+              records: read.data.records.map((doc): CustomerDoc =>
+                doc.record.id === one.id
+                  ? { ...doc, record: { ...doc.record, extra: change(doc.record.extra) } }
+                  : doc,
+              ),
+            },
+          }
+        : read;
+    });
+
+const open = (change: (extra: Record<string, unknown>) => Record<string, unknown>) => {
+  const drawn = openApp(`/customers/${one.id}`, {
+    override: (spied, original) => withExtra(change)(spied, original),
+  });
+  return drawn;
+};
+const edit = () => user.click(screen.getByRole('button', { name: words.person.edit }));
+const saveBar = () => screen.getByRole('button', { name: words.settings.save });
+const addressCard = () =>
+  within(
+    screen
+      .getByRole('heading', { level: 3, name: words.lists.columns.address })
+      .closest('section')!,
+  );
+const heading = () => screen.findByRole('heading', { level: 2, name: one.name });
+
+describe('a customer’s addresses: the main one with its map link, and the others', () => {
+  it('reads the main address and each other address with its map link, a link opening a new tab', async () => {
+    open((extra) => ({
+      ...extra,
+      address: '1 Main St',
+      mapUrl: MAIN,
+      addresses: [
+        { id: SIDE_ID, address: '2 Side St', mapUrl: SIDE },
+        { id: '01JABCDEFGHJKMNPQRSTVWXYZ1', address: '3 Plain St' },
+      ],
+    }));
+    await heading();
+
+    const card = addressCard();
+    expect(card.getByText('1 Main St')).toBeTruthy();
+    expect(card.getByText('2 Side St')).toBeTruthy();
+    expect(card.getByText('3 Plain St')).toBeTruthy();
+    const links = card.getAllByRole('link', { name: words.places.view });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([MAIN, SIDE]);
+    expect(links[0].getAttribute('target')).toBe('_blank');
+    expect(links[0].getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('reads a customer with no address as a dash, with no link', async () => {
+    open(({ address: _a, mapUrl: _m, addresses: _l, ...rest }) => rest);
+    await heading();
+
+    expect(addressCard().getByText('—')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: words.places.view })).toBeNull();
+  });
+
+  it('reads another address alone where the main one is empty', async () => {
+    open(({ address: _a, mapUrl: _m, ...rest }) => ({
+      ...rest,
+      addresses: [{ id: SIDE_ID, address: '2 Side St' }],
+    }));
+    await heading();
+
+    expect(addressCard().getByText('2 Side St')).toBeTruthy();
+    expect(addressCard().queryByText('—')).toBeNull();
+  });
+
+  it('adds an address with its link, keeps the main link, and sends the book with an id for each', async () => {
+    const drawn = open((extra) => ({ ...extra, address: '1 Main St', mapUrl: MAIN }));
+    await heading();
+    const { v } = await docIn(drawn.api, 'customers', one.id);
+    await edit();
+
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: words.places.link }).value).toBe(
+      MAIN,
+    );
+    await user.click(screen.getByRole('button', { name: words.places.add }));
+    await user.type(screen.getByRole('textbox', { name: words.places.address }), '2 Side St');
+    await user.click(screen.getByRole('button', { name: words.places.addLink }));
+    const [, side] = screen.getAllByRole('textbox', { name: words.places.link });
+    await user.type(side, SIDE);
+    await user.click(saveBar());
+
+    await screen.findByRole('status');
+    const [, sent] = drawn.api.saveCustomer.mock.calls[0];
+    expect(sent).toMatchObject({
+      version: v,
+      extra: {
+        address: '1 Main St',
+        mapUrl: MAIN,
+        addresses: [{ address: '2 Side St', mapUrl: SIDE }],
+      },
+    });
+    const book = sent.extra['addresses'] as { id: string }[];
+    expect(book[0].id).toMatch(/^[0-9A-Z]{26}$/);
+  });
+
+  it('changes one of two other addresses and sends the other as it was, a link-less one with no link', async () => {
+    const drawn = open((extra) => ({
+      ...extra,
+      addresses: [
+        { id: SIDE_ID, address: '2 Side St', mapUrl: SIDE },
+        { id: '01JABCDEFGHJKMNPQRSTVWXYZ1', address: '3 Plain St' },
+      ],
+    }));
+    await heading();
+    await edit();
+
+    const plain = screen.getAllByRole('textbox', { name: words.places.address })[1];
+    await user.type(plain, ' B');
+    await user.click(saveBar());
+
+    await screen.findByRole('status');
+    const [, sent] = drawn.api.saveCustomer.mock.calls[0];
+    expect(sent.extra['addresses']).toEqual([
+      { id: SIDE_ID, address: '2 Side St', mapUrl: SIDE },
+      { id: '01JABCDEFGHJKMNPQRSTVWXYZ1', address: '3 Plain St B' },
+    ]);
+  });
+
+  it('refuses a link that is not Google Maps’, once a save was tried, and sends nothing', async () => {
+    const drawn = open((extra) => ({ ...extra, address: '1 Main St' }));
+    await heading();
+    await edit();
+
+    await user.click(screen.getByRole('button', { name: words.places.addLink }));
+    await user.type(
+      screen.getByRole('textbox', { name: words.places.link }),
+      'https://example.com',
+    );
+    expect(screen.queryByText(words.places.invalid)).toBeNull();
+    await user.click(saveBar());
+
+    expect(await screen.findByText(words.places.invalid)).toBeTruthy();
+    expect(drawn.api.saveCustomer).not.toHaveBeenCalled();
+  });
+
+  it('refuses a bad link in another address as well', async () => {
+    const drawn = open((extra) => ({
+      ...extra,
+      addresses: [{ id: SIDE_ID, address: '2 Side St', mapUrl: SIDE }],
+    }));
+    await heading();
+    await edit();
+
+    const [side] = screen.getAllByRole('textbox', { name: words.places.link });
+    await user.type(side, '{Home}x');
+    await user.click(saveBar());
+
+    expect(await screen.findByText(words.places.invalid)).toBeTruthy();
+    expect(drawn.api.saveCustomer).not.toHaveBeenCalled();
+  });
+
+  it('drops a link beside no address, drops an address left empty, and removes an address on “Remove”', async () => {
+    const drawn = open((extra) => ({
+      ...extra,
+      address: '1 Main St',
+      mapUrl: MAIN,
+      addresses: [
+        { id: SIDE_ID, address: '2 Side St', mapUrl: SIDE },
+        { id: '01JABCDEFGHJKMNPQRSTVWXYZ1', address: '3 Plain St' },
+      ],
+    }));
+    await heading();
+    await edit();
+
+    await user.clear(screen.getByRole('textbox', { name: words.lists.columns.address }));
+    // Remove the first address; the one left is emptied.
+    await user.click(screen.getAllByRole('button', { name: words.places.remove })[0]);
+    await user.clear(screen.getByRole('textbox', { name: words.places.address }));
+    await user.click(saveBar());
+
+    await screen.findByRole('status');
+    const [, sent] = drawn.api.saveCustomer.mock.calls[0];
+    expect(sent.extra).not.toHaveProperty('address');
+    expect(sent.extra).not.toHaveProperty('mapUrl');
+    expect(sent.extra).not.toHaveProperty('addresses');
+  });
+
+  it('offers no more addresses once the book is full, and a long text stops at its bound', async () => {
+    open((extra) => ({
+      ...extra,
+      addresses: Array.from({ length: ADDRESSES_MAX }, (_, at) => ({
+        id: `01JABCDEFGHJKMNPQRSTVWXY${String(at).padStart(2, '0')}`,
+        address: `Street ${at}`,
+      })),
+    }));
+    await heading();
+    await edit();
+
+    expect(screen.queryByRole('button', { name: words.places.add })).toBeNull();
+    const [box] = screen.getAllByRole('textbox', { name: words.places.address });
+    expect(box.getAttribute('maxlength')).toBe(String(ADDRESS_MAX));
+  });
+});

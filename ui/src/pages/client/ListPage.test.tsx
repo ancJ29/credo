@@ -891,9 +891,11 @@ describe('the customers and the products', () => {
     expect(await screen.findByRole('heading', { level: 2, name: noted.name })).toBeTruthy();
     expect(screen.getAllByText(noted.name).length).toBeGreaterThan(0);
     expect(screen.getByText(noted.unit)).toBeTruthy();
+    // Without `prices.canView` the page draws no price at all.
     expect(
-      screen.getByText(new RegExp(new Intl.NumberFormat('en').format(noted.price))),
-    ).toBeTruthy();
+      screen.queryByText(new RegExp(new Intl.NumberFormat('en').format(noted.price))),
+    ).toBeNull();
+    expect(screen.getByRole('heading', { level: 3, name: words.lists.columns.unit })).toBeTruthy();
     expect(screen.getByText(noted.extra['note'] as string)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
     expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
@@ -901,6 +903,35 @@ describe('the customers and the products', () => {
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.queryByText(words.lists.write.price)).toBeNull();
     expect(document.querySelector('[data-required], [aria-required="true"]')).toBeNull();
+  });
+
+  it('Whoever edits products but does not see prices has no price box, no price in the list and no “add”, and a save keeps the price it was', async () => {
+    const one = DEMO_PRODUCTS[0];
+    const editor = {
+      'products.canView': true,
+      'products.canEdit': true,
+      'products.canCreate': true,
+    };
+    const as = (spied: Spied) =>
+      spied.me.mockResolvedValue({ user: { name: 'Sửa', root: false, permissions: editor } });
+    const list = openApp('/products', { override: as });
+    await screen.findByText(one.name);
+    expect(screen.queryByRole('columnheader', { name: words.lists.columns.price })).toBeNull();
+    expect(screen.queryByText(words.lists.products.newButton)).toBeNull();
+    list.unmount();
+
+    const drawn = openApp(`/products/${one.id}`, { override: as });
+    await screen.findByRole('heading', { level: 2, name: one.name });
+    await edit();
+    expect(screen.queryByRole('textbox', { name: starting(words.lists.write.price) })).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: starting(words.lists.columns.unit) }), 'x');
+    await userEvent.click(saveBar());
+
+    await screen.findByRole('status');
+    expect(drawn.api.saveProduct).toHaveBeenCalledExactlyOnceWith(
+      one.id,
+      expect.objectContaining({ price: one.price, unit: `${one.unit}x` }),
+    );
   });
 
   it('An emptied note removes its key and a key the page does not show survives a save; a note left as it was keeps its key, even one that is not text', async () => {
@@ -1075,9 +1106,14 @@ describe('the customers and the products', () => {
       },
     });
     expect(await screen.findByRole('heading', { level: 2, name: quiet.name })).toBeTruthy();
+    // A reader who does not see prices has the unit card with no price in its title.
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(headings);
+    ).toEqual(
+      headings.map((title) =>
+        title === words.lists.products.unitPrice ? words.lists.columns.unit : title,
+      ),
+    );
     expect(note().getByText('—')).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(reader.container.querySelectorAll('.mantine-Grid-col')).toHaveLength(2);
