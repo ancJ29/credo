@@ -278,7 +278,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         edit: t('person.edit'),
         stop: t('person.stopEdit'),
         onEdit: () => record.edit(true),
-        onStop: () => record.edit(false),
       }
     : undefined;
 
