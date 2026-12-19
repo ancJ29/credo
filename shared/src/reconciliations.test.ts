@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_RECONCILIATIONS, DEMO_TODAY, demoId } from './demo';
 import { newFiledId } from './ids';
-import { addDays, type DeliveryRequest, TOTAL_MAX } from './orders';
+import { addDays, type DeliveryRequest, REQUEST_KIND, TOTAL_MAX } from './orders';
 import {
   closeDayRequestSchema,
   closeRequestFor,
@@ -136,7 +136,10 @@ describe('a closed day', () => {
       '/api/reconciliations/2026-11-03/d1/close',
     );
     const list = {
-      records: DEMO_DELIVERIES.map((record, n) => ({ v: demoId(n), record })),
+      records: DEMO_DELIVERIES.map((record, n) => ({
+        v: demoId(n),
+        record: stamped(REQUEST_KIND, record),
+      })),
     };
     expect(storedDeliveriesSchema.parse(list)).toEqual(list);
     expect(storedDeliveriesSchema.parse({ records: [] })).toEqual({ records: [] });
