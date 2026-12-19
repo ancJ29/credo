@@ -589,7 +589,7 @@ async function dayDeliveries(
     if (as === null) throw new Error(`the seed found no sign-in record for ${request.driver.code}`);
     const photo = photos[Math.floor(plan.photoDraw * photos.length)];
     // The phone's order: ask where to send the picture, send it, then mark delivered.
-    await sendPicture(driver.photos, photo, async (body) => {
+    await sendPicture(driver.photos, photo, plan.deliverAt, async (body) => {
       const asked = await driver.must<PhotoAddressReply>(
         'POST',
         deliveryRoutes.photoAddress(request.id),

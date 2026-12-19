@@ -34,7 +34,7 @@ import { boxDay, boxDays, pickDays, typeDay } from '../../../tests/typeDay';
 import { openRecordPage } from '../../../tests/record';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError, type DeliveryResult } from '../../api';
-import { shownDay } from '../../day';
+import { dayOf, minuteOf, shownDay } from '../../day';
 
 import { DICTIONARIES } from '../../i18n';
 
@@ -50,6 +50,12 @@ const today = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY);
 const waiting = today.find((one) => one.state === 'waiting' && one.driver.code === 'EMP-0006')!;
 const cancelled = today.find((one) => one.state === 'cancelled')!;
 const at = (request: { day: string; id: string }) => `/deliveries/${request.id}`;
+/** The line under a delivered request's photo: who took it and when, as the data set delivered it. */
+const takenLine = (request: { driver: { name: string }; deliveredAt?: number | undefined }) =>
+  words.orders.proofTaken
+    .replace('{{name}}', request.driver.name)
+    .replace('{{time}}', minuteOf(request.deliveredAt!, 'en'))
+    .replace('{{day}}', dayOf(request.deliveredAt!, 'en'));
 
 /** The text of each row of a table, cell by cell. */
 const rowsOf = (table: HTMLElement) =>
@@ -392,6 +398,8 @@ describe('a delivered request', () => {
       name: words.orders.proofAlt,
     });
     expect(proof.getAttribute('src')).toBe(DEMO_DELIVERY_PHOTOS[delivered.id]);
+    // who took it and when, in one line under the picture
+    expect(await screen.findByText(takenLine(delivered))).toBeTruthy();
     // no cancel is offered after it
     expect(
       screen.queryByRole('heading', { level: 3, name: words.orders.cancelRequest }),
@@ -407,6 +415,20 @@ describe('a delivered request', () => {
     ).toBe(true);
     expect(screen.getByRole('link', { name: delivered.number })).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 3, name: words.orders.cancelOrder })).toBeNull();
+  });
+
+  it('A photo sent before its record existed has no line under it, only the picture', async () => {
+    openApp(at(delivered), {
+      as: LAN,
+      override: (spied, original) =>
+        spied.getDeliveryPhoto.mockImplementation(async (id) => ({
+          url: (await original.getDeliveryPhoto(id)).url,
+        })),
+    });
+
+    expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
+    expect(screen.queryByText(takenLine(delivered))).toBeNull();
+    expect(screen.queryByText(/^Taken by/)).toBeNull();
   });
 
   it('A delivered request whose picture never arrived shows the office “The photo did not arrive.”, never a broken picture', async () => {

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
 import { atWidth } from '../../tests/width';
+import { shownDay } from '../day';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { ENTRIES, KIND_OF_PAGE } from './entries';
 import { followedWords, heldWords } from './Charter';
@@ -96,6 +97,15 @@ describe('Gallery', () => {
     const proof = within(part().getByRole('figure', { name: 'A delivery’s proof' }));
     expect(proof.getByRole('heading', { level: 3, name: words.orders.proofTitle })).toBeDefined();
     expect(proof.getByRole('img', { name: words.orders.proofAlt })).toBeDefined();
+    // who took it and when, in one muted line under the picture
+    expect(
+      proof.getByText(
+        words.orders.proofTaken
+          .replace('{{name}}', SAMPLES.vi.people[0].name)
+          .replace('{{time}}', '10:42')
+          .replace('{{day}}', shownDay('2026-12-16', 'vi')),
+      ),
+    ).toBeDefined();
     const logo = within(part().getByRole('figure', { name: 'A company’s logo' }));
     expect(logo.getByRole('button', { name: words.settings.logoChoose })).toBeDefined();
     expect(

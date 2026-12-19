@@ -7,7 +7,7 @@ import {
   customerRoutes,
   closedDaysCopySchema,
   deliveriesCopySchema,
-  photoAddressReplySchema,
+  deliveryPhotoReplySchema,
   deliveryRoutes,
   driverDay,
   employeeRoutes,
@@ -269,7 +269,12 @@ describe('Deliveries: a second company cannot reach the first one’s', () => {
     const other = await w.beta.get(deliveryRoutes.photo(id));
 
     expect(own.statusCode).toBe(200);
-    expect(photoAddressReplySchema.parse(own.json()).url).toContain(`/${w.alphaId}/${id}.jpg?`);
+    // the key names the company by its code, never by its id, and no other company's
+    const { url } = deliveryPhotoReplySchema.parse(own.json());
+    expect(new URL(url).pathname).toMatch(
+      new RegExp(`^/bucket/local/alpha/delivery/[0-9-]{10}/[0-9A-Z]{26}\\.jpg$`),
+    );
+    expect(url).not.toContain('/beta/');
     expect(other.statusCode).toBe(404);
   });
 

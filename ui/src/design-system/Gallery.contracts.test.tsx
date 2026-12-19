@@ -579,6 +579,7 @@ describe('Gallery', () => {
     // 4. Delivered: the proof, no press.
     expect(at(3).getByRole('status').textContent).toBe(DICTIONARIES.en.myDeliveries.done);
     expect(at(3).getByRole('img', { name: DICTIONARIES.en.orders.proofAlt })).toBeDefined();
+    expect(at(3).getByText(/^Taken by .+ at 10:42, /)).toBeDefined();
     expect(pressesOf(3)).toHaveLength(0);
     // 5. A send that failed: the message, the photo kept, Mark as delivered again.
     expect(at(4).getByRole('alert').textContent).toContain(

@@ -19,6 +19,10 @@ describe('the body encoding of the local stack', () => {
     expect(bffEnvironment({ ...settings, bodyEncoding: 'on' }).BODY_ENCODING).toBe('on');
   });
 
+  it('names the environment local, the first part of every photo’s key', () => {
+    expect(bffEnvironment(settings).ENV_NAME).toBe('local');
+  });
+
   it('refuses a BODY_ENCODING that is not on or off by name, before anything is built', async () => {
     const printed: string[] = [];
     const build = () => Promise.reject(new Error('nothing is built'));

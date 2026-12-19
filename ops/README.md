@@ -95,6 +95,8 @@ in devtools); `check.sh` reads the function's value back against its own `body_e
 until a plain deploy puts `on` back, unless the check is run with the same `BODY_ENCODING`. What the encoding is:
 [the BFF's memo](../docs/memo/bff.md#on-every-deployed-environment-every-call-is-one-sealed-post-and-a-plain-call-is-refused).
 
+`app.sh` and `keys.sh` also write the environment's own name, the first argument they were run with (`ridge`), into the function's `ENV_NAME`, the first part of every photo's key (`<env>/<tenant-code>/<type-of-photo>/<date>/<photo-name>.<ext>`); the Lambda refuses to start without it, and `check.sh` is red where the function lacks it. With it the function holds ten variables, thirteen with the photo store's three.
+
 | Script | On production | Why |
 | --- | --- | --- |
 | `ops/stack.sh` | works | a change set is shown first, and a removal or replacement is refused unless named; the network and GitHub stacks sit under every environment |

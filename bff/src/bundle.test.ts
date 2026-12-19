@@ -84,6 +84,7 @@ describe('the Lambda bundle', () => {
           APP_ORIGIN: ORIGIN,
           FRONT_DOOR_KEYS: 'door-key-one',
           BODY_ENCODING: 'off',
+          ENV_NAME: 'local',
         },
       },
     );

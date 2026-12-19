@@ -121,10 +121,18 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
         if (request.state !== 'delivered') continue;
         delivered++;
         // the record names the object, and the object is the picture, sent under 10 KB
-        const { name } = (await storage.getRecord(keys.deliveryPhoto(request.id)))!.data as {
+        const { name, photo } = (await storage.getRecord(keys.deliveryPhoto(request.id)))!.data as {
           name: string;
+          photo: string;
         };
         expect(kept.get(`/seed/${name}`)!.length).toBeLessThan(10_000);
+        // the photo's own record names who took it and when: the delivery's own time, so a caption reads true
+        const record = (await storage.getRecord(keys.photo(photo)))!.data as {
+          takenAt: number;
+          by: { code: string };
+        };
+        expect(record.takenAt).toBe(request.deliveredAt);
+        expect(record.by.code).toBe(request.driver.code);
         const order = (await ordersOf(root, request.order.day)).find(
           ({ id: one }) => one === request.order.id,
         );

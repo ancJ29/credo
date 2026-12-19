@@ -63,6 +63,7 @@ import {
   signInMethodsReplySchema,
   passkeyListReplySchema,
   photoAddressReplySchema,
+  deliveryPhotoReplySchema,
   photoAddressRequestOf,
   photoReplySchema,
   registrationResponseSchema,
@@ -557,7 +558,7 @@ describe('the fake Api', () => {
       version: await versionAt(mine, DEMO_TODAY, toDeliver.id),
     });
     parses('deliver', savedDeliverySchema, delivered0.kind === 'done' ? delivered0.doc : null);
-    parses('getDeliveryPhoto', photoAddressReplySchema, await mine.getDeliveryPhoto(toDeliver.id));
+    parses('getDeliveryPhoto', deliveryPhotoReplySchema, await mine.getDeliveryPhoto(toDeliver.id));
     const settling = fake('', { client: 'fake.session' });
     const tungId = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id;
     const closing = await settling.closeDay(
@@ -5120,6 +5121,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     expect((await deliveryAt(parts!.api, lost.day, lost.id)).record.state).toBe('delivered');
     expect(await parts!.api.getDeliveryPhoto(lost.id)).toEqual({
       url: `https://photos.invalid/never-arrived/${lost.id}`,
+      taken: { by: lost.driver.name, at: expect.any(Number) as number },
     });
     expect((await deliveryAt(plain!.api, lost.day, lost.id)).record.state).toBe('waiting');
   });
@@ -6036,8 +6038,10 @@ describe('the fake Api’s deliveries', () => {
     ).at(-1)!;
 
     for (const held of [as('EMP-0001'), tung, { client: 'fake.session' }]) {
+      // who took it and when: the request's driver, at the time the data set delivered it
       expect(await fake('', held).getDeliveryPhoto(delivered.id)).toEqual({
         url: DEMO_DELIVERY_PHOTOS[delivered.id],
+        taken: { by: delivered.driver.name, at: delivered.deliveredAt },
       });
     }
     // a driver who is not its own and a person with no right to see delivery requests
@@ -6051,10 +6055,15 @@ describe('the fake Api’s deliveries', () => {
     await api.deliver(waiting.id, {
       version: await versionAt(api, DEMO_TODAY, waiting.id),
     });
-    expect(await api.getDeliveryPhoto(waiting.id)).toEqual({ url: photo });
+    // an ask that names no time is the fake's own: the phone's time is the one the ask names
+    expect(await api.getDeliveryPhoto(waiting.id)).toEqual({
+      url: photo,
+      taken: { by: waiting.driver.name, at: expect.any(Number) as number },
+    });
     // the data set’s lost one, and a delivery whose picture was asked for but never sent, lead nowhere
     expect(await fake('', as('EMP-0001')).getDeliveryPhoto(lost.id)).toEqual({
       url: `https://photos.invalid/never-arrived/${lost.id}`,
+      taken: { by: lost.driver.name, at: lost.deliveredAt },
     });
     const again = fake('', tung);
     await again.askPhotoAddress(waiting.id, ask);
@@ -6063,6 +6072,21 @@ describe('the fake Api’s deliveries', () => {
     });
     expect(await again.getDeliveryPhoto(waiting.id)).toEqual({
       url: `https://photos.invalid/never-arrived/${waiting.id}`,
+      taken: { by: waiting.driver.name, at: expect.any(Number) as number },
+    });
+  });
+
+  it('A photo is read back with the phone’s time that the ask named, as who took it and when', async () => {
+    const api = fake('', tung);
+    const shot = Date.UTC(2026, 11, 19, 3, 42);
+    await api.askPhotoAddress(waiting.id, { ...ask, takenAt: shot });
+    await api.deliver(waiting.id, {
+      version: await versionAt(api, DEMO_TODAY, waiting.id),
+    });
+
+    expect((await api.getDeliveryPhoto(waiting.id)).taken).toEqual({
+      by: waiting.driver.name,
+      at: shot,
     });
   });
 

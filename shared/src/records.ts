@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { PictureKind } from './config';
+import { dayIsValid } from './fields';
 import { idSchema } from './ids';
 
 /** What the BFF's one c-storage service holds, and under which keys. A client is a tenant: its
@@ -62,9 +63,8 @@ export const recordKeys = {
     /** A delivery's photo, its own record: no list holds one. Kept under the delivery's id alone, which a move
      * of its day leaves as it is. */
     deliveryPhoto: (requestId: string) => `tenant.${id}.delivery-photo.${requestId}`,
-    /** The name of the object a delivery's photo is kept under: built here from the company's minted
-     * id and the request's id, and nothing the phone sends names it. */
-    deliveryPhotoObject: (requestId: string) => `${id}/${requestId}.jpg`,
+    /** A photo's own record (who took it, when and where), by the photo's minted id: no list holds one. */
+    photo: (photoId: string) => `tenant.${id}.photo.${photoId}`,
     /** The phone number of the company that signed itself up, as its owner's sign-in name: its own
      * record, never inside the root's sign-in record, which an older back end would refuse to read
      * after a rollback. A company credo made has none. */
@@ -101,6 +101,50 @@ export const recordKeys = {
  * company's key, `tenant.<id>.<kind>.…`, names the part after the id; any other key, the part before
  * its first dot. */
 export const kindOfKey = (key: string) => key.replace(/^tenant\.[^.]*\./, '').split('.')[0];
+
+/** The kinds of photo the app files on R2: a new kind is one word here, never a copy of the code. */
+export const PHOTO_KINDS = ['delivery'] as const;
+export type PhotoKind = (typeof PHOTO_KINDS)[number];
+export const photoKindSchema = z.enum(PHOTO_KINDS);
+
+/** The picture types a photo is accepted as, each with the extension its object is named with: the one home
+ * of the accepted types. */
+export const PHOTO_EXT = { 'image/jpeg': 'jpg' } as const;
+export type PhotoType = keyof typeof PHOTO_EXT;
+/** The types, as the list `z.enum` takes. */
+export const PHOTO_MIME_TYPES = Object.keys(PHOTO_EXT) as [PhotoType, ...PhotoType[]];
+
+/** An environment's name as `ops/app.sh <env>` gives it (`ridge`), and `local` for a laptop or a walk's stack. */
+export const envNameSchema = z.string().regex(/^[a-z][a-z0-9-]{0,30}$/);
+
+/** The day a time falls on in Vietnam (UTC+7, where every company works): the day a photo is filed under,
+ * which a person browsing the bucket names the way the company does. */
+export const photoDay = (now: number) => new Date(now + 7 * 3_600_000).toISOString().slice(0, 10);
+
+const photoDaySchema = z.string().refine(dayIsValid, 'a real day');
+
+/**
+ * The key of a photo's object on R2: `<env>/<tenant-code>/<type-of-photo>/<date>/<photo-name>.<ext>`.
+ * Each part is checked against its own schema (a part that fails is a fault of the back end, thrown before
+ * anything is signed), so nothing the phone sends can end up in a key: the code is the company's, the kind a
+ * word of `PHOTO_KINDS`, the day the server's, the name the photo's minted id and the extension the type's.
+ */
+export function photoObjectKey(parts: {
+  env: string;
+  code: string;
+  kind: PhotoKind;
+  day: string;
+  id: string;
+  type: PhotoType;
+}) {
+  const env = envNameSchema.parse(parts.env);
+  const code = clientCodeSchema.parse(parts.code);
+  const kind = photoKindSchema.parse(parts.kind);
+  const day = photoDaySchema.parse(parts.day);
+  const id = idSchema.parse(parts.id);
+  const ext = PHOTO_EXT[z.enum(PHOTO_MIME_TYPES).parse(parts.type)];
+  return `${env}/${code}/${kind}/${day}/${id}.${ext}`;
+}
 
 /** The most characters a name holds. */
 export const NAME_MAX = 200;

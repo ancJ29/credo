@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { imageDataUrl } from './config';
+import { filedIdSchema, idSchema } from './ids';
+import { nameSchema, photoKindSchema, PHOTO_MIME_TYPES } from './records';
+import { closerSchema } from './reconciliations';
+import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { tagSchema } from './wire';
 
 /** A person's photo is one square image the browser made small: at most this many bytes, kept as a
@@ -27,30 +31,64 @@ export function proofIsValid(photo: string) {
   return image !== null && PHOTO_TYPES.includes(image.type) && image.bytes <= MAX_PROOF_BYTES;
 }
 
-/** The picture types a delivery's photo may be sent as; the back end takes the JPEG alone. */
-const PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+/** The forms a photo's record has had (`schema-forms.ts`, `kinds.ts`). */
+export const PHOTO_RECORD_KIND: RecordKind = {
+  forms: [{ version: '20261219-1004-6d2b', migrate: null }],
+};
 
-/** Asking where one delivery's photo may be sent: the picture's type and exact length in bytes. */
+/** Asking where one delivery's photo may be sent: the picture's type (the types `PHOTO_EXT` holds) and exact
+ * length in bytes, and the time the phone's clock gave the picture when it reached the page. */
 export const photoAddressRequestSchema = z.strictObject({
-  type: z.enum(PROOF_TYPES),
+  type: z.enum(PHOTO_MIME_TYPES),
   bytes: z.int().min(1).max(MAX_PROOF_BYTES),
+  takenAt: z.int().min(0).optional(),
 });
 export type PhotoAddressRequest = z.infer<typeof photoAddressRequestSchema>;
 
-/** The ask of a photo `proofIsValid` holds: its type and the length it will be sent at. */
+/** The ask of a photo `proofIsValid` holds: the type the back end takes (the phone makes JPEG alone) and
+ * the length it will be sent at. */
 export function photoAddressRequestOf(photo: string): PhotoAddressRequest {
-  const image = imageDataUrl(photo)!;
-  return { type: `image/${image.type}` as PhotoAddressRequest['type'], bytes: image.bytes };
+  return { type: 'image/jpeg', bytes: imageDataUrl(photo)!.bytes };
 }
 
-/** A delivery's photo record: the name of the one object that holds the picture, never the picture. */
-export const deliveryPhotoRecordSchema = z.strictObject({ name: z.string().min(1) });
+/** A delivery's photo link: the name of the one object that holds the picture, never the picture, and the
+ * id of the photo's own record. A link written before the record existed has no id. */
+export const deliveryPhotoRecordSchema = z.strictObject({
+  name: z.string().min(1),
+  photo: idSchema.optional(),
+});
 export type DeliveryPhotoRecord = z.infer<typeof deliveryPhotoRecordSchema>;
+
+/** A photo's own record: which delivery it is of, the object's key, its type and exact length, who took it
+ * (as it was at the time) and when (`takenAt` the phone's clock, `receivedAt` the back end's). */
+export const photoRecordSchema = z.strictObject({
+  id: idSchema,
+  kind: photoKindSchema,
+  of: z.strictObject({ kind: z.literal('deliveries'), id: filedIdSchema('deliveries') }),
+  key: z.string().min(1).max(200),
+  type: z.enum(PHOTO_MIME_TYPES),
+  bytes: z.int().min(1).max(MAX_PROOF_BYTES),
+  by: closerSchema,
+  takenAt: z.int().min(0),
+  receivedAt: z.int().min(0),
+  schemaVersion: schemaVersionSchema.optional(),
+});
+export type PhotoRecord = z.infer<typeof photoRecordSchema>;
+/** A photo's record as it is read from the store: migrated, then read loosely. */
+export const storedPhotoRecordSchema = storedRecordOf(PHOTO_RECORD_KIND, photoRecordSchema);
 
 /** An address for one picture, to send it to or to read it from: it lives five minutes. It is an
  * address, never the picture. */
 export const photoAddressReplySchema = z.strictObject({ url: z.url() });
 export type PhotoAddressReply = z.infer<typeof photoAddressReplySchema>;
+
+/** The address a delivery's photo is read from, and who took it and when where its link names a record
+ * (`by` is the name as it was at the time, `at` the phone's time). The place is never in an answer. */
+export const deliveryPhotoReplySchema = z.strictObject({
+  url: z.url(),
+  taken: z.strictObject({ by: nameSchema, at: z.int().min(0) }).optional(),
+});
+export type DeliveryPhotoReply = z.infer<typeof deliveryPhotoReplySchema>;
 
 /** Marking a request delivered once its photo was sent: the version read, no picture. */
 export const deliverSentRequestSchema = z.strictObject({ version: tagSchema });

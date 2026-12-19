@@ -419,15 +419,20 @@ async function replayWeek(
       setClock(request.deliveredAt!);
       const driver = await signInAs(request.driver.code);
       // The phone's order: ask where to send the picture, send it, then mark delivered.
-      await sendPicture(photos, DEMO_DELIVERY_PHOTOS[request.id], async (body) => {
-        const asked = await call<PhotoAddressReply>(
-          'POST',
-          deliveryRoutes.photoAddress(sent!.record.id),
-          driver,
-          body,
-        );
-        return asked.url;
-      });
+      await sendPicture(
+        photos,
+        DEMO_DELIVERY_PHOTOS[request.id],
+        request.deliveredAt!,
+        async (body) => {
+          const asked = await call<PhotoAddressReply>(
+            'POST',
+            deliveryRoutes.photoAddress(sent!.record.id),
+            driver,
+            body,
+          );
+          return asked.url;
+        },
+      );
       const delivered = deliveryRoutes.deliver(sent!.record.id);
       await call<SavedDelivery>('POST', delivered, driver, { version: sent!.v });
     } else if (request?.state === 'cancelled') {

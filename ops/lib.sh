@@ -1822,7 +1822,8 @@ bff_vpc() {
 
 # bff_settings_set <the door's key or keys, comma-separated>: the function's environment, set from the keys
 # this run holds (INTERNAL_KEY, SERVICE_CODE, SERVICE_ACCESS_KEY, read from the box) and the one it is given,
-# and BODY_ENCODING, which body_encoding_of answers for ENVNAME (the Lambda refuses to start without it named).
+# BODY_ENCODING, which body_encoding_of answers for ENVNAME (the Lambda refuses to start without it named), and
+# ENV_NAME, the environment's own name (ridge), the first part of every photo's key (the Lambda refuses to start without it).
 # The deploy and a key run write it alike. The environment goes in from a 0600 file, never a command line;
 # the file is deleted at once, then the update is waited for. APP_ORIGIN is the app's own address, which every
 # passkey is checked against: CloudFront's name, kept for good.
@@ -1833,13 +1834,15 @@ bff_settings_set() {
   [ -n "$PHOTO_STORE_READ" ] || die "bff_settings_set: photo_store_read first"
   local encoding
   encoding=$(body_encoding_of "${ENVNAME:?bff_settings_set needs ENVNAME}") || exit 1
+  # the name goes into every photo's key as it is, so it is the BFF's own form: a lowercase word, hyphens inside it
+  [[ $ENVNAME =~ ^[a-z][a-z0-9-]{0,30}$ ]] || die "ENV_NAME must be a lowercase word of at most 31 letters, digits and hyphens, not '$ENVNAME'"
   (
     umask 077
     # STORAGE_BOXES goes in only when the stack holds boxes beyond the home box (other_boxes_read made it); without
-    # them the environment is the nine variables it always was.
-    STORAGE_BOXES=${STORAGE_BOXES_JSON:-} INTERNAL_ACCESS_KEY=$INTERNAL_KEY SERVICE_CODE=$SERVICE_CODE SERVICE_ACCESS_KEY=$SERVICE_ACCESS_KEY C_STORAGE_URL=http://$BOX_LISTEN_ADDR:$BOX_PORT APP_ORIGIN=${APP_ADDRESS%/} FRONT_DOOR_KEYS=$1 AUDIT_URL=$AUDIT_URL AUDIT_KEY=$AUDIT_KEY BODY_ENCODING=$encoding \
+    # them the environment is the ten variables it always was.
+    STORAGE_BOXES=${STORAGE_BOXES_JSON:-} INTERNAL_ACCESS_KEY=$INTERNAL_KEY SERVICE_CODE=$SERVICE_CODE SERVICE_ACCESS_KEY=$SERVICE_ACCESS_KEY C_STORAGE_URL=http://$BOX_LISTEN_ADDR:$BOX_PORT APP_ORIGIN=${APP_ADDRESS%/} FRONT_DOOR_KEYS=$1 AUDIT_URL=$AUDIT_URL AUDIT_KEY=$AUDIT_KEY BODY_ENCODING=$encoding ENV_NAME=$ENVNAME \
       PHOTO_STORE_URL=${PHOTO_STORE_URL:-} PHOTO_STORE_KEY_ID=${PHOTO_STORE_KEY_ID:-} PHOTO_STORE_KEY_SECRET=${PHOTO_STORE_KEY_SECRET:-} \
-      jq -n '{Variables: ({C_STORAGE_URL: env.C_STORAGE_URL, INTERNAL_ACCESS_KEY: env.INTERNAL_ACCESS_KEY, SERVICE_CODE: env.SERVICE_CODE, SERVICE_ACCESS_KEY: env.SERVICE_ACCESS_KEY, APP_ORIGIN: env.APP_ORIGIN, FRONT_DOOR_KEYS: env.FRONT_DOOR_KEYS, AUDIT_URL: env.AUDIT_URL, AUDIT_KEY: env.AUDIT_KEY, BODY_ENCODING: env.BODY_ENCODING} + (if env.STORAGE_BOXES != "" then {STORAGE_BOXES: env.STORAGE_BOXES} else {} end) + (if env.PHOTO_STORE_URL != "" then {PHOTO_STORE_URL: env.PHOTO_STORE_URL, PHOTO_STORE_KEY_ID: env.PHOTO_STORE_KEY_ID, PHOTO_STORE_KEY_SECRET: env.PHOTO_STORE_KEY_SECRET} else {} end))}' \
+      jq -n '{Variables: ({C_STORAGE_URL: env.C_STORAGE_URL, INTERNAL_ACCESS_KEY: env.INTERNAL_ACCESS_KEY, SERVICE_CODE: env.SERVICE_CODE, SERVICE_ACCESS_KEY: env.SERVICE_ACCESS_KEY, APP_ORIGIN: env.APP_ORIGIN, FRONT_DOOR_KEYS: env.FRONT_DOOR_KEYS, AUDIT_URL: env.AUDIT_URL, AUDIT_KEY: env.AUDIT_KEY, BODY_ENCODING: env.BODY_ENCODING, ENV_NAME: env.ENV_NAME} + (if env.STORAGE_BOXES != "" then {STORAGE_BOXES: env.STORAGE_BOXES} else {} end) + (if env.PHOTO_STORE_URL != "" then {PHOTO_STORE_URL: env.PHOTO_STORE_URL, PHOTO_STORE_KEY_ID: env.PHOTO_STORE_KEY_ID, PHOTO_STORE_KEY_SECRET: env.PHOTO_STORE_KEY_SECRET} else {} end))}' \
       >"$WORK/bff-env.json"
   )
   aws lambda update-function-configuration --function-name "$BFF_NAME" \
@@ -1981,13 +1984,13 @@ function_network_verdict() {
     'if .VpcConfig.SubnetIds == [$s] and .VpcConfig.SecurityGroupIds == [$g] then "yes" else "no" end' <<<"$1"
 }
 
-# BFF_ENV_NAMES: the nine variables the function holds, sorted, and no other (never the super-admin key)
+# BFF_ENV_NAMES: the ten variables the function holds, sorted, and no other (never the super-admin key)
 # shellcheck disable=SC2034 # check.sh reads it
-BFF_ENV_NAMES=APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE
-# BFF_ENV_NAMES_PHOTOS: the same nine and the photo store's three, which check.sh wants: the photo is mandatory (with no store
-# no driver can deliver), so the nine alone are red
+BFF_ENV_NAMES=APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,ENV_NAME,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE
+# BFF_ENV_NAMES_PHOTOS: the same ten and the photo store's three, which check.sh wants: the photo is mandatory (with no store
+# no driver can deliver), so the ten alone are red
 # shellcheck disable=SC2034 # check.sh reads it
-BFF_ENV_NAMES_PHOTOS=APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,PHOTO_STORE_KEY_ID,PHOTO_STORE_KEY_SECRET,PHOTO_STORE_URL,SERVICE_ACCESS_KEY,SERVICE_CODE
+BFF_ENV_NAMES_PHOTOS=APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,ENV_NAME,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,PHOTO_STORE_KEY_ID,PHOTO_STORE_KEY_SECRET,PHOTO_STORE_URL,SERVICE_ACCESS_KEY,SERVICE_CODE
 # function_env_wanted <the boxes added, as stack_boxes names them, one a line or none> → the names the function should hold:
 # BFF_ENV_NAMES_PHOTOS, and STORAGE_BOXES after them exactly when the stack names a box beyond the home one (app.sh writes it
 # then, and only then), so a STORAGE_BOXES left behind after a box's removal is not what is wanted. Sorted, as function_env_names is.

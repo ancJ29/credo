@@ -93,6 +93,8 @@ export type AppDeps = {
   /** Where delivery photos are kept, or none where it is not configured: asking a photo address is
    * then a 503 and every other route runs. */
   photoStore?: PhotoStore | null;
+  /** The environment's name (`ENV_NAME`), the first part of every photo's key; `local` where none. */
+  envName?: string;
   now: () => number;
   /** The clock of the sign-up route alone, where a local stack holds the day (`SIGN_UP_FIXED_TIME`); `now` where none. Read by no other route: they read `today`. */
   signUpNow?: () => number;
@@ -190,6 +192,7 @@ export function buildApp({
   boxes = {},
   activity = null,
   photoStore = null,
+  envName = 'local',
   now,
   signUpNow = now,
   today = now,
@@ -456,7 +459,7 @@ export function buildApp({
   registerOrderStatusRoutes(app, { now, dateNow: today });
   registerOrderHistory(app, { activity });
   registerDeliveryRoutes(app, { now, dateNow: today });
-  registerDeliveryPhotoRoutes(app, { now, photoStore });
+  registerDeliveryPhotoRoutes(app, { now, dateNow: today, photoStore, envName });
   registerReconciliationRoutes(app, { now, dateNow: today });
   registerStockRoutes(app, { now, dateNow: today });
   registerTunnelRoutes(app, tunnel);

@@ -24,7 +24,7 @@ import { openApp } from '../../../tests/open';
 import { refusedWith } from '../../../tests/refused';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
-import { shownDay } from '../../day';
+import { dayOf, minuteOf, shownDay } from '../../day';
 
 import { DICTIONARIES } from '../../i18n';
 
@@ -554,18 +554,23 @@ describe('Delivered', () => {
     expect(drawn.api.deliver).not.toHaveBeenCalled();
   });
 
-  it('Delivered is the whole request, marked once: once sent, the phone reads Delivered with the photo, and the order is Fulfilled', async () => {
+  it('Delivered is the whole request, marked once: once sent, the phone reads Delivered with the photo and who took it and when, and the order is Fulfilled', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // the phone's clock when the picture reaches the page, which the ask carries as the photo's time
+    const shot = Date.UTC(2026, 11, 19, 3, 42);
+    vi.setSystemTime(shot);
     const drawn = openApp(at(waiting), { as: TUNG });
     await take();
+    vi.setSystemTime(shot + 90_000);
     const version = await versionAt(drawn.api, waiting.day, waiting.id);
 
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
     // the photo first: an address is asked for, the picture goes to it, then the request is marked
-    expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(
-      waiting.id,
-      photoAddressRequestOf(DEMO_WALK_PROOF),
-    );
+    expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
+      ...photoAddressRequestOf(DEMO_WALK_PROOF),
+      takenAt: shot,
+    });
     expect(drawn.api.putPhoto).toHaveBeenCalledExactlyOnceWith(
       `https://photos.invalid/upload/${waiting.id}`,
       DEMO_WALK_PROOF,
@@ -581,6 +586,15 @@ describe('Delivered', () => {
     });
     expect(proof.getAttribute('src')).toBe(DEMO_WALK_PROOF);
     expect(drawn.api.getDeliveryPhoto).toHaveBeenCalledWith(waiting.id);
+    // one muted line under the picture: who took it, and when the phone said it was taken (not when it was sent)
+    expect(
+      screen.getByText(
+        words.orders.proofTaken
+          .replace('{{name}}', waiting.driver.name)
+          .replace('{{time}}', minuteOf(shot, 'en'))
+          .replace('{{day}}', dayOf(shot, 'en')),
+      ),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();
     expect(screen.queryByLabelText(words.myDeliveries.photoField)).toBeNull();
     // the list now holds it among the delivered

@@ -1,5 +1,6 @@
 import { CUSTOMER_KIND, PRODUCT_KIND } from './lists';
 import type { FlowKinds } from './flow-config';
+import { PHOTO_RECORD_KIND } from './photo';
 import { ORDER_KIND, REQUEST_KIND } from './orders';
 import { ORDER_FLOW, REQUEST_FLOW } from './orders-flow';
 import { CLOSED_DAY_KIND } from './reconciliations';
@@ -18,6 +19,7 @@ export const KINDS = {
   closedDay: CLOSED_DAY_KIND,
   stock: STOCK_KIND,
   stockMove: STOCK_MOVE_KIND,
+  photo: PHOTO_RECORD_KIND,
 } as const satisfies Record<string, RecordKind>;
 
 /** What the flow engine is told of each kind that has stages, under the same names as `KINDS`. */

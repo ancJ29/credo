@@ -1771,6 +1771,7 @@ export const en = {
     proofAlt: 'Delivery verification photo',
     proofMissing: 'Delivery photo not received.',
     deliveredBy: 'Delivered by {{name}} at {{time}}, {{day}}',
+    proofTaken: 'Taken by {{name}} at {{time}}, {{day}}',
   },
   flow: {
     kind: { order: 'Orders', request: 'Delivery requests' },
