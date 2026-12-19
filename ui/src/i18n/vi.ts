@@ -633,6 +633,7 @@ export const vi: Dictionary = {
     deliveries_canEdit: 'Chốt sổ ngày của tài xế',
     deliveries_canDelete: 'Hủy yêu cầu giao hàng',
     deliveries_canDeliver: 'Giao hàng (có thể chỉ định làm tài xế)',
+    prices_canView: 'Xem giá, thành tiền và tổng tiền',
     inherit: 'Kế thừa theo vai trò',
     allow: 'Cho phép',
     refuse: 'Từ chối',
@@ -662,6 +663,7 @@ export const vi: Dictionary = {
       products: 'Sản phẩm',
       orders: 'Đơn hàng',
       deliveries: 'Yêu cầu giao hàng',
+      prices: 'Giá',
     },
   },
   setup: {

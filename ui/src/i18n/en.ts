@@ -631,6 +631,7 @@ export const en = {
     deliveries_canEdit: "Close a driver's day",
     deliveries_canDelete: 'Cancel delivery requests',
     deliveries_canDeliver: 'Deliver goods (assignable as driver)',
+    prices_canView: 'See prices, amounts and totals',
     inherit: 'Inherit from role',
     allow: 'Allow',
     refuse: 'Deny',
@@ -660,6 +661,7 @@ export const en = {
       products: 'Products',
       orders: 'Orders',
       deliveries: 'Delivery requests',
+      prices: 'Prices',
     },
   },
   setup: {

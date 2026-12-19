@@ -14,7 +14,7 @@ export type KindAct = 'open' | 'edit';
 const KINDS: Record<
   ListKind,
   {
-    sections: (t: TFunction, record: Shown) => SheetSection[];
+    sections: (t: TFunction, record: Shown, prices: boolean) => SheetSection[];
     open: 'staff.openFull' | 'parts.openPage';
   }
 > = {
@@ -30,12 +30,14 @@ const KINDS: Record<
     open: 'staff.openFull',
   },
   products: {
-    sections: (t, record) => [
+    sections: (t, record, prices) => [
       {
-        title: t('lists.products.unitPrice'),
+        title: t(prices ? 'lists.products.unitPrice' : 'lists.columns.unit'),
         fields: [
           { label: t('lists.columns.unit'), value: record.unit },
-          { label: t('lists.columns.price'), value: t('orders.money', { amount: record.price }) },
+          ...(prices
+            ? [{ label: t('lists.columns.price'), value: t('orders.money', { amount: record.price }) }]
+            : []),
         ],
       },
       { title: t('lists.products.stock'), body: record.stocked },
@@ -53,6 +55,7 @@ export function KindSheet({
   onClose,
   onAct,
   fields = [],
+  prices = true,
 }: {
   kind: ListKind;
   record: Shown;
@@ -61,6 +64,8 @@ export function KindSheet({
   onAct: (act: KindAct) => void;
   /** The company's own fields of the kind: the section after the others, one line each. */
   fields?: readonly CustomField[];
+  /** Draw a product's price: off for a person who does not see prices. */
+  prices?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   return (
@@ -81,7 +86,7 @@ export function KindSheet({
           : []
       }
       sections={[
-        ...KINDS[kind].sections(t, record),
+        ...KINDS[kind].sections(t, record, prices),
         ...ownSection(t('person.ownFields'), fields, record.own, i18n.language as Language),
       ]}
       foot={{

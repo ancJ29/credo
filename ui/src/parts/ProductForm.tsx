@@ -53,6 +53,7 @@ export function ProductForm({
   onSave,
   taken = false,
   holderOf = () => null,
+  prices = true,
 }: {
   doc: ProductDoc;
   /** The company's own fields of its products, as they stood when the form was drawn. */
@@ -71,6 +72,8 @@ export function ProductForm({
   taken?: boolean;
   /** The name of whoever holds a code, from the list's copy, or null where it lacks them. */
   holderOf?: (code: string) => string | null;
+  /** Whether the person sees prices: without it the price box and line are not drawn and the price read goes back unchanged. */
+  prices?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
@@ -115,7 +118,7 @@ export function ProductForm({
       [name !== first.name, t('lists.columns.name')],
       [codeBox.differs, t('lists.columns.code')],
       [unit !== first.unit, t('lists.columns.unit')],
-      [price !== first.price, t('lists.columns.price')],
+      [prices && price !== first.price, t('lists.columns.price')],
       [stocked !== first.stocked, t('lists.columns.stocked')],
       [note !== first.note, t('lists.products.note')],
     ] as const
@@ -134,7 +137,7 @@ export function ProductForm({
       !nameValue.success ||
       !codeBox.valid ||
       !unitValue.success ||
-      !priceValue.success ||
+      (prices && !priceValue.success) ||
       !extraValue.success ||
       refusedFields(i18n.language, fields, own, firstOwn).length > 0
     ) {
@@ -145,7 +148,7 @@ export function ProductForm({
       code: codeBox.normal,
       name: nameValue.data,
       unit: unitValue.data,
-      price: priceValue.data,
+      price: prices ? priceValue.data : product.price,
       stocked,
       extra: extraValue.data,
     });
@@ -196,8 +199,12 @@ export function ProductForm({
       fold="unitPrice"
       once
       icon={<IconAdjustmentsHorizontal size={ICON_SIZES.inline} />}
-      title={t('lists.products.unitPrice')}
-      line={t('lists.products.priceLine', { price: money(product.price), unit: product.unit })}
+      title={t(prices ? 'lists.products.unitPrice' : 'lists.columns.unit')}
+      line={
+        prices
+          ? t('lists.products.priceLine', { price: money(product.price), unit: product.unit })
+          : product.unit
+      }
     >
       {editing ? (
         <FieldPair>
@@ -208,6 +215,7 @@ export function ProductForm({
             error={tried && !unitValue.success ? t('lists.products.unitNeeded') : undefined}
             onChange={(event) => setUnit(event.currentTarget.value)}
           />
+          {prices && (
           <NumberInput
             label={t('lists.columns.price')}
             required
@@ -227,11 +235,12 @@ export function ProductForm({
             error={tried && !priceValue.success ? t('lists.products.priceInvalid') : undefined}
             onChange={setPrice}
           />
+          )}
         </FieldPair>
       ) : (
         <FieldPair>
           <DetailField label={t('lists.columns.unit')} value={product.unit} />
-          <DetailField label={t('lists.columns.price')} value={money(product.price)} />
+          {prices && <DetailField label={t('lists.columns.price')} value={money(product.price)} />}
         </FieldPair>
       )}
     </SectionCard>

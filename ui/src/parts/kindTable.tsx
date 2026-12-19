@@ -68,6 +68,7 @@ export function kindTable({
   language,
   t,
   stock = false,
+  prices = true,
 }: {
   kind: ListKind;
   /** Every own field the company holds for the kind. */
@@ -76,6 +77,8 @@ export function kindTable({
   t: TFunction;
   /** Offer the two figures of a product as columns, off while nobody chose, after the tick of the stock (the products' list on a computer). The rows then carry them (`Shown.figures`); without it the table is what it was. */
   stock?: boolean;
+  /** Draw the price column: off for a person who does not see prices. */
+  prices?: boolean;
 }) {
   const groups = [
     { key: 'basic', label: t('person.basic') },
@@ -83,7 +86,9 @@ export function kindTable({
   ];
   const inList = fields.filter(({ inList: shown }) => shown).length;
   const own = ownColumnWidth(Math.max(1, inList));
-  const fixed = FIXED[kind].map(
+  const fixed = FIXED[kind]
+    .filter(({ id }) => prices || id !== 'price')
+    .map(
     ({ id, byDefault, width, number, oneLine, fit, whole, searched }): ListColumn<Shown> => ({
       key: id,
       label: t(`lists.columns.${id}`),

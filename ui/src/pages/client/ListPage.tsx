@@ -25,6 +25,7 @@ import { TYPE } from '../../design-system/tokens';
 import { KindSheet } from '../../parts/KindSheet';
 import { useColumnChoice } from '../../parts/useColumnChoice';
 import { useQuick } from '../../quick';
+import { seesPrices } from '../../sees';
 import { PageShell } from '../../parts/PageShell';
 import { useMoreWay } from '../../frame/moreWay';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -100,6 +101,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
     language,
     t,
     stock: can(page.user, `${kind}.canView`),
+    prices: seesPrices(page.user),
   });
   const { drawn: columns, button: columnChoice } = useColumnChoice({
     keep: page.shownColumns?.(kind),
@@ -160,7 +162,9 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
     if (stockDrawn) figures.refresh();
   };
   const checking = loaded.checking || (stockDrawn && figures.checking);
-  const mayAdd = can(page.user, `${kind}.canCreate`);
+  const prices = seesPrices(page.user);
+  // A product is added with its price, so only whoever sees prices adds one.
+  const mayAdd = can(page.user, `${kind}.canCreate`) && (kind !== 'products' || prices);
   const mayEdit = can(page.user, `${kind}.canEdit`);
   const widthKeep = page.columnWidths?.(kind);
   // The add's address carries the list's narrowing, so closing the window returns to the list as it was.
@@ -183,6 +187,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
         onWidths={widthKeep?.keep}
         onOpen={quick.open}
         columns={columns}
+        prices={prices}
       />
     );
   const add = mayAdd ? { label: t(`lists.${kind}.newButton`), to: addAt } : undefined;
@@ -280,6 +285,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
           kind={kind}
           record={quick.shown}
           fields={fields}
+          prices={prices}
           mayEdit={mayEdit}
           onClose={quick.close}
           onAct={(act) => {
@@ -289,7 +295,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
           }}
         />
       )}
-      {adding && (
+      {adding && mayAdd && (
         <AddRecordDialog
           kind={kind}
           page={page}
