@@ -18,7 +18,7 @@ import {
   type Product,
   type SaveOrderRequest,
 } from '@credo/shared';
-import { Group, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Group, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -55,9 +55,6 @@ type Existing = {
 
 type Lines = { productId: string; quantity: number }[];
 
-/** The id the customer box holds while "Khách lẻ" is chosen: no record's id (a record's is 26 letters and digits), and never sent. */
-const WALK_IN = '~';
-
 /** A walk-in buyer as the four boxes hold them: the phone as its digits. */
 export type Buyer = { name: string; phone: string; address: string; mapUrl: string };
 const NO_BUYER: Buyer = { name: '', phone: '', address: '', mapUrl: '' };
@@ -73,9 +70,13 @@ export const buyerOf = (customer: OrderCustomer | undefined): Buyer =>
       }
     : NO_BUYER;
 
-/** What the customer box holds for an order: "Khách lẻ" for a walk-in buyer, else the customer's id. */
+/** What the customer box holds for an order: the customer's id, none for a walk-in buyer (the switch holds that). */
 const choiceOf = (customer: OrderCustomer | undefined) =>
-  customer ? (customerIdOf(customer) ?? WALK_IN) : '';
+  customer ? (customerIdOf(customer) ?? '') : '';
+
+/** Whether an order's buyer is a walk-in ("Khách lẻ"): the switch's start. */
+const walkInOf = (customer: OrderCustomer | undefined) =>
+  customer !== undefined && isWalkIn(customer);
 
 /** What a new order starts from when it is a copy: the original's customer, lines, note and extra fields, and where it came from. */
 export type CopyStart = {
@@ -149,11 +150,7 @@ function FormFields({
     () =>
       copy
         ? {
-            customerId: copy.walkIn
-              ? WALK_IN
-              : customers.some((one) => one.id === copy.customerId)
-                ? copy.customerId
-                : '',
+            customerId: customers.some((one) => one.id === copy.customerId) ? copy.customerId : '',
             lines: copy.lines.filter((line) => products.some((one) => one.id === line.productId)),
           }
         : null,
@@ -164,7 +161,11 @@ function FormFields({
   const [customerId, setCustomerId] = useState(
     copied?.customerId ?? choiceOf(doc?.record.customer),
   );
-  /** The walk-in buyer's four boxes: kept while another customer is chosen, never sent then. */
+  /** The "Khách lẻ" switch: on, the buyer's boxes stand in place of the customer box. */
+  const [walkInOn, setWalkInOn] = useState(
+    copy?.walkIn !== undefined || walkInOf(doc?.record.customer),
+  );
+  /** The walk-in buyer's boxes: kept while the switch is off, never sent then. */
   const [buyer, setBuyer] = useState<Buyer>(copy?.walkIn ?? buyerOf(doc?.record.customer));
   const nameBox = useRef<HTMLInputElement>(null);
   const [lines, setLines] = useState<Lines>(() => copied?.lines ?? linesOf(doc));
@@ -243,14 +244,6 @@ function FormFields({
   // Each list's lines are made once for the list, never at a key typed: a company may hold ten thousand of each.
   const pickableCustomers = useMemo(
     () => [
-      // "Khách lẻ" is the first row: no record behind it, found by either language's word.
-      {
-        id: WALK_IN,
-        name: t('orders.walkIn'),
-        line: t('orders.walkInLine'),
-        words: [t('orders.walkIn'), 'Khách lẻ', 'Walk-in customer'],
-        phone: '',
-      } satisfies Pickable,
       ...customers.map((one): Pickable => {
         const phoneText = phoneShown(textIn(one.extra['phone']));
         return {
@@ -262,7 +255,7 @@ function FormFields({
         };
       }),
     ],
-    [customers, t],
+    [customers],
   );
   const pickableProducts = useMemo(
     () =>
@@ -291,7 +284,8 @@ function FormFields({
     );
   };
   const customerHeld = (order: OrderDoc | null) =>
-    customerId === choiceOf(order?.record.customer) && (customerId !== WALK_IN || buyerHeld(order));
+    walkInOn === walkInOf(order?.record.customer) &&
+    (walkInOn ? buyerHeld(order) : customerId === choiceOf(order?.record.customer));
   const linesHeld = (order: OrderDoc | null) =>
     JSON.stringify(lines) === JSON.stringify(linesOf(order));
   const noteHeld = (order: OrderDoc | null) => note.trim() === noteOf(order);
@@ -314,6 +308,7 @@ function FormFields({
   if (latest && doc && latest.v !== doc.v && (!dirty || holds(latest))) {
     setDoc(latest);
     setCustomerId(choiceOf(latest.record.customer));
+    setWalkInOn(walkInOf(latest.record.customer));
     setBuyer(buyerOf(latest.record.customer));
     setLines(linesOf(latest));
     setNote(noteOf(latest));
@@ -322,9 +317,10 @@ function FormFields({
   const inHand = productId !== '';
   const badProduct = !inHand && productText.trim() !== '';
   const buyerReady =
-    buyer.name.trim() !== '' && phoneIsValid(buyer.phone) && mapUrlTyped(buyer.mapUrl);
-  const complete =
-    customerId !== '' && (customerId !== WALK_IN || buyerReady) && (lines.length > 0 || inHand);
+    buyer.name.trim() !== '' &&
+    (buyer.phone === '' || phoneIsValid(buyer.phone)) &&
+    mapUrlTyped(buyer.mapUrl);
+  const complete = (walkInOn ? buyerReady : customerId !== '') && (lines.length > 0 || inHand);
   // a moved price is a change a save makes, though nothing was typed
   const worthSaving = dirty || repriced || inHand;
   /** The box is left: its text is written anew the way it was understood ("2.5" is "2,5"), without a thousands mark. */
@@ -347,11 +343,11 @@ function FormFields({
     if (inHand) addLine();
     onSave(
       {
-        ...(customerId === WALK_IN
+        ...(walkInOn
           ? {
               walkIn: {
                 name: buyer.name.trim(),
-                phone: buyer.phone,
+                ...(buyer.phone ? { phone: buyer.phone } : {}),
                 ...(buyer.address.trim() ? { address: buyer.address.trim() } : {}),
                 ...(buyer.address.trim() && buyer.mapUrl.trim()
                   ? { mapUrl: buyer.mapUrl.trim() }
@@ -440,27 +436,35 @@ function FormFields({
         line={shownDay(day, language)}
       >
         <DetailField label={t('orders.day')} value={shownDay(day, language)} />
-        <RecordPicker
-          label={t('orders.customer')}
-          placeholder={t('orders.chooseCustomer')}
-          required
-          records={pickableCustomers}
-          value={customerId}
-          onChange={(id) => {
-            setCustomerId(id);
-            if (id === WALK_IN) window.setTimeout(() => nameBox.current?.focus(), 60);
+        <Switch
+          label={t('orders.walkIn')}
+          checked={walkInOn}
+          onChange={(event) => {
+            const on = event.currentTarget.checked;
+            setWalkInOn(on);
+            if (on) window.setTimeout(() => nameBox.current?.focus(), 60);
           }}
-          noMatch={t('lists.customers.noMatch')}
-          add={
-            can(page.user, 'customers.canCreate')
-              ? {
-                  bare: t('lists.customers.newButton'),
-                  onAdd: (typed) => open('customer', typed),
-                }
-              : undefined
-          }
         />
-        {customerId === WALK_IN && (
+        {!walkInOn && (
+          <RecordPicker
+            label={t('orders.customer')}
+            placeholder={t('orders.chooseCustomer')}
+            required
+            records={pickableCustomers}
+            value={customerId}
+            onChange={setCustomerId}
+            noMatch={t('lists.customers.noMatch')}
+            add={
+              can(page.user, 'customers.canCreate')
+                ? {
+                    bare: t('lists.customers.newButton'),
+                    onAdd: (typed) => open('customer', typed),
+                  }
+                : undefined
+            }
+          />
+        )}
+        {walkInOn && (
           <>
             <TextInput
               ref={nameBox}
@@ -472,7 +476,6 @@ function FormFields({
             />
             <PhoneInput
               label={t('lists.columns.phone')}
-              required
               value={buyer.phone}
               onChange={(phoneText) => setBuyer({ ...buyer, phone: phoneText })}
             />

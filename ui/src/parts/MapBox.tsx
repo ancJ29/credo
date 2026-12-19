@@ -1,10 +1,12 @@
 import { mapUrlIsValid } from '@credo/shared';
 import { TextInput } from '@mantine/core';
 import { IconMapPin } from '@tabler/icons-react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
 import { ICON_SIZES } from '../design-system/tokens';
 
-/** The box a place's Google Maps link is pasted in: empty is none, a link that is not Google Maps' is refused under the box once a save was tried. */
+/** The box a place's Google Maps link is pasted in, behind a small "+ Link Google Maps" button until a link is there or the button is pressed (the focus then goes to the box): empty is none, a link that is not Google Maps' is refused under the box once a save was tried. */
 export function MapBox({
   value,
   onChange,
@@ -19,8 +21,23 @@ export function MapBox({
   label?: string;
 }) {
   const { t } = useTranslation();
+  const [pressed, setPressed] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+  if (!pressed && value === '')
+    return (
+      <ActionButton
+        meaning="quiet"
+        onClick={() => {
+          setPressed(true);
+          window.setTimeout(() => box.current?.focus(), 0);
+        }}
+      >
+        {t('places.addLink')}
+      </ActionButton>
+    );
   return (
     <TextInput
+      ref={box}
       {...(label === undefined ? { label: t('places.link') } : { 'aria-label': label })}
       inputMode="url"
       autoComplete="off"
