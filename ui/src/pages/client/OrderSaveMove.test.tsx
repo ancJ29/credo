@@ -117,4 +117,21 @@ describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp�
       document.body.innerHTML = '';
     }
   });
+
+  it('a new order made urgent with its switch is created with the flag, and one not made so has none', async () => {
+    atWidth('wide');
+    const urgent = openApp('/orders/new', { as: LAN, language: 'vi', override: company() });
+    await filled();
+    await user.click(await screen.findByRole('switch', { name: words.orders.urgentSwitch }));
+    await user.click(await screen.findByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(urgent.api.createOrder).toHaveBeenCalledOnce());
+    expect(urgent.api.createOrder.mock.calls[0]?.[0].urgent).toBe(true);
+    document.body.innerHTML = '';
+
+    const plain = openApp('/orders/new', { as: LAN, language: 'vi', override: company() });
+    await filled();
+    await user.click(await screen.findByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(plain.api.createOrder).toHaveBeenCalledOnce());
+    expect(plain.api.createOrder.mock.calls[0]?.[0].urgent).toBeUndefined();
+  });
 });
