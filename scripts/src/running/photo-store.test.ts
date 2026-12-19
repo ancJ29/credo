@@ -130,7 +130,9 @@ describe('the stand-in for the photo bucket', () => {
         return Promise.resolve('http://store.test/x');
       },
     );
-    expect(asks).toEqual([{ type: 'image/jpeg', bytes: BYTES.length, takenAt: 1_766_100_000_000 }]);
+    expect(asks).toEqual([
+      { type: 'image/jpeg', bytes: BYTES.length, takenAt: 1_766_100_000_000, source: 'camera' },
+    ]);
     expect(kept).toEqual([['http://store.test/x', BYTES, 'image/jpeg']]);
     expect(FORGETTING_SINK.keep('http://store.test/x', BYTES, 'image/jpeg')).toBeUndefined();
   });

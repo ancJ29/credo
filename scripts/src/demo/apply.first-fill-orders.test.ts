@@ -129,9 +129,12 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
         // the photo's own record names who took it and when: the delivery's own time, so a caption reads true
         const record = (await storage.getRecord(keys.photo(photo)))!.data as {
           takenAt: number;
+          source: string;
           by: { code: string };
         };
         expect(record.takenAt).toBe(request.deliveredAt);
+        // taken with the camera, as the fake's data set says, so the office's caption reads the same
+        expect(record.source).toBe('camera');
         expect(record.by.code).toBe(request.driver.code);
         const order = (await ordersOf(root, request.order.day)).find(
           ({ id: one }) => one === request.order.id,

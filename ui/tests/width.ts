@@ -1,4 +1,5 @@
 import {
+  CAMERA_QUERY,
   HOVER_QUERY,
   PHONE_QUERY,
   PRESS_QUERY,
@@ -6,8 +7,8 @@ import {
   WIDE_QUERY,
 } from '../src/design-system/tokens';
 
-/** The screen a test draws at: a PC (the table, the default), a tablet (one row a record) or a phone (one card a record). */
-export type Width = 'wide' | 'rows' | 'phone';
+/** The screen a test draws at: a PC (the table, the default), a tablet (one row a record), a phone (one card a record) or a phone held sideways (wider than `sm`, still a phone's device). */
+export type Width = 'wide' | 'rows' | 'phone' | 'sideways';
 
 let current: Width = 'wide';
 const listeners = new Set<() => void>();
@@ -70,4 +71,5 @@ export const matchesNow = (query: string) =>
   (query === PHONE_QUERY && current === 'phone') ||
   (query === WIDE_QUERY && current === 'wide') ||
   (query === TABLET_QUERY && current === 'rows') ||
+  (query === CAMERA_QUERY && (current === 'phone' || current === 'sideways')) ||
   (query === PRESS_QUERY && current !== 'wide');

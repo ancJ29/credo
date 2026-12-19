@@ -195,6 +195,91 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     ).toBeTruthy();
   });
 
+  it('opens the app’s camera on a phone held sideways or shown as a desktop site, which is still a phone by its device', async () => {
+    atWidth('sideways');
+    const { camera, feeds } = stillCamera();
+    const place = vi.fn<PlaceReader>(() => Promise.resolve(FIX));
+    const clicked = vi.spyOn(HTMLInputElement.prototype, 'click');
+    openApp(at, { as: 'EMP-0005', language: 'vi', camera, place });
+
+    await userEvent.click(await deliverPress());
+    expect(clicked).not.toHaveBeenCalled();
+    expect(place).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('dialog', { name: vi_.camera.title })).toBeTruthy();
+    expect(feeds).toHaveLength(1);
+  });
+
+  it('a retake the page cannot use leaves the first photo with its own time and place, and sends them', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const first = Date.UTC(2026, 11, 19, 3, 42);
+    vi.setSystemTime(first);
+    atWidth('phone');
+    const { camera } = stillCamera();
+    let shots = 0;
+    const shrink = () =>
+      ++shots === 1 ? Promise.resolve(DEMO_WALK_PROOF) : Promise.reject(new Error('no'));
+    const drawn = openApp(at, {
+      as: 'EMP-0005',
+      language: 'vi',
+      camera,
+      shrink,
+      place: () => Promise.resolve(FIX),
+    });
+    try {
+      await userEvent.click(await deliverPress());
+      await userEvent.click(await shutter());
+      await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+
+      vi.setSystemTime(first + 60_000);
+      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.again }));
+      await userEvent.click(await shutter());
+      expect((await screen.findByRole('alert')).textContent).toBe(vi_.myDeliveries.unusable);
+      expect(screen.getByRole('img', { name: vi_.myDeliveries.photoAlt })).toBeTruthy();
+
+      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
+      expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
+        ...photoAddressRequestOf(DEMO_WALK_PROOF),
+        takenAt: first,
+        source: 'camera',
+        place: FIX.place,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('while the place of a retake is waited for, the first photo is still sent with its own time and place', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const first = Date.UTC(2026, 11, 19, 3, 42);
+    vi.setSystemTime(first);
+    atWidth('phone');
+    const { camera } = stillCamera();
+    let reads = 0;
+    const place = vi.fn<PlaceReader>(() =>
+      ++reads === 1 ? Promise.resolve(FIX) : new Promise<PlaceReading>(() => undefined),
+    );
+    const drawn = openApp(at, { as: 'EMP-0005', language: 'vi', camera, place });
+    try {
+      await userEvent.click(await deliverPress());
+      await userEvent.click(await shutter());
+      await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+
+      vi.setSystemTime(first + 60_000);
+      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.again }));
+      await userEvent.click(await shutter());
+      // the retake waits for its place; the first photo stays and is sent as it was made
+      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
+      expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
+        ...photoAddressRequestOf(DEMO_WALK_PROOF),
+        takenAt: first,
+        source: 'camera',
+        place: FIX.place,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('has no camera where the browser has none: the same way on', async () => {
     atWidth('phone');
     openApp(at, { as: 'EMP-0005', language: 'vi', camera: refusing('NotFoundError') });

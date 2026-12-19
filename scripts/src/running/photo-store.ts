@@ -155,14 +155,24 @@ export const newPhotoKey = () => ({
  * call and answers the address), then the bytes kept where the address leads. The data set's pictures
  * are drawn PNGs and the back end takes a JPEG alone, so the ask says `image/jpeg` for the same
  * length; nothing here opens the picture. The ask carries the delivery's own time as the picture's, so
- * a caption under it reads true and steady.
+ * a caption under it reads true and steady. It says the picture was taken with the camera, as the fake's
+ * data set does, so the caption reads the same on a stack.
  */
 export async function sendPicture(
   sink: PhotoSink,
   photo: string,
   takenAt: number,
-  ask: (request: { type: 'image/jpeg'; bytes: number; takenAt: number }) => Promise<string>,
+  ask: (request: {
+    type: 'image/jpeg';
+    bytes: number;
+    takenAt: number;
+    source: 'camera';
+  }) => Promise<string>,
 ) {
   const bytes = Buffer.from(photo.split(',')[1], 'base64');
-  sink.keep(await ask({ type: 'image/jpeg', bytes: bytes.length, takenAt }), bytes, 'image/jpeg');
+  sink.keep(
+    await ask({ type: 'image/jpeg', bytes: bytes.length, takenAt, source: 'camera' }),
+    bytes,
+    'image/jpeg',
+  );
 }
