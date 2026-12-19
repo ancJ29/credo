@@ -1,5 +1,6 @@
 import {
   type FlowColour,
+  type Language,
   mayReopen,
   newFiledId,
   orderDayOf,
@@ -18,10 +19,11 @@ import { Dialog } from '../components/organisms/Dialog';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
 import { failedWords } from '../failedWords';
-import { usePressActs, usePressColours } from '../flow';
+import { nextMoveFor, useFlow, usePressActs, usePressColours } from '../flow';
 import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
 import { type Outcome, useSave } from '../useSave';
+import { movesFor } from '../sees';
 import { OrderMoves } from './StatusMoves';
 import {
   CancelAsk,
@@ -205,16 +207,27 @@ export function OrderStatusRow({
   onDone: (saved: SavedOrder) => void;
   onTheirs: (current: OrderDoc) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const actOf = usePressActs(page);
   const colourOf = usePressColours(page);
   const [asking, setAsking] = useState<'give' | 'cancel' | 'reopen' | null>(null);
+  const flow = useFlow(page);
   const { send, confirmAlone, cancel, reopen, clearSend } = steps;
   const { record: order } = doc;
   const rest = restOf(order);
   const resting = hasParts(order);
   const confirming = order.state === 'draft';
   const alone = confirming && confirmFirst;
+  // where a company confirms first, a confirmed order's filled button is its next step while it has one, the give plain beside it
+  const steps1 = confirmFirst && !confirming;
+  const hasNext =
+    nextMoveFor(
+      flow,
+      'order',
+      order,
+      movesFor(page.user, flow, 'order', order, i18n.language as Language),
+    ) !== undefined;
+  const giveMain = !plain && (!steps1 || (filled && !hasNext));
   // a confirmed order never given is given as a first send reads: "Giao đơn này"
   const first = confirming || neverGiven(order);
   const cancelAct = actOf('order', 'cancel');
@@ -242,7 +255,7 @@ export function OrderStatusRow({
           key: confirming ? 'confirm' : 'send',
           word: giveLabel,
           colour: giveColour,
-          main: !plain,
+          main: giveMain,
           onPress: alone ? confirmAlone(doc) : () => setAsking('give'),
         },
       ]
@@ -283,7 +296,7 @@ export function OrderStatusRow({
         page={page}
         doc={doc}
         unsaved={unsaved}
-        filled={filled && !gives}
+        filled={filled && (!gives || steps1)}
         acts={acts}
         take={take}
         busy={steps.busy}
