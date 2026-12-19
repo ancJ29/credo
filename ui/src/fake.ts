@@ -161,6 +161,7 @@ import {
   HOME_BOX,
   type MoveClientReply,
   sendableOn,
+  withPlace,
   saveConfigRequestSchema,
   saveStaffSwitchesRequestSchema,
   clientFlowReplySchema,

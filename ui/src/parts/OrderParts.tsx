@@ -1,17 +1,22 @@
 import {
+  ADDRESS_MAX,
   addDays,
   can,
+  customerPlaces,
+  customerIdOf,
   type DeliveryRequest,
   type FlowColour,
   isWalkIn,
   type Language,
   mapUrlIsValid,
   type Order,
+  type OrderCustomer,
   type OrderDoc,
   type OrderLine,
   type Product,
   SEND_AHEAD_DAYS,
   SEND_BEHIND_DAYS,
+  samePlace,
   sendableOn,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
@@ -39,6 +44,8 @@ import { DangerZone } from '../components/organisms/DangerZone';
 import { Dialog } from '../components/organisms/Dialog';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { textIn } from '../listSheet';
+import { useCopy } from '../copies';
+import { MapBox, mapUrlTyped } from './MapBox';
 import { useDrivers } from '../sees';
 import { usePhone } from '../usePhone';
 import type { CodesNow } from '../codeNow';
@@ -510,6 +517,9 @@ export function MovePanel({
 /** The part of an order a give carries, by product and quantity; none is the whole rest. */
 export type SendLines = { productId: string; quantity: number }[];
 
+/** The address a delivery goes to, where it is not the order's own. */
+export type SendPlace = { address: string; mapUrl?: string };
+
 /** What a person has chosen for a step that sends, kept by the page and not by the card or the dialog that asks it: the page draws one or the other by its width, and a change of width must not throw a choice away. The driver (`null` while nobody has touched the box, `''` a choice let go by hand, else the id chosen) and the day picked (none until picked: the day today unless the order's is later); `reset` forgets both, for a new version of the order. The window that adds a person (`adding`, with the words typed) is the page's too, for the same reason: it is drawn once, over the card or the dialog, and a turn of the window across 768 loses nothing typed in it. A person added is chosen at once (`add`), unless the window she was added in has closed; `added` says who and whether an earlier press had saved her, until the next choice. */
 export function useSendChoice(page: PageProps, minDay: string) {
   const [driverId, setDriverId] = useState<string | null>(null);
@@ -518,6 +528,10 @@ export function useSendChoice(page: PageProps, minDay: string) {
   const [added, setAdded] = useState<{ id: string; name: string; already: boolean } | null>(null);
   /** What each line's box of the give holds as typed, by product; a line not typed is its whole rest. */
   const [typed, setTyped] = useState<Record<string, string>>({});
+  /** The address the delivery goes to: '' the order's own, `p<n>` one of the customer's, `other` the one typed below with its map link. */
+  const [placeKey, setPlaceKey] = useState('');
+  const [placeText, setPlaceText] = useState('');
+  const [placeMap, setPlaceMap] = useState('');
   /** The window open now (its number), none once it is closed: an add's answer that comes after its window closed only fills the list. */
   const openWindow = useRef<number | null>(null);
   const windows = useRef(0);
@@ -534,6 +548,12 @@ export function useSendChoice(page: PageProps, minDay: string) {
     typed,
     onQuantity: (productId: string, text: string) =>
       setTyped((now) => ({ ...now, [productId]: text })),
+    placeKey,
+    placeText,
+    placeMap,
+    onPlaceKey: setPlaceKey,
+    onPlaceText: setPlaceText,
+    onPlaceMap: setPlaceMap,
     adding,
     /** Opens the window that adds a person, over the order, its name box starting with `typed`. */
     openAdding: (typed: string) => {
@@ -561,6 +581,9 @@ export function useSendChoice(page: PageProps, minDay: string) {
       setAdded(keep);
       setPicked(null);
       setTyped({});
+      setPlaceKey('');
+      setPlaceText('');
+      setPlaceMap('');
     },
   };
 }
@@ -574,8 +597,17 @@ export function useSendBoxes(
   choice: SendChoice,
   /** What of the order is left to deliver, for the give's boxes of a part; none draws none. */
   rest?: readonly OrderLine[],
+  /** The order's customer or buyer: with it the boxes offer the delivery's address (the order's own, the customer's others, one typed). */
+  customer?: OrderCustomer,
 ) {
   const loaded = useDrivers(page);
+  const customers = useCopy('customers', page, {
+    every: true,
+    enabled:
+      customer !== undefined &&
+      customerIdOf(customer) !== null &&
+      can(page.user, 'customers.canView'),
+  });
   const { i18n } = useTranslation();
   const give = rest && giveOf(rest, choice.typed, i18n.language);
   const { day, onDriver, onDay, adding, added } = choice;
@@ -593,9 +625,55 @@ export function useSendBoxes(
   const least = addDays(today, -SEND_BEHIND_DAYS);
   const first = minDay > least ? minDay : least;
   const last = addDays(today, SEND_AHEAD_DAYS);
+  const ownAddress = customer ? textIn(customer.extra['address']) : '';
+  const ownMap = customer ? textIn(customer.extra['mapUrl']) : '';
+  const record = customers.data?.records.find(
+    ({ record: one }) => one.id === (customer ? customerIdOf(customer) : null),
+  )?.record;
+  const others = (record ? customerPlaces(record) : []).filter(
+    (one) => !samePlace(one, { address: ownAddress }),
+  );
+  const options = customer
+    ? [
+        { key: '', label: ownAddress, mapUrl: ownMap },
+        ...others.map((one, at) => ({
+          key: `p${at}`,
+          label: one.address,
+          mapUrl: one.mapUrl ?? '',
+        })),
+        { key: 'other', label: '', mapUrl: '' },
+      ]
+    : [];
+  const key = options.some((one) => one.key === choice.placeKey) ? choice.placeKey : '';
+  const typedPlace = choice.placeText.trim();
+  const typedOk =
+    typedPlace !== '' && typedPlace.length <= ADDRESS_MAX && mapUrlTyped(choice.placeMap);
+  const chosen = options.find((one) => one.key === key && key.startsWith('p'));
+  const place =
+    key === 'other'
+      ? {
+          address: typedPlace,
+          ...(choice.placeMap.trim() ? { mapUrl: choice.placeMap.trim() } : {}),
+        }
+      : chosen
+        ? { address: chosen.label, ...(chosen.mapUrl ? { mapUrl: chosen.mapUrl } : {}) }
+        : undefined;
   return {
     loaded,
     drivers: loaded.drivers,
+    places:
+      customer === undefined
+        ? undefined
+        : {
+            options,
+            key,
+            text: choice.placeText,
+            map: choice.placeMap,
+            onKey: choice.onPlaceKey,
+            onText: choice.onPlaceText,
+            onMap: choice.onPlaceMap,
+          },
+    place,
     driverId,
     held: untouched && only !== null,
     day,
@@ -611,7 +689,12 @@ export function useSendBoxes(
     give,
     onQuantity: choice.onQuantity,
     // The one judge the server uses: the box's bounds above only keep a person inside it.
-    ready: driverId !== '' && sendableOn(minDay, today, day) && !disabled && (give?.ready ?? true),
+    ready:
+      driverId !== '' &&
+      sendableOn(minDay, today, day) &&
+      !disabled &&
+      (give?.ready ?? true) &&
+      (key !== 'other' || typedOk),
   };
 }
 
@@ -627,6 +710,7 @@ export function SendForm({
   add,
   added,
   give,
+  places,
   onQuantity,
   onDriver,
   onDay,
@@ -649,6 +733,16 @@ export function SendForm({
   /** The boxes of a part, one a line of what is left to deliver; none, the whole rest is given as before. */
   give?: Give;
   onQuantity?: (productId: string, text: string) => void;
+  /** Where the delivery goes: the order's own address first, the customer's others, then one typed with its map link. None: no choice, as before. */
+  places?: {
+    options: readonly { key: string; label: string; mapUrl: string }[];
+    key: string;
+    text: string;
+    map: string;
+    onKey: (key: string) => void;
+    onText: (text: string) => void;
+    onMap: (url: string) => void;
+  };
   onDriver: (id: string) => void;
   onDay: (day: string) => void;
 }) {
@@ -734,6 +828,42 @@ export function SendForm({
         value={day || null}
         onChange={(next) => onDay(next ?? '')}
       />
+      {places && (
+        <Radio.Group
+          label={t('orders.place')}
+          value={places.key}
+          onChange={places.onKey}
+          w="100%"
+          maw={420}
+        >
+          <Stack gap="xs" mt="xs">
+            {places.options.map((one) =>
+              one.key === 'other' ? (
+                <Radio key={one.key} value={one.key} label={t('orders.placeOther')} />
+              ) : (
+                <Radio
+                  key={one.key}
+                  value={one.key}
+                  label={one.label === '' ? t('orders.placeNone') : one.label}
+                />
+              ),
+            )}
+          </Stack>
+        </Radio.Group>
+      )}
+      {places?.key === 'other' && (
+        <Stack gap="xs" w="100%" maw={420}>
+          <TextInput
+            aria-label={t('orders.placeTyped')}
+            placeholder={t('orders.placeTyped')}
+            autoComplete="off"
+            maxLength={ADDRESS_MAX}
+            value={places.text}
+            onChange={(event) => places.onText(event.currentTarget.value)}
+          />
+          <MapBox value={places.map} onChange={places.onMap} tried />
+        </Stack>
+      )}
       {give?.boxes.map((line) => (
         <TextInput
           key={line.productId}
