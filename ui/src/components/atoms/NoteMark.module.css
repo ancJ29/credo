@@ -1,0 +1,17 @@
+/* A delivery note's mark: a solid pill, white words at weight 700 on one line; its colours and measures are the part's variables (tokens `NOTE_MARKS`). */
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--mark-height);
+  padding: var(--mark-pad);
+  gap: var(--mark-gap);
+  border-radius: var(--mark-radius);
+  background: var(--mark-bg);
+  color: var(--mark-ink);
+  font-size: var(--mark-fz);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
