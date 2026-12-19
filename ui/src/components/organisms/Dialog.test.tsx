@@ -110,6 +110,21 @@ describe('Dialog', () => {
     expect(markup()).toBe(without);
   });
 
+  it('given `quiet` it opens with no box marked or focused, and a press on a box focuses it as usual', async () => {
+    draw(
+      <Dialog {...base} quiet>
+        <input aria-label="first" />
+      </Dialog>,
+    );
+
+    const box = await screen.findByRole('textbox', { name: 'first' });
+    await new Promise((settled) => setTimeout(settled, 100));
+    expect(document.activeElement).not.toBe(box);
+    expect(box.hasAttribute('data-autofocus')).toBe(false);
+    await user.click(box);
+    expect(document.activeElement).toBe(box);
+  });
+
   it('given `mainFirst` it opens on its main act, boxes filled in, and Tab goes on from there', async () => {
     draw(
       <Dialog {...base} mainFirst>
