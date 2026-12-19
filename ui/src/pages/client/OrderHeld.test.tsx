@@ -16,10 +16,6 @@ const giveSubmit = () =>
     'button',
     { name: words.orders.confirmSubmit },
   );
-const giveSubmitLater = async () =>
-  within(
-    await screen.findByRole('dialog', { name: words.orders.confirm }),
-  ).getByRole<HTMLButtonElement>('button', { name: words.orders.confirmSubmit });
 const user = userEvent.setup({ delay: null });
 const LAN = 'EMP-0001';
 const DRIVER = 'Võ Thanh Tùng';

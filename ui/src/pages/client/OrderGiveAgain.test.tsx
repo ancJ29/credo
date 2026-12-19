@@ -1,6 +1,5 @@
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { deliveryAt } from '../../../tests/deliveries';
 import { openApp } from '../../../tests/open';
@@ -8,7 +7,6 @@ import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
-const user = userEvent.setup({ delay: null });
 const LAN = 'EMP-0001';
 const sent = DEMO_ORDERS.find(
   (one) => one.request?.day === DEMO_TODAY && one.state === 'confirmed',

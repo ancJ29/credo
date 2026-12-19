@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp, type Spied } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
-import { type Api, ApiError } from '../../api';
+import { type Api, ApiError, type OrderResult } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -37,8 +37,8 @@ const draftMoves = (flow: FlowConfig): FlowConfig => ({
   kinds: {
     ...flow.kinds,
     order: {
-      ...flow.kinds['order']!,
-      moves: [...flow.kinds['order']!.moves, ['draft', 'confirmed']],
+      ...flow.kinds['order'],
+      moves: [...flow.kinds['order'].moves, ['draft', 'confirmed']],
     },
   },
 });
@@ -60,8 +60,8 @@ describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp�
       language: 'vi',
       override: company((spied) =>
         spied.moveOrderStatus.mockImplementation(async () => {
-          const made = await spied.createOrder.mock.results[0]!.value;
-          return { kind: 'done', doc: made.doc } as Awaited<ReturnType<Api['moveOrderStatus']>>;
+          // the draft just made, as the move's answer
+          return await (spied.createOrder.mock.results[0].value as Promise<OrderResult>);
         }),
       ),
     });
@@ -71,10 +71,8 @@ describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp�
 
     await waitFor(() => expect(moved.api.moveOrderStatus).toHaveBeenCalledOnce());
     expect(moved.api.createOrder).toHaveBeenCalledOnce();
-    expect(moved.api.moveOrderStatus.mock.calls[0]?.[1]).toEqual({
-      version: expect.any(String),
-      status: 'confirmed',
-    });
+    const [, request] = moved.api.moveOrderStatus.mock.lastCall!;
+    expect([typeof request.version, request.status]).toEqual(['string', 'confirmed']);
     expect(screen.queryByText(new RegExp(words.orders.savedNotMoved))).toBeNull();
     document.body.innerHTML = '';
 

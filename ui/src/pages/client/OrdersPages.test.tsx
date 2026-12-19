@@ -812,11 +812,7 @@ describe('the order’s page on the cards', () => {
   });
 
   it.each([
-    [
-      'a confirmed order sent',
-      sentToday,
-      [DEFAULT_ACTS.next],
-    ],
+    ['a confirmed order sent', sentToday, [DEFAULT_ACTS.next]],
     [
       'a confirmed order whose request is gone',
       unsent,

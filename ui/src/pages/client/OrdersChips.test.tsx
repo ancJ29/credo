@@ -16,7 +16,7 @@ const coloured = (key: string, colour: string) => (spied: Spied, original: Api) 
     const read = await original.listFieldsCopy(version);
     if (!read.changed) return read;
     const flow: FlowConfig = read.data.flow ?? DEFAULT_FLOW;
-    const order = flow.kinds['order']!;
+    const order = flow.kinds['order'];
     return {
       ...read,
       data: {

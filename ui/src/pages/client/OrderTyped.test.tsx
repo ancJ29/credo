@@ -38,10 +38,6 @@ const giveSubmit = () =>
     'button',
     { name: words.orders.confirmSubmit },
   );
-const giveSubmitLater = async () =>
-  within(
-    await screen.findByRole('dialog', { name: words.orders.confirm }),
-  ).getByRole<HTMLButtonElement>('button', { name: words.orders.confirmSubmit });
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 const FIRST = DEMO_CUSTOMERS[0].name;
 const SECOND = DEMO_CUSTOMERS[1].name;

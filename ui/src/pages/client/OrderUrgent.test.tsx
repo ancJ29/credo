@@ -31,16 +31,12 @@ describe('the order page’s urgent press', () => {
     await user.click(await press(words.orders.urgentOn));
 
     await waitFor(() => expect(drawn.api.markOrderUrgent).toHaveBeenCalledOnce());
-    expect(drawn.api.markOrderUrgent).toHaveBeenLastCalledWith(open.id, {
-      version: expect.any(String),
-      urgent: true,
-    });
+    const [first, asked] = drawn.api.markOrderUrgent.mock.lastCall!;
+    expect([first, typeof asked.version, asked.urgent]).toEqual([open.id, 'string', true]);
     await user.click(await press(words.orders.urgentOff));
     await waitFor(() => expect(drawn.api.markOrderUrgent).toHaveBeenCalledTimes(2));
-    expect(drawn.api.markOrderUrgent).toHaveBeenLastCalledWith(open.id, {
-      version: expect.any(String),
-      urgent: false,
-    });
+    const [second, taken] = drawn.api.markOrderUrgent.mock.lastCall!;
+    expect([second, typeof taken.version, taken.urgent]).toEqual([open.id, 'string', false]);
     expect(await press(words.orders.urgentOn)).toBeTruthy();
   });
 

@@ -91,15 +91,17 @@ const opened = async (override: ReturnType<typeof knowing>) => {
   );
   return { drawn, dialog };
 };
-const give = (dialog: ReturnType<typeof within>) =>
-  dialog.getByRole('button', { name: words.orders.confirmSubmit });
+const give = () =>
+  within(screen.getByRole('dialog', { name: words.orders.confirm })).getByRole('button', {
+    name: words.orders.confirmSubmit,
+  });
 
 describe('the give window’s address', () => {
   it('with none known, the boxes are there at once, and what is typed goes with the give', async () => {
     const { drawn, dialog } = await opened(knowing('', []));
 
     await user.type(await dialog.findByRole('textbox', { name: words.orders.place }), THIRD);
-    await user.click(give(dialog));
+    await user.click(give());
 
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
     expect(
@@ -116,7 +118,7 @@ describe('the give window’s address', () => {
     await user.type(await dialog.findByRole('textbox', { name: words.orders.place }), THIRD);
     await user.click(dialog.getByRole('button', { name: words.orders.placeBack }));
     expect(await dialog.findByText(OWN)).toBeTruthy();
-    await user.click(give(dialog));
+    await user.click(give());
 
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
     // the order's own address is the one the order holds: no place is sent for it
@@ -144,7 +146,7 @@ describe('the give window’s address', () => {
     await choose(user, select, named(OWN));
     expect(dialog.queryByPlaceholderText(words.orders.placeTyped)).toBeNull();
     await choose(user, select, named(SECOND));
-    await user.click(give(dialog));
+    await user.click(give());
 
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
     expect(
@@ -160,9 +162,9 @@ describe('the give window’s address', () => {
 
     const select = await dialog.findByRole('combobox', { name: words.orders.place });
     await choose(user, select, named(words.orders.placeNew));
-    expect(give(dialog).hasAttribute('disabled')).toBe(true);
+    expect(give().hasAttribute('disabled')).toBe(true);
     await user.type(await dialog.findByPlaceholderText(words.orders.placeTyped), THIRD);
-    await user.click(give(dialog));
+    await user.click(give());
 
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
     expect(

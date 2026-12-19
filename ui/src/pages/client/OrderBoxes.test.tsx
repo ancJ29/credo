@@ -19,10 +19,6 @@ const giveSubmit = () =>
     'button',
     { name: words.orders.confirmSubmit },
   );
-const giveSubmitLater = async () =>
-  within(
-    await screen.findByRole('dialog', { name: words.orders.confirm }),
-  ).getByRole<HTMLButtonElement>('button', { name: words.orders.confirmSubmit });
 const DRIVER = 'Võ Thanh Tùng';
 const draftToday = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 

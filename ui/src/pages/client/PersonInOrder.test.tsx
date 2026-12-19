@@ -18,11 +18,6 @@ import { DICTIONARIES } from '../../i18n';
 const words = DICTIONARIES.vi;
 
 /** The give window's own press: the page's press under it has the same name, so it is read inside the window. */
-const giveSubmit = () =>
-  within(screen.getByRole('dialog', { name: words.orders.confirm })).getByRole<HTMLButtonElement>(
-    'button',
-    { name: words.orders.confirmSubmit },
-  );
 const giveSubmitLater = async () =>
   within(
     await screen.findByRole('dialog', { name: words.orders.confirm }),
