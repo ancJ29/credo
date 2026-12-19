@@ -19,6 +19,7 @@ export const vi: Dictionary = {
   places: {
     view: 'Xem bản đồ',
     link: 'Link Google Maps',
+    addLink: '+ Link Google Maps',
     invalid: 'Hãy dán link Google Maps.',
     others: 'Địa chỉ giao hàng khác',
     add: 'Thêm địa chỉ giao hàng',
