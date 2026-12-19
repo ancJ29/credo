@@ -9,6 +9,8 @@ import {
   statusAct,
   statusActColour,
   statusColourOf,
+  statusIcon,
+  statusIconOf,
   statusTurn,
   statusWord,
   statusWordOf,
@@ -45,7 +47,10 @@ describe('the company words on the read side', () => {
     expect(statusWordOf(DEMO_OWN_STATUSES, 'order', order('confirmed', 'gone'), 'vi')).toBe(
       'Chờ giao',
     );
-    expect(statusWordOf(DEFAULT_FLOW, 'order', order('confirmed'), 'vi')).toBeUndefined();
+    expect(statusWordOf(DEFAULT_FLOW, 'order', order('confirmed'), 'vi')).toBe('Mới');
+    expect(
+      statusWordOf({ kinds: {}, rules: [] }, 'order', order('confirmed'), 'vi'),
+    ).toBeUndefined();
     expect(statusWord(DEMO_OWN_STATUSES, 'nothing', 'x', 'vi')).toBeUndefined();
   });
 });
@@ -61,11 +66,29 @@ describe('the company colours on the read side', () => {
     expect(statusColour(DEMO_OWN_STATUSES, 'order', 'on-the-way')).toBe('hue-3');
   });
 
-  it('status-colors#S2: a step with no colour, a removed step, an unlisted stage and a kind the company lacks read none, so the stage’s colour stands', () => {
-    expect(statusColourOf(DEMO_OWN_STATUSES, 'order', order('confirmed'))).toBeUndefined();
-    expect(statusColourOf(DEMO_OWN_STATUSES, 'order', order('confirmed', 'gone'))).toBeUndefined();
-    expect(statusColourOf(DEFAULT_FLOW, 'order', order('draft'))).toBeUndefined();
+  it('status-colors#S2: a step with no colour, or a removed one, reads its stage’s own colour (credo’s, never a hex), and a name that is no stage’s, an inherited name and a kind the company lacks read none', () => {
+    expect(statusColourOf(DEMO_OWN_STATUSES, 'order', order('confirmed'))).toBe('info');
+    expect(statusColourOf(DEMO_OWN_STATUSES, 'order', order('confirmed', 'gone'))).toBe('info');
+    expect(statusColourOf(DEFAULT_FLOW, 'order', order('draft'))).toBe('hue-1');
+    expect(statusColourOf(DEFAULT_FLOW, 'order', order('confirmed', 'shipped'))).toBe('warning');
+    expect(statusColour(DEMO_OWN_STATUSES, 'order', 'cancelled')).toBe('danger');
     expect(statusColour(DEMO_OWN_STATUSES, 'nothing', 'x')).toBeUndefined();
+    expect(statusColour(DEMO_OWN_STATUSES, 'order', 'x')).toBeUndefined();
+    expect(statusColour(DEMO_OWN_STATUSES, 'order', 'constructor')).toBeUndefined();
+  });
+
+  it('status-colors#S2: the icon reads as the colour does, the step’s own, else its stage’s, else none', () => {
+    expect(statusIcon(DEFAULT_FLOW, 'order', 'shipped')).toBe('truck');
+    expect(statusIcon(DEMO_OWN_STATUSES, 'order', 'confirmed')).toBe('file-plus');
+    expect(statusIcon(DEMO_OWN_STATUSES, 'request', 'waiting')).toBe('clock');
+    expect(statusIcon(DEMO_OWN_STATUSES, 'order', 'on-the-way')).toBeUndefined();
+    expect(statusIcon(DEMO_OWN_STATUSES, 'order', 'constructor')).toBeUndefined();
+    expect(statusIcon(DEMO_OWN_STATUSES, 'nothing', 'x')).toBeUndefined();
+    expect(statusIconOf(DEFAULT_FLOW, 'order', order('confirmed', 'accepted'))).toBe(
+      'circle-check',
+    );
+    expect(statusIconOf(DEMO_OWN_STATUSES, 'order', order('confirmed', 'gone'))).toBe('file-plus');
+    expect(statusIconOf(DEFAULT_FLOW, 'order', order('draft'))).toBe('pencil');
   });
 
   it('status-colors#15: the demo company that names turns gives each step the hue of its department', () => {
@@ -81,15 +104,41 @@ describe('the company colours on the read side', () => {
 describe('the moves a person may make', () => {
   it('own-statuses#16: gives the statuses the map allows from where the record stands, with the company word', () => {
     expect(movesFrom(DEMO_OWN_STATUSES, 'order', order('confirmed'), office, 'vi')).toEqual([
-      { key: 'on-the-way', word: 'Đang giao', act: 'Bắt đầu giao', actColour: undefined },
+      {
+        key: 'on-the-way',
+        word: 'Đang giao',
+        act: 'Bắt đầu giao',
+        actColour: 'hue-3',
+        icon: undefined,
+      },
     ]);
     expect(
       movesFrom(DEMO_OWN_STATUSES, 'order', order('confirmed', 'on-the-way'), office, 'en'),
-    ).toEqual([{ key: 'confirmed', word: 'To deliver', act: undefined, actColour: undefined }]);
+    ).toEqual([
+      {
+        key: 'confirmed',
+        word: 'To deliver',
+        act: undefined,
+        actColour: 'info',
+        icon: 'file-plus',
+      },
+    ]);
   });
 
-  it('own-statuses#16: a company that sets nothing, or a record with no move from here, offers none', () => {
-    expect(movesFrom(DEFAULT_FLOW, 'order', order('confirmed'), office, 'vi')).toEqual([]);
+  it('own-statuses#16: a company that sets nothing offers the legacy default’s next step with its word, act, colour and icon; a company with no kind, or a record with no move from here, offers none', () => {
+    expect(movesFrom(DEFAULT_FLOW, 'order', order('confirmed'), office, 'vi')).toEqual([
+      {
+        key: 'accepted',
+        word: 'Đã xác nhận',
+        act: 'Xác nhận',
+        actColour: 'hue-3',
+        icon: 'circle-check',
+      },
+    ]);
+    expect(movesFrom(DEFAULT_FLOW, 'order', order('fulfilled'), office, 'vi')).toEqual([]);
+    expect(movesFrom({ kinds: {}, rules: [] }, 'order', order('confirmed'), office, 'vi')).toEqual(
+      [],
+    );
     expect(movesFrom(DEMO_OWN_STATUSES, 'order', order('fulfilled'), office, 'vi')).toEqual([]);
   });
 
@@ -136,7 +185,13 @@ describe('the moves a person may make', () => {
     ).toBe(true);
     expect(movesFrom(DEMO_OWN_STATUSES, 'request', delivery('waiting'), other, 'vi')).toEqual([]);
     expect(movesFrom(DEMO_OWN_STATUSES, 'request', delivery('waiting'), driver, 'vi')).toEqual([
-      { key: 'picked-up', word: 'Đang giao', act: 'Đã lấy hàng', actColour: 'hue-3' },
+      {
+        key: 'picked-up',
+        word: 'Đang giao',
+        act: 'Đã lấy hàng',
+        actColour: 'hue-3',
+        icon: undefined,
+      },
     ]);
   });
 
@@ -156,6 +211,7 @@ describe('the moves a person may make', () => {
               key: 'a',
               stage: 'confirmed',
               word: { vi: 'A', en: 'A' },
+              colour: 'hue-4' as const,
               act: { vi: 'Làm A', en: 'Do A' },
               actColour: 'hue-2' as const,
             },
@@ -183,20 +239,21 @@ describe('the moves a person may make', () => {
       rules: [],
     };
     expect(movesFrom(named, 'order', order('confirmed', 'a'), office, 'vi')).toEqual([
-      { key: 'confirmed', word: 'Chờ', act: undefined, actColour: undefined },
-      { key: 'b', word: 'B', act: undefined, actColour: undefined },
+      { key: 'confirmed', word: 'Chờ', act: undefined, actColour: 'info', icon: 'file-plus' },
+      { key: 'b', word: 'B', act: undefined, actColour: undefined, icon: undefined },
     ]);
     expect(movesFrom(named, 'order', order('confirmed'), office, 'en')).toEqual([
-      { key: 'a', word: 'A', act: 'Do A', actColour: 'hue-2' },
+      { key: 'a', word: 'A', act: 'Do A', actColour: 'hue-4', icon: undefined },
     ]);
     expect(movesFrom(named, 'request', delivery('waiting', 'c'), driver, 'vi')).toEqual([
-      { key: 'waiting', word: 'Chờ', act: 'Chờ lại', actColour: undefined },
+      { key: 'waiting', word: 'Chờ', act: 'Chờ lại', actColour: 'hue-9', icon: 'clock' },
     ]);
     expect(statusAct(named, 'order', 'confirmed', 'vi')).toBe('Chốt đơn');
     expect(statusAct(named, 'order', 'b', 'vi')).toBeUndefined();
     expect(statusAct(named, 'nothing', 'b', 'vi')).toBeUndefined();
-    expect(statusActColour(named, 'order', 'a')).toBe('hue-2');
-    expect(statusActColour(named, 'order', 'confirmed')).toBe('danger');
+    // the button is drawn in the status's own colour: the stored `actColour` changes no look
+    expect(statusActColour(named, 'order', 'a')).toBe('hue-4');
+    expect(statusActColour(named, 'order', 'confirmed')).toBe('info');
     expect(statusActColour(named, 'order', 'b')).toBeUndefined();
     expect(statusActColour(named, 'nothing', 'b')).toBeUndefined();
   });

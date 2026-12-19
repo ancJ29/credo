@@ -11,7 +11,7 @@ import { type FlowPress, type FlowResult, flowKey, run, statusOf } from './flow'
 import { checkFlow, type FlowConfig, type FlowKinds, type FlowRecord } from './flow-config';
 import type { GoodsChange } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
-import { DEFAULT_FLOW } from './orders-flow';
+import { BARE_FLOW, DEFAULT_FLOW } from './orders-flow';
 
 type World = Map<string, { kind: string; record: FlowRecord }>;
 
@@ -64,6 +64,13 @@ const cancelOrder = (world: World): FlowPress => ({
   id: 'O1',
   button: 'cancel',
   next: { ...recordOf(world, 'order', 'O1'), request: null },
+});
+
+const reopenOrder = (world: World): FlowPress => ({
+  kind: 'order',
+  id: 'O1',
+  button: 'reopen',
+  next: { ...recordOf(world, 'order', 'O1'), state: 'draft', request: null },
 });
 
 describe('the flow engine on the default config', () => {
@@ -138,7 +145,7 @@ describe('the flow engine on the default config', () => {
     expect('cancelReason' in recordOf(bare, 'request', 'D1')).toBe(false);
   });
 
-  it('own-statuses#6: an order cancelled cancels its waiting delivery, and a status moves once a press, so the rule that would free the order is passed', () => {
+  it('own-statuses#6: an order cancelled cancels its waiting delivery, and the default carries no rule to free the order', () => {
     const world = pair('confirmed', 'waiting');
     const result = run(FLOW_KINDS, DEFAULT_FLOW, world, [cancelOrder(world)]);
     const next = after(world, result);
@@ -151,8 +158,49 @@ describe('the flow engine on the default config', () => {
     expect(recordOf(next, 'request', 'D1').state).toBe('cancelled');
     expect(result).toMatchObject({
       moved: [{ kind: 'request', id: 'D1', from: 'waiting', to: 'cancelled', rule: null }],
+      passed: [],
+    });
+  });
+
+  it('own-statuses#6: the engine’s own rules, with no step of a company, pass the rule that would free the order once a press moved it', () => {
+    const world = pair('confirmed', 'waiting');
+    const result = run(FLOW_KINDS, BARE_FLOW, world, [cancelOrder(world)]);
+    expect(recordOf(after(world, result), 'request', 'D1').state).toBe('cancelled');
+    expect(result).toMatchObject({
+      moved: [{ kind: 'request', id: 'D1', from: 'waiting', to: 'cancelled', rule: null }],
       passed: ['cancelled-frees'],
     });
+  });
+
+  it('back-to-draft: an order taken back to draft cancels its waiting delivery, with no reason, and the default carries no rule to free it', () => {
+    const world = pair('confirmed', 'waiting');
+    const result = run(FLOW_KINDS, DEFAULT_FLOW, world, [reopenOrder(world)]);
+    const next = after(world, result);
+    expect(recordOf(next, 'order', 'O1')).toMatchObject({ state: 'draft', request: null });
+    expect(recordOf(next, 'request', 'D1').state).toBe('cancelled');
+    expect('cancelReason' in recordOf(next, 'request', 'D1')).toBe(false);
+    expect(result).toMatchObject({
+      moved: [{ kind: 'request', id: 'D1', from: 'waiting', to: 'cancelled', rule: null }],
+      passed: [],
+    });
+  });
+
+  it('back-to-draft: an order with no delivery, one already delivered or a delivery that is gone has none to cancel', () => {
+    const bare = worldOf(['order', order('confirmed', null)]);
+    expect(run(FLOW_KINDS, DEFAULT_FLOW, bare, [reopenOrder(bare)])).toMatchObject({ moved: [] });
+    const done = pair('confirmed', 'delivered');
+    const kept = run(FLOW_KINDS, DEFAULT_FLOW, done, [reopenOrder(done)]);
+    expect(kept).toMatchObject({ moved: [] });
+    expect(recordOf(after(done, kept), 'request', 'D1').state).toBe('delivered');
+    const gone = worldOf(['order', order('confirmed', 'D1')]);
+    expect(run(FLOW_KINDS, DEFAULT_FLOW, gone, [reopenOrder(gone)])).toMatchObject({ moved: [] });
+  });
+
+  it('back-to-draft: only a confirmed order is taken back; a draft or a cancelled one is refused', () => {
+    for (const state of ['draft', 'cancelled', 'fulfilled']) {
+      const world = worldOf(['order', order(state, null)]);
+      expect(run(FLOW_KINDS, DEFAULT_FLOW, world, [reopenOrder(world)])).toHaveProperty('refused');
+    }
   });
 
   it('own-statuses#6: a draft cancelled has no delivery to cancel, and a send makes one without moving', () => {

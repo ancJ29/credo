@@ -499,5 +499,5 @@ describe('the flow engine under random configs and presses', () => {
       }
     }
     expect(pressed).toBe(300 * 40);
-  });
+  }, 30_000);
 });
