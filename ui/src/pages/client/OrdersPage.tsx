@@ -349,16 +349,13 @@ export function OrdersPage(page: PageProps) {
               {pageRows.map((order) => (
                 <Table.Tr
                   key={order.id}
-                  {...(orderIsUrgent(order)
-                    ? { bg: ORDER_ROWS.urgent.bg, c: ORDER_ROWS.urgent.ink }
-                    : {})}
+                  {...(orderIsUrgent(order) ? { bg: ORDER_ROWS.urgent.bg } : {})}
                 >
                   <Table.Td style={ONE_LINE}>
                     <Anchor
                       component={Link}
                       to={`/orders/${order.id}`}
                       underline="never"
-                      {...(orderIsUrgent(order) ? { c: ORDER_ROWS.urgent.ink } : {})}
                       onClick={plainPress(() => quick.open(order.id))}
                     >
                       {order.number}

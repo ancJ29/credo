@@ -350,12 +350,12 @@ export const STATUS_BUTTON = {
 
 /**
  * The two marks of a delivery note (the design agent's memo, section 0): a solid pill with white words, not a status.
- * `late` is the danger's solid and `urgent` the warning's solid, both read from `STATUS_COLOURS`. `office` is 20 high
+ * `late` ("Trễ", the clock) is the warning's amber solid and `urgent` ("Gấp", the bolt) the danger's red solid (white on them 4.78:1 and 5.12:1), both read from `STATUS_COLOURS`. `office` is 20 high
  * (words 11, icon 12), `driver` 28 high (words 14, icon 15); padding is before-icon then after-word.
  */
 export const NOTE_MARKS = {
-  late: { colour: 'danger', ink: '#ffffff' },
-  urgent: { colour: 'warning', ink: '#ffffff' },
+  late: { colour: 'warning', ink: '#ffffff' },
+  urgent: { colour: 'danger', ink: '#ffffff' },
   sizes: {
     office: { height: 20, radius: 10, padX: '0 7px 0 5px', text: 11, icon: 12, gap: 3 },
     driver: { height: 28, radius: 14, padX: '0 11px 0 8px', text: 14, icon: 15, gap: 4 },
@@ -390,8 +390,8 @@ export const ORDER_ROWS = {
   chosen: { bg: '#1b2330', text: '#ffffff' },
   muted: '#5b6472',
   head: '#f6f7f9',
-  /** An order a person marked urgent and not finished: its row's ground (Mantine's red.3) and the ink on it, the theme's darkest grey (4.5:1 and more on that red; the muted grey is about 3:1). */
-  urgent: { bg: 'var(--mantine-color-red-3)', ink: '#1b2330' },
+  /** An order a person marked urgent and not finished: its row's ground, Mantine's red.1 (#ffe3e3); the list's usual ink (13:1) and muted grey (4.94:1) read on it as on white. */
+  urgent: { bg: 'var(--mantine-color-red-1)' },
 } as const;
 
 /** A step's colour as a CSS colour value for words and icons on a white or pale ground: its `text` value. */
