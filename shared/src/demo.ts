@@ -16,6 +16,7 @@ import {
   type Priced,
   priceLines,
   REQUEST_NUMBERING,
+  requestOrderOf,
   type RequestState,
 } from './orders';
 import { driverDay, type Reconciliation } from './reconciliations';
@@ -1045,12 +1046,7 @@ const WEEK = (() => {
       day: addDays(DEMO_TODAY, spec.sentFor as number),
       state: spec.requestState ?? 'waiting',
       driver: driverOf(spec.driver),
-      order: {
-        id: order.id,
-        day: order.day,
-        ...(order.orderedOn === undefined ? {} : { orderedOn: order.orderedOn }),
-        number: order.number,
-      },
+      order: requestOrderOf(order),
       customer: structuredClone(order.customer),
       lines: structuredClone(order.lines),
       total: order.total,
@@ -1068,6 +1064,11 @@ const WEEK = (() => {
       request.deliveredAt = atVietnam(request.day, deliveredTime);
       order.state = 'fulfilled';
       photos[request.id] = DEMO_PROOFS[Object.keys(photos).length % DEMO_PROOFS.length];
+    }
+    // what the old rule called "Gấp": a delivery still waiting for the day its order was made
+    if (request.state === 'waiting' && request.day === day) {
+      order.urgent = true;
+      request.order = requestOrderOf(order);
     }
     if (request.state === 'waiting' || request.state === 'delivered') {
       const { id: requestId, number, day: sentDay, driver } = request;
