@@ -100,6 +100,7 @@ function setup(
     receiveStock: vi.fn(() => Promise.reject(new ApiError(null))),
     setFlow: vi.fn(() => Promise.reject(new ApiError(null))),
     getFlowSetup: vi.fn(() => Promise.reject(new ApiError(null))),
+    reopenOrder: vi.fn(() => Promise.reject(new ApiError(null))),
     saveFlowSetup: vi.fn(() => Promise.reject(new ApiError(null))),
     getClientSettings: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientSettings: vi.fn(() => Promise.reject(new ApiError(null))),

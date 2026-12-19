@@ -20,7 +20,7 @@ const REFUSED = 'flow:';
 /** The moves row of an order or a delivery: a button for each status the company's map allows from where it stands, for
  * whoever may move it, and nothing for a company that sets none. A press moves at once; a refusal is said under the
  * buttons, and a newer record (`onTheirs`) is shown on the press of its act. */
-export function Moves<Doc extends { record: FlowRecord }, Done>({
+function Moves<Doc extends { record: FlowRecord }, Done>({
   page,
   kind,
   doc,
