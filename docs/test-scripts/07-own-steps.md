@@ -14,7 +14,7 @@
 | The button's name in English | `Packed` |
 | The test order | any customer, `Xi măng PCB40`, quantity `5` |
 
-**Words to know.** A "bước" (step) is a state of an order or a delivery: "Nháp", "Đã xác nhận", "Đã giao hàng", "Đã hủy" for an order, and "Đang chờ giao", "Đã giao", "Đã hủy" for a delivery request. A rule says "when the delivery reaches this step, the order moves to that one". By default two rules run: delivered makes the order delivered, and a cancelled request puts the order back to "Đã xác nhận". Goods are "Giữ hàng" (set aside) or "Xuất kho" (out of the warehouse).
+**Words to know.** A "bước" (step) is a state of an order or a delivery: "Nháp", "Mới", "Đã xác nhận", "Có hàng", "Đã gửi", "Đã giao", "Đã hủy" for an order, and "Đang chờ giao", "Đã giao", "Đã hủy" for a delivery request. A rule says "when the delivery reaches this step, the order moves to that one". By default one rule runs: a delivered request makes the order "Đã giao". A cancelled request leaves its order at its step, to be given again. Goods are "Giữ hàng" (set aside) or "Xuất kho" (out of the warehouse).
 
 ## Read the steps
 
@@ -35,7 +35,7 @@
 | 8 | Type the Vietnamese name `Đã soạn hàng`, the English name `Packed`, the Vietnamese button `Soạn hàng xong`, the English button `Packed` | The names show in the boxes. Under a name left empty, "Để trống một ô thì dùng tên ở ô kia." (A box left empty uses the name of the other) | Both | [ ] | Note: |
 | 9 | Under "Màu" choose "Cam" (Orange). There are thirteen colours to choose from, "Xám", "Xanh lá", "Cam", "Đỏ" among them | The step's mark takes the colour. A step's colour shows wherever an order of this step shows | Both | [ ] | Note: |
 | 10 | Under "Chuyển được sang" (Can go to) read where the new step may go | A list of the steps it can go on to, which can be narrowed. Where the step cannot be left (every way out unticked) the page refuses the save and says why: credo refuses a set that would stop orders | Both | [ ] | Note: |
-| 11 | Name the same button on two steps of one kind, for example give "Đã soạn hàng" the button name "Giao đơn này", and press "Lưu thay đổi" | "Tên nút “Giao đơn này” dùng cho hai bước." (The button name is used for two steps). Put `Soạn hàng xong` back | Both | [ ] | Note: |
+| 11 | Name the same button on two steps of one kind, for example give "Đã soạn hàng" the button name "Xác nhận", and press "Lưu thay đổi" | "Tên nút “Xác nhận” dùng cho hai bước." (The button name is used for two steps). Put `Soạn hàng xong` back | Both | [ ] | Note: |
 | 12 | Press "Lưu thay đổi" | "Đã lưu thay đổi thành công." (Saved). The step "Đã soạn hàng" is now in the list, after "Đã xác nhận", with its colour | Both | [ ] | Note: |
 | 13 | Reload the page and open the step | The names, the colour and the button are kept | Both | [ ] | Note: |
 
@@ -44,7 +44,7 @@
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
 | 14 | Open the product `Xi măng PCB40` and note "Trong kho" and "Đang giữ cho đơn" | Two figures. Write them in your note | Both | [ ] | Note: |
-| 15 | Write an order of `Xi măng PCB40` with the quantity `5` and give it to any driver for today (script 04, steps 2 to 7 and 14 to 16) | The order is "Đã xác nhận". Its path ("Các bước của đơn", The order's steps) shows "Đã qua" (Passed) and "Chưa tới" (Still ahead) for each step, with "Đã soạn hàng" among those ahead | Both | [ ] | Note: |
+| 15 | Write an order of `Xi măng PCB40` with the quantity `5` and give it to any driver for today (script 04, steps 2 to 7 and 14 to 16) | The order is "Mới" (press "Mới" before giving it). Its path ("Các bước của đơn", The order's steps) shows "Đã qua" (Passed) and "Chưa tới" (Still ahead) for each step, with "Đã soạn hàng" among those ahead | Both | [ ] | Note: |
 | 16 | Open `Xi măng PCB40` again | "Đang giữ cho đơn" is 5 higher than before. Under "Đang giữ cho" (Held for) the order's number is written with "5" | Both | [ ] | Note: |
 | 17 | Open the order again. Press the button `Soạn hàng xong` | The order becomes "Đã soạn hàng" in the colour you chose. The press was named `Soạn hàng xong`, the name you gave the button; where no name is given the button reads "Chuyển sang" and the step's name | Both | [ ] | Note: |
 | 18 | Look at the order's list ("Đơn hàng") | The order's mark in the list is the same colour. The step's name is written in the language the app is in | Both | [ ] | Note: |

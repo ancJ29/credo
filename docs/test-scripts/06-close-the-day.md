@@ -2,7 +2,7 @@
 
 **About 10 minutes.** At the day's end the office counts the cash a driver handed in against what the delivered orders were to collect, sees the difference, and closes the day once. A closed day cannot change.
 
-**Needs before:** script 05 (request A delivered, order B back to "Đã xác nhận"). Do it the same day as scripts 04 and 05: it closes today.
+**Needs before:** script 05 (request A delivered, order B still "Mới"). Do it the same day as scripts 04 and 05: it closes today.
 
 **One window.** The office: sign in at http://localhost:3180/login?client-code=demo as `root`, password `Demo1234!`. A second window for the driver is optional (step 17).
 
@@ -48,7 +48,7 @@
 
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
-| 15 | Open order F | The order is "Đã xác nhận" again, its request is cancelled, and the page says "Bạn có thể chọn lại tài xế và ngày giao mới." The order was freed by the close | Both | [ ] | Note: |
+| 15 | Open order F | The order is still at its step ("Mới"), its request is cancelled, and the page says "Bạn có thể chọn lại tài xế và ngày giao mới." The order was freed by the close | Both | [ ] | Note: |
 | 16 | Press "Giao lại đơn này" (Re-dispatch delivery), choose `Võ Thanh Tùng` and today, then "Giao lại" (Re-dispatch) | The day is refused: the page says the driver's day is closed ("Ngày này đã chốt sổ cho tài xế. Hãy chọn ngày khác." (This day is closed for the driver. Choose another day)) | Both | [ ] | Note: |
 | 17 | Choose another driver or tomorrow and press "Giao lại" | "Đã gửi lại thành công. Đã tạo yêu cầu giao hàng …" (Sent again). Order F has a new request | Both | [ ] | Note: |
 | 18 | Do the same for order B (the one not delivered in script 05) | Order B has a new request | Both | [ ] | Note: |

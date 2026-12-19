@@ -63,8 +63,8 @@
 
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
-| 22 | In window O, open order A | The state "Đã giao hàng" (Delivered) and the part "Bằng chứng giao hàng" with your picture, not "Chưa nhận được ảnh chụp giao hàng." (The photo did not arrive) | Both | [ ] | Note: |
-| 23 | Open order B | The state "Đã xác nhận" (Confirmed) again, "Yêu cầu GH-… đã bị hủy: Khách vắng." (The request … was cancelled: …), "Bạn có thể chọn lại tài xế và ngày giao mới." (You can choose a driver and a day again) and the act "Giao lại đơn này" (Re-dispatch delivery) | Both | [ ] | Note: |
+| 22 | In window O, open order A | The state "Đã giao" (Delivered, green) and the part "Bằng chứng giao hàng" with your picture, not "Chưa nhận được ảnh chụp giao hàng." (The photo did not arrive) | Both | [ ] | Note: |
+| 23 | Open order B | The state "Mới" (New) still, "Yêu cầu GH-… đã bị hủy: Khách vắng." (The request … was cancelled: …), "Bạn có thể chọn lại tài xế và ngày giao mới." (You can choose a driver and a day again) and the act "Giao lại đơn này" (Re-dispatch delivery) | Both | [ ] | Note: |
 | 24 | Open the page "Yêu cầu giao hàng" (Delivery requests) for today | Requests A (Đã giao) and B (Đã hủy) of `Võ Thanh Tùng` are listed under the driver | Both | [ ] | Note: |
 
-**What it leaves:** request A delivered with its photo (and request E too, if you did steps 20 and 21), order B back to "Đã xác nhận" and free to be given again, request C cancelled. Script 06 closes the driver's day with this.
+**What it leaves:** request A delivered with its photo (and request E too, if you did steps 20 and 21), order B still "Mới" and free to be given again, request C cancelled. Script 06 closes the driver's day with this.
