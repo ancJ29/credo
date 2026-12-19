@@ -152,6 +152,9 @@ describe('the photo record of a delivery', () => {
 
     held.set(KEYS.deliveryPhoto('old'), { data: { name: 'tenant/old.jpg' }, tag: 'x' });
     expect(await readPhoto(storage, 'old')).toEqual({ name: 'tenant/old.jpg', taken: null });
+    // A link a later version wrote, with a field this one does not know, is read and its photo answered.
+    held.set(KEYS.deliveryPhoto('later'), { data: { name: 'n.jpg', later: 1 }, tag: 'z' });
+    expect(await readPhoto(storage, 'later')).toEqual({ name: 'n.jpg', taken: null });
     // a link that names a record no longer there reads the same
     held.set(KEYS.deliveryPhoto('lost'), { data: { name: 'n.jpg', photo: newId() }, tag: 'y' });
     expect(await readPhoto(storage, 'lost')).toEqual({ name: 'n.jpg', taken: null });
