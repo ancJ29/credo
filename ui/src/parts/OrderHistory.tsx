@@ -21,6 +21,7 @@ const WORD = {
   'order.confirm': 'history.by.orderConfirm',
   'order.send': 'history.by.orderSend',
   'order.cancel': 'history.by.orderCancel',
+  'order.reopen': 'history.by.orderReopen',
   'order.status': 'history.by.orderStatus',
   'order.correct': 'history.by.orderCorrect',
   'order.return': 'history.by.orderReturn',

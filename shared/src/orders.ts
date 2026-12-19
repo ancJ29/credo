@@ -769,6 +769,20 @@ export const cancelRequestSchema = z.strictObject({
 });
 export type CancelRequest = z.infer<typeof cancelRequestSchema>;
 
+/** Taking a confirmed order back to draft over the version read. */
+export const reopenOrderRequestSchema = z.strictObject({ version: tagSchema });
+export type ReopenOrderRequest = z.infer<typeof reopenOrderRequestSchema>;
+
+/** Whether a confirmed order may go back to draft: nothing of it has left (no part delivered, its goods not out,
+ * nothing asked back). */
+export const mayReopen = (
+  order: Pick<Order, 'state' | 'goods' | 'returning' | 'delivered'>,
+): boolean =>
+  order.state === 'confirmed' &&
+  (order.delivered?.length ?? 0) === 0 &&
+  order.goods !== 'out' &&
+  order.returning !== true;
+
 /** A driver's own waiting delivery that could not be made, over the version read: the reason is required. */
 export const failDeliveryRequestSchema = z.strictObject({
   version: tagSchema,

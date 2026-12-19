@@ -18,6 +18,7 @@ export const ORDER_ACTIONS = [
   'order.confirm',
   'order.send',
   'order.cancel',
+  'order.reopen',
   'order.status',
   'order.correct',
   'order.return',
