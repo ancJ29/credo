@@ -81,6 +81,17 @@ describe('An order marked urgent', () => {
     });
   });
 
+  it('is set on a new order that is saved urgent, and left off one that is not', async () => {
+    const { w } = await urgentTenant();
+
+    const urgent = await w.made({ urgent: true });
+    const plain = await w.made();
+
+    expect(urgent.record).toMatchObject({ state: 'draft', urgent: true });
+    expect(await w.storedOrder(urgent.record.id)).toMatchObject({ urgent: true });
+    expect(await w.storedOrder(plain.record.id)).not.toHaveProperty('urgent');
+  });
+
   it('answers a press again over the version it read as the order stands, with no second change of the delivery', async () => {
     const { w, mark } = await urgentTenant();
     const sent = await w.confirmed(await w.made());
