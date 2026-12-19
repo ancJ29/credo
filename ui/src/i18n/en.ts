@@ -18,6 +18,7 @@ export const en = {
   places: {
     view: 'View map',
     link: 'Google Maps link',
+    addLink: '+ Google Maps link',
     invalid: 'Paste a Google Maps link.',
     others: 'Other delivery addresses',
     add: 'Add a delivery address',

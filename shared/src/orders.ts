@@ -314,10 +314,10 @@ export const withPlace = (
   };
 };
 
-/** A walk-in buyer as a save names them: the name and the phone, and the address and its map link when typed. */
+/** A walk-in buyer as a save names them: the name, and the phone, the address and its map link when typed (a phone typed is checked). */
 export const walkInRequestSchema = z.strictObject({
   name: nameSchema,
-  phone: z.string().refine(phoneIsValid, 'a phone'),
+  phone: z.string().refine(phoneIsValid, 'a phone').optional(),
   address: z.string().trim().max(ADDRESS_MAX).optional(),
   mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
 });
@@ -325,7 +325,8 @@ export type WalkInRequest = z.infer<typeof walkInRequestSchema>;
 
 /** The copy an order keeps of a walk-in buyer: the one function for the server and the fake. */
 export function walkInCopyOf(request: WalkInRequest): WalkIn {
-  const extra: Record<string, unknown> = { phone: request.phone };
+  const extra: Record<string, unknown> = {};
+  if (request.phone) extra['phone'] = request.phone;
   if (request.address) extra['address'] = request.address;
   if (request.address && request.mapUrl) extra['mapUrl'] = request.mapUrl;
   return { walkIn: true, name: request.name, extra };
