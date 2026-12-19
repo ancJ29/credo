@@ -372,6 +372,12 @@ export function filledFrom(copy: Customer, record: Customer | null | undefined):
     const now = record.extra[place];
     if ((typeof held !== 'string' || held === '') && typeof now === 'string' && now !== '') {
       extra[place] = now;
+      // The map link comes with the address it fills, never beside another address.
+      if (place === 'address') {
+        const { mapUrl } = record.extra;
+        if (typeof mapUrl === 'string' && mapUrl !== '') extra['mapUrl'] = mapUrl;
+        else delete extra['mapUrl'];
+      }
     }
   }
   return { ...copy, extra };
