@@ -80,37 +80,34 @@ export function PageHeader({
       </Stack>
     );
     const { edit } = card;
-    const hasActs = !!(edit || card.more);
-    const acts = hasActs ? (
-      edit?.editing ? (
-        <ActionButton meaning="quiet" onClick={edit.onStop}>
-          {edit.stop}
-        </ActionButton>
-      ) : card.more ? (
-        // Where the page has other acts, the pencil is the menu's first act: one "⋯" in the corner.
-        <ActionMenu
-          label={card.more.label}
-          acts={[
-            ...(edit
-              ? [
-                  {
-                    label: edit.edit,
-                    icon: <IconPencil size={ICON_SIZES.field} />,
-                    onClick: edit.onEdit,
-                  },
-                ]
-              : []),
-            ...card.more.acts,
-          ]}
-        />
-      ) : edit ? (
-        <IconAction
-          accent
-          label={edit.edit}
-          icon={<IconPencil size={ICON_SIZES.bar} />}
-          onClick={edit.onEdit}
-        />
-      ) : undefined
+    const acts = edit?.editing ? (
+      <ActionButton meaning="quiet" onClick={edit.onStop}>
+        {edit.stop}
+      </ActionButton>
+    ) : card.more ? (
+      // Where the page has other acts, the pencil is the menu's first act: one "⋯" in the corner.
+      <ActionMenu
+        label={card.more.label}
+        acts={[
+          ...(edit
+            ? [
+                {
+                  label: edit.edit,
+                  icon: <IconPencil size={ICON_SIZES.field} />,
+                  onClick: edit.onEdit,
+                },
+              ]
+            : []),
+          ...card.more.acts,
+        ]}
+      />
+    ) : edit ? (
+      <IconAction
+        accent
+        label={edit.edit}
+        icon={<IconPencil size={ICON_SIZES.bar} />}
+        onClick={edit.onEdit}
+      />
     ) : undefined;
     return (
       <>
