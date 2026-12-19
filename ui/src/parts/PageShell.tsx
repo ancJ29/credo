@@ -1,5 +1,5 @@
 import { Stack } from '@mantine/core';
-import type { FlowColour } from '@credo/shared';
+import type { FlowColour, FlowIcon } from '@credo/shared';
 import type { ReactNode } from 'react';
 import type { Status } from '../components/atoms/StatusBadge';
 import { PageHeader, type RecordCard } from '../components/organisms/PageHeader';
@@ -33,6 +33,7 @@ export function PageShell({
   recordStatus,
   recordWord,
   recordColour,
+  recordIcon,
   subtitle,
   lead,
   head,
@@ -48,6 +49,7 @@ export function PageShell({
   recordStatus?: Status;
   recordWord?: string | undefined;
   recordColour?: FlowColour | undefined;
+  recordIcon?: FlowIcon | undefined;
   subtitle?: ReactNode;
   lead?: ReactNode;
   head?: ReactNode;
@@ -74,6 +76,7 @@ export function PageShell({
           status={recordStatus}
           statusWord={recordWord}
           statusColour={recordColour}
+          statusIcon={recordIcon}
           subtitle={subtitle}
           lead={lead}
           card={card}

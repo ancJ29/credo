@@ -886,6 +886,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'The colour the company gave the step, one of its thirteen by name (the four meanings and the nine department hues): the chip is drawn in it in place of the state’s; none draws the state’s own.',
         },
+        {
+          prop: 'stepIcon',
+          is: 'meaning',
+          line: 'The icon the company gave the step, one of the six by name: it is drawn before the word, 12 px and hidden from a screen reader; none draws no icon.',
+        },
       ],
       decides: [
         {
@@ -952,6 +957,16 @@ export const GUIDELINE: {
           prop: 'recordColour',
           is: 'meaning',
           line: 'The company’s own colour for where the record stands, one of its thirteen by name: the chip is drawn in it; none draws the status’s own.',
+        },
+        {
+          prop: 'recordIcon',
+          is: 'meaning',
+          line: 'The company’s own icon for where the record stands, one of its six by name: the chip draws it before the word; none draws no icon.',
+        },
+        {
+          prop: 'statusIcon',
+          is: 'meaning',
+          line: 'The company’s own icon for where the record stands, one of its six by name: the chip draws it before the word; none draws no icon.',
         },
         {
           prop: 'subtitle',

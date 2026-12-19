@@ -5,6 +5,7 @@ import {
   type Language,
   statusActColour,
   statusColour,
+  statusIcon,
   statusTurn,
   statusWord,
 } from '@credo/shared';
@@ -159,6 +160,7 @@ export function FlowPath({
             status={stageOf(kinds, config, other, status) as Status}
             word={nameIn(other, status)}
             stepColour={statusColour(config, other, status)}
+            stepIcon={statusIcon(config, other, status)}
           />
         </Text>
       ))}
@@ -214,6 +216,7 @@ export function FlowPath({
                   status={stageOf(kinds, config, kind, step.key) as Status}
                   word={nameIn(kind, step.key)}
                   stepColour={statusColour(config, kind, step.key)}
+                  stepIcon={statusIcon(config, kind, step.key)}
                 />
                 {keys && (
                   <Text span {...TYPE.caption} style={TOKENS.codeFace}>

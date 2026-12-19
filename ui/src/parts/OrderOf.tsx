@@ -283,6 +283,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           recordStatus={doc.record.state}
           recordWord={words.of('order', doc.record)}
           recordColour={words.colourOf('order', doc.record)}
+          recordIcon={words.iconOf('order', doc.record)}
           back={{ href: '/orders', children: t('orders.back') }}
           card={{
             words: doc.record.customer.name,

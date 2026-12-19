@@ -1,4 +1,4 @@
-import type { FlowColour, Language, Order } from '@credo/shared';
+import type { FlowColour, FlowIcon, Language, Order } from '@credo/shared';
 import { isWalkIn, orderDayOf, phoneShown } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +20,7 @@ export function OrderSheet({
   order,
   word,
   colour,
+  icon,
   mayEdit,
   customerTo,
   codes,
@@ -31,6 +32,7 @@ export function OrderSheet({
   /** The company's own word for where the order stands, where it has one. */
   word?: string | undefined;
   colour?: FlowColour | undefined;
+  icon?: FlowIcon | undefined;
   mayEdit: boolean;
   /** The customer's page, for whoever may open customers: the name in the line is its link. */
   customerTo?: string | undefined;
@@ -64,7 +66,7 @@ export function OrderSheet({
       title={t('orders.orderTitle', { number: order.number })}
       tags={
         <>
-          <StatusBadge status={order.state} word={word} stepColour={colour} />
+          <StatusBadge status={order.state} word={word} stepColour={colour} stepIcon={icon} />
           {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
         </>
       }

@@ -174,6 +174,7 @@ export function OrdersPage(page: PageProps) {
       status={order.state}
       word={words.of('order', order)}
       stepColour={words.colourOf('order', order)}
+      stepIcon={words.iconOf('order', order)}
       late={orderIsLate(order, today)}
       urgent={orderIsUrgent(order)}
       held={heldDays(order, today)}
@@ -420,6 +421,7 @@ export function OrdersPage(page: PageProps) {
           order={quick.shown}
           word={words.of('order', quick.shown)}
           colour={words.colourOf('order', quick.shown)}
+          icon={words.iconOf('order', quick.shown)}
           mayEdit={can(page.user, 'orders.canEdit')}
           customerTo={customerPathFor(page.user, quick.shown.customer)}
           onClose={quick.close}

@@ -1,4 +1,4 @@
-import type { DeliveryRequest, FlowColour } from '@credo/shared';
+import type { DeliveryRequest, FlowColour, FlowIcon } from '@credo/shared';
 import { Anchor } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +29,7 @@ export function useDeliveryQuick(
     own = false,
     word,
     colour,
+    icon,
     prices = true,
     collects = true,
   }: {
@@ -38,6 +39,7 @@ export function useDeliveryQuick(
     collects?: boolean;
     word?: (request: DeliveryRequest) => string | undefined;
     colour?: (request: DeliveryRequest) => FlowColour | undefined;
+    icon?: (request: DeliveryRequest) => FlowIcon | undefined;
   } = {},
 ): { open: (id: string) => void; sheet: ReactNode } {
   const navigate = useNavigate();
@@ -51,6 +53,7 @@ export function useDeliveryQuick(
       request={shown}
       word={word?.(shown)}
       colour={colour?.(shown)}
+      icon={icon?.(shown)}
       onClose={close}
       onOpen={() => {
         close();
@@ -66,11 +69,13 @@ function Marked({
   request,
   word,
   colour,
+  icon,
   today,
 }: {
   request: DeliveryRequest;
   word: string | undefined;
   colour: FlowColour | undefined;
+  icon: FlowIcon | undefined;
   today: string;
 }) {
   return (
@@ -78,6 +83,7 @@ function Marked({
       status={request.state}
       word={word}
       stepColour={colour}
+      stepIcon={icon}
       late={isLate(request, today)}
       urgent={isUrgent(request)}
     />
@@ -105,6 +111,7 @@ export function DeliveryTable({
   sum,
   word,
   colour,
+  icon,
   today,
   onQuick,
 }: {
@@ -116,6 +123,8 @@ export function DeliveryTable({
   word?: (request: DeliveryRequest) => string | undefined;
   /** The company's own colour for where a delivery stands, where it has one. */
   colour?: (request: DeliveryRequest) => FlowColour | undefined;
+  /** The company's own icon for where a delivery stands, where it has one. */
+  icon?: (request: DeliveryRequest) => FlowIcon | undefined;
   /** Today's day: the state is drawn with "Trễ" and "Gấp" where they hold. */
   today: string;
   onQuick: (id: string) => void;
@@ -138,7 +147,13 @@ export function DeliveryTable({
     order: request.order.number,
     total: money(request.total),
     state: (
-      <Marked request={request} word={word?.(request)} colour={colour?.(request)} today={today} />
+      <Marked
+        request={request}
+        word={word?.(request)}
+        colour={colour?.(request)}
+        icon={icon?.(request)}
+        today={today}
+      />
     ),
   });
   // The range's table, with the driver's column, is the widest: it gives back room at a tablet's width.
@@ -181,6 +196,7 @@ export function useDeliveryRow(
   today: string,
   word: (request: DeliveryRequest) => string | undefined,
   colour: (request: DeliveryRequest) => FlowColour | undefined,
+  icon: (request: DeliveryRequest) => FlowIcon | undefined,
 ) {
   const navigate = useNavigate();
   return (
@@ -194,7 +210,13 @@ export function useDeliveryRow(
     ...(state
       ? {
           tag: (
-            <Marked request={request} word={word(request)} colour={colour(request)} today={today} />
+            <Marked
+              request={request}
+              word={word(request)}
+              colour={colour(request)}
+              icon={icon(request)}
+              today={today}
+            />
           ),
         }
       : {}),

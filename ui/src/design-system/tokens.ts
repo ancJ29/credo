@@ -1,4 +1,13 @@
-import { BREAK_QUERIES, FLOW_COLOURS, type FlowColour } from '@credo/shared';
+import { BREAK_QUERIES, FLOW_COLOURS, type FlowColour, type FlowIcon } from '@credo/shared';
+import {
+  IconCheck,
+  IconClipboardList,
+  IconFileOff,
+  IconPackage,
+  IconPackageExport,
+  IconTruckDelivery,
+} from '@tabler/icons-react';
+import { createElement, type ReactNode } from 'react';
 import { SCALE_VAR } from '../textScale';
 
 /** The brand's gradient button and the sign-in doors' sweep (`--credo-header-gradient`): shade 7 to shade 9, at 135 degrees. The signed-in header is flat (`--credo-header-ground`). */
@@ -304,6 +313,21 @@ export const flowTone = (colour: FlowColour): string | undefined => {
     ? deptColour(Number(colour.slice(4)))
     : TONES[colour as keyof typeof TONES];
 };
+
+const FLOW_ICON_PARTS = {
+  'clipboard-list': IconClipboardList,
+  check: IconCheck,
+  package: IconPackage,
+  'truck-delivery': IconTruckDelivery,
+  'package-export': IconPackageExport,
+  'file-off': IconFileOff,
+} as const satisfies Record<FlowIcon, unknown>;
+
+/** A step's icon, by its name in the company's flow (`FLOW_ICONS`), as the app draws it before a word (Tabler's, 12 px, hidden from a screen reader); none where the name is not one of the six (a stored name an older or newer release made, or an inherited one such as `constructor`). The one place a name becomes an icon. */
+export const flowIconNode = (icon: FlowIcon): ReactNode =>
+  Object.hasOwn(FLOW_ICON_PARTS, icon)
+    ? createElement(FLOW_ICON_PARTS[icon], { size: 12, 'aria-hidden': true })
+    : undefined;
 
 /** A step's colour as a CSS colour value, for a style that Mantine's colour props do not reach: a department hue's variable, or the theme colour's main shade (7) as its variable. */
 export const flowInk = (colour: FlowColour): string | undefined => {

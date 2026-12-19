@@ -1,7 +1,7 @@
 import { Group, Stack, Text, Title } from '@mantine/core';
 import { IconPencil } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
-import type { FlowColour } from '@credo/shared';
+import type { FlowColour, FlowIcon } from '@credo/shared';
 import { useMatches } from '../../useMatches';
 import { BackLink } from '../atoms/BackLink';
 import { IconAction } from '../atoms/IconAction';
@@ -22,6 +22,7 @@ export function PageHeader({
   status,
   statusWord,
   statusColour,
+  statusIcon,
   subtitle,
   lead,
   back,
@@ -38,6 +39,7 @@ export function PageHeader({
   status?: Status;
   statusWord?: string | undefined;
   statusColour?: FlowColour | undefined;
+  statusIcon?: FlowIcon | undefined;
   subtitle?: ReactNode;
   lead?: ReactNode;
   back?: WayBack;
@@ -124,6 +126,7 @@ export function PageHeader({
           status={status === 'active' ? undefined : status}
           statusWord={statusWord}
           statusColour={statusColour}
+          statusIcon={statusIcon}
           subtitle={line}
           lead={lead}
           headAct={docked ? acts : undefined}
@@ -155,6 +158,7 @@ export function PageHeader({
             status={status}
             statusWord={statusWord}
             statusColour={statusColour}
+            statusIcon={statusIcon}
             subtitle={subtitle}
           />
         )}
@@ -172,6 +176,7 @@ export function PageHeader({
           status={status}
           statusWord={statusWord}
           statusColour={statusColour}
+          statusIcon={statusIcon}
           subtitle={subtitle}
         />
       </Stack>
@@ -180,21 +185,38 @@ export function PageHeader({
   const titleStyle = level === 'list' && phone ? TYPE.listTitle : TYPE.pageTitle;
   const heading = titleless ? (
     status ? (
-      <StatusBadge status={status} word={statusWord} stepColour={statusColour} />
+      <StatusBadge
+        status={status}
+        word={statusWord}
+        stepColour={statusColour}
+        stepIcon={statusIcon}
+      />
     ) : null
   ) : headAct ? (
     // A phone's record: the title and its chip (the chip after the title where it fits, under it where the title is long) and, at the line's end and its top, the edit.
     <div className={classes.headRow} data-lead={lead ? '' : undefined}>
       <div className={classes.headTitle}>
         <Title {...titleStyle}>{title}</Title>
-        {status && <StatusBadge status={status} word={statusWord} stepColour={statusColour} />}
+        {status && (
+          <StatusBadge
+            status={status}
+            word={statusWord}
+            stepColour={statusColour}
+            stepIcon={statusIcon}
+          />
+        )}
       </div>
       <div className={classes.headAct}>{headAct}</div>
     </div>
   ) : status ? (
     <Group gap="xs" align="center">
       <Title {...titleStyle}>{title}</Title>
-      <StatusBadge status={status} word={statusWord} stepColour={statusColour} />
+      <StatusBadge
+        status={status}
+        word={statusWord}
+        stepColour={statusColour}
+        stepIcon={statusIcon}
+      />
     </Group>
   ) : (
     <Title {...titleStyle}>{title}</Title>
