@@ -5,7 +5,7 @@
  */
 
 /** The open steps of the default flow, in the order an order moves through them: Mới, Đã xác nhận, Có hàng, Đã gửi. */
-export const OPEN_STEPS = ['confirmed', 'accepted', 'ready', 'shipped'] as const;
+const OPEN_STEPS = ['confirmed', 'accepted', 'ready', 'shipped'] as const;
 export type OpenStep = (typeof OPEN_STEPS)[number];
 
 /** What an open demo order is: its step, whether a delivery note was made for it, and whether it is marked "Gấp". */

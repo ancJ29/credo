@@ -721,7 +721,12 @@ describe('the demo week', () => {
     for (const order of DEMO_ORDERS.filter((one) => one.request)) {
       const request = DEMO_DELIVERIES.find((one) => one.id === order.request!.id)!;
       expect(['waiting', 'delivered']).toContain(request.state);
-      expect(request.order).toEqual({ id: order.id, day: order.day, number: order.number });
+      expect(request.order).toEqual({
+        id: order.id,
+        day: order.day,
+        ...(order.urgent ? { urgent: true } : {}),
+        number: order.number,
+      });
       expect(sendableOn(order.day, madeOn(request.id)!, request.day)).toBe(true);
     }
     // today's requests are in more than one driver's hands, one cancelled

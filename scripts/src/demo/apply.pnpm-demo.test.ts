@@ -16,11 +16,14 @@ import {
 
 useCStorage();
 
+/** The caller's clock: a moment of `TODAY` itself (10:00 in Vietnam). */
+const NOW = () => Date.parse(`${TODAY}T03:00:00Z`);
+
 describe('what pnpm demo makes', () => {
   it('the mapped copies are made by the operator’s create, filled to four days ago, then run three days', async () => {
     const storage = await fresh();
 
-    const copies = await startDemo(storage, TODAY, 'p1');
+    const copies = await startDemo(storage, TODAY, NOW, 'p1');
 
     expect(copies.map((c) => c.code).sort()).toEqual([B1.code, A1.code].sort());
     for (const copy of copies) {
@@ -33,8 +36,10 @@ describe('what pnpm demo makes', () => {
       });
       expect(read(await staffOf(storage, copy.code))).toEqual(standing(copy, TODAY));
     }
-    await expect(startDemo(storage, TODAY, 'p1')).rejects.toThrow('already holds it');
-    await expect(startDemo(storage, TODAY, 'nobody')).rejects.toThrow('no copy in the mapping');
+    await expect(startDemo(storage, TODAY, NOW, 'p1')).rejects.toThrow('already holds it');
+    await expect(startDemo(storage, TODAY, NOW, 'nobody')).rejects.toThrow(
+      'no copy in the mapping',
+    );
   });
 
   it('a copy whose run is refused stops the start', async () => {
@@ -45,6 +50,6 @@ describe('what pnpm demo makes', () => {
           await storage.putRecord(key, { rival: true }, null);
       },
     });
-    await expect(startDemo(rival, TODAY, 'p2')).rejects.toThrow('another run holds it');
+    await expect(startDemo(rival, TODAY, NOW, 'p2')).rejects.toThrow('another run holds it');
   });
 });
