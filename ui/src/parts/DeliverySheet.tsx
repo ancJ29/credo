@@ -15,6 +15,8 @@ export function DeliverySheet({
   colour,
   own,
   codes,
+  prices = true,
+  collects = true,
   onClose,
   onOpen,
 }: {
@@ -25,6 +27,9 @@ export function DeliverySheet({
   own?: boolean;
   /** The customer's and the goods' codes as they are today (`useCodesNow`). */
   codes: CodesNow;
+  /** Draw the goods' prices and amounts, and the sum to collect: off for a person who is not drawn them. */
+  prices?: boolean;
+  collects?: boolean;
   onClose: () => void;
   onOpen: () => void;
 }) {
@@ -72,6 +77,8 @@ export function DeliverySheet({
               total={request.total}
               totalLabel={t('orders.collectTotal')}
               codes={codes}
+              prices={prices}
+              totalShown={collects}
               rows
             />
           ),

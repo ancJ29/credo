@@ -48,7 +48,7 @@ import { Panel } from '../../components/organisms/Panel';
 import { SaveMessage } from '../../components/organisms/SaveMessage';
 import { SectionCard } from '../../components/organisms/SectionCard';
 import { textIn } from '../../listSheet';
-import { useDelivery } from '../../sees';
+import { seesCollect, seesPrices, useDelivery } from '../../sees';
 import { callHref } from '../../staffNames';
 import { useCodesNow } from '../../codeNow';
 import { usePhone } from '../../usePhone';
@@ -78,6 +78,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const money = useMoney();
+  const prices = seesPrices(page.user);
+  const collects = seesCollect(page.user);
   const client = useQueryClient();
   const copy = useDelivery(page, { id });
   const phone = usePhone();
@@ -250,9 +252,15 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 <SectionCard
                   fold
                   title={t('orders.lines')}
-                  line={t('orders.collect', { total: money(request.total) })}
+                  line={collects ? t('orders.collect', { total: money(request.total) }) : undefined}
                 >
-                  <LinesTable lines={request.lines} total={request.total} codes={codes} />
+                  <LinesTable
+                    lines={request.lines}
+                    total={request.total}
+                    codes={codes}
+                    prices={prices}
+                    totalShown={collects}
+                  />
                 </SectionCard>
                 {proof}
               </Stack>
@@ -280,10 +288,18 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   />
                 </Stack>
               </Panel>
-              <LinesTable lines={request.lines} total={request.total} codes={codes} />
-              <Text {...TYPE.bodyStrong}>
-                {t('orders.collect', { total: money(request.total) })}
-              </Text>
+              <LinesTable
+                lines={request.lines}
+                total={request.total}
+                codes={codes}
+                prices={prices}
+                totalShown={collects}
+              />
+              {collects && (
+                <Text {...TYPE.bodyStrong}>
+                  {t('orders.collect', { total: money(request.total) })}
+                </Text>
+              )}
             </>
           )}
           {!phone && proof}

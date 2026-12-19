@@ -15,8 +15,8 @@ const KINDS: Record<
   {
     /** The word of the "⋯" act that opens the record's page: a customer's is a person's, the rest say the page. */
     opening: 'staff.openProfile' | 'parts.openPage';
-    tablet: (row: Shown, t: TFunction) => string;
-    phone: (row: Shown, t: TFunction) => string;
+    tablet: (row: Shown, t: TFunction, prices: boolean) => string;
+    phone: (row: Shown, t: TFunction, prices: boolean) => string;
   }
 > = {
   customers: {
@@ -27,8 +27,10 @@ const KINDS: Record<
   products: {
     opening: 'parts.openPage',
     // Unit and price apart read badly on one line: the code and the price per unit, at both widths.
-    tablet: (row, t) => `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}`,
-    phone: (row, t) => `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}`,
+    tablet: (row, t, prices) =>
+      prices ? `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}` : row.code,
+    phone: (row, t, prices) =>
+      prices ? `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}` : row.code,
   },
 };
 
@@ -54,6 +56,7 @@ export function KindRecords({
   onWidths,
   onOpen,
   columns,
+  prices = true,
 }: {
   kind: ListKind;
   rows: readonly Shown[];
@@ -65,6 +68,8 @@ export function KindRecords({
   onOpen?: (id: string) => void;
   /** The columns from 1200 beside the name, in order: those drawn of the kind's table (`kindTable`), each with its heading, cell and width. */
   columns: readonly ListColumn<Shown>[];
+  /** Draw the price in a product's grey line: off for a person who does not see prices. */
+  prices?: boolean;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -90,14 +95,14 @@ export function KindRecords({
       to: `/${kind}/${row.id}`,
       ...(onOpen ? { onOpen: () => onOpen(row.id) } : {}),
       subtitle: row.code,
-      line: tablet(row, t),
+      line: tablet(row, t, prices),
       cells: columns.map(({ cell }) => cell(row)),
       quick: [],
       call,
       // The name opens the page; the menu holds the other act, so a reader has no "⋯".
       menu: mayEdit ? [opening, editing] : [],
       row: {
-        line: phone(row, t),
+        line: phone(row, t, prices),
         // The left swipe calls; the sheet holds every act of the record.
         acts: call
           ? [{ label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.button} />, href: call }]

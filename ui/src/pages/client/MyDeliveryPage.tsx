@@ -30,7 +30,7 @@ import {
 } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
 import type { PageProps } from '../../page';
-import { useDelivery } from '../../sees';
+import { seesPrices, useDelivery } from '../../sees';
 import { useSave } from '../../useSave';
 import { beganRead, placeBy } from '../../photo';
 import type { Picture, PlaceReading } from '../../photoTypes';
@@ -76,6 +76,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { api } = page;
   const { t, i18n } = useTranslation();
   const money = useMoney();
+  const prices = seesPrices(page.user);
   const client = useQueryClient();
   const copy = useDelivery(page, { id }, { own: true });
   const phone = usePhone();
@@ -248,7 +249,13 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 />
               </SectionCard>
               <SectionCard record title={t('orders.lines')}>
-                <LinesTable lines={request.lines} total={request.total} codes={codes} />
+                <LinesTable
+                  lines={request.lines}
+                  total={request.total}
+                  codes={codes}
+                  prices={prices}
+                  totalShown
+                />
               </SectionCard>
             </>
           ) : (
@@ -264,7 +271,13 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   />
                 </Stack>
               </Panel>
-              <LinesTable lines={request.lines} total={request.total} codes={codes} />
+              <LinesTable
+                lines={request.lines}
+                total={request.total}
+                codes={codes}
+                prices={prices}
+                totalShown
+              />
             </>
           )}
           <Text fw={WEIGHTS.title} size="lg">

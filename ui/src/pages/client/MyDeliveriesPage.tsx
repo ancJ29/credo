@@ -33,7 +33,7 @@ import { useCodesNow } from '../../codeNow';
 import { deliveryPath, useDeliveryQuick } from '../../parts/DayDeliveries';
 import { addressOf, NoteLine } from '../../parts/OrderParts';
 import { plainPress } from '../../quick';
-import { useCarried } from '../../sees';
+import { seesPrices, useCarried } from '../../sees';
 import { usePhone } from '../../usePhone';
 
 const TAB_KEY = 'tab';
@@ -51,6 +51,7 @@ export function MyDeliveriesPage(page: PageProps) {
   const stateWord = useStateWord();
   const quick = useDeliveryQuick(all, codes, {
     own: true,
+    prices: seesPrices(page.user),
     word: (request) => words.of('request', request),
     colour: (request) => words.colourOf('request', request),
   });

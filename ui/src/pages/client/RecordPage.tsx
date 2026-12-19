@@ -21,6 +21,7 @@ import { useListFields } from '../../listFields';
 import type { ListKind } from '../../listSheet';
 import { Loaded } from '../../frame/Loaded';
 import type { PageProps } from '../../page';
+import { seesPrices } from '../../sees';
 import { useBefore } from '../../useBefore';
 import { useRecordEdit } from '../../useRecordEdit';
 import { FormMessage } from '../../components/molecules/FormMessage';
@@ -220,6 +221,7 @@ function Record<D extends { v: string }, V>({
             holderOf: (code) => spec.holderOf(seen.data, id, code),
             danger: !editing ? danger : undefined,
             stock: spec.stock(page, doc),
+            prices: seesPrices(page.user),
             onUndo: () => record.edit(false),
             onSave: (values) =>
               void record.save<RecordSaved<D>>(

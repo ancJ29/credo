@@ -18,7 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { together, useCopy } from '../../copies';
 import { personWords, useCodesNow } from '../../codeNow';
-import { useDeliveriesFor } from '../../sees';
+import { seesCollect, seesPrices, useDeliveriesFor } from '../../sees';
 import { DataTable } from '../../components/molecules/DataTable';
 import { DetailField } from '../../components/molecules/DetailField';
 import { GroupedList } from '../../components/molecules/GroupedList';
@@ -79,7 +79,12 @@ export function DriverDayPage(page: PageProps) {
   const words = useStatusWords(page);
   const wordOf = (request: DeliveryRequest) => words.of('request', request);
   const colourOf = (request: DeliveryRequest) => words.colourOf('request', request);
-  const quick = useDeliveryQuick(requests, codes, { word: wordOf, colour: colourOf });
+  const quick = useDeliveryQuick(requests, codes, {
+    word: wordOf,
+    colour: colourOf,
+    prices: seesPrices(page.user),
+    collects: seesCollect(page.user),
+  });
   const rowOf = useDeliveryRow(page.today(), wordOf, colourOf);
   const driver = requests.find((one) => one.driver.id === driverId)?.driver;
   const closed =

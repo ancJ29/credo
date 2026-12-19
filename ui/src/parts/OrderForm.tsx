@@ -26,6 +26,7 @@ import { useCopy } from '../copies';
 import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { textIn } from '../listSheet';
+import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { usePhone } from '../usePhone';
@@ -114,7 +115,9 @@ function FormFields({
   const money = useMoney();
   const phone = usePhone();
   const headings = useLineHeadings();
-  const lineRow = useLineRow();
+  // Without the right to see prices the form draws none; the lines keep the prices they hold.
+  const prices = seesPrices(page.user);
+  const lineRow = useLineRow(prices);
   const day = doc?.record.day ?? page.today();
   // A copy keeps the lines whose product still exists and the customer if it still does; the page says how many lines were left out.
   const copied = useMemo(
@@ -223,11 +226,11 @@ function FormFields({
       products.map((one): Pickable => ({
         id: one.id,
         name: one.name,
-        line: `${t('lists.products.priceLine', { price: money(one.price), unit: one.unit })} · ${one.code}`,
+        line: `${prices ? t('lists.products.priceLine', { price: money(one.price), unit: one.unit }) : one.unit} · ${one.code}`,
         words: [one.name, one.code, one.unit],
         phone: '',
       })),
-    [products, t, money],
+    [products, t, money, prices],
   );
   /** The unit a new product starts with: the last line's, else the last product's by code, else the first word. */
   const lastLine = lines.at(-1);
@@ -317,7 +320,7 @@ function FormFields({
       text={productText}
       noMatch={t('lists.products.noMatch')}
       add={
-        can(page.user, 'products.canCreate')
+        can(page.user, 'products.canCreate') && prices
           ? {
               bare: t('lists.products.newButton'),
               onAdd: (typed) => open('product', typed),
@@ -392,7 +395,7 @@ function FormFields({
         record={!existing}
         icon={<IconPackage size={ICON_SIZES.inline} />}
         title={t('orders.lines')}
-        line={linesLine(t, priced.length, money(total))}
+        line={linesLine(t, priced.length, prices ? money(total) : null)}
       >
         {addRow}
         {rows.length === 0 ? (
@@ -403,6 +406,7 @@ function FormFields({
           <RecordLines
             headings={headings}
             lines={rows}
+            prices={prices}
             total={{ label: t('orders.total'), amount: money(total) }}
           />
         )}

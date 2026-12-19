@@ -56,6 +56,8 @@ export type Spec<D, V> = {
     danger: ReactNode;
     /** The stock card's figures, which the form places in its card; none for a kind with none. */
     stock: ReactNode;
+    /** Whether the person sees prices: a product's price box and line are drawn only then. */
+    prices: boolean;
     /** The save bar's undo: the edit ends, what was typed is dropped. */
     onUndo: () => void;
     onSave: (values: V) => void;
@@ -158,6 +160,7 @@ export const PRODUCT: Spec<ProductDoc, ProductValues> = {
     holderOf,
     danger,
     stock,
+    prices,
     onUndo,
     onSave,
   }) => (
@@ -169,6 +172,7 @@ export const PRODUCT: Spec<ProductDoc, ProductValues> = {
       saving={saving}
       danger={danger}
       stock={stock}
+      prices={prices}
       onUndo={onUndo}
       onSave={onSave}
       taken={taken}

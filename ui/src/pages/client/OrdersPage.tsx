@@ -28,6 +28,7 @@ import { useStateWord, useStatusWords } from '../../flow';
 import type { PageProps } from '../../page';
 import { DAYS_KEPT } from '../../copies';
 import { useCodesNow } from '../../codeNow';
+import { seesPrices } from '../../sees';
 import { lineParts } from '../../lineParts';
 import { useOrders } from '../../orders';
 import { CopyFailed } from '../../parts/CopyAge';
@@ -75,6 +76,7 @@ export function OrdersPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const money = useMoney();
+  const prices = seesPrices(page.user);
   const [weeks, setWeeks] = useState(() => keptWeeks(page.lists));
   const navigate = useNavigate();
   const phone = usePhone();
@@ -183,7 +185,7 @@ export function OrdersPage(page: PageProps) {
       ...yoursShown.map((order) => ({
         key: order.id,
         name: order.customer.name,
-        line: lineParts([order.number, money(order.total)]),
+        line: lineParts([order.number, prices ? money(order.total) : undefined]),
         tag: marked(order),
         onOpen: () => void navigate(`/orders/${order.id}`),
       })),
@@ -205,7 +207,11 @@ export function OrdersPage(page: PageProps) {
         rows: orders.map((order) => ({
           key: order.id,
           name: order.customer.name,
-          line: lineParts([order.number, money(order.total), order.request?.driver.name]),
+          line: lineParts([
+            order.number,
+            prices ? money(order.total) : undefined,
+            order.request?.driver.name,
+          ]),
           tag: marked(order),
           onOpen: () => void navigate(`/orders/${order.id}`),
         })),
@@ -257,9 +263,11 @@ export function OrdersPage(page: PageProps) {
                 <Table.Th style={ONE_LINE}>{t('orders.number')}</Table.Th>
                 <Table.Th style={ONE_LINE}>{t('orders.day')}</Table.Th>
                 <Table.Th>{t('orders.customer')}</Table.Th>
-                <Table.Th ta="right" style={ONE_LINE}>
-                  {t('orders.total')}
-                </Table.Th>
+                {prices && (
+                  <Table.Th ta="right" style={ONE_LINE}>
+                    {t('orders.total')}
+                  </Table.Th>
+                )}
                 <Table.Th style={ONE_LINE}>{t('orders.stateHeading')}</Table.Th>
                 <Table.Th>{t('orders.driver')}</Table.Th>
               </Table.Tr>
@@ -279,9 +287,11 @@ export function OrdersPage(page: PageProps) {
                   </Table.Td>
                   <Table.Td style={ONE_LINE}>{shownDay(order.day, language)}</Table.Td>
                   <Table.Td>{order.customer.name}</Table.Td>
-                  <Table.Td ta="right" style={ONE_LINE}>
-                    {money(order.total)}
-                  </Table.Td>
+                  {prices && (
+                    <Table.Td ta="right" style={ONE_LINE}>
+                      {money(order.total)}
+                    </Table.Td>
+                  )}
                   <Table.Td style={ONE_LINE}>{marked(order)}</Table.Td>
                   <Table.Td>{order.request?.driver.name ?? ''}</Table.Td>
                 </Table.Tr>
@@ -384,6 +394,7 @@ export function OrdersPage(page: PageProps) {
       {quick.shown && (
         <OrderSheet
           codes={codes}
+          prices={prices}
           order={quick.shown}
           word={words.of('order', quick.shown)}
           colour={words.colourOf('order', quick.shown)}
