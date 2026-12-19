@@ -55,11 +55,14 @@ const inMenu = async (act: string) => {
     }),
   );
 };
-/** The status row's cancel, the last of its buttons. */
-const cancelPress = () =>
-  within(screen.getByRole('group', { name: vi.orders.statusMoves })).findByRole('button', {
-    name: vi.orders.cancelOrder,
-  });
+/** The cancel: the page's last part, after the tabs, not a button of the status row. */
+const cancelPress = () => screen.findByRole('button', { name: vi.orders.cancelOrder });
+/** Whether the cancel (by default flow's word, else the legacy one) is drawn after the tabs' open panel, the page's last part. */
+const cancelIsLast = (name: string = vi.orders.cancelOrder) =>
+  Boolean(
+    screen.getByRole('tabpanel').compareDocumentPosition(screen.getByRole('button', { name })) &
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
 /** A tab's press, named by its title. */
 const tab = (title: string) => screen.findByRole('tab', { name: title });
 const panel = () => screen.getByRole('tabpanel');
@@ -106,12 +109,16 @@ describe('an order on a phone, read', () => {
     expect(head).not.toContain(customerOf(sentToday).code);
   });
 
-  it('is the status row under the head, the next move filled and the cancel last, and the tabs: information first and open, then the products, then the history', async () => {
+  it('is the status row under the head, the next move filled, and the tabs with the cancel last: information first and open, then the products, then the history', async () => {
     atWidth('phone');
     openApp(at(many), { as: LAN, language: 'vi' });
     await heading(many.number);
 
-    expect(moves()).toEqual(['Xác nhận', 'Chuyển về nháp', 'Hủy']);
+    // the row holds the next move only: "Chuyển về nháp" is in the ⋯ menu, "Hủy" is the page's last part
+    expect(moves()).toEqual(['Xác nhận']);
+    expect(cancelIsLast('Hủy')).toBe(true);
+    expect(await menu()).toContain('Chuyển về nháp');
+    await user.keyboard('{Escape}');
     const tabs = (await screen.findAllByRole('tab')).map((one) => one.textContent);
     expect(tabs).toEqual([vi.orders.tabInfo, vi.orders.lines, vi.history.title]);
     expect((await tab(vi.orders.tabInfo)).getAttribute('aria-selected')).toBe('true');
@@ -219,7 +226,8 @@ describe('an order on a phone, its steps', () => {
     // a company on credo's own press: the confirm asks the driver and the day in a dialog
     const drawn = openApp(at(draftToday), { as: LAN, language: 'vi', bareFlow: true });
     await heading(draftToday.number);
-    expect(moves()).toEqual([vi.orders.confirm, vi.orders.cancelOrder]);
+    expect(moves()).toEqual([vi.orders.confirm]);
+    expect(cancelIsLast()).toBe(true);
 
     await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
     const dialog = await screen.findByRole('dialog');
@@ -368,7 +376,8 @@ describe('an order on a phone, its steps', () => {
     const drawn = openApp(at(unsent), { as: LAN, language: 'vi', bareFlow: true });
     await heading(unsent.number);
     expect(moves()).toContain(vi.orders.sendAgain);
-    expect(moves().at(-1)).toBe(vi.orders.cancelOrder);
+    expect(moves()).not.toContain(vi.orders.cancelOrder);
+    expect(cancelIsLast()).toBe(true);
 
     await user.click(screen.getByRole('button', { name: vi.orders.sendAgain }));
     const dialog = await screen.findByRole('dialog');
@@ -473,14 +482,21 @@ const draftYesterday = DEMO_ORDERS.find(
 const pencil = () => inMenu(vi.person.edit);
 
 describe('a draft on a phone', () => {
-  it('is read first: the status row with "Mới" and the cancel, the three tabs, the edit in the ⋯ menu, and no box', async () => {
+  it('is read first: the status row with "Mới", the three tabs, the cancel last, the edit in the ⋯ menu, and no box', async () => {
     atWidth('phone');
     openApp(at(draftToday), { as: LAN, language: 'vi' });
     await heading(draftToday.number);
 
     // a company that sets nothing confirms a draft with one press, its first status's act
-    expect(moves()).toEqual(['Mới', 'Hủy']);
-    expect(await menu()).toEqual([vi.person.edit, vi.orders.copy, vi.staff.call]);
+    expect(moves()).toEqual(['Mới']);
+    expect(cancelIsLast('Hủy')).toBe(true);
+    // the phone's menu holds the urgent mark too (the page's other presses have none for it)
+    expect(await menu()).toEqual([
+      vi.person.edit,
+      vi.orders.urgentOn,
+      vi.orders.copy,
+      vi.staff.call,
+    ]);
     expect(screen.getAllByRole('tab')).toHaveLength(3);
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('button', { name: vi.orders.saveDraft })).toBeNull();
