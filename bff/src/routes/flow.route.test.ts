@@ -310,6 +310,25 @@ describe('The company’s root reads and saves its own statuses and rules', () =
   const rootSave = (t: Awaited<ReturnType<typeof setup>>, flow: unknown, version: string | null) =>
     t.rootCall.send('PUT', ROUTE, { flow, version });
 
+  it('status-colors#S3: a colour saved by the root reads back for the root and for the operator, and one outside the list is refused', async () => {
+    const t = await setup();
+    const coloured = clone(DEMO_OWN_STATUSES);
+    coloured.kinds.order.statuses[0].colour = 'hue-9';
+    const saved = await rootSave(t, coloured, null);
+    expect(saved.statusCode).toBe(200);
+    const doc = clientFlowReplySchema.parse(saved.json());
+    expect(doc.flow.kinds.order.statuses[0].colour).toBe('hue-9');
+    expect(await rootRead(t)).toEqual(doc);
+    expect(await t.read()).toEqual(doc);
+    const odd = clone(DEMO_OWN_STATUSES) as unknown as {
+      kinds: { order: { statuses: { colour?: string }[] } };
+    };
+    odd.kinds.order.statuses[0].colour = '#ff0000';
+    expect((await rootSave(t, odd, doc.version)).statusCode).toBe(400);
+    expect((await t.save(odd, doc.version)).statusCode).toBe(400);
+    expect((await rootRead(t)).flow).toEqual(coloured);
+  });
+
   it('flow-editor#9: reads the default whole, saves a config, reads it back, and the copy list-fields is another version', async () => {
     const t = await setup();
     expect(await rootRead(t)).toEqual({ flow: DEFAULT_FLOW, version: null });

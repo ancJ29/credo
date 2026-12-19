@@ -1,6 +1,8 @@
 import {
   DEFAULT_FLOW,
   FLOW_KINDS,
+  FLOW_COLOURS,
+  type FlowColour,
   type FlowConfig,
   saveClientFlowRequestSchema,
 } from '@credo/shared';
@@ -22,9 +24,11 @@ import {
   removeStatus,
   renameStatus,
   sent,
+  setColour,
   setGoods,
   setMove,
   setRule,
+  setTurn,
   settled,
   toDefault,
   wayBack,
@@ -44,6 +48,15 @@ function generator(seed: number) {
     pick: <T>(of: readonly T[]) => of[Math.floor(next() * of.length)],
   };
 }
+
+/** Three departments of a staff setup, each with the hue its colour slot gives. */
+const DEPARTMENTS = [
+  '01ARZ3NDEKTSV4RRFFQ69G5FAV',
+  '01ARZ3NDEKTSV4RRFFQ69G5FAW',
+  '01ARZ3NDEKTSV4RRFFQ69G5FAX',
+];
+const hueOf = (id: string): FlowColour | undefined =>
+  DEPARTMENTS.includes(id) ? (`hue-${DEPARTMENTS.indexOf(id) + 2}` as FlowColour) : undefined;
 
 const KINDS = Object.keys(FLOW_KINDS) as (keyof typeof FLOW_KINDS)[];
 const word = (text: string) => ({ vi: text, en: text });
@@ -152,6 +165,9 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
       'goods',
       'goods',
       'keep',
+      'colour',
+      'colour',
+      'turn',
     ]);
     const kind = random.pick(KINDS);
     const stages = Object.keys(FLOW_KINDS[kind].stands);
@@ -244,6 +260,27 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
       if (words) {
         draft = setGoods(FLOW_KINDS, draft, kind, status, random.pick(words));
         chosen = `${kind}/${status}`;
+      }
+    } else if (act === 'colour') {
+      // a colour of the thirteen, or none, at any status: a stage's own is listed with credo's word while it holds one
+      const key = random.pick(all);
+      const credo = { vi: key, en: key };
+      const colour = random.chance(0.25) ? null : random.pick(FLOW_COLOURS);
+      draft = setColour(FLOW_KINDS, draft, kind, key, colour, credo);
+      const now = draft.config.kinds[kind]?.statuses.find((one) => one.key === key)?.colour;
+      if (draft !== before) expect(now ?? null, `seed ${seed} step ${step}: colour`).toBe(colour);
+    } else if (act === 'turn') {
+      // a turn given or taken off: the colour follows it only where none was picked or it was the old department's hue
+      const key = random.pick(all);
+      const was = draft.config.kinds[kind]?.statuses.find((one) => one.key === key);
+      const to = random.chance(0.25) ? null : random.pick(DEPARTMENTS);
+      draft = setTurn(FLOW_KINDS, draft, kind, key, to, { vi: key, en: key }, hueOf);
+      const now = draft.config.kinds[kind]?.statuses.find((one) => one.key === key);
+      if (to !== null) expect(now?.turn, `seed ${seed} step ${step}: turn`).toBe(to);
+      if (was?.colour !== undefined && was.colour !== (was.turn && hueOf(was.turn))) {
+        expect(now?.colour, `seed ${seed} step ${step}: a colour picked by hand stays`).toBe(
+          was.colour,
+        );
       }
     } else if (act === 'keep') {
       draft = keepGoods(FLOW_KINDS, draft, kind, random.chance(0.5));

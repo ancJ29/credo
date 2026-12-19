@@ -157,7 +157,7 @@ export function OrdersPage(page: PageProps) {
     <StatusMarked
       status={order.state}
       word={words.of('order', order)}
-      colour={words.colourOf('order', order)}
+      stepColour={words.colourOf('order', order)}
       late={orderIsLate(order, today)}
       urgent={orderIsUrgent(order)}
       held={heldDays(order, today)}

@@ -87,7 +87,7 @@ describe('StatusBadge, a company’s colour', () => {
   const styleOf = (colour?: FlowColour) => {
     const view = render(
       <Providers colour="#2f7d6d" language="en" test>
-        <StatusBadge status="confirmed" colour={colour} />
+        <StatusBadge status="confirmed" stepColour={colour} />
       </Providers>,
     );
     const badge = screen.getByText(WORD.confirmed).closest('[data-status]') as HTMLElement;

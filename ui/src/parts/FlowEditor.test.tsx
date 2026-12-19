@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
-import { choose } from '../../tests/choose';
+import { choose, optionsOf } from '../../tests/choose';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { addStatus, draftOf, type FlowDraft, sent, setRule } from '../flowEdit';
@@ -371,7 +371,14 @@ describe('FlowEditor', () => {
     show(DEFAULT_FLOW);
     await openRow(states.fulfilled);
     await openRow(states.draft);
-    expect(screen.queryAllByRole('combobox')).toHaveLength(0);
+    // the colour is chosen at every open step; no choice of where the other kind goes is
+    expect(
+      screen
+        .queryAllByRole('combobox')
+        .filter(
+          (one) => !(one as HTMLInputElement).labels?.[0]?.textContent?.startsWith(edit.colour),
+        ),
+    ).toHaveLength(0);
     expect(screen.queryAllByRole('button', { name: /^Tự động chuyển/ })).toHaveLength(0);
     // the delivery's cancelled stage comes after the order's, the second “cancelled” row
     await openRow(states.cancelled, 1);
@@ -753,6 +760,7 @@ describe('FlowEditor, whose turn', () => {
       stage: 'confirmed',
       word: { vi: states.confirmed, en: DICTIONARIES.en.orders.state.confirmed },
       turn: DEPARTMENTS[1].id,
+      colour: `hue-${DEPARTMENTS[1].colourSlot}`,
     });
     await choose(user, turnBox(), words.flow.turnNone);
     expect(own()).toBeUndefined();
@@ -779,5 +787,98 @@ describe('FlowEditor, whose turn', () => {
     expect(sentNow().kinds.order.statuses.find(({ key }) => key === 'on-the-way')?.turn).toBe(
       '01ARZ3NDEKTSV4RRFFQ69G5FAV',
     );
+  });
+});
+
+describe('FlowEditor, a step’s colour', () => {
+  const colourBox = () => screen.getByRole<HTMLInputElement>('combobox', { name: edit.colour });
+  const own = (key = 'on-the-way') => sentNow().kinds.order.statuses.find((one) => one.key === key);
+
+  it('status-colors#S3: offers the thirteen colours under the step’s name, the default first, each hue named after its department or by its number, each drawn as the step’s badge', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/confirmed', departments: DEPARTMENTS });
+    expect(colourBox().value).toBe(edit.colourDefault);
+    const names = await optionsOf(user, colourBox());
+    expect(names).toEqual([
+      edit.colourDefault,
+      edit.colourInfo,
+      edit.colourSuccess,
+      edit.colourWarning,
+      edit.colourDanger,
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
+        const holder = DEPARTMENTS.find(({ colourSlot }) => colourSlot === n);
+        return holder
+          ? edit.colourOf.replace('{{name}}', holder.name)
+          : edit.colourHue.replace('{{n}}', String(n));
+      }),
+    ]);
+    await user.click(colourBox());
+    const badges = within(await screen.findByRole('listbox'))
+      .getAllByRole('option')
+      .map((option) => option.querySelector('[data-status]')?.getAttribute('style') ?? '');
+    expect(badges).toHaveLength(14);
+    expect(badges[0]).toContain('--mantine-color-warning-');
+    expect(badges[5]).toContain('--credo-dept-1');
+    expect(badges[13]).toContain('--credo-dept-9');
+  });
+
+  it('status-colors#S3: the choice sets the step’s colour, sends it, and “Màu mặc định” takes it off', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/confirmed' });
+    expect(own('confirmed')).not.toHaveProperty('colour');
+    await choose(user, colourBox(), edit.colourHue.replace('{{n}}', '4'));
+    expect(own('confirmed')).toMatchObject({ colour: 'hue-4' });
+    // the path draws the step's name as its badge in that colour
+    expect(
+      within(screen.getByRole('list', { name: words.flow.kind.order }))
+        .getAllByText('Chờ giao')[0]
+        .closest('[data-status]')
+        ?.getAttribute('style'),
+    ).toContain('--credo-dept-4');
+    await choose(user, colourBox(), edit.colourDefault);
+    expect(own('confirmed')).not.toHaveProperty('colour');
+  });
+
+  it('status-colors#S5: a stage’s own step given a colour is listed with credo’s word, and a finished one may have one too', async () => {
+    show(DEFAULT_FLOW, { open: 'order/fulfilled' });
+    await choose(user, colourBox(), edit.colourInfo);
+    expect(own('fulfilled')).toEqual({
+      key: 'fulfilled',
+      stage: 'fulfilled',
+      word: { vi: states.fulfilled, en: DICTIONARIES.en.orders.state.fulfilled },
+      colour: 'info',
+    });
+    await choose(user, colourBox(), edit.colourDefault);
+    expect(own('fulfilled')).toBeUndefined();
+  });
+
+  it('status-colors#S4: a department given as a step’s turn gives it the department’s hue, and a colour picked by hand stays', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/confirmed', departments: DEPARTMENTS });
+    const turn = () => screen.getByRole<HTMLInputElement>('combobox', { name: words.flow.turn });
+    await choose(user, turn(), DEPARTMENTS[1].name);
+    expect(own('confirmed')).toMatchObject({ colour: `hue-${DEPARTMENTS[1].colourSlot}` });
+    await choose(user, colourBox(), edit.colourDanger);
+    await choose(user, turn(), DEPARTMENTS[2].name);
+    expect(own('confirmed')).toMatchObject({ turn: DEPARTMENTS[2].id, colour: 'danger' });
+  });
+
+  it('status-colors#S4: a turn given to a step whose old department is gone reads that step as having no hue of its department, and gives the new one', async () => {
+    const gone: FlowConfig = {
+      ...DEMO_OWN_STATUSES,
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: {
+          ...DEMO_OWN_STATUSES.kinds.order,
+          statuses: DEMO_OWN_STATUSES.kinds.order.statuses.map(({ colour: _hue, ...one }) =>
+            one.key === 'on-the-way' ? { ...one, turn: '01ARZ3NDEKTSV4RRFFQ69G5FAV' } : one,
+          ),
+        },
+      },
+    };
+    show(gone, { open: 'order/on-the-way', departments: DEPARTMENTS });
+    const turn = screen.getByRole<HTMLInputElement>('combobox', { name: words.flow.turn });
+    await choose(user, turn, DEPARTMENTS[0].name);
+    expect(own()).toMatchObject({
+      turn: DEPARTMENTS[0].id,
+      colour: `hue-${DEPARTMENTS[0].colourSlot}`,
+    });
   });
 });

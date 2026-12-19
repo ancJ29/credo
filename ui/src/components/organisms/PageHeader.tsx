@@ -151,12 +151,12 @@ export function PageHeader({
   const titleStyle = level === 'list' && phone ? TYPE.listTitle : TYPE.pageTitle;
   const heading = titleless ? (
     status ? (
-      <StatusBadge status={status} word={statusWord} colour={statusColour} />
+      <StatusBadge status={status} word={statusWord} stepColour={statusColour} />
     ) : null
   ) : status ? (
     <Group gap="xs" align="center">
       <Title {...titleStyle}>{title}</Title>
-      <StatusBadge status={status} word={statusWord} colour={statusColour} />
+      <StatusBadge status={status} word={statusWord} stepColour={statusColour} />
     </Group>
   ) : (
     <Title {...titleStyle}>{title}</Title>

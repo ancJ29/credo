@@ -69,7 +69,7 @@ function Marked({
     <StatusMarked
       status={request.state}
       word={word}
-      colour={colour}
+      stepColour={colour}
       late={isLate(request, today)}
       urgent={isUrgent(request)}
     />
@@ -162,8 +162,8 @@ export function DeliveryTable({
  * where the page asks for it, and the whole row the way to its page. */
 export function useDeliveryRow(
   today: string,
-  word?: (request: DeliveryRequest) => string | undefined,
-  colour?: (request: DeliveryRequest) => FlowColour | undefined,
+  word: (request: DeliveryRequest) => string | undefined,
+  colour: (request: DeliveryRequest) => FlowColour | undefined,
 ) {
   const navigate = useNavigate();
   return (
@@ -177,12 +177,7 @@ export function useDeliveryRow(
     ...(state
       ? {
           tag: (
-            <Marked
-              request={request}
-              word={word?.(request)}
-              colour={colour?.(request)}
-              today={today}
-            />
+            <Marked request={request} word={word(request)} colour={colour(request)} today={today} />
           ),
         }
       : {}),

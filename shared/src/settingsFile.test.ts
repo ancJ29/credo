@@ -841,8 +841,10 @@ describe('the statuses and rules part', () => {
         },
       },
     });
-    const written = JSON.parse(settingsFileOf({ flow: coloured('hue-9') as never }, 'minh-phat'));
-    expect((written as { flow: object }).flow).toEqual(coloured('hue-9'));
+    const written = JSON.parse(
+      settingsFileOf({ flow: coloured('hue-9') as never }, 'minh-phat'),
+    ) as { flow: object };
+    expect(written.flow).toEqual(coloured('hue-9'));
     expect(refusedWith(v4(coloured('#ff0000')))).toEqual([
       { kind: 'flow', problem: 'shape', at: expect.any(String) as string },
     ]);

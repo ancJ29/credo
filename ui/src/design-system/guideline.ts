@@ -873,7 +873,7 @@ export const GUIDELINE: {
           line: 'The company’s own word for where the record stands, in the person’s language; none draws the state’s own word. The colour stays the state’s.',
         },
         {
-          prop: 'colour',
+          prop: 'stepColour',
           is: 'meaning',
           line: 'The colour the company gave the step, one of its thirteen by name (the four meanings and the nine department hues): the chip is drawn in it in place of the state’s; none draws the state’s own.',
         },

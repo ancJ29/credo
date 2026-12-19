@@ -89,7 +89,7 @@ export function MyDeliveriesPage(page: PageProps) {
           <StatusMarked
             status={request.state}
             word={words.of('request', request)}
-            colour={words.colourOf('request', request)}
+            stepColour={words.colourOf('request', request)}
             late={isLate(request, day)}
             urgent={isUrgent(request)}
           />

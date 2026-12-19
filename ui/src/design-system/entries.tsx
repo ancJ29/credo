@@ -214,7 +214,7 @@ function ColourRow() {
   return (
     <Group>
       {FLOW_COLOURS.map((colour) => (
-        <StatusBadge key={colour} status="confirmed" word={colour} colour={colour} />
+        <StatusBadge key={colour} status="confirmed" word={colour} stepColour={colour} />
       ))}
     </Group>
   );
@@ -233,7 +233,12 @@ function StatusRow({
   return (
     <Group>
       {statuses.map((status) => (
-        <StatusBadge key={status} status={status} word={words[status]} colour={colours[status]} />
+        <StatusBadge
+          key={status}
+          status={status}
+          word={words[status]}
+          stepColour={colours[status]}
+        />
       ))}
     </Group>
   );
@@ -1696,8 +1701,8 @@ export const ENTRIES: Entry[] = [
     name: 'StatusBadge',
     kind: 'Marks',
     description:
-      'A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. `colour` (a name of the company’s thirteen, `FLOW_COLOURS`) draws the chip in that colour in place of the stage’s. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.',
-    props: 'status: Status · word?: string | undefined · colour?: FlowColour | undefined',
+      'A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. `stepColour` (a name of the company’s thirteen, `FLOW_COLOURS`) draws the chip in that colour in place of the stage’s. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.',
+    props: 'status: Status · word?: string | undefined · stepColour?: FlowColour | undefined',
     useWhen: ['A record’s status is shown as a chip beside its name or in its row.'],
     dontUseWhen: [
       'A message to the person: that is FormMessage’s.',

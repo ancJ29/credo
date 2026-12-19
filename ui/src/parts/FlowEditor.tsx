@@ -288,12 +288,12 @@ function StatusPanel({
           <StatusBadge
             status={step.stage as Status}
             word={option.label}
-            colour={option.value === '' ? undefined : (option.value as FlowColour)}
+            stepColour={option.value === '' ? undefined : option.value}
           />
         )}
         onChange={(to) =>
           onChange(
-            setColour(FLOW_KINDS, draft, kind, key, (to || null) as FlowColour | null, {
+            setColour(FLOW_KINDS, draft, kind, key, to || null, {
               vi: placeholder('vi'),
               en: placeholder('en'),
             }),

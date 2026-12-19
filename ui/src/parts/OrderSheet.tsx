@@ -49,7 +49,7 @@ export function OrderSheet({
       opened
       onClose={onClose}
       title={t('orders.orderTitle', { number: order.number })}
-      tags={<StatusBadge status={order.state} word={word} colour={colour} />}
+      tags={<StatusBadge status={order.state} word={word} stepColour={colour} />}
       line={`${customer.name} · ${shownDay(order.day, language)}`}
       acts={
         mayEdit && order.state === 'draft'

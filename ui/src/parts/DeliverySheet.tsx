@@ -37,7 +37,7 @@ export function DeliverySheet({
       opened
       onClose={onClose}
       title={t('orders.requestTitle', { number: request.number })}
-      tags={<StatusBadge status={request.state} word={word} colour={colour} />}
+      tags={<StatusBadge status={request.state} word={word} stepColour={colour} />}
       line={`${customer.name} · ${shownDay(request.day, language)}`}
       acts={[]}
       sections={[
