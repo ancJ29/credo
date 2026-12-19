@@ -5044,7 +5044,7 @@ export const GUIDELINE: {
         {
           prop: 'groups',
           is: 'content',
-          line: 'The filters, one section each: its key, its name, its choices (key, words and, for a department, its colour slot: the chip then begins with a dot of that colour), the key chosen now and the key a clear sets it back to (none for a view such as a status).',
+          line: 'The filters, one section each: its key, its name, its choices (key, words and, for a department, its colour slot: the chip then begins with a dot of that colour), the key chosen now and the key a clear sets it back to (none for a view such as a status); a filter marked multi lets several choices be on at once, its chosen and its draft their keys joined by a comma, “All” clearing them.',
         },
         {
           prop: 'set',

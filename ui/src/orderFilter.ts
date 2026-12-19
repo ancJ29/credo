@@ -19,20 +19,26 @@ export type OrderDay = (typeof ORDER_DAYS)[number];
 /** The status the orders' filter chooses for "Cần bạn xử lý" (the orders in the viewer's department's turn): a value no status key can be, as keys are letters, digits and dashes. */
 export const ORDER_TURN = '*turn';
 
-/** What narrows the orders' list: the staff list's (the words, the page, the size), then the status (its key, none is every one), the delivery day (none is every day) and whether only the urgent show. */
+/** What narrows the orders' list: the staff list's (the words, the page, the size), then the statuses (their keys, any of them keeps an order; none is every one), the delivery day (none is every day) and whether only the urgent show. */
 export type OrderCriteria = SearchCriteria & {
-  status: string;
+  status: string[];
   day: OrderDay | '';
   urgent: boolean;
 };
 
-/** The criteria an address holds in its `f` (`s` the status, `d` the day, `u` only the urgent, with the staff list's keys beside them); anything it does not name, or names wrongly, is not set. */
+/** The statuses a state's `s` holds: a text is the one status (an old address), a list of texts several; anything else is none. */
+const statusesOf = (part: unknown): string[] =>
+  Array.isArray(part)
+    ? part.filter((one): one is string => typeof one === 'string' && one !== '')
+    : [textOf(part) ?? ''].filter((one) => one !== '');
+
+/** The criteria an address holds in its `f` (`s` the status, or a list of several, `d` the day, `u` only the urgent, with the staff list's keys beside them); anything it does not name, or names wrongly, is not set. */
 export function orderCriteriaOf(params: URLSearchParams): OrderCriteria {
   const state = readState(params);
   const day = ORDER_DAYS.find((one) => one === state.d);
   return {
     ...searchCriteriaOf(params),
-    status: textOf(state.s) ?? '',
+    status: statusesOf(state.s),
     day: day ?? '',
     urgent: state.u === 1,
   };
@@ -41,7 +47,8 @@ export function orderCriteriaOf(params: URLSearchParams): OrderCriteria {
 /** The address for criteria: one `f` holding what is set, so a list with nothing set has a bare address. */
 export function orderParamsOf(criteria: OrderCriteria): URLSearchParams {
   const state = readState(searchParamsOf(criteria));
-  if (criteria.status) state.s = criteria.status;
+  const [first, ...more] = criteria.status;
+  if (first !== undefined) state.s = more.length > 0 ? criteria.status : first;
   if (criteria.day) state.d = criteria.day;
   if (criteria.urgent) state.u = 1;
   return writeState(state);
@@ -64,7 +71,7 @@ export const orderSetup = (
 });
 
 /** The criteria "Bỏ lọc" clears besides the words. */
-export const ORDER_CLEARED = { status: '', day: '', urgent: false } as const;
+export const ORDER_CLEARED = { status: [] as string[], day: '', urgent: false } as const;
 
 /** The delivery an order stands on while it waits: its link, only while the order is confirmed. */
 const waitingLink = (order: Order) => (order.state === 'confirmed' ? order.request : null);
@@ -83,10 +90,10 @@ export function keepsOrder(
   today: string,
   mine: (order: Order) => boolean = () => false,
 ): boolean {
-  if (criteria.status === ORDER_TURN) {
-    if (!mine(order)) return false;
-  } else if (criteria.status && statusOf(FLOW_KINDS, flow, 'order', order) !== criteria.status) {
-    return false;
+  if (criteria.status.length > 0) {
+    const own = statusOf(FLOW_KINDS, flow, 'order', order);
+    const kept = criteria.status.some((one) => (one === ORDER_TURN ? mine(order) : one === own));
+    if (!kept) return false;
   }
   if (criteria.urgent && !orderIsUrgent(order)) return false;
   const day = order.request?.day;
