@@ -6,13 +6,12 @@ import {
   restOf,
   type SavedOrder,
 } from '@credo/shared';
-import { Stack } from '@mantine/core';
-import { IconPhone, IconRepeat, IconTruck } from '@tabler/icons-react';
+import { IconPhone } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type OrderResult } from '../api';
 import { newId } from '../ids';
-import { ActionButton } from '../components/atoms/ActionButton';
+import type { RowAct, RowTake } from '../components/molecules/MoveRow';
 import { type QuickAct, QuickActs } from '../components/atoms/QuickActs';
 import { Dialog } from '../components/organisms/Dialog';
 import { SaveMessage } from '../components/organisms/SaveMessage';
@@ -22,18 +21,16 @@ import { failedWords } from '../failedWords';
 import { usePressActs, usePressColours } from '../flow';
 import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
-import { usePhone } from '../usePhone';
 import { type Outcome, useSave } from '../useSave';
+import { OrderMoves } from './StatusMoves';
 import {
-  CancelPanel,
-  ConfirmPanel,
+  CancelAsk,
   hasParts,
   neverGiven,
   orderReasons,
   type SendChoice,
   SendForm,
   type SendLines,
-  SendPanel,
   useSendBoxes,
 } from './OrderParts';
 
@@ -157,11 +154,8 @@ function StepSays({
   );
 }
 
-/** The steps an order offers, by its state: a draft is confirmed or cancelled, a confirmed order
- * whose request is gone is sent again, and one that is confirmed is cancelled with its request. On a
- * phone the cancel alone is drawn here (the danger row at the page's end); the other steps are the
- * quick acts' (`OrderQuick`). */
-export function OrderActions({
+/** An order's status buttons in one row, where the legacy app puts them: the main act filled (the confirm of a draft, the give of a confirmed order whose delivery is gone, else the company's next move), the company's moves, the give again or of the rest, and last the take-away in red (the rest's cancel, or the order's), each for whoever may. The confirm and the give open one dialog for the driver and the day, at every width; a company that confirms first confirms at once. The cancel's question is `CancelAsk`. */
+export function OrderStatusRow({
   page,
   doc,
   steps,
@@ -171,112 +165,151 @@ export function OrderActions({
   mayEdit,
   mayCancel,
   plain = false,
+  filled,
+  onDone,
   onTheirs,
 }: {
   page: PageProps;
   doc: OrderDoc;
   steps: Steps;
   choice: SendChoice;
-  /** The page draws another filled button (an open form's save): the send is plain beside it. */
+  /** The page draws another filled button (an open correction): the confirm and the give are plain beside it. */
   plain?: boolean;
-  /** The form holds changes not saved yet: a confirm would send the version read. */
+  /** The page draws no other main act: the company's next move is the row's filled button. */
+  filled: boolean;
+  /** The page holds changes not saved yet: a confirm would send the version read. */
   unsaved: boolean;
   /** The company confirms first: a draft is confirmed with no driver and day. */
   confirmFirst: boolean;
-  /** Whoever changes orders: the confirm and the send again are drawn only then. */
+  /** Whoever changes orders: the confirm and the give are drawn only then. */
   mayEdit: boolean;
   /** Whoever cancels orders: the cancel is drawn only then. */
   mayCancel: boolean;
+  onDone: (saved: SavedOrder) => void;
   onTheirs: (current: OrderDoc) => void;
 }) {
   const { t } = useTranslation();
-  const phone = usePhone();
   const actOf = usePressActs(page);
-  const confirmAct = actOf('order', 'confirm');
-  const cancelAct = actOf('order', 'cancel');
   const colourOf = usePressColours(page);
-  const confirmColour = colourOf('order', 'confirm');
+  const [asking, setAsking] = useState<'give' | 'cancel' | null>(null);
+  const { send, confirmAlone, cancel, clearSend } = steps;
   const { record: order } = doc;
-  const { send, confirmAlone, cancel } = steps;
   const rest = restOf(order);
   const resting = hasParts(order);
-  // a phone's block under the quick acts is the cancel's alone; the send's is its dialog's
-  const { busy, outcome } = phone ? steps.cancelling : steps;
-
+  const confirming = order.state === 'draft';
+  const alone = confirming && confirmFirst;
+  // a confirmed order never given is given as a first send reads: "Giao đơn này"
+  const first = confirming || neverGiven(order);
+  const cancelAct = actOf('order', 'cancel');
+  const confirmAct = actOf('order', 'confirm');
+  const confirmColour = colourOf('order', 'confirm');
+  const gives = mayEdit && (confirming || (order.state === 'confirmed' && order.request === null));
+  // the confirm of a draft says the act the company named for it; a give of a confirmed order says credo's words
+  const giveLabel =
+    confirming && confirmAct !== undefined
+      ? confirmAct
+      : t(
+          alone
+            ? 'orders.confirmAlone'
+            : resting
+              ? 'orders.giveRest'
+              : first
+                ? 'orders.confirm'
+                : 'orders.sendAgain',
+        );
+  // the colour belongs to the confirm of a draft alone: the gives keep the page's look
+  const giveColour = confirming ? confirmColour : undefined;
+  const acts: RowAct[] = gives
+    ? [
+        {
+          key: confirming ? 'confirm' : 'send',
+          word: giveLabel,
+          colour: giveColour,
+          main: !plain,
+          onPress: alone ? confirmAlone(doc) : () => setAsking('give'),
+        },
+      ]
+    : [];
+  const takeRest = mayCancel && resting && order.request === null && order.returning !== true;
+  const takeOrder = mayCancel && !resting;
+  const takeWord = takeRest ? t('orders.cancelRest') : (cancelAct ?? t('orders.cancelOrder'));
+  const take: RowTake | undefined =
+    takeRest || takeOrder
+      ? {
+          word: takeWord,
+          colour: takeRest ? undefined : colourOf('order', 'cancel'),
+          onPress: () => setAsking('cancel'),
+        }
+      : undefined;
+  const closeAsk = () => setAsking(null);
+  // the confirm made at once says what it left under the row; the give's dialog says its own, and so does the cancel's outcome here
+  const said = alone ? steps.sending : steps.cancelling;
   return (
-    <Stack gap="lg">
-      <StepSays
-        outcome={outcome}
-        forbidden={t('orders.cancelOrderForbidden')}
+    <>
+      <OrderMoves
+        page={page}
+        doc={doc}
+        unsaved={unsaved}
+        filled={filled && acts.length === 0}
+        acts={acts}
+        take={take}
+        busy={steps.busy}
+        below={
+          <StepSays
+            outcome={said.outcome}
+            forbidden={t('orders.cancelOrderForbidden')}
+            onTheirs={onTheirs}
+          />
+        }
+        onDone={onDone}
         onTheirs={onTheirs}
       />
-      {mayEdit && !phone && order.state === 'draft' && confirmFirst && (
-        <ConfirmPanel
-          title={confirmAct ?? t('orders.confirmAlone')}
-          submit={confirmAct ?? t('orders.confirmAlone')}
-          colour={confirmColour}
-          disabled={unsaved}
-          hint={unsaved ? t('orders.saveFirst') : undefined}
-          busy={busy}
-          onConfirm={confirmAlone(doc)}
-        />
-      )}
-      {mayEdit && !phone && order.state === 'draft' && !confirmFirst && (
-        <SendPanel
+      {gives && asking === 'give' && !alone && (
+        <SendDialog
           page={page}
-          title={confirmAct ?? t('orders.confirm')}
-          submit={t('orders.confirmSubmit')}
-          colour={confirmColour}
+          title={giveLabel}
+          submit={t(first ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit')}
           minDay={order.day}
-          disabled={unsaved}
-          hint={unsaved ? t('orders.saveFirst') : undefined}
-          busy={busy}
+          busy={steps.sending.busy}
+          outcome={steps.sending.outcome}
           choice={choice}
           rest={rest}
-          onSend={send(doc, true)}
+          colour={giveColour}
+          onSend={send(doc, confirming)}
+          onTheirs={(current) => {
+            closeAsk();
+            clearSend();
+            onTheirs(current);
+          }}
+          onClose={() => {
+            closeAsk();
+            clearSend();
+          }}
         />
       )}
-      {mayEdit && !phone && order.state === 'confirmed' && order.request === null && (
-        <SendPanel
-          page={page}
-          title={t(
-            resting ? 'orders.giveRest' : neverGiven(order) ? 'orders.confirm' : 'orders.sendAgain',
-          )}
-          submit={t(neverGiven(order) ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit')}
-          minDay={order.day}
-          disabled={false}
-          busy={busy}
-          choice={choice}
-          rest={rest}
-          plain={plain}
-          onSend={send(doc, false)}
-        />
-      )}
-      {mayCancel && resting && order.request === null && order.returning !== true && (
-        <CancelPanel
-          title={t('orders.cancelRest')}
-          text={t('orders.cancelRestText')}
-          confirm={t('orders.cancelRest')}
-          busy={busy}
-          onCancel={cancel(doc)}
-        />
-      )}
-      {mayCancel && !resting && (
-        <CancelPanel
-          title={cancelAct ?? t('orders.cancelOrder')}
-          text={t(order.request ? 'orders.cancelOrderSentText' : 'orders.cancelOrderText')}
-          confirm={
-            cancelAct === undefined
-              ? t('orders.cancelOrderConfirm', { number: order.number })
-              : t('orders.actOn', { act: cancelAct, number: order.number })
+      {take !== undefined && (
+        <CancelAsk
+          asking={asking === 'cancel'}
+          title={takeWord}
+          text={
+            takeRest
+              ? t('orders.cancelRestText')
+              : t(order.request ? 'orders.cancelOrderSentText' : 'orders.cancelOrderText')
           }
-          busy={busy}
-          reasons={orderReasons(t)}
-          colour={colourOf('order', 'cancel')}
+          confirm={
+            takeRest
+              ? t('orders.cancelRest')
+              : cancelAct === undefined
+                ? t('orders.cancelOrderConfirm', { number: order.number })
+                : t('orders.actOn', { act: cancelAct, number: order.number })
+          }
+          busy={steps.cancelling.busy}
+          reasons={takeRest ? undefined : orderReasons(t)}
           onCancel={cancel(doc)}
+          onClose={closeAsk}
         />
       )}
-    </Stack>
+    </>
   );
 }
 
@@ -345,124 +378,19 @@ function SendDialog({
   );
 }
 
-/** A phone's quick acts under the order's card: the call where the customer's number is held, and for whoever may edit (`may`) the step the state allows, which opens its dialog: Confirm on a draft that is read (not while it is edited), Send again on a confirmed order whose request is gone. */
-export function OrderQuick({
-  page,
-  doc,
-  may,
-  confirmFirst,
-  steps,
-  choice,
-  filled = false,
-  onTheirs,
-}: {
-  page: PageProps;
-  doc: OrderDoc;
-  may: boolean;
-  /** The page's main act is this step (the confirm or the send): it is drawn as the page's one filled, full-width button above the row, and left out of it. */
-  filled?: boolean;
-  /** The company confirms first: a draft is confirmed with one press, no driver and day. */
-  confirmFirst: boolean;
-  steps: Steps;
-  choice: SendChoice;
-  onTheirs: (current: OrderDoc) => void;
-}) {
+/** A phone's quick acts under the order's card: the call, where the customer's number is held. The status buttons are the page's row (`OrderStatusRow`). */
+export function OrderQuick({ doc }: { doc: OrderDoc }) {
   const { t } = useTranslation();
-  const confirmAct = usePressActs(page)('order', 'confirm');
-  const confirmColour = usePressColours(page)('order', 'confirm');
-  const [asking, setAsking] = useState(false);
-  const { send, confirmAlone, clearSend } = steps;
-  const { busy, outcome } = steps.sending;
-  const { record: order } = doc;
-  const number = order.customer.extra['phone'];
+  const number = doc.record.customer.extra['phone'];
   const call = typeof number === 'string' ? callHref(number) : undefined;
-  const confirming = order.state === 'draft';
-  const alone = confirming && confirmFirst;
-  // a confirmed order never given is given as a first send reads: "Giao đơn này"
-  const first = confirming || neverGiven(order);
-  const step =
-    may && (confirming || (order.state === 'confirmed' && order.request === null))
-      ? {
-          key: confirming ? 'confirm' : 'send',
-          // the confirm of a draft says the act the company named for it; a send of a confirmed order says credo's words
-          label:
-            confirming && confirmAct !== undefined
-              ? confirmAct
-              : t(
-                  alone
-                    ? 'orders.confirmAlone'
-                    : hasParts(order)
-                      ? 'orders.giveRest'
-                      : first
-                        ? 'orders.confirm'
-                        : 'orders.sendAgain',
-                ),
-          submit: t(first ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit'),
-          // the colour belongs to the confirm of a draft alone: the sends keep the page's look
-          colour: confirming ? confirmColour : undefined,
-        }
-      : null;
-  const main = filled && step !== null;
-  const press = alone ? confirmAlone(doc) : () => setAsking(true);
+  if (!call) return null;
   const acts: QuickAct[] = [
-    ...(call
-      ? [
-          {
-            key: 'call',
-            label: t('staff.call'),
-            icon: <IconPhone size={ICON_SIZES.button} />,
-            href: call,
-          },
-        ]
-      : []),
-    ...(step && !main
-      ? [
-          {
-            key: step.key,
-            label: step.label,
-            icon: first ? (
-              <IconTruck size={ICON_SIZES.button} />
-            ) : (
-              <IconRepeat size={ICON_SIZES.button} />
-            ),
-            onClick: press,
-            colour: step.colour,
-          },
-        ]
-      : []),
+    {
+      key: 'call',
+      label: t('staff.call'),
+      icon: <IconPhone size={ICON_SIZES.button} />,
+      href: call,
+    },
   ];
-  if (acts.length === 0 && !main) return null;
-  return (
-    <>
-      {main && (
-        <ActionButton meaning="main" wide actColour={step.colour} onClick={press}>
-          {step.label}
-        </ActionButton>
-      )}
-      {acts.length > 0 && <QuickActs label={t('orders.acts')} acts={acts} />}
-      {step && asking && !alone && (
-        <SendDialog
-          page={page}
-          title={step.label}
-          submit={step.submit}
-          minDay={order.day}
-          busy={busy}
-          outcome={outcome}
-          choice={choice}
-          rest={restOf(order)}
-          colour={step.colour}
-          onSend={send(doc, confirming)}
-          onTheirs={(current) => {
-            setAsking(false);
-            clearSend();
-            onTheirs(current);
-          }}
-          onClose={() => {
-            setAsking(false);
-            clearSend();
-          }}
-        />
-      )}
-    </>
-  );
+  return <QuickActs label={t('orders.acts')} acts={acts} />;
 }

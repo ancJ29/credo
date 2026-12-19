@@ -37,8 +37,7 @@ import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { usePhone } from '../usePhone';
-import { OrderActions, type Steps } from './OrderSteps';
-import { linesLine, movedOf, type SendChoice, useLineHeadings, useLineRow } from './OrderParts';
+import { linesLine, movedOf, useLineHeadings, useLineRow } from './OrderParts';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
 import { QuantityBox } from './QuantityBox';
@@ -50,13 +49,6 @@ import { type Pickable, RecordPicker } from './RecordPicker';
  * newer record is asked for. */
 type Existing = {
   doc: OrderDoc;
-  steps: Steps;
-  choice: SendChoice;
-  onTheirs: (current: OrderDoc) => void;
-  /** Whoever changes this draft may also cancel it (`orders.canDelete`). */
-  mayCancel: boolean;
-  /** The company confirms first: the draft is confirmed with no driver and day. */
-  confirmFirst: boolean;
   /** The form holds typed changes not saved yet, or no longer does: the page keeps the form, whatever its width, while it does. */
   onDirty: (dirty: boolean) => void;
 };
@@ -597,28 +589,8 @@ function FormFields({
       )}
     </Stack>
   );
-  // On a phone the draft's steps are the quick acts and the danger row of its read (`OrderView`); the form holds none.
-  // From 768 the page is one column at every width: the goods table needs the whole width beside the open side menu.
-  return phone ? (
-    main
-  ) : (
-    <Stack gap="lg">
-      {main}
-      {existing && (
-        <OrderActions
-          page={page}
-          doc={existing.doc}
-          steps={existing.steps}
-          choice={existing.choice}
-          unsaved={dirty || inHand || badQuantity || badProduct}
-          confirmFirst={existing.confirmFirst}
-          mayEdit
-          mayCancel={existing.mayCancel}
-          onTheirs={existing.onTheirs}
-        />
-      )}
-    </Stack>
-  );
+  // The draft's status buttons are the page's row (`OrderStatusRow`), not the form's; `onDirty` tells the page when its confirm waits for a save.
+  return main;
 }
 
 /** The company's lists an order picks from, as the browser's copies of them, each checked at every

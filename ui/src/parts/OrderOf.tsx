@@ -22,7 +22,7 @@ import { Loaded } from '../frame/Loaded';
 import { type SendChoice, useSendChoice } from './OrderParts';
 import { AddPersonDialog } from './AddPersonDialog';
 import { Editor } from './OrderForm';
-import { type Done, OrderActions, OrderQuick, useSteps } from './OrderSteps';
+import { type Done, OrderQuick, OrderStatusRow, useSteps } from './OrderSteps';
 import { putDoc, putOrder } from '../copies';
 import { heldDays } from '../deliveryMarks';
 import { Tag } from '../components/atoms/Tag';
@@ -34,7 +34,6 @@ import { OrderCorrect, OrderMoveDay } from './OrderCorrect';
 import { useTurns } from '../turns';
 import { NeverSignedIn } from './NeverSignedIn';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
-import { OrderMoves } from './StatusMoves';
 import { OrderPath } from '../components/molecules/OrderPath';
 import { orderPath } from '../orderPath';
 import { type OrderResult } from '../api';
@@ -216,6 +215,25 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       turns.isMine(doc.record));
   const seenMain = doc?.record.corrected !== undefined && mayRead && !otherMain && !backMain;
 
+  // Every status button of the order in one row: after the folded register on a phone, under the step strip from 768.
+  const statusRow = doc && (
+    <OrderStatusRow
+      key={`moves:${doc.v}`}
+      page={page}
+      doc={doc}
+      steps={steps}
+      choice={choice}
+      unsaved={typed}
+      plain={correcting}
+      filled={!otherMain && !backMain && !seenMain}
+      confirmFirst={confirmFirst}
+      mayEdit={editor}
+      mayCancel={canceller}
+      onDone={(saved) => putOrder(client, saved)}
+      onTheirs={onTheirs}
+    />
+  );
+
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
       {doc === null ? (
@@ -305,15 +323,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             onDone={(saved) => putOrder(client, saved)}
             onTheirs={onTheirs}
           />
-          <OrderMoves
-            key={`moves:${doc.v}`}
-            page={page}
-            doc={doc}
-            unsaved={typed}
-            filled={!otherMain && !backMain && !seenMain}
-            onDone={(saved) => putOrder(client, saved)}
-            onTheirs={onTheirs}
-          />
+          {!phone && statusRow}
           {editor && correctable(doc.record, copy.live?.record) && (
             <OrderCorrect
               key={`correct:${doc.v}`}
@@ -330,15 +340,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               <Editor
                 key={`${doc.record.id}:${record.formKey}`}
                 page={page}
-                existing={{
-                  doc,
-                  steps,
-                  choice,
-                  onTheirs,
-                  mayCancel: canceller,
-                  confirmFirst,
-                  onDirty: setTyped,
-                }}
+                existing={{ doc, onDirty: setTyped }}
                 saving={record.saving}
                 onSave={save}
               />
@@ -350,39 +352,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               page={phone && drafting ? page : undefined}
               viewer={page}
               keptOpen={phone ? record.keptOpen : []}
-              quick={
-                phone && (
-                  <OrderQuick
-                    key={`quick:${doc.v}`}
-                    page={page}
-                    doc={doc}
-                    may={editor}
-                    confirmFirst={confirmFirst}
-                    steps={steps}
-                    choice={choice}
-                    filled={!correcting}
-                    onTheirs={onTheirs}
-                  />
-                )
-              }
-              steps={
-                (editor || canceller) &&
-                (doc.record.state === 'confirmed' || doc.record.state === 'draft') && (
-                  <OrderActions
-                    key={`steps:${doc.v}`}
-                    page={page}
-                    doc={doc}
-                    steps={steps}
-                    choice={choice}
-                    unsaved={false}
-                    plain={correcting}
-                    confirmFirst={confirmFirst}
-                    mayEdit={editor}
-                    mayCancel={canceller}
-                    onTheirs={onTheirs}
-                  />
-                )
-              }
+              quick={phone && <OrderQuick key={`quick:${doc.v}`} doc={doc} />}
+              steps={phone && statusRow}
             />
           )}
           <AddingPerson page={page} choice={choice} />

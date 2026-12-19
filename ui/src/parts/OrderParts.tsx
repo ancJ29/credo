@@ -306,6 +306,61 @@ export function noRequestOf(t: TFunction, order: Order) {
     : `${t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason })} ${t('orders.chooseAgain')}`;
 }
 
+/** The question of a cancel, asked once and apart from where it is pressed: a bottom sheet on a phone and a dialog from 768, its reasons (where `reasons` is given, its main waits until one is chosen or typed), the confirm in the danger tone and "Keep" beside it. The dialog stays up, its main running, until the outcome is in; it then closes itself (`onClose`), so a press again asks again. */
+export function CancelAsk({
+  asking,
+  title,
+  text,
+  confirm,
+  busy,
+  reasons,
+  onCancel,
+  onClose,
+}: {
+  asking: boolean;
+  title: string;
+  text: string;
+  confirm: string;
+  busy: boolean;
+  reasons?: readonly string[];
+  onCancel: (reason?: string) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const why = useReason(reasons);
+  // The dialog pressed to cancel stays up, its main running, until the outcome is in.
+  const [sent, setSent] = useState(false);
+  if (!asking && sent) setSent(false);
+  const over = asking && sent && !busy;
+  useEffect(() => {
+    if (over) onClose();
+  }, [over, onClose]);
+  return (
+    <Dialog
+      opened={asking && (!sent || busy)}
+      onClose={onClose}
+      title={title}
+      sheet
+      confirm={{ tone: 'danger', icon: <IconCircleX size={ICON_SIZES.mark} />, lines: [text] }}
+      acts={{
+        main: {
+          label: confirm,
+          onClick: () => {
+            setSent(true);
+            onCancel(why.reason);
+          },
+          busy,
+          disabled: !why.ready,
+        },
+        others: [{ label: t('orders.keep'), onClick: onClose }],
+        danger: true,
+      }}
+    >
+      {why.form}
+    </Dialog>
+  );
+}
+
 /** The cancel an order and a request both draw, asked once. With `reasons` it asks why first, from those and "another reason", its main waits until one is given and the act is told it. On a phone it is the page's danger zone, folded at the page's end: its one red row says the act and why, and a press opens a bottom sheet that asks once (the confirm in the danger tone, "Keep" beside it); the sheet stays up, its main running, until the outcome is in, and the page says it. From 768 it is a card with the ask under its text: the act, then the confirm and "Keep". */
 export function CancelPanel({
   title,
@@ -330,8 +385,6 @@ export function CancelPanel({
   const phone = usePhone();
   const why = useReason(reasons);
   const [asking, setAsking] = useState(false);
-  // The sheet pressed to cancel stays up, its main running, until the outcome is in.
-  const [sent, setSent] = useState(false);
   if (phone) {
     return (
       <>
@@ -343,35 +396,20 @@ export function CancelPanel({
               line: text,
               icon: <IconCircleX size={ICON_SIZES.field} />,
               colour,
-              onAct: () => {
-                setSent(false);
-                setAsking(true);
-              },
+              onAct: () => setAsking(true),
             },
           ]}
         />
-        <Dialog
-          opened={asking && (!sent || busy)}
-          onClose={() => setAsking(false)}
+        <CancelAsk
+          asking={asking}
           title={title}
-          sheet
-          confirm={{ tone: 'danger', icon: <IconCircleX size={ICON_SIZES.mark} />, lines: [text] }}
-          acts={{
-            main: {
-              label: confirm,
-              onClick: () => {
-                setSent(true);
-                onCancel(why.reason);
-              },
-              busy,
-              disabled: !why.ready,
-            },
-            others: [{ label: t('orders.keep'), onClick: () => setAsking(false) }],
-            danger: true,
-          }}
-        >
-          {why.form}
-        </Dialog>
+          text={text}
+          confirm={confirm}
+          busy={busy}
+          reasons={reasons}
+          onCancel={onCancel}
+          onClose={() => setAsking(false)}
+        />
       </>
     );
   }
@@ -713,108 +751,6 @@ export function SendForm({
       ))}
       {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
     </Stack>
-  );
-}
-
-/** The driver and the day a request is made for, as a card from 768 (a phone asks them in a dialog from the quick acts): Confirm and Send again both ask them. */
-export function SendPanel({
-  page,
-  title,
-  submit,
-  minDay,
-  disabled,
-  busy,
-  hint,
-  choice,
-  rest,
-  plain = false,
-  colour,
-  onSend,
-}: {
-  page: PageProps;
-  title: string;
-  submit: string;
-  /** The colour the company gave the button of the step this press brings the order to (the confirm's); none keeps the page's look. */
-  colour?: FlowColour;
-  /** The order's own day: a request is for it or a later one. */
-  minDay: string;
-  /** The page draws another filled button (an open form's save): the send is plain beside it. */
-  plain?: boolean;
-  disabled: boolean;
-  busy: boolean;
-  /** A line under the buttons, when the panel cannot be pressed yet. */
-  hint?: string;
-  /** The driver and the day chosen, the page's (see `useSendChoice`). */
-  choice: SendChoice;
-  /** What of the order is left to deliver: the give's boxes of a part. None draws none. */
-  rest?: readonly OrderLine[];
-  onSend: (driverId: string, day: string, lines?: SendLines) => void;
-}) {
-  const boxes = useSendBoxes(page, minDay, disabled, choice, rest);
-  const { loaded, drivers, driverId, day, ready, give } = boxes;
-  const send = (event: SubmitEvent) => {
-    event.preventDefault();
-    if (ready) onSend(driverId, day, give?.lines);
-  };
-  return (
-    <SectionCard record title={title}>
-      <Loaded status={loaded.status} onRetry={loaded.reload}>
-        <form onSubmit={send}>
-          <Stack gap="sm" align="flex-start">
-            <SendForm {...boxes} hint={hint} />
-            {drivers.length > 0 && (
-              <ActionButton
-                meaning={plain ? 'other' : 'main'}
-                actColour={colour}
-                submit
-                busy={busy}
-                disabled={!ready}
-              >
-                {submit}
-              </ActionButton>
-            )}
-          </Stack>
-        </form>
-      </Loaded>
-    </SectionCard>
-  );
-}
-
-/** The confirm of a draft for a company that confirms first: one press, no driver and day, which are chosen once the goods are ready. */
-export function ConfirmPanel({
-  title,
-  submit,
-  disabled,
-  busy,
-  hint,
-  colour,
-  onConfirm,
-}: {
-  title: string;
-  submit: string;
-  /** The colour the company gave the confirm's button; none keeps the page's look. */
-  colour?: FlowColour;
-  disabled: boolean;
-  busy: boolean;
-  /** A line under the button, when the panel cannot be pressed yet. */
-  hint?: string;
-  onConfirm: () => void;
-}) {
-  return (
-    <SectionCard record title={title}>
-      <Stack gap="sm" align="flex-start">
-        {hint && <Text c="dimmed">{hint}</Text>}
-        <ActionButton
-          meaning="main"
-          actColour={colour}
-          busy={busy}
-          disabled={disabled}
-          onClick={onConfirm}
-        >
-          {submit}
-        </ActionButton>
-      </Stack>
-    </SectionCard>
   );
 }
 

@@ -4586,6 +4586,16 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The one move the page makes its filled button, above the others, the word it says and, where the company picked one, its colour (filled in it); none keeps the row as it was.',
         },
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'The page’s own presses beside the moves (the confirm, the give), each its key, its words, the company’s colour for it and what it does; the one marked main is the filled button, the others come after the moves.',
+        },
+        {
+          prop: 'take',
+          is: 'content',
+          line: 'The row’s last button, the take-away (a cancel): its words, the company’s colour where it gave one and what it does; outlined in red with a circle-X, so a colour is never its only sign.',
+        },
         { prop: 'onMove', is: 'content', line: 'What a press does, given the status’s key.' },
         {
           prop: 'says',
@@ -4603,6 +4613,7 @@ export const GUIDELINE: {
         'One button for each move, in the order the company’s map lists them, each an ActionButton of another meaning than the main.',
         'A press moves at once: no question is asked.',
         'With no move there is no row, not an empty one.',
+        'The take-away is the row’s last button, outlined in red with its circle-X.',
       ],
       states: [
         { name: 'No move', line: 'Nothing is drawn.' },
@@ -4621,6 +4632,14 @@ export const GUIDELINE: {
         {
           name: 'In colours',
           line: 'A filled main and two others, outlined in the colours a company picked for them, and one with none picked in the default look.',
+        },
+        {
+          name: 'A draft order, held while unsaved',
+          line: 'The give filled and waiting, the cancel last in red, and under them the line that says to save first.',
+        },
+        {
+          name: 'A confirmed order, a move and the cancel',
+          line: 'One move and, last, the cancel outlined in red with its circle-X.',
         },
       ],
       serves: 'A screen picks parts, never a style',
