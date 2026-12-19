@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { AHEAD_DAYS, PAST_DAYS, closedDays, daysAround, type DayKind } from './demo-days';
 
 const TODAY = '2026-03-11';
-const KINDS: DayKind[] = ['delivered', 'waiting', 'draft', 'order-cancelled', 'request-cancelled'];
+const KINDS: DayKind[] = [
+  'delivered',
+  'waiting',
+  'ungiven',
+  'draft',
+  'order-cancelled',
+  'request-cancelled',
+];
 
 describe('the days around today', () => {
   it('gives the same list for the same day, oldest first and in the order made', () => {
@@ -39,7 +46,8 @@ describe('the days around today', () => {
         kind,
       ).toBe(true);
     for (const one of specs) {
-      if (one.kind === 'draft') {
+      if (one.kind === 'draft' || one.kind === 'ungiven') {
+        // a draft, or an order not yet given its delivery note: no driver and no day
         expect(one.sentFor).toBeUndefined();
         expect(one.driver).toBeUndefined();
       } else {
@@ -62,7 +70,12 @@ describe('the days around today', () => {
     );
     const sundays = past.filter((one) => new Date(`${one.day}T00:00:00Z`).getUTCDay() === 0);
     expect(sundays.length).toBeGreaterThan(0);
-    expect(sundays.every((one) => one.sentFor! > one.day)).toBe(true);
+    // the two cancelled orders of `endings` are sent for their own day whatever it is, so they are not the rule's
+    expect(
+      sundays
+        .filter((one) => one.kind !== 'order-cancelled')
+        .every((one) => one.sentFor! > one.day),
+    ).toBe(true);
     expect(past.some((one) => one.sentFor === one.day)).toBe(true);
     const perDay = (weekday: number) => {
       const days = new Map<string, number>();
@@ -101,6 +114,18 @@ describe('the days around today', () => {
 
     expect(late.length).toBeGreaterThanOrEqual(2);
     expect(late.every((one) => one.deliveredAt === undefined)).toBe(true);
+  });
+
+  it('leaves an earlier day’s delivery as delivered where that day has none to put out', () => {
+    // a day (found by trying) whose third day back holds no delivery sent before today
+    const today = '2025-11-12';
+    const specs = daysAround(today);
+
+    expect(
+      specs.filter(
+        (one) => one.day === addDays(today, -3) && one.kind === 'waiting' && one.sentFor! < today,
+      ),
+    ).toEqual([]);
   });
 
   it('plans orders on each of the next days, made yesterday and today', () => {

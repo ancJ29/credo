@@ -406,6 +406,38 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     ).toBe(true);
   });
 
+  it('an order its users changed before its first confirm is left, named: the one not yet given a delivery note as the one to be sent', async () => {
+    const other = await fresh();
+    await make(other, A1);
+    const moving: CStorageClient = hooked(other, {
+      beforePut: async (key, data, ifTag) => {
+        if (!key.includes('.orders.') || !ifTag) return;
+        // every order the seed is about to confirm is saved by its users first
+        const held = storedOrdersSchema.parse((await other.getRecord(key))!.data);
+        const next = storedOrdersSchema.parse(data).records;
+        const moved = held.records.find(
+          ({ v }, at) => next[at].v !== v && next[at].record.state === 'confirmed',
+        );
+        if (!moved) return;
+        const theirs = { v: newVersion(), record: { ...moved.record, extra: { theirs: true } } };
+        const records = held.records.map((one) => (one === moved ? theirs : one));
+        await other.putRecord(key, { ...held, records }, ifTag);
+      },
+    });
+
+    const report = await applyCopy(moving, A1, TODAY);
+
+    expect(report.status).toBe('ok');
+    for (const word of ['confirmed', 'sent']) {
+      expect(
+        report.skipped.some((line) =>
+          new RegExp(`^DH-\\d{6}-\\d+ was changed by its users before it was ${word}$`).test(line),
+        ),
+        word,
+      ).toBe(true);
+    }
+  });
+
   it('a refusal of a call that is not a 404 or a 409 stops the run red, never a skip', async () => {
     const other = await fresh();
     await make(other, A1);
