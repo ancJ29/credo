@@ -1756,7 +1756,6 @@ export const en = {
       sent: 'The order moves to {{word}} by itself when the driver reports it delivered.',
       fulfilled: 'The order is delivered. No step is left.',
       cancelled: 'The order is cancelled. Its waiting delivery note is cancelled with it.',
-      last: 'This is the order’s last step. No step is left.',
     },
     reopenSentText:
       'The order goes back to draft, to change and give again. The waiting delivery {{number}} is cancelled; its driver no longer sees it.',
