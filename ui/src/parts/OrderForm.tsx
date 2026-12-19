@@ -42,7 +42,8 @@ import { useCopy } from '../copies';
 import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { textIn } from '../listSheet';
-import { seesPrices } from '../sees';
+import { nextMoveFor, useFlow } from '../flow';
+import { movesFor, seesPrices } from '../sees';
 import { plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { usePhone } from '../usePhone';
@@ -143,6 +144,8 @@ function FormFields({
   onSave: (
     request: SaveOrderRequest & { copiedFrom?: string; urgent?: true },
     changed: string[],
+    /** A new order's "Lưu": the status the saved draft is moved to at once; none for the draft's own save. */
+    moveTo?: string,
   ) => void;
 }) {
   const latest = existing?.doc ?? null;
@@ -374,7 +377,7 @@ function FormFields({
   };
 
   /** The save takes the row in hand first, by the rule of "Thêm vào đơn", so that a save that fails keeps it as a line. */
-  const save = () => {
+  const save = (moveTo?: string) => {
     const sent = inHand ? joined(lines, productId, quantity) : lines;
     if (inHand) addLine();
     onSave(
@@ -406,6 +409,7 @@ function FormFields({
         ...(customerHeld(doc) && orderedHeld(doc) && deliverHeld(doc) ? [] : ['details']),
         ...(JSON.stringify(sent) === JSON.stringify(linesOf(doc)) && !repriced ? [] : ['lines']),
       ],
+      moveTo,
     );
   };
 
@@ -635,16 +639,37 @@ function FormFields({
       </Fold>
     </>
   );
+  // A new order may be saved and moved at once to the step the order page's main press takes from a draft, by whoever may make that move.
+  const flow = useFlow(page);
+  const fromDraft = { id: '', state: 'draft' };
+  const moveTo = existing
+    ? undefined
+    : nextMoveFor(flow, 'order', fromDraft, movesFor(page.user, flow, 'order', fromDraft, language))
+        ?.key;
+  const cannotSave = !complete || badQuantity || badProduct || (doc !== null && !worthSaving);
   const submit = (
-    <ActionButton
-      meaning="main"
-      busy={saving}
-      wide={phone}
-      disabled={!complete || badQuantity || badProduct || (doc !== null && !worthSaving)}
-      onClick={save}
-    >
-      {t('orders.saveDraft')}
-    </ActionButton>
+    <>
+      {moveTo !== undefined && (
+        <ActionButton
+          meaning="main"
+          busy={saving}
+          wide={phone}
+          disabled={cannotSave}
+          onClick={() => save(moveTo)}
+        >
+          {t('orders.saveOrder')}
+        </ActionButton>
+      )}
+      <ActionButton
+        meaning={moveTo === undefined ? 'main' : 'other'}
+        busy={saving}
+        wide={phone}
+        disabled={cannotSave}
+        onClick={() => save()}
+      >
+        {t('orders.saveDraft')}
+      </ActionButton>
+    </>
   );
   // A new order on a phone is filled one stage at a time (`?step=N`, one history entry each); a draft's form and any width from 768 are one page.
   const staged = phone && !existing;
@@ -805,6 +830,7 @@ export function Editor(props: {
   onSave: (
     request: SaveOrderRequest & { copiedFrom?: string; urgent?: true },
     changed: string[],
+    moveTo?: string,
   ) => void;
   copy?: CopyStart;
 }) {
