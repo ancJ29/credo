@@ -1699,11 +1699,12 @@ export const en = {
       'The date on this device is wrong. Set its date and time, then press again; what you typed is still here.',
     orderedOnRow: 'Ordered {{day}}',
     deliverOn: 'Planned delivery day',
-    deliverOnHint: 'Optional. From the day the order is typed in up to 60 days after it.',
+    deliverOnHint:
+      'Optional. From the order date up to 60 days after the day the order is typed in.',
     deliverDateRefused:
-      'The planned delivery day must be from the day the order is typed in up to 60 days after it. Choose it again or clear it.',
+      'The planned delivery day must be from the order date up to 60 days after the day the order is typed in. Choose it again or clear it.',
     orderDateRefused:
-      'The order date must be from 7 days ago up to today, never after it. Choose the order date again.',
+      'The order date must be from 7 days ago up to tomorrow. Choose the order date again.',
     productGone: 'Product {{code}} was deleted. Remove this line from the order, then save again.',
     lineGone:
       'A product in this order was deleted. Remove that line from the order, then save again.',

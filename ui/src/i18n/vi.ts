@@ -1692,11 +1692,10 @@ export const vi: Dictionary = {
       'Ngày trên máy này đang sai. Hãy chỉnh lại ngày giờ của máy rồi bấm lại; những gì đã nhập vẫn còn.',
     orderedOnRow: 'Đặt {{day}}',
     deliverOn: 'Ngày giao dự kiến',
-    deliverOnHint: 'Không bắt buộc. Từ ngày nhập đơn đến 60 ngày sau.',
+    deliverOnHint: 'Không bắt buộc. Từ ngày đặt đến 60 ngày sau ngày nhập đơn.',
     deliverDateRefused:
-      'Ngày giao dự kiến phải từ ngày nhập đơn đến 60 ngày sau. Hãy chọn lại hoặc xóa ngày này.',
-    orderDateRefused:
-      'Ngày đặt phải từ 7 ngày trước đến hôm nay, không được sau hôm nay. Hãy chọn lại ngày đặt.',
+      'Ngày giao dự kiến phải từ ngày đặt đến 60 ngày sau ngày nhập đơn. Hãy chọn lại hoặc xóa ngày này.',
+    orderDateRefused: 'Ngày đặt phải từ 7 ngày trước đến ngày mai. Hãy chọn lại ngày đặt.',
     productGone: 'Sản phẩm {{code}} đã bị xóa. Hãy bỏ dòng này khỏi đơn rồi lưu lại.',
     lineGone: 'Một sản phẩm trong đơn đã bị xóa. Hãy bỏ dòng đó khỏi đơn rồi lưu lại.',
     conflict: 'Đơn hàng đã được cập nhật từ phiên khác. Thay đổi của bạn chưa được lưu.',

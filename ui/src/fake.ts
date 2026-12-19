@@ -202,6 +202,7 @@ import {
   WRONG_DATE,
   datedAs,
   orderableOn,
+  orderDayOf,
   ORDER_DATE_REFUSED,
   DELIVER_DATE_REFUSED,
   plannableOn,
@@ -1399,7 +1400,7 @@ export function createFakeApi({
     // A draft is confirmed only with its customer and products still in the lists, as the BFF holds it.
     if (confirming) mustStillHold(found);
     const driver = driversNow().find((one) => one.id === request.driverId);
-    if (!driver || !sendableOn(found.day, madeOn(request.id)!, request.day))
+    if (!driver || !sendableOn(orderDayOf(found), madeOn(request.id)!, request.day))
       throw new ApiError(400);
     // A driver whose day is closed is sent nothing more for it.
     if (closedFor(request.day, driver.id)) throw new ApiError(400, true, null, DAY_CLOSED);
@@ -3272,7 +3273,7 @@ export function createFakeApi({
         if (
           request.deliverOn !== undefined &&
           request.deliverOn !== '' &&
-          !plannableOn(day, request.deliverOn)
+          !plannableOn(day, request.orderedOn ?? day, request.deliverOn)
         )
           throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
         const made: Order = datedAs(
@@ -3324,10 +3325,11 @@ export function createFakeApi({
           if (found.record.state !== 'draft') return metIn(list, id);
           if (request.orderedOn !== undefined && !orderableOn(day, request.orderedOn))
             throw new ApiError(400, true, null, ORDER_DATE_REFUSED);
+          const planned = request.deliverOn ?? found.record.deliverOn;
           if (
-            request.deliverOn !== undefined &&
-            request.deliverOn !== '' &&
-            !plannableOn(day, request.deliverOn)
+            planned !== undefined &&
+            planned !== '' &&
+            !plannableOn(day, request.orderedOn ?? orderDayOf(found.record), planned)
           )
             throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
           const next: Order = datedAs(

@@ -286,18 +286,23 @@ export const ORDER_DATE_REFUSED = 'order-date';
 /** What a refusal marks when an order's planned delivery day is outside what `plannableOn` allows. */
 export const DELIVER_DATE_REFUSED = 'deliver-date';
 
-/** Whether an order typed in on `madeDay` may plan its delivery for `day`: from the day it is typed in to
- * `SEND_AHEAD_DAYS` after it, so the plan always fits the send (`sendableOn`). */
-export const plannableOn = (madeDay: string, day: string) =>
-  dayIsValid(day) && day >= madeDay && day <= addDays(madeDay, SEND_AHEAD_DAYS);
-
 /** How many days before the day an order is typed in its own date may be. */
 export const ORDER_BEHIND_DAYS = 7;
 
-/** Whether an order typed in on `madeDay` may be dated `day`: from `ORDER_BEHIND_DAYS` before it up to it, never a
- * day ahead. The one judge, for the server, the fake and the date box. */
+/** How many days after the day an order is typed in its own date may be. */
+export const ORDER_AHEAD_DAYS = 1;
+
+/** Whether an order typed in on `madeDay` may be dated `day`: from `ORDER_BEHIND_DAYS` before it to `ORDER_AHEAD_DAYS`
+ * after it. The one judge, for the server, the fake and the date box. */
 export const orderableOn = (madeDay: string, day: string) =>
-  dayIsValid(day) && day <= madeDay && day >= addDays(madeDay, -ORDER_BEHIND_DAYS);
+  dayIsValid(day) &&
+  day <= addDays(madeDay, ORDER_AHEAD_DAYS) &&
+  day >= addDays(madeDay, -ORDER_BEHIND_DAYS);
+
+/** Whether an order typed in on `madeDay` and dated `orderDay` may plan its delivery for `day`: from its own date to
+ * `SEND_AHEAD_DAYS` after the day it is typed in, so the plan always fits the send (`sendableOn`). */
+export const plannableOn = (madeDay: string, orderDay: string, day: string) =>
+  dayIsValid(day) && day >= orderDay && day <= addDays(madeDay, SEND_AHEAD_DAYS);
 
 /** The date an order was placed: its own, else the day it was typed in. The one way a screen reads "Ngày đặt". */
 export const orderDayOf = (order: Pick<Order, 'day' | 'orderedOn'>) => order.orderedOn ?? order.day;

@@ -2,6 +2,7 @@ import {
   type FlowColour,
   mayReopen,
   newFiledId,
+  orderDayOf,
   type OrderDoc,
   type OrderCustomer,
   type OrderLine,
@@ -304,7 +305,7 @@ export function OrderStatusRow({
           page={page}
           title={giveLabel}
           submit={t(first ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit')}
-          minDay={order.day}
+          minDay={orderDayOf(order)}
           busy={steps.sending.busy}
           outcome={steps.sending.outcome}
           choice={choice}

@@ -23,6 +23,7 @@ import {
   notedAs,
   datedAs,
   orderableOn,
+  orderDayOf,
   plannableOn,
   DELIVER_DATE_REFUSED,
   ORDER_DATE_REFUSED,
@@ -167,7 +168,7 @@ async function mustBeOpen(storage: TenantStorage, day: string, driver: Driver) {
  * request one of its own day's (`records/deliveries.ts`). Each act that touches both is one write of both
  * lists or none (`changeAll`), so no stop leaves one without the other. Each act answers both, each as
  * its list now holds it. */
-/** An order's own date, where one is sent, is from a week before the day it was typed in up to it (400). */
+/** An order's own date, where one is sent, is from a week before the day it was typed in to the day after it (400). */
 function mustBeOrderable(madeDay: string, orderedOn: string | undefined) {
   if (orderedOn !== undefined && !orderableOn(madeDay, orderedOn)) {
     throw new HttpError(400, 'Bad request', {
@@ -176,9 +177,10 @@ function mustBeOrderable(madeDay: string, orderedOn: string | undefined) {
   }
 }
 
-/** The planned delivery day, where one is sent, is from the day the order is typed in to 60 days after it (400). */
-function mustBePlannable(madeDay: string, deliverOn: string | undefined) {
-  if (deliverOn !== undefined && deliverOn !== '' && !plannableOn(madeDay, deliverOn)) {
+/** The planned delivery day, where one is held, is from the order's own date to 60 days after the day it is typed in
+ * (400). `orderDay` and `deliverOn` are the ones the save leaves the order with. */
+function mustBePlannable(madeDay: string, orderDay: string, deliverOn: string | undefined) {
+  if (deliverOn !== undefined && deliverOn !== '' && !plannableOn(madeDay, orderDay, deliverOn)) {
     throw new HttpError(400, 'Bad request', { details: DELIVER_DATE_REFUSED });
   }
 }
@@ -214,7 +216,7 @@ export function registerOrderRoutes(
       if (standing) return again(standing, standingCopy);
       mustBeToday(id, dateNow());
       mustBeOrderable(day, body.orderedOn);
-      mustBePlannable(day, body.deliverOn);
+      mustBePlannable(day, body.orderedOn ?? day, body.deliverOn);
       const { customer, lines, total } = await priced(storage, body);
       // The order it is copied from is one of this company's, else a bad link; its number is kept beside its id as a memo.
       const original = body.copiedFrom
@@ -270,7 +272,13 @@ export function registerOrderRoutes(
       const held = await findFiled(request.storage, 'orders', id);
       mustBeDraft(held);
       mustBeOrderable(held.record.day, body.orderedOn);
-      mustBePlannable(held.record.day, body.deliverOn);
+      // The plan is judged against the date the save leaves: the one it sends, else the stored one, and the plan it
+      // sends, else the stored one (a new date after a kept plan is refused).
+      mustBePlannable(
+        held.record.day,
+        body.orderedOn ?? orderDayOf(held.record),
+        body.deliverOn ?? held.record.deliverOn,
+      );
       const { customer, lines, total } = await priced(request.storage, body, held.record.lines);
       const saved = await change(request, listOf('orders', id), (list) => {
         mustBeDraft(mustFind(list, id));
@@ -359,7 +367,7 @@ export function registerOrderRoutes(
     // order already confirmed keeps what it was made with, and a send again needs none of them.
     if (confirming) await mustStillHold(storage, order);
     const driver = await driverOf(storage, body.driverId);
-    if (!driver || !sendableOn(day, madeOn(body.id) as string, body.day)) {
+    if (!driver || !sendableOn(orderDayOf(order), madeOn(body.id) as string, body.day)) {
       throw new HttpError(400, 'Bad request', {
         details: 'a driver who delivers, on or after the order’s day, not too far from today',
       });
