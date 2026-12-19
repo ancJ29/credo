@@ -51,6 +51,8 @@ import { SectionCard } from '../../components/organisms/SectionCard';
 import { textIn } from '../../listSheet';
 import { seesCollect, seesPrices, useDelivery } from '../../sees';
 import { callHref } from '../../staffNames';
+import { NAME_MARK, NamedIn, PersonName } from '../../components/atoms/PersonName';
+import { staffPathFor } from '../../parts/personPaths';
 import { useCodesNow } from '../../codeNow';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
@@ -210,6 +212,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         >
           {pulling}
           <CopyFailed failed={copy.checkFailed} />
+          {statusRow}
           {cancelled && (
             <FormMessage
               kind="success"
@@ -256,7 +259,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           )}
           <NoteLine note={request.note} />
           <OpenToDeliver page={page} request={request} />
-          {!phone && statusRow}
           {phone ? (
             <>
               {request.state === 'waiting' ? (
@@ -269,7 +271,15 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               {/* One ruled list: the register's rows hold no gap between them. */}
               <Stack gap={0}>
                 <SectionCard fold bare title={t('orders.driver')}>
-                  <DetailField label={t('orders.driver')} value={request.driver.name} />
+                  <DetailField
+                    label={t('orders.driver')}
+                    value={
+                      <PersonName
+                        name={request.driver.name}
+                        to={staffPathFor(page.user, request.driver.id)}
+                      />
+                    }
+                  />
                   {mayOpenOrder ? (
                     <MenuRow inset to={`/orders/${request.order.id}`} line={request.order.number}>
                       {t('orders.fromOrder')}
@@ -307,7 +317,13 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               <Panel>
                 <Stack gap="sm">
                   <Text>{t('orders.forDay', { day: shownDay(request.day, language) })}</Text>
-                  <Text>{t('orders.byDriver', { name: request.driver.name })}</Text>
+                  <Text>
+                    <NamedIn
+                      sentence={t('orders.byDriver', { name: NAME_MARK })}
+                      name={request.driver.name}
+                      to={staffPathFor(page.user, request.driver.id)}
+                    />
+                  </Text>
                   <Text>
                     {t('orders.fromOrder')}{' '}
                     {mayOpenOrder ? (
@@ -341,7 +357,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             </>
           )}
           {!phone && proof}
-          {phone && statusRow}
           {request.state === 'waiting' && can(page.user, 'orders.canEdit') && (
             <MovePanel
               title={t('orders.moveDay')}

@@ -12,6 +12,7 @@ import { ActionMenu, type MenuAct } from '../atoms/ActionMenu';
 import { ICON_SIZES, PHONE_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
 import type { EditAct } from '../molecules/RecordActs';
 import { TitleRow, type TitleBack } from '../molecules/TitleRow';
+import { PersonName } from '../atoms/PersonName';
 import classes from './PageHeader.module.css';
 
 /** A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block (given `docked`, the way back is the page's dock's and no row is drawn: the edit stands at the end of the title's own line, via `headAct`, the chip after the title where it fits): the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened). */
@@ -54,18 +55,24 @@ export function PageHeader({
   if (back && card && phone && !titleless) {
     // A record's head on a phone: the title row (the way back, the edit's pencil or its cancel) over the card, drawn as its own lead block.
     // A record named by its number has no code: its line is its words alone, no code face and no dot.
+    const words = card.wordsBold ? (
+      <PersonName name={card.words ?? ''} to={card.wordsTo} />
+    ) : (
+      card.words
+    );
     const line = (card.code || card.words || card.unit) && (
       <Stack component="span" gap={4} align="flex-start">
         {card.code ? (
           // One inline piece, so the line's column never stacks the words and the code apart, leaving the dot hanging at a line's end.
           <span>
-            {card.words && `${card.words} · `}
+            {card.words && words}
+            {card.words && ' · '}
             <Text span inherit c="dimmed" style={TOKENS.codeFace}>
               {card.code}
             </Text>
           </span>
         ) : (
-          card.words
+          words
         )}
         {card.unit && <UnitWords {...card.unit} />}
       </Stack>
@@ -222,6 +229,9 @@ export type WayBack = { href: string; children: string; parent?: string };
 export type RecordCard = {
   code?: string;
   words?: string;
+  /** The words are a name: bold, and a link to `wordsTo` where the reader may open it. */
+  wordsBold?: boolean;
+  wordsTo?: string | undefined;
   unit?: Unit;
   parent: string;
   edit?: EditAct;

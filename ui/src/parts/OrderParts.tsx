@@ -48,6 +48,7 @@ import { useCopy } from '../copies';
 import { MapBox, mapUrlTyped } from './MapBox';
 import { useDrivers } from '../sees';
 import { usePhone } from '../usePhone';
+import { PersonName } from '../components/atoms/PersonName';
 import type { CodesNow } from '../codeNow';
 
 /** The address a delivery request's customer was kept with, empty where there is none. */
@@ -63,9 +64,12 @@ export const mapUrlOf = ({ customer }: Pick<DeliveryRequest, 'customer'>) => {
 export function CustomerBlock({
   customer,
   code = isWalkIn(customer) ? '' : customer.code,
+  to,
 }: {
   customer: DeliveryRequest['customer'];
   code?: string;
+  /** The customer's page, where whoever reads may open it: the name is its link. */
+  to?: string | undefined;
 }) {
   const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
@@ -73,7 +77,7 @@ export function CustomerBlock({
   const mapUrl = address === '' ? '' : mapUrlOf({ customer });
   return (
     <Stack gap={2}>
-      <Text {...TYPE.bodyStrong}>{customer.name}</Text>
+      <PersonName name={customer.name} to={to} />
       {isWalkIn(customer) ? <Tag>{t('orders.walkIn')}</Tag> : <Text {...TYPE.caption}>{code}</Text>}
       {phone !== '' && <PhoneText phone={phone} />}
       {address !== '' && <Text size="sm">{t('orders.address', { address })}</Text>}

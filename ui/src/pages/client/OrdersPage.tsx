@@ -55,6 +55,7 @@ import { textIn } from '../../listSheet';
 import { groupsShown, pageOfRows } from '../../paging';
 import { useListState } from '../../useListState';
 import { OrderSheet } from '../../parts/OrderSheet';
+import { customerPathFor } from '../../parts/personPaths';
 import { plainPress, useQuick } from '../../quick';
 
 /** The most weeks the page opens with: those whose days the browser keeps, so that however far back it was last
@@ -420,6 +421,7 @@ export function OrdersPage(page: PageProps) {
           word={words.of('order', quick.shown)}
           colour={words.colourOf('order', quick.shown)}
           mayEdit={can(page.user, 'orders.canEdit')}
+          customerTo={customerPathFor(page.user, quick.shown.customer)}
           onClose={quick.close}
           onAct={(act) => {
             const { id } = quick.shown!;
