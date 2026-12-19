@@ -35,7 +35,7 @@ afterEach(() => {
 
 /** The draft's customer as the order holds it and as the customers' list holds it now, each with these addresses. */
 const knowing =
-  (own: string, book: { id: string; address: string; mapUrl?: string }[]) =>
+  (own: string, book: { id: string; address: string; mapUrl?: string }[], ownMap = '') =>
   (spied: Spied, original: Api) => {
     changeOrders(spied, original, (doc: OrderDoc) => {
       if (isWalkIn(doc.record.customer)) return doc;
@@ -46,7 +46,11 @@ const knowing =
           ...doc.record,
           customer: {
             ...doc.record.customer,
-            extra: { ...rest, ...(own === '' ? {} : { address: own }) },
+            extra: {
+              ...rest,
+              ...(own === '' ? {} : { address: own }),
+              ...(ownMap === '' ? {} : { mapUrl: ownMap }),
+            },
           },
         },
       };
@@ -64,6 +68,7 @@ const knowing =
             extra: {
               ...rest,
               ...(own === '' ? {} : { address: own }),
+              ...(ownMap === '' ? {} : { mapUrl: ownMap }),
               ...(book.length === 0 ? {} : { addresses: book }),
             },
           },
@@ -101,18 +106,24 @@ describe('the give window’s address', () => {
     const { drawn, dialog } = await opened(knowing('', []));
 
     await user.type(await dialog.findByRole('textbox', { name: words.orders.place }), THIRD);
+    await user.click(dialog.getByRole('button', { name: words.places.addLink }));
+    await user.type(
+      await dialog.findByRole('textbox', { name: new RegExp(`^${words.places.link}`) }),
+      MAP,
+    );
     await user.click(give());
 
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
     expect(
       (drawn.api.confirmOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
-    ).toEqual({ address: THIRD });
+    ).toEqual({ address: THIRD, mapUrl: MAP });
   });
 
   it('with one known, shows it and takes the typed one only after a press, and a press goes back to it', async () => {
-    const { drawn, dialog } = await opened(knowing(OWN, []));
+    const { drawn, dialog } = await opened(knowing(OWN, [], MAP));
 
     expect(await dialog.findByText(OWN)).toBeTruthy();
+    expect(await dialog.findByRole('link', { name: new RegExp(words.places.view) })).toBeTruthy();
     expect(dialog.queryByRole('textbox', { name: words.orders.place })).toBeNull();
     await user.click(dialog.getByRole('button', { name: words.orders.placeOther }));
     await user.type(await dialog.findByRole('textbox', { name: words.orders.place }), THIRD);
@@ -170,5 +181,23 @@ describe('the give window’s address', () => {
     expect(
       (drawn.api.confirmOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
     ).toEqual({ address: THIRD });
+  });
+
+  it('with none of its own and several in the customer’s book, takes the first of them until another is chosen', async () => {
+    const { drawn, dialog } = await opened(
+      knowing('', [
+        { id: newId(), address: SECOND },
+        { id: newId(), address: THIRD, mapUrl: MAP },
+      ]),
+    );
+
+    const select = await dialog.findByRole('combobox', { name: words.orders.place });
+    expect((select as HTMLInputElement).value).toBe(SECOND);
+    await user.click(give());
+
+    await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
+    expect(
+      (drawn.api.confirmOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
+    ).toEqual({ address: SECOND });
   });
 });
