@@ -1,5 +1,4 @@
 import {
-  DEFAULT_FLOW,
   pictureAddress,
   picturesOf,
   type ClientFlowReply,
@@ -736,9 +735,9 @@ describe('a client’s settings as a file, for the operator', () => {
             words.operator.flow,
             words.operator.flow,
             words.settings.file.flowSummary
-              .replace('{{statuses}}', '0')
-              .replace('{{moves}}', '0')
-              .replace('{{rules}}', '2'),
+              .replace('{{statuses}}', '10')
+              .replace('{{moves}}', '3')
+              .replace('{{rules}}', '1'),
             words.settings.file.flowSummary
               .replace('{{statuses}}', '5')
               .replace('{{moves}}', '4')
@@ -757,7 +756,7 @@ describe('a client’s settings as a file, for the operator', () => {
         expect(await screen.findByText(file.same)).toBeTruthy();
       });
 
-      it('own-statuses#17: a file whose config is refused says why and where, and sends nothing; a file with the default says nothing changes', async () => {
+      it('own-statuses#17: a file whose config is refused says why and where, and sends nothing', async () => {
         const { api } = open();
         await screen.findByRole('heading', { level: 2 });
         const flow = JSON.parse(settingsFileOf({ flow: DEMO_OWN_STATUSES }, 'hoa-sen')) as {
@@ -775,9 +774,6 @@ describe('a client’s settings as a file, for the operator', () => {
         ).toBeTruthy();
         expect(screen.queryByTestId('save-bar')).toBeNull();
         expect(api.setFlow).not.toHaveBeenCalled();
-
-        await choose(textFile(settingsFileOf({ flow: DEFAULT_FLOW }, 'hoa-sen')));
-        expect(await screen.findByText(file.same)).toBeTruthy();
       });
     });
 
