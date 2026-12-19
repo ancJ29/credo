@@ -25,7 +25,7 @@ admin-setup/24-save-bar steel 80ec297d8013
 admin-setup/25-settings-orders steel 1d68d6e18be5
 admin-setup/26-settings-staff steel 73fca67f2f2a
 admin-setup/27-settings-position steel 6b2e5e1a56b7
-admin-setup/28-settings-flow steel 8ef872ec5912
+admin-setup/28-settings-flow steel 866dda0600bf
 admin-setup/29-settings-customers steel 7bb4a94a9a34
 admin-setup/30-sign-up-refused steel 357d76475f5a
 admin-setup/31-settings-deliveries steel 1d68d6e18be5
@@ -62,7 +62,7 @@ operator-setup/op-30-first-setup steel 8cb7243ebcf9
 operator-setup/op-31-first-setup-filled steel 1b002d6df9d0
 operator-setup/op-32-first-setup-done steel ce266d7e89d6
 operator-setup/op-33-staff-names steel 4fcf20f35f1a
-operator-setup/op-34-client-flow steel 6dacae289e0a
+operator-setup/op-34-client-flow steel cbdee609c5a4
 operator-setup/op-35-client-customer-setup steel a875892b2dfe
 operator-passkeys/pk-1-join steel 6b723d04520e
 operator-passkeys/pk-2-passkeys steel 6c2b6b183ab6
@@ -240,7 +240,7 @@ admin-setup/24-save-bar emerald 100bc6f654dc
 admin-setup/25-settings-orders emerald 544ac4d60001
 admin-setup/26-settings-staff emerald 1b1b0f3e7283
 admin-setup/27-settings-position emerald eb08eb92a25a
-admin-setup/28-settings-flow emerald d03f29a877ad
+admin-setup/28-settings-flow emerald b642360fd21f
 admin-setup/29-settings-customers emerald b3b9ee9ebf84
 admin-setup/30-sign-up-refused emerald f91f352bd608
 admin-setup/31-settings-deliveries emerald 544ac4d60001
@@ -277,7 +277,7 @@ operator-setup/op-30-first-setup emerald be8d109a6cf8
 operator-setup/op-31-first-setup-filled emerald 3d89b87310ab
 operator-setup/op-32-first-setup-done emerald bc162cff8889
 operator-setup/op-33-staff-names emerald 8fc18605d070
-operator-setup/op-34-client-flow emerald be6f4eaf65f6
+operator-setup/op-34-client-flow emerald 24338ab0efa6
 operator-setup/op-35-client-customer-setup emerald 7a7cda8e48b9
 operator-passkeys/pk-1-join emerald d254c9c2616f
 operator-passkeys/pk-2-passkeys emerald 41bc613f80a2
@@ -455,7 +455,7 @@ admin-setup/24-save-bar brick 1491891f2eb8
 admin-setup/25-settings-orders brick e7a35f4487c4
 admin-setup/26-settings-staff brick 5c7fbb78c968
 admin-setup/27-settings-position brick c3e26081dccf
-admin-setup/28-settings-flow brick c3ace78ca732
+admin-setup/28-settings-flow brick 4a346cc60dbe
 admin-setup/29-settings-customers brick 66b4ebd5e9bf
 admin-setup/30-sign-up-refused brick 4e7444888808
 admin-setup/31-settings-deliveries brick e7a35f4487c4
@@ -492,7 +492,7 @@ operator-setup/op-30-first-setup brick 8b4c2f94f5b8
 operator-setup/op-31-first-setup-filled brick be1aef2ac1be
 operator-setup/op-32-first-setup-done brick 56f5a97208d0
 operator-setup/op-33-staff-names brick 7546bb62de23
-operator-setup/op-34-client-flow brick 5d9c0a28182c
+operator-setup/op-34-client-flow brick b8dba6b4ec89
 operator-setup/op-35-client-customer-setup brick 3dc1a1d9ff03
 operator-passkeys/pk-1-join brick ff2bc8740555
 operator-passkeys/pk-2-passkeys brick 174681433974
@@ -670,7 +670,7 @@ admin-setup/24-save-bar bronze 60e1c2875ddc
 admin-setup/25-settings-orders bronze dc59df099837
 admin-setup/26-settings-staff bronze 18de8e56dca8
 admin-setup/27-settings-position bronze dda591aa6700
-admin-setup/28-settings-flow bronze a3adec4068c8
+admin-setup/28-settings-flow bronze eee1b22a5a62
 admin-setup/29-settings-customers bronze 27b0fa839339
 admin-setup/30-sign-up-refused bronze 575c1096f309
 admin-setup/31-settings-deliveries bronze dc59df099837
@@ -707,7 +707,7 @@ operator-setup/op-30-first-setup bronze 68d1fd5d45fa
 operator-setup/op-31-first-setup-filled bronze 9b1dc8f11014
 operator-setup/op-32-first-setup-done bronze e98357282919
 operator-setup/op-33-staff-names bronze c792666a9a16
-operator-setup/op-34-client-flow bronze 9f663478c1aa
+operator-setup/op-34-client-flow bronze fa6848884c13
 operator-setup/op-35-client-customer-setup bronze 2db23a946d28
 operator-passkeys/pk-1-join bronze 09255fe425b1
 operator-passkeys/pk-2-passkeys bronze 238ac0a66474
@@ -885,7 +885,7 @@ admin-setup/24-save-bar plum 7a843fe09fb3
 admin-setup/25-settings-orders plum 58c564876985
 admin-setup/26-settings-staff plum bc30684388e7
 admin-setup/27-settings-position plum bbe95465f12e
-admin-setup/28-settings-flow plum 86717381d004
+admin-setup/28-settings-flow plum 4cddcd1eb95c
 admin-setup/29-settings-customers plum ad6935089f55
 admin-setup/30-sign-up-refused plum 38ab1050594b
 admin-setup/31-settings-deliveries plum 58c564876985
@@ -922,7 +922,7 @@ operator-setup/op-30-first-setup plum 7a892d57deb8
 operator-setup/op-31-first-setup-filled plum 7d31e896e087
 operator-setup/op-32-first-setup-done plum 69596355d45c
 operator-setup/op-33-staff-names plum c336ca5d744f
-operator-setup/op-34-client-flow plum c51765fc534a
+operator-setup/op-34-client-flow plum a504085078c4
 operator-setup/op-35-client-customer-setup plum 7c5749222825
 operator-passkeys/pk-1-join plum a53851a85f46
 operator-passkeys/pk-2-passkeys plum 7d49985ecf1d
@@ -1100,7 +1100,7 @@ admin-setup/24-save-bar indigo 0ffddb8208bd
 admin-setup/25-settings-orders indigo 56649773b72e
 admin-setup/26-settings-staff indigo 329b363f4a42
 admin-setup/27-settings-position indigo a55c5750448f
-admin-setup/28-settings-flow indigo fcb6d2dfed24
+admin-setup/28-settings-flow indigo ce9043cedeba
 admin-setup/29-settings-customers indigo e884544de434
 admin-setup/30-sign-up-refused indigo 7af416f7ea3e
 admin-setup/31-settings-deliveries indigo 56649773b72e
@@ -1137,7 +1137,7 @@ operator-setup/op-30-first-setup indigo cf594f5edb54
 operator-setup/op-31-first-setup-filled indigo 0ed55b1c38d7
 operator-setup/op-32-first-setup-done indigo d142090d288b
 operator-setup/op-33-staff-names indigo 6013c649a904
-operator-setup/op-34-client-flow indigo 8ebd6eebd85f
+operator-setup/op-34-client-flow indigo b87b9f60c4cf
 operator-setup/op-35-client-customer-setup indigo 6f0a3b85cc37
 operator-passkeys/pk-1-join indigo 1c708c340af1
 operator-passkeys/pk-2-passkeys indigo 389618939840
@@ -1315,7 +1315,7 @@ admin-setup/24-save-bar company 9bddc84d65db
 admin-setup/25-settings-orders company e8e993e3328d
 admin-setup/26-settings-staff company ce81b12c78cc
 admin-setup/27-settings-position company 86fac0bc3561
-admin-setup/28-settings-flow company 089cb8bf557e
+admin-setup/28-settings-flow company 2f56f03f6f88
 admin-setup/29-settings-customers company 5c54d907bfb6
 admin-setup/30-sign-up-refused company 28fed79623fa
 admin-setup/31-settings-deliveries company e8e993e3328d
@@ -1352,7 +1352,7 @@ operator-setup/op-30-first-setup company f6db09e77965
 operator-setup/op-31-first-setup-filled company cc379dd6c09f
 operator-setup/op-32-first-setup-done company d98b787c5fd5
 operator-setup/op-33-staff-names company 97e129149c9a
-operator-setup/op-34-client-flow company c4e1ea7ec8fa
+operator-setup/op-34-client-flow company ef933e1d9440
 operator-setup/op-35-client-customer-setup company c4a10c77b84a
 operator-passkeys/pk-1-join company d1fbfb57a7de
 operator-passkeys/pk-2-passkeys company 6e0a24bb81d0
@@ -1530,7 +1530,7 @@ admin-setup/24-save-bar terracotta eb12f6a62af9
 admin-setup/25-settings-orders terracotta 0a3fc03c11a4
 admin-setup/26-settings-staff terracotta ca85feb87d4b
 admin-setup/27-settings-position terracotta 2ae71daa7e83
-admin-setup/28-settings-flow terracotta eeed99dc0498
+admin-setup/28-settings-flow terracotta f54a07830009
 admin-setup/29-settings-customers terracotta d67803d2821c
 admin-setup/30-sign-up-refused terracotta 590be0a9ed3b
 admin-setup/31-settings-deliveries terracotta 0a3fc03c11a4
@@ -1567,7 +1567,7 @@ operator-setup/op-30-first-setup terracotta f0af525408ce
 operator-setup/op-31-first-setup-filled terracotta ad44d5e85a00
 operator-setup/op-32-first-setup-done terracotta 59fa2d2c7913
 operator-setup/op-33-staff-names terracotta bd114902af56
-operator-setup/op-34-client-flow terracotta d772f25ebf14
+operator-setup/op-34-client-flow terracotta 5b57e873930a
 operator-setup/op-35-client-customer-setup terracotta b4e315a917ce
 operator-passkeys/pk-1-join terracotta 8839dc4912f2
 operator-passkeys/pk-2-passkeys terracotta 7dd6f344f200
@@ -1745,7 +1745,7 @@ admin-setup/24-save-bar red 5e2e543908ed
 admin-setup/25-settings-orders red 37db4928463b
 admin-setup/26-settings-staff red 5f64bd8a0cfe
 admin-setup/27-settings-position red 6e6202a2d1a3
-admin-setup/28-settings-flow red e33f30f23b14
+admin-setup/28-settings-flow red c03e53c9ace3
 admin-setup/29-settings-customers red 98444a3b50f0
 admin-setup/30-sign-up-refused red 9cfd42e6e033
 admin-setup/31-settings-deliveries red 37db4928463b
@@ -1782,7 +1782,7 @@ operator-setup/op-30-first-setup red ada7daf5af22
 operator-setup/op-31-first-setup-filled red a09d92501f69
 operator-setup/op-32-first-setup-done red 9db88b085b0f
 operator-setup/op-33-staff-names red bb62a1824fe7
-operator-setup/op-34-client-flow red 10ba7533148a
+operator-setup/op-34-client-flow red bc40232acda3
 operator-setup/op-35-client-customer-setup red bbdda858bae7
 operator-passkeys/pk-1-join red 9bb549f34434
 operator-passkeys/pk-2-passkeys red e33646345ff9
@@ -1960,7 +1960,7 @@ admin-setup/24-save-bar amber 195e3d6a6003
 admin-setup/25-settings-orders amber fcb7f6f37b04
 admin-setup/26-settings-staff amber 81a2f6aff8e5
 admin-setup/27-settings-position amber 25903c41c00d
-admin-setup/28-settings-flow amber 72f3041959a5
+admin-setup/28-settings-flow amber 410f6266459f
 admin-setup/29-settings-customers amber 0cfb5e556f56
 admin-setup/30-sign-up-refused amber e56707ba9030
 admin-setup/31-settings-deliveries amber fcb7f6f37b04
@@ -1997,7 +1997,7 @@ operator-setup/op-30-first-setup amber cd7aa6222e77
 operator-setup/op-31-first-setup-filled amber 21e443ee2345
 operator-setup/op-32-first-setup-done amber 2dbcce40a832
 operator-setup/op-33-staff-names amber c638a0d35a2f
-operator-setup/op-34-client-flow amber d9844e2ae807
+operator-setup/op-34-client-flow amber 9f13b6f0ac95
 operator-setup/op-35-client-customer-setup amber 3a2f17c3cf27
 operator-passkeys/pk-1-join amber cb312910c406
 operator-passkeys/pk-2-passkeys amber 9e8287ecb826
