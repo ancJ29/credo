@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { DeliveryTable, deliveryPath, useDeliveryRow } from './DayDeliveries';
 
-const request = DEMO_DELIVERIES[0]!;
+const request = DEMO_DELIVERIES[0];
 const wrap = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>;
 
 describe('the delivery table', () => {

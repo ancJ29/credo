@@ -1,10 +1,11 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
-import { CancelPanel } from './OrderParts';
+import type { PageProps } from '../page';
+import { CancelPanel, CustomerBlock, linesLine, MovePanel, ProofPhoto } from './OrderParts';
 
 const words = DICTIONARIES.en.orders;
 const user = userEvent.setup({ delay: null });
@@ -51,5 +52,158 @@ describe('the cancel panel without reasons draws and acts as it did, and with th
     await user.click(within(sheet).getByRole('button', { name: 'Yes, cancel' }));
 
     expect(onCancel).toHaveBeenCalledExactlyOnceWith('Call later');
+  });
+});
+
+describe('the cancel panel’s “keep”', () => {
+  it('closes the ask without cancelling', async () => {
+    atWidth('wide');
+    const onCancel = vi.fn();
+    panel({ onCancel });
+
+    await user.click(screen.getByRole('button', { name: words.cancelRequest }));
+    await user.click(screen.getByRole('button', { name: words.keep }));
+
+    expect(screen.queryByRole('button', { name: 'Yes, cancel' })).toBeNull();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+});
+
+describe('the move panel', () => {
+  const move = (day: string, onMove = vi.fn(), onDay = vi.fn()) =>
+    draw(
+      <MovePanel
+        title="Move"
+        label="Day"
+        hint="Up to the 30th"
+        minDay="2026-11-01"
+        maxDay="2026-11-30"
+        current="2026-11-10"
+        day={day}
+        busy={false}
+        onDay={onDay}
+        onMove={onMove}
+      />,
+    );
+
+  it('offers its press only for another day, and a submit of the form on the day it has moves nothing', () => {
+    const onMove = vi.fn();
+    const same = move('2026-11-10', onMove);
+    expect(screen.queryByRole('button', { name: words.moveDaySubmit })).toBeNull();
+
+    fireEvent.submit(document.querySelector('form')!);
+    expect(onMove).not.toHaveBeenCalled();
+    same.unmount();
+
+    move('2026-11-12', onMove);
+    fireEvent.submit(document.querySelector('form')!);
+    expect(onMove).toHaveBeenCalledExactlyOnceWith('2026-11-12');
+  });
+
+  it('holds an empty box for a day cleared, and tells the page the day is none when the box is emptied', async () => {
+    const onDay = vi.fn();
+    const cleared = move('', vi.fn(), onDay);
+    expect(screen.queryByRole('button', { name: words.moveDaySubmit })).toBeNull();
+    cleared.unmount();
+
+    move('2026-11-12', vi.fn(), onDay);
+    await user.clear(screen.getByRole('textbox'));
+
+    expect(onDay).toHaveBeenCalledWith('');
+  });
+});
+
+describe('the customer block', () => {
+  const kept = (extra: Record<string, unknown>, more: Record<string, unknown> = {}) =>
+    ({
+      id: 'c1',
+      code: 'KH-0001',
+      name: 'Chị Lan',
+      extra,
+      ...more,
+    }) as never;
+
+  it('says the customer’s own code unless the page gives one, and a walk-in buyer’s tag, with the map link of an address', () => {
+    const own = draw(
+      <CustomerBlock
+        customer={kept({ address: '12 Nguyễn Trãi', mapUrl: 'https://maps.app.goo.gl/abc' })}
+      />,
+    );
+    expect(screen.getByText('KH-0001')).toBeTruthy();
+    expect(screen.getByRole('link', { name: DICTIONARIES.en.places.view })).toBeTruthy();
+    own.unmount();
+
+    draw(
+      <CustomerBlock
+        customer={
+          {
+            walkIn: true,
+            name: 'Khách lẻ',
+            extra: { address: '5 Hai Bà Trưng', mapUrl: 'https://maps.app.goo.gl/def' },
+          } as never
+        }
+      />,
+    );
+    expect(screen.getByText(words.walkIn)).toBeTruthy();
+    expect(screen.getByRole('link', { name: DICTIONARIES.en.places.view })).toBeTruthy();
+  });
+});
+
+describe('the grey line of the goods’ row', () => {
+  it('says one item, and several, with no total', () => {
+    const t = DICTIONARIES.en.orders;
+    const say = (count: number, total: string | null) =>
+      linesLine(((key: string) => key) as never, count, total);
+
+    expect(say(1, null)).toBe('orders.linesCountOne');
+    expect(say(2, null)).toBe('orders.linesCount');
+    expect(say(1, '10')).toBe('orders.linesHeldOne');
+    expect(say(2, '10')).toBe('orders.linesHeld');
+    expect(t.linesCount).toBeTruthy();
+  });
+});
+
+describe('the proof of a delivery', () => {
+  const proof = (
+    reply: { url: string; taken?: { by: string; at: number; source: 'camera' | 'file' } },
+    over: { fold?: boolean; bare?: boolean } = {},
+  ) => {
+    const page = {
+      api: { getDeliveryPhoto: vi.fn().mockResolvedValue(reply) },
+      onSignedOut: vi.fn(),
+      onForbidden: vi.fn(),
+    } as unknown as PageProps;
+    return draw(<ProofPhoto page={page} id="d1" {...over} />);
+  };
+  const URL = 'https://photos.example/a?sig=1';
+
+  it('is drawn in a card of its own where it is not bare, with who took it and when', async () => {
+    atWidth('wide');
+    proof({ url: URL, taken: { by: 'Minh', at: 1_766_000_000_000, source: 'camera' } });
+
+    expect(await screen.findByText(words.proofTitle)).toBeTruthy();
+    expect(await screen.findByText(/Taken by Minh/)).toBeTruthy();
+  });
+
+  it('says it was sent from a file, and on a phone folds the card with its line', async () => {
+    atWidth('phone');
+    proof(
+      { url: URL, taken: { by: 'Minh', at: 1_766_000_000_000, source: 'file' } },
+      { fold: true },
+    );
+
+    expect(await screen.findByText(words.proofLine)).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getAllByText(/Sent from a file by Minh/).length).toBeGreaterThan(0),
+    );
+  });
+
+  it('is the photo alone where it is bare, and says nothing of who where that is not known', async () => {
+    atWidth('wide');
+    proof({ url: URL }, { bare: true });
+
+    await waitFor(() => expect(document.querySelector('img')).not.toBeNull());
+    expect(screen.queryByText(words.proofTitle)).toBeNull();
+    expect(screen.queryByText(/Taken by/)).toBeNull();
   });
 });

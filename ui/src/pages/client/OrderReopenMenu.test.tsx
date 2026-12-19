@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { atWidth, hideByWidthNow, type Width } from '../../../tests/width';
+import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -63,5 +64,28 @@ describe('an order taken back to draft from the page’s “⋯” menu', () => 
     }
 
     expect(drawn.api.reopenOrder).not.toHaveBeenCalled();
+  });
+
+  it('says the order may not be taken back where the server refuses it as forbidden', async () => {
+    atWidth('wide');
+    openApp(`/orders/${unsent.id}`, {
+      as: LAN,
+      language: 'vi',
+      override: (spied) => spied.reopenOrder.mockRejectedValue(new ApiError(403)),
+    });
+    await screen.findByRole('heading', {
+      level: 2,
+      name: words.orders.orderTitle.replace('{{number}}', unsent.number),
+    });
+
+    const menu = await menuOf('wide');
+    await user.click(menu.getByRole('menuitem', { name: REOPEN }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: REOPEN })).getByRole('button', {
+        name: REOPEN,
+      }),
+    );
+
+    expect(await screen.findByText(words.orders.reopenForbidden)).toBeTruthy();
   });
 });
