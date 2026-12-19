@@ -5,6 +5,7 @@ import {
   isWalkIn,
   type Language,
   ORDER_LIST_DAYS,
+  orderDayOf,
   type Order,
   phoneShown,
 } from '@credo/shared';
@@ -228,6 +229,9 @@ export function OrdersPage(page: PageProps) {
             isWalkIn(order.customer) ? t('orders.walkIn') : undefined,
             prices ? money(order.total) : undefined,
             order.request?.driver.name,
+            orderDayOf(order) !== order.day
+              ? t('orders.orderedOnRow', { day: shownDay(orderDayOf(order), language) })
+              : undefined,
           ]),
           tag: marked(order),
           onOpen: () => void navigate(`/orders/${order.id}`),
@@ -302,7 +306,7 @@ export function OrdersPage(page: PageProps) {
                       {order.number}
                     </Anchor>
                   </Table.Td>
-                  <Table.Td style={ONE_LINE}>{shownDay(order.day, language)}</Table.Td>
+                  <Table.Td style={ONE_LINE}>{shownDay(orderDayOf(order), language)}</Table.Td>
                   <Table.Td>{customerCell(order)}</Table.Td>
                   {prices && (
                     <Table.Td ta="right" style={ONE_LINE}>

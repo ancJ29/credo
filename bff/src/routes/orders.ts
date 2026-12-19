@@ -21,6 +21,11 @@ import {
   priceLines,
   ROUTES,
   notedAs,
+  datedAs,
+  orderableOn,
+  plannableOn,
+  DELIVER_DATE_REFUSED,
+  ORDER_DATE_REFUSED,
   dayCode,
   nextDayNumber,
   firstSaveOrderRequestSchema,
@@ -162,6 +167,22 @@ async function mustBeOpen(storage: TenantStorage, day: string, driver: Driver) {
  * request one of its own day's (`records/deliveries.ts`). Each act that touches both is one write of both
  * lists or none (`changeAll`), so no stop leaves one without the other. Each act answers both, each as
  * its list now holds it. */
+/** An order's own date, where one is sent, is from a week before the day it was typed in up to it (400). */
+function mustBeOrderable(madeDay: string, orderedOn: string | undefined) {
+  if (orderedOn !== undefined && !orderableOn(madeDay, orderedOn)) {
+    throw new HttpError(400, 'Bad request', {
+      details: ORDER_DATE_REFUSED,
+    });
+  }
+}
+
+/** The planned delivery day, where one is sent, is from the day the order is typed in to 60 days after it (400). */
+function mustBePlannable(madeDay: string, deliverOn: string | undefined) {
+  if (deliverOn !== undefined && deliverOn !== '' && !plannableOn(madeDay, deliverOn)) {
+    throw new HttpError(400, 'Bad request', { details: DELIVER_DATE_REFUSED });
+  }
+}
+
 export function registerOrderRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
@@ -192,6 +213,8 @@ export function registerOrderRoutes(
       );
       if (standing) return again(standing, standingCopy);
       mustBeToday(id, dateNow());
+      mustBeOrderable(day, body.orderedOn);
+      mustBePlannable(day, body.deliverOn);
       const { customer, lines, total } = await priced(storage, body);
       // The order it is copied from is one of this company's, else a bad link; its number is kept beside its id as a memo.
       const original = body.copiedFrom
@@ -210,20 +233,23 @@ export function registerOrderRoutes(
         // The number is drawn in the day's own list, in the write of the order: a list moved by another
         // add is read again and the number drawn again.
         const count = nextDayNumber(list, 'orders', day);
-        const order: Order = {
-          id,
-          number: dayCode(numbering, day, count),
-          day,
-          state: 'draft',
-          customer,
-          lines,
-          total,
-          request: null,
-          madeAt: now(),
-          extra: body.extra,
-          ...(body.note ? { note: body.note } : {}),
-          ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
-        };
+        const order: Order = datedAs(
+          {
+            id,
+            number: dayCode(numbering, day, count),
+            day,
+            state: 'draft',
+            customer,
+            lines,
+            total,
+            request: null,
+            madeAt: now(),
+            extra: body.extra,
+            ...(body.note ? { note: body.note } : {}),
+            ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
+          },
+          body,
+        );
         return { put: [order], numbering: { ...list.numbering, orders: count }, answer: null };
       });
       // Pressed at the same moment as another: the one that wrote first is the order.
@@ -243,11 +269,16 @@ export function registerOrderRoutes(
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
       mustBeDraft(held);
+      mustBeOrderable(held.record.day, body.orderedOn);
+      mustBePlannable(held.record.day, body.deliverOn);
       const { customer, lines, total } = await priced(request.storage, body, held.record.lines);
       const saved = await change(request, listOf('orders', id), (list) => {
         mustBeDraft(mustFind(list, id));
         return saveOver(list, id, body.version, (found) =>
-          notedAs({ ...found, customer, lines, total, extra: body.extra }, body.note),
+          datedAs(
+            notedAs({ ...found, customer, lines, total, extra: body.extra }, body.note),
+            body,
+          ),
         );
       });
       return { ...entered(request, entry, saved), request: null };

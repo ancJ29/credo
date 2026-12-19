@@ -133,7 +133,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   // since the card or dialog that shows it is drawn by the window's width, which can change under a
   // person's hand; it starts fresh when the order does (a new version, a write's answer or a newer one).
   const steps = useSteps(page, onDoc);
-  const choice = useSendChoice(page, doc?.record.day ?? '');
+  const choice = useSendChoice(page, doc?.record.day ?? '', doc?.record.deliverOn);
   const stepsOf = doc ? `${doc.record.id}:${doc.v}` : '';
   const [stepsFor, setStepsFor] = useState(stepsOf);
   // The version this page's own save made: the driver and the day chosen go on through it (a person added, then "save first", comes back to the same choice); a version from elsewhere forgets them.

@@ -1697,6 +1697,13 @@ export const en = {
     customerGone: 'This customer was deleted. Choose another customer, then save again.',
     wrongDate:
       'The date on this device is wrong. Set its date and time, then press again; what you typed is still here.',
+    orderedOnRow: 'Ordered {{day}}',
+    deliverOn: 'Planned delivery day',
+    deliverOnHint: 'Optional. From the day the order is typed in up to 60 days after it.',
+    deliverDateRefused:
+      'The planned delivery day must be from the day the order is typed in up to 60 days after it. Choose it again or clear it.',
+    orderDateRefused:
+      'The order date must be from 7 days ago up to today, never after it. Choose the order date again.',
     productGone: 'Product {{code}} was deleted. Remove this line from the order, then save again.',
     lineGone:
       'A product in this order was deleted. Remove that line from the order, then save again.',
