@@ -78,6 +78,7 @@ import {
 } from '@credo/shared/demo';
 
 import { closedDays, daysAround } from './demo-days';
+import { movesTo } from './demo-status';
 import { demoLogEntries, type MadeOrders } from './demo-log';
 import { dueOn } from './due';
 import { FORGETTING_SINK, type PhotoSink, sendPicture } from './running/photo-store';
@@ -509,10 +510,30 @@ async function replayAround(
         quantity,
       })),
       extra: {},
+      ...(spec.urgent ? { urgent: true } : {}),
     });
     if (spec.kind === 'draft') continue;
     const { id } = saved.record;
     setClock(madeAt + SENT_AFTER_MINUTES * 60_000);
+    if (spec.status !== undefined) {
+      // an open order: confirmed alone (Mới), pressed on to its step, and given its delivery note only if it has one
+      let at = await call<SavedOrder>('POST', orderRoutes.confirm(id), root, { version: saved.v });
+      for (const step of movesTo(spec.status)) {
+        at = await call<SavedOrder>('POST', orderRoutes.status(id), root, {
+          version: at.v,
+          status: step,
+        });
+      }
+      if (spec.kind === 'waiting') {
+        await call<SavedOrder>('POST', orderRoutes.send(id), root, {
+          id: newFiledId('deliveries', spec.day, newId()),
+          version: at.v,
+          driverId: drivers.find((one) => one.code === spec.driver)!.id,
+          day: spec.sentFor,
+        });
+      }
+      continue;
+    }
     const confirmed = await call<SavedOrder>('POST', orderRoutes.confirm(id), root, {
       id: newFiledId('deliveries', spec.day, newId()),
       version: saved.v,
@@ -558,6 +579,8 @@ async function replayAround(
     const byDriver = new Map(requests.map((one) => [one.driver.id, one.driver]));
     for (const driver of [...byDriver.values()].sort((a, b) => a.code.localeCompare(b.code))) {
       const mine = requests.filter((one) => one.driver.id === driver.id);
+      // a driver's day with a delivery still waiting is left open, as the office does
+      if (mine.some((one) => one.state === 'waiting')) continue;
       const done = mine.filter((one) => one.state === 'delivered');
       await call<Reconciliation>('POST', reconciliationRoutes.close(day, driver.id), office, {
         delivered: done.map(({ id }) => id),
