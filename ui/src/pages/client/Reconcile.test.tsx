@@ -358,6 +358,38 @@ describe('closing the day', () => {
   });
 });
 
+describe('the notes a close left undelivered', () => {
+  it('A closed day lists only its own cancelled notes: a cancelled note of an earlier day, with no reason, is not among them', async () => {
+    const own = DEMO_DELIVERIES.find(
+      (one) => one.day === DEMO_TODAY && one.driver.id === TUNG.id && one.state === 'cancelled',
+    )!;
+    const earlier = {
+      ...own,
+      id: newFiledId('deliveries', YESTERDAY, demoId(997)),
+      number: 'GH-00997',
+      day: YESTERDAY,
+    };
+    openApp(dayOf(TUNG), {
+      as: LAN,
+      override: (spied, original) =>
+        spied.deliveriesCopy.mockImplementation(async (day, version) => {
+          const read = await original.deliveriesCopy(day, version);
+          if (!read.changed || day !== YESTERDAY) return read;
+          const records = [...read.data.records, { v: demoId(9001), record: earlier }];
+          return { ...read, data: { ...read.data, records } };
+        }),
+    });
+    await driverDay('Võ Thanh Tùng');
+    await typeCash('47400000');
+    await userEvent.click(await closeButton());
+    await userEvent.click(screen.getByRole('button', { name: words.reconcile.closeConfirm }));
+    await closedBox();
+    const undelivered = await cardOf(words.reconcile.undeliveredHead.split(' · ')[0]);
+    expect(rowsOf(undelivered).some((row) => row.includes(own.number))).toBe(true);
+    expect(screen.queryByText(earlier.number, { exact: false })).toBeNull();
+  });
+});
+
 describe('the check of an exact day', () => {
   it('The close asks with "Chênh lệch: không" when the cash matches, not a gap glued to the page’s own words', async () => {
     openApp(dayOf(TUNG), { as: LAN });
