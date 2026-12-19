@@ -35,7 +35,8 @@ import {
 } from '../flow';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { STATUS_COLOUR } from '../components/atoms/StatusBadge';
-import { flowIconNode, ICON_SIZES } from '../design-system/tokens';
+import { flowIconNode, ICON_SIZES, PRESS_QUERY } from '../design-system/tokens';
+import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { StatusNote } from './OrderHead';
 import { type PageProps } from '../page';
@@ -510,6 +511,8 @@ function SendDialog({
 }) {
   const { t } = useTranslation();
   const boxes = useSendBoxes(page, minDay, false, choice, rest, customer);
+  // On a phone and a tablet (below the `lg` break, the app's `PRESS_QUERY`) the window opens with nothing focused: the driver's list would open over the day and the address, and its search raise the keyboard.
+  const touch = useMatches(null, PRESS_QUERY);
   const { loaded, drivers, driverId, day, ready, give, place } = boxes;
   // Decided once, as the boxes are first ready: wherever "Giao" can be pressed at the opening (the driver held or chosen) the window opens on it, not on a box whose list would open over the day. Never again: a later change would move the focus under her hands (and `Dialog` keeps to it).
   const [mainFirst, setMainFirst] = useState<boolean | null>(null);
@@ -520,6 +523,7 @@ function SendDialog({
       onClose={onClose}
       title={title}
       mainFirst={mainFirst === true}
+      quiet={touch}
       hold={choice.adding !== null}
       acts={
         drivers.length > 0
