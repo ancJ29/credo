@@ -1,10 +1,11 @@
 import { addDays, filedKindOf, madeOn } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
+import { boxDay, typeDay } from '../../../tests/typeDay';
 import { hideByWidthNow } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -82,5 +83,90 @@ describe('a new order’s id is made at the first press, from the device’s own
     expect(second).toBe(first);
     expect(madeOn(second)).toBe(DEMO_TODAY);
     expect(await screen.findByRole('heading', { level: 2, name: /^Đơn hàng DH-/ })).toBeTruthy();
+  });
+});
+
+describe('the order’s date and its planned delivery day on the form', () => {
+  const orderedBox = () =>
+    screen.getByRole<HTMLInputElement>('textbox', { name: new RegExp(`^${words.orders.day}`) });
+  const plannedBox = () =>
+    screen.getByRole<HTMLInputElement>('textbox', {
+      name: new RegExp(`^${words.orders.deliverOn}`),
+    });
+
+  it('sends the date the order was made on and the day it is planned for, only where they are set', async () => {
+    const drawn = openApp('/orders/new', { as: LAN, language: 'vi' });
+    await filled();
+    await save();
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    // as typed in on the made day: neither is in the body
+    expect(drawn.api.createOrder.mock.calls[0][0]).not.toHaveProperty('orderedOn');
+    expect(drawn.api.createOrder.mock.calls[0][0]).not.toHaveProperty('deliverOn');
+    cleanup();
+
+    const again = openApp('/orders/new', { as: LAN, language: 'vi' });
+    await filled();
+    typeDay(orderedBox(), addDays(DEMO_TODAY, -3));
+    typeDay(plannedBox(), addDays(DEMO_TODAY, 5));
+    expect(orderedBox().value).toBe(boxDay(addDays(DEMO_TODAY, -3)));
+    await save();
+
+    await waitFor(() => expect(again.api.createOrder).toHaveBeenCalledOnce());
+    expect(again.api.createOrder.mock.calls[0][0]).toMatchObject({
+      orderedOn: addDays(DEMO_TODAY, -3),
+      deliverOn: addDays(DEMO_TODAY, 5),
+    });
+  });
+
+  it('refuses in words a planned day before the order’s date, and waits with the save until the day is set right or cleared', async () => {
+    openApp('/orders/new', { as: LAN, language: 'vi' });
+    await filled();
+    typeDay(plannedBox(), DEMO_TODAY);
+    expect(screen.queryByText(words.orders.deliverDateRefused)).toBeNull();
+
+    // the date moved past the planned day
+    typeDay(orderedBox(), addDays(DEMO_TODAY, 1));
+    expect(await screen.findByText(words.orders.deliverDateRefused)).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: words.orders.saveDraft }).disabled,
+    ).toBe(true);
+    // the planned day is cleared with its cross: nothing is planned, and the save is open
+    typeDay(plannedBox(), '');
+    await waitFor(() => expect(screen.queryByText(words.orders.deliverDateRefused)).toBeNull());
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: words.orders.saveDraft }).disabled,
+    ).toBe(false);
+  });
+
+  // KNOWN FAULT, reported to the campaign (sr-tests U3): an order date left empty takes the whole form down, `shownDay('')` in the
+  // order's last stage (`OrderForm.tsx`, the summary, built at every width) throws "Invalid time value". The test is the right
+  // behaviour: it fails today, so `it.fails` holds it green; once the summary skips an empty day, change `it.fails` to `it`.
+  it.fails('an order date left empty is no date: the save waits and the form stays', async () => {
+    openApp('/orders/new', { as: LAN, language: 'vi' });
+    await filled();
+
+    typeDay(plannedBox(), addDays(DEMO_TODAY, 2));
+    typeDay(orderedBox(), '');
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: words.orders.saveDraft }).disabled,
+      ).toBe(true),
+    );
+  });
+
+  it('says the date is refused once the day moves on under a date typed in, and the draft’s own dates are read back as they were saved', async () => {
+    let date = DEMO_TODAY;
+    const drawn = openApp('/orders/new', { as: LAN, language: 'vi', today: () => date });
+    await filled();
+    typeDay(orderedBox(), addDays(DEMO_TODAY, -7));
+    expect(screen.queryByText(words.orders.orderDateRefused)).toBeNull();
+
+    // three days on, a week ago is more than a week ago: the page draws again over what was typed
+    date = addDays(DEMO_TODAY, 3);
+    await user.type(screen.getAllByRole('textbox', { name: words.orders.quantity })[0], '2');
+
+    expect(await screen.findByText(words.orders.orderDateRefused)).toBeTruthy();
+    expect(drawn.api.createOrder).not.toHaveBeenCalled();
   });
 });

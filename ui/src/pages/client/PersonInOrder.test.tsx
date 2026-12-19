@@ -1,4 +1,4 @@
-import { addDays, type SendOrderRequest } from '@credo/shared';
+import { addDays, customerIdOf, type SendOrderRequest } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { focusManager } from '@tanstack/react-query';
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
@@ -35,12 +35,21 @@ const give = () => screen.findByRole('button', { name: words.orders.confirmSubmi
 
 type Options = { override?: (spied: Spied, original: Api) => void };
 
-/** A new owner who went straight to her first order and saved it as a draft: alone in her company, her order read. At 1280 the card that gives it is on the page; on a phone "Giao đơn này" opens its window. */
+const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
+
+/** A new owner who went straight to her first order and saved it as a draft: alone in her company, her order read. Her company runs credo's own press (`bareFlow`), so at every width "Giao đơn này" opens the window that asks the driver. On a phone the new order is filled a stage at a time. */
 async function draft(width: Width, { override }: Options = {}) {
   atWidth(width);
-  const drawn = openApp('/orders', { firstSetup: 'open', language: 'vi', override });
+  const drawn = openApp('/orders', {
+    firstSetup: 'open',
+    language: 'vi',
+    bareFlow: true,
+    override,
+  });
   await user.click(await screen.findByRole('button', { name: words.firstSetup.toOrder }));
-  await screen.findByRole('button', { name: words.orders.saveDraft });
+  await screen.findByRole('button', {
+    name: width === 'phone' ? words.orders.stepNext : words.orders.saveDraft,
+  });
   await user.type(await customerBox(), 'Hưng Thịnh');
   await user.click(await optionNamed(adds('Hưng Thịnh')));
   await user.click(
@@ -49,6 +58,10 @@ async function draft(width: Width, { override }: Options = {}) {
     }),
   );
   await waitFor(async () => expect((await customerBox()).value).toBe('Hưng Thịnh'));
+  if (width === 'phone') {
+    await next();
+    await next();
+  }
   await user.type(await productBox(), 'Xi măng');
   await user.click(await optionNamed(adds('Xi măng')));
   const product = await dialogOf(words.lists.products.newTitle);
@@ -63,12 +76,12 @@ async function draft(width: Width, { override }: Options = {}) {
     ),
   );
   await user.keyboard('40');
+  if (width === 'phone') await next();
   await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
   await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
-  if (width === 'phone') {
-    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
-    await screen.findByRole('dialog');
-  } else await driverBox();
+  await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
+  await screen.findByRole('dialog');
+  await driverBox();
   return drawn;
 }
 
@@ -255,6 +268,8 @@ const turnTo = (width: Width) => {
   });
 };
 const hasRow = async () => {
+  // her company runs credo's own press: the confirm opens the window that asks the driver
+  await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
   await user.click(await driverBox());
   const row = within(await screen.findByRole('listbox')).queryByRole('option', {
     name: words.staff.add,
@@ -344,7 +359,7 @@ describe('a lost answer pressed again', () => {
 describe('the row that adds a person', () => {
   it('is drawn for the owner alone: not for a colleague, even one who may add staff', async () => {
     atWidth('wide');
-    openApp(`/orders/${demoDraft.id}`, { language: 'vi' });
+    openApp(`/orders/${demoDraft.id}`, { language: 'vi', bareFlow: true });
     expect(await hasRow()).toBe(true);
   });
 
@@ -354,7 +369,7 @@ describe('the row that adds a person', () => {
     const before = colleague.permissions;
     colleague.permissions = { ...before, 'staff.canView': true, 'staff.canCreate': true };
     try {
-      openApp(`/orders/${demoDraft.id}`, { as: 'EMP-0001', language: 'vi' });
+      openApp(`/orders/${demoDraft.id}`, { as: 'EMP-0001', language: 'vi', bareFlow: true });
       expect(await hasRow()).toBe(false);
     } finally {
       colleague.permissions = before;
@@ -397,12 +412,17 @@ describe('a window over a window, on a phone', () => {
     expect(await screen.findByRole('dialog', { name: starting('Đã thêm') })).toBeTruthy();
     turnTo('wide');
     await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
+    // the status row is drawn anew by a turn, which shuts the confirm's window; the choice is the page's and stays
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
   });
 
-  it('keeps the unsaved lines of a draft from 768, chooses the person, and "Giao" still says to save first', async () => {
+  it('a draft with unsaved lines cannot be given: its confirm says to save first, and once saved the window opens with the person added chosen', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     await draft('wide');
+    // the window that asks the driver is over the page: closed, the form is typed in
+    await user.click(await screen.findByRole('button', { name: words.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.type(await productBox(), 'Xi');
     await user.click(await optionNamed(starting('Xi măng')));
     // the form moves the focus to the quantity 60 ms after a product is chosen: the next press waits for it, else it closes the list the press opens
@@ -410,27 +430,22 @@ describe('a window over a window, on a phone', () => {
     await waitFor(() => expect(document.activeElement).toBe(quantity));
     await user.type(quantity, '2');
     expect(await screen.findByText(words.orders.saveFirst)).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: words.orders.confirm }).disabled,
+    ).toBe(true);
 
+    // the save is the page's own new version: the confirm is open again
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(150));
+    expect(screen.queryByText(words.orders.saveFirst)).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.orders.confirm }));
     const adding = await openAdd();
     await user.type(nameIn(adding), 'Hùng');
     await user.click(addButton(adding));
     await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
 
     await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
-    expect(screen.getByText(words.orders.saveFirst)).toBeTruthy();
-    expect((await give()).hasAttribute('disabled')).toBe(true);
-    expect((await productBox()).value).toBe('Xi măng');
-    // the focus is not taken into the driver's box, whose list would open over the day for nothing: where the closed window leaves it, and no list is open
-    await act(() => vi.advanceTimersByTimeAsync(150));
-    expect(screen.queryByRole('listbox')).toBeNull();
-    expect(document.activeElement).not.toBe(await driverBox());
-
-    // the save is the page's own new version: Hùng is still in the box after it
-    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
-    expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
-    await act(() => vi.advanceTimersByTimeAsync(150));
-    expect((await driverBox()).value).toBe('Hùng');
-    expect(screen.queryByText(words.orders.saveFirst)).toBeNull();
     expect((await give()).hasAttribute('disabled')).toBe(false);
   });
 });
@@ -447,7 +462,7 @@ describe('a newer order lands under the window that adds a person', () => {
     const [order] = await orderDocsOn(drawn.api, DEMO_TODAY);
     await drawn.api.saveOrder(order.record.id, {
       version: order.v,
-      customerId: order.record.customer.id,
+      customerId: customerIdOf(order.record.customer)!,
       lines: order.record.lines.map(({ productId, quantity }) => ({
         productId,
         quantity: quantity + 1,
@@ -465,6 +480,8 @@ describe('a newer order lands under the window that adds a person', () => {
     expect(nameIn(await dialogOf(words.addPerson.title)).value).toBe('Hùng');
     await user.click(addButton(await dialogOf(words.addPerson.title)));
     await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
+    // the newer order drew the status row anew, which shut the confirm's window; the choice is the page's and stays
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
   });
 });

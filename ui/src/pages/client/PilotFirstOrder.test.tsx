@@ -26,6 +26,7 @@ const productBox = () =>
   screen.findByRole<HTMLInputElement>('combobox', { name: words.orders.product });
 const optionNamed = async (name: string | RegExp) =>
   await within(await screen.findByRole('listbox')).findByRole('option', { name });
+const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
 const dialogOf = async (title: string) =>
   within(await screen.findByRole('dialog', { name: starting(title) }));
 
@@ -38,7 +39,8 @@ describe('the first order of a new company, on a phone', () => {
     expect(await screen.findByText(words.orders.emptyDays.replace('{{days}}', '7'))).toBeTruthy();
     expect(screen.getByText(words.orders.empty)).toBeTruthy();
     await user.click(screen.getByRole('link', { name: words.orders.new }));
-    await screen.findByRole('button', { name: words.orders.saveDraft });
+    // a new order on a phone is filled a stage at a time: the customer first
+    await screen.findByRole('button', { name: words.orders.stepNext });
 
     // a name nobody holds: the row that adds, with what was typed
     await user.type(await customerBox(), 'Hưng Thịnh');
@@ -55,10 +57,11 @@ describe('the first order of a new company, on a phone', () => {
     ).toBeNull();
     await user.click(customer.getByRole('button', { name: words.lists.customers.create }));
 
-    // the customer is chosen in the order, which was never left, and the focus goes to the product
+    // the customer is chosen in the order, which was never left; the day's stage is next, then the products
     await waitFor(async () => expect((await customerBox()).value).toBe('Hưng Thịnh'));
     expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(async () => expect(document.activeElement).toBe(await productBox()));
+    await next();
+    await next();
 
     await user.type(await productBox(), 'Xi măng');
     await user.click(await optionNamed(words.lists.addTyped.replace('{{name}}', 'Xi măng')));
@@ -82,7 +85,8 @@ describe('the first order of a new company, on a phone', () => {
     // no "no products yet" sentence under a product in hand
     expect(screen.queryByText(words.orders.noLines)).toBeNull();
 
-    // the save takes the row in hand: no press of "Thêm vào đơn"
+    // the save, at the last stage, takes the row in hand: no press of "Thêm vào đơn"
+    await next();
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
 
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
@@ -116,11 +120,12 @@ describe('the first order of a new company, on a phone', () => {
 describe('the first order of a new owner who goes straight to it', () => {
   it('from the first screen to the delivered order, alone, with no detour: "Bỏ qua và tạo đơn hàng", the order written, given to herself with one press, opened to deliver, the photo sent', async () => {
     atWidth('phone');
-    const drawn = openApp('/orders', { firstSetup: 'open', language: 'vi' });
+    // her company runs credo's own confirm and give press: the dialog that asks the driver is this test's subject
+    const drawn = openApp('/orders', { firstSetup: 'open', language: 'vi', bareFlow: true });
 
     // the first screen's second way leads to a new order
     await user.click(await screen.findByRole('button', { name: words.firstSetup.toOrder }));
-    await screen.findByRole('button', { name: words.orders.saveDraft });
+    await screen.findByRole('button', { name: words.orders.stepNext });
 
     // the customer and the product are added in the order
     await user.type(await customerBox(), 'Hưng Thịnh');
@@ -131,6 +136,8 @@ describe('the first order of a new owner who goes straight to it', () => {
       }),
     );
     await waitFor(async () => expect((await customerBox()).value).toBe('Hưng Thịnh'));
+    await next();
+    await next();
     await user.type(await productBox(), 'Xi măng');
     await user.click(await optionNamed(words.lists.addTyped.replace('{{name}}', 'Xi măng')));
     const product = await dialogOf(words.lists.products.newTitle);
@@ -145,6 +152,7 @@ describe('the first order of a new owner who goes straight to it', () => {
       ),
     );
     await user.keyboard('40');
+    await next();
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
 
@@ -193,6 +201,10 @@ describe('what is typed is looked for first', () => {
     expect(byPhone).toHaveLength(2);
     expect(byPhone[0]?.textContent).toBe('Đại lý Sắt thép Phước Lộc 0908-220-004 · KH-004');
 
+    // a customer chosen, the day's stage passed: the products are the third
+    await user.click(byPhone[0]);
+    await next();
+    await next();
     const product = await productBox();
     await user.type(product, 'vt-001');
     expect((await optionNamed(named('Xi măng'))).textContent).toContain('VT-001');
@@ -201,15 +213,25 @@ describe('what is typed is looked for first', () => {
 
 describe('the order form’s day', () => {
   it.each(['phone', 'wide'] as const)(
-    'is read as every read value is, the label and the day, never a box to fill, at %s',
+    'is a box with its label, "Ngày đặt", holding the day typed in, and "Ngày giao dự kiến" beside it left empty, at %s',
     async (width) => {
       atWidth(width);
       openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
-      await customerBox();
+      await user.click(await customerBox());
+      // on a phone the day is the second stage: a customer is chosen first
+      if (width === 'phone') {
+        await choose(user, await customerBox(), named(DEMO_CUSTOMERS[0].name));
+        await next();
+      }
 
-      expect(screen.getByText(words.orders.day)).toBeTruthy();
-      expect(screen.queryByRole('textbox', { name: words.orders.day })).toBeNull();
-      expect(screen.getAllByText(/\d{2}\/\d{2}\/\d{4}/).length).toBeGreaterThan(0);
+      const ordered = await screen.findByRole<HTMLInputElement>('textbox', {
+        name: starting(words.orders.day),
+      });
+      expect(ordered.value).toContain(DEMO_TODAY.slice(0, 4));
+      const planned = screen.getByRole<HTMLInputElement>('textbox', {
+        name: starting(words.orders.deliverOn),
+      });
+      expect(planned.value).toBe('');
     },
   );
 });
