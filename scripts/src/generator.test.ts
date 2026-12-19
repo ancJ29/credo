@@ -77,6 +77,7 @@ import {
   OPERATOR_NAME,
 } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
+import { daysAround } from './demo-days';
 import { ROOT_NAME, seedClient, seedDemo } from './generator';
 import { FORGETTING_SINK } from './running/photo-store';
 
@@ -604,7 +605,7 @@ describe('the demo generator', () => {
         number: order.number,
         day: order.day,
         state: order.state,
-        customer: order.customer.code,
+        customer: 'code' in order.customer ? order.customer.code : '',
         lines: order.lines.map((line) => [line.code, line.quantity, line.amount]),
         total: order.total,
         request: order.request && [
@@ -671,6 +672,101 @@ describe('the demo generator', () => {
 
       expect(closed.map(shape)).toEqual(DEMO_RECONCILIATIONS.map(shape));
       expect(closed.some((one) => one.day === DEMO_TODAY)).toBe(false);
+    });
+
+    describe('the local copy’s days around today', () => {
+      /** A calendar day and a Vietnam time of it, in milliseconds. */
+      const vietnamAt = (day: string, time: string) => {
+        const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+        const [hour, minute] = time.split(':').map(Number) as [number, number];
+        return Date.UTC(year, month - 1, date, hour - 7, minute);
+      };
+      const TODAY = '2026-03-11';
+
+      /** The company seeded with `around` set, and each day's orders, requests and closings read back. */
+      async function seededAround(around: number) {
+        const { storage } = memoryStorage();
+        const { code, rootPassword } = await seedClient(
+          storage,
+          'around-1',
+          undefined,
+          undefined,
+          FORGETTING_SINK,
+          [],
+          undefined,
+          around,
+        );
+        const { call, signIn } = bff(storage, code);
+        const root = (await signIn(ROOT_NAME, rootPassword))!;
+        const orders: Order[] = [];
+        const requests: DeliveryRequest[] = [];
+        const closed: Reconciliation[] = [];
+        for (let offset = -15; offset <= 8; offset++) {
+          const day = addDays(TODAY, offset);
+          orders.push(
+            ...(await call('GET', copyRoute(dayCopy('orders', day)), root))
+              .json<{ data: StoredOrders }>()
+              .data.records.map(({ record }) => record),
+          );
+          requests.push(
+            ...(await call('GET', copyRoute(dayCopy('deliveries', day)), root))
+              .json<{ data: StoredDeliveries }>()
+              .data.records.map(({ record }) => record),
+          );
+          closed.push(
+            ...(await call('GET', copyRoute(dayCopy('closed-days', day)), root))
+              .json<{ data: StoredClosedDays }>()
+              .data.records.map(({ record }) => record),
+          );
+        }
+        return { orders, requests, closed };
+      }
+
+      it('makes each day’s orders as the days say: a draft alone, both cancels, the delivered ones with a time, and the past days closed', async () => {
+        const now = vietnamAt(TODAY, '12:00');
+        const { orders, requests, closed } = await seededAround(now);
+        const specs = daysAround(TODAY);
+        const around = orders.filter((one) => one.day >= addDays(TODAY, -14));
+
+        expect(around).toHaveLength(specs.length);
+        const count = (kind: string) => specs.filter((one) => one.kind === kind).length;
+        const placed = specs.filter((one) => one.kind !== 'draft');
+        expect(around.filter((one) => one.state === 'draft')).toHaveLength(count('draft'));
+        expect(around.filter((one) => one.state === 'cancelled')).toHaveLength(
+          count('order-cancelled'),
+        );
+        const aroundRequests = requests.filter(
+          (one) => one.day >= addDays(TODAY, -14) && one.day <= addDays(TODAY, 7),
+        );
+        expect(aroundRequests).toHaveLength(placed.length);
+        expect(aroundRequests.filter((one) => one.state === 'cancelled')).toHaveLength(
+          count('request-cancelled') + count('order-cancelled'),
+        );
+        const delivered = aroundRequests.filter((one) => one.state === 'delivered');
+        expect(delivered).toHaveLength(count('delivered'));
+        for (const one of delivered) expect(one.deliveredAt).toBeDefined();
+        // a time of today past the moment of the run is held at it
+        for (const one of around.filter((one) => one.day === TODAY)) {
+          expect(one.madeAt).toBeLessThanOrEqual(now);
+        }
+        // every day with a request before today is closed, by driver, and none of today's or later
+        const closedDays = [...new Set(closed.map((one) => one.day))].sort();
+        expect(closedDays).toEqual(
+          [...new Set(placed.map((one) => one.sentFor!))].filter((day) => day < TODAY).sort(),
+        );
+      });
+
+      it('keeps the days’ own times when the run is before seven in the morning in Vietnam', async () => {
+        const { orders } = await seededAround(vietnamAt(TODAY, '05:00'));
+        const specs = daysAround(TODAY).filter((one) => one.day === TODAY);
+        const mine = orders
+          .filter((one) => one.day === TODAY)
+          .map((one) => one.madeAt)
+          .sort();
+
+        expect(mine).toEqual(specs.map((one) => vietnamAt(TODAY, one.time)).sort());
+        expect(Math.max(...mine)).toBeGreaterThan(vietnamAt(TODAY, '05:00'));
+      });
     });
 
     it('Each photo the data set holds is on its person, and no one else has one', async () => {

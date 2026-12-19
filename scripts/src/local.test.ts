@@ -194,6 +194,7 @@ describe('local keep', () => {
         auditPorts,
         localSignIns: { rootPassword: LOCAL_ROOT_PASSWORD },
         moreDemoPeople: true,
+        daysAround: true,
         demoLog: true,
       },
     );
@@ -234,6 +235,7 @@ describe('local keep', () => {
       auditPorts,
       localSignIns: { rootPassword: LOCAL_ROOT_PASSWORD },
       moreDemoPeople: true,
+      daysAround: true,
       demoLog: true,
       resume: {
         internalAccessKey: 'ik',
