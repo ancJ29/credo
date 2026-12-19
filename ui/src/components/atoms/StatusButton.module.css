@@ -1,0 +1,11 @@
+/* A status button keeps its words on one line; disabled keeps its shape and its colours, only fainter. */
+.root {
+  white-space: nowrap;
+}
+
+.root.root:where(:disabled, [data-disabled]):not([data-loading]) {
+  opacity: 0.45;
+  background: var(--button-bg);
+  color: var(--button-color);
+  border: var(--button-bd);
+}

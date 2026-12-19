@@ -454,7 +454,12 @@ export function CancelPanel({
             </ActionButton>
           </ActionRow>
         ) : (
-          <ActionButton meaning="other" actColour={colour} onClick={() => setAsking(true)}>
+          <ActionButton
+            meaning="other"
+            actColour={colour ?? 'danger'}
+            actIcon="circle-x"
+            onClick={() => setAsking(true)}
+          >
             {title}
           </ActionButton>
         )}

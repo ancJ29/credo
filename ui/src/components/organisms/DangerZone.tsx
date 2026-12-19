@@ -4,7 +4,7 @@ import { IconAlertTriangle } from '@tabler/icons-react';
 import { Fragment, type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  flowTone,
+  flowInk,
   ICON_SIZES,
   PHONE_QUERY,
   PRESS,
@@ -66,7 +66,7 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
                 aria-label={row.title}
                 aria-describedby={`${id}-${at}`}
                 onClick={row.onAct}
-                c={(row.colour === undefined ? undefined : flowTone(row.colour)) ?? TONES.danger}
+                c={(row.colour === undefined ? undefined : flowInk(row.colour)) ?? TONES.danger}
                 py="xs"
                 style={{ minHeight: PRESS, display: 'flex', alignItems: 'flex-start', gap: 12 }}
               >
@@ -77,7 +77,7 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
                   <Text
                     fw={WEIGHTS.emphasis}
                     c={
-                      (row.colour === undefined ? undefined : flowTone(row.colour)) ?? TONES.danger
+                      (row.colour === undefined ? undefined : flowInk(row.colour)) ?? TONES.danger
                     }
                   >
                     {row.title}

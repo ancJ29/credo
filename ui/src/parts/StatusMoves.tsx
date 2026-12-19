@@ -62,10 +62,11 @@ export function Moves<Doc extends { record: FlowRecord }, Done>({
   const { user } = page;
   // every button names an act: the step's own, or “Chuyển sang” and its name, never the name alone
   const moves = movesFor(user, flow, kind, doc.record, i18n.language as Language).map(
-    ({ key, word, act, actColour }) => ({
+    ({ key, word, act, actColour, icon }) => ({
       key,
       word: act ?? t('orders.nextTo', { status: word ?? stateWord(key) }),
       colour: actColour,
+      icon,
     }),
   );
   const next = filled ? nextMoveFor(flow, kind, doc.record, moves) : undefined;

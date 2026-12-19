@@ -19,7 +19,7 @@ import { Dialog } from '../components/organisms/Dialog';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
 import { failedWords } from '../failedWords';
-import { nextMoveFor, useFlow, usePressActs, usePressColours } from '../flow';
+import { nextMoveFor, useFlow, usePressActs, usePressColours, usePressIcons } from '../flow';
 import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
 import { type Outcome, useSave } from '../useSave';
@@ -210,6 +210,7 @@ export function OrderStatusRow({
   const { t, i18n } = useTranslation();
   const actOf = usePressActs(page);
   const colourOf = usePressColours(page);
+  const iconOf = usePressIcons(page);
   const [asking, setAsking] = useState<'give' | 'cancel' | 'reopen' | null>(null);
   const flow = useFlow(page);
   const { send, confirmAlone, cancel, reopen, clearSend } = steps;
@@ -255,6 +256,8 @@ export function OrderStatusRow({
           key: confirming ? 'confirm' : 'send',
           word: giveLabel,
           colour: giveColour,
+          icon: confirming ? iconOf('order', 'confirm') : undefined,
+          uiIcon: !confirming,
           main: giveMain,
           onPress: alone ? confirmAlone(doc) : () => setAsking('give'),
         },
@@ -269,6 +272,7 @@ export function OrderStatusRow({
       key: 'reopen',
       word: reopenWord,
       colour: colourOf('order', 'reopen'),
+      icon: iconOf('order', 'reopen'),
       onPress: () => setAsking('reopen'),
     });
   }
@@ -280,6 +284,7 @@ export function OrderStatusRow({
       ? {
           word: takeWord,
           colour: takeRest ? undefined : colourOf('order', 'cancel'),
+          icon: takeRest ? undefined : iconOf('order', 'cancel'),
           onPress: () => setAsking('cancel'),
         }
       : undefined;

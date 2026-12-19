@@ -1,6 +1,18 @@
-import { BREAK_QUERIES, FLOW_COLOURS, type FlowColour, type FlowIcon } from '@credo/shared';
+import {
+  BREAK_QUERIES,
+  colourValues,
+  type FlowColour,
+  type FlowIcon,
+  type StatusColour,
+} from '@credo/shared';
 import {
   IconCheck,
+  IconCircleCheck,
+  IconCircleX,
+  IconClock,
+  IconFilePlus,
+  IconPencil,
+  IconTruck,
   IconClipboardList,
   IconFileOff,
   IconPackage,
@@ -306,13 +318,8 @@ export const deptName = (slot: number) => `dept-${slot}`;
 /** A department's colour as a CSS value (`var(--credo-dept-<slot>)`), by its slot, 1 to 9: what every part that draws a department in its colour reads. */
 export const deptColour = (slot: number) => `var(--credo-${deptName(slot)})`;
 
-/** A step's colour, by its name in the company's flow (`FLOW_COLOURS`), as the theme draws it: one of the app's four tones, or one of the nine department hues; none where the name is not one of them (a stored name an older or newer release made, or an inherited one such as `constructor`), and the part keeps its own look. The one place a name becomes a colour. */
-export const flowTone = (colour: FlowColour): string | undefined => {
-  if (!(FLOW_COLOURS as readonly string[]).includes(colour)) return undefined;
-  return colour.startsWith('hue-')
-    ? deptColour(Number(colour.slice(4)))
-    : TONES[colour as keyof typeof TONES];
-};
+/** A step's colour's five fixed values (`tint`, `border`, `text`, `solid`, `hover`) by its name in the company's flow (`FLOW_COLOURS`), the design's table in `@credo/shared` (`STATUS_COLOURS`): never made from the company's colour or the theme's; none where the name is not one of the thirteen (a stored name an older or newer release made, or an inherited one such as `constructor`), and the part keeps its own look. The one place a name becomes a colour. */
+export const flowTone = (colour: FlowColour): StatusColour | undefined => colourValues(colour);
 
 const FLOW_ICON_PARTS = {
   'clipboard-list': IconClipboardList,
@@ -321,20 +328,22 @@ const FLOW_ICON_PARTS = {
   'truck-delivery': IconTruckDelivery,
   'package-export': IconPackageExport,
   'file-off': IconFileOff,
+  pencil: IconPencil,
+  'file-plus': IconFilePlus,
+  'circle-check': IconCircleCheck,
+  truck: IconTruck,
+  clock: IconClock,
+  'circle-x': IconCircleX,
 } as const satisfies Record<FlowIcon, unknown>;
 
-/** A step's icon, by its name in the company's flow (`FLOW_ICONS`), as the app draws it before a word (Tabler's, 12 px, hidden from a screen reader); none where the name is not one of the six (a stored name an older or newer release made, or an inherited one such as `constructor`). The one place a name becomes an icon. */
-export const flowIconNode = (icon: FlowIcon): ReactNode =>
+/** A step's icon, by its name in the company's flow (`FLOW_ICONS`), as the app draws it before a word (Tabler's, stroke 2, hidden from a screen reader) at `size` px (12 by default; a badge 15, 14 or 13, a status button 18); none where the name is not one of the list (a stored name an older or newer release made, or an inherited one such as `constructor`). The one place a name becomes an icon. */
+export const flowIconNode = (icon: FlowIcon, size = 12): ReactNode =>
   Object.hasOwn(FLOW_ICON_PARTS, icon)
-    ? createElement(FLOW_ICON_PARTS[icon], { size: 12, 'aria-hidden': true })
+    ? createElement(FLOW_ICON_PARTS[icon], { size, stroke: 2, 'aria-hidden': true })
     : undefined;
 
-/** A step's colour as a CSS colour value, for a style that Mantine's colour props do not reach: a department hue's variable, or the theme colour's main shade (7) as its variable. */
-export const flowInk = (colour: FlowColour): string | undefined => {
-  const tone = flowTone(colour);
-  if (tone === undefined) return undefined;
-  return tone.startsWith('var(') ? tone : `var(--mantine-color-${tone}-filled)`;
-};
+/** A step's colour as a CSS colour value for words and icons on a white or pale ground: its `text` value. */
+export const flowInk = (colour: FlowColour): string | undefined => flowTone(colour)?.text;
 
 /** A length in px grown by the text size, as a phone's larger text grows it: `calc(<px>px * var(--credo-scale, 1))`. */
 export const scaledPx = (px: number) => `calc(${px}px * var(${SCALE_VAR}, 1))`;
