@@ -658,6 +658,20 @@ describe('a driver’s day on a phone', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 
+  it('On a phone the close in the bar at the foot asks first, once the cash is typed', async () => {
+    atWidth('phone');
+    const drawn = openApp(dayOf(TUNG), { as: LAN });
+    await typeCash('47380000');
+
+    await userEvent.click(await closeButton());
+
+    const ask = await screen.findByRole('dialog');
+    expect(
+      within(ask).getByText(words.reconcile.closeAsk.replace('{{name}}', 'Võ Thanh Tùng')),
+    ).toBeTruthy();
+    expect(drawn.api.closeDay).not.toHaveBeenCalled();
+  });
+
   it('On a phone a request’s row opens that request', async () => {
     atWidth('phone');
     openApp(dayOf(TUNG), { as: LAN });

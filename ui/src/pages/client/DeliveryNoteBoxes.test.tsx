@@ -1,0 +1,279 @@
+import type { DeliveryRequest, FlowConfig, OrderHistoryReply } from '@credo/shared';
+import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { holdRequests } from '../../../tests/deliveries';
+import { draw } from '../../../tests/render';
+import { openApp, type Spied } from '../../../tests/open';
+import { atWidth, hideByWidthNow } from '../../../tests/width';
+import { dayOf, minuteOf } from '../../day';
+import { CancelPress } from './DeliveryNote';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.en;
+const LAN = 'EMP-0001';
+const today = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY);
+const waiting = today.find((one) => one.state === 'waiting' && one.driver.code === 'EMP-0006')!;
+const cancelled = today.find((one) => one.state === 'cancelled')!;
+const delivered = today.find((one) => one.state === 'delivered')!;
+const at = (request: { id: string }) => `/deliveries/${request.id}`;
+const heading = (number: string) =>
+  screen.findByRole('heading', {
+    level: 2,
+    name: words.orders.requestTitle.replace('{{number}}', number),
+  });
+const statusBox = () => document.querySelector<HTMLElement>('[data-part="status-box"]')!;
+/** A number written with its hyphens non-breaking, as the box writes it. */
+const whole = (text: string) => text.replaceAll('-', '\u2011');
+const money = (amount: number) =>
+  words.orders.money.replace('{{amount}}', new Intl.NumberFormat('en').format(amount));
+
+beforeEach(hideByWidthNow);
+
+describe('the status box of a cancelled delivery note', () => {
+  const again = words.orders.cancelAgain.replace('{{number}}', cancelled.order.number);
+  const WHEN = '2026-11-04T09:30:00+07:00';
+  const when = Date.parse(WHEN);
+  const act = (by: string | null, more: { at?: string; byClose?: true } = {}) => ({
+    id: 'c1',
+    action: 'delivery.cancel' as const,
+    at: WHEN,
+    by,
+    ...more,
+  });
+  const reading =
+    (lines: OrderHistoryReply['lines']) =>
+    (spied: Spied): void => {
+      holdRequests(spied, [cancelled]);
+      spied.orderHistory.mockResolvedValue({ lines });
+    };
+
+  it('says who cancelled it and when, read from the order’s history: the day’s close, the driver, the office, or the admin; a time that is no time says the way on alone', async () => {
+    const cases: { by: string | null; more?: { at?: string; byClose?: true }; says: string }[] = [
+      {
+        by: 'Cô Mai',
+        more: { byClose: true },
+        says: words.orders.cancelByClose.replace('{{day}}', dayOf(when, 'en')),
+      },
+      {
+        by: cancelled.driver.name,
+        says: words.orders.cancelByDriver
+          .replace('{{name}}', cancelled.driver.name)
+          .replace('{{time}}', minuteOf(when, 'en')),
+      },
+      {
+        by: 'Cô Mai',
+        says: words.orders.cancelByOffice
+          .replace('{{name}}', 'Cô Mai')
+          .replace('{{time}}', minuteOf(when, 'en')),
+      },
+      {
+        by: null,
+        says: words.orders.cancelByOffice
+          .replace('{{name}}', words.history.owner)
+          .replace('{{time}}', minuteOf(when, 'en')),
+      },
+    ];
+    for (const one of cases) {
+      const drawn = openApp(at(cancelled), {
+        as: LAN,
+        override: reading([act(one.by, one.more)]),
+      });
+      await heading(cancelled.number);
+      await waitFor(() => expect(statusBox().textContent).toContain(whole(`${one.says} ${again}`)));
+      drawn.unmount();
+    }
+
+    const garbled = openApp(at(cancelled), {
+      as: LAN,
+      override: reading([act('Cô Mai', { at: 'not a time' })]),
+    });
+    await heading(cancelled.number);
+    await waitFor(() => expect(statusBox().textContent).toContain(whole(again)));
+    expect(statusBox().textContent).not.toContain('Cô Mai');
+    garbled.unmount();
+  });
+});
+
+describe('the status box of a delivered note with no time kept', () => {
+  const noTime = (spied: Spied) => {
+    const bare: DeliveryRequest = { ...delivered };
+    delete bare.deliveredAt;
+    holdRequests(spied, [bare]);
+  };
+
+  it('says the company’s word for delivered where it set one, and the state’s own word where it set none', async () => {
+    const own = openApp(at(delivered), { as: LAN, override: noTime });
+    await heading(delivered.number);
+    expect(within(statusBox()).getByText(/^Delivered$/)).toBeTruthy();
+    own.unmount();
+
+    openApp(at(delivered), { as: LAN, bareFlow: true, override: noTime });
+    await heading(delivered.number);
+    expect(within(statusBox()).getByText(words.orders.state.delivered)).toBeTruthy();
+    // a company that set nothing has neither a colour nor an icon for the box: the state's own are drawn
+    expect(statusBox().getAttribute('data-state')).toBe('delivered');
+  });
+});
+
+describe('the status box of a note at a status the company gave no colour and no icon', () => {
+  it('draws the state’s own colour and icon in its place', async () => {
+    const flow: FlowConfig = {
+      kinds: {
+        order: { statuses: [], moves: [] },
+        request: {
+          statuses: [
+            { key: 'carrying', stage: 'waiting', word: { vi: 'Đang chở', en: 'Carrying' } },
+          ],
+          moves: [],
+        },
+      },
+      rules: [],
+    };
+    openApp(at(waiting), {
+      as: LAN,
+      override: (spied, original) => {
+        holdRequests(spied, [{ ...waiting, status: 'carrying' }]);
+        spied.listFieldsCopy.mockImplementation(async (version) => {
+          const read = await original.listFieldsCopy(version);
+          return read.changed ? { ...read, data: { ...read.data, flow } } : read;
+        });
+      },
+    });
+    await heading(waiting.number);
+
+    await waitFor(() =>
+      expect(within(statusBox()).getByText(words.orders.boxWaiting)).toBeTruthy(),
+    );
+    expect(statusBox().querySelector('svg')).not.toBeNull();
+  });
+});
+
+describe('the cancel press of a note', () => {
+  it('is drawn in the danger colour where it is given none, and presses', async () => {
+    const press = vi.fn();
+    draw(<CancelPress words="Hủy" colour={undefined} onPress={press} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+
+    expect(press).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a waiting delivery note’s parts', () => {
+  const hold = (change: Partial<DeliveryRequest> & { urgent?: true }) => (spied: Spied) => {
+    const { urgent, ...rest } = change;
+    holdRequests(spied, [
+      {
+        ...waiting,
+        ...rest,
+        order: urgent === undefined ? waiting.order : { ...waiting.order, urgent },
+      },
+    ]);
+  };
+
+  it('marks an urgent order’s note “Gấp” beside its day', async () => {
+    openApp(at(waiting), { as: LAN, override: hold({ urgent: true }) });
+    await heading(waiting.number);
+
+    expect(screen.getByText(words.orders.urgent)).toBeTruthy();
+  });
+
+  it('shows the note for the driver in the information tab, and nothing where there is none', async () => {
+    const noted = openApp(at(waiting), { as: LAN, override: hold({ note: 'Gọi trước khi giao' }) });
+    await heading(waiting.number);
+    expect(screen.getByText(words.orders.noteForDriver)).toBeTruthy();
+    expect(screen.getByText('Gọi trước khi giao')).toBeTruthy();
+    noted.unmount();
+
+    const bare: Partial<DeliveryRequest> = {};
+    openApp(at(waiting), { as: LAN, override: hold(bare) });
+    await heading(waiting.number);
+    // the demo's own waiting note has no note for its driver
+    expect(screen.queryByText(words.orders.noteForDriver)).toBeNull();
+  });
+
+  it('writes each line as quantity and unit alone, no price and no amount, for someone who sees no prices', async () => {
+    atWidth('wide');
+    openApp(at(waiting), {
+      as: LAN,
+      override: (spied) => {
+        hold({})(spied);
+        spied.me.mockResolvedValue({
+          user: {
+            name: 'Xem',
+            root: false,
+            permissions: { 'deliveries.canView': true, 'orders.canView': true },
+          },
+        });
+      },
+    });
+    await heading(waiting.number);
+    await userEvent.click(screen.getByRole('tab', { name: words.orders.lines }));
+
+    const line = waiting.lines[0];
+    expect(
+      screen.getByText(`${new Intl.NumberFormat('en').format(line.quantity)} ${line.unit}`),
+    ).toBeTruthy();
+    expect(screen.queryByText(money(line.amount))).toBeNull();
+    expect(screen.queryByText(money(line.price), { exact: false })).toBeNull();
+  });
+});
+
+describe('the “⋯” menu of a delivery note on a phone', () => {
+  it('calls the driver’s number and copies the note’s number', async () => {
+    const user = userEvent.setup();
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    const copy = vi.spyOn(navigator.clipboard, 'writeText');
+    atWidth('phone');
+    openApp(at(waiting), { as: LAN });
+    await heading(waiting.number);
+
+    await user.click(screen.getByRole('button', { name: words.orders.requestActs }));
+    await user.click(
+      await within(await screen.findByRole('dialog')).findByRole('button', {
+        name: words.orders.menuCall,
+      }),
+    );
+    expect(assign).toHaveBeenCalledWith(expect.stringMatching(/^tel:/));
+
+    await user.click(screen.getByRole('button', { name: words.orders.requestActs }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: words.orders.menuCopy,
+      }),
+    );
+    expect(copy).toHaveBeenCalledWith(waiting.number);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('cancelling a note for someone who may not open orders', () => {
+  it('says it is cancelled and offers no way to the order', async () => {
+    const drawn = openApp(at(waiting), {
+      as: LAN,
+      override: (spied) =>
+        spied.me.mockResolvedValue({
+          user: {
+            name: 'Huỷ',
+            root: false,
+            permissions: { 'deliveries.canView': true, 'deliveries.canDelete': true },
+          },
+        }),
+    });
+    await heading(waiting.number);
+
+    await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelRequest }));
+    await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
+    await userEvent.click(screen.getByRole('button', { name: words.orders.cancelNoteConfirm }));
+
+    expect((await screen.findByRole('status')).textContent).toContain(
+      words.orders.requestCancelled,
+    );
+    expect(drawn.api.cancelDelivery).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: words.orders.openOrder })).toBeNull();
+    expect(screen.queryByRole('link', { name: words.orders.openOrder })).toBeNull();
+  });
+});
