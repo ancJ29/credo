@@ -1,12 +1,15 @@
 import {
+  asShown,
   correctable,
   correctedLines,
   correctOrderRequestSchema,
+  type DeliveryRequest,
   FLOW_KINDS,
   goneProduct,
   moveStatusRequestSchema,
   notedAs,
   type Order,
+  orderOpen,
   newFiledId,
   orderRoutes,
   receivedBackRequestSchema,
@@ -21,6 +24,7 @@ import {
   type StockChange,
   type StockItem,
   thousandthsOf,
+  urgentOrderRequestSchema,
   withReturn,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
@@ -34,7 +38,7 @@ import { readFlow } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { PRODUCT_LIST } from '../records/lists';
 import { STOCK_LIST, stockMovesOf } from '../records/stock';
-import { change, changeAll, movedOf, mustFind, part, readWhole, saveOver } from '../records/whole';
+import { change, changeAll, movedOf, mustFind, part, readWhole, saveOver, type Step } from '../records/whole';
 import { filedIdOf, type Deps } from './request';
 
 /** The order's move to another status, one route, beside the order routes it leaves (`orders.ts`). */
@@ -246,6 +250,50 @@ export function registerOrderStatusRoutes(
         ...entered(request, entry, saved),
         request: withdrawn && movedOf(withdrawn),
       };
+    },
+  );
+
+  /** An order marked urgent, or not (`orders.canEdit`), over the version read, on any order not yet finished as it is shown
+   * (a draft too). The order and the delivery it waits on are one write: the delivery's copy of the order holds the
+   * flag as well; a delivered or cancelled one keeps its copy. No status moves and no stock changes. A version moved
+   * where the order already stands as asked is answered as it stands; an order finished is a 409. */
+  app.post(
+    orderRoutes.urgent(':id'),
+    guarded(right('orders.canEdit'), { audit: 'order.urgent', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(urgentOrderRequestSchema, request.body);
+      const id = filedIdOf(request, 'orders');
+      const held = await findFiled(request.storage, 'orders', id);
+      const link = held.record.request;
+      const flagged = <R extends { urgent?: true }>(record: R): R => {
+        const { urgent: _was, ...rest } = record;
+        return (body.urgent ? { ...rest, urgent: true } : rest) as R;
+      };
+      const orderPart = part(listOf('orders', id), (list, lookup) => {
+        const found = mustFind(list, id);
+        const live = link
+          ? lookup(listOf('deliveries', link.id)).records.find(
+              ({ record }) => record.id === link.id,
+            )?.record
+          : undefined;
+        if (!orderOpen(asShown(found.record, live))) throw conflict(found);
+        return saveOver(list, id, body.version, flagged);
+      });
+      const done = link
+        ? await changeAll(request, [
+            orderPart,
+            part(listOf('deliveries', link.id), (list): Step<DeliveryRequest, undefined> => {
+              const found = list.records.find(({ record }) => record.id === link.id);
+              if (!found || found.record.state !== 'waiting') return { answer: undefined };
+              const order = flagged(found.record.order);
+              if (order.urgent === found.record.order.urgent) return { answer: undefined };
+              return { put: [{ ...found.record, order }], answer: undefined };
+            }),
+          ] as const)
+        : await changeAll(request, [orderPart] as const);
+      const [saved, moved] = done as [(typeof done)[0], (typeof done)[1] | undefined];
+      return { ...entered(request, entry, saved), request: moved ? movedOf(moved) : null };
     },
   );
 
