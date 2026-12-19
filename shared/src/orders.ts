@@ -280,6 +280,31 @@ export function notedAs<T extends { note?: string }>(held: T, note: string | und
   return (note === '' ? rest : { ...rest, note }) as T;
 }
 
+/** What a refusal marks when an order's own date is outside what `orderableOn` allows. */
+export const ORDER_DATE_REFUSED = 'order-date';
+
+/** How many days before the day an order is typed in its own date may be. */
+export const ORDER_BEHIND_DAYS = 7;
+
+/** Whether an order typed in on `madeDay` may be dated `day`: from `ORDER_BEHIND_DAYS` before it up to it, never a
+ * day ahead. The one judge, for the server, the fake and the date box. */
+export const orderableOn = (madeDay: string, day: string) =>
+  dayIsValid(day) && day <= madeDay && day >= addDays(madeDay, -ORDER_BEHIND_DAYS);
+
+/** The date an order was placed: its own, else the day it was typed in. The one way a screen reads "Ngày đặt". */
+export const orderDayOf = (order: Pick<Order, 'day' | 'orderedOn'>) => order.orderedOn ?? order.day;
+
+/** An order with the dates a save sent set: `orderedOn` stored only where it is not the day typed in. Left out, the
+ * stored one stays. */
+export function datedAs(
+  held: Order,
+  body: Pick<SaveOrderRequest, 'orderedOn'>,
+): Order {
+  if (body.orderedOn === undefined) return held;
+  const { orderedOn: _was, ...rest } = held;
+  return body.orderedOn === held.day ? rest : { ...rest, orderedOn: body.orderedOn };
+}
+
 /** A walk-in buyer ("Khách lẻ") as an order or a delivery keeps them: no record behind it, so no id and no code. The
  * phone, the address and the map link are in `extra` (`phone`, `address`, `mapUrl`), where a customer's copy holds them. */
 export const walkInSchema = z.strictObject({
@@ -359,6 +384,8 @@ export const orderSchema = z.strictObject({
   cancelReason: cancelReasonSchema.optional(),
   /** The office's note for the warehouse and the driver, copied to the delivery at each give. */
   note: noteSchema.optional(),
+  /** The date the customer placed the order, where it is not the day it was typed in (`day`); none is `day`. Read through `orderDayOf`. */
+  orderedOn: daySchema.optional(),
   /** The order this one was copied from: its id, with its number kept as a memo; none for an order made new. */
   copiedFrom: z
     .strictObject({ id: filedIdSchema('orders'), number: documentNumberSchema })
@@ -718,6 +745,8 @@ export const saveOrderRequestSchema = z.strictObject({
   extra: extraInputSchema,
   /** The note for the warehouse and the driver: left out, the stored one stays; `''` removes it. */
   note: z.string().trim().max(NOTE_MAX).optional(),
+  /** The date the customer placed the order: left out, the stored one stays; the day the order is typed in clears it. */
+  orderedOn: daySchema.optional(),
   version: tagSchema.optional(),
 });
 export type SaveOrderRequest = z.infer<typeof saveOrderRequestSchema>;
@@ -981,7 +1010,10 @@ export function madeDaysFor(day: string, today: string, to: string = day): strin
  * order, `extra` and the note. What the server made (the number, the prices, the total) and the day, which
  * nobody types, are never compared. */
 export const orderAddedAs = (
-  row: Pick<FirstSaveOrderRequest, 'customerId' | 'walkIn' | 'lines' | 'extra' | 'note'>,
+  row: Pick<
+    FirstSaveOrderRequest,
+    'customerId' | 'walkIn' | 'lines' | 'extra' | 'note' | 'orderedOn'
+  >,
   record: Order,
 ) =>
   (row.walkIn !== undefined
@@ -995,4 +1027,5 @@ export const orderAddedAs = (
       line.productId === record.lines[at].productId && line.quantity === record.lines[at].quantity,
   ) &&
   sameValue(row.extra, record.extra) &&
-  (row.note ?? '') === (record.note ?? '');
+  (row.note ?? '') === (record.note ?? '') &&
+  (row.orderedOn ?? record.day) === orderDayOf(record);

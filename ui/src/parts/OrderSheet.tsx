@@ -1,5 +1,5 @@
 import type { FlowColour, Language, Order } from '@credo/shared';
-import { isWalkIn, phoneShown } from '@credo/shared';
+import { isWalkIn, orderDayOf, phoneShown } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
@@ -59,7 +59,7 @@ export function OrderSheet({
           {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
         </>
       }
-      line={`${customer.name} · ${shownDay(order.day, language)}`}
+      line={`${customer.name} · ${shownDay(orderDayOf(order), language)}`}
       acts={
         mayEdit && order.state === 'draft'
           ? [

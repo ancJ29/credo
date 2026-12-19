@@ -1693,6 +1693,9 @@ export const vi: Dictionary = {
     customerGone: 'Khách hàng này đã bị xóa. Hãy chọn khách hàng khác rồi lưu lại.',
     wrongDate:
       'Ngày trên máy này đang sai. Hãy chỉnh lại ngày giờ của máy rồi bấm lại; những gì đã nhập vẫn còn.',
+    orderedOnRow: 'Đặt {{day}}',
+    orderDateRefused:
+      'Ngày đặt phải từ 7 ngày trước đến hôm nay, không được sau hôm nay. Hãy chọn lại ngày đặt.',
     productGone: 'Sản phẩm {{code}} đã bị xóa. Hãy bỏ dòng này khỏi đơn rồi lưu lại.',
     lineGone: 'Một sản phẩm trong đơn đã bị xóa. Hãy bỏ dòng đó khỏi đơn rồi lưu lại.',
     conflict: 'Đơn hàng đã được cập nhật từ phiên khác. Thay đổi của bạn chưa được lưu.',

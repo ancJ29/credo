@@ -200,6 +200,9 @@ import {
   madeDaysFor,
   addDays,
   WRONG_DATE,
+  datedAs,
+  orderableOn,
+  ORDER_DATE_REFUSED,
   withCodeName,
   nameStaffRequestSchema,
   notNamed,
@@ -3262,7 +3265,9 @@ export function createFakeApi({
           ? ordersAt(madeOn(request.copiedFrom) ?? '').at(request.copiedFrom)?.record
           : undefined;
         if (request.copiedFrom && !original) throw new ApiError(400);
-        const made: Order = {
+        if (request.orderedOn !== undefined && !orderableOn(day, request.orderedOn))
+          throw new ApiError(400, true, null, ORDER_DATE_REFUSED);
+        const made: Order = datedAs({
           id: request.id,
           number: dayCode(
             documentSetups.orders.setup.numbering,
@@ -3277,7 +3282,7 @@ export function createFakeApi({
           extra: structuredClone(request.extra),
           ...(request.note ? { note: request.note } : {}),
           ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
-        };
+        }, request);
         enter('order.create', made.id, null, { number: made.number, day: made.day });
         return {
           kind: 'done' as const,
@@ -3306,13 +3311,18 @@ export function createFakeApi({
           const list = ordersAt(day);
           const found = orderAt(day, id);
           if (found.record.state !== 'draft') return metIn(list, id);
-          const next: Order = notedAs(
-            {
-              ...found.record,
-              ...priced(request, found.record.lines),
-              extra: structuredClone(request.extra),
-            },
-            request.note,
+          if (request.orderedOn !== undefined && !orderableOn(day, request.orderedOn))
+            throw new ApiError(400, true, null, ORDER_DATE_REFUSED);
+          const next: Order = datedAs(
+            notedAs(
+              {
+                ...found.record,
+                ...priced(request, found.record.lines),
+                extra: structuredClone(request.extra),
+              },
+              request.note,
+            ),
+            request,
           );
           if (found.v !== request.version) {
             if (!sameWhateverTheKeyOrder(next, found.record)) return metIn(list, id);

@@ -1,4 +1,4 @@
-import { type Language, type OrderDoc, type Product } from '@credo/shared';
+import { type Language, type OrderDoc, orderDayOf, type Product } from '@credo/shared';
 import { Anchor, Stack, Text } from '@mantine/core';
 import { IconListDetails, IconPackage, IconTruck } from '@tabler/icons-react';
 import { type ReactNode } from 'react';
@@ -212,9 +212,12 @@ export function OrderView({
               fold="details"
               icon={<IconListDetails size={ICON_SIZES.inline} />}
               title={t('orders.details')}
-              line={shownDay(order.day, language)}
+              line={shownDay(orderDayOf(order), language)}
             >
-              <DetailField label={t('orders.day')} value={shownDay(order.day, language)} />
+              <DetailField
+                label={t('orders.day')}
+                value={shownDay(orderDayOf(order), language)}
+              />
               {customer}
               <NoteLine note={order.note} />
             </SectionCard>
@@ -257,7 +260,7 @@ export function OrderView({
   return (
     <Stack gap="lg">
       <SectionCard icon={<IconListDetails size={ICON_SIZES.inline} />} title={t('orders.details')}>
-        <Text>{t('orders.onDay', { day: shownDay(order.day, language) })}</Text>
+        <Text>{t('orders.onDay', { day: shownDay(orderDayOf(order), language) })}</Text>
         {customer}
         <NoteLine note={order.note} />
       </SectionCard>
