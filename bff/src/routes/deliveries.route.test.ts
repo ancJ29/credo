@@ -199,6 +199,27 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     expect(JSON.stringify(day?.data)).not.toContain('.jpg');
   });
 
+  it('Delivered for a walk-in buyer’s order keeps the buyer as the order has them (no customer’s record is read to fill them) and fulfils the order', async () => {
+    const d = await deliveryTenant();
+    const order = await d.w.made({
+      customerId: undefined,
+      walkIn: { name: 'Khách lẻ', phone: '0901111222', address: '5 Hai Bà Trưng' },
+    });
+    const sent = await d.w.confirmed(order, d.tung);
+    const request = await d.w.requestDoc(sent.record.request!.id, d.tung.call);
+
+    const reply = await d.deliver(d.tung, request.record.id, request.v);
+
+    expect(reply.statusCode).toBe(200);
+    const { record } = savedDeliverySchema.parse(reply.json());
+    expect(record.state).toBe('delivered');
+    expect(record.customer).toMatchObject({ walkIn: true, name: 'Khách lẻ' });
+    expect(await d.w.storedOrder(sent.record.id)).toMatchObject({
+      state: 'fulfilled',
+      customer: { walkIn: true, name: 'Khách lẻ' },
+    });
+  });
+
   it('Asking the photo’s address logs the request as it stands, so the history line can name its number, and holds neither the photo’s name nor its address', async () => {
     const logged: ActivityEntry[] = [];
     const d = await deliveryTenant({ activity: logTo(logged) });
@@ -507,7 +528,8 @@ describe('The press and what it moved', () => {
         rule: null,
       },
     ]);
-    expect(entry.memo.passed).toEqual(['cancelled-frees']);
+    // the default flow holds the fulfil rule alone, so a cancel passes none
+    expect(entry.memo.passed).toEqual([]);
   });
 
   it('own-statuses#13: Delivered pressed again after its answer was lost is one press: one entry, the order moved once', async () => {
