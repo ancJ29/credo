@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { putDelivery, putDoc } from '../../copies';
-import { usePressActs, useStatusWords } from '../../flow';
+import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
 import { DeliveryCorrected } from '../../parts/CorrectedNotice';
 import { shownDay } from '../../day';
@@ -94,6 +94,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const words = useStatusWords(page);
   // “Báo đã giao”: the act the company named for the delivered step, else credo's words
   const deliverAct = usePressActs(page)('request', 'deliver') ?? t('myDeliveries.send');
+  const deliverColour = usePressColours(page)('request', 'deliver');
 
   async function choose(file: File | undefined) {
     if (!file) return;
@@ -280,6 +281,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     <ActionButton
                       meaning="main"
                       wide={phone}
+                      actColour={deliverColour}
                       busy={busy}
                       onClick={() => void send(doc!.v)}
                     >

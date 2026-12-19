@@ -18,7 +18,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { deliveriesBack } from './DeliveriesPage';
 import { putDelivery, putDoc } from '../../copies';
-import { usePressActs, useStatusWords } from '../../flow';
+import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
@@ -94,6 +94,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const codes = useCodesNow(page, ['products']);
   const words = useStatusWords(page);
   const cancelAct = usePressActs(page)('request', 'cancel');
+  const cancelColour = usePressColours(page)('request', 'cancel');
   // The way to the order is a link only for whoever may open orders; others read its number as words.
   const mayOpenOrder = can(page.user, 'orders.canView');
 
@@ -318,6 +319,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               }
               busy={busy}
               reasons={deliveryReasons(t)}
+              colour={cancelColour}
               onCancel={(reason) => void cancel(doc!.v, reason)}
             />
           )}

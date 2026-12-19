@@ -1,4 +1,11 @@
-import { newFiledId, type OrderDoc, type OrderLine, restOf, type SavedOrder } from '@credo/shared';
+import {
+  type FlowColour,
+  newFiledId,
+  type OrderDoc,
+  type OrderLine,
+  restOf,
+  type SavedOrder,
+} from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { IconPhone, IconRepeat, IconTruck } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
@@ -12,7 +19,7 @@ import { SaveMessage } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
 import { ICON_SIZES } from '../design-system/tokens';
 import { failedWords } from '../failedWords';
-import { usePressActs } from '../flow';
+import { usePressActs, usePressColours } from '../flow';
 import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
 import { usePhone } from '../usePhone';
@@ -187,6 +194,8 @@ export function OrderActions({
   const actOf = usePressActs(page);
   const confirmAct = actOf('order', 'confirm');
   const cancelAct = actOf('order', 'cancel');
+  const colourOf = usePressColours(page);
+  const confirmColour = colourOf('order', 'confirm');
   const { record: order } = doc;
   const { send, confirmAlone, cancel } = steps;
   const rest = restOf(order);
@@ -205,6 +214,7 @@ export function OrderActions({
         <ConfirmPanel
           title={confirmAct ?? t('orders.confirmAlone')}
           submit={confirmAct ?? t('orders.confirmAlone')}
+          colour={confirmColour}
           disabled={unsaved}
           hint={unsaved ? t('orders.saveFirst') : undefined}
           busy={busy}
@@ -216,6 +226,7 @@ export function OrderActions({
           page={page}
           title={confirmAct ?? t('orders.confirm')}
           submit={t('orders.confirmSubmit')}
+          colour={confirmColour}
           minDay={order.day}
           disabled={unsaved}
           hint={unsaved ? t('orders.saveFirst') : undefined}
@@ -261,6 +272,7 @@ export function OrderActions({
           }
           busy={busy}
           reasons={orderReasons(t)}
+          colour={colourOf('order', 'cancel')}
           onCancel={cancel(doc)}
         />
       )}
@@ -278,6 +290,7 @@ function SendDialog({
   outcome,
   choice,
   rest,
+  colour,
   onSend,
   onTheirs,
   onClose,
@@ -285,6 +298,8 @@ function SendDialog({
   page: PageProps;
   title: string;
   submit: string;
+  /** The colour the company gave the confirm's button, where this dialog is the confirm's; none keeps the page's look. */
+  colour?: FlowColour;
   minDay: string;
   choice: SendChoice;
   /** What of the order is left to deliver, for the give's boxes of a part; none draws none. */
@@ -316,6 +331,7 @@ function SendDialog({
                 onClick: () => ready && onSend(driverId, day, give?.lines),
                 disabled: !ready,
                 busy,
+                colour,
               },
             }
           : undefined
@@ -353,6 +369,7 @@ export function OrderQuick({
 }) {
   const { t } = useTranslation();
   const confirmAct = usePressActs(page)('order', 'confirm');
+  const confirmColour = usePressColours(page)('order', 'confirm');
   const [asking, setAsking] = useState(false);
   const { send, confirmAlone, clearSend } = steps;
   const { busy, outcome } = steps.sending;
@@ -381,6 +398,8 @@ export function OrderQuick({
                         : 'orders.sendAgain',
                 ),
           submit: t(first ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit'),
+          // the colour belongs to the confirm of a draft alone: the sends keep the page's look
+          colour: confirming ? confirmColour : undefined,
         }
       : null;
   const main = filled && step !== null;
@@ -407,6 +426,7 @@ export function OrderQuick({
               <IconRepeat size={ICON_SIZES.button} />
             ),
             onClick: press,
+            colour: step.colour,
           },
         ]
       : []),
@@ -415,7 +435,7 @@ export function OrderQuick({
   return (
     <>
       {main && (
-        <ActionButton meaning="main" wide onClick={press}>
+        <ActionButton meaning="main" wide actColour={step.colour} onClick={press}>
           {step.label}
         </ActionButton>
       )}
@@ -430,6 +450,7 @@ export function OrderQuick({
           outcome={outcome}
           choice={choice}
           rest={restOf(order)}
+          colour={step.colour}
           onSend={send(doc, confirming)}
           onTheirs={(current) => {
             setAsking(false);
