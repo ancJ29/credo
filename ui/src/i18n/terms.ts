@@ -40,6 +40,10 @@ export const TERMS: Term[] = [
       },
       { at: 'orders.customer', why: "an order's customer, its column" },
       {
+        at: 'orders.placeNone',
+        why: "a company's own customer, said where the address pick has none saved",
+      },
+      {
         at: 'contact.kept',
         why: "a company's own customer, said under the window that adds their contact",
       },
@@ -168,5 +172,11 @@ export const TERMS: Term[] = [
     thing: 'a button that opens a dialog',
     use: 'its words with no trailing "…" (real truncation ends in one)',
     variants: [/…$/],
+    kept: [
+      {
+        at: 'orders.placeLinkHint',
+        why: 'a link’s example in its field, which ends in “…” as the link’s start does; no button',
+      },
+    ],
   },
 ];
