@@ -29,6 +29,9 @@ const RECORD = {
     { name: 'Nước mắm', quantity: 6, amount: 270000 },
     { name: 'Trà nhài', quantity: 3, amount: 195000 },
   ],
+  // A company's own steps, a driver's tabs: stored data, never translated (the last is a 40-character word).
+  stepTabs: ['Chờ lấy hàng · 1', 'Đang giao · 0', 'Đã giao · 5', 'Không giao · 1'],
+  longStepTab: 'Chờ khách xác nhận lại địa chỉ giao · 1',
   staffMember: 'Nhân viên',
   shop: 'Công ty An Phát',
   longShop: 'Công ty trách nhiệm hữu hạn Thương mại và Dịch vụ An Phát Thịnh Vượng',
@@ -51,6 +54,8 @@ export const SAMPLES: Record<
     shortNameTwo: string;
     phone: string;
     people: readonly { name: string; phone: string }[];
+    stepTabs: readonly string[];
+    longStepTab: string;
     lines: readonly { name: string; quantity: number; amount: number }[];
     staffMember: string;
     actions: string;

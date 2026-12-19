@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -66,5 +67,32 @@ describe('PageTabs', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Two' }));
 
     expect(mounted).toHaveBeenCalled();
+  });
+
+  it('draws every name whole when they are many and long, in the one list and the one order', () => {
+    const long = [
+      { value: 'a', label: 'Chờ lấy hàng · 1', panel: <p>A</p> },
+      { value: 'b', label: 'Đang giao · 0', panel: <p>B</p> },
+      { value: 'c', label: 'Đã giao · 5', panel: <p>C</p> },
+      { value: 'd', label: 'Chờ khách xác nhận lại địa chỉ giao · 1', panel: <p>D</p> },
+    ];
+    draw(<PageTabs tabs={long} value="a" onChange={vi.fn()} />);
+
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(
+      long.map((tab) => tab.label),
+    );
+    expect(screen.getAllByRole('tablist')).toHaveLength(1);
+  });
+
+  it('holds its row the same where the names fit, and lets them wrap where they do not: no sideways scroll, no name cut', () => {
+    const css = readFileSync('src/components/organisms/PageTabs.module.css', 'utf8');
+    const rule = (selector: string) =>
+      new RegExp(`(?:^|\\n)\\${selector}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+
+    expect(rule('.list')).toContain('flex-wrap: wrap');
+    expect(css).not.toMatch(/overflow-x|nowrap/);
+    expect(rule('.tab')).toContain('white-space: normal');
+    expect(rule('.tab')).toContain('max-width: 100%');
+    expect(rule('.tab')).not.toMatch(/flex-shrink:\s*0/);
   });
 });

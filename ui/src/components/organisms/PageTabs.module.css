@@ -1,16 +1,17 @@
-/* A phone's tabs scroll sideways rather than wrap. */
+/* The names stand in one row where they fit; where they do not they wrap onto the next row, each whole, and never scroll sideways. */
 .list {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
+  flex-wrap: wrap;
 }
 
+/* A tab never outgrows its row: a name longer than the row wraps inside its own tab. */
 .tab {
-  flex-shrink: 0;
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+  line-height: 1.25;
 }
 
-/* On a phone a tab keeps 8 px each side, so the three of the driver's page (the third, "Không giao · n", included) stand whole in 390 px; more tabs than fit scroll. */
+/* On a phone a tab keeps 8 px each side, so as many as fit stand in one row. */
 @media (--phone) {
   .tab {
     padding-inline: 8px;

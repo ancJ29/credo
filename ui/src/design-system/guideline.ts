@@ -2292,14 +2292,18 @@ export const GUIDELINE: {
       fixes: [
         'Its line: the names at the start over a rule, in semibold, the open one marked by an underline and its name in the brand’s text colour (the theme’s, for every Tabs).',
         'Its panels: only the open one is drawn, so what a panel reads, it reads when its tab opens.',
-        'Its phone: the names scroll sideways and never wrap.',
+        'Its row: the names stand in one row where they fit; where they do not, they wrap onto the next row, each whole, and never scroll sideways.',
       ],
       states: [
         { name: 'First open', line: 'The first tab marked, its panel under the line.' },
         { name: 'Another open', line: 'A later tab marked, its panel under the line.' },
         {
           name: 'On a phone',
-          line: 'The tab names scroll across the phone’s width; the chosen one is marked.',
+          line: 'The tab names fill the phone’s width in one row; the chosen one is marked.',
+        },
+        {
+          name: 'Four long tabs, on a phone',
+          line: 'Names that do not fit one row wrap onto the next, each whole; one of forty characters wraps inside its own tab.',
         },
       ],
       serves: 'A screen picks parts, never a style',
