@@ -13,6 +13,7 @@ import {
   statusOf,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
+import { IconPencil } from '@tabler/icons-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type OrderResult } from '../api';
@@ -32,7 +33,10 @@ import {
   useStateWord,
   useStatusWords,
 } from '../flow';
+import { ActionButton } from '../components/atoms/ActionButton';
 import { STATUS_COLOUR } from '../components/atoms/StatusBadge';
+import { flowIconNode, ICON_SIZES } from '../design-system/tokens';
+import { usePhone } from '../usePhone';
 import { StatusNote } from './OrderHead';
 import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
@@ -187,6 +191,28 @@ function StepSays({
   );
 }
 
+/** The act that takes a confirmed order back to draft, for the page's "⋯" menu (its press is `reopenPressed` of `OrderStatusRow`, whose confirm window it opens); none where it may not be offered. */
+export function useReopenAct(
+  page: PageProps,
+  doc: OrderDoc | null,
+  mayEdit: boolean,
+): { word: string; icon: ReactNode } | undefined {
+  const { t } = useTranslation();
+  const actOf = usePressActs(page);
+  const iconOf = usePressIcons(page);
+  if (doc === null || !mayEdit || !mayReopen(doc.record)) return undefined;
+  const icon = iconOf('order', 'reopen');
+  return {
+    word: actOf('order', 'reopen') ?? t('flow.button.order.reopen'),
+    icon:
+      icon === undefined ? (
+        <IconPencil size={ICON_SIZES.button} />
+      ) : (
+        flowIconNode(icon, ICON_SIZES.button)
+      ),
+  };
+}
+
 /** An order's status buttons in one row, where the legacy app puts them: the main act filled (the confirm of a draft, the give of a confirmed order whose delivery is gone, else the company's next move), the company's moves, the give again or of the rest, and last the take-away in red (the rest's cancel, or the order's), each for whoever may. The confirm and the give open one dialog for the driver and the day, at every width; a company that confirms first confirms at once. The cancel's question is `CancelAsk`. */
 export function OrderStatusRow({
   page,
@@ -200,6 +226,8 @@ export function OrderStatusRow({
   urgent,
   plain = false,
   filled,
+  part = 'row',
+  reopenPressed = 0,
   onDone,
   onTheirs,
 }: {
@@ -221,14 +249,25 @@ export function OrderStatusRow({
   mayCancel: boolean;
   /** The press that marks the order urgent or takes the mark off, plain, after the give and the reopen; none draws none (a phone has it in the "⋯" menu). */
   urgent?: { word: string; icon: ReactNode; onPress: () => void };
+  /** `row`: the forward presses and the note (and the windows of the give and of the reopen); `cancel`: the take-away alone, with its window, drawn last on the page. Both parts are drawn from the same props. */
+  part?: 'row' | 'cancel';
+  /** The "⋯" menu's "Chuyển về nháp" pressed: each press opens the reopen's confirm window (the press is not drawn in the row). */
+  reopenPressed?: number;
   onDone: (saved: SavedOrder) => void;
   onTheirs: (current: OrderDoc) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const phone = usePhone();
   const actOf = usePressActs(page);
   const colourOf = usePressColours(page);
   const iconOf = usePressIcons(page);
   const [asking, setAsking] = useState<'give' | 'cancel' | 'reopen' | null>(null);
+  // Each press of the menu's item asks the reopen, once.
+  const [seenReopen, setSeenReopen] = useState(reopenPressed);
+  if (seenReopen !== reopenPressed) {
+    setSeenReopen(reopenPressed);
+    setAsking('reopen');
+  }
   const flow = useFlow(page);
   const words = useStatusWords(page);
   const stateWord = useStateWord();
@@ -286,15 +325,6 @@ export function OrderStatusRow({
   const reopens = mayEdit && mayReopen(order);
   const reopenAct = actOf('order', 'reopen');
   const reopenWord = reopenAct ?? t('flow.button.order.reopen');
-  if (reopens) {
-    acts.push({
-      key: 'reopen',
-      word: reopenWord,
-      colour: colourOf('order', 'reopen'),
-      icon: iconOf('order', 'reopen'),
-      onPress: () => setAsking('reopen'),
-    });
-  }
   if (urgent !== undefined) {
     acts.push({ key: 'urgent', word: urgent.word, symbol: urgent.icon, onPress: urgent.onPress });
   }
@@ -313,12 +343,8 @@ export function OrderStatusRow({
         }
       : undefined;
   const closeAsk = () => setAsking(null);
-  // the confirm made at once says what it left under the row; the give's dialog says its own, and so does the cancel's outcome here
-  const said = alone
-    ? steps.sending
-    : asking === 'reopen' || steps.reopening.outcome
-      ? steps.reopening
-      : steps.cancelling;
+  // the confirm made at once says what it left under the row, else the reopen's outcome; the give's dialog says its own, and the cancel's outcome is said under the cancel
+  const said = alone ? steps.sending : steps.reopening;
   // Where no step is left to press, the row says why, in the status's own look: the end of the road (delivered, cancelled, a company's own last step) or a sent order that moves by itself.
   const path = flowPath(FLOW_KINDS, flow, 'order').steps.map(({ key }) => key);
   const here = path.indexOf(statusOf(FLOW_KINDS, flow, 'order', order));
@@ -334,6 +360,51 @@ export function OrderStatusRow({
                 word: words.named('order', 'fulfilled') ?? stateWord('fulfilled'),
               })
             : undefined;
+  const cancelling = take !== undefined && (
+    <CancelAsk
+      asking={asking === 'cancel'}
+      title={takeWord}
+      text={
+        takeRest
+          ? t('orders.cancelRestText')
+          : t(order.request ? 'orders.cancelOrderSentText' : 'orders.cancelOrderText')
+      }
+      confirm={
+        takeRest
+          ? t('orders.cancelRest')
+          : cancelAct === undefined
+            ? t('orders.cancelOrderConfirm', { number: order.number })
+            : t('orders.actOn', { act: cancelAct, number: order.number })
+      }
+      busy={steps.cancelling.busy}
+      reasons={takeRest ? undefined : orderReasons(t)}
+      onCancel={cancel(doc)}
+      onClose={closeAsk}
+    />
+  );
+  if (part === 'cancel') {
+    if (take === undefined) return null;
+    return (
+      <Stack gap={8} align={phone ? 'stretch' : 'flex-start'}>
+        <ActionButton
+          meaning="other"
+          wide={phone}
+          actColour={take.colour ?? 'danger'}
+          actIcon={take.icon ?? 'circle-x'}
+          busy={steps.busy}
+          onClick={take.onPress}
+        >
+          {take.word}
+        </ActionButton>
+        <StepSays
+          outcome={steps.cancelling.outcome}
+          forbidden={t('orders.cancelOrderForbidden')}
+          onTheirs={onTheirs}
+        />
+        {cancelling}
+      </Stack>
+    );
+  }
   return (
     <Stack gap={8}>
       <OrderMoves
@@ -342,7 +413,6 @@ export function OrderStatusRow({
         unsaved={unsaved}
         filled={filled && (!gives || steps1)}
         acts={acts}
-        take={take}
         busy={steps.busy}
         below={
           <StepSays
@@ -398,28 +468,6 @@ export function OrderStatusRow({
           keep={t('orders.keepAsIs')}
           busy={steps.reopening.busy}
           onCancel={reopen(doc)}
-          onClose={closeAsk}
-        />
-      )}
-      {take !== undefined && (
-        <CancelAsk
-          asking={asking === 'cancel'}
-          title={takeWord}
-          text={
-            takeRest
-              ? t('orders.cancelRestText')
-              : t(order.request ? 'orders.cancelOrderSentText' : 'orders.cancelOrderText')
-          }
-          confirm={
-            takeRest
-              ? t('orders.cancelRest')
-              : cancelAct === undefined
-                ? t('orders.cancelOrderConfirm', { number: order.number })
-                : t('orders.actOn', { act: cancelAct, number: order.number })
-          }
-          busy={steps.cancelling.busy}
-          reasons={takeRest ? undefined : orderReasons(t)}
-          onCancel={cancel(doc)}
           onClose={closeAsk}
         />
       )}
