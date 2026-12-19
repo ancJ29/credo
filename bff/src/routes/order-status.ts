@@ -12,6 +12,8 @@ import {
   receivedBackRequestSchema,
   seenRequestSchema,
   returnProblem,
+  mayReopen,
+  reopenOrderRequestSchema,
   returnRequestSchema,
   serverDay,
   statusOf,
@@ -67,6 +69,55 @@ export function registerOrderStatusRoutes(
             throw conflict(found);
           }
           return [{ kind: 'order', id, move: body.status }];
+        },
+        stampOf(whoOf(request), now(), dateNow()),
+      );
+      const done = await changeAll(request, act.parts, act.fresh);
+      entry.flowed(act.flowed());
+      const [withdrawn, saved] = link ? done : [null, done[0]];
+      return {
+        ...entered(request, entry, saved),
+        request: withdrawn && movedOf(withdrawn),
+      };
+    },
+  );
+
+  /** A confirmed order taken back to draft (`orders.canEdit`), over the version read, while nothing of it has left
+   * (`mayReopen`): its waiting delivery is cancelled with it and its goods are freed by the engine. A press again
+   * after its answer was lost, the order already a draft, is answered as it stands; a moved version or an order that
+   * may not go back is a 409. */
+  app.post(
+    orderRoutes.reopen(':id'),
+    guarded(right('orders.canEdit'), { audit: 'order.reopen', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(reopenOrderRequestSchema, request.body);
+      const id = filedIdOf(request, 'orders');
+      const held = await findFiled(request.storage, 'orders', id);
+      const link = held.record.request;
+      const act = flowAct(
+        await readFlow(request.storage),
+        [
+          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
+          { kind: 'order', of: listOf('orders', id), pressed: id },
+        ],
+        (lookup) => {
+          const found = mustFind(lookup(listOf('orders', id)), id);
+          if (found.v !== body.version) {
+            if (found.record.state === 'draft') return [];
+            throw conflict(found);
+          }
+          if (!mayReopen(found.record)) throw conflict(found);
+          const {
+            status: _status,
+            confirmedOn: _on,
+            dropped: _dropped,
+            corrected: _corrected,
+            ...rest
+          } = found.record;
+          return [
+            { kind: 'order', id, button: 'reopen', next: { ...rest, state: 'draft', request: null } },
+          ];
         },
         stampOf(whoOf(request), now(), dateNow()),
       );

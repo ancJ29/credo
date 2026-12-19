@@ -27,6 +27,8 @@ export const ORDER_FLOW: FlowKind = {
     confirm: { from: ['draft'], to: 'confirmed' },
     send: { from: ['confirmed'], to: 'confirmed' },
     cancel: { from: ['draft', 'confirmed'], to: 'cancelled' },
+    // a confirmed order taken back to draft (`mayReopen` is the route's check)
+    reopen: { from: ['confirmed'], to: 'draft' },
     fulfil: {
       from: ['confirmed'],
       to: 'fulfilled',
@@ -63,6 +65,13 @@ export const ORDER_FLOW: FlowKind = {
     at: { confirmed: ['free', 'held', 'out'], fulfilled: ['out'] },
   },
   enter: {
+    // an order back to draft cancels its waiting delivery, with no reason
+    draft: (_order, before, get) => {
+      const id = linkOf(before)?.id;
+      return id !== undefined && get('request', id)?.state === 'waiting'
+        ? [{ kind: 'request', id, stage: 'cancelled' }]
+        : [];
+    },
     cancelled: (order, before, get) => {
       const id = linkOf(before)?.id;
       return [
