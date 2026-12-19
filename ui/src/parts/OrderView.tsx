@@ -89,7 +89,7 @@ function DraftGoodsRow({
   );
 }
 
-/** An order read, under the page's head and buttons, in tabs (the person page's part): the products first and open, then the information (the day, the customer's details, the delivery request, the note), then the history. The selected tab is the page's. */
+/** An order read, under the page's head and buttons, in tabs (the person page's part): the information first and open (the day, the customer's details, the delivery request, the note), then the products, then the history. The selected tab is the page's. */
 export function OrderView({
   doc,
   page,
@@ -233,11 +233,11 @@ export function OrderView({
   );
   return (
     <PageTabs
-      value={['lines', 'info', 'history'].includes(tab) ? tab : 'lines'}
+      value={['info', 'lines', 'history'].includes(tab) ? tab : 'info'}
       onChange={onTab}
       tabs={[
-        { value: 'lines', label: t('orders.lines'), panel: goods },
         { value: 'info', label: t('orders.tabInfo'), panel: info },
+        { value: 'lines', label: t('orders.lines'), panel: goods },
         { value: 'history', label: t('history.title'), panel: history },
       ]}
     />
