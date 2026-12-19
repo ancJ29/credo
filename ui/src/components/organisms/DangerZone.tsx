@@ -1,8 +1,10 @@
+import type { FlowColour } from '@credo/shared';
 import { Divider, Group, Paper, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { Fragment, type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  flowTone,
   ICON_SIZES,
   PHONE_QUERY,
   PRESS,
@@ -16,9 +18,16 @@ import { IconAction } from '../atoms/IconAction';
 import { Fold } from '../atoms/Fold';
 
 // One act of the zone: its title and the line that says what it does, the icon of its button and what the button does.
-export type DangerRow = { title: string; line: string; icon: ReactNode; onAct: () => void };
+// A row may carry the colour the company gave the act: on a phone its icon and title are drawn in it in place of red.
+export type DangerRow = {
+  title: string;
+  line: string;
+  icon: ReactNode;
+  onAct: () => void;
+  colour?: FlowColour;
+};
 
-/** The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step. Given `collapsible`, on a phone the card goes: the zone is the page's last row, its title in red words with a chevron at the end (one press of 44 px, folded when the page opens), and opened each act is a whole-row press in red words (icon and title, the reason line in grey under them) as the list's ⋯ sheet draws a red act; a tablet and a PC are unchanged. */
+/** The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step. Given `collapsible`, on a phone the card goes: the zone is the page's last row, its title in red words with a chevron at the end (one press of 44 px, folded when the page opens), and opened each act is a whole-row press in red words (icon and title, the reason line in grey under them) as the list's ⋯ sheet draws a red act, or in the colour a row is given (its icon and title; the zone's title, triangle and fold stay red); a tablet and a PC are unchanged. */
 export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsible?: boolean }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
@@ -57,7 +66,7 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
                 aria-label={row.title}
                 aria-describedby={`${id}-${at}`}
                 onClick={row.onAct}
-                c={TONES.danger}
+                c={row.colour === undefined ? TONES.danger : flowTone(row.colour)}
                 py="xs"
                 style={{ minHeight: PRESS, display: 'flex', alignItems: 'flex-start', gap: 12 }}
               >
@@ -65,7 +74,10 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
                   {row.icon}
                 </span>
                 <Stack gap={2}>
-                  <Text fw={WEIGHTS.emphasis} c={TONES.danger}>
+                  <Text
+                    fw={WEIGHTS.emphasis}
+                    c={row.colour === undefined ? TONES.danger : flowTone(row.colour)}
+                  >
                     {row.title}
                   </Text>
                   <Text {...TYPE.caption} id={`${id}-${at}`}>

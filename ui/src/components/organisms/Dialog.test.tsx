@@ -274,6 +274,20 @@ describe('Dialog', () => {
     );
   });
 
+  it('status-colors#S14: a main given a colour is filled in it, and a danger main never takes one', () => {
+    const coloured = { main: { label: 'Set', onClick: vi.fn(), colour: 'hue-5' as const } };
+    const { unmount } = draw(<Dialog {...base} acts={coloured} />);
+    const main = screen.getByRole('button', { name: 'Set' });
+    expect(main.getAttribute('data-colour')).toBe('hue-5');
+    expect(main.getAttribute('style') ?? '').toContain('var(--credo-dept-5)');
+    unmount();
+
+    draw(<Dialog {...base} acts={{ ...coloured, danger: true }} />);
+    const danger = screen.getByRole('button', { name: 'Set' });
+    expect(danger.hasAttribute('data-colour')).toBe(false);
+    expect(danger.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.danger}-`);
+  });
+
   it('presses the main when Enter is pressed in a field, and not while the main waits or is under way', async () => {
     const main = vi.fn();
     const field = <input aria-label="Code" />;

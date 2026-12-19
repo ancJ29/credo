@@ -81,4 +81,25 @@ describe('QuickActs', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.getByRole('group', { name: 'Acts' }).children).toHaveLength(2);
   });
+
+  it('status-colors#S14: an act given a colour draws its icon in it and its words as before, and one given none draws exactly as before', () => {
+    const { container } = draw(
+      <QuickActs
+        label="Acts"
+        acts={[
+          { key: 'a', label: 'Chốt đơn', icon: <svg />, onClick: vi.fn(), colour: 'hue-2' },
+          { key: 'b', label: 'Gọi', icon: <svg />, href: 'tel:0901', colour: 'success' },
+          { key: 'c', label: 'Khác', icon: <svg />, onClick: vi.fn() },
+        ]}
+      />,
+    );
+    const iconOf = (name: string) =>
+      screen.getByRole(name === 'Gọi' ? 'link' : 'button', { name }).firstElementChild!;
+    expect(iconOf('Chốt đơn').getAttribute('style')).toContain('color: var(--credo-dept-2)');
+    expect(iconOf('Gọi').getAttribute('style')).toContain(
+      'color: var(--mantine-color-success-filled)',
+    );
+    expect(iconOf('Khác').hasAttribute('style')).toBe(false);
+    expect(container.querySelectorAll('span[style]')).toHaveLength(2);
+  });
 });

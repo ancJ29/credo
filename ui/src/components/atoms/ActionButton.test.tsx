@@ -1,4 +1,4 @@
-import { CREDO_COLOUR } from '@credo/shared';
+import { CREDO_COLOUR, FLOW_COLOURS } from '@credo/shared';
 import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { IconRefresh } from '@tabler/icons-react';
@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { themeOf } from '../../design-system/appTheme';
 import { GUIDELINE } from '../../design-system/guideline';
-import { TONES } from '../../design-system/tokens';
+import { flowTone, TONES } from '../../design-system/tokens';
 import { atWidth, backToWide } from '../../../tests/width';
 import { ActionButton } from './ActionButton';
 import { ActionRow } from './ActionRow';
@@ -19,6 +19,73 @@ const draw = (node: React.ReactNode) =>
   );
 
 describe('ActionButton', () => {
+  it('status-colors#S14: a button given no colour draws exactly as before, and none of the thirteen leaves a trace on it', () => {
+    for (const meaning of ['main', 'other', 'quiet', 'danger'] as const) {
+      const bare = draw(<ActionButton meaning={meaning}>Act</ActionButton>);
+      const before = bare.container.innerHTML;
+      bare.unmount();
+      const left = draw(
+        <ActionButton meaning={meaning} actColour={undefined}>
+          Act
+        </ActionButton>,
+      );
+      expect(left.container.innerHTML, meaning).toBe(before);
+      expect(before, meaning).not.toContain('data-colour');
+      left.unmount();
+    }
+  });
+
+  it('status-colors#S14: a main is filled in the colour it is given and another is outlined in it, each of the thirteen, drawn as the theme names it', () => {
+    for (const colour of FLOW_COLOURS) {
+      const { unmount } = draw(
+        <>
+          <ActionButton meaning="main" actColour={colour}>
+            Filled
+          </ActionButton>
+          <ActionButton meaning="other" actColour={colour}>
+            Outlined
+          </ActionButton>
+        </>,
+      );
+      const filled = screen.getByRole('button', { name: 'Filled' });
+      const outlined = screen.getByRole('button', { name: 'Outlined' });
+      expect(filled.getAttribute('data-variant'), colour).toBe('filled');
+      expect(outlined.getAttribute('data-variant'), colour).toBe('outline');
+      expect(filled.getAttribute('data-colour'), colour).toBe(colour);
+      expect(outlined.getAttribute('data-colour'), colour).toBe(colour);
+      // the colour is Mantine's own pick for the theme colour, or the department's hue where it is a variable
+      const tone = flowTone(colour);
+      const wearing = (button: HTMLElement) =>
+        tone.startsWith('var(')
+          ? expect(button.getAttribute('style') ?? '', colour).toContain(tone)
+          : expect(button.getAttribute('style') ?? '', colour).toContain(
+              `--mantine-color-${tone}-`,
+            );
+      wearing(filled);
+      wearing(outlined);
+      // a filled one has white words, as the theme's filled looks do
+      expect(filled.getAttribute('style') ?? '', colour).toContain(
+        '--button-color: var(--mantine-color-white)',
+      );
+      unmount();
+    }
+  });
+
+  it('status-colors#S14: a quiet one and a danger never take a colour', () => {
+    for (const meaning of ['quiet', 'danger'] as const) {
+      const bare = draw(<ActionButton meaning={meaning}>Act</ActionButton>);
+      const before = bare.container.innerHTML;
+      bare.unmount();
+      const coloured = draw(
+        <ActionButton meaning={meaning} actColour="hue-4">
+          Act
+        </ActionButton>,
+      );
+      expect(coloured.container.innerHTML, meaning).toBe(before);
+      coloured.unmount();
+    }
+  });
+
   it('each meaning draws its look at one size and its words’ width', () => {
     const looks = [
       ['main', 'filled', false],
@@ -115,6 +182,7 @@ describe('ActionButton', () => {
       'label:content',
       'wide:meaning',
       'visibleFrom:meaning',
+      'actColour:content',
     ]);
   });
 

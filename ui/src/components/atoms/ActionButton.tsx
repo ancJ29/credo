@@ -1,7 +1,8 @@
+import type { FlowColour } from '@credo/shared';
 import { Button } from '@mantine/core';
 import { useContext, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { TONES, WEIGHTS } from '../../design-system/tokens';
+import { flowTone, TONES, WEIGHTS } from '../../design-system/tokens';
 import { useSizedIcon } from '../../iconSizes';
 import { InRowOnPhone } from '../../inRowOnPhone';
 
@@ -13,7 +14,7 @@ const LOOKS = {
   danger: { variant: 'filled', color: TONES.danger },
 } as const;
 
-/** The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide (and always on a phone in an `ActionRow`, which makes it as high as any full-width button); an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press. */
+/** The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide (and always on a phone in an `ActionRow`, which makes it as high as any full-width button); an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press. Given an `actColour` (a company’s pick for the act, one of the thirteen), a main is filled in it with white words and another is outlined in it, a white ground, its words and edge in the colour; a quiet one and a danger never take it, and with none the button is drawn as it always was. */
 export function ActionButton({
   meaning,
   children,
@@ -27,6 +28,7 @@ export function ActionButton({
   label,
   wide,
   visibleFrom,
+  actColour,
 }: {
   meaning: 'main' | 'other' | 'quiet' | 'danger';
   children: string;
@@ -40,13 +42,24 @@ export function ActionButton({
   label?: string;
   wide?: boolean;
   visibleFrom?: 'sm' | 'lg';
+  actColour?: FlowColour;
 }) {
   const sized = useSizedIcon();
   const inRowOnPhone = useContext(InRowOnPhone);
   const full = wide || inRowOnPhone;
   // `visibleFrom`: the width from which it is drawn, decided by the stylesheet (Mantine's break), so a narrower screen never shows it.
+  // A colour is worn by the main (filled) and another (outlined) only; the pick's name is kept on the button for a reader of the page.
+  const worn =
+    actColour !== undefined && (meaning === 'main' || meaning === 'other')
+      ? ({
+          variant: meaning === 'main' ? 'filled' : 'outline',
+          color: flowTone(actColour),
+          'data-colour': actColour,
+        } as const)
+      : {};
   const shared = {
     ...LOOKS[meaning],
+    ...worn,
     size: 'sm',
     fw: WEIGHTS.emphasis,
     fullWidth: full,

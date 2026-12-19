@@ -470,7 +470,16 @@ describe('buildPalette: the memo, value for value', () => {
     const failed: string[] = [];
     for (const colour of seeded(20261211, 3000)) {
       const p = buildPalette(colour);
-      const onWhite = [...p.departments, p.brand, p.danger, p.success, p.warning, p.textMuted];
+      // the thirteen step colours a button may wear, white words on them or theirs on white: the nine hues, the four tones (the grey at shade 7, its ladder's)
+      const onWhite = [
+        ...p.departments,
+        p.brand,
+        p.danger,
+        p.success,
+        p.warning,
+        p.textMuted,
+        greysOf(colour)[7],
+      ];
       if (onWhite.some((shade) => contrast(shade, WHITE) < 4.5)) failed.push(colour);
       else if (p.departments.some((shade) => contrast(shade, p.tint) < 4.5)) failed.push(colour);
       else if (new Set(p.departments).size !== 9) failed.push(colour);

@@ -67,4 +67,31 @@ describe('DangerZone', () => {
     expect(described('Lock the account')).toBe('Disable the sign-in');
     expect(described('Delete')).toBe('Remove for good');
   });
+
+  it('status-colors#S16: on a phone a row given a colour draws its icon and title in it, one given none stays red, and the zone’s own title stays red', () => {
+    atWidth('phone');
+    draw(
+      <DangerZone
+        collapsible
+        rows={[
+          { ...rows(vi.fn(), vi.fn())[0], colour: 'info' },
+          { ...rows(vi.fn(), vi.fn())[1], colour: 'hue-4' },
+          { title: 'Close', line: 'Shut it', icon: <svg />, onAct: vi.fn() },
+        ]}
+      />,
+    );
+    const zone = screen.getByRole('button', { name: words.dangerZone });
+    expect(zone.getAttribute('style') ?? '').not.toContain('hue');
+    fireEvent.click(zone);
+    const style = (name: string) =>
+      screen.getByRole('button', { name, hidden: true }).getAttribute('style') ?? '';
+    expect(style('Lock the account')).toContain('--mantine-color-gray-text');
+    expect(style('Delete')).toContain('var(--credo-dept-4)');
+    expect(style('Close')).toContain(`--mantine-color-${TONES.danger}`);
+    const title = screen.getByText('Delete', { selector: 'p' });
+    expect(title.getAttribute('style') ?? '').toContain('var(--credo-dept-4)');
+    expect(screen.getByText('Close', { selector: 'p' }).getAttribute('style') ?? '').toContain(
+      `--mantine-color-${TONES.danger}`,
+    );
+  });
 });

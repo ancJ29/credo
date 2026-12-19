@@ -555,7 +555,15 @@ function SectionTitleSample({ bare }: { bare?: boolean }) {
 }
 
 /** The danger zone, with the person page's two rows. */
-function DangerZoneSample({ one, collapsible }: { one?: boolean; collapsible?: boolean }) {
+function DangerZoneSample({
+  one,
+  collapsible,
+  coloured,
+}: {
+  one?: boolean;
+  collapsible?: boolean;
+  coloured?: boolean;
+}) {
   const { t } = useTranslation();
   const rows = [
     {
@@ -571,7 +579,18 @@ function DangerZoneSample({ one, collapsible }: { one?: boolean; collapsible?: b
     icon: <IconTrash size={ICON_SIZES.field} />,
     onAct: NOTHING,
   };
-  return <DangerZone rows={one ? [remove] : [...rows, remove]} collapsible={collapsible} />;
+  const shown = one
+    ? [remove]
+    : [...rows, { ...remove, colour: coloured ? ('hue-4' as const) : undefined }];
+  // The coloured state is seen opened: the plate opens the zone's fold once it is drawn.
+  const opening = (node: HTMLDivElement | null) => {
+    if (coloured) node?.querySelector('button')?.click();
+  };
+  return (
+    <div ref={opening}>
+      <DangerZone rows={shown} collapsible={collapsible} />
+    </div>
+  );
 }
 
 /** The section card, with a field in it. */
@@ -2081,9 +2100,9 @@ export const ENTRIES: Entry[] = [
     name: 'ActionButton',
     kind: 'Buttons',
     description:
-      'The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide (and always on a phone in an `ActionRow`, which makes it as high as any full-width button); an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press.',
+      'The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide (and always on a phone in an `ActionRow`, which makes it as high as any full-width button); an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press. Given an `actColour` (a company’s pick for the act, one of the thirteen), a main is filled in it with white words and another is outlined in it, a white ground, its words and edge in the colour; a quiet one and a danger never take it, and with none the button is drawn as it always was.',
     props:
-      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean · visibleFrom?: 'sm' | 'lg'",
+      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean · visibleFrom?: 'sm' | 'lg' · actColour?: FlowColour",
     useWhen: [
       'A page offers an act: one main action a page, the others as other or quiet.',
       'A delete’s last step, on the page that confirms it, is a danger.',
@@ -2615,7 +2634,7 @@ export const ENTRIES: Entry[] = [
     name: 'DangerZone',
     kind: 'Cards',
     description:
-      "The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step. Given `collapsible`, on a phone the card goes: the zone is the page's last row, its title in red words with a chevron at the end (one press of 44 px, folded when the page opens), and opened each act is a whole-row press in red words (icon and title, the reason line in grey under them) as the list's ⋯ sheet draws a red act; a tablet and a PC are unchanged.",
+      "The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step. Given `collapsible`, on a phone the card goes: the zone is the page's last row, its title in red words with a chevron at the end (one press of 44 px, folded when the page opens), and opened each act is a whole-row press in red words (icon and title, the reason line in grey under them) as the list's ⋯ sheet draws a red act, or in the colour a row is given (its icon and title; the zone's title, triangle and fold stay red); a tablet and a PC are unchanged.",
     props: 'rows: DangerRow[] · collapsible?: boolean',
     useWhen: ['A record’s page gathers the acts that lock it out or remove it, in one place.'],
     dontUseWhen: [
@@ -2629,6 +2648,11 @@ export const ENTRIES: Entry[] = [
       {
         name: 'Collapsible, closed, on a phone',
         node: <DangerZoneSample collapsible />,
+        phone: true as const,
+      },
+      {
+        name: 'A row in a colour, on a phone',
+        node: <DangerZoneSample collapsible coloured />,
         phone: true as const,
       },
     ],
@@ -2671,7 +2695,7 @@ export const ENTRIES: Entry[] = [
     name: 'Dialog',
     kind: 'Overlays',
     description:
-      'The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size) and the subject under it, what it holds, an optional problem and a foot of acts (on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has; given `mainFirst` it opens with its main act focused in place of its first box (for a dialog whose boxes come filled in).',
+      "The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size) and the subject under it, what it holds, an optional problem and a foot of acts (the main one drawn in the colour it is given, never in a danger's; on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has; given `mainFirst` it opens with its main act focused in place of its first box (for a dialog whose boxes come filled in).",
     props:
       'opened: boolean · onClose: () => void · title: string · subject?: string · acts?: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · wide?: boolean · hold?: boolean · mainFirst?: boolean · children?: ReactNode',
     useWhen: [
@@ -2855,7 +2879,7 @@ export const ENTRIES: Entry[] = [
     name: 'QuickActs',
     kind: 'Buttons',
     description:
-      "A record’s acts in one row: equal columns (up to four), each an icon over its words, 64 px tall, a press or a link to an address outside the app (a phone call’s `tel:`). The words are whole, wrapping to a second line and never cut. The row is named for a reader of the screen by `label`. An act that has `short` draws it under its icon, and is still named by its whole `label`. An act that is `only: 'pc'` is left out of the row: it is the head's (`RecordActs`).",
+      "A record’s acts in one row: equal columns (up to four), each an icon over its words, 64 px tall, a press or a link to an address outside the app (a phone call’s `tel:`). The words are whole, wrapping to a second line and never cut. The row is named for a reader of the screen by `label`. An act that has `short` draws it under its icon, and is still named by its whole `label`. An act that is `only: 'pc'` is left out of the row: it is the head's (`RecordActs`). An act given a `colour` draws its icon in it.",
     props: 'label: string · acts: QuickAct[]',
     useWhen: ['A record’s page on a phone has three or four acts besides its main one.'],
     dontUseWhen: [
@@ -2870,7 +2894,7 @@ export const ENTRIES: Entry[] = [
     name: 'MoveRow',
     kind: 'Buttons',
     description:
-      'The moves a record allows from where it stands: one button for each status the company’s map allows, each named for its act (the status’s own act, or “Chuyển sang” and its name), a press moving at once and asking nothing. The label names the group for a screen reader and is not drawn. Busy while a move is made, it takes no second press; `disabled` takes every press while the page cannot move yet, and `hint` says why under the buttons; what the move left (a refusal, a newer record) is `says`, drawn under the buttons. A move given as `main` is the page’s one filled button, above the others (the whole width on a phone), pressed as any other; the row then keeps the rest. With no move to offer it draws nothing, so a company that sets none has no row.',
+      'The moves a record allows from where it stands: one button for each status the company’s map allows, each named for its act (the status’s own act, or “Chuyển sang” and its name), a press moving at once and asking nothing, drawn in the colour the company gave it where it gave one (the main filled, another outlined). The label names the group for a screen reader and is not drawn. Busy while a move is made, it takes no second press; `disabled` takes every press while the page cannot move yet, and `hint` says why under the buttons; what the move left (a refusal, a newer record) is `says`, drawn under the buttons. A move given as `main` is the page’s one filled button, above the others (the whole width on a phone), pressed as any other; the row then keeps the rest. With no move to offer it draws nothing, so a company that sets none has no row.',
     props:
       'label: string · moves: readonly Move[] · busy: boolean · disabled?: boolean · hint?: string · main?: Move · onMove: (key: string) => void · says?: ReactNode',
     useWhen: [
