@@ -7,6 +7,7 @@ import {
   deliverSentRequestSchema,
   failDeliveryRequestSchema,
   deliveryRoutes,
+  customerIdOf,
   filledFrom,
   madeOn,
   moveDeliveryRequestSchema,
@@ -123,7 +124,7 @@ export function registerDeliveryRoutes(
             ...found,
             customer: filledFrom(
               found.customer,
-              customers.find(({ record }) => record.id === found.customer.id)?.record,
+              customers.find(({ record }) => record.id === customerIdOf(found.customer))?.record,
             ),
             state: 'delivered',
             deliveredAt: found.deliveredAt ?? now(),
