@@ -121,12 +121,12 @@ describe('the delivery requests of a range of days', () => {
 
   it('reads a `to` that is no day as that one day', async () => {
     openApp(`/deliveries?day=${DEMO_TODAY}&to=nonsense`, { as: LAN });
-    expect((await box()).textContent).toBe(boxDays(DEMO_TODAY));
+    expect((await box()).textContent).toBe(`${words.history.today} · ${boxDays(DEMO_TODAY)}`);
   });
 
   it('reads a `to` that is not after `day` as that one day', async () => {
     openApp(`/deliveries?day=${DEMO_TODAY}&to=${addDays(DEMO_TODAY, -2)}`, { as: LAN });
-    expect((await box()).textContent).toBe(boxDays(DEMO_TODAY));
+    expect((await box()).textContent).toBe(`${words.history.today} · ${boxDays(DEMO_TODAY)}`);
   });
 
   it('opens a link of more than 31 days on its first day alone, and says why under the box until the next pick', async () => {

@@ -56,10 +56,7 @@ describe('for you to deliver, first in the orders', () => {
     await user.click(rows[0]);
 
     expect(
-      await screen.findByRole('heading', {
-        level: 2,
-        name: words.orders.requestTitle.replace('{{number}}', waitingOnes[0].number),
-      }),
+      await screen.findByRole('heading', { level: 1, name: waitingOnes[0].number }),
     ).toBeTruthy();
   });
 
@@ -125,10 +122,7 @@ describe('a delivery of an earlier day still waiting', () => {
     await user.click(rows[0]);
 
     expect(
-      await screen.findByRole('heading', {
-        level: 2,
-        name: words.orders.requestTitle.replace('{{number}}', stillWaiting.number),
-      }),
+      await screen.findByRole('heading', { level: 1, name: stillWaiting.number }),
     ).toBeTruthy();
   });
 

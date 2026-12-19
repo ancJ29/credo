@@ -1,5 +1,5 @@
 import { DEMO_DELIVERIES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
@@ -21,47 +21,41 @@ afterEach(() => {
 });
 
 describe('the photo and its buttons on one screen', () => {
-  it('draws the picture whole, at most 280 px high and centred, under a heading the size of the page’s others', async () => {
+  it('draws the picture with the line that asks to check it, and Send and Retake in the driver’s fixed bar, the way to take the photo gone', async () => {
     atWidth('phone');
     openApp(`/my-deliveries/${waiting.id}`, { as: 'EMP-0005' });
+    const bar = await screen.findByTestId('bottom-bar');
+    expect(bar.getAttribute('data-variant')).toBe('driver');
+    expect(within(bar).getByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
     await userEvent.upload(await screen.findByLabelText(words.myDeliveries.photoField), picture());
 
     const image = await screen.findByRole('img', { name: words.myDeliveries.photoAlt });
-    expect(image.getAttribute('style')).toContain('max-height: min(280px, 50dvh)');
-    expect(image.getAttribute('style')).toContain('contain');
-    expect(image.getAttribute('style')).toContain('align-self: center');
-    const heading = screen.getByRole('heading', { level: 3, name: words.myDeliveries.photoTitle });
-    const other = screen.getByRole('heading', { level: 3, name: words.orders.customer });
-    expect(heading.getAttribute('style')).toBe(other.getAttribute('style'));
-    expect(heading.getAttribute('style')).toBeTruthy();
+    expect(image.closest('[data-testid="bottom-bar"]')).toBeNull();
+    expect(screen.getByText(words.myDeliveries.photoReview)).toBeTruthy();
+    for (const name of [words.myDeliveries.send, words.myDeliveries.retake]) {
+      expect(within(bar).getByRole('button', { name })).toBeTruthy();
+    }
+    expect(within(bar).queryByRole('button', { name: words.myDeliveries.deliver })).toBeNull();
   });
 
-  it('brings Send and Take again into view once the picture has loaded, again for a second one, and never before one', async () => {
+  it('moves nothing when the picture has loaded, again for a second one: the presses are in the fixed bar, so no view is scrolled to them', async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
     openApp(`/my-deliveries/${waiting.id}`, { as: 'EMP-0005' });
     const camera = await screen.findByLabelText(words.myDeliveries.photoField);
     await screen.findByRole('button', { name: words.myDeliveries.deliver });
-    expect(scroll).not.toHaveBeenCalled();
-
-    await userEvent.upload(camera, picture());
-    const image = await screen.findByRole('img', { name: words.myDeliveries.photoAlt });
-    // taken but not yet loaded: its height is not known, nothing moves
-    expect(scroll).not.toHaveBeenCalled();
-    fireEvent.load(image);
-    expect(scroll).toHaveBeenCalledTimes(1);
-    expect(scroll).toHaveBeenCalledWith({ block: 'end' });
-    const send = screen.getByRole('button', { name: words.myDeliveries.send });
-    const again = screen.getByRole('button', { name: words.myDeliveries.again });
-    expect(scroll.mock.contexts[0]).toBe(send.parentElement);
-    expect(scroll.mock.contexts[0]).toBe(again.parentElement);
 
     await userEvent.upload(camera, picture());
     fireEvent.load(await screen.findByRole('img', { name: words.myDeliveries.photoAlt }));
-    expect(scroll).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: words.myDeliveries.send })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.myDeliveries.retake })).toBeTruthy();
+
+    await userEvent.upload(camera, picture());
+    fireEvent.load(await screen.findByRole('img', { name: words.myDeliveries.photoAlt }));
+    expect(scroll).not.toHaveBeenCalled();
   });
 
-  it('does nothing where the browser has no scrollIntoView', async () => {
+  it('draws the same where the browser has no scrollIntoView', async () => {
     openApp(`/my-deliveries/${waiting.id}`, { as: 'EMP-0005' });
     await userEvent.upload(await screen.findByLabelText(words.myDeliveries.photoField), picture());
     fireEvent.load(await screen.findByRole('img', { name: words.myDeliveries.photoAlt }));
