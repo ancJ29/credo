@@ -138,7 +138,7 @@ export function MoveRow({
             icon={act?.uiIcon === true ? <IconUserPlus size={ICON_SIZES.button} /> : undefined}
             busy={busy}
             disabled={disabled}
-            onClick={() => (act ? act.onPress() : onMove(move!.key))}
+            onClick={() => (act ? act.onPress() : onMove(move.key))}
           >
             {act?.word ?? move!.word}
           </ActionButton>
