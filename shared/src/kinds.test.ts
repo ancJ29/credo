@@ -16,6 +16,10 @@ const EXAMPLES: Record<string, Record<string, unknown>> = {
   'closedDay:20261215-1105-c4d9': { driver: { id: 'd1', code: 'EMP-1', name: 'An' } },
 };
 
+/** The later forms that only add a shape or a field to be read, converting nothing: a `null` migration, named here
+ * so that a later form with none stays a mistake everywhere else. */
+const STAMP_ONLY = new Set(['order:20261219-1612-d4a9', 'request:20261219-1612-e6b3']);
+
 describe('the kinds of record', () => {
   it('has a version once, in one list or across two, and in the format a date, a time and four hex digits', () => {
     const own = Object.entries(KINDS).flatMap(([name, kind]) =>
@@ -38,12 +42,16 @@ describe('the kinds of record', () => {
     }
   });
 
-  it('has a first form that converts nothing and every later one a function', () => {
+  it('has a first form that converts nothing and every later one a function, but the ones that only stamp a new shape', () => {
     for (const [name, kind] of Object.entries(KINDS)) {
       expect(kind.forms.length, name).toBeGreaterThan(0);
       expect(kind.forms[0].migrate, name).toBeNull();
       for (const form of kind.forms.slice(1)) {
-        expect(typeof form.migrate, `${name} ${form.version}`).toBe('function');
+        if (STAMP_ONLY.has(`${name}:${form.version}`)) {
+          expect(form.migrate, `${name} ${form.version}`).toBeNull();
+        } else {
+          expect(typeof form.migrate, `${name} ${form.version}`).toBe('function');
+        }
       }
     }
   });
@@ -58,7 +66,7 @@ describe('the kinds of record', () => {
     try {
       for (const [name, kind] of Object.entries(KINDS)) {
         for (const [index, form] of kind.forms.entries()) {
-          if (index === 0) continue;
+          if (index === 0 || STAMP_ONLY.has(`${name}:${form.version}`)) continue;
           const example = EXAMPLES[`${name}:${form.version}`];
           expect(example, `${name} ${form.version} has an example`).toBeDefined();
           const frozen = Object.freeze({ ...example });
@@ -69,6 +77,22 @@ describe('the kinds of record', () => {
     } finally {
       Date.now = real.now;
       Math.random = real.random;
+    }
+  });
+
+  it('lays only the newest version on a record of a kind whose later forms convert nothing, the customer in it left as it is', () => {
+    const customer = { id: 'c1', code: 'KH-001', name: 'A', extra: {} };
+    const walkIn = { walkIn: true, name: 'Khách lẻ', extra: {} };
+    for (const kind of [KINDS.order, KINDS.request]) {
+      expect(upgraded(kind, { id: 'x', customer })).toEqual({
+        id: 'x',
+        customer,
+        schemaVersion: newestOf(kind),
+      });
+      // a walk-in buyer holds no customer's form, so nothing of a customer's migrations reaches it
+      expect(upgraded(kind, { id: 'x', customer: walkIn })).toMatchObject({
+        customer: { walkIn: true, name: 'Khách lẻ' },
+      });
     }
   });
 
