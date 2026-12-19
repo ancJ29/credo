@@ -25,6 +25,17 @@ export type OrderFilter = {
   choose: (value: string) => Partial<OrderCriteria>;
 };
 
+/** The status filter's choices: the order kind's statuses in path order (`wordOf` says each by its key), "Cần bạn xử lý" first where `turns` says the viewer has a department's turn. */
+export const orderStatusChoices = (
+  flow: FlowConfig,
+  wordOf: (status: string) => string,
+  t: TFunction,
+  turns = false,
+): FilterChoice[] => [
+  ...(turns ? [{ value: ORDER_TURN, label: t('orders.yourTurn') }] : []),
+  ...flowRows(FLOW_KINDS, flow, 'order').map(({ key }) => ({ value: key, label: wordOf(key) })),
+];
+
 /** The three filters, in the bar's order: the status of the order kind in path order (`wordOf` says each by its key; "Cần bạn xử lý", the orders in the viewer's department's turn, comes first where `turns` says the viewer has one), the delivery day and the urgent ones alone. */
 export function orderFilters(
   criteria: OrderCriteria,
@@ -45,13 +56,7 @@ export function orderFilters(
       key: 'status',
       label: t('orders.filterStatus'),
       all,
-      choices: [
-        ...(turns ? [{ value: ORDER_TURN, label: t('orders.yourTurn') }] : []),
-        ...flowRows(FLOW_KINDS, flow, 'order').map(({ key }) => ({
-          value: key,
-          label: wordOf(key),
-        })),
-      ],
+      choices: orderStatusChoices(flow, wordOf, t, turns),
       chosen: criteria.status,
       set: criteria.status !== '',
       choose: (value) => ({ status: value }),

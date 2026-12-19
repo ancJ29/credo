@@ -52,7 +52,12 @@ import {
   orderIsUrgent,
   orderSetup,
 } from '../../orderFilter';
-import { OrderFilterDrawer, orderBarFilters, orderFilters } from '../../parts/orderFilters';
+import {
+  OrderFilterDrawer,
+  orderBarFilters,
+  orderFilters,
+  orderStatusChoices,
+} from '../../parts/orderFilters';
 import { textIn } from '../../listSheet';
 import { groupsShown, pageOfRows } from '../../paging';
 import { useListState } from '../../useListState';
@@ -99,13 +104,8 @@ export function OrdersPage(page: PageProps) {
   const turns = useTurns(page, words.flow);
   /** Whether it is the viewer's department's turn on an order, by its own status or its waiting delivery's. */
   const mine = (order: Order) => turns.isMine(order, loaded.liveOf(order.id));
-  const filters = orderFilters(
-    criteria,
-    words.flow,
-    (key) => words.named('order', key) ?? stateWord(key),
-    t,
-    turns.mine,
-  );
+  const statusWord = (key: string) => words.named('order', key) ?? stateWord(key);
+  const filters = orderFilters(criteria, words.flow, statusWord, t, turns.mine);
   const filtered = filters.some(({ set }) => set);
   const narrowed = criteria.q.trim() !== '' || filtered;
   const narrowing = useListNarrowing({
@@ -280,8 +280,7 @@ export function OrdersPage(page: PageProps) {
     ];
   };
   /** The phone's status chips: "Tất cả" and a chip for each status the filter names (never "Cần bạn xử lý", which has no colour of its own) that keeps an order, or is the one chosen. They set the filter's own status, through the same `narrow`, so the chip and "Lọc" are one state. */
-  const statusChoices = filters.find(({ key }) => key === 'status')?.choices ?? [];
-  const chips = statusChoices
+  const chips = orderStatusChoices(words.flow, statusWord, t, turns.mine)
     .filter(({ value }) => value !== ORDER_TURN)
     .map(({ value, label }) => ({
       value,
