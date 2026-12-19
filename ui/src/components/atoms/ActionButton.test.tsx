@@ -1,4 +1,4 @@
-import { CREDO_COLOUR, FLOW_COLOURS, type FlowColour } from '@credo/shared';
+import { colourValues, CREDO_COLOUR, FLOW_COLOURS, type FlowColour } from '@credo/shared';
 import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { IconRefresh } from '@tabler/icons-react';
@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { themeOf } from '../../design-system/appTheme';
 import { GUIDELINE } from '../../design-system/guideline';
-import { flowTone, TONES } from '../../design-system/tokens';
+import { STATUS_BUTTON, TONES } from '../../design-system/tokens';
 import { atWidth, backToWide } from '../../../tests/width';
 import { ActionButton } from './ActionButton';
 import { ActionRow } from './ActionRow';
@@ -42,19 +42,22 @@ describe('ActionButton', () => {
     }
   });
 
-  it('status-colors#S14: a colour no list holds (an inherited name) leaves the button as before', () => {
+  it('status-colors#S14: a colour no list holds (an inherited name) leaves the button in the plain look, no colour and no trace of the name’s values', () => {
     for (const meaning of ['main', 'other'] as const) {
       const { unmount } = draw(
         <ActionButton meaning={meaning} actColour={'constructor' as FlowColour}>
           Act
         </ActionButton>,
       );
-      expect(screen.getByRole('button').outerHTML, meaning).toBe(BEFORE[meaning]);
+      const style = screen.getByRole('button').getAttribute('style') ?? '';
+      expect(style, meaning).toContain(`--button-bg: ${STATUS_BUTTON.plain.bg}`);
+      expect(style, meaning).toContain(`--button-color: ${STATUS_BUTTON.plain.text}`);
+      expect(style, meaning).toContain('--button-bd: 1.5px solid transparent');
       unmount();
     }
   });
 
-  it('status-colors#S14: a main is filled in the colour it is given and another is outlined in it, each of the thirteen, drawn as the theme names it', () => {
+  it('status-colors#S14: a main is filled in the colour it is given and another is outlined in it, each of the thirteen, from the design’s table', () => {
     for (const colour of FLOW_COLOURS) {
       const { unmount } = draw(
         <>
@@ -68,24 +71,23 @@ describe('ActionButton', () => {
       );
       const filled = screen.getByRole('button', { name: 'Filled' });
       const outlined = screen.getByRole('button', { name: 'Outlined' });
-      expect(filled.getAttribute('data-variant'), colour).toBe('filled');
-      expect(outlined.getAttribute('data-variant'), colour).toBe('outline');
+      expect(filled.getAttribute('data-look'), colour).toBe('filled');
+      expect(outlined.getAttribute('data-look'), colour).toBe('outline');
       expect(filled.getAttribute('data-colour'), colour).toBe(colour);
       expect(outlined.getAttribute('data-colour'), colour).toBe(colour);
-      // the colour is Mantine's own pick for the theme colour, or the department's hue where it is a variable
-      const tone = flowTone(colour)!;
-      const wearing = (button: HTMLElement) =>
-        tone.startsWith('var(')
-          ? expect(button.getAttribute('style') ?? '', colour).toContain(tone)
-          : expect(button.getAttribute('style') ?? '', colour).toContain(
-              `--mantine-color-${tone}-`,
-            );
-      wearing(filled);
-      wearing(outlined);
-      // a filled one has white words, as the theme's filled looks do
-      expect(filled.getAttribute('style') ?? '', colour).toContain(
-        '--button-color: var(--mantine-color-white)',
-      );
+      const tone = colourValues(colour)!;
+      const filledStyle = filled.getAttribute('style') ?? '';
+      const outlinedStyle = outlined.getAttribute('style') ?? '';
+      // filled: the solid as ground and edge, white words, the pressed value on hover
+      expect(filledStyle, colour).toContain(`--button-bg: ${tone.solid}`);
+      expect(filledStyle, colour).toContain(`--button-hover: ${tone.hover}`);
+      expect(filledStyle, colour).toContain(`--button-color: ${STATUS_BUTTON.white}`);
+      expect(filledStyle, colour).toContain(`--button-bd: 1.5px solid ${tone.solid}`);
+      // outline: a white ground, the solid as words and edge, the tint on hover
+      expect(outlinedStyle, colour).toContain(`--button-bg: ${STATUS_BUTTON.white}`);
+      expect(outlinedStyle, colour).toContain(`--button-hover: ${tone.tint}`);
+      expect(outlinedStyle, colour).toContain(`--button-color: ${tone.solid}`);
+      expect(outlinedStyle, colour).toContain(`--button-bd: 1.5px solid ${tone.solid}`);
       unmount();
     }
   });
@@ -100,6 +102,93 @@ describe('ActionButton', () => {
       expect(screen.getByRole('button').outerHTML, meaning).toBe(BEFORE[meaning]);
       unmount();
     }
+  });
+
+  it('a coloured button, and a plain one, is a link where given an address, inside the app or outside it, and keeps its look and its icon', () => {
+    draw(
+      <>
+        <ActionButton meaning="main" actColour="success" actIcon="truck" to="/orders">
+          Inside
+        </ActionButton>
+        <ActionButton meaning="other" actColour="hue-2" href="tel:0903111001">
+          Outside
+        </ActionButton>
+        <ActionButton meaning="plain" to="/clients" icon={<IconRefresh aria-hidden />}>
+          Plain link
+        </ActionButton>
+      </>,
+    );
+
+    const inside = screen.getByRole('link', { name: 'Inside' });
+    expect(inside.getAttribute('href')).toBe('/orders');
+    expect(inside.getAttribute('data-look')).toBe('filled');
+    expect(inside.querySelector('svg')).not.toBeNull();
+    const outside = screen.getByRole('link', { name: 'Outside' });
+    expect(outside.getAttribute('href')).toBe('tel:0903111001');
+    expect(outside.getAttribute('data-look')).toBe('outline');
+    const plain = screen.getByRole('link', { name: 'Plain link' });
+    expect(plain.getAttribute('data-look')).toBe('plain');
+    expect(plain.getAttribute('style') ?? '').toContain(`--button-bg: ${STATUS_BUTTON.plain.bg}`);
+    expect(plain.querySelector('svg')).not.toBeNull();
+  });
+
+  it('a coloured button is 48 px high on a phone as the page’s main, 44 elsewhere, and takes the width of its block where wide', () => {
+    atWidth('phone');
+    draw(
+      <>
+        <ActionButton meaning="main" actColour="info" wide>
+          Main
+        </ActionButton>
+        <ActionButton meaning="other" actColour="info">
+          Other
+        </ActionButton>
+      </>,
+    );
+    const main = screen.getByRole('button', { name: 'Main' }).getAttribute('style') ?? '';
+    expect(main).toContain('--button-height: 48px');
+    expect(main).toContain('width: 100%');
+    expect(screen.getByRole('button', { name: 'Other' }).getAttribute('style') ?? '').toContain(
+      '--button-height: 44px',
+    );
+    backToWide();
+  });
+
+  it('a coloured button presses, submits its form, takes a label and keeps its break, as any other, and a busy or held one takes no press', () => {
+    const press = vi.fn();
+    const sent = vi.fn((event: React.SubmitEvent) => event.preventDefault());
+    draw(
+      <form onSubmit={sent}>
+        <ActionButton meaning="main" actColour="success" submit>
+          Send
+        </ActionButton>
+        <ActionButton
+          meaning="other"
+          actColour="info"
+          label="Move Rice"
+          visibleFrom="sm"
+          onClick={press}
+        >
+          Move
+        </ActionButton>
+        <ActionButton meaning="other" actColour="info" busy onClick={press}>
+          Busy
+        </ActionButton>
+        <ActionButton meaning="other" actColour="info" disabled onClick={press}>
+          Held
+        </ActionButton>
+      </form>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(sent).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Move Rice' }));
+    expect(press).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Move Rice' }).className).toContain(
+      'mantine-visible-from-sm',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Busy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Held' }));
+    expect(press).toHaveBeenCalledTimes(1);
   });
 
   it('each meaning draws its look at one size and its words’ width', () => {
