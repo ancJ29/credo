@@ -1174,6 +1174,7 @@ export const en = {
       orderSave: 'Edit order',
       orderConfirm: 'Confirm order',
       orderSend: 'Dispatch order',
+      orderReopen: 'Order taken back to draft',
       orderCancel: 'Cancel order',
       orderStatus: 'Move order to another status',
       orderReceivedBack: 'Receive the goods of an order back',
@@ -1721,6 +1722,11 @@ export const en = {
     cancelOrderSentText: "The order's delivery request is cancelled too.",
     cancelOrderConfirm: 'Yes, cancel order {{number}}',
     keep: 'Keep order',
+    reopenText: 'The order goes back to draft, to change and give again.',
+    reopenSentText:
+      'The order goes back to draft, to change and give again. The waiting delivery {{number}} is cancelled; its driver no longer sees it.',
+    keepAsIs: 'Keep it as it is',
+    reopenForbidden: 'You may not take an order back to draft.',
     onDay: 'Order date: {{day}}',
     sentTitle: 'Delivery request',
     notSent: 'Delivery request was cancelled. You can assign a new driver and delivery date.',
@@ -1750,6 +1756,7 @@ export const en = {
       confirmed: 'Order confirmed. Delivery request {{number}} created.',
       sent: 'Re-dispatched. Delivery request {{number}} created.',
       cancelled: 'Order cancelled.',
+      reopened: 'The order is a draft again.',
     },
     requestTitle: 'Delivery request {{number}}',
     requestActs: 'The delivery request’s acts',
@@ -1831,7 +1838,7 @@ export const en = {
     },
     alwaysOther: 'When {{kind}} reaches {{stage}}, Credo does one more thing by itself.',
     button: {
-      order: { confirm: 'Deliver this order', cancel: 'Cancel order' },
+      order: { confirm: 'Deliver this order', reopen: 'Back to draft', cancel: 'Cancel order' },
       request: { deliver: 'Mark as delivered', cancel: 'Cancel delivery request' },
     },
     edit: {

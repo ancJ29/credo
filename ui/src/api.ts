@@ -65,6 +65,7 @@ import {
   savedDeliverySchema,
   deliveryRoutes,
   type CancelRequest,
+  type ReopenOrderRequest,
   type FailDeliveryRequest,
   type ReceivedBackRequest,
   type CorrectOrderRequest,
@@ -1588,6 +1589,11 @@ export function createApi({
 
     async cancelOrder(id: string, request: CancelRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.cancel(id), request);
+    },
+
+    /** A confirmed order taken back to draft, its waiting delivery cancelled with it. */
+    async reopenOrder(id: string, request: ReopenOrderRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.reopen(id), request);
     },
 
     /** An order moved to another of the company's statuses inside its stage; a 409 that carries the order is a

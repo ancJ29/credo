@@ -321,6 +321,8 @@ export function CancelAsk({
   confirm,
   busy,
   reasons,
+  keep,
+  calm = false,
   onCancel,
   onClose,
 }: {
@@ -330,6 +332,10 @@ export function CancelAsk({
   confirm: string;
   busy: boolean;
   reasons?: readonly string[];
+  /** The word of the press that leaves things as they are, where it is not "Giữ lại đơn hàng". */
+  keep?: string;
+  /** A step that is not a cancel (back to draft): the question in the warning tone, its main not red. */
+  calm?: boolean;
   onCancel: (reason?: string) => void;
   onClose: () => void;
 }) {
@@ -348,7 +354,11 @@ export function CancelAsk({
       onClose={onClose}
       title={title}
       sheet
-      confirm={{ tone: 'danger', icon: <IconCircleX size={ICON_SIZES.mark} />, lines: [text] }}
+      confirm={{
+        tone: calm ? 'warning' : 'danger',
+        icon: <IconCircleX size={ICON_SIZES.mark} />,
+        lines: [text],
+      }}
       acts={{
         main: {
           label: confirm,
@@ -359,8 +369,8 @@ export function CancelAsk({
           busy,
           disabled: !why.ready,
         },
-        others: [{ label: t('orders.keep'), onClick: onClose }],
-        danger: true,
+        others: [{ label: keep ?? t('orders.keep'), onClick: onClose }],
+        danger: !calm,
       }}
     >
       {why.form}

@@ -96,6 +96,8 @@ export const orderRoutes = {
   confirm: (id: string) => `${ROUTES.orders}/${id}/confirm`,
   send: (id: string) => `${ROUTES.orders}/${id}/send`,
   cancel: (id: string) => `${ROUTES.orders}/${id}/cancel`,
+  /** A confirmed order taken back to draft. */
+  reopen: (id: string) => `${ROUTES.orders}/${id}/reopen`,
   /** A confirmed order's lines and note put right before its goods are set aside. */
   correct: (id: string) => `${ROUTES.orders}/${id}/correct`,
   /** The order's "corrected" mark read, and cleared. */

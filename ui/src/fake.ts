@@ -53,6 +53,8 @@ import {
   REF_SEES,
   type Ref,
   type CancelRequest,
+  type ReopenOrderRequest,
+  mayReopen,
   type FailDeliveryRequest,
   failDeliveryRequestSchema,
   type ReceivedBackRequest,
@@ -3343,6 +3345,56 @@ export function createFakeApi({
         (): OrderResult => {
           mayOnly('orders.canDelete');
           return withdraw(dayOfOrder(id), id, request.version, request.reason);
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    reopenOrder: (id, request: ReopenOrderRequest) =>
+      call(
+        'reopenOrder',
+        (): OrderResult => {
+          mayOnly('orders.canEdit');
+          const day = dayOfOrder(id);
+          const found = orderAt(day, id);
+          const { record } = found;
+          if (found.v !== request.version) {
+            if (record.state === 'draft') {
+              return { kind: 'done', doc: { ...standing(ordersAt(day), id), request: null } };
+            }
+            return metIn(ordersAt(day), id);
+          }
+          if (!mayReopen(record)) return metIn(ordersAt(day), id);
+          const { request: link } = record;
+          const {
+            status: _status,
+            confirmedOn: _on,
+            dropped: _dropped,
+            corrected: _corrected,
+            ...rest
+          } = record;
+          const { docs, moved, passed } = flowing(
+            [
+              {
+                kind: 'order',
+                id,
+                button: 'reopen',
+                next: { ...rest, state: 'draft', request: null },
+              },
+            ],
+            [day],
+            link ? [madeOn(link.id)!] : [],
+          );
+          enter(
+            'order.reopen',
+            id,
+            null,
+            { number: record.number, day },
+            flowed({ moved, passed }),
+          );
+          return {
+            kind: 'done',
+            doc: { ...docs.get(id)!, request: (link && docs.get(link.id)) ?? null } as never,
+          };
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
