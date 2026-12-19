@@ -1,4 +1,6 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { addDays, SEND_AHEAD_DAYS, sendableOn } from '@credo/shared';
@@ -6,6 +8,7 @@ import { DEMO_TODAY } from '@credo/shared/demo';
 import type { PageProps } from '../page';
 import { draw as drawScreen } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
+import { makeQueryClient } from '../queries';
 import { SendForm, useSendBoxes, useSendChoice } from './OrderParts';
 
 const user = userEvent.setup({ delay: null });
@@ -17,6 +20,11 @@ vi.mock('../sees', async (original) => ({
   useDrivers: () => ({ status: 'ready', reload: () => {}, drivers: held.drivers }),
 }));
 
+/** The boxes read the customers' copy, so a hook is drawn under a query client of its own. */
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={makeQueryClient()}>{children}</QueryClientProvider>
+);
+
 const ann: Driver = { id: 'a', code: 'EMP-0001', name: 'An' };
 const binh: Driver = { id: 'b', code: 'EMP-0002', name: 'Bình' };
 const page = {
@@ -27,10 +35,13 @@ const page = {
 /** The two hooks as a card or a dialog calls them, over the drivers `held` names at each draw. */
 const draw = (drivers: Driver[]) => {
   held.drivers = drivers;
-  return renderHook(() => {
-    const choice = useSendChoice(page, DEMO_TODAY);
-    return { choice, boxes: useSendBoxes(page, DEMO_TODAY, false, choice) };
-  });
+  return renderHook(
+    () => {
+      const choice = useSendChoice(page, DEMO_TODAY);
+      return { choice, boxes: useSendBoxes(page, DEMO_TODAY, false, choice) };
+    },
+    { wrapper },
+  );
 };
 const now = (drivers: Driver[], view: ReturnType<typeof draw>) => {
   held.drivers = drivers;
@@ -51,10 +62,13 @@ describe('who delivers, held where only one person can', () => {
     held.drivers = [ann];
     const orderDay = addDays(DEMO_TODAY, -3);
     const readyOn = (day: string) =>
-      renderHook(() => {
-        const choice = useSendChoice(page, orderDay);
-        return useSendBoxes(page, orderDay, false, { ...choice, day });
-      }).result.current.ready;
+      renderHook(
+        () => {
+          const choice = useSendChoice(page, orderDay);
+          return useSendBoxes(page, orderDay, false, { ...choice, day });
+        },
+        { wrapper },
+      ).result.current.ready;
     const edges = [
       addDays(orderDay, -1),
       orderDay,
