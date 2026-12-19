@@ -20,7 +20,7 @@ const none: OrderCriteria = {
   page: 1,
   size: 20,
   sort: null,
-  status: '',
+  status: [],
   day: '',
   urgent: false,
 };
@@ -45,7 +45,7 @@ const keeps = (one: Order, criteria: Partial<OrderCriteria>) =>
 describe('the orders’ criteria in the address', () => {
   it('order-marks#3: are the search’s plus s, d and u; what is not set is not written, and a wrong day or a wrong u reads as not set', () => {
     expect(orderCriteriaOf(new URLSearchParams())).toEqual(none);
-    const set = { ...none, status: 'confirmed', day: 'late' as const, urgent: true, q: 'a' };
+    const set = { ...none, status: ['confirmed'], day: 'late' as const, urgent: true, q: 'a' };
     const written = orderParamsOf(set);
     expect(orderCriteriaOf(written)).toEqual(set);
     expect(orderStateOf(written)).toEqual({ q: 'a', s: 'confirmed', d: 'late', u: 1 });
@@ -54,13 +54,26 @@ describe('the orders’ criteria in the address', () => {
     expect(orderStateOf(new URLSearchParams())).toEqual({});
   });
 
+  it('order-marks#3: one status is written as a text, several as a list, and an old text or a list with odd entries reads back', () => {
+    const several = { ...none, status: ['draft', 'confirmed'] };
+    const written = orderParamsOf(several);
+    expect(orderStateOf(written)).toEqual({ s: ['draft', 'confirmed'] });
+    expect(orderCriteriaOf(written).status).toEqual(['draft', 'confirmed']);
+    expect(orderStateOf(orderParamsOf({ ...none, status: ['draft'] }))).toEqual({ s: 'draft' });
+    expect(orderCriteriaOf(at({ s: 'draft' })).status).toEqual(['draft']);
+    expect(orderCriteriaOf(at({ s: ['draft', 3, '', 'fulfilled'] })).status).toEqual([
+      'draft',
+      'fulfilled',
+    ]);
+  });
+
   it('order-marks#3: the setup carries the kept list and the three readers', () => {
     const setup = orderSetup(undefined, 'orders');
     expect(setup.list).toBe('orders');
     expect(setup.criteriaOf(new URLSearchParams())).toEqual(none);
     expect(setup.paramsOf(none).toString()).toBe('');
     expect(setup.stateOf(at({ u: 1 }))).toEqual({ u: 1 });
-    expect(ORDER_CLEARED).toEqual({ status: '', day: '', urgent: false });
+    expect(ORDER_CLEARED).toEqual({ status: [], day: '', urgent: false });
   });
 });
 
@@ -105,9 +118,16 @@ describe('the orders a filter keeps', () => {
   it('order-marks#3: the urgent filter and the status filter narrow together', () => {
     expect(keeps(todayOne, { urgent: true })).toBe(true);
     expect(keeps(tomorrowOne, { urgent: true })).toBe(false);
-    expect(keeps(todayOne, { status: 'confirmed', urgent: true })).toBe(true);
-    expect(keeps(todayOne, { status: 'fulfilled' })).toBe(false);
-    expect(keeps(delivered, { status: 'fulfilled' })).toBe(true);
+    expect(keeps(todayOne, { status: ['confirmed'], urgent: true })).toBe(true);
+    expect(keeps(todayOne, { status: ['fulfilled'] })).toBe(false);
+    expect(keeps(delivered, { status: ['fulfilled'] })).toBe(true);
+  });
+
+  it('order-marks#3: several statuses keep an order that has any one of them', () => {
+    const both = { status: ['confirmed', 'fulfilled'] };
+    expect(keeps(todayOne, both)).toBe(true);
+    expect(keeps(delivered, both)).toBe(true);
+    expect(keeps(order('draft'), both)).toBe(false);
   });
 });
 
@@ -116,20 +136,31 @@ describe('the orders in a department’s turn', () => {
   it('whose-turn#3: the turn choice keeps the orders the viewer’s department holds, whatever their status, and combines with the day', () => {
     const wait = order('confirmed', { day: '2026-12-17', given: '2026-12-17' }, 'prepared');
     const other = order('confirmed', { day: '2026-12-17', given: '2026-12-17' });
-    const criteria = { ...none, status: ORDER_TURN };
+    const criteria = { ...none, status: [ORDER_TURN] };
     expect(keepsOrder(wait, criteria, DEFAULT_FLOW, today, mine)).toBe(true);
     expect(keepsOrder(other, criteria, DEFAULT_FLOW, today, mine)).toBe(false);
     expect(keepsOrder(wait, { ...criteria, day: 'today' }, DEFAULT_FLOW, today, mine)).toBe(false);
     // with no one to ask, nothing is the viewer's turn
     expect(keepsOrder(wait, criteria, DEFAULT_FLOW, today)).toBe(false);
     // an ordinary status is read as it always was, `mine` never asked
-    expect(keepsOrder(other, { ...none, status: 'confirmed' }, DEFAULT_FLOW, today, mine)).toBe(
+    expect(keepsOrder(other, { ...none, status: ['confirmed'] }, DEFAULT_FLOW, today, mine)).toBe(
       true,
     );
   });
 
+  it('whose-turn#3: the turn choice beside another status keeps an order either way', () => {
+    const wait = order('confirmed', { day: '2026-12-17', given: '2026-12-17' }, 'prepared');
+    const done = order('fulfilled');
+    const criteria = { ...none, status: [ORDER_TURN, 'fulfilled'] };
+    expect(keepsOrder(wait, criteria, DEFAULT_FLOW, today, mine)).toBe(true);
+    expect(keepsOrder(done, criteria, DEFAULT_FLOW, today, mine)).toBe(true);
+    expect(keepsOrder(order('draft'), criteria, DEFAULT_FLOW, today, mine)).toBe(false);
+  });
+
   it('whose-turn#3: the choice’s value is no status key a company can make', () => {
     expect(flowKeySchema.safeParse(ORDER_TURN).success).toBe(false);
-    expect(orderCriteriaOf(orderParamsOf({ ...none, status: ORDER_TURN })).status).toBe(ORDER_TURN);
+    expect(orderCriteriaOf(orderParamsOf({ ...none, status: [ORDER_TURN] })).status).toEqual([
+      ORDER_TURN,
+    ]);
   });
 });

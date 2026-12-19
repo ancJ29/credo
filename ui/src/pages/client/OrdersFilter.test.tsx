@@ -125,19 +125,19 @@ describe('the orders’ marks and filters', () => {
     await waitFor(() => expect(numbers()).toHaveLength(all));
     expect(address()).toBe('');
 
-    await choose(
-      user,
-      screen.getByRole('combobox', { name: words.orders.filterStatus }),
-      words.orders.state.draft,
-    );
+    const status = () => screen.getByRole('combobox', { name: words.orders.filterStatus });
+    await choose(user, status(), words.orders.state.draft);
     expect(numbers().length).toBeLessThan(all);
     expect(readable(address())).toBe('?{"s":"draft"}');
-    await choose(
-      user,
-      screen.getByRole('combobox', { name: words.orders.filterStatus }),
-      words.staff.pickAll,
-    );
-    expect(numbers()).toHaveLength(all);
+    const draftOnly = numbers().length;
+    // the list stays open for another: both together keep an order that has either
+    await user.click(await screen.findByRole('option', { name: 'New' }));
+    await waitFor(() => expect(numbers().length).toBeGreaterThan(draftOnly));
+    expect(readable(address())).toBe('?{"s":["draft","confirmed"]}');
+    // pressing a chosen one again takes it off
+    await user.click(await screen.findByRole('option', { name: 'New' }));
+    await waitFor(() => expect(numbers()).toHaveLength(draftOnly));
+    expect(readable(address())).toBe('?{"s":"draft"}');
   });
 
   it('order-marks#3: the day filter keeps today’s, tomorrow’s and the orders with no day yet', async () => {

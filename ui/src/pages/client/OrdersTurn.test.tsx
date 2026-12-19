@@ -86,7 +86,8 @@ describe('the orders whose turn it is', () => {
 
     // the status choice has it first; choosing it keeps those orders, and the card gives way
     const status = await screen.findByRole('combobox', { name: words.orders.filterStatus });
-    expect((await optionsOf(user, status)).slice(0, 2)).toEqual([words.staff.pickAll, mark]);
+    // (a several-at-once list has no "all" entry: none chosen is all)
+    expect((await optionsOf(user, status))[0]).toBe(mark);
     await choose(user, status, mark);
     await waitFor(() => expect(card()).toBeNull());
     const kept = listRows();
@@ -182,7 +183,7 @@ describe('the orders whose turn it is', () => {
           user,
           await screen.findByRole('combobox', { name: words.orders.filterStatus }),
         )
-      )[1],
+      )[0],
     ).toBe(mark);
   });
 
