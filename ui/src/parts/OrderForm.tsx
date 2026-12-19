@@ -18,6 +18,7 @@ import {
   type Product,
   type SaveOrderRequest,
   addDays,
+  ORDER_AHEAD_DAYS,
   ORDER_BEHIND_DAYS,
   orderableOn,
   orderDayOf,
@@ -89,16 +90,12 @@ const choiceOf = (customer: OrderCustomer | undefined) =>
 const walkInOf = (customer: OrderCustomer | undefined) =>
   customer !== undefined && isWalkIn(customer);
 
-/** What a new order starts from when it is a copy: the original's customer, lines, note and extra fields, and where it came from. */
+/** What a new order starts from when it is a copy: the original's customer and lines alone, and where it came from. */
 export type CopyStart = {
   customerId: string;
   /** The original's buyer where it was for a walk-in (`customerId` is then empty). */
   walkIn?: Buyer;
   lines: Lines;
-  note: string;
-  extra: SaveOrderRequest['extra'];
-  /** The planned delivery day a copy starts with (the original's lead from today); none for none. */
-  deliverOn?: string;
   from: { id: string; number: string };
 };
 
@@ -162,7 +159,7 @@ function FormFields({
   /** The order's own date as the box holds it: a day, or none while the box is cleared. */
   const [orderedOn, setOrderedOn] = useState(doc ? orderDayOf(doc.record) : madeDay);
   /** The planned delivery day as the box holds it: '' for none. */
-  const [deliverOn, setDeliverOn] = useState(doc?.record.deliverOn ?? copy?.deliverOn ?? '');
+  const [deliverOn, setDeliverOn] = useState(doc?.record.deliverOn ?? '');
   const day = orderedOn;
   // A copy keeps the lines whose product still exists and the customer if it still does; the page says how many lines were left out.
   const copied = useMemo(
@@ -188,7 +185,7 @@ function FormFields({
   const [buyer, setBuyer] = useState<Buyer>(copy?.walkIn ?? buyerOf(doc?.record.customer));
   const nameBox = useRef<HTMLInputElement>(null);
   const [lines, setLines] = useState<Lines>(() => copied?.lines ?? linesOf(doc));
-  const [note, setNote] = useState(copy?.note ?? noteOf(doc));
+  const [note, setNote] = useState(noteOf(doc));
   const [productId, setProductId] = useState('');
   /** What the quantity box holds, as typed: nothing until a quantity is typed, which counts as one. */
   const [quantityText, setQuantityText] = useState('');
@@ -349,7 +346,7 @@ function FormFields({
     (buyer.phone === '' || phoneIsValid(buyer.phone)) &&
     mapUrlTyped(buyer.mapUrl);
   const orderedReady = orderableOn(madeDay, orderedOn);
-  const deliverReady = deliverOn === '' || plannableOn(madeDay, deliverOn);
+  const deliverReady = deliverOn === '' || plannableOn(madeDay, orderedOn || madeDay, deliverOn);
   const complete =
     (walkInOn ? buyerReady : customerId !== '') &&
     orderedReady &&
@@ -390,7 +387,7 @@ function FormFields({
             }
           : { customerId }),
         lines: sent,
-        extra: doc?.record.extra ?? copy?.extra ?? {},
+        extra: doc?.record.extra ?? {},
         ...(copy ? { copiedFrom: copy.from.id } : {}),
         ...(noteHeld(null) && noteHeld(doc) ? {} : { note: note.trim() }),
         // Sent only where it is set (not the day typed in) or the draft held one, so a body without it is as before.
@@ -546,7 +543,7 @@ function FormFields({
       w="100%"
       maw={420}
       minDate={addDays(madeDay, -ORDER_BEHIND_DAYS)}
-      maxDate={madeDay}
+      maxDate={addDays(madeDay, ORDER_AHEAD_DAYS)}
       value={orderedOn || null}
       onChange={(next) => setOrderedOn(next ?? '')}
       error={orderedOn !== '' && !orderedReady ? t('orders.orderDateRefused') : undefined}
@@ -559,7 +556,7 @@ function FormFields({
       w="100%"
       maw={420}
       clearable
-      minDate={madeDay}
+      minDate={orderedOn || madeDay}
       maxDate={addDays(madeDay, SEND_AHEAD_DAYS)}
       value={deliverOn || null}
       onChange={(next) => setDeliverOn(next ?? '')}
