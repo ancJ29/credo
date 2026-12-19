@@ -22,7 +22,7 @@ import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import { ContactBlock, FilledCustomer } from '../../parts/CustomerContact';
+import { ContactBlock, FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver } from '../../parts/OpenToDeliver';
 import {
@@ -283,6 +283,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     customer={request.customer}
                     fill={request.state === 'waiting'}
                   />
+                  <KeepPlace page={page} customer={request.customer} />
                 </SectionCard>
                 <SectionCard
                   fold
@@ -321,6 +322,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     customer={request.customer}
                     fill={request.state === 'waiting'}
                   />
+                  <KeepPlace page={page} customer={request.customer} />
                 </Stack>
               </Panel>
               <LinesTable
