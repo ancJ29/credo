@@ -8,7 +8,13 @@ import {
   demoId,
 } from './demo';
 import {
+  ADDRESS_MAX,
+  ADDRESSES_MAX,
   addCustomerRequestSchema,
+  customerPlaces,
+  deliveryPlaceSchema,
+  mapUrlIsValid,
+  samePlace,
   addProductRequestSchema,
   CUSTOMER_NUMBERING,
   customerAddedAs,
@@ -489,5 +495,81 @@ describe('the demo data set’s lists', () => {
       false,
     ]);
     expect(DEMO_PRODUCT_IMPORT_ROWS.at(-1)?.price).toBe('thương lượng');
+  });
+});
+
+describe('a Google Maps link', () => {
+  it('is an https link on a Maps host: maps.app.goo.gl, goo.gl/maps, maps.google.*, or google.* under /maps', () => {
+    for (const url of [
+      'https://maps.app.goo.gl/abc',
+      'https://goo.gl/maps/abc',
+      'https://maps.google.com/?q=1',
+      'https://maps.google.com.vn/x',
+      'https://www.google.com/maps/place/x',
+      'https://google.com.vn/maps',
+    ]) {
+      expect(mapUrlIsValid(url), url).toBe(true);
+    }
+    for (const url of [
+      'http://maps.app.goo.gl/abc',
+      'not a link',
+      '',
+      'https://goo.gl/abc',
+      'https://goo.gl/mapsx',
+      'https://www.google.com/search',
+      'https://www.google.com/mapsx',
+      'https://evil.com/maps',
+      'https://maps.app.goo.gl.evil.com/abc',
+      `https://maps.app.goo.gl/${'a'.repeat(ADDRESS_MAX)}`,
+    ]) {
+      expect(mapUrlIsValid(url), url).toBe(false);
+    }
+  });
+});
+
+describe('a customer’s addresses', () => {
+  const link = 'https://maps.app.goo.gl/abc';
+  const place = (n: number) => ({ id: demoId(n), address: `Số ${n}` });
+
+  it('is the main address first, with its link, then the book, a malformed entry skipped', () => {
+    expect(customerPlaces({ extra: {} })).toEqual([]);
+    expect(customerPlaces({ extra: { address: '   ' } })).toEqual([]);
+    expect(customerPlaces({ extra: { address: ' 12 Nguyễn Trãi ', mapUrl: link } })).toEqual([
+      { address: '12 Nguyễn Trãi', mapUrl: link },
+    ]);
+    expect(customerPlaces({ extra: { address: 'A', mapUrl: '' } })).toEqual([{ address: 'A' }]);
+    expect(customerPlaces({ extra: { address: 'A', mapUrl: 7 } })).toEqual([{ address: 'A' }]);
+    expect(customerPlaces({ extra: { address: 7 } })).toEqual([]);
+    const book = [place(1), { id: demoId(2), address: '' }, 'text', { ...place(3), mapUrl: link }];
+    expect(customerPlaces({ extra: { address: 'A', addresses: book } })).toEqual([
+      { address: 'A' },
+      place(1),
+      { ...place(3), mapUrl: link },
+    ]);
+    expect(customerPlaces({ extra: { addresses: 'not a list' } })).toEqual([]);
+  });
+
+  it('holds at most ten of the book besides the main one', () => {
+    const book = Array.from({ length: ADDRESSES_MAX + 3 }, (_, i) => place(i + 1));
+    expect(customerPlaces({ extra: { address: 'A', addresses: book } })).toHaveLength(
+      ADDRESSES_MAX + 1,
+    );
+  });
+
+  it('reads an address of the book as an id, an address of at most 500 letters and a link that is a Maps link', () => {
+    expect(deliveryPlaceSchema.safeParse(place(1)).success).toBe(true);
+    expect(deliveryPlaceSchema.safeParse({ ...place(1), mapUrl: link }).success).toBe(true);
+    expect(
+      deliveryPlaceSchema.safeParse({ ...place(1), mapUrl: 'https://example.com' }).success,
+    ).toBe(false);
+    expect(
+      deliveryPlaceSchema.safeParse({ ...place(1), address: 'x'.repeat(ADDRESS_MAX + 1) }).success,
+    ).toBe(false);
+    expect(deliveryPlaceSchema.safeParse({ address: 'A' }).success).toBe(false);
+  });
+
+  it('is the same place when the letters match once trimmed, runs of spaces as one and case ignored, the link not compared', () => {
+    expect(samePlace({ address: ' 12  Nguyễn   Trãi ' }, { address: '12 nguyễn trãi' })).toBe(true);
+    expect(samePlace({ address: '12 Nguyễn Trãi' }, { address: '14 Nguyễn Trãi' })).toBe(false);
   });
 });

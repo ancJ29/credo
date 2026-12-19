@@ -48,6 +48,23 @@ import {
   dayNumberIn,
   documentNumberSchema,
   driversOf,
+  customerIdOf,
+  datedAs,
+  DELIVER_DATE_REFUSED,
+  isWalkIn,
+  mayReopen,
+  ORDER_AHEAD_DAYS,
+  ORDER_BEHIND_DAYS,
+  ORDER_DATE_REFUSED,
+  orderableOn,
+  orderCustomerSchema,
+  orderDayOf,
+  plannableOn,
+  reopenOrderRequestSchema,
+  walkInCopyOf,
+  walkInRequestSchema,
+  walkInSchema,
+  withPlace,
   filledFrom,
   GONE_CUSTOMER,
   notedAs,
@@ -72,6 +89,7 @@ import {
   serverDay,
   moveDeliveryRequestSchema,
   sendableOn,
+  SEND_AHEAD_DAYS,
   sendOrderRequestSchema,
   confirmOrderRequestSchema,
   thousandthsOf,
@@ -166,7 +184,9 @@ describe('pricing an order', () => {
     for (const order of DEMO_ORDERS) {
       expect(order.total).toBe(order.lines.reduce((sum, one) => sum + one.amount, 0));
       for (const one of order.lines) expect(one.amount).toBe(amountOf(one.price, one.quantity));
-      expect(order.customer).toEqual(DEMO_CUSTOMERS.find((c) => c.id === order.customer.id));
+      expect(order.customer).toEqual(
+        DEMO_CUSTOMERS.find((c) => c.id === customerIdOf(order.customer)),
+      );
     }
   });
 
@@ -236,7 +256,7 @@ describe('an add pressed again', () => {
   it('An order holds what a first save sent when its customer, each line’s product and quantity in order and its extra are the same; the day, the number and the prices are never compared', () => {
     const [order] = DEMO_ORDERS;
     const sent = {
-      customerId: order.customer.id,
+      customerId: customerIdOf(order.customer) ?? '',
       lines: order.lines.map(({ productId, quantity }) => ({ productId, quantity })),
       extra: order.extra,
     };
@@ -256,7 +276,7 @@ describe('an add pressed again', () => {
   it('An order holds what a first save sent only with the same note, none and an empty one the same', () => {
     const [order] = DEMO_ORDERS;
     const sent = {
-      customerId: order.customer.id,
+      customerId: customerIdOf(order.customer) ?? '',
       lines: order.lines.map(({ productId, quantity }) => ({ productId, quantity })),
       extra: order.extra,
     };
@@ -503,6 +523,7 @@ describe('the lists and the routes', () => {
     expect(orderRoutes.confirm('a')).toBe('/api/orders/a/confirm');
     expect(orderRoutes.send('a')).toBe('/api/orders/a/send');
     expect(orderRoutes.cancel('a')).toBe('/api/orders/a/cancel');
+    expect(orderRoutes.reopen('a')).toBe('/api/orders/a/reopen');
     expect(deliveryRoutes.cancel('b')).toBe('/api/deliveries/b/cancel');
     expect(orderRoutes.status('a')).toBe('/api/orders/a/status');
     expect(deliveryRoutes.status('b')).toBe('/api/deliveries/b/status');
@@ -781,6 +802,24 @@ describe('a customer copy filled from the record', () => {
     expect(filledFrom(copy, null)).toBe(copy);
     expect(filledFrom(copy, undefined)).toBe(copy);
     expect(filledFrom(copy, { ...copy, extra: { phone: '' } })).toEqual(copy);
+  });
+  it('brings the record’s map link with the address it fills, and never leaves a link beside another address', () => {
+    const link = 'https://maps.app.goo.gl/abc';
+    const withLink = { ...record, extra: { ...record.extra, mapUrl: link } };
+    expect((filledFrom(copy, withLink).extra as Record<string, unknown>)['mapUrl']).toBe(link);
+    // a record whose address has no link: none comes, and a stale one on the copy goes with the address it was beside
+    expect(filledFrom({ ...copy, extra: { mapUrl: link } }, record).extra).not.toHaveProperty(
+      'mapUrl',
+    );
+    expect(
+      filledFrom(copy, { ...record, extra: { ...record.extra, mapUrl: '' } }).extra,
+    ).not.toHaveProperty('mapUrl');
+    // an address the copy holds keeps its own link
+    const held = { ...copy, extra: { address: 'cũ', mapUrl: link } };
+    expect(filledFrom(held, record)).toEqual({
+      ...held,
+      extra: { ...held.extra, phone: '0903111001' },
+    });
   });
   it('does not change the copy it was given', () => {
     filledFrom(copy, record);
@@ -1349,5 +1388,223 @@ describe('A customer’s return of a fulfilled order', () => {
     expect(orderSchema.safeParse(done).success).toBe(true);
     const many = Array.from({ length: RETURNS_MAX + 1 }, () => one);
     expect(orderSchema.safeParse({ ...done, returns: many }).success).toBe(false);
+  });
+});
+
+describe('the dates of an order', () => {
+  const made = '2026-12-15';
+  it('may be dated from a week before the day it is typed in to the day after, the edges in, and only a real day', () => {
+    expect(ORDER_BEHIND_DAYS).toBe(7);
+    expect(ORDER_AHEAD_DAYS).toBe(1);
+    expect(orderableOn(made, '2026-12-08')).toBe(true);
+    expect(orderableOn(made, '2026-12-07')).toBe(false);
+    expect(orderableOn(made, '2026-12-16')).toBe(true);
+    expect(orderableOn(made, '2026-12-17')).toBe(false);
+    expect(orderableOn(made, '2026-02-30')).toBe(false);
+    expect(ORDER_DATE_REFUSED).toBe('order-date');
+    expect(DELIVER_DATE_REFUSED).toBe('deliver-date');
+  });
+
+  it('may plan its delivery from its own date to the last day a send may be for, the edges in, and only a real day', () => {
+    const last = addDays(made, SEND_AHEAD_DAYS);
+    expect(plannableOn(made, '2026-12-10', '2026-12-10')).toBe(true);
+    expect(plannableOn(made, '2026-12-10', '2026-12-09')).toBe(false);
+    expect(plannableOn(made, '2026-12-10', last)).toBe(true);
+    expect(plannableOn(made, '2026-12-10', addDays(last, 1))).toBe(false);
+    expect(plannableOn(made, '2026-12-10', '2026-13-01')).toBe(false);
+    // the plan always fits the send
+    expect(sendableOn('2026-12-10', made, last)).toBe(true);
+  });
+
+  it('reads the day an order was placed: its own date where it has one, else the day typed in', () => {
+    const [order] = DEMO_ORDERS;
+    const { orderedOn: _none, ...plain } = order;
+    expect(orderDayOf(plain)).toBe(plain.day);
+    expect(orderDayOf({ ...plain, orderedOn: '2026-12-01' })).toBe('2026-12-01');
+  });
+
+  it('sets the dates a save sent: the day typed in takes the placed date off, an empty planned day takes the plan off, a date left out stays', () => {
+    const [order] = DEMO_ORDERS;
+    const { orderedOn: _a, deliverOn: _b, ...plain } = order;
+    const held = { ...plain, orderedOn: '2026-12-01', deliverOn: '2026-12-20' };
+    expect(datedAs(held, {})).toBe(held);
+    expect(datedAs(plain, { orderedOn: '2026-12-02' }).orderedOn).toBe('2026-12-02');
+    expect(datedAs(held, { orderedOn: held.day })).not.toHaveProperty('orderedOn');
+    expect(datedAs(held, { orderedOn: held.day }).deliverOn).toBe('2026-12-20');
+    expect(datedAs(plain, { deliverOn: '2026-12-21' }).deliverOn).toBe('2026-12-21');
+    expect(datedAs(held, { deliverOn: '' })).not.toHaveProperty('deliverOn');
+    expect(datedAs(held, { deliverOn: '' }).orderedOn).toBe('2026-12-01');
+    // the held order is never changed
+    expect(held.orderedOn).toBe('2026-12-01');
+  });
+});
+
+describe('a walk-in buyer', () => {
+  const buyer = { name: 'Khách lẻ', phone: '0903111001', address: '12 Nguyễn Trãi' };
+  const link = 'https://maps.app.goo.gl/abc';
+
+  it('is a copy marked walkIn with no id and no code, its phone, address and link in extra', () => {
+    expect(walkInCopyOf(buyer)).toEqual({
+      walkIn: true,
+      name: 'Khách lẻ',
+      extra: { phone: '0903111001', address: '12 Nguyễn Trãi' },
+    });
+    expect(walkInCopyOf({ name: 'A' })).toEqual({ walkIn: true, name: 'A', extra: {} });
+    expect(walkInCopyOf({ ...buyer, mapUrl: link }).extra).toEqual({
+      phone: '0903111001',
+      address: '12 Nguyễn Trãi',
+      mapUrl: link,
+    });
+    // a link with no address to go with it is not kept
+    expect(walkInCopyOf({ name: 'A', mapUrl: link }).extra).toEqual({});
+    expect(walkInSchema.safeParse(walkInCopyOf(buyer)).success).toBe(true);
+    expect(walkInSchema.safeParse({ ...walkInCopyOf(buyer), id: 'x' }).success).toBe(false);
+  });
+
+  it('is told from a customer’s copy, which has an id', () => {
+    const walkIn = walkInCopyOf(buyer);
+    const customer = DEMO_CUSTOMERS[0];
+    expect(orderCustomerSchema.safeParse(walkIn).success).toBe(true);
+    expect(orderCustomerSchema.safeParse(customer).success).toBe(true);
+    expect(isWalkIn(walkIn)).toBe(true);
+    expect(isWalkIn(customer)).toBe(false);
+    expect(customerIdOf(walkIn)).toBeNull();
+    expect(customerIdOf(customer)).toBe(customer.id);
+  });
+
+  it('is named in a save by a name, a phone that is a phone, an address and a link that is a Maps link, and nothing else', () => {
+    expect(walkInRequestSchema.safeParse(buyer).success).toBe(true);
+    expect(walkInRequestSchema.safeParse({ name: 'A' }).success).toBe(true);
+    expect(walkInRequestSchema.safeParse({ ...buyer, mapUrl: link }).success).toBe(true);
+    expect(walkInRequestSchema.safeParse({ ...buyer, phone: 'abc' }).success).toBe(false);
+    expect(walkInRequestSchema.safeParse({ ...buyer, mapUrl: 'https://example.com' }).success).toBe(
+      false,
+    );
+    expect(walkInRequestSchema.safeParse({ ...buyer, id: 'x' }).success).toBe(false);
+    expect(walkInRequestSchema.safeParse({ phone: buyer.phone }).success).toBe(false);
+  });
+
+  it('names exactly one buyer in a first save and in a save again: a customer or a walk-in, never both and never neither', () => {
+    const lines = [{ productId: cement.id, quantity: 1 }];
+    const id = newFiledId('orders', DEMO_TODAY, demoId(98));
+    const customerId = DEMO_CUSTOMERS[0].id;
+    const first = (body: object) =>
+      firstSaveOrderRequestSchema.safeParse({ lines, extra: {}, id, ...body });
+    const again = (body: object) =>
+      resaveOrderRequestSchema.safeParse({ lines, extra: {}, version: TAG, ...body });
+    for (const save of [first, again]) {
+      expect(save({ customerId }).success).toBe(true);
+      expect(save({ walkIn: { name: 'A' } }).success).toBe(true);
+      expect(save({ customerId, walkIn: { name: 'A' } }).success).toBe(false);
+      expect(save({}).success).toBe(false);
+    }
+    expect(
+      saveOrderRequestSchema.safeParse({ lines, extra: {}, walkIn: { name: 'A' } }).success,
+    ).toBe(true);
+  });
+
+  it('is held by an add pressed again when the name and the places are the same, and not for another buyer or a customer', () => {
+    const [order] = DEMO_ORDERS;
+    const customer = walkInCopyOf(buyer);
+    const held = { ...order, customer };
+    const sent = {
+      walkIn: buyer,
+      lines: order.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+      extra: order.extra,
+    };
+    expect(orderAddedAs(sent, held)).toBe(true);
+    expect(orderAddedAs({ ...sent, walkIn: { ...buyer, name: 'Khác' } }, held)).toBe(false);
+    expect(orderAddedAs({ ...sent, walkIn: { ...buyer, address: 'nơi khác' } }, held)).toBe(false);
+    expect(orderAddedAs(sent, order)).toBe(false);
+    expect(orderAddedAs({ ...sent, walkIn: undefined, customerId: demoId(1) }, held)).toBe(false);
+  });
+
+  it('is held by an add pressed again with the same dates: the day typed in is the placed date left out, none planned is none', () => {
+    const [order] = DEMO_ORDERS;
+    const { orderedOn: _a, deliverOn: _b, ...plain } = order;
+    const sent = {
+      customerId: customerIdOf(plain.customer) ?? '',
+      lines: plain.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+      extra: plain.extra,
+    };
+    expect(orderAddedAs({ ...sent, orderedOn: plain.day }, plain)).toBe(true);
+    expect(orderAddedAs({ ...sent, orderedOn: '2026-12-01' }, plain)).toBe(false);
+    expect(
+      orderAddedAs({ ...sent, orderedOn: '2026-12-01' }, { ...plain, orderedOn: '2026-12-01' }),
+    ).toBe(true);
+    expect(orderAddedAs({ ...sent, deliverOn: '2026-12-20' }, plain)).toBe(false);
+    expect(
+      orderAddedAs({ ...sent, deliverOn: '2026-12-20' }, { ...plain, deliverOn: '2026-12-20' }),
+    ).toBe(true);
+    expect(orderAddedAs({ ...sent, deliverOn: '' }, plain)).toBe(true);
+  });
+
+  it('is never filled from a customer’s record: its copy stays as it is', () => {
+    const walkIn = walkInCopyOf({ name: 'A' });
+    expect(filledFrom(walkIn, DEMO_CUSTOMERS[0])).toBe(walkIn);
+  });
+});
+
+describe('the place a delivery goes to', () => {
+  const customer = {
+    id: 'c-1',
+    code: 'KH-001',
+    name: 'A',
+    extra: { address: 'cũ', mapUrl: 'x', phone: '1' },
+  };
+  it('is the copy’s own with no place chosen, never changed otherwise', () => {
+    expect(withPlace(customer, undefined)).toBe(customer);
+    const placed = withPlace(customer, { address: 'mới', mapUrl: 'https://maps.app.goo.gl/q' });
+    expect(placed.extra).toEqual({
+      phone: '1',
+      address: 'mới',
+      mapUrl: 'https://maps.app.goo.gl/q',
+    });
+    expect(customer.extra.address).toBe('cũ');
+  });
+  it('takes the copy’s link away where the place has none, and gives a walk-in buyer one too', () => {
+    expect(withPlace(customer, { address: 'mới' }).extra).toEqual({ phone: '1', address: 'mới' });
+    const walkIn = walkInCopyOf({ name: 'A' });
+    expect(withPlace(walkIn, { address: 'mới' })).toEqual({
+      walkIn: true,
+      name: 'A',
+      extra: { address: 'mới' },
+    });
+  });
+  it('is chosen at a send by an address and, where it has one, a link that is a Maps link', () => {
+    const send = (place: unknown) =>
+      sendOrderRequestSchema.safeParse({
+        id: newFiledId('deliveries', DEMO_TODAY, demoId(97)),
+        version: TAG,
+        driverId: demoId(1),
+        day: DEMO_TODAY,
+        place,
+      });
+    expect(send({ address: '12 Nguyễn Trãi' }).success).toBe(true);
+    expect(send({ address: '12', mapUrl: 'https://maps.app.goo.gl/q' }).success).toBe(true);
+    expect(send({ address: '' }).success).toBe(false);
+    expect(send({ address: '12', mapUrl: 'https://example.com' }).success).toBe(false);
+  });
+});
+
+describe('an order taken back to draft', () => {
+  const [order] = DEMO_ORDERS;
+  const confirmed = { ...order, state: 'confirmed' as const };
+  it('asks for the version read and nothing else', () => {
+    expect(reopenOrderRequestSchema.parse({ version: TAG })).toEqual({ version: TAG });
+    expect(reopenOrderRequestSchema.safeParse({}).success).toBe(false);
+    expect(reopenOrderRequestSchema.safeParse({ version: TAG, reason: 'x' }).success).toBe(false);
+  });
+  it('may be only while confirmed and nothing of it has left: no part delivered, no goods out, nothing asked back', () => {
+    const open = { state: 'confirmed' as const };
+    expect(mayReopen(open)).toBe(true);
+    expect(mayReopen(confirmed)).toBe(mayReopen({ ...confirmed, delivered: [] }));
+    for (const state of ['draft', 'fulfilled', 'cancelled'] as const) {
+      expect(mayReopen({ state }), state).toBe(false);
+    }
+    expect(mayReopen({ ...open, goods: 'out' })).toBe(false);
+    expect(mayReopen({ ...open, goods: 'held' })).toBe(true);
+    expect(mayReopen({ ...open, returning: true })).toBe(false);
+    expect(mayReopen({ ...open, delivered: [{} as never] })).toBe(false);
   });
 });
