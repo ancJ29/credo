@@ -850,6 +850,29 @@ describe('the statuses and rules part', () => {
     ]);
   });
 
+  it('status-colors#S3: carries a step’s act out and in, and refuses an empty one as a shape', () => {
+    const acting = (act: unknown): unknown => ({
+      ...DEMO_OWN_STATUSES,
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: {
+          ...DEMO_OWN_STATUSES.kinds.order,
+          statuses: DEMO_OWN_STATUSES.kinds.order.statuses.map((one) =>
+            one.key === 'confirmed' ? { ...one, act } : one,
+          ),
+        },
+      },
+    });
+    const kept = { vi: 'Chốt đơn', en: 'Lock it' };
+    const written = JSON.parse(settingsFileOf({ flow: acting(kept) as never }, 'minh-phat')) as {
+      flow: object;
+    };
+    expect(written.flow).toEqual(acting(kept));
+    expect(refusedWith(v4(acting({ vi: '', en: 'x' })))).toEqual([
+      { kind: 'flow', problem: 'shape', at: expect.any(String) as string },
+    ]);
+  });
+
   it('own-statuses#17: carries the company’s config out and in, whole, in the schema’s key order, and a company with none writes the default whole', () => {
     for (const flow of [DEMO_OWN_STATUSES, DEFAULT_FLOW]) {
       const written = settingsFileOf({ flow }, 'minh-phat');

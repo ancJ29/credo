@@ -188,6 +188,32 @@ describe('the check of a flow config', () => {
     }
     expect(problemOf(TOYS, coloured('#ff0000'))).toBe('shape kinds.task.statuses.0.colour');
     expect(problemOf(TOYS, coloured('hue-10'))).toBe('shape kinds.task.statuses.0.colour');
+  });
+
+  it('status-colors#3: a status may name the act of its button in both languages, each bounded as the name is, and a half or an empty one is refused as a shape', () => {
+    const acting = (act: unknown): FlowConfig =>
+      with_({
+        kinds: {
+          task: {
+            statuses: [
+              { ...status('s-0', 'todo'), act } as FlowConfig['kinds'][string]['statuses'][0],
+            ],
+            moves: [['todo', 's-0']],
+          },
+        },
+      });
+    expect(problemOf(TOYS, acting(undefined))).toBe('valid');
+    expect(problemOf(TOYS, acting({ vi: 'Bắt đầu giao', en: 'Start delivery' }))).toBe('valid');
+    expect(problemOf(TOYS, acting({ vi: 'x'.repeat(40), en: 'y' }))).toBe('valid');
+    for (const bad of [
+      { vi: 'x'.repeat(41), en: 'y' },
+      { vi: 'x', en: '' },
+      { vi: '  ', en: 'y' },
+      { vi: 'x' },
+      { vi: 'x', en: 'y', extra: 1 },
+    ]) {
+      expect(problemOf(TOYS, acting(bad))).toMatch(/^shape kinds\.task\.statuses\.0\.act/);
+    }
     expect(problemOf(FLOW_KINDS, DEMO_OWN_STATUSES)).toBe('valid');
     expect(problemOf(FLOW_KINDS, DEMO_TURNS)).toBe('valid');
   });

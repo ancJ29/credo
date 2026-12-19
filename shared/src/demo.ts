@@ -1152,6 +1152,7 @@ export const DEMO_OWN_STATUSES: FlowConfig = {
           stage: 'confirmed',
           word: { vi: 'Đang giao', en: 'On its way' },
           colour: 'hue-3',
+          act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
         },
         { key: 'fulfilled', stage: 'fulfilled', word: { vi: 'Hoàn tất', en: 'Done' } },
       ],
@@ -1169,6 +1170,7 @@ export const DEMO_OWN_STATUSES: FlowConfig = {
           stage: 'waiting',
           word: { vi: 'Đang giao', en: 'On its way' },
           colour: 'hue-3',
+          act: { vi: 'Đã lấy hàng', en: 'Picked up' },
         },
       ],
       moves: [
