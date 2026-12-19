@@ -5,7 +5,7 @@ import {
   DEMO_PRODUCTS,
   DEMO_TODAY,
 } from '@credo/shared/demo';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { addDays, driverDay } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
@@ -36,6 +36,12 @@ const GAP = 20_000;
 /** A phone's row: its customer's name for its name, its code first on the grey line under it. */
 const rowOf = (name: string, code = '') =>
   screen.findByRole('button', { name, description: new RegExp(`^${code}`) });
+
+/** An order's row on a phone is one link: its name, then the grey line with its number. */
+const orderRowOf = async (name: string, code: string) =>
+  (await screen.findAllByRole('link')).find(
+    (one) => one.textContent.startsWith(name) && one.textContent.includes(code),
+  )!;
 
 describe('the office’s tables on a phone', () => {
   it('On a phone the day’s requests are one group a driver, headed by the driver’s name and the count of their requests, with no table and no bordered card', async () => {
@@ -117,7 +123,11 @@ describe('the office’s tables on a phone', () => {
     openApp('/orders', { as: LAN });
 
     const order = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
-    const row = await rowOf(order.customer.name, order.number);
+    const row = await waitFor(async () => {
+      const found = await orderRowOf(order.customer.name, order.number);
+      expect(found).toBeTruthy();
+      return found;
+    });
     expect(screen.queryByRole('table')).toBeNull();
     await user.click(row);
     expect(await heading(words.orders.orderTitle.replace('{{number}}', order.number))).toBeTruthy();

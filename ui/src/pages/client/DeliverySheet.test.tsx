@@ -1,4 +1,5 @@
-import { addDays, MADE_DAYS } from '@credo/shared';
+import type { OrderCustomer } from '@credo/shared';
+import { addDays, customerIdOf, MADE_DAYS } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -15,6 +16,9 @@ const user = userEvent.setup({ delay: null });
 const LAN = 'EMP-0001';
 const TUNG = person('EMP-0005');
 const todays = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY);
+const codeOfCustomer = (customer: OrderCustomer): string =>
+  'code' in customer ? customer.code : '';
+
 const waiting = todays.find((one) => one.state === 'waiting' && one.driver.id === TUNG.id)!;
 const delivered = {
   ...todays.find((one) => one.state === 'delivered' && one.driver.id === TUNG.id)!,
@@ -45,7 +49,7 @@ describe('the deliveries’ quick view, from the day’s list', () => {
       sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([words.orders.sentTitle, words.orders.customer, words.orders.lines]);
     expect(sheet.getByText(waiting.order.number)).toBeTruthy();
-    expect(sheet.getByText(waiting.customer.code)).toBeTruthy();
+    expect(sheet.getByText(codeOfCustomer(waiting.customer))).toBeTruthy();
     const rows = sheet.getAllByRole('listitem');
     expect(rows).toHaveLength(waiting.lines.length + 1);
     expect(rows.at(-1)!.textContent).toContain(words.orders.collectTotal);
@@ -189,7 +193,7 @@ describe('the deliveries’ quick view, codes of today', () => {
       override: (spied, original) => {
         holdRequests(spied, [waiting]);
         changeCodes(spied, original, {
-          customers: { [waiting.customer.id]: 'KH-7001' },
+          customers: { [customerIdOf(waiting.customer)!]: 'KH-7001' },
           products: { [item.productId]: 'SP-7001' },
         });
       },
@@ -199,6 +203,6 @@ describe('the deliveries’ quick view, codes of today', () => {
     const sheet = await sheetOf(waiting);
     expect(await sheet.findByText('KH-7001')).toBeTruthy();
     expect(sheet.getByText(`SP-7001 · ${item.name}`)).toBeTruthy();
-    expect(sheet.queryByText(waiting.customer.code)).toBeNull();
+    expect(sheet.queryByText(codeOfCustomer(waiting.customer))).toBeNull();
   });
 });

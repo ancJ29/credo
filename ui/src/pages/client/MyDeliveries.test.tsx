@@ -1,11 +1,15 @@
+import type { OrderCustomer } from '@credo/shared';
 import {
   addDays,
+  customerIdOf,
   DAY_CLOSED,
+  DEFAULT_FLOW,
   photoAddressRequestOf,
   normalisePhone,
   phoneShown,
   newFiledId,
   madeOn,
+  statusWord,
 } from '@credo/shared';
 import {
   DEMO_DELIVERIES,
@@ -20,7 +24,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { daysRead, holdRequests, versionAt, wholeLine, windowFor } from '../../../tests/deliveries';
 import { DAYS_A_BATCH } from '../../copies';
 import { changeCodes } from '../../../tests/codes';
-import { openApp } from '../../../tests/open';
+import { openApp, person } from '../../../tests/open';
 import { refusedWith } from '../../../tests/refused';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
@@ -29,6 +33,9 @@ import { dayOf, minuteOf, shownDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
+/** The word the badge draws for a status of a company that sets nothing: the default flow's own. */
+const flowWord = (kind: 'order' | 'request', status: string) =>
+  statusWord(DEFAULT_FLOW, kind, status, 'en')!;
 /** A word at the start of a label, the star of a required field allowed after it. */
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 const TUNG = 'EMP-0005';
@@ -38,6 +45,9 @@ const menu = () => within(screen.getAllByRole('navigation', { name: words.nav.me
 const heading = (name: string | RegExp, level = 2) => screen.findByRole('heading', { level, name });
 
 const todays = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY && one.driver.code === TUNG);
+const codeOfCustomer = (customer: OrderCustomer): string =>
+  'code' in customer ? customer.code : '';
+
 const waiting = todays.find((one) => one.state === 'waiting')!;
 const delivered = todays.find((one) => one.state === 'delivered')!;
 const cancelled = todays.find((one) => one.state === 'cancelled')!;
@@ -120,10 +130,10 @@ describe('My deliveries', () => {
     );
     const first = cards.find((card) => card.getAttribute('href') === at(waiting))!;
     expect(first.textContent).toBe(
-      `${waiting.number}${words.orders.state.waiting}${waiting.customer.name}${waiting.customer.extra['address'] as string}${collect(waiting.total)}`,
+      `${waiting.number}${flowWord('request', 'waiting')}${waiting.customer.name}${waiting.customer.extra['address'] as string}${collect(waiting.total)}`,
     );
     await tabs();
-    expect(tab(words.orders.state.waiting, waits.length).getAttribute('aria-selected')).toBe(
+    expect(tab(flowWord('request', 'waiting'), waits.length).getAttribute('aria-selected')).toBe(
       'true',
     );
     expect(tab(words.orders.state.delivered, recent('delivered').length)).toBeTruthy();
@@ -224,7 +234,7 @@ describe('My deliveries', () => {
     expect(screen.getByText(today.number)).toBeTruthy();
     expect(screen.queryByText(late.number)).toBeNull();
     // the tab's count stays the whole
-    expect(tab(words.orders.state.waiting, 4)).toBeTruthy();
+    expect(tab(flowWord('request', 'waiting'), 4)).toBeTruthy();
   });
 
   it('says it is empty on a day with none, reads a customer with no address as a blank line, and tries again after a failure', async () => {
@@ -378,7 +388,9 @@ describe('a request opened on the phone', () => {
     const lines = within(screen.getByRole('table'))
       .getAllByRole('row')
       .map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent));
-    expect(lines.slice(1, -1).map((row) => [row[0], row[1], row[3]])).toEqual(
+    // a driver is drawn no price and no amount: the table holds the product, the unit and the quantity
+    expect(lines[0]).toEqual([words.orders.product, words.orders.unit, words.orders.quantity]);
+    expect(lines.slice(1, -1).map((row) => [row[0], row[1], row[2]])).toEqual(
       waiting.lines.map((line) => [
         `${line.code} · ${line.name}`,
         line.unit,
@@ -407,13 +419,11 @@ describe('a request opened on the phone', () => {
     expect(rows).toHaveLength(waiting.lines.length + 1);
     waiting.lines.forEach((line, at) => {
       expect(rows[at].textContent).toContain(`${line.code} · ${line.name}`);
+      // no price and no amount for a driver: the quantity and the unit alone
       expect(rows[at].textContent).toContain(
-        words.orders.lineEach
-          .replace('{{quantity}}', new Intl.NumberFormat('en').format(line.quantity))
-          .replace('{{unit}}', line.unit)
-          .replace('{{price}}', money(line.price)),
+        `${new Intl.NumberFormat('en').format(line.quantity)} ${line.unit}`,
       );
-      expect(rows[at].textContent).toContain(money(line.amount));
+      expect(rows[at].textContent).not.toContain(money(line.amount));
     });
     expect(rows[rows.length - 1].textContent).toBe(`${words.orders.total}${money(waiting.total)}`);
   });
@@ -643,7 +653,7 @@ describe('Delivered, when it goes wrong', () => {
       words.myDeliveries.sendFailed.replace('{{button}}', words.myDeliveries.send),
     );
     expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
-    expect(screen.getByText(words.orders.state.waiting)).toBeTruthy();
+    expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
@@ -666,7 +676,7 @@ describe('Delivered, when it goes wrong', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.myDeliveries.dayClosed);
     expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
-    expect(screen.getByText(words.orders.state.waiting)).toBeTruthy();
+    expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
   });
 
   it('A photo that cannot be sent (no answer, or the store refused it) stays on the phone, says it was not sent, leaves the request waiting and marks nothing delivered, and Send again asks for a new address', async () => {
@@ -681,7 +691,7 @@ describe('Delivered, when it goes wrong', () => {
         words.myDeliveries.sendFailed.replace('{{button}}', words.myDeliveries.send),
       );
       expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
-      expect(screen.getByText(words.orders.state.waiting)).toBeTruthy();
+      expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
       expect(drawn.api.deliver).not.toHaveBeenCalled();
 
       await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
@@ -714,7 +724,7 @@ describe('Delivered, when it goes wrong', () => {
         .replace('{{button}}', words.myDeliveries.send),
     );
     expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
-    expect(screen.getByText(words.orders.state.waiting)).toBeTruthy();
+    expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
     expect(
       (await screen.findAllByText(words.orders.forDay.replace('{{day}}', shownDay(later, 'en'))))
         .length,
@@ -851,7 +861,7 @@ describe('a driver without the right to see the lists', () => {
       original: Parameters<typeof changeCodes>[1],
     ) =>
       changeCodes(spied, original, {
-        customers: { [waiting.customer.id]: 'KH-7001' },
+        customers: { [customerIdOf(waiting.customer)!]: 'KH-7001' },
         products: { [item.productId]: 'SP-7001' },
       }),
   };
@@ -859,7 +869,7 @@ describe('a driver without the right to see the lists', () => {
   it('reads the codes the delivery kept on its page and asks for no list', async () => {
     const drawn = openApp(at(waiting), { as: TUNG, ...moved });
 
-    expect(await screen.findByText(waiting.customer.code)).toBeTruthy();
+    expect(await screen.findByText(codeOfCustomer(waiting.customer))).toBeTruthy();
     expect(screen.getByText(`${item.code} · ${item.name}`)).toBeTruthy();
     expect(screen.queryByText('KH-7001')).toBeNull();
     expect(drawn.api.customersCopy).not.toHaveBeenCalled();
@@ -873,10 +883,65 @@ describe('a driver without the right to see the lists', () => {
     await userEvent.click(await screen.findByRole('link', { name: new RegExp(waiting.number) }));
 
     const sheet = within(await screen.findByRole('dialog'));
-    expect(sheet.getByText(waiting.customer.code)).toBeTruthy();
+    expect(sheet.getByText(codeOfCustomer(waiting.customer))).toBeTruthy();
     expect(sheet.getByText(`${item.code} · ${item.name}`)).toBeTruthy();
     expect(drawn.api.customersCopy).not.toHaveBeenCalled();
     expect(drawn.api.productsCopy).not.toHaveBeenCalled();
     expect(drawn.api.staffCopy).not.toHaveBeenCalled();
+  });
+});
+
+describe('a driver who is granted prices, and a place with a map link', () => {
+  const driver = person(TUNG);
+  const held = driver.permissions;
+  const MAP = 'https://maps.app.goo.gl/abc123';
+  afterEach(() => {
+    driver.permissions = held;
+  });
+  const withMap = (spied: Parameters<typeof holdRequests>[0]) =>
+    holdRequests(
+      spied,
+      todays.map((one) => ({
+        ...one,
+        customer: { ...one.customer, extra: { ...one.customer.extra, mapUrl: MAP } },
+      })),
+    );
+
+  it('reads each line’s price and amount in the table and on the phone once the right to see prices is given', async () => {
+    driver.permissions = { ...held, 'prices.canView': true };
+    atWidth('wide');
+    const wide = openApp(at(waiting), { as: TUNG });
+    await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
+    const lines = within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent));
+    expect(lines[0]).toEqual([
+      words.orders.product,
+      words.orders.unit,
+      words.orders.price,
+      words.orders.quantity,
+      words.orders.amount,
+    ]);
+    wide.unmount();
+
+    atWidth('phone');
+    openApp(at(waiting), { as: TUNG });
+    await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
+    expect(
+      (
+        await screen.findAllByText(
+          new RegExp(money(waiting.lines[0].amount).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+        )
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('a card with an address and a map link shows the link, and a press on it opens no card', async () => {
+    openApp('/my-deliveries', { as: TUNG, override: withMap });
+    const link = (await screen.findAllByRole('link', { name: words.places.view }))[0];
+    expect(link.getAttribute('href')).toBe(MAP);
+    await userEvent.click(link);
+    expect(screen.queryByRole('heading', { level: 2, name: /^GH-/ })).toBeNull();
+    expect(screen.getAllByRole('link', { name: /^GH-/ }).length).toBeGreaterThan(0);
   });
 });
