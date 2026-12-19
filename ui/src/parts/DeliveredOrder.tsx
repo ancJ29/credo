@@ -13,6 +13,8 @@ import { usePhone } from '../usePhone';
 import { ContactBlock } from './CustomerContact';
 import { deliveryPath } from './DayDeliveries';
 import { CustomerBlock, ProofPhoto } from './OrderParts';
+import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
+import { customerPathFor, staffPathFor } from './personPaths';
 
 /**
  * The customer of an order as its page draws them. A confirmed order's copy has its empty phone and address
@@ -39,7 +41,13 @@ export function OrderCustomer({
 /** A customer as the document kept them, their code as it is today. */
 function KeptCustomer({ page, customer }: { page: PageProps; customer: Order['customer'] }) {
   const codes = useCodesNow(page, ['customers']);
-  return <CustomerBlock customer={customer} code={customerCodeNow(codes, customer)} />;
+  return (
+    <CustomerBlock
+      customer={customer}
+      code={customerCodeNow(codes, customer)}
+      to={customerPathFor(page.user, customer)}
+    />
+  );
 }
 
 function DeliveredCustomer({ page, order }: { page: PageProps; order: Order }) {
@@ -72,11 +80,15 @@ export function DeliveredBody({
   return (
     <Stack gap="sm">
       <Text>
-        {t('orders.deliveredBy', {
-          name: delivery.driver.name,
-          time: minuteOf(at, language),
-          day: dayOf(at, language),
-        })}
+        <NamedIn
+          sentence={t('orders.deliveredBy', {
+            name: NAME_MARK,
+            time: minuteOf(at, language),
+            day: dayOf(at, language),
+          })}
+          name={delivery.driver.name}
+          to={staffPathFor(page.user, delivery.driver.id)}
+        />
       </Text>
       <ProofPhoto page={page} id={delivery.id} bare />
       {phone ? (

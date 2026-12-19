@@ -8,6 +8,7 @@ import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { textIn } from '../listSheet';
 import { customerCodeNow, type CodesNow } from '../codeNow';
+import { PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
 import { hasParts, LinesTable, noRequestOf } from './OrderParts';
 
@@ -20,6 +21,7 @@ export function OrderSheet({
   word,
   colour,
   mayEdit,
+  customerTo,
   codes,
   prices = true,
   onClose,
@@ -30,6 +32,8 @@ export function OrderSheet({
   word?: string | undefined;
   colour?: FlowColour | undefined;
   mayEdit: boolean;
+  /** The customer's page, for whoever may open customers: the name in the line is its link. */
+  customerTo?: string | undefined;
   /** The customer's and the goods' codes as they are today (`useCodesNow`). */
   codes: CodesNow;
   /** Draw prices, amounts and the total: off for a person who does not see prices. */
@@ -64,7 +68,12 @@ export function OrderSheet({
           {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
         </>
       }
-      line={`${customer.name} · ${shownDay(orderDayOf(order), language)}`}
+      line={
+        <>
+          <PersonName name={customer.name} to={customerTo} onClick={onClose} />
+          {` · ${shownDay(orderDayOf(order), language)}`}
+        </>
+      }
       acts={
         mayEdit && order.state === 'draft'
           ? [

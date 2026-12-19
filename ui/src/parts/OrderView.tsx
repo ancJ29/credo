@@ -18,6 +18,8 @@ import {
   useLineRow,
 } from './OrderParts';
 import { OrderHistory } from './OrderHistory';
+import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
+import { staffPathFor } from './personPaths';
 import { DeliveredBody, DeliveredParts, OrderCustomer } from './DeliveredOrder';
 import { useCopy } from '../copies';
 import { RecordLines } from '../components/organisms/RecordLines';
@@ -109,15 +111,11 @@ function DraftGoodsRow({
   );
 }
 
-/** An order read: from 768 one column at every width, its customer, lines and total, then its request, then the steps
- * its state allows (`steps`, none when there are none). On a phone it is the register: the quick acts, then
- * three folded rows (the day and the customer, the goods, the request), then the steps. */
+/** An order read: from 768 one column at every width, its customer, lines and total, then its request, On a phone it is the register: three folded rows (the day and the customer, the goods, the request). The status row and the acts are the page's. */
 export function OrderView({
   doc,
   page,
   viewer,
-  quick,
-  steps,
   keptOpen,
   mayOpenRequest,
 }: {
@@ -128,8 +126,6 @@ export function OrderView({
   page?: PageProps;
   /** The page's own props: what the customer's block and a delivered order's row read. */
   viewer: PageProps;
-  quick: ReactNode;
-  steps: ReactNode;
   /** The rows (by their ids) a save changed, drawn open on a phone. */
   keptOpen: readonly string[];
 }) {
@@ -154,22 +150,31 @@ export function OrderView({
   const customer = <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} />;
   // A delivered order says so in its request row, open on a phone, for whoever may see deliveries.
   const delivered = order.state === 'fulfilled' && request !== null && mayOpenRequest;
+  const driver = (rest: string[]) =>
+    request && (
+      <NamedIn
+        sentence={[t('orders.byDriver', { name: NAME_MARK }), ...rest].join(' · ')}
+        name={request.driver.name}
+        to={staffPathFor(viewer.user, request.driver.id)}
+      />
+    );
   const sentOnPhone = request ? (
     mayOpenRequest ? (
-      <MenuRow
-        inset
-        to={`/deliveries/${request.id}`}
-        line={t('orders.forDay', { day: shownDay(request.day, language) })}
-      >
-        {`${request.number} · ${request.driver.name}`}
-      </MenuRow>
+      <Stack gap="xs">
+        <MenuRow
+          inset
+          to={`/deliveries/${request.id}`}
+          line={t('orders.forDay', { day: shownDay(request.day, language) })}
+        >
+          {request.number}
+        </MenuRow>
+        <Text>{driver([])}</Text>
+      </Stack>
     ) : (
       <Text>
         {request.number}
         {' · '}
-        {t('orders.byDriver', { name: request.driver.name })}
-        {' · '}
-        {t('orders.forDay', { day: shownDay(request.day, language) })}
+        {driver([t('orders.forDay', { day: shownDay(request.day, language) })])}
       </Text>
     )
   ) : (
@@ -185,9 +190,7 @@ export function OrderView({
         request.number
       )}
       {' · '}
-      {t('orders.byDriver', { name: request.driver.name })}
-      {' · '}
-      {t('orders.forDay', { day: shownDay(request.day, language) })}
+      {driver([t('orders.forDay', { day: shownDay(request.day, language) })])}
     </Text>
   ) : (
     <Text c="dimmed">{none}</Text>
@@ -209,7 +212,6 @@ export function OrderView({
   if (phone) {
     return (
       <>
-        {quick}
         <RecordSections
           editing={false}
           keptOpen={delivered || parted ? [...keptOpen, 'request'] : keptOpen}
@@ -258,7 +260,6 @@ export function OrderView({
             {history}
           </Stack>
         </RecordSections>
-        {steps}
       </>
     );
   }
@@ -284,7 +285,6 @@ export function OrderView({
         {sentOf(sentWide, <DeliveredBody page={viewer} order={order} fallback={sentWide} />)}
       </SectionCard>
       {history}
-      {steps}
     </Stack>
   );
 }

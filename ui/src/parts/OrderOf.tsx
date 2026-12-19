@@ -15,14 +15,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Anchor, Text } from '@mantine/core';
-import { IconCopy } from '@tabler/icons-react';
+import { IconCalendarEvent, IconCopy, IconPencil, IconPhone } from '@tabler/icons-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
 import { type SendChoice, useSendChoice } from './OrderParts';
 import { AddPersonDialog } from './AddPersonDialog';
 import { Editor } from './OrderForm';
-import { type Done, OrderQuick, OrderStatusRow, useSteps } from './OrderSteps';
+import { type Done, orderCallHref, OrderStatusRow, useSteps } from './OrderSteps';
+import { Dialog } from '../components/organisms/Dialog';
+import { customerPathFor } from './personPaths';
 import { putDoc, putOrder } from '../copies';
 import { heldDays } from '../deliveryMarks';
 import { Tag } from '../components/atoms/Tag';
@@ -121,6 +123,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const [typed, setTyped] = useState(false);
   // "Sửa lại đơn" is open: its save is the page's one filled button, every other act draws plain.
   const [correcting, setCorrecting] = useState(false);
+  // A phone's "⋯" menu opens the correction (each press counts one) and the day's window.
+  const [askedCorrect, setAskedCorrect] = useState(0);
+  const [movingDay, setMovingDay] = useState(false);
   const editing = record.editing || (phone && typed);
   // A pull from the page's top reads the order again while it is read, never over a draft's boxes.
   const pulling = usePullMark(copy.check, phone && !editing, t('common.copyRefresh'));
@@ -181,6 +186,40 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         },
       ]
     : [];
+  const mayCorrect = doc !== null && editor && correctable(doc.record, copy.live?.record);
+  const mayMoveDay = editor && !!copy.live;
+  const call = doc ? orderCallHref(doc) : undefined;
+  // A phone's other acts, after the copy: the correction, the delivery's day and the call, each as its button was on the page.
+  const phoneActs = [
+    ...copyAct,
+    ...(mayCorrect
+      ? [
+          {
+            label: t('orders.correct'),
+            icon: <IconPencil size={ICON_SIZES.button} />,
+            onClick: () => setAskedCorrect((was) => was + 1),
+          },
+        ]
+      : []),
+    ...(mayMoveDay
+      ? [
+          {
+            label: t('orders.moveDay'),
+            icon: <IconCalendarEvent size={ICON_SIZES.button} />,
+            onClick: () => setMovingDay(true),
+          },
+        ]
+      : []),
+    ...(call
+      ? [
+          {
+            label: t('staff.call'),
+            icon: <IconPhone size={ICON_SIZES.button} />,
+            onClick: () => window.location.assign(call),
+          },
+        ]
+      : []),
+  ];
   const edit: EditAct | undefined = drafting
     ? {
         editing,
@@ -212,7 +251,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       turns.isMine(doc.record));
   const seenMain = doc?.record.corrected !== undefined && mayRead && !otherMain && !backMain;
 
-  // Every status button of the order in one row: after the folded register on a phone, under the step strip from 768.
+  // Every status button of the order in one row, at the top of the page under the customer's line, at every width.
   const statusRow = doc && (
     <OrderStatusRow
       key={`moves:${doc.v}`}
@@ -246,9 +285,12 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           back={{ href: '/orders', children: t('orders.back') }}
           card={{
             words: doc.record.customer.name,
+            wordsBold: true,
+            wordsTo: customerPathFor(page.user, doc.record.customer),
             parent: t('nav.orders'),
             edit,
-            more: copyAct.length > 0 ? { label: t('person.moreActs'), acts: copyAct } : undefined,
+            more:
+              phoneActs.length > 0 ? { label: t('person.moreActs'), acts: phoneActs } : undefined,
           }}
           subtitle={
             held ? <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag> : undefined
@@ -269,6 +311,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               </Anchor>
             </Text>
           )}
+          {statusRow}
           <CopyFailed failed={copy.checkFailed} />
           {done && (
             <FormMessage kind="success">
@@ -315,8 +358,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             onDone={(saved) => putOrder(client, saved)}
             onTheirs={onTheirs}
           />
-          {!phone && statusRow}
-          {editor && correctable(doc.record, copy.live?.record) && (
+          {mayCorrect && (
             <OrderCorrect
               key={`correct:${doc.v}`}
               page={page}
@@ -324,9 +366,16 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               onDone={(saved) => putOrder(client, saved)}
               onTheirs={onTheirs}
               onOpen={setCorrecting}
+              asked={askedCorrect}
+              quiet={phone}
             />
           )}
-          {editor && copy.live && <OrderMoveDay page={page} doc={copy.live} />}
+          {mayMoveDay && !phone && <OrderMoveDay page={page} doc={copy.live!} />}
+          {mayMoveDay && phone && movingDay && (
+            <Dialog opened sheet onClose={() => setMovingDay(false)} title={t('orders.moveDay')}>
+              <OrderMoveDay page={page} doc={copy.live!} />
+            </Dialog>
+          )}
           {drafting && (!phone || editing) ? (
             <RecordSections editing nothing={t('person.nothingYet')}>
               <Editor
@@ -344,8 +393,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               page={phone && drafting ? page : undefined}
               viewer={page}
               keptOpen={phone ? record.keptOpen : []}
-              quick={phone && <OrderQuick key={`quick:${doc.v}`} doc={doc} />}
-              steps={phone && statusRow}
             />
           )}
           <AddingPerson page={page} choice={choice} />

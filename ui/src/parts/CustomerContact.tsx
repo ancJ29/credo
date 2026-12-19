@@ -33,6 +33,7 @@ import { useSave } from '../useSave';
 import { usePhone } from '../usePhone';
 import { customerCodeNow, useCodesNow } from '../codeNow';
 import { CustomerBlock } from './OrderParts';
+import { customerPathFor } from './personPaths';
 
 type Place = 'phone' | 'address';
 const PLACES: readonly Place[] = ['phone', 'address'];
@@ -207,7 +208,9 @@ export function ContactBlock({
   fill?: boolean;
 }) {
   const code = customerCodeNow(useCodesNow(page, ['customers']), customer);
-  if (!fill || !mayFill(page.user)) return <CustomerBlock customer={customer} code={code} />;
+  if (!fill || !mayFill(page.user)) {
+    return <CustomerBlock customer={customer} code={code} to={customerPathFor(page.user, customer)} />;
+  }
   return <FilledBlock page={page} customer={customer} code={code} act={act} />;
 }
 
@@ -240,7 +243,7 @@ function FilledBlock({
           : t('person.edit');
   return (
     <Stack gap="sm">
-      <CustomerBlock customer={shown} code={code} />
+      <CustomerBlock customer={shown} code={code} to={customerPathFor(page.user, customer)} />
       {act && doc !== null && copyLacks && (
         <ActionButton meaning="other" wide={phone} onClick={() => setOpen(true)}>
           {words}

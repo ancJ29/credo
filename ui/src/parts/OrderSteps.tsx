@@ -9,17 +9,14 @@ import {
   restOf,
   type SavedOrder,
 } from '@credo/shared';
-import { IconPhone } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type OrderResult } from '../api';
 import { newId } from '../ids';
 import type { RowAct, RowTake } from '../components/molecules/MoveRow';
-import { type QuickAct, QuickActs } from '../components/atoms/QuickActs';
 import { Dialog } from '../components/organisms/Dialog';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
-import { ICON_SIZES } from '../design-system/tokens';
 import { failedWords } from '../failedWords';
 import { usePressActs, usePressColours } from '../flow';
 import { type PageProps } from '../page';
@@ -433,19 +430,8 @@ function SendDialog({
   );
 }
 
-/** A phone's quick acts under the order's card: the call, where the customer's number is held. The status buttons are the page's row (`OrderStatusRow`). */
-export function OrderQuick({ doc }: { doc: OrderDoc }) {
-  const { t } = useTranslation();
+/** The link that calls the order's customer, where the order kept a number the phone can dial; none otherwise. */
+export function orderCallHref(doc: OrderDoc) {
   const number = doc.record.customer.extra['phone'];
-  const call = typeof number === 'string' ? callHref(number) : undefined;
-  if (!call) return null;
-  const acts: QuickAct[] = [
-    {
-      key: 'call',
-      label: t('staff.call'),
-      icon: <IconPhone size={ICON_SIZES.button} />,
-      href: call,
-    },
-  ];
-  return <QuickActs label={t('orders.acts')} acts={acts} />;
+  return typeof number === 'string' ? callHref(number) : undefined;
 }
