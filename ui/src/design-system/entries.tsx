@@ -49,7 +49,6 @@ import {
   CardStates,
   FieldActStates,
   MoveRowStates,
-  OrderPathStates,
   RecordActsStates,
   RegisterStates,
   SaveMessageStates,
@@ -2925,23 +2924,6 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'ActionButton',
     states: MoveRowStates,
-  },
-  {
-    group: 'Molecules',
-    name: 'OrderPath',
-    kind: 'Marks',
-    description:
-      'The steps a record goes through, in a row under the page’s head: each its word, a tick where it is passed, a filled mark and a bold word where the record stands, and an empty mark, dimmed, where it is still ahead. Under the step the record stands at, the company’s own word for where it stands, as a tag, where that differs. It is given the steps and knows no kind or status; a record with none (a cancelled one) draws nothing. A reader of the screen hears the one the record is at as the current step, and each other’s state.',
-    props: 'label: string · steps: readonly PathStep[] · words: { passed: string · ahead: string }',
-    useWhen: [
-      'A record’s page says where it is on its way, with the steps it still has to go through.',
-    ],
-    dontUseWhen: [
-      'The company’s whole map of statuses: that is FlowView’s.',
-      'One status on its own: that is StatusBadge’s.',
-    ],
-    instead: 'FlowView',
-    states: OrderPathStates,
   },
   {
     group: 'Molecules',

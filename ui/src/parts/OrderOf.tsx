@@ -6,7 +6,6 @@ import {
   statusTurn,
   dayCopy,
   type EmployeeDoc,
-  type Language,
   type OrderDoc,
   type SavedOrder,
   type SaveOrderRequest,
@@ -26,7 +25,7 @@ import { type Done, OrderQuick, OrderStatusRow, useSteps } from './OrderSteps';
 import { putDoc, putOrder } from '../copies';
 import { heldDays } from '../deliveryMarks';
 import { Tag } from '../components/atoms/Tag';
-import { useStateWord, useStatusWords } from '../flow';
+import { useStatusWords } from '../flow';
 import { CustomerReturn } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { OrderCorrected } from './CorrectedNotice';
@@ -34,8 +33,6 @@ import { OrderCorrect, OrderMoveDay } from './OrderCorrect';
 import { useTurns } from '../turns';
 import { NeverSignedIn } from './NeverSignedIn';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
-import { OrderPath } from '../components/molecules/OrderPath';
-import { orderPath } from '../orderPath';
 import { type OrderResult } from '../api';
 import { useOrder } from '../orders';
 import { NotThere } from './NotThere';
@@ -100,7 +97,7 @@ function AddingPerson({ page, choice }: { page: PageProps; choice: SendChoice })
 
 /** The page of an order whose id is one, its day read from it. */
 export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const client = useQueryClient();
   const copy = useOrder(page, id);
   const { doc } = copy;
@@ -109,7 +106,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const canceller = can(page.user, 'orders.canDelete');
   const words = useStatusWords(page);
   const turns = useTurns(page, words.flow);
-  const stateWord = useStateWord();
   const today = page.today();
   const held = doc ? heldDays(doc.record, today) : null;
   const confirmFirst = words.flow.kinds['order']?.confirmFirst === true;
@@ -272,11 +268,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               </Anchor>
             </Text>
           )}
-          <OrderPath
-            label={t('orders.pathLabel')}
-            steps={orderPath(words.flow, doc.record, i18n.language as Language, stateWord)}
-            words={{ passed: t('orders.pathPassed'), ahead: t('orders.pathAhead') }}
-          />
           <CopyFailed failed={copy.checkFailed} />
           {done && (
             <FormMessage kind="success">
