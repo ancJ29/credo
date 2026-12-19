@@ -713,7 +713,7 @@ function FormFields({
               : (customers.find((one) => one.id === customerId)?.name ?? '')
           }
         />
-        <DetailField label={t('orders.day')} value={shownDay(day, language)} />
+        <DetailField label={t('orders.day')} value={orderedReady ? shownDay(day, language) : ''} />
         <DetailField
           label={t('orders.lines')}
           value={linesLine(t, priced.length, prices ? money(total) : null)}
