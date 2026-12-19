@@ -4016,15 +4016,15 @@ check "  an ingress rule beside the two is refused" no \
   "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress")" "$(rules "$(tcp 443 "$none" sg-bff)")" sg-box "$BOX_PORT" "$AUDIT_PORT")"
 
 # The function as BFF_FN_QUERY reads it: the names of its variables, and the two non-secret values; never a key's value.
-fn='{"VpcConfig":{"SubnetIds":["subnet-test"],"SecurityGroupIds":["sg-bff"]},"Description":"abc","Names":["C_STORAGE_URL","INTERNAL_ACCESS_KEY","SERVICE_CODE","SERVICE_ACCESS_KEY","APP_ORIGIN","FRONT_DOOR_KEYS","AUDIT_URL","AUDIT_KEY","BODY_ENCODING"],"AppOrigin":"https://app.example.test","Url":"u","BodyEncoding":"off"}'
+fn='{"VpcConfig":{"SubnetIds":["subnet-test"],"SecurityGroupIds":["sg-bff"]},"Description":"abc","Names":["C_STORAGE_URL","INTERNAL_ACCESS_KEY","SERVICE_CODE","SERVICE_ACCESS_KEY","APP_ORIGIN","FRONT_DOOR_KEYS","AUDIT_URL","AUDIT_KEY","BODY_ENCODING","ENV_NAME"],"AppOrigin":"https://app.example.test","Url":"u","BodyEncoding":"off"}'
 check "the function is read by names and two non-secret values, never its variables whole" 0 "$(printf '%s' "$BFF_FN_QUERY" | grep -c 'INTERNAL_ACCESS_KEY\|SERVICE_ACCESS_KEY\|Environment.Variables}' || true)"
 check "  and the query asks for the names, the origin and the storage address" 3 "$(printf '%s' "$BFF_FN_QUERY" | grep -o 'keys(Environment.Variables\|Variables.APP_ORIGIN\|Variables.C_STORAGE_URL' | wc -l | tr -d ' ')"
 check "the function sits in ridge's subnet under the BFF's group alone" yes "$(function_network_verdict "$fn" subnet-test sg-bff)"
 check "  another subnet is refused" no "$(function_network_verdict "$fn" subnet-other sg-bff)"
 check "  a second group is refused" no "$(function_network_verdict "$(jq -c '.VpcConfig.SecurityGroupIds += ["sg-box"]' <<<"$fn")" subnet-test sg-bff)"
 check "  a function out of the VPC is refused" no "$(function_network_verdict "$(jq -c '.VpcConfig = {SubnetIds: [], SecurityGroupIds: []}' <<<"$fn")" subnet-test sg-bff)"
-check "the function holds the nine variables" "$BFF_ENV_NAMES" "$(function_env_names "$fn")"
-check "  and the super-admin key among them is seen" "APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE,X_SUPER_ADMIN_KEY" \
+check "the function holds the ten variables" "$BFF_ENV_NAMES" "$(function_env_names "$fn")"
+check "  and the super-admin key among them is seen" "APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,ENV_NAME,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE,X_SUPER_ADMIN_KEY" \
   "$(function_env_names "$(jq -c '.Names += ["X_SUPER_ADMIN_KEY"]' <<<"$fn")")"
 check "  a function with no environment is seen" "" "$(function_env_names '{}')"
 check "the function's BODY_ENCODING is read from the one query, and none reads as empty" "off on none none" \
@@ -4039,6 +4039,10 @@ check "  an empty BODY_ENCODING counts as none: ridge and production are on" "on
   "$(BODY_ENCODING='' bash -c '. "$1/lib.sh"; body_encoding_of ridge' _ "$OPS_DIR") $(BODY_ENCODING='' bash -c '. "$1/lib.sh"; body_encoding_of prod' _ "$OPS_DIR")"
 body_refused=$(BODY_ENCODING=maybe bash -c '. "$1/lib.sh"; body_encoding_of ridge' _ "$OPS_DIR" 2>&1 || true)
 check "  any other word is refused by name, whatever the environment" "error: BODY_ENCODING must be on or off, not 'maybe'" "$body_refused"
+# the environment's name is the first part of every photo's key and the BFF takes a lowercase word alone: a name that is not one stops the settings before aws is called
+env_refused=$(bash -c '. "$1/lib.sh"; AUDIT_KEY=a PHOTO_STORE_READ=1 ENVNAME="$2" bff_settings_set k' _ "$OPS_DIR" 'Ridge' 2>&1 || true)
+check "  an environment named with a capital is refused by name before the function is touched, as is one that opens with a digit" "error: ENV_NAME must be a lowercase word of at most 31 letters, digits and hyphens, not 'Ridge' error: ENV_NAME must be a lowercase word of at most 31 letters, digits and hyphens, not '1ridge'" \
+  "$env_refused $(bash -c '. "$1/lib.sh"; AUDIT_KEY=a PHOTO_STORE_READ=1 ENVNAME="$2" bff_settings_set k' _ "$OPS_DIR" '1ridge' 2>&1 || true)"
 # The whole runs below on stand-ins that answer plain calls (the check's edge, the deploy's page) name BODY_ENCODING=off, which
 # wins over the kind, so their reads stay plain; the cases of the sealed path name it empty (none: on) and use the sealed stand-in.
 export BODY_ENCODING=off
@@ -4779,8 +4783,8 @@ echo "== ops/check.sh reads the front door: the API's own address refuses, the a
 chk_run door check.sh ridge --reads-only
 check "case 12: the check reads the API's own address refusing a call, and the app answering one sent with a wrong key" "0 1 1" \
   "$RC $(chk_has "^ok   the API's own address refuses a call that did not come through the front door: 403" "$S/out") $(chk_has "^ok   the app's address answers a call sent with a wrong door key of its own: 404" "$S/out")"
-check "  and the function's variables now name FRONT_DOOR_KEYS among the nine" 1 \
-  "$(chk_has "^ok   the function's variables (names only; never the super-admin key): APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,FRONT_DOOR_KEYS," "$S/out")"
+check "  and the function's variables now name FRONT_DOOR_KEYS among the ten" 1 \
+  "$(chk_has "^ok   the function's variables (names only; never the super-admin key): APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,ENV_NAME,FRONT_DOOR_KEYS," "$S/out")"
 door_case() { # <the API's status> <the edge's mode> → the reds door_reads finds, with those two stand-ins
   local aport eport out apid epid
   aport=$(free_port)
@@ -4852,7 +4856,7 @@ $([ "$(line_of 'get-function-configuration .*CodeSha256')" -lt "$(line_of 'lambd
 $(sed -n 's/^SubnetIds=\([^,]*\),SecurityGroupIds=\(.*\)$/\1 \2/p' "$S/vpc")"
 check "  the environment file was 0600 when aws read it, and is gone" "600 gone" "$(cat "$S/envfile.mode") $(file_state "$(cat "$S/envfile.path")")"
 check "  and it was gone by the next aws call, not left until the run's end" gone "$(file_state "$S/envfile.kept")"
-check "  it names the nine variables, and the super-admin key is not among them" "APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE 0" \
+check "  it names the ten variables, and the super-admin key is not among them" "APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,ENV_NAME,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE 0" \
   "$(jq -r '.Variables | keys | join(",")' "$S/envfile.seen") $(grep -c "$FAKE_AKEY" "$S/envfile.seen" || true)"
 check "  body encoding: named off for the run, the function is told off, and the index.html sent is the built one with no meta" "off yes 1" \
   "$(jq -r .Variables.BODY_ENCODING "$S/envfile.seen") $(cmp -s "$S/index.sent" "$E2E/ui/index.html" && echo yes || echo no) $(grep -c '^body encoding: off$' "$S/out" || true)"
@@ -4931,7 +4935,7 @@ check "15: with a box added, app.sh ships, and hands the back end that box besid
   "$RC $(grep -c "^shipped $app_sha\$" "$S/out" || true) $(jq -r '.Variables.STORAGE_BOXES | fromjson | keys | join(",")' "$S/envfile.seen")"
 check "  the box's address, its internal key and the BFF's service key on it are written as the box's own" "http://10.20.30.41:$BOX_PORT $FAKE_IKEY $FAKE_SKEY" \
   "$(jq -r '.Variables.STORAGE_BOXES | fromjson | .b2 | "\(.url) \(.internalKey) \(.serviceKey)"' "$S/envfile.seen")"
-check "  the home box's variables are as they were, BODY_ENCODING among them, with STORAGE_BOXES beside them" "APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE,STORAGE_BOXES http://10.20.30.40:$BOX_PORT" \
+check "  the home box's variables are as they were, BODY_ENCODING among them, with STORAGE_BOXES beside them" "APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,ENV_NAME,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE,STORAGE_BOXES http://10.20.30.40:$BOX_PORT" \
   "$(jq -r '.Variables | keys | join(",")' "$S/envfile.seen") $(jq -r .Variables.C_STORAGE_URL "$S/envfile.seen")"
 check "  the BFF's service is made sure of on the box added too, through its own instance and its own forward" "1 yes 1" \
   "$(grep -c '^box b2: service ' "$S/out" || true) $([ "$(grep -c 'ec2-user@i-test-b2' "$S/ssh.calls" || true)" -gt 0 ] && echo yes || echo no) $(grep -c -e "-L 127.0.0.1:$APP_LOCAL:10.20.30.41:$BOX_PORT" "$S/ssh.calls" || true)"
@@ -5027,7 +5031,7 @@ e2e_fresh app-photos
 GITHUB_ACTIONS=true FAKE_PHOTO_STORE=1 e2e_run app.sh ridge
 check "15: with a photo-store.env on the box the function's environment holds the three settings as the file has them" "0 $FAKE_PURL $FAKE_PKID $FAKE_PSEC" \
   "$RC $(jq -r .Variables.PHOTO_STORE_URL "$S/envfile.seen") $(jq -r .Variables.PHOTO_STORE_KEY_ID "$S/envfile.seen") $(jq -r .Variables.PHOTO_STORE_KEY_SECRET "$S/envfile.seen")"
-check "  the nine variables stay, so the function holds twelve names, and check.sh takes that list" "$BFF_ENV_NAMES_PHOTOS yes" \
+check "  the ten variables stay, so the function holds thirteen names, and check.sh takes that list" "$BFF_ENV_NAMES_PHOTOS yes" \
   "$(jq -r '.Variables | keys | join(",")' "$S/envfile.seen") $([ "$(function_env_names "$(jq -c '{Names: (.Variables | keys)}' "$S/envfile.seen")")" = "$BFF_ENV_NAMES_PHOTOS" ] && echo yes || echo no)"
 check "  each of the three is masked first, and is in no log and nowhere on the terminal but the mask lines" "3 0 0" \
   "$(grep -cE "^::add-mask::($FAKE_PURL|$FAKE_PKID|$FAKE_PSEC)\$" "$S/out" || true) $(cat "$OPS_LOG_DIR"/*.log | grep -cE "$FAKE_PURL|$FAKE_PKID|$FAKE_PSEC" || true) $(grep -v '^::add-mask::' "$S/out" | grep -cE "$FAKE_PURL|$FAKE_PKID|$FAKE_PSEC" || true)"

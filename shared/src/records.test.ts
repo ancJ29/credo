@@ -3,12 +3,17 @@ import { z } from 'zod';
 import { demoId } from './demo';
 import { sha256Hex } from './hash';
 import {
+  CLIENT_CODE_MAX,
   clientCodeSchema,
   deviceIdSchema,
   kindOfKey,
   normaliseClientCode,
   normaliseSignInName,
   PASSKEY_NAME_MAX,
+  PHOTO_EXT,
+  photoDay,
+  photoKindSchema,
+  photoObjectKey,
   passkeyNameSchema,
   recordKeys,
   storedClientSchema,
@@ -70,13 +75,10 @@ describe('the record keys', () => {
     expect(tenant.deliveryPhoto('r1')).toBe(`tenant.${id}.delivery-photo.r1`);
   });
 
-  it('A delivery photo’s object is <tenant id>/<request id>.jpg, built from the company’s id and the request’s, never from anything the phone sends', () => {
+  it('A photo has a record of its own, tenant.<id>.photo.<photo id>', () => {
     const id = demoId(1);
 
-    expect(recordKeys.tenant(id).deliveryPhotoObject('r1')).toBe(`${id}/r1.jpg`);
-    expect(recordKeys.tenant('other').deliveryPhotoObject('r1')).not.toBe(
-      recordKeys.tenant(id).deliveryPhotoObject('r1'),
-    );
+    expect(recordKeys.tenant(id).photo('p1')).toBe(`tenant.${id}.photo.p1`);
   });
 
   it('C: An email and a QR code each have a record of their own, none of them under the staff list’s prefix', () => {
@@ -319,5 +321,59 @@ describe('a rollback to the BFF before names', () => {
     expect(olderSession.safeParse(storedSessionSchema.parse(session)).success).toBe(true);
     expect(olderPasskey.safeParse({ ...key, name: 'Mine' }).success).toBe(false);
     expect(olderSession.safeParse({ ...session, passkey: 'a' }).success).toBe(false);
+  });
+});
+
+describe('a photo’s object key', () => {
+  const parts = {
+    env: 'ridge',
+    code: 'an-phat',
+    kind: 'delivery',
+    day: '2026-12-19',
+    id: '01JF3K9V7Q2M8X4N6P0R5T1W3Y',
+    type: 'image/jpeg',
+  } as const;
+
+  it('is <env>/<tenant-code>/<type-of-photo>/<date>/<photo-name>.<ext>, in ASCII and under 130 bytes', () => {
+    const key = photoObjectKey(parts);
+    expect(key).toBe('ridge/an-phat/delivery/2026-12-19/01JF3K9V7Q2M8X4N6P0R5T1W3Y.jpg');
+    const longest = photoObjectKey({
+      ...parts,
+      env: 'a'.repeat(31),
+      code: 'a'.repeat(CLIENT_CODE_MAX),
+    });
+    expect(longest.length).toBeLessThan(130);
+    expect(longest).toMatch(/^[\x20-\x7e]+$/);
+    expect(PHOTO_EXT).toEqual({ 'image/jpeg': 'jpg' });
+    expect(photoKindSchema.safeParse('delivery').success).toBe(true);
+    expect(photoKindSchema.safeParse('logo').success).toBe(false);
+  });
+
+  it('checks each part against its own schema, so nothing a phone sends reaches a key', () => {
+    for (const bad of [
+      { env: 'Ridge' },
+      { env: 'a/b' },
+      { env: '' },
+      { code: 'An-Phat' },
+      { code: '../x' },
+      { code: 'a' },
+      { kind: 'logo' },
+      { kind: 'delivery/..' },
+      { day: '2026-02-30' },
+      { day: '2026-12-19/x' },
+      { id: 'photo-1' },
+      { id: '../../secret' },
+      { type: 'image/png' },
+      { type: 'text/html' },
+    ])
+      expect(() => photoObjectKey({ ...parts, ...bad } as never), JSON.stringify(bad)).toThrow();
+  });
+
+  it('files by the day in Vietnam (UTC+7), so a 1 a.m. photo is not filed under the day before', () => {
+    // 18:30 UTC on the 18th is 01:30 on the 19th in Vietnam
+    expect(photoDay(Date.UTC(2026, 11, 18, 18, 30))).toBe('2026-12-19');
+    expect(photoDay(Date.UTC(2026, 11, 18, 16, 59))).toBe('2026-12-18');
+    expect(photoDay(Date.UTC(2026, 11, 19, 16, 59))).toBe('2026-12-19');
+    expect(photoDay(Date.UTC(2026, 11, 19, 17, 0))).toBe('2026-12-20');
   });
 });

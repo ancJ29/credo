@@ -167,6 +167,15 @@ describe('the order reads delivered', () => {
       expect(
         (await screen.findByRole('img', { name: words.orders.proofAlt })).getAttribute('src'),
       ).toBeTruthy();
+      // under the photo, who took it and when
+      expect(
+        await screen.findByText(
+          words.orders.proofTaken
+            .replace('{{name}}', delivered.driver.name)
+            .replace('{{time}}', minuteOf(at, 'vi'))
+            .replace('{{day}}', dayOf(at, 'vi')),
+        ),
+      ).toBeTruthy();
       const link = screen.getByRole('link', { name: new RegExp(delivered.number) });
       expect(link.getAttribute('href')).toBe(`/deliveries/${delivered.id}`);
       expect(daysRead(drawn.api)).toEqual([delivered.day]);

@@ -522,6 +522,7 @@ describe('what the BFF is given', () => {
       BFF_ENV_KEYS.filter((name) => !name.endsWith('_FIXED_TIME')).sort(),
     );
     expect(environment.PHOTO_STORE_URL).toBe('http://127.0.0.1:4004/photos');
+    expect(environment.ENV_NAME).toBe('local');
     expect(Object.keys(bffEnvironment(settings)).sort()).toEqual(
       BFF_ENV_KEYS.filter(
         (name) => !name.startsWith('PHOTO_STORE_') && !name.endsWith('_FIXED_TIME'),

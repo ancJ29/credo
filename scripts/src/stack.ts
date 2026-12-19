@@ -216,6 +216,8 @@ export function bffEnvironment(settings: {
     APP_ORIGIN: settings.appOrigin,
     FRONT_DOOR_KEYS: settings.frontDoorKey,
     BODY_ENCODING: settings.bodyEncoding ?? 'off',
+    // The first part of every photo's key: a laptop's or a walk's stack is `local`.
+    ENV_NAME: 'local',
     // The home box's four variables are above; the others are handed in here, none by default.
     STORAGE_BOXES: JSON.stringify(settings.boxes ?? {}),
     ...(settings.signUpFixedTime === undefined

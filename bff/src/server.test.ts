@@ -42,6 +42,7 @@ const environment = (port: number, tenant: Awaited<ReturnType<typeof freshTenant
   APP_ORIGIN: ORIGIN,
   FRONT_DOOR_KEYS: DOOR,
   BODY_ENCODING: 'off',
+  ENV_NAME: 'local',
 });
 
 describe('the BFF as a process runs it', () => {
@@ -253,6 +254,7 @@ describe('the audit service, as the BFF is given it', () => {
     APP_ORIGIN: ORIGIN,
     FRONT_DOOR_KEYS: 'k',
     BODY_ENCODING: 'off',
+    ENV_NAME: 'local',
   };
 
   it('is optional, but only as a pair: one without the other names the missing variable and no value', () => {
@@ -372,6 +374,7 @@ describe('the body encoding, as the environment names it', () => {
     SERVICE_ACCESS_KEY: 'a',
     APP_ORIGIN: ORIGIN,
     FRONT_DOOR_KEYS: 'k',
+    ENV_NAME: 'local',
   };
 
   it('is off on a listener that names nothing, on or off as named, and refuses any other word by its name', () => {
@@ -500,5 +503,36 @@ describe('the body encoding, as the environment names it', () => {
     expect(readPlainKey({ INTERNAL_ACCESS_KEY: 'a test secret' })).toBe(
       plainKeyFrom('a test secret'),
     );
+  });
+});
+
+describe('the environment’s name, as the environment names it', () => {
+  const base = {
+    PORT: '3182',
+    C_STORAGE_URL: 'http://127.0.0.1:3181',
+    INTERNAL_ACCESS_KEY: 'i',
+    SERVICE_CODE: 's',
+    SERVICE_ACCESS_KEY: 'a',
+    APP_ORIGIN: ORIGIN,
+    FRONT_DOOR_KEYS: 'k',
+    BODY_ENCODING: 'off',
+  };
+
+  it('is local on a listener that names none, as named otherwise, and refuses a name that is no lowercase word by its name', () => {
+    expect(readEnv(base).ENV_NAME).toBe('local');
+    expect(readEnv({ ...base, ENV_NAME: 'ridge' }).ENV_NAME).toBe('ridge');
+    expect(readEnv({ ...base, ENV_NAME: 'a'.repeat(31) }).ENV_NAME).toHaveLength(31);
+    for (const word of ['Ridge', 'a/b', '', '1ridge', '-x', 'a'.repeat(32), 'ridge env']) {
+      expect(() => readEnv({ ...base, ENV_NAME: word }), word).toThrowError(
+        'invalid environment: ENV_NAME',
+      );
+    }
+  });
+
+  it('is never defaulted on the Lambda: a deploy that names none does not start, and a wrong name does not either', () => {
+    expect(readLambdaEnv({ ...base, ENV_NAME: 'ridge' }).ENV_NAME).toBe('ridge');
+    for (const missing of [base, { ...base, ENV_NAME: 'Ridge' }]) {
+      expect(() => readLambdaEnv(missing)).toThrowError('invalid environment: ENV_NAME');
+    }
   });
 });

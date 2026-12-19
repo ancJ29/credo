@@ -907,6 +907,8 @@ export function createFakeApi({
   /** The requests whose photo's address was asked for, and the pictures sent to those addresses. */
   const asked = new Set<string>();
   const sent = new Map<string, string>();
+  /** The phone's time for each picture asked for, by the request it is of. */
+  const takenAt = new Map<string, number>();
   /** The next number of a kind in a day's list, past what the list holds, as the BFF draws it; the list keeps
    * the count of the kind. */
   const drawn = <Held extends { id: string; number: string }>(
@@ -3359,6 +3361,8 @@ export function createFakeApi({
         if (found.driver.id !== driver.id) throw new ApiError(403);
         if (found.state !== 'waiting') return metIn(dayAt(madeOn(id)!), id);
         asked.add(id);
+        // the phone's time for the picture, as the back end keeps it: its own clock where the page sent none
+        takenAt.set(id, request.takenAt ?? Date.now());
         enter('delivery.photo', found.id, null, { number: found.number, day: found.day });
         return { kind: 'address', url: `${PHOTO_STORE}/upload/${id}` };
       }),
@@ -3375,8 +3379,12 @@ export function createFakeApi({
       call('getDeliveryPhoto', () => {
         const found = readable(id);
         if (found.state !== 'delivered') throw notFound();
-        // A picture that never arrived leaves an address that leads nowhere.
-        return { url: proofs.get(found.id) ?? `${PHOTO_STORE}/never-arrived/${found.id}` };
+        // A picture that never arrived leaves an address that leads nowhere. Who took it and when: the request's
+        // driver, at the phone's time where one was asked for, else the time the delivery was made.
+        return {
+          url: proofs.get(found.id) ?? `${PHOTO_STORE}/never-arrived/${found.id}`,
+          taken: { by: found.driver.name, at: takenAt.get(found.id) ?? found.deliveredAt! },
+        };
       }),
 
     moveOrderStatus: (id, request: MoveStatusRequest) =>

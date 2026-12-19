@@ -2574,6 +2574,7 @@ describe('the API client', () => {
         json({ error: 'moved' }, 409),
         json({}, 403),
         json({ url }),
+        json({ url, taken: { by: 'Minh', at: 1_766_100_000_000 } }),
         json({}, 404),
       );
 
@@ -2592,6 +2593,10 @@ describe('the API client', () => {
         status: 403,
       });
       expect(await api.getDeliveryPhoto(request.id)).toEqual({ url });
+      expect(await api.getDeliveryPhoto(request.id)).toEqual({
+        url,
+        taken: { by: 'Minh', at: 1_766_100_000_000 },
+      });
       await expect(api.getDeliveryPhoto(request.id)).rejects.toMatchObject({
         status: 404,
       });
@@ -2600,6 +2605,7 @@ describe('the API client', () => {
         ['POST', `/api/deliveries/${request.id}/deliver`],
         ['POST', `/api/deliveries/${request.id}/deliver`],
         ['POST', `/api/deliveries/${request.id}/deliver`],
+        ['GET', `/api/deliveries/${request.id}/photo`],
         ['GET', `/api/deliveries/${request.id}/photo`],
         ['GET', `/api/deliveries/${request.id}/photo`],
       ]);
@@ -2629,7 +2635,8 @@ describe('the API client', () => {
 
     it('asks where a delivery’s photo may be sent (a 409 being a conflict, a refusal an error) and sends the picture to that address in one try of 20 seconds, with its type and no handle', async () => {
       const photo = DEMO_WALK_PROOF;
-      const ask = photoAddressRequestOf(photo);
+      // the phone's time for the picture rides in the ask
+      const ask = { ...photoAddressRequestOf(photo), takenAt: 1_766_100_000_000 };
       const url = 'https://photos.example/a?sig=1';
       const timeout = vi.spyOn(AbortSignal, 'timeout');
       const { calls, api } = fake(
@@ -2670,7 +2677,7 @@ describe('the API client', () => {
         ['PUT', url],
       ]);
       expect(calls[0]?.init.body).toBe(JSON.stringify(ask));
-      expect(calls[4]?.init.headers).toEqual({ 'content-type': ask.type });
+      expect(calls[4]?.init.headers).toEqual({ 'content-type': 'image/jpeg' });
       expect((calls[4]?.init.body as Uint8Array).length).toBe(ask.bytes);
       expect(timeout).toHaveBeenCalledWith(20_000);
       timeout.mockRestore();

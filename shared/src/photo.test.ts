@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { demoId } from './demo';
+import { newFiledId } from './ids';
+import { stamped } from './schema-forms';
 import {
   deliverSentRequestSchema,
   deliveryPhotoRecordSchema,
+  deliveryPhotoReplySchema,
   MAX_PHOTO_BYTES,
   MAX_PROOF_BYTES,
   photoAddressReplySchema,
   photoAddressRequestOf,
   photoAddressRequestSchema,
   photoIsValid,
+  PHOTO_RECORD_KIND,
+  photoRecordSchema,
+  storedPhotoRecordSchema,
   photoReplySchema,
   PROOF_SIDE,
   proofIsValid,
@@ -80,6 +86,8 @@ describe('a delivery’s photo', () => {
     expect(deliveryPhotoRecordSchema.safeParse({ name: 'x', photo: image(10) }).success).toBe(
       false,
     );
+    // a link written before the photo had a record of its own has no id, and one written after names it
+    expect(deliveryPhotoRecordSchema.safeParse({ name: 'x', photo: demoId(3) }).success).toBe(true);
   });
 });
 
@@ -102,6 +110,25 @@ describe('a delivery’s photo, sent by address', () => {
     expect(photoAddressRequestSchema.safeParse({ type: 'image/gif', bytes: 5 }).success).toBe(
       false,
     );
+    // the types are the ones the key's extension map holds: a PNG is none of them, and the ask is always a JPEG's
+    expect(photoAddressRequestSchema.safeParse({ type: 'image/png', bytes: 5 }).success).toBe(
+      false,
+    );
+    expect(photoAddressRequestOf(image(10, 'png'))).toEqual({ type: 'image/jpeg', bytes: 10 });
+    // the phone's time rides with the ask, optional so a page from before a release still asks
+    expect(
+      photoAddressRequestSchema.safeParse({
+        type: 'image/jpeg',
+        bytes: 5,
+        takenAt: 1_766_000_000_000,
+      }).success,
+    ).toBe(true);
+    expect(
+      photoAddressRequestSchema.safeParse({ type: 'image/jpeg', bytes: 5, takenAt: -1 }).success,
+    ).toBe(false);
+    expect(
+      photoAddressRequestSchema.safeParse({ type: 'image/jpeg', bytes: 5, takenAt: 1.5 }).success,
+    ).toBe(false);
     expect(
       photoAddressReplySchema.safeParse({ url: 'https://photos.example/a?sig=1' }).success,
     ).toBe(true);
@@ -115,5 +142,60 @@ describe('a delivery’s photo, sent by address', () => {
       false,
     );
     expect(deliverSentRequestSchema.safeParse({ version: 'nope' }).success).toBe(false);
+  });
+});
+
+describe('a photo’s own record and the answer that reads it', () => {
+  const record = {
+    id: demoId(7),
+    kind: 'delivery',
+    of: { kind: 'deliveries', id: newFiledId('deliveries', '2026-12-19', demoId(8)) },
+    key: 'ridge/an-phat/delivery/2026-12-19/' + demoId(7) + '.jpg',
+    type: 'image/jpeg',
+    bytes: 1234,
+    by: { id: demoId(2), code: 'EMP-1', name: 'Minh' },
+    takenAt: 1_766_000_000_000,
+    receivedAt: 1_766_000_001_000,
+  };
+
+  it('holds who took the photo, when and which delivery it is of, strictly, and is stamped and read with its first form', () => {
+    expect(photoRecordSchema.safeParse(record).success).toBe(true);
+    // the root has no person: its id and code are none, its sign-in name is kept
+    expect(
+      photoRecordSchema.safeParse({ ...record, by: { id: null, code: null, name: 'root' } })
+        .success,
+    ).toBe(true);
+    for (const bad of [
+      { ...record, kind: 'logo' },
+      { ...record, type: 'image/png' },
+      { ...record, bytes: 0 },
+      { ...record, of: { kind: 'orders', id: record.of.id } },
+      { ...record, of: { kind: 'deliveries', id: 'r1' } },
+      { ...record, takenAt: -1 },
+      { ...record, lat: 10.5 },
+    ])
+      expect(photoRecordSchema.safeParse(bad).success).toBe(false);
+    const written = stamped(PHOTO_RECORD_KIND, record);
+    expect((written as { schemaVersion?: string }).schemaVersion).toBe(
+      PHOTO_RECORD_KIND.forms[0].version,
+    );
+    expect(storedPhotoRecordSchema.parse(written)).toMatchObject(record);
+    // read loosely: a field a later form adds does not stop an older page
+    expect(storedPhotoRecordSchema.safeParse({ ...written, later: 1 }).success).toBe(true);
+  });
+
+  it('is answered as an address with who and when, never a place, and who and when are optional', () => {
+    const url = 'https://photos.example/a?sig=1';
+    expect(deliveryPhotoReplySchema.safeParse({ url }).success).toBe(true);
+    expect(
+      deliveryPhotoReplySchema.safeParse({ url, taken: { by: 'Minh', at: 1_766_000_000_000 } })
+        .success,
+    ).toBe(true);
+    for (const taken of [
+      { by: '', at: 1 },
+      { by: 'Minh', at: -1 },
+      { by: 'Minh', at: 1, place: { lat: 1, lng: 2 } },
+    ])
+      expect(deliveryPhotoReplySchema.safeParse({ url, taken }).success).toBe(false);
   });
 });

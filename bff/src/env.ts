@@ -1,4 +1,4 @@
-import { bodyEncodingSchema, boxNameSchema, HOME_BOX } from '@credo/shared';
+import { bodyEncodingSchema, boxNameSchema, envNameSchema, HOME_BOX } from '@credo/shared';
 import { z } from 'zod';
 import { plainKeyFrom } from './calling/plain-key';
 
@@ -88,6 +88,11 @@ const photoStorePair = {
  * so a deploy cannot go plain by omission. */
 const encodingShape = { BODY_ENCODING: bodyEncodingSchema.default('off') };
 
+/** The environment's name as `ops/app.sh <env>` gives it (`ridge`): the first part of every photo's key. A
+ * listener (a laptop, a test, a walk) defaults to `local`; the Lambda is refused without it, so a deploy
+ * cannot file photos under a made-up name by omission. */
+const envNameShape = { ENV_NAME: envNameSchema.default('local') };
+
 const instant = z.iso
   .datetime()
   .optional()
@@ -109,6 +114,7 @@ const envSchema = z
     ...auditShape,
     ...photoStoreShape,
     ...encodingShape,
+    ...envNameShape,
     ...fixedTimeShape,
   })
   .refine(auditTogether, auditPair)
@@ -124,6 +130,7 @@ export type BffEnv = StorageEnv &
   z.infer<z.ZodObject<typeof auditShape>> &
   z.infer<z.ZodObject<typeof photoStoreShape>> &
   z.infer<z.ZodObject<typeof encodingShape>> &
+  z.infer<z.ZodObject<typeof envNameShape>> &
   Partial<z.infer<z.ZodObject<typeof fixedTimeShape>>>;
 
 function failure(error: z.ZodError): never {
@@ -140,7 +147,7 @@ export function readEnv(env: Record<string, string | undefined>) {
   return parsed.data;
 }
 
-/** The Lambda's environment: the same four c-storage variables, the audit pair and the photo store's three if set, the app's address, the front door's keys, the body encoding named (never defaulted) and no
+/** The Lambda's environment: the same four c-storage variables, the audit pair and the photo store's three if set, the app's address, the front door's keys, the body encoding and the environment's name named (never defaulted) and no
  * listener, since API Gateway is the listener. Errors as `readEnv` does. */
 export function readLambdaEnv(env: Record<string, string | undefined>): BffEnv {
   // A held day is a local stack's: a deployment that carries it does not start.
@@ -154,6 +161,7 @@ export function readLambdaEnv(env: Record<string, string | undefined>): BffEnv {
       ...auditShape,
       ...photoStoreShape,
       BODY_ENCODING: bodyEncodingSchema,
+      ENV_NAME: envNameSchema,
     })
     .refine(auditTogether, auditPair)
     .refine(photoStoreTogether, photoStorePair)

@@ -117,15 +117,20 @@ describe('the stand-in for the photo bucket', () => {
     expect(Buffer.from(await read.arrayBuffer())).toEqual(BYTES);
   });
 
-  it('sendPicture asks for the picture’s own length as a JPEG, then keeps its bytes at the address', async () => {
+  it('sendPicture asks for the picture’s own length as a JPEG with the delivery’s time as its own, then keeps its bytes at the address', async () => {
     const asks: unknown[] = [];
     const kept: [string, Buffer, string][] = [];
     const png = `data:image/png;base64,${BYTES.toString('base64')}`;
-    await sendPicture({ store: settings, keep: (...args) => void kept.push(args) }, png, (body) => {
-      asks.push(body);
-      return Promise.resolve('http://store.test/x');
-    });
-    expect(asks).toEqual([{ type: 'image/jpeg', bytes: BYTES.length }]);
+    await sendPicture(
+      { store: settings, keep: (...args) => void kept.push(args) },
+      png,
+      1_766_100_000_000,
+      (body) => {
+        asks.push(body);
+        return Promise.resolve('http://store.test/x');
+      },
+    );
+    expect(asks).toEqual([{ type: 'image/jpeg', bytes: BYTES.length, takenAt: 1_766_100_000_000 }]);
     expect(kept).toEqual([['http://store.test/x', BYTES, 'image/jpeg']]);
     expect(FORGETTING_SINK.keep('http://store.test/x', BYTES, 'image/jpeg')).toBeUndefined();
   });

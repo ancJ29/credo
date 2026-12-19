@@ -70,6 +70,7 @@ export function buildBff(
     logger,
     build: BUILD,
     bodyEncoding: config.BODY_ENCODING,
+    envName: config.ENV_NAME,
     plainKey: plainKeyFrom(config.INTERNAL_ACCESS_KEY),
     deadline,
   });

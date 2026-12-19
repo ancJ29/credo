@@ -3,6 +3,7 @@ import {
   can,
   type DeliveryRequest,
   type FlowColour,
+  type Language,
   type Order,
   type OrderDoc,
   type OrderLine,
@@ -21,6 +22,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { IconCircleX } from '@tabler/icons-react';
 import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { dayOf, minuteOf } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
@@ -806,7 +808,8 @@ export function ProofPhoto({
   fold?: boolean;
   bare?: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
   const phone = usePhone();
   const loaded = useLoad(['delivery-photo', id], () => page.api.getDeliveryPhoto(id), page, {
     fresh: true,
@@ -818,16 +821,27 @@ export function ProofPhoto({
         (missing ? (
           <FormMessage kind="warning">{t('orders.proofMissing')}</FormMessage>
         ) : (
-          <Image
-            src={loaded.data.url}
-            alt={t('orders.proofAlt')}
-            radius="md"
-            maw={bare && !phone ? PROOF_WIDTH : undefined}
-            // On a phone the proof is drawn whole at no more than half the screen's height, so what follows it is in reach.
-            mah={phone ? '50dvh' : undefined}
-            fit={phone ? 'contain' : undefined}
-            onError={() => setMissing(true)}
-          />
+          <Stack gap="xs">
+            <Image
+              src={loaded.data.url}
+              alt={t('orders.proofAlt')}
+              radius="md"
+              maw={bare && !phone ? PROOF_WIDTH : undefined}
+              // On a phone the proof is drawn whole at no more than half the screen's height, so what follows it is in reach.
+              mah={phone ? '50dvh' : undefined}
+              fit={phone ? 'contain' : undefined}
+              onError={() => setMissing(true)}
+            />
+            {loaded.data.taken && (
+              <Text {...TYPE.caption}>
+                {t('orders.proofTaken', {
+                  name: loaded.data.taken.by,
+                  time: minuteOf(loaded.data.taken.at, language),
+                  day: dayOf(loaded.data.taken.at, language),
+                })}
+              </Text>
+            )}
+          </Stack>
         ))}
     </Loaded>
   );

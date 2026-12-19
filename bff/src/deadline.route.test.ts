@@ -70,6 +70,7 @@ async function setUp(deadline: { budgetMs: number; clock?: () => number }) {
     APP_ORIGIN: ORIGIN,
     FRONT_DOOR_KEYS: DOOR,
     BODY_ENCODING: 'off',
+    ENV_NAME: 'local',
     AUDIT_URL: audit.keyedUrl,
     AUDIT_KEY: audit.key,
   };
@@ -189,6 +190,7 @@ describe('a call on the function', () => {
       APP_ORIGIN: ORIGIN,
       FRONT_DOOR_KEYS: DOOR,
       BODY_ENCODING: 'off',
+      ENV_NAME: 'local',
     };
     const handler = createLambdaHandler(env, {
       logger: { stream: { write: (line: string) => void lines.push(JSON.parse(line) as never) } },

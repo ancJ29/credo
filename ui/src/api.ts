@@ -111,7 +111,8 @@ import {
   type JoinOptionsReply,
   joinOptionsReplySchema,
   type JoinRequest,
-  type PhotoAddressReply,
+  type DeliveryPhotoReply,
+  deliveryPhotoReplySchema,
   photoAddressReplySchema,
   type PhotoAddressRequest,
   photoAddressRequestOf,
@@ -1673,11 +1674,11 @@ export function createApi({
       if (!response.ok) throw new ApiError(response.status);
     },
 
-    /** The address a delivered request's photo is read from. */
-    async getDeliveryPhoto(id: string): Promise<PhotoAddressReply> {
+    /** The address a delivered request's photo is read from, and who took it and when where it is known. */
+    async getDeliveryPhoto(id: string): Promise<DeliveryPhotoReply> {
       const response = await send('GET', deliveryRoutes.photo(id));
       if (!response.ok) throw new ApiError(response.status);
-      return await read(response, photoAddressReplySchema);
+      return await read(response, deliveryPhotoReplySchema);
     },
 
     /** A product's two figures and its changes of the last days. */

@@ -16,7 +16,7 @@ http:
   body:
     type: json
     data: |-
-      { "type": "image/jpeg", "bytes": 1000 }
+      { "type": "image/jpeg", "bytes": 1000, "takenAt": 1766150520000 }
 
 settings:
   encodeUrl: true

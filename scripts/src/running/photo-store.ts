@@ -154,13 +154,15 @@ export const newPhotoKey = () => ({
  * One picture of the data set sent: the address asked for it (by `ask`, which makes the back end's
  * call and answers the address), then the bytes kept where the address leads. The data set's pictures
  * are drawn PNGs and the back end takes a JPEG alone, so the ask says `image/jpeg` for the same
- * length; nothing here opens the picture.
+ * length; nothing here opens the picture. The ask carries the delivery's own time as the picture's, so
+ * a caption under it reads true and steady.
  */
 export async function sendPicture(
   sink: PhotoSink,
   photo: string,
-  ask: (request: { type: 'image/jpeg'; bytes: number }) => Promise<string>,
+  takenAt: number,
+  ask: (request: { type: 'image/jpeg'; bytes: number; takenAt: number }) => Promise<string>,
 ) {
   const bytes = Buffer.from(photo.split(',')[1], 'base64');
-  sink.keep(await ask({ type: 'image/jpeg', bytes: bytes.length }), bytes, 'image/jpeg');
+  sink.keep(await ask({ type: 'image/jpeg', bytes: bytes.length, takenAt }), bytes, 'image/jpeg');
 }

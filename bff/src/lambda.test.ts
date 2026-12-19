@@ -62,6 +62,7 @@ async function setUp() {
     APP_ORIGIN: ORIGIN,
     FRONT_DOOR_KEYS: DOOR,
     BODY_ENCODING: 'off',
+    ENV_NAME: 'local',
   };
   const port = await freePort();
   const door = { 'x-front-door-key': DOOR };
@@ -255,7 +256,7 @@ describe('the Lambda entry', () => {
     ).toThrowError(
       expect.objectContaining({
         message:
-          'invalid environment: C_STORAGE_URL, SERVICE_CODE, SERVICE_ACCESS_KEY, APP_ORIGIN, FRONT_DOOR_KEYS, BODY_ENCODING',
+          'invalid environment: C_STORAGE_URL, SERVICE_CODE, SERVICE_ACCESS_KEY, APP_ORIGIN, FRONT_DOOR_KEYS, BODY_ENCODING, ENV_NAME',
       }) as Error,
     );
   });

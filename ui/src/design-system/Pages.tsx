@@ -234,7 +234,16 @@ function Request({ step }: { step: Step }) {
         </Text>
         {step === 'delivered' && (
           <SectionCard record title={t('orders.proofTitle')}>
-            <Image src={PHOTO} alt={t('orders.proofAlt')} radius="md" />
+            <Stack gap="xs">
+              <Image src={PHOTO} alt={t('orders.proofAlt')} radius="md" />
+              <Text {...TYPE.caption}>
+                {t('orders.proofTaken', {
+                  name: words.people[0].name,
+                  time: '10:42',
+                  day: shownDay(DAY, i18n.language as 'vi' | 'en'),
+                })}
+              </Text>
+            </Stack>
           </SectionCard>
         )}
         {step === 'waiting' && (

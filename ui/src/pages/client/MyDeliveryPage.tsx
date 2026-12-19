@@ -85,6 +85,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   // "Không giao được": its own save, so the photo's message is not shared with it
   const failing = useSave<DeliveryDoc>(page);
   const camera = useRef<HTMLInputElement>(null);
+  /** The clock of this phone when the picture reached the page: the time the photo is kept as taken at. */
+  const takenAt = useRef(0);
   const presses = useRef<HTMLDivElement>(null);
   const { doc } = copy;
   const request = doc?.record;
@@ -100,7 +102,9 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     if (!file) return;
     setProblem(null);
     try {
-      setPhoto(await page.shrink(file));
+      const shrunk = await page.shrink(file);
+      takenAt.current = Date.now();
+      setPhoto(shrunk);
     } catch {
       setProblem('unusable');
     }
@@ -119,7 +123,10 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     const sent = await run(async () => {
       // The photo first: an address is asked for, the picture goes to it, then the request is marked
       // delivered. A stop between leaves the request waiting, and Send again asks afresh.
-      const asked = await api.askPhotoAddress(id, photoAddressRequestOf(photo!));
+      const asked = await api.askPhotoAddress(id, {
+        ...photoAddressRequestOf(photo!),
+        takenAt: takenAt.current,
+      });
       if (asked.kind === 'conflict') return { kind: 'moved' as const, current: asked.current };
       await api.putPhoto(asked.url, photo!);
       const result = await api.deliver(id, { version });

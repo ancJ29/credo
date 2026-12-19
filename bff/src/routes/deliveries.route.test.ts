@@ -10,6 +10,9 @@ import {
   dayCopy,
   type CStorageClient,
   deliveryDocSchema,
+  DAY_MS,
+  deliveryPhotoReplySchema,
+  storedPhotoRecordSchema,
   photoAddressReplySchema,
   deliveryRoutes,
   newFiledId,
@@ -34,6 +37,12 @@ afterAll(async () => {
 
 /** The query of a signed address, read as the store would read it. */
 const queryOf = (url: string) => new URL(url).searchParams;
+
+/** The name of the object a delivery's photo link keeps, as the ask wrote it. */
+async function objectOf(d: Awaited<ReturnType<typeof deliveryTenant>>, id: string) {
+  const link = await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(id));
+  return (link?.data as { name: string }).name;
+}
 
 /** A client that fails or moves the write of a chosen key, while its plan names it. */
 function flaky() {
@@ -178,12 +187,14 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     const listed = await d.w.shownOn(DAY);
     expect(listed.find((one) => one.id === done.order.record.id)?.state).toBe('fulfilled');
     const photo = await d.w.office.call.get(deliveryRoutes.photo(record.id));
-    expect(photoAddressReplySchema.parse(photo.json()).url).toContain(
-      `/bucket/${d.w.t.keys.deliveryPhotoObject(record.id)}?`,
-    );
-    // the photo is a record of its own, outside the day's list, holding the object's name alone
+    const name = await objectOf(d, record.id);
+    expect(deliveryPhotoReplySchema.parse(photo.json()).url).toContain(`/bucket/${name}?`);
+    // the photo is a record of its own, outside the day's list, holding the object's name and its record's id
     const stored = await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(record.id));
-    expect(stored?.data).toEqual({ name: d.w.t.keys.deliveryPhotoObject(record.id) });
+    expect(stored?.data).toEqual({
+      name,
+      photo: expect.stringMatching(/^[0-9A-Z]{26}$/) as string,
+    });
     const day = await d.w.t.client.getRecord(d.w.t.keys.deliveries(DAY));
     expect(JSON.stringify(day?.data)).not.toContain('.jpg');
   });
@@ -201,7 +212,7 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     expect(entry?.memo.before).toEqual(todo.request.record);
     expect(entry?.memo.after).toEqual(todo.request.record);
     const text = JSON.stringify(entry);
-    expect(text).not.toContain(d.w.t.keys.deliveryPhotoObject(todo.request.record.id));
+    expect(text).not.toContain(await objectOf(d, todo.request.record.id));
     expect(text).not.toContain(photoAddressReplySchema.parse(reply.json()).url);
   });
 
@@ -812,8 +823,8 @@ describe('Rows 7 and 17: who reads a request’s photo', () => {
     for (const reader of [d.w.office, d.w.viewer, d.tung, { call: d.w.t.rootCall }]) {
       const reply = await reader.call.get(photo);
       expect(reply.statusCode).toBe(200);
-      expect(photoAddressReplySchema.parse(reply.json()).url).toContain(
-        `/bucket/${d.w.t.keys.deliveryPhotoObject(id)}?`,
+      expect(deliveryPhotoReplySchema.parse(reply.json()).url).toContain(
+        `/bucket/${await objectOf(d, id)}?`,
       );
     }
     for (const reader of [d.nam, d.w.someone]) {
@@ -974,9 +985,12 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
 
     expect(first.statusCode).toBe(200);
     const url = photoAddressReplySchema.parse(first.json()).url;
-    const name = d.w.t.keys.deliveryPhotoObject(id);
+    const name = await objectOf(d, id);
     expect(new URL(url).pathname).toBe(`/bucket/${name}`);
-    expect(name).toBe(`${d.w.t.id}/${id}.jpg`);
+    // <env>/<tenant-code>/<type-of-photo>/<date>/<photo-name>.<ext>, the day in Vietnam on the BFF's clock
+    expect(name).toMatch(new RegExp(`^local/${d.w.t.code}/delivery/${DAY}/[0-9A-Z]{26}\\.jpg$`));
+    expect(name).not.toContain(d.w.t.id);
+    expect(name).not.toContain(id);
     expect(queryOf(url).get('X-Amz-Expires')).toBe('300');
     expect(queryOf(url).get('X-Amz-SignedHeaders')).toBe('content-length;content-type;host');
     // the same name again; the signature differs only with the clock
@@ -987,8 +1001,10 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     expect(
       queryOf(photoAddressReplySchema.parse(other.json()).url).get('X-Amz-Signature'),
     ).not.toBe(queryOf(url).get('X-Amz-Signature'));
+    // a retry on the same day keeps the object and the photo's id
     expect((await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(id)))?.data).toEqual({
       name,
+      photo: name.split('/').pop()!.replace('.jpg', ''),
     });
     // nothing the phone sends names a folder or a key
     expect((await d.ask(d.tung, id, { ...PHOTO_ASK, name: '../x', folder: 'y' })).statusCode).toBe(
@@ -1017,7 +1033,7 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     const waiting = await d.sentTo();
 
     const reply = await d.w.office.call.get(deliveryRoutes.photo(id));
-    const url = photoAddressReplySchema.parse(reply.json()).url;
+    const url = deliveryPhotoReplySchema.parse(reply.json()).url;
 
     expect(queryOf(url).get('X-Amz-Expires')).toBe('300');
     expect(queryOf(url).get('X-Amz-SignedHeaders')).toBe('host');
@@ -1039,11 +1055,7 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     // no address could be asked for, so the photo is missing and delivering is refused: no driver can deliver
     expect((await d.deliver(d.tung, id, todo.request.v, false)).statusCode).toBe(400);
     // a delivered request's photo reads as none address: the record is there, the store is not
-    await d.w.t.client.putRecord(
-      d.w.t.keys.deliveryPhoto(id),
-      { name: d.w.t.keys.deliveryPhotoObject(id) },
-      null,
-    );
+    await d.w.t.client.putRecord(d.w.t.keys.deliveryPhoto(id), { name: 'old/object.jpg' }, null);
     expect((await d.deliver(d.tung, id, todo.request.v, false)).statusCode).toBe(200);
     expect((await d.w.office.call.get(deliveryRoutes.photo(id))).statusCode).toBe(503);
   });
@@ -1122,5 +1134,125 @@ describe('The delivery keeps where it went', () => {
       phone: '0901 111 222',
       address: '12 Lê Lợi',
     });
+  });
+});
+
+describe('A delivery’s photo is filed with its own record', () => {
+  /** The record the delivery's link names. */
+  async function recordOf(d: Awaited<ReturnType<typeof deliveryTenant>>, id: string) {
+    const link = await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(id));
+    const photo = (link?.data as { photo: string }).photo;
+    const stored = await d.w.t.client.getRecord(d.w.t.keys.photo(photo));
+    return storedPhotoRecordSchema.parse(stored?.data);
+  }
+
+  it('names the object by the environment, the company’s code, the kind, the day and the photo’s own id, and the record says who took it, when and which request, as the session knows the person', async () => {
+    const d = await deliveryTenant({ envName: 'ridge' });
+    const todo = await d.sentTo();
+    const id = todo.request.record.id;
+    const takenAt = Date.UTC(2026, 9, 28, 3, 42);
+
+    const reply = await d.ask(d.tung, id, { ...PHOTO_ASK, takenAt });
+
+    expect(reply.statusCode).toBe(200);
+    const record = await recordOf(d, id);
+    expect(record).toMatchObject({
+      kind: 'delivery',
+      of: { kind: 'deliveries', id },
+      type: 'image/jpeg',
+      bytes: PHOTO_ASK.bytes,
+      by: { id: d.tung.employee.id, code: 'DRV-S', name: d.tung.employee.name },
+      takenAt,
+      receivedAt: d.w.t.time.now(),
+    });
+    expect(record.key).toBe(`ridge/${d.w.t.code}/delivery/${DAY}/${record.id}.jpg`);
+    expect(new URL(photoAddressReplySchema.parse(reply.json()).url).pathname).toBe(
+      `/bucket/${record.key}`,
+    );
+    // the record is the company's own, none of it is in the answer or the day's list
+    expect(JSON.stringify(reply.json())).not.toContain(d.tung.employee.name);
+    expect(
+      JSON.stringify((await d.w.t.client.getRecord(d.w.t.keys.deliveries(DAY)))?.data),
+    ).not.toContain(record.id);
+  });
+
+  it('takes the back end’s time where the page sent none, and refuses a time that is no whole number', async () => {
+    const d = await deliveryTenant();
+    const id = (await d.sentTo()).request.record.id;
+
+    expect((await d.ask(d.tung, id, { ...PHOTO_ASK, takenAt: 'now' })).statusCode).toBe(400);
+    expect((await d.ask(d.tung, id, { ...PHOTO_ASK, takenAt: -5 })).statusCode).toBe(400);
+    expect((await d.ask(d.tung, id)).statusCode).toBe(200);
+
+    const record = await recordOf(d, id);
+    expect(record.takenAt).toBe(d.w.t.time.now());
+    expect(record.receivedAt).toBe(d.w.t.time.now());
+  });
+
+  it('keeps the photo’s id on a retry of the same day, and files a new photo under the new day on another, the earlier object left unreferenced', async () => {
+    const d = await deliveryTenant();
+    const id = (await d.sentTo()).request.record.id;
+    await d.ask(d.tung, id, { ...PHOTO_ASK, takenAt: 1 });
+    const first = await recordOf(d, id);
+
+    await d.ask(d.tung, id, { ...PHOTO_ASK, bytes: 77, takenAt: 2 });
+    const retried = await recordOf(d, id);
+    expect(retried.id).toBe(first.id);
+    expect(retried).toMatchObject({ key: first.key, bytes: 77, takenAt: 2 });
+
+    d.w.t.time.advance(DAY_MS);
+    expect((await d.ask(d.tung, id, { ...PHOTO_ASK, takenAt: 3 })).statusCode).toBe(200);
+    const next = await recordOf(d, id);
+    expect(next.id).not.toBe(first.id);
+    expect(next.key).toContain('/2026-10-29/');
+    // the first record stays, unreferenced
+    expect(await d.w.t.client.getRecord(d.w.t.keys.photo(first.id))).not.toBeNull();
+  });
+
+  it('files by the day in Vietnam: a photo sent at 01:00 there is that day’s, though it is the day before in UTC', async () => {
+    // 18:00 UTC on the 27th is 01:00 on the 28th in Vietnam
+    const at = Date.UTC(2026, 9, 27, 18, 0);
+    const d = await deliveryTenant({ today: () => at });
+    const id = (await d.sentTo()).request.record.id;
+    await d.ask(d.tung, id);
+    expect((await recordOf(d, id)).key).toContain('/2026-10-28/');
+  });
+
+  it('reads who took the photo and when to the office and the driver, with no place, and a link from before the record reads with none', async () => {
+    const d = await deliveryTenant();
+    const todo = await d.sentTo();
+    const id = todo.request.record.id;
+    const takenAt = Date.UTC(2026, 9, 28, 3, 42);
+    await d.ask(d.tung, id, { ...PHOTO_ASK, takenAt });
+    expect((await d.deliver(d.tung, id, todo.request.v, false)).statusCode).toBe(200);
+
+    for (const reader of [d.w.office, d.tung]) {
+      const read = deliveryPhotoReplySchema.parse(
+        (await reader.call.get(deliveryRoutes.photo(id))).json(),
+      );
+      expect(read.taken).toEqual({ by: d.tung.employee.name, at: takenAt });
+    }
+
+    // a photo sent before the record existed: the link names the object alone
+    const old = await d.delivered();
+    const oldId = old.request.record.id;
+    await d.w.t.client.putRecord(
+      d.w.t.keys.deliveryPhoto(oldId),
+      { name: 'company/old.jpg' },
+      (await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(oldId)))!.tag,
+    );
+    const plain = deliveryPhotoReplySchema.parse(
+      (await d.w.office.call.get(deliveryRoutes.photo(oldId))).json(),
+    );
+    expect(plain.taken).toBeUndefined();
+    expect(plain.url).toContain('/bucket/company/old.jpg?');
+  });
+
+  it('is asked for by the request’s own driver alone, and a refused ask writes no record', async () => {
+    const d = await deliveryTenant();
+    const id = (await d.sentTo()).request.record.id;
+
+    expect((await d.ask(d.nam, id)).statusCode).toBe(403);
+    expect(await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(id))).toBeNull();
   });
 });

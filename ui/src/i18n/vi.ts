@@ -1762,6 +1762,7 @@ export const vi: Dictionary = {
     proofAlt: 'Ảnh xác nhận đã giao hàng',
     proofMissing: 'Chưa nhận được ảnh chụp giao hàng.',
     deliveredBy: '{{name}} đã giao lúc {{time}}, {{day}}',
+    proofTaken: '{{name}} chụp lúc {{time}}, {{day}}',
   },
   flow: {
     kind: { order: 'Đơn hàng', request: 'Yêu cầu giao hàng' },

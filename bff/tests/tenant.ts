@@ -200,6 +200,8 @@ export async function bffOn(
     bodyEncoding?: BodyEncoding;
     /** The plain key an `on` BFF lets a plain call through with; none, no call passes. */
     plainKey?: string;
+    /** The environment's name (`ENV_NAME`), the first part of a photo's key; `local` unless a test says. */
+    envName?: string;
   } = {},
 ) {
   const service = await freshTenant(cs);
@@ -219,6 +221,7 @@ export async function bffOn(
     ...(options.build === undefined ? {} : { build: options.build }),
     ...(options.bodyEncoding === undefined ? {} : { bodyEncoding: options.bodyEncoding }),
     ...(options.plainKey === undefined ? {} : { plainKey: options.plainKey }),
+    ...(options.envName === undefined ? {} : { envName: options.envName }),
   });
   return { ...service, app, time };
 }

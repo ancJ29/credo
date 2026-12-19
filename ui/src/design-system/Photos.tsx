@@ -6,7 +6,8 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { PhotoPreview } from '../components/molecules/PhotoPreview';
 import { QrCode } from '../components/atoms/QrCode';
 import { NOTHING, SAMPLES, useLanguage } from './samples';
-import { SPACING } from './tokens';
+import { shownDay } from '../day';
+import { SPACING, TYPE } from './tokens';
 
 /** A plain picture for a photo sample, no real person's or company's. */
 export const PICTURE =
@@ -51,11 +52,21 @@ function PersonPhoto() {
 /** A delivery's proof, the picture the driver took, under its title in a panel. */
 function DeliveryProof() {
   const { t } = useTranslation();
+  const language = useLanguage();
   return (
     <Paper withBorder p={SPACING.md} maw={320}>
       <Stack gap="sm">
         <Title order={3}>{t('orders.proofTitle')}</Title>
-        <Image src={PICTURE} alt={t('orders.proofAlt')} radius="md" />
+        <Stack gap="xs">
+          <Image src={PICTURE} alt={t('orders.proofAlt')} radius="md" />
+          <Text {...TYPE.caption}>
+            {t('orders.proofTaken', {
+              name: SAMPLES[language].people[0].name,
+              time: '10:42',
+              day: shownDay('2026-12-16', language),
+            })}
+          </Text>
+        </Stack>
       </Stack>
     </Paper>
   );
