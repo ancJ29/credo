@@ -333,19 +333,18 @@ function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
   const offered =
     doc !== null && address !== '' && !places.some((place) => samePlace(place, { address }));
 
-  async function keep() {
-    if (doc === null) return;
+  async function keep(target: NonNullable<typeof doc>) {
     setMoved(false);
     const extra = hasMain
       ? {
-          ...doc.record.extra,
+          ...target.record.extra,
           addresses: [...book, { id: newId(), address, ...(mapUrl ? { mapUrl } : {}) }],
         }
-      : mergeExtra(doc.record.extra, { address, mapUrl: mapUrl || undefined });
+      : mergeExtra(target.record.extra, { address, mapUrl: mapUrl || undefined });
     const sent = await run(async () => {
-      const result = await api.saveCustomer(doc.record.id, {
-        version: doc.v,
-        name: doc.record.name,
+      const result = await api.saveCustomer(target.record.id, {
+        version: target.v,
+        name: target.record.name,
         extra,
       });
       return result.kind === 'conflict'
@@ -402,7 +401,7 @@ function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
           )}
         </>
       )}
-      {open && offered && (
+      {open && offered && doc !== null && (
         <Dialog
           opened
           sheet
@@ -410,7 +409,7 @@ function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
           title={t('contact.keepTitle', { name: customer.name })}
           problem={problem}
           acts={{
-            main: { label: t('contact.keepSave'), onClick: () => void keep(), busy },
+            main: { label: t('contact.keepSave'), onClick: () => void keep(doc), busy },
             others: [{ label: t('parts.cancel'), onClick: () => setOpen(false) }],
           }}
         >
