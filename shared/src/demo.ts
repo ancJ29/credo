@@ -1045,7 +1045,12 @@ const WEEK = (() => {
       day: addDays(DEMO_TODAY, spec.sentFor as number),
       state: spec.requestState ?? 'waiting',
       driver: driverOf(spec.driver),
-      order: { id: order.id, day: order.day, number: order.number },
+      order: {
+        id: order.id,
+        day: order.day,
+        ...(order.orderedOn === undefined ? {} : { orderedOn: order.orderedOn }),
+        number: order.number,
+      },
       customer: structuredClone(order.customer),
       lines: structuredClone(order.lines),
       total: order.total,
