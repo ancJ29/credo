@@ -1687,6 +1687,7 @@ export const vi: Dictionary = {
     stepNext: 'Tiếp',
     stepBack: 'Quay lại',
     saveDraft: 'Lưu nháp',
+    saveOrder: 'Lưu',
     priceMoved: 'Đơn giá đã đổi thành {{price}}. Khi lưu sẽ áp dụng giá mới.',
     saveFailed: 'Không thể lưu đơn hàng. Dữ liệu đã nhập được giữ nguyên; vui lòng thử lại.',
     saveForbidden: 'Không thể lưu: bạn không có quyền chỉnh sửa đơn hàng.',
@@ -1694,6 +1695,7 @@ export const vi: Dictionary = {
     nextTo: 'Chuyển sang {{status}}',
     statusMoves: 'Chuyển trạng thái',
     actOn: '{{act}} {{number}}',
+    savedNotMoved: 'Đã lưu đơn ở dạng nháp, nhưng chưa chuyển sang bước tiếp theo.',
     statusMoveFailed: 'Chưa chuyển được. Vui lòng thử lại.',
     statusMoveForbidden: 'Không thể chuyển: bạn không có quyền chuyển trạng thái này.',
     statusMoveRefused:

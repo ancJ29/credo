@@ -1694,6 +1694,7 @@ export const en = {
     stepNext: 'Next',
     stepBack: 'Back',
     saveDraft: 'Save draft',
+    saveOrder: 'Save',
     priceMoved: 'Price updated to {{price}}. Saving will apply the current price.',
     saveFailed: "Couldn't save order. Your inputs have been kept; please try again.",
     saveForbidden: "Save failed: you don't have permission to edit orders.",
@@ -1701,6 +1702,7 @@ export const en = {
     nextTo: 'Move to {{status}}',
     statusMoves: 'Change status',
     actOn: '{{act}} {{number}}',
+    savedNotMoved: 'The order was saved as a draft, but not moved to the next step.',
     statusMoveFailed: "Couldn't move. Please try again.",
     statusMoveForbidden: "Move failed: you don't have permission to move this record.",
     statusMoveRefused:
