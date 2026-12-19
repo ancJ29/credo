@@ -547,7 +547,8 @@ async function replayAround(
       await call<SavedDelivery>('POST', deliveryRoutes.cancel(sent.record.id), root, {
         version: sent.v,
       });
-    } else if (spec.kind === 'delivered') {
+    } else {
+      // delivered: the only kind left here (a draft, or one standing at a step, went on above)
       const deliveredAt = at(spec.sentFor!, spec.deliveredAt!);
       setClock(deliveredAt);
       const driver = await signInAs(spec.driver!);
