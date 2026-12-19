@@ -1,5 +1,5 @@
 import type { FlowColour, Language, Order } from '@credo/shared';
-import { phoneShown } from '@credo/shared';
+import { isWalkIn, phoneShown } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
@@ -7,7 +7,8 @@ import { Sheet } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { textIn } from '../listSheet';
-import type { CodesNow } from '../codeNow';
+import { customerCodeNow, type CodesNow } from '../codeNow';
+import { Tag } from '../components/atoms/Tag';
 import { LinesTable, noRequestOf } from './OrderParts';
 
 /** What an order's quick view asks of its list: the order's page, or the page opened for editing. */
@@ -52,7 +53,12 @@ export function OrderSheet({
       opened
       onClose={onClose}
       title={t('orders.orderTitle', { number: order.number })}
-      tags={<StatusBadge status={order.state} word={word} stepColour={colour} />}
+      tags={
+        <>
+          <StatusBadge status={order.state} word={word} stepColour={colour} />
+          {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
+        </>
+      }
       line={`${customer.name} · ${shownDay(order.day, language)}`}
       acts={
         mayEdit && order.state === 'draft'
@@ -69,7 +75,7 @@ export function OrderSheet({
         {
           title: t('orders.customer'),
           fields: [
-            { label: t('lists.columns.code'), value: codes('customers', customer) },
+            { label: t('lists.columns.code'), value: customerCodeNow(codes, customer) },
             { label: t('lists.columns.phone'), value: phone && phoneShown(phone) },
             { label: t('lists.columns.address'), value: textIn(customer.extra['address']) },
             { label: t('orders.note'), value: order.note },

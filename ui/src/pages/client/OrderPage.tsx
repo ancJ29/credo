@@ -1,6 +1,8 @@
 import {
+  customerIdOf,
   dayCopy,
   filedKindOf,
+  isWalkIn,
   madeOn,
   newFiledId,
   type OrderDoc,
@@ -12,7 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { type CopyStart, Editor } from '../../parts/OrderForm';
+import { buyerOf, type CopyStart, Editor } from '../../parts/OrderForm';
 import { putDoc, putOrder } from '../../copies';
 import { ApiError } from '../../api';
 import { NotThere } from '../../parts/NotThere';
@@ -38,7 +40,8 @@ export function NewOrderPage(page: PageProps) {
 
 /** What a copy starts from: the original's customer, lines, note and extra fields, never its number, day, state or what came after. */
 const startOf = ({ record }: OrderDoc): CopyStart => ({
-  customerId: record.customer.id,
+  customerId: customerIdOf(record.customer) ?? '',
+  ...(isWalkIn(record.customer) ? { walkIn: buyerOf(record.customer) } : {}),
   lines: record.lines.map(({ productId, quantity }) => ({ productId, quantity })),
   note: record.note ?? '',
   extra: structuredClone(record.extra),

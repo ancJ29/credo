@@ -2,9 +2,12 @@ import {
   ATTEMPTS,
   can,
   type Customer,
+  customerIdOf,
   type CustomerDoc,
   filledFrom,
+  isWalkIn,
   normalisePhone,
+  type OrderCustomer,
   phoneIsValid,
   phoneShown,
 } from '@credo/shared';
@@ -21,14 +24,14 @@ import { mergeExtra } from '../ownTexts';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 import { usePhone } from '../usePhone';
-import { useCodesNow } from '../codeNow';
+import { customerCodeNow, useCodesNow } from '../codeNow';
 import { CustomerBlock } from './OrderParts';
 
 type Place = 'phone' | 'address';
 const PLACES: readonly Place[] = ['phone', 'address'];
 
 /** What a place holds in a customer, as a box holds it: a phone's digits alone. */
-const valueOf = (customer: Customer, place: Place) =>
+const valueOf = (customer: Pick<Customer, 'extra'>, place: Place) =>
   place === 'phone'
     ? normalisePhone(textIn(customer.extra['phone']))
     : textIn(customer.extra['address']).trim();
@@ -191,12 +194,12 @@ export function ContactBlock({
   fill = true,
 }: {
   page: PageProps;
-  customer: Customer;
+  customer: OrderCustomer;
   act?: boolean;
   /** False where the copy is final (a delivered request's): its phone and address are never filled from the list (its code is still read from it). */
   fill?: boolean;
 }) {
-  const code = useCodesNow(page, ['customers'])('customers', customer);
+  const code = customerCodeNow(useCodesNow(page, ['customers']), customer);
   if (!fill || !mayFill(page.user)) return <CustomerBlock customer={customer} code={code} />;
   return <FilledBlock page={page} customer={customer} code={code} act={act} />;
 }
@@ -208,7 +211,7 @@ function FilledBlock({
   act,
 }: {
   page: PageProps;
-  customer: Customer;
+  customer: OrderCustomer;
   code: string;
   act?: boolean;
 }) {
@@ -216,7 +219,7 @@ function FilledBlock({
   const phone = usePhone();
   const [open, setOpen] = useState(false);
   const copy = useCopy('customers', page, { every: true });
-  const doc = copy.data?.records.find(({ record }) => record.id === customer.id) ?? null;
+  const doc = copy.data?.records.find(({ record }) => record.id === customerIdOf(customer)) ?? null;
   const shown = filledFrom(customer, doc?.record);
   const lacks = PLACES.filter((place) => valueOf(shown, place) === '');
   const copyLacks = PLACES.some((place) => valueOf(customer, place) === '');
@@ -236,7 +239,7 @@ function FilledBlock({
           {words}
         </ActionButton>
       )}
-      {open && doc !== null && (
+      {open && doc !== null && !isWalkIn(customer) && (
         <CustomerContact page={page} copy={customer} doc={doc} onClose={() => setOpen(false)} />
       )}
     </Stack>
@@ -250,8 +253,8 @@ export function FilledCustomer({
   children,
 }: {
   page: PageProps;
-  customer: Customer;
-  children: (filled: Customer) => ReactNode;
+  customer: OrderCustomer;
+  children: (filled: OrderCustomer) => ReactNode;
 }) {
   if (!mayFill(page.user)) return <>{children(customer)}</>;
   return <Filled page={page} customer={customer} children={children} />;
@@ -263,10 +266,10 @@ function Filled({
   children,
 }: {
   page: PageProps;
-  customer: Customer;
-  children: (filled: Customer) => ReactNode;
+  customer: OrderCustomer;
+  children: (filled: OrderCustomer) => ReactNode;
 }) {
   const copy = useCopy('customers', page, { every: true });
-  const doc = copy.data?.records.find(({ record }) => record.id === customer.id);
+  const doc = copy.data?.records.find(({ record }) => record.id === customerIdOf(customer));
   return <>{children(filledFrom(customer, doc?.record))}</>;
 }

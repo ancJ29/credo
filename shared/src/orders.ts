@@ -6,12 +6,15 @@ import { flowKeySchema } from './flow-config';
 import { DAY_MS, filedIdSchema, idSchema } from './ids';
 import {
   type Customer,
+  ADDRESS_MAX,
   CUSTOMER_KIND,
   customerSchema,
+  mapUrlIsValid,
   priceSchema,
   type Product,
   unitSchema,
 } from './lists';
+import { phoneIsValid } from './phone';
 import { can, layersOf, resolvePermissions } from './permissions';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { storedOf } from './stored';
@@ -171,11 +174,19 @@ export function amountOf(price: number, quantity: number): number {
  * no version of its own, so a change of a product's `code`, `name`, `unit` or `price` is a form of these
  * two as well as of the product's. */
 export const ORDER_KIND: RecordKind = {
-  forms: [{ version: '20261215-1328-5e7b', migrate: null }],
+  forms: [
+    { version: '20261215-1328-5e7b', migrate: null },
+    // A walk-in buyer: a second shape of `customer`, which holds no customer's form, so a later customer
+    // form's migration gives nothing to a copy marked `walkIn`.
+    { version: '20261219-1612-d4a9', migrate: null },
+  ],
   holds: { customer: CUSTOMER_KIND },
 };
 export const REQUEST_KIND: RecordKind = {
-  forms: [{ version: '20261215-1552-a7e1', migrate: null }],
+  forms: [
+    { version: '20261215-1552-a7e1', migrate: null },
+    { version: '20261219-1612-e6b3', migrate: null },
+  ],
   holds: { customer: CUSTOMER_KIND },
 };
 
@@ -269,6 +280,44 @@ export function notedAs<T extends { note?: string }>(held: T, note: string | und
   return (note === '' ? rest : { ...rest, note }) as T;
 }
 
+/** A walk-in buyer ("Khách lẻ") as an order or a delivery keeps them: no record behind it, so no id and no code. The
+ * phone, the address and the map link are in `extra` (`phone`, `address`, `mapUrl`), where a customer's copy holds them. */
+export const walkInSchema = z.strictObject({
+  walkIn: z.literal(true),
+  name: nameSchema,
+  extra: extraSchema,
+  schemaVersion: schemaVersionSchema.optional(),
+});
+export type WalkIn = z.infer<typeof walkInSchema>;
+
+/** What an order's or a delivery's `customer` holds: a customer's copy, or a walk-in buyer. */
+export const orderCustomerSchema = z.union([customerSchema, walkInSchema]);
+export type OrderCustomer = z.infer<typeof orderCustomerSchema>;
+
+/** Whether a copy is a walk-in buyer's. */
+export const isWalkIn = (customer: OrderCustomer): customer is WalkIn => 'walkIn' in customer;
+
+/** The id of the customer a copy was made from, or null for a walk-in buyer (no record). */
+export const customerIdOf = (customer: OrderCustomer): string | null =>
+  isWalkIn(customer) ? null : customer.id;
+
+/** A walk-in buyer as a save names them: the name and the phone, and the address and its map link when typed. */
+export const walkInRequestSchema = z.strictObject({
+  name: nameSchema,
+  phone: z.string().refine(phoneIsValid, 'a phone'),
+  address: z.string().trim().max(ADDRESS_MAX).optional(),
+  mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
+});
+export type WalkInRequest = z.infer<typeof walkInRequestSchema>;
+
+/** The copy an order keeps of a walk-in buyer: the one function for the server and the fake. */
+export function walkInCopyOf(request: WalkInRequest): WalkIn {
+  const extra: Record<string, unknown> = { phone: request.phone };
+  if (request.address) extra['address'] = request.address;
+  if (request.address && request.mapUrl) extra['mapUrl'] = request.mapUrl;
+  return { walkIn: true, name: request.name, extra };
+}
+
 /** An order: its customer as at the order, the lines and total priced by the app, and its live
  * request (none for a draft, a cancelled order, or a confirmed one whose request was cancelled). A
  * fulfilled order keeps its delivered request. */
@@ -288,7 +337,7 @@ export const orderSchema = z.strictObject({
     .array(z.strictObject({ item: z.string(), quantity: z.number() }))
     .max(LINES_MAX)
     .optional(),
-  customer: customerSchema,
+  customer: orderCustomerSchema,
   lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
   total: z.number().int().min(1).max(TOTAL_MAX),
   request: requestLinkSchema.nullable(),
@@ -340,7 +389,7 @@ export const deliveryRequestSchema = z
       day: daySchema,
       number: documentNumberSchema,
     }),
-    customer: customerSchema,
+    customer: orderCustomerSchema,
     lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
     total: z.number().int().min(1).max(TOTAL_MAX),
     madeAt: z.number(),
@@ -364,8 +413,11 @@ export type DeliveryRequest = z.infer<typeof deliveryRequestSchema>;
  * customer's record as it is now: a place the copy already holds is never changed, and with no record
  * (the customer deleted since) the copy is returned as it is. The one function for the screen, the fake
  * and the server. */
-export function filledFrom(copy: Customer, record: Customer | null | undefined): Customer {
-  if (!record) return copy;
+export function filledFrom<C extends OrderCustomer>(
+  copy: C,
+  record: Customer | null | undefined,
+): C {
+  if (!record || isWalkIn(copy)) return copy;
   const extra: Record<string, unknown> = { ...copy.extra };
   for (const place of ['phone', 'address'] as const) {
     const held = copy.extra[place];
@@ -631,11 +683,16 @@ export type CorrectOrderRequest = z.infer<typeof correctOrderRequestSchema>;
 export const seenRequestSchema = z.strictObject({ version: tagSchema });
 export type SeenRequest = z.infer<typeof seenRequestSchema>;
 
+const namesOneBuyer = (body: { customerId?: string; walkIn?: unknown }) =>
+  (body.customerId === undefined) !== (body.walkIn === undefined);
+
 /** A draft's save: the customer and the lines by id and quantity, never a price or a total. A
  * product twice is refused. `version` is absent for the first save and is the tag read after it;
  * the two routes each hold it to one of those, below. */
 export const saveOrderRequestSchema = z.strictObject({
-  customerId: idSchema,
+  /** The customer's id, or `walkIn` instead: a body names exactly one of the two. */
+  customerId: idSchema.optional(),
+  walkIn: walkInRequestSchema.optional(),
   lines: z
     .array(z.strictObject({ productId: idSchema, quantity: quantitySchema }))
     .min(1)
@@ -661,12 +718,15 @@ export const firstSaveOrderRequestSchema = saveOrderRequestSchema
     id: filedIdSchema('orders'),
     /** The order this one is copied from, by its id; it must be one of the company's. */
     copiedFrom: filedIdSchema('orders').optional(),
-  });
+  })
+  .refine(namesOneBuyer, 'a customer or a walk-in buyer, one of the two');
 export type FirstSaveOrderRequest = z.infer<typeof firstSaveOrderRequestSchema>;
 
 /** A save again: the tag the page read is required, and a malformed one is a 400, never read as a
  * version that moved. */
-export const resaveOrderRequestSchema = saveOrderRequestSchema.safeExtend({ version: tagSchema });
+export const resaveOrderRequestSchema = saveOrderRequestSchema
+  .safeExtend({ version: tagSchema })
+  .refine(namesOneBuyer, 'a customer or a walk-in buyer, one of the two');
 
 /** Confirming a draft, or sending a confirmed order again: the driver and the day, and the delivery's
  * `id`, the page's own, made at the press from its own date (`newFiledId`): it says the day the delivery
@@ -886,10 +946,14 @@ export function madeDaysFor(day: string, today: string, to: string = day): strin
  * order, `extra` and the note. What the server made (the number, the prices, the total) and the day, which
  * nobody types, are never compared. */
 export const orderAddedAs = (
-  row: Pick<FirstSaveOrderRequest, 'customerId' | 'lines' | 'extra' | 'note'>,
+  row: Pick<FirstSaveOrderRequest, 'customerId' | 'walkIn' | 'lines' | 'extra' | 'note'>,
   record: Order,
 ) =>
-  row.customerId === record.customer.id &&
+  (row.walkIn !== undefined
+    ? isWalkIn(record.customer) &&
+      record.customer.name === row.walkIn.name &&
+      sameValue(record.customer.extra, walkInCopyOf(row.walkIn).extra)
+    : row.customerId === customerIdOf(record.customer)) &&
   row.lines.length === record.lines.length &&
   row.lines.every(
     (line, at) =>

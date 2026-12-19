@@ -7,7 +7,7 @@ import { Link } from 'react-router';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { dayOf, minuteOf, shownDay } from '../day';
 import type { PageProps } from '../page';
-import { useCodesNow } from '../codeNow';
+import { customerCodeNow, useCodesNow } from '../codeNow';
 import { useDelivery } from '../sees';
 import { usePhone } from '../usePhone';
 import { ContactBlock } from './CustomerContact';
@@ -39,7 +39,7 @@ export function OrderCustomer({
 /** A customer as the document kept them, their code as it is today. */
 function KeptCustomer({ page, customer }: { page: PageProps; customer: Order['customer'] }) {
   const codes = useCodesNow(page, ['customers']);
-  return <CustomerBlock customer={customer} code={codes('customers', customer)} />;
+  return <CustomerBlock customer={customer} code={customerCodeNow(codes, customer)} />;
 }
 
 function DeliveredCustomer({ page, order }: { page: PageProps; order: Order }) {

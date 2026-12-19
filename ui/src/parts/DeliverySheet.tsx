@@ -1,11 +1,12 @@
 import type { DeliveryRequest, FlowColour, Language } from '@credo/shared';
-import { phoneShown } from '@credo/shared';
+import { isWalkIn, phoneShown } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { Sheet } from '../components/organisms/Sheet';
 import { dayOf, minuteOf, shownDay } from '../day';
 import { textIn } from '../listSheet';
-import type { CodesNow } from '../codeNow';
+import { customerCodeNow, type CodesNow } from '../codeNow';
+import { Tag } from '../components/atoms/Tag';
 import { LinesTable } from './OrderParts';
 
 /** A delivery's quick view over a list of deliveries, drawn from the request the list already holds, with no call of its own: its number, its state's badge, the customer and the day, no act, the driver, the order it was made from and for a delivered one the time, the customer's code as it is today, phone and address as the delivery itself kept them (a phone the page fills from the customer's record is the page's), the goods as rows with the money to collect last, and at its foot the full page. For the driver's own list (`own`) a waiting delivery's foot is "Open to deliver", which leads to the page where the photo and the press are. Its photo and its way to the order stay on the page. */
@@ -42,7 +43,12 @@ export function DeliverySheet({
       opened
       onClose={onClose}
       title={t('orders.requestTitle', { number: request.number })}
-      tags={<StatusBadge status={request.state} word={word} stepColour={colour} />}
+      tags={
+        <>
+          <StatusBadge status={request.state} word={word} stepColour={colour} />
+          {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
+        </>
+      }
       line={`${customer.name} · ${shownDay(request.day, language)}`}
       acts={[]}
       sections={[
@@ -64,7 +70,7 @@ export function DeliverySheet({
         {
           title: t('orders.customer'),
           fields: [
-            { label: t('lists.columns.code'), value: codes('customers', customer) },
+            { label: t('lists.columns.code'), value: customerCodeNow(codes, customer) },
             { label: t('lists.columns.phone'), value: phone && phoneShown(phone) },
             { label: t('lists.columns.address'), value: textIn(customer.extra['address']) },
           ],
