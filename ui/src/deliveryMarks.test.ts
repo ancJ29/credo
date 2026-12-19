@@ -18,13 +18,14 @@ describe('the marks of a delivery', () => {
     expect(isLate({ id: id(given), day: '2026-12-01', state: 'delivered' }, '2026-12-18')).toBe(
       false,
     );
-    expect(isUrgent({ id: id(given), day: given, state: 'cancelled' })).toBe(false);
+    expect(isUrgent({ state: 'cancelled', order: { urgent: true } })).toBe(false);
   });
 
-  it('order-marks#2: a waiting delivery is urgent when its day is the day it was given, and not otherwise', () => {
-    expect(isUrgent({ id: id(given), day: given, state: 'waiting' })).toBe(true);
-    expect(isUrgent({ id: id(given), day: given })).toBe(true);
-    expect(isUrgent({ id: id(given), day: '2026-12-11' })).toBe(false);
+  it('order-marks#2: a waiting delivery is urgent when its order was marked urgent, and not otherwise', () => {
+    expect(isUrgent({ state: 'waiting', order: { urgent: true } })).toBe(true);
+    expect(isUrgent({ order: { urgent: true } })).toBe(true);
+    expect(isUrgent({ state: 'waiting', order: {} })).toBe(false);
+    expect(isUrgent({ order: {} })).toBe(false);
   });
 
   it('order-marks#1: no delivery is neither', () => {
