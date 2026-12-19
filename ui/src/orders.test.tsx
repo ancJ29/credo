@@ -273,6 +273,31 @@ describe('the orders of a day a typed code names', () => {
     expect(daysRead(ordersCopy).filter((day) => day === FAR)).toHaveLength(1);
   });
 
+  it('stays shown while a week further back answers before the nearer week its day is in', async () => {
+    const NEAR = addDays(DEMO_TODAY, -10);
+    const kept: Order = { ...draft, id: demoId(711), day: NEAR };
+    const { ordersCopy, page, wrapper } = device([docOf(kept)]);
+    const answer = ordersCopy.getMockImplementation()!;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    // the second week (7 to 13 days back) is held but for the named day; the third answers at once
+    const from = addDays(DEMO_TODAY, -13);
+    const to = addDays(DEMO_TODAY, -7);
+    ordersCopy.mockImplementation(async (day, ...rest) => {
+      if (day >= from && day <= to && day !== NEAR) await held;
+      return answer(day, ...rest);
+    });
+    const { result } = renderHook(() => useOrders(page, 3, NEAR), { wrapper });
+    await waitFor(() => expect(daysRead(ordersCopy)).toContain(addDays(DEMO_TODAY, -20)));
+    await waitFor(() => expect(result.current.data).toEqual([kept]));
+    expect(result.current.seeking).toBe(false);
+    expect(result.current.settled).toBe(false);
+
+    release();
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.data).toEqual([kept]);
+  });
+
   it('is not being sought while its read waits for the network, so the page says there is no match', async () => {
     const { ordersCopy, page, wrapper } = device([docOf(draft), docOf(far)]);
     const { result, rerender } = renderHook(({ named }) => useOrders(page, 1, named), {
