@@ -267,8 +267,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       })
       .click();
   };
-  /** A form's heading is clicked, so no field is left focused for the picture. */
-  const unfocus = () => page.getByRole('heading', { level: 2 }).click();
+  /** A form's heading is clicked, so no field is left focused for the picture. `.first()`: a second heading may pass for an instant as the page changes (strict mode failed on it). */
+  const unfocus = () => page.getByRole('heading', { level: 2 }).first().click();
   /** The same inside a dialog standing over the page: its own heading. */
   const unfocusDialog = async () => {
     await page.getByRole('dialog').getByRole('heading').first().click();

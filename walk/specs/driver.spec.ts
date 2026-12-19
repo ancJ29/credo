@@ -8,7 +8,7 @@ import {
   DEMO_WALK_PROOF,
 } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { allDaysRead, ordersOf, required, shot, showSideMenu, staffOf, WIDTHS } from '../support';
 
 /**
@@ -161,7 +161,7 @@ function stillCamera(picture: string) {
 }
 
 async function walk(page: Page, language: Language, width: number) {
-  const at = (screen: string) => shot(page, screen, language, width);
+  const at = (screen: string, mask: Locator[] = []) => shot(page, screen, language, width, mask);
   // The camera is the data set's picture, and the place a fixed point the driver allows when the browser asks.
   await page.addInitScript(stillCamera, DEMO_WALK_PROOF);
   await page.context().grantPermissions(['geolocation']);
@@ -249,7 +249,20 @@ async function walk(page: Page, language: Language, width: number) {
   const proof = page.getByRole('img', { name: words.orders.proofAlt });
   await expect(proof).toBeVisible();
   await expect(proof).toHaveJSProperty('complete', true);
-  await at('driver-4-delivered');
+  // The photo's caption says when it was taken: the fake's story clock on one side, the real time on the stack, which the
+  // server bounds against its own clock, so it is masked. The caption is one block as wide as its column on both sides, and
+  // at 390 either caption is about 45 characters of caption size, one line in the column's 358 px on both sides; a mask hides the words, not their length.
+  const caption = (): Locator =>
+    page.getByText(
+      new RegExp(
+        `^${words.orders.proofTaken
+          .split(/\{\{\w+\}\}/)
+          .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+          .join('.+')}$`,
+      ),
+    );
+  await expect(caption()).toBeVisible();
+  await at('driver-4-delivered', [caption()]);
 
   // 5. A send that failed, the photo kept. On the stack the BFF's answer is a stubbed 503.
   if (FULL()) {
