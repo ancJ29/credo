@@ -1,20 +1,21 @@
 import {
   FLOW_KINDS,
+  type FlowColour,
   type FlowConfig,
   type FlowKinds,
   type Language,
-  statusActColour,
   statusColour,
   statusIcon,
   statusTurn,
   statusWord,
 } from '@credo/shared';
-import { Text, ThemeIcon } from '@mantine/core';
+import { Text } from '@mantine/core';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
+import { StatusButton } from '../components/atoms/ActionButton';
+import { STATUS_COLOUR, StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { SectionCard } from '../components/organisms/SectionCard';
-import { deptColour, flowInk, PHONE_QUERY, TONES, TOKENS, TYPE } from '../design-system/tokens';
+import { deptColour, flowTone, PHONE_QUERY, TOKENS, TYPE } from '../design-system/tokens';
 import { useStateWord } from '../flow';
 import { flowPath, type FlowStep, stageOf, type TurnDepartment } from '../flowView';
 import { useIconSizes } from '../iconSizes';
@@ -27,8 +28,24 @@ export type PathFill = {
   /** Under the card's head, over the steps (the goods tick). */
   head?: ReactNode;
   aside: (step: FlowStep) => ReactNode;
+  /** The colour picker, drawn beside the button's preview at the end of a step's line. */
+  picker?: (step: FlowStep) => ReactNode;
   panel: (step: FlowStep) => ReactNode;
   after: (step: FlowStep) => ReactNode;
+};
+
+/** The colour a step is drawn in: the status's own, else its stage's own name, else the slate of a status the records have no stage colour for. */
+export const stepColour = (
+  kinds: FlowKinds,
+  config: FlowConfig,
+  kind: string,
+  key: string,
+): FlowColour => {
+  const stage = stageOf(kinds, config, kind, key);
+  return (
+    statusColour(config, kind, key) ??
+    (Object.hasOwn(STATUS_COLOUR, stage) ? STATUS_COLOUR[stage as Status] : 'hue-1')
+  );
 };
 
 /** A kind's icon in the menu, drawn small beside a word; none for a kind the menu has no page for. */
@@ -73,7 +90,6 @@ export function FlowPath({
   const nameIn = (of: string, key: string) =>
     name?.(of, key) ?? statusWord(config, of, key, language) ?? stateWord(key);
   const ofWord = (of: string) => t(`flow.of.${of}`, { defaultValue: of });
-  const finish = kinds[kind].ends[0] as string | undefined;
   // a free stage holds two steps or more
   const list = (items: string[]) =>
     `${items.slice(0, -1).join(', ')} ${t('flow.path.and')} ${items.at(-1)}`;
@@ -87,23 +103,9 @@ export function FlowPath({
       ? t('orders.confirmAlone')
       : t(`flow.button.${kind}.${button}`, { defaultValue: button });
 
-  // a press's line with the button's name drawn in the colour the company gave that button, where it gave one
-  const SPLIT = '\u0000';
-  const press = (step: FlowStep, key: 'flow.path.press' | 'flow.path.pressAny', name: string) => {
-    const colour = statusActColour(config, kind, step.key);
-    const line = t(key, { button: SPLIT });
-    if (colour === undefined) return t(key, { button: name });
-    const [before, after] = line.split(SPLIT);
-    return (
-      <>
-        {before}
-        <Text span {...TYPE.caption} c={flowInk(colour)} data-colour={colour}>
-          {name}
-        </Text>
-        {after}
-      </>
-    );
-  };
+  // a press's line: the button's name between its quotes
+  const press = (_step: FlowStep, key: 'flow.path.press' | 'flow.path.pressAny', name: string) =>
+    t(key, { button: name });
 
   const how = (step: FlowStep) => (
     <>
@@ -159,7 +161,7 @@ export function FlowPath({
           <StatusBadge
             status={stageOf(kinds, config, other, status) as Status}
             word={nameIn(other, status)}
-            stepColour={statusColour(config, other, status)}
+            stepColour={stepColour(kinds, config, other, status)}
             stepIcon={statusIcon(config, other, status)}
           />
         </Text>
@@ -186,6 +188,75 @@ export function FlowPath({
       </Text>
     );
 
+  // the steps a step leads to: the company's ways from it, and the forward steps its stage's buttons land on; never an exit
+  const everyStep = [...steps, ...exits];
+  const targets = (step: FlowStep) => {
+    const ways = (config.kinds[kind]?.moves ?? [])
+      .filter(([from]) => from === step.key)
+      .map(([, to]) => to);
+    const lands =
+      step.key === step.stage
+        ? Object.values(kinds[kind].buttons)
+            .filter((one) => !one.rule && one.from.includes(step.stage) && one.to !== step.stage)
+            .map((one) => one.to)
+        : [];
+    return [...new Set([...ways, ...lands])].filter((to) => {
+      const found = everyStep.find((other) => other.key === to);
+      return (
+        found !== undefined &&
+        found.key !== step.key &&
+        found.number !== null &&
+        (ways.includes(to) || found.number > (step.number ?? 0))
+      );
+    });
+  };
+
+  // the button that leads to a step, drawn as it will look on the order's page (filled; the way back to the first step and the exits outlined), never pressed here
+  const preview = (step: FlowStep) => {
+    const pressed = step.how.buttons[0]?.button;
+    const name =
+      actOf(step) ??
+      (pressed !== undefined
+        ? credoWord(pressed)
+        : step.led
+          ? t('orders.nextTo', { status: nameIn(kind, step.key) })
+          : undefined);
+    if (name === undefined || (pressed === undefined && !step.led)) return null;
+    const icon = statusIcon(config, kind, step.key);
+    return (
+      <span className={classes.preview} inert aria-hidden>
+        <StatusButton
+          variant={step.number === null || step.number === 1 ? 'outline' : 'filled'}
+          colour={stepColour(kinds, config, kind, step.key)}
+          icon={icon}
+        >
+          {name}
+        </StatusButton>
+      </span>
+    );
+  };
+
+  const to = (step: FlowStep) => {
+    const list = targets(step);
+    return list.length === 0 ? null : (
+      <div className={classes.line}>
+        <Text span {...TYPE.caption}>
+          {t('flow.path.goesTo')}
+        </Text>
+        {list.map((target) => (
+          <StatusBadge
+            key={target}
+            size="xs"
+            status={stageOf(kinds, config, kind, target) as Status}
+            word={nameIn(kind, target)}
+            stepColour={stepColour(kinds, config, kind, target)}
+            stepIcon={statusIcon(config, kind, target)}
+          />
+        ))}
+      </div>
+    );
+  };
+
   const one = (step: FlowStep, last: boolean, apart = false) => {
     const panel = fill?.panel(step) ?? null;
     const after = fill?.after(step) ?? null;
@@ -197,17 +268,18 @@ export function FlowPath({
           data-last={last && after === null ? 'true' : undefined}
         >
           <span className={classes.dot}>
-            <ThemeIcon
-              variant="light"
-              radius="xl"
-              size={28}
-              color={exit ? TONES.danger : step.stage === finish ? TONES.success : undefined}
+            <span
+              className={classes.number}
+              style={{
+                background: flowTone(stepColour(kinds, config, kind, step.key))?.tint,
+                color: flowTone(stepColour(kinds, config, kind, step.key))?.text,
+              }}
               aria-hidden
             >
-              <Text span {...TYPE.bodyStrong} size="sm">
+              <Text span {...TYPE.bodyStrong} size="sm" c="inherit">
                 {exit ? '×' : step.number}
               </Text>
-            </ThemeIcon>
+            </span>
           </span>
           <div className={classes.step}>
             <div className={panel === null ? undefined : classes.open}>
@@ -215,10 +287,10 @@ export function FlowPath({
                 <StatusBadge
                   status={stageOf(kinds, config, kind, step.key) as Status}
                   word={nameIn(kind, step.key)}
-                  stepColour={statusColour(config, kind, step.key)}
+                  stepColour={stepColour(kinds, config, kind, step.key)}
                   stepIcon={statusIcon(config, kind, step.key)}
                 />
-                {keys && (
+                {(keys || fill !== undefined) && (
                   <Text span {...TYPE.caption} style={TOKENS.codeFace}>
                     {step.key}
                   </Text>
@@ -228,10 +300,15 @@ export function FlowPath({
                     {t(`flow.goods.${step.goods}`, { defaultValue: step.goods })}
                   </Text>
                 )}
-                {fill && <span className={classes.aside}>{fill.aside(step)}</span>}
+                <span className={classes.aside}>
+                  {preview(step)}
+                  {fill?.picker?.(step)}
+                  {fill?.aside(step)}
+                </span>
               </div>
               {turn(step)}
               {how(step)}
+              {to(step)}
               {does(step)}
               {goes(step)}
               {panel}

@@ -62,12 +62,50 @@
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
 }
 
-/* What stands at the end of the line (the new mark, the pencil) keeps to the right edge. */
+/* What stands at the end of the line (the button's preview, the colour picker, the new mark, the pencil) keeps to the right edge, and wraps under the status on a narrow card. */
 .aside {
   margin-inline-start: auto;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+}
+
+/* The button that leads to a step, drawn as the order's page draws it, never pressed here. */
+.preview {
+  display: inline-flex;
+  pointer-events: none;
+}
+
+/* The step's number: a 28 px circle in the status's tint, its number in the status's text colour (both set where it is drawn). */
+.number {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The kinds' cards in a row: the first (the main kind) takes the room, the others a narrower share; they wrap on a narrow screen. */
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-lg);
+  align-items: flex-start;
+}
+
+.cards > * {
+  min-width: 0;
+}
+
+.cards > :first-child {
+  flex: 999 1 620px;
+}
+
+.cards > :not(:first-child) {
+  flex: 1 1 360px;
 }
 
 .goods {
