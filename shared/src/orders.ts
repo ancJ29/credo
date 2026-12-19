@@ -296,6 +296,10 @@ export const orderSchema = z.strictObject({
   cancelReason: cancelReasonSchema.optional(),
   /** The office's note for the warehouse and the driver, copied to the delivery at each give. */
   note: noteSchema.optional(),
+  /** The order this one was copied from: its id, with its number kept as a memo; none for an order made new. */
+  copiedFrom: z
+    .strictObject({ id: filedIdSchema('orders'), number: documentNumberSchema })
+    .optional(),
   /** The delivery of a confirmed order that was cancelled, and why: cleared when the order is given again. */
   dropped: z
     .strictObject({ number: documentNumberSchema, reason: cancelReasonSchema.optional() })
@@ -647,7 +651,11 @@ export type SaveOrderRequest = z.infer<typeof saveOrderRequestSchema>;
  * lost. An add with none is refused. */
 export const firstSaveOrderRequestSchema = saveOrderRequestSchema
   .omit({ version: true })
-  .safeExtend({ id: filedIdSchema('orders') });
+  .safeExtend({
+    id: filedIdSchema('orders'),
+    /** The order this one is copied from, by its id; it must be one of the company's. */
+    copiedFrom: filedIdSchema('orders').optional(),
+  });
 export type FirstSaveOrderRequest = z.infer<typeof firstSaveOrderRequestSchema>;
 
 /** A save again: the tag the page read is required, and a malformed one is a 400, never read as a

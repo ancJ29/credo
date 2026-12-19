@@ -14,7 +14,9 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router';
+import { Anchor, Group, Text } from '@mantine/core';
+import { IconCopy } from '@tabler/icons-react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
 import { type SendChoice, useSendChoice } from './OrderParts';
@@ -41,7 +43,9 @@ import { NotThere } from './NotThere';
 import { useBefore } from '../useBefore';
 import { useRecordEdit } from '../useRecordEdit';
 import { SaveMessage, type RecordOutcome } from '../components/organisms/SaveMessage';
-import type { EditAct } from '../components/molecules/RecordActs';
+import { type EditAct, RecordActs } from '../components/molecules/RecordActs';
+import { ActionMenu } from '../components/atoms/ActionMenu';
+import { ICON_SIZES } from '../design-system/tokens';
 import type { PageProps } from '../page';
 import { CopyFailed } from './CopyAge';
 import { PageShell } from './PageShell';
@@ -171,6 +175,17 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       },
     );
 
+  const navigate = useNavigate();
+  // Whoever may create orders may copy this one: the new order's form opens filled from it.
+  const copyAct = can(page.user, 'orders.canCreate')
+    ? [
+        {
+          label: t('orders.copy'),
+          icon: <IconCopy size={ICON_SIZES.button} />,
+          onClick: () => void navigate(`/orders/new?copy=${encodeURIComponent(id)}`),
+        },
+      ]
+    : [];
   const edit: EditAct | undefined = drafting
     ? {
         editing,
@@ -219,10 +234,27 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           subtitle={
             held ? <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag> : undefined
           }
+          actions={
+            copyAct.length > 0 ? (
+              <RecordActs acts={[]} menu={{ label: t('person.moreActs'), acts: copyAct }} />
+            ) : undefined
+          }
           status="ready"
           onRetry={copy.reload}
         >
           {pulling}
+          {phone && copyAct.length > 0 && (
+            <Group justify="flex-end">
+              <ActionMenu label={t('person.moreActs')} acts={copyAct} />
+            </Group>
+          )}
+          {doc.record.copiedFrom && (
+            <Text>
+              <Anchor component={Link} to={`/orders/${doc.record.copiedFrom.id}`}>
+                {t('orders.copiedFrom', { number: doc.record.copiedFrom.number })}
+              </Anchor>
+            </Text>
+          )}
           <OrderPath
             label={t('orders.pathLabel')}
             steps={orderPath(words.flow, doc.record, i18n.language as Language, stateWord)}
