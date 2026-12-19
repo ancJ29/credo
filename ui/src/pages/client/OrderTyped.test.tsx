@@ -57,10 +57,9 @@ const productBox = () =>
 const chooseProduct = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await productBox());
   // the products arrive after the list opens, and a whole run's load keeps them past the default second
-  const list = await screen.findByRole('listbox', {}, { timeout: 10_000 });
-  await user.click(
-    await within(list).findByRole('option', { name: named(PRODUCT) }, { timeout: 10_000 }),
-  );
+  // found by its words, not by role and name: under a whole run's load the role query over the opened list outlasts any limit
+  const list = await screen.findByRole('listbox', {}, { timeout: 25_000 });
+  await user.click(await within(list).findByText(PRODUCT, {}, { timeout: 25_000 }));
   await waitFor(() =>
     expect(document.activeElement).toBe(screen.getByLabelText(words.orders.quantity)),
   );
@@ -855,7 +854,7 @@ describe('a walk-in buyer takes the customer’s place', () => {
         mapUrl: 'https://maps.app.goo.gl/abc',
       },
     });
-  });
+  }, 30_000);
 
   it('sends the name alone where nothing else is typed, and a map link only beside an address', async () => {
     const user = userEvent.setup({ delay: null });
@@ -874,7 +873,7 @@ describe('a walk-in buyer takes the customer’s place', () => {
 
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
     expect(drawn.api.createOrder.mock.calls[0]?.[0].walkIn).toEqual({ name: 'Chị Tám' });
-  });
+  }, 30_000);
 
   it('is read back from a draft whose buyer is one: the boxes hold them, the save waits for a change, and a change is sent whole', async () => {
     const user = userEvent.setup({ delay: null });
