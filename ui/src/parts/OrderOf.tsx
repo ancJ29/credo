@@ -128,7 +128,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const { i18n } = useTranslation();
   // The open tab is in the address (`?tab=`), so a phone's way back returns to it.
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') ?? 'lines';
+  const tab = params.get('tab') ?? 'info';
   const onTab = (next: string) =>
     setParams(
       (was) => {
