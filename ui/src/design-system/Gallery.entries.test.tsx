@@ -200,7 +200,10 @@ describe('Gallery', () => {
           docMatch,
           `${path}: a one-block doc comment over \`export function\``,
         ).not.toBeNull();
-        const typedMatch = /export function \w+\(\{[^}]*\}: \{([\s\S]*?)\}\) \{/.exec(text);
+        // The part's own function: a file may export a helper before it (`StatusButton`, above `ActionButton`).
+        const typedMatch = new RegExp(
+          `export function ${name}\\(\\{[^}]*\\}: \\{([\\s\\S]*?)\\}\\) \\{`,
+        ).exec(text);
         expect(typedMatch, `${path}: props typed inline as \`({ ... }: { ... })\``).not.toBeNull();
         const doc = docMatch![1];
         const typed = typedMatch![1];

@@ -37,6 +37,7 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { CountBox } from '../components/atoms/CountBox';
 import { MapLink } from '../components/atoms/MapLink';
+import { PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
 import { RightsBox, RightsKey } from '../components/organisms/RightsBox';
 import { PERMISSION_LABEL, rightsBoxes } from '../permissionLabels';
@@ -624,6 +625,11 @@ export const CountBoxStates = platesOf('CountBox', (state) => <CountBoxSample st
 /** A map link as the screens draw it: the pin and "Xem bản đồ", pressed to open the map in a new tab. */
 export const MapLinkStates = platesOf('MapLink', () => (
   <MapLink url="https://maps.app.goo.gl/credo" />
+));
+
+/** A person's name as an order names them: a link to their page, and the name alone. */
+export const PersonNameStates = platesOf('PersonName', (state) => (
+  <PersonName name="Nguyễn Văn An" to={state.name === 'A link' ? '#' : undefined} />
 ));
 
 /** A tag in the brand's tone, one in each meaning's, and one with a value. */

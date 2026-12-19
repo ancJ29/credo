@@ -821,6 +821,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The colour a company picked for the act, one of the thirteen step colours by name: a main is filled in it with white words, another is outlined in it (a white ground, its words and edge in the colour); a quiet one and a danger never take it, and with none the button looks as it always did.',
         },
+        {
+          prop: 'actIcon',
+          is: 'meaning',
+          line: 'The icon the company gave the status the act moves to, one of the six by name: it is drawn before the words of a coloured main or another; none draws no icon.',
+        },
       ],
       decides: [
         {
@@ -889,7 +894,12 @@ export const GUIDELINE: {
         {
           prop: 'stepIcon',
           is: 'meaning',
-          line: 'The icon the company gave the step, one of the six by name: it is drawn before the word, 12 px and hidden from a screen reader; none draws no icon.',
+          line: 'The icon the company gave the step, one of the six by name: it is drawn before the word, in the chip’s size and hidden from a screen reader; none draws no icon.',
+        },
+        {
+          prop: 'size',
+          is: 'meaning',
+          line: 'The chip’s height: the usual (`md`, 26 px), the small of a list row (`sm`, 24) or the smallest, a chip inside a line (`xs`, 22); the words and the icon follow it.',
         },
       ],
       decides: [
@@ -960,11 +970,6 @@ export const GUIDELINE: {
         },
         {
           prop: 'recordIcon',
-          is: 'meaning',
-          line: 'The company’s own icon for where the record stands, one of its six by name: the chip draws it before the word; none draws no icon.',
-        },
-        {
-          prop: 'statusIcon',
           is: 'meaning',
           line: 'The company’s own icon for where the record stands, one of its six by name: the chip draws it before the word; none draws no icon.',
         },
@@ -1051,6 +1056,11 @@ export const GUIDELINE: {
           line: 'The company’s own colour for where the record stands, one of its thirteen by name: the chip is drawn in it; none draws the status’s own.',
         },
         {
+          prop: 'statusIcon',
+          is: 'meaning',
+          line: 'The company’s own icon for where the record stands, one of its six by name: the chip draws it before the word; none draws no icon.',
+        },
+        {
           prop: 'subtitle',
           is: 'content',
           line: 'The line under the title (a code, a day, an intro), dimmed; none draws none.',
@@ -1084,6 +1094,11 @@ export const GUIDELINE: {
           prop: 'docked',
           is: 'meaning',
           line: 'Whether a record’s way back is the page’s dock’s: the title row then holds the edit alone, and is not drawn without one.',
+        },
+        {
+          prop: 'headAct',
+          is: 'content',
+          line: 'What acts at the end of the title’s own line (the order page’s ⋯ menu), where the page’s dock holds the way back; none draws none.',
         },
         {
           prop: 'level',
@@ -1709,6 +1724,16 @@ export const GUIDELINE: {
           prop: 'rows',
           is: 'content',
           line: 'Draws the phone’s ruled list at every width, for goods in a narrow place such as a quick view’s panel (`WIDTHS.sheet`).',
+        },
+        {
+          prop: 'prices',
+          is: 'meaning',
+          line: 'Whether the price and amount columns and each row’s sum are drawn; false for a person who does not see prices (default: drawn).',
+        },
+        {
+          prop: 'totalShown',
+          is: 'meaning',
+          line: 'Whether the total row is drawn; false leaves it out where the sum is not for this person to see (default: drawn).',
         },
       ],
       decides: [
@@ -3386,6 +3411,38 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'PersonName',
+      takes: [
+        {
+          prop: 'name',
+          is: 'content',
+          line: 'The person’s or customer’s name, as the order or delivery names them.',
+        },
+        {
+          prop: 'to',
+          is: 'content',
+          line: 'The page the name opens, where whoever reads may open it; none (a walk-in buyer, a person with no right to open the page, a name the log kept with no id) draws the name as bold text.',
+        },
+        {
+          prop: 'onClick',
+          is: 'content',
+          line: 'What a window does as the link is followed, so it closes; none does nothing more.',
+        },
+      ],
+      decides: [{ what: 'The name’s weight.', from: [{ table: 'TYPE', key: 'bodyStrong' }] }],
+      fixes: [
+        'The name is bold, in the surrounding text’s size, a link only where `to` says so.',
+        'A sentence written with the name’s mark (`NamedIn`) draws the name as this part, so the words around it stay the dictionary’s.',
+      ],
+      states: [
+        { name: 'A link', line: 'The name bold and pressed to open its page.' },
+        { name: 'The name alone', line: 'The name bold, as text.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/Gallery.entries.test.tsx' },
+      followed: 'yes',
+    },
+    {
       part: 'StatusSwitch',
       takes: [
         { prop: 'name', is: 'content', line: 'The person it acts on, for its accessible name.' },
@@ -4610,6 +4667,11 @@ export const GUIDELINE: {
           prop: 'take',
           is: 'content',
           line: 'The row’s last button, the take-away (a cancel): its words, the company’s colour where it gave one and what it does; outlined in red with a circle-X, so a colour is never its only sign.',
+        },
+        {
+          prop: 'arranged',
+          is: 'meaning',
+          line: 'The order page’s row: the main step, the plain press, then the outlined ones and the take-away, in two rows below 1200 and in one line from it; none keeps the row as it was.',
         },
         { prop: 'onMove', is: 'content', line: 'What a press does, given the status’s key.' },
         {

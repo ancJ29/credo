@@ -385,6 +385,15 @@ export const FRAME_VALUES = {
   'tip-size': '0.8125rem',
   'chip-size': `${SIZES.chip / 16}rem`,
   'avatar-size': '0.6875rem',
+  /** The order page's head and the colour picker: the fixed inks and grounds of the design (`ORDER_ROWS`, `STATUS_BUTTON`) and the two sizes no Mantine size is. */
+  'order-muted': ORDER_ROWS.muted,
+  'order-card': '#f4f6f9',
+  'order-initials-bg': STATUS_BUTTON.plain.hover,
+  'order-initials-text': '#414851',
+  'on-chip': STATUS_BUTTON.white,
+  ring: ORDER_ROWS.chosen.bg,
+  'head-size': '1.375rem',
+  'initials-size': '0.9375rem',
   /** The phone bar's line above, with no shadow. */
   'bar-line': '1px solid var(--mantine-color-default-border)',
 } as const;
