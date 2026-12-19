@@ -578,4 +578,20 @@ describe('the place a delivery went to, kept for the customer', () => {
     await user.click(form.getByRole('button', { name: words.parts.cancel }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('a save refused as forbidden says so in the window, and Escape closes the window without a save', async () => {
+    rights();
+    record.extra = { phone: PHONE, address: MINE };
+    const drawn = open({ phone: PHONE, address: PLACE }, (spied) =>
+      spied.saveCustomer.mockRejectedValue(new ApiError(403)),
+    );
+    await press(words.contact.keep);
+    const form = await windowOf();
+    await user.click(form.getByRole('button', { name: words.contact.keepSave }));
+    expect(await form.findByText(words.lists.customers.saveForbidden)).toBeTruthy();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(drawn.api.saveCustomer).toHaveBeenCalledTimes(1);
+  });
 });

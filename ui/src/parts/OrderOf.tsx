@@ -323,6 +323,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       turns.isMine(doc.record));
   const seenMain = doc?.record.corrected !== undefined && mayRead && !otherMain && !backMain;
 
+  const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
+
   // Every status button of the order in one row, at the top of the page under the customer's line, at every width.
   const statusRow = doc && (
     <OrderStatusRow
@@ -340,7 +342,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       urgent={phone ? undefined : urgent.act}
       asking={asking}
       onAsk={setAsking}
-      onDone={(saved) => putOrder(client, saved)}
+      onDone={stored}
       onTheirs={onTheirs}
     />
   );
@@ -362,7 +364,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       confirmFirst={confirmFirst}
       mayEdit={editor}
       mayCancel={canceller}
-      onDone={(saved) => putOrder(client, saved)}
+      onDone={stored}
       onTheirs={onTheirs}
     />
   );
