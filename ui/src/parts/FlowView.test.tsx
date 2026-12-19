@@ -95,6 +95,51 @@ describe('FlowView, a step’s button name', () => {
     ).toBeTruthy();
   });
 
+  it('status-colors#S14: a press’s name on the path is drawn in the colour given to its button, at a step of the company’s, at a stage’s own step and where it may be pressed at any step, and the rest of the line is plain', () => {
+    const cancelled = {
+      key: 'cancelled',
+      stage: 'cancelled',
+      word: { vi: 'Đã hủy', en: 'Cancelled' },
+      actColour: 'danger' as const,
+    };
+    const config: FlowConfig = {
+      ...DEMO_OWN_STATUSES,
+      kinds: {
+        ...DEMO_OWN_STATUSES.kinds,
+        order: {
+          ...DEMO_OWN_STATUSES.kinds.order,
+          statuses: [
+            ...DEMO_OWN_STATUSES.kinds.order.statuses.map((one) =>
+              one.key === 'on-the-way' ? { ...one, actColour: 'hue-7' as const } : one,
+            ),
+            cancelled,
+          ],
+        },
+      },
+    };
+    draw(<FlowView config={config} />, 'vi');
+    const inColour = (list: HTMLElement, name: string, colour: string) => {
+      const found = within(list)
+        .getAllByText(name)
+        .find((one) => one.getAttribute('data-colour') === colour);
+      expect(found, name).toBeDefined();
+      return found!;
+    };
+    const way = inColour(pathOf('order'), 'Bắt đầu giao', 'hue-7');
+    expect(way.getAttribute('style')).toContain('--credo-dept-7');
+    expect(way.parentElement?.textContent).toBe('Khi bấm “Bắt đầu giao”');
+    const any = inColour(pathOf('order'), flow.button.order.cancel, 'danger');
+    expect(any.parentElement?.textContent).toBe(
+      flow.path.pressAny.replace('{{button}}', flow.button.order.cancel),
+    );
+    // the request's own Đã lấy hàng takes the demo's hue
+    inColour(pathOf('request'), 'Đã lấy hàng', 'hue-3');
+    // a coloured name breaks its line into parts: no element holds the whole line as one text
+    expect(
+      within(pathOf('order')).queryAllByText(flow.path.press.replace('{{button}}', 'Bắt đầu giao')),
+    ).toHaveLength(0);
+  });
+
   it('status-colors#S8: a company that confirms first reads “Xác nhận đơn” at the confirm, where it never shows “Giao đơn này”', () => {
     draw(<FlowView config={DEMO_WAREHOUSE} />, 'vi');
     const confirmed = stepOf(pathOf('order'), 'Chờ kho');

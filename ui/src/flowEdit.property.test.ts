@@ -25,6 +25,7 @@ import {
   renameStatus,
   sent,
   setAct,
+  setActColour,
   setColour,
   setGoods,
   setMove,
@@ -170,6 +171,8 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
       'colour',
       'act',
       'act',
+      'actColour',
+      'actColour',
       'turn',
     ]);
     const kind = random.pick(KINDS);
@@ -283,6 +286,15 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
       if (draft !== before) {
         expect(now ?? null, `seed ${seed} step ${step}: act`).toEqual(text.vi ? text : null);
       }
+    } else if (act === 'actColour') {
+      // the colour of a step's button, or none, at any status (a stage's own too): a stage's own is listed with credo's word while it holds one
+      const key = random.pick(all);
+      const colour = random.chance(0.25) ? null : random.pick(FLOW_COLOURS);
+      draft = setActColour(FLOW_KINDS, draft, kind, key, colour, { vi: key, en: key });
+      const now = draft.config.kinds[kind]?.statuses.find((one) => one.key === key)?.actColour;
+      if (draft !== before) {
+        expect(now ?? null, `seed ${seed} step ${step}: button colour`).toBe(colour);
+      }
     } else if (act === 'turn') {
       // a turn given or taken off: the colour follows it only where none was picked or it was the old department's hue
       const key = random.pick(all);
@@ -291,6 +303,10 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
       draft = setTurn(FLOW_KINDS, draft, kind, key, to, { vi: key, en: key }, hueOf);
       const now = draft.config.kinds[kind]?.statuses.find((one) => one.key === key);
       if (to !== null) expect(now?.turn, `seed ${seed} step ${step}: turn`).toBe(to);
+      // a turn never sets, changes or takes off a button's colour
+      expect(now?.actColour, `seed ${seed} step ${step}: a turn leaves the button colour`).toBe(
+        was?.actColour,
+      );
       if (was?.colour !== undefined && was.colour !== (was.turn && hueOf(was.turn))) {
         expect(now?.colour, `seed ${seed} step ${step}: a colour picked by hand stays`).toBe(
           was.colour,

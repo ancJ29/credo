@@ -229,7 +229,7 @@ export function renameStatus(
   if (!was && !own) return draft;
   const blank = word.vi === '' && word.en === '';
   if (!was && blank) return draft;
-  // a stage's own status that names a turn, a colour or an act stays listed with credo's word (`fallback`, the stage's own in both languages) where both boxes are emptied
+  // a stage's own status that names a turn, a colour, an act or a button colour stays listed with credo's word (`fallback`, the stage's own in both languages) where both boxes are emptied
   const kept = own && blank && heldBesideWord(was) ? fallback : undefined;
   return {
     ...draft,
@@ -247,10 +247,13 @@ export function renameStatus(
 }
 
 type Status = KindConfig['statuses'][number];
-/** Whether a status holds anything of the company's besides its word: a turn, a colour or the act of its button. A stage's own status is listed only while it holds a word or this. */
+/** Whether a status holds anything of the company's besides its word: a turn, a colour, the act of its button or the colour of that button. A stage's own status is listed only while it holds a word or this. */
 const heldBesideWord = (status: Status | undefined) =>
   status !== undefined &&
-  (status.turn !== undefined || status.colour !== undefined || status.act !== undefined);
+  (status.turn !== undefined ||
+    status.colour !== undefined ||
+    status.act !== undefined ||
+    status.actColour !== undefined);
 /** Whether a stage's own status holds nothing but credo's own word (`fallback`) and so is unlisted. */
 const bare = (status: Status | undefined, fallback: { vi: string; en: string }) =>
   status !== undefined &&
@@ -347,6 +350,40 @@ export function setColour(
 /** The act of a status's button as typed, in both languages: empty where it names none. */
 export const actIn = (draft: FlowDraft, kind: string, key: string) =>
   kindOf(draft.config, kind).statuses.find((one) => one.key === key)?.act ?? { vi: '', en: '' };
+
+/** The colour a status's button is given in the draft, none where none (the page's look stands). */
+export const actColourIn = (draft: FlowDraft, kind: string, key: string) =>
+  kindOf(draft.config, kind).statuses.find((one) => one.key === key)?.actColour;
+
+/** A status's button colour set to a name of the thirteen, or to none (`null`: the page's look). A stage's own status that is given one is listed with `fallback`, credo's own word in both languages; where the colour is taken off and nothing else of the company's is left on it, it is unlisted again. It never follows the status's colour or its turn. */
+export function setActColour(
+  kinds: FlowKinds,
+  draft: FlowDraft,
+  kind: string,
+  key: string,
+  actColour: FlowColour | null,
+  fallback: { vi: string; en: string },
+) {
+  const was = kindOf(draft.config, kind).statuses.find((one) => one.key === key);
+  const own = isOwn(kinds, kind, key);
+  if (!was && (!own || actColour === null)) return draft;
+  const coloured = (status: Status): Status => {
+    const { actColour: _was, ...rest } = status;
+    return actColour === null ? rest : { ...rest, actColour };
+  };
+  const unlisted = actColour === null && own && bare(was && coloured(was), fallback);
+  return {
+    ...draft,
+    config: withKind(draft.config, kind, (one) => ({
+      ...one,
+      statuses: !was
+        ? [...one.statuses, { key, stage: key, word: fallback, actColour: actColour as FlowColour }]
+        : unlisted
+          ? one.statuses.filter((other) => other.key !== key)
+          : one.statuses.map((other) => (other.key === key ? coloured(other) : other)),
+    })),
+  };
+}
 
 /** A status's act set as typed (a language may be left empty: `sent` mends it); with both boxes empty the status names none. A stage's own status that is given an act is listed with `fallback`, credo's own word in both languages; where the act is taken off and nothing else of the company's is left on it, it is unlisted again. */
 export function setAct(
@@ -849,13 +886,14 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
     JSON.stringify({
       statuses: sorted(
         // each field in a fixed place: the order a status was built in is no change
-        kindOf(config, kind).statuses.map(({ key, stage, word, turn, colour, act }) => ({
+        kindOf(config, kind).statuses.map(({ key, stage, word, turn, colour, act, actColour }) => ({
           key,
           stage,
           word: mended(word),
           turn,
           colour,
           act: act ? mended(act) : undefined,
+          actColour,
         })),
         ({ key }) => key,
       ),

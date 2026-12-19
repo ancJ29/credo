@@ -1812,6 +1812,8 @@ export const en = {
       add: 'Add a step after “{{name}}”',
       name: 'Step name',
       colour: 'Colour',
+      actColour: 'Button colour',
+      actColourDefault: 'Default',
       colourDefault: 'Default colour',
       colourOf: '{{name}}’s colour',
       colourHue: 'Colour {{n}}',

@@ -886,7 +886,9 @@ describe('the statuses and rules part', () => {
         },
       },
     });
-    const written = JSON.parse(settingsFileOf({ flow: colouring('hue-5') as never }, 'minh-phat')) as {
+    const written = JSON.parse(
+      settingsFileOf({ flow: colouring('hue-5') as never }, 'minh-phat'),
+    ) as {
       flow: object;
     };
     expect(written.flow).toEqual(colouring('hue-5'));

@@ -414,6 +414,63 @@ describe('Settings › Statuses and rules', () => {
     expect(await screen.findByRole('button', { name: 'Đã lấy hàng' })).toBeTruthy();
   });
 
+  it('status-colors#S10: the root gives the delivery’s “Đang giao” button a colour and “Hủy đơn hàng” grey on a phone, saves, and the delivery offers its button outlined in that colour while the order’s cancel is grey in the danger zone and its sheet’s last press stays red', async () => {
+    atWidth('phone');
+    const vi = DICTIONARIES.vi;
+    const delivery = DEMO_DELIVERIES.find(
+      (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0005',
+    )!;
+    const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
+    openApp(PATH, {
+      ownStatuses: true,
+      language: 'vi',
+      beside: (
+        <>
+          <Link to={`/orders/${draft.id}`}>draft</Link>
+          <Link to={`/deliveries/${delivery.id}`}>delivery</Link>
+        </>
+      ),
+    });
+    await user.click(await screen.findByRole('button', { name: vi.person.edit }));
+    const open = async (name: string, at: number) =>
+      await user.click(
+        (await screen.findAllByRole('button', { name: vi.setup.edit.replace('{{name}}', name) }))[
+          at
+        ],
+      );
+    const colourBox = async () =>
+      await screen.findByRole<HTMLInputElement>('combobox', { name: vi.flow.edit.actColour });
+    // the delivery's “Đang giao” is the second of that name, the order's cancelled the first “Đã hủy”
+    await open('Đang giao', 1);
+    await choose(user, await colourBox(), vi.flow.edit.colourWarning);
+    await open('Đã hủy', 0);
+    await choose(user, await colourBox(), vi.flow.edit.colourInfo);
+    await user.click(screen.getByRole('button', { name: vi.settings.save }));
+    expect(await screen.findByText(vi.setup.saved)).toBeTruthy();
+
+    // the delivery offers “Đã lấy hàng” outlined in the colour picked
+    await user.click(screen.getByRole('link', { name: 'delivery' }));
+    const moves = await screen.findByRole('group', { name: vi.orders.statusMoves });
+    const picked = await within(moves).findByRole('button', { name: 'Đã lấy hàng' });
+    expect(picked.getAttribute('data-colour')).toBe('warning');
+    expect(picked.getAttribute('data-variant')).toBe('outline');
+
+    // the order's cancel is grey under the danger zone, whose title stays red, and its sheet's last press is red
+    await user.click(screen.getByRole('link', { name: 'draft' }));
+    const zone = await screen.findByRole('button', { name: new RegExp(vi.parts.dangerZone) });
+    expect(zone.getAttribute('style') ?? '').not.toContain('gray');
+    await user.click(zone);
+    const row = await screen.findByRole('button', { name: vi.orders.cancelOrder });
+    expect(row.getAttribute('style') ?? '').toContain('--mantine-color-gray-text');
+    await user.click(row);
+    await user.click(await screen.findByRole('radio', { name: vi.orders.reasonChangedMind }));
+    const last = within(await screen.findByRole('dialog')).getByRole('button', {
+      name: vi.orders.cancelOrderConfirm.replace('{{number}}', draft.number),
+    });
+    expect(last.hasAttribute('data-colour')).toBe(false);
+    expect(last.getAttribute('style') ?? '').toContain('--mantine-color-danger-');
+  });
+
   it('status-colors#S9: says a button name used for two steps in the save bar, and sends nothing until it is changed', async () => {
     const vi = DICTIONARIES.vi;
     const { api } = openApp(PATH, { ownStatuses: true, language: 'vi' });
