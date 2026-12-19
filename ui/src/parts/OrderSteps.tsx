@@ -12,7 +12,6 @@ import {
   statusOf,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
-import { IconPencil } from '@tabler/icons-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type OrderResult } from '../api';
@@ -202,15 +201,10 @@ export function useReopenAct(
   const actOf = usePressActs(page);
   const iconOf = usePressIcons(page);
   if (doc === null || !mayEdit || !mayReopen(doc.record)) return undefined;
-  const icon = iconOf('order', 'reopen');
   return {
     word: actOf('order', 'reopen') ?? t('flow.button.order.reopen'),
-    icon:
-      icon === undefined ? (
-        <IconPencil size={ICON_SIZES.button} />
-      ) : (
-        flowIconNode(icon, ICON_SIZES.button)
-      ),
+    // The reopen brings an order to `draft`, a stage's own status: `statusIcon` always has an icon for it (`STAGE_LOOKS`).
+    icon: flowIconNode(iconOf('order', 'reopen')!, ICON_SIZES.button),
   };
 }
 
