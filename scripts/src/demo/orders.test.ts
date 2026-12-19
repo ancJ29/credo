@@ -18,8 +18,12 @@ describe('the demo week’s orders', () => {
     (scenario) => {
       const client = CLIENT_OF[scenario];
       const { perDay } = SCENARIOS[scenario].orders;
+      // the orders made ahead for a later day (sent beyond the next working day) are counted apart
       const counts = MONTH.filter((day) => !isSunday(day)).map(
-        (day) => plannedOrders(client, scenario, day).length,
+        (day) =>
+          plannedOrders(client, scenario, day).filter(
+            (order) => order.sendFor <= nextWorkingDay(day),
+          ).length,
       );
 
       expect(counts.every((count) => count >= perDay * 0.8 && count <= perDay * 1.2)).toBe(true);
@@ -52,7 +56,8 @@ describe('the demo week’s orders', () => {
           expect(products.has(line.product)).toBe(true);
           expect(line.quantity).toBeGreaterThanOrEqual(1);
         }
-        expect(order.sendFor === day || order.sendFor === nextWorkingDay(day)).toBe(true);
+        // its own day, the next working day, or (made ahead) a later day within the week
+        expect(order.sendFor >= day && order.sendFor <= addDays(day, 7)).toBe(true);
         expect(isSunday(order.sendFor)).toBe(false);
       }
       expect(share('confirmed')).toBeGreaterThan(0.85);
@@ -121,18 +126,61 @@ describe('the demo week’s deliveries', () => {
 
   it('a day’s requests come from its own orders and the working day before’s, and none on a Sunday', () => {
     const monday = '2026-10-26';
-    const fromSaturday = plannedOrders('A', 'S1', addDays(monday, -2)).filter(
-      (one) => one.outcome === 'confirmed' && one.sendFor === monday,
-    );
-    const fromMonday = plannedOrders('A', 'S1', monday).filter(
-      (one) => one.outcome === 'confirmed' && one.sendFor === monday,
-    );
+    const sentFor = (made: string) =>
+      plannedOrders('A', 'S1', made).filter(
+        (one) => one.outcome === 'confirmed' && one.sendFor === monday,
+      );
+    const fromSaturday = sentFor(addDays(monday, -2));
+    const fromMonday = sentFor(monday);
+    // the orders made ahead for that day, by the days of the week before it
+    const ahead = Array.from({ length: 6 }, (_, at) => addDays(monday, -8 + at))
+      .filter((made) => !isSunday(made))
+      .flatMap(sentFor);
 
     expect(plannedDeliveries('A', 'S1', monday)).toHaveLength(
-      fromSaturday.length + fromMonday.length,
+      new Set(
+        [...fromSaturday, ...fromMonday, ...ahead].map((one) => `${one.customer}|${one.sentAt}`),
+      ).size,
     );
     expect(fromSaturday.length).toBeGreaterThan(0);
+    expect(ahead.length).toBeGreaterThan(0);
     expect(plannedDeliveries('A', 'S1', addDays(monday, -1))).toEqual([]);
+  });
+});
+
+describe('the orders made ahead', () => {
+  const working = MONTH.filter((day) => !isSunday(day));
+
+  it.each(SCENARIO_IDS)(
+    '%s has, for each working day, an order made the week before it, sent at once and delivered on its day',
+    (scenario) => {
+      const client = CLIENT_OF[scenario];
+      for (const target of working) {
+        const made = addDays(target, -7);
+        const week = plannedOrders(client, scenario, made).filter((one) => one.sendFor === target);
+
+        expect(week.length).toBeGreaterThan(0);
+        for (const order of week) {
+          expect(order.outcome).toBe('confirmed');
+          expect(order.sentAt).toBeGreaterThan(order.madeAt);
+          expect(minuteOf(made, order.madeAt)).toBeGreaterThanOrEqual(7 * 60 + 30);
+        }
+        const due = plannedDeliveries(client, scenario, target).map((one) => one.sentAt);
+        for (const order of week) expect(due).toContain(order.sentAt);
+      }
+    },
+  );
+
+  it('an order whose made day would be a Sunday is made on the Saturday, never on the Sunday', () => {
+    const saturdays = MONTH.filter((day) => new Date(`${day}T00:00:00Z`).getUTCDay() === 6);
+    const shifted = saturdays.flatMap((saturday) =>
+      plannedOrders('A', 'S1', saturday).filter((one) => one.sendFor > nextWorkingDay(saturday)),
+    );
+
+    expect(shifted.length).toBeGreaterThan(0);
+    for (const sunday of MONTH.filter(isSunday)) {
+      expect(plannedOrders('A', 'S1', sunday)).toEqual([]);
+    }
   });
 });
 
