@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
+import { colourValues } from '@credo/shared';
 import { choose, optionsOf } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
@@ -11,11 +12,11 @@ const user = userEvent.setup({ delay: null });
 /** A person of the warehouse and one of the office; the owner, no person, has no department. */
 const [WAREHOUSE, OFFICE] = ['EMP-0004', 'EMP-0002'];
 const mark = words.orders.yourTurn;
-/** A phone group's rows: each a button named by its customer, its grey line under it. */
+/** A phone group's rows: each a link to its order, the customer's name over its grey line. */
 const rowsOf = (group: HTMLElement) =>
   within(group)
-    .getAllByRole('button')
-    .filter((button) => button.getAttribute('aria-labelledby')?.endsWith('-name'));
+    .getAllByRole('link')
+    .filter((link) => /^\/orders\/(?!new$)/.test(link.getAttribute('href') ?? ''));
 /** The card's table, or none. */
 const card = () => screen.queryByRole('table', { name: new RegExp(`^${mark} · \\d+$`) });
 /** The orders list's rows, the card's and the filters' bar aside. */
@@ -70,11 +71,11 @@ describe('the orders whose turn it is', () => {
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.length).toBeLessThanOrEqual(5);
     const total = Number(yours.getAttribute('aria-label')!.split(' · ')[1]);
-    // every row of the card stands at the warehouse's status, drawn in its colour
+    // every row of the card stands at the warehouse's status, drawn in its colour (the company's hue 1, by the table's values)
     for (const row of rows) {
       expect(
         within(row).getByText('Chờ kho').closest('[data-status]')?.getAttribute('style'),
-      ).toContain('--credo-dept-1');
+      ).toContain(`--badge-bg: ${colourValues('hue-1')!.tint}`);
     }
     expect(rows).toHaveLength(Math.min(5, total));
     // "more" is offered for the rest, and draws them all
@@ -151,11 +152,8 @@ describe('the orders whose turn it is', () => {
     openApp('/orders', { as: WAREHOUSE, language: 'vi', ownStatuses: 'turns' });
     const group = await screen.findByRole('region', { name: new RegExp(`^${mark} · \\d+$`) });
     const named = rowsOf(group)[0];
-    // the code leads the row's grey line, the first of its parts
-    const number = document
-      .getElementById(named.getAttribute('aria-describedby')!)!
-      .querySelector('span')!
-      .textContent.replace(/ ·$/, '');
+    // the code leads the row's grey line under the customer's name, the first of its parts
+    const number = /DH-[\d-]+/.exec(named.textContent ?? '')![0];
     await user.click(named);
     expect(
       await screen.findByRole('heading', {
