@@ -39,8 +39,8 @@ const { order } = mine;
 const chips = () => [...document.querySelectorAll('[data-status]')].map((one) => one.textContent);
 /** The moves row, found by its label. */
 const row = () => screen.findByRole('group', { name: vi.orders.statusMoves });
-/** The row's other presses: a confirmed order goes back to draft (where its goods have not left) or is cancelled. */
-const REOPEN = vi.flow.button.order.reopen;
+/** The row's last press, plain: the urgent mark. "Chuyển về nháp" is in the ⋯ menu and the cancel is the page's last part, neither in the row. */
+const URGENT = vi.orders.urgentOn;
 const CANCEL = vi.flow.button.order.cancel;
 const movesOf = async () =>
   within(await row())
@@ -53,14 +53,15 @@ describe('the company’s own words and moves on the order’s and the delivery�
 
     expect(await screen.findByText(new RegExp(order.number))).toBeTruthy();
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
-    expect(await movesOf()).toEqual(['Bắt đầu giao', REOPEN, CANCEL]);
+    expect(await movesOf()).toEqual(['Bắt đầu giao', URGENT]);
+    // the cancel is not in the row: it is the page's last part
+    expect(within(await row()).queryByRole('button', { name: CANCEL })).toBeNull();
+    expect(screen.getByRole('button', { name: CANCEL })).toBeTruthy();
 
     await user.click(within(await row()).getByRole('button', { name: 'Bắt đầu giao' }));
 
     await waitFor(() => expect(chips()).toEqual(['Đang giao']));
-    await waitFor(async () =>
-      expect(await movesOf()).toEqual(['Chuyển sang Chờ giao', REOPEN, CANCEL]),
-    );
+    await waitFor(async () => expect(await movesOf()).toEqual([URGENT, 'Chuyển sang Chờ giao']));
     await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Chờ giao' }));
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
   });
@@ -84,15 +85,21 @@ describe('the company’s own words and moves on the order’s and the delivery�
         within(await row())
           .getAllByRole('button')
           .map((one) => one.getAttribute('data-look')),
-      ).toEqual(['outline', 'outline', 'outline']),
+      ).toEqual(['plain', 'outline']),
     );
   });
 
-  it('own-statuses#8: a company that sets nothing reads the legacy words: “Mới”, and the row of its next step, its way back to draft and its cancel', async () => {
+  it('own-statuses#8: a company that sets nothing reads the legacy words: “Mới”, and the row of its next step and the urgent mark, the cancel last on the page', async () => {
     openApp(`/orders/${order.id}`, { language: 'vi' });
 
     await waitFor(() => expect(chips()).toEqual(['Mới']));
-    expect(await movesOf()).toEqual(['Xác nhận', REOPEN, 'Hủy']);
+    expect(await movesOf()).toEqual(['Xác nhận', URGENT]);
+    // the cancel is the page's last part, after the row and not in it
+    const cancel = screen.getByRole('button', { name: 'Hủy' });
+    expect(within(await row()).queryByRole('button', { name: 'Hủy' })).toBeNull();
+    expect(
+      Boolean((await row()).compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
   });
 
   it('own-statuses#8: the driver moves the delivery on from the phone’s page, and the chip says so in the company’s word', async () => {
@@ -229,7 +236,7 @@ describe('the moves where the company names only some statuses', () => {
     });
 
     await waitFor(async () =>
-      expect(await movesOf()).toEqual([`Chuyển sang ${vi.orders.state.confirmed}`, REOPEN, CANCEL]),
+      expect(await movesOf()).toEqual([URGENT, `Chuyển sang ${vi.orders.state.confirmed}`]),
     );
     expect(chips()).toEqual(['Đang giao']);
   });
@@ -389,7 +396,7 @@ describe('the story of an order and its delivery, on a phone', () => {
     expect(titles.map((one) => one.textContent)).toEqual([
       'Hoàn tất, tự động sau khi giao',
       vi.history.order.delivered,
-      'Đang giao, tự động theo yêu cầu giao hàng',
+      'Đang giao, tự động theo phiếu giao hàng',
       'Chuyển sang Đang giao',
     ]);
   });
