@@ -33,6 +33,7 @@ import {
   saveOrderRequestSchema,
   sendableOn,
   sendOrderRequestSchema,
+  withPlace,
   serverDay,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -374,7 +375,7 @@ export function registerOrderRoutes(
           state: 'waiting',
           driver,
           order: { id, day, number: order.number },
-          customer: order.customer,
+          customer: withPlace(order.customer, body.place),
           lines: given,
           total: given.reduce((sum, line) => sum + line.amount, 0),
           madeAt: now(),

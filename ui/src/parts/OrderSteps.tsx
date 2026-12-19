@@ -3,6 +3,7 @@ import {
   mayReopen,
   newFiledId,
   type OrderDoc,
+  type OrderCustomer,
   type OrderLine,
   restOf,
   type SavedOrder,
@@ -32,6 +33,7 @@ import {
   type SendChoice,
   SendForm,
   type SendLines,
+  type SendPlace,
   useSendBoxes,
 } from './OrderParts';
 
@@ -56,7 +58,8 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
    * keeps its id for good, so a send again makes a new one), so the next press makes it anew from the date as it stands. */
   const made = useRef<{ id: string; over: string } | null>(null);
   const send =
-    (doc: OrderDoc, confirming: boolean) => (driverId: string, day: string, lines?: SendLines) =>
+    (doc: OrderDoc, confirming: boolean) =>
+    (driverId: string, day: string, lines?: SendLines, place?: SendPlace) =>
       void run(
         sending.run,
         async () => {
@@ -69,6 +72,7 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
             driverId,
             day,
             ...(lines === undefined ? {} : { lines }),
+            ...(place === undefined ? {} : { place }),
           };
           const result = await (
             confirming
@@ -305,6 +309,7 @@ export function OrderStatusRow({
           outcome={steps.sending.outcome}
           choice={choice}
           rest={rest}
+          customer={order.customer}
           colour={giveColour}
           onSend={send(doc, confirming)}
           onTheirs={(current) => {
@@ -369,6 +374,7 @@ function SendDialog({
   outcome,
   choice,
   rest,
+  customer,
   colour,
   onSend,
   onTheirs,
@@ -385,13 +391,15 @@ function SendDialog({
   rest?: readonly OrderLine[];
   busy: boolean;
   outcome: Outcome<OrderDoc>;
-  onSend: (driverId: string, day: string, lines?: SendLines) => void;
+  /** The order's customer or buyer, whose addresses the delivery's address is chosen from. */
+  customer?: OrderCustomer;
+  onSend: (driverId: string, day: string, lines?: SendLines, place?: SendPlace) => void;
   onTheirs: (current: OrderDoc) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const boxes = useSendBoxes(page, minDay, false, choice, rest);
-  const { loaded, drivers, driverId, day, ready, give } = boxes;
+  const boxes = useSendBoxes(page, minDay, false, choice, rest, customer);
+  const { loaded, drivers, driverId, day, ready, give, place } = boxes;
   // Decided once, as the boxes are first ready: wherever "Giao" can be pressed at the opening (the driver held or chosen) the window opens on it, not on a box whose list would open over the day. Never again: a later change would move the focus under her hands (and `Dialog` keeps to it).
   const [mainFirst, setMainFirst] = useState<boolean | null>(null);
   if (mainFirst === null && ready) setMainFirst(true);
@@ -407,7 +415,7 @@ function SendDialog({
           ? {
               main: {
                 label: submit,
-                onClick: () => ready && onSend(driverId, day, give?.lines),
+                onClick: () => ready && onSend(driverId, day, give?.lines, place),
                 disabled: !ready,
                 busy,
                 colour,

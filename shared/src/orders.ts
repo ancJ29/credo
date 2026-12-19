@@ -301,6 +301,19 @@ export const isWalkIn = (customer: OrderCustomer): customer is WalkIn => 'walkIn
 export const customerIdOf = (customer: OrderCustomer): string | null =>
   isWalkIn(customer) ? null : customer.id;
 
+/** The delivery's copy of an order's customer or buyer, with the address and the map link chosen at the send; a place with no link takes the copy's link away. The order's own copy is not changed. */
+export const withPlace = (
+  customer: OrderCustomer,
+  place: { address: string; mapUrl?: string } | undefined,
+): OrderCustomer => {
+  if (place === undefined) return customer;
+  const { mapUrl: _gone, ...extra } = customer.extra;
+  return {
+    ...customer,
+    extra: { ...extra, address: place.address, ...(place.mapUrl ? { mapUrl: place.mapUrl } : {}) },
+  };
+};
+
 /** A walk-in buyer as a save names them: the name, and the phone, the address and its map link when typed (a phone typed is checked). */
 export const walkInRequestSchema = z.strictObject({
   name: nameSchema,
@@ -746,6 +759,13 @@ export const sendOrderRequestSchema = z.strictObject({
       (lines) => new Set(lines.map((line) => line.productId)).size === lines.length,
       'a product once',
     )
+    .optional(),
+  /** The address this delivery goes to, chosen or typed at the send (with its map link, where it has one); left out, the order's own. It is the delivery's alone. */
+  place: z
+    .strictObject({
+      address: z.string().trim().min(1).max(ADDRESS_MAX),
+      mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
+    })
     .optional(),
 });
 export type SendOrderRequest = z.infer<typeof sendOrderRequestSchema>;
