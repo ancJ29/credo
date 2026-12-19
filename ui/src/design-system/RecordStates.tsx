@@ -105,24 +105,46 @@ const SAMPLE_MOVES: Record<'one' | 'three' | 'none named', Move[]> = {
 function MoveRowSample({
   state,
 }: {
-  state: 'none' | 'one' | 'three' | 'unnamed' | 'busy' | 'held' | 'refused' | 'coloured';
+  state:
+    | 'none'
+    | 'one'
+    | 'three'
+    | 'unnamed'
+    | 'busy'
+    | 'held'
+    | 'refused'
+    | 'coloured'
+    | 'draft'
+    | 'confirmed';
 }) {
   const { t } = useTranslation();
   const moves =
-    state === 'none'
+    state === 'none' || state === 'draft'
       ? []
-      : state === 'coloured'
-        ? COLOURED_MOVES.moves
-        : SAMPLE_MOVES[state === 'one' ? 'one' : state === 'unnamed' ? 'none named' : 'three'];
+      : state === 'confirmed'
+        ? SAMPLE_MOVES.one
+        : state === 'coloured'
+          ? COLOURED_MOVES.moves
+          : SAMPLE_MOVES[state === 'one' ? 'one' : state === 'unnamed' ? 'none named' : 'three'];
   return (
     <Box w={480} maw="100%">
       <MoveRow
         label={t('orders.statusMoves')}
         moves={moves}
         main={state === 'coloured' ? COLOURED_MOVES.main : undefined}
+        acts={
+          state === 'draft'
+            ? [{ key: 'give', word: 'Giao đơn này', main: true, onPress: NOTHING }]
+            : undefined
+        }
+        take={
+          state === 'draft' || state === 'confirmed'
+            ? { word: 'Hủy đơn hàng', onPress: NOTHING }
+            : undefined
+        }
         busy={state === 'busy'}
-        disabled={state === 'held'}
-        hint={state === 'held' ? t('orders.saveFirst') : undefined}
+        disabled={state === 'held' || state === 'draft'}
+        hint={state === 'held' || state === 'draft' ? t('orders.saveFirst') : undefined}
         onMove={NOTHING}
         says={
           state === 'refused' ? (
@@ -153,6 +175,8 @@ export const MoveRowStates: State[] = [
   { name: 'Held', node: <MoveRowSample state="held" /> },
   { name: 'Refused', node: <MoveRowSample state="refused" /> },
   { name: 'In colours', node: <MoveRowSample state="coloured" /> },
+  { name: 'A draft order, held while unsaved', node: <MoveRowSample state="draft" /> },
+  { name: 'A confirmed order, a move and the cancel', node: <MoveRowSample state="confirmed" /> },
 ];
 
 /** An order's three steps with the record at the first, the second, the end, or standing at a status of its company's own. */

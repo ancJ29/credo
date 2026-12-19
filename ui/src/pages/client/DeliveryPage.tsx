@@ -26,7 +26,7 @@ import { ContactBlock, FilledCustomer } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver } from '../../parts/OpenToDeliver';
 import {
-  CancelPanel,
+  CancelAsk,
   deliveryReasons,
   LinesTable,
   MovePanel,
@@ -87,6 +87,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
   const { busy, outcome, run, clear } = useSave<DeliveryDoc>(page);
   const [cancelled, setCancelled] = useState(false);
+  const [asking, setAsking] = useState(false);
   // The day's box of the card that moves a waiting delivery (the day picked, none until picked), and the day it was last moved to.
   const moving = useSave<DeliveryDoc>(page);
   const [picked, setPicked] = useState<string | null>(null);
@@ -143,6 +144,46 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         ]
       : [];
   const quick = quickOf(call);
+  const mayCancel =
+    request?.state === 'waiting' && can(page.user, 'deliveries.canDelete') && doc !== null;
+  // Every status button of the delivery in one row: after the register on a phone, where the moves were from 768; the cancel is its last, asked by `CancelAsk`.
+  const statusRow = doc && request && (
+    <>
+      <DeliveryMoves
+        key={`moves:${doc.v}`}
+        page={page}
+        doc={doc}
+        take={
+          mayCancel
+            ? {
+                word: cancelAct ?? t('orders.cancelRequest'),
+                colour: cancelColour,
+                onPress: () => setAsking(true),
+              }
+            : undefined
+        }
+        busy={busy}
+        onDone={(saved) => putDelivery(client, saved)}
+        onTheirs={showTheirs}
+      />
+      {mayCancel && (
+        <CancelAsk
+          asking={asking}
+          title={cancelAct ?? t('orders.cancelRequest')}
+          text={t('orders.cancelRequestText')}
+          confirm={
+            cancelAct === undefined
+              ? t('orders.cancelRequestConfirm', { number: request.number })
+              : t('orders.actOn', { act: cancelAct, number: request.number })
+          }
+          busy={busy}
+          reasons={deliveryReasons(t)}
+          onCancel={(reason) => void cancel(doc.v, reason)}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
+  );
   const callRow = (acts: QuickAct[]) =>
     acts.length > 0 && <QuickActs label={t('orders.requestActs')} acts={acts} />;
 
@@ -214,13 +255,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           )}
           <NoteLine note={request.note} />
           <OpenToDeliver page={page} request={request} />
-          <DeliveryMoves
-            key={`moves:${doc!.v}`}
-            page={page}
-            doc={doc!}
-            onDone={(saved) => putDelivery(client, saved)}
-            onTheirs={showTheirs}
-          />
+          {!phone && statusRow}
           {phone ? (
             <>
               {request.state === 'waiting' ? (
@@ -303,6 +338,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             </>
           )}
           {!phone && proof}
+          {phone && statusRow}
           {request.state === 'waiting' && can(page.user, 'orders.canEdit') && (
             <MovePanel
               title={t('orders.moveDay')}
@@ -322,21 +358,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               busy={moving.busy}
               onDay={setPicked}
               onMove={(day) => void move(doc!.v, day)}
-            />
-          )}
-          {request.state === 'waiting' && can(page.user, 'deliveries.canDelete') && (
-            <CancelPanel
-              title={cancelAct ?? t('orders.cancelRequest')}
-              text={t('orders.cancelRequestText')}
-              confirm={
-                cancelAct === undefined
-                  ? t('orders.cancelRequestConfirm', { number: request.number })
-                  : t('orders.actOn', { act: cancelAct, number: request.number })
-              }
-              busy={busy}
-              reasons={deliveryReasons(t)}
-              colour={cancelColour}
-              onCancel={(reason) => void cancel(doc!.v, reason)}
             />
           )}
         </PageShell>
