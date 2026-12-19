@@ -534,11 +534,16 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.locator('header')).toHaveAttribute('data-white', 'true');
   await at('10-saved-white');
 
-  // 11. The menu hidden to its icons: a PC's strip; a phone has its bar and no menu to hide.
-  await page.getByRole('switch', { name: words.settings.menuIcons }).check();
-  await page.getByRole('heading', { level: 2 }).click();
-  await saveButton(page, words).click();
-  await expect(page.getByRole('status')).toHaveText(branded);
+  // 11. The menu hidden to its icons: a PC's strip; a phone has its bar and no menu to hide. A company starts with
+  // "show icons when the menu is hidden" on, so a save follows only where the switch was off (a stored company's choice).
+  const iconsSwitch = page.getByRole('switch', { name: words.settings.menuIcons });
+  if (!(await iconsSwitch.isChecked())) {
+    await iconsSwitch.check();
+    await page.getByRole('heading', { level: 2 }).click();
+    await saveButton(page, words).click();
+    await expect(page.getByRole('status')).toHaveText(branded);
+  }
+  await expect(iconsSwitch).toBeChecked();
   if (width >= WIDTHS.tablet) {
     const hide = page.getByRole('button', { name: words.nav.hideMenu });
     if (width === WIDTHS.pc) {
