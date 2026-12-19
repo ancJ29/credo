@@ -1,0 +1,52 @@
+/* The delivery notes list's day control: three presses in a row, as tall as a press (44) below 1200 and 40 from it. */
+.bar {
+  --day-h: var(--credo-press);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+
+@media (--wide) {
+  .bar {
+    --day-h: 40px;
+    width: auto;
+  }
+}
+
+.step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--day-h);
+  height: var(--day-h);
+  padding: 0;
+  border: 1px solid var(--credo-border-strong);
+  border-radius: 10px;
+  background: var(--credo-surface);
+  color: var(--credo-text);
+  cursor: pointer;
+}
+
+.box {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+@media (--wide) {
+  .box {
+    flex: none;
+    width: 260px;
+  }
+}
+
+.box .input {
+  height: var(--day-h);
+  min-height: var(--day-h);
+  border-color: var(--credo-border-strong);
+  border-radius: 10px;
+  color: var(--credo-text);
+  font-size: var(--mantine-font-size-md);
+  font-weight: var(--credo-weight-emphasis);
+}

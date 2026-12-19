@@ -372,6 +372,19 @@ export const BOTTOM_BAR = {
   gap: 12,
 } as const;
 
+/** The "Tạo phiếu giao" window (the delivery notes' memo, section 3): the grounds of the saved address's card and of the chosen address, and the type of its fields' titles, a part's name and its unit. */
+export const SEND_WINDOW = {
+  card: '#f4f6f9',
+  chosen: '#f2f6fb',
+  fieldTitle: { size: 'sm', fw: WEIGHTS.emphasis },
+  partName: { size: '0.9375rem', fw: WEIGHTS.emphasis },
+  unit: { size: '0.9375rem' },
+  address: { size: 'md' },
+  /** The quantity box's width and the unit column's. */
+  quantityW: 88,
+  unitW: 76,
+} as const;
+
 /** The phone's orders list (the design agent's memo, section 7): the ink of the chosen chip and of the words under a row's name, and the ground of a day's head. Fixed values, like the status colours. */
 export const ORDER_ROWS = {
   chosen: { bg: '#1b2330', text: '#ffffff' },
