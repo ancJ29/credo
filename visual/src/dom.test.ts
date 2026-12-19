@@ -105,6 +105,14 @@ describe('a DOM for a Node process', () => {
     expect(matchesWidth('(min-width: 48em) and (max-width: 74.99em)', 1280)).toBe(false);
     expect(matchesWidth('(min-width: 500px)', 600)).toBe(true);
     expect(matchesWidth('(prefers-color-scheme: dark)', 390)).toBe(false);
+    expect(matchesWidth('(pointer: coarse) and (max-width: 767px), (max-height: 767px)', 390)).toBe(
+      true,
+    );
+    expect(
+      matchesWidth('(pointer: coarse) and (max-width: 767px), (max-height: 767px)', 1280),
+    ).toBe(false);
+    expect(matchesWidth('(pointer: coarse)', 768)).toBe(false);
+    expect(matchesWidth('(min-width: 75em), (pointer: coarse)', 1280)).toBe(true);
 
     viewport.width = 390;
     expect(win.matchMedia('(max-width: 47.99em)').matches).toBe(true);

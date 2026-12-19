@@ -29,16 +29,21 @@ function stubDialog(win: Window & typeof globalThis) {
  */
 export const viewport: { width: number | null } = { width: null };
 
-/** Whether `query` holds at `width`: only `min-width` and `max-width` in `px` or `em` (`EM` px), joined by `and`; any other query holds nowhere. */
+/** The widest a screen drawn as a phone is: a screen that narrow is a touch screen, so a coarse pointer holds there and nowhere wider. */
+const TOUCH_WIDTH = 767;
+
+/** Whether `query` holds at `width`: alternatives joined by commas, each `min-width` and `max-width` in `px` or `em` (`EM` px) and `(pointer: coarse)` (held on a phone's width) joined by `and`; any other query holds nowhere. */
 export function matchesWidth(query: string, width: number | null): boolean {
   if (width === null) return false;
-  const parts = query.split(/\s+and\s+/);
-  return parts.every((part) => {
-    const found = /^\((min|max)-width:\s*([\d.]+)(px|em)\)$/.exec(part.trim());
-    if (!found) return false;
-    const limit = Number(found[2]) * (found[3] === 'em' ? EM : 1);
-    return found[1] === 'min' ? width >= limit : width <= limit;
-  });
+  return query.split(',').some((alternative) =>
+    alternative.split(/\s+and\s+/).every((part) => {
+      if (part.trim() === '(pointer: coarse)') return width <= TOUCH_WIDTH;
+      const found = /^\((min|max)-width:\s*([\d.]+)(px|em)\)$/.exec(part.trim());
+      if (!found) return false;
+      const limit = Number(found[2]) * (found[3] === 'em' ? EM : 1);
+      return found[1] === 'min' ? width >= limit : width <= limit;
+    }),
+  );
 }
 
 /**
