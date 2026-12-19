@@ -29,6 +29,7 @@ import { Dialog } from '../components/organisms/Dialog';
 import { customerPathFor } from './personPaths';
 import { putDoc, putOrder } from '../copies';
 import { heldDays } from '../deliveryMarks';
+import { NoteMark } from '../components/atoms/NoteMark';
 import { Tag } from '../components/atoms/Tag';
 import { textIn } from '../listSheet';
 import { useStatusWords } from '../flow';
@@ -407,7 +408,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                   held || (doc.record.urgent === true && orderOpen(doc.record)) ? (
                     <>
                       {doc.record.urgent === true && orderOpen(doc.record) && (
-                        <Tag meaning="warning">{t('orders.urgent')}</Tag>
+                        <NoteMark kind="urgent" />
                       )}
                       {held ? (
                         <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag>

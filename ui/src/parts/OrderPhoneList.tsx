@@ -77,7 +77,6 @@ export function OrderPhoneList({ groups }: { groups: OrderGroup[] }) {
     '--muted': ORDER_ROWS.muted,
     '--head-bg': ORDER_ROWS.head,
     '--urgent-bg': ORDER_ROWS.urgent.bg,
-    '--urgent-ink': ORDER_ROWS.urgent.ink,
   } as CSSProperties;
   return (
     <div className={classes.list} style={style}>

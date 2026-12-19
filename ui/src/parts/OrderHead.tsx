@@ -97,8 +97,8 @@ export function OrderHead({
           stepColour={statusColour}
           stepIcon={statusIcon}
         />
-        <span>{facts}</span>
         {tags}
+        <span>{facts}</span>
       </div>
     </div>
   );

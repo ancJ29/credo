@@ -1,9 +1,10 @@
 import { Group } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
+import { NoteMark } from '../components/atoms/NoteMark';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { Tag } from '../components/atoms/Tag';
 
-/** A status chip and, after it, "Trễ" (late) and "Gấp" (urgent) where they hold, and "Giữ N ngày" for an order's goods held with no delivery (`held`, the days); with none of them it is the chip alone, drawn as it always was. */
+/** A status chip and, after it, "Trễ" (late, amber) and "Gấp" (urgent, red) as `NoteMark`'s solid pills where they hold, and "Giữ N ngày" for an order's goods held with no delivery (`held`, the days); with none of them it is the chip alone, drawn as it always was. */
 export function StatusMarked({
   late,
   urgent,
@@ -15,8 +16,8 @@ export function StatusMarked({
   return (
     <Group gap={4} wrap="wrap" component="span">
       <StatusBadge {...chip} />
-      {late && <Tag meaning="danger">{t('orders.late')}</Tag>}
-      {urgent && <Tag meaning="warning">{t('orders.urgent')}</Tag>}
+      {late && <NoteMark kind="late" />}
+      {urgent && <NoteMark kind="urgent" />}
       {held ? <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag> : null}
     </Group>
   );
