@@ -319,7 +319,7 @@ describe('order-correct: the next person told', () => {
     });
     const line = await screen.findByText(/^Đơn vừa được sửa lúc \d\d:\d\d\.$/);
     expect(line.textContent).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.orders.seen }));
+    await user.click(await screen.findByRole('button', { name: words.orders.seen }));
     await waitFor(() => expect(drawn.api.seenDelivery).toHaveBeenCalledOnce());
     expect(drawn.api.seenDelivery.mock.calls[0][0]).toBe(mine.id);
     await waitFor(() => expect(screen.queryByText(/^Đơn vừa được sửa lúc/)).toBeNull());
@@ -347,7 +347,7 @@ describe('order-correct: the next person told', () => {
     });
     await heading(order.number);
     expect(await screen.findByText(/^Đơn vừa được sửa lúc \d\d:\d\d\.$/)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.orders.seen }));
+    await user.click(await screen.findByRole('button', { name: words.orders.seen }));
     await waitFor(() => expect(drawn.api.seenOrder).toHaveBeenCalledOnce());
     expect(drawn.api.seenOrder.mock.calls[0][0]).toBe(order.id);
     await waitFor(() => expect(screen.queryByText(/^Đơn vừa được sửa lúc/)).toBeNull());
@@ -433,11 +433,13 @@ describe('order-correct: the next person told', () => {
       override: (spied, original) => changeOrders(spied, original, turnOf),
     });
     await heading(order.number);
-    const alert = await screen.findByText(/^Đơn vừa được sửa lúc/);
-    expect(
-      within(alert.closest('[role="note"]') as HTMLElement).getByRole('button', {
-        name: words.orders.seen,
-      }),
-    ).toBeTruthy();
+    await waitFor(() => {
+      const alert = screen.getByText(/^Đơn vừa được sửa lúc/);
+      expect(
+        within(alert.closest('[role="note"]') as HTMLElement).getByRole('button', {
+          name: words.orders.seen,
+        }),
+      ).toBeTruthy();
+    });
   });
 });
