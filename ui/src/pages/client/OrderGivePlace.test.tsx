@@ -12,6 +12,9 @@ import { DICTIONARIES } from '../../i18n';
 import { newId } from '../../ids';
 
 const words = DICTIONARIES.vi;
+
+/** The give window is titled by the act and the order it is for, so its name is read by its start. */
+const giveTitle = new RegExp(`^${words.orders.confirm}`);
 const user = userEvent.setup({ delay: null });
 const LAN = 'EMP-0001';
 const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
@@ -88,7 +91,7 @@ const opened = async (override: ReturnType<typeof knowing>) => {
     override,
   });
   await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
-  const dialog = within(await screen.findByRole('dialog', { name: words.orders.confirm }));
+  const dialog = within(await screen.findByRole('dialog', { name: giveTitle }));
   await choose(
     user,
     await dialog.findByRole('combobox', { name: words.orders.driver }),
@@ -96,8 +99,13 @@ const opened = async (override: ReturnType<typeof knowing>) => {
   );
   return { drawn, dialog };
 };
+/** One address's card of the list: a radio named by its text first (the card that types a new address has a hint after it). */
+const card = (text: string) =>
+  within(screen.getByRole('dialog', { name: giveTitle })).findByRole('radio', {
+    name: (name: string) => name.startsWith(text),
+  });
 const give = () =>
-  within(screen.getByRole('dialog', { name: words.orders.confirm })).getByRole('button', {
+  within(screen.getByRole('dialog', { name: giveTitle })).getByRole('button', {
     name: words.orders.confirmSubmit,
   });
 
@@ -105,12 +113,10 @@ describe('the give window’s address', () => {
   it('with none known, the boxes are there at once, and what is typed goes with the give', async () => {
     const { drawn, dialog } = await opened(knowing('', []));
 
-    await user.type(await dialog.findByRole('textbox', { name: words.orders.place }), THIRD);
-    await user.click(dialog.getByRole('button', { name: words.places.addLink }));
-    await user.type(
-      await dialog.findByRole('textbox', { name: new RegExp(`^${words.places.link}`) }),
-      MAP,
-    );
+    await user.type(await dialog.findByRole('textbox', { name: words.orders.placeText }), THIRD);
+    // the map link's box is drawn at once, never behind a press
+    expect(dialog.queryByRole('button', { name: words.places.addLink })).toBeNull();
+    await user.type(await dialog.findByRole('textbox', { name: words.orders.placeLink }), MAP);
     await user.click(give());
 
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
@@ -124,9 +130,9 @@ describe('the give window’s address', () => {
 
     expect(await dialog.findByText(OWN)).toBeTruthy();
     expect(await dialog.findByRole('link', { name: new RegExp(words.places.view) })).toBeTruthy();
-    expect(dialog.queryByRole('textbox', { name: words.orders.place })).toBeNull();
+    expect(dialog.queryByRole('textbox', { name: words.orders.placeText })).toBeNull();
     await user.click(dialog.getByRole('button', { name: words.orders.placeOther }));
-    await user.type(await dialog.findByRole('textbox', { name: words.orders.place }), THIRD);
+    await user.type(await dialog.findByRole('textbox', { name: words.orders.placeText }), THIRD);
     await user.click(dialog.getByRole('button', { name: words.orders.placeBack }));
     expect(await dialog.findByText(OWN)).toBeTruthy();
     await user.click(give());
@@ -138,7 +144,7 @@ describe('the give window’s address', () => {
     ).toBeUndefined();
   });
 
-  it('with several, a select of them whose last choice types a new one; one from the book goes with its map link', async () => {
+  it('with several, a list of cards whose last choice types a new one; one from the book goes with its map link', async () => {
     const { drawn, dialog } = await opened(
       knowing(OWN, [
         { id: newId(), address: SECOND, mapUrl: MAP },
@@ -146,17 +152,16 @@ describe('the give window’s address', () => {
       ]),
     );
 
-    const select = await dialog.findByRole('combobox', { name: words.orders.place });
-    expect((select as HTMLInputElement).value).toBe(OWN);
-    await choose(user, select, named(SECOND));
+    expect((await card(OWN)).getAttribute('aria-checked')).toBe('true');
+    await user.click(await card(SECOND));
     expect(await dialog.findByRole('link', { name: new RegExp(words.places.view) })).toBeTruthy();
-    await choose(user, select, named(THIRD));
+    await user.click(await card(THIRD));
     expect(dialog.queryByRole('link', { name: new RegExp(words.places.view) })).toBeNull();
-    await choose(user, select, named(words.orders.placeNew));
+    await user.click(await card(words.orders.placeNew));
     expect(await dialog.findByPlaceholderText(words.orders.placeTyped)).toBeTruthy();
-    await choose(user, select, named(OWN));
+    await user.click(await card(OWN));
     expect(dialog.queryByPlaceholderText(words.orders.placeTyped)).toBeNull();
-    await choose(user, select, named(SECOND));
+    await user.click(await card(SECOND));
     await user.click(give());
 
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
@@ -171,8 +176,7 @@ describe('the give window’s address', () => {
   it('with several and a new address typed, waits while the box is empty and sends the typed one', async () => {
     const { drawn, dialog } = await opened(knowing(OWN, [{ id: newId(), address: SECOND }]));
 
-    const select = await dialog.findByRole('combobox', { name: words.orders.place });
-    await choose(user, select, named(words.orders.placeNew));
+    await user.click(await card(words.orders.placeNew));
     expect(give().hasAttribute('disabled')).toBe(true);
     await user.type(await dialog.findByPlaceholderText(words.orders.placeTyped), THIRD);
     await user.click(give());
@@ -184,15 +188,14 @@ describe('the give window’s address', () => {
   });
 
   it('with none of its own and several in the customer’s book, takes the first of them until another is chosen', async () => {
-    const { drawn, dialog } = await opened(
+    const { drawn } = await opened(
       knowing('', [
         { id: newId(), address: SECOND },
         { id: newId(), address: THIRD, mapUrl: MAP },
       ]),
     );
 
-    const select = await dialog.findByRole('combobox', { name: words.orders.place });
-    expect((select as HTMLInputElement).value).toBe(SECOND);
+    expect((await card(SECOND)).getAttribute('aria-checked')).toBe('true');
     await user.click(give());
 
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());

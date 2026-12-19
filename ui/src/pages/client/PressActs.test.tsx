@@ -10,6 +10,8 @@ import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
+/** The give window's title is read with the order under it, so its name is read by its start. */
+const giveTitle = new RegExp(`^${words.orders.confirmSubmit}`);
 const user = userEvent.setup({ delay: null });
 const LAN = 'EMP-0001';
 const TUNG = 'EMP-0005';
@@ -76,13 +78,15 @@ const picture = () => {
 };
 
 describe('credo’s own presses read the act the company named', () => {
-  it('status-colors#S11: a phone offers the draft’s confirm as the act, whose dialog is titled by it and keeps its own press, and the sends keep credo’s words', async () => {
+  it('status-colors#S11: a phone offers the draft’s confirm as the act, whose dialog is titled in credo’s words and keeps its own press, and the sends keep credo’s words', async () => {
     atWidth('phone');
     openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: flowIs() });
 
     await user.click(await screen.findByRole('button', { name: 'Chốt đơn' }));
     const dialog = within(await screen.findByRole('dialog'));
-    expect(dialog.getByRole('heading', { name: 'Chốt đơn' })).toBeTruthy();
+    // the press that opens the window is the company's act; the window is titled in credo's words
+    expect(dialog.getByRole('heading', { name: giveTitle })).toBeTruthy();
+    expect(dialog.queryByRole('heading', { name: 'Chốt đơn' })).toBeNull();
     const submit = dialog.getByRole('button', { name: words.orders.confirmSubmit });
     expect(submit).toBeTruthy();
     // credo's own word is the window's press alone (it has the confirm's word too): the page's press is the company's
@@ -147,14 +151,16 @@ describe('credo’s own presses read the act the company named', () => {
     expect(screen.queryByText(/Bỏ đơn/)).toBeNull();
   });
 
-  it('status-colors#S12: from 768 the order’s confirm dialog is titled by the act, and its cancel card says it, the question first and its press with the number', async () => {
+  it('status-colors#S12: from 768 the order’s confirm opens a dialog titled in credo’s words, and its cancel card says it, the question first and its press with the number', async () => {
     atWidth('wide');
     const drawn = openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: flowIs() });
 
-    // the confirm's press opens one dialog, titled by the act
+    // the confirm's press, the company's act, opens one dialog, titled in credo's words
     await user.click(await screen.findByRole('button', { name: 'Chốt đơn' }));
     expect(
-      within(await screen.findByRole('dialog')).getByRole('heading', { name: 'Chốt đơn' }),
+      within(await screen.findByRole('dialog')).getByRole('heading', {
+        name: giveTitle,
+      }),
     ).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.parts.close }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -206,7 +212,7 @@ describe('credo’s own presses read the act the company named', () => {
     expect(drawn.api.cancelDelivery).toHaveBeenCalledOnce();
   });
 
-  it('status-colors#S11: the driver’s delivered press and the two sentences that name it say the act, and “Không giao được” keeps credo’s words', async () => {
+  it('status-colors#S11: the driver’s delivered press says the act, a failed send and its retry say credo’s words, and “Không giao được” keeps them', async () => {
     atWidth('phone');
     openApp(`/my-deliveries/${waiting.id}`, {
       as: TUNG,
@@ -218,9 +224,11 @@ describe('credo’s own presses read the act the company named', () => {
     await user.upload(await screen.findByLabelText(words.myDeliveries.photoField), picture());
     await user.click(await screen.findByRole('button', { name: 'Đã trao hàng' }));
 
+    // a send that failed says so in credo's words, and its retry is “Gửi lại”, not the act
     expect((await screen.findByRole('alert')).textContent).toBe(
-      words.myDeliveries.sendFailed.replace('{{button}}', 'Đã trao hàng'),
+      words.myDeliveries.unsent + words.myDeliveries.unsentText,
     );
+    expect(await screen.findByRole('button', { name: words.myDeliveries.resend })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();
     expect(screen.getAllByText(words.myDeliveries.fail).length).toBeGreaterThan(0);
   });

@@ -125,9 +125,11 @@ describe('a page whose re-read failed says so under its head', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: words.reconcile.title.replace('{{name}}', any.driver.name),
+        name: words.reconcile.open,
       }),
     ).toBeTruthy();
+    // the driver is named under the head
+    expect(await screen.findByText(new RegExp(`^${any.driver.name} · `))).toBeTruthy();
     await wholeLine();
     expect(screen.queryByText(FAILED)).toBeNull();
 
@@ -136,7 +138,7 @@ describe('a page whose re-read failed says so under its head', () => {
     await link(day);
     expect(await screen.findByText(FAILED)).toBeTruthy();
     // what was held is still drawn
-    expect(screen.getByText(any.order.number, { exact: false })).toBeTruthy();
+    expect(screen.getByText(any.number, { exact: false })).toBeTruthy();
   });
 
   it('Settings > Staff: a save is kept for the next visit, and a re-read that fails says so over it', async () => {

@@ -437,7 +437,7 @@ describe('the colour a company gives a status, on every screen of one order', ()
     expect(hues().filter((one) => one === 'hue-3')).toHaveLength(2);
   });
 
-  it('status-colors#S7: the driver’s list draws a delivery at “Đang giao” in its step’s hue', async () => {
+  it('status-colors#S7: the driver’s list holds a delivery at “Đang giao” under that step’s own tab, and a waiting card draws no chip', async () => {
     atWidth('phone');
     const onTheWay = { ...mine, status: 'picked-up' };
     openApp('/my-deliveries', {
@@ -446,7 +446,10 @@ describe('the colour a company gives a status, on every screen of one order', ()
       language: 'vi',
       override: (spied) => holdRequests(spied, [onTheWay]),
     });
-    await waitFor(() => expect(chips()).toContain('Đang giao'));
-    expect(hues()).toContain('hue-3');
+    // a waiting-stage delivery is told by its tab (the company's word for the step), never by a chip on its card
+    const tab = await screen.findByRole('radio', { name: 'Đang giao' });
+    expect((tab as HTMLInputElement).checked).toBe(true);
+    expect(await screen.findByText(onTheWay.number)).toBeTruthy();
+    expect(chips()).toEqual([]);
   });
 });
