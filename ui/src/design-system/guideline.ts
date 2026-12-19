@@ -3358,6 +3358,19 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'MapLink',
+      takes: [{ prop: 'url', is: 'content', line: 'The place’s Google Maps link.' }],
+      decides: [],
+      fixes: [
+        'The words “Xem bản đồ” from the dictionary, with a map pin before them, in the link’s colour.',
+        'It opens a new tab (`target="_blank"`, `rel="noopener noreferrer"`) and is a press high.',
+      ],
+      states: [{ name: 'A link', line: 'The pin and the words, pressed to open the map.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/Gallery.entries.test.tsx' },
+      followed: 'yes',
+    },
+    {
       part: 'StatusSwitch',
       takes: [
         { prop: 'name', is: 'content', line: 'The person it acts on, for its accessible name.' },

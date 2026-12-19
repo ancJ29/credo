@@ -1,6 +1,9 @@
 import {
   type CustomerDoc,
   type CustomField,
+  ADDRESS_MAX,
+  ADDRESSES_MAX,
+  customerPlaces,
   extraIsValid,
   type Language,
   normalisePhone,
@@ -9,6 +12,10 @@ import {
   phoneShown,
 } from '@credo/shared';
 import { Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { MapLink } from '../components/atoms/MapLink';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { newId } from '../ids';
+import { MapBox, mapUrlTyped } from './MapBox';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { DetailField } from '../components/molecules/DetailField';
 import { PhoneText } from '../components/molecules/PhoneText';
@@ -79,6 +86,17 @@ export function CustomerForm({
   const [phone, setPhone] = useState(first[1]);
   const [address, setAddress] = useState(first[2]);
   const [note, setNote] = useState(first[3]);
+  const [mapUrl, setMapUrl] = useState(() => textIn(customer.extra['mapUrl']));
+  /** The other delivery addresses, as the form holds them: texts, each with the id it keeps. */
+  type Book = { id: string; address: string; mapUrl: string }[];
+  const [firstBook] = useState<Book>(() =>
+    customerPlaces(customer).flatMap(({ id, address, mapUrl: url }) =>
+      id === undefined ? [] : [{ id, address, mapUrl: url ?? '' }],
+    ),
+  );
+  const [book, setBook] = useState(firstBook);
+  const changeBook = (id: string, next: Partial<Book[number]>) =>
+    setBook(book.map((place) => (place.id === id ? { ...place, ...next } : place)));
   // The fields the form was drawn with: a field that arrives while it is open waits for the next draw.
   const [fields] = useState(given);
   const [firstOwn] = useState(() => ownTextsOf(i18n.language, fields, customer.extra));
@@ -94,7 +112,11 @@ export function CustomerForm({
       [name !== first[0], t('lists.columns.name')],
       [codeBox.differs, t('lists.columns.code')],
       [phone !== first[1], t('lists.columns.phone')],
-      [address !== first[2], t('lists.columns.address')],
+      [
+        address !== first[2] || mapUrl !== textIn(customer.extra['mapUrl']),
+        t('lists.columns.address'),
+      ],
+      [JSON.stringify(book) !== JSON.stringify(firstBook), t('places.others')],
       [note !== first[3], t('lists.customers.note')],
     ] as const
   )
@@ -113,6 +135,8 @@ export function CustomerForm({
       !name.trim() ||
       !codeBox.valid ||
       (phone !== '' && !phoneIsValid(phone)) ||
+      !mapUrlTyped(mapUrl) ||
+      book.some((place) => !mapUrlTyped(place.mapUrl)) ||
       refusedFields(i18n.language, fields, own, firstOwn).length > 0
     ) {
       return;
@@ -122,13 +146,24 @@ export function CustomerForm({
     const extra = mergeExtra(customer.extra, {
       phone: phoneKept(phone, textIn(customer.extra['phone'])).trim() || undefined,
       address: address.trim() || undefined,
+      // A link beside no address is dropped: a link is never kept beside another address.
+      mapUrl: (address.trim() && mapUrl.trim()) || undefined,
       note: note.trim() || undefined,
       ...ownStored(i18n.language, fields, own, { was: firstOwn, extra: customer.extra }),
     });
+    const kept = book.flatMap(({ id, address: text, mapUrl: url }) =>
+      text.trim()
+        ? [{ id, address: text.trim(), ...(url.trim() ? { mapUrl: url.trim() } : {}) }]
+        : [],
+    );
+    const withBook: Record<string, unknown> = Object.fromEntries(
+      Object.entries(extra).filter(([key]) => key !== 'addresses'),
+    );
+    if (kept.length > 0) withBook['addresses'] = kept;
     // Thirty long texts pass the bag's bound: said here, where a save would only say it failed.
-    if (!extraIsValid(extra)) return setTooLong(true);
+    if (!extraIsValid(withBook)) return setTooLong(true);
     codeBox.send();
-    onSave({ code: codeBox.normal, name: name.trim(), extra });
+    onSave({ code: codeBox.normal, name: name.trim(), extra: withBook });
   };
 
   const [noteFirst = '', ...noteRest] = note.trim().split('\n');
@@ -201,7 +236,7 @@ export function CustomerForm({
       </SectionCard>
     );
   const where =
-    lean && address === '' ? null : (
+    lean && address === '' && book.length === 0 ? null : (
       <SectionCard
         fold="address"
         once
@@ -210,14 +245,63 @@ export function CustomerForm({
         line={address}
       >
         {editing ? (
-          <TextInput
-            aria-label={t('lists.columns.address')}
-            value={address}
-            onChange={(event) => setAddress(event.currentTarget.value)}
-          />
+          <Stack gap="sm">
+            <TextInput
+              aria-label={t('lists.columns.address')}
+              maxLength={ADDRESS_MAX}
+              value={address}
+              onChange={(event) => setAddress(event.currentTarget.value)}
+            />
+            <MapBox value={mapUrl} onChange={setMapUrl} tried={tried} />
+            {book.map((place) => (
+              <Stack key={place.id} gap="xs">
+                <TextInput
+                  aria-label={t('places.address')}
+                  placeholder={t('places.address')}
+                  maxLength={ADDRESS_MAX}
+                  value={place.address}
+                  onChange={(event) => changeBook(place.id, { address: event.currentTarget.value })}
+                />
+                <MapBox
+                  label={t('places.link')}
+                  value={place.mapUrl}
+                  onChange={(value) => changeBook(place.id, { mapUrl: value })}
+                  tried={tried}
+                />
+                <ActionButton
+                  meaning="quiet"
+                  onClick={() => setBook(book.filter(({ id }) => id !== place.id))}
+                >
+                  {t('places.remove')}
+                </ActionButton>
+              </Stack>
+            ))}
+            {book.length < ADDRESSES_MAX && (
+              <ActionButton
+                meaning="other"
+                onClick={() => setBook([...book, { id: newId(), address: '', mapUrl: '' }])}
+              >
+                {t('places.add')}
+              </ActionButton>
+            )}
+          </Stack>
         ) : (
           // the section's title says it is the address: its text stands under it with no label of its own
-          text(address)
+          <Stack gap="sm">
+            {address !== '' && (
+              <>
+                {text(address)}
+                {mapUrl !== '' && <MapLink url={mapUrl} />}
+              </>
+            )}
+            {address === '' && book.length === 0 && text('')}
+            {book.map((place) => (
+              <Stack key={place.id} gap={0}>
+                {text(place.address)}
+                {place.mapUrl !== '' && <MapLink url={place.mapUrl} />}
+              </Stack>
+            ))}
+          </Stack>
         )}
       </SectionCard>
     );
