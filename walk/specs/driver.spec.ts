@@ -250,17 +250,21 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(proof).toBeVisible();
   await expect(proof).toHaveJSProperty('complete', true);
   // The photo's caption says when it was taken: the fake's story clock on one side, the real time on the stack, which the
-  // server bounds against its own clock, so it is masked. The caption is one block as wide as its column on both sides, and
-  // at 390 either caption is about 45 characters of caption size, one line in the column's 358 px on both sides; a mask hides the words, not their length.
-  const caption = (): Locator =>
-    page.getByText(
-      new RegExp(
-        `^${words.orders.proofTaken
-          .split(/\{\{\w+\}\}/)
-          .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-          .join('.+')}$`,
-      ),
+  // server bounds against its own clock, so it is masked. A phone's camera gives "taken by", from 768 the photo is chosen from
+  // a file and gives "sent from a file by": the lookup meets either. The caption is one block as wide as its column on both
+  // sides; at 390 it is about 45 characters of caption size in the column's 358 px, and the file caption (about 58 characters
+  // in English, 46 in Vietnamese) is read in the wider columns from 768; neither side differs by more than two characters,
+  // so they wrap alike or not at all. A mask hides the words, not their length.
+  const caption = (): Locator => {
+    const pattern = (template: string) =>
+      template
+        .split(/\{\{\w+\}\}/)
+        .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .join('.+');
+    return page.getByText(
+      new RegExp(`^(${pattern(words.orders.proofTaken)}|${pattern(words.orders.proofTakenFile)})$`),
     );
+  };
   await expect(caption()).toBeVisible();
   await at('driver-4-delivered', [caption()]);
 
