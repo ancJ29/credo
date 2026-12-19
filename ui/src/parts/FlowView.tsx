@@ -1,4 +1,4 @@
-import { DEFAULT_FLOW, FLOW_KINDS, type FlowConfig } from '@credo/shared';
+import { DEFAULT_FLOW, FLOW_KINDS, type FlowConfig, sameValue } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { TYPE } from '../design-system/tokens';
@@ -6,8 +6,8 @@ import type { TurnDepartment } from '../flowView';
 import { FlowPath } from './FlowPath';
 import classes from './FlowPath.module.css';
 
-/** Whether a config runs what a company that set nothing runs. */
-const isDefault = (config: FlowConfig) => JSON.stringify(config) === JSON.stringify(DEFAULT_FLOW);
+/** Whether a config runs what a company that set nothing runs (the order of a record's keys says nothing). */
+const isDefault = (config: FlowConfig) => sameValue(config, DEFAULT_FLOW);
 
 /**
  * A company's statuses, read only: each kind of the flow as a numbered path (`FlowPath`), two cards a row from

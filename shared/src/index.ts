@@ -22,6 +22,7 @@ export * from './document-setup';
 export * from './list-setup';
 export * from './lists';
 export * from './order-history';
+export * from './equal';
 export * from './orders';
 export * from './orders-flow';
 export * from './status-colours';

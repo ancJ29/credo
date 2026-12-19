@@ -242,7 +242,7 @@ describe('Settings › Statuses and rules', () => {
     await press(words.settings.save);
     expect(await screen.findByText(words.setup.saved)).toBeTruthy();
     expect(api.saveFlowSetup.mock.calls[0][0].flow).toEqual(DEFAULT_FLOW);
-    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+    expect(await screen.findByText(words.flow.default)).toBeTruthy();
   });
 
   it('flow-editor#13: says the name that is missing in the save bar and keeps save off until it is given', async () => {

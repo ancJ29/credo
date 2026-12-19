@@ -250,10 +250,9 @@ describe('the dialog of an order from 768, with one person who can deliver', () 
     await pressConfirm();
     expect((await box()).value).toBe(DRIVER);
 
-    // a turn of the window closes the dialog; the person held comes back with the press
+    // a turn of the window keeps the dialog open, with the person held
     turnTo('phone');
     turnTo('wide');
-    await pressConfirm();
 
     expect((await box()).value).toBe(DRIVER);
   });
@@ -272,7 +271,6 @@ describe('the dialog of an order from 768, with one person who can deliver', () 
 
     turnTo('phone');
     turnTo('wide');
-    await pressConfirm();
 
     expect((await box()).value).toBe(DRIVER);
   });
