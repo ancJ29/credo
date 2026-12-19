@@ -1,6 +1,6 @@
 import { DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { addDays, customerIdOf, DAY_CLOSED, isWalkIn, type OrderCustomer } from '@credo/shared';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -34,7 +34,11 @@ const buyerOf = (order: { customer: OrderCustomer }) => {
 const driverBox = () =>
   screen.findByRole<HTMLInputElement>('combobox', { name: words.orders.driver });
 const dayBox = () => screen.getByLabelText<HTMLInputElement>(words.orders.sendDay);
-const confirm = () => screen.getByRole('button', { name: words.orders.confirmSubmit });
+// the row's press and the dialog's submit share one word: the dialog's is the one asked for
+const confirm = () =>
+  within(screen.getByRole('dialog', { name: words.orders.confirm })).getByRole('button', {
+    name: words.orders.confirmSubmit,
+  });
 const turnTo = (width: 'wide' | 'phone') => {
   act(() => {
     atWidth(width);
@@ -51,9 +55,6 @@ const pause = (ms: number) =>
     await vi.advanceTimersByTimeAsync(ms);
   });
 const tomorrow = addDays(DEMO_TODAY, 1);
-/** A turn of the window closes the dialog (the choice is the page's and stays): the press that opens it again. */
-const reopen = async (press: string = words.orders.confirm) =>
-  user.click(await screen.findByRole('button', { name: press }));
 
 /** The order is open at a computer's width, its confirm's (or give again's) dialog open, a driver chosen and the day moved to tomorrow. */
 async function chosen(path = at(draft), options: Parameters<typeof openApp>[1] = {}) {
@@ -82,9 +83,19 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
     turnTo('phone');
     turnTo('wide');
-    await reopen();
 
     expect(await driverBox()).toBeTruthy();
+    expect(shown()).toEqual(KEPT);
+  });
+
+  it('keeps the dialog itself open through the turn, with no press to open it again', async () => {
+    await chosen();
+
+    turnTo('phone');
+    expect(screen.getByRole('dialog', { name: words.orders.confirm })).toBeTruthy();
+    turnTo('wide');
+
+    expect(screen.getByRole('dialog', { name: words.orders.confirm })).toBeTruthy();
     expect(shown()).toEqual(KEPT);
   });
 
@@ -95,7 +106,6 @@ describe('what a person chose or typed on an order stays when the window’s wid
     turnTo('phone');
     await pause(150);
     turnTo('wide');
-    await reopen();
 
     expect(await driverBox()).toBeTruthy();
     expect(shown()).toEqual(KEPT);
@@ -110,7 +120,6 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
     turnTo('phone');
     turnTo('wide');
-    await reopen();
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.stepFailed);
     expect(shown()).toEqual(KEPT);
@@ -138,7 +147,6 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
     turnTo('phone');
     turnTo('wide');
-    await reopen(words.orders.sendAgain);
 
     expect(await driverBox()).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>(words.orders.sendDay).value).toBe(
@@ -219,9 +227,8 @@ describe('what a person chose or typed on an order stays when the window’s wid
   it('opens the confirm’s dialog at a phone’s width with the driver and the day chosen wide', async () => {
     await chosen();
 
+    // the dialog is the page's: it is still open on a phone's width, with no press
     turnTo('phone');
-    // the quick act is a button (`OrderPhone.test.tsx`): no lookup waits for a link that is never drawn
-    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
 
     expect(await driverBox()).toBeTruthy();
     expect(shown()).toEqual(KEPT);
@@ -245,7 +252,8 @@ describe('what a person chose or typed on an order stays when the window’s wid
     expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
 
     await pause(150);
-    await reopen();
+    // the dialog was closed by hand: the press opens it again, with the choice kept
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     expect(shown()).toEqual(KEPT);
   });
 
@@ -255,7 +263,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
     await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    await reopen();
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     expect(shown()).toEqual({ driver: '', day: boxDay(DEMO_TODAY), confirm: 'off' });
   });
 });

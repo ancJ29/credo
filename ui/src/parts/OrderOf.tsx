@@ -24,7 +24,14 @@ import { Loaded } from '../frame/Loaded';
 import { type SendChoice, useSendChoice } from './OrderParts';
 import { AddPersonDialog } from './AddPersonDialog';
 import { Editor } from './OrderForm';
-import { type Done, orderCallHref, OrderStatusRow, useReopenAct, useSteps } from './OrderSteps';
+import {
+  type Asking,
+  type Done,
+  orderCallHref,
+  OrderStatusRow,
+  useReopenAct,
+  useSteps,
+} from './OrderSteps';
 import { Dialog } from '../components/organisms/Dialog';
 import { customerPathFor } from './personPaths';
 import { putDoc, putOrder } from '../copies';
@@ -153,8 +160,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   // A phone's "⋯" menu opens the correction (each press counts one) and the day's window.
   const [askedCorrect, setAskedCorrect] = useState(0);
   const [movingDay, setMovingDay] = useState(false);
-  // Each press of the menu's "Chuyển về nháp" asks the reopen (its window is the status row's).
-  const [askedReopen, setAskedReopen] = useState(0);
+  // The window a press asks first (the give's, the cancel's, the reopen's) is the page's, as the choice is: the rows are drawn again with each version and by the window's width.
+  const [asking, setAsking] = useState<Asking>(null);
   const editing = record.editing || (phone && typed);
   // A pull from the page's top reads the order again while it is read, never over a draft's boxes.
   const pulling = usePullMark(copy.check, phone && !editing, t('common.copyRefresh'));
@@ -162,6 +169,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const onDoc = (saved: SavedOrder, what: Done) => {
     record.clear();
     putOrder(client, saved);
+    setAsking(null);
     setDone(what);
   };
   // What the steps hold (the driver and the day chosen, a step's busy and its message) is the page's,
@@ -185,6 +193,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     void copy.check();
     setDone(null);
     steps.clear();
+    setAsking(null);
     choice.reset();
     record.clear();
     record.restart();
@@ -226,7 +235,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         {
           label: reopen.word,
           icon: reopen.icon,
-          onClick: () => setAskedReopen((was) => was + 1),
+          onClick: () => setAsking('reopen'),
         },
       ]
     : [];
@@ -328,7 +337,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       mayEdit={editor}
       mayCancel={canceller}
       urgent={phone ? undefined : urgent.act}
-      reopenPressed={askedReopen}
+      asking={asking}
+      onAsk={setAsking}
       onDone={(saved) => putOrder(client, saved)}
       onTheirs={onTheirs}
     />
@@ -346,6 +356,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       unsaved={typed}
       plain={correcting}
       filled={false}
+      asking={asking}
+      onAsk={setAsking}
       confirmFirst={confirmFirst}
       mayEdit={editor}
       mayCancel={canceller}

@@ -403,7 +403,8 @@ describe('a window over a window, on a phone', () => {
     await user.type(nameIn(adding), 'Hùng');
 
     turnTo('wide');
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    // the confirm's window stays under the message, drawn again or not: it is the page's
+    expect(screen.getAllByRole('dialog')).toHaveLength(2);
     expect(nameIn(await dialogOf(words.addPerson.title)).value).toBe('Hùng');
     await user.click(addButton(await dialogOf(words.addPerson.title)));
     expect(await screen.findByRole('dialog', { name: starting('Đã thêm') })).toBeTruthy();
@@ -412,8 +413,6 @@ describe('a window over a window, on a phone', () => {
     expect(await screen.findByRole('dialog', { name: starting('Đã thêm') })).toBeTruthy();
     turnTo('wide');
     await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
-    // the status row is drawn anew by a turn, which shuts the confirm's window; the choice is the page's and stays
-    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
   });
 
@@ -476,12 +475,11 @@ describe('a newer order lands under the window that adds a person', () => {
 
     // the page draws the newer order (a line of 41 where it was 40) with the window still over it
     await waitFor(() => expect(screen.getAllByText(/41/).length).toBeGreaterThan(0));
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    // the confirm's window stays under the message, drawn again or not: it is the page's
+    expect(screen.getAllByRole('dialog')).toHaveLength(2);
     expect(nameIn(await dialogOf(words.addPerson.title)).value).toBe('Hùng');
     await user.click(addButton(await dialogOf(words.addPerson.title)));
     await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
-    // the newer order drew the status row anew, which shut the confirm's window; the choice is the page's and stays
-    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
   });
 });
