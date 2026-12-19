@@ -359,6 +359,7 @@ async function keep(io: LocalIo) {
         localSignIns: { rootPassword: LOCAL_ROOT_PASSWORD },
         moreDemoPeople: true,
         demoLog: true,
+        daysAround: true,
         ...(resume && {
           resume: {
             internalAccessKey: resume.cStorage.internalAccessKey,
@@ -506,7 +507,16 @@ async function seed(io: LocalIo, code: string | undefined, name: string | undefi
   }
   try {
     const company = name ?? code!;
-    const made = await seedClient(io.connect(target), code!, Date.now(), company);
+    const made = await seedClient(
+      io.connect(target),
+      code!,
+      Date.now(),
+      company,
+      undefined,
+      [],
+      undefined,
+      Date.now(),
+    );
     io.out(`${made.code} (${company}): ${clientAddress(target.origin, made.code)}`);
     io.out(`sign in as ${ROOT_NAME} with the password ${made.rootPassword}`);
     for (const [person, password] of Object.entries(made.people)) {

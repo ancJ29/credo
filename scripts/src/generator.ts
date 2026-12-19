@@ -77,6 +77,7 @@ import {
   OPERATOR_NAME,
 } from '@credo/shared/demo';
 
+import { closedDays, daysAround } from './demo-days';
 import { demoLogEntries, type MadeOrders } from './demo-log';
 import { dueOn } from './due';
 import { FORGETTING_SINK, type PhotoSink, sendPicture } from './running/photo-store';
@@ -125,6 +126,8 @@ export async function seedClient(
   more: readonly Employee[] = [],
   /** The audit service, for the demo environment: when given, the company's history is written to it (`demoLogEntries`). */
   activity?: ActivityClient,
+  /** The local copy's alone: the day it is made, in milliseconds. The company also gets orders and requests on the days around it (`replayAround`); none keeps it to the data set's own week, as the walks' stacks and the fake read it. */
+  around?: number,
 ): Promise<SeededClient> {
   const made = await createClient(storage, {
     code,
@@ -289,6 +292,19 @@ export async function seedClient(
   await closeWeek(call, signIn, people, (time) => {
     clock = time;
   });
+  if (around !== undefined) {
+    await replayAround(
+      call,
+      root,
+      around,
+      (time) => {
+        clock = time;
+      },
+      (driverCode) => signIn(driverCode, people[driverCode]),
+      (code) => signIn(code, people[code]),
+      photos,
+    );
+  }
   clock = null;
   if (activity) await writeDemoLog(call, root, made.id, orders, activity);
   return { code, rootPassword: made.password, people };
@@ -442,6 +458,118 @@ async function replayWeek(
   }
   return made;
 }
+
+/** A day as the app reads it in Vietnam (UTC+7). */
+const vietnamDay = (at: number) => new Date(at + 7 * 3_600_000).toISOString().slice(0, 10);
+/** A Vietnam time of day on a calendar day, in milliseconds. */
+const vietnamAt = (day: string, time: string) => {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+  const [hour, minute] = time.split(':').map(Number) as [number, number];
+  return Date.UTC(year, month - 1, date, hour - 7, minute);
+};
+
+/**
+ * The local copy's days around today (`daysAround`), made as the week's replay makes its own: each
+ * order saved, confirmed to its driver, cancelled or delivered (with a picture, by the driver, signed
+ * in) with the clock at that record's own time, so every id and number is the product's own; then each
+ * past day's drivers closed by the office, as `closeWeek` does. The server holds an order to the day
+ * its clock reads, and a time of today past `now` is held at `now`, so no record is made later than
+ * the moment of the run (before 07:00 in Vietnam the day's own times stand). Nothing is added to the audit log.
+ */
+async function replayAround(
+  call: Call,
+  root: string,
+  now: number,
+  setClock: (time: number) => void,
+  signInAs: (code: string) => Promise<string>,
+  signInPerson: (code: string) => Promise<string>,
+  photos: PhotoSink,
+) {
+  const today = vietnamDay(now);
+  const specs = daysAround(today);
+  const { customers, products } = await listsOf(call, root);
+  const { setup, people } = await staffOf(call, root);
+  const drivers = driversOf(setup, people);
+  const pictures = Object.values(DEMO_DELIVERY_PHOTOS);
+  const at = (day: string, time: string) => {
+    const wanted = vietnamAt(day, time);
+    return day === today && now >= vietnamAt(day, '07:00') ? Math.min(wanted, now) : wanted;
+  };
+  let delivered = 0;
+  for (const spec of specs) {
+    const madeAt = at(spec.day, spec.time);
+    setClock(madeAt);
+    const saved = await call<SavedOrder>('POST', ROUTES.orders, root, {
+      id: newFiledId('orders', spec.day, newId()),
+      customerId: customers.find(({ record }) => record.code === spec.customer)!.record.id,
+      lines: spec.lines.map(([code, quantity]) => ({
+        productId: products.find(({ record }) => record.code === code)!.record.id,
+        quantity,
+      })),
+      extra: {},
+    });
+    if (spec.kind === 'draft') continue;
+    const { id } = saved.record;
+    setClock(madeAt + SENT_AFTER_MINUTES * 60_000);
+    const confirmed = await call<SavedOrder>('POST', orderRoutes.confirm(id), root, {
+      id: newFiledId('deliveries', spec.day, newId()),
+      version: saved.v,
+      driverId: drivers.find((one) => one.code === spec.driver)!.id,
+      day: spec.sentFor,
+    });
+    const sent = confirmed.request!;
+    if (spec.kind === 'order-cancelled') {
+      await call<SavedOrder>('POST', orderRoutes.cancel(id), root, { version: confirmed.v });
+    } else if (spec.kind === 'request-cancelled') {
+      await call<SavedDelivery>('POST', deliveryRoutes.cancel(sent.record.id), root, {
+        version: sent.v,
+      });
+    } else if (spec.kind === 'delivered') {
+      const deliveredAt = at(spec.sentFor!, spec.deliveredAt!);
+      setClock(deliveredAt);
+      const driver = await signInAs(spec.driver!);
+      await sendPicture(
+        photos,
+        pictures[delivered % pictures.length],
+        deliveredAt,
+        async (body) => {
+          const asked = await call<PhotoAddressReply>(
+            'POST',
+            deliveryRoutes.photoAddress(sent.record.id),
+            driver,
+            body,
+          );
+          return asked.url;
+        },
+      );
+      delivered += 1;
+      await call<SavedDelivery>('POST', deliveryRoutes.deliver(sent.record.id), driver, {
+        version: sent.v,
+      });
+    }
+  }
+  // every driver's day before today, closed by the office at the day's end, the cash as it was to collect
+  for (const day of closedDays(specs, today)) {
+    setClock(vietnamAt(day, CLOSED_TIME));
+    const office = await signInPerson(CLOSER);
+    const requests = (await deliveriesOn(call, day, office)).map(({ record }) => record);
+    const byDriver = new Map(requests.map((one) => [one.driver.id, one.driver]));
+    for (const driver of [...byDriver.values()].sort((a, b) => a.code.localeCompare(b.code))) {
+      const mine = requests.filter((one) => one.driver.id === driver.id);
+      const done = mine.filter((one) => one.state === 'delivered');
+      await call<Reconciliation>('POST', reconciliationRoutes.close(day, driver.id), office, {
+        delivered: done.map(({ id }) => id),
+        waiting: [],
+        handedIn: done.reduce((sum, one) => sum + one.total, 0),
+      });
+    }
+  }
+}
+
+/** The hour the office closes the days around today, in Vietnam. */
+const CLOSED_TIME = '17:45';
+/** The minutes after an order that its request is made. */
+const SENT_AFTER_MINUTES = 20;
 
 /** Writes the demo company's history (`demoLogEntries`) to the audit service over the records the generator made, in the
  * order the log reads back newest written first. */
@@ -621,6 +749,8 @@ export async function seedDemo(
   more: readonly Employee[] = [],
   /** The audit service, where the demo environment's history is written; none for a walk's stack. */
   activity?: ActivityClient,
+  /** The local copy's alone: the orders and requests on the days around this moment (`seedClient`); none for a walk's stack. */
+  around?: number,
 ) {
   const { invitedToken, operatorHandle, operatorPasskey } = await seedOperators(storage, now);
   const demo = DEMO_CLIENTS.find((client) => client.code === DEMO_CODE)!;
@@ -632,6 +762,7 @@ export async function seedDemo(
     photos,
     more,
     activity,
+    around,
   );
   // The operator's list shows three clients: the other two are only made, with their fixed times.
   for (const { code, name, madeAt } of DEMO_CLIENTS.filter((client) => client !== demo)) {
