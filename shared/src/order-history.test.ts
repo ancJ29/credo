@@ -211,6 +211,18 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     expect(orderActOf(cancel('order.confirm', { cancelReason: 'x' }))).not.toHaveProperty('reason');
   });
 
+  it('an urgent act says whether the order stood urgent after it, as the record after the act holds it', () => {
+    const urgent = (after: object) =>
+      entry({
+        action: 'order.urgent',
+        targetId: 'x1',
+        memo: { by: 'Tuấn', before: null, after, outcome: 'saved' },
+      });
+    expect(orderActOf(urgent({ urgent: true }))).toMatchObject({ urgent: true });
+    expect(orderActOf(urgent({ urgent: false }))).toMatchObject({ urgent: false });
+    expect(orderActOf(urgent({ number: 'DH-1' }))).toMatchObject({ urgent: false });
+  });
+
   it('reads a line from an older back end, which has no kind, as the order’s', () => {
     expect(
       orderHistoryReplySchema.parse({
