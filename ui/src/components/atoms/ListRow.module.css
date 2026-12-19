@@ -133,9 +133,10 @@
   white-space: normal;
 }
 
-/* The tag never gives up its words: what the line holds besides its words does not shrink. */
+/* The tag never gives up its words: what the line holds besides its words does not shrink, but a group of tags wider than the column wraps inside it, so no row runs past the screen. */
 .line > :not(.words) {
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 100%;
 }
 
 /* The action icon: a 48 px press beside the row's own, 4 px from the edge. */
