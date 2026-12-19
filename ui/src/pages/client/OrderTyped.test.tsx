@@ -53,12 +53,27 @@ const customerBox = () =>
   screen.findByRole<HTMLInputElement>('combobox', { name: starting(words.orders.customer) });
 const productBox = () =>
   screen.findByRole<HTMLInputElement>('combobox', { name: words.orders.product });
+/** Opens a combobox's list: a click can be lost where the form has just re-rendered (the box found was the one the form drew before the switch), so while no list is open the box is found again and clicked again. */
+const openList = (
+  user: ReturnType<typeof userEvent.setup>,
+  find: () => Promise<HTMLInputElement>,
+) =>
+  waitFor(
+    async () => {
+      if (screen.queryByRole('listbox') === null) {
+        const box = await find();
+        await waitFor(() => expect(box.isConnected).toBe(true));
+        await user.click(box);
+      }
+      return screen.getByRole('listbox');
+    },
+    { timeout: 25_000, interval: 1000 },
+  );
 /** Chooses the product, then waits for the focus the form moves on to the quantity, so that it does not land in the middle of what is typed next. */
 const chooseProduct = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await productBox());
   // the products arrive after the list opens, and a whole run's load keeps them past the default second
   // found by its words, not by role and name: under a whole run's load the role query over the opened list outlasts any limit
-  const list = await screen.findByRole('listbox', {}, { timeout: 25_000 });
+  const list = await openList(user, productBox);
   await user.click(await within(list).findByText(PRODUCT, {}, { timeout: 25_000 }));
   await waitFor(() =>
     expect(document.activeElement).toBe(screen.getByLabelText(words.orders.quantity)),
@@ -697,6 +712,11 @@ const walkInBuyer = (doc: OrderDoc): OrderDoc => ({
 });
 const nameBox = () =>
   screen.getByRole<HTMLInputElement>('textbox', { name: starting(words.orders.walkInName) });
+/** The switch on: the form moves the focus to the buyer's name a moment later (60 ms), and that blur closes a list opened meanwhile, so the next step waits for it. */
+const walkInOn = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }));
+  await waitFor(() => expect(document.activeElement).toBe(nameBox()));
+};
 
 describe('the lines of the form', () => {
   afterEach(() => vi.useRealTimers());
@@ -811,7 +831,7 @@ describe('a walk-in buyer takes the customer’s place', () => {
     const user = userEvent.setup({ delay: null });
     atWidth('wide');
     const drawn = openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
-    await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }));
+    await walkInOn(user);
     await chooseProduct(user);
     expect(screen.queryByRole('combobox', { name: starting(words.orders.customer) })).toBeNull();
     // no name yet
@@ -860,7 +880,7 @@ describe('a walk-in buyer takes the customer’s place', () => {
     const user = userEvent.setup({ delay: null });
     atWidth('wide');
     const drawn = openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
-    await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }));
+    await walkInOn(user);
     await chooseProduct(user);
     await user.type(nameBox(), 'Chị Tám');
     await user.click(screen.getByRole('button', { name: words.places.addLink }));
