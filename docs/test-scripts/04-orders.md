@@ -15,7 +15,7 @@
 
 **The three orders.** Order A is the one that is delivered with a photo in script 05. Order B is the one that cannot be delivered in script 05. Order C is moved to tomorrow, then cancelled by the office; the driver sees it among the ones not delivered.
 
-**Words to know.** An order is numbered by its day, for example `DH-261219-001`. A delivery request is `GH-` and the day, for example `GH-261219-001`. An order is "Nháp" (Draft), then "Mới" (New) when the draft's first button "Mới" is pressed, then "Đã xác nhận" (Confirmed), "Có hàng" (In stock) and "Đã gửi" (Shipped) by the buttons "Xác nhận", "Có hàng" and "Gửi hàng", then "Đã giao" (Delivered), or "Đã hủy" (Cancelled). Each state has its own colour: grey, blue, cyan, teal, orange, green and red. Giving an order to a driver is its own button, "Giao đơn này", pressed at any of the steps from "Mới" to "Đã gửi".
+**Words to know.** An order is numbered by its day, for example `DH-261219-001`. A delivery note is `GH-` and the day, for example `GH-261219-001`. An order is "Nháp" (Draft), then "Mới" (New) when the draft's first button "Mới" is pressed, then "Đã xác nhận" (Confirmed), "Có hàng" (In stock) and "Đã gửi" (Shipped) by the buttons "Xác nhận", "Có hàng" and "Gửi hàng", then "Đã giao" (Delivered), or "Đã hủy" (Cancelled). Each state has its own colour: grey, blue, cyan, teal, orange, green and red. Giving an order to a driver is its own button, "Giao đơn này", pressed at any of the steps from "Mới" to "Đã gửi".
 
 ## Write an order, and save it as a draft
 
@@ -46,8 +46,8 @@
 | --- | --- | --- | --- | --- | --- |
 | 14 | Open order A from the list. Press "Mới": the order is "Mới" (blue) and nothing goes to a driver yet. Then press "Giao đơn này" (Deliver this order) | A window ("Giao đơn này") with "Chọn tài xế" (Assign driver) and "Ngày giao hàng" (Delivery date). On a computer it is a part of the page; on a phone it is a window over it | Both | [ ] | Note: |
 | 15 | Open the list of drivers | The people who may deliver, the owner always among them, and at its foot "Thêm nhân viên" (Add employee) for the owner. A person who has not the right to deliver is not offered | Both | [ ] | Note: |
-| 16 | Choose `Võ Thanh Tùng`, leave the day as proposed, press "Giao" (Deliver) | "Đã xác nhận đơn hàng. Đã tạo yêu cầu giao hàng GH-…" (The order is confirmed. A delivery request is made). The order stays "Mới" and its lines can no longer be changed. Write the request's number down: this is request A | Both | [ ] | Note: |
-| 17 | Look at the order's part "Yêu cầu giao hàng" (Delivery request) | The number, the driver, the day, and "Tiền cần thu" (Amount to collect) equal to the order's total | Both | [ ] | Note: |
+| 16 | Choose `Võ Thanh Tùng`, leave the day as proposed, press "Giao" (Deliver) | "Đã xác nhận đơn hàng. Đã tạo phiếu giao hàng GH-…" (The order is confirmed. A delivery note is made). The order stays "Mới" and its lines can no longer be changed. Write the request's number down: this is request A | Both | [ ] | Note: |
+| 17 | Look at the order's part "Phiếu giao hàng" (Delivery note) | The number, the driver, the day, and "Tiền cần thu" (Amount to collect) equal to the order's total | Both | [ ] | Note: |
 | 18 | Open order B and give it to `Võ Thanh Tùng` for the same day, the same way | Request B is made. Order B is "Mới" (press "Mới" first, then "Giao đơn này") | Both | [ ] | Note: |
 | 19 | Write a third order, C: customer `Công ty Xây dựng An Phú`, product `Xi măng PCB40`, quantity `4`, "Lưu nháp", then press "Mới" and give it to `Võ Thanh Tùng` for today | Request C is made | Both | [ ] | Note: |
 | 20 | Open "Đơn hàng" and look at the list | Orders A, B and C appear with their state, customer, total and driver. A search for the driver's name or an order's number finds them | Both | [ ] | Note: |
@@ -58,10 +58,10 @@
 | --- | --- | --- | --- | --- | --- |
 | 21 | Open order C. In the part "Đổi ngày giao" (Change delivery day), type tomorrow's day in "Ngày giao mới" (New delivery day) and press "Đổi sang ngày này" (Change to this day). Then do it again with today's day | "Đã đổi ngày giao sang …" (The delivery day is changed) each time, the request on tomorrow's day and then on today's. The box says "Chọn được đến hết …" (can be chosen up to the end of …) for the last day it takes | Both | [ ] | Note: |
 | 22 | On order B, press "Sửa đơn" (Correct the order), change a quantity and press "Lưu thay đổi" | The order and its waiting delivery change together. "Đơn vừa được sửa lúc …" (The order was corrected at …) is shown for the one who acts next | Both | [ ] | Note: |
-| 23 | Open order C. Press "Hủy" (Cancel the order; it was "Hủy đơn hàng") (on a phone, open the row "Khu vực nguy hiểm" first) | The question "Vì sao hủy?" (Why cancel?) with the reasons "Khách đổi ý" (The customer changed their mind), "Khách không nhận" (The customer refused it), "Hết hàng" (Out of stock), "Khách vắng" (The customer was not there), "Sai địa chỉ" (Wrong address) and "Lý do khác" (Another reason), and "Yêu cầu giao hàng của đơn cũng bị hủy." (The order's delivery request is cancelled too) | Both | [ ] | Note: |
+| 23 | Open order C. Press "Hủy" (Cancel the order; it was "Hủy đơn hàng") (on a phone, open the row "Khu vực nguy hiểm" first) | The question "Vì sao hủy?" (Why cancel?) with the reasons "Khách đổi ý" (The customer changed their mind), "Khách không nhận" (The customer refused it), "Hết hàng" (Out of stock), "Khách vắng" (The customer was not there), "Sai địa chỉ" (Wrong address) and "Lý do khác" (Another reason), and "Phiếu giao hàng của đơn cũng bị hủy." (The order's delivery note is cancelled too) | Both | [ ] | Note: |
 | 24 | Choose "Khách đổi ý" and press "Đồng ý, hủy đơn …" (Yes, cancel order …); the button on the order is now "Hủy" | "Đã hủy đơn hàng." The order is "Đã hủy" (Cancelled), "Lý do: Khách đổi ý" is written, and it cannot be edited again; its request is cancelled too | Both | [ ] | Note: |
 | 25 | Create a draft D (any customer and product) and cancel it the same way | The order is "Đã hủy"; a draft can be cancelled too | Both | [ ] | Note: |
-| 26 | Open request C from the order's page | "Yêu cầu giao hàng đã được hủy." and the order of C is cancelled, so it cannot be given again | Both | [ ] | Note: |
+| 26 | Open request C from the order's page | "Phiếu giao hàng đã được hủy." and the order of C is cancelled, so it cannot be given again | Both | [ ] | Note: |
 
 ## Two people at once
 

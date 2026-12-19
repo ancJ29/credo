@@ -33,7 +33,7 @@
 
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
-| 7 | Go back to the tab "Đang chờ giao" and open request A | The page "Yêu cầu giao hàng GH-…": the customer, the address, the goods with the quantity, the amount to collect, and the note `Gọi trước khi giao` if you wrote it in script 04 | Phone | [ ] | Note: |
+| 7 | Go back to the tab "Đang chờ giao" and open request A | The page "Phiếu giao hàng GH-…": the customer, the address, the goods with the quantity, the amount to collect, and the note `Gọi trước khi giao` if you wrote it in script 04 | Phone | [ ] | Note: |
 | 8 | Press the customer's phone number "Gọi …" (Call …) | The phone's dialler opens with the number. A computer cannot ring: the dialler opens only on a real phone | Ridge only | [ ] | Note: |
 | 9 | Where the customer has no phone or address, press "Thêm số điện thoại, địa chỉ" (Add phone and address) | A window "Liên hệ của …" (… 's contact) with the boxes; after the save "Lưu cho khách hàng này, các đơn sau có sẵn." (Kept for this customer, so later orders have it). If the customer already has both, the act is not offered | Phone | [ ] | Note: |
 | 10 | Look at the page before any photo is taken | The act "Báo đã giao" is not offered yet: a delivery needs its photo. The page offers "Chụp ảnh giao hàng" (Take a delivery photo) | Phone | [ ] | Note: |
@@ -64,7 +64,7 @@
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
 | 22 | In window O, open order A | The state "Đã giao" (Delivered, green) and the part "Bằng chứng giao hàng" with your picture, not "Chưa nhận được ảnh chụp giao hàng." (The photo did not arrive) | Both | [ ] | Note: |
-| 23 | Open order B | The state "Mới" (New) still, "Yêu cầu GH-… đã bị hủy: Khách vắng." (The request … was cancelled: …), "Bạn có thể chọn lại tài xế và ngày giao mới." (You can choose a driver and a day again) and the act "Giao lại đơn này" (Re-dispatch delivery) | Both | [ ] | Note: |
-| 24 | Open the page "Yêu cầu giao hàng" (Delivery requests) for today | Requests A (Đã giao) and B (Đã hủy) of `Võ Thanh Tùng` are listed under the driver | Both | [ ] | Note: |
+| 23 | Open order B | The state "Mới" (New) still, "Phiếu giao GH-… đã bị hủy: Khách vắng." (The request … was cancelled: …), "Bạn có thể chọn lại tài xế và ngày giao mới." (You can choose a driver and a day again) and the act "Giao lại đơn này" (Re-dispatch delivery) | Both | [ ] | Note: |
+| 24 | Open the page "Phiếu giao hàng" (Delivery notes) for today | Requests A (Đã giao) and B (Đã hủy) of `Võ Thanh Tùng` are listed under the driver | Both | [ ] | Note: |
 
 **What it leaves:** request A delivered with its photo (and request E too, if you did steps 20 and 21), order B still "Mới" and free to be given again, request C cancelled. Script 06 closes the driver's day with this.

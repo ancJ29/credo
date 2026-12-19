@@ -14,14 +14,14 @@
 | The button's name in English | `Packed` |
 | The test order | any customer, `Xi măng PCB40`, quantity `5` |
 
-**Words to know.** A "bước" (step) is a state of an order or a delivery: "Nháp", "Mới", "Đã xác nhận", "Có hàng", "Đã gửi", "Đã giao", "Đã hủy" for an order, and "Đang chờ giao", "Đã giao", "Đã hủy" for a delivery request. A rule says "when the delivery reaches this step, the order moves to that one". By default one rule runs: a delivered request makes the order "Đã giao". A cancelled request leaves its order at its step, to be given again. Goods are "Giữ hàng" (set aside) or "Xuất kho" (out of the warehouse).
+**Words to know.** A "bước" (step) is a state of an order or a delivery: "Nháp", "Mới", "Đã xác nhận", "Có hàng", "Đã gửi", "Đã giao", "Đã hủy" for an order, and "Đang chờ giao", "Đã giao", "Đã hủy" for a delivery note. A rule says "when the delivery reaches this step, the order moves to that one". By default one rule runs: a delivered request makes the order "Đã giao". A cancelled request leaves its order at its step, to be given again. Goods are "Giữ hàng" (set aside) or "Xuất kho" (out of the warehouse).
 
 ## Read the steps
 
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Open "Cài đặt" (Settings) | The list of groups: "Thương hiệu" (Branding), "Ngôn ngữ" (Languages), "Nhân viên", "Đơn hàng", "Yêu cầu giao hàng", "Khách hàng", "Sản phẩm" and "Trạng thái và quy tắc" (Statuses and rules), each with a line of what it holds. On a phone: "Khác", then "Cài đặt" | Both | [ ] | Note: |
-| 2 | Open "Trạng thái và quy tắc" | The steps of "Đơn hàng" (Orders) and of "Yêu cầu giao hàng" (Delivery requests), each with its colour, and the line "Đang dùng mặc định của Credo" (Using credo's own default). The rules are written in words, the ones that run by themselves beginning "Tự động, khi" (Automatically, when) | Both | [ ] | Note: |
+| 1 | Open "Cài đặt" (Settings) | The list of groups: "Thương hiệu" (Branding), "Ngôn ngữ" (Languages), "Nhân viên", "Đơn hàng", "Phiếu giao hàng", "Khách hàng", "Sản phẩm" and "Trạng thái và quy tắc" (Statuses and rules), each with a line of what it holds. On a phone: "Khác", then "Cài đặt" | Both | [ ] | Note: |
+| 2 | Open "Trạng thái và quy tắc" | The steps of "Đơn hàng" (Orders) and of "Phiếu giao hàng" (Delivery notes), each with its colour, and the line "Đang dùng mặc định của Credo" (Using credo's own default). The rules are written in words, the ones that run by themselves beginning "Tự động, khi" (Automatically, when) | Both | [ ] | Note: |
 | 3 | Open a step, for example "Đã xác nhận" ("Mở bước…") | Where it can go: "Chuyển được sang: …" and, where it has one, what the button that brings an order to it is called | Both | [ ] | Note: |
 
 ## Make a step of her own
