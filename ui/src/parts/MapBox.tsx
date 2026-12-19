@@ -12,6 +12,7 @@ export function MapBox({
   onChange,
   tried,
   label,
+  shown,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -19,11 +20,13 @@ export function MapBox({
   tried: boolean;
   /** The box's accessible name where its field has no label of its own. */
   label?: string;
+  /** The box is always drawn, with this visible label and placeholder, and never behind the "+ Link Google Maps" button. None: as before. */
+  shown?: { label: string; placeholder: string };
 }) {
   const { t } = useTranslation();
   const [pressed, setPressed] = useState(false);
   const box = useRef<HTMLInputElement>(null);
-  if (!pressed && value === '')
+  if (shown === undefined && !pressed && value === '')
     return (
       <ActionButton
         meaning="quiet"
@@ -38,7 +41,11 @@ export function MapBox({
   return (
     <TextInput
       ref={box}
-      {...(label === undefined ? { label: t('places.link') } : { 'aria-label': label })}
+      {...(shown !== undefined
+        ? { label: shown.label, placeholder: shown.placeholder }
+        : label === undefined
+          ? { label: t('places.link') }
+          : { 'aria-label': label })}
       inputMode="url"
       autoComplete="off"
       leftSection={<IconMapPin size={ICON_SIZES.field} />}
