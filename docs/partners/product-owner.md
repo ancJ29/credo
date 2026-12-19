@@ -8,7 +8,7 @@ Credo is a small order-and-delivery program for very small companies, about ten 
 
 It runs on a phone, a tablet or a computer, in Vietnamese and English, in a recent Chrome or Safari (an iPhone needs iOS 16.4 or newer; older devices are told so).
 
-**Where it stands.** No real company works in it yet. The shared test copy, [ridge](words.md#ridge), holds invented companies. Built but not yet on that copy: a company's own steps and rules and their page (each step's colour and button name among them), the stock, an order and its delivery saved together, the choice of list columns, the first order straight from the first screen, a delivery's photo filed under the company's code and the day with a line under it saying who took it and when, the app's own camera on a phone (the place of the shot kept with the photo, shown to no one), tabs that wrap onto a next row, and the newest wording.
+**Where it stands.** No real company works in it yet. The shared test copy, [ridge](words.md#ridge), holds invented companies. Ridge runs everything described on this page as of 19 December 2026.
 
 ## 2. Who uses it
 
