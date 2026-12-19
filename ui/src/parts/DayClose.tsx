@@ -66,19 +66,6 @@ function useGapLook(gap: number | null) {
       };
 }
 
-/** The page's head: "Đối soát" over the driver and the day (the driver's name in the company's colour). */
-export function DayHead({ title, name, day }: { title: string; name: string; day: string }) {
-  const { t } = useTranslation();
-  return (
-    <div className={classes.head}>
-      <h1 className={classes.title}>{title}</h1>
-      <p className={classes.sub}>
-        <span className={classes.name}>{name}</span> · {t('orders.forDay', { day })}
-      </p>
-    </div>
-  );
-}
-
 /** The box a closed day starts with: the lock, "Đã chốt sổ" and who closed it and when. */
 export function ClosedBox({ title, text }: { title: string; text: string }) {
   return (
@@ -93,7 +80,7 @@ export function ClosedBox({ title, text }: { title: string; text: string }) {
 }
 
 /** The gap between the cash and the sum to collect, drawn in its colour; it is on the page from the start and speaks as it changes. */
-export function GapBox({ gap }: { gap: number | null }) {
+function GapBox({ gap }: { gap: number | null }) {
   const look = useGapLook(gap);
   const Icon = look.icon;
   return (

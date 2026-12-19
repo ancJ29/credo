@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { flowTone } from './tokens';
 
 /** The colours of the driver's phone (the delivery notes memo, section 4): dark ink on white, a strong outline, the late red, the warning amber and the banners. Written once here; the driver's two pages and their stylesheets read them as variables (`driverVars`). */
-export const DRIVER = {
+const DRIVER = {
   white: '#ffffff',
   line: '#e3e7ec',
   ink: '#0f1620',

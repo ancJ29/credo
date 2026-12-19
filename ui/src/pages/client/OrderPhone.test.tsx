@@ -153,7 +153,7 @@ describe('an order on a phone, read', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: vi.orders.requestTitle.replace('{{number}}', sentToday.request!.number),
+        name: vi.orders.requestHead.replace('{{number}}', sentToday.request!.number),
       }),
     ).toBeTruthy();
   });

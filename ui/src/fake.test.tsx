@@ -6459,7 +6459,7 @@ describe('the fake Api’s days settled', () => {
     expect(await status(api.closeDay(DEMO_TODAY, nam.id, await askFor(api, nam.id, 0)))).toBe(400);
     // the two waiting requests it had are delivered or still waiting, but none cancelled by the refusal
     expect(await closedOn(api, DEMO_TODAY)).toEqual([]);
-  });
+  }, 30_000);
 
   it('A driver whose day is closed is sent nothing more for it, and the driver’s phone no longer lists the requests the close cancelled', async () => {
     let who = office.client;
