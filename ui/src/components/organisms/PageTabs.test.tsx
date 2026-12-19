@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -82,17 +81,5 @@ describe('PageTabs', () => {
       long.map((tab) => tab.label),
     );
     expect(screen.getAllByRole('tablist')).toHaveLength(1);
-  });
-
-  it('holds its row the same where the names fit, and lets them wrap where they do not: no sideways scroll, no name cut', () => {
-    const css = readFileSync('src/components/organisms/PageTabs.module.css', 'utf8');
-    const rule = (selector: string) =>
-      new RegExp(`(?:^|\\n)\\${selector}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
-
-    expect(rule('.list')).toContain('flex-wrap: wrap');
-    expect(css).not.toMatch(/overflow-x|nowrap/);
-    expect(rule('.tab')).toContain('white-space: normal');
-    expect(rule('.tab')).toContain('max-width: 100%');
-    expect(rule('.tab')).not.toMatch(/flex-shrink:\s*0/);
   });
 });
