@@ -170,7 +170,9 @@ function FormFields({
     copied?.customerId ?? choiceOf(doc?.record.customer),
   );
   /** The "Khách lẻ" switch: on, the buyer's boxes stand in place of the customer box. */
-  const [walkInOn, setWalkInOn] = useState(copy?.walkIn !== undefined || walkInOf(doc?.record.customer));
+  const [walkInOn, setWalkInOn] = useState(
+    copy?.walkIn !== undefined || walkInOf(doc?.record.customer),
+  );
   /** The walk-in buyer's boxes: kept while the switch is off, never sent then. */
   const [buyer, setBuyer] = useState<Buyer>(copy?.walkIn ?? buyerOf(doc?.record.customer));
   const nameBox = useRef<HTMLInputElement>(null);
@@ -326,8 +328,7 @@ function FormFields({
     buyer.name.trim() !== '' &&
     (buyer.phone === '' || phoneIsValid(buyer.phone)) &&
     mapUrlTyped(buyer.mapUrl);
-  const complete =
-    (walkInOn ? buyerReady : customerId !== '') && (lines.length > 0 || inHand);
+  const complete = (walkInOn ? buyerReady : customerId !== '') && (lines.length > 0 || inHand);
   // a moved price is a change a save makes, though nothing was typed
   const worthSaving = dirty || repriced || inHand;
   /** The box is left: its text is written anew the way it was understood ("2.5" is "2,5"), without a thousands mark. */
