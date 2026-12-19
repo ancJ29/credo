@@ -7,7 +7,7 @@ import classes from './OrderPhoneList.module.css';
 /** One status chip: its key, its word, the orders it would keep and the `solid` of its colour. */
 export type OrderChip = { value: string; label: string; count: number; solid: string };
 
-/** The phone's row of status chips under the search: "Tất cả" first, then a chip a status, each a dot in the status's colour beside its word and count. Pressing one is the same narrowing as the filter's status (`onChoose`), and the chosen one is dark. The scrollbar is hidden. */
+/** The phone's row of status chips under the search: "Tất cả" first, then a chip a status, each a dot in the status's colour beside its word and count. Pressing one toggles it in the filter's statuses (`onChoose`, with its key; "Tất cả" gives '' and clears them), several may be chosen and each is dark; "Tất cả" is dark while none is. The scrollbar is hidden. */
 export function OrderChips({
   all,
   chips,
@@ -17,32 +17,35 @@ export function OrderChips({
 }: {
   all: { label: string; count: number };
   chips: OrderChip[];
-  chosen: string;
+  chosen: string[];
   onChoose: (value: string) => void;
   label: string;
 }) {
-  const one = (value: string, word: string, count: number, solid: string) => (
-    <button
-      key={value}
-      type="button"
-      className={classes.chip}
-      aria-pressed={chosen === value}
-      onClick={() => onChoose(value)}
-      style={
-        {
-          '--dot': chosen === value ? ORDER_ROWS.chosen.text : solid,
-          '--chip-on-bg': ORDER_ROWS.chosen.bg,
-          '--chip-on-text': ORDER_ROWS.chosen.text,
-        } as CSSProperties
-      }
-    >
-      <span className={classes.dot} aria-hidden />
-      <Text component="span" fz="0.875rem" fw={WEIGHTS.emphasis} inherit>
-        {word}
-      </Text>
-      <span className={classes.count}>{count}</span>
-    </button>
-  );
+  const one = (value: string, word: string, count: number, solid: string) => {
+    const on = value === '' ? chosen.length === 0 : chosen.includes(value);
+    return (
+      <button
+        key={value}
+        type="button"
+        className={classes.chip}
+        aria-pressed={on}
+        onClick={() => onChoose(value)}
+        style={
+          {
+            '--dot': on ? ORDER_ROWS.chosen.text : solid,
+            '--chip-on-bg': ORDER_ROWS.chosen.bg,
+            '--chip-on-text': ORDER_ROWS.chosen.text,
+          } as CSSProperties
+        }
+      >
+        <span className={classes.dot} aria-hidden />
+        <Text component="span" fz="0.875rem" fw={WEIGHTS.emphasis} inherit>
+          {word}
+        </Text>
+        <span className={classes.count}>{count}</span>
+      </button>
+    );
+  };
   return (
     <div className={classes.chips} role="group" aria-label={label}>
       {one('', all.label, all.count, ORDER_ROWS.muted)}

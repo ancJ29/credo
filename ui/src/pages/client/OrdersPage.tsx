@@ -279,18 +279,18 @@ export function OrdersPage(page: PageProps) {
       ...shown.slice(urgentGroup.length),
     ];
   };
-  /** The phone's status chips: "Tất cả" and a chip for each status the filter names (never "Cần bạn xử lý", which has no colour of its own) that keeps an order, or is the one chosen. They set the filter's own status, through the same `narrow`, so the chip and "Lọc" are one state. */
+  /** The phone's status chips: "Tất cả" and a chip for each status the filter names (never "Cần bạn xử lý", which has no colour of its own) that keeps an order, or is the one chosen. A press toggles the status in the filter's own list, through the same `narrow`, so the chip and "Lọc" are one state; several may be on. */
   const statusChoices = filters.find(({ key }) => key === 'status')?.choices ?? [];
   const chips = statusChoices
     .filter(({ value }) => value !== ORDER_TURN)
     .map(({ value, label }) => ({
       value,
       label,
-      count: countWith({ status: value }),
+      count: countWith({ status: [value] }),
       solid:
         flowTone(statusColour(words.flow, 'order', value) ?? 'hue-1')?.solid ?? ORDER_ROWS.muted,
     }))
-    .filter(({ value, count }) => count > 0 || value === criteria.status);
+    .filter(({ value, count }) => count > 0 || criteria.status.includes(value));
 
   // A check that failed over the orders the device still holds.
   const failed = <CopyFailed failed={loaded.checkFailed} missed={loaded.dayMissed} />;
@@ -400,10 +400,19 @@ export function OrdersPage(page: PageProps) {
             )}
             {!nobody && (
               <OrderChips
-                all={{ label: t('orders.chipAll'), count: countWith({ status: '' }) }}
+                all={{ label: t('orders.chipAll'), count: countWith({ status: [] }) }}
                 chips={chips}
                 chosen={criteria.status}
-                onChoose={(status) => state.narrow({ status })}
+                onChoose={(value) =>
+                  state.narrow({
+                    status:
+                      value === ''
+                        ? []
+                        : criteria.status.includes(value)
+                          ? criteria.status.filter((one) => one !== value)
+                          : [...criteria.status, value],
+                  })
+                }
                 label={t('orders.chipsLabel')}
               />
             )}
