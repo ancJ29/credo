@@ -148,7 +148,7 @@ export function DriverDayPage(page: PageProps) {
         requests={rows}
         word={wordOf}
         colour={colourOf}
- icon={iconOf}
+        icon={iconOf}
         today={page.today()}
         cells={['customer', 'order', ...(withTotal ? (['total'] as const) : [])]}
         sum={

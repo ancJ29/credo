@@ -1,8 +1,7 @@
 import { Badge } from '@mantine/core';
 import type { FlowColour, FlowIcon, OrderState, RequestState } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
-import { flowIconNode } from '../../flowIcons';
-import { flowTone, TONES } from '../../design-system/tokens';
+import { flowIconNode, flowTone, TONES } from '../../design-system/tokens';
 import classes from './StatusBadge.module.css';
 
 // Every status the records carry: an order's, a delivery request's, and a person's active or not (archived).
@@ -55,7 +54,7 @@ export function StatusBadge({
         (stepColour === undefined ? undefined : flowTone(stepColour)) ??
         TONES[known ? STATUS_TONE[status] : 'info']
       }
-      leftSection={flowIconNode(stepIcon)}
+      leftSection={stepIcon === undefined ? undefined : flowIconNode(stepIcon)}
       data-status={status}
       classNames={{ root: classes.root, label: classes.label }}
     >

@@ -158,7 +158,7 @@ export function PageHeader({
             status={status}
             statusWord={statusWord}
             statusColour={statusColour}
-          statusIcon={statusIcon}
+            statusIcon={statusIcon}
             subtitle={subtitle}
           />
         )}
@@ -185,21 +185,38 @@ export function PageHeader({
   const titleStyle = level === 'list' && phone ? TYPE.listTitle : TYPE.pageTitle;
   const heading = titleless ? (
     status ? (
-      <StatusBadge status={status} word={statusWord} stepColour={statusColour} stepIcon={statusIcon} />
+      <StatusBadge
+        status={status}
+        word={statusWord}
+        stepColour={statusColour}
+        stepIcon={statusIcon}
+      />
     ) : null
   ) : headAct ? (
     // A phone's record: the title and its chip (the chip after the title where it fits, under it where the title is long) and, at the line's end and its top, the edit.
     <div className={classes.headRow} data-lead={lead ? '' : undefined}>
       <div className={classes.headTitle}>
         <Title {...titleStyle}>{title}</Title>
-        {status && <StatusBadge status={status} word={statusWord} stepColour={statusColour} stepIcon={statusIcon} />}
+        {status && (
+          <StatusBadge
+            status={status}
+            word={statusWord}
+            stepColour={statusColour}
+            stepIcon={statusIcon}
+          />
+        )}
       </div>
       <div className={classes.headAct}>{headAct}</div>
     </div>
   ) : status ? (
     <Group gap="xs" align="center">
       <Title {...titleStyle}>{title}</Title>
-      <StatusBadge status={status} word={statusWord} stepColour={statusColour} stepIcon={statusIcon} />
+      <StatusBadge
+        status={status}
+        word={statusWord}
+        stepColour={statusColour}
+        stepIcon={statusIcon}
+      />
     </Group>
   ) : (
     <Title {...titleStyle}>{title}</Title>

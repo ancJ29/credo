@@ -177,7 +177,7 @@ export function DeliveriesPage(page: PageProps) {
                   requests={mine}
                   word={wordOf}
                   colour={colourOf}
- icon={iconOf}
+                  icon={iconOf}
                   today={page.today()}
                   cells={withTotal(['driver', 'customer', 'address', 'order'], collects)}
                   label={shownDay(one, language)}
@@ -256,7 +256,7 @@ export function DeliveriesPage(page: PageProps) {
                     requests={mine}
                     word={wordOf}
                     colour={colourOf}
- icon={iconOf}
+                    icon={iconOf}
                     today={page.today()}
                     cells={withTotal(['customer', 'address', 'order'], collects)}
                     label={driver.name}
