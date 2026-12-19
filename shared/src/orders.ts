@@ -450,6 +450,8 @@ export const deliveryRequestSchema = z
     order: z.strictObject({
       id: filedIdSchema('orders'),
       day: daySchema,
+      /** The order's own date where it is not its filing day (`day`), as the order holds it: the move's first day reads it through `orderDayOf`. */
+      orderedOn: daySchema.optional(),
       number: documentNumberSchema,
     }),
     customer: orderCustomerSchema,

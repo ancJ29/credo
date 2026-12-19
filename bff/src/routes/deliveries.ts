@@ -13,6 +13,7 @@ import {
   moveDeliveryRequestSchema,
   seenRequestSchema,
   moveStatusRequestSchema,
+  orderDayOf,
   sendableOn,
   FLOW_KINDS,
   mayMove,
@@ -158,7 +159,7 @@ export function registerDeliveryRoutes(
       const held = await findFiled(storage, 'deliveries', id);
       // One that no longer waits is shown as it is now, before any day is judged.
       if (held.record.state !== 'waiting') throw conflict(held);
-      if (!sendableOn(held.record.order.day, madeOn(id) as string, body.day)) {
+      if (!sendableOn(orderDayOf(held.record.order), madeOn(id) as string, body.day)) {
         throw new HttpError(400, 'Bad request', {
           details: 'a day on or after the order’s day, not too far from the day it was sent',
         });

@@ -1,4 +1,5 @@
 import {
+  orderDayOf,
   addDays,
   can,
   DAY_CLOSED,
@@ -350,7 +351,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               })}
               minDay={
                 [
-                  request.order.day,
+                  orderDayOf(request.order),
                   addDays(madeOn(request.id) as string, -SEND_BEHIND_DAYS),
                 ].sort()[1]
               }
