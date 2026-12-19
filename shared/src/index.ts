@@ -24,6 +24,7 @@ export * from './lists';
 export * from './order-history';
 export * from './orders';
 export * from './orders-flow';
+export * from './status-colours';
 export * from './permissions';
 export * from './phone';
 export * from './photo';
