@@ -8,7 +8,7 @@ import {
   type OrderHistoryReply,
   phoneShown,
 } from '@credo/shared';
-import { ActionIcon, Box, Divider, Group, Stack, Text, Title } from '@mantine/core';
+import { ActionIcon, Box, Divider, Group, Stack, Text } from '@mantine/core';
 import {
   IconCalendar,
   IconCircleX,
@@ -25,6 +25,7 @@ import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
 import { BackLink } from '../../components/atoms/BackLink';
 import { NoteMark } from '../../components/atoms/NoteMark';
 import { NAME_MARK, NamedIn, PersonName } from '../../components/atoms/PersonName';
+import { TitleRow } from '../../components/molecules/TitleRow';
 import { flowIconNode, flowTone, PRESS, TYPE } from '../../design-system/tokens';
 import { dayOf, minuteOf, shownDay } from '../../day';
 import { useMoney, numberOf } from '../../number';
@@ -84,11 +85,9 @@ export function NoteHead({
     <Stack gap="xs">
       {back && <BackLink href={back.href}>{back.words}</BackLink>}
       <Group justify="space-between" wrap="nowrap" align="flex-start" gap="sm">
-        <Group gap="xs" style={{ flex: 1, minWidth: 0 }}>
-          <Title {...TYPE.pageTitle} style={{ overflowWrap: 'anywhere' }}>
-            {t('orders.requestHead', { number: request.number })}
-          </Title>
-        </Group>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <TitleRow title={t('orders.requestHead', { number: request.number })} level="page" />
+        </div>
         <ActionMenu label={t('orders.requestActs')} acts={menu} />
       </Group>
       <Group gap="xs" align="center">
