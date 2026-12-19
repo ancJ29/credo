@@ -51,7 +51,7 @@ const whole = (text: string) => text.replaceAll('-', '\u2011');
 function initialsOf(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean).slice(-2);
   return words
-    .map((word) => Array.from(word)[0] ?? '')
+    .map((word) => [...word].slice(0, 1).join(''))
     .join('')
     .toLocaleUpperCase();
 }
