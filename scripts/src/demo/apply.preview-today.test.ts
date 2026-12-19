@@ -16,7 +16,7 @@ import { applyCopy, driverFor } from './apply';
 import { A1, asRoot, fresh, make, tenantOf, TODAY, useCStorage } from './apply-support';
 import { addDays, atMinute } from './days';
 import { writeLedger } from './ledger';
-import { plannedDeliveries, plannedOrders } from './orders';
+import { openFateOf, plannedDeliveries, plannedOrders } from './orders';
 
 useCStorage();
 
@@ -74,7 +74,10 @@ describe('today previewed, as far as the run’s moment goes', () => {
       early.map((one) => `${one.customer}|${one.madeAt}`).sort(),
     );
     const requests = await requestsOf(root);
-    const due = plannedDeliveries(A1.client, A1.scenario, TODAY);
+    // an order that stands at a step of the default flow (given its delivery note and waiting, or not yet given one) is not delivered
+    const due = plannedDeliveries(A1.client, A1.scenario, TODAY).filter(
+      (one) => openFateOf(A1.client, A1.scenario, one, TODAY) === null,
+    );
     const delivered = requests.filter((one) => one.state === 'delivered');
     expect(delivered).toHaveLength(due.filter((one) => one.deliverAt <= MIDDAY).length);
     expect(requests.some((one) => one.state === 'waiting')).toBe(true);

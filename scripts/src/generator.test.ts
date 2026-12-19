@@ -730,7 +730,8 @@ describe('the demo generator', () => {
 
         expect(around).toHaveLength(specs.length);
         const count = (kind: string) => specs.filter((one) => one.kind === kind).length;
-        const placed = specs.filter((one) => one.kind !== 'draft');
+        // a draft and an order not yet given its delivery note have no request
+        const placed = specs.filter((one) => one.kind !== 'draft' && one.kind !== 'ungiven');
         expect(around.filter((one) => one.state === 'draft')).toHaveLength(count('draft'));
         expect(around.filter((one) => one.state === 'cancelled')).toHaveLength(
           count('order-cancelled'),
@@ -749,10 +750,20 @@ describe('the demo generator', () => {
         for (const one of around.filter((one) => one.day === TODAY)) {
           expect(one.madeAt).toBeLessThanOrEqual(now);
         }
-        // every day with a request before today is closed, by driver, and none of today's or later
+        // a driver's day before today is closed unless one of its requests still waits (a late delivery, "Trễ"): a day
+        // is closed where some driver has no waiting request, and none of today's or later
+        const driverDays = new Map<string, boolean>();
+        for (const one of placed.filter((spec) => spec.sentFor! < TODAY)) {
+          const key = `${one.sentFor!}|${one.driver!}`;
+          driverDays.set(key, (driverDays.get(key) ?? false) || one.kind === 'waiting');
+        }
         const closedDays = [...new Set(closed.map((one) => one.day))].sort();
         expect(closedDays).toEqual(
-          [...new Set(placed.map((one) => one.sentFor!))].filter((day) => day < TODAY).sort(),
+          [
+            ...new Set(
+              [...driverDays].filter(([, waiting]) => !waiting).map(([key]) => key.split('|')[0]),
+            ),
+          ].sort(),
         );
       });
 
