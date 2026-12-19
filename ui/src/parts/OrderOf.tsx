@@ -24,7 +24,7 @@ import { Loaded } from '../frame/Loaded';
 import { type SendChoice, useSendChoice } from './OrderParts';
 import { AddPersonDialog } from './AddPersonDialog';
 import { Editor } from './OrderForm';
-import { type Done, orderCallHref, OrderStatusRow, useSteps } from './OrderSteps';
+import { type Done, orderCallHref, OrderStatusRow, useReopenAct, useSteps } from './OrderSteps';
 import { Dialog } from '../components/organisms/Dialog';
 import { customerPathFor } from './personPaths';
 import { putDoc, putOrder } from '../copies';
@@ -153,6 +153,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   // A phone's "⋯" menu opens the correction (each press counts one) and the day's window.
   const [askedCorrect, setAskedCorrect] = useState(0);
   const [movingDay, setMovingDay] = useState(false);
+  // Each press of the menu's "Chuyển về nháp" asks the reopen (its window is the status row's).
+  const [askedReopen, setAskedReopen] = useState(0);
   const editing = record.editing || (phone && typed);
   // A pull from the page's top reads the order again while it is read, never over a draft's boxes.
   const pulling = usePullMark(copy.check, phone && !editing, t('common.copyRefresh'));
@@ -217,6 +219,17 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const mayCorrect = doc !== null && editor && correctable(doc.record, copy.live?.record);
   const mayMoveDay = editor && !!copy.live;
   const call = doc ? orderCallHref(doc) : undefined;
+  const reopen = useReopenAct(page, doc, editor);
+  // "Chuyển về nháp" is a menu act at every width, after the copy.
+  const reopenActs = reopen
+    ? [
+        {
+          label: reopen.word,
+          icon: reopen.icon,
+          onClick: () => setAskedReopen((was) => was + 1),
+        },
+      ]
+    : [];
   // A phone's other acts, after the copy: the correction, the delivery's day and the call, each as its button was on the page.
   const phoneActs = [
     ...copyAct,
@@ -238,6 +251,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           },
         ]
       : []),
+    ...reopenActs,
     ...(call
       ? [
           {
@@ -275,7 +289,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           : []),
         ...phoneActs,
       ]
-    : copyAct;
+    : [...copyAct, ...reopenActs];
 
   // The page's own main act, besides the next move: the press to the driver's page, or the confirm and the send (a card, a dialog or a quick act).
   // Where a company confirms first, a confirmed order's give is not one: the row's next step is filled, the give only at a step with none.
@@ -314,6 +328,27 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       mayEdit={editor}
       mayCancel={canceller}
       urgent={phone ? undefined : urgent.act}
+      reopenPressed={askedReopen}
+      onDone={(saved) => putOrder(client, saved)}
+      onTheirs={onTheirs}
+    />
+  );
+
+  // The take-away ("Hủy") is the page's last part, after the tabs and their open panel, at every width.
+  const cancelRow = doc && (
+    <OrderStatusRow
+      key={`cancel:${doc.v}`}
+      part="cancel"
+      page={page}
+      doc={doc}
+      steps={steps}
+      choice={choice}
+      unsaved={typed}
+      plain={correcting}
+      filled={false}
+      confirmFirst={confirmFirst}
+      mayEdit={editor}
+      mayCancel={canceller}
       onDone={(saved) => putOrder(client, saved)}
       onTheirs={onTheirs}
     />
@@ -484,6 +519,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 onTab={onTab}
               />
             )}
+            {cancelRow}
             <AddingPerson page={page} choice={choice} />
           </PageShell>
         </Box>
