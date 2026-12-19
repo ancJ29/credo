@@ -36,7 +36,7 @@ export const DEMO_CONFIG: TenantConfig = {
   colour: DEMO_COLOUR,
   whiteHeader: false,
   whiteMenu: false,
-  menuIcons: false,
+  menuIcons: true,
   languages: ['vi', 'en'],
   defaultLanguage: 'vi',
   formattedName: '',
