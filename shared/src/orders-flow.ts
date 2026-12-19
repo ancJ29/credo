@@ -16,6 +16,9 @@ const goodsLines = (lines: readonly { productId: string; quantity: number }[]) =
   lines.map(({ productId, quantity }) => ({ item: productId, quantity }));
 const LIVE_ORDER = ['confirmed', 'fulfilled'];
 
+/** Whether an order is not yet finished: its state is neither of the order kind's ends (fulfilled, cancelled). */
+export const orderOpen = (order: Pick<Order, 'state'>) => !ORDER_FLOW.ends.includes(order.state);
+
 /** What the engine is told of an order: its stages, its buttons (the checks of a person's press stay in the
  * route), the delivery it names, and what holds whatever a company's config says: an order cancelled
  * cancels its waiting delivery. */

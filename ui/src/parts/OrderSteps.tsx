@@ -13,7 +13,7 @@ import {
   statusOf,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type OrderResult } from '../api';
 import { newId } from '../ids';
@@ -197,6 +197,7 @@ export function OrderStatusRow({
   confirmFirst,
   mayEdit,
   mayCancel,
+  urgent,
   plain = false,
   filled,
   onDone,
@@ -218,6 +219,8 @@ export function OrderStatusRow({
   mayEdit: boolean;
   /** Whoever cancels orders: the cancel is drawn only then. */
   mayCancel: boolean;
+  /** The press that marks the order urgent or takes the mark off, plain, after the give and the reopen; none draws none (a phone has it in the "⋯" menu). */
+  urgent?: { word: string; icon: ReactNode; onPress: () => void };
   onDone: (saved: SavedOrder) => void;
   onTheirs: (current: OrderDoc) => void;
 }) {
@@ -291,6 +294,9 @@ export function OrderStatusRow({
       icon: iconOf('order', 'reopen'),
       onPress: () => setAsking('reopen'),
     });
+  }
+  if (urgent !== undefined) {
+    acts.push({ key: 'urgent', word: urgent.word, symbol: urgent.icon, onPress: urgent.onPress });
   }
   const takeRest = mayCancel && resting && order.request === null && order.returning !== true;
   // the engine's cancel is drawn only where it can be pressed: never on an order already delivered or cancelled

@@ -9,6 +9,7 @@ import {
   type EmployeeDoc,
   type Language,
   type OrderDoc,
+  orderOpen,
   type SavedOrder,
   type SaveOrderRequest,
 } from '@credo/shared';
@@ -34,6 +35,7 @@ import { useStatusWords } from '../flow';
 import { CustomerReturn } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { OrderCorrected } from './CorrectedNotice';
+import { useUrgent } from './OrderUrgent';
 import { OrderCorrect, OrderMoveDay } from './OrderCorrect';
 import { useTurns } from '../turns';
 import { NeverSignedIn } from './NeverSignedIn';
@@ -185,6 +187,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     record.clear();
     record.restart();
   };
+  const urgent = useUrgent(page, doc, typed, (saved) => putOrder(client, saved), onTheirs);
   const save = (request: SaveOrderRequest, changed: string[]) =>
     void record.save<Extract<OrderResult, { kind: 'done' }>>(
       () => page.api.saveOrder(id, request),
@@ -267,6 +270,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               },
             ]
           : []),
+        ...(urgent.act
+          ? [{ label: urgent.act.word, icon: urgent.act.icon, onClick: urgent.act.onPress }]
+          : []),
         ...phoneActs,
       ]
     : copyAct;
@@ -307,6 +313,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       confirmFirst={confirmFirst}
       mayEdit={editor}
       mayCancel={canceller}
+      urgent={phone ? undefined : urgent.act}
       onDone={(saved) => putOrder(client, saved)}
       onTheirs={onTheirs}
     />
@@ -362,8 +369,15 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                   ) : undefined
                 }
                 tags={
-                  held ? (
-                    <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag>
+                  held || (doc.record.urgent === true && orderOpen(doc.record)) ? (
+                    <>
+                      {doc.record.urgent === true && orderOpen(doc.record) && (
+                        <Tag meaning="warning">{t('orders.urgent')}</Tag>
+                      )}
+                      {held ? (
+                        <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag>
+                      ) : null}
+                    </>
                   ) : undefined
                 }
                 buttons={statusRow}
@@ -398,6 +412,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               onReload={() => record.theirs && onTheirs(record.theirs)}
             />
             {steps.refusal && <FormMessage kind="error">{t(steps.refusal)}</FormMessage>}
+            {urgent.says}
             {doc.record.state === 'confirmed' && doc.record.request && (
               <OpenToDeliver
                 page={page}

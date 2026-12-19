@@ -59,6 +59,8 @@ export type OrderRow = {
   line: string;
   total?: string | undefined;
   badge: ReactNode;
+  /** An order marked urgent and not finished: its row on the red ground. */
+  urgent?: boolean;
 };
 
 /** A day's group: its head ("Hôm nay · 19/12/2026 · 11 đơn"), its rows and, where more wait, the press that shows them. */
@@ -71,7 +73,12 @@ export type OrderGroup = {
 
 /** The phone's orders: a head a day, then a row each, the whole row the link to the order, running to the screen's edges. */
 export function OrderPhoneList({ groups }: { groups: OrderGroup[] }) {
-  const style = { '--muted': ORDER_ROWS.muted, '--head-bg': ORDER_ROWS.head } as CSSProperties;
+  const style = {
+    '--muted': ORDER_ROWS.muted,
+    '--head-bg': ORDER_ROWS.head,
+    '--urgent-bg': ORDER_ROWS.urgent.bg,
+    '--urgent-ink': ORDER_ROWS.urgent.ink,
+  } as CSSProperties;
   return (
     <div className={classes.list} style={style}>
       {groups.map(({ key, title, rows, more }) => (
@@ -79,8 +86,12 @@ export function OrderPhoneList({ groups }: { groups: OrderGroup[] }) {
           <Text component="h3" className={classes.head} fz="0.8125rem" fw={WEIGHTS.emphasis}>
             {title}
           </Text>
-          {rows.map(({ key: row, to, name, line, total, badge }) => (
-            <Link key={row} to={to} className={classes.row}>
+          {rows.map(({ key: row, to, name, line, total, badge, urgent }) => (
+            <Link
+              key={row}
+              to={to}
+              className={urgent === true ? `${classes.row} ${classes.urgent}` : classes.row}
+            >
               <span className={classes.left}>
                 <Text component="span" className={classes.name} fz="1rem" fw={WEIGHTS.emphasis}>
                   {name}

@@ -72,6 +72,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+.urgent {
+  background: var(--urgent-bg);
+  color: var(--urgent-ink);
+  --muted: var(--urgent-ink);
+}
+
 .row:active {
   background: var(--credo-hover-ink);
 }

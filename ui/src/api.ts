@@ -70,6 +70,7 @@ import {
   type ReceivedBackRequest,
   type CorrectOrderRequest,
   type SeenRequest,
+  type UrgentOrderRequest,
   type ReturnRequest,
   type MoveDeliveryRequest,
   type MoveStatusRequest,
@@ -1629,6 +1630,11 @@ export function createApi({
     /** An order's corrected mark read and cleared. */
     async seenOrder(id: string, request: SeenRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.seen(id), request);
+    },
+
+    /** An order marked urgent, or taken off, over the version read. */
+    async markOrderUrgent(id: string, request: UrgentOrderRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.urgent(id), request);
     },
 
     /** A delivery's corrected mark read and cleared by its driver. */

@@ -1,0 +1,29 @@
+info:
+  name: Mark an order urgent
+  type: http
+  seq: 14
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/orders/:id/urgent"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "urgent": true }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The order marked urgent ("Gấp") by whoever may edit orders, over the version read, or taken off with "urgent": false. The order and the delivery it waits on are written together. One already as asked is answered as it stands; an order that is finished is a 409.

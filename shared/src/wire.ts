@@ -102,6 +102,8 @@ export const orderRoutes = {
   correct: (id: string) => `${ROUTES.orders}/${id}/correct`,
   /** The order's "corrected" mark read, and cleared. */
   seen: (id: string) => `${ROUTES.orders}/${id}/seen`,
+  /** The order marked urgent, or not. */
+  urgent: (id: string) => `${ROUTES.orders}/${id}/urgent`,
   /** The order moved to another of the company's statuses inside its stage. */
   status: (id: string) => `${ROUTES.orders}/${id}/status`,
   /** The goods of a cancelled order or delivery received back in the warehouse. */
