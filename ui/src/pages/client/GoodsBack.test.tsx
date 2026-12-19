@@ -41,13 +41,11 @@ describe('a driver says a delivery could not be made', () => {
     async (width) => {
       atWidth(width);
       const drawn = openApp(`/my-deliveries/${mine.id}`, { as: TUNG, language: 'vi' });
-      // a phone's danger zone is folded when the page opens
-      if (width === 'phone')
-        await user.click(await screen.findByRole('button', { name: words.parts.dangerZone }));
+      // the press that says it was not delivered opens the reasons, on a phone and wide alike
       await user.click(await screen.findByRole('button', { name: words.myDeliveries.fail }));
       expect(drawn.api.failDelivery).not.toHaveBeenCalled();
       await user.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
-      await user.click(screen.getByRole('button', { name: words.myDeliveries.failConfirm }));
+      await user.click(screen.getByRole('button', { name: words.myDeliveries.failMain }));
 
       await waitFor(() => expect(drawn.api.failDelivery).toHaveBeenCalledOnce());
       const [at, body] = drawn.api.failDelivery.mock.calls[0];
@@ -56,10 +54,10 @@ describe('a driver says a delivery could not be made', () => {
         words.orders.reasonAway,
         true,
       ]);
+      // the page says it was cancelled, with the reason, in the driver's own banner
+      expect(await screen.findByText(words.myDeliveries.cancelledTitle)).toBeTruthy();
       expect(
-        await screen.findByText(
-          words.orders.failedWhy.replace('{{reason}}', words.orders.reasonAway),
-        ),
+        screen.getByText(words.orders.cancelledWhy.replace('{{reason}}', words.orders.reasonAway)),
       ).toBeTruthy();
       expect(screen.queryByRole('button', { name: words.myDeliveries.fail })).toBeNull();
     },
@@ -73,7 +71,7 @@ describe('a driver says a delivery could not be made', () => {
     });
     await user.click(await screen.findByRole('button', { name: words.myDeliveries.fail }));
     await user.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
-    await user.click(screen.getByRole('button', { name: words.myDeliveries.failConfirm }));
+    await user.click(screen.getByRole('button', { name: words.myDeliveries.failMain }));
     expect((await screen.findByRole('alert')).textContent).toBe(words.myDeliveries.failFailed);
     drawn.unmount();
 
@@ -91,7 +89,7 @@ describe('a driver says a delivery could not be made', () => {
     });
     await user.click(await screen.findByRole('button', { name: words.myDeliveries.fail }));
     await user.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
-    await user.click(screen.getByRole('button', { name: words.myDeliveries.failConfirm }));
+    await user.click(screen.getByRole('button', { name: words.myDeliveries.failMain }));
     await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
     await waitFor(() => expect(moved.api.failDelivery).toHaveBeenCalledOnce());
   });
@@ -116,8 +114,9 @@ describe('a driver says a delivery could not be made', () => {
         }),
     });
     expect(
-      await screen.findByText(words.orders.failedWhy.replace('{{reason}}', 'Hết hàng')),
+      await screen.findByText(words.orders.cancelledWhy.replace('{{reason}}', 'Hết hàng')),
     ).toBeTruthy();
+    expect(screen.getByText(words.myDeliveries.cancelledTitle)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.fail })).toBeNull();
   });
 });

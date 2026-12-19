@@ -231,9 +231,7 @@ describe('a delivery request’s buttons follow its own rights', () => {
     await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelRequest }));
     await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
     await userEvent.click(
-      await screen.findByRole('button', {
-        name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
-      }),
+      await screen.findByRole('button', { name: words.orders.cancelNoteConfirm }),
     );
     expect((await screen.findByRole('status')).textContent).toContain(
       words.orders.requestCancelled,
@@ -249,12 +247,14 @@ describe('a driver’s day', () => {
       as: 'EMP-0001',
       override: holding('deliveries.canView', 'deliveries.canDelete'),
     });
-    await heading(words.reconcile.title.replace('{{name}}', 'Võ Thanh Tùng'));
+    expect(await screen.findByText(/^Võ Thanh Tùng · /)).toBeTruthy();
+    await screen.findByRole('heading', { name: words.reconcile.open });
     expect(screen.queryByRole('button', { name: words.reconcile.close })).toBeNull();
     canceller.unmount();
 
     openApp(day, { as: 'EMP-0001', override: holding('deliveries.canView', 'deliveries.canEdit') });
-    await heading(words.reconcile.title.replace('{{name}}', 'Võ Thanh Tùng'));
+    expect(await screen.findByText(/^Võ Thanh Tùng · /)).toBeTruthy();
+    await screen.findByRole('heading', { name: words.reconcile.open });
     expect(await screen.findByRole('button', { name: words.reconcile.close })).toBeTruthy();
   });
 });

@@ -399,11 +399,13 @@ describe('Settings › Statuses and rules', () => {
     await user.click(screen.getByRole('button', { name: vi.settings.save }));
     expect(await screen.findByText(vi.setup.saved)).toBeTruthy();
 
-    // a draft offers the confirm by its act, whose dialog is titled by it
+    // a draft offers the confirm by its act; the window it opens is credo's own "Tạo phiếu giao"
     await user.click(screen.getByRole('link', { name: 'draft' }));
     await user.click(await screen.findByRole('button', { name: 'Chốt đơn' }));
     expect(
-      within(await screen.findByRole('dialog')).getByRole('heading', { name: 'Chốt đơn' }),
+      within(await screen.findByRole('dialog')).getByRole('heading', {
+        name: new RegExp(`^${vi.orders.confirm}`),
+      }),
     ).toBeTruthy();
     await user.keyboard('{Escape}');
 

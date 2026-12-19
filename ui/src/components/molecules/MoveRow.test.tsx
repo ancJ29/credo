@@ -278,7 +278,7 @@ describe('MoveRow, the page’s own presses', () => {
     expect(onMove).toHaveBeenCalledWith('a');
   });
 
-  it('arranged, below 1200: the main beside the plain press, the rest in rows of two and a lone one the whole width', () => {
+  it('arranged, below 1200: the main beside the plain press, each as wide as its words, the rest in rows of two and a lone one the whole width', () => {
     atWidth('rows');
     const { container } = draw(row({ arranged: true }));
 
@@ -291,8 +291,15 @@ describe('MoveRow, the page’s own presses', () => {
       ['Hủy đơn'],
     ]);
     const first = [...lines[0].children] as HTMLElement[];
-    expect(first[0].style.flex).toBe('1.4 1 0px');
-    expect(first[1].style.flex).toBe('1 1 0px');
+    // each as wide as its words, the two on one line when they fit and one a line when they do not
+    expect(first[0].style.flex).toBe('1 1 auto');
+    expect(first[1].style.flex).toBe('1 1 auto');
+    expect((first[0].parentElement as HTMLElement).style.flexWrap).toBe('wrap');
+    // the rest in rows of two share the line evenly
+    expect(([...lines[1].children] as HTMLElement[]).map((one) => one.style.flex)).toEqual([
+      '1 1 0px',
+      '1 1 0px',
+    ]);
   });
 
   it('arranged, below 1200 with no main and no plain press: the rows hold the rest only', () => {
