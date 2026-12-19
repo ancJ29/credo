@@ -81,7 +81,7 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 | A deleted customer or product leaves old orders as written | A draft that names it cannot be saved or given, and says which is gone. Deleting needs a right of its own, which the owner can take away like the others |
 | A staff, customer or product code may change; an order or delivery number never | Whoever may edit the record can fix a code at any time. Orders and requests made before the new shape keep their old codes (DH-00042) |
 | The deliveries list reads one day or a range | A range may cover up to 31 days; it shows a group for each day, each request with its driver. Closing a driver's day stays on one day |
-| On a phone, a record has a dock | An order's or person's page has no top or bottom bar there; at its foot a dock holds back, the kind's list and home. The bottom bar elsewhere holds home, three pages and "Khác" (customers are in it) |
+| On a phone, a record has a dock | An order's or person's page has no top or bottom bar there; at its foot a dock holds back, the kind's list and home. The bottom bar elsewhere holds home, three more pages and "Khác" (a person who has more than three pages beside home finds the rest, customers among them, in "Khác") |
 | A history is kept 180 days | An order's and a person's history reach back that far |
 | When somebody leaves, lock them | A locked person cannot sign in and their history stays. The owner may also delete a person; the owner cannot be locked |
 | Two people save one order | The second is told it changed and is not saved |
@@ -103,7 +103,7 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 - Correcting a confirmed order.
 - A price or discount by hand.
 - A report of totals, a customer's debt.
-- A search past the weeks the orders page has read.
+- A search past the weeks the orders page has read, for anything but an order's code: a code typed in full finds its order on any day, a name or a phone only among the weeks read.
 - A forgotten password reset without the owner, a list sent out to Excel.
 - The console's "Usage & costs" and "Activity log": empty "coming soon" pages.
 - An address corrected after an order is given does not reach its waiting delivery.
@@ -123,4 +123,4 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 - What comes next is in [Next, in order](../products.md#next-in-order).
 - **To ask for a change,** tell us what the person at the screen cannot do and why it matters. Question and answer are written on the [questions and answers](questions.md) page.
 
-Last read against the system on 2026-12-19 (pre-merge c301dc2be). It is read again as each campaign closes and every Friday.
+Last read against the system on 2026-12-19 07:14. It is read again as each campaign closes and every Friday.

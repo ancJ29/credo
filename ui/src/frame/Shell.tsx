@@ -179,7 +179,7 @@ const SHORT = {
 
 /** The signed-in frame, in the old app's layout: the coloured header (the company's name beside its
  * logo, the drawn one where none is uploaded, the language, the user) over a coloured side menu on a PC that a button hides, and
- * a bar of the first three pages and More on a phone; and a page. */
+ * a bar of home, three pages and More on a phone (the operator's four pages and More); and a page. */
 export function Shell({
   brand,
   look,
