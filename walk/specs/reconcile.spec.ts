@@ -151,22 +151,15 @@ async function walk(page: Page, language: Language, width: number) {
   const words = DICTIONARIES[language];
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
-  /** The way to a driver's day as a person finds it: from 768 the link beside the driver's requests; on a phone the group's first row, a button named "Reconcile" inside the group headed by the driver's name and count. */
+  /** The way to a driver's day as a person finds it: the close row inside the driver's card, a link named for the driver at every width. */
   const reconcileOf = (name: string) =>
-    width < WIDTHS.tablet
-      ? page
-          .getByRole('region', { name: new RegExp(`^${name} · \\d+$`) })
-          .getByRole('button', { name: words.reconcile.open, exact: true })
-      : page.getByRole('link', {
-          name: words.reconcile.openFor.replace('{{name}}', name),
-          exact: true,
-        });
+    page.getByRole('link', {
+      name: words.reconcile.openFor.replace('{{name}}', name),
+      exact: true,
+    });
   const reconcileLink = reconcileOf(driver.name);
-  /** The day's title: on a phone the name of the row that opened it, from 768 the driver's name in it. */
-  const dayTitle =
-    width < WIDTHS.tablet
-      ? words.reconcile.open
-      : words.reconcile.title.replace('{{name}}', driver.name);
+  /** The day's title, "Đối soát" at every width; the driver and the day are its line under it. */
+  const dayTitle = words.reconcile.open;
   /** A driver's day opened, with the cash typed: the field takes the digits as a person types them. */
   const typed = async (opening: Opening) => {
     const client = await open(page, language, opening);
@@ -195,9 +188,8 @@ async function walk(page: Page, language: Language, width: number) {
   // 2. A driver's day: the delivered and their sum, the one waiting apart.
   await reconcileLink.click();
   await expect(title(dayTitle)).toBeVisible();
-  await expect(
-    page.getByRole('heading', { level: 3, name: words.reconcile.waitingTitle }),
-  ).toBeVisible();
+  // the waiting note's card is headed with its count, the line under it saying it is cancelled by the close
+  await expect(page.getByText(words.reconcile.waitingHead.replace('{{n}}', '1'))).toBeVisible();
   await allDaysRead(page);
   await at('reconcile-2-day');
 
@@ -214,16 +206,10 @@ async function walk(page: Page, language: Language, width: number) {
   // 5. Closed: to collect, handed in, the gap, who closed it.
   await asked({ path: DAY_PATH });
   await press(words.reconcile.closeConfirm);
-  await expect(page.getByRole('status')).toContainText(words.reconcile.closedNow);
-  // On a phone the closed figures are fields under their heading; from 768 the table named by it.
-  if (width < WIDTHS.tablet) {
-    await expect(
-      page.getByRole('heading', { level: 3, name: words.reconcile.closedTitle, exact: true }),
-    ).toBeVisible();
-    await expect(page.getByText(words.reconcile.handedIn, { exact: true })).toBeVisible();
-  } else {
-    await expect(page.getByRole('table', { name: words.reconcile.closedTitle })).toBeVisible();
-  }
+  await expect(page.getByText(words.reconcile.closedNow, { exact: true })).toBeVisible();
+  // At every width the closed box leads the money card, and the cash is read as text beside its label (no box).
+  await expect(page.getByText(words.reconcile.closedTitle, { exact: true })).toBeVisible();
+  await expect(page.getByText(words.reconcile.cash, { exact: true })).toBeVisible();
   await at('reconcile-5-closed');
 
   // 6. Yesterday: every driver's day closed, one short.

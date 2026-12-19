@@ -380,9 +380,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 6. A delivery request opened.
   await openRequest(waiting.number);
-  await expect(
-    title(words.orders.requestTitle.replace('{{number}}', waiting.number)),
-  ).toBeVisible();
+  await expect(title(words.orders.requestHead.replace('{{number}}', waiting.number))).toBeVisible();
   await at('orders-6-request');
 
   // 7. A request cancelled; its order offers to send it again. The cancel is the red button of the request's status row at every
@@ -390,7 +388,7 @@ async function walk(page: Page, language: Language, width: number) {
   await press(words.orders.cancelRequest);
   // the cancel asks why first: the main waits for a reason
   await page.getByRole('radio', { name: words.orders.reasonAway, exact: true }).check();
-  await press(words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number));
+  await press(words.orders.cancelNoteConfirm);
   await expect(page.getByRole('status')).toContainText(words.orders.requestCancelled);
   await page.getByRole('link', { name: words.orders.openOrder }).click();
   // The order's give again is a button of its status row, at every width.
@@ -470,15 +468,9 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: '/deliveries' });
   await openRequest(delivered.number);
   await expect(
-    title(words.orders.requestTitle.replace('{{number}}', delivered.number)),
+    title(words.orders.requestHead.replace('{{number}}', delivered.number)),
   ).toBeVisible();
-  // On a phone the proof is a fold, closed when the page opens; its photo is read at the first opening.
-  if (width < WIDTHS.tablet) {
-    await page
-      .getByRole('main')
-      .getByRole('button', { name: exactly(words.orders.proofTitle), expanded: false })
-      .click();
-  }
+  // A delivered note opens on its proof tab at every width: its photo is drawn at once.
   const proof = page.getByRole('img', { name: words.orders.proofAlt });
   await expect(proof).toBeVisible();
   await expect(proof).toHaveJSProperty('complete', true);
@@ -517,16 +509,8 @@ async function walk(page: Page, language: Language, width: number) {
   // delivered without sending, so the office reads that it did not arrive, never a broken picture.
   await open(page, language, { path: '/deliveries', photoLost: true });
   await openRequest(waiting.number);
-  await expect(
-    title(words.orders.requestTitle.replace('{{number}}', waiting.number)),
-  ).toBeVisible();
-  // On a phone the proof is a fold, closed when the page opens; its photo is read at the first opening.
-  if (width < WIDTHS.tablet) {
-    await page
-      .getByRole('main')
-      .getByRole('button', { name: exactly(words.orders.proofTitle), expanded: false })
-      .click();
-  }
+  await expect(title(words.orders.requestHead.replace('{{number}}', waiting.number))).toBeVisible();
+  // A delivered note opens on its proof tab at every width: its photo is drawn at once.
   await expect(page.getByRole('alert')).toContainText(words.orders.proofMissing);
   await at('orders-15-photo-missing');
 
