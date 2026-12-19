@@ -1,4 +1,12 @@
-import { DAY_CLOSED, goneOf, LIST_FULL, PAGE_BEHIND, WRONG_DATE, ORDER_DATE_REFUSED, DELIVER_DATE_REFUSED } from '@credo/shared';
+import {
+  DAY_CLOSED,
+  goneOf,
+  LIST_FULL,
+  PAGE_BEHIND,
+  WRONG_DATE,
+  ORDER_DATE_REFUSED,
+  DELIVER_DATE_REFUSED,
+} from '@credo/shared';
 import type { TFunction } from 'i18next';
 
 /** The words of a failed save, step, add or import: what the BFF's refusal marked, said as what it is (the

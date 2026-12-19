@@ -3275,22 +3275,25 @@ export function createFakeApi({
           !plannableOn(day, request.deliverOn)
         )
           throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
-        const made: Order = datedAs({
-          id: request.id,
-          number: dayCode(
-            documentSetups.orders.setup.numbering,
+        const made: Order = datedAs(
+          {
+            id: request.id,
+            number: dayCode(
+              documentSetups.orders.setup.numbering,
+              day,
+              drawn(ordersAt(day), 'orders', day),
+            ),
             day,
-            drawn(ordersAt(day), 'orders', day),
-          ),
-          day,
-          state: 'draft',
-          ...priced(request),
-          request: null,
-          madeAt: Date.now(),
-          extra: structuredClone(request.extra),
-          ...(request.note ? { note: request.note } : {}),
-          ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
-        }, request);
+            state: 'draft',
+            ...priced(request),
+            request: null,
+            madeAt: Date.now(),
+            extra: structuredClone(request.extra),
+            ...(request.note ? { note: request.note } : {}),
+            ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
+          },
+          request,
+        );
         enter('order.create', made.id, null, { number: made.number, day: made.day });
         return {
           kind: 'done' as const,

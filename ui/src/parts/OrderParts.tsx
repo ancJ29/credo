@@ -555,7 +555,13 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
   return {
     driverId,
     /** The day picked; a day cleared is '', which is before any order's day. */
-    day: picked ?? (planned !== undefined && opensOn(today, minDay, planned) ? planned : today < minDay ? minDay : today),
+    day:
+      picked ??
+      (planned !== undefined && opensOn(today, minDay, planned)
+        ? planned
+        : today < minDay
+          ? minDay
+          : today),
     onDriver: (id: string) => {
       setDriverId(id);
       setAdded(null);

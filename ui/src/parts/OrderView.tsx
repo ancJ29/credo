@@ -144,7 +144,10 @@ export function OrderView({
   const none = noRequestOf(t, order);
   // The planned day shows while no delivery is live and nothing was delivered; once sent, the delivery's own day does.
   const planned =
-    order.deliverOn !== undefined && request === null && !hasParts(order) && order.state !== 'fulfilled'
+    order.deliverOn !== undefined &&
+    request === null &&
+    !hasParts(order) &&
+    order.state !== 'fulfilled'
       ? shownDay(order.deliverOn, language)
       : null;
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
@@ -219,10 +222,7 @@ export function OrderView({
               title={t('orders.details')}
               line={shownDay(orderDayOf(order), language)}
             >
-              <DetailField
-                label={t('orders.day')}
-                value={shownDay(orderDayOf(order), language)}
-              />
+              <DetailField label={t('orders.day')} value={shownDay(orderDayOf(order), language)} />
               {planned && <DetailField label={t('orders.deliverOn')} value={planned} />}
               {customer}
               <NoteLine note={order.note} />

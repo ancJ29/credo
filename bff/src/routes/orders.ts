@@ -233,20 +233,23 @@ export function registerOrderRoutes(
         // The number is drawn in the day's own list, in the write of the order: a list moved by another
         // add is read again and the number drawn again.
         const count = nextDayNumber(list, 'orders', day);
-        const order: Order = datedAs({
-          id,
-          number: dayCode(numbering, day, count),
-          day,
-          state: 'draft',
-          customer,
-          lines,
-          total,
-          request: null,
-          madeAt: now(),
-          extra: body.extra,
-          ...(body.note ? { note: body.note } : {}),
-          ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
-        }, body);
+        const order: Order = datedAs(
+          {
+            id,
+            number: dayCode(numbering, day, count),
+            day,
+            state: 'draft',
+            customer,
+            lines,
+            total,
+            request: null,
+            madeAt: now(),
+            extra: body.extra,
+            ...(body.note ? { note: body.note } : {}),
+            ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
+          },
+          body,
+        );
         return { put: [order], numbering: { ...list.numbering, orders: count }, answer: null };
       });
       // Pressed at the same moment as another: the one that wrote first is the order.
