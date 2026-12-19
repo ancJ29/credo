@@ -2,8 +2,6 @@ import {
   DEFAULT_FLOW,
   FLOW_KINDS,
   FLOW_LIMITS,
-  colourValues,
-  FLOW_COLOURS,
   type FlowColour,
   type FlowConfig,
   type Language,
@@ -15,7 +13,6 @@ import {
   Checkbox,
   Group,
   Select,
-  SimpleGrid,
   Stack,
   Text,
   TextInput,
@@ -25,12 +22,11 @@ import { IconArrowDown, IconArrowUp, IconPencil, IconPlus } from '@tabler/icons-
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { Tooltip } from '../components/atoms/Tooltip';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { ICON_SIZES, PRESS, PRESS_QUERY, TYPE, WIDE_QUERY } from '../design-system/tokens';
+import { ICON_SIZES, PRESS, PRESS_QUERY, TYPE } from '../design-system/tokens';
 import { useCredoWords, usePageWords, useStateWord } from '../flow';
 import {
   actIn,
@@ -38,8 +34,6 @@ import {
   canAdd,
   canMove,
   changed,
-  colourIn,
-  iconIn,
   declaredRule,
   type FlowDraft,
   goodsAllowed,
@@ -71,7 +65,8 @@ import {
 import { flowPath, type FlowStep, type TurnDepartment } from '../flowView';
 import { useMatches } from '../useMatches';
 import { DeleteButton } from './DeleteButton';
-import { FlowPath } from './FlowPath';
+import { ColourPicker } from './ColourPicker';
+import { FlowPath, stepColour } from './FlowPath';
 import classes from './FlowPath.module.css';
 
 /** A status of a kind, as the editor names its row: `kind/key`. */
@@ -260,9 +255,6 @@ function StatusPanel({
       : null;
   const back = useMemo(() => wayBack(FLOW_KINDS, draft, kind, key), [draft, kind, key]);
   const goods = goodsAllowed(FLOW_KINDS, draft, kind, key);
-  /** The name of a colour in the choice: the design's own name for it, in the language read. */
-  const colourName = (colour: FlowColour) =>
-    colourValues(colour)?.label[i18n.language === 'en' ? 'en' : 'vi'] ?? colour;
   const goodsWord = (one: string) => t(`flow.goods.${one}`, { defaultValue: one });
   const shown = startsRule(draft, kind) || choosing;
 
@@ -321,34 +313,6 @@ function StatusPanel({
           }
         />
       )}
-      <Select
-        label={t('flow.edit.colour')}
-        allowDeselect={false}
-        value={colourIn(draft, kind, key) ?? ''}
-        data={[
-          { value: '', label: t('flow.edit.colourDefault') },
-          ...FLOW_COLOURS.map((colour) => ({
-            value: colour,
-            label: colourName(colour),
-          })),
-        ]}
-        renderOption={({ option }) => (
-          <StatusBadge
-            status={step.stage as Status}
-            word={option.label}
-            stepColour={option.value === '' ? undefined : option.value}
-            stepIcon={iconIn(draft, kind, key)}
-          />
-        )}
-        onChange={(to) =>
-          onChange(
-            setColour(FLOW_KINDS, draft, kind, key, to || null, {
-              vi: placeholder('vi'),
-              en: placeholder('en'),
-            }),
-          )
-        }
-      />
       {offer && only !== null && (
         <Text>{t('flow.edit.ruleFixed', { kind: ofLink, status: nameOf(link, only) })}</Text>
       )}
@@ -526,7 +490,6 @@ export function FlowEditor({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const stateWord = useStateWord();
-  const wide = useMatches(null, WIDE_QUERY);
   const press = useMatches(null, PRESS_QUERY);
   const root = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState<string[]>([]);
@@ -624,7 +587,7 @@ export function FlowEditor({
           ))}
         </FormMessage>
       )}
-      <SimpleGrid cols={wide ? 2 : 1} spacing="lg" style={{ alignItems: 'start' }}>
+      <div className={classes.cards}>
         {Object.keys(FLOW_KINDS).map((kind) => (
           <FlowPath
             key={kind}
@@ -671,6 +634,30 @@ export function FlowEditor({
                     />
                   )}
                 </>
+              ),
+              picker: (step) => (
+                <ColourPicker
+                  value={stepColour(FLOW_KINDS, config, kind, step.key)}
+                  name={nameOf(kind, step.key)}
+                  onChange={(colour) => {
+                    const own = Object.hasOwn(
+                      FLOW_KINDS[kind as keyof typeof FLOW_KINDS].stands,
+                      step.key,
+                    );
+                    const credo = (to: Language) =>
+                      own
+                        ? i18n.getFixedT(to)(`orders.state.${step.key}`, {
+                            defaultValue: stateWord(step.key),
+                          })
+                        : '';
+                    onChange(
+                      setColour(FLOW_KINDS, draft, kind, step.key, colour, {
+                        vi: credo('vi'),
+                        en: credo('en'),
+                      }),
+                    );
+                  }}
+                />
               ),
               aside: (step) => {
                 const id = rowOf(kind, step.key);
@@ -733,7 +720,7 @@ export function FlowEditor({
             }}
           />
         ))}
-      </SimpleGrid>
+      </div>
       {!isDefault && (
         <div>
           <ActionButton
