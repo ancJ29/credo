@@ -234,7 +234,7 @@ async function walk(page: Page, language: Language, width: number) {
   await at('driver-2-request');
 
   // 3. On a phone the camera opens at once, over the whole screen, on its still picture (no picture from 768, where the file
-  // chooser opens); the shutter pressed, the photo taken, before it is sent.
+  // chooser opens; the walk's phone is a touch context, `hasTouch`, so the app takes it for a phone); the shutter pressed, the photo taken, before it is sent.
   await opened({ path: '/my-deliveries' });
   await takePhoto(async () => {
     await at('driver-3-camera');
@@ -278,7 +278,8 @@ async function walk(page: Page, language: Language, width: number) {
 
 for (const [device, width] of Object.entries(WIDTHS)) {
   test.describe(`a driver delivering with a photo, on a ${device} (${width})`, () => {
-    test.use({ viewport: { width, height: 800 } });
+    // A phone is a touch screen: the app opens its own camera only where `(pointer: coarse)` matches (`CAMERA_QUERY`), which Chromium answers only for a context with touch. From 768 the browser is the desktop's, as before.
+    test.use({ viewport: { width, height: 800 }, hasTouch: width < WIDTHS.tablet });
 
     for (const [language, name] of [
       ['vi', 'Vietnamese'],
