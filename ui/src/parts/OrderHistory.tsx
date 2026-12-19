@@ -19,6 +19,7 @@ const WORD = {
   'order.reopen': 'history.by.orderReopen',
   'order.status': 'history.by.orderStatus',
   'order.correct': 'history.by.orderCorrect',
+  'order.urgent': 'history.by.orderUrgent',
   'order.return': 'history.by.orderReturn',
   'delivery.deliver': 'history.order.delivered',
   'delivery.cancel': 'history.by.deliveryCancel',
@@ -85,7 +86,9 @@ function useLines(page: PageProps) {
                 ? t('history.order.givenAgain', { name: act.to })
                 : act.day !== undefined && act.action === 'delivery.day'
                   ? t('history.order.moved', { day: shownDay(act.day, language) })
-                  : t(word);
+                  : act.urgent !== undefined && act.action === 'order.urgent'
+                    ? t(act.urgent ? 'history.order.urgentOn' : 'history.order.urgentOff')
+                    : t(word);
       return [
         {
           id: act.id,
