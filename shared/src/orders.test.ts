@@ -100,6 +100,7 @@ import { madeOn, newFiledId } from './ids';
 import { proofIsValid } from './photo';
 import type { Employee } from './staff';
 import { orderRoutes, deliveryRoutes } from './wire';
+import { orderOpen } from './orders-flow';
 
 const cement = DEMO_PRODUCTS.find((one) => one.code === 'VT-001')!;
 const sand = DEMO_PRODUCTS.find((one) => one.code === 'VT-002')!;
@@ -527,6 +528,7 @@ describe('the lists and the routes', () => {
     expect(orderRoutes.reopen('a')).toBe('/api/orders/a/reopen');
     expect(deliveryRoutes.cancel('b')).toBe('/api/deliveries/b/cancel');
     expect(orderRoutes.status('a')).toBe('/api/orders/a/status');
+    expect(orderRoutes.urgent('a')).toBe('/api/orders/a/urgent');
     expect(deliveryRoutes.status('b')).toBe('/api/deliveries/b/status');
     expect(deliveryRoutes.deliver('b')).toBe('/api/deliveries/b/deliver');
     expect(deliveryRoutes.day('b')).toBe('/api/deliveries/b/day');
@@ -1624,5 +1626,14 @@ describe('an order taken back to draft', () => {
     expect(mayReopen({ ...open, goods: 'held' })).toBe(true);
     expect(mayReopen({ ...open, returning: true })).toBe(false);
     expect(mayReopen({ ...open, delivered: [{} as never] })).toBe(false);
+  });
+});
+
+describe('orderOpen', () => {
+  it('is true until the order reaches one of its ends (fulfilled, cancelled)', () => {
+    expect(orderOpen({ state: 'draft' })).toBe(true);
+    expect(orderOpen({ state: 'confirmed' })).toBe(true);
+    expect(orderOpen({ state: 'fulfilled' })).toBe(false);
+    expect(orderOpen({ state: 'cancelled' })).toBe(false);
   });
 });
