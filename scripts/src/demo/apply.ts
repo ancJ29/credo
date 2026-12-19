@@ -429,7 +429,9 @@ async function dayOrders(
     copyRoute(dayCopy('orders', day)),
   );
   const held = new Set(
-    orders.records.map(({ record }) => `${record.customer.code}|${record.madeAt}`),
+    orders.records.map(
+      ({ record }) => `${'code' in record.customer ? record.customer.code : ''}|${record.madeAt}`,
+    ),
   );
   const leaving = new Map<string, Set<string>>();
   const leaversOn = (date: string) => {
@@ -565,7 +567,10 @@ async function dayDeliveries(
   const photos = [...new Set(Object.values(DEMO_DELIVERY_PHOTOS))];
   for (const plan of planned) {
     const doc = records.find(
-      ({ record }) => record.customer.code === plan.customer && record.madeAt === plan.sentAt,
+      ({ record }) =>
+        'code' in record.customer &&
+        record.customer.code === plan.customer &&
+        record.madeAt === plan.sentAt,
     );
     // A request before the copy's first day was never sent.
     if (!doc) continue;

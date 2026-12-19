@@ -169,7 +169,9 @@ function FormFields({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-  const [customerId, setCustomerId] = useState(copied?.customerId ?? choiceOf(doc?.record.customer));
+  const [customerId, setCustomerId] = useState(
+    copied?.customerId ?? choiceOf(doc?.record.customer),
+  );
   /** The walk-in buyer's four boxes: kept while another customer is chosen, never sent then. */
   const [buyer, setBuyer] = useState<Buyer>(copy?.walkIn ?? buyerOf(doc?.record.customer));
   const nameBox = useRef<HTMLInputElement>(null);

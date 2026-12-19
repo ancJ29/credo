@@ -405,7 +405,9 @@ async function replayWeek(
       // set to the order's time above, holds that day against its own.
       saved = await call<SavedOrder>('POST', ROUTES.orders, root, {
         id: newFiledId('orders', order.day, newId()),
-        customerId: customers.find(({ record }) => record.code === order.customer.code)!.record.id,
+        customerId: customers.find(
+          ({ record }) => 'code' in order.customer && record.code === order.customer.code,
+        )!.record.id,
         lines: lines.map(({ product, quantity }) => ({ productId: product.record.id, quantity })),
         extra: order.extra,
       });
