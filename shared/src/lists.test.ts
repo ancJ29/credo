@@ -507,6 +507,10 @@ describe('a Google Maps link', () => {
       'https://maps.google.com.vn/x',
       'https://www.google.com/maps/place/x',
       'https://google.com.vn/maps',
+      'https://google.com/maps/dir/a/b',
+      'https://google.co.uk/maps',
+      'https://www.google.de/maps/place/x',
+      'https://maps.google.co.jp/maps',
     ]) {
       expect(mapUrlIsValid(url), url).toBe(true);
     }
@@ -520,6 +524,14 @@ describe('a Google Maps link', () => {
       'https://www.google.com/mapsx',
       'https://evil.com/maps',
       'https://maps.app.goo.gl.evil.com/abc',
+      'https://maps.google.com.evil/x',
+      'https://maps.google.evil/x',
+      'https://maps.google.com.evil.com/x',
+      'https://www.google.com.evil/maps',
+      'https://google.evil/maps',
+      'https://evilgoogle.com/maps',
+      'https://goo.gl.evil.com/maps',
+      'https://google.com/mapsx',
       `https://maps.app.goo.gl/${'a'.repeat(ADDRESS_MAX)}`,
     ]) {
       expect(mapUrlIsValid(url), url).toBe(false);

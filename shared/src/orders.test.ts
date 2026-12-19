@@ -94,6 +94,7 @@ import {
   confirmOrderRequestSchema,
   thousandthsOf,
   TOTAL_MAX,
+  requestOrderOf,
 } from './orders';
 import { madeOn, newFiledId } from './ids';
 import { proofIsValid } from './photo';
@@ -1421,6 +1422,18 @@ describe('the dates of an order', () => {
     const { orderedOn: _none, ...plain } = order;
     expect(orderDayOf(plain)).toBe(plain.day);
     expect(orderDayOf({ ...plain, orderedOn: '2026-12-01' })).toBe('2026-12-01');
+  });
+
+  it('keeps on a delivery the placed date and the urgent flag of its order only where the order holds them', () => {
+    const [order] = DEMO_ORDERS;
+    const { orderedOn: _a, urgent: _b, ...plain } = order;
+    const bare = { id: plain.id, day: plain.day, number: plain.number };
+    expect(requestOrderOf(plain)).toEqual(bare);
+    expect(requestOrderOf({ ...plain, orderedOn: '2026-12-01' })).toEqual({
+      ...bare,
+      orderedOn: '2026-12-01',
+    });
+    expect(requestOrderOf({ ...plain, urgent: true })).toEqual({ ...bare, urgent: true });
   });
 
   it('sets the dates a save sent: the day typed in takes the placed date off, an empty planned day takes the plan off, a date left out stays', () => {
