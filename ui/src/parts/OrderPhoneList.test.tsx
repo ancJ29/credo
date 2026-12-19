@@ -27,7 +27,7 @@ const row = (key: string, more: Partial<OrderRow> = {}): OrderRow => ({
 });
 
 describe('OrderChips', () => {
-  const drawChips = (chosen: string, onChoose = vi.fn()) => {
+  const drawChips = (chosen: string[], onChoose = vi.fn()) => {
     draw(
       <OrderChips
         all={{ label: 'All', count: 7 }}
@@ -41,7 +41,7 @@ describe('OrderChips', () => {
   };
 
   it('draws "All" first and a chip a status, each with its word and its count, in a group named by its label', () => {
-    drawChips('');
+    drawChips([]);
     const group = screen.getByRole('group', { name: 'Status' });
     expect(
       within(group)
@@ -51,7 +51,7 @@ describe('OrderChips', () => {
   });
 
   it('marks the chosen chip pressed, the others not, and paints its dot white and the others’ in their colour', () => {
-    drawChips('confirmed');
+    drawChips(['confirmed']);
     const [all, draft, chosen] = screen.getAllByRole('button');
     expect(chosen.getAttribute('aria-pressed')).toBe('true');
     expect(all.getAttribute('aria-pressed')).toBe('false');
@@ -62,11 +62,20 @@ describe('OrderChips', () => {
   });
 
   it('says the status pressed, and "" for All', async () => {
-    const onChoose = drawChips('');
+    const onChoose = drawChips([]);
     const [all, draft] = screen.getAllByRole('button');
     await userEvent.click(draft);
     await userEvent.click(all);
     expect(onChoose.mock.calls).toEqual([['draft'], ['']]);
+  });
+
+  it('marks every chosen chip pressed and "All" not, while several are chosen', () => {
+    drawChips(['draft', 'confirmed']);
+    expect(screen.getAllByRole('button').map((one) => one.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'true',
+      'true',
+    ]);
   });
 });
 
@@ -96,6 +105,16 @@ describe('OrderPhoneList', () => {
       />,
     );
     expect(screen.getByRole('link').textContent).not.toContain('VND');
+  });
+
+  it('puts an urgent row on its own ground, the others not', () => {
+    draw(
+      <OrderPhoneList
+        groups={[{ key: 'g', title: 'Day', rows: [row('a', { urgent: true }), row('b')] }]}
+      />,
+    );
+    const [first, second] = screen.getAllByRole('link');
+    expect(first.className).not.toBe(second.className);
   });
 
   it('draws the press that shows more only where a group has one, and calls it', async () => {
