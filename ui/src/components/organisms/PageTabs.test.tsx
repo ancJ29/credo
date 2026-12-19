@@ -67,4 +67,19 @@ describe('PageTabs', () => {
 
     expect(mounted).toHaveBeenCalled();
   });
+
+  it('draws every name whole when they are many and long, in the one list and the one order', () => {
+    const long = [
+      { value: 'a', label: 'Chờ lấy hàng · 1', panel: <p>A</p> },
+      { value: 'b', label: 'Đang giao · 0', panel: <p>B</p> },
+      { value: 'c', label: 'Đã giao · 5', panel: <p>C</p> },
+      { value: 'd', label: 'Chờ khách xác nhận lại địa chỉ giao · 1', panel: <p>D</p> },
+    ];
+    draw(<PageTabs tabs={long} value="a" onChange={vi.fn()} />);
+
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(
+      long.map((tab) => tab.label),
+    );
+    expect(screen.getAllByRole('tablist')).toHaveLength(1);
+  });
 });

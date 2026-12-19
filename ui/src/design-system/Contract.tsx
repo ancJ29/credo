@@ -117,6 +117,7 @@ export function ContractPanel({ contract, built }: { contract: Contract; built?:
 /** The states drawn in a phone's frame: the part's own look there is the point. */
 const PHONE_STATES = new Set([
   'On a phone',
+  'Four long tabs, on a phone',
   'Wide, on a phone',
   'A phone’s folded rows',
   'No match, on a phone',
@@ -1143,6 +1144,21 @@ function PageTabsSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const [open, setOpen] = useState(name === 'First open' ? 'profile' : 'history');
+  const [step, setStep] = useState('0');
+  if (name === 'Four long tabs, on a phone') {
+    const labels = [...words.stepTabs.slice(0, 3), words.longStepTab];
+    return (
+      <PageTabs
+        tabs={labels.map((label, index) => ({
+          value: String(index),
+          label,
+          panel: <Text>{label}</Text>,
+        }))}
+        value={step}
+        onChange={setStep}
+      />
+    );
+  }
   const tab = (value: 'profile' | 'signIn' | 'permissions' | 'history') => ({
     value,
     label: t(`person.tab.${value}`),

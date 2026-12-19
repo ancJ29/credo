@@ -3079,7 +3079,7 @@ export const ENTRIES: Entry[] = [
     name: 'PageTabs',
     kind: 'Navigation',
     description:
-      'The tabs of one page: a line of tab names over the open tab’s panel. Only the open panel is drawn, so what a panel reads, it reads when its tab opens; on a phone the names scroll sideways. On a phone the panel starts 8 px under the names, so a ruled list of rows sits close to them. It holds nothing: the screen says which tab is open.',
+      'The tabs of one page: a line of tab names over the open tab’s panel. Only the open panel is drawn, so what a panel reads, it reads when its tab opens; names that do not fit one row wrap onto the next, each whole. On a phone the panel starts 8 px under the names, so a ruled list of rows sits close to them. It holds nothing: the screen says which tab is open.',
     props: 'tabs: readonly PageTab[] · value: string · onChange: (value: string) => void',
     useWhen: ['A record’s page holds more than its profile: sign-in, permissions, history.'],
     dontUseWhen: [

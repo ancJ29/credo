@@ -302,7 +302,12 @@ describe('Gallery', () => {
   it('the page tabs draw the person’s four tabs and a press moves the selection', async () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/organisms/page-tabs`);
-    expect(stateNames()).toEqual(['First open', 'Another open', 'On a phone']);
+    expect(stateNames()).toEqual([
+      'First open',
+      'Another open',
+      'On a phone',
+      'Four long tabs, on a phone',
+    ]);
     const first = within(part().getByRole('figure', { name: 'First open' }));
     expect(first.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       words.person.tab.profile,
@@ -315,6 +320,22 @@ describe('Gallery', () => {
     expect(later.getByRole('tab', { name: words.person.tab.history }).ariaSelected).toBe('true');
     await user.click(later.getByRole('tab', { name: words.person.tab.signIn }));
     expect(later.getByRole('tab', { name: words.person.tab.signIn }).ariaSelected).toBe('true');
+    const frame = part().getByTitle<HTMLIFrameElement>(
+      'Four long tabs, on a phone, at the phone’s width',
+    );
+    atWidth('phone');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const long = within(frame.contentDocument!.body);
+    expect(long.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Chờ lấy hàng · 1',
+      'Đang giao · 0',
+      'Đã giao · 5',
+      'Chờ khách xác nhận lại địa chỉ giao · 1',
+    ]);
+    await user.click(long.getByRole('tab', { name: 'Đã giao · 5' }));
+    expect(long.getByRole('tab', { name: 'Đã giao · 5' }).ariaSelected).toBe('true');
   });
 
   it('the save bar says its changes, and a problem says its refusal and disables Save', () => {
