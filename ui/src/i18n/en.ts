@@ -15,6 +15,15 @@ export const en = {
     copyRefresh: 'Refresh list',
     nothingFound: 'No results found',
   },
+  places: {
+    view: 'View map',
+    link: 'Google Maps link',
+    invalid: 'Paste a Google Maps link.',
+    others: 'Other delivery addresses',
+    add: 'Add a delivery address',
+    remove: 'Remove',
+    address: 'Delivery address',
+  },
   phone: {
     invalid: 'Phone number must be 10 or 11 digits, starting with 0.',
     call: 'Call {{phone}}',

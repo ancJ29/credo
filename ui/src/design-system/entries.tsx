@@ -130,6 +130,7 @@ import {
   MenuRowStates,
   TagStates,
   CountBoxStates,
+  MapLinkStates,
   PageStateStates,
   PanelStates,
   TableScrollStates,
@@ -1781,6 +1782,23 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'FieldLabel',
     states: CountBoxStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'MapLink',
+    kind: 'Marks',
+    description:
+      'A place’s Google Maps link: a map pin and the words “Xem bản đồ” in the link’s colour, opening the map in a new tab, a press high (44 px on a phone). It is drawn only where the place has a link, and never on a print: a sheet shows the address alone.',
+    props: 'url: string',
+    useWhen: [
+      'An address is read and it has a Google Maps link: a customer’s, an order’s or a delivery’s.',
+    ],
+    dontUseWhen: [
+      'A link inside a sentence: that is Mantine’s own link, under Links.',
+      'A print or a sheet: it shows the address alone.',
+    ],
+    instead: 'Links',
+    states: MapLinkStates,
   },
   {
     group: 'Atoms',

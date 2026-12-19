@@ -16,6 +16,15 @@ export const vi: Dictionary = {
     copyRefresh: 'Cập nhật danh sách',
     nothingFound: 'Không tìm thấy kết quả',
   },
+  places: {
+    view: 'Xem bản đồ',
+    link: 'Link Google Maps',
+    invalid: 'Hãy dán link Google Maps.',
+    others: 'Địa chỉ giao hàng khác',
+    add: 'Thêm địa chỉ giao hàng',
+    remove: 'Xóa',
+    address: 'Địa chỉ giao hàng',
+  },
   phone: {
     invalid: 'Số điện thoại gồm 10 hoặc 11 chữ số, bắt đầu bằng 0.',
     call: 'Gọi {{phone}}',

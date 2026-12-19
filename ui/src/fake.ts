@@ -1268,7 +1268,13 @@ export function createFakeApi({
         goneProduct(lines.productId, held.find((line) => line.productId === lines.productId)?.code),
       );
     if (lines.kind !== 'priced') throw new ApiError(400);
-    return { customer: structuredClone(customer), lines: lines.lines, total: lines.total };
+    // The customer's other addresses stay in their book: they do not travel in every order and delivery.
+    const { addresses: _book, ...extra } = structuredClone(customer.extra);
+    return {
+      customer: { ...structuredClone(customer), extra },
+      lines: lines.lines,
+      total: lines.total,
+    };
   };
   /** The office's cancel of an order over the version read: its request is cancelled first, then the
    * order, as the BFF writes them. One cancelled already as this act leaves it writes nothing. */
