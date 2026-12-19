@@ -1,8 +1,10 @@
 import {
   DAY_CLOSED,
+  DELIVER_DATE_REFUSED,
   GONE_CUSTOMER,
   goneProduct,
   LIST_FULL,
+  ORDER_DATE_REFUSED,
   PAGE_BEHIND,
   WRONG_DATE,
 } from '@credo/shared';
@@ -25,6 +27,8 @@ describe('the words of a failed save', () => {
     expect(failedWords(t, 'general', goneProduct('id-1', 'P-1'))).toBe('orders.productGone:P-1');
     expect(failedWords(t, 'general', goneProduct('id-1'))).toBe('orders.lineGone');
     expect(failedWords(t, 'general', WRONG_DATE)).toBe('orders.wrongDate');
+    expect(failedWords(t, 'general', ORDER_DATE_REFUSED)).toBe('orders.orderDateRefused');
+    expect(failedWords(t, 'general', DELIVER_DATE_REFUSED)).toBe('orders.deliverDateRefused');
     expect(failedWords(t, 'general', DAY_CLOSED)).toBe('orders.moveClosed');
     expect(failedWords(t, 'general', null)).toBe('general');
     expect(failedWords(t, 'general', undefined)).toBe('general');
