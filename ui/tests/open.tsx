@@ -6,6 +6,7 @@ import { type Mock, vi } from 'vitest';
 import { type Api } from '../src/api';
 import { App } from '../src/App';
 import { DICTIONARIES } from '../src/i18n';
+import type { Camera, Picture, PlaceReader } from '../src/photoTypes';
 import { sceneParts } from '../src/scene';
 import type { KeyValue } from '../src/copies';
 import { drawApp } from './render';
@@ -44,7 +45,11 @@ type Options = {
   /** Where the app keeps the staff copy; in memory only when none is given. */
   copyStore?: KeyValue;
   /** What makes a delivery's photo small: the scene's stand-in unless given. */
-  shrink?: (file: File) => Promise<string>;
+  shrink?: (picture: Picture) => Promise<string>;
+  /** The way to the camera: the scene's still picture unless given. */
+  camera?: Camera;
+  /** The way to the place: the scene's fixed point unless given. */
+  place?: PlaceReader;
   /** Changes a call before the app draws, given the fake as it was before the spies. */
   override?: (api: Spied, original: Api) => void;
   /** Drawn beside the app inside its router, e.g. a button that moves the address as the browser's history does. */
@@ -75,6 +80,8 @@ export function openApp(
     language = 'en',
     today: phoneToday,
     shrink,
+    camera,
+    place,
     override,
     copyStore,
     beside,
@@ -120,6 +127,8 @@ export function openApp(
           build={build}
           today={today}
           shrink={shrink ?? parts.shrink}
+          camera={camera ?? parts.camera}
+          place={place ?? parts.place}
           copyStore={copyStore}
           pageIsOld={pageIsOld}
           test

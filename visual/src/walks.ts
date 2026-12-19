@@ -337,7 +337,9 @@ const DELIVERED_TODAY = DEMO_DELIVERIES.find(
   (one) => one.day === DEMO_TODAY && one.state === 'delivered',
 )!;
 const FULFILLED_PATH = `/orders/${DELIVERED_TODAY.order.id}`;
-/** The driver taking the picture of the goods: Delivered, then the camera's file. */
+/** The driver at the app's own camera, which opens at a phone's width alone: Delivered pressed, and the camera's line saying its picture is live. */
+const CAMERA_OPENED: Step[] = [{ press: 'myDeliveries.deliver' }, { see: 'camera.live' }];
+/** The driver taking the picture of the goods: Delivered, then the camera's file. The scene is drawn at the page's own width, where the press opens the file chooser; the browser's walk takes the same picture with the camera's shutter. */
 const PHOTO_TAKEN: Step[] = [
   { press: 'myDeliveries.deliver' },
   { attach: 'myDeliveries.photoField', file: 'photo' },
@@ -3222,6 +3224,24 @@ export const WALKS: Walk[] = [
           vi: 'Một yêu cầu: khách hàng, điện thoại, địa chỉ, sản phẩm, số tiền cần thu',
         },
         question: 'Would the driver know what to hand over and what to collect?',
+      },
+      {
+        id: 'driver-3-camera',
+        number: 3,
+        path: 'main',
+        // the camera is the phone's alone: from 768 the press opens the file chooser, which no picture shows
+        device: 'phone',
+        scene: {
+          path: `/my-deliveries/${WAITING_OF_DRIVER.id}`,
+          as: DRIVER,
+          steps: CAMERA_OPENED,
+        },
+        sentence: {
+          en: 'On a phone, Delivered pressed: the app’s own camera over the whole screen, its picture whole, a round shutter and a way to close, and no way to an old picture',
+          vi: 'Trên điện thoại, bấm “Chụp ảnh giao hàng”: máy ảnh của ứng dụng phủ kín màn hình, ảnh hiện đủ khung, có nút chụp tròn và nút đóng, không có đường vào ảnh cũ',
+        },
+        question:
+          'Would the driver know the round button takes the photo, and how to close the camera?',
       },
       {
         id: 'driver-3-photo',

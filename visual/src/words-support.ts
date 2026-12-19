@@ -194,6 +194,8 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'driver-deliveries:driver-1-today': (w) => `heading: ${w.nav.myDeliveries}`,
   'driver-deliveries:driver-2-request': (w) =>
     `heading: ${w.orders.requestTitle.replace('{{number}}', WAITING_OF_DRIVER.number)}`,
+  // the camera's line says its picture is live, as the steps wait for
+  'driver-deliveries:driver-3-camera': (w) => `status: ${w.camera.live}`,
   // the preview and its buttons exist only once the photo was chosen
   'driver-deliveries:driver-3-photo': (w) => `heading: ${w.myDeliveries.photoTitle}`,
   'driver-deliveries:driver-4-delivered': (w) => `status: ${w.myDeliveries.done}`,

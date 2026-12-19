@@ -16,7 +16,7 @@ http:
   body:
     type: json
     data: |-
-      { "type": "image/jpeg", "bytes": 1000, "takenAt": 1766150520000 }
+      { "type": "image/jpeg", "bytes": 1000, "takenAt": 1766150520000, "source": "camera", "place": { "lat": 10.7769, "lng": 106.7009, "accuracy": 18.5, "at": 1766150519000 } }
 
 settings:
   encodeUrl: true

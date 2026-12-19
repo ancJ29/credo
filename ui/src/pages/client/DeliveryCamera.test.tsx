@@ -1,0 +1,222 @@
+import { photoAddressRequestOf } from '@credo/shared';
+import { DEMO_DELIVERIES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { openApp } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
+import { DICTIONARIES } from '../../i18n';
+import type { Camera, CameraFeed, PlaceReader, PlaceReading } from '../../photoTypes';
+
+const vi_ = DICTIONARIES.vi;
+const waiting = DEMO_DELIVERIES.find(
+  (one) => one.day === DEMO_TODAY && one.driver.code === 'EMP-0005' && one.state === 'waiting',
+)!;
+const at = `/my-deliveries/${waiting.id}`;
+const FIX: PlaceReading = { place: { lat: 10.7769, lng: 106.7009, accuracy: 18.5, at: 5 } };
+
+/** A camera that opens on a still picture, each opening a feed of its own to see stopped. */
+function stillCamera() {
+  const feeds: CameraFeed[] = [];
+  const camera: Camera = () => {
+    const feed: CameraFeed = { show: vi.fn(), stop: vi.fn(), still: DEMO_WALK_PROOF };
+    feeds.push(feed);
+    return Promise.resolve(feed);
+  };
+  return { camera, feeds };
+}
+const refusing =
+  (name: string): Camera =>
+  () =>
+    Promise.reject(Object.assign(new Error('no camera'), { name }));
+const deliverPress = () => screen.findByRole('button', { name: vi_.myDeliveries.deliver });
+const shutter = async () => {
+  const press = await screen.findByRole('button', { name: vi_.camera.shutter });
+  await waitFor(() => expect(press.hasAttribute('disabled')).toBe(false));
+  return press;
+};
+const file = () => {
+  const bytes = Uint8Array.from(atob(DEMO_WALK_PROOF.split(',')[1]), (c) => c.charCodeAt(0));
+  return new File([bytes], 'photo.png', { type: 'image/png' });
+};
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('Delivered on a phone opens the app’s own camera', () => {
+  it('opens the camera and not the file chooser, reads the place once as it opens, and the shutter gives the preview to send or take again', async () => {
+    atWidth('phone');
+    const { camera, feeds } = stillCamera();
+    const place = vi.fn<PlaceReader>(() => Promise.resolve(FIX));
+    const clicked = vi.spyOn(HTMLInputElement.prototype, 'click');
+    openApp(at, { as: 'EMP-0005', language: 'vi', camera, place });
+
+    await userEvent.click(await deliverPress());
+    expect(clicked).not.toHaveBeenCalled();
+    expect(place).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog', { name: vi_.camera.title })).toBeTruthy();
+    expect(screen.getByRole('button', { name: vi_.camera.close })).toBeTruthy();
+
+    await userEvent.click(await shutter());
+    const preview = await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+    expect(preview.getAttribute('src')).toBe(DEMO_WALK_PROOF);
+    // the camera is gone and its stream stopped
+    expect(screen.queryByRole('dialog', { name: vi_.camera.title })).toBeNull();
+    expect(feeds).toHaveLength(1);
+    expect(vi.mocked(feeds[0].stop)).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: vi_.myDeliveries.again })).toBeTruthy();
+
+    // take again opens the camera afresh and asks for the place afresh
+    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.again }));
+    expect(await screen.findByRole('dialog', { name: vi_.camera.title })).toBeTruthy();
+    expect(place).toHaveBeenCalledTimes(2);
+    expect(feeds).toHaveLength(2);
+    expect(clicked).not.toHaveBeenCalled();
+  });
+
+  it('sends the shot marked a camera’s with its place, and the line under the photo says who took it', async () => {
+    atWidth('phone');
+    const { camera } = stillCamera();
+    const drawn = openApp(at, {
+      as: 'EMP-0005',
+      language: 'vi',
+      camera,
+      place: () => Promise.resolve(FIX),
+    });
+    await userEvent.click(await deliverPress());
+    await userEvent.click(await shutter());
+    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+
+    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
+
+    expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
+      ...photoAddressRequestOf(DEMO_WALK_PROOF),
+      takenAt: expect.any(Number) as number,
+      source: 'camera',
+      place: FIX.place,
+    });
+    expect((await screen.findByRole('status')).textContent).toBe(vi_.myDeliveries.done);
+    // the answer names how it was made and never where
+    const read = await drawn.api.getDeliveryPhoto(waiting.id);
+    expect(read.taken?.source).toBe('camera');
+    expect(JSON.stringify(read)).not.toContain('10.7769');
+    expect(
+      (await screen.findByText(new RegExp(`^${waiting.driver.name} chụp lúc `))).textContent,
+    ).toContain(waiting.driver.name);
+  });
+
+  it('closes on Close with nothing taken, stops the stream and leaves the press to try again', async () => {
+    atWidth('phone');
+    const { camera, feeds } = stillCamera();
+    const drawn = openApp(at, { as: 'EMP-0005', language: 'vi', camera });
+
+    await userEvent.click(await deliverPress());
+    await shutter();
+    await userEvent.click(screen.getByRole('button', { name: vi_.camera.close }));
+
+    expect(screen.queryByRole('dialog', { name: vi_.camera.title })).toBeNull();
+    expect(vi.mocked(feeds[0].stop)).toHaveBeenCalled();
+    expect(await deliverPress()).toBeTruthy();
+    expect(screen.queryByRole('button', { name: vi_.myDeliveries.send })).toBeNull();
+    expect(drawn.api.askPhotoAddress).not.toHaveBeenCalled();
+  });
+
+  it('sends why there is no place where the read gave none, and the delivery goes on', async () => {
+    atWidth('phone');
+    const { camera } = stillCamera();
+    const drawn = openApp(at, {
+      as: 'EMP-0005',
+      language: 'vi',
+      camera,
+      place: () => Promise.resolve({ missing: 'denied' }),
+    });
+    await userEvent.click(await deliverPress());
+    await userEvent.click(await shutter());
+    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
+
+    expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
+      ...photoAddressRequestOf(DEMO_WALK_PROOF),
+      takenAt: expect.any(Number) as number,
+      source: 'camera',
+      placeMissing: 'denied',
+    });
+    expect((await screen.findByRole('status')).textContent).toBe(vi_.myDeliveries.done);
+  });
+
+  it('goes without a place where the page has no way to one, and gives up a fix that has not come three seconds after the shutter', async () => {
+    atWidth('phone');
+    const { camera } = stillCamera();
+    const drawn = openApp(at, {
+      as: 'EMP-0005',
+      language: 'vi',
+      camera,
+      place: () => new Promise(() => undefined),
+    });
+    await userEvent.click(await deliverPress());
+    await userEvent.click(await shutter());
+    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt }, { timeout: 10_000 });
+    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
+
+    expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(
+      waiting.id,
+      expect.objectContaining({ source: 'camera', placeMissing: 'timeout' }) as object,
+    );
+  }, 20_000);
+
+  it('says the camera was refused and leads on to the phone’s own camera app, whose picture is marked a file’s with no place', async () => {
+    atWidth('phone');
+    const place = vi.fn<PlaceReader>(() => Promise.resolve(FIX));
+    const clicked = vi.spyOn(HTMLInputElement.prototype, 'click');
+    const drawn = openApp(at, {
+      as: 'EMP-0005',
+      language: 'vi',
+      camera: refusing('NotAllowedError'),
+      place,
+    });
+
+    await userEvent.click(await deliverPress());
+    expect((await screen.findByRole('status')).textContent).toBe(vi_.camera.refused);
+    expect(screen.queryByRole('button', { name: vi_.camera.shutter })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: vi_.camera.useFile }));
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog', { name: vi_.camera.title })).toBeNull();
+
+    await userEvent.upload(await screen.findByLabelText(vi_.myDeliveries.photoField), file());
+    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
+    const [, ask] = drawn.api.askPhotoAddress.mock.calls[0];
+    expect(ask.source).toBe('file');
+    expect(ask).not.toHaveProperty('place');
+    expect(ask).not.toHaveProperty('placeMissing');
+    expect((await screen.findByRole('status')).textContent).toBe(vi_.myDeliveries.done);
+    // the office reads that it was sent from a file
+    expect(
+      await screen.findByText(new RegExp(`^${waiting.driver.name} gửi từ tệp lúc `)),
+    ).toBeTruthy();
+  });
+
+  it('has no camera where the browser has none: the same way on', async () => {
+    atWidth('phone');
+    openApp(at, { as: 'EMP-0005', language: 'vi', camera: refusing('NotFoundError') });
+
+    await userEvent.click(await deliverPress());
+    expect((await screen.findByRole('status')).textContent).toBe(vi_.camera.none);
+    expect(screen.getByRole('button', { name: vi_.camera.useFile })).toBeTruthy();
+  });
+
+  it('from 768 the press opens the file chooser as before, with no camera and no place read', async () => {
+    const { camera } = stillCamera();
+    const place = vi.fn<PlaceReader>(() => Promise.resolve(FIX));
+    const clicked = vi.spyOn(HTMLInputElement.prototype, 'click');
+    openApp(at, { as: 'EMP-0005', language: 'vi', camera, place });
+
+    await userEvent.click(await deliverPress());
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(place).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: vi_.camera.title })).toBeNull();
+    fireEvent.change(await screen.findByLabelText(vi_.myDeliveries.photoField), {
+      target: { files: [] },
+    });
+    expect(screen.queryByRole('img', { name: vi_.myDeliveries.photoAlt })).toBeNull();
+  });
+});

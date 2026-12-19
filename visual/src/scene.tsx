@@ -92,6 +92,8 @@ export function SceneView({
           build={parts.build}
           today={parts.today}
           shrink={parts.shrink}
+          camera={parts.camera}
+          place={parts.place}
           test={test}
           look={{ scheme: 'light', root: () => host.ownerDocument.documentElement }}
         />

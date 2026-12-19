@@ -140,8 +140,32 @@ async function officeCancels(page: Page, client: Client) {
   expect(cancelled.ok(), 'the office cancels the order, and so its request').toBe(true);
 }
 
+/** What the phone's browser has for a camera in the walk: a stream of the data set's drawn picture, so the pictures stay steady and no browser flag is needed. The canvas is drawn again and again with the same picture, since a canvas stream sends a frame when it is drawn on. */
+function stillCamera(picture: string) {
+  const frame = new Image();
+  const ready = new Promise<void>((resolve) => {
+    frame.onload = () => resolve();
+  });
+  frame.src = picture;
+  navigator.mediaDevices.getUserMedia = async () => {
+    await ready;
+    const canvas = document.createElement('canvas');
+    canvas.width = frame.naturalWidth;
+    canvas.height = frame.naturalHeight;
+    const context = canvas.getContext('2d')!;
+    const draw = () => context.drawImage(frame, 0, 0);
+    draw();
+    setInterval(draw, 100);
+    return canvas.captureStream(10);
+  };
+}
+
 async function walk(page: Page, language: Language, width: number) {
   const at = (screen: string) => shot(page, screen, language, width);
+  // The camera is the data set's picture, and the place a fixed point the driver allows when the browser asks.
+  await page.addInitScript(stillCamera, DEMO_WALK_PROOF);
+  await page.context().grantPermissions(['geolocation']);
+  await page.context().setGeolocation({ latitude: 10.7769, longitude: 106.7009, accuracy: 20 });
   const words = DICTIONARIES[language];
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
@@ -152,11 +176,20 @@ async function walk(page: Page, language: Language, width: number) {
     await expect(request()).toBeVisible();
     return client;
   };
-  /** Delivered, then the camera's file: the preview is the picture made small, shown with Send. */
-  const takePhoto = async () => {
-    const chosen = page.waitForEvent('filechooser');
-    await press(words.myDeliveries.deliver);
-    await (await chosen).setFiles(PHOTO);
+  /** Delivered, then the picture: on a phone the app's own camera opens, `between` is run while it shows its live picture and then its shutter is pressed; from 768 the camera's file is chosen. The preview is the picture made small, shown with Send. */
+  const takePhoto = async (between?: () => Promise<void>) => {
+    if (width < WIDTHS.tablet) {
+      await press(words.myDeliveries.deliver);
+      await expect(
+        page.getByRole('dialog', { name: words.camera.title }).getByRole('status'),
+      ).toHaveText(words.camera.live);
+      await between?.();
+      await press(words.camera.shutter);
+    } else {
+      const chosen = page.waitForEvent('filechooser');
+      await press(words.myDeliveries.deliver);
+      await (await chosen).setFiles(PHOTO);
+    }
     const preview = page.getByRole('img', { name: words.myDeliveries.photoAlt });
     await expect(preview).toBeVisible();
     await expect(preview).toHaveJSProperty('complete', true);
@@ -200,9 +233,12 @@ async function walk(page: Page, language: Language, width: number) {
   await opened({ path: '/my-deliveries' });
   await at('driver-2-request');
 
-  // 3. The photo taken, before it is sent.
+  // 3. On a phone the camera opens at once, over the whole screen, on its still picture (no picture from 768, where the file
+  // chooser opens); the shutter pressed, the photo taken, before it is sent.
   await opened({ path: '/my-deliveries' });
-  await takePhoto();
+  await takePhoto(async () => {
+    await at('driver-3-camera');
+  });
   await at('driver-3-photo');
 
   // 4. Delivered: the request with its photo.

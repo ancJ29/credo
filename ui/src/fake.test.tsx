@@ -5121,7 +5121,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     expect((await deliveryAt(parts!.api, lost.day, lost.id)).record.state).toBe('delivered');
     expect(await parts!.api.getDeliveryPhoto(lost.id)).toEqual({
       url: `https://photos.invalid/never-arrived/${lost.id}`,
-      taken: { by: lost.driver.name, at: expect.any(Number) as number },
+      taken: { by: lost.driver.name, at: expect.any(Number) as number, source: 'camera' },
     });
     expect((await deliveryAt(plain!.api, lost.day, lost.id)).record.state).toBe('waiting');
   });
@@ -6041,7 +6041,7 @@ describe('the fake Api’s deliveries', () => {
       // who took it and when: the request's driver, at the time the data set delivered it
       expect(await fake('', held).getDeliveryPhoto(delivered.id)).toEqual({
         url: DEMO_DELIVERY_PHOTOS[delivered.id],
-        taken: { by: delivered.driver.name, at: delivered.deliveredAt },
+        taken: { by: delivered.driver.name, at: delivered.deliveredAt, source: 'camera' },
       });
     }
     // a driver who is not its own and a person with no right to see delivery requests
@@ -6058,12 +6058,12 @@ describe('the fake Api’s deliveries', () => {
     // an ask that names no time is the fake's own: the phone's time is the one the ask names
     expect(await api.getDeliveryPhoto(waiting.id)).toEqual({
       url: photo,
-      taken: { by: waiting.driver.name, at: expect.any(Number) as number },
+      taken: { by: waiting.driver.name, at: expect.any(Number) as number, source: 'file' },
     });
     // the data set’s lost one, and a delivery whose picture was asked for but never sent, lead nowhere
     expect(await fake('', as('EMP-0001')).getDeliveryPhoto(lost.id)).toEqual({
       url: `https://photos.invalid/never-arrived/${lost.id}`,
-      taken: { by: lost.driver.name, at: lost.deliveredAt },
+      taken: { by: lost.driver.name, at: lost.deliveredAt, source: 'camera' },
     });
     const again = fake('', tung);
     await again.askPhotoAddress(waiting.id, ask);
@@ -6072,7 +6072,7 @@ describe('the fake Api’s deliveries', () => {
     });
     expect(await again.getDeliveryPhoto(waiting.id)).toEqual({
       url: `https://photos.invalid/never-arrived/${waiting.id}`,
-      taken: { by: waiting.driver.name, at: expect.any(Number) as number },
+      taken: { by: waiting.driver.name, at: expect.any(Number) as number, source: 'file' },
     });
   });
 
@@ -6087,7 +6087,26 @@ describe('the fake Api’s deliveries', () => {
     expect((await api.getDeliveryPhoto(waiting.id)).taken).toEqual({
       by: waiting.driver.name,
       at: shot,
+      source: 'file',
     });
+  });
+
+  it('A photo is read back with how it was made, and an ask with a place out of range is a 400', async () => {
+    const api = fake('', tung);
+    const place = { lat: 10.7769, lng: 106.7009, accuracy: 18.5, at: 1 };
+    expect(
+      await status(
+        api.askPhotoAddress(waiting.id, { ...ask, source: 'camera', place: { ...place, lat: 91 } }),
+      ),
+    ).toBe(400);
+    await api.askPhotoAddress(waiting.id, { ...ask, source: 'camera', place });
+    await api.deliver(waiting.id, {
+      version: await versionAt(api, DEMO_TODAY, waiting.id),
+    });
+
+    const read = await api.getDeliveryPhoto(waiting.id);
+    expect(read.taken?.source).toBe('camera');
+    expect(JSON.stringify(read)).not.toContain('10.7769');
   });
 
   it('answer a cue’s 403, 409 or 503 once; `deliver:409` has the office cancel the request first, so the driver meets it cancelled', async () => {

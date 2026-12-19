@@ -24,6 +24,7 @@ export const SIGN_IN_LINK = 'https://an-phat.example/login?qr=a.b';
 export const PhotoStates: { name: string; node: ReactNode }[] = [
   { name: 'A person’s photo', node: <PersonPhoto /> },
   { name: 'A delivery’s proof', node: <DeliveryProof /> },
+  { name: 'A delivery’s proof, sent from a file', node: <DeliveryProof file /> },
   { name: 'A company’s logo', node: <CompanyLogo /> },
   { name: 'The sign-in QR code', node: <SignInQr /> },
 ];
@@ -50,7 +51,7 @@ function PersonPhoto() {
 }
 
 /** A delivery's proof, the picture the driver took, under its title in a panel. */
-function DeliveryProof() {
+function DeliveryProof({ file }: { file?: true }) {
   const { t } = useTranslation();
   const language = useLanguage();
   return (
@@ -60,7 +61,7 @@ function DeliveryProof() {
         <Stack gap="xs">
           <Image src={PICTURE} alt={t('orders.proofAlt')} radius="md" />
           <Text {...TYPE.caption}>
-            {t('orders.proofTaken', {
+            {t(file ? 'orders.proofTakenFile' : 'orders.proofTaken', {
               name: SAMPLES[language].people[0].name,
               time: '10:42',
               day: shownDay('2026-12-16', language),

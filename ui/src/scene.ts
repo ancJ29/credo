@@ -5,7 +5,9 @@ import {
   ownFlowOf,
   DEMO_SERVICES,
   DEMO_TODAY,
+  DEMO_WALK_PROOF,
 } from '@credo/shared/demo';
+import type { Camera, Picture, PlaceReader } from './photoTypes';
 import { createDeviceStore } from './device';
 import { createFakeApi, createFakePasskeys, parseCue } from './fake';
 
@@ -23,6 +25,15 @@ const memory = (initial: Record<string, string>) => {
 
 /** The secret a refused sign-up's phone holds: the shape a sign-up makes one in. */
 const REFUSED_SIGN_UP_SECRET = 'fake-sign-up-secret-0001';
+
+/** The camera as the walks page and the tests have it: it opens at once on a still picture, the data set's drawn
+ * one, and a shot of it gives that picture. */
+const standInCamera: Camera = () =>
+  Promise.resolve({ show: () => undefined, stop: () => undefined, still: DEMO_WALK_PROOF });
+
+/** The place as the walks page and the tests have it: a fixed point, read at once. */
+const standInPlace: PlaceReader = () =>
+  Promise.resolve({ place: { lat: 10.7769, lng: 106.7009, accuracy: 20, at: 0 } });
 
 type SceneOptions = {
   /** The data-set person already signed in, by code: the root when it names none. */
@@ -58,7 +69,10 @@ type SceneOptions = {
  * as it is into a data URL. The browser's canvas, which makes a real photo small, is not in jsdom, and a
  * `FileReader` would refuse a file made by another realm (`pnpm report` draws on a jsdom window in plain
  * Node), so the bytes are read from the file itself. */
-const asChosen = async (file: File) => {
+const asChosen = async (picture: Picture) => {
+  // the camera's frame is the picture the stand-in camera shows
+  if (!(picture instanceof File)) return DEMO_WALK_PROOF;
+  const file = picture;
   let binary = '';
   for (const byte of new Uint8Array(await file.arrayBuffer())) binary += String.fromCharCode(byte);
   return `data:${file.type};base64,${btoa(binary)}`;
@@ -121,5 +135,9 @@ export function sceneParts({
     today: () => DEMO_TODAY,
     /** What makes a delivery's photo small: the file itself, as chosen. */
     shrink: asChosen,
+    /** The camera is a still picture of the data set's: it opens at once and gives the same frame each time. */
+    camera: standInCamera,
+    /** The place is a fixed point, read at once. */
+    place: standInPlace,
   };
 }

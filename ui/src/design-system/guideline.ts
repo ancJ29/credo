@@ -2407,6 +2407,58 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'CameraView',
+      takes: [
+        {
+          prop: 'camera',
+          is: 'meaning',
+          line: 'The page’s way to the device’s camera, asked once as the view opens; none is a camera that is missing.',
+        },
+        {
+          prop: 'onShot',
+          is: 'meaning',
+          line: 'What the shutter does: the page is handed the video element and draws its frame before it returns.',
+        },
+        { prop: 'onClose', is: 'meaning', line: 'What “Đóng” does: the page closes the view.' },
+        {
+          prop: 'onFile',
+          is: 'meaning',
+          line: 'What the press does where the camera is refused or missing: the page leads on to the phone’s own camera app.',
+        },
+        {
+          prop: 'contained',
+          is: 'meaning',
+          line: 'Keeps the view inside the box it stands in, as the gallery’s states do; none covers the whole screen.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: the whole screen on a dark ground, the live picture whole (never cropped), “Đóng” at the top and the one line and the shutter at the foot.',
+        'Its presses: the shutter is round and 72 px, “Đóng” and the press to the phone’s camera app are 44 px or more.',
+        'Its words: the line says opening, live, refused or none; refused and none take the shutter away and offer the phone’s own camera app.',
+        'Its stream: stopped on the shot, on Close and when the view is left.',
+      ],
+      states: [
+        {
+          name: 'Opening',
+          line: 'The camera is asked for and has not answered; the shutter waits.',
+        },
+        { name: 'Live', line: 'The picture is shown whole, with the shutter ready.' },
+        {
+          name: 'Refused',
+          line: 'The driver or the browser said no: the line asks to allow the camera and one press leads to the phone’s own camera app.',
+        },
+        {
+          name: 'No camera',
+          line: 'The device has none to use: the line says so and the same press leads on.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/CameraView.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'PageFoot',
       takes: [
         {

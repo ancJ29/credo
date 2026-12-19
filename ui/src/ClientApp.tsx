@@ -37,7 +37,8 @@ import { ListPage } from './pages/client/ListPage';
 import { type PageProps } from './page';
 import { makeQueryClient } from './queries';
 import { clearCopies, endCopies, type KeyValue, useCopiesAsk } from './copies';
-import { shrinkToProof } from './photo';
+import { openCamera, readPlace, shrinkToProof } from './photo';
+import type { Camera, Picture, PlaceReader } from './photoTypes';
 import { PersonPage } from './pages/client/PersonPage';
 import { RecordPage } from './pages/client/RecordPage';
 import { type Look, Providers } from './frame/Providers';
@@ -86,7 +87,11 @@ type Props = {
   /** The office's day now; the data set's on the fake, the browser's own otherwise. */
   today?: () => string;
   /** Makes a delivery's photo small enough to send; the browser's own by default. */
-  shrink?: (file: File) => Promise<string>;
+  shrink?: (picture: Picture) => Promise<string>;
+  /** The way to the device's camera for a delivery's photo; the browser's own when none is given. */
+  camera?: Camera;
+  /** The way to the device's place at the shutter; the browser's own when none is given. */
+  place?: PlaceReader;
   /** Where the staff copy is kept between visits: the browser's IndexedDB in the real build. Given
    * none, as the fake, the walks page and every test draw the app, the copy stays in memory. */
   copyStore?: KeyValue;
@@ -237,6 +242,8 @@ function ClientAppBody({
   look,
   today = localToday,
   shrink = shrinkToProof,
+  camera = openCamera,
+  place = readPlace,
   copyStore,
   build,
   pageIsOld,
@@ -424,6 +431,8 @@ function ClientAppBody({
     company: config.name,
     today,
     shrink,
+    camera,
+    place,
     lists: device.listKeep(keptBy(who)),
     columnWidths: device.columnWidths,
     shownColumns: (table) => device.shownColumns(table, keptBy(who)),

@@ -1,5 +1,5 @@
 import { personOf } from '../tests/staff';
-import { DEMO_CODE, DEMO_EMPLOYEES, DEMO_OPERATOR_ID } from '@credo/shared/demo';
+import { DEMO_CODE, DEMO_EMPLOYEES, DEMO_OPERATOR_ID, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { drawApp } from '../tests/render';
@@ -42,6 +42,19 @@ describe('a scene’s parts', () => {
     const file = new File([new Uint8Array(bytes)], 'photo.png', { type: 'image/png' });
 
     expect(await shrink(file)).toBe(`data:image/png;base64,${btoa(String.fromCharCode(...bytes))}`);
+  });
+
+  it('give the camera a still picture of the data set’s that a shot of it hands back, and the place a fixed point', async () => {
+    const { shrink, camera, place } = sceneParts({ language: 'en' });
+
+    const feed = await camera();
+    expect(feed.still).toBe(DEMO_WALK_PROOF);
+    expect(feed.show(document.createElement('video'))).toBeUndefined();
+    expect(feed.stop()).toBeUndefined();
+    expect(await shrink(document.createElement('video'))).toBe(DEMO_WALK_PROOF);
+    expect(await place()).toEqual({
+      place: { lat: 10.7769, lng: 106.7009, accuracy: 20, at: 0 },
+    });
   });
 
   it('refuse a code the data set does not hold, naming it', () => {

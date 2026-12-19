@@ -56,6 +56,9 @@ export function registerDeliveryPhotoRoutes(
         by: await actorOf(request),
         takenAt: body.takenAt,
         receivedAt,
+        source: body.source,
+        place: body.place,
+        placeMissing: body.placeMissing,
       });
       // The request as it stands, so the line can name its number: the memo holds neither the photo's
       // name nor its address.

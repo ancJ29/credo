@@ -82,6 +82,7 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual([
       'A person’s photo',
       'A delivery’s proof',
+      'A delivery’s proof, sent from a file',
       'A company’s logo',
       'The sign-in QR code',
     ]);
@@ -101,6 +102,18 @@ describe('Gallery', () => {
     expect(
       proof.getByText(
         words.orders.proofTaken
+          .replace('{{name}}', SAMPLES.vi.people[0].name)
+          .replace('{{time}}', '10:42')
+          .replace('{{day}}', shownDay('2026-12-16', 'vi')),
+      ),
+    ).toBeDefined();
+    // the same picture from a file says so, by the other line
+    const sent = within(
+      part().getByRole('figure', { name: 'A delivery’s proof, sent from a file' }),
+    );
+    expect(
+      sent.getByText(
+        words.orders.proofTakenFile
           .replace('{{name}}', SAMPLES.vi.people[0].name)
           .replace('{{time}}', '10:42')
           .replace('{{day}}', shownDay('2026-12-16', 'vi')),

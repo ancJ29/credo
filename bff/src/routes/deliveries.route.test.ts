@@ -1230,7 +1230,7 @@ describe('A delivery’s photo is filed with its own record', () => {
       const read = deliveryPhotoReplySchema.parse(
         (await reader.call.get(deliveryRoutes.photo(id))).json(),
       );
-      expect(read.taken).toEqual({ by: d.tung.employee.name, at: takenAt });
+      expect(read.taken).toEqual({ by: d.tung.employee.name, at: takenAt, source: 'file' });
     }
 
     // a photo sent before the record existed: the link names the object alone
@@ -1246,6 +1246,63 @@ describe('A delivery’s photo is filed with its own record', () => {
     );
     expect(plain.taken).toBeUndefined();
     expect(plain.url).toContain('/bucket/company/old.jpg?');
+  });
+
+  it('keeps how the photo was made and where, or why there is no place, in the record, and no answer holds the place', async () => {
+    const d = await deliveryTenant();
+    const todo = await d.sentTo();
+    const id = todo.request.record.id;
+    const place = { lat: 10.7769, lng: 106.7009, accuracy: 18.5, at: Date.UTC(2026, 9, 28, 3, 42) };
+
+    const reply = await d.ask(d.tung, id, { ...PHOTO_ASK, source: 'camera', place });
+    expect(reply.statusCode).toBe(200);
+    expect(await recordOf(d, id)).toMatchObject({ source: 'camera', place });
+    expect(JSON.stringify(reply.json())).not.toContain('10.7769');
+
+    // a retry with the place refused replaces the record's place with why
+    await d.ask(d.tung, id, { ...PHOTO_ASK, source: 'file', placeMissing: 'denied' });
+    const retried = await recordOf(d, id);
+    expect(retried).toMatchObject({ source: 'file', placeMissing: 'denied' });
+    expect(retried.place).toBeUndefined();
+
+    await d.ask(d.tung, id, { ...PHOTO_ASK, source: 'camera', place });
+    expect((await d.deliver(d.tung, id, todo.request.v, false)).statusCode).toBe(200);
+    for (const reader of [d.w.office, d.tung]) {
+      const read = (await reader.call.get(deliveryRoutes.photo(id))).body;
+      expect(JSON.parse(read)).toMatchObject({ taken: { source: 'camera' } });
+      expect(read).not.toContain('10.7769');
+      expect(read).not.toContain('place');
+    }
+  });
+
+  it('refuses a place out of range, a place beside why there is none, and a source or reason that is no word of the lists', async () => {
+    const d = await deliveryTenant();
+    const id = (await d.sentTo()).request.record.id;
+    const place = { lat: 10, lng: 106, accuracy: 5, at: 1 };
+    for (const bad of [
+      { place: { ...place, lat: 90.5 } },
+      { place: { ...place, lat: -91 } },
+      { place: { ...place, lng: 180.1 } },
+      { place: { ...place, lng: -181 } },
+      { place: { ...place, accuracy: -1 } },
+      { place: { ...place, accuracy: 100_001 } },
+      { place: { ...place, at: 'now' } },
+      { place: { ...place, altitude: 3 } },
+      { place, placeMissing: 'denied' },
+      { placeMissing: 'later' },
+      { source: 'gallery' },
+    ])
+      expect(
+        (await d.ask(d.tung, id, { ...PHOTO_ASK, ...bad })).statusCode,
+        JSON.stringify(bad),
+      ).toBe(400);
+    expect(await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(id))).toBeNull();
+    // the edges are in
+    for (const edge of [
+      { lat: -90, lng: -180, accuracy: 0, at: 0 },
+      { lat: 90, lng: 180, accuracy: 100_000, at: 0 },
+    ])
+      expect((await d.ask(d.tung, id, { ...PHOTO_ASK, place: edge })).statusCode).toBe(200);
   });
 
   it('is asked for by the request’s own driver alone, and a refused ask writes no record', async () => {
