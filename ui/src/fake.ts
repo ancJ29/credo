@@ -126,6 +126,7 @@ import {
   type ReadEntry,
   type PermissionId,
   type PhotoReply,
+  type PhotoSource,
   GONE_CUSTOMER,
   goneProduct,
   PARTS_MAX,
@@ -909,6 +910,8 @@ export function createFakeApi({
   const sent = new Map<string, string>();
   /** The phone's time for each picture asked for, by the request it is of. */
   const takenAt = new Map<string, number>();
+  /** How each picture asked for was made; a delivery nobody asked for here (the data set's own) reads as the camera's. */
+  const madeBy = new Map<string, PhotoSource>();
   /** The next number of a kind in a day's list, past what the list holds, as the BFF draws it; the list keeps
    * the count of the kind. */
   const drawn = <Held extends { id: string; number: string }>(
@@ -3363,6 +3366,7 @@ export function createFakeApi({
         asked.add(id);
         // the phone's time for the picture, as the back end keeps it: its own clock where the page sent none
         takenAt.set(id, request.takenAt ?? Date.now());
+        madeBy.set(id, request.source ?? 'file');
         enter('delivery.photo', found.id, null, { number: found.number, day: found.day });
         return { kind: 'address', url: `${PHOTO_STORE}/upload/${id}` };
       }),
@@ -3383,7 +3387,11 @@ export function createFakeApi({
         // driver, at the phone's time where one was asked for, else the time the delivery was made.
         return {
           url: proofs.get(found.id) ?? `${PHOTO_STORE}/never-arrived/${found.id}`,
-          taken: { by: found.driver.name, at: takenAt.get(found.id) ?? found.deliveredAt! },
+          taken: {
+            by: found.driver.name,
+            at: takenAt.get(found.id) ?? found.deliveredAt!,
+            source: madeBy.get(found.id) ?? 'camera',
+          },
         };
       }),
 

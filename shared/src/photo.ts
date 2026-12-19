@@ -36,13 +36,46 @@ export const PHOTO_RECORD_KIND: RecordKind = {
   forms: [{ version: '20261219-1004-6d2b', migrate: null }],
 };
 
-/** Asking where one delivery's photo may be sent: the picture's type (the types `PHOTO_EXT` holds) and exact
- * length in bytes, and the time the phone's clock gave the picture when it reached the page. */
-export const photoAddressRequestSchema = z.strictObject({
-  type: z.enum(PHOTO_MIME_TYPES),
-  bytes: z.int().min(1).max(MAX_PROOF_BYTES),
-  takenAt: z.int().min(0).optional(),
+/** How a photo came to be: `camera` the app's own camera, `file` the file input (the phone's own camera app
+ * included). A photo with no source reads as `file`. */
+export const PHOTO_SOURCES = ['camera', 'file'] as const;
+export const photoSourceSchema = z.enum(PHOTO_SOURCES);
+export type PhotoSource = z.infer<typeof photoSourceSchema>;
+
+/** Why a photo has no place: the driver refused it, the phone had none, or no fix came in time. */
+export const PLACE_MISSING = ['denied', 'unavailable', 'timeout'] as const;
+export const placeMissingSchema = z.enum(PLACE_MISSING);
+export type PlaceMissing = z.infer<typeof placeMissingSchema>;
+
+/** The farthest a fix may say it is off, in metres. */
+export const MAX_ACCURACY = 100_000;
+
+/** Where a photo was taken: the latitude and longitude in degrees, how far off the fix says it may be (metres)
+ * and the phone's clock when it was read. Kept in the company's own records and shown to no one. */
+export const photoPlaceSchema = z.strictObject({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  accuracy: z.number().min(0).max(MAX_ACCURACY),
+  at: z.int().min(0),
 });
+export type PhotoPlace = z.infer<typeof photoPlaceSchema>;
+
+/** Asking where one delivery's photo may be sent: the picture's type (the types `PHOTO_EXT` holds) and exact
+ * length in bytes, the time the phone's clock gave the picture when it reached the page, how it was made, and
+ * either where or why there is no place (never both). */
+export const photoAddressRequestSchema = z
+  .strictObject({
+    type: z.enum(PHOTO_MIME_TYPES),
+    bytes: z.int().min(1).max(MAX_PROOF_BYTES),
+    takenAt: z.int().min(0).optional(),
+    source: photoSourceSchema.optional(),
+    place: photoPlaceSchema.optional(),
+    placeMissing: placeMissingSchema.optional(),
+  })
+  .refine(
+    (ask) => ask.place === undefined || ask.placeMissing === undefined,
+    'a place or why none',
+  );
 export type PhotoAddressRequest = z.infer<typeof photoAddressRequestSchema>;
 
 /** The ask of a photo `proofIsValid` holds: the type the back end takes (the phone makes JPEG alone) and
@@ -60,7 +93,8 @@ export const deliveryPhotoRecordSchema = z.strictObject({
 export type DeliveryPhotoRecord = z.infer<typeof deliveryPhotoRecordSchema>;
 
 /** A photo's own record: which delivery it is of, the object's key, its type and exact length, who took it
- * (as it was at the time) and when (`takenAt` the phone's clock, `receivedAt` the back end's). */
+ * (as it was at the time) and when (`takenAt` the phone's clock, `receivedAt` the back end's), how it was made
+ * and where (or why not): the place is kept and shown to no one. */
 export const photoRecordSchema = z.strictObject({
   id: idSchema,
   kind: photoKindSchema,
@@ -71,6 +105,9 @@ export const photoRecordSchema = z.strictObject({
   by: closerSchema,
   takenAt: z.int().min(0),
   receivedAt: z.int().min(0),
+  source: photoSourceSchema.optional(),
+  place: photoPlaceSchema.optional(),
+  placeMissing: placeMissingSchema.optional(),
   schemaVersion: schemaVersionSchema.optional(),
 });
 export type PhotoRecord = z.infer<typeof photoRecordSchema>;
@@ -82,11 +119,18 @@ export const storedPhotoRecordSchema = storedRecordOf(PHOTO_RECORD_KIND, photoRe
 export const photoAddressReplySchema = z.strictObject({ url: z.url() });
 export type PhotoAddressReply = z.infer<typeof photoAddressReplySchema>;
 
-/** The address a delivery's photo is read from, and who took it and when where its link names a record
- * (`by` is the name as it was at the time, `at` the phone's time). The place is never in an answer. */
+/** The address a delivery's photo is read from, and who took it, when and how where its link names a record
+ * (`by` is the name as it was at the time, `at` the phone's time, `source` `file` where the record has none, which
+ * the wire's default says too). The place is never in an answer. */
 export const deliveryPhotoReplySchema = z.strictObject({
   url: z.url(),
-  taken: z.strictObject({ by: nameSchema, at: z.int().min(0) }).optional(),
+  taken: z
+    .strictObject({
+      by: nameSchema,
+      at: z.int().min(0),
+      source: photoSourceSchema.default('file'),
+    })
+    .optional(),
 });
 export type DeliveryPhotoReply = z.infer<typeof deliveryPhotoReplySchema>;
 

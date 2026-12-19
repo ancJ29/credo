@@ -12,6 +12,11 @@ import {
   photoAddressRequestOf,
   photoAddressRequestSchema,
   photoIsValid,
+  photoPlaceSchema,
+  photoSourceSchema,
+  PHOTO_SOURCES,
+  PLACE_MISSING,
+  MAX_ACCURACY,
   PHOTO_RECORD_KIND,
   photoRecordSchema,
   storedPhotoRecordSchema,
@@ -184,6 +189,28 @@ describe('a photo’s own record and the answer that reads it', () => {
     expect(storedPhotoRecordSchema.safeParse({ ...written, later: 1 }).success).toBe(true);
   });
 
+  it('is kept with how it was made and where, or why not, all optional and the place strict', () => {
+    expect(photoRecordSchema.safeParse({ ...record, source: 'camera' }).success).toBe(true);
+    expect(
+      photoRecordSchema.safeParse({
+        ...record,
+        source: 'file',
+        place: { lat: 10.5, lng: 106.7, accuracy: 20, at: 1_766_000_000_000 },
+      }).success,
+    ).toBe(true);
+    expect(photoRecordSchema.safeParse({ ...record, placeMissing: 'timeout' }).success).toBe(true);
+    for (const bad of [
+      { ...record, source: 'gallery' },
+      { ...record, placeMissing: 'never' },
+      { ...record, place: { lat: 91, lng: 0, accuracy: 1, at: 1 } },
+    ])
+      expect(photoRecordSchema.safeParse(bad).success).toBe(false);
+    // the first form still reads it: no new form for fields that are optional and unreleased
+    expect(
+      storedPhotoRecordSchema.parse(stamped(PHOTO_RECORD_KIND, { ...record, source: 'camera' })),
+    ).toMatchObject({ source: 'camera' });
+  });
+
   it('is answered as an address with who and when, never a place, and who and when are optional', () => {
     const url = 'https://photos.example/a?sig=1';
     expect(deliveryPhotoReplySchema.safeParse({ url }).success).toBe(true);
@@ -191,11 +218,70 @@ describe('a photo’s own record and the answer that reads it', () => {
       deliveryPhotoReplySchema.safeParse({ url, taken: { by: 'Minh', at: 1_766_000_000_000 } })
         .success,
     ).toBe(true);
+    // how it was made is `file` where an answer from before it names none
+    expect(
+      deliveryPhotoReplySchema.parse({ url, taken: { by: 'Minh', at: 1 } }).taken?.source,
+    ).toBe('file');
+    expect(
+      deliveryPhotoReplySchema.parse({ url, taken: { by: 'Minh', at: 1, source: 'camera' } }).taken
+        ?.source,
+    ).toBe('camera');
     for (const taken of [
+      { by: 'Minh', at: 1, source: 'gallery' },
       { by: '', at: 1 },
       { by: 'Minh', at: -1 },
       { by: 'Minh', at: 1, place: { lat: 1, lng: 2 } },
     ])
       expect(deliveryPhotoReplySchema.safeParse({ url, taken }).success).toBe(false);
+  });
+});
+
+describe('how a photo was made and where', () => {
+  const ask = { type: 'image/jpeg', bytes: 5 };
+  const place = { lat: 10.7769, lng: 106.7009, accuracy: 18.5, at: 1_766_000_000_000 };
+
+  it('names two sources and three reasons for no place, and takes a place only inside the earth and the accuracy’s bound', () => {
+    expect(PHOTO_SOURCES).toEqual(['camera', 'file']);
+    expect(PLACE_MISSING).toEqual(['denied', 'unavailable', 'timeout']);
+    expect(photoSourceSchema.safeParse('camera').success).toBe(true);
+    expect(photoSourceSchema.safeParse('gallery').success).toBe(false);
+    expect(MAX_ACCURACY).toBe(100_000);
+    for (const good of [
+      place,
+      { lat: -90, lng: -180, accuracy: 0, at: 0 },
+      { lat: 90, lng: 180, accuracy: MAX_ACCURACY, at: 0 },
+    ])
+      expect(photoPlaceSchema.safeParse(good).success, JSON.stringify(good)).toBe(true);
+    for (const bad of [
+      { ...place, lat: 90.001 },
+      { ...place, lat: -90.001 },
+      { ...place, lng: 180.001 },
+      { ...place, lng: -180.001 },
+      { ...place, accuracy: -0.1 },
+      { ...place, accuracy: MAX_ACCURACY + 1 },
+      { ...place, at: -1 },
+      { ...place, at: 1.5 },
+      { ...place, altitude: 1 },
+      { lat: 1, lng: 1, accuracy: 1 },
+    ])
+      expect(photoPlaceSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+  });
+
+  it('rides with the ask, a place or why there is none and never both, and every part optional', () => {
+    expect(photoAddressRequestSchema.safeParse({ ...ask, source: 'camera', place }).success).toBe(
+      true,
+    );
+    expect(
+      photoAddressRequestSchema.safeParse({ ...ask, source: 'file', placeMissing: 'denied' })
+        .success,
+    ).toBe(true);
+    expect(photoAddressRequestSchema.safeParse(ask).success).toBe(true);
+    expect(
+      photoAddressRequestSchema.safeParse({ ...ask, place, placeMissing: 'timeout' }).success,
+    ).toBe(false);
+    expect(photoAddressRequestSchema.safeParse({ ...ask, source: 'roll' }).success).toBe(false);
+    expect(
+      photoAddressRequestSchema.safeParse({ ...ask, place: { ...place, lat: 100 } }).success,
+    ).toBe(false);
   });
 });

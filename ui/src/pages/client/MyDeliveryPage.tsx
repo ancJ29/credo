@@ -6,6 +6,7 @@ import {
   type Language,
   madeOn,
   photoAddressRequestOf,
+  type PhotoSource,
 } from '@credo/shared';
 import { Image, Stack, Text, Title } from '@mantine/core';
 import { useRef, useState } from 'react';
@@ -31,11 +32,14 @@ import { useMoney } from '../../number';
 import type { PageProps } from '../../page';
 import { useDelivery } from '../../sees';
 import { useSave } from '../../useSave';
+import { beganRead, placeBy } from '../../photo';
+import type { Picture, PlaceReading } from '../../photoTypes';
 import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
+import { CameraView } from '../../components/organisms/CameraView';
 import { Panel } from '../../components/organisms/Panel';
 import { SaveMessage } from '../../components/organisms/SaveMessage';
 import { SectionCard } from '../../components/organisms/SectionCard';
@@ -46,8 +50,10 @@ import classes from './MyDeliveryPage.module.css';
 
 /**
  * One of the driver's requests opened on the phone: the customer, the goods and the money to
- * collect, and for a waiting one a single button, Delivered, which opens the camera. The photo is
- * made small and shown before it is sent, to send or to take again; a send that fails keeps it.
+ * collect, and for a waiting one a single button, Delivered, which on a phone opens the app's own camera (no way to an
+ * old picture; where it is refused or missing, the phone's own camera app by the file input, marked a file's) and from
+ * 768 the file input. The photo is made small and shown before it is sent, to send or to take again; a send that
+ * fails keeps it. The place is read once while the camera is open and goes with a shot of it, never with a file's.
  * The office having cancelled the request first, the driver reads so and nothing is delivered.
  * On a phone nothing folds: the card, then the customer, the goods and the money open, the presses full width.
  */
@@ -87,6 +93,15 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const camera = useRef<HTMLInputElement>(null);
   /** The clock of this phone when the picture reached the page: the time the photo is kept as taken at. */
   const takenAt = useRef(0);
+  /** Whether the app's own camera is open. */
+  const [cameraOpen, setCameraOpen] = useState(false);
+  /** The read of the place begun as the camera opened. */
+  const reading = useRef<Promise<PlaceReading> | null>(null);
+  /** How the photo kept was made, and the place read for it where it was the camera's. */
+  const made = useRef<{ source: PhotoSource; place: PlaceReading | null }>({
+    source: 'file',
+    place: null,
+  });
   const presses = useRef<HTMLDivElement>(null);
   const { doc } = copy;
   const request = doc?.record;
@@ -98,16 +113,37 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const deliverAct = usePressActs(page)('request', 'deliver') ?? t('myDeliveries.send');
   const deliverColour = usePressColours(page)('request', 'deliver');
 
-  async function choose(file: File | undefined) {
-    if (!file) return;
+  /** A picture to keep, made small: a file chosen, or the camera's frame (its place read as the shutter is pressed). */
+  async function choose(picture: Picture | undefined, source: PhotoSource = 'file') {
+    if (!picture) return;
     setProblem(null);
     try {
-      const shrunk = await page.shrink(file);
+      // The frame is drawn at once, before the place is waited for, so the camera may stop.
+      const shrinking = page.shrink(picture);
       takenAt.current = Date.now();
+      const place = source === 'camera' ? await placeBy(reading.current) : null;
+      const shrunk = await shrinking;
+      made.current = { source, place };
       setPhoto(shrunk);
     } catch {
       setProblem('unusable');
     }
+  }
+
+  /** Delivered, or Take again: on a phone the app's own camera opens and the place is asked for; from 768 the file input. */
+  function takePicture() {
+    if (!phone) {
+      camera.current?.click();
+      return;
+    }
+    reading.current = beganRead(page.place);
+    setCameraOpen(true);
+  }
+
+  /** The phone's own camera app, by the file input, where the app's own camera is refused or missing. */
+  function useFile() {
+    setCameraOpen(false);
+    camera.current?.click();
   }
 
   /** The picture is as tall as it is only once loaded: then Send and Take again are brought above the phone's foot. */
@@ -123,9 +159,17 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     const sent = await run(async () => {
       // The photo first: an address is asked for, the picture goes to it, then the request is marked
       // delivered. A stop between leaves the request waiting, and Send again asks afresh.
+      const { source, place } = made.current;
       const asked = await api.askPhotoAddress(id, {
         ...photoAddressRequestOf(photo!),
         takenAt: takenAt.current,
+        source,
+        // a shot's place, or why it has none; a file's has neither
+        ...(place === null
+          ? {}
+          : 'place' in place
+            ? { place: place.place }
+            : { placeMissing: place.missing }),
       });
       if (asked.kind === 'conflict') return { kind: 'moved' as const, current: asked.current };
       await api.putPhoto(asked.url, photo!);
@@ -264,7 +308,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 </FormMessage>
               )}
               {photo === null ? (
-                <ActionButton meaning="main" wide={phone} onClick={() => camera.current?.click()}>
+                <ActionButton meaning="main" wide={phone} onClick={takePicture}>
                   {t('myDeliveries.deliver')}
                 </ActionButton>
               ) : (
@@ -294,11 +338,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     >
                       {deliverAct}
                     </ActionButton>
-                    <ActionButton
-                      meaning="other"
-                      wide={phone}
-                      onClick={() => camera.current?.click()}
-                    >
+                    <ActionButton meaning="other" wide={phone} onClick={takePicture}>
                       {t('myDeliveries.again')}
                     </ActionButton>
                   </Stack>
@@ -335,6 +375,17 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 onCancel={(reason) => void fail(doc!.v, reason)}
               />
             </>
+          )}
+          {cameraOpen && (
+            <CameraView
+              camera={page.camera}
+              onShot={(frame) => {
+                setCameraOpen(false);
+                void choose(frame, 'camera');
+              }}
+              onClose={() => setCameraOpen(false)}
+              onFile={useFile}
+            />
           )}
         </PageShell>
       )}

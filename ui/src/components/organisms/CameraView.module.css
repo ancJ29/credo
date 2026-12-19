@@ -1,0 +1,77 @@
+/* The camera over the whole screen: the picture whole (contain) on a dark ground, "Close" at the top, one line of state and the shutter at the foot. `contained` keeps it inside the box it stands in (the gallery's). */
+.view {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  background: var(--mantine-color-black);
+  color: var(--mantine-color-white);
+}
+
+.contained {
+  position: absolute;
+}
+
+.picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.top {
+  position: relative;
+  display: flex;
+  padding: calc(var(--mantine-spacing-sm) + env(safe-area-inset-top)) var(--mantine-spacing-md)
+    var(--mantine-spacing-sm);
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-width: var(--credo-press);
+  min-height: var(--credo-press);
+  padding: 0 var(--mantine-spacing-md);
+  border: 0;
+  border-radius: var(--mantine-radius-xl);
+  background: color-mix(in srgb, var(--mantine-color-black) 55%, transparent);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.foot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  margin-top: auto;
+  padding: var(--mantine-spacing-md) calc(var(--mantine-spacing-md) + env(safe-area-inset-bottom));
+}
+
+.line {
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-xl);
+  background: color-mix(in srgb, var(--mantine-color-black) 55%, transparent);
+  text-align: center;
+}
+
+.shutter {
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 4px solid var(--mantine-color-white);
+  border-radius: 50%;
+  background: var(--mantine-color-white);
+  box-shadow: inset 0 0 0 4px var(--mantine-color-black);
+  cursor: pointer;
+}
+
+.shutter:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

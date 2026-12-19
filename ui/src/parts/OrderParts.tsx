@@ -834,11 +834,16 @@ export function ProofPhoto({
             />
             {loaded.data.taken && (
               <Text {...TYPE.caption}>
-                {t('orders.proofTaken', {
-                  name: loaded.data.taken.by,
-                  time: minuteOf(loaded.data.taken.at, language),
-                  day: dayOf(loaded.data.taken.at, language),
-                })}
+                {t(
+                  loaded.data.taken.source === 'file'
+                    ? 'orders.proofTakenFile'
+                    : 'orders.proofTaken',
+                  {
+                    name: loaded.data.taken.by,
+                    time: minuteOf(loaded.data.taken.at, language),
+                    day: dayOf(loaded.data.taken.at, language),
+                  },
+                )}
               </Text>
             )}
           </Stack>

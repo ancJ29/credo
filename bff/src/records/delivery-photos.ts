@@ -3,6 +3,9 @@ import {
   CStorageError,
   deliveryPhotoRecordSchema,
   PHOTO_RECORD_KIND,
+  type PhotoPlace,
+  type PhotoSource,
+  type PlaceMissing,
   type PhotoType,
   photoObjectKey,
   recordKeys,
@@ -29,7 +32,13 @@ export async function readPhoto(storage: TenantStorage, id: string) {
   const { name, photo } = parsed(deliveryPhotoRecordSchema, 'a delivery photo', link);
   const stored = photo ? await storage.getRecord(keys.photo(photo)) : null;
   const record = stored ? parsed(storedPhotoRecordSchema, 'a photo', stored) : null;
-  return { name, taken: record ? { by: record.by.name, at: record.takenAt } : null };
+  // The place is in the record and in no answer; a record with no source is a file's.
+  return {
+    name,
+    taken: record
+      ? { by: record.by.name, at: record.takenAt, source: record.source ?? ('file' as const) }
+      : null,
+  };
 }
 
 /** What a delivery's photo is filed with: where it is kept (the environment, the company's code and the
@@ -45,6 +54,10 @@ export type PhotoFiling = {
   /** The phone's clock; the back end's `receivedAt` where the page sent none. */
   takenAt: number | undefined;
   receivedAt: number;
+  /** How the picture was made, and where (or why not), as the page said; kept as sent, shown to no one. */
+  source: PhotoSource | undefined;
+  place: PhotoPlace | undefined;
+  placeMissing: PlaceMissing | undefined;
 };
 
 /**
@@ -55,7 +68,7 @@ export type PhotoFiling = {
  */
 export async function writePhoto(storage: TenantStorage, filing: PhotoFiling) {
   const keys = recordKeys.tenant(storage.tenantId);
-  const { requestId, env, code, day, type, bytes, by, takenAt, receivedAt } = filing;
+  const { requestId, env, code, day, type, bytes, by, takenAt, receivedAt, ...how } = filing;
   const objectOf = (id: string) => photoObjectKey({ env, code, kind: 'delivery', day, id, type });
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const link = await storage.getRecord(keys.deliveryPhoto(requestId));
@@ -75,6 +88,9 @@ export async function writePhoto(storage: TenantStorage, filing: PhotoFiling) {
       by,
       takenAt: takenAt ?? receivedAt,
       receivedAt,
+      ...(how.source ? { source: how.source } : {}),
+      ...(how.place ? { place: how.place } : {}),
+      ...(how.placeMissing ? { placeMissing: how.placeMissing } : {}),
     };
     const put = await storage.putRecords([
       { key: keys.photo(id), data: stamped(PHOTO_RECORD_KIND, record), ifTag: held?.tag ?? null },

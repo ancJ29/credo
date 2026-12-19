@@ -570,6 +570,8 @@ describe('Delivered', () => {
     expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
       ...photoAddressRequestOf(DEMO_WALK_PROOF),
       takenAt: shot,
+      // a file chosen from 768, never a camera's shot: no place goes with it
+      source: 'file',
     });
     expect(drawn.api.putPhoto).toHaveBeenCalledExactlyOnceWith(
       `https://photos.invalid/upload/${waiting.id}`,
@@ -586,10 +588,10 @@ describe('Delivered', () => {
     });
     expect(proof.getAttribute('src')).toBe(DEMO_WALK_PROOF);
     expect(drawn.api.getDeliveryPhoto).toHaveBeenCalledWith(waiting.id);
-    // one muted line under the picture: who took it, and when the phone said it was taken (not when it was sent)
+    // one muted line under the picture: who sent it from a file, and when the phone said it was taken (not when it was sent)
     expect(
       screen.getByText(
-        words.orders.proofTaken
+        words.orders.proofTakenFile
           .replace('{{name}}', waiting.driver.name)
           .replace('{{time}}', minuteOf(shot, 'en'))
           .replace('{{day}}', dayOf(shot, 'en')),

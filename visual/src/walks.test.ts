@@ -79,6 +79,7 @@ describe('the walks', () => {
       ['staff-45-chip-sheet', 'phone'],
       ['lists-9-more', 'phone'],
       ['orders-21-quick-view', 'pc'],
+      ['driver-3-camera', 'phone'],
     ]);
     expect(states.get('admin-staff:staff-45-chip-sheet')).toMatchObject({ device: 'phone' });
     expect(states.get('admin-staff:staff-1-list')).not.toHaveProperty('device');
@@ -750,7 +751,7 @@ describe('the walks', () => {
       ...Array<string>(16).fill('EMP-0001'),
       // the five of a person of the warehouse, who reads and changes nothing
       ...Array<string>(5).fill('EMP-0004'),
-      ...Array<string>(5).fill('EMP-0005'),
+      ...Array<string>(6).fill('EMP-0005'),
       ...Array<string>(9).fill('EMP-0001'),
     ]);
   });
@@ -954,13 +955,14 @@ describe('the walks', () => {
     ]);
   });
 
-  it('The driver’s walk: the phone’s six screens, the first from the QR link with nobody signed in, the rest the data set’s driver, the failures cued as the spec cues them and on the wrong path', () => {
+  it('The driver’s walk: the phone’s seven screens, the first from the QR link with nobody signed in, the rest the data set’s driver, the failures cued as the spec cues them and on the wrong path', () => {
     const walk = WALKS[10];
 
     expect(walk).toMatchObject({ id: 'driver-deliveries', person: 'driver', part: 'delivery' });
     expect(walk.screens.map((screen) => [screen.id, screen.number, screen.path])).toEqual([
       ['driver-1-today', 1, 'main'],
       ['driver-2-request', 2, 'main'],
+      ['driver-3-camera', 3, 'main'],
       ['driver-3-photo', 3, 'main'],
       ['driver-4-delivered', 4, 'main'],
       ['driver-5-send-failed', 5, 'wrong'],
@@ -970,9 +972,10 @@ describe('the walks', () => {
     expect(walk.screens[0].scene).toMatchObject({ out: true });
     expect(walk.screens[0].scene!.path).toContain(`qr=${DEMO_EMPLOYEES[4].id}.`);
     expect(walk.screens.slice(1).map((screen) => screen.scene!.as)).toEqual(
-      Array(5).fill('EMP-0005'),
+      Array(6).fill('EMP-0005'),
     );
     expect(walk.screens.map((screen) => screen.scene!.cue)).toEqual([
+      undefined,
       undefined,
       undefined,
       undefined,
@@ -980,12 +983,19 @@ describe('the walks', () => {
       'deliver:503',
       'deliver:409',
     ]);
-    // the photo is chosen as the camera's file, then sent
+    // the camera opens on Delivered, at the phone's width alone and waited on until its picture is live
+    expect(walk.screens[2]).toMatchObject({ id: 'driver-3-camera', device: 'phone' });
     expect(walk.screens[2].scene!.steps).toEqual([
+      { press: 'myDeliveries.deliver' },
+      { see: 'camera.live' },
+    ]);
+    // the photo is chosen as the camera's file (the scene's page is drawn wide, where Delivered opens the file chooser;
+    // the browser's walk presses the shutter on a phone), then sent
+    expect(walk.screens[3].scene!.steps).toEqual([
       { press: 'myDeliveries.deliver' },
       { attach: 'myDeliveries.photoField', file: 'photo' },
     ]);
-    expect(walk.screens[3].scene!.steps!.at(-1)).toEqual({ press: 'myDeliveries.send' });
+    expect(walk.screens[4].scene!.steps!.at(-1)).toEqual({ press: 'myDeliveries.send' });
   });
 
   it('Each driver screen opens in the walk spec as its scene does: signed in by the QR link for the first, the cue the scene names for the others', () => {

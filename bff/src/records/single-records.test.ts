@@ -60,6 +60,9 @@ const FILING: PhotoFiling = {
   by: { id: 'e1'.padEnd(26, '0'), code: 'EMP-1', name: 'Minh' },
   takenAt: 1_766_100_000_000,
   receivedAt: 1_766_100_005_000,
+  source: 'camera',
+  place: { lat: 10.7769, lng: 106.7009, accuracy: 18.5, at: 1_766_100_004_000 },
+  placeMissing: undefined,
 };
 
 describe('the photo record of a delivery', () => {
@@ -94,11 +97,33 @@ describe('the photo record of a delivery', () => {
       by: FILING.by,
       takenAt: FILING.takenAt,
       receivedAt: FILING.receivedAt,
+      source: 'camera',
+      place: FILING.place,
     });
+    expect(record.placeMissing).toBeUndefined();
     expect(record.schemaVersion).toBeDefined();
+    // the read gives who, when and how, and the place stays in the record
     expect(await readPhoto(storage, REQUEST)).toEqual({
       name,
-      taken: { by: 'Minh', at: FILING.takenAt },
+      taken: { by: 'Minh', at: FILING.takenAt, source: 'camera' },
+    });
+  });
+
+  it('keeps why there is no place, and reads a record with no source as a file’s', async () => {
+    const { held, storage } = memory();
+    await writePhoto(storage, {
+      ...FILING,
+      source: undefined,
+      place: undefined,
+      placeMissing: 'denied',
+    });
+    const id = (held.get(KEYS.deliveryPhoto(REQUEST))?.data as { photo: string }).photo;
+    const kept = held.get(KEYS.photo(id))?.data as Record<string, unknown>;
+    expect(kept).toMatchObject({ placeMissing: 'denied' });
+    expect(kept).not.toHaveProperty('source');
+    expect(kept).not.toHaveProperty('place');
+    expect(await readPhoto(storage, REQUEST)).toMatchObject({
+      taken: { source: 'file' },
     });
   });
 

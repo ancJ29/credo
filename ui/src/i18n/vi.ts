@@ -1763,6 +1763,7 @@ export const vi: Dictionary = {
     proofMissing: 'Chưa nhận được ảnh chụp giao hàng.',
     deliveredBy: '{{name}} đã giao lúc {{time}}, {{day}}',
     proofTaken: '{{name}} chụp lúc {{time}}, {{day}}',
+    proofTakenFile: '{{name}} gửi từ tệp lúc {{time}}, {{day}}',
   },
   flow: {
     kind: { order: 'Đơn hàng', request: 'Yêu cầu giao hàng' },
@@ -1905,6 +1906,16 @@ export const vi: Dictionary = {
     filterTitle: 'Lọc đơn giao',
     filterShow: 'Xem {{count}} đơn',
     filterNone: 'Không có đơn',
+  },
+  camera: {
+    title: 'Máy ảnh',
+    close: 'Đóng',
+    shutter: 'Chụp ảnh',
+    opening: 'Đang bật máy ảnh',
+    live: 'Đưa hàng đã giao vào khung hình',
+    refused: 'Hãy cho phép dùng máy ảnh',
+    none: 'Không tìm thấy máy ảnh',
+    useFile: 'Dùng máy ảnh của điện thoại',
   },
   contact: {
     addBoth: 'Thêm số điện thoại, địa chỉ',

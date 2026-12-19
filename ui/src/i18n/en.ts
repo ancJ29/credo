@@ -1772,6 +1772,7 @@ export const en = {
     proofMissing: 'Delivery photo not received.',
     deliveredBy: 'Delivered by {{name}} at {{time}}, {{day}}',
     proofTaken: 'Taken by {{name}} at {{time}}, {{day}}',
+    proofTakenFile: 'Sent from a file by {{name}} at {{time}}, {{day}}',
   },
   flow: {
     kind: { order: 'Orders', request: 'Delivery requests' },
@@ -1913,6 +1914,16 @@ export const en = {
     filterTitle: 'Filter deliveries',
     filterShow: 'Show {{count}}',
     filterNone: 'None',
+  },
+  camera: {
+    title: 'Camera',
+    close: 'Close',
+    shutter: 'Take photo',
+    opening: 'Opening the camera',
+    live: 'Frame the delivered goods',
+    refused: 'Please allow the camera to be used',
+    none: 'No camera found',
+    useFile: 'Use the phone’s own camera',
   },
   contact: {
     addBoth: 'Add a phone number and address',

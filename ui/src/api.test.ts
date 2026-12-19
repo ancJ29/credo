@@ -2595,7 +2595,7 @@ describe('the API client', () => {
       expect(await api.getDeliveryPhoto(request.id)).toEqual({ url });
       expect(await api.getDeliveryPhoto(request.id)).toEqual({
         url,
-        taken: { by: 'Minh', at: 1_766_100_000_000 },
+        taken: { by: 'Minh', at: 1_766_100_000_000, source: 'file' },
       });
       await expect(api.getDeliveryPhoto(request.id)).rejects.toMatchObject({
         status: 404,
@@ -2610,6 +2610,25 @@ describe('the API client', () => {
         ['GET', `/api/deliveries/${request.id}/photo`],
       ]);
       expect(calls[0]?.init.body).toBe(JSON.stringify({ version }));
+    });
+
+    it('reads how a photo was made, and sends the shot’s place with the ask for its address', async () => {
+      const url = 'https://photos.example/a?sig=1';
+      const { calls, api } = fake(
+        json({ url, taken: { by: 'Minh', at: 5, source: 'camera' } }),
+        json({ url }),
+      );
+      const ask = {
+        type: 'image/jpeg' as const,
+        bytes: 9,
+        takenAt: 5,
+        source: 'camera' as const,
+        place: { lat: 10.7769, lng: 106.7009, accuracy: 18.5, at: 5 },
+      };
+
+      expect((await api.getDeliveryPhoto(request.id)).taken?.source).toBe('camera');
+      expect(await api.askPhotoAddress(request.id, ask)).toEqual({ kind: 'address', url });
+      expect(JSON.parse(calls[1]?.init.body as string)).toEqual(ask);
     });
 
     it('keeps the mark of a refusal to deliver, to cancel and to move a request, so a page can say that the day is closed', async () => {
