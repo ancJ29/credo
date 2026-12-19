@@ -23,6 +23,22 @@ export function statusTurn(flow: FlowConfig, kind: string, status: string): stri
   return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.turn;
 }
 
+/** The buttons of a kind that a person presses to bring a record to a stage from another stage: the presses of credo's that land on that stage's own step. None for a stage no press lands on (a first stage, or one only a rule reaches). */
+export const pressesLanding = (kinds: FlowKinds, kind: string, stage: string): string[] =>
+  Object.entries(kinds[kind].buttons)
+    .filter(([, one]) => !one.rule && one.to === stage && one.from.some((from) => from !== stage))
+    .map(([button]) => button);
+
+/** The act the company named for the button that brings a record to a status of a kind, in a language; none where it named none. */
+export function statusAct(
+  flow: FlowConfig,
+  kind: string,
+  status: string,
+  language: Language,
+): string | undefined {
+  return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.act?.[language];
+}
+
 /** The colour the company gave a status of a kind, or none (the status's stage colour stands). */
 export function statusColour(
   flow: FlowConfig,
@@ -80,23 +96,30 @@ export function mayMove(kind: string, record: FlowRecord, who: FlowWho): boolean
 }
 
 /** The statuses this person may move the record to from where it stands, by the company's map: none
- * where the company set no move, or the person may not move it. `word` is the company's, if any. */
+ * where the company set no move, or the person may not move it. `word` is the company's, if any; `act` is the
+ * act the company named for the button that brings a record there, if any: none for a stage's own status that one
+ * of credo's presses lands on (the order's "confirmed": a way back to it is no confirm), whatever the company named. */
 export function movesFrom(
   flow: FlowConfig,
   kind: string,
   record: FlowRecord,
   who: FlowWho,
   language: Language,
-): { key: string; word: string | undefined }[] {
+): { key: string; word: string | undefined; act: string | undefined }[] {
   if (!mayMove(kind, record, who)) return [];
   const from = statusOf(FLOW_KINDS, flow, kind, record);
   // the path's order: the stage's own first, then the config's list (a way written in another order does not reorder the buttons)
   const listed = (flow.kinds[kind]?.statuses ?? []).map(({ key }) => key);
   const own = (key: string) => Object.hasOwn((FLOW_KINDS as FlowKinds)[kind].stands, key);
   const rank = (key: string) => (own(key) ? 0 : listed.indexOf(key) + 1);
+  const pressed = (key: string) => own(key) && pressesLanding(FLOW_KINDS, kind, key).length > 0;
   return (flow.kinds[kind]?.moves ?? [])
     .filter(([one]) => one === from)
     .map(([, to]) => to)
     .sort((one, other) => rank(one) - rank(other))
-    .map((to) => ({ key: to, word: statusWord(flow, kind, to, language) }));
+    .map((to) => ({
+      key: to,
+      word: statusWord(flow, kind, to, language),
+      act: pressed(to) ? undefined : statusAct(flow, kind, to, language),
+    }));
 }

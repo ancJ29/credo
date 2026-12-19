@@ -1,5 +1,5 @@
 import { DEFAULT_FLOW, FLOW_KINDS, type FlowConfig, type Language } from '@credo/shared';
-import { DEMO_OWN_STATUSES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { DEMO_OWN_STATUSES, DEMO_STAFF_SETUP, DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -882,3 +882,163 @@ describe('FlowEditor, a step’s colour', () => {
     });
   });
 });
+
+describe('FlowEditor, a step’s button name', () => {
+  const box = (label: string) => screen.queryByRole<HTMLInputElement>('textbox', { name: label });
+  const own = (key: string, kind: 'order' | 'request' = 'order') =>
+    sentNow().kinds[kind].statuses.find((one) => one.key === key);
+
+  it('status-colors#S13: offers the button’s name at every step a press lands on, and at no other', () => {
+    // credo's presses land on the confirmed and the cancelled order, the delivered and the cancelled delivery
+    for (const open of [
+      'order/confirmed',
+      'order/cancelled',
+      'request/delivered',
+      'request/cancelled',
+    ]) {
+      show(DEFAULT_FLOW, { open });
+      expect(box(edit.actVi), open).not.toBeNull();
+      expect(box(edit.actEn), open).not.toBeNull();
+      cleanup();
+    }
+    // no press lands on a first step, or on a finish only a rule reaches, and no way of the company leads there
+    for (const open of ['order/draft', 'order/fulfilled', 'request/waiting']) {
+      show(DEFAULT_FLOW, { open });
+      expect(box(edit.actVi), open).toBeNull();
+      cleanup();
+    }
+    // a step some way of the company leads to has it, and the stage's own step a way leads back to too
+    show(DEMO_OWN_STATUSES, { open: 'request/waiting' });
+    expect(box(edit.actVi)).not.toBeNull();
+    cleanup();
+    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way' });
+    expect(box(edit.actVi)).not.toBeNull();
+  });
+
+  it('status-colors#S13: one box where the company uses one language, “Tên nút”, and its name is what the step is sent with in both', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way', languages: ['en'] });
+    expect(box(edit.actVi)).toBeNull();
+    expect(box(edit.act)?.value).toBe('Start delivery');
+    await user.clear(box(edit.act)!);
+    await user.type(box(edit.act)!, 'Go');
+    expect(own('on-the-way')?.act).toEqual({ vi: 'Go', en: 'Go' });
+    await user.clear(box(edit.act)!);
+    expect(own('on-the-way')).not.toHaveProperty('act');
+    expect(own('on-the-way')).toBeDefined();
+  });
+
+  it('status-colors#S13: one Vietnamese box where the company uses Vietnamese alone, and the path says an act typed only in the other language', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way', languages: VI_ONLY });
+    await user.clear(box(edit.act)!);
+    await user.type(box(edit.act)!, 'Đi');
+    expect(own('on-the-way')?.act).toEqual({ vi: 'Đi', en: 'Đi' });
+    cleanup();
+    // an act typed in English alone is said in the path by that, in the Vietnamese page
+    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way' });
+    await user.clear(box(edit.actVi)!);
+    expect(
+      within(screen.getByRole('list', { name: words.flow.kind.order })).getByText(
+        words.flow.path.press.replace('{{button}}', 'Start delivery'),
+      ),
+    ).toBeTruthy();
+  });
+
+  it('status-colors#S13: two boxes for two languages, each language its own, the one left empty taking the other’s when sent', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way' });
+    expect(box(edit.actVi)?.value).toBe('Bắt đầu giao');
+    expect(box(edit.actEn)?.value).toBe('Start delivery');
+    await user.clear(box(edit.actEn)!);
+    expect(own('on-the-way')?.act).toEqual({ vi: 'Bắt đầu giao', en: 'Bắt đầu giao' });
+    await user.type(box(edit.actEn)!, 'Set off');
+    expect(own('on-the-way')?.act).toEqual({ vi: 'Bắt đầu giao', en: 'Set off' });
+  });
+
+  it('status-colors#S13: the box says what the button says while it is empty: credo’s words, or “Chuyển sang” and the step', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/confirmed' });
+    expect(box(edit.actVi)?.placeholder).toBe(words.flow.button.order.confirm);
+    expect(box(edit.actEn)?.placeholder).toBe(DICTIONARIES.en.flow.button.order.confirm);
+    cleanup();
+    show(DEMO_WAREHOUSE, { open: 'order/confirmed' });
+    expect(box(edit.actVi)?.placeholder).toBe(words.orders.confirmAlone);
+    cleanup();
+    show(DEMO_OWN_STATUSES, { open: 'request/waiting' });
+    expect(box(edit.actVi)?.placeholder).toBe(
+      words.orders.nextTo.replace('{{status}}', 'Chờ lấy hàng'),
+    );
+    expect(box(edit.actEn)?.placeholder).toBe(
+      DICTIONARIES.en.orders.nextTo.replace('{{status}}', 'To pick up'),
+    );
+    cleanup();
+    // a step the company has not named yet reads by the name the page gives it
+    show(DEMO_OWN_STATUSES, { open: 'order/fulfilled' });
+    expect(box(edit.actVi)).toBeNull();
+    cleanup();
+    show(DEMO_OWN_STATUSES);
+    await plusAfter('Chờ giao');
+    expect(box(edit.actVi)?.placeholder).toBe(
+      words.orders.nextTo.replace('{{status}}', edit.newStatus),
+    );
+  });
+
+  it('status-colors#S5: a stage’s own step given a button name is listed with credo’s word, and unlisted again once it is emptied', async () => {
+    show(DEFAULT_FLOW, { open: 'order/cancelled' });
+    await user.type(box(edit.actVi)!, 'Bỏ đơn');
+    expect(own('cancelled')).toEqual({
+      key: 'cancelled',
+      stage: 'cancelled',
+      word: { vi: states.cancelled, en: DICTIONARIES.en.orders.state.cancelled },
+      act: { vi: 'Bỏ đơn', en: 'Bỏ đơn' },
+    });
+    await user.clear(box(edit.actVi)!);
+    expect(own('cancelled')).toBeUndefined();
+  });
+
+  it('status-colors#S9: says under the box that a button name is used for two steps, refuses it the same in the shown languages, and takes it back once it is changed', async () => {
+    show(DEMO_PREPARED_OWN(), { open: 'order/on-the-way' });
+    expect(screen.queryByText(edit.actTwice.replace('{{name}}', 'Soạn hàng'))).toBeNull();
+    await user.clear(box(edit.actVi)!);
+    await user.type(box(edit.actVi)!, 'soạn hàng');
+    expect(screen.getByText(edit.actTwice.replace('{{name}}', 'soạn hàng'))).toBeTruthy();
+    await user.type(box(edit.actVi)!, ' xong');
+    expect(screen.queryByText(edit.actTwice.replace('{{name}}', 'soạn hàng xong'))).toBeNull();
+  });
+
+  it('status-colors#S9: credo’s words count as shown: a step named “Giao đơn này” is refused while the confirm keeps those words', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way' });
+    await user.clear(box(edit.actVi)!);
+    await user.type(box(edit.actVi)!, words.flow.button.order.confirm);
+    expect(
+      screen.getByText(edit.actTwice.replace('{{name}}', words.flow.button.order.confirm)),
+    ).toBeTruthy();
+  });
+});
+
+/** The demo company's order with two steps of its own, the first already naming “Soạn hàng”. */
+function DEMO_PREPARED_OWN(): FlowConfig {
+  return {
+    ...DEMO_OWN_STATUSES,
+    kinds: {
+      ...DEMO_OWN_STATUSES.kinds,
+      order: {
+        ...DEMO_OWN_STATUSES.kinds.order,
+        statuses: [
+          {
+            key: 'prepared',
+            stage: 'confirmed',
+            word: { vi: 'Đã soạn', en: 'Prepared' },
+            act: { vi: 'Soạn hàng', en: 'Prepare' },
+          },
+          ...DEMO_OWN_STATUSES.kinds.order.statuses,
+        ],
+        moves: [
+          ...DEMO_OWN_STATUSES.kinds.order.moves,
+          ['confirmed', 'prepared'],
+          ['prepared', 'confirmed'],
+          ['prepared', 'on-the-way'],
+          ['on-the-way', 'prepared'],
+        ],
+        goods: { ...DEMO_OWN_STATUSES.kinds.order.goods, prepared: 'held' },
+      },
+    },
+  };
+}

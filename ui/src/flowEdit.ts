@@ -8,6 +8,7 @@ import {
   GOODS,
   type GoodsWord,
   type Language,
+  pressesLanding,
   statusStages,
   statusTurn,
 } from '@credo/shared';
@@ -26,8 +27,8 @@ export type FlowDraft = {
   aside?: Record<string, Record<string, string>>;
 };
 
-/** What only a person can give, and at which status: a name, or a name no other status of the kind has. */
-export type Missing = { kind: string; key: string; why: 'name' | 'twice' };
+/** What only a person can give, and at which status: a name, a name no other status of the kind has, or a button name no other step's button has (credo's own buttons' words counted as they are shown). */
+export type Missing = { kind: string; key: string; why: 'name' | 'twice' | 'actTwice' };
 
 /** A bound of the check the draft is over. */
 export type Over = {
@@ -67,8 +68,12 @@ const stageOrder = (kinds: FlowKinds, config: FlowConfig, kind: string, stage: s
 
 /** The draft of a config as it was read: nothing made, nothing removed. A second language that only repeats the first opens empty (the save fills it again), so that renaming the first renames both. */
 export function draftOf(config: FlowConfig): FlowDraft {
-  const repeats = ({ word }: KindConfig['statuses'][number]) => word.en === word.vi;
-  const same = Object.values(config.kinds).every(({ statuses }) => !statuses.some(repeats));
+  const repeatsWord = ({ word }: KindConfig['statuses'][number]) => word.en === word.vi;
+  const repeatsAct = ({ act }: KindConfig['statuses'][number]) =>
+    act !== undefined && act.en === act.vi;
+  const same = Object.values(config.kinds).every(
+    ({ statuses }) => !statuses.some((status) => repeatsWord(status) || repeatsAct(status)),
+  );
   return {
     config: same
       ? config
@@ -79,9 +84,11 @@ export function draftOf(config: FlowConfig): FlowDraft {
               kind,
               {
                 ...one,
-                statuses: one.statuses.map((status) =>
-                  repeats(status) ? { ...status, word: { ...status.word, en: '' } } : status,
-                ),
+                statuses: one.statuses.map((status) => ({
+                  ...status,
+                  ...(repeatsWord(status) ? { word: { ...status.word, en: '' } } : {}),
+                  ...(repeatsAct(status) ? { act: { ...status.act!, en: '' } } : {}),
+                })),
               },
             ]),
           ),
@@ -222,7 +229,7 @@ export function renameStatus(
   if (!was && !own) return draft;
   const blank = word.vi === '' && word.en === '';
   if (!was && blank) return draft;
-  // a stage's own status that names a turn or a colour stays listed with credo's word (`fallback`, the stage's own in both languages) where both boxes are emptied
+  // a stage's own status that names a turn, a colour or an act stays listed with credo's word (`fallback`, the stage's own in both languages) where both boxes are emptied
   const kept = own && blank && heldBesideWord(was) ? fallback : undefined;
   return {
     ...draft,
@@ -240,9 +247,10 @@ export function renameStatus(
 }
 
 type Status = KindConfig['statuses'][number];
-/** Whether a status holds anything of the company's besides its word: a turn or a colour. A stage's own status is listed only while it holds a word or this. */
+/** Whether a status holds anything of the company's besides its word: a turn, a colour or the act of its button. A stage's own status is listed only while it holds a word or this. */
 const heldBesideWord = (status: Status | undefined) =>
-  status !== undefined && (status.turn !== undefined || status.colour !== undefined);
+  status !== undefined &&
+  (status.turn !== undefined || status.colour !== undefined || status.act !== undefined);
 /** Whether a stage's own status holds nothing but credo's own word (`fallback`) and so is unlisted. */
 const bare = (status: Status | undefined, fallback: { vi: string; en: string }) =>
   status !== undefined &&
@@ -332,6 +340,41 @@ export function setColour(
         : unlisted
           ? one.statuses.filter((other) => other.key !== key)
           : one.statuses.map((other) => (other.key === key ? coloured(other) : other)),
+    })),
+  };
+}
+
+/** The act of a status's button as typed, in both languages: empty where it names none. */
+export const actIn = (draft: FlowDraft, kind: string, key: string) =>
+  kindOf(draft.config, kind).statuses.find((one) => one.key === key)?.act ?? { vi: '', en: '' };
+
+/** A status's act set as typed (a language may be left empty: `sent` mends it); with both boxes empty the status names none. A stage's own status that is given an act is listed with `fallback`, credo's own word in both languages; where the act is taken off and nothing else of the company's is left on it, it is unlisted again. */
+export function setAct(
+  kinds: FlowKinds,
+  draft: FlowDraft,
+  kind: string,
+  key: string,
+  act: { vi: string; en: string },
+  fallback: { vi: string; en: string },
+) {
+  const was = kindOf(draft.config, kind).statuses.find((one) => one.key === key);
+  const own = isOwn(kinds, kind, key);
+  const blank = act.vi.trim() === '' && act.en.trim() === '';
+  if (!was && (!own || blank)) return draft;
+  const acted = (status: Status): Status => {
+    const { act: _was, ...rest } = status;
+    return blank ? rest : { ...rest, act };
+  };
+  const unlisted = blank && own && bare(was && acted(was), fallback);
+  return {
+    ...draft,
+    config: withKind(draft.config, kind, (one) => ({
+      ...one,
+      statuses: !was
+        ? [...one.statuses, { key, stage: key, word: fallback, act }]
+        : unlisted
+          ? one.statuses.filter((other) => other.key !== key)
+          : one.statuses.map((other) => (other.key === key ? acted(other) : other)),
     })),
   };
 }
@@ -617,27 +660,59 @@ const mended = (word: { vi: string; en: string }) => ({
 });
 const sameName = (one: string, other: string) => one.toLowerCase() === other.toLowerCase();
 
-/** What the person has still to give: every status of the company's with no name, and a name another status of the kind already has (two equal buttons could not be told apart). Only the languages the page shows are compared: a name the company never reads is no reason to refuse. */
+/** What the person has still to give: every status of the company's with no name, a name another status of the kind already has (two equal buttons could not be told apart), and a button name that another button of the kind says as it is shown: another step's act, or the words of credo's press (`credo`: the page's words for the press of a kind's button in a language, said where the company confirms first or not) at a stage's own step that names no act. Only the languages the page shows are compared: a name the company never reads is no reason to refuse. */
 export function missing(
   kinds: FlowKinds,
   draft: FlowDraft,
   languages: readonly Language[] = ['vi', 'en'],
+  credo: (kind: string, button: string, language: Language, alone: boolean) => string = () => '',
 ): Missing[] {
-  return Object.entries(draft.config.kinds).flatMap(([kind, { statuses }]) =>
-    kinds[kind]
-      ? statuses.flatMap(({ key, word }, at): Missing[] => {
-          const one = mended(word);
-          if (languages.every((language) => one[language] === '')) {
-            return [{ kind, key, why: 'name' }];
-          }
-          const twice = statuses.slice(0, at).some((other) => {
-            const them = mended(other.word);
-            return languages.some((language) => sameName(them[language], one[language]));
-          });
-          return twice ? [{ kind, key, why: 'twice' }] : [];
-        })
-      : [],
-  );
+  return Object.entries(draft.config.kinds).flatMap(([kind, { statuses }]) => {
+    if (!kinds[kind]) return [];
+    const names = statuses.flatMap(({ key, word }, at): Missing[] => {
+      const one = mended(word);
+      if (languages.every((language) => one[language] === '')) {
+        return [{ kind, key, why: 'name' }];
+      }
+      const twice = statuses.slice(0, at).some((other) => {
+        const them = mended(other.word);
+        return languages.some((language) => sameName(them[language], one[language]));
+      });
+      return twice ? [{ kind, key, why: 'twice' }] : [];
+    });
+    // the buttons as they are shown: credo's words at a stage's own step no act is named for, then each act
+    const alone = confirmsFirst(draft, kind);
+    const shown = Object.keys(kinds[kind].stands).flatMap((stage) => {
+      const [button] = pressesLanding(kinds, kind, stage);
+      return button === undefined || statuses.some(({ key, act }) => key === stage && act)
+        ? []
+        : [{ vi: credo(kind, button, 'vi', alone), en: credo(kind, button, 'en', alone) }];
+    });
+    // an act is shown where a press lands: a stage's own step one of credo's presses lands on, or a step a way leads to
+    const moves = settled(kinds, draft).kinds[kind].moves;
+    const drawn = statuses.filter(
+      ({ key, act }) =>
+        act && (moves.some(([, to]) => to === key) || pressesLanding(kinds, kind, key).length > 0),
+    );
+    const acts = drawn.flatMap(({ key, act }): Missing[] => {
+      const one = mended(act!);
+      const them = [
+        ...shown,
+        ...drawn
+          .slice(
+            0,
+            drawn.findIndex((other) => other.key === key),
+          )
+          .map((other) => mended(other.act!)),
+      ];
+      return them.some((other) =>
+        languages.some((language) => sameName(other[language], one[language])),
+      )
+        ? [{ kind, key, why: 'actTwice' }]
+        : [];
+    });
+    return [...names, ...acts];
+  });
 }
 
 /** The bounds the draft, as it would be sent, is over: said in the save bar, and no more is added at them. */
@@ -690,6 +765,7 @@ export function sent(kinds: FlowKinds, draft: FlowDraft): FlowConfig {
             ...status,
             key: keyOf(kind, status.key),
             word: mended(status.word),
+            ...(status.act ? { act: mended(status.act) } : {}),
           })),
           moves: one.moves.map(([from, to]): Way => [keyOf(kind, from), keyOf(kind, to)]),
           ...(one.goods
@@ -772,7 +848,15 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
   const read = (config: FlowConfig, kind: string) =>
     JSON.stringify({
       statuses: sorted(
-        kindOf(config, kind).statuses.map((status) => ({ ...status, word: mended(status.word) })),
+        // each field in a fixed place: the order a status was built in is no change
+        kindOf(config, kind).statuses.map(({ key, stage, word, turn, colour, act }) => ({
+          key,
+          stage,
+          word: mended(word),
+          turn,
+          colour,
+          act: act ? mended(act) : undefined,
+        })),
         ({ key }) => key,
       ),
       order: Object.keys(kinds[kind].stands).map((stage) =>

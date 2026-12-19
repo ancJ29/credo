@@ -4228,6 +4228,7 @@ export const GUIDELINE: {
         'A card a kind, in the order the engine declares them, its steps numbered from 1 in the path’s order and ending with the kind’s first end; every other end is an exit under a dashed line, a × and no number.',
         'At a step, in grey: how a record gets there (the buttons that land there, and every rule that leads there), what it does to the other kind (an arrow, the kind’s icon, a badge), and what the code always does there; the goods only as a small framed word where they are set aside or taken out.',
         'A stage whose steps may all be pressed to each other says it once at the card’s foot, with the steps’ numbers; a stage with a way missing says at each step where a press moves it, and draws no such line.',
+        'Where a step names its button, the line that tells how a record gets there says the name; at a stage’s own step it says it in place of credo’s words, and a company that confirms first reads “Xác nhận đơn” there.',
         'A step’s name is its badge: in the colour the company gave it (one of its thirteen), else its stage’s; the company’s word stands where it gave one, today’s word where it gave none.',
         'From 1200 two cards a row, below it one under another, a phone’s card the record’s register row; never a sideways scroll.',
         'Read only: it draws no press that changes anything.',
@@ -4249,6 +4250,10 @@ export const GUIDELINE: {
         {
           name: 'Colours given to its own statuses',
           line: 'The steps given a colour draw their names as badges in it; the others in their stage’s.',
+        },
+        {
+          name: 'Button names given to its statuses',
+          line: 'A step given the name of its button says it in the line that tells how a record gets there (“When “Bắt đầu giao” is pressed”); the confirm’s line reads the company’s name in place of credo’s words.',
         },
         {
           name: 'Statuses of its own, on a phone',
@@ -4317,6 +4322,7 @@ export const GUIDELINE: {
         'One step open at a time; a new step opens by itself with the cursor in its name box, and after Up or Down the cursor stays on the button pressed.',
         'A new step has a way to and from every other step of its stage: the ways are one line, and “Limit” opens the ticks; a way a rule holds is a line with its reason, never a grey tick.',
         'Where a step sends the other kind is asked of the check itself: a choice it refuses is left out, one that makes the rules run in a circle says so in its own line and stays off, and one answer alone is a line.',
+        'The button’s name is asked at every step a press lands on (a stage’s own step one of credo’s presses lands on, or a step a way of the company leads to), and at no other; a name two buttons share is said under its box and Save waits.',
         'A forgotten way back is warned at the earlier step, with one press that mends it.',
         'A step the company made has a remove, plain while it is not saved; a stage’s own step has none, cannot move, and goes back to credo’s word with both names emptied.',
         'Where a kind declares goods, a tick under its head keeps them, and each step of a stage that holds goods says where they are; a step made here takes its stage’s word.',
@@ -4330,6 +4336,10 @@ export const GUIDELINE: {
         {
           name: 'Statuses of its own',
           line: 'The company’s steps as numbered paths, the goods kept with a word at each step, a delivery’s step open with its ways and its choice.',
+        },
+        {
+          name: 'A button name given, a status open',
+          line: 'A step a press lands on, open: the button’s name in both languages, each box saying credo’s words or “Chuyển sang” and the step while it is empty.',
         },
         {
           name: 'A new status open',
@@ -4456,11 +4466,15 @@ export const GUIDELINE: {
     {
       part: 'MoveRow',
       takes: [
-        { prop: 'label', is: 'content', line: 'The row’s words, “Chuyển sang”.' },
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'The group’s name for a screen reader, “Chuyển trạng thái”; it is not drawn.',
+        },
         {
           prop: 'moves',
           is: 'content',
-          line: 'The statuses the company’s map allows from where the record stands, each its key and the word its button says; none draws no row.',
+          line: 'The statuses the company’s map allows from where the record stands, each its key and the act its button says (the company’s own, else “Chuyển sang” and the status’s name, never the status’s name alone); none draws no row.',
         },
         {
           prop: 'busy',
@@ -4502,11 +4516,12 @@ export const GUIDELINE: {
       ],
       states: [
         { name: 'No move', line: 'Nothing is drawn.' },
-        { name: 'One move', line: 'The label and one button.' },
+        { name: 'One move', line: 'One button, named for the company’s act.' },
         {
           name: 'Three moves',
-          line: 'The label and three buttons side by side, wrapping where the width ends.',
+          line: 'Three buttons side by side, wrapping where the width ends, two of them named “Chuyển sang” and the status.',
         },
+        { name: 'No act named', line: 'Every button named “Chuyển sang” and its status.' },
         { name: 'Busy', line: 'Every button busy.' },
         {
           name: 'Held',

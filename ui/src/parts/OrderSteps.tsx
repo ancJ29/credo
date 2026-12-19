@@ -12,6 +12,7 @@ import { SaveMessage } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
 import { ICON_SIZES } from '../design-system/tokens';
 import { failedWords } from '../failedWords';
+import { usePressActs } from '../flow';
 import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
 import { usePhone } from '../usePhone';
@@ -183,6 +184,9 @@ export function OrderActions({
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
+  const actOf = usePressActs(page);
+  const confirmAct = actOf('order', 'confirm');
+  const cancelAct = actOf('order', 'cancel');
   const { record: order } = doc;
   const { send, confirmAlone, cancel } = steps;
   const rest = restOf(order);
@@ -199,8 +203,8 @@ export function OrderActions({
       />
       {mayEdit && !phone && order.state === 'draft' && confirmFirst && (
         <ConfirmPanel
-          title={t('orders.confirmAlone')}
-          submit={t('orders.confirmAlone')}
+          title={confirmAct ?? t('orders.confirmAlone')}
+          submit={confirmAct ?? t('orders.confirmAlone')}
           disabled={unsaved}
           hint={unsaved ? t('orders.saveFirst') : undefined}
           busy={busy}
@@ -210,7 +214,7 @@ export function OrderActions({
       {mayEdit && !phone && order.state === 'draft' && !confirmFirst && (
         <SendPanel
           page={page}
-          title={t('orders.confirm')}
+          title={confirmAct ?? t('orders.confirm')}
           submit={t('orders.confirmSubmit')}
           minDay={order.day}
           disabled={unsaved}
@@ -248,9 +252,13 @@ export function OrderActions({
       )}
       {mayCancel && !resting && (
         <CancelPanel
-          title={t('orders.cancelOrder')}
+          title={cancelAct ?? t('orders.cancelOrder')}
           text={t(order.request ? 'orders.cancelOrderSentText' : 'orders.cancelOrderText')}
-          confirm={t('orders.cancelOrderConfirm', { number: order.number })}
+          confirm={
+            cancelAct === undefined
+              ? t('orders.cancelOrderConfirm', { number: order.number })
+              : t('orders.actOn', { act: cancelAct, number: order.number })
+          }
           busy={busy}
           reasons={orderReasons(t)}
           onCancel={cancel(doc)}
@@ -344,6 +352,7 @@ export function OrderQuick({
   onTheirs: (current: OrderDoc) => void;
 }) {
   const { t } = useTranslation();
+  const confirmAct = usePressActs(page)('order', 'confirm');
   const [asking, setAsking] = useState(false);
   const { send, confirmAlone, clearSend } = steps;
   const { busy, outcome } = steps.sending;
@@ -358,15 +367,19 @@ export function OrderQuick({
     may && (confirming || (order.state === 'confirmed' && order.request === null))
       ? {
           key: confirming ? 'confirm' : 'send',
-          label: t(
-            alone
-              ? 'orders.confirmAlone'
-              : hasParts(order)
-                ? 'orders.giveRest'
-                : first
-                  ? 'orders.confirm'
-                  : 'orders.sendAgain',
-          ),
+          // the confirm of a draft says the act the company named for it; a send of a confirmed order says credo's words
+          label:
+            confirming && confirmAct !== undefined
+              ? confirmAct
+              : t(
+                  alone
+                    ? 'orders.confirmAlone'
+                    : hasParts(order)
+                      ? 'orders.giveRest'
+                      : first
+                        ? 'orders.confirm'
+                        : 'orders.sendAgain',
+                ),
           submit: t(first ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit'),
         }
       : null;

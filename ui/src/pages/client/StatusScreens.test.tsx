@@ -31,7 +31,7 @@ const { order } = mine;
 /** The chips of the page: what each says of where its record stands. */
 const chips = () => [...document.querySelectorAll('[data-status]')].map((one) => one.textContent);
 /** The moves row, found by its label. */
-const row = () => screen.findByRole('group', { name: vi.orders.statusMoveTo });
+const row = () => screen.findByRole('group', { name: vi.orders.statusMoves });
 const movesOf = async () =>
   within(await row())
     .getAllByRole('button')
@@ -43,13 +43,13 @@ describe('the company’s own words and moves on the order’s and the delivery�
 
     expect(await screen.findByText(new RegExp(order.number))).toBeTruthy();
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
-    expect(await movesOf()).toEqual(['Chuyển sang Đang giao']);
+    expect(await movesOf()).toEqual(['Bắt đầu giao']);
 
-    await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Đang giao' }));
+    await user.click(within(await row()).getByRole('button', { name: 'Bắt đầu giao' }));
 
     await waitFor(() => expect(chips()).toEqual(['Đang giao']));
-    await waitFor(async () => expect(await movesOf()).toEqual(['Chờ giao']));
-    await user.click(within(await row()).getByRole('button', { name: 'Chờ giao' }));
+    await waitFor(async () => expect(await movesOf()).toEqual(['Chuyển sang Chờ giao']));
+    await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Chờ giao' }));
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
   });
 
@@ -64,7 +64,7 @@ describe('the company’s own words and moves on the order’s and the delivery�
       'Chờ giao',
       'Hoàn tất',
     ]);
-    const filled = within(await row()).getByRole('button', { name: 'Chuyển sang Đang giao' });
+    const filled = within(await row()).getByRole('button', { name: 'Bắt đầu giao' });
     expect(filled.getAttribute('data-variant')).toBe('filled');
 
     await user.click(filled);
@@ -81,7 +81,7 @@ describe('the company’s own words and moves on the order’s and the delivery�
     openApp(`/orders/${order.id}`, { language: 'vi' });
 
     await waitFor(() => expect(chips()).toEqual([vi.orders.state.confirmed]));
-    expect(screen.queryByRole('group', { name: vi.orders.statusMoveTo })).toBeNull();
+    expect(screen.queryByRole('group', { name: vi.orders.statusMoves })).toBeNull();
   });
 
   it('own-statuses#8: the driver moves the delivery on from the phone’s page, and the chip says so in the company’s word', async () => {
@@ -89,18 +89,18 @@ describe('the company’s own words and moves on the order’s and the delivery�
     openApp(`/my-deliveries/${mine.id}`, { as: TUNG, ownStatuses: true, language: 'vi' });
 
     await waitFor(() => expect(chips()).toEqual(['Chờ lấy hàng']));
-    expect(await movesOf()).toEqual(['Đang giao']);
-    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+    expect(await movesOf()).toEqual(['Đã lấy hàng']);
+    await user.click(within(await row()).getByRole('button', { name: 'Đã lấy hàng' }));
 
     await waitFor(() => expect(chips()).toEqual(['Đang giao']));
-    expect(await movesOf()).toEqual(['Chờ lấy hàng']);
+    expect(await movesOf()).toEqual(['Chuyển sang Chờ lấy hàng']);
   });
 
   it('own-statuses#8: the office moves the delivery from its page, and the order it follows reads the company’s word at once', async () => {
     const { api } = openApp(`/deliveries/${mine.id}`, { ownStatuses: true, language: 'vi' });
 
     await waitFor(() => expect(chips()).toEqual(['Chờ lấy hàng']));
-    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+    await user.click(within(await row()).getByRole('button', { name: 'Đã lấy hàng' }));
 
     await waitFor(() => expect(chips()).toEqual(['Đang giao']));
     const read = await api.ordersCopy(order.day, '');
@@ -121,7 +121,7 @@ describe('the company’s own words and moves on the order’s and the delivery�
     });
 
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
-    await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Đang giao' }));
+    await user.click(within(await row()).getByRole('button', { name: 'Bắt đầu giao' }));
 
     expect(await screen.findByText(vi.orders.statusMoveRefused)).toBeTruthy();
     expect(chips()).toEqual(['Chờ giao']);
@@ -146,11 +146,11 @@ describe('the company’s own words and moves on the order’s and the delivery�
     });
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
 
-    await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Đang giao' }));
+    await user.click(within(await row()).getByRole('button', { name: 'Bắt đầu giao' }));
     expect(await screen.findByText(vi.orders.statusMoveFailed)).toBeTruthy();
-    await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Đang giao' }));
+    await user.click(within(await row()).getByRole('button', { name: 'Bắt đầu giao' }));
     expect(await screen.findByText(vi.orders.statusMoveForbidden)).toBeTruthy();
-    await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Đang giao' }));
+    await user.click(within(await row()).getByRole('button', { name: 'Bắt đầu giao' }));
     expect(await screen.findByText(vi.orders.conflict)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: vi.orders.showTheirs }));
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
@@ -199,7 +199,9 @@ describe('the moves where the company names only some statuses', () => {
       },
     });
 
-    await waitFor(async () => expect(await movesOf()).toEqual([vi.orders.state.confirmed]));
+    await waitFor(async () =>
+      expect(await movesOf()).toEqual([`Chuyển sang ${vi.orders.state.confirmed}`]),
+    );
     expect(chips()).toEqual(['Đang giao']);
   });
 
@@ -230,7 +232,7 @@ describe('the moves where the company names only some statuses', () => {
       },
     });
     const moveButton = async () =>
-      within(await row()).getByRole<HTMLButtonElement>('button', { name: 'Đã kiểm' });
+      within(await row()).getByRole<HTMLButtonElement>('button', { name: 'Chuyển sang Đã kiểm' });
     expect((await moveButton()).disabled).toBe(false);
 
     await user.type(await screen.findByLabelText(vi.orders.quantity), '7');
@@ -267,7 +269,7 @@ describe('the moves where the company names only some statuses', () => {
     });
     await waitFor(() => expect(chips()).toEqual(['Chờ lấy hàng']));
 
-    await user.click(within(await row()).getByRole('button', { name: 'Đang giao' }));
+    await user.click(within(await row()).getByRole('button', { name: 'Đã lấy hàng' }));
     await user.click(await screen.findByRole('button', { name: vi.orders.showTheirs }));
 
     await waitFor(() => expect(chips()).toEqual(['Đang giao']));
@@ -350,7 +352,7 @@ describe('the story of an order and its delivery, on a phone', () => {
     });
     await goTo('the order');
     await waitFor(() => expect(chips()).toEqual(['Hoàn tất']));
-    expect(screen.queryByRole('group', { name: vi.orders.statusMoveTo })).toBeNull();
+    expect(screen.queryByRole('group', { name: vi.orders.statusMoves })).toBeNull();
     await user.click(await screen.findByRole('button', { name: vi.history.title }));
     const titles = await screen.findAllByRole('heading', {
       name: /Chuyển sang|tự động|Đã giao/,
@@ -380,7 +382,7 @@ describe('the colour a company gives a status, on every screen of one order', ()
     expect(document.querySelector('[data-status]')?.getAttribute('style')).toContain(
       '--mantine-color-warning-',
     );
-    await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Đang giao' }));
+    await user.click(within(await row()).getByRole('button', { name: 'Bắt đầu giao' }));
     await waitFor(() => expect(chips()).toEqual(['Đang giao']));
     expect(hues()).toEqual(['3']);
   });

@@ -98,6 +98,30 @@ export const TURN_FLOW: FlowConfig = {
   },
 };
 
+/** The sample where a company named the button of its steps: the order's and the delivery's "on the way" and the order's own confirm, in both languages. */
+export const ACT_FLOW: FlowConfig = {
+  ...SAMPLE_FLOW,
+  kinds: {
+    ...SAMPLE_FLOW.kinds,
+    order: {
+      ...SAMPLE_FLOW.kinds.order,
+      statuses: SAMPLE_FLOW.kinds.order.statuses.map((one) =>
+        one.key === 'confirmed'
+          ? { ...one, act: { vi: 'Chốt đơn', en: 'Lock the order' } }
+          : one.key === 'on-the-way'
+            ? { ...one, act: { vi: 'Bắt đầu giao', en: 'Start delivery' } }
+            : one,
+      ),
+    },
+    request: {
+      ...SAMPLE_FLOW.kinds.request,
+      statuses: SAMPLE_FLOW.kinds.request.statuses.map((one) =>
+        one.key === 'picked-up' ? { ...one, act: { vi: 'Đã lấy hàng', en: 'Picked up' } } : one,
+      ),
+    },
+  },
+};
+
 /** The sample where a company gave colours to its own steps: the order's and the delivery's "on the way" a hue of their own, a finished one grey. */
 export const COLOUR_FLOW: FlowConfig = {
   ...SAMPLE_FLOW,

@@ -14,6 +14,7 @@ import { type EditAct, RecordActs } from '../components/molecules/RecordActs';
 import { PageHeader, type WayBack } from '../components/organisms/PageHeader';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SaveMessage } from '../components/organisms/SaveMessage';
+import { useCredoWords } from '../flow';
 import type { TurnDepartment } from '../flowView';
 import { changed, draftOf, type FlowDraft, missing, over, sent } from '../flowEdit';
 import type { Refusal } from '../page';
@@ -45,15 +46,20 @@ function useProblem(
 ): { text: string; at?: { row: string; name: string } } | null {
   const { t } = useTranslation();
   const kindWord = (kind: string) => t(`flow.kind.${kind}`, { defaultValue: kind });
-  const lack = missing(FLOW_KINDS, draft, languages)[0];
+  const credo = useCredoWords();
+  const lack = missing(FLOW_KINDS, draft, languages, credo)[0];
   if (lack) {
-    const word = draft.config.kinds[lack.kind].statuses.find(({ key }) => key === lack.key)!.word;
-    const name = (word[languages[0]] || word.vi || word.en).trim() || t('flow.edit.newStatus');
+    const status = draft.config.kinds[lack.kind].statuses.find(({ key }) => key === lack.key)!;
+    const { word } = status;
+    const said = lack.why === 'actTwice' ? status.act! : word;
+    const name = (said[languages[0]] || said.vi || said.en).trim() || t('flow.edit.newStatus');
     return {
       text:
         lack.why === 'twice'
           ? t('flow.edit.nameTwice', { name })
-          : t('flow.edit.nameMissing', { kind: kindWord(lack.kind) }),
+          : lack.why === 'actTwice'
+            ? t('flow.edit.actTwice', { name })
+            : t('flow.edit.nameMissing', { kind: kindWord(lack.kind) }),
       at: { row: `${lack.kind}/${lack.key}`, name },
     };
   }

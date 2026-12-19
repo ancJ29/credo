@@ -19,6 +19,10 @@ export type FlowRow = {
   inStage: number;
   /** Whether the company named it itself (a key of its own, or its stage's own given a word). */
   named: boolean;
+  /** The act the company named for the button that brings a record here, in both languages; none where it named none. */
+  act: { vi: string; en: string } | null;
+  /** Whether a way of the company's leads here from another status. */
+  led: boolean;
   /** The stage is a finished one: nothing follows it. */
   end: boolean;
   /** The statuses the company's map allows after this one, by key. */
@@ -57,6 +61,8 @@ export function flowRows(kinds: FlowKinds, config: FlowConfig, kind: string): Fl
       first: at === 0,
       inStage: keys.length,
       named: company.statuses.some((one) => one.key === key),
+      act: company.statuses.find((one) => one.key === key)?.act ?? null,
+      led: company.moves.some(([, to]) => to === key),
       end: ends.includes(stage),
       moves: company.moves.filter(([from]) => from === key).map(([, to]) => to),
       buttons: leaving,
@@ -77,6 +83,10 @@ export type FlowStep = {
   number: number | null;
   /** Whether the company gave it a word (a key of its own, or its stage's own given a word): the page says credo's word otherwise. */
   named: boolean;
+  /** The act the company named for the button that brings a record here (both languages), none where it named none; the page then says credo's words, or “Chuyển sang” and the name. */
+  act: { vi: string; en: string } | null;
+  /** Whether a way of the company's leads here: the step's act is then read by a button of the moves row. */
+  led: boolean;
   /** How a record gets here: the buttons that land here (only at a stage's own status), and every rule that leads here, as the status of the kind that sets it off. */
   how: {
     buttons: { button: string; anywhere: boolean }[];
@@ -131,6 +141,8 @@ export function flowPath(kinds: FlowKinds, config: FlowConfig, kind: string): Fl
       stage: row.stage,
       number: exit ? null : (number += 1),
       named: row.named,
+      act: row.act,
+      led: row.led,
       how: {
         buttons: row.first ? landing(row.stage) : [],
         rules: config.rules

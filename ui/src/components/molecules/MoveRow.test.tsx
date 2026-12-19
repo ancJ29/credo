@@ -67,7 +67,7 @@ describe('MoveRow', () => {
     );
   });
 
-  it('orders-round#next-step: draws the main move as the one filled button above the others, which keep their label, and a press says its status', async () => {
+  it('orders-round#next-step: draws the main move as the one filled button above the others, and a press says its status', async () => {
     const onMove = vi.fn();
     draw(
       <MoveRow
@@ -83,12 +83,12 @@ describe('MoveRow', () => {
     expect(buttons.map((one) => one.textContent)).toEqual(['Chuyển sang Đang giao', 'Chờ giao']);
     expect(buttons[0].getAttribute('data-variant')).toBe('filled');
     expect(buttons[1].getAttribute('data-variant')).toBe('default');
-    expect(screen.getByText('Chuyển sang')).toBeTruthy();
+    expect(screen.queryByText('Chuyển sang')).toBeNull();
     await userEvent.click(buttons[0]);
     expect(onMove).toHaveBeenCalledExactlyOnceWith('on-the-way');
   });
 
-  it('orders-round#next-step: with only a main move the row has no label, and without one it draws as before', () => {
+  it('orders-round#next-step: with only a main move the row draws the one button, and without one it draws as before', () => {
     const { container, rerender } = draw(
       <MoveRow
         label="Chuyển sang"
@@ -108,5 +108,29 @@ describe('MoveRow', () => {
         .every((one) => one.getAttribute('data-variant') === 'default'),
     ).toBe(true);
     expect(container.querySelectorAll('[data-variant="filled"]')).toHaveLength(0);
+  });
+
+  it('status-colors#S8: draws no caption, the label naming the group for a screen reader, and each button says an act, never a status’s name alone', async () => {
+    const onMove = vi.fn();
+    draw(
+      <MoveRow
+        label="Chuyển trạng thái"
+        moves={[
+          { key: 'on-the-way', word: 'Bắt đầu giao' },
+          { key: 'confirmed', word: 'Chuyển sang Chờ giao' },
+        ]}
+        busy={false}
+        onMove={onMove}
+      />,
+    );
+
+    expect(screen.getByRole('group', { name: 'Chuyển trạng thái' })).toBeTruthy();
+    expect(screen.queryByText('Chuyển trạng thái')).toBeNull();
+    expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual([
+      'Bắt đầu giao',
+      'Chuyển sang Chờ giao',
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: 'Chuyển sang Chờ giao' }));
+    expect(onMove).toHaveBeenCalledExactlyOnceWith('confirmed');
   });
 });

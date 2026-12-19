@@ -623,7 +623,9 @@ describe('Delivered, when it goes wrong', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.myDeliveries.sendFailed);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      words.myDeliveries.sendFailed.replace('{{button}}', words.myDeliveries.send),
+    );
     expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
     expect(screen.getByText(words.orders.state.waiting)).toBeTruthy();
 
@@ -660,7 +662,7 @@ describe('Delivered, when it goes wrong', () => {
       await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
       expect((await screen.findByRole('alert')).textContent, cue).toBe(
-        words.myDeliveries.sendFailed,
+        words.myDeliveries.sendFailed.replace('{{button}}', words.myDeliveries.send),
       );
       expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
       expect(screen.getByText(words.orders.state.waiting)).toBeTruthy();
@@ -691,7 +693,9 @@ describe('Delivered, when it goes wrong', () => {
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(
-      words.myDeliveries.dayMoved.replace('{{day}}', shownDay(later, 'en')),
+      words.myDeliveries.dayMoved
+        .replace('{{day}}', shownDay(later, 'en'))
+        .replace('{{button}}', words.myDeliveries.send),
     );
     expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
     expect(screen.getByText(words.orders.state.waiting)).toBeTruthy();
@@ -731,7 +735,11 @@ describe('Delivered, when it goes wrong', () => {
     });
     await take();
     expect(
-      screen.queryByText(words.myDeliveries.dayMoved.replace('{{day}}', shownDay(later, 'en'))),
+      screen.queryByText(
+        words.myDeliveries.dayMoved
+          .replace('{{day}}', shownDay(later, 'en'))
+          .replace('{{button}}', words.myDeliveries.send),
+      ),
     ).toBeNull();
 
     office = true;
@@ -741,7 +749,9 @@ describe('Delivered, when it goes wrong', () => {
     // before any press
     expect(
       await screen.findByText(
-        words.myDeliveries.dayMoved.replace('{{day}}', shownDay(later, 'en')),
+        words.myDeliveries.dayMoved
+          .replace('{{day}}', shownDay(later, 'en'))
+          .replace('{{button}}', words.myDeliveries.send),
       ),
     ).toBeTruthy();
     expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
@@ -765,7 +775,9 @@ describe('Delivered, when it goes wrong', () => {
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(
-      words.myDeliveries.dayMoved.replace('{{day}}', shownDay(later, 'en')),
+      words.myDeliveries.dayMoved
+        .replace('{{day}}', shownDay(later, 'en'))
+        .replace('{{button}}', words.myDeliveries.send),
     );
     expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
   });

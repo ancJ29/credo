@@ -9,6 +9,7 @@ import {
   REQUEST_STATES,
   type RequestState,
   statusOf,
+  statusAct,
   statusColourOf,
   statusWord,
   statusWordOf,
@@ -40,6 +41,24 @@ export function useStatusWords(page: PageProps) {
     /** The word of a status by its key, as a history line names it. */
     named: (kind: 'order' | 'request', key: string) => statusWord(flow, kind, key, language),
   };
+}
+
+/** The act the company named for a press of credo's, where its whole meaning is to bring a record to a stage's own step (the order's confirm and cancel, the delivery's deliver and cancel): the act of the step the engine's button lands on, or none, and the page then says credo's words. The sends and the take-away of what is left land nothing of this kind and never ask. */
+export function usePressActs(page: PageProps) {
+  const flow = useFlow(page);
+  const language = useTranslation().i18n.language as Language;
+  return (kind: 'order' | 'request', button: string): string | undefined =>
+    statusAct(flow, kind, FLOW_KINDS[kind].buttons[button].to, language);
+}
+
+/** credo's words for one of its presses in a language, as the page says them: the confirm of a company that confirms first is “Xác nhận đơn”. What the editor compares a button name with. */
+export function useCredoWords() {
+  const { i18n } = useTranslation();
+  return (kind: string, button: string, language: Language, alone: boolean): string =>
+    i18n.getFixedT(language)(
+      alone && button === 'confirm' ? 'orders.confirmAlone' : `flow.button.${kind}.${button}`,
+      { defaultValue: button },
+    );
 }
 
 const STATES: readonly string[] = [...ORDER_STATES, ...REQUEST_STATES];

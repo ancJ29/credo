@@ -47,7 +47,7 @@ describe('a company that confirms first, on a phone', () => {
     expect(await figures(drawn.api)).toEqual([10, quantity]);
 
     // the warehouse prepares it: the goods stay set aside
-    await user.click(await screen.findByRole('button', { name: 'Đã soạn hàng' }));
+    await user.click(await screen.findByRole('button', { name: 'Chuyển sang Đã soạn hàng' }));
     await waitFor(() => expect(screen.getAllByText('Đã soạn hàng').length).toBeGreaterThan(0));
     expect(await figures(drawn.api)).toEqual([10, quantity]);
 
