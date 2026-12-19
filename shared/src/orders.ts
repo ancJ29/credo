@@ -283,6 +283,14 @@ export function notedAs<T extends { note?: string }>(held: T, note: string | und
 /** What a refusal marks when an order's own date is outside what `orderableOn` allows. */
 export const ORDER_DATE_REFUSED = 'order-date';
 
+/** What a refusal marks when an order's planned delivery day is outside what `plannableOn` allows. */
+export const DELIVER_DATE_REFUSED = 'deliver-date';
+
+/** Whether an order typed in on `madeDay` may plan its delivery for `day`: from the day it is typed in to
+ * `SEND_AHEAD_DAYS` after it, so the plan always fits the send (`sendableOn`). */
+export const plannableOn = (madeDay: string, day: string) =>
+  dayIsValid(day) && day >= madeDay && day <= addDays(madeDay, SEND_AHEAD_DAYS);
+
 /** How many days before the day an order is typed in its own date may be. */
 export const ORDER_BEHIND_DAYS = 7;
 
@@ -298,11 +306,18 @@ export const orderDayOf = (order: Pick<Order, 'day' | 'orderedOn'>) => order.ord
  * stored one stays. */
 export function datedAs(
   held: Order,
-  body: Pick<SaveOrderRequest, 'orderedOn'>,
+  body: Pick<SaveOrderRequest, 'orderedOn' | 'deliverOn'>,
 ): Order {
-  if (body.orderedOn === undefined) return held;
-  const { orderedOn: _was, ...rest } = held;
-  return body.orderedOn === held.day ? rest : { ...rest, orderedOn: body.orderedOn };
+  let next = held;
+  if (body.orderedOn !== undefined) {
+    const { orderedOn: _was, ...rest } = next;
+    next = body.orderedOn === held.day ? rest : { ...rest, orderedOn: body.orderedOn };
+  }
+  if (body.deliverOn !== undefined) {
+    const { deliverOn: _was, ...rest } = next;
+    next = body.deliverOn === '' ? rest : { ...rest, deliverOn: body.deliverOn };
+  }
+  return next;
 }
 
 /** A walk-in buyer ("Khách lẻ") as an order or a delivery keeps them: no record behind it, so no id and no code. The
@@ -386,6 +401,8 @@ export const orderSchema = z.strictObject({
   note: noteSchema.optional(),
   /** The date the customer placed the order, where it is not the day it was typed in (`day`); none is `day`. Read through `orderDayOf`. */
   orderedOn: daySchema.optional(),
+  /** The day the office plans to deliver, chosen on the form while the order is a draft; none is none. The send window opens on it. */
+  deliverOn: daySchema.optional(),
   /** The order this one was copied from: its id, with its number kept as a memo; none for an order made new. */
   copiedFrom: z
     .strictObject({ id: filedIdSchema('orders'), number: documentNumberSchema })
@@ -747,6 +764,8 @@ export const saveOrderRequestSchema = z.strictObject({
   note: z.string().trim().max(NOTE_MAX).optional(),
   /** The date the customer placed the order: left out, the stored one stays; the day the order is typed in clears it. */
   orderedOn: daySchema.optional(),
+  /** The planned delivery day: left out, the stored one stays; `''` clears it. */
+  deliverOn: z.union([daySchema, z.literal('')]).optional(),
   version: tagSchema.optional(),
 });
 export type SaveOrderRequest = z.infer<typeof saveOrderRequestSchema>;
@@ -1012,7 +1031,7 @@ export function madeDaysFor(day: string, today: string, to: string = day): strin
 export const orderAddedAs = (
   row: Pick<
     FirstSaveOrderRequest,
-    'customerId' | 'walkIn' | 'lines' | 'extra' | 'note' | 'orderedOn'
+    'customerId' | 'walkIn' | 'lines' | 'extra' | 'note' | 'orderedOn' | 'deliverOn'
   >,
   record: Order,
 ) =>
@@ -1028,4 +1047,5 @@ export const orderAddedAs = (
   ) &&
   sameValue(row.extra, record.extra) &&
   (row.note ?? '') === (record.note ?? '') &&
-  (row.orderedOn ?? record.day) === orderDayOf(record);
+  (row.orderedOn ?? record.day) === orderDayOf(record) &&
+  (row.deliverOn ?? '') === (record.deliverOn ?? '');

@@ -9,7 +9,7 @@ import { shownDay } from '../day';
 import { textIn } from '../listSheet';
 import { customerCodeNow, type CodesNow } from '../codeNow';
 import { Tag } from '../components/atoms/Tag';
-import { LinesTable, noRequestOf } from './OrderParts';
+import { hasParts, LinesTable, noRequestOf } from './OrderParts';
 
 /** What an order's quick view asks of its list: the order's page, or the page opened for editing. */
 export type OrderAct = 'open' | 'edit';
@@ -47,7 +47,12 @@ export function OrderSheet({
         t('orders.byDriver', { name: request.driver.name }),
         t('orders.forDay', { day: shownDay(request.day, language) }),
       ].join(' · ')
-    : noRequestOf(t, order);
+    : [
+        noRequestOf(t, order),
+        ...(order.deliverOn !== undefined && !hasParts(order) && order.state !== 'fulfilled'
+          ? [`${t('orders.deliverOn')}: ${shownDay(order.deliverOn, language)}`]
+          : []),
+      ].join(' · ');
   return (
     <Sheet
       opened

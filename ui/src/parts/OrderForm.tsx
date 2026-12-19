@@ -21,8 +21,10 @@ import {
   ORDER_BEHIND_DAYS,
   orderableOn,
   orderDayOf,
+  SEND_AHEAD_DAYS,
+  plannableOn,
 } from '@credo/shared';
-import { Group, Stack, Switch, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Group, SimpleGrid, Stack, Switch, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useNavigate, useSearchParams } from 'react-router';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
@@ -95,6 +97,8 @@ export type CopyStart = {
   lines: Lines;
   note: string;
   extra: SaveOrderRequest['extra'];
+  /** The planned delivery day a copy starts with (the original's lead from today); none for none. */
+  deliverOn?: string;
   from: { id: string; number: string };
 };
 
@@ -157,6 +161,8 @@ function FormFields({
   const madeDay = doc?.record.day ?? page.today();
   /** The order's own date as the box holds it: a day, or none while the box is cleared. */
   const [orderedOn, setOrderedOn] = useState(doc ? orderDayOf(doc.record) : madeDay);
+  /** The planned delivery day as the box holds it: '' for none. */
+  const [deliverOn, setDeliverOn] = useState(doc?.record.deliverOn ?? copy?.deliverOn ?? '');
   const day = orderedOn;
   // A copy keeps the lines whose product still exists and the customer if it still does; the page says how many lines were left out.
   const copied = useMemo(
@@ -304,8 +310,13 @@ function FormFields({
   const noteHeld = (order: OrderDoc | null) => note.trim() === noteOf(order);
   const orderedHeld = (order: OrderDoc | null) =>
     orderedOn === (order ? orderDayOf(order.record) : madeDay);
+  const deliverHeld = (order: OrderDoc | null) => deliverOn === (order?.record.deliverOn ?? '');
   const holds = (order: OrderDoc | null) =>
-    customerHeld(order) && linesHeld(order) && noteHeld(order) && orderedHeld(order);
+    customerHeld(order) &&
+    linesHeld(order) &&
+    noteHeld(order) &&
+    orderedHeld(order) &&
+    deliverHeld(order);
   const dirty = !holds(doc) || copy !== undefined;
   // What the page is told also counts the add row (a product chosen, a quantity typed, not added yet):
   // a person typed it, and a narrowing window must not let it go. The newer-order line below keeps
@@ -328,6 +339,7 @@ function FormFields({
     setLines(linesOf(latest));
     setNote(noteOf(latest));
     setOrderedOn(orderDayOf(latest.record));
+    setDeliverOn(latest.record.deliverOn ?? '');
   }
   // A product chosen and not yet pressed into the list is a line when the order is saved.
   const inHand = productId !== '';
@@ -337,8 +349,12 @@ function FormFields({
     (buyer.phone === '' || phoneIsValid(buyer.phone)) &&
     mapUrlTyped(buyer.mapUrl);
   const orderedReady = orderableOn(madeDay, orderedOn);
+  const deliverReady = deliverOn === '' || plannableOn(madeDay, deliverOn);
   const complete =
-    (walkInOn ? buyerReady : customerId !== '') && orderedReady && (lines.length > 0 || inHand);
+    (walkInOn ? buyerReady : customerId !== '') &&
+    orderedReady &&
+    deliverReady &&
+    (lines.length > 0 || inHand);
   // a moved price is a change a save makes, though nothing was typed
   const worthSaving = dirty || repriced || inHand;
   /** The box is left: its text is written anew the way it was understood ("2.5" is "2,5"), without a thousands mark. */
@@ -379,10 +395,12 @@ function FormFields({
         ...(noteHeld(null) && noteHeld(doc) ? {} : { note: note.trim() }),
         // Sent only where it is set (not the day typed in) or the draft held one, so a body without it is as before.
         ...(orderedOn !== madeDay || doc?.record.orderedOn !== undefined ? { orderedOn } : {}),
+        // The plan: '' clears the one a draft held; none and none sends nothing.
+        ...(deliverOn !== '' || doc?.record.deliverOn !== undefined ? { deliverOn } : {}),
         ...(doc ? { version: doc.v } : {}),
       },
       [
-        ...(customerHeld(doc) && orderedHeld(doc) ? [] : ['details']),
+        ...(customerHeld(doc) && orderedHeld(doc) && deliverHeld(doc) ? [] : ['details']),
         ...(JSON.stringify(sent) === JSON.stringify(linesOf(doc)) && !repriced ? [] : ['lines']),
       ],
     );
@@ -534,6 +552,32 @@ function FormFields({
       error={orderedOn !== '' && !orderedReady ? t('orders.orderDateRefused') : undefined}
     />
   );
+  const deliverBox = (
+    <DayBox
+      label={t('orders.deliverOn')}
+      description={t('orders.deliverOnHint')}
+      w="100%"
+      maw={420}
+      clearable
+      minDate={madeDay}
+      maxDate={addDays(madeDay, SEND_AHEAD_DAYS)}
+      value={deliverOn || null}
+      onChange={(next) => setDeliverOn(next ?? '')}
+      error={!deliverReady ? t('orders.deliverDateRefused') : undefined}
+    />
+  );
+  /** The two day boxes: stacked on a phone, side by side from 768. */
+  const dayBoxes = phone ? (
+    <Stack gap="md">
+      {orderedBox}
+      {deliverBox}
+    </Stack>
+  ) : (
+    <SimpleGrid cols={2}>
+      {orderedBox}
+      {deliverBox}
+    </SimpleGrid>
+  );
   const noteBox = (
     <Textarea
       aria-label={t('orders.note')}
@@ -555,7 +599,7 @@ function FormFields({
         title={t('orders.details')}
         line={orderedReady ? shownDay(day, language) : ''}
       >
-        {orderedBox}
+        {dayBoxes}
         {customerPart}
       </SectionCard>
       <SectionCard
@@ -594,7 +638,7 @@ function FormFields({
   /** The stage's own boxes are valid by the form's rules: what "Tiếp" waits for. */
   const stageReady = [
     walkInOn ? buyerReady : customerId !== '',
-    orderedReady,
+    orderedReady && deliverReady,
     (lines.length > 0 || inHand) && !badQuantity && !badProduct,
   ];
   const asked = Number(params.get('step'));
@@ -617,7 +661,7 @@ function FormFields({
   ];
   const stageBody = [
     customerPart,
-    <Fragment key="day">{orderedBox}</Fragment>,
+    <Fragment key="day">{dayBoxes}</Fragment>,
     linesPart,
     <>
       {noteBox}

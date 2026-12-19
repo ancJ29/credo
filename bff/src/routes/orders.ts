@@ -23,6 +23,8 @@ import {
   notedAs,
   datedAs,
   orderableOn,
+  plannableOn,
+  DELIVER_DATE_REFUSED,
   ORDER_DATE_REFUSED,
   dayCode,
   nextDayNumber,
@@ -174,6 +176,13 @@ function mustBeOrderable(madeDay: string, orderedOn: string | undefined) {
   }
 }
 
+/** The planned delivery day, where one is sent, is from the day the order is typed in to 60 days after it (400). */
+function mustBePlannable(madeDay: string, deliverOn: string | undefined) {
+  if (deliverOn !== undefined && deliverOn !== '' && !plannableOn(madeDay, deliverOn)) {
+    throw new HttpError(400, 'Bad request', { details: DELIVER_DATE_REFUSED });
+  }
+}
+
 export function registerOrderRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
@@ -205,6 +214,7 @@ export function registerOrderRoutes(
       if (standing) return again(standing, standingCopy);
       mustBeToday(id, dateNow());
       mustBeOrderable(day, body.orderedOn);
+      mustBePlannable(day, body.deliverOn);
       const { customer, lines, total } = await priced(storage, body);
       // The order it is copied from is one of this company's, else a bad link; its number is kept beside its id as a memo.
       const original = body.copiedFrom
@@ -257,6 +267,7 @@ export function registerOrderRoutes(
       const held = await findFiled(request.storage, 'orders', id);
       mustBeDraft(held);
       mustBeOrderable(held.record.day, body.orderedOn);
+      mustBePlannable(held.record.day, body.deliverOn);
       const { customer, lines, total } = await priced(request.storage, body, held.record.lines);
       const saved = await change(request, listOf('orders', id), (list) => {
         mustBeDraft(mustFind(list, id));

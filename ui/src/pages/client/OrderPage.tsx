@@ -1,10 +1,13 @@
 import {
+  addDays,
   customerIdOf,
   dayCopy,
   filedKindOf,
   isWalkIn,
   madeOn,
   newFiledId,
+  orderDayOf,
+  SEND_AHEAD_DAYS,
   type OrderDoc,
   type SavedOrder,
   type SaveOrderRequest,
@@ -39,14 +42,24 @@ export function NewOrderPage(page: PageProps) {
 }
 
 /** What a copy starts from: the original's customer, lines, note and extra fields, never its number, day, state or what came after. */
-const startOf = ({ record }: OrderDoc): CopyStart => ({
+const startOf = ({ record }: OrderDoc, today: string): CopyStart => ({
   customerId: customerIdOf(record.customer) ?? '',
   ...(isWalkIn(record.customer) ? { walkIn: buyerOf(record.customer) } : {}),
   lines: record.lines.map(({ productId, quantity }) => ({ productId, quantity })),
   note: record.note ?? '',
   extra: structuredClone(record.extra),
+  ...leadFrom(record, today),
   from: { id: record.id, number: record.number },
 });
+
+/** The planned day of a copy: as many days after today as the original's was after its order's date, where it had one and that day is inside the 60; else none. */
+function leadFrom(record: OrderDoc['record'], today: string): { deliverOn?: string } {
+  if (record.deliverOn === undefined) return {};
+  const lead = Math.round(
+    (Date.parse(record.deliverOn) - Date.parse(orderDayOf(record))) / 86_400_000,
+  );
+  return lead >= 0 && lead <= SEND_AHEAD_DAYS ? { deliverOn: addDays(today, lead) } : {};
+}
 
 /** The original is read first, then the form starts from it; an order that is not there is said so. */
 function CopyOrderPage({ page, id }: { page: PageProps; id: string }) {
@@ -59,7 +72,7 @@ function CopyOrderPage({ page, id }: { page: PageProps; id: string }) {
           {t('orders.orderNotThere')}
         </NotThere>
       ) : (
-        <NewOrder page={page} start={startOf(copy.doc)} />
+        <NewOrder page={page} start={startOf(copy.doc, page.today())} />
       )}
     </Loaded>
   );

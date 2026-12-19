@@ -203,6 +203,8 @@ import {
   datedAs,
   orderableOn,
   ORDER_DATE_REFUSED,
+  DELIVER_DATE_REFUSED,
+  plannableOn,
   withCodeName,
   nameStaffRequestSchema,
   notNamed,
@@ -3267,6 +3269,12 @@ export function createFakeApi({
         if (request.copiedFrom && !original) throw new ApiError(400);
         if (request.orderedOn !== undefined && !orderableOn(day, request.orderedOn))
           throw new ApiError(400, true, null, ORDER_DATE_REFUSED);
+        if (
+          request.deliverOn !== undefined &&
+          request.deliverOn !== '' &&
+          !plannableOn(day, request.deliverOn)
+        )
+          throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
         const made: Order = datedAs({
           id: request.id,
           number: dayCode(
@@ -3313,6 +3321,12 @@ export function createFakeApi({
           if (found.record.state !== 'draft') return metIn(list, id);
           if (request.orderedOn !== undefined && !orderableOn(day, request.orderedOn))
             throw new ApiError(400, true, null, ORDER_DATE_REFUSED);
+          if (
+            request.deliverOn !== undefined &&
+            request.deliverOn !== '' &&
+            !plannableOn(day, request.deliverOn)
+          )
+            throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
           const next: Order = datedAs(
             notedAs(
               {

@@ -530,8 +530,14 @@ export type SendLines = { productId: string; quantity: number }[];
 /** The address a delivery goes to, where it is not the order's own. */
 export type SendPlace = { address: string; mapUrl?: string };
 
+/** Whether the send window opens on the order's planned day: it lies in the window's first and last day (as `useSendBoxes` draws them). */
+const opensOn = (today: string, minDay: string, planned: string) => {
+  const least = addDays(today, -SEND_BEHIND_DAYS);
+  return planned >= (minDay > least ? minDay : least) && planned <= addDays(today, SEND_AHEAD_DAYS);
+};
+
 /** What a person has chosen for a step that sends, kept by the page and not by the card or the dialog that asks it: the page draws one or the other by its width, and a change of width must not throw a choice away. The driver (`null` while nobody has touched the box, `''` a choice let go by hand, else the id chosen) and the day picked (none until picked: the day today unless the order's is later); `reset` forgets both, for a new version of the order. The window that adds a person (`adding`, with the words typed) is the page's too, for the same reason: it is drawn once, over the card or the dialog, and a turn of the window across 768 loses nothing typed in it. A person added is chosen at once (`add`), unless the window she was added in has closed; `added` says who and whether an earlier press had saved her, until the next choice. */
-export function useSendChoice(page: PageProps, minDay: string) {
+export function useSendChoice(page: PageProps, minDay: string, planned?: string) {
   const [driverId, setDriverId] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ typed: string; window: number } | null>(null);
@@ -549,7 +555,7 @@ export function useSendChoice(page: PageProps, minDay: string) {
   return {
     driverId,
     /** The day picked; a day cleared is '', which is before any order's day. */
-    day: picked ?? (today < minDay ? minDay : today),
+    day: picked ?? (planned !== undefined && opensOn(today, minDay, planned) ? planned : today < minDay ? minDay : today),
     onDriver: (id: string) => {
       setDriverId(id);
       setAdded(null);

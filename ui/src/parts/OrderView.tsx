@@ -142,6 +142,11 @@ export function OrderView({
   const prices = seesPrices(viewer.user);
   const notes = useDeliveredNotes(order);
   const none = noRequestOf(t, order);
+  // The planned day shows while no delivery is live and nothing was delivered; once sent, the delivery's own day does.
+  const planned =
+    order.deliverOn !== undefined && request === null && !hasParts(order) && order.state !== 'fulfilled'
+      ? shownDay(order.deliverOn, language)
+      : null;
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
   const customer = <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} />;
   // A delivered order says so in its request row, open on a phone, for whoever may see deliveries.
@@ -218,6 +223,7 @@ export function OrderView({
                 label={t('orders.day')}
                 value={shownDay(orderDayOf(order), language)}
               />
+              {planned && <DetailField label={t('orders.deliverOn')} value={planned} />}
               {customer}
               <NoteLine note={order.note} />
             </SectionCard>
@@ -261,6 +267,7 @@ export function OrderView({
     <Stack gap="lg">
       <SectionCard icon={<IconListDetails size={ICON_SIZES.inline} />} title={t('orders.details')}>
         <Text>{t('orders.onDay', { day: shownDay(orderDayOf(order), language) })}</Text>
+        {planned && <Text>{`${t('orders.deliverOn')}: ${planned}`}</Text>}
         {customer}
         <NoteLine note={order.note} />
       </SectionCard>
