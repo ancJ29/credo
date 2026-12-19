@@ -6,7 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { MOST_DAYS, together, useCopy } from '../../copies';
 import { shownDay } from '../../day';
 import { useCodesNow } from '../../codeNow';
-import { useDeliveriesFor } from '../../sees';
+import { seesCollect, seesPrices, useDeliveriesFor } from '../../sees';
 import { DaysBox } from '../../parts/DaysBox';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
@@ -21,7 +21,7 @@ import { usePhone } from '../../usePhone';
 import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
 import { useStatusWords } from '../../flow';
-import { DeliveryTable, useDeliveryQuick, useDeliveryRow } from '../../parts/DayDeliveries';
+import { type Cell, DeliveryTable, useDeliveryQuick, useDeliveryRow } from '../../parts/DayDeliveries';
 
 /** The keys the page's address holds its days under, and the address of the page: the page reads the keys, and every
  * page that links back writes the address. One day is `?day=`, as every old link writes it; a range adds `to`, written
@@ -49,6 +49,13 @@ export function deliveriesBack(lists: PageProps['lists'], day: string) {
 const daysIn = (day: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(day)) / 86_400_000) + 1;
 
+/** The cells a table asks for: the sum to collect, then the state, the sum left out for whoever is not drawn it. */
+const withTotal = (before: readonly Cell[], collects: boolean): Cell[] => [
+  ...before,
+  ...(collects ? (['total'] as const) : []),
+  'state',
+];
+
 /** The delivery requests of one day, or of a range of at most `MOST_DAYS` days (`?day=` and `&to=`), today unless another
  * is picked. A range is drawn by day, oldest first, each request naming its driver, with no cash to bring back and no
  * close: those belong to one day. One day is one group for each driver,
@@ -58,6 +65,8 @@ const daysIn = (day: string, to: string) =>
 export function DeliveriesPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
+  // The sum a delivery collects is drawn to whoever delivers or sees prices.
+  const collects = seesCollect(page.user);
   const [params, setParams] = useSearchParams();
   const asked = daySchema.safeParse(params.get(DAY_KEY));
   const day = asked.success ? asked.data : page.today();
@@ -88,7 +97,12 @@ export function DeliveriesPage(page: PageProps) {
   const words = useStatusWords(page);
   const wordOf = (request: DeliveryRequest) => words.of('request', request);
   const colourOf = (request: DeliveryRequest) => words.colourOf('request', request);
-  const quick = useDeliveryQuick(rows, codes, { word: wordOf, colour: colourOf });
+  const quick = useDeliveryQuick(rows, codes, {
+    word: wordOf,
+    colour: colourOf,
+    prices: seesPrices(page.user),
+    collects,
+  });
   const rowOf = useDeliveryRow(page.today(), wordOf, colourOf);
   const drivers = [...new Map(rows.map((row) => [row.driver.id, row.driver])).values()];
 
@@ -141,9 +155,11 @@ export function DeliveriesPage(page: PageProps) {
                   ? `${shownDay(one, language)} · ${mine.length}`
                   : shownDay(one, language),
                 rows: mine.map((request) =>
-                  rowOf(request, [money(request.total), request.driver.name], {
-                    state: true,
-                  }),
+                  rowOf(
+                    request,
+                    [collects ? money(request.total) : undefined, request.driver.name],
+                    { state: true },
+                  ),
                 ),
               }))}
             />
@@ -155,7 +171,7 @@ export function DeliveriesPage(page: PageProps) {
                   word={wordOf}
                   colour={colourOf}
                   today={page.today()}
-                  cells={['driver', 'customer', 'address', 'order', 'total', 'state']}
+                  cells={withTotal(['driver', 'customer', 'address', 'order'], collects)}
                   label={shownDay(one, language)}
                   onQuick={quick.open}
                 />
@@ -177,14 +193,16 @@ export function DeliveriesPage(page: PageProps) {
                     name: t('reconcile.open'),
                     line: closed
                       ? t('reconcile.dayClosedGap', { gap: gapText(closed.difference) })
-                      : made.whole
+                      : made.whole && collects
                         ? t('reconcile.bringBack', {
                             total: money(driverDay(rows, driver.id).toCollect),
                           })
                         : undefined,
                     onOpen: () => void navigate(`/deliveries/${day}/drivers/${driver.id}`),
                   },
-                  ...mine.map((one) => rowOf(one, [money(one.total)], { state: true })),
+                  ...mine.map((one) =>
+                    rowOf(one, [collects ? money(one.total) : undefined], { state: true }),
+                  ),
                 ],
               };
             })}
@@ -202,10 +220,10 @@ export function DeliveriesPage(page: PageProps) {
                       {made.whole && (
                         <Text>
                           {/* A closed day's sum is the one it was closed on: a delivery made beside it is not in it. */}
-                          {t('reconcile.bringBack', {
-                            total: money(closed ? closed.toCollect : figures.toCollect),
-                          })}
-                          {' · '}
+                          {collects &&
+                            `${t('reconcile.bringBack', {
+                              total: money(closed ? closed.toCollect : figures.toCollect),
+                            })} · `}
                           {t('reconcile.deliveredOf', {
                             n: figures.delivered.length,
                             m: figures.delivered.length + figures.waiting.length,
@@ -231,7 +249,7 @@ export function DeliveriesPage(page: PageProps) {
                     word={wordOf}
                     colour={colourOf}
                     today={page.today()}
-                    cells={['customer', 'address', 'order', 'total', 'state']}
+                    cells={withTotal(['customer', 'address', 'order'], collects)}
                     label={driver.name}
                     onQuick={quick.open}
                   />

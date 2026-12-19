@@ -28,8 +28,13 @@ export function useDeliveryQuick(
     own = false,
     word,
     colour,
+    prices = true,
+    collects = true,
   }: {
     own?: boolean;
+    /** Draw the goods' prices and amounts, and the sum to collect: off for a person who is not drawn them. */
+    prices?: boolean;
+    collects?: boolean;
     word?: (request: DeliveryRequest) => string | undefined;
     colour?: (request: DeliveryRequest) => FlowColour | undefined;
   } = {},
@@ -40,6 +45,8 @@ export function useDeliveryQuick(
     <DeliverySheet
       own={own}
       codes={codes}
+      prices={prices}
+      collects={collects}
       request={shown}
       word={word?.(shown)}
       colour={colour?.(shown)}
@@ -85,7 +92,7 @@ const CELLS = {
   total: { heading: 'orders.total', oneLine: true, number: true },
   state: { heading: 'orders.stateHeading', oneLine: true, number: false },
 } as const;
-type Cell = keyof typeof CELLS;
+export type Cell = keyof typeof CELLS;
 
 /** Delivery requests as the app's table from 768, on the office's day and on one driver's: each its number, which
  * opens the quick view (`onQuick`) at a plain press and its page in a new tab, then the cells the page asks for; `sum`
