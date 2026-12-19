@@ -1,6 +1,13 @@
-import { addDays, FLOW_KINDS, type FlowConfig, type Order, statusOf } from '@credo/shared';
+import {
+  addDays,
+  FLOW_KINDS,
+  type FlowConfig,
+  type Order,
+  orderOpen,
+  statusOf,
+} from '@credo/shared';
 import { readState, textOf, writeState } from './addressState';
-import { isLate, isUrgent } from './deliveryMarks';
+import { isLate } from './deliveryMarks';
 import type { KeptList, ListKeep } from './listKeep';
 import { type SearchCriteria, searchCriteriaOf, searchParamsOf } from './listSearch';
 import type { ListStateSetup } from './useListState';
@@ -65,8 +72,8 @@ const waitingLink = (order: Order) => (order.state === 'confirmed' ? order.reque
 /** Whether an order is late: its waiting delivery's day is before today. */
 export const orderIsLate = (order: Order, today: string) => isLate(waitingLink(order), today);
 
-/** Whether an order is urgent: its waiting delivery is for the day it was given. */
-export const orderIsUrgent = (order: Order) => isUrgent(waitingLink(order));
+/** Whether an order is urgent: a person marked it so, and it is not finished (as shown). */
+export const orderIsUrgent = (order: Order) => order.urgent === true && orderOpen(order);
 
 /** Whether an order is kept by the status, the day and the urgent filters, today being `today`. `mine` says whether an order is the viewer's department's turn, which the status "Cần bạn xử lý" (`ORDER_TURN`) keeps. */
 export function keepsOrder(
