@@ -140,7 +140,10 @@ function FormFields({
   products: Product[];
   saving: boolean;
   /** What the boxes hold (over the version they were drawn from, for a draft) and the rows the save changes. */
-  onSave: (request: SaveOrderRequest & { copiedFrom?: string; urgent?: true }, changed: string[]) => void;
+  onSave: (
+    request: SaveOrderRequest & { copiedFrom?: string; urgent?: true },
+    changed: string[],
+  ) => void;
 }) {
   const latest = existing?.doc ?? null;
   // The order the form was drawn from: a save goes out over its version, never over a newer one that
@@ -799,7 +802,10 @@ export function Editor(props: {
   page: PageProps;
   existing: Existing | null;
   saving: boolean;
-  onSave: (request: SaveOrderRequest & { copiedFrom?: string; urgent?: true }, changed: string[]) => void;
+  onSave: (
+    request: SaveOrderRequest & { copiedFrom?: string; urgent?: true },
+    changed: string[],
+  ) => void;
   copy?: CopyStart;
 }) {
   const customers = useCopy('customers', props.page, { every: true });

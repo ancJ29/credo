@@ -342,7 +342,6 @@ export function registerOrderRoutes(
     const body = said;
     const { storage } = request;
     const id = filedIdOf(request, 'orders');
-    const day = madeOn(id) as string;
     const held = await findFiled(storage, 'orders', id);
     const order = held.record;
     const { request: sent } = await shown(storage, order);

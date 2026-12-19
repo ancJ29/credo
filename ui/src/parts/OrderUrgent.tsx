@@ -36,11 +36,7 @@ export function useUrgent(
   return {
     act: press && {
       word: t(on ? 'orders.urgentOff' : 'orders.urgentOn'),
-      icon: on ? (
-        <IconFlameOff size={ICON_SIZES.button} />
-      ) : (
-        <IconFlame size={ICON_SIZES.button} />
-      ),
+      icon: on ? <IconFlameOff size={ICON_SIZES.button} /> : <IconFlame size={ICON_SIZES.button} />,
       onPress: press,
     },
     says: (
@@ -56,7 +52,9 @@ export function useUrgent(
           conflict: t('orders.conflict'),
           reload: t('orders.showTheirs'),
         }}
-        onReload={() => outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current)}
+        onReload={() =>
+          outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current)
+        }
       />
     ),
   };

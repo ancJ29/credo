@@ -374,7 +374,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                       {doc.record.urgent === true && orderOpen(doc.record) && (
                         <Tag meaning="warning">{t('orders.urgent')}</Tag>
                       )}
-                      {held ? <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag> : null}
+                      {held ? (
+                        <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag>
+                      ) : null}
                     </>
                   ) : undefined
                 }

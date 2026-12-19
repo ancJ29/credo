@@ -191,7 +191,8 @@ export function OrdersPage(page: PageProps) {
     />
   );
   // The orders of the weeks shown that are the viewer's department's turn, drawn first while nothing narrows the list.
-  const yours = turns.mine && !narrowed ? rows.filter((order) => mine(order) && !orderIsUrgent(order)) : [];
+  const yours =
+    turns.mine && !narrowed ? rows.filter((order) => mine(order) && !orderIsUrgent(order)) : [];
   // How many of them are drawn: the first few, then all at the press of "more".
   const [allYours, setAllYours] = useState(false);
   const yoursShown = allYours ? yours : yours.slice(0, YOURS_FIRST);

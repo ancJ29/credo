@@ -9,8 +9,9 @@ export const isLate = (delivery: Delivery | null, today: string) =>
   delivery !== null && waiting(delivery) && delivery.day < today;
 
 /** "Gấp": a waiting delivery whose order a person marked urgent (its copy of the order holds the flag). A flag, never a rule on dates. */
-export const isUrgent = (delivery: (Pick<Delivery, 'state'> & { order: { urgent?: true } }) | null) =>
-  delivery !== null && waiting(delivery) && delivery.order.urgent === true;
+export const isUrgent = (
+  delivery: (Pick<Delivery, 'state'> & { order: { urgent?: true } }) | null,
+) => delivery !== null && waiting(delivery) && delivery.order.urgent === true;
 
 /** The days an order's goods may be held with no delivery before it says so: the partner's own number. */
 const HELD_DAYS = 3;
