@@ -2,6 +2,7 @@ import {
   DEFAULT_FLOW,
   FLOW_KINDS,
   type FlowColour,
+  type FlowIcon,
   type FlowConfig,
   type FlowRecord,
   type Language,
@@ -13,6 +14,7 @@ import {
   statusAct,
   statusActColour,
   statusColourOf,
+  statusIcon,
   statusIconOf,
   statusWord,
   statusWordOf,
@@ -62,6 +64,13 @@ export function usePressColours(page: PageProps) {
   const flow = useFlow(page);
   return (kind: 'order' | 'request', button: string): FlowColour | undefined =>
     statusActColour(flow, kind, FLOW_KINDS[kind].buttons[button].to);
+}
+
+/** The icon of the status the button of a press of credo's brings a record to (the same press as `usePressColours`): the status's own, as its badge draws it. */
+export function usePressIcons(page: PageProps) {
+  const flow = useFlow(page);
+  return (kind: 'order' | 'request', button: string): FlowIcon | undefined =>
+    statusIcon(flow, kind, FLOW_KINDS[kind].buttons[button].to);
 }
 
 /** credo's words for one of its presses in a language, as the page says them: the confirm of a company that confirms first is “Xác nhận đơn”. What the editor compares a button name with. */

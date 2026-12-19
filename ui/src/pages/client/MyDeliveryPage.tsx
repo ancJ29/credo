@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { putDelivery, putDoc } from '../../copies';
-import { usePressActs, usePressColours, useStatusWords } from '../../flow';
+import { usePressActs, usePressColours, usePressIcons, useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
 import { DeliveryCorrected } from '../../parts/CorrectedNotice';
 import { shownDay } from '../../day';
@@ -116,6 +116,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   // “Báo đã giao”: the act the company named for the delivered step, else credo's words
   const deliverAct = usePressActs(page)('request', 'deliver') ?? t('myDeliveries.send');
   const deliverColour = usePressColours(page)('request', 'deliver');
+  const deliverIcon = usePressIcons(page)('request', 'deliver');
 
   /** A picture to keep, made small: a file chosen, or the camera's frame (its place read as the shutter is pressed). */
   async function choose(picture: Picture | undefined, source: PhotoSource = 'file') {
@@ -351,6 +352,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                       meaning="main"
                       wide={phone}
                       actColour={deliverColour}
+                      actIcon={deliverIcon}
                       busy={busy}
                       onClick={() => void send(doc!.v)}
                     >

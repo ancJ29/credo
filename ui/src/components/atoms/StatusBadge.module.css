@@ -1,11 +1,19 @@
-/* The status never gives up its word: no shrinking, no clipping, no ellipsis (as the tag's). */
+/* The status never gives up its word: no shrinking, no clipping, no ellipsis (as the tag's). Colours, size and corners are set as Mantine's own variables by the part (one colour name's fixed values). */
 .root {
   flex: none;
   max-width: none;
   overflow: visible;
+  column-gap: 5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .label {
   overflow: visible;
   text-overflow: clip;
+}
+
+.section {
+  margin: 0;
 }

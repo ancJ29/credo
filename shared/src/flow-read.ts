@@ -1,4 +1,5 @@
 import type { Language } from './config';
+import { STAGE_LOOKS } from './status-colours';
 import type { FlowColour, FlowIcon, FlowConfig, FlowKinds, FlowRecord } from './flow-config';
 import { statusOf } from './flow';
 import { FLOW_KINDS } from './kinds';
@@ -39,25 +40,28 @@ export function statusAct(
   return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.act?.[language];
 }
 
-/** The colour the company gave the button that brings a record to a status of a kind, or none (the page's own look stands). */
+/** The colour of the button that brings a record to a status of a kind: the status's own colour, as its badge is drawn (one name drives the badge and both buttons); the stored `actColour` no longer changes the look. */
 export function statusActColour(
   flow: FlowConfig,
   kind: string,
   status: string,
 ): FlowColour | undefined {
-  return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.actColour;
+  return statusColour(flow, kind, status);
 }
 
-/** The colour the company gave a status of a kind, or none (the status's stage colour stands). */
+/** The colour the company gave a status of a kind, else credo's own for a stage's own status (`STAGE_LOOKS`), else none. */
 export function statusColour(
   flow: FlowConfig,
   kind: string,
   status: string,
 ): FlowColour | undefined {
-  return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.colour;
+  return (
+    flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.colour ??
+    (Object.hasOwn(STAGE_LOOKS, status) ? STAGE_LOOKS[status].colour : undefined)
+  );
 }
 
-/** The company's colour for where a record stands, or none. A status the company removed reads as its stage's own, which has none. */
+/** The company's colour for where a record stands, or none. A status the company removed reads as its stage's own. */
 export function statusColourOf(
   flow: FlowConfig,
   kind: string,
@@ -66,12 +70,15 @@ export function statusColourOf(
   return statusColour(flow, kind, statusOf(FLOW_KINDS, flow, kind, record));
 }
 
-/** The icon the company gave a status of a kind, or none. */
+/** The icon the company gave a status of a kind, else credo's own for a stage's own status (`STAGE_LOOKS`), else none. */
 export function statusIcon(flow: FlowConfig, kind: string, status: string): FlowIcon | undefined {
-  return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.icon;
+  return (
+    flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.icon ??
+    (Object.hasOwn(STAGE_LOOKS, status) ? STAGE_LOOKS[status].icon : undefined)
+  );
 }
 
-/** The company's icon for where a record stands, or none. A status the company removed reads as its stage's own, which has none unless the company listed it. */
+/** The company's icon for where a record stands, or none. A status the company removed reads as its stage's own,  */
 export function statusIconOf(
   flow: FlowConfig,
   kind: string,
@@ -121,7 +128,7 @@ export function mayMove(kind: string, record: FlowRecord, who: FlowWho): boolean
 /** The statuses this person may move the record to from where it stands, by the company's map: none
  * where the company set no move, or the person may not move it. `word` is the company's, if any; `act` is the
  * act the company named for the button that brings a record there, if any: none for a stage's own status that one
- * of credo's presses lands on (the order's "confirmed": a way back to it is no confirm), whatever the company named; `actColour` follows the act. */
+ * of credo's presses lands on (the order's "confirmed": a way back to it is no confirm), whatever the company named; `actColour` and `icon` are the status's own, as its badge draws them, pressed or not. */
 export function movesFrom(
   flow: FlowConfig,
   kind: string,
@@ -133,6 +140,7 @@ export function movesFrom(
   word: string | undefined;
   act: string | undefined;
   actColour: FlowColour | undefined;
+  icon: FlowIcon | undefined;
 }[] {
   if (!mayMove(kind, record, who)) return [];
   const from = statusOf(FLOW_KINDS, flow, kind, record);
@@ -149,6 +157,7 @@ export function movesFrom(
       key: to,
       word: statusWord(flow, kind, to, language),
       act: pressed(to) ? undefined : statusAct(flow, kind, to, language),
-      actColour: pressed(to) ? undefined : statusActColour(flow, kind, to),
+      actColour: statusActColour(flow, kind, to),
+      icon: statusIcon(flow, kind, to),
     }));
 }
