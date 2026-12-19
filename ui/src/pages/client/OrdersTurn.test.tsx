@@ -90,7 +90,10 @@ describe('the orders whose turn it is', () => {
     await choose(user, status, mark);
     await waitFor(() => expect(card()).toBeNull());
     const kept = listRows();
-    expect(kept).toHaveLength(total);
+    // an urgent order is on top of the list, never in the card (the card holds the others): the list keeps the card's orders and the urgent ones of the turn
+    const urgentKept = kept.filter((row) => within(row).queryByText(words.orders.urgent) !== null);
+    expect(urgentKept.length).toBeGreaterThan(0);
+    expect(kept).toHaveLength(total + urgentKept.length);
     for (const row of kept) expect(within(row).getByText('Chờ kho')).toBeTruthy();
   });
 
@@ -128,7 +131,11 @@ describe('the orders whose turn it is', () => {
     openApp('/orders', { as: WAREHOUSE, language: 'vi', ownStatuses: 'turns' });
     const group = await screen.findByRole('region', { name: new RegExp(`^${mark} · \\d+$`) });
     expect(within(group).getAllByText('Chờ kho').length).toBeGreaterThan(0);
-    const first = screen.getAllByRole('region')[0];
+    // the urgent orders are the group above it, and are not drawn twice
+    const [urgent, first] = screen.getAllByRole('region');
+    expect(urgent.getAttribute('aria-label')).toBe(
+      words.orders.urgentGroup.replace('{{count}}', '1'),
+    );
     expect(first).toBe(group);
     await user.type(await screen.findByLabelText(words.staff.search), 'zzz');
     await waitFor(() =>
