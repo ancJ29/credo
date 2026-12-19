@@ -8,7 +8,7 @@ Credo is a small order-and-delivery program for very small companies, about ten 
 
 It runs on a phone, a tablet or a computer, in Vietnamese and English, in a recent Chrome or Safari (an iPhone needs iOS 16.4 or newer; older devices are told so).
 
-**Where it stands.** No real company works in it yet. The shared test copy, [ridge](words.md#ridge), holds invented companies. Built but not yet on that copy: a company's own steps and rules and their page, the stock, an order and its delivery saved together, the choice of list columns, the first order straight from the first screen, and the newest wording.
+**Where it stands.** No real company works in it yet. The shared test copy, [ridge](words.md#ridge), holds invented companies. Built but not yet on that copy: a company's own steps and rules and their page (each step's colour and button name among them), the stock, an order and its delivery saved together, the choice of list columns, the first order straight from the first screen, and the newest wording.
 
 ## 2. Who uses it
 
@@ -37,8 +37,8 @@ A new company starts in Vietnamese only, with sign-in by code and password and b
 | Step | Who | What credo does by itself | Can it go back? |
 | --- | --- | --- | --- |
 | 1. Write it | The office types the customer and lines; a new customer or product can be added right in the order. "Lưu nháp" saves a draft | Numbers it by its day, DH-261218-001 (the next that day is 002; each day starts again at 001), takes each product's price as it is now, works out each line and the total | Yes. A draft can be changed and saved again, or cancelled |
-| 2. Give it | The office presses "Giao đơn này" and chooses a driver (the owner always qualifies; she may add a person here, part 3) and a day | Makes the delivery request GH-261218-001 (numbered the same way, by the day it is made) for that driver and day; the order becomes "Đã xác nhận". Where the company keeps stock, goods are set aside | The lines can no longer change. The day can move. The request can be cancelled, freeing the order to be given again. Cancelling the order cancels its waiting request |
-| 3. Deliver | The driver calls the customer, takes the photo, presses "Báo đã giao" | Saves the request as delivered and the order as "Đã giao hàng" together. Where stock is kept, goods leave the warehouse | No. A delivered order and its request cannot be cancelled or reopened |
+| 2. Give it | The office presses "Giao đơn này" (or the name the company gave that button) and chooses a driver (the owner always qualifies; she may add a person here, part 3) and a day | Makes the delivery request GH-261218-001 (numbered the same way, by the day it is made) for that driver and day; the order becomes "Đã xác nhận". Where the company keeps stock, goods are set aside | The lines can no longer change. The day can move. The request can be cancelled, freeing the order to be given again. Cancelling the order cancels its waiting request |
+| 3. Deliver | The driver calls the customer, takes the photo, presses "Báo đã giao" (or the company's name for it) | Saves the request as delivered and the order as "Đã giao hàng" together. Where stock is kept, goods leave the warehouse | No. A delivered order and its request cannot be cancelled or reopened |
 | 4. Close the day | The office types the cash handed in and presses "Chốt sổ ngày" | Cancels that driver's requests still waiting that day, frees their orders, and writes the closed day with who closed it | No |
 
 Each step is saved whole: order, request and stock change together or not at all, and the history records it. An order has one live request at a time.
@@ -47,7 +47,8 @@ Each step is saved whole: order, request and stock change together or not at all
 
 | It may make its own | How |
 | --- | --- |
-| Its steps and rules | Under "Trạng thái và quy tắc" the owner adds named steps (in both languages) before an order or delivery is finished, says which may move to which, and writes rules such as "when the delivery reaches this step, the order moves to that one". Credo refuses a set that would stop orders. By default two rules run: delivered makes the order delivered; a cancelled request puts it back to confirmed |
+| Its steps and rules | Under "Trạng thái và quy tắc" the owner adds named steps (in both languages) before an order or delivery is finished, says which may move to which, gives each step one of thirteen colours, and writes rules such as "when the delivery reaches this step, the order moves to that one". Credo refuses a set that would stop orders. By default two rules run: delivered makes the order delivered; a cancelled request puts it back to confirmed |
+| Its step's colour and button | The colour shows on that step's badge wherever an order or a delivery shows. Each step may also name the button that brings a record to it ("Bắt đầu giao" for "Đang giao"); where none is named, the button reads "Chuyển sang" and the step's name. Credo's own buttons ("Giao đơn này", "Báo đã giao", "Hủy đơn hàng") take the name the company gives them. Each button may have a colour too; a cancel stays plain to see as one, its question and last press red. The same button name on two steps of one kind is refused |
 | Where its goods are | At each step of an order: not set aside, "Giữ hàng" (set aside) or "Xuất kho" (out of the warehouse). A new company moves no stock until it turns this on |
 | Its own fields | On staff, customers and products: text, number, date or choice. Not on orders |
 | Its rights | 22 rights over staff, settings, customers, products, orders and deliveries. They stack: company-wide, then department, then position, then person; the later wins. The owner holds all |
@@ -112,7 +113,7 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 
 - An order holds up to 50 lines. A quantity runs from 0.001 to 100,000, to three decimals. A price is whole đồng, up to a trillion.
 - The first setup makes up to 100 people; an Excel import takes up to 500 rows, 2 MB.
-- Steps: up to 20 for orders and 20 for deliveries, 20 rules, a name up to 40 characters. Own fields: up to 30 a list.
+- Steps: up to 20 for orders and 20 for deliveries, 20 rules, a name up to 40 characters, thirteen colours to choose from. Own fields: up to 30 a list.
 - A sign-in link lasts 3 days and a QR code 15 minutes.
 - It is sized for under 1,000 customers, 1,000 products and 1,000 saves an hour in one company.
 
@@ -123,4 +124,4 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 - What comes next is in [Next, in order](../products.md#next-in-order).
 - **To ask for a change,** tell us what the person at the screen cannot do and why it matters. Question and answer are written on the [questions and answers](questions.md) page.
 
-Last read against the system on 2026-12-19 07:14. It is read again as each campaign closes and every Friday.
+Last read against the system on 2026-12-19 11:05. It is read again as each campaign closes and every Friday.
