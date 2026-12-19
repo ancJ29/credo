@@ -353,6 +353,8 @@ export const ORDER_ROWS = {
   chosen: { bg: '#1b2330', text: '#ffffff' },
   muted: '#5b6472',
   head: '#f6f7f9',
+  /** An order a person marked urgent and not finished: its row's ground (Mantine's red.3) and the ink on it, the theme's darkest grey (4.5:1 and more on that red; the muted grey is about 3:1). */
+  urgent: { bg: 'var(--mantine-color-red-3)', ink: '#1b2330' },
 } as const;
 
 /** A step's colour as a CSS colour value for words and icons on a white or pale ground: its `text` value. */

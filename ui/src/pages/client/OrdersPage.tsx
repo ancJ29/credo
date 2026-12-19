@@ -148,8 +148,15 @@ export function OrdersPage(page: PageProps) {
   const countWith = (patch: Partial<typeof criteria>) =>
     typed.filter((order) => keepsOrder(order, { ...criteria, ...patch }, words.flow, today, mine))
       .length;
+  // The urgent ones (marked by a person, not finished) come first, each once, whatever their day; the rest keep their order (newest first).
+  const urgentFound = found.filter(orderIsUrgent);
+  const restFound = found.filter((order) => !orderIsUrgent(order));
   // From a tablet's width a page of `size` orders; on a phone the first rows, more at each press of "more".
-  const { page: at, rows: pageRows } = pageOfRows(found, criteria.page, criteria.size);
+  const { page: at, rows: pageRows } = pageOfRows(
+    [...urgentFound, ...restFound],
+    criteria.page,
+    criteria.size,
+  );
   // No order in the weeks loaded: the empty line alone, with no search and no pager.
   const nobody = loaded.data !== null && loaded.settled && rows.length === 0;
   // The week before is offered once the list's last row is on screen.
@@ -184,7 +191,7 @@ export function OrdersPage(page: PageProps) {
     />
   );
   // The orders of the weeks shown that are the viewer's department's turn, drawn first while nothing narrows the list.
-  const yours = turns.mine && !narrowed ? rows.filter(mine) : [];
+  const yours = turns.mine && !narrowed ? rows.filter((order) => mine(order) && !orderIsUrgent(order)) : [];
   // How many of them are drawn: the first few, then all at the press of "more".
   const [allYours, setAllYours] = useState(false);
   const yoursShown = allYours ? yours : yours.slice(0, YOURS_FIRST);
@@ -203,7 +210,7 @@ export function OrdersPage(page: PageProps) {
   /** The orders found as one group a day, in the list's order (newest first), cut to the first rows a phone shows; a row says its customer over its number and driver, its total over its status (the day is the group's). */
   const dayGroups = (): OrderGroup[] => {
     const days = new Map<string, Order[]>();
-    for (const order of found) days.set(order.day, [...(days.get(order.day) ?? []), order]);
+    for (const order of restFound) days.set(order.day, [...(days.get(order.day) ?? []), order]);
     const groups = [...days].map(([day, orders]) => ({
       key: day,
       title: dayHead(day, orders.length),
@@ -225,8 +232,32 @@ export function OrdersPage(page: PageProps) {
         .join(' · '),
       total: prices ? money(order.total) : undefined,
       badge: marked(order),
+      urgent: orderIsUrgent(order),
     });
+    // "Đơn gấp · N" above every other group, counted with the rows shown; "Cần bạn xử lý" follows it.
+    const shown = groupsShown(
+      [
+        ...(urgentFound.length > 0
+          ? [
+              {
+                key: 'urgent',
+                title: t('orders.urgentGroup', { count: urgentFound.length }),
+                rows: urgentFound,
+              },
+            ]
+          : []),
+        ...groups,
+      ],
+      rowsShown,
+    ).map(({ key, title, rows: orders }) => ({
+      key,
+      title,
+      rows: orders.map((order) => rowOf(order, true)),
+    }));
+    const [first] = shown;
+    const urgentGroup = first?.key === 'urgent' ? [first] : [];
     return [
+      ...urgentGroup,
       ...(yours.length > 0
         ? [
             {
@@ -244,11 +275,7 @@ export function OrdersPage(page: PageProps) {
             },
           ]
         : []),
-      ...groupsShown(groups, rowsShown).map(({ key, title, rows: orders }) => ({
-        key,
-        title,
-        rows: orders.map((order) => rowOf(order, true)),
-      })),
+      ...shown.slice(urgentGroup.length),
     ];
   };
   /** The phone's status chips: "Tất cả" and a chip for each status the filter names (never "Cần bạn xử lý", which has no colour of its own) that keeps an order, or is the one chosen. They set the filter's own status, through the same `narrow`, so the chip and "Lọc" are one state. */
@@ -319,12 +346,18 @@ export function OrdersPage(page: PageProps) {
             </Table.Thead>
             <Table.Tbody>
               {pageRows.map((order) => (
-                <Table.Tr key={order.id}>
+                <Table.Tr
+                  key={order.id}
+                  {...(orderIsUrgent(order)
+                    ? { bg: ORDER_ROWS.urgent.bg, c: ORDER_ROWS.urgent.ink }
+                    : {})}
+                >
                   <Table.Td style={ONE_LINE}>
                     <Anchor
                       component={Link}
                       to={`/orders/${order.id}`}
                       underline="never"
+                      {...(orderIsUrgent(order) ? { c: ORDER_ROWS.urgent.ink } : {})}
                       onClick={plainPress(() => quick.open(order.id))}
                     >
                       {order.number}
