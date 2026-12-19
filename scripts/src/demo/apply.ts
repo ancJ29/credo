@@ -54,10 +54,11 @@ import { companyConfig, companyLogo, staffSetupOf } from './company';
 import { addDays, atMinute, daysBetween } from './days';
 import { customersOf, productsOf } from './lists';
 import { type Ledger, readLedger, SEED_BLOCKS, type SeedBlock, writeLedger } from './ledger';
+import { movesTo, type OpenFate } from '../demo-status';
 import { dueOn } from '../due';
 import { FORGETTING_SINK, type PhotoSink, sendPicture } from '../running/photo-store';
 import { allCopies, assertLedgerScenario, type MappedCopy } from './mapping';
-import { plannedDeliveries, plannedOrders } from './orders';
+import { openFateOf, plannedDeliveries, plannedOrders } from './orders';
 import { closeOf } from './reconcile';
 import { MANAGER, SCENARIOS, STAFF_SWITCHES } from './scenarios';
 import { ANCHOR, dayEvents, type Person, staffAsOf, type StaffEvent } from './staff';
@@ -402,7 +403,7 @@ async function unlessChanged<T>(
  * after it is not made, and an order is made only if every one of its events up to its end here is
  * before it, so a run never leaves one half done. `known` is a day an earlier run previewed: what it
  * wrote is the seed's own, left without a word. */
-type Within = { until?: number; known?: boolean };
+type Within = { today: string; until?: number; known?: boolean };
 
 /** What a day's orders did, for the log. */
 type OrderStats = { saved: number; sent: number; cancelled: number; drafts: number };
@@ -417,7 +418,7 @@ async function dayOrders(
   day: string,
   skipped: string[],
   log: Log,
-  within: Within = {},
+  within: Within,
 ): Promise<OrderStats> {
   const stats: OrderStats = { saved: 0, sent: 0, cancelled: 0, drafts: 0 };
   const planned = plannedOrders(copy.client, copy.scenario, day);
@@ -487,6 +488,7 @@ async function dayOrders(
       }
       continue;
     }
+    const fate = openFateOf(copy.client, copy.scenario, plan, within.today);
     driver.at(plan.madeAt);
     // The fill is the page here: it makes the id from the day it files under, and the BFF's clock, handed
     // to each event's time, holds that day against its own as it holds a device's.
@@ -495,10 +497,24 @@ async function dayOrders(
       customerId: customer.id,
       lines,
       extra: {},
+      ...(fate?.urgent ? { urgent: true } : {}),
     });
     stats.saved++;
     if (plan.outcome === 'draft') {
       stats.drafts++;
+      continue;
+    }
+    if (fate && !fate.given) {
+      // not yet given a delivery note: confirmed at Mới and pressed on to its step, no driver and no day
+      driver.at(plan.sentAt);
+      if ((await openOrder(driver, saved, fate)) === null) {
+        skipped.push(`${saved.record.number} was changed by its users before it was confirmed`);
+        log(
+          `${copy.code}: ${saved.record.number} was changed by its users before it was confirmed, left`,
+        );
+      } else {
+        stats.sent++;
+      }
       continue;
     }
     // A driver whose day is closed is sent nothing more for it (the BFF refuses with a 400): left
@@ -514,15 +530,21 @@ async function dayOrders(
       continue;
     }
     driver.at(plan.sentAt);
-    const confirmed = await unlessChanged<SavedOrder>(
-      driver.send('POST', orderRoutes.confirm(saved.record.id), {
-        id: newFiledId('deliveries', day, newId()),
-        version: saved.v,
-        driverId: eligible[Math.floor(plan.driverDraw * eligible.length)].id,
-        day: plan.sendFor,
-      }),
-      `POST ${orderRoutes.confirm(saved.record.id)}`,
-    );
+    const confirmed = fate
+      ? await openOrder(driver, saved, fate, {
+          id: newFiledId('deliveries', day, newId()),
+          driverId: eligible[Math.floor(plan.driverDraw * eligible.length)].id,
+          day: plan.sendFor,
+        })
+      : await unlessChanged<SavedOrder>(
+          driver.send('POST', orderRoutes.confirm(saved.record.id), {
+            id: newFiledId('deliveries', day, newId()),
+            version: saved.v,
+            driverId: eligible[Math.floor(plan.driverDraw * eligible.length)].id,
+            day: plan.sendFor,
+          }),
+          `POST ${orderRoutes.confirm(saved.record.id)}`,
+        );
     if (confirmed === null) {
       skipped.push(`${saved.record.number} was changed by its users before it was sent`);
       log(`${copy.code}: ${saved.record.number} was changed by its users before it was sent, left`);
@@ -553,6 +575,36 @@ async function dayOrders(
   return stats;
 }
 
+/**
+ * An order of the default flow's open steps made as the office does: confirmed alone (Mới), pressed on to its step
+ * and, where `give` is named, given its delivery note (the press "Tạo phiếu giao"), which keeps the step. Null where its
+ * users changed it first (a 404 or a 409).
+ */
+async function openOrder(
+  driver: Driver,
+  saved: SavedOrder,
+  fate: OpenFate,
+  give?: { id: string; driverId: string; day: string },
+): Promise<SavedOrder | null> {
+  const route = (from: (id: string) => string) => from(saved.record.id);
+  let at = await unlessChanged<SavedOrder>(
+    driver.send('POST', route(orderRoutes.confirm), { version: saved.v }),
+    `POST ${route(orderRoutes.confirm)}`,
+  );
+  for (const step of movesTo(fate.status)) {
+    if (at === null) return null;
+    at = await unlessChanged<SavedOrder>(
+      driver.send('POST', route(orderRoutes.status), { version: at.v, status: step }),
+      `POST ${route(orderRoutes.status)}`,
+    );
+  }
+  if (at === null || give === undefined) return at;
+  return await unlessChanged<SavedOrder>(
+    driver.send('POST', route(orderRoutes.send), { ...give, version: at.v }),
+    `POST ${route(orderRoutes.send)}`,
+  );
+}
+
 /** What a day's deliveries did, for the log: how many, and the largest photo in bytes. */
 type DeliveryStats = { delivered: number; largest: number };
 
@@ -572,7 +624,7 @@ async function dayDeliveries(
   day: string,
   skipped: string[],
   log: Log,
-  within: Within = {},
+  within: Within,
 ): Promise<DeliveryStats> {
   const stats: DeliveryStats = { delivered: 0, largest: 0 };
   const planned = plannedDeliveries(copy.client, copy.scenario, day).filter(
@@ -583,6 +635,8 @@ async function dayDeliveries(
   const drivers = await deliverersOf(driver);
   const photos = [...new Set(Object.values(DEMO_DELIVERY_PHOTOS))];
   for (const plan of planned) {
+    // an order given its delivery note and left waiting at a step of the default flow is not delivered yet
+    if (openFateOf(copy.client, copy.scenario, plan, within.today)?.given) continue;
     const doc = records.find(
       ({ record }) =>
         'code' in record.customer &&
@@ -740,9 +794,9 @@ async function previewToday(
   const quiet: string[] = [];
   await driver.open(atMinute(today, OPENING_MINUTE));
   try {
-    await dayOrders(driver, copy, today, quiet, log, { until: now });
+    await dayOrders(driver, copy, today, quiet, log, { today, until: now });
     if (blocks.includes('deliveries')) {
-      await dayDeliveries(driver, copy, today, quiet, log, { until: now });
+      await dayDeliveries(driver, copy, today, quiet, log, { today, until: now });
     }
   } finally {
     await driver.close();
@@ -852,9 +906,10 @@ export async function applyCopy(
       // drivers' days closed.
       // The first day a run applies may be the day the run before it previewed, as `today`.
       const known = day === missed[0];
-      if (blocks.includes('orders')) await dayOrders(driver, copy, day, skipped, log, { known });
+      if (blocks.includes('orders'))
+        await dayOrders(driver, copy, day, skipped, log, { today, known });
       if (blocks.includes('deliveries')) {
-        const stats = await dayDeliveries(driver, copy, day, skipped, log, { known });
+        const stats = await dayDeliveries(driver, copy, day, skipped, log, { today, known });
         delivered.delivered += stats.delivered;
         delivered.largest = Math.max(delivered.largest, stats.largest);
       }

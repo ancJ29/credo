@@ -85,6 +85,7 @@ const STALE_AFTER = {
   moveDelivery: DAYS,
   correctOrder: DAYS,
   seenOrder: DAYS,
+  markOrderUrgent: DAYS,
   seenDelivery: DAYS,
   deliver: MOVES_GOODS,
   closeDay: MOVES_GOODS,
@@ -207,6 +208,7 @@ const ANSWERS_BOTH: ReadonlySet<string> = new Set<keyof Api>([
   'moveDelivery',
   'correctOrder',
   'seenOrder',
+  'markOrderUrgent',
   'seenDelivery',
   'deliver',
 ]);

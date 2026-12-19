@@ -16,6 +16,7 @@ import {
   walkInCopyOf,
   type Order,
   orderRoutes,
+  requestOrderOf,
   GONE_CUSTOMER,
   goneProduct,
   priceLines,
@@ -248,6 +249,7 @@ export function registerOrderRoutes(
             madeAt: now(),
             extra: body.extra,
             ...(body.note ? { note: body.note } : {}),
+            ...(body.urgent ? { urgent: true as const } : {}),
             ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
           },
           body,
@@ -340,7 +342,6 @@ export function registerOrderRoutes(
     const body = said;
     const { storage } = request;
     const id = filedIdOf(request, 'orders');
-    const day = madeOn(id) as string;
     const held = await findFiled(storage, 'orders', id);
     const order = held.record;
     const { request: sent } = await shown(storage, order);
@@ -413,12 +414,7 @@ export function registerOrderRoutes(
           day: body.day,
           state: 'waiting',
           driver,
-          order: {
-            id,
-            day,
-            ...(order.orderedOn === undefined ? {} : { orderedOn: order.orderedOn }),
-            number: order.number,
-          },
+          order: requestOrderOf(order),
           customer: withPlace(order.customer, body.place),
           lines: given,
           total: given.reduce((sum, line) => sum + line.amount, 0),

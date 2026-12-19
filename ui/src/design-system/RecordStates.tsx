@@ -133,7 +133,7 @@ function MoveRowSample({
         main={state === 'coloured' ? COLOURED_MOVES.main : undefined}
         acts={
           state === 'draft'
-            ? [{ key: 'give', word: 'Giao đơn này', main: true, onPress: NOTHING }]
+            ? [{ key: 'give', word: 'Tạo phiếu giao', main: true, onPress: NOTHING }]
             : undefined
         }
         take={

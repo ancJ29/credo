@@ -17,6 +17,8 @@ export type RowAct = {
   icon?: FlowIcon;
   /** The press moves no status and says so with its own icon (the give's user-plus). */
   uiIcon?: boolean;
+  /** The press's own icon, drawn in place of the give's (a plain press that moves no status). */
+  symbol?: ReactNode;
   main?: boolean;
   onPress: () => void;
 };
@@ -135,7 +137,10 @@ export function MoveRow({
             wide={wide}
             actColour={act?.colour ?? move?.colour}
             actIcon={act?.icon ?? move?.icon}
-            icon={act?.uiIcon === true ? <IconUserPlus size={ICON_SIZES.button} /> : undefined}
+            icon={
+              act?.symbol ??
+              (act?.uiIcon === true ? <IconUserPlus size={ICON_SIZES.button} /> : undefined)
+            }
             busy={busy}
             disabled={disabled}
             onClick={() => (act ? act.onPress() : onMove(move.key))}

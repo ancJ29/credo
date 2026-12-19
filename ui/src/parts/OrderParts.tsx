@@ -20,7 +20,7 @@ import {
   sendableOn,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
-import { Box, Image, Radio, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Image, Input, Radio, Select, Stack, Text, TextInput } from '@mantine/core';
 import { RecordPicker } from './RecordPicker';
 import { DayBox } from './DayBox';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -672,28 +672,38 @@ export function useSendBoxes(
   const others = (record ? customerPlaces(record) : []).filter(
     (one) => !samePlace(one, { address: ownAddress }),
   );
+  // The addresses known, each once: the order's own (key '') first, then the customer's others; the one typed is `other`.
   const options = customer
     ? [
-        { key: '', label: ownAddress, mapUrl: ownMap },
+        ...(ownAddress === '' ? [] : [{ key: '', label: ownAddress, mapUrl: ownMap }]),
         ...others.map((one, at) => ({
           key: `p${at}`,
           label: one.address,
           mapUrl: one.mapUrl ?? '',
         })),
-        { key: 'other', label: '', mapUrl: '' },
       ]
     : [];
-  const key = options.some((one) => one.key === choice.placeKey) ? choice.placeKey : '';
+  // With none known the boxes are there at once; else the first known is chosen until another choice is made.
+  const key =
+    options.length === 0
+      ? 'other'
+      : choice.placeKey === 'other' || options.some((one) => one.key === choice.placeKey)
+        ? choice.placeKey
+        : options[0].key;
   const typedPlace = choice.placeText.trim();
+  // Typed text may be empty only where no address is known (the delivery then has none).
   const typedOk =
-    typedPlace !== '' && typedPlace.length <= ADDRESS_MAX && mapUrlTyped(choice.placeMap);
+    (typedPlace === '' ? options.length === 0 : typedPlace.length <= ADDRESS_MAX) &&
+    mapUrlTyped(choice.placeMap);
   const chosen = options.find((one) => one.key === key && key.startsWith('p'));
   const place =
     key === 'other'
-      ? {
-          address: typedPlace,
-          ...(choice.placeMap.trim() ? { mapUrl: choice.placeMap.trim() } : {}),
-        }
+      ? typedPlace === ''
+        ? undefined
+        : {
+            address: typedPlace,
+            ...(choice.placeMap.trim() ? { mapUrl: choice.placeMap.trim() } : {}),
+          }
       : chosen
         ? { address: chosen.label, ...(chosen.mapUrl ? { mapUrl: chosen.mapUrl } : {}) }
         : undefined;
@@ -737,6 +747,87 @@ export function useSendBoxes(
   };
 }
 
+/** Where a delivery goes: none known, the box and the map link's press at once (left empty, no address); one known, used and shown, with a press to type another (and one back); several, a select of them whose last choice types a new one. */
+function PlaceBoxes({
+  places,
+}: {
+  places: {
+    options: readonly { key: string; label: string; mapUrl: string }[];
+    key: string;
+    text: string;
+    map: string;
+    onKey: (key: string) => void;
+    onText: (text: string) => void;
+    onMap: (url: string) => void;
+  };
+}) {
+  const { t } = useTranslation();
+  const { options } = places;
+  const typing = places.key === 'other';
+  const chosen = options.find((one) => one.key === places.key);
+  // The select's values are never empty: the order's own address (key '') is `own`.
+  const valueOf = (key: string) => (key === '' ? 'own' : key);
+  const boxes = (
+    <Stack gap="xs" w="100%" maw={420}>
+      <TextInput
+        aria-label={t('orders.place')}
+        placeholder={t('orders.placeTyped')}
+        autoComplete="off"
+        maxLength={ADDRESS_MAX}
+        value={places.text}
+        onChange={(event) => places.onText(event.currentTarget.value)}
+      />
+      <MapBox value={places.map} onChange={places.onMap} tried />
+    </Stack>
+  );
+  if (options.length === 0)
+    return (
+      <Stack gap={4} w="100%" maw={420}>
+        <Input.Label>{t('orders.place')}</Input.Label>
+        {boxes}
+      </Stack>
+    );
+  if (options.length === 1)
+    return (
+      <Stack gap="xs" w="100%" maw={420} align="flex-start">
+        <Input.Label>{t('orders.place')}</Input.Label>
+        {typing ? (
+          <>
+            {boxes}
+            <ActionButton meaning="quiet" onClick={() => places.onKey(options[0].key)}>
+              {t('orders.placeBack')}
+            </ActionButton>
+          </>
+        ) : (
+          <>
+            <Text>{options[0].label}</Text>
+            {options[0].mapUrl !== '' && <MapLink url={options[0].mapUrl} />}
+            <ActionButton meaning="quiet" onClick={() => places.onKey('other')}>
+              {t('orders.placeOther')}
+            </ActionButton>
+          </>
+        )}
+      </Stack>
+    );
+  return (
+    <Stack gap="xs" w="100%" maw={420} align="flex-start">
+      <Select
+        label={t('orders.place')}
+        w="100%"
+        allowDeselect={false}
+        value={valueOf(places.key)}
+        onChange={(value) => value !== null && places.onKey(value === 'own' ? '' : value)}
+        data={[
+          ...options.map((one) => ({ value: valueOf(one.key), label: one.label })),
+          { value: 'other', label: t('orders.placeNew') },
+        ]}
+      />
+      {chosen && chosen.mapUrl !== '' && <MapLink url={chosen.mapUrl} />}
+      {typing && boxes}
+    </Stack>
+  );
+}
+
 /** The boxes of a step that sends (Confirm, Send again): the driver among the people allowed to deliver and the day, with a line under them when the step cannot be pressed yet; with no one allowed to deliver, it says to ask the admin instead. The submit is the caller's: the panel's own button from 768, a dialog's foot on a phone. */
 export function SendForm({
   drivers,
@@ -772,7 +863,7 @@ export function SendForm({
   /** The boxes of a part, one a line of what is left to deliver; none, the whole rest is given as before. */
   give?: Give;
   onQuantity?: (productId: string, text: string) => void;
-  /** Where the delivery goes: the order's own address first, the customer's others, then one typed with its map link. None: no choice, as before. */
+  /** Where the delivery goes: the addresses known (the order's own first, the customer's others; none, one or several) and `key` the one chosen, or `other` for one typed with its map link. None: no choice, as before. */
   places?: {
     options: readonly { key: string; label: string; mapUrl: string }[];
     key: string;
@@ -867,42 +958,7 @@ export function SendForm({
         value={day || null}
         onChange={(next) => onDay(next ?? '')}
       />
-      {places && (
-        <Radio.Group
-          label={t('orders.place')}
-          value={places.key}
-          onChange={places.onKey}
-          w="100%"
-          maw={420}
-        >
-          <Stack gap="xs" mt="xs">
-            {places.options.map((one) =>
-              one.key === 'other' ? (
-                <Radio key={one.key} value={one.key} label={t('orders.placeOther')} />
-              ) : (
-                <Radio
-                  key={one.key}
-                  value={one.key}
-                  label={one.label === '' ? t('orders.placeNone') : one.label}
-                />
-              ),
-            )}
-          </Stack>
-        </Radio.Group>
-      )}
-      {places?.key === 'other' && (
-        <Stack gap="xs" w="100%" maw={420}>
-          <TextInput
-            aria-label={t('orders.placeTyped')}
-            placeholder={t('orders.placeTyped')}
-            autoComplete="off"
-            maxLength={ADDRESS_MAX}
-            value={places.text}
-            onChange={(event) => places.onText(event.currentTarget.value)}
-          />
-          <MapBox value={places.map} onChange={places.onMap} tried />
-        </Stack>
-      )}
+      {places && <PlaceBoxes places={places} />}
       {give?.boxes.map((line) => (
         <TextInput
           key={line.productId}

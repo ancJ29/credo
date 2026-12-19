@@ -307,6 +307,17 @@ export const plannableOn = (madeDay: string, orderDay: string, day: string) =>
 /** The date an order was placed: its own, else the day it was typed in. The one way a screen reads "Ngày đặt". */
 export const orderDayOf = (order: Pick<Order, 'day' | 'orderedOn'>) => order.orderedOn ?? order.day;
 
+/** What a delivery keeps of its order: its id, its day, its own date and its urgent flag where held, and its number. */
+export const requestOrderOf = (
+  order: Pick<Order, 'id' | 'day' | 'orderedOn' | 'urgent' | 'number'>,
+): DeliveryRequest['order'] => ({
+  id: order.id,
+  day: order.day,
+  ...(order.orderedOn === undefined ? {} : { orderedOn: order.orderedOn }),
+  ...(order.urgent === undefined ? {} : { urgent: order.urgent }),
+  number: order.number,
+});
+
 /** An order with the dates a save sent set: `orderedOn` stored only where it is not the day typed in. Left out, the
  * stored one stays. */
 export function datedAs(
@@ -406,6 +417,8 @@ export const orderSchema = z.strictObject({
   note: noteSchema.optional(),
   /** The date the customer placed the order, where it is not the day it was typed in (`day`); none is `day`. Read through `orderDayOf`. */
   orderedOn: daySchema.optional(),
+  /** That a person marked the order urgent; none is not urgent. Shown while the order is open. Read through `orderOpen`. */
+  urgent: z.literal(true).optional(),
   /** The day the office plans to deliver, chosen on the form while the order is a draft; none is none. The send window opens on it. */
   deliverOn: daySchema.optional(),
   /** The order this one was copied from: its id, with its number kept as a memo; none for an order made new. */
@@ -452,6 +465,8 @@ export const deliveryRequestSchema = z
       day: daySchema,
       /** The order's own date where it is not its filing day (`day`), as the order holds it: the move's first day reads it through `orderDayOf`. */
       orderedOn: daySchema.optional(),
+      /** The order's urgent flag as it was when the delivery was made, or last set while it waited. */
+      urgent: z.literal(true).optional(),
       number: documentNumberSchema,
     }),
     customer: orderCustomerSchema,
@@ -748,6 +763,10 @@ export type CorrectOrderRequest = z.infer<typeof correctOrderRequestSchema>;
 export const seenRequestSchema = z.strictObject({ version: tagSchema });
 export type SeenRequest = z.infer<typeof seenRequestSchema>;
 
+/** An order marked urgent, or not, over the version read. */
+export const urgentOrderRequestSchema = z.strictObject({ version: tagSchema, urgent: z.boolean() });
+export type UrgentOrderRequest = z.infer<typeof urgentOrderRequestSchema>;
+
 const namesOneBuyer = (body: { customerId?: string; walkIn?: unknown }) =>
   (body.customerId === undefined) !== (body.walkIn === undefined);
 
@@ -787,6 +806,8 @@ export const firstSaveOrderRequestSchema = saveOrderRequestSchema
     id: filedIdSchema('orders'),
     /** The order this one is copied from, by its id; it must be one of the company's. */
     copiedFrom: filedIdSchema('orders').optional(),
+    /** That the order is urgent from the start; left out, it is not. */
+    urgent: z.literal(true).optional(),
   })
   .refine(namesOneBuyer, 'a customer or a walk-in buyer, one of the two');
 export type FirstSaveOrderRequest = z.infer<typeof firstSaveOrderRequestSchema>;
@@ -1038,7 +1059,7 @@ export function madeDaysFor(day: string, today: string, to: string = day): strin
 export const orderAddedAs = (
   row: Pick<
     FirstSaveOrderRequest,
-    'customerId' | 'walkIn' | 'lines' | 'extra' | 'note' | 'orderedOn' | 'deliverOn'
+    'customerId' | 'walkIn' | 'lines' | 'extra' | 'note' | 'orderedOn' | 'deliverOn' | 'urgent'
   >,
   record: Order,
 ) =>
@@ -1055,4 +1076,5 @@ export const orderAddedAs = (
   sameValue(row.extra, record.extra) &&
   (row.note ?? '') === (record.note ?? '') &&
   (row.orderedOn ?? record.day) === orderDayOf(record) &&
-  (row.deliverOn ?? '') === (record.deliverOn ?? '');
+  (row.deliverOn ?? '') === (record.deliverOn ?? '') &&
+  (row.urgent ?? false) === (record.urgent ?? false);

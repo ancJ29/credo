@@ -21,6 +21,7 @@ export const ORDER_ACTIONS = [
   'order.reopen',
   'order.status',
   'order.correct',
+  'order.urgent',
   'order.return',
   'delivery.deliver',
   'delivery.cancel',
@@ -53,6 +54,8 @@ export const orderActSchema = z.strictObject({
       kind: z.enum(['order', 'request']).default('order'),
     })
     .optional(),
+  /** For the mark of an order urgent or not: which it was set to. */
+  urgent: z.boolean().optional(),
   /** For the cancel of an order or a delivery, why, as the person gave it. */
   reason: z.string().optional(),
   /** For the cancel of a delivery that a driver's day closed made: that it was the close, not a press. */
@@ -119,6 +122,14 @@ const reasonOf = (memo: z.infer<typeof memoSchema>) => {
   return why.success ? why.data.cancelReason : undefined;
 };
 
+const urgentSchema = z.looseObject({ urgent: z.literal(true).optional() });
+
+/** Whether the order stood urgent after an `order.urgent` act, as the memo's record after the act holds it. */
+const urgentAfter = (memo: z.infer<typeof memoSchema>) => {
+  const after = urgentSchema.safeParse(memo.after);
+  return after.success && after.data.urgent === true;
+};
+
 /** The memo of an entry that stood: none for a refused attempt or a memo in no known shape. */
 const stoodOf = (entry: ReadEntry) => {
   const memo = memoSchema.safeParse(entry.memo);
@@ -152,6 +163,7 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     action: action.data,
     at: entry.createdAt,
     by: entry.actorId === ROOT_ACTOR ? null : memo.by,
+    ...(action.data === 'order.urgent' ? { urgent: urgentAfter(memo) } : {}),
     ...(reason === undefined ? {} : { reason }),
     ...(to === undefined ? {} : { to }),
     ...(day === undefined ? {} : { day }),

@@ -42,7 +42,8 @@ import { useCopy } from '../copies';
 import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { textIn } from '../listSheet';
-import { seesPrices } from '../sees';
+import { nextMoveFor, useFlow } from '../flow';
+import { movesFor, seesPrices } from '../sees';
 import { plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { usePhone } from '../usePhone';
@@ -140,7 +141,12 @@ function FormFields({
   products: Product[];
   saving: boolean;
   /** What the boxes hold (over the version they were drawn from, for a draft) and the rows the save changes. */
-  onSave: (request: SaveOrderRequest & { copiedFrom?: string }, changed: string[]) => void;
+  onSave: (
+    request: SaveOrderRequest & { copiedFrom?: string; urgent?: true },
+    changed: string[],
+    /** A new order's "Lưu": the status the saved draft is moved to at once; none for the draft's own save. */
+    moveTo?: string,
+  ) => void;
 }) {
   const latest = existing?.doc ?? null;
   // The order the form was drawn from: a save goes out over its version, never over a newer one that
@@ -160,6 +166,8 @@ function FormFields({
   const [orderedOn, setOrderedOn] = useState(doc ? orderDayOf(doc.record) : madeDay);
   /** The planned delivery day as the box holds it: '' for none. */
   const [deliverOn, setDeliverOn] = useState(doc?.record.deliverOn ?? '');
+  /** A new order's "Đơn gấp" switch: known as the order is taken; a draft's flag is the order page's press, never this form's. */
+  const [urgent, setUrgent] = useState(false);
   const day = orderedOn;
   // A copy keeps the lines whose product still exists and the customer if it still does; the page says how many lines were left out.
   const copied = useMemo(
@@ -369,7 +377,7 @@ function FormFields({
   };
 
   /** The save takes the row in hand first, by the rule of "Thêm vào đơn", so that a save that fails keeps it as a line. */
-  const save = () => {
+  const save = (moveTo?: string) => {
     const sent = inHand ? joined(lines, productId, quantity) : lines;
     if (inHand) addLine();
     onSave(
@@ -389,6 +397,7 @@ function FormFields({
         lines: sent,
         extra: doc?.record.extra ?? {},
         ...(copy ? { copiedFrom: copy.from.id } : {}),
+        ...(!existing && urgent ? { urgent: true as const } : {}),
         ...(noteHeld(null) && noteHeld(doc) ? {} : { note: note.trim() }),
         // Sent only where it is set (not the day typed in) or the draft held one, so a body without it is as before.
         ...(orderedOn !== madeDay || doc?.record.orderedOn !== undefined ? { orderedOn } : {}),
@@ -400,6 +409,7 @@ function FormFields({
         ...(customerHeld(doc) && orderedHeld(doc) && deliverHeld(doc) ? [] : ['details']),
         ...(JSON.stringify(sent) === JSON.stringify(linesOf(doc)) && !repriced ? [] : ['lines']),
       ],
+      moveTo,
     );
   };
 
@@ -563,17 +573,28 @@ function FormFields({
       error={!deliverReady ? t('orders.deliverDateRefused') : undefined}
     />
   );
-  /** The two day boxes: stacked on a phone, side by side from 768. */
+  const urgentSwitch = !existing && (
+    <Switch
+      label={t('orders.urgentSwitch')}
+      checked={urgent}
+      onChange={(event) => setUrgent(event.currentTarget.checked)}
+    />
+  );
+  /** The two day boxes: stacked on a phone, side by side from 768; a new order's "Đơn gấp" switch beside them. */
   const dayBoxes = phone ? (
     <Stack gap="md">
       {orderedBox}
       {deliverBox}
+      {urgentSwitch}
     </Stack>
   ) : (
-    <SimpleGrid cols={2}>
-      {orderedBox}
-      {deliverBox}
-    </SimpleGrid>
+    <Stack gap="md">
+      <SimpleGrid cols={2}>
+        {orderedBox}
+        {deliverBox}
+      </SimpleGrid>
+      {urgentSwitch}
+    </Stack>
   );
   const noteBox = (
     <Textarea
@@ -618,16 +639,37 @@ function FormFields({
       </Fold>
     </>
   );
+  // A new order may be saved and moved at once to the step the order page's main press takes from a draft, by whoever may make that move.
+  const flow = useFlow(page);
+  const fromDraft = { id: '', state: 'draft' };
+  const moveTo = existing
+    ? undefined
+    : nextMoveFor(flow, 'order', fromDraft, movesFor(page.user, flow, 'order', fromDraft, language))
+        ?.key;
+  const cannotSave = !complete || badQuantity || badProduct || (doc !== null && !worthSaving);
   const submit = (
-    <ActionButton
-      meaning="main"
-      busy={saving}
-      wide={phone}
-      disabled={!complete || badQuantity || badProduct || (doc !== null && !worthSaving)}
-      onClick={save}
-    >
-      {t('orders.saveDraft')}
-    </ActionButton>
+    <>
+      {moveTo !== undefined && (
+        <ActionButton
+          meaning="main"
+          busy={saving}
+          wide={phone}
+          disabled={cannotSave}
+          onClick={() => save(moveTo)}
+        >
+          {t('orders.saveOrder')}
+        </ActionButton>
+      )}
+      <ActionButton
+        meaning={moveTo === undefined ? 'main' : 'other'}
+        busy={saving}
+        wide={phone}
+        disabled={cannotSave}
+        onClick={() => save()}
+      >
+        {t('orders.saveDraft')}
+      </ActionButton>
+    </>
   );
   // A new order on a phone is filled one stage at a time (`?step=N`, one history entry each); a draft's form and any width from 768 are one page.
   const staged = phone && !existing;
@@ -785,7 +827,11 @@ export function Editor(props: {
   page: PageProps;
   existing: Existing | null;
   saving: boolean;
-  onSave: (request: SaveOrderRequest & { copiedFrom?: string }, changed: string[]) => void;
+  onSave: (
+    request: SaveOrderRequest & { copiedFrom?: string; urgent?: true },
+    changed: string[],
+    moveTo?: string,
+  ) => void;
   copy?: CopyStart;
 }) {
   const customers = useCopy('customers', props.page, { every: true });

@@ -1,5 +1,7 @@
 import { addDays } from '@credo/shared';
 
+import { fateOfSlot, OPEN_SLOTS, type OpenStep, UNGIVEN_SLOTS } from './demo-status';
+
 /**
  * The days around today of the local copy's demo company: sales orders made on each day from
  * `PAST_DAYS` before today to today, the delivery requests made for them, and orders confirmed with
@@ -12,7 +14,8 @@ export const AHEAD_DAYS = 7;
 
 /** What became of an order: delivered, still waiting to be, taken as a draft only, cancelled whole,
  * or its request cancelled while the order stands (sent again later, in life). */
-export type DayKind = 'delivered' | 'waiting' | 'draft' | 'order-cancelled' | 'request-cancelled';
+export type DayKind =
+  'delivered' | 'waiting' | 'ungiven' | 'draft' | 'order-cancelled' | 'request-cancelled';
 
 export type DaySpec = {
   /** The day the order was made, and the Vietnam time of it (07:00 or later, so the server's day is the same). */
@@ -26,6 +29,10 @@ export type DaySpec = {
   sentFor?: string;
   /** The Vietnam time its driver delivered it, on `sentFor`, for a delivered one. */
   deliveredAt?: string;
+  /** The step an open order stands at (waiting, or not yet given): left out, the order is made, sent and ends as its kind says. */
+  status?: OpenStep;
+  /** Marked "Gấp". */
+  urgent?: true;
 };
 
 const CUSTOMERS = ['KH-001', 'KH-002', 'KH-003', 'KH-004', 'KH-005', 'KH-006'];
@@ -168,6 +175,58 @@ function ahead(today: string): DaySpec[] {
   }));
 }
 
+/** Orders made and left at Mới, Đã xác nhận or Có hàng with no delivery note yet, so "Tạo phiếu giao" is offered on them. */
+function ungiven(today: string): DaySpec[] {
+  const next = streamOf(`${today}-ungiven`);
+  const made = [
+    [today, '08:20'],
+    [today, '09:20'],
+    [today, '11:40'],
+    [addDays(today, -1), '09:10'],
+    [addDays(today, -1), '10:30'],
+    [addDays(today, -1), '13:15'],
+    [addDays(today, -2), '09:45'],
+    [addDays(today, -2), '11:20'],
+    [addDays(today, -2), '14:05'],
+  ] as const;
+  return made.map(([day, time], index): DaySpec => {
+    const fate = fateOfSlot(index)!;
+    return {
+      day,
+      time,
+      customer: CUSTOMERS[Math.floor(next() * CUSTOMERS.length)],
+      lines: withFee(linesOf(next), next),
+      kind: 'ungiven',
+      status: fate.status,
+      ...(fate.urgent ? { urgent: true as const } : {}),
+    };
+  });
+}
+
+/** Two more drafts and two more cancelled orders on the last days, so every status shows at least twice. */
+function endings(today: string): DaySpec[] {
+  const next = streamOf(`${today}-endings`);
+  const make = (day: string, time: string, extra: Partial<DaySpec>): DaySpec => ({
+    day,
+    time,
+    customer: CUSTOMERS[Math.floor(next() * CUSTOMERS.length)],
+    lines: withFee(linesOf(next), next),
+    kind: 'draft',
+    ...extra,
+  });
+  const yesterday = addDays(today, -1);
+  return [
+    make(yesterday, '12:05', {}),
+    make(today, '12:30', {}),
+    make(yesterday, '11:30', { kind: 'order-cancelled', driver: 'EMP-0005', sentFor: yesterday }),
+    make(addDays(today, -2), '10:50', {
+      kind: 'order-cancelled',
+      driver: 'EMP-0006',
+      sentFor: addDays(today, -2),
+    }),
+  ];
+}
+
 /** Every order of the days around `today`, oldest first and, within a day, in the order made. */
 export function daysAround(today: string): DaySpec[] {
   const past = Array.from({ length: PAST_DAYS }, (_, back) =>
@@ -181,12 +240,38 @@ export function daysAround(today: string): DaySpec[] {
     one.sentFor = today;
     delete one.deliveredAt;
   }
-  const rest = [...todayDay(today), ...ahead(today)];
+  // two earlier deliveries that were not made on their day: waiting still, "Trễ"
+  for (const back of [2, 3]) {
+    const one = past.find(
+      (spec) =>
+        spec.day === addDays(today, -back) && spec.kind === 'delivered' && spec.sentFor! < today,
+    );
+    if (one) {
+      one.kind = 'waiting';
+      delete one.deliveredAt;
+    }
+  }
+  const rest = [...todayDay(today), ...ahead(today), ...ungiven(today), ...endings(today)];
   // today's and the day before's are put in the order they were made
   const byTime = (a: DaySpec, b: DaySpec) =>
     a.day.localeCompare(b.day) || minutesOf(a.time) - minutesOf(b.time);
-  return [...past, ...rest].sort(byTime);
+  const all = [...past, ...rest].sort(byTime);
+  // each order still waiting stands at a step of the default flow, by the rule ridge's copies read too
+  let at = 0;
+  for (const one of all) {
+    if (one.kind !== 'waiting') continue;
+    const fate = fateOfSlot(UNGIVEN_START + (at % OPEN_COUNT));
+    at += 1;
+    if (!fate) continue;
+    one.status = fate.status;
+    if (fate.urgent && one.day >= addDays(today, -1)) one.urgent = true;
+  }
+  return all;
 }
+
+/** The first slot of the given, waiting orders, and how many there are. */
+const UNGIVEN_START = UNGIVEN_SLOTS;
+const OPEN_COUNT = OPEN_SLOTS - UNGIVEN_SLOTS;
 
 /** The days whose drivers' days are closed: every day with a request, before today. */
 export const closedDays = (specs: readonly DaySpec[], today: string): string[] =>
