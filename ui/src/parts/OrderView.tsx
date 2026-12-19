@@ -1,4 +1,4 @@
-import { type Language, type OrderDoc, orderDayOf, type Product } from '@credo/shared';
+import { type Language, type OrderDoc, type Product } from '@credo/shared';
 import { Anchor, Stack, Text } from '@mantine/core';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -127,7 +127,9 @@ export function OrderView({
       ? shownDay(order.deliverOn, language)
       : null;
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
-  const customer = <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} />;
+  const customer = (
+    <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} inHead />
+  );
   // A delivered order says so in its request row, open on a phone, for whoever may see deliveries.
   const delivered = order.state === 'fulfilled' && request !== null && mayOpenRequest;
   const driver = (rest: string[]) =>
@@ -208,14 +210,12 @@ export function OrderView({
     <Stack gap="md">
       {phone ? (
         <Stack gap="xs">
-          <DetailField label={t('orders.day')} value={shownDay(orderDayOf(order), language)} />
           {planned && <DetailField label={t('orders.deliverOn')} value={planned} />}
           {customer}
           <NoteLine note={order.note} />
         </Stack>
       ) : (
         <Stack gap="xs">
-          <Text>{t('orders.onDay', { day: shownDay(orderDayOf(order), language) })}</Text>
           {planned && <Text>{`${t('orders.deliverOn')}: ${planned}`}</Text>}
           {customer}
           <NoteLine note={order.note} />

@@ -26,34 +26,57 @@ export function OrderCustomer({
   page,
   order,
   seesDeliveries,
+  inHead = false,
 }: {
   page: PageProps;
   order: Order;
   seesDeliveries: boolean;
+  /** The order's head draws the order's own copy of the customer: each of its lines the same here is left out. Left out, all are drawn. */
+  inHead?: boolean;
 }) {
-  if (order.state === 'confirmed') return <ContactBlock page={page} customer={order.customer} />;
-  if (order.state === 'fulfilled' && order.request && seesDeliveries) {
-    return <DeliveredCustomer page={page} order={order} />;
+  const aside = inHead ? order.customer : undefined;
+  if (order.state === 'confirmed') {
+    return <ContactBlock page={page} customer={order.customer} aside={aside} />;
   }
-  return <KeptCustomer page={page} customer={order.customer} />;
+  if (order.state === 'fulfilled' && order.request && seesDeliveries) {
+    return <DeliveredCustomer page={page} order={order} aside={aside} />;
+  }
+  return <KeptCustomer page={page} customer={order.customer} aside={aside} />;
 }
 
 /** A customer as the document kept them, their code as it is today. */
-function KeptCustomer({ page, customer }: { page: PageProps; customer: Order['customer'] }) {
+function KeptCustomer({
+  page,
+  customer,
+  aside,
+}: {
+  page: PageProps;
+  customer: Order['customer'];
+  aside?: Order['customer'] | undefined;
+}) {
   const codes = useCodesNow(page, ['customers']);
   return (
     <CustomerBlock
       customer={customer}
       code={customerCodeNow(codes, customer)}
       to={customerPathFor(page.user, customer)}
+      aside={aside}
     />
   );
 }
 
-function DeliveredCustomer({ page, order }: { page: PageProps; order: Order }) {
+function DeliveredCustomer({
+  page,
+  order,
+  aside,
+}: {
+  page: PageProps;
+  order: Order;
+  aside?: Order['customer'] | undefined;
+}) {
   const { doc } = useDelivery(page, order.request!);
   const { customer } = doc?.record.state === 'delivered' ? doc.record : order;
-  return <KeptCustomer page={page} customer={customer} />;
+  return <KeptCustomer page={page} customer={customer} aside={aside} />;
 }
 
 /**
