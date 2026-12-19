@@ -40,6 +40,7 @@ import { LanguageRow } from '../components/molecules/LanguageRow';
 import { LogoTile } from '../components/atoms/LogoTile';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
+import { NoteMark } from '../components/atoms/NoteMark';
 import { BrandBand } from '../components/molecules/BrandBand';
 import { ActList } from '../components/atoms/ActList';
 import { RecordCode } from '../components/atoms/RecordCode';
@@ -152,6 +153,7 @@ import {
   SaveBarStates,
   PageFootStates,
   RecordDockStates,
+  BottomBarStates,
   MadeDaysStates,
 } from './Contract';
 import {
@@ -1723,7 +1725,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. `stepColour` (a name of the company’s thirteen, `FLOW_COLOURS`) draws the chip in that colour in place of the stage’s; `stepIcon` (a name of `FLOW_ICONS`) draws that icon before the word. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.',
     props:
-      'status: Status · word?: string | undefined · stepColour?: FlowColour | undefined · stepIcon?: FlowIcon | undefined',
+      "status: Status · word?: string | undefined · stepColour?: FlowColour | undefined · stepIcon?: FlowIcon | undefined · size?: 'md' | 'sm' | 'xs' | 'driver'",
     useWhen: ['A record’s status is shown as a chip beside its name or in its row.'],
     dontUseWhen: [
       'A message to the person: that is FormMessage’s.',
@@ -1762,6 +1764,57 @@ export const ENTRIES: Entry[] = [
       {
         name: 'The thirteen colours',
         node: <ColourRow />,
+      },
+      {
+        name: 'The driver’s size',
+        node: (
+          <Group>
+            {(['waiting', 'delivered', 'cancelled'] as const).map((status) => (
+              <StatusBadge key={status} status={status} size="driver" />
+            ))}
+          </Group>
+        ),
+      },
+    ],
+  },
+  {
+    group: 'Atoms',
+    name: 'NoteMark',
+    kind: 'Marks',
+    description:
+      'The mark a delivery note wears when it is late (“Trễ”) or urgent (“Gấp”): a solid pill with white words and an icon, in the danger’s or the warning’s solid colour. It is not a status, so it is never drawn like the pale badge. `size` is the office’s (20 high) or the driver’s phone’s (28 high). Its words are never cut.',
+    props: "kind: 'late' | 'urgent' · size?: 'office' | 'driver'",
+    useWhen: ['A delivery note is late or urgent: beside its number or its status.'],
+    dontUseWhen: [
+      'A record’s status: that is StatusBadge’s.',
+      'A word that marks a person or a setting: that is Tag’s.',
+    ],
+    instead: 'StatusBadge',
+    states: [
+      {
+        name: 'Late',
+        node: (
+          <Group>
+            <NoteMark kind="late" />
+          </Group>
+        ),
+      },
+      {
+        name: 'Urgent',
+        node: (
+          <Group>
+            <NoteMark kind="urgent" />
+          </Group>
+        ),
+      },
+      {
+        name: 'The driver’s size',
+        node: (
+          <Group>
+            <NoteMark kind="late" size="driver" />
+            <NoteMark kind="urgent" size="driver" />
+          </Group>
+        ),
       },
     ],
   },
@@ -3120,6 +3173,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'SaveBar',
     states: PageFootStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'BottomBar',
+    kind: 'Overlays',
+    description:
+      'The fixed bar at the foot of a page whose one main action sits at the bottom (a window that creates, the driver’s note, the day’s close): white, a line above it, the back press first (52 square, 56 for the driver) and the main press filling the rest. While it is drawn the floating back, section and home buttons are not, and the page keeps room under it.',
+    props: "variant?: 'office' | 'driver' · children: ReactNode",
+    useWhen: ['A page has a main action at its foot that the floating buttons would cover.'],
+    dontUseWhen: [
+      'A record’s page with no main action: that keeps RecordDock’s floating buttons.',
+      'A form’s own foot with its acts: that is PageFoot’s.',
+    ],
+    instead: 'RecordDock',
+    states: BottomBarStates,
   },
   {
     group: 'Organisms',
