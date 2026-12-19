@@ -33,7 +33,6 @@ export const customerSchema = z.strictObject({
 });
 export type Customer = z.infer<typeof customerSchema>;
 
-/** The most a unit is: a bag, a tonne, a thousand bricks. */
 /** The most letters of an address, and the most delivery addresses a customer's book holds besides the main one. */
 export const ADDRESS_MAX = 500;
 export const ADDRESSES_MAX = 10;
@@ -81,6 +80,7 @@ export const customerPlaces = (customer: {
   return [...main, ...book.slice(0, ADDRESSES_MAX)];
 };
 
+/** The most a unit is: a bag, a tonne, a thousand bricks. */
 export const UNIT_MAX = 20;
 /** A price in whole đồng, above zero and no more than 10¹². */
 export const PRICE_MAX = 10 ** 12;
