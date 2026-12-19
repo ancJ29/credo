@@ -16,3 +16,15 @@
 .problem {
   scroll-margin-block-end: calc(150px * var(--credo-scale, 1));
 }
+
+/* The back press of a full-screen dialog's `BottomBar`: a plain square (the bar sizes it), as tall as the main press beside it. */
+.back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #c9d1da;
+  border-radius: 10px;
+  background: #eef1f5;
+  color: #1b2330;
+  cursor: pointer;
+}

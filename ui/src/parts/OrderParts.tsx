@@ -20,20 +20,20 @@ import {
   sendableOn,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
-import { Box, Image, Input, Radio, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Group, Image, Input, Radio, Stack, Text, TextInput } from '@mantine/core';
 import { RecordPicker } from './RecordPicker';
 import { DayBox } from './DayBox';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { codeOrNotNamed } from '../staffNames';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { MapLink } from '../components/atoms/MapLink';
-import { IconCircleX } from '@tabler/icons-react';
+import { IconCalendar, IconCircleX, IconMapPin, IconPencil, IconUser } from '@tabler/icons-react';
 import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dayOf, minuteOf } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
-import { ICON_SIZES, TYPE } from '../design-system/tokens';
+import { ICON_SIZES, SEND_WINDOW, TYPE, WEIGHTS } from '../design-system/tokens';
 import { Tag } from '../components/atoms/Tag';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { FormMessage } from '../components/molecules/FormMessage';
@@ -747,7 +747,7 @@ export function useSendBoxes(
   };
 }
 
-/** Where a delivery goes: none known, the box and the map link's press at once (left empty, no address); one known, used and shown, with a press to type another (and one back); several, a select of them whose last choice types a new one. */
+/** Where a delivery goes: none known, the box and the map link's box at once (left empty, no address) with a line saying the customer has none saved; one known, a card with it and its map link and a press to type another (and one back); several, a list of cards to choose from (the first, the order's own, chosen until another is), whose last types a new one, its boxes right under the list. */
 function PlaceBoxes({
   places,
 }: {
@@ -765,63 +765,122 @@ function PlaceBoxes({
   const { options } = places;
   const typing = places.key === 'other';
   const chosen = options.find((one) => one.key === places.key);
-  // The select's values are never empty: the order's own address (key '') is `own`.
+  // The choice's values are never empty: the order's own address (key '') is `own`.
   const valueOf = (key: string) => (key === '' ? 'own' : key);
   const boxes = (
-    <Stack gap="xs" w="100%" maw={420}>
+    <Stack gap="sm" w="100%">
       <TextInput
-        aria-label={t('orders.place')}
+        label={t('orders.placeText')}
         placeholder={t('orders.placeTyped')}
         autoComplete="off"
         maxLength={ADDRESS_MAX}
         value={places.text}
         onChange={(event) => places.onText(event.currentTarget.value)}
       />
-      <MapBox value={places.map} onChange={places.onMap} tried />
+      <MapBox
+        value={places.map}
+        onChange={places.onMap}
+        tried
+        shown={{ label: t('orders.placeLink'), placeholder: t('orders.placeLinkHint') }}
+      />
     </Stack>
   );
   if (options.length === 0)
     return (
-      <Stack gap={4} w="100%" maw={420}>
+      <Stack gap="xs" w="100%">
         <Input.Label>{t('orders.place')}</Input.Label>
         {boxes}
+        <Text {...TYPE.caption}>{t('orders.placeNone')}</Text>
       </Stack>
     );
   if (options.length === 1)
     return (
-      <Stack gap="xs" w="100%" maw={420} align="flex-start">
+      <Stack gap="xs" w="100%" align="flex-start">
         <Input.Label>{t('orders.place')}</Input.Label>
         {typing ? (
           <>
             {boxes}
-            <ActionButton meaning="quiet" onClick={() => places.onKey(options[0].key)}>
+            <ActionButton
+              meaning="quiet"
+              icon={<IconMapPin size={ICON_SIZES.inline} />}
+              onClick={() => places.onKey(options[0].key)}
+            >
               {t('orders.placeBack')}
             </ActionButton>
           </>
         ) : (
           <>
-            <Text>{options[0].label}</Text>
-            {options[0].mapUrl !== '' && <MapLink url={options[0].mapUrl} />}
-            <ActionButton meaning="quiet" onClick={() => places.onKey('other')}>
+            <Group
+              gap="sm"
+              wrap="nowrap"
+              align="flex-start"
+              w="100%"
+              p="sm"
+              style={{ background: SEND_WINDOW.card, borderRadius: 12 }}
+            >
+              <IconMapPin size={ICON_SIZES.inline} aria-hidden style={{ marginTop: 3 }} />
+              <Stack gap={0} style={{ minWidth: 0 }}>
+                <Text {...SEND_WINDOW.address} style={{ overflowWrap: 'anywhere' }}>
+                  {options[0].label}
+                </Text>
+                {options[0].mapUrl !== '' && <MapLink url={options[0].mapUrl} />}
+              </Stack>
+            </Group>
+            <ActionButton
+              meaning="quiet"
+              icon={<IconPencil size={ICON_SIZES.inline} />}
+              onClick={() => places.onKey('other')}
+            >
               {t('orders.placeOther')}
             </ActionButton>
           </>
         )}
       </Stack>
     );
+  const card = (value: string, text: string, hint?: string) => {
+    const on = valueOf(places.key) === value;
+    return (
+      <Radio.Card
+        key={value}
+        value={value}
+        radius={12}
+        p="sm"
+        mih={56}
+        style={{
+          border: on
+            ? '1.5px solid var(--mantine-primary-color-filled)'
+            : '1px solid var(--credo-border)',
+          background: on ? SEND_WINDOW.chosen : undefined,
+        }}
+      >
+        <Group wrap="nowrap" gap="sm" align="center">
+          <Radio.Indicator size={22} />
+          <Stack gap={0} style={{ minWidth: 0 }}>
+            <Text
+              {...SEND_WINDOW.address}
+              fw={on ? WEIGHTS.emphasis : undefined}
+              style={{ overflowWrap: 'anywhere' }}
+            >
+              {text}
+            </Text>
+            {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
+          </Stack>
+        </Group>
+      </Radio.Card>
+    );
+  };
   return (
-    <Stack gap="xs" w="100%" maw={420} align="flex-start">
-      <Select
+    <Stack gap="xs" w="100%">
+      <Radio.Group
         label={t('orders.place')}
-        w="100%"
-        allowDeselect={false}
         value={valueOf(places.key)}
-        onChange={(value) => value !== null && places.onKey(value === 'own' ? '' : value)}
-        data={[
-          ...options.map((one) => ({ value: valueOf(one.key), label: one.label })),
-          { value: 'other', label: t('orders.placeNew') },
-        ]}
-      />
+        onChange={(value) => places.onKey(value === 'own' ? '' : value)}
+      >
+        <Stack gap={6} mt="xs">
+          {options.map((one) => card(valueOf(one.key), one.label))}
+          {card('other', t('orders.placeNew'), t('orders.placeNewHint'))}
+        </Stack>
+      </Radio.Group>
       {chosen && chosen.mapUrl !== '' && <MapLink url={chosen.mapUrl} />}
       {typing && boxes}
     </Stack>
@@ -876,7 +935,8 @@ export function SendForm({
   onDriver: (id: string) => void;
   onDay: (day: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
   const box = useRef<HTMLDivElement>(null);
   const open = add?.open ?? false;
   const chosenName = drivers.find((one) => one.id === driverId)?.name;
@@ -914,10 +974,11 @@ export function SendForm({
       </Stack>
     );
   return (
-    <Stack ref={box} gap="sm" align="flex-start" w="100%">
-      <Box w="100%" maw={420}>
+    <Stack ref={box} gap="md" align="flex-start" w="100%">
+      <Box w="100%">
         <RecordPicker
           label={t('orders.driver')}
+          icon={<IconUser size={ICON_SIZES.field} aria-hidden />}
           placeholder={t('orders.chooseDriver')}
           records={drivers.map((driver) => ({
             id: driver.id,
@@ -951,29 +1012,53 @@ export function SendForm({
       )}
       <DayBox
         label={t('orders.sendDay')}
+        leftSection={<IconCalendar size={ICON_SIZES.field} aria-hidden />}
         w="100%"
-        maw={420}
         minDate={minDay}
         maxDate={maxDay}
         value={day || null}
         onChange={(next) => onDay(next ?? '')}
       />
       {places && <PlaceBoxes places={places} />}
-      {give?.boxes.map((line) => (
-        <TextInput
-          key={line.productId}
-          label={`${t('orders.giveQuantity')} · ${line.name}`}
-          inputMode="decimal"
-          autoComplete="off"
-          w="100%"
-          maw={420}
-          value={line.text}
-          rightSection={<Text {...TYPE.caption}>{line.unit}</Text>}
-          rightSectionWidth={64}
-          error={line.bad ? t('orders.quantityBad') : undefined}
-          onChange={(event) => onQuantity?.(line.productId, event.currentTarget.value)}
-        />
-      ))}
+      {give !== undefined && give.boxes.length > 0 && (
+        <Stack gap="sm" w="100%" pt="md" style={{ borderTop: '1px solid var(--credo-border)' }}>
+          <Stack gap={2}>
+            <Text {...SEND_WINDOW.fieldTitle}>{t('orders.giveQuantity')}</Text>
+            <Text {...TYPE.caption}>{t('orders.giveHelp')}</Text>
+          </Stack>
+          {give.boxes.map((line) => (
+            <Stack key={line.productId} gap={4}>
+              <Group wrap="nowrap" gap="sm" align="center">
+                <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
+                  <Text {...SEND_WINDOW.partName} style={{ overflowWrap: 'anywhere' }}>
+                    {line.name}
+                  </Text>
+                  <Text {...TYPE.caption}>
+                    {t('orders.giveLeft', {
+                      quantity: numberOf(line.rest, language),
+                      unit: line.unit,
+                    })}
+                  </Text>
+                </Stack>
+                <TextInput
+                  aria-label={`${t('orders.giveQuantity')} · ${line.name}`}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  w={SEND_WINDOW.quantityW}
+                  value={line.text}
+                  styles={{ input: { height: 48, textAlign: 'right', fontSize: '1rem' } }}
+                  error={line.bad}
+                  onChange={(event) => onQuantity?.(line.productId, event.currentTarget.value)}
+                />
+                <Text {...SEND_WINDOW.unit} w={SEND_WINDOW.unitW} style={{ flex: 'none' }}>
+                  {line.unit}
+                </Text>
+              </Group>
+              {line.bad && <FormMessage kind="error">{t('orders.quantityBad')}</FormMessage>}
+            </Stack>
+          ))}
+        </Stack>
+      )}
       {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
     </Stack>
   );

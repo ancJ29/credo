@@ -2676,6 +2676,11 @@ export const GUIDELINE: {
           line: 'Whether it opens with its main act focused in place of its first box, where the boxes come filled in and the act can be pressed.',
         },
         {
+          prop: 'bar',
+          is: 'content',
+          line: 'On a phone’s full screen, the foot as the app’s bottom bar: a square back press (named by its words) that closes it, then the main act filling the rest; none keeps the stacked buttons.',
+        },
+        {
           prop: 'children',
           is: 'content',
           line: 'What it holds: the fields and words of its act.',
