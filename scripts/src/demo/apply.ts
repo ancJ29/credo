@@ -520,9 +520,15 @@ async function dayOrders(
     // A driver whose day is closed is sent nothing more for it (the BFF refuses with a 400): left
     // out, so the order goes to another driver, and the draw is as it was where nothing is closed.
     const closed = await closedFor(plan.sendFor);
-    const eligible = drivers.filter(
-      (one) => !leaversOn(plan.sendFor).has(one.code) && !closed.has(one.id),
-    );
+    // A driver who leaves on any day from the one the order is made to the one it is sent for would not
+    // be there to deliver it, so none of those days' leavers is drawn.
+    const leaves = (code: string) => {
+      for (let one = day; one <= plan.sendFor; one = addDays(one, 1)) {
+        if (leaversOn(one).has(code)) return true;
+      }
+      return false;
+    };
+    const eligible = drivers.filter((one) => !leaves(one.code) && !closed.has(one.id));
     if (eligible.length === 0) {
       skipped.push(`${saved.record.number}: no driver who delivers, left a draft`);
       log(`${copy.code}: ${saved.record.number}: no driver who delivers, left a draft`);
