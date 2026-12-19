@@ -1,5 +1,5 @@
 import { FLOW_KINDS, type FlowConfig } from '@credo/shared';
-import { Select } from '@mantine/core';
+import { MultiSelect, Select } from '@mantine/core';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { BarFilter } from '../components/molecules/FilterBar';
@@ -12,7 +12,7 @@ import { flowRows } from '../flowView';
 import { ORDER_DAYS, ORDER_TURN, type OrderCriteria, type OrderDay } from '../orderFilter';
 import type { ReactNode } from 'react';
 
-/** One filter of the orders' list, said once: the bar's select and the phone's drawer both read it. `chosen` is the key chosen, none (empty) being "all". */
+/** One filter of the orders' list, said once: the bar's select and the phone's drawer both read it. `chosen` is the key chosen, none (empty) being "all"; a `multi` filter's is its keys joined by a comma. */
 export type OrderFilter = {
   key: 'status' | 'day' | 'only';
   label: string;
@@ -20,6 +20,8 @@ export type OrderFilter = {
   all: string;
   choices: FilterChoice[];
   chosen: string;
+  /** Whether several choices may be on at once (the status). */
+  multi: boolean;
   set: boolean;
   /** What choosing a key (or none) gives. */
   choose: (value: string) => Partial<OrderCriteria>;
@@ -52,9 +54,10 @@ export function orderFilters(
           label: wordOf(key),
         })),
       ],
-      chosen: criteria.status,
-      set: criteria.status !== '',
-      choose: (value) => ({ status: value }),
+      chosen: criteria.status.join(','),
+      multi: true,
+      set: criteria.status.length > 0,
+      choose: (value) => ({ status: value.split(',').filter((one) => one !== '') }),
     },
     {
       key: 'day',
@@ -62,6 +65,7 @@ export function orderFilters(
       all,
       choices: ORDER_DAYS.map((day) => ({ value: day, label: dayWords[day] })),
       chosen: criteria.day,
+      multi: false,
       set: criteria.day !== '',
       choose: (value) => ({ day: ORDER_DAYS.find((day) => day === value) ?? '' }),
     },
@@ -71,6 +75,7 @@ export function orderFilters(
       all,
       choices: [{ value: 'urgent', label: t('orders.onlyUrgent') }],
       chosen: criteria.urgent ? 'urgent' : '',
+      multi: false,
       set: criteria.urgent,
       choose: (value) => ({ urgent: value === 'urgent' }),
     },
@@ -89,12 +94,21 @@ export const orderBarFilters = (
   filters: OrderFilter[],
   narrow: (next: Partial<OrderCriteria>) => void,
 ): BarFilter[] =>
-  filters.map(({ key, label, all, choices, chosen, set, choose }) => ({
+  filters.map(({ key, label, all, choices, chosen, multi, set, choose }) => ({
     key,
     label,
     set,
     row: 'always',
-    control: (
+    control: multi ? (
+      <MultiSelect
+        aria-label={label}
+        placeholder={chosen === '' ? all : undefined}
+        value={chosen === '' ? [] : chosen.split(',')}
+        onChange={(values) => narrow(choose(values.join(',')))}
+        data={choices}
+        clearable
+      />
+    ) : (
       <Select
         aria-label={label}
         allowDeselect={false}
@@ -118,11 +132,12 @@ export function OrderFilterDrawer({
   narrow: (next: Partial<OrderCriteria>) => void;
 }) {
   const { t } = useTranslation();
-  const groups: FilterGroup[] = filters.map(({ key, label, all, choices, chosen }) => ({
+  const groups: FilterGroup[] = filters.map(({ key, label, all, choices, chosen, multi }) => ({
     key,
     label,
     choices: [{ value: '', label: all }, ...choices],
     chosen,
+    multi,
     reset: '',
   }));
   return (

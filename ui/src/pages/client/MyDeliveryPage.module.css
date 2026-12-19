@@ -1,4 +1,325 @@
-/* The photo's presses, brought into view, stop above the phone's bottom bar (its height, grown by the text size, and its safe area) with a little air, never under it. */
-.presses {
-  scroll-margin-block-end: calc(48px + 32px * var(--credo-scale, 1) + env(safe-area-inset-bottom));
+/* The driver's one delivery (the delivery notes memo, section 4b to 4g): dark ink on white, targets of 48 and more, one main press in the bottom bar. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 640px;
+  width: 100%;
+  margin-inline: auto;
+  color: var(--d-ink);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 640px;
+  width: 100%;
+  margin-inline: auto;
+  color: var(--d-ink);
+}
+
+.top,
+.sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sub {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.number {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 800;
+}
+
+.marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.forDay {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.banner {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  border-radius: 14px;
+  color: var(--d-white);
+}
+
+.banner[data-kind='done'] {
+  background: var(--d-done);
+}
+
+.banner[data-kind='cancelled'] {
+  background: var(--d-cancelled);
+}
+
+.banner[data-kind='unsent'] {
+  background: var(--d-danger);
+}
+
+.bannerTitle {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.bannerText {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 14px;
+  background: var(--d-soft);
+}
+
+.caption {
+  margin: -6px 0 0;
+  font-size: 0.875rem;
+}
+
+.name {
+  margin: 0;
+  font-size: 1.3125rem;
+  font-weight: 800;
+}
+
+.address {
+  margin: -8px 0 0;
+  font-size: 1rem;
+  color: var(--d-soft);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  border: 2px solid var(--d-outline);
+  border-radius: 14px;
+  background: var(--d-white);
+  color: var(--d-outline);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.outline[aria-disabled='true'] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.collect {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--d-ink);
+  color: var(--d-white);
+}
+
+.collectLabel {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.collectAmount {
+  font-size: 1.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.goodsTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.goods {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--d-line);
+}
+
+.lineName {
+  display: block;
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.lineCode {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--d-soft);
+}
+
+.lineQty {
+  flex: none;
+  font-size: 1.1875rem;
+  font-weight: 800;
+  text-align: end;
+}
+
+.office {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--d-ground);
+}
+
+.officeTitle {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.officeText {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.failRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 2px solid var(--d-late-edge);
+  border-radius: 14px;
+  background: var(--d-white);
+  color: var(--d-late-ink);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  text-align: start;
+  cursor: pointer;
+}
+
+.failRow > span {
+  flex: 1 1 auto;
+}
+
+.reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reason {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 2px solid var(--d-filter-edge);
+  border-radius: 14px;
+  background: var(--d-white);
+  color: var(--d-ink);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+
+.reason[aria-checked='true'] {
+  border-color: var(--d-ink);
+  background: var(--d-ground);
+}
+
+.radio {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--d-filter-edge);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.reason[aria-checked='true'] .radio {
+  border: 7px solid var(--d-ink);
+}
+
+.help {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--d-soft);
+}
+
+/* The bottom bar's presses: 56 high, corners 14, words 17 at weight 800. */
+.press {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 56px;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  color: var(--d-white);
+  background: var(--press-bg, var(--mantine-color-brand-filled));
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.press[data-tone='plain'] {
+  background: var(--d-bar-plain);
+  color: var(--d-ink);
+}
+
+.press[data-tone='success'] {
+  background: var(--press-bg, var(--d-success));
+}
+
+.press[data-tone='danger'] {
+  background: var(--d-danger);
+}
+
+.press[aria-disabled='true'] {
+  opacity: 0.45;
+  pointer-events: none;
 }

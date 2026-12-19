@@ -173,7 +173,7 @@ export function MoveRow({
     let buttons: ReactNode;
     if (stacked) {
       const all = press(true);
-      // Row 1: the main beside the plain press (1.4 to 1); the rest in rows of two, a lone one the whole width.
+      // Row 1: the main beside the plain press, each as wide as its words (never cut), the two sharing the line when they fit and one a line when they do not; the rest in rows of two, a lone one the whole width.
       const first = all.filter((one) => one.lead).slice(0, 2);
       const rest = all.filter((one) => !first.includes(one));
       const rows = [
@@ -183,17 +183,22 @@ export function MoveRow({
         ),
       ];
       buttons = rows.map((row, at) => (
-        <div key={row.map(({ key }) => key).join()} style={{ display: 'flex', gap: 8 }}>
-          {row.map(({ key, node }, place) => (
+        <div
+          key={row.map(({ key }) => key).join()}
+          style={{
+            display: 'flex',
+            gap: 8,
+            ...(at === 0 && first.length === 2 ? { flexWrap: 'wrap' } : {}),
+          }}
+        >
+          {row.map(({ key, node }) => (
             <div
               key={key}
-              style={{
-                flex:
-                  at === 0 && first.length === 2 && place === 0 && mainButton !== null
-                    ? '1.4 1 0'
-                    : '1 1 0',
-                minWidth: 0,
-              }}
+              style={
+                at === 0 && first.length === 2
+                  ? { flex: '1 1 auto', whiteSpace: 'nowrap' }
+                  : { flex: '1 1 0', minWidth: 0 }
+              }
             >
               {node}
             </div>

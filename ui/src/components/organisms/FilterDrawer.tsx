@@ -10,13 +10,14 @@ import { useIconSizes } from '../../iconSizes';
 // One choice of a filter: its key and its words, and, for a department, `slot` its colour slot (the pill then draws a dot in the colour of its name's words and avatars, `--credo-dept-<slot>`).
 export type FilterChoice = { value: string; label: string; slot?: number };
 
-// One filter of the drawer: its key, its name, its choices, the key of the choice applied now, and the key "Clear filters" sets it back to (none: that filter is a view, and the clear leaves it).
+// One filter of the drawer: its key, its name, its choices, the key of the choice applied now, and the key "Clear filters" sets it back to (none: that filter is a view, and the clear leaves it). A `multi` filter lets several choices be on at once: its `chosen` and its draft are their keys joined by a comma (none is ''), the choice whose key is '' ("All") clears them, and a press on another toggles it.
 export type FilterGroup = {
   key: string;
   label: string;
   choices: FilterChoice[];
   chosen: string;
   reset?: string;
+  multi?: boolean;
 };
 
 // What the screen says in words: the button's, the drawer's title, the foot's clear, the main act (given the count it shows) and the close's name.
@@ -111,25 +112,40 @@ function Draft({
     Object.fromEntries(groups.map(({ key, chosen }) => [key, chosen])),
   );
   const kept = countOf(draft);
+  const multi = new Set(groups.filter((group) => group.multi === true).map(({ key }) => key));
+  /** Whether a choice is on in the draft: a multi filter's keys are a comma list, and '' ("All") is on while none is. */
+  const isOn = (key: string, value: string) =>
+    multi.has(key) && value !== '' ? draft[key].split(',').includes(value) : draft[key] === value;
+  /** The draft after a press: a multi filter toggles the key in its list, the others take it. */
+  const pressed = (key: string, value: string) => {
+    if (!multi.has(key) || value === '') return { ...draft, [key]: value };
+    const now = draft[key].split(',').filter((one) => one !== '');
+    const next = now.includes(value) ? now.filter((one) => one !== value) : [...now, value];
+    return { ...draft, [key]: next.join(',') };
+  };
   return (
     <>
       <Drawer.Body className={classes.body}>
-        {groups.map(({ key, label, choices }) => (
+        {groups.map(({ key, label, choices, multi: several }) => (
           <section key={key} className={classes.section}>
             <h3 id={`${id}-${key}`} className={classes.name}>
               {label}
             </h3>
-            <div role="radiogroup" aria-labelledby={`${id}-${key}`} className={classes.choices}>
+            <div
+              role={several === true ? 'group' : 'radiogroup'}
+              aria-labelledby={`${id}-${key}`}
+              className={classes.choices}
+            >
               {choices.map(({ value, label: text, slot }) => (
                 <button
                   key={value}
                   type="button"
-                  role="radio"
-                  aria-checked={draft[key] === value}
+                  role={several === true ? 'checkbox' : 'radio'}
+                  aria-checked={isOn(key, value)}
                   className={
-                    draft[key] === value ? `${classes.choice} ${classes.chosen}` : classes.choice
+                    isOn(key, value) ? `${classes.choice} ${classes.chosen}` : classes.choice
                   }
-                  onClick={() => setDraft({ ...draft, [key]: value })}
+                  onClick={() => setDraft(pressed(key, value))}
                 >
                   {slot !== undefined && (
                     <span

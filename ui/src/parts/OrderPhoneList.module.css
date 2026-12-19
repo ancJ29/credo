@@ -74,8 +74,6 @@
 
 .urgent {
   background: var(--urgent-bg);
-  color: var(--urgent-ink);
-  --muted: var(--urgent-ink);
 }
 
 .row:active {

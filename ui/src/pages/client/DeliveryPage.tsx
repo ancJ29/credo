@@ -5,63 +5,59 @@ import {
   DAY_CLOSED,
   dayCopy,
   type DeliveryDoc,
+  type DeliveryRequest,
   filedKindOf,
   type Language,
   madeOn,
   SEND_AHEAD_DAYS,
   SEND_BEHIND_DAYS,
 } from '@credo/shared';
-import { Anchor, Stack, Text } from '@mantine/core';
-import { IconPhone } from '@tabler/icons-react';
+import { Box, Stack } from '@mantine/core';
+import { IconCopy, IconPhone } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { deliveriesBack } from './DeliveriesPage';
+import {
+  CancelPress,
+  CustomerCard,
+  MoveDay,
+  NoteHead,
+  noteLinks,
+  NoteInfo,
+  NoteLines,
+  NoteStatusBox,
+} from './DeliveryNote';
 import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import { ContactBlock, FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
+import { FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver } from '../../parts/OpenToDeliver';
-import {
-  CancelAsk,
-  deliveryReasons,
-  LinesTable,
-  MovePanel,
-  NoteLine,
-  ProofPhoto,
-} from '../../parts/OrderParts';
-import { useMoney } from '../../number';
+import { CancelAsk, deliveryReasons, ProofPhoto } from '../../parts/OrderParts';
 import type { PageProps } from '../../page';
 import { useSave } from '../../useSave';
-import { ICON_SIZES, TYPE } from '../../design-system/tokens';
+import { ICON_SIZES, WIDE_QUERY } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import type { MenuAct } from '../../components/atoms/ActionMenu';
+import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { DetailField } from '../../components/molecules/DetailField';
-import { MenuRow } from '../../components/atoms/MenuRow';
-import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
-import { Panel } from '../../components/organisms/Panel';
+import { PageTabs, type PageTab } from '../../components/organisms/PageTabs';
 import { SaveMessage } from '../../components/organisms/SaveMessage';
-import { SectionCard } from '../../components/organisms/SectionCard';
-import { textIn } from '../../listSheet';
-import { seesCollect, seesPrices, useDelivery } from '../../sees';
-import { callHref } from '../../staffNames';
-import { NAME_MARK, NamedIn, PersonName } from '../../components/atoms/PersonName';
+import { seesCollect, seesPrices, useDelivery, useStaff } from '../../sees';
+import { callHref, phoneOf } from '../../staffNames';
 import { staffPathFor } from '../../parts/personPaths';
 import { useCodesNow } from '../../codeNow';
+import { useMatches } from '../../useMatches';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 
-/** A delivery request opened to be read: its number, day and driver, the order it came from, the
- * customer with their phone and address, the lines and the total to collect, and for a delivered one
- * its photo. The office cancels a waiting one after a check; its order then offers to send it again.
- * On a phone it is a card and a register: the way back over the title, the call under the card, the
- * driver and the order it came from open, then the customer, the goods and the photo each a fold. */
+/** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks and the day, the driver and the order it came from, the customer's card with the round call, a box that says where it stands, and tabs (a delivered note's proof first). A waiting one changes its day inside the information tab and ends with the cancel, which asks for a reason. From 1200 the head, the card, the box and the cancel stand in a column of 360 and the tabs beside it. */
 export function DeliveryPage(page: PageProps) {
   const { id = '' } = useParams();
   const { t } = useTranslation();
@@ -80,12 +76,12 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { api } = page;
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
-  const money = useMoney();
   const prices = seesPrices(page.user);
   const collects = seesCollect(page.user);
   const client = useQueryClient();
   const copy = useDelivery(page, { id });
   const phone = usePhone();
+  const wide = useMatches(null, WIDE_QUERY);
   // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
   const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
   const { busy, outcome, run, clear } = useSave<DeliveryDoc>(page);
@@ -95,6 +91,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const moving = useSave<DeliveryDoc>(page);
   const [picked, setPicked] = useState<string | null>(null);
   const [movedTo, setMovedTo] = useState<string | null>(null);
+  // The tab the person opened; until one is, a delivered note opens its proof and any other its information.
+  const [opened, setOpened] = useState<string | null>(null);
   const { doc } = copy;
   const request = doc?.record;
   const codes = useCodesNow(page, ['products']);
@@ -103,6 +101,10 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const cancelColour = usePressColours(page)('request', 'cancel');
   // The way to the order is a link only for whoever may open orders; others read its number as words.
   const mayOpenOrder = can(page.user, 'orders.canView');
+  // The driver's own number, where the staff's copy may be read: the "⋯" menu then offers the call.
+  const staff = useStaff(page, { enabled: can(page.user, 'staff.canView') });
+  const driver = staff.data?.people.find(({ employee }) => employee.id === request?.driver.id);
+  const driverCall = driver === undefined ? undefined : callHref(phoneOf(driver.employee));
 
   async function cancel(version: string, reason?: string) {
     const result = await run(() => api.cancelDelivery(id, { version, reason }));
@@ -129,256 +131,222 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
   }
 
-  // The call under the card, where the customer has a number; a phone's row alone.
-  const call = request ? callHref(textIn(request.customer.extra['phone'])) : undefined;
-  const proof = request?.state === 'delivered' && (
-    <ProofPhoto page={page} id={request.id} fold={phone} />
-  );
-  const quickOf = (href: string | undefined): QuickAct[] =>
-    href
-      ? [
-          {
-            key: 'call',
-            label: t('staff.call'),
-            icon: <IconPhone size={ICON_SIZES.button} />,
-            href,
-            only: 'phone',
-          },
-        ]
-      : [];
-  const quick = quickOf(call);
   const mayCancel =
     request?.state === 'waiting' && can(page.user, 'deliveries.canDelete') && doc !== null;
-  // Every status button of the delivery in one row: after the register on a phone, where the moves were from 768; the cancel is its last, asked by `CancelAsk`.
-  const statusRow = doc && request && (
-    <>
-      <DeliveryMoves
-        key={`moves:${doc.v}`}
-        page={page}
-        doc={doc}
-        take={
-          mayCancel
-            ? {
-                word: cancelAct ?? t('orders.cancelRequest'),
-                colour: cancelColour,
-                onPress: () => setAsking(true),
-              }
-            : undefined
+
+  /** The page of a note read, in one column or, from 1200, the head's column beside the tabs. */
+  function layout(note: DeliveryDoc, one: DeliveryRequest) {
+    const back = deliveriesBack(page.lists, one.day);
+    const links = noteLinks(t, one, staffPathFor(page.user, one.driver.id), mayOpenOrder);
+    const menu: MenuAct[] = [
+      ...(driverCall === undefined
+        ? []
+        : [
+            {
+              label: t('orders.menuCall'),
+              icon: <IconPhone size={ICON_SIZES.field} />,
+              onClick: () => window.location.assign(driverCall),
+            },
+          ]),
+      {
+        label: t('orders.menuCopy'),
+        icon: <IconCopy size={ICON_SIZES.field} />,
+        onClick: () => void navigator.clipboard?.writeText(one.number),
+      },
+    ];
+    const customer =
+      one.state === 'waiting' ? (
+        <FilledCustomer page={page} customer={one.customer}>
+          {(filled) => <CustomerCard page={page} customer={filled} />}
+        </FilledCustomer>
+      ) : (
+        <CustomerCard page={page} customer={one.customer} />
+      );
+    const move_ =
+      one.state === 'waiting' && can(page.user, 'orders.canEdit') ? (
+        <MoveDay
+          hint={t('orders.moveDayLast', {
+            day: shownDay(addDays(madeOn(one.id) as string, SEND_AHEAD_DAYS), language),
+          })}
+          minDay={
+            [orderDayOf(one.order), addDays(madeOn(one.id) as string, -SEND_BEHIND_DAYS)].sort()[1]
+          }
+          maxDay={addDays(madeOn(one.id) as string, SEND_AHEAD_DAYS)}
+          current={one.day}
+          day={picked ?? one.day}
+          busy={moving.busy}
+          onDay={setPicked}
+          onMove={(day) => void move(note.v, day)}
+        />
+      ) : null;
+    const tabs: PageTab[] = [
+      ...(one.state === 'delivered'
+        ? [
+            {
+              value: 'proof',
+              label: t('orders.proofTitle'),
+              panel: <ProofPhoto page={page} id={one.id} bare />,
+            },
+          ]
+        : []),
+      {
+        value: 'info',
+        label: t('orders.tabInfo'),
+        panel: <NoteInfo total={one.total} collects={collects} note={one.note} move={move_} />,
+      },
+      {
+        value: 'lines',
+        label: t('orders.lines'),
+        panel: <NoteLines request={one} codes={codes} prices={prices} totalShown={collects} />,
+      },
+    ];
+    const value = tabs.some((tab) => tab.value === opened) ? opened! : (tabs[0]?.value ?? 'info');
+    const head = (
+      <NoteHead
+        request={one}
+        today={page.today()}
+        {...(!phone ? { back: { href: back, words: t('reconcile.back') } } : {})}
+        badge={
+          <StatusBadge
+            status={one.state}
+            word={words.of('request', one)}
+            stepColour={words.colourOf('request', one)}
+            stepIcon={words.iconOf('request', one)}
+          />
         }
-        busy={busy}
-        onDone={(saved) => putDelivery(client, saved)}
-        onTheirs={showTheirs}
+        menu={menu}
+        driver={links.driver}
+        order={links.order}
       />
-      {mayCancel && (
+    );
+    const aside = (
+      <>
+        {customer}
+        <KeepPlace page={page} customer={one.customer} />
+        <NoteStatusBox page={page} doc={note} />
+        {/* A company's own steps for a note, where it set any: nothing is drawn for one that set none. */}
+        <DeliveryMoves
+          key={`moves:${note.v}`}
+          page={page}
+          doc={note}
+          busy={busy}
+          onDone={(saved) => putDelivery(client, saved)}
+          onTheirs={showTheirs}
+        />
+        <OpenToDeliver page={page} request={one} />
+        {cancelled && (
+          <FormMessage
+            kind="success"
+            act={
+              mayOpenOrder ? (
+                <ActionButton meaning="other" to={`/orders/${one.order.id}`}>
+                  {t('orders.openOrder')}
+                </ActionButton>
+              ) : undefined
+            }
+          >
+            {t('orders.requestCancelled')}
+          </FormMessage>
+        )}
+        <SaveMessage
+          outcome={outcome?.kind ?? null}
+          words={{
+            failed: t('orders.cancelFailed'),
+            forbidden: t('orders.cancelRequestForbidden'),
+            conflict: t('orders.conflict'),
+            reload: t('orders.showTheirs'),
+          }}
+          onReload={() => outcome?.kind === 'conflict' && showTheirs(outcome.current!)}
+        />
+        {movedTo !== null && (
+          <FormMessage kind="success">
+            {t('orders.dayMoved', { day: shownDay(movedTo, language) })}
+          </FormMessage>
+        )}
+        <SaveMessage
+          outcome={moving.outcome?.kind ?? null}
+          words={{
+            failed: t(moving.detail === DAY_CLOSED ? 'orders.moveClosed' : 'orders.moveFailed'),
+            forbidden: t('orders.moveForbidden'),
+            conflict: t('orders.conflict'),
+            reload: t('orders.showTheirs'),
+          }}
+          onReload={() =>
+            moving.outcome?.kind === 'conflict' && showTheirs(moving.outcome.current!)
+          }
+        />
+      </>
+    );
+    const cancelRow = mayCancel && (
+      <>
+        <CancelPress
+          words={cancelAct ?? t('orders.cancelRequest')}
+          colour={cancelColour}
+          onPress={() => setAsking(true)}
+        />
         <CancelAsk
           asking={asking}
           title={cancelAct ?? t('orders.cancelRequest')}
           text={t('orders.cancelRequestText')}
           confirm={
             cancelAct === undefined
-              ? t('orders.cancelRequestConfirm', { number: request.number })
-              : t('orders.actOn', { act: cancelAct, number: request.number })
+              ? t('orders.cancelNoteConfirm')
+              : t('orders.actOn', { act: cancelAct, number: one.number })
           }
+          keep={t('orders.keepNote')}
           busy={busy}
           reasons={deliveryReasons(t)}
-          onCancel={(reason) => void cancel(doc.v, reason)}
+          onCancel={(reason) => void cancel(note.v, reason)}
           onClose={() => setAsking(false)}
         />
-      )}
-    </>
-  );
-  const callRow = (acts: QuickAct[]) =>
-    acts.length > 0 && <QuickActs label={t('orders.requestActs')} acts={acts} />;
+      </>
+    );
+    const tabbed = <PageTabs tabs={tabs} value={value} onChange={setOpened} />;
+    return wide ? (
+      <Box
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '360px minmax(0, 1fr)',
+          gap: 24,
+          alignItems: 'start',
+        }}
+      >
+        <Stack gap="md">
+          {head}
+          {aside}
+          {cancelRow}
+        </Stack>
+        <Box>{tabbed}</Box>
+      </Box>
+    ) : (
+      <Stack gap="md">
+        {head}
+        {aside}
+        {tabbed}
+        {cancelRow}
+      </Stack>
+    );
+  }
 
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
-      {request === undefined ? (
+      {request === undefined || doc === null ? (
         <NotThere back={{ href: '/deliveries', children: t('reconcile.back') }}>
           {t('orders.requestNotThere')}
         </NotThere>
       ) : (
         <PageShell
-          title={t('orders.requestTitle', { number: request.number })}
+          title={t('orders.requestHead', { number: request.number })}
           back={{ href: deliveriesBack(page.lists, request.day), children: t('reconcile.back') }}
-          card={{
-            words: t('orders.forDay', { day: shownDay(request.day, language) }),
-            parent: t('nav.short.deliveries'),
-          }}
-          recordStatus={request.state}
-          recordWord={words.of('request', request)}
-          recordColour={words.colourOf('request', request)}
-          recordIcon={words.iconOf('request', request)}
+          card={{ parent: t('nav.short.deliveries') }}
+          // The page draws its own head, inside its columns; the shell keeps the floating back and the dock.
+          head={<></>}
           status="ready"
           onRetry={copy.reload}
         >
           {pulling}
           <CopyFailed failed={copy.checkFailed} />
-          {statusRow}
-          {cancelled && (
-            <FormMessage
-              kind="success"
-              act={
-                mayOpenOrder ? (
-                  <ActionButton meaning="other" to={`/orders/${request.order.id}`}>
-                    {t('orders.openOrder')}
-                  </ActionButton>
-                ) : undefined
-              }
-            >
-              {t('orders.requestCancelled')}
-            </FormMessage>
-          )}
-          <SaveMessage
-            outcome={outcome?.kind ?? null}
-            words={{
-              failed: t('orders.cancelFailed'),
-              forbidden: t('orders.cancelRequestForbidden'),
-              conflict: t('orders.conflict'),
-              reload: t('orders.showTheirs'),
-            }}
-            onReload={() => outcome?.kind === 'conflict' && showTheirs(outcome.current!)}
-          />
-          {movedTo !== null && (
-            <FormMessage kind="success">
-              {t('orders.dayMoved', { day: shownDay(movedTo, language) })}
-            </FormMessage>
-          )}
-          <SaveMessage
-            outcome={moving.outcome?.kind ?? null}
-            words={{
-              failed: t(moving.detail === DAY_CLOSED ? 'orders.moveClosed' : 'orders.moveFailed'),
-              forbidden: t('orders.moveForbidden'),
-              conflict: t('orders.conflict'),
-              reload: t('orders.showTheirs'),
-            }}
-            onReload={() =>
-              moving.outcome?.kind === 'conflict' && showTheirs(moving.outcome.current!)
-            }
-          />
-          {request.state === 'cancelled' && request.cancelReason !== undefined && (
-            <Text>{t('orders.cancelledWhy', { reason: request.cancelReason })}</Text>
-          )}
-          <NoteLine note={request.note} />
-          <OpenToDeliver page={page} request={request} />
-          {phone ? (
-            <>
-              {request.state === 'waiting' ? (
-                <FilledCustomer page={page} customer={request.customer}>
-                  {(filled) => callRow(quickOf(callHref(textIn(filled.extra['phone']))))}
-                </FilledCustomer>
-              ) : (
-                callRow(quick)
-              )}
-              {/* One ruled list: the register's rows hold no gap between them. */}
-              <Stack gap={0}>
-                <SectionCard fold bare title={t('orders.driver')}>
-                  <DetailField
-                    label={t('orders.driver')}
-                    value={
-                      <PersonName
-                        name={request.driver.name}
-                        to={staffPathFor(page.user, request.driver.id)}
-                      />
-                    }
-                  />
-                  {mayOpenOrder ? (
-                    <MenuRow inset to={`/orders/${request.order.id}`} line={request.order.number}>
-                      {t('orders.fromOrder')}
-                    </MenuRow>
-                  ) : (
-                    <DetailField label={t('orders.fromOrder')} value={request.order.number} />
-                  )}
-                </SectionCard>
-                <SectionCard fold title={t('orders.customer')} line={request.customer.name}>
-                  <ContactBlock
-                    page={page}
-                    customer={request.customer}
-                    fill={request.state === 'waiting'}
-                  />
-                  <KeepPlace page={page} customer={request.customer} />
-                </SectionCard>
-                <SectionCard
-                  fold
-                  title={t('orders.lines')}
-                  line={collects ? t('orders.collect', { total: money(request.total) }) : undefined}
-                >
-                  <LinesTable
-                    lines={request.lines}
-                    total={request.total}
-                    codes={codes}
-                    prices={prices}
-                    totalShown={collects}
-                  />
-                </SectionCard>
-                {proof}
-              </Stack>
-            </>
-          ) : (
-            <>
-              <Panel>
-                <Stack gap="sm">
-                  <Text>{t('orders.forDay', { day: shownDay(request.day, language) })}</Text>
-                  <Text>
-                    <NamedIn
-                      sentence={t('orders.byDriver', { name: NAME_MARK })}
-                      name={request.driver.name}
-                      to={staffPathFor(page.user, request.driver.id)}
-                    />
-                  </Text>
-                  <Text>
-                    {t('orders.fromOrder')}{' '}
-                    {mayOpenOrder ? (
-                      <Anchor component={Link} to={`/orders/${request.order.id}`}>
-                        {request.order.number}
-                      </Anchor>
-                    ) : (
-                      request.order.number
-                    )}
-                  </Text>
-                  <ContactBlock
-                    page={page}
-                    customer={request.customer}
-                    fill={request.state === 'waiting'}
-                  />
-                  <KeepPlace page={page} customer={request.customer} />
-                </Stack>
-              </Panel>
-              <LinesTable
-                lines={request.lines}
-                total={request.total}
-                codes={codes}
-                prices={prices}
-                totalShown={collects}
-              />
-              {collects && (
-                <Text {...TYPE.bodyStrong}>
-                  {t('orders.collect', { total: money(request.total) })}
-                </Text>
-              )}
-            </>
-          )}
-          {!phone && proof}
-          {request.state === 'waiting' && can(page.user, 'orders.canEdit') && (
-            <MovePanel
-              title={t('orders.moveDay')}
-              label={t('orders.moveDayLabel')}
-              hint={t('orders.moveDayLast', {
-                day: shownDay(addDays(madeOn(request.id) as string, SEND_AHEAD_DAYS), language),
-              })}
-              minDay={
-                [
-                  orderDayOf(request.order),
-                  addDays(madeOn(request.id) as string, -SEND_BEHIND_DAYS),
-                ].sort()[1]
-              }
-              maxDay={addDays(madeOn(request.id) as string, SEND_AHEAD_DAYS)}
-              current={request.day}
-              day={picked ?? request.day}
-              busy={moving.busy}
-              onDay={setPicked}
-              onMove={(day) => void move(doc!.v, day)}
-            />
-          )}
+          {layout(doc, request)}
         </PageShell>
       )}
     </Loaded>

@@ -40,6 +40,7 @@ import { LanguageRow } from '../components/molecules/LanguageRow';
 import { LogoTile } from '../components/atoms/LogoTile';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
+import { NoteMark } from '../components/atoms/NoteMark';
 import { BrandBand } from '../components/molecules/BrandBand';
 import { ActList } from '../components/atoms/ActList';
 import { RecordCode } from '../components/atoms/RecordCode';
@@ -153,6 +154,7 @@ import {
   SaveBarStates,
   PageFootStates,
   RecordDockStates,
+  BottomBarStates,
   MadeDaysStates,
 } from './Contract';
 import {
@@ -1724,7 +1726,7 @@ export const ENTRIES: Entry[] = [
     name: 'StatusBadge',
     kind: 'Marks',
     description:
-      "A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. Drawn from one colour name's fixed values (the tint as ground, the border, the text): a status the company gave none is drawn in its stage's own name. `stepColour` (a name of the company’s thirteen, `FLOW_COLOURS`) draws the chip in that colour in place of the stage’s; `stepIcon` (a name of `FLOW_ICONS`) draws that icon before the word, in the text's colour; `size` (`md`, `sm` for a list row, `xs` for a chip in a line) is its height. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.",
+      "A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. Drawn from one colour name's fixed values (the tint as ground, the border, the text): a status the company gave none is drawn in its stage's own name. `stepColour` (a name of the company’s thirteen, `FLOW_COLOURS`) draws the chip in that colour in place of the stage’s; `stepIcon` (a name of `FLOW_ICONS`) draws that icon before the word, in the text's colour; `size` (`md`, `sm` for a list row, `xs` for a chip in a line, `driver` for the driver's phone) is its height. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.",
     props:
       'status: Status · word?: string | undefined · stepColour?: FlowColour | undefined · stepIcon?: FlowIcon | undefined · size?: keyof typeof SIZES',
     useWhen: ['A record’s status is shown as a chip beside its name or in its row.'],
@@ -1765,6 +1767,57 @@ export const ENTRIES: Entry[] = [
       {
         name: 'The thirteen colours',
         node: <ColourRow />,
+      },
+      {
+        name: 'The driver’s size',
+        node: (
+          <Group>
+            {(['waiting', 'delivered', 'cancelled'] as const).map((status) => (
+              <StatusBadge key={status} status={status} size="driver" />
+            ))}
+          </Group>
+        ),
+      },
+    ],
+  },
+  {
+    group: 'Atoms',
+    name: 'NoteMark',
+    kind: 'Marks',
+    description:
+      'The mark a delivery note wears when it is late (“Trễ”) or urgent (“Gấp”): a solid pill with white words and an icon, in the danger’s or the warning’s solid colour. It is not a status, so it is never drawn like the pale badge. `size` is the office’s (20 high) or the driver’s phone’s (28 high). Its words are never cut.',
+    props: "kind: 'late' | 'urgent' · size?: 'office' | 'driver'",
+    useWhen: ['A delivery note is late or urgent: beside its number or its status.'],
+    dontUseWhen: [
+      'A record’s status: that is StatusBadge’s.',
+      'A word that marks a person or a setting: that is Tag’s.',
+    ],
+    instead: 'StatusBadge',
+    states: [
+      {
+        name: 'Late',
+        node: (
+          <Group>
+            <NoteMark kind="late" />
+          </Group>
+        ),
+      },
+      {
+        name: 'Urgent',
+        node: (
+          <Group>
+            <NoteMark kind="urgent" />
+          </Group>
+        ),
+      },
+      {
+        name: 'The driver’s size',
+        node: (
+          <Group>
+            <NoteMark kind="late" size="driver" />
+            <NoteMark kind="urgent" size="driver" />
+          </Group>
+        ),
       },
     ],
   },
@@ -2735,9 +2788,9 @@ export const ENTRIES: Entry[] = [
     name: 'Dialog',
     kind: 'Overlays',
     description:
-      "The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size) and the subject under it, what it holds, an optional problem and a foot of acts (the main one drawn in the colour it is given, never in a danger's; on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has; given `mainFirst` it opens with its main act focused in place of its first box (for a dialog whose boxes come filled in).",
+      "The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size) and the subject under it, what it holds, an optional problem and a foot of acts (the main one drawn in the colour it is given, never in a danger's; on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `bar` a phone’s full-screen foot is the bottom bar (a square back press, then the main act); given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has; given `mainFirst` it opens with its main act focused in place of its first box (for a dialog whose boxes come filled in).",
     props:
-      'opened: boolean · onClose: () => void · title: string · subject?: string · acts?: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · wide?: boolean · hold?: boolean · mainFirst?: boolean · children?: ReactNode',
+      'opened: boolean · onClose: () => void · title: string · subject?: string · acts?: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · wide?: boolean · hold?: boolean · mainFirst?: boolean · bar?: { back: string; draw: (back: ReactNode, main: ReactNode) => ReactNode } · children?: ReactNode',
     useWhen: [
       'An act on one record asks for words or a check over the page it came from: a password, a code, switching a person off.',
       'A made value is handed back once, with its copy button.',
@@ -3141,6 +3194,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'SaveBar',
     states: PageFootStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'BottomBar',
+    kind: 'Overlays',
+    description:
+      'The fixed bar at the foot of a page whose one main action sits at the bottom (a window that creates, the driver’s note, the day’s close): white, a line above it, the back press first (52 square, 56 for the driver) and the main press filling the rest. While it is drawn the floating back, section and home buttons are not, and the page keeps room under it.',
+    props: "variant?: 'office' | 'driver' · children: ReactNode",
+    useWhen: ['A page has a main action at its foot that the floating buttons would cover.'],
+    dontUseWhen: [
+      'A record’s page with no main action: that keeps RecordDock’s floating buttons.',
+      'A form’s own foot with its acts: that is PageFoot’s.',
+    ],
+    instead: 'RecordDock',
+    states: BottomBarStates,
   },
   {
     group: 'Organisms',

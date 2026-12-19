@@ -1,0 +1,25 @@
+/* A page's fixed bottom bar: its children in one row, the first press square, the last filling the rest; its colours and padding are the part's variables (tokens `BOTTOM_BAR`). */
+.bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 11;
+  display: flex;
+  align-items: stretch;
+  gap: var(--bar-gap);
+  box-sizing: border-box;
+  padding: var(--bar-pad);
+  background: var(--bar-bg);
+  border-top: 1px solid var(--bar-line);
+}
+
+.bar > :first-child:not(:last-child) {
+  flex: none;
+  width: var(--bar-back);
+  min-height: var(--bar-back);
+}
+
+.bar > :last-child {
+  flex: 1 1 0;
+  min-width: 0;
+}

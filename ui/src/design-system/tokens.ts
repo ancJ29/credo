@@ -348,13 +348,50 @@ export const STATUS_BUTTON = {
   plain: { bg: '#eef1f5', hover: '#e3e7ec', text: '#1b2330' },
 } as const;
 
+/**
+ * The two marks of a delivery note (the design agent's memo, section 0): a solid pill with white words, not a status.
+ * `late` ("Trễ", the clock) is the warning's amber solid and `urgent` ("Gấp", the bolt) the danger's red solid (white on them 4.78:1 and 5.12:1), both read from `STATUS_COLOURS`. `office` is 20 high
+ * (words 11, icon 12), `driver` 28 high (words 14, icon 15); padding is before-icon then after-word.
+ */
+export const NOTE_MARKS = {
+  late: { colour: 'warning', ink: '#ffffff' },
+  urgent: { colour: 'danger', ink: '#ffffff' },
+  sizes: {
+    office: { height: 20, radius: 10, padX: '0 7px 0 5px', text: 11, icon: 12, gap: 3 },
+    driver: { height: 28, radius: 14, padX: '0 11px 0 8px', text: 14, icon: 15, gap: 4 },
+  },
+} as const;
+
+/** The fixed bottom bar of a page with a main action (the memo, section 0): its ground, its top line and its padding (the driver's has more room under, for the phone's safe area). */
+export const BOTTOM_BAR = {
+  bg: '#ffffff',
+  line: '#e3e7ec',
+  padding: { office: '12px 16px 20px', driver: '12px 16px 28px' },
+  /** The back press's square, and the gap to the main press. */
+  back: { office: 52, driver: 56 },
+  gap: 12,
+} as const;
+
+/** The "Tạo phiếu giao" window (the delivery notes' memo, section 3): the grounds of the saved address's card and of the chosen address, and the type of its fields' titles, a part's name and its unit. */
+export const SEND_WINDOW = {
+  card: '#f4f6f9',
+  chosen: '#f2f6fb',
+  fieldTitle: { size: 'sm', fw: WEIGHTS.emphasis },
+  partName: { size: '0.9375rem', fw: WEIGHTS.emphasis },
+  unit: { size: '0.9375rem' },
+  address: { size: 'md' },
+  /** The quantity box's width and the unit column's. */
+  quantityW: 88,
+  unitW: 76,
+} as const;
+
 /** The phone's orders list (the design agent's memo, section 7): the ink of the chosen chip and of the words under a row's name, and the ground of a day's head. Fixed values, like the status colours. */
 export const ORDER_ROWS = {
   chosen: { bg: '#1b2330', text: '#ffffff' },
   muted: '#5b6472',
   head: '#f6f7f9',
-  /** An order a person marked urgent and not finished: its row's ground (Mantine's red.3) and the ink on it, the theme's darkest grey (4.5:1 and more on that red; the muted grey is about 3:1). */
-  urgent: { bg: 'var(--mantine-color-red-3)', ink: '#1b2330' },
+  /** An order a person marked urgent and not finished: its row's ground, Mantine's red.1 (#ffe3e3); the list's usual ink (13:1) and muted grey (4.94:1) read on it as on white. */
+  urgent: { bg: 'var(--mantine-color-red-1)' },
 } as const;
 
 /** A step's colour as a CSS colour value for words and icons on a white or pale ground: its `text` value. */
