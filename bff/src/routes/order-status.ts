@@ -116,7 +116,12 @@ export function registerOrderStatusRoutes(
             ...rest
           } = found.record;
           return [
-            { kind: 'order', id, button: 'reopen', next: { ...rest, state: 'draft', request: null } },
+            {
+              kind: 'order',
+              id,
+              button: 'reopen',
+              next: { ...rest, state: 'draft', request: null },
+            },
           ];
         },
         stampOf(whoOf(request), now(), dateNow()),

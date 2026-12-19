@@ -3372,11 +3372,24 @@ export function createFakeApi({
             ...rest
           } = record;
           const { docs, moved, passed } = flowing(
-            [{ kind: 'order', id, button: 'reopen', next: { ...rest, state: 'draft', request: null } }],
+            [
+              {
+                kind: 'order',
+                id,
+                button: 'reopen',
+                next: { ...rest, state: 'draft', request: null },
+              },
+            ],
             [day],
             link ? [madeOn(link.id)!] : [],
           );
-          enter('order.reopen', id, null, { number: record.number, day }, flowed({ moved, passed }));
+          enter(
+            'order.reopen',
+            id,
+            null,
+            { number: record.number, day },
+            flowed({ moved, passed }),
+          );
           return {
             kind: 'done',
             doc: { ...docs.get(id)!, request: (link && docs.get(link.id)) ?? null } as never,

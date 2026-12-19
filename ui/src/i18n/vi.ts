@@ -1709,7 +1709,8 @@ export const vi: Dictionary = {
     cancelOrderConfirm: 'Đồng ý, hủy đơn {{number}}',
     keep: 'Giữ lại đơn hàng',
     reopenText: 'Đơn về nháp để sửa rồi giao lại.',
-    reopenSentText: 'Đơn về nháp để sửa rồi giao lại. Yêu cầu giao hàng {{number}} đang chờ sẽ bị hủy, tài xế không còn thấy.',
+    reopenSentText:
+      'Đơn về nháp để sửa rồi giao lại. Yêu cầu giao hàng {{number}} đang chờ sẽ bị hủy, tài xế không còn thấy.',
     keepAsIs: 'Giữ nguyên',
     reopenForbidden: 'Bạn không có quyền chuyển đơn về nháp.',
     onDay: 'Đơn hàng ngày: {{day}}',

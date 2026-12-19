@@ -1718,7 +1718,8 @@ export const en = {
     cancelOrderConfirm: 'Yes, cancel order {{number}}',
     keep: 'Keep order',
     reopenText: 'The order goes back to draft, to change and give again.',
-    reopenSentText: 'The order goes back to draft, to change and give again. The waiting delivery {{number}} is cancelled; its driver no longer sees it.',
+    reopenSentText:
+      'The order goes back to draft, to change and give again. The waiting delivery {{number}} is cancelled; its driver no longer sees it.',
     keepAsIs: 'Keep it as it is',
     reopenForbidden: 'You may not take an order back to draft.',
     onDay: 'Order date: {{day}}',
