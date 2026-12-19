@@ -139,3 +139,15 @@
     min-height: var(--credo-press);
   }
 }
+
+/*
+ * A touch screen (a phone, a tablet): every text box types at 16 px or more. iOS Safari zooms the page in when a focused box is
+ * set smaller and does not zoom back, so a button at the page's edge went out of sight. The theme gives this class to every
+ * Mantine box (`Input`'s `input`: text, number, date, password, textarea, select, search, colour), so one rule reaches all.
+ * A box already larger keeps its size, and the viewport keeps pinch zoom (no `maximum-scale`). A mouse's widths stay as they are.
+ */
+@media (pointer: coarse) {
+  .pressInput {
+    font-size: max(var(--input-fz, var(--mantine-font-size-sm)), 16px);
+  }
+}
