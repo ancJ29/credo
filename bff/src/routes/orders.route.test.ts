@@ -2,6 +2,10 @@ import {
   type ActivityEntry,
   copyRoute,
   amountOf,
+  customerIdOf,
+  DELIVER_DATE_REFUSED,
+  ORDER_DATE_REFUSED,
+  orderDayOf,
   DEFAULT_FLOW,
   PARTS_MAX,
   type FlowConfig,
@@ -9,6 +13,7 @@ import {
   savedDeliverySchema,
   type CStorageClient,
   deliveryRoutes,
+  customerRoutes,
   GONE_CUSTOMER,
   goneProduct,
   type OrderDoc,
@@ -241,7 +246,7 @@ describe('a draft is saved and changed again, or confirmed; a confirmed order is
     );
 
     expect(saved.record.number).toBe(draft.record.number);
-    expect(saved.record.customer.code).toBe('KH-2');
+    expect(saved.record.customer).toMatchObject({ code: 'KH-2' });
     expect(saved.record.total).toBe(320000);
     expect(saved.v).not.toBe(draft.v);
     expect((await w.read(DAY, draft.record.id)).record.total).toBe(320000);
@@ -786,7 +791,7 @@ describe('Edit row 1: a draft’s save stores the customer, the lines and the or
       total: 100000,
       extra: { note: 'gate code 4', floor: 3 },
     });
-    expect(saved.record.customer.code).toBe('KH-2');
+    expect(saved.record.customer).toMatchObject({ code: 'KH-2' });
     expect(saved.record.lines.map((line) => [line.code, line.quantity])).toEqual([['DV-1', 2]]);
   });
 });
@@ -1568,5 +1573,222 @@ describe('an order delivered in parts', () => {
     });
     expect(whole.statusCode).toBe(200);
     expect((await w.storedOrder(other.record.id)).request).not.toHaveProperty('part');
+  });
+});
+
+describe('a walk-in buyer, the order’s own dates, a copy and the customer’s book', () => {
+  const detailOf = (reply: { json: () => unknown }) =>
+    (reply.json() as { details?: string }).details;
+  const MAP = 'https://maps.app.goo.gl/abc123';
+
+  it('saves a walk-in buyer with no customer behind them, keeps them across a save and a confirm, and gives them to the delivery with the place sent', async () => {
+    const w = await ordersTenant(cs);
+    const draft = await w.made({
+      customerId: undefined,
+      walkIn: { name: 'Khách lẻ', phone: '0901222333', address: '5 Hai Bà Trưng', mapUrl: MAP },
+    });
+    expect(draft.record.customer).toEqual({
+      walkIn: true,
+      name: 'Khách lẻ',
+      extra: { phone: '0901222333', address: '5 Hai Bà Trưng', mapUrl: MAP },
+    });
+    expect(customerIdOf(draft.record.customer)).toBeNull();
+
+    // the link is kept only beside an address; a name alone leaves the extra empty
+    const bare = await w.made({
+      customerId: undefined,
+      walkIn: { name: 'Khách lẻ', mapUrl: MAP },
+    });
+    expect(bare.record.customer).toEqual({ walkIn: true, name: 'Khách lẻ', extra: {} });
+
+    const saved = w.orderDoc(
+      await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+        ...w.resaveBody({ customerId: undefined, walkIn: { name: 'Khách lẻ 2' } }),
+        version: draft.v,
+      }),
+    );
+    expect(saved.record.customer).toEqual({ walkIn: true, name: 'Khách lẻ 2', extra: {} });
+
+    const sent = await w.confirmed(saved, w.driverOne, {
+      place: { address: '9 Pasteur', mapUrl: MAP },
+    });
+    expect(sent.record.state).toBe('confirmed');
+    const delivery = await w.requestDoc(sent.record.request!.id);
+    expect(delivery.record.customer).toEqual({
+      walkIn: true,
+      name: 'Khách lẻ 2',
+      extra: { address: '9 Pasteur', mapUrl: MAP },
+    });
+    expect((await w.storedOrder(draft.record.id)).customer).toMatchObject({ extra: {} });
+  });
+
+  it('refuses a body that names both buyers or neither, a walk-in phone that is none and a map link that is not Google’s, 400, and writes nothing', async () => {
+    const w = await ordersTenant(cs);
+    const draft = await w.made();
+    const both = await w.office.call.send(
+      'POST',
+      ROUTES.orders,
+      w.body({ walkIn: { name: 'Khách lẻ' } }),
+    );
+    const neither = await w.office.call.send(
+      'POST',
+      ROUTES.orders,
+      w.body({ customerId: undefined }),
+    );
+    const resaveBoth = await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+      ...w.resaveBody({ walkIn: { name: 'Khách lẻ' } }),
+      version: draft.v,
+    });
+    const resaveNeither = await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+      ...w.resaveBody({ customerId: undefined }),
+      version: draft.v,
+    });
+    const badPhone = await w.office.call.send(
+      'POST',
+      ROUTES.orders,
+      w.body({ customerId: undefined, walkIn: { name: 'Khách lẻ', phone: 'abc' } }),
+    );
+    const badLink = await w.office.call.send(
+      'POST',
+      ROUTES.orders,
+      w.body({
+        customerId: undefined,
+        walkIn: { name: 'Khách lẻ', address: 'x', mapUrl: 'https://example.com/x' },
+      }),
+    );
+
+    expect(
+      [both, neither, resaveBoth, resaveNeither, badPhone, badLink].map((r) => r.statusCode),
+    ).toEqual([400, 400, 400, 400, 400, 400]);
+    expect((await w.ordersOn(DAY)).records).toHaveLength(1);
+  });
+
+  it('copies an order of the company with its number as a memo, and refuses a copy of one that is not', async () => {
+    const w = await ordersTenant(cs);
+    const original = await w.made();
+
+    const copy = await w.made({ copiedFrom: original.record.id });
+    expect(copy.record.copiedFrom).toEqual({
+      id: original.record.id,
+      number: original.record.number,
+    });
+    expect(original.record.copiedFrom).toBeUndefined();
+
+    const missing = await w.office.call.send(
+      'POST',
+      ROUTES.orders,
+      w.body({ copiedFrom: newFiledId('orders', DAY, newId()) }),
+    );
+    expect(missing.statusCode).toBe(400);
+    expect(detailOf(missing)).toBe('an order of the company to copy');
+    expect((await w.ordersOn(DAY)).records).toHaveLength(2);
+  });
+
+  it('keeps the order’s own date and the planned day a save sends, clears them as the day typed in and the empty day, and keeps them over a save that sends none', async () => {
+    const w = await ordersTenant(cs);
+    const draft = await w.made({ orderedOn: '2026-10-25', deliverOn: '2026-10-29' });
+    expect(draft.record).toMatchObject({ orderedOn: '2026-10-25', deliverOn: '2026-10-29' });
+    expect(orderDayOf(draft.record)).toBe('2026-10-25');
+
+    const kept = w.orderDoc(
+      await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+        ...w.resaveBody({ note: 'x' }),
+        version: draft.v,
+      }),
+    );
+    expect(kept.record).toMatchObject({ orderedOn: '2026-10-25', deliverOn: '2026-10-29' });
+
+    const cleared = w.orderDoc(
+      await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+        ...w.resaveBody({ orderedOn: DAY, deliverOn: '' }),
+        version: kept.v,
+      }),
+    );
+    expect(cleared.record.orderedOn).toBeUndefined();
+    expect(cleared.record.deliverOn).toBeUndefined();
+    expect(orderDayOf(cleared.record)).toBe(DAY);
+
+    // the send window opens on the order's own date: a delivery for a day before it is refused, the date itself is not
+    const dated = await w.made({ orderedOn: '2026-10-26' });
+    const early = await w.office.call.send(
+      'POST',
+      orderRoutes.confirm(dated.record.id),
+      w.sendBody(dated, w.driverOne, { day: '2026-10-25' }),
+    );
+    expect(early.statusCode).toBe(400);
+    const sent = await w.confirmed(dated, w.driverOne, { day: '2026-10-26' });
+    const delivery = await w.requestDoc(sent.record.request!.id);
+    expect(delivery.record.order).toMatchObject({ orderedOn: '2026-10-26' });
+    const plain = await w.confirmed(await w.made(), w.driverOne);
+    expect((await w.requestDoc(plain.record.request!.id)).record.order).not.toHaveProperty(
+      'orderedOn',
+    );
+  });
+
+  it('refuses an order’s own date a week and a day or more away and a planned day before it or past the send window, 400, with the reason, on the add and on the save', async () => {
+    const w = await ordersTenant(cs);
+    const draft = await w.made({ deliverOn: '2026-10-29' });
+    const asAdd = async (over: object) => w.office.call.send('POST', ROUTES.orders, w.body(over));
+    const asSave = async (over: object) =>
+      w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+        ...w.resaveBody(over),
+        version: draft.v,
+      });
+
+    const tooOld = await asAdd({ orderedOn: '2026-10-20' });
+    const tooNew = await asAdd({ orderedOn: '2026-10-30' });
+    const notADay = await asAdd({ orderedOn: '2026-13-40' });
+    const beforeOwn = await asAdd({ orderedOn: '2026-10-27', deliverOn: '2026-10-26' });
+    const tooFar = await asAdd({ deliverOn: '2027-03-01' });
+    const savedOld = await asSave({ orderedOn: '2026-10-20' });
+    // a new own date after the kept plan: the plan is judged against the date the save leaves
+    const savedAfterPlan = await asSave({ orderedOn: '2026-10-29' });
+    const savedLater = await asSave({ orderedOn: '2026-10-30' });
+    const savedPlanBefore = await asSave({ deliverOn: '2026-10-20' });
+
+    expect([tooOld, tooNew, notADay, savedOld, savedLater].map((r) => r.statusCode)).toEqual([
+      400, 400, 400, 400, 400,
+    ]);
+    expect([tooOld, tooNew, savedOld, savedLater].map(detailOf)).toEqual(
+      Array(4).fill(ORDER_DATE_REFUSED),
+    );
+    expect([beforeOwn, tooFar, savedPlanBefore].map((r) => r.statusCode)).toEqual([400, 400, 400]);
+    expect([beforeOwn, tooFar, savedPlanBefore].map(detailOf)).toEqual(
+      Array(3).fill(DELIVER_DATE_REFUSED),
+    );
+    // the plan kept (the 29th) stands on the date it moves to (the 29th): not refused
+    expect(savedAfterPlan.statusCode).toBe(200);
+  });
+
+  it('leaves the customer’s book of addresses out of the order’s copy and of its delivery’s, and keeps the main address and the phone', async () => {
+    const w = await ordersTenant(cs);
+    const { v } = await docIn(w.t.rootCall, 'customers', w.ids.anh);
+    const saved = await w.t.rootCall.send('PUT', customerRoutes.one(w.ids.anh), {
+      name: 'Anh Hùng',
+      extra: {
+        phone: '0901 111 222',
+        address: '12 Lê Lợi',
+        addresses: [{ address: '77 Nguyễn Huệ' }],
+      },
+      version: v,
+    });
+    expect(saved.statusCode).toBe(200);
+
+    const draft = await w.made();
+    expect(draft.record.customer).toMatchObject({
+      extra: { phone: '0901 111 222', address: '12 Lê Lợi' },
+    });
+    expect(draft.record.customer.extra).not.toHaveProperty('addresses');
+    const resaved = w.orderDoc(
+      await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+        ...w.resaveBody(),
+        version: draft.v,
+      }),
+    );
+    expect(resaved.record.customer.extra).not.toHaveProperty('addresses');
+    const sent = await w.confirmed(resaved);
+    expect((await w.requestDoc(sent.record.request!.id)).record.customer.extra).not.toHaveProperty(
+      'addresses',
+    );
   });
 });
