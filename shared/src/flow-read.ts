@@ -39,6 +39,15 @@ export function statusAct(
   return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.act?.[language];
 }
 
+/** The colour the company gave the button that brings a record to a status of a kind, or none (the page's own look stands). */
+export function statusActColour(
+  flow: FlowConfig,
+  kind: string,
+  status: string,
+): FlowColour | undefined {
+  return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.actColour;
+}
+
 /** The colour the company gave a status of a kind, or none (the status's stage colour stands). */
 export function statusColour(
   flow: FlowConfig,
@@ -98,14 +107,19 @@ export function mayMove(kind: string, record: FlowRecord, who: FlowWho): boolean
 /** The statuses this person may move the record to from where it stands, by the company's map: none
  * where the company set no move, or the person may not move it. `word` is the company's, if any; `act` is the
  * act the company named for the button that brings a record there, if any: none for a stage's own status that one
- * of credo's presses lands on (the order's "confirmed": a way back to it is no confirm), whatever the company named. */
+ * of credo's presses lands on (the order's "confirmed": a way back to it is no confirm), whatever the company named; `actColour` follows the act. */
 export function movesFrom(
   flow: FlowConfig,
   kind: string,
   record: FlowRecord,
   who: FlowWho,
   language: Language,
-): { key: string; word: string | undefined; act: string | undefined }[] {
+): {
+  key: string;
+  word: string | undefined;
+  act: string | undefined;
+  actColour: FlowColour | undefined;
+}[] {
   if (!mayMove(kind, record, who)) return [];
   const from = statusOf(FLOW_KINDS, flow, kind, record);
   // the path's order: the stage's own first, then the config's list (a way written in another order does not reorder the buttons)
@@ -121,5 +135,6 @@ export function movesFrom(
       key: to,
       word: statusWord(flow, kind, to, language),
       act: pressed(to) ? undefined : statusAct(flow, kind, to, language),
+      actColour: pressed(to) ? undefined : statusActColour(flow, kind, to),
     }));
 }

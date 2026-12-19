@@ -96,6 +96,24 @@ describe('the company’s own words and moves on the order’s and the delivery�
     expect(await movesOf()).toEqual(['Chuyển sang Chờ lấy hàng']);
   });
 
+  it('status-colors#S14: the driver’s Đã lấy hàng wears the hue the demo company gave it, outlined, and the order’s Bắt đầu giao, given none, keeps the default look', async () => {
+    atWidth('phone');
+    const driver = openApp(`/my-deliveries/${mine.id}`, {
+      as: TUNG,
+      ownStatuses: true,
+      language: 'vi',
+    });
+    const picked = within(await row()).getByRole('button', { name: 'Đã lấy hàng' });
+    expect(picked.getAttribute('data-colour')).toBe('hue-3');
+    expect(picked.getAttribute('data-variant')).toBe('outline');
+    driver.unmount();
+
+    openApp(`/orders/${order.id}`, { ownStatuses: true, language: 'vi' });
+    const start = within(await row()).getByRole('button', { name: 'Bắt đầu giao' });
+    expect(start.hasAttribute('data-colour')).toBe(false);
+    expect(['filled', 'default']).toContain(start.getAttribute('data-variant'));
+  });
+
   it('own-statuses#8: the office moves the delivery from its page, and the order it follows reads the company’s word at once', async () => {
     const { api } = openApp(`/deliveries/${mine.id}`, { ownStatuses: true, language: 'vi' });
 

@@ -2,6 +2,7 @@ import {
   addDays,
   can,
   type DeliveryRequest,
+  type FlowColour,
   type Order,
   type OrderDoc,
   type OrderLine,
@@ -288,6 +289,7 @@ export function CancelPanel({
   confirm,
   busy,
   reasons,
+  colour,
   onCancel,
 }: {
   title: string;
@@ -296,6 +298,8 @@ export function CancelPanel({
   busy: boolean;
   /** The reasons to choose from, in the words of whoever presses; none asks no reason. */
   reasons?: readonly string[];
+  /** The colour the company gave the cancel's button: the opening press wears it (a phone's danger row, the card's first press); the question and its last press keep their look. */
+  colour?: FlowColour;
   onCancel: (reason?: string) => void;
 }) {
   const { t } = useTranslation();
@@ -314,6 +318,7 @@ export function CancelPanel({
               title,
               line: text,
               icon: <IconCircleX size={ICON_SIZES.field} />,
+              colour,
               onAct: () => {
                 setSent(false);
                 setAsking(true);
@@ -366,7 +371,7 @@ export function CancelPanel({
             </ActionButton>
           </ActionRow>
         ) : (
-          <ActionButton meaning="other" onClick={() => setAsking(true)}>
+          <ActionButton meaning="other" actColour={colour} onClick={() => setAsking(true)}>
             {title}
           </ActionButton>
         )}
@@ -699,11 +704,14 @@ export function SendPanel({
   choice,
   rest,
   plain = false,
+  colour,
   onSend,
 }: {
   page: PageProps;
   title: string;
   submit: string;
+  /** The colour the company gave the button of the step this press brings the order to (the confirm's); none keeps the page's look. */
+  colour?: FlowColour;
   /** The order's own day: a request is for it or a later one. */
   minDay: string;
   /** The page draws another filled button (an open form's save): the send is plain beside it. */
@@ -731,7 +739,13 @@ export function SendPanel({
           <Stack gap="sm" align="flex-start">
             <SendForm {...boxes} hint={hint} />
             {drivers.length > 0 && (
-              <ActionButton meaning={plain ? 'other' : 'main'} submit busy={busy} disabled={!ready}>
+              <ActionButton
+                meaning={plain ? 'other' : 'main'}
+                actColour={colour}
+                submit
+                busy={busy}
+                disabled={!ready}
+              >
                 {submit}
               </ActionButton>
             )}
@@ -749,10 +763,13 @@ export function ConfirmPanel({
   disabled,
   busy,
   hint,
+  colour,
   onConfirm,
 }: {
   title: string;
   submit: string;
+  /** The colour the company gave the confirm's button; none keeps the page's look. */
+  colour?: FlowColour;
   disabled: boolean;
   busy: boolean;
   /** A line under the button, when the panel cannot be pressed yet. */
@@ -763,7 +780,13 @@ export function ConfirmPanel({
     <SectionCard record title={title}>
       <Stack gap="sm" align="flex-start">
         {hint && <Text c="dimmed">{hint}</Text>}
-        <ActionButton meaning="main" busy={busy} disabled={disabled} onClick={onConfirm}>
+        <ActionButton
+          meaning="main"
+          actColour={colour}
+          busy={busy}
+          disabled={disabled}
+          onClick={onConfirm}
+        >
           {submit}
         </ActionButton>
       </Stack>

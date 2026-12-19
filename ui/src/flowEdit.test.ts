@@ -9,6 +9,7 @@ import {
 import { DEMO_OWN_STATUSES, DEMO_PREPARED, DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import {
+  actColourIn,
   actIn,
   addStatus,
   canAdd,
@@ -35,6 +36,7 @@ import {
   setMove,
   setRule,
   setAct,
+  setActColour,
   setColour,
   setTurn,
   settled,
@@ -1191,6 +1193,88 @@ describe('a step’s colour, in the draft', () => {
       setTurn(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'x', credo, hueOf).config
         .kinds.order.statuses,
     ).toEqual([{ key: 'confirmed', stage: 'confirmed', word: credo, turn: 'x' }]);
+  });
+});
+
+describe('the colour of a step’s button', () => {
+  const credo = { vi: 'Chờ giao', en: 'To deliver' };
+  const start = () => draftOf(DEMO_OWN_STATUSES);
+  const at = (draft: { config: FlowConfig }, key: string) =>
+    draft.config.kinds.order.statuses.find((one) => one.key === key);
+
+  it('status-colors#S5: sets and takes off the colour of a step’s button, reads it back, and never touches the step’s own colour or its turn', () => {
+    expect(actColourIn(start(), 'order', 'on-the-way')).toBeUndefined();
+    expect(actColourIn(start(), 'request', 'picked-up')).toBe('hue-3');
+    const coloured = setActColour(FLOW_KINDS, start(), 'order', 'on-the-way', 'hue-7', credo);
+    expect(actColourIn(coloured, 'order', 'on-the-way')).toBe('hue-7');
+    expect(at(coloured, 'on-the-way')).toMatchObject({ colour: 'hue-3', actColour: 'hue-7' });
+    expect(changed(FLOW_KINDS, DEMO_OWN_STATUSES, coloured)).toEqual(['order']);
+    expect(changed(FLOW_KINDS, DEMO_OWN_STATUSES, start())).toEqual([]);
+    expect(
+      sent(FLOW_KINDS, coloured).kinds.order.statuses.find((one) => one.key === 'on-the-way'),
+    ).toMatchObject({ actColour: 'hue-7' });
+    const off = setActColour(FLOW_KINDS, coloured, 'order', 'on-the-way', null, credo);
+    expect(at(off, 'on-the-way')).not.toHaveProperty('actColour');
+    expect(at(off, 'on-the-way')).toBeDefined();
+    expect(changed(FLOW_KINDS, DEMO_OWN_STATUSES, off)).toEqual([]);
+  });
+
+  it('status-colors#S4: a turn given never sets the button’s colour, and a button colour survives a turn changed', () => {
+    const turned = setTurn(
+      FLOW_KINDS,
+      setActColour(FLOW_KINDS, start(), 'order', 'on-the-way', 'danger', credo),
+      'order',
+      'on-the-way',
+      'dept-1',
+      credo,
+      () => 'hue-2',
+    );
+    expect(at(turned, 'on-the-way')).toMatchObject({ turn: 'dept-1', actColour: 'danger' });
+    const fresh = setTurn(
+      FLOW_KINDS,
+      draftOf(DEFAULT_FLOW),
+      'order',
+      'confirmed',
+      'dept-1',
+      credo,
+      () => 'hue-2',
+    );
+    expect(at(fresh, 'confirmed')).not.toHaveProperty('actColour');
+  });
+
+  it('status-colors#S5: lists a stage’s own step with credo’s word while it holds a button colour, and unlists it when the last thing of the company’s goes', () => {
+    const base = draftOf(DEFAULT_FLOW);
+    const coloured = setActColour(FLOW_KINDS, base, 'order', 'confirmed', 'danger', credo);
+    expect(coloured.config.kinds.order.statuses).toEqual([
+      { key: 'confirmed', stage: 'confirmed', word: credo, actColour: 'danger' },
+    ]);
+    // a name or a colour of the step keeps it while the button colour goes
+    const named = setAct(
+      FLOW_KINDS,
+      coloured,
+      'order',
+      'confirmed',
+      { vi: 'Chốt', en: 'Lock' },
+      credo,
+    );
+    expect(
+      at(setActColour(FLOW_KINDS, named, 'order', 'confirmed', null, credo), 'confirmed'),
+    ).toMatchObject({ act: { vi: 'Chốt', en: 'Lock' } });
+    // emptying both name boxes keeps it while a button colour is held
+    expect(
+      renameStatus(FLOW_KINDS, coloured, 'order', 'confirmed', { vi: '', en: '' }, credo).config
+        .kinds.order.statuses,
+    ).toEqual([{ key: 'confirmed', stage: 'confirmed', word: credo, actColour: 'danger' }]);
+    expect(
+      setActColour(FLOW_KINDS, coloured, 'order', 'confirmed', null, credo).config.kinds.order
+        .statuses,
+    ).toEqual([]);
+  });
+
+  it('status-colors#S5: changes nothing at a key no status holds, or where there is no button colour to take off', () => {
+    const base = draftOf(DEFAULT_FLOW);
+    expect(setActColour(FLOW_KINDS, base, 'order', 'nowhere', 'danger', credo)).toBe(base);
+    expect(setActColour(FLOW_KINDS, base, 'order', 'confirmed', null, credo)).toBe(base);
   });
 });
 

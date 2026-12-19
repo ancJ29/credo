@@ -299,6 +299,12 @@ export const flowTone = (colour: FlowColour): string =>
     ? deptColour(Number(colour.slice(4)))
     : TONES[colour as keyof typeof TONES];
 
+/** A step's colour as a CSS colour value, for a style that Mantine's colour props do not reach: a department hue's variable, or the theme colour's main shade (7) as its variable. */
+export const flowInk = (colour: FlowColour): string => {
+  const tone = flowTone(colour);
+  return tone.startsWith('var(') ? tone : `var(--mantine-color-${tone}-filled)`;
+};
+
 /** A length in px grown by the text size, as a phone's larger text grows it: `calc(<px>px * var(--credo-scale, 1))`. */
 export const scaledPx = (px: number) => `calc(${px}px * var(${SCALE_VAR}, 1))`;
 

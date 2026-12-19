@@ -244,32 +244,43 @@ function QuickActsSample({ name }: { name: string }) {
       <QuickActs
         label={t('person.acts')}
         acts={
-          name === 'Two acts'
+          name === 'In colours'
             ? [
                 {
                   key: 'unlock',
                   label: t('person.switchOn'),
                   icon: <IconLockOpen size={ICON_SIZES.button} />,
                   onClick: NOTHING,
+                  colour: 'hue-3' as const,
                 },
-                call,
+                { ...call, colour: undefined },
               ]
-            : [
-                {
-                  key: 'qr',
-                  label: t('person.openQr'),
-                  icon: <IconQrcode size={ICON_SIZES.button} />,
-                  onClick: NOTHING,
-                },
-                {
-                  key: 'password',
-                  label: t('person.openPassword'),
-                  short: t('staff.password'),
-                  icon: <IconKey size={ICON_SIZES.button} />,
-                  onClick: NOTHING,
-                },
-                call,
-              ]
+            : name === 'Two acts'
+              ? [
+                  {
+                    key: 'unlock',
+                    label: t('person.switchOn'),
+                    icon: <IconLockOpen size={ICON_SIZES.button} />,
+                    onClick: NOTHING,
+                  },
+                  call,
+                ]
+              : [
+                  {
+                    key: 'qr',
+                    label: t('person.openQr'),
+                    icon: <IconQrcode size={ICON_SIZES.button} />,
+                    onClick: NOTHING,
+                  },
+                  {
+                    key: 'password',
+                    label: t('person.openPassword'),
+                    short: t('staff.password'),
+                    icon: <IconKey size={ICON_SIZES.button} />,
+                    onClick: NOTHING,
+                  },
+                  call,
+                ]
         }
       />
     </Box>

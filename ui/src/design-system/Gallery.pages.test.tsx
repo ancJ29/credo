@@ -180,6 +180,7 @@ describe('Gallery', () => {
         'As a bottom sheet',
         'A confirm',
         'A refusal',
+        'A main in a colour',
         'On a phone',
       ]);
       expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();

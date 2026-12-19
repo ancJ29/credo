@@ -1,5 +1,6 @@
 import {
   avatarLetters,
+  FLOW_COLOURS,
   PASSWORD_CHECKS,
   type PermissionId,
   PERMISSIONS,
@@ -278,9 +279,34 @@ function ActionButtonSample({ name }: { name: string }) {
   );
 }
 
-export const ActionButtonStates = platesOf('ActionButton', ({ name }) => (
-  <ActionButtonSample name={name} />
-));
+/** The thirteen colours a company may pick, each on a filled button and on an outlined one, beside the default look of each. */
+function ActionButtonColours() {
+  const words = SAMPLES[useLanguage()];
+  return (
+    <Stack gap="xs" maw="100%">
+      <Group gap="xs">
+        <ActionButton meaning="main">{words.mainAction}</ActionButton>
+        {FLOW_COLOURS.map((colour) => (
+          <ActionButton key={colour} meaning="main" actColour={colour}>
+            {colour}
+          </ActionButton>
+        ))}
+      </Group>
+      <Group gap="xs">
+        <ActionButton meaning="other">{words.otherAction}</ActionButton>
+        {FLOW_COLOURS.map((colour) => (
+          <ActionButton key={colour} meaning="other" actColour={colour}>
+            {colour}
+          </ActionButton>
+        ))}
+      </Group>
+    </Stack>
+  );
+}
+
+export const ActionButtonStates = platesOf('ActionButton', ({ name }) =>
+  name === 'In a colour' ? <ActionButtonColours /> : <ActionButtonSample name={name} />,
+);
 
 /** A block's buttons in a row, drawn by the part itself: one gap, at the end. */
 function ActionRowSample({ name }: { name: string }) {

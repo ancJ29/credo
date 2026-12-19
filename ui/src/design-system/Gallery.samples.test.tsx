@@ -1,3 +1,4 @@
+import { FLOW_COLOURS } from '@credo/shared';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -33,11 +34,20 @@ describe('Gallery, the samples', () => {
       'Disabled',
       'Wide, on a phone',
       'With an icon',
+      'In a colour',
     ]);
     const busy = figure('Busy').getByRole('button');
     expect(busy.hasAttribute('data-loading')).toBe(true);
     expect(figure('Disabled').getByRole('button').hasAttribute('disabled')).toBe(true);
     expect(figure('With an icon').getByRole('button').querySelector('svg')).not.toBeNull();
+    const colours = figure('In a colour').getAllByRole('button');
+    expect(colours).toHaveLength(2 * (FLOW_COLOURS.length + 1));
+    expect(colours.filter((one) => one.getAttribute('data-variant') === 'filled')).toHaveLength(
+      FLOW_COLOURS.length + 1,
+    );
+    expect(colours.filter((one) => one.getAttribute('data-variant') === 'outline')).toHaveLength(
+      FLOW_COLOURS.length,
+    );
     const frame = part().getByTitle<HTMLIFrameElement>('Wide, on a phone, at the phone’s width');
     atWidth('phone');
     act(() => {

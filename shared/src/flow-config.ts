@@ -110,6 +110,8 @@ export const flowStatusSchema = z.strictObject({
   colour: z.enum(FLOW_COLOURS).optional(),
   /** The act that brings a record here, as the button names it ("Bắt đầu giao" for "Đang giao"); none, credo's words, or "Chuyển sang" and the status's name. Bounded as the name is. */
   act: z.strictObject({ vi: wordSchema, en: wordSchema }).optional(),
+  /** The colour the button that brings a record here is drawn in, wherever it shows; none, the page's own look for it. Never follows `colour`. */
+  actColour: z.enum(FLOW_COLOURS).optional(),
 });
 const kindConfigSchema = z.strictObject({
   statuses: z.array(flowStatusSchema).max(FLOW_LIMITS.statuses),

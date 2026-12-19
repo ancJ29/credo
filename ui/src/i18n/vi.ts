@@ -1803,6 +1803,8 @@ export const vi: Dictionary = {
       add: 'Thêm bước sau “{{name}}”',
       name: 'Tên bước',
       colour: 'Màu',
+      actColour: 'Màu nút',
+      actColourDefault: 'Mặc định',
       colourDefault: 'Màu mặc định',
       colourOf: 'Màu của {{name}}',
       colourHue: 'Màu {{n}}',

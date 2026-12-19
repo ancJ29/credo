@@ -251,7 +251,7 @@ export const GUIDELINE: {
         followed: 'yes',
       },
       {
-        says: 'A page has one main action, drawn as the filled button, and any other act is the other or the quiet one; a danger is red only at the last step of a delete: an act on one record, as switching a person off, is confirmed in a dialog over its page, and what changes a company for good keeps a page of its own (open item 306).',
+        says: 'A page has one main action, drawn as the filled button, and any other act is the other or the quiet one; a danger is red only at the last step of a delete: an act on one record, as switching a person off, is confirmed in a dialog over its page, and what changes a company for good keeps a page of its own (open item 306). A step’s button, the filled one included, and the opening press of a take-away may wear the colour the company picked for it (one of the thirteen step colours); the page still has one filled button, a button with none picked looks as it always did, and a take-away’s question and its last press stay as they are.',
         why: 'Two filled buttons ask the person to choose between equals, and a red button before the last step cries danger where there is none; the person finds the next step by its look. A record’s act is asked where the record is, and what cannot be undone for a whole company is asked where nothing else is.',
         heldBy: 'review',
         followed: 'yes',
@@ -816,6 +816,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'The width from which it is drawn (a tablet’s, or a PC’s); a narrower screen never shows it.',
         },
+        {
+          prop: 'actColour',
+          is: 'content',
+          line: 'The colour a company picked for the act, one of the thirteen step colours by name: a main is filled in it with white words, another is outlined in it (a white ground, its words and edge in the colour); a quiet one and a danger never take it, and with none the button looks as it always did.',
+        },
       ],
       decides: [
         {
@@ -828,7 +833,7 @@ export const GUIDELINE: {
         },
       ],
       fixes: [
-        'Its look from its meaning: the main action filled in the client’s colour, another the default look, a quiet one subtle, a danger red filled.',
+        'Its look from its meaning: the main action filled in the client’s colour, another the default look, a quiet one subtle, a danger red filled; a main or another given the company’s colour for its act wears it (filled, or outlined) in place.',
         'Its size: Mantine’s small, one size for every button.',
         'Its width: its words’ own, even in a column that stretches (and its place in a row unmoved), so no screen needs a wrapper or an `alignSelf` for it.',
         'Its place is its column’s, not its own: a page has one main action and a danger is only a delete’s last step, which the part cannot count; case 7 of the screens-on-parts plan holds one main a page file, and the rest, a danger’s place and a part drawn on a page, is the review’s, as the rule says.',
@@ -854,6 +859,10 @@ export const GUIDELINE: {
           line: 'At the width of its block, as a phone’s sheet draws it, tall enough for a thumb (44 px).',
         },
         { name: 'With an icon', line: 'A small picture before its words.' },
+        {
+          name: 'In a colour',
+          line: 'A company’s colour for the act: the thirteen on a filled button and on an outlined one, beside the default look of each.',
+        },
       ],
       serves: 'A page has one main action',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
@@ -1211,7 +1220,7 @@ export const GUIDELINE: {
         {
           prop: 'rows',
           is: 'content',
-          line: 'The record’s dangerous acts: for each, its title, the line that says what it does, the icon of its button and what the button does.',
+          line: 'The record’s dangerous acts: for each, its title, the line that says what it does, the icon of its button, what the button does and, where a company picked one, its colour: on a phone the row’s icon and title wear it in place of red (the zone’s title, triangle and fold stay red).',
         },
         {
           prop: 'collapsible',
@@ -1242,6 +1251,10 @@ export const GUIDELINE: {
       states: [
         { name: 'Two rows', tone: 'danger', line: 'Lock the account and delete the person.' },
         { name: 'One row', tone: 'danger', line: 'A locked person: the delete alone.' },
+        {
+          name: 'A row in a colour, on a phone',
+          line: 'Opened on a phone: one row’s icon and title in the colour a company picked, the other red, the zone’s title red above them.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/DangerZone.test.tsx' },
@@ -2483,7 +2496,7 @@ export const GUIDELINE: {
         {
           prop: 'acts',
           is: 'content',
-          line: 'The foot’s acts: the one main, the others before it, and whether the main is a danger, which is set at the start; given none, it has no foot.',
+          line: 'The foot’s acts: the one main (given a colour a company picked, it is filled in it, never in a danger), the others before it, and whether the main is a danger, which is set at the start; given none, it has no foot.',
         },
         {
           prop: 'problem',
@@ -2583,6 +2596,10 @@ export const GUIDELINE: {
           line: 'The tile at the start of the title row, beside the title and its subject, then the lines of what will happen, the last press a danger.',
         },
         { name: 'A refusal', tone: 'danger', line: 'The problem said inside it, over the foot.' },
+        {
+          name: 'A main in a colour',
+          line: 'The foot’s main filled in the colour a company picked for the act, not a danger.',
+        },
         { name: 'On a phone', line: 'The whole screen, its buttons at full width.' },
       ],
       serves: 'A page has one main action',
@@ -4177,7 +4194,7 @@ export const GUIDELINE: {
         {
           prop: 'acts',
           is: 'content',
-          line: 'The acts, one a column: each its key, its words (and, where they are too long to stand even, a `short` form drawn in their place, the whole still its name), its icon and what a press does, or the address it leads to outside the app; an act `only` the PC’s head’s is left out.',
+          line: 'The acts, one a column: each its key, its words (and, where they are too long to stand even, a `short` form drawn in their place, the whole still its name), its icon and what a press does, or the address it leads to outside the app; an act `only` the PC’s head’s is left out. An act given the colour a company picked draws its icon in it.',
         },
       ],
       decides: [],
@@ -4192,6 +4209,10 @@ export const GUIDELINE: {
           line: 'The sign-in acts and the call, in three columns; the password’s short word under its icon.',
         },
         { name: 'Two acts', line: 'A locked person’s unlock and the call, in two columns.' },
+        {
+          name: 'In colours',
+          line: 'Two acts, one icon in a company’s colour and one in the brand’s text colour, the words alike.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/QuickActs.test.tsx' },
@@ -4474,7 +4495,7 @@ export const GUIDELINE: {
         {
           prop: 'moves',
           is: 'content',
-          line: 'The statuses the company’s map allows from where the record stands, each its key and the act its button says (the company’s own, else “Chuyển sang” and the status’s name, never the status’s name alone); none draws no row.',
+          line: 'The statuses the company’s map allows from where the record stands, each its key, the act its button says (the company’s own, else “Chuyển sang” and the status’s name, never the status’s name alone) and, where the company picked one, the colour of that button (outlined in it); none draws no row.',
         },
         {
           prop: 'busy',
@@ -4494,7 +4515,7 @@ export const GUIDELINE: {
         {
           prop: 'main',
           is: 'content',
-          line: 'The one move the page makes its filled button, above the others, and the word it says; none keeps the row as it was.',
+          line: 'The one move the page makes its filled button, above the others, the word it says and, where the company picked one, its colour (filled in it); none keeps the row as it was.',
         },
         { prop: 'onMove', is: 'content', line: 'What a press does, given the status’s key.' },
         {
@@ -4528,6 +4549,10 @@ export const GUIDELINE: {
           line: 'Every button disabled and, under them, a line that says to save first.',
         },
         { name: 'Refused', line: 'The buttons and, under them, an error line that says why.' },
+        {
+          name: 'In colours',
+          line: 'A filled main and two others, outlined in the colours a company picked for them, and one with none picked in the default look.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/MoveRow.test.tsx' },

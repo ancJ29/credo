@@ -1013,6 +1013,90 @@ describe('FlowEditor, a step’s button name', () => {
   });
 });
 
+describe('FlowEditor, a step’s button colour', () => {
+  const colourBox = () =>
+    screen.queryByRole<HTMLInputElement>('combobox', { name: edit.actColour });
+  const own = (key: string, kind: 'order' | 'request' = 'order') =>
+    sentNow().kinds[kind].statuses.find((one) => one.key === key);
+
+  it('status-colors#S13: offers the button’s colour at every step the button’s name is offered at, and at no other', () => {
+    for (const open of [
+      'order/confirmed',
+      'order/cancelled',
+      'request/delivered',
+      'request/cancelled',
+    ]) {
+      show(DEFAULT_FLOW, { open });
+      expect(colourBox(), open).not.toBeNull();
+      cleanup();
+    }
+    for (const open of ['order/draft', 'order/fulfilled', 'request/waiting']) {
+      show(DEFAULT_FLOW, { open });
+      expect(colourBox(), open).toBeNull();
+      cleanup();
+    }
+    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way' });
+    expect(colourBox()).not.toBeNull();
+  });
+
+  it('status-colors#S3: offers “Mặc định” first and the thirteen after it, each hue named after its department or by its number, each drawn as a filled button in its colour', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way', departments: DEPARTMENTS });
+    expect(colourBox()!.value).toBe(edit.actColourDefault);
+    const names = await optionsOf(user, colourBox()!);
+    expect(names).toEqual([
+      edit.actColourDefault,
+      edit.colourInfo,
+      edit.colourSuccess,
+      edit.colourWarning,
+      edit.colourDanger,
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
+        const holder = DEPARTMENTS.find(({ colourSlot }) => colourSlot === n);
+        return holder
+          ? edit.colourOf.replace('{{name}}', holder.name)
+          : edit.colourHue.replace('{{n}}', String(n));
+      }),
+    ]);
+    await user.click(colourBox()!);
+    const options = within(await screen.findByRole('listbox')).getAllByRole('option');
+    const swatches = options.map((option) => option.querySelector('.mantine-Badge-root'));
+    expect(swatches[0]).toBeNull();
+    expect(swatches.slice(1).every((one) => one?.getAttribute('data-variant') === 'filled')).toBe(
+      true,
+    );
+    expect(swatches[5]?.getAttribute('style')).toContain('--credo-dept-1');
+    expect(swatches[13]?.getAttribute('style')).toContain('--credo-dept-9');
+  });
+
+  it('status-colors#S3: the choice sets the button’s colour and sends it, apart from the step’s own colour, and “Mặc định” takes it off', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way' });
+    expect(own('on-the-way')).not.toHaveProperty('actColour');
+    await choose(user, colourBox()!, edit.colourHue.replace('{{n}}', '7'));
+    expect(own('on-the-way')).toMatchObject({ colour: 'hue-3', actColour: 'hue-7' });
+    // the path says the press in that colour
+    const press = within(screen.getByRole('list', { name: words.flow.kind.order }))
+      .getAllByText('Bắt đầu giao')
+      .find((one) => one.getAttribute('data-colour') !== null);
+    expect(press?.getAttribute('data-colour')).toBe('hue-7');
+    expect(press?.getAttribute('style')).toContain('--credo-dept-7');
+    await choose(user, colourBox()!, edit.actColourDefault);
+    expect(own('on-the-way')).not.toHaveProperty('actColour');
+    expect(own('on-the-way')).toBeDefined();
+  });
+
+  it('status-colors#S5: a stage’s own step given a button colour is listed with credo’s word, and unlisted again once the colour goes', async () => {
+    show(DEFAULT_FLOW, { open: 'order/cancelled' });
+    await choose(user, colourBox()!, edit.colourInfo);
+    expect(own('cancelled')).toEqual({
+      key: 'cancelled',
+      stage: 'cancelled',
+      word: { vi: states.cancelled, en: DICTIONARIES.en.orders.state.cancelled },
+      actColour: 'info',
+    });
+    await choose(user, colourBox()!, edit.actColourDefault);
+    expect(own('cancelled')).toBeUndefined();
+  });
+});
+
 /** The demo company's order with two steps of its own, the first already naming “Soạn hàng”. */
 function DEMO_PREPARED_OWN(): FlowConfig {
   return {

@@ -1,6 +1,7 @@
 import {
   DEFAULT_FLOW,
   FLOW_KINDS,
+  type FlowColour,
   type FlowConfig,
   type FlowRecord,
   type Language,
@@ -10,6 +11,7 @@ import {
   type RequestState,
   statusOf,
   statusAct,
+  statusActColour,
   statusColourOf,
   statusWord,
   statusWordOf,
@@ -49,6 +51,13 @@ export function usePressActs(page: PageProps) {
   const language = useTranslation().i18n.language as Language;
   return (kind: 'order' | 'request', button: string): string | undefined =>
     statusAct(flow, kind, FLOW_KINDS[kind].buttons[button].to, language);
+}
+
+/** The colour the company gave the button of a press of credo's, read as the act is: from the stage's own step the engine's button lands on (the same presses, `usePressActs`), or none, and the press keeps the page's look. The sends, "Hủy phần còn lại" and "Không giao được" never ask. */
+export function usePressColours(page: PageProps) {
+  const flow = useFlow(page);
+  return (kind: 'order' | 'request', button: string): FlowColour | undefined =>
+    statusActColour(flow, kind, FLOW_KINDS[kind].buttons[button].to);
 }
 
 /** credo's words for one of its presses in a language, as the page says them: the confirm of a company that confirms first is “Xác nhận đơn”. What the editor compares a button name with. */

@@ -3,6 +3,7 @@ import {
   type FlowConfig,
   type FlowKinds,
   type Language,
+  statusActColour,
   statusColour,
   statusTurn,
   statusWord,
@@ -12,7 +13,7 @@ import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { SectionCard } from '../components/organisms/SectionCard';
-import { deptColour, PHONE_QUERY, TONES, TOKENS, TYPE } from '../design-system/tokens';
+import { deptColour, flowInk, PHONE_QUERY, TONES, TOKENS, TYPE } from '../design-system/tokens';
 import { useStateWord } from '../flow';
 import { flowPath, type FlowStep, stageOf, type TurnDepartment } from '../flowView';
 import { useIconSizes } from '../iconSizes';
@@ -85,17 +86,37 @@ export function FlowPath({
       ? t('orders.confirmAlone')
       : t(`flow.button.${kind}.${button}`, { defaultValue: button });
 
+  // a press's line with the button's name drawn in the colour the company gave that button, where it gave one
+  const SPLIT = '\u0000';
+  const press = (step: FlowStep, key: 'flow.path.press' | 'flow.path.pressAny', name: string) => {
+    const colour = statusActColour(config, kind, step.key);
+    const line = t(key, { button: SPLIT });
+    if (colour === undefined) return t(key, { button: name });
+    const [before, after] = line.split(SPLIT);
+    return (
+      <>
+        {before}
+        <Text span {...TYPE.caption} c={flowInk(colour)} data-colour={colour}>
+          {name}
+        </Text>
+        {after}
+      </>
+    );
+  };
+
   const how = (step: FlowStep) => (
     <>
       {step.how.buttons.map(({ button, anywhere }) => (
         <Text key={button} {...TYPE.caption}>
-          {t(anywhere ? 'flow.path.pressAny' : 'flow.path.press', {
-            button: actOf(step) ?? credoWord(button),
-          })}
+          {press(
+            step,
+            anywhere ? 'flow.path.pressAny' : 'flow.path.press',
+            actOf(step) ?? credoWord(button),
+          )}
         </Text>
       ))}
       {step.how.buttons.length === 0 && step.led && actOf(step) !== undefined && (
-        <Text {...TYPE.caption}>{t('flow.path.press', { button: actOf(step) })}</Text>
+        <Text {...TYPE.caption}>{press(step, 'flow.path.press', actOf(step)!)}</Text>
       )}
       {step.how.rules.length > 0 && (
         <Text {...TYPE.caption}>

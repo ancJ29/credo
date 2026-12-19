@@ -105,18 +105,21 @@ const SAMPLE_MOVES: Record<'one' | 'three' | 'none named', Move[]> = {
 function MoveRowSample({
   state,
 }: {
-  state: 'none' | 'one' | 'three' | 'unnamed' | 'busy' | 'held' | 'refused';
+  state: 'none' | 'one' | 'three' | 'unnamed' | 'busy' | 'held' | 'refused' | 'coloured';
 }) {
   const { t } = useTranslation();
   const moves =
     state === 'none'
       ? []
-      : SAMPLE_MOVES[state === 'one' ? 'one' : state === 'unnamed' ? 'none named' : 'three'];
+      : state === 'coloured'
+        ? COLOURED_MOVES.moves
+        : SAMPLE_MOVES[state === 'one' ? 'one' : state === 'unnamed' ? 'none named' : 'three'];
   return (
     <Box w={480} maw="100%">
       <MoveRow
         label={t('orders.statusMoves')}
         moves={moves}
+        main={state === 'coloured' ? COLOURED_MOVES.main : undefined}
         busy={state === 'busy'}
         disabled={state === 'held'}
         hint={state === 'held' ? t('orders.saveFirst') : undefined}
@@ -131,6 +134,16 @@ function MoveRowSample({
   );
 }
 
+/** A filled main and two others in the colours a company picked, and one with none picked. */
+const COLOURED_MOVES: { main: Move; moves: Move[] } = {
+  main: { key: 'confirmed', word: 'Chốt đơn', colour: 'hue-2' },
+  moves: [
+    { key: 'on-the-way', word: 'Bắt đầu giao', colour: 'success' },
+    { key: 'at-the-door', word: 'Đã đến nơi', colour: 'danger' },
+    { key: 'back', word: 'Chuyển sang Chờ giao' },
+  ],
+};
+
 export const MoveRowStates: State[] = [
   { name: 'No move', node: <MoveRowSample state="none" /> },
   { name: 'One move', node: <MoveRowSample state="one" /> },
@@ -139,6 +152,7 @@ export const MoveRowStates: State[] = [
   { name: 'Busy', node: <MoveRowSample state="busy" /> },
   { name: 'Held', node: <MoveRowSample state="held" /> },
   { name: 'Refused', node: <MoveRowSample state="refused" /> },
+  { name: 'In colours', node: <MoveRowSample state="coloured" /> },
 ];
 
 /** An order's three steps with the record at the first, the second, the end, or standing at a status of its company's own. */

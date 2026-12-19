@@ -11,6 +11,7 @@ import {
 } from '@credo/shared';
 import {
   ActionIcon,
+  Badge,
   Checkbox,
   Group,
   Select,
@@ -29,9 +30,17 @@ import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { Tooltip } from '../components/atoms/Tooltip';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { ICON_SIZES, PRESS, PRESS_QUERY, TYPE, WIDE_QUERY } from '../design-system/tokens';
+import {
+  flowTone,
+  ICON_SIZES,
+  PRESS,
+  PRESS_QUERY,
+  TYPE,
+  WIDE_QUERY,
+} from '../design-system/tokens';
 import { useCredoWords, useStateWord } from '../flow';
 import {
+  actColourIn,
   actIn,
   addStatus,
   canAdd,
@@ -53,6 +62,7 @@ import {
   removeStatus,
   renameStatus,
   setAct,
+  setActColour,
   setColour,
   setConfirmFirst,
   setGoods,
@@ -296,6 +306,35 @@ function StatusPanel({
             {actBox(t('flow.edit.actEn'), 'en')}
           </>
         ))}
+      {offersAct && (
+        <Select
+          label={t('flow.edit.actColour')}
+          allowDeselect={false}
+          value={actColourIn(draft, kind, key) ?? ''}
+          data={[
+            { value: '', label: t('flow.edit.actColourDefault') },
+            ...FLOW_COLOURS.map((colour) => ({ value: colour, label: colourName(colour) })),
+          ]}
+          renderOption={({ option }) =>
+            option.value === '' ? (
+              option.label
+            ) : (
+              // the button as it would be drawn, filled in the colour with its words: a picture beside the name, not a press
+              <Badge variant="filled" color={flowTone(option.value)} tt="none">
+                {option.label}
+              </Badge>
+            )
+          }
+          onChange={(to) =>
+            onChange(
+              setActColour(FLOW_KINDS, draft, kind, key, to || null, {
+                vi: placeholder('vi'),
+                en: placeholder('en'),
+              }),
+            )
+          }
+        />
+      )}
       {goods &&
         (goods.length === 1 ? (
           <Text>{t('flow.edit.goodsFixed', { word: goodsWord(goods[0]) })}</Text>

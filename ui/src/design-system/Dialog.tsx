@@ -112,7 +112,14 @@ function DialogSample({ name }: { name: string }) {
         {...shared}
         title={t('person.emailTitle')}
         problem={name === 'A refusal' ? t('person.emailFailed') : undefined}
-        acts={{ main: { label: t('parts.save'), onClick: close }, others: [cancel] }}
+        acts={{
+          main: {
+            label: t('parts.save'),
+            onClick: close,
+            colour: name === 'A main in a colour' ? 'hue-2' : undefined,
+          },
+          others: [cancel],
+        }}
       >
         <TextInput label={t('person.emailNew')} defaultValue="lan@example.com" />
       </Dialog>
