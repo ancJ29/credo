@@ -200,20 +200,28 @@ export function ContactBlock({
   customer,
   act,
   fill = true,
+  aside,
 }: {
   page: PageProps;
   customer: OrderCustomer;
   act?: boolean;
+  /** A copy whose name, phone and address a head above already draws (see `CustomerBlock`'s `aside`). */
+  aside?: OrderCustomer;
   /** False where the copy is final (a delivered request's): its phone and address are never filled from the list (its code is still read from it). */
   fill?: boolean;
 }) {
   const code = customerCodeNow(useCodesNow(page, ['customers']), customer);
   if (!fill || !mayFill(page.user)) {
     return (
-      <CustomerBlock customer={customer} code={code} to={customerPathFor(page.user, customer)} />
+      <CustomerBlock
+        customer={customer}
+        code={code}
+        to={customerPathFor(page.user, customer)}
+        aside={aside}
+      />
     );
   }
-  return <FilledBlock page={page} customer={customer} code={code} act={act} />;
+  return <FilledBlock page={page} customer={customer} code={code} act={act} aside={aside} />;
 }
 
 function FilledBlock({
@@ -221,11 +229,13 @@ function FilledBlock({
   customer,
   code,
   act,
+  aside,
 }: {
   page: PageProps;
   customer: OrderCustomer;
   code: string;
   act?: boolean;
+  aside?: OrderCustomer | undefined;
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
@@ -245,7 +255,12 @@ function FilledBlock({
           : t('person.edit');
   return (
     <Stack gap="sm">
-      <CustomerBlock customer={shown} code={code} to={customerPathFor(page.user, customer)} />
+      <CustomerBlock
+        customer={shown}
+        code={code}
+        to={customerPathFor(page.user, customer)}
+        aside={aside}
+      />
       {act && doc !== null && copyLacks && (
         <ActionButton meaning="other" wide={phone} onClick={() => setOpen(true)}>
           {words}
