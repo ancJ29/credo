@@ -50,7 +50,9 @@ describe('the note of an order is read where the order and its delivery are', ()
         language: 'vi',
         override: noted,
       });
-      expect(await screen.findByText(said)).toBeTruthy();
+      // the page of one delivery heads the note as the office's, apart from the card's line
+      expect(await screen.findByText(words.myDeliveries.officeNote)).toBeTruthy();
+      expect(await screen.findByText(NOTE)).toBeTruthy();
       page.unmount();
     }
   });
@@ -62,7 +64,9 @@ describe('the note of an order is read where the order and its delivery are', ()
       language: 'vi',
       override: noted,
     });
-    expect(await screen.findByText(said)).toBeTruthy();
+    // the delivery's own page holds the note in its information tab, headed "for the driver"
+    expect(await screen.findByText(words.orders.noteForDriver)).toBeTruthy();
+    expect(await screen.findByText(NOTE)).toBeTruthy();
     request.unmount();
 
     const order = openApp(`/orders/${sent.id}`, { as: LAN, language: 'vi', override: noted });

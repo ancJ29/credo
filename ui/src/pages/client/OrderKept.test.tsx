@@ -19,12 +19,14 @@ afterEach(() => {
 
 const words = DICTIONARIES.vi;
 
+/** The give window is titled by the act and the order it is for, so its name is read by its start. */
+const giveTitle = new RegExp(`^${words.orders.confirm}`);
+
 /** The give window's own press: the page's press under it has the same name, so it is read inside the window. */
 const giveSubmit = () =>
-  within(screen.getByRole('dialog', { name: words.orders.confirm })).getByRole<HTMLButtonElement>(
-    'button',
-    { name: words.orders.confirmSubmit },
-  );
+  within(screen.getByRole('dialog', { name: giveTitle })).getByRole<HTMLButtonElement>('button', {
+    name: words.orders.confirmSubmit,
+  });
 const DRIVER = 'Võ Thanh Tùng';
 const LAN = 'EMP-0001';
 const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
@@ -95,10 +97,10 @@ describe('what a person chose or typed on an order stays when the window’s wid
     await chosen();
 
     turnTo('phone');
-    expect(screen.getByRole('dialog', { name: words.orders.confirm })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: giveTitle })).toBeTruthy();
     turnTo('wide');
 
-    expect(screen.getByRole('dialog', { name: words.orders.confirm })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: giveTitle })).toBeTruthy();
     expect(shown()).toEqual(KEPT);
   });
 

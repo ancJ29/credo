@@ -17,11 +17,15 @@ import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
 
+/** The give window is titled by the act and the order it is for, so its name is read by its start. */
+const giveTitle = new RegExp(`^${words.orders.confirm}`);
+
 /** The give window's own press: the page's press under it has the same name, so it is read inside the window. */
 const giveSubmitLater = async () =>
-  within(
-    await screen.findByRole('dialog', { name: words.orders.confirm }),
-  ).getByRole<HTMLButtonElement>('button', { name: words.orders.confirmSubmit });
+  within(await screen.findByRole('dialog', { name: giveTitle })).getByRole<HTMLButtonElement>(
+    'button',
+    { name: words.orders.confirmSubmit },
+  );
 const user = userEvent.setup({ delay: null });
 const OWNER = 'Nguyễn Thị Hoa';
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
@@ -388,7 +392,7 @@ describe('a window over a window, on a phone', () => {
 
   it('Escape closes the window on top alone, and the window under it is still open with its cross again', async () => {
     await draft('phone');
-    const under = await screen.findByRole('dialog', { name: words.orders.confirm });
+    const under = await screen.findByRole('dialog', { name: giveTitle });
     expect(within(under).queryByRole('button', { name: words.parts.close })).not.toBeNull();
 
     await openAdd();
@@ -400,7 +404,7 @@ describe('a window over a window, on a phone', () => {
       expect(screen.queryByRole('dialog', { name: /Thêm nhân viên/ })).toBeNull(),
     );
     expect(within(under).queryByRole('button', { name: words.parts.close })).not.toBeNull();
-    expect(screen.getByRole('dialog', { name: words.orders.confirm })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: giveTitle })).toBeTruthy();
   });
 
   it('loses nothing typed or shown to a turn of the tablet across 768, while the name is typed and while the message is open', async () => {

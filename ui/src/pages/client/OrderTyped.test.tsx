@@ -32,12 +32,14 @@ import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
 
+/** The give window is titled by the act and the order it is for, so its name is read by its start. */
+const giveTitle = new RegExp(`^${words.orders.confirm}`);
+
 /** The give window's own press: the page's press under it has the same name, so it is read inside the window. */
 const giveSubmit = () =>
-  within(screen.getByRole('dialog', { name: words.orders.confirm })).getByRole<HTMLButtonElement>(
-    'button',
-    { name: words.orders.confirmSubmit },
-  );
+  within(screen.getByRole('dialog', { name: giveTitle })).getByRole<HTMLButtonElement>('button', {
+    name: words.orders.confirmSubmit,
+  });
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 const FIRST = DEMO_CUSTOMERS[0].name;
 const SECOND = DEMO_CUSTOMERS[1].name;
@@ -55,7 +57,7 @@ const productBox = () =>
 const chooseProduct = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await productBox());
   // the products arrive after the list opens, and a whole run's load keeps them past the default second
-  const list = await screen.findByRole('listbox');
+  const list = await screen.findByRole('listbox', {}, { timeout: 10_000 });
   await user.click(
     await within(list).findByRole('option', { name: named(PRODUCT) }, { timeout: 10_000 }),
   );

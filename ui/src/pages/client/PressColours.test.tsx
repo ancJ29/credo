@@ -7,7 +7,7 @@ import { openApp, type Spied } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
-import { TONES } from '../../design-system/tokens';
+import { flowTone } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -79,7 +79,7 @@ const colourOf = (button: HTMLElement) => button.getAttribute('data-colour');
 const [CONFIRMED, CANCELLED] = [STAGE_LOOKS['confirmed'].colour, STAGE_LOOKS['cancelled'].colour];
 
 describe('credo’s own presses wear the colour the company gave their button', () => {
-  it('status-colors#S14: a phone’s filled confirm and its dialog’s main wear the confirm’s colour, and a send of a confirmed order, which credo words alone, wears none', async () => {
+  it('status-colors#S14: a phone’s filled confirm wears the confirm’s colour, its dialog’s main and a send of a confirmed order, which credo words alone, wear none', async () => {
     atWidth('phone');
     const drawn = openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: flowIs() });
 
@@ -88,9 +88,10 @@ describe('credo’s own presses wear the colour the company gave their button', 
     expect(confirm.getAttribute('data-look')).toBe('filled');
     await user.click(confirm);
     const dialog = within(await screen.findByRole('dialog'));
-    expect(colourOf(dialog.getByRole('button', { name: words.orders.confirmSubmit }))).toBe(
-      'hue-2',
-    );
+    // the window's own main press keeps the window's look: the colour is the page's press alone
+    expect(
+      dialog.getByRole('button', { name: words.orders.confirmSubmit }).hasAttribute('data-colour'),
+    ).toBe(false);
     drawn.unmount();
 
     openApp(`/orders/${unsent.id}`, {
@@ -136,12 +137,10 @@ describe('credo’s own presses wear the colour the company gave their button', 
     expect(confirm.getAttribute('data-look')).toBe('filled');
     await user.click(confirm);
     expect(
-      colourOf(
-        within(await screen.findByRole('dialog')).getByRole('button', {
-          name: words.orders.confirmSubmit,
-        }),
-      ),
-    ).toBe('hue-2');
+      within(await screen.findByRole('dialog'))
+        .getByRole('button', { name: words.orders.confirmSubmit })
+        .hasAttribute('data-colour'),
+    ).toBe(false);
     await user.click(screen.getByRole('button', { name: words.parts.close }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const cancel = await screen.findByRole('button', { name: words.orders.cancelOrder });
@@ -189,7 +188,7 @@ describe('credo’s own presses wear the colour the company gave their button', 
     await user.click(cancel);
     await user.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
     const last = screen.getByRole('button', {
-      name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
+      name: words.orders.cancelNoteConfirm,
     });
     expect(last.hasAttribute('data-colour')).toBe(false);
   });
@@ -205,17 +204,19 @@ describe('credo’s own presses wear the colour the company gave their button', 
 
     await user.upload(await screen.findByLabelText(words.myDeliveries.photoField), picture());
     const send = await screen.findByRole('button', { name: words.myDeliveries.send });
-    expect(colourOf(send)).toBe('hue-5');
-    expect(send.getAttribute('data-look')).toBe('filled');
-    expect(
-      screen.getByRole('button', { name: words.myDeliveries.again }).hasAttribute('data-colour'),
-    ).toBe(false);
+    // the driver's page draws its presses as its own tones: the delivered press carries the company's colour as its ground
+    expect(send.getAttribute('data-tone')).toBe('success');
+    expect(send.getAttribute('style') ?? '').toContain(`--press-bg: ${flowTone('hue-5')?.solid}`);
+    const retake = screen.getByRole('button', { name: words.myDeliveries.retake });
+    expect(retake.getAttribute('data-tone')).toBe('plain');
+    expect(retake.getAttribute('style') ?? '').not.toContain('--press-bg: #');
     // the failed press keeps the page’s look: no colour of the company’s, its own danger tone
-    await user.click(screen.getByRole('button', { name: words.parts.dangerZone }));
-    const fail = await screen.findByRole('button', { name: words.myDeliveries.fail });
+    await user.click(screen.getByRole('button', { name: words.myDeliveries.fail }));
+    const fail = await screen.findByRole('button', { name: words.myDeliveries.failMain });
+    expect(fail.getAttribute('data-tone')).toBe('danger');
     expect(fail.hasAttribute('data-colour')).toBe(false);
     expect(fail.getAttribute('style') ?? '').not.toContain('--credo-dept');
-    expect(fail.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.danger}`);
+    expect(fail.getAttribute('style') ?? '').not.toContain('--press-bg: #');
   });
 
   it('status-colors#S14: with no colour given a press wears its stage’s own colour, as its badge does', async () => {

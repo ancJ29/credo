@@ -184,7 +184,11 @@ describe('one filled button a page: the order’s notices and day move', () => {
         }),
     });
     await screen.findByText(/^Đơn vừa được sửa lúc/);
-    expect(filled()).toEqual([words.myDeliveries.deliver]);
+    // the driver's page draws its presses in its bottom bar, whose filled one is the tone "main" (not the shared data-meaning)
+    expect(
+      [...document.querySelectorAll('[data-tone="main"]')].map((one) => one.textContent),
+    ).toEqual([words.myDeliveries.deliver]);
+    expect(filled()).toEqual([]);
     expect(screen.getByRole('button', { name: words.orders.seen })).toBeTruthy();
   });
 });
