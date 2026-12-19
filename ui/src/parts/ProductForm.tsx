@@ -148,7 +148,7 @@ export function ProductForm({
       code: codeBox.normal,
       name: nameValue.data,
       unit: unitValue.data,
-      price: prices ? priceValue.data : product.price,
+      price: prices && priceValue.success ? priceValue.data : product.price,
       stocked,
       extra: extraValue.data,
     });
@@ -216,25 +216,25 @@ export function ProductForm({
             onChange={(event) => setUnit(event.currentTarget.value)}
           />
           {prices && (
-          <NumberInput
-            label={t('lists.columns.price')}
-            required
-            description={t('lists.write.price')}
-            // Nothing is cut or clamped by the box: what is typed or pasted stays as it is,
-            // and the shared schema refuses a minus, a decimal or a size out of range.
-            hideControls
-            allowDecimal
-            allowNegative
-            clampBehavior="none"
-            min={1}
-            max={PRICE_MAX}
-            thousandSeparator={group}
-            decimalSeparator={decimal}
-            allowedDecimalSeparators={[decimal]}
-            value={price}
-            error={tried && !priceValue.success ? t('lists.products.priceInvalid') : undefined}
-            onChange={setPrice}
-          />
+            <NumberInput
+              label={t('lists.columns.price')}
+              required
+              description={t('lists.write.price')}
+              // Nothing is cut or clamped by the box: what is typed or pasted stays as it is,
+              // and the shared schema refuses a minus, a decimal or a size out of range.
+              hideControls
+              allowDecimal
+              allowNegative
+              clampBehavior="none"
+              min={1}
+              max={PRICE_MAX}
+              thousandSeparator={group}
+              decimalSeparator={decimal}
+              allowedDecimalSeparators={[decimal]}
+              value={price}
+              error={tried && !priceValue.success ? t('lists.products.priceInvalid') : undefined}
+              onChange={setPrice}
+            />
           )}
         </FieldPair>
       ) : (

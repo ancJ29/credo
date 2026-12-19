@@ -21,7 +21,12 @@ import { usePhone } from '../../usePhone';
 import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
 import { useStatusWords } from '../../flow';
-import { type Cell, DeliveryTable, useDeliveryQuick, useDeliveryRow } from '../../parts/DayDeliveries';
+import {
+  type Cell,
+  DeliveryTable,
+  useDeliveryQuick,
+  useDeliveryRow,
+} from '../../parts/DayDeliveries';
 
 /** The keys the page's address holds its days under, and the address of the page: the page reads the keys, and every
  * page that links back writes the address. One day is `?day=`, as every old link writes it; a range adds `to`, written

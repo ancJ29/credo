@@ -289,12 +289,12 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 </Stack>
               </Panel>
               <LinesTable
-                    lines={request.lines}
-                    total={request.total}
-                    codes={codes}
-                    prices={prices}
-                    totalShown={collects}
-                  />
+                lines={request.lines}
+                total={request.total}
+                codes={codes}
+                prices={prices}
+                totalShown={collects}
+              />
               {collects && (
                 <Text {...TYPE.bodyStrong}>
                   {t('orders.collect', { total: money(request.total) })}

@@ -272,12 +272,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 </Stack>
               </Panel>
               <LinesTable
-                  lines={request.lines}
-                  total={request.total}
-                  codes={codes}
-                  prices={prices}
-                  totalShown
-                />
+                lines={request.lines}
+                total={request.total}
+                codes={codes}
+                prices={prices}
+                totalShown
+              />
             </>
           )}
           <Text fw={WEIGHTS.title} size="lg">

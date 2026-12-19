@@ -36,7 +36,12 @@ const KINDS: Record<
         fields: [
           { label: t('lists.columns.unit'), value: record.unit },
           ...(prices
-            ? [{ label: t('lists.columns.price'), value: t('orders.money', { amount: record.price }) }]
+            ? [
+                {
+                  label: t('lists.columns.price'),
+                  value: t('orders.money', { amount: record.price }),
+                },
+              ]
             : []),
         ],
       },

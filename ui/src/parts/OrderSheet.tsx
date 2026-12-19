@@ -77,11 +77,15 @@ export function OrderSheet({
         },
         {
           title: t('orders.lines'),
-          body: <LinesTable lines={order.lines} total={order.total}
-            rows
-            codes={codes}
-            prices={prices}
-          />,
+          body: (
+            <LinesTable
+              lines={order.lines}
+              total={order.total}
+              rows
+              codes={codes}
+              prices={prices}
+            />
+          ),
         },
         { title: t('orders.sentTitle'), body: said },
       ]}

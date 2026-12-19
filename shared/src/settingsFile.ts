@@ -150,9 +150,7 @@ export function staffPartsOf(
     departments: setup.departments.map(({ name, permissions }) =>
       fileUnitOf({
         name,
-        permissions: setup.base
-          ? comesTo(permissions, commonLayer(setup.base) ?? {})
-          : permissions,
+        permissions: setup.base ? comesTo(permissions, commonLayer(setup.base) ?? {}) : permissions,
       }),
     ),
     positions: setup.positions.map(fileUnitOf),
@@ -532,7 +530,11 @@ export function mergeStaff(
     heldTwice: (['departments', 'positions'] as const).flatMap((part) => {
       const held = file[part];
       if (!held) return [];
-      const merged = units(stored[part], held, part === 'departments' ? commonLayer(stored.base) : undefined);
+      const merged = units(
+        stored[part],
+        held,
+        part === 'departments' ? commonLayer(stored.base) : undefined,
+      );
       const names = new Set(
         namesHeldTwice(merged).flatMap((at) =>
           merged.slice(at, at + 1).map((unit) => unit.name.trim()),

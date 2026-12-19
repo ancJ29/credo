@@ -88,8 +88,7 @@ export function kindTable({
   const own = ownColumnWidth(Math.max(1, inList));
   const fixed = FIXED[kind]
     .filter(({ id }) => prices || id !== 'price')
-    .map(
-    ({ id, byDefault, width, number, oneLine, fit, whole, searched }): ListColumn<Shown> => ({
+    .map(({ id, byDefault, width, number, oneLine, fit, whole, searched }): ListColumn<Shown> => ({
       key: id,
       label: t(`lists.columns.${id}`),
       group: 'basic',
@@ -103,8 +102,7 @@ export function kindTable({
       words: (row) => (searched ? [row[id]!] : []),
       // An empty fact says "—", in every column.
       cell: (row) => row[id] || '—',
-    }),
-  );
+    }));
   // The figures stand after the tick of the stock, "—" where the product keeps none and nothing where they are not known yet.
   const figures = (stock ? FIGURES[kind] : []).map(({ id, word }): ListColumn<Shown> => ({
     key: id,
