@@ -1,4 +1,4 @@
-import type { Order } from '@credo/shared';
+import { isWalkIn, type Order } from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -76,6 +76,8 @@ describe('the customer an order’s page draws', () => {
       shrink,
     };
   };
+  if (isWalkIn(cancelled.customer)) throw new Error('a walk-in buyer');
+  const { code } = cancelled.customer;
   const name = new RegExp(cancelled.customer.name);
 
   it('draws every line of the customer where its head draws none, and leaves out those the head already shows', async () => {
@@ -85,7 +87,7 @@ describe('the customer an order’s page draws', () => {
 
     draw(<OrderCustomer page={pageOf()} order={cancelled} seesDeliveries inHead />, 'vi');
     // the code stays (the head draws no code); the name the head draws is left out
-    await screen.findByText(new RegExp(String(cancelled.customer.code)));
+    await screen.findByText(new RegExp(code));
     expect(screen.queryByText(name)).toBeNull();
   });
 });

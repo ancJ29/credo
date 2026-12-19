@@ -89,7 +89,7 @@ describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp�
     atWidth('wide');
     const cases: [(spied: Spied) => void, string][] = [
       [
-        (spied) => spied.moveOrderStatus.mockResolvedValue({ kind: 'conflict', current: null }),
+        (spied) => spied.moveOrderStatus.mockResolvedValue({ kind: 'conflict' } as never),
         words.orders.statusMoveRefused,
       ],
       [

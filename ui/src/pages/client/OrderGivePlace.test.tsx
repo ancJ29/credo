@@ -102,7 +102,9 @@ describe('the give window’s address', () => {
     await user.click(give(dialog));
 
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
-    expect(drawn.api.confirmOrder.mock.calls[0]?.[1].place).toEqual({ address: THIRD });
+    expect(
+      (drawn.api.confirmOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
+    ).toEqual({ address: THIRD });
   });
 
   it('with one known, shows it and takes the typed one only after a press, and a press goes back to it', async () => {
@@ -118,7 +120,9 @@ describe('the give window’s address', () => {
 
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
     // the order's own address is the one the order holds: no place is sent for it
-    expect(drawn.api.confirmOrder.mock.calls[0]?.[1].place).toBeUndefined();
+    expect(
+      (drawn.api.confirmOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
+    ).toBeUndefined();
   });
 
   it('with several, a select of them whose last choice types a new one; one from the book goes with its map link', async () => {
@@ -143,7 +147,9 @@ describe('the give window’s address', () => {
     await user.click(give(dialog));
 
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
-    expect(drawn.api.confirmOrder.mock.calls[0]?.[1].place).toEqual({
+    expect(
+      (drawn.api.confirmOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
+    ).toEqual({
       address: SECOND,
       mapUrl: MAP,
     });
@@ -159,6 +165,8 @@ describe('the give window’s address', () => {
     await user.click(give(dialog));
 
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
-    expect(drawn.api.confirmOrder.mock.calls[0]?.[1].place).toEqual({ address: THIRD });
+    expect(
+      (drawn.api.confirmOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
+    ).toEqual({ address: THIRD });
   });
 });

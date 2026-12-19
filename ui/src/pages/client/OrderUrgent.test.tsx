@@ -115,7 +115,7 @@ describe('the order page’s urgent press', () => {
         spied.markOrderUrgent.mockImplementationOnce(
           () =>
             new Promise((release) => {
-              answer = () => release({ kind: 'conflict', current: null });
+              answer = () => release({ kind: 'conflict' } as never);
             }),
         ),
     });
