@@ -47,6 +47,7 @@ import {
   canMove,
   changed,
   colourIn,
+  iconIn,
   declaredRule,
   type FlowDraft,
   goodsAllowed,
@@ -387,6 +388,7 @@ function StatusPanel({
             status={step.stage as Status}
             word={option.label}
             stepColour={option.value === '' ? undefined : option.value}
+            stepIcon={iconIn(draft, kind, key)}
           />
         )}
         onChange={(to) =>

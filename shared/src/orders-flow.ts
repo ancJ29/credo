@@ -180,10 +180,17 @@ export const DEFAULT_FLOW: FlowConfig = {
       confirmFirst: true,
       statuses: [
         {
+          key: 'draft',
+          stage: 'draft',
+          word: { vi: 'Nháp', en: 'Draft' },
+          icon: 'clipboard-list',
+        },
+        {
           key: 'confirmed',
           stage: 'confirmed',
           word: { vi: 'Mới', en: 'New' },
           colour: 'hue-4',
+          icon: 'check',
           act: { vi: 'Mới', en: 'New' },
         },
         {
@@ -191,6 +198,7 @@ export const DEFAULT_FLOW: FlowConfig = {
           stage: 'confirmed',
           word: { vi: 'Đã xác nhận', en: 'Confirmed' },
           colour: 'hue-2',
+          icon: 'check',
           act: { vi: 'Xác nhận', en: 'Confirm' },
         },
         {
@@ -198,6 +206,7 @@ export const DEFAULT_FLOW: FlowConfig = {
           stage: 'confirmed',
           word: { vi: 'Có hàng', en: 'In stock' },
           colour: 'hue-1',
+          icon: 'package',
           act: { vi: 'Có hàng', en: 'Mark ready' },
         },
         {
@@ -205,13 +214,20 @@ export const DEFAULT_FLOW: FlowConfig = {
           stage: 'confirmed',
           word: { vi: 'Đã gửi', en: 'Shipped' },
           colour: 'warning',
+          icon: 'truck-delivery',
           act: { vi: 'Gửi hàng', en: 'Ship' },
         },
-        { key: 'fulfilled', stage: 'fulfilled', word: { vi: 'Đã giao', en: 'Delivered' } },
+        {
+          key: 'fulfilled',
+          stage: 'fulfilled',
+          word: { vi: 'Đã giao', en: 'Delivered' },
+          icon: 'package-export',
+        },
         {
           key: 'cancelled',
           stage: 'cancelled',
           word: { vi: 'Đã hủy', en: 'Cancelled' },
+          icon: 'file-off',
           act: { vi: 'Hủy', en: 'Cancel' },
         },
       ],

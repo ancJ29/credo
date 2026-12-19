@@ -230,7 +230,7 @@ export function renameStatus(
   if (!was && !own) return draft;
   const blank = word.vi === '' && word.en === '';
   if (!was && blank) return draft;
-  // a stage's own status that names a turn, a colour, an act or a button colour stays listed with credo's word (`fallback`, the stage's own in both languages) where both boxes are emptied
+  // a stage's own status that names a turn, a colour, an icon, an act or a button colour stays listed with credo's word (`fallback`, the stage's own in both languages) where both boxes are emptied
   const kept = own && blank && heldBesideWord(was) ? fallback : undefined;
   return {
     ...draft,
@@ -248,11 +248,12 @@ export function renameStatus(
 }
 
 type Status = KindConfig['statuses'][number];
-/** Whether a status holds anything of the company's besides its word: a turn, a colour, the act of its button or the colour of that button. A stage's own status is listed only while it holds a word or this. */
+/** Whether a status holds anything of the company's besides its word: a turn, a colour, an icon, the act of its button or the colour of that button. A stage's own status is listed only while it holds a word or this. */
 const heldBesideWord = (status: Status | undefined) =>
   status !== undefined &&
   (status.turn !== undefined ||
     status.colour !== undefined ||
+    status.icon !== undefined ||
     status.act !== undefined ||
     status.actColour !== undefined);
 /** Whether a stage's own status holds nothing but credo's own word (`fallback`) and so is unlisted. */
@@ -317,6 +318,10 @@ export function setTurn(
 /** The colour a status of the draft is given, none where none (its stage's colour stands). */
 export const colourIn = (draft: FlowDraft, kind: string, key: string) =>
   kindOf(draft.config, kind).statuses.find((one) => one.key === key)?.colour;
+
+/** The icon a status of the draft is given, none where none. */
+export const iconIn = (draft: FlowDraft, kind: string, key: string) =>
+  kindOf(draft.config, kind).statuses.find((one) => one.key === key)?.icon;
 
 /** A status's colour set to a name of the thirteen, or to none (`null`: its stage's colour). A stage's own status that is given a colour is listed with `fallback`, credo's own word in both languages; where the colour is taken off and nothing else of the company's is left on it, it is unlisted again. */
 export function setColour(
@@ -910,12 +915,13 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
     JSON.stringify({
       statuses: sorted(
         // each field in a fixed place: the order a status was built in is no change
-        kindOf(config, kind).statuses.map(({ key, stage, word, turn, colour, act, actColour }) => ({
+        kindOf(config, kind).statuses.map(({ key, stage, word, turn, colour, icon, act, actColour }) => ({
           key,
           stage,
           word: mended(word),
           turn,
           colour,
+          icon,
           act: act ? mended(act) : undefined,
           actColour,
         })),

@@ -13,6 +13,7 @@ import {
   statusAct,
   statusActColour,
   statusColourOf,
+  statusIconOf,
   statusWord,
   statusWordOf,
 } from '@credo/shared';
@@ -41,6 +42,8 @@ export function useStatusWords(page: PageProps) {
       statusWordOf(flow, kind, record, language),
     /** The company's colour for where a record stands, or none (its stage's colour stands). */
     colourOf: (kind: 'order' | 'request', record: FlowRecord) => statusColourOf(flow, kind, record),
+    /** The company's icon for where a record stands, or none. */
+    iconOf: (kind: 'order' | 'request', record: FlowRecord) => statusIconOf(flow, kind, record),
     /** The word of a status by its key, as a history line names it. */
     named: (kind: 'order' | 'request', key: string) => statusWord(flow, kind, key, language),
   };

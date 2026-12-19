@@ -1,4 +1,4 @@
-import type { DeliveryRequest, FlowColour, Language } from '@credo/shared';
+import type { DeliveryRequest, FlowColour, FlowIcon, Language } from '@credo/shared';
 import { isWalkIn, phoneShown } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
@@ -14,6 +14,7 @@ export function DeliverySheet({
   request,
   word,
   colour,
+  icon,
   own,
   codes,
   prices = true,
@@ -25,6 +26,7 @@ export function DeliverySheet({
   /** The company's own word for where the delivery stands, where it has one. */
   word?: string | undefined;
   colour?: FlowColour | undefined;
+  icon?: FlowIcon | undefined;
   own?: boolean;
   /** The customer's and the goods' codes as they are today (`useCodesNow`). */
   codes: CodesNow;
@@ -45,7 +47,7 @@ export function DeliverySheet({
       title={t('orders.requestTitle', { number: request.number })}
       tags={
         <>
-          <StatusBadge status={request.state} word={word} stepColour={colour} />
+          <StatusBadge status={request.state} word={word} stepColour={colour} stepIcon={icon} />
           {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
         </>
       }

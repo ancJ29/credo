@@ -1,5 +1,5 @@
 import type { Language } from './config';
-import type { FlowColour, FlowConfig, FlowKinds, FlowRecord } from './flow-config';
+import type { FlowColour, FlowIcon, FlowConfig, FlowKinds, FlowRecord } from './flow-config';
 import { statusOf } from './flow';
 import { FLOW_KINDS } from './kinds';
 import { can, type PermissionLayer } from './permissions';
@@ -64,6 +64,20 @@ export function statusColourOf(
   record: FlowRecord,
 ): FlowColour | undefined {
   return statusColour(flow, kind, statusOf(FLOW_KINDS, flow, kind, record));
+}
+
+/** The icon the company gave a status of a kind, or none. */
+export function statusIcon(flow: FlowConfig, kind: string, status: string): FlowIcon | undefined {
+  return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.icon;
+}
+
+/** The company's icon for where a record stands, or none. A status the company removed reads as its stage's own, which has none unless the company listed it. */
+export function statusIconOf(
+  flow: FlowConfig,
+  kind: string,
+  record: FlowRecord,
+): FlowIcon | undefined {
+  return statusIcon(flow, kind, statusOf(FLOW_KINDS, flow, kind, record));
 }
 
 /** Whether a company names a turn at any status of any kind. */

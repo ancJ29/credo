@@ -55,6 +55,7 @@ export function MyDeliveriesPage(page: PageProps) {
     prices: seesPrices(page.user),
     word: (request) => words.of('request', request),
     colour: (request) => words.colourOf('request', request),
+    icon: (request) => words.iconOf('request', request),
   });
   const phone = usePhone();
   const correctedWords = useCorrectedWords();
@@ -92,6 +93,7 @@ export function MyDeliveriesPage(page: PageProps) {
             status={request.state}
             word={words.of('request', request)}
             stepColour={words.colourOf('request', request)}
+            stepIcon={words.iconOf('request', request)}
             late={isLate(request, day)}
             urgent={isUrgent(request)}
           />

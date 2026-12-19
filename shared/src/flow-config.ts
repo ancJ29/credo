@@ -100,6 +100,16 @@ export const FLOW_COLOURS = [
   'hue-9',
 ] as const;
 export type FlowColour = (typeof FLOW_COLOURS)[number];
+/** The icons a company may give a step, by name from this list, never a free name: the six the legacy app's order statuses carry (Tabler's, drawn by the page). */
+export const FLOW_ICONS = [
+  'clipboard-list',
+  'check',
+  'package',
+  'truck-delivery',
+  'package-export',
+  'file-off',
+] as const;
+export type FlowIcon = (typeof FLOW_ICONS)[number];
 export const flowStatusSchema = z.strictObject({
   key: flowKeySchema,
   stage: flowKeySchema,
@@ -108,6 +118,8 @@ export const flowStatusSchema = z.strictObject({
   turn: idSchema.optional(),
   /** The colour the status is drawn in, wherever it shows; none, its stage's colour. */
   colour: z.enum(FLOW_COLOURS).optional(),
+  /** The icon the status's badge draws before its word, wherever it shows; none, no icon. */
+  icon: z.enum(FLOW_ICONS).optional(),
   /** The act that brings a record here, as the button names it ("Bắt đầu giao" for "Đang giao"); none, credo's words, or "Chuyển sang" and the status's name. Bounded as the name is. */
   act: z.strictObject({ vi: wordSchema, en: wordSchema }).optional(),
   /** The colour the button that brings a record here is drawn in, wherever it shows; none, the page's own look for it. Never follows `colour`. */
