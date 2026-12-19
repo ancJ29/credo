@@ -1,0 +1,29 @@
+info:
+  name: Take an order back to draft
+  type: http
+  seq: 14
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/orders/:id/reopen"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  A confirmed order taken back to draft by whoever may edit orders, while nothing of it has left (no part delivered, its goods not out, nothing asked back). Its waiting delivery is cancelled with it and its goods are freed. A press again on an order that is already a draft is answered as it stands; a moved version, or an order that may not go back, is a 409.

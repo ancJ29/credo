@@ -16,17 +16,7 @@ http:
   body:
     type: json
     data: |-
-      { "id": "{{newDeliveryId}}", "version": "{{version}}" }
-
-runtime:
-  scripts:
-    - type: before-request
-      code: |-
-        const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-        const pick = (alphabet) => alphabet[Math.floor(Math.random() * alphabet.length)];
-        const today = new Date().toISOString().slice(0, 10).replaceAll("-", "");
-        const ulid = pick("01234567") + Array.from({ length: 25 }, () => pick(crockford)).join("");
-        bru.setVar("newDeliveryId", "D" + today + ulid);
+      { "version": "{{version}}" }
 
 settings:
   encodeUrl: true
@@ -36,4 +26,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  The delivery's id is made here, as the page makes it at the press: `D`, today's date as eight digits, then a ulid.
+  A draft confirmed with its version alone: its goods are set aside and nothing is sent (a company's default confirms first). To confirm and give it to a driver in one press, send the body of "Send an order to a driver" to this address instead.
