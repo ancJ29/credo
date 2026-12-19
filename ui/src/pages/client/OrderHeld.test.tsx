@@ -23,6 +23,8 @@ const only =
       ...data,
       people: data.people.filter(({ employee }) => codes.includes(employee.code)),
     }));
+const pressConfirm = async () =>
+  user.click(await screen.findByRole('button', { name: words.orders.confirm }));
 const box = () => screen.findByRole<HTMLInputElement>('combobox', { name: words.orders.driver });
 const turnTo = (width: 'wide' | 'phone') => {
   act(() => {
@@ -36,6 +38,7 @@ describe('the window that gives an order on a phone, with one person who can del
     openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
+      bareFlow: true,
       override: only('EMP-0005'),
     });
 
@@ -54,6 +57,7 @@ describe('the window that gives an order on a phone, with one person who can del
     openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
+      bareFlow: true,
       override: only('EMP-0005', 'EMP-0006'),
     });
 
@@ -70,7 +74,7 @@ describe('the window that gives an order on a phone, with one person who can del
 
   it('with nobody who can deliver, says so', async () => {
     atWidth('phone');
-    openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', noDrivers: true });
+    openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', bareFlow: true, noDrivers: true });
 
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
 
@@ -79,7 +83,12 @@ describe('the window that gives an order on a phone, with one person who can del
 
   it('is let go by hand once the held name is typed over, and "Giao" waits', async () => {
     atWidth('phone');
-    openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: only('EMP-0005') });
+    openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      bareFlow: true,
+      override: only('EMP-0005'),
+    });
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     const dialog = within(await screen.findByRole('dialog'));
     const driver = await box();
@@ -100,6 +109,7 @@ describe('the window that gives an order on a phone, with one person who can del
     const drawn = openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
+      bareFlow: true,
       cue: 'confirmOrder:503',
       override: (spied, original) => {
         only('EMP-0005')(spied, original);
@@ -128,7 +138,12 @@ describe('the window that gives an order on a phone, with one person who can del
 
   it('the day cleared: the focus stays in the day and the list of drivers stays shut', async () => {
     atWidth('phone');
-    openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: only('EMP-0005') });
+    openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      bareFlow: true,
+      override: only('EMP-0005'),
+    });
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     const dialog = within(await screen.findByRole('dialog'));
     await waitFor(() =>
@@ -155,6 +170,7 @@ describe('the window that gives an order on a phone, with one person who can del
     openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
+      bareFlow: true,
       override: only('EMP-0005', 'EMP-0006'),
     });
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
@@ -174,7 +190,12 @@ describe('the window that gives an order on a phone, with one person who can del
 
   it('holds the same person for "Giao lại đơn này"', async () => {
     atWidth('phone');
-    openApp(`/orders/${unsent.id}`, { as: LAN, language: 'vi', override: only('EMP-0005') });
+    openApp(`/orders/${unsent.id}`, {
+      as: LAN,
+      language: 'vi',
+      bareFlow: true,
+      override: only('EMP-0005'),
+    });
 
     await user.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
     await screen.findByRole('dialog');
@@ -183,10 +204,16 @@ describe('the window that gives an order on a phone, with one person who can del
   });
 });
 
-describe('the card of an order from 768, with one person who can deliver', () => {
-  it('holds her name in the box and "Giao" ready, and takes no focus', async () => {
+describe('the dialog of an order from 768, with one person who can deliver', () => {
+  it('holds her name in the box and "Giao" ready, the focus on "Giao" and not in the box', async () => {
     atWidth('wide');
-    openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: only('EMP-0005') });
+    openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      bareFlow: true,
+      override: only('EMP-0005'),
+    });
+    await pressConfirm();
 
     const driver = await box();
 
@@ -194,16 +221,29 @@ describe('the card of an order from 768, with one person who can deliver', () =>
     expect(
       screen.getByRole('button', { name: words.orders.confirmSubmit }).hasAttribute('disabled'),
     ).toBe(false);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: words.orders.confirmSubmit }),
+      ),
+    );
     expect(document.activeElement).not.toBe(driver);
   });
 
   it('keeps the same person across a turn of the window over 768, untouched and chosen', async () => {
     atWidth('wide');
-    openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: only('EMP-0005') });
+    openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      bareFlow: true,
+      override: only('EMP-0005'),
+    });
+    await pressConfirm();
     expect((await box()).value).toBe(DRIVER);
 
+    // a turn of the window closes the dialog; the person held comes back with the press
     turnTo('phone');
     turnTo('wide');
+    await pressConfirm();
 
     expect((await box()).value).toBe(DRIVER);
   });
@@ -213,13 +253,16 @@ describe('the card of an order from 768, with one person who can deliver', () =>
     openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
+      bareFlow: true,
       override: only('EMP-0005', 'EMP-0006'),
     });
+    await pressConfirm();
     await user.click(await box());
     await user.click(await screen.findByRole('option', { name: new RegExp(`^${DRIVER}`) }));
 
     turnTo('phone');
     turnTo('wide');
+    await pressConfirm();
 
     expect((await box()).value).toBe(DRIVER);
   });
