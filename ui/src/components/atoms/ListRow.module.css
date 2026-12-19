@@ -118,6 +118,7 @@
 
 .line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: calc(8px * var(--credo-scale, 1));
   min-width: 0;
