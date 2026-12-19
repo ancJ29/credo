@@ -161,12 +161,14 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'office-orders:orders-2-new': () => 'cell: VT-002 · Cát xây tô',
   'office-orders:orders-3-confirm': (w) =>
     `combobox "${w.orders.driver}" = "${DRIVER_SHOWN}" placeholder "${w.orders.chooseDriver}"`,
+  // the draft is confirmed alone, then given: the message of a give, with the request the give made
   'office-orders:orders-4-confirmed': (w) =>
-    `status: ${w.orders.done.confirmed.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER)}`,
+    `status: ${w.orders.done.sent.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER)}`,
   'office-orders:orders-5-requests': (w) => `heading: ${w.nav.deliveries}`,
   'office-orders:orders-6-request': (w) =>
     `heading: ${w.orders.requestTitle.replace('{{number}}', WAITING.number)}`,
-  'office-orders:orders-7-cancelled': (w) => `heading: ${w.orders.sendAgain}`,
+  // the order's give again is a button of the status row, at every width
+  'office-orders:orders-7-cancelled': (w) => `button: ${w.orders.sendAgain}`,
   'office-orders:orders-8-conflict': (w) => `alert: ${w.orders.conflict}`,
   'office-orders:orders-9-confirm-failed': (w) => `alert: ${w.orders.stepFailed}`,
   'office-orders:orders-10-no-drivers': (w) => `alert: ${w.orders.noDrivers}`,

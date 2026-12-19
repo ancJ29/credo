@@ -1,10 +1,15 @@
 import {
   addDays,
+  customerIdOf,
+  DEFAULT_FLOW,
   deliveryRoutes,
+  isWalkIn,
   type Language,
   orderRoutes,
   photoAddressRequestOf,
   SEED_DEVICE,
+  statusAct,
+  statusWord,
   STACK_ENV,
 } from '@credo/shared';
 import {
@@ -55,8 +60,10 @@ const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 
 const yesterdays = DEMO_ORDERS.find(
   (one) => one.day === addDays(DEMO_TODAY, -1) && one.state === 'draft',
 )!;
-/** An order of the customer the walk's search finds, among the weeks shown. */
-const searched = DEMO_ORDERS.find((one) => one.customer.code === 'KH-004')!;
+/** An order of the customer the walk's search finds, among the weeks shown (a walk-in buyer has no code). */
+const searched = DEMO_ORDERS.find(
+  (one) => !isWalkIn(one.customer) && one.customer.code === 'KH-004',
+)!;
 const waiting = DEMO_DELIVERIES.find(
   (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0006',
 )!;
@@ -231,7 +238,7 @@ async function theirSave(page: Page, office: Office) {
   const saved = await page.request.put(orderRoutes.one(order.id), {
     headers,
     data: {
-      customerId: order.customer.id,
+      customerId: customerIdOf(order.customer)!,
       lines: order.lines.map(({ productId }) => ({ productId, quantity: 7 })),
       extra: {},
       version,
@@ -240,21 +247,30 @@ async function theirSave(page: Page, office: Office) {
   expect(saved.ok(), 'their save goes through').toBe(true);
 }
 
-/** An order or a request of a list by its number: the number's link from 768, the plain row on a phone, found by its grey line, whose text starts with the number (the row's name is its customer's alone; on a driver's day the order's code is the line's last part, which another row's line may hold too). */
+/** An order or a request of a list by its number: the number's link from 768; on a phone a delivery request's plain row (a button), found by its grey line, whose text starts with the number (the row's name is its customer's alone; on a driver's day the order's code is the line's last part, which another row's line may hold too), an order's row (a link to the order, its grey line starting with the number) and an order page's row to its request (a link whose words start with the number). */
 const numbered = (page: Page, number: string) =>
   page
     .getByRole('link', { name: number, exact: true })
-    // A list's row is a button; an order's row to its request on a phone is a link of its number, driver and day.
     .or(
       page.locator('button[aria-labelledby$="-name"]').filter({
         has: page.locator('[id$="-line"]').filter({ hasText: new RegExp(`^${number}( ·|$)`) }),
       }),
     )
-    .or(page.getByRole('link', { name: new RegExp(`^${number} · `) }));
+    .or(
+      page.locator('a[href^="/orders/"]').filter({
+        has: page.locator('span').filter({ hasText: new RegExp(`^${number}( ·|$)`) }),
+      }),
+    )
+    .or(
+      page.locator('a[href^="/deliveries/"]').filter({ hasText: new RegExp(`^${number}(?!\\d)`) }),
+    );
 
 async function walk(page: Page, language: Language, width: number) {
   const at = (screen: string) => shot(page, screen, language, width);
   const words = DICTIONARIES[language];
+  /** A company that sets nothing runs credo's default flow, which confirms first: a draft's press is the act of the status it leads to ("Mới"), and a status shows the default's own word ("Mới", "Đã giao"), never the dictionary's state word. */
+  const confirmAct = statusAct(DEFAULT_FLOW, 'order', 'confirmed', language)!;
+  const statusOf = (key: string) => statusWord(DEFAULT_FLOW, 'order', key, language)!;
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   // By role: the phone bar's link to Customers carries the same label, in the page at every width.
@@ -289,24 +305,30 @@ async function walk(page: Page, language: Language, width: number) {
       words.orders.requestTitle.replace('{{number}}', number),
     );
   };
+  /** The order page's "⋯" menu: on a phone its acts are buttons of a bottom sheet the "⋯" opens. */
+  const phoneAct = async (act: string) => {
+    await press(words.person.moreActs);
+    await page.getByRole('dialog').getByRole('button', { name: act, exact: true }).click();
+  };
   /** Today's draft opened from the list of orders, as the office does: the BFF minted its id. */
   const openDraft = async () => {
     await openOrder(draft.number);
     await expect(title(words.orders.orderTitle.replace('{{number}}', draft.number))).toBeVisible();
-    // A phone reads the draft first, the pencil in its card; from 768 the form is open.
+    // A phone reads the draft first (its "Sửa" is in the "⋯" menu); from 768 the form is open.
     await expect(
       width < WIDTHS.tablet
-        ? page.getByRole('button', { name: words.person.edit, exact: true })
+        ? page.getByRole('button', { name: words.person.moreActs, exact: true })
         : page.getByRole('button', { name: words.orders.saveDraft }),
     ).toBeVisible();
   };
-  /** A draft's boxes opened: on a phone the pencil in the card; from 768 they are open already. */
+  /** A draft's boxes opened: on a phone the "Sửa" of the "⋯" menu; from 768 they are open already. */
   const editing = async () => {
-    if (width < WIDTHS.tablet) await press(words.person.edit);
+    if (width < WIDTHS.tablet) await phoneAct(words.person.edit);
   };
-  /** The step that asks a driver and a day: on a phone the quick act under the card opens its dialog; from 768 the card is on the page. */
-  const asking = async (act: string) => {
-    if (width < WIDTHS.tablet) await press(act);
+  /** A draft confirmed on its page, as a company that sets nothing does: one press, with no driver and no day. */
+  const confirmAlone = async () => {
+    await press(confirmAct);
+    await expect(page.getByRole('status')).toContainText(words.orders.done.confirmedAlone);
   };
   const listed = async (opening: Opening = { path: '/orders' }) => {
     const office = await open(page, language, opening);
@@ -331,20 +353,21 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByText(/^VT-002 · [^·]+$/)).toBeVisible();
   await at('orders-2-new');
 
-  // 3. Confirm: the driver and the day, today chosen.
+  // 3. The draft confirmed alone, then given: the driver and the day, today chosen, in one dialog at every width.
   await listed();
   await openDraft();
-  await asking(words.orders.confirm);
+  await confirmAlone();
+  await press(words.orders.confirm);
   await choose(words.orders.driver, DRIVER);
   // The list is closed and the focus dropped for the picture: the stack's pass kept the select's ring, the fake's did not.
   await expect(page.getByRole('option')).toHaveCount(0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await at('orders-3-confirm');
 
-  // 4. Confirmed: the order's number and its request's.
+  // 4. Given to the driver: the order's number and its request's.
   await press(words.orders.confirmSubmit);
   await expect(page.getByRole('status')).toContainText(
-    words.orders.done.confirmed.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER),
+    words.orders.done.sent.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER),
   );
   await at('orders-4-confirmed');
 
@@ -362,25 +385,17 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('orders-6-request');
 
-  // 7. A request cancelled; its order offers to send it again. On a phone the cancel is the red row of the folded danger
-  // zone, so the zone is opened first and the confirm is a sheet; from 768 the card asks in place.
-  if (width < WIDTHS.tablet) {
-    await page
-      .getByRole('main')
-      .getByRole('button', { name: exactly(words.parts.dangerZone), expanded: false })
-      .click();
-  }
+  // 7. A request cancelled; its order offers to send it again. The cancel is the red button of the request's status row at every
+  // width, and it asks in a dialog (a sheet on a phone).
   await press(words.orders.cancelRequest);
   // the cancel asks why first: the main waits for a reason
   await page.getByRole('radio', { name: words.orders.reasonAway, exact: true }).check();
   await press(words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number));
   await expect(page.getByRole('status')).toContainText(words.orders.requestCancelled);
   await page.getByRole('link', { name: words.orders.openOrder }).click();
-  // On a phone the step is the quick act under the card; from 768 it is the card's own heading.
+  // The order's give again is a button of its status row, at every width.
   await expect(
-    width < WIDTHS.tablet
-      ? page.getByRole('button', { name: words.orders.sendAgain, exact: true })
-      : page.getByRole('heading', { level: 3, name: words.orders.sendAgain }),
+    page.getByRole('button', { name: words.orders.sendAgain, exact: true }),
   ).toBeVisible();
   await at('orders-7-cancelled');
 
@@ -420,17 +435,17 @@ async function walk(page: Page, language: Language, width: number) {
   }
   await listed({ path: '/orders', cue: 'confirmOrder:503' });
   await openDraft();
-  await asking(words.orders.confirm);
-  await choose(words.orders.driver, DRIVER);
-  await press(words.orders.confirmSubmit);
+  await press(confirmAct);
   await expect(page.getByRole('alert')).toContainText(words.orders.stepFailed);
   await at('orders-9-confirm-failed');
   await page.unroute('**/api/orders/*/confirm');
 
-  // 10. No one allowed to deliver yet: the root's setup was saved without the right, through the real API.
+  // 10. No one allowed to deliver yet: the root's setup was saved without the right, through the real API. The confirm alone
+  // asks for no driver; the give after it meets the empty list.
   await listed({ path: '/orders', noDrivers: true });
   await openDraft();
-  await asking(words.orders.confirm);
+  await confirmAlone();
+  await press(words.orders.confirm);
   await expect(page.getByRole('alert')).toContainText(words.orders.noDrivers);
   await expect(page.getByRole('link', { name: words.orders.openStaff })).toBeVisible();
   await at('orders-10-no-drivers');
@@ -441,11 +456,11 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     title(words.orders.orderTitle.replace('{{number}}', delivered.order.number)),
   ).toBeVisible();
-  // the chip, not the order's steps strip, which says the same word
+  // the head's badge says the default flow's word for where the order stands
   await expect(
-    page.locator('[data-status]').getByText(words.orders.state.fulfilled, { exact: true }),
+    page.locator('[data-status="fulfilled"]').getByText(statusOf('fulfilled'), { exact: true }),
   ).toBeVisible();
-  // The request row stands open and holds the photo itself: the picture is drawn before it is taken.
+  // The page opens on Thông tin, whose request row holds the photo itself: the picture is drawn before it is taken.
   const delivery = page.getByRole('img', { name: words.orders.proofAlt });
   await expect(delivery).toBeVisible();
   await expect(delivery).toHaveJSProperty('complete', true);
@@ -485,7 +500,9 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     title(words.orders.orderTitle.replace('{{number}}', yesterdays.number)),
   ).toBeVisible();
-  // On a phone the read says the moved price in its goods row, open, before the confirm; from 768 the form does.
+  // On a phone the read says the moved price in its goods (the Sản phẩm tab), before the confirm; from 768 the form does.
+  if (width < WIDTHS.tablet)
+    await page.getByRole('tab', { name: words.orders.lines, exact: true }).click();
   await expect(moved).toBeVisible();
   await at('orders-13-moved-price');
 
@@ -555,23 +572,17 @@ async function walk(page: Page, language: Language, width: number) {
   await absent(page.getByRole('button', { name: words.lists.stock.receive, exact: true }));
   await at('orders-18-product-read');
 
-  // 19. A confirmed order: its state and its request as a link (a phone's request sits in a fold, closed when the page
-  // opens), and no cancel, no send again and no pencil.
+  // 19. A confirmed order: its state and its request as a link (on the Thông tin tab, which the page opens on), and no
+  // cancel, no send again and no pencil.
   await open(page, language, { path: '/orders', as: WAREHOUSE });
   await openOrder(waiting.order.number);
   await expect(
     title(words.orders.orderTitle.replace('{{number}}', waiting.order.number)),
   ).toBeVisible();
-  // the chip, not the order's steps strip, which says the same word
+  // the head's badge says the default flow's word for a confirmed order
   await expect(
-    page.locator('[data-status]').getByText(words.orders.state.confirmed, { exact: true }),
+    page.locator('[data-status="confirmed"]').getByText(statusOf('confirmed'), { exact: true }),
   ).toBeVisible();
-  if (width < WIDTHS.tablet) {
-    await page
-      .getByRole('main')
-      .getByRole('button', { name: exactly(words.orders.sentTitle), expanded: false })
-      .click();
-  }
   await expect(numbered(page, waiting.number)).toBeVisible();
   await absent(page.getByRole('button', { name: words.orders.cancelOrder, exact: true }));
   await absent(page.getByRole('button', { name: words.orders.sendAgain, exact: true }));

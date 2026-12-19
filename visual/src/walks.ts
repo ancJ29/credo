@@ -302,12 +302,13 @@ const FILLED_ORDER: Step[] = [
   ...LINE('VT-001', 40),
   ...LINE('VT-002', 3),
 ];
-/** Today's draft, opened from its page, with its first line taken off and another put in. */
+/** Today's draft, opened from its page, with its first line taken off and another put in. The scene is drawn from 768, where a draft's form is open (a phone's "Sửa" is in the page's "⋯" menu). */
 const CHANGED_DRAFT: Step[] = [
-  // on a phone the draft is read first: the pencil opens its boxes
-  { press: 'orders.removeLine', with: { name: DRAFT_TODAY.lines[0].name }, via: 'person.edit' },
+  { press: 'orders.removeLine', with: { name: DRAFT_TODAY.lines[0].name } },
   ...LINE('VT-001', 1),
 ];
+/** A confirm of a company that sets nothing: credo's default flow names its press "Mới" ("New"), the same words as the flow editor's new-step mark, which is the key that reads them. The draft is then confirmed alone, with no driver and no day. */
+const CONFIRM_ALONE: Step = { press: 'flow.edit.newMark' };
 const DRAFT_PATH = `/orders/${DRAFT_TODAY.id}`;
 const DRAFT_YESTERDAY_PATH = `/orders/${DRAFT_YESTERDAY.id}`;
 
@@ -2920,11 +2921,15 @@ export const WALKS: Walk[] = [
         scene: {
           path: DRAFT_PATH,
           as: 'EMP-0001',
-          steps: [{ choose: 'orders.driver', option: DRIVER_CHOICE }],
+          steps: [
+            CONFIRM_ALONE,
+            { press: 'orders.confirm' },
+            { choose: 'orders.driver', option: DRIVER_CHOICE },
+          ],
         },
         sentence: {
-          en: 'Confirm: the driver and the day, today chosen',
-          vi: 'Xác nhận: chọn tài xế và ngày, hôm nay đã được chọn sẵn',
+          en: 'Giving the order to a driver: the driver and the day, today chosen',
+          vi: 'Giao đơn hàng cho tài xế: chọn tài xế và ngày, hôm nay đã được chọn sẵn',
         },
         question: 'Would the office know whom it goes to, and when?',
       },
@@ -2936,13 +2941,15 @@ export const WALKS: Walk[] = [
           path: DRAFT_PATH,
           as: 'EMP-0001',
           steps: [
+            CONFIRM_ALONE,
+            { press: 'orders.confirm' },
             { choose: 'orders.driver', option: DRIVER_CHOICE },
             { press: 'orders.confirmSubmit' },
           ],
         },
         sentence: {
-          en: 'Confirmed: the order’s number and its request’s',
-          vi: 'Đã xác nhận: số đơn hàng và số yêu cầu giao hàng của nó',
+          en: 'Sent to the driver: the order’s number and its request’s',
+          vi: 'Đã gửi cho tài xế: số đơn hàng và số yêu cầu giao hàng của nó',
         },
         question: 'Would the office know the order is confirmed and with the driver?',
       },
@@ -2980,6 +2987,8 @@ export const WALKS: Walk[] = [
             { press: 'orders.reasonAway' },
             { press: 'orders.cancelRequestConfirm', with: { number: WAITING_TODAY.number } },
             { press: 'orders.openOrder' },
+            // the order's page is read before its give again is drawn
+            { wait: 'orders.sendAgain' },
           ],
         },
         sentence: {
@@ -3012,10 +3021,7 @@ export const WALKS: Walk[] = [
           path: DRAFT_PATH,
           as: 'EMP-0001',
           cue: 'confirmOrder:503',
-          steps: [
-            { choose: 'orders.driver', option: DRIVER_CHOICE },
-            { press: 'orders.confirmSubmit' },
-          ],
+          steps: [CONFIRM_ALONE],
         },
         sentence: {
           en: 'A confirm that failed, what was typed kept',
@@ -3027,7 +3033,12 @@ export const WALKS: Walk[] = [
         id: 'orders-10-no-drivers',
         number: 10,
         path: 'wrong',
-        scene: { path: DRAFT_PATH, as: 'EMP-0001', noDrivers: true },
+        scene: {
+          path: DRAFT_PATH,
+          as: 'EMP-0001',
+          noDrivers: true,
+          steps: [CONFIRM_ALONE, { press: 'orders.confirm' }],
+        },
         sentence: {
           en: 'No one is allowed to deliver yet: said, with the way to the staff list',
           vi: 'Chưa ai được phép giao hàng: trang nói rõ, kèm nút mở danh sách nhân viên',
@@ -3078,7 +3089,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: DRAFT_YESTERDAY_PATH,
           as: 'EMP-0001',
-          steps: [{ press: 'orders.saveDraft', via: 'person.edit' }],
+          steps: [{ press: 'orders.saveDraft' }],
         },
         sentence: {
           en: 'The draft saved again: the moved line repriced, and a new total',
