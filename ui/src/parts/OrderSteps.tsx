@@ -1,4 +1,5 @@
 import {
+  can,
   FLOW_KINDS,
   type Language,
   mayReopen,
@@ -163,6 +164,12 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
     },
   };
 }
+/** Whether the order page's main press on a draft is the plain confirm, which this person may make: the company confirms first and the person may change orders. The page and a new order's "Lưu" read it alike. */
+export function useConfirmsAlone(page: PageProps): boolean {
+  const words = useStatusWords(page);
+  return can(page.user, 'orders.canEdit') && words.flow.kinds['order']?.confirmFirst === true;
+}
+
 export type Steps = ReturnType<typeof useSteps>;
 
 /** What a step left, over its button: failed (a deleted record named), not allowed, or over someone else's newer

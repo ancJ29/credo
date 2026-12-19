@@ -42,12 +42,12 @@ import { useCopy } from '../copies';
 import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { textIn } from '../listSheet';
-import { nextMoveFor, useFlow } from '../flow';
-import { movesFor, seesPrices } from '../sees';
+import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { usePhone } from '../usePhone';
 import { linesLine, movedOf, useLineHeadings, useLineRow } from './OrderParts';
+import { useConfirmsAlone } from './OrderSteps';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
 import { QuantityBox } from './QuantityBox';
@@ -144,8 +144,8 @@ function FormFields({
   onSave: (
     request: SaveOrderRequest & { copiedFrom?: string; urgent?: true },
     changed: string[],
-    /** A new order's "Lưu": the status the saved draft is moved to at once; none for the draft's own save. */
-    moveTo?: string,
+    /** A new order's "Lưu": the saved draft is confirmed at once, as the order page's own press does; false for the draft's own save. */
+    confirmNow?: true,
   ) => void;
 }) {
   const latest = existing?.doc ?? null;
@@ -377,7 +377,7 @@ function FormFields({
   };
 
   /** The save takes the row in hand first, by the rule of "Thêm vào đơn", so that a save that fails keeps it as a line. */
-  const save = (moveTo?: string) => {
+  const save = (confirmNow?: true) => {
     const sent = inHand ? joined(lines, productId, quantity) : lines;
     if (inHand) addLine();
     onSave(
@@ -409,7 +409,7 @@ function FormFields({
         ...(customerHeld(doc) && orderedHeld(doc) && deliverHeld(doc) ? [] : ['details']),
         ...(JSON.stringify(sent) === JSON.stringify(linesOf(doc)) && !repriced ? [] : ['lines']),
       ],
-      moveTo,
+      confirmNow,
     );
   };
 
@@ -639,29 +639,25 @@ function FormFields({
       </Fold>
     </>
   );
-  // A new order may be saved and moved at once to the step the order page's main press takes from a draft, by whoever may make that move.
-  const flow = useFlow(page);
-  const fromDraft = { id: '', state: 'draft' };
-  const moveTo = existing
-    ? undefined
-    : nextMoveFor(flow, 'order', fromDraft, movesFor(page.user, flow, 'order', fromDraft, language))
-        ?.key;
+  // A new order may be saved and confirmed at once where the order page's own press on a draft is the plain confirm (a company that confirms first), by whoever may make it.
+  const confirmsAlone = useConfirmsAlone(page);
+  const confirmNow = !existing && confirmsAlone;
   const cannotSave = !complete || badQuantity || badProduct || (doc !== null && !worthSaving);
   const submit = (
     <>
-      {moveTo !== undefined && (
+      {confirmNow && (
         <ActionButton
           meaning="main"
           busy={saving}
           wide={phone}
           disabled={cannotSave}
-          onClick={() => save(moveTo)}
+          onClick={() => save(true)}
         >
           {t('orders.saveOrder')}
         </ActionButton>
       )}
       <ActionButton
-        meaning={moveTo === undefined ? 'main' : 'other'}
+        meaning={confirmNow ? 'other' : 'main'}
         busy={saving}
         wide={phone}
         disabled={cannotSave}
@@ -830,7 +826,7 @@ export function Editor(props: {
   onSave: (
     request: SaveOrderRequest & { copiedFrom?: string; urgent?: true },
     changed: string[],
-    moveTo?: string,
+    confirmNow?: true,
   ) => void;
   copy?: CopyStart;
 }) {

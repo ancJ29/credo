@@ -76,7 +76,7 @@ function NewOrder({ page, start }: { page: PageProps; start: CopyStart | undefin
   const create = (
     request: SaveOrderRequest & { copiedFrom?: string; urgent?: true },
     _changed: string[],
-    moveTo?: string,
+    confirmNow?: true,
   ) =>
     void record.save(
       async () => {
@@ -93,14 +93,11 @@ function NewOrder({ page, start }: { page: PageProps; start: CopyStart | undefin
             again: true,
             notMoved: null,
           };
-        // "Lưu": the saved draft goes on at once to the step the order page's main press takes; a move that is refused or fails leaves the draft.
-        if (moveTo === undefined)
+        // "Lưu": the saved draft goes on at once to confirmed, as the order page's own press does; a move that is refused or fails leaves the draft.
+        if (confirmNow === undefined)
           return { kind: 'done' as const, doc: result.doc, again: false, notMoved: null };
         try {
-          const moved = await page.api.moveOrderStatus(id, {
-            version: result.doc.v,
-            status: moveTo,
-          });
+          const moved = await page.api.confirmOrder(id, { version: result.doc.v });
           return moved.kind === 'done'
             ? { kind: 'done' as const, doc: moved.doc, again: false, notMoved: null }
             : {
