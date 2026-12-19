@@ -23,6 +23,7 @@ export function DaysBox({
   most,
   onChange,
   error,
+  named,
   ...rest
 }: Omit<
   DatePickerInputProps<'range'>,
@@ -33,6 +34,8 @@ export function DaysBox({
   /** The most days a range may hold, both ends counted. */
   most: number;
   onChange: (range: { day: Day; to: Day }) => void;
+  /** A word to draw before a single day ("Hôm nay") where it has one; left out, the date alone as before. */
+  named?: (day: Day) => string | undefined;
 }) {
   const { t } = useTranslation();
   const [refused, setRefused] = useState<string | null>(null);
@@ -66,7 +69,9 @@ export function DaysBox({
         const [first, last] = date as [Day, Day | null];
         const draw = (one: Day) => dayjs(one).locale(locale).format(format);
         if (last === null) return `${draw(first)} ${labelSeparator} `;
-        return first === last ? draw(first) : `${draw(first)} ${labelSeparator} ${draw(last)}`;
+        if (first !== last) return `${draw(first)} ${labelSeparator} ${draw(last)}`;
+        const word = named?.(first);
+        return word === undefined ? draw(first) : `${word} · ${draw(first)}`;
       }}
       value={[pick.from, pick.until]}
       error={error ?? refused ?? undefined}

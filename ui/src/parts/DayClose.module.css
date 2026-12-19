@@ -1,0 +1,331 @@
+/* The day's close ("Đối soát"): the design agent's memo, section 5. Greys are the memo's fixed values; the tones of the gap and the boxes come in as variables (`--tone-bg`, `--tone-edge`, `--tone-ink`) from the status colours. */
+.page {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+}
+
+.side,
+.main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* From 768 the money card (400 px, held in view) beside the two lists. */
+@media (--from-tablet) {
+  .page {
+    grid-template-columns: 400px minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .side {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+.head {
+  margin-block-end: 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #1b2330;
+}
+
+.sub {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: #4a5361;
+}
+
+.name {
+  font-weight: 700;
+  color: var(--credo-brand-text);
+}
+
+.closed {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--tone-edge);
+  border-radius: 12px;
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  font-size: 15px;
+}
+
+.closedTitle {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.card {
+  box-sizing: border-box;
+  border: 1px solid #e3e7ec;
+  border-radius: 14px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.money {
+  padding: 16px;
+}
+
+.moneyHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.label {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1b2330;
+}
+
+.small {
+  font-size: 13px;
+  color: #4a5361;
+}
+
+.amount {
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #1b2330;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.line {
+  height: 1px;
+  margin: 12px 0;
+  background: #e3e7ec;
+}
+
+/* The cash box: 56 high, a 1.5 px edge, the figure 22 at weight 700 on the right. */
+.cash {
+  height: 56px;
+  min-height: 56px;
+  border: 1.5px solid #8a93a0;
+  border-radius: 12px;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  color: #0f1620;
+}
+
+.cash::placeholder {
+  color: #8a93a0;
+}
+
+.help {
+  margin-block: 6px 12px;
+}
+
+.gap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--tone-edge);
+  border-radius: 12px;
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+}
+
+.gapIcon {
+  flex: none;
+  display: inline-flex;
+}
+
+.gapLabel {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.gapAmount {
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.closedCash {
+  margin-block-start: 6px;
+  margin-block-end: 12px;
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  color: #1b2330;
+}
+
+.listHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1b2330;
+}
+
+.listLine {
+  display: block;
+  margin-block-start: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #8a0013;
+}
+
+.listCols {
+  font-size: 13px;
+  font-weight: 400;
+  color: #4a5361;
+  white-space: nowrap;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 56px;
+  padding: 10px 16px;
+  border-top: 1px solid #e3e7ec;
+  color: inherit;
+  text-decoration: none;
+}
+
+.row:hover {
+  background: #f4f6f9;
+}
+
+.who {
+  min-width: 0;
+}
+
+.customer {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1b2330;
+  overflow-wrap: anywhere;
+}
+
+.number {
+  display: block;
+  font-size: 13px;
+  color: #4a5361;
+}
+
+.right {
+  flex: none;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #1b2330;
+}
+
+/* The confirm's three rows, in the gap's colours on the last. */
+.sums {
+  border: 1px solid #e3e7ec;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.sum {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  font-size: 15px;
+}
+
+.sum + .sum {
+  border-top: 1px solid #e3e7ec;
+}
+
+.sumGap {
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  font-weight: 800;
+}
+
+.sumAmount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.warn {
+  display: flex;
+  gap: 12px;
+  margin-block-start: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-block-start: 16px;
+}
+
+.buttons > * {
+  height: 52px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.keep {
+  background: #eef1f5;
+  color: #1b2330;
+}
+
+/* The bar's back press: a square of the bar's height on a grey ground. */
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #eef1f5;
+  color: #1b2330;
+}
+
+.barMain {
+  height: 52px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.barMain:disabled,
+.barMain[data-disabled] {
+  background: #e3e7ec;
+  color: #5b6472;
+  opacity: 1;
+}
+
+/* No sum typed yet: the page's grey. */
+.gap[data-gap='empty'] {
+  --tone-bg: #f4f6f9;
+  --tone-edge: #e3e7ec;
+  --tone-ink: #4a5361;
+}

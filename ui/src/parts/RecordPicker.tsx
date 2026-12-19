@@ -1,6 +1,6 @@
 import { type ComboboxItem, Group, Select, Stack, Text } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
-import { type Ref, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, PRESS, ROLES, TYPE, WEIGHTS } from '../design-system/tokens';
 import { holdsTyped } from '../listSearch';
@@ -29,6 +29,7 @@ export function RecordPicker({
   inputRef,
   onText,
   text,
+  icon,
 }: {
   label: string;
   placeholder: string;
@@ -46,6 +47,8 @@ export function RecordPicker({
   onText?: (text: string) => void;
   /** The text the page holds for the box while nothing is chosen: a box drawn anew (the window crossed 768) starts from it, so a name typed is not lost. */
   text?: string;
+  /** An icon at the box's left; none draws the box as before. */
+  icon?: ReactNode;
 }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState(text ?? '');
@@ -92,6 +95,7 @@ export function RecordPicker({
       ref={inputRef}
       label={label}
       placeholder={placeholder}
+      leftSection={icon}
       required={required}
       error={left && value === '' && search.trim() !== '' ? t('lists.pickFromList') : undefined}
       onBlurCapture={() => {
