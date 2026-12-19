@@ -42,6 +42,29 @@ describe('FlowView, whose turn', () => {
   });
 });
 
+describe('FlowView, a step’s colour', () => {
+  const styleOf = (name: string, list: HTMLElement) =>
+    within(list)
+      .getAllByText(name)
+      .map((one) => one.closest('[data-status]')?.getAttribute('style') ?? '');
+
+  it('status-colors#S1: draws each step’s name as its badge in the colour the company gave it, the stage’s where none, and the line to the other kind in the colour of the step it names', () => {
+    draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
+    // the order's “Đang giao” has a hue; its “Chờ giao” and “Hoàn tất” read their stage's
+    expect(styleOf('Đang giao', pathOf('order'))[0]).toContain('--credo-dept-3');
+    expect(styleOf('Chờ giao', pathOf('order'))[0]).toContain('--mantine-color-warning-');
+    // the delivery's “Đang giao” says that the order moves to its own “Đang giao”, a badge in the same hue
+    expect(styleOf('Đang giao', pathOf('request'))).toEqual([
+      expect.stringContaining('--credo-dept-3'),
+      expect.stringContaining('--credo-dept-3'),
+    ]);
+    cleanup();
+    draw(<FlowView config={DEFAULT_FLOW} />, 'vi');
+    for (const one of styleOf(states.draft, pathOf('order')))
+      expect(one).not.toContain('--credo-dept');
+  });
+});
+
 describe('FlowView', () => {
   it('confirm-first#3: says once, under the orders, that the company confirms them first, and says nothing of it otherwise', () => {
     draw(<FlowView config={DEMO_WAREHOUSE} />, 'vi');
@@ -93,11 +116,11 @@ describe('FlowView', () => {
     const delivery = pathOf('request');
     const picked = stepOf(delivery, 'Đang giao');
     expect(picked.getByText(/đơn hàng chuyển sang/)).toBeTruthy();
-    const badge = picked
+    // the step's own name is its badge (its stage's), and the line beside the arrow holds the order's
+    const badges = picked
       .getAllByText('Đang giao')
-      .map((one) => one.closest('[data-status]'))
-      .find((one) => one !== null);
-    expect(badge?.getAttribute('data-status')).toBe('confirmed');
+      .map((one) => one.closest('[data-status]')?.getAttribute('data-status'));
+    expect(badges).toEqual(['waiting', 'confirmed']);
     // what the code always does stands at its own status too
     expect(screen.getByText(flow.always.order.cancelled)).toBeTruthy();
     expect(screen.getByText(flow.always.request.cancelled)).toBeTruthy();

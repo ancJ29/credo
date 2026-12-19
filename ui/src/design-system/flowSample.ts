@@ -83,16 +83,36 @@ export const TURN_FLOW: FlowConfig = {
       ...SAMPLE_FLOW.kinds.order,
       statuses: SAMPLE_FLOW.kinds.order.statuses.map((one) =>
         one.key === 'confirmed'
-          ? { ...one, turn: SAMPLE_DEPARTMENTS[0].id }
+          ? { ...one, turn: SAMPLE_DEPARTMENTS[0].id, colour: 'hue-1' }
           : one.key === 'on-the-way'
-            ? { ...one, turn: SAMPLE_DEPARTMENTS[2].id }
+            ? { ...one, turn: SAMPLE_DEPARTMENTS[2].id, colour: 'hue-5' }
             : one,
       ),
     },
     request: {
       ...SAMPLE_FLOW.kinds.request,
       statuses: SAMPLE_FLOW.kinds.request.statuses.map((one) =>
-        one.key === 'waiting' ? { ...one, turn: SAMPLE_DEPARTMENTS[1].id } : one,
+        one.key === 'waiting' ? { ...one, turn: SAMPLE_DEPARTMENTS[1].id, colour: 'hue-7' } : one,
+      ),
+    },
+  },
+};
+
+/** The sample where a company gave colours to its own steps: the order's and the delivery's "on the way" a hue of their own, a finished one grey. */
+export const COLOUR_FLOW: FlowConfig = {
+  ...SAMPLE_FLOW,
+  kinds: {
+    ...SAMPLE_FLOW.kinds,
+    order: {
+      ...SAMPLE_FLOW.kinds.order,
+      statuses: SAMPLE_FLOW.kinds.order.statuses.map((one) =>
+        one.key === 'on-the-way' ? { ...one, colour: 'hue-3' } : one,
+      ),
+    },
+    request: {
+      ...SAMPLE_FLOW.kinds.request,
+      statuses: SAMPLE_FLOW.kinds.request.statuses.map((one) =>
+        one.key === 'picked-up' ? { ...one, colour: 'hue-3' } : one,
       ),
     },
   },

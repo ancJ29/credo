@@ -4,7 +4,13 @@ import { useState } from 'react';
 import { addStatus, draftOf, type FlowDraft, renameStatus } from '../flowEdit';
 import type { TurnDepartment } from '../flowView';
 import { FlowEditor } from '../parts/FlowEditor';
-import { CONFIRM_FIRST_FLOW, SAMPLE_DEPARTMENTS, SAMPLE_FLOW, TURN_FLOW } from './flowSample';
+import {
+  CONFIRM_FIRST_FLOW,
+  COLOUR_FLOW,
+  SAMPLE_DEPARTMENTS,
+  SAMPLE_FLOW,
+  TURN_FLOW,
+} from './flowSample';
 
 /** A draft of a config with one status added to the orders' stage where work goes on, named or not. */
 const withNew = (config: FlowConfig, name: string): FlowDraft => {
@@ -64,6 +70,12 @@ export const FlowEditorStates = [
     name: 'Whose turn, a status open',
     node: (
       <Held start={draftOf(TURN_FLOW)} open="order/confirmed" departments={SAMPLE_DEPARTMENTS} />
+    ),
+  },
+  {
+    name: 'A colour given, a status open',
+    node: (
+      <Held start={draftOf(COLOUR_FLOW)} open="order/on-the-way" departments={SAMPLE_DEPARTMENTS} />
     ),
   },
   {

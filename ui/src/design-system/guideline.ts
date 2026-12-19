@@ -873,9 +873,9 @@ export const GUIDELINE: {
           line: 'The company’s own word for where the record stands, in the person’s language; none draws the state’s own word. The colour stays the state’s.',
         },
         {
-          prop: 'slot',
+          prop: 'stepColour',
           is: 'meaning',
-          line: 'The colour slot, 1 to 9, of the department whose turn the status is: the chip is drawn in that department’s colour in place of the state’s; none draws the state’s own.',
+          line: 'The colour the company gave the step, one of its thirteen by name (the four meanings and the nine department hues): the chip is drawn in it in place of the state’s; none draws the state’s own.',
         },
       ],
       decides: [
@@ -938,6 +938,11 @@ export const GUIDELINE: {
           prop: 'recordWord',
           is: 'content',
           line: 'The company’s own word for where the record stands, said in the chip in the status’s colour; none says the status’s own word.',
+        },
+        {
+          prop: 'recordColour',
+          is: 'meaning',
+          line: 'The company’s own colour for where the record stands, one of its thirteen by name: the chip is drawn in it; none draws the status’s own.',
         },
         {
           prop: 'subtitle',
@@ -1015,6 +1020,11 @@ export const GUIDELINE: {
           prop: 'statusWord',
           is: 'content',
           line: 'The company’s own word for where the record stands, said in the chip in the status’s colour; none says the status’s own word.',
+        },
+        {
+          prop: 'statusColour',
+          is: 'meaning',
+          line: 'The company’s own colour for where the record stands, one of its thirteen by name: the chip is drawn in it; none draws the status’s own.',
         },
         {
           prop: 'subtitle',
@@ -4218,7 +4228,7 @@ export const GUIDELINE: {
         'A card a kind, in the order the engine declares them, its steps numbered from 1 in the path’s order and ending with the kind’s first end; every other end is an exit under a dashed line, a × and no number.',
         'At a step, in grey: how a record gets there (the buttons that land there, and every rule that leads there), what it does to the other kind (an arrow, the kind’s icon, a badge), and what the code always does there; the goods only as a small framed word where they are set aside or taken out.',
         'A stage whose steps may all be pressed to each other says it once at the card’s foot, with the steps’ numbers; a stage with a way missing says at each step where a press moves it, and draws no such line.',
-        'A status’s colour is its stage’s; the company’s word stands where it gave one, today’s word where it gave none.',
+        'A step’s name is its badge: in the colour the company gave it (one of its thirteen), else its stage’s; the company’s word stands where it gave one, today’s word where it gave none.',
         'From 1200 two cards a row, below it one under another, a phone’s card the record’s register row; never a sideways scroll.',
         'Read only: it draws no press that changes anything.',
       ],
@@ -4235,6 +4245,10 @@ export const GUIDELINE: {
         {
           name: 'A way missing in a stage',
           line: 'No line at the foot for that stage; the steps that may not be pressed back say where a press moves them.',
+        },
+        {
+          name: 'Colours given to its own statuses',
+          line: 'The steps given a colour draw their names as badges in it; the others in their stage’s.',
         },
         {
           name: 'Statuses of its own, on a phone',

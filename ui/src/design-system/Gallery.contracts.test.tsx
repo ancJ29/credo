@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { COLOUR_SLOTS, CREDO_COLOUR } from '@credo/shared';
+import { COLOUR_SLOTS, CREDO_COLOUR, FLOW_COLOURS } from '@credo/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { atWidth, backToWide, hideByWidthNow, type Width } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
@@ -203,7 +203,8 @@ describe('Gallery', () => {
       'A delivery request',
       'A person',
       'With the company’s own word',
-      'In a department’s turn',
+      'In the company’s colours',
+      'The thirteen colours',
     ]);
     const chips = [...document.querySelectorAll('[data-status]')];
     expect(chips.map((chip) => chip.getAttribute('data-status'))).toEqual([
@@ -222,6 +223,7 @@ describe('Gallery', () => {
       'confirmed',
       'waiting',
       'fulfilled',
+      ...FLOW_COLOURS.map(() => 'confirmed'),
     ]);
     const { state } = DICTIONARIES.vi.orders;
     expect(chips.map((chip) => chip.textContent)).toEqual([
@@ -241,6 +243,7 @@ describe('Gallery', () => {
       'Chờ soạn hàng',
       'Chờ lấy hàng',
       'Hoàn tất',
+      ...FLOW_COLOURS,
     ]);
     expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
   });

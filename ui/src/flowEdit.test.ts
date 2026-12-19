@@ -13,6 +13,7 @@ import {
   canAdd,
   canMove,
   changed,
+  colourIn,
   confirmsFirst,
   declaredRule,
   draftOf,
@@ -32,6 +33,7 @@ import {
   setGoods,
   setMove,
   setRule,
+  setColour,
   setTurn,
   settled,
   startsRule,
@@ -1051,5 +1053,141 @@ describe('whose turn, in the draft', () => {
       renameStatus(FLOW_KINDS, plain, 'order', 'confirmed', { vi: '', en: '' }, credo).config.kinds
         .order.statuses,
     ).toEqual([]);
+  });
+});
+
+describe('a step’s colour, in the draft', () => {
+  const D = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+  const E = '01ARZ3NDEKTSV4RRFFQ69G5FAW';
+  const credo = { vi: 'Chờ giao', en: 'To deliver' };
+  const hueOf = (id: string) => (id === D ? 'hue-1' : id === E ? 'hue-7' : undefined);
+  // the demo's company with no colour given to its “Đang giao”, so that a turn is what colours it
+  const plain: FlowConfig = {
+    ...DEMO_OWN_STATUSES,
+    kinds: {
+      ...DEMO_OWN_STATUSES.kinds,
+      order: {
+        ...DEMO_OWN_STATUSES.kinds.order,
+        statuses: DEMO_OWN_STATUSES.kinds.order.statuses.map(({ colour: _hue, ...one }) => one),
+      },
+    },
+  };
+  const start = () => draftOf(plain);
+  const at = (draft: { config: FlowConfig }, key: string) =>
+    draft.config.kinds.order.statuses.find((one) => one.key === key);
+
+  it('status-colors#S5: gives a step a colour and takes it off, and the step is sent with it', () => {
+    const coloured = setColour(FLOW_KINDS, start(), 'order', 'on-the-way', 'hue-9', credo);
+    expect(colourIn(coloured, 'order', 'on-the-way')).toBe('hue-9');
+    expect(at({ config: sent(FLOW_KINDS, coloured) }, 'on-the-way')).toMatchObject({
+      colour: 'hue-9',
+    });
+    expect(changed(FLOW_KINDS, plain, coloured)).toEqual(['order']);
+    const off = setColour(FLOW_KINDS, coloured, 'order', 'on-the-way', null, credo);
+    expect(colourIn(off, 'order', 'on-the-way')).toBeUndefined();
+    expect(at(off, 'on-the-way')).toBeDefined();
+  });
+
+  it('status-colors#S5: lists a stage’s own step with credo’s word while it holds a colour, and unlists it when the last thing of the company’s goes', () => {
+    const base = draftOf(DEFAULT_FLOW);
+    const coloured = setColour(FLOW_KINDS, base, 'order', 'confirmed', 'danger', credo);
+    expect(coloured.config.kinds.order.statuses).toEqual([
+      { key: 'confirmed', stage: 'confirmed', word: credo, colour: 'danger' },
+    ]);
+    // a turn keeps it while the colour goes, and a colour keeps it while the turn goes
+    const turned = setTurn(FLOW_KINDS, coloured, 'order', 'confirmed', D, credo);
+    expect(setColour(FLOW_KINDS, turned, 'order', 'confirmed', null, credo)).not.toEqual(base);
+    expect(
+      at(setColour(FLOW_KINDS, turned, 'order', 'confirmed', null, credo), 'confirmed'),
+    ).toMatchObject({ turn: D });
+    expect(
+      at(setTurn(FLOW_KINDS, turned, 'order', 'confirmed', null, credo), 'confirmed'),
+    ).toMatchObject({ colour: 'danger' });
+    // a word of its own keeps the listing; emptying both boxes keeps it while a colour is held
+    const named = renameStatus(FLOW_KINDS, coloured, 'order', 'confirmed', {
+      vi: 'Chờ',
+      en: 'Wait',
+    });
+    expect(
+      setColour(FLOW_KINDS, named, 'order', 'confirmed', null, credo).config.kinds.order.statuses,
+    ).toEqual([{ key: 'confirmed', stage: 'confirmed', word: { vi: 'Chờ', en: 'Wait' } }]);
+    expect(
+      renameStatus(FLOW_KINDS, named, 'order', 'confirmed', { vi: '', en: '' }, credo).config.kinds
+        .order.statuses,
+    ).toEqual([{ key: 'confirmed', stage: 'confirmed', word: credo, colour: 'danger' }]);
+    expect(
+      setColour(FLOW_KINDS, coloured, 'order', 'confirmed', null, credo).config.kinds.order
+        .statuses,
+    ).toEqual([]);
+  });
+
+  it('status-colors#S5: changes nothing at a key no status holds, or where there is no colour to take off', () => {
+    const base = draftOf(DEFAULT_FLOW);
+    expect(setColour(FLOW_KINDS, base, 'order', 'nowhere', 'info', credo)).toBe(base);
+    expect(setColour(FLOW_KINDS, base, 'order', 'confirmed', null, credo)).toBe(base);
+  });
+
+  it('status-colors#S4: a turn given writes its department’s hue where no colour was picked, and the person may change it after', () => {
+    const turned = setTurn(FLOW_KINDS, start(), 'order', 'on-the-way', D, credo, hueOf);
+    expect(at(turned, 'on-the-way')).toMatchObject({ turn: D, colour: 'hue-1' });
+    const picked = setColour(FLOW_KINDS, turned, 'order', 'on-the-way', 'success', credo);
+    expect(at(picked, 'on-the-way')).toMatchObject({ turn: D, colour: 'success' });
+  });
+
+  it('status-colors#S4: a turn changed moves the hue only where it was the old department’s; a colour picked by hand survives', () => {
+    const turned = setTurn(FLOW_KINDS, start(), 'order', 'on-the-way', D, credo, hueOf);
+    expect(
+      at(setTurn(FLOW_KINDS, turned, 'order', 'on-the-way', E, credo, hueOf), 'on-the-way'),
+    ).toMatchObject({
+      turn: E,
+      colour: 'hue-7',
+    });
+    const off = at(
+      setTurn(FLOW_KINDS, turned, 'order', 'on-the-way', null, credo, hueOf),
+      'on-the-way',
+    );
+    expect(off).not.toHaveProperty('turn');
+    expect(off).not.toHaveProperty('colour');
+    // the colour picked by hand stays while the turn goes round
+    const picked = setColour(FLOW_KINDS, turned, 'order', 'on-the-way', 'danger', credo);
+    expect(
+      at(setTurn(FLOW_KINDS, picked, 'order', 'on-the-way', E, credo, hueOf), 'on-the-way'),
+    ).toMatchObject({
+      turn: E,
+      colour: 'danger',
+    });
+    expect(
+      at(setTurn(FLOW_KINDS, picked, 'order', 'on-the-way', null, credo, hueOf), 'on-the-way'),
+    ).toMatchObject({
+      colour: 'danger',
+    });
+    // a department that holds no hue gives none
+    const none = setTurn(FLOW_KINDS, start(), 'order', 'on-the-way', 'x', credo, hueOf);
+    expect(at(none, 'on-the-way')).toMatchObject({ turn: 'x' });
+    expect(at(none, 'on-the-way')).not.toHaveProperty('colour');
+  });
+
+  it('status-colors#S4: a stage’s own step given a turn is listed with the department’s hue, and unlisted again once the turn goes and nothing else is left', () => {
+    const turned = setTurn(
+      FLOW_KINDS,
+      draftOf(DEFAULT_FLOW),
+      'order',
+      'confirmed',
+      D,
+      credo,
+      hueOf,
+    );
+    expect(turned.config.kinds.order.statuses).toEqual([
+      { key: 'confirmed', stage: 'confirmed', word: credo, turn: D, colour: 'hue-1' },
+    ]);
+    expect(
+      setTurn(FLOW_KINDS, turned, 'order', 'confirmed', null, credo, hueOf).config.kinds.order
+        .statuses,
+    ).toEqual([]);
+    // a hue-less department lists it with no colour
+    expect(
+      setTurn(FLOW_KINDS, draftOf(DEFAULT_FLOW), 'order', 'confirmed', 'x', credo, hueOf).config
+        .kinds.order.statuses,
+    ).toEqual([{ key: 'confirmed', stage: 'confirmed', word: credo, turn: 'x' }]);
   });
 });

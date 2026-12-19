@@ -152,12 +152,12 @@ export function OrdersPage(page: PageProps) {
   const pager = found.length > 0 && narrowing.pager(found.length, at);
   const from = addDays(page.today(), 1 - weeks * ORDER_LIST_DAYS);
 
-  /** An order's status as a chip with its marks, in the colour of the department whose turn it is where the company names one. */
+  /** An order's status as a chip with its marks, in the company's colour for the step where it names one. */
   const marked = (order: Order) => (
     <StatusMarked
       status={order.state}
       word={words.of('order', order)}
-      slot={turns.slotOf('order', order)}
+      stepColour={words.colourOf('order', order)}
       late={orderIsLate(order, today)}
       urgent={orderIsUrgent(order)}
       held={heldDays(order, today)}
@@ -386,6 +386,7 @@ export function OrdersPage(page: PageProps) {
           codes={codes}
           order={quick.shown}
           word={words.of('order', quick.shown)}
+          colour={words.colourOf('order', quick.shown)}
           mayEdit={can(page.user, 'orders.canEdit')}
           onClose={quick.close}
           onAct={(act) => {

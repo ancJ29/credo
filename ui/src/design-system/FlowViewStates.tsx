@@ -7,6 +7,7 @@ import {
   SAMPLE_DEPARTMENTS,
   SAMPLE_FLOW,
   TURN_FLOW,
+  COLOUR_FLOW,
 } from './flowSample';
 
 /** The view of a company's statuses in its states: a company that set nothing, one with statuses of its own, the same with their keys (the console's), one with a way missing in a stage, one that says whose turn each status is, and the own ones on a phone. */
@@ -48,6 +49,14 @@ export const FlowViewStates = [
     node: (
       <Stack p="md">
         <FlowView config={TURN_FLOW} departments={SAMPLE_DEPARTMENTS} />
+      </Stack>
+    ),
+  },
+  {
+    name: 'Colours given to its own statuses',
+    node: (
+      <Stack p="md">
+        <FlowView config={COLOUR_FLOW} />
       </Stack>
     ),
   },

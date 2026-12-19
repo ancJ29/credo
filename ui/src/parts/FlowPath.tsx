@@ -3,6 +3,7 @@ import {
   type FlowConfig,
   type FlowKinds,
   type Language,
+  statusColour,
   statusTurn,
   statusWord,
 } from '@credo/shared';
@@ -124,6 +125,7 @@ export function FlowPath({
           <StatusBadge
             status={stageOf(kinds, config, other, status) as Status}
             word={nameIn(other, status)}
+            stepColour={statusColour(config, other, status)}
           />
         </Text>
       ))}
@@ -175,9 +177,11 @@ export function FlowPath({
           <div className={classes.step}>
             <div className={panel === null ? undefined : classes.open}>
               <div className={classes.line}>
-                <Text span {...TYPE.bodyStrong}>
-                  {nameIn(kind, step.key)}
-                </Text>
+                <StatusBadge
+                  status={stageOf(kinds, config, kind, step.key) as Status}
+                  word={nameIn(kind, step.key)}
+                  stepColour={statusColour(config, kind, step.key)}
+                />
                 {keys && (
                   <Text span {...TYPE.caption} style={TOKENS.codeFace}>
                     {step.key}

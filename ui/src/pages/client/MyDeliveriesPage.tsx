@@ -52,6 +52,7 @@ export function MyDeliveriesPage(page: PageProps) {
   const quick = useDeliveryQuick(all, codes, {
     own: true,
     word: (request) => words.of('request', request),
+    colour: (request) => words.colourOf('request', request),
   });
   const phone = usePhone();
   const correctedWords = useCorrectedWords();
@@ -88,6 +89,7 @@ export function MyDeliveriesPage(page: PageProps) {
           <StatusMarked
             status={request.state}
             word={words.of('request', request)}
+            stepColour={words.colourOf('request', request)}
             late={isLate(request, day)}
             urgent={isUrgent(request)}
           />

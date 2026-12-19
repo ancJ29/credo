@@ -311,6 +311,47 @@ describe('Settings › Statuses and rules', () => {
       ),
     );
   });
+  it('status-colors#S10: the root gives “Chờ giao” a colour on a phone, saves, and the orders list and an order’s page draw the order in it', async () => {
+    atWidth('phone');
+    const vi = DICTIONARIES.vi;
+    const order = DEMO_DELIVERIES.find(
+      (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0005',
+    )!.order;
+    const hues = () =>
+      [...document.querySelectorAll('[data-status]')].map(
+        (one) => /--credo-dept-(\d)/.exec(one.getAttribute('style') ?? '')?.[1] ?? '-',
+      );
+    openApp(PATH, {
+      ownStatuses: true,
+      language: 'vi',
+      beside: (
+        <>
+          <Link to="/orders">orders</Link>
+          <Link to={`/orders/${order.id}`}>order</Link>
+        </>
+      ),
+    });
+    await user.click(await screen.findByRole('button', { name: vi.person.edit }));
+    await user.click(
+      (
+        await screen.findAllByRole('button', {
+          name: vi.setup.edit.replace('{{name}}', 'Chờ giao'),
+        })
+      )[0],
+    );
+    await choose(
+      user,
+      await screen.findByRole<HTMLInputElement>('combobox', { name: vi.flow.edit.colour }),
+      vi.flow.edit.colourHue.replace('{{n}}', '4'),
+    );
+    await user.click(screen.getByRole('button', { name: vi.settings.save }));
+    expect(await screen.findByText(vi.setup.saved)).toBeTruthy();
+
+    await user.click(screen.getByRole('link', { name: 'orders' }));
+    await waitFor(() => expect(hues()).toContain('4'));
+    await user.click(screen.getByRole('link', { name: 'order' }));
+    await waitFor(() => expect(hues()).toEqual(['4']));
+  });
   it('flow-editor#13: says a name used twice in the save bar, and sends nothing where the form is submitted with something still to give', async () => {
     const { api } = openApp(PATH, { ownStatuses: true });
     await ready();

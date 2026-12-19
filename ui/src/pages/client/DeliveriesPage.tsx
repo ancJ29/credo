@@ -87,8 +87,9 @@ export function DeliveriesPage(page: PageProps) {
   }));
   const words = useStatusWords(page);
   const wordOf = (request: DeliveryRequest) => words.of('request', request);
-  const quick = useDeliveryQuick(rows, codes, { word: wordOf });
-  const rowOf = useDeliveryRow(page.today(), wordOf);
+  const colourOf = (request: DeliveryRequest) => words.colourOf('request', request);
+  const quick = useDeliveryQuick(rows, codes, { word: wordOf, colour: colourOf });
+  const rowOf = useDeliveryRow(page.today(), wordOf, colourOf);
   const drivers = [...new Map(rows.map((row) => [row.driver.id, row.driver])).values()];
 
   return (
@@ -152,6 +153,7 @@ export function DeliveriesPage(page: PageProps) {
                 <DeliveryTable
                   requests={mine}
                   word={wordOf}
+                  colour={colourOf}
                   today={page.today()}
                   cells={['driver', 'customer', 'address', 'order', 'total', 'state']}
                   label={shownDay(one, language)}
@@ -227,6 +229,7 @@ export function DeliveriesPage(page: PageProps) {
                   <DeliveryTable
                     requests={mine}
                     word={wordOf}
+                    colour={colourOf}
                     today={page.today()}
                     cells={['customer', 'address', 'order', 'total', 'state']}
                     label={driver.name}

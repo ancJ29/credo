@@ -10,10 +10,12 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { holdOrders } from '../../../tests/orders';
+import { holdRequests } from '../../../tests/deliveries';
 import { newId } from '../../ids';
 import { openApp } from '../../../tests/open';
-import { atWidth } from '../../../tests/width';
+import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
@@ -359,5 +361,57 @@ describe('the story of an order and its delivery, on a phone', () => {
       'Đang giao, tự động theo yêu cầu giao hàng',
       'Chuyển sang Đang giao',
     ]);
+  });
+});
+
+describe('the colour a company gives a status, on every screen of one order', () => {
+  beforeEach(hideByWidthNow);
+
+  /** The `--credo-dept-<n>` of each chip a page draws, the stage’s colour (none) where the chip has no hue. */
+  const hues = () =>
+    [...document.querySelectorAll('[data-status]')].map(
+      (one) => /--credo-dept-(\d)/.exec(one.getAttribute('style') ?? '')?.[1] ?? '-',
+    );
+
+  it('status-colors#S7: an order’s page shows “Chờ giao” in orange and, once moved, “Đang giao” in its step’s hue', async () => {
+    openApp(`/orders/${order.id}`, { ownStatuses: true, language: 'vi' });
+    await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
+    expect(hues()).toEqual(['-']);
+    expect(document.querySelector('[data-status]')?.getAttribute('style')).toContain(
+      '--mantine-color-warning-',
+    );
+    await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Đang giao' }));
+    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
+    expect(hues()).toEqual(['3']);
+  });
+
+  it('status-colors#S7: the list and its quick view draw the order in its step’s hue', async () => {
+    const full = DEMO_ORDERS.find((one) => one.id === order.id)!;
+    const onTheWay = { ...full, status: 'on-the-way' };
+    openApp('/orders', {
+      as: 'EMP-0001',
+      ownStatuses: true,
+      language: 'vi',
+      override: (spied) => holdOrders(spied, [onTheWay]),
+    });
+    await user.click(await screen.findByRole('link', { name: order.number }));
+    const sheet = await screen.findByRole('dialog');
+    expect(
+      within(sheet).getByText('Đang giao').closest('[data-status]')?.getAttribute('style'),
+    ).toContain('--credo-dept-3');
+    expect(hues().filter((one) => one === '3')).toHaveLength(2);
+  });
+
+  it('status-colors#S7: the driver’s list draws a delivery at “Đang giao” in its step’s hue', async () => {
+    atWidth('phone');
+    const onTheWay = { ...mine, status: 'picked-up' };
+    openApp('/my-deliveries', {
+      as: TUNG,
+      ownStatuses: true,
+      language: 'vi',
+      override: (spied) => holdRequests(spied, [onTheWay]),
+    });
+    await waitFor(() => expect(chips()).toContain('Đang giao'));
+    expect(hues()).toContain('3');
   });
 });

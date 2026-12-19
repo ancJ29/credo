@@ -83,12 +83,31 @@ export const flowKeySchema = z
   .string()
   .regex(new RegExp(`^[a-z][a-z0-9-]{0,${FLOW_LIMITS.key - 1}}$`));
 const wordSchema = z.string().trim().min(1).max(FLOW_LIMITS.name);
+/** The colours a company may give a step, by name, never a hex: the four the app's meanings draw and the nine hues the departments draw. */
+export const FLOW_COLOURS = [
+  'info',
+  'success',
+  'warning',
+  'danger',
+  'hue-1',
+  'hue-2',
+  'hue-3',
+  'hue-4',
+  'hue-5',
+  'hue-6',
+  'hue-7',
+  'hue-8',
+  'hue-9',
+] as const;
+export type FlowColour = (typeof FLOW_COLOURS)[number];
 export const flowStatusSchema = z.strictObject({
   key: flowKeySchema,
   stage: flowKeySchema,
   word: z.strictObject({ vi: wordSchema, en: wordSchema }),
   /** Whose turn it is while a record stands here: a department of the staff setup, by its id. Not checked against the departments here (another part of the settings); a department gone reads as none. */
   turn: idSchema.optional(),
+  /** The colour the status is drawn in, wherever it shows; none, its stage's colour. */
+  colour: z.enum(FLOW_COLOURS).optional(),
 });
 const kindConfigSchema = z.strictObject({
   statuses: z.array(flowStatusSchema).max(FLOW_LIMITS.statuses),
