@@ -34,8 +34,8 @@
 
 .number {
   margin: 0;
-  font-size: 1.375rem;
-  font-weight: 800;
+  font-size: var(--credo-fs-1_375rem);
+  font-weight: var(--credo-fw-800);
 }
 
 .marks {
@@ -46,8 +46,8 @@
 }
 
 .forDay {
-  font-size: 0.9375rem;
-  font-weight: 600;
+  font-size: var(--credo-fs-0_9375rem);
+  font-weight: var(--credo-fw-600);
 }
 
 .banner {
@@ -73,13 +73,13 @@
 
 .bannerTitle {
   margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 800;
+  font-size: var(--credo-fs-1_0625rem);
+  font-weight: var(--credo-fw-800);
 }
 
 .bannerText {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--credo-fs-0_9375rem);
 }
 
 .photo {
@@ -93,18 +93,18 @@
 
 .caption {
   margin: -6px 0 0;
-  font-size: 0.875rem;
+  font-size: var(--credo-fs-0_875rem);
 }
 
 .name {
   margin: 0;
-  font-size: 1.3125rem;
-  font-weight: 800;
+  font-size: var(--credo-fs-1_3125rem);
+  font-weight: var(--credo-fw-800);
 }
 
 .address {
   margin: -8px 0 0;
-  font-size: 1rem;
+  font-size: var(--credo-fs-1rem);
   color: var(--d-soft);
 }
 
@@ -125,8 +125,8 @@
   background: var(--d-white);
   color: var(--d-outline);
   font: inherit;
-  font-size: 1.0625rem;
-  font-weight: 800;
+  font-size: var(--credo-fs-1_0625rem);
+  font-weight: var(--credo-fw-800);
   text-decoration: none;
 }
 
@@ -147,21 +147,21 @@
 }
 
 .collectLabel {
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: var(--credo-fs-1rem);
+  font-weight: var(--credo-fw-600);
 }
 
 .collectAmount {
-  font-size: 1.75rem;
-  font-weight: 800;
+  font-size: var(--credo-fs-1_75rem);
+  font-weight: var(--credo-fw-800);
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
 
 .goodsTitle {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 800;
+  font-size: var(--credo-fs-1rem);
+  font-weight: var(--credo-fw-800);
 }
 
 .goods {
@@ -182,21 +182,21 @@
 
 .lineName {
   display: block;
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: var(--credo-fs-1rem);
+  font-weight: var(--credo-fw-600);
   overflow-wrap: anywhere;
 }
 
 .lineCode {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--credo-fs-0_875rem);
   color: var(--d-soft);
 }
 
 .lineQty {
   flex: none;
-  font-size: 1.1875rem;
-  font-weight: 800;
+  font-size: var(--credo-fs-1_1875rem);
+  font-weight: var(--credo-fw-800);
   text-align: end;
 }
 
@@ -208,13 +208,13 @@
 
 .officeTitle {
   margin: 0;
-  font-size: 0.875rem;
-  font-weight: 700;
+  font-size: var(--credo-fs-0_875rem);
+  font-weight: var(--credo-fw-700);
 }
 
 .officeText {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--credo-fs-1rem);
 }
 
 .failRow {
@@ -228,8 +228,8 @@
   background: var(--d-white);
   color: var(--d-late-ink);
   font: inherit;
-  font-size: 1.0625rem;
-  font-weight: 800;
+  font-size: var(--credo-fs-1_0625rem);
+  font-weight: var(--credo-fw-800);
   text-align: start;
   cursor: pointer;
 }
@@ -255,8 +255,8 @@
   background: var(--d-white);
   color: var(--d-ink);
   font: inherit;
-  font-size: 1.0625rem;
-  font-weight: 700;
+  font-size: var(--credo-fs-1_0625rem);
+  font-weight: var(--credo-fw-700);
   text-align: start;
   cursor: pointer;
 }
@@ -281,7 +281,7 @@
 
 .help {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--credo-fs-0_9375rem);
   color: var(--d-soft);
 }
 
@@ -297,10 +297,10 @@
   border: 0;
   border-radius: 14px;
   color: var(--d-white);
-  background: var(--press-bg, var(--mantine-color-brand-filled));
+  background: var(--press-bg, var(--d-brand));
   font: inherit;
-  font-size: 1.0625rem;
-  font-weight: 800;
+  font-size: var(--credo-fs-1_0625rem);
+  font-weight: var(--credo-fw-800);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;

@@ -2701,6 +2701,11 @@ export const GUIDELINE: {
           line: 'Whether it opens with its main act focused in place of its first box, where the boxes come filled in and the act can be pressed.',
         },
         {
+          prop: 'quiet',
+          is: 'meaning',
+          line: 'Whether it opens with no box focused, where a box’s list or the keyboard would open over what the window shows; a press on a box does as usual.',
+        },
+        {
           prop: 'bar',
           is: 'content',
           line: 'On a phone’s full screen, the foot as the app’s bottom bar: a square back press (named by its words) that closes it, then the main act filling the rest; none keeps the stacked buttons.',
