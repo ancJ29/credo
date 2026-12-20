@@ -2,9 +2,8 @@ import { z } from 'zod';
 import { CLIENT_CODE_MAX, clientCodeSchema, nameSchema } from './records';
 import { normalisePhone, phoneIsValid } from './phone';
 import { folded } from './search';
-import { passwordIsValid } from './staff';
 
-// A company's own sign-up: someone with no company asks for an address and a root, and the company
+// A company's own sign-up: someone with no company asks for one, and the company
 // opens only once a credo operator approves it. A request is one record beside the client index
 // (`recordKeys.signUp`), which makes nothing of a company until then.
 
@@ -28,11 +27,9 @@ export const signUpSecretSchema = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
 export const signUpKeyHashSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
 /** What the sign-up page sends, with no session and no company header: the company's name, her own full name (under a person's name rule), the phone
- * to call (a real one, since it is the owner's sign-in name), the root's password under the app's own
- * rule (kept only as its hash), the hash of the key her phone made, and, only where she chose her own
- * address, that address (a company code's rule). Left out, the server makes it from the name. */
+ * to call (a real one, since it is the owner's sign-in name) and the hash of the key her phone made. The
+ * server makes the address from the name, and the approval makes the first password. */
 export const signUpRequestSchema = z.strictObject({
-  code: clientCodeSchema.optional(),
   name: nameSchema,
   contactName: nameSchema,
   contactPhone: z
@@ -40,7 +37,6 @@ export const signUpRequestSchema = z.strictObject({
     .trim()
     .regex(/^[0-9 +]{1,20}$/)
     .refine((typed) => phoneIsValid(normalisePhone(typed)), 'a phone'),
-  password: z.string().refine(passwordIsValid, 'a password'),
   keyHash: signUpKeyHashSchema,
 });
 export type SignUpRequest = z.infer<typeof signUpRequestSchema>;
@@ -50,13 +46,14 @@ export const signUpReplySchema = z.strictObject({ code: clientCodeSchema });
 export type SignUpReply = z.infer<typeof signUpReplySchema>;
 
 /** A waiting request as the store keeps it, under its code: the company's name, its
- * owner's, her phone, the root's password as its hash alone, the hash of the owner's key (none in
- * the data set's) and when it was sent. No id, no settings and no root: not a company. */
+ * owner's, her phone, the hash of the owner's key (none in the data set's) and when it was sent. No id,
+ * no settings and no root: not a company. An older record's `passwordHash` is accepted on read and never
+ * used or written. */
 export const storedSignUpSchema = z.strictObject({
   name: z.string(),
   contactName: z.string(),
   contactPhone: z.string(),
-  passwordHash: z.string(),
+  passwordHash: z.string().optional(),
   keyHash: signUpKeyHashSchema.optional(),
   sentAt: z.number(),
 });
@@ -159,8 +156,12 @@ export type WaitingSignUp = z.infer<typeof waitingSignUpSchema>;
 export const signUpListReplySchema = z.strictObject({ signUps: z.array(waitingSignUpSchema) });
 export type SignUpListReply = z.infer<typeof signUpListReplySchema>;
 
-/** What an approval answers: the path the new company signs in at, as the console's add does. */
-export const signUpApprovedReplySchema = z.strictObject({ link: z.string() });
+/** What an approval answers: the path the new company signs in at, and the first password the server made
+ * for the owner, shown once (as the console's add does). Optional on the wire: an older BFF sends none. */
+export const signUpApprovedReplySchema = z.strictObject({
+  link: z.string(),
+  password: z.string().optional(),
+});
 export type SignUpApprovedReply = z.infer<typeof signUpApprovedReplySchema>;
 
 /** The routes: the public send; and the operator's list, refusal (`DELETE` on the request) and
