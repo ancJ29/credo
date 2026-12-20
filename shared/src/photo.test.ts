@@ -13,6 +13,7 @@ import {
   photoLinkOf,
   storedDeliveryPhotoLinkSchema,
   MAX_PHOTO_BYTES,
+  MAX_PLACE_WORDS,
   MAX_PROOF_BYTES,
   photoAddressReplySchema,
   photoAddressRequestOf,
@@ -306,6 +307,27 @@ describe('how a photo was made and where', () => {
       { lat: 1, lng: 1, accuracy: 1 },
     ])
       expect(photoPlaceSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+  });
+
+  it('may carry the place in words, 1 to 300 characters, beside a place only', () => {
+    const words = '12 Nguyễn Huệ, Bến Nghé, Quận 1';
+    expect(photoAddressRequestSchema.safeParse({ ...ask, place, placeWords: words }).success).toBe(
+      true,
+    );
+    expect(
+      photoAddressRequestSchema.safeParse({
+        ...ask,
+        place,
+        placeWords: 'x'.repeat(MAX_PLACE_WORDS),
+      }).success,
+    ).toBe(true);
+    for (const bad of [
+      { ...ask, place, placeWords: '' },
+      { ...ask, place, placeWords: 'x'.repeat(MAX_PLACE_WORDS + 1) },
+      { ...ask, placeWords: words },
+      { ...ask, placeMissing: 'denied', placeWords: words },
+    ])
+      expect(photoAddressRequestSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
   });
 
   it('rides with the ask, a place or why there is none and never both, and every part optional', () => {

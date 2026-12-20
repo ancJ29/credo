@@ -2013,6 +2013,13 @@ export const vi: Dictionary = {
     growingNone: 'Đang tải tiếp: danh sách chưa đủ.',
     stoppedNone: 'Chưa tải hết danh sách.',
   },
+  stamp: {
+    head: 'Phiếu giao hàng {{number}} · {{name}} ({{code}})',
+    denied: 'Không có vị trí: không được phép',
+    unavailable: 'Không có vị trí: điện thoại không xác định được',
+    timeout: 'Không có vị trí: không xác định kịp',
+    file: 'Không có vị trí: ảnh chọn từ tệp',
+  },
   myDeliveries: {
     fail: 'Không giao được',
     failFailed: 'Chưa báo được. Vui lòng thử lại.',

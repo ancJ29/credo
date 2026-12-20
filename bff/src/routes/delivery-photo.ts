@@ -70,6 +70,7 @@ export function registerDeliveryPhotoRoutes(
         receivedAt,
         source: body.source,
         place: body.place,
+        placeWords: body.placeWords,
         placeMissing: body.placeMissing,
       });
       // The request as it stands, so the line can name its number: the memo holds neither the photo's

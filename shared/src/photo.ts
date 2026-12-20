@@ -53,6 +53,11 @@ export const PLACE_MISSING = ['denied', 'unavailable', 'timeout'] as const;
 export const placeMissingSchema = z.enum(PLACE_MISSING);
 export type PlaceMissing = z.infer<typeof placeMissingSchema>;
 
+/** The most characters of a place's words a photo keeps. */
+export const MAX_PLACE_WORDS = 300;
+/** A place in words (a street, a ward, a city): what a lookup of the place's coordinates gave. */
+export const placeWordsSchema = z.string().min(1).max(MAX_PLACE_WORDS);
+
 /** The farthest a fix may say it is off, in metres. */
 export const MAX_ACCURACY = 100_000;
 
@@ -69,7 +74,7 @@ export type PhotoPlace = z.infer<typeof photoPlaceSchema>;
 /** Asking where one delivery's photo may be sent: the photo's own id where the phone made one (the same id
  * again overwrites that photo, never a second copy), the picture's type (the types `PHOTO_EXT` holds) and exact
  * length in bytes, the time the phone's clock gave the picture when it reached the page, how it was made, and
- * either where or why there is no place (never both). */
+ * either where (with the place in words, if a lookup gave them) or why there is no place (never both). */
 export const photoAddressRequestSchema = z
   .strictObject({
     id: idSchema.optional(),
@@ -78,12 +83,14 @@ export const photoAddressRequestSchema = z
     takenAt: z.int().min(0).optional(),
     source: photoSourceSchema.optional(),
     place: photoPlaceSchema.optional(),
+    placeWords: placeWordsSchema.optional(),
     placeMissing: placeMissingSchema.optional(),
   })
   .refine(
     (ask) => ask.place === undefined || ask.placeMissing === undefined,
     'a place or why none',
-  );
+  )
+  .refine((ask) => ask.placeWords === undefined || ask.place !== undefined, 'words need a place');
 export type PhotoAddressRequest = z.infer<typeof photoAddressRequestSchema>;
 
 /** The ask of a photo `proofIsValid` holds: the type the back end takes (the phone makes JPEG alone) and
@@ -131,6 +138,7 @@ export const photoRecordSchema = z.strictObject({
   receivedAt: z.int().min(0),
   source: photoSourceSchema.optional(),
   place: photoPlaceSchema.optional(),
+  placeWords: placeWordsSchema.optional(),
   placeMissing: placeMissingSchema.optional(),
   schemaVersion: schemaVersionSchema.optional(),
 });

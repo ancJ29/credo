@@ -104,6 +104,8 @@ export type PhotoFiling = {
   /** How the picture was made, and where (or why not), as the page said; kept as sent, shown to no one. */
   source: PhotoSource | undefined;
   place: PhotoPlace | undefined;
+  /** The place in words, as the page's lookup gave them; only beside a place. */
+  placeWords: string | undefined;
   placeMissing: PlaceMissing | undefined;
 };
 
@@ -142,6 +144,7 @@ export async function writePhoto(storage: TenantStorage, filing: PhotoFiling) {
       receivedAt,
       ...(how.source ? { source: how.source } : {}),
       ...(how.place ? { place: how.place } : {}),
+      ...(how.place && how.placeWords ? { placeWords: how.placeWords } : {}),
       ...(how.placeMissing ? { placeMissing: how.placeMissing } : {}),
     };
     const entry = { name: key, photo: id };

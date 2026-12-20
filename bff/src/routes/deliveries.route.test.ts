@@ -1393,9 +1393,17 @@ describe('A delivery’s photo is filed with its own record', () => {
     const place = { lat: 10.7769, lng: 106.7009, accuracy: 18.5, at: Date.UTC(2026, 9, 28, 3, 42) };
 
     const photoId = newId();
-    const reply = await d.ask(d.tung, id, { ...PHOTO_ASK, id: photoId, source: 'camera', place });
+    const placeWords = '12 Nguyễn Huệ, Bến Nghé, Quận 1';
+    const reply = await d.ask(d.tung, id, {
+      ...PHOTO_ASK,
+      id: photoId,
+      source: 'camera',
+      place,
+      placeWords,
+    });
     expect(reply.statusCode).toBe(200);
-    expect(await recordOf(d, id)).toMatchObject({ source: 'camera', place });
+    expect(await recordOf(d, id)).toMatchObject({ source: 'camera', place, placeWords });
+    expect(JSON.stringify(reply.json())).not.toContain('Nguyễn');
     expect(JSON.stringify(reply.json())).not.toContain('10.7769');
 
     // a retry with the place refused replaces the record's place with why

@@ -6124,7 +6124,8 @@ describe('the fake Api’s deliveries', () => {
   });
 
   it('A delivery keeps several photos: the ones named in the order named, the last five where none are named; an unasked one, a sixth, one twice or a past-20 ask is refused, and an id another delivery holds is a 409', async () => {
-    const api = fake('', tung);
+    const who = { client: tung.client };
+    const api = fake('', who);
     const ids = Array.from({ length: 7 }, () => newId());
     const send = async (id: string, photoId: string, picture = photo) => {
       const asked = await api.askPhotoAddress(id, { ...ask, id: photoId });
@@ -6146,16 +6147,14 @@ describe('the fake Api’s deliveries', () => {
     const read = await api.getDeliveryPhoto(waiting.id);
     expect(read.photos.map(({ url }) => url)).toEqual([photo, second]);
 
-    // none named: the last five asked
-    const other = todays('EMP-0005').filter((one) => one.state === 'waiting')[1];
-    if (other) {
-      const more = Array.from({ length: 7 }, () => newId());
-      for (const photoId of more) await send(other.id, photoId);
-      await api.deliver(other.id, { version: await versionAt(api, DEMO_TODAY, other.id) });
-      expect((await api.getDeliveryPhoto(other.id)).photos).toHaveLength(5);
-      // an id of another delivery's photo
-      expect(await status(api.askPhotoAddress(other.id, { ...ask, id: ids[0] }))).toBe(409);
-    }
+    // none named: the last five asked, by the second driver on their own request; an id of another delivery's photo
+    who.client = nam.client;
+    const theirs = todays('EMP-0006').find((one) => one.state === 'waiting')!;
+    expect(await status(api.askPhotoAddress(theirs.id, { ...ask, id: ids[0] }))).toBe(409);
+    const more = Array.from({ length: 7 }, () => newId());
+    for (const photoId of more) await send(theirs.id, photoId);
+    await api.deliver(theirs.id, { version: await versionAt(api, DEMO_TODAY, theirs.id) });
+    expect((await api.getDeliveryPhoto(theirs.id)).photos).toHaveLength(5);
   });
 
   it('A delivery asks for at most 20 addresses before it is delivered', async () => {
@@ -6187,7 +6186,16 @@ describe('the fake Api’s deliveries', () => {
         api.askPhotoAddress(waiting.id, { ...ask, source: 'camera', place: { ...place, lat: 91 } }),
       ),
     ).toBe(400);
-    await api.askPhotoAddress(waiting.id, { ...ask, source: 'camera', place });
+    // the place in words rides beside a place only
+    expect(await status(api.askPhotoAddress(waiting.id, { ...ask, placeWords: 'a street' }))).toBe(
+      400,
+    );
+    await api.askPhotoAddress(waiting.id, {
+      ...ask,
+      source: 'camera',
+      place,
+      placeWords: 'a street',
+    });
     await api.deliver(waiting.id, {
       version: await versionAt(api, DEMO_TODAY, waiting.id),
     });

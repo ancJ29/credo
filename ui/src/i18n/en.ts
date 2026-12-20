@@ -2023,6 +2023,13 @@ export const en = {
     growingNone: 'Loading more: the list is not complete yet.',
     stoppedNone: 'Not all loaded: the list is not complete.',
   },
+  stamp: {
+    head: 'Delivery note {{number}} · {{name}} ({{code}})',
+    denied: 'No location: not allowed',
+    unavailable: 'No location: the phone could not find it',
+    timeout: 'No location: not found in time',
+    file: 'No location: photo chosen from a file',
+  },
   myDeliveries: {
     fail: 'Could not deliver',
     failFailed: 'Could not send this. Please try again.',

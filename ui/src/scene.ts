@@ -7,7 +7,7 @@ import {
   DEMO_TODAY,
   DEMO_WALK_PROOF,
 } from '@credo/shared/demo';
-import type { Camera, Picture, PlaceReader } from './photoTypes';
+import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
 import { createDeviceStore } from './device';
 import { createFakeApi, createFakePasskeys, parseCue } from './fake';
 
@@ -34,6 +34,9 @@ const standInCamera: Camera = () =>
 /** The place as the walks page and the tests have it: a fixed point, read at once. */
 const standInPlace: PlaceReader = () =>
   Promise.resolve({ place: { lat: 10.7769, lng: 106.7009, accuracy: 20, at: 0 } });
+
+/** The words of the place as the walks page and the tests have it: a fixed street, never a call to OpenStreetMap. */
+const standInWords: PlaceWords = () => Promise.resolve('12 Nguyễn Huệ, Bến Nghé, Quận 1');
 
 type SceneOptions = {
   /** The data-set person already signed in, by code: the root when it names none. */
@@ -142,5 +145,7 @@ export function sceneParts({
     camera: standInCamera,
     /** The place is a fixed point, read at once. */
     place: standInPlace,
+    /** The words of the place are a fixed street. */
+    placeWords: standInWords,
   };
 }

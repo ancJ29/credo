@@ -63,6 +63,7 @@ const FILING: PhotoFiling = {
   receivedAt: 1_766_100_005_000,
   source: 'camera',
   place: { lat: 10.7769, lng: 106.7009, accuracy: 18.5, at: 1_766_100_004_000 },
+  placeWords: undefined,
   placeMissing: undefined,
 };
 
@@ -111,6 +112,25 @@ describe('the photo records of a delivery', () => {
     expect(await readPhotos(storage, REQUEST)).toEqual([
       { name, taken: { by: 'Minh', at: FILING.takenAt, source: 'camera' } },
     ]);
+  });
+
+  it('keeps the place in words with the place, and never alone', async () => {
+    const { held, storage } = memory();
+    await writePhoto(storage, { ...FILING, placeWords: '12 Nguyễn Huệ, Bến Nghé, Quận 1' });
+    const id = linkOf(held).photos[0].photo!;
+    expect(held.get(KEYS.photo(id))?.data).toMatchObject({
+      place: FILING.place,
+      placeWords: '12 Nguyễn Huệ, Bến Nghé, Quận 1',
+    });
+    const alone = memory();
+    await writePhoto(alone.storage, {
+      ...FILING,
+      place: undefined,
+      placeWords: 'a street',
+      placeMissing: 'denied',
+    });
+    const other = linkOf(alone.held).photos[0].photo!;
+    expect(alone.held.get(KEYS.photo(other))?.data).not.toHaveProperty('placeWords');
   });
 
   it('keeps why there is no place, and reads a record with no source as a file’s', async () => {

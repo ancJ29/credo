@@ -166,6 +166,26 @@ async function walk(page: Page, language: Language, width: number) {
   await page.addInitScript(stillCamera, DEMO_WALK_PROOF);
   await page.context().grantPermissions(['geolocation']);
   await page.context().setGeolocation({ latitude: 10.7769, longitude: 106.7009, accuracy: 20 });
+  // The street's words are OpenStreetMap's lookup, never called from a walk: a fixed answer, a street in Quận 1 (the cross-origin answer carries its permission, as the real one does).
+  await page.route('https://nominatim.openstreetmap.org/**', (route) =>
+    route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*' },
+      json: {
+        address: {
+          house_number: '12',
+          road: 'Nguyễn Huệ',
+          quarter: 'Bến Nghé',
+          city_district: 'Quận 1',
+          city: 'Thành phố Hồ Chí Minh',
+          postcode: '700000',
+          country: 'Việt Nam',
+        },
+      },
+    }),
+  );
+  // The phone's clock stands still at one minute, so the date and time written on each photo never move its pictures (on the stack the real clock is the server's to bound, and the photos are masked instead).
+  if (!FULL()) await page.clock.setFixedTime(new Date('2026-12-19T03:42:00+07:00'));
   const words = DICTIONARIES[language];
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
@@ -278,7 +298,7 @@ async function walk(page: Page, language: Language, width: number) {
     );
   };
   await expect(caption().first()).toBeVisible();
-  await at('driver-4-delivered', [caption()]);
+  await at('driver-4-delivered', FULL() ? [caption(), proofs] : [caption()]);
 
   // 5. A send that failed, the photo kept. On the stack the BFF's answer is a stubbed 503.
   if (FULL()) {
@@ -306,7 +326,12 @@ async function walk(page: Page, language: Language, width: number) {
 for (const [device, width] of Object.entries(WIDTHS)) {
   test.describe(`a driver delivering with a photo, on a ${device} (${width})`, () => {
     // A phone is a touch screen: the app opens its own camera only where `(pointer: coarse)` matches (`CAMERA_QUERY`), which Chromium answers only for a context with touch. From 768 the browser is the desktop's, as before.
-    test.use({ viewport: { width, height: 800 }, hasTouch: width < WIDTHS.tablet });
+    test.use({
+      viewport: { width, height: 800 },
+      hasTouch: width < WIDTHS.tablet,
+      // the stamp writes the phone's own hour: Vietnam's, whatever the machine
+      timezoneId: 'Asia/Ho_Chi_Minh',
+    });
 
     for (const [language, name] of [
       ['vi', 'Vietnamese'],

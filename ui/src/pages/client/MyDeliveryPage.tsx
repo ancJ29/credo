@@ -42,7 +42,8 @@ import { numberOf, useMoney } from '../../number';
 import type { PageProps } from '../../page';
 import { useDelivery } from '../../sees';
 import { useSave } from '../../useSave';
-import { beganRead, placeBy } from '../../photo';
+import { beganLookup, beganRead, placeBy, wordsBy } from '../../photo';
+import { stampLines } from '../../stamp';
 import type { Picture, PlaceReading } from '../../photoTypes';
 import { CAMERA_QUERY, flowTone } from '../../design-system/tokens';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
@@ -70,6 +71,8 @@ type Held = {
   takenAt: number;
   source: PhotoSource;
   place: PlaceReading | null;
+  /** The place in words, where a lookup of the fix gave them in time. */
+  placeWords: string | null;
 };
 
 /**
@@ -125,6 +128,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const [cameraOpen, setCameraOpen] = useState(false);
   /** The read of the place begun as the camera opened. */
   const reading = useRef<Promise<PlaceReading> | null>(null);
+  /** The lookup of the place's words, begun the moment its fix came. */
+  const looking = useRef<Promise<string | null> | null>(null);
   /** Whether "Không giao được" is open with its reasons, and the one chosen. */
   const [failOpen, setFailOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -144,11 +149,28 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     setProblem(null);
     try {
       // The frame is drawn at once, before the place is waited for, so the camera may stop.
-      const shrinking = page.shrink(picture);
       const at = Date.now();
-      const place = source === 'camera' ? await placeBy(reading.current) : null;
+      // The place at the shutter, then its words a little longer; the stamp on the picture is written from both.
+      const found = (async () => {
+        const place = source === 'camera' ? await placeBy(reading.current) : null;
+        const words = place !== null && 'place' in place ? await wordsBy(looking.current) : null;
+        return { place, words };
+      })();
+      const stamp = found.then(({ place, words }) =>
+        stampLines({
+          say: (key, values) => t(key, values),
+          number: request!.number,
+          driver: request!.driver,
+          at,
+          source,
+          place,
+          words,
+        }),
+      );
+      const shrinking = page.shrink(picture, stamp);
+      const { place, words } = await found;
       const small = await shrinking;
-      const added = { id: newId(), picture: small, takenAt: at, source, place };
+      const added = { id: newId(), picture: small, takenAt: at, source, place, placeWords: words };
       setPhotos((were) => (were.length >= PROOF_MAX ? were : [...were, added]));
       setChosen(added.id);
     } catch {
@@ -163,6 +185,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
       return;
     }
     reading.current = beganRead(page.place);
+    // the lookup of the place's words begins the moment the fix comes, so the words are usually there at the shutter
+    looking.current = beganLookup(reading.current, page.placeWords, language);
     setCameraOpen(true);
   }
 
@@ -181,7 +205,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
       // The photo first: an address is asked for, the picture goes to it, then the request is marked
       // delivered. A stop between leaves the request waiting, and Send again asks afresh.
       for (const one of photos) {
-        const { place } = one;
+        const { place, placeWords } = one;
         const asked = await api.askPhotoAddress(id, {
           ...photoAddressRequestOf(one.picture),
           id: one.id,
@@ -191,7 +215,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           ...(place === null
             ? {}
             : 'place' in place
-              ? { place: place.place }
+              ? { place: place.place, ...(placeWords === null ? {} : { placeWords }) }
               : { placeMissing: place.missing }),
         });
         if (asked.kind === 'conflict') return { kind: 'moved' as const, current: asked.current };
