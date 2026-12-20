@@ -14,6 +14,7 @@ import { changeOrders, holdOrders } from '../../../tests/orders';
 import { type Api, ApiError } from '../../api';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
+import { DAYS_A_BATCH } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -163,6 +164,22 @@ describe('the owner’s home, at every width and for every kind of person', () =
     seeing.unmount();
     openApp('/home', { override: asUser({ root: false, permissions: {} }) });
     expect(await screen.findByText(words.home.nothing)).toBeTruthy();
+  });
+
+  it('tidy-home: a person shown neither their own deliveries nor the list of the day reads no window of deliveries, and one shown the orders block alone still reads the orders', async () => {
+    atWidth('phone');
+    let spy: Spied | undefined;
+    openApp('/home', {
+      override: (spied, original) => {
+        spy = spied;
+        asUser({ root: false, permissions: { 'orders.canView': true } })(spied, original);
+      },
+    });
+    await home();
+    expect(await screen.findByText(words.home.draft)).toBeTruthy();
+    // Only the days an order waits on (the orders block's own read), never a batch of the deliveries' window.
+    expect(spy!.deliveriesCopy.mock.calls.length).toBeLessThan(DAYS_A_BATCH);
+    expect(spy!.closedDaysCopy).not.toHaveBeenCalled();
   });
 
   it('home-pages#7: a company that names turns gives a person with a department “Your turn” among the rows', async () => {

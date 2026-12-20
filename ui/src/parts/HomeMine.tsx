@@ -1,4 +1,4 @@
-import { dayCopy, type Language } from '@credo/shared';
+import { dayCopy, type Language, type Reconciliation } from '@credo/shared';
 import { Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -22,17 +22,28 @@ import { MadeDays } from './MadeDays';
 import { SectionCard } from '../components/organisms/SectionCard';
 import classes from './HomeBlock.module.css';
 
-/** What the home reads of a person's own deliveries: what they carry, the close of today's day and the figures of it. `nothing` is no note left and none delivered; `empty` that, with every day read. */
-export function useHomeMine(page: PageProps) {
-  const carried = useCarried(page);
+/** What the home reads of a person's own deliveries: what they carry, the close of today's day and the figures of it. `nothing` is no note left and none delivered; `empty` that, with every day read. Where the person is not shown the block (`shown` false) nothing is read and the answer is none. */
+export function useHomeMine(page: PageProps): HomeMineRead;
+export function useHomeMine(page: PageProps, shown: boolean): HomeMineRead | undefined;
+export function useHomeMine(page: PageProps, shown = true): HomeMineRead | undefined {
+  const carried = useCarried(page, { enabled: shown });
   const day = page.today();
-  const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true });
+  const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true, enabled: shown });
   const figures = carriedToday(carried, day);
   const closed = closedCopy.data?.records.find(({ record }) => carries(page.user, record))?.record;
   const nothing = figures.left === 0 && figures.delivered === 0;
-  return { carried, day, figures, closed, nothing, empty: carried.made.whole && nothing };
+  return shown
+    ? { carried, day, figures, closed, nothing, empty: carried.made.whole && nothing }
+    : undefined;
 }
-export type HomeMineRead = ReturnType<typeof useHomeMine>;
+export type HomeMineRead = {
+  carried: ReturnType<typeof useCarried>;
+  day: string;
+  figures: ReturnType<typeof carriedToday>;
+  closed: Reconciliation | undefined;
+  nothing: boolean;
+  empty: boolean;
+};
 
 /** What a driver's home says where they hold no note: the read's failure and how far it has read, and, once every day is read, that there is none today with the way to the list. */
 export function HomeNoNotes({ mine }: { mine: HomeMineRead }) {

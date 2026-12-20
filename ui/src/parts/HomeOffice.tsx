@@ -32,9 +32,9 @@ const ORDER_WORDS = {
   unpaid: 'home.unpaid',
 } as const satisfies Record<OrderRowKey, string>;
 
-/** What the home reads of the orders: the rows, whether the read failed, and whether the block has nothing to say once it is read. */
-export function useHomeOrders(page: PageProps) {
-  const loaded = useOrders(page, keptWeeks(page.lists));
+/** What the home reads of the orders: the rows, whether the read failed, and whether the block has nothing to say once it is read; none where the person is not shown the block (`shown` false), which reads nothing. */
+export function useHomeOrders(page: PageProps, shown = true) {
+  const loaded = useOrders(page, keptWeeks(page.lists), undefined, { enabled: shown });
   const words = useStatusWords(page);
   const turns = useTurns(page, words.flow);
   const prices = seesPrices(page.user);
@@ -46,6 +46,7 @@ export function useHomeOrders(page: PageProps) {
           prices,
           mine: (order) => turns.isMine(order, loaded.liveOf(order.id)),
         });
+  if (!shown) return undefined;
   return {
     rows,
     failed: loaded.status === 'failed',
@@ -55,7 +56,7 @@ export function useHomeOrders(page: PageProps) {
     empty: loaded.settled && rows.length === 0,
   };
 }
-export type HomeOrdersRead = ReturnType<typeof useHomeOrders>;
+export type HomeOrdersRead = NonNullable<ReturnType<typeof useHomeOrders>>;
 
 /**
  * "Đơn hàng" on the home: what waits on the person among the orders the orders' list itself reads, each row a count that
@@ -104,25 +105,23 @@ export function HomeOrders({ orders }: { orders: HomeOrdersRead }) {
 }
 
 /** What the home reads of the deliveries of today and the six days before, and of the closes of those days. */
-export function useHomeToday(page: PageProps) {
+export function useHomeToday(page: PageProps, shown = true) {
   const collects = seesCollect(page.user);
   const day = page.today();
-  const codes = useCodesNow(page, ['staff']);
+  const codes = useCodesNow(page, shown ? ['staff'] : []);
   const from = addDays(day, -DAYS_BACK);
-  const copy = useDeliveriesFor(page, from, codes, day);
+  const copy = useDeliveriesFor(page, from, codes, day, { enabled: shown });
   const { made } = copy;
   const records = copy.data?.records.map(({ record }) => record) ?? [];
   const days = Array.from({ length: DAYS_BACK + 1 }, (_, back) => addDays(day, back - DAYS_BACK));
-  const closes = useCopies(
-    days.map((one) => dayCopy('closed-days', one)),
-    page,
-  );
+  const closes = useCopies(shown ? days.map((one) => dayCopy('closed-days', one)) : [], page);
   const closedOn = days.map((one, at) => ({
     day: one,
     closed: closes.held[at]?.records.map(({ record }) => record),
   }));
   const todays = driversOf(records, day, closedOn[DAYS_BACK].closed ?? []);
   const open = made.whole ? openDaysOf(records, closedOn.slice(0, DAYS_BACK)) : [];
+  if (!shown) return undefined;
   return {
     collects,
     day,
@@ -133,7 +132,7 @@ export function useHomeToday(page: PageProps) {
     empty: made.whole && todays.length === 0 && open.length === 0,
   };
 }
-export type HomeTodayRead = ReturnType<typeof useHomeToday>;
+export type HomeTodayRead = NonNullable<ReturnType<typeof useHomeToday>>;
 
 /**
  * "Giao hàng hôm nay" on the home: a row a driver who holds a note of today (how many notes and how many delivered, the cash to
