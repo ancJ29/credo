@@ -134,12 +134,6 @@ async function priced(
   return { customer: { ...customer, extra }, lines: lines.lines, total: lines.total };
 }
 
-/** A note's `total`, where its lines come to one: the part's own sum, never the order's whole. */
-const totalHeld = (lines: Parameters<typeof totalOf>[0]) => {
-  const total = totalOf(lines);
-  return total === undefined ? {} : { total };
-};
-
 /** A draft's customer and each product of its lines are still in the lists, else a 400 that names the first one gone. */
 async function mustStillHold(storage: TenantStorage, order: Order) {
   const customerId = customerIdOf(order.customer);
@@ -435,8 +429,8 @@ export function registerOrderRoutes(
           order: requestOrderOf(order),
           customer: withPlace(order.customer, body.place),
           lines: given,
-          // The note's total is what its lines come to, only where its order holds a total.
-          ...(order.total === undefined ? {} : totalHeld(given)),
+          // An order holds a total only where every line is priced, and so does each part of it.
+          ...(order.total === undefined ? {} : { total: totalOf(given)! }),
           madeAt: now(),
           ...(order.note === undefined ? {} : { note: order.note }),
           extra: {},
