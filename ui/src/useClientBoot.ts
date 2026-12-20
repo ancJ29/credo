@@ -337,9 +337,10 @@ export function useClientBoot({
   }, [api, device, doc, code, secret, enterByQr, unavailable]);
 
   useEffect(() => {
-    if (!doc || user) return;
-    void askOptions(api).then(setAsked);
+    if (!doc) return;
+    // The methods are read signed in too: the frame lists the own passkey page only where the company has it on.
     void api.signInMethods().then(setMethods, () => setMethods(null));
+    if (!user) void askOptions(api).then(setAsked);
   }, [api, doc, user]);
 
   const retry = () => {

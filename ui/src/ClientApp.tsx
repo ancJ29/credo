@@ -541,7 +541,7 @@ function ClientAppBody({
             user={user.name}
             pages={pagesOf(user)}
             passwordPath="/password"
-            passkeyPath="/passkeys"
+            passkeyPath={methods?.passkey === false ? undefined : '/passkeys'}
             shown={device.menuShown()}
             onShown={device.setMenuShown}
             languages={config.languages}

@@ -546,6 +546,44 @@ describe('the app', () => {
     ]);
   });
 
+  it('Where the company has the passkey off, More at a phone lists the password and no passkey', async () => {
+    atWidth('rows');
+    setup(
+      {
+        signInMethods: () =>
+          Promise.resolve({ code: true, email: true, qr: false, passkey: false }),
+      },
+      signedIn,
+      '/more',
+    );
+    const main = () => within(document.querySelector('main')!);
+    await screen.findByRole('heading', { level: 2, name: words.nav.more });
+    await waitFor(() => expect(main().getAllByRole('link').length).toBeGreaterThan(0));
+    expect(
+      main()
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/customers', '/products', '/settings', '/password']);
+  });
+
+  it('Where the company has the passkey off, the user menu at a PC lists the password and sign-out only', async () => {
+    setup(
+      {
+        signInMethods: () =>
+          Promise.resolve({ code: true, email: true, qr: false, passkey: false }),
+      },
+      signedIn,
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'root' }));
+    await waitFor(() =>
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+        words.user.password,
+        words.user.signOut,
+      ]),
+    );
+  });
+
   it('At a PC the menu toggle’s state is kept on the device', async () => {
     const { device } = setup({}, signedIn);
     await screen.findByRole('heading', { level: 2, name: words.nav.home });
