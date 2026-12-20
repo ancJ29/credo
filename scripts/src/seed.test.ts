@@ -1,4 +1,4 @@
-import { DEMO_CUSTOMERS, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { runSeed } from './seed';
 import { Stop } from './seed-prompt';
@@ -12,7 +12,7 @@ describe('seed: the arguments', () => {
       ['--areas'],
       ['--areas', ''],
       ['--areas', 'staff,'],
-      ['--areas', 'staff,products'],
+      ['--areas', 'staff,orders'],
       ['--areas', 'toString'],
       ['--areas', 'constructor,staff'],
       ['--areas=staff'],
@@ -31,7 +31,7 @@ describe('seed: the arguments', () => {
       // the prompt listens on the terminal from the start: a usage error gives it back, or the command hangs
       expect(closed).toBe(1);
       expect(err).toEqual([
-        'usage: pnpm seed [--areas staff,customers] [--check] (without --areas it asks what to add; --check adds nothing)',
+        'usage: pnpm seed [--areas staff,customers,products] [--check] (without --areas it asks what to add; --check adds nothing)',
       ]);
       expect(asked).toEqual([]);
       expect(shown).toEqual([]);
@@ -42,11 +42,15 @@ describe('seed: the arguments', () => {
 
   it('adds the areas in their own order, whatever order --areas names them', async () => {
     const state = app();
-    const { status } = await run(state, {}, ['--areas', 'customers,staff']);
+    const { status } = await run(state, {}, ['--areas', 'products,customers,staff']);
     expect(status).toBe(0);
     expect(state.calls.indexOf('GET /api/staff-setup')).toBeLessThan(
       state.calls.indexOf('GET /api/copies/customers'),
     );
+    expect(state.calls.indexOf('GET /api/copies/customers')).toBeLessThan(
+      state.calls.indexOf('GET /api/copies/products'),
+    );
+    expect(state.products).toHaveLength(DEMO_PRODUCTS.length);
     expect(state.employees).toHaveLength(ALL.length);
     expect(state.customers).toHaveLength(DEMO_CUSTOMERS.length);
   });
@@ -56,6 +60,7 @@ describe('seed: the arguments', () => {
     await run(state, {}, ['--areas', 'staff']);
     expect(state.calls.filter((call) => call.includes('/customers'))).toEqual([]);
     expect(state.customers).toEqual([]);
+    expect(state.calls.filter((call) => call.includes('/products'))).toEqual([]);
   });
 });
 
@@ -64,15 +69,16 @@ describe('seed: the question', () => {
     const state = app();
     const { status, out, shown } = await run(state, { picked: ['customers'] }, []);
     expect(status).toBe(0);
-    expect(shown).toEqual([['staff', 'customers']]);
+    expect(shown).toEqual([['staff', 'customers', 'products']]);
     expect(out[0]).toBe(
       'chosen: customers; the same run without the question: pnpm seed --areas customers',
     );
     expect(state.employees).toEqual([]);
     expect(state.customers).toHaveLength(DEMO_CUSTOMERS.length);
-    const both = await run(app(), { picked: ['customers', 'staff'] }, ['--check']);
+    expect(state.products).toEqual([]);
+    const both = await run(app(), { picked: ['products', 'customers', 'staff'] }, ['--check']);
     expect(both.out[0]).toBe(
-      'chosen: staff, customers; the same run without the question: pnpm seed --areas staff,customers --check',
+      'chosen: staff, customers, products; the same run without the question: pnpm seed --areas staff,customers,products --check',
     );
   });
 
@@ -109,7 +115,7 @@ describe('seed: the question', () => {
 });
 
 describe('seed: --check', () => {
-  const WRITES = /^(PUT|DELETE)|POST \/api\/(employees|customers)/;
+  const WRITES = /^(PUT|DELETE)|POST \/api\/(employees|customers|products)/;
 
   it('writes nothing, and its counts equal the real run after it', async () => {
     const half = () =>
@@ -121,23 +127,31 @@ describe('seed: --check', () => {
         },
         version: 'v1',
         customers: [{ ...DEMO_CUSTOMERS[0] }],
+        products: [{ ...DEMO_PRODUCTS[0] }],
       });
     for (const make of [app, half]) {
       const checked = make();
-      const before = JSON.stringify([checked.setup, checked.employees, checked.customers]);
+      const before = JSON.stringify([
+        checked.setup,
+        checked.employees,
+        checked.customers,
+        checked.products,
+      ]);
       const a = await run(checked, {}, ['--check']);
       expect(a.status).toBe(0);
       expect(checked.calls.filter((call) => WRITES.test(call))).toEqual([]);
-      expect(JSON.stringify([checked.setup, checked.employees, checked.customers])).toBe(before);
+      expect(
+        JSON.stringify([checked.setup, checked.employees, checked.customers, checked.products]),
+      ).toBe(before);
       expect(checked.calls[0]).toBe('POST /api/auth/sign-in');
       expect(checked.calls.at(-1)).toBe('POST /api/auth/sign-out');
       expect(a.out.at(-1)).toBe('check: nothing was added');
 
       const real = make();
-      const b = await run(real, {}, ['--areas', 'staff,customers']);
+      const b = await run(real, {}, ['--areas', 'staff,customers,products']);
       const counts = (lines: string[]) =>
         lines
-          .filter((line) => /^(people|customers): /.test(line))
+          .filter((line) => /^(people|customers|products): /.test(line))
           .map((line) => line.replace('would be added', 'added'));
       expect(counts(a.out)).toEqual(counts(b.out));
       const would = a.out
@@ -152,9 +166,10 @@ describe('seed: --check', () => {
 
   it('on a company that holds all of it says nothing would be added', async () => {
     const state = app();
-    await run(state, {}, ['--areas', 'staff,customers']);
+    await run(state, {}, ['--areas', 'staff,customers,products']);
     const { out } = await run(state, {}, ['--check']);
     expect(out).toContain('nothing to add: all 6 customers are there');
+    expect(out).toContain('nothing to add: all 7 products are there');
     expect(out).toContain(`nothing to add: all ${ALL.length} people are there`);
     expect(out.some((line) => line.startsWith('would add'))).toBe(false);
     expect(CODE).toBe('acme-test');

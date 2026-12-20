@@ -895,11 +895,6 @@ export const en = {
     letters: 'First letters',
     exampleYou: 'You: {{code}}',
     exampleStaff: 'Staff: {{first}} to {{last}}',
-    willMake: 'To be created',
-    willDepartments: '{{departments}}: {{names}}',
-    willStaff: '{{staff}}: {{first}} to {{last}}',
-    willNobody: 'No staff yet',
-    willUnnamed: '(no name entered yet)',
     nameEmpty: 'Enter the department’s name.',
     over: 'At most 100 people at once. To add more, import them from Excel later, on a computer.',
     letterRefused:
