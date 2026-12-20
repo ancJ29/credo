@@ -279,6 +279,32 @@ describe('the driver’s home', () => {
     expect(screen.queryByText(words.home.allDone)).toBeNull();
   });
 
+  it('home-pages#12b: a driver whose delivered notes hold no total is told they are all delivered, with no cash to hand in, and the close with no cash reads closed with none', async () => {
+    atWidth('phone');
+    const bare = notesOf(({ total: _total, ...note }) => ({ ...note, state: 'delivered' }));
+    const first = openApp('/home', { as: TUNG, override: bare });
+    await home();
+    expect(await screen.findByText(words.home.allDone)).toBeTruthy();
+    expect(screen.queryByText(words.home.handIn)).toBeNull();
+    first.unmount();
+    openApp('/home', {
+      as: TUNG,
+      override: (spied, original) => {
+        bare(spied, original);
+        const { id, name } = person(TUNG);
+        closedAre([
+          closeOf(
+            { id, name },
+            { toCollect: undefined, handedIn: undefined, difference: undefined },
+          ),
+        ])(spied);
+      },
+    });
+    await home();
+    expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
+    expect(screen.queryByText(words.home.handIn)).toBeNull();
+  });
+
   it('home-pages#13: nothing today says so and offers the driver’s page', async () => {
     atWidth('phone');
     openApp('/home', { as: TUNG, override: (spied) => holdRequests(spied, []) });

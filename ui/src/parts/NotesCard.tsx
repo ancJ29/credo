@@ -84,7 +84,7 @@ export function NotesCard({
 }) {
   const { t } = useTranslation();
   const money = useMoney();
-  const gap = closed?.difference ?? 0;
+  const gap = closed?.difference;
   const tone = flowTone('success');
   const close = (
     <Link
@@ -111,11 +111,13 @@ export function NotesCard({
       </span>
       <span className={classes.closeValue}>
         {closed
-          ? gap === 0
-            ? t('reconcile.rowMatch')
-            : gap < 0
-              ? t('reconcile.rowShort', { amount: money(-gap) })
-              : t('reconcile.rowOver', { amount: money(gap) })
+          ? gap === undefined
+            ? ''
+            : gap === 0
+              ? t('reconcile.rowMatch')
+              : gap < 0
+                ? t('reconcile.rowShort', { amount: money(-gap) })
+                : t('reconcile.rowOver', { amount: money(gap) })
           : collects && whole
             ? money(toCollect)
             : ''}

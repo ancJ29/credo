@@ -226,3 +226,117 @@ describe('the delivery notes of a company that typed no price', () => {
     expect(screen.queryByText(words.reconcile.collect)).toBeNull();
   });
 });
+
+describe('a driver’s day of notes that hold no total', () => {
+  const path = `/deliveries/${DEMO_TODAY}/drivers/${TUNG.id}`;
+
+  it('draws no money card and no cash box: the close is pressed at once and sends no cash', async () => {
+    atWidth('wide');
+    const drawn = openApp(path, {
+      as: OFFICE,
+      language: 'vi',
+      prices: 'none',
+      override: (spied, original) => {
+        barely()(spied, original);
+        spied.closeDay.mockResolvedValue({ kind: 'moved' });
+      },
+    });
+
+    await screen.findByText(words.reconcile.deliveredHead.replace('{{n}}', '1'));
+    expect(screen.queryByLabelText(words.reconcile.cash)).toBeNull();
+    expect(screen.queryByText(words.reconcile.collect)).toBeNull();
+    await user.click(await screen.findByRole('button', { name: words.reconcile.close }));
+    const ask = await screen.findByRole('dialog');
+    expect(within(ask).queryByText(words.reconcile.collect)).toBeNull();
+    await user.click(within(ask).getByRole('button', { name: words.reconcile.closeConfirm }));
+
+    await waitFor(() =>
+      expect(drawn.api.closeDay).toHaveBeenCalledExactlyOnceWith(DEMO_TODAY, TUNG.id, {
+        delivered: [delivered.id],
+        waiting: [waiting.id],
+      }),
+    );
+  });
+
+  it('draws a phone’s close the same: the bar presses at once', async () => {
+    atWidth('phone');
+    openApp(path, { as: OFFICE, language: 'vi', prices: 'none', override: barely() });
+
+    await screen.findByText(words.reconcile.deliveredHead.replace('{{n}}', '1'));
+    expect(screen.queryByLabelText(words.reconcile.cash)).toBeNull();
+    const press = await screen.findByRole('button', { name: words.reconcile.close });
+    expect((press as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('reads a day closed with no cash as closed, with no money card and no cash line', async () => {
+    atWidth('wide');
+    openApp(path, {
+      as: OFFICE,
+      language: 'vi',
+      prices: 'none',
+      override: (spied, original) => {
+        barely()(spied, original);
+        spied.closedDaysCopy.mockResolvedValue({
+          changed: true,
+          version: 'v-closed',
+          data: {
+            records: [
+              {
+                v: 'v-closed',
+                record: {
+                  id: TUNG.id,
+                  day: DEMO_TODAY,
+                  driver: delivered.driver,
+                  requests: [{ id: delivered.id, number: delivered.number }],
+                  closedBy: { id: null, code: null, name: 'root' },
+                  closedAt: Date.now(),
+                },
+              },
+            ],
+          },
+        });
+      },
+    });
+
+    expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
+    expect(screen.queryByText(words.reconcile.collect)).toBeNull();
+    expect(screen.queryByText(/Đã ghi thu tiền mặt/)).toBeNull();
+    expect(screen.queryByRole('button', { name: words.reconcile.close })).toBeNull();
+  });
+
+  it('reads a day closed with no cash in the office’s list as closed, with no match, short or over said', async () => {
+    atWidth('wide');
+    openApp('/deliveries', {
+      as: OFFICE,
+      language: 'vi',
+      prices: 'none',
+      override: (spied, original) => {
+        barely()(spied, original);
+        spied.closedDaysCopy.mockResolvedValue({
+          changed: true,
+          version: 'v-closed',
+          data: {
+            records: [
+              {
+                v: 'v-closed',
+                record: {
+                  id: TUNG.id,
+                  day: DEMO_TODAY,
+                  driver: delivered.driver,
+                  requests: [{ id: delivered.id, number: delivered.number }],
+                  closedBy: { id: null, code: null, name: 'root' },
+                  closedAt: Date.now(),
+                },
+              },
+            ],
+          },
+        });
+      },
+    });
+
+    await screen.findAllByText(waiting.number);
+    expect((await screen.findAllByText(words.reconcile.open)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(words.reconcile.rowMatch)).toBeNull();
+    expect(screen.queryByText(/^Thiếu/)).toBeNull();
+  });
+});

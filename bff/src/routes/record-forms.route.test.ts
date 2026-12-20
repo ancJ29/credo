@@ -351,7 +351,7 @@ describe('What the server writes and answers is read by the strict schemas', () 
     const closed = await w.t.rootCall.send(
       'POST',
       reconciliationRoutes.close(DAY, w.driverOne.employee.id),
-      { delivered: [], waiting: [requestId], handedIn: 0 },
+      { delivered: [], waiting: [requestId] },
     );
     expect(closed.statusCode).toBe(200);
 

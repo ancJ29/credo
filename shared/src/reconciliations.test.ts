@@ -167,6 +167,32 @@ describe('the cash handed in', () => {
   });
 });
 
+describe('a day without money', () => {
+  it('A day of notes with no total has no money to collect: the close asks no cash, and a closed day holds the sum, the cash and the difference all or none', () => {
+    const notes = today
+      .filter((one) => one.state === 'delivered')
+      .map(({ total: _total, ...rest }) => rest);
+    const day = driverDay(notes, notes[0].driver.id);
+
+    expect(day.collects).toBe(false);
+    expect(day.toCollect).toBe(0);
+    const asked = closeRequestFor(day);
+    expect(asked).not.toHaveProperty('handedIn');
+    expect(closeDayRequestSchema.safeParse(asked).success).toBe(true);
+    expect(driverDay(today, notes[0].driver.id).collects).toBe(true);
+
+    const record = DEMO_RECONCILIATIONS[0];
+    const { toCollect, handedIn, difference, ...bare } = record;
+    expect(reconciliationSchema.safeParse(bare).success).toBe(true);
+    expect([toCollect, handedIn, difference].every((one) => one !== undefined)).toBe(true);
+    expect(reconciliationSchema.safeParse({ ...bare, toCollect: 0 }).success).toBe(false);
+    expect(reconciliationSchema.safeParse({ ...bare, handedIn, difference }).success).toBe(false);
+    expect(reconciliationSchema.safeParse({ ...record, difference: undefined }).success).toBe(
+      false,
+    );
+  });
+});
+
 describe('a closed day', () => {
   it('A closed day is kept in its own list, one a driver under the driver’s id, each with its version, and the route names the day and the driver', () => {
     expect(reconciliationRoutes.close('2026-11-03', 'd1')).toBe(
@@ -206,7 +232,7 @@ describe('a closed day', () => {
       ...older,
       schemaVersion: CLOSED_DAY_KIND.forms[0].version,
     });
-    expect(read).toMatchObject({ id, schemaVersion: CLOSED_DAY_KIND.forms[1].version });
+    expect(read).toMatchObject({ id, schemaVersion: CLOSED_DAY_KIND.forms[2].version });
     expect(upgraded(CLOSED_DAY_KIND, older)).toMatchObject({ id });
   });
 
@@ -239,7 +265,7 @@ describe('a closed day', () => {
         mine.delivered.map((request) => request.id),
       );
       expect(one.toCollect).toBe(mine.toCollect);
-      expect(one.difference).toBe(gapOf(one.toCollect, one.handedIn));
+      expect(one.difference).toBe(gapOf(one.toCollect!, one.handedIn!));
       expect(new Date(one.closedAt).toISOString()).toBe(`${one.day}T10:45:00.000Z`);
     }
     // one a driver a day

@@ -211,6 +211,14 @@ export function registerReconciliationRoutes(
       ) {
         throw conflict({ ...seen.shown, reconciliation: already });
       }
+      // The cash is asked of a day with money to collect and refused for one with none: the page drew a cash box or it did not.
+      if ((body.handedIn === undefined) === seen.figures.collects) {
+        throw new HttpError(400, 'Bad request', {
+          details: seen.figures.collects
+            ? 'the cash of a day with money to collect'
+            : 'no cash for a day with none to collect',
+        });
+      }
       if (seen.figures.tooLarge) {
         throw new HttpError(400, 'Bad request', {
           details: 'a day that adds up to the most or less',
@@ -283,14 +291,20 @@ export function registerReconciliationRoutes(
       if (paid.length > 0) enterCancels(entry, first, cancelled, moved, passed, paid);
 
       // 3. Close: written last and once; a close that landed meanwhile stands.
+      const cash =
+        body.handedIn === undefined
+          ? {}
+          : {
+              toCollect: counted.figures.toCollect,
+              handedIn: body.handedIn,
+              difference: gapOf(counted.figures.toCollect, body.handedIn),
+            };
       const closed: Reconciliation = stamped(CLOSED_DAY_KIND, {
         id: driverId,
         day,
         driver,
         requests: counted.figures.delivered.map(({ id, number, total }) => ({ id, number, total })),
-        toCollect: counted.figures.toCollect,
-        handedIn: body.handedIn,
-        difference: gapOf(counted.figures.toCollect, body.handedIn),
+        ...cash,
         closedBy: closer,
         closedAt: now(),
       });

@@ -127,7 +127,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       await w.confirmed(await w.made(), driver),
     ];
     const requests = (await w.dueOn(DAY)).map(({ record }) => record);
-    const body = closeRequestFor(driverDay(requests, driver.employee.id), 0);
+    const body = closeRequestFor(driverDay(requests, driver.employee.id));
     const close = () =>
       w.office.call.send('POST', reconciliationRoutes.close(DAY, driver.employee.id), body);
     expect((await close()).statusCode).toBe(200);
