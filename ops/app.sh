@@ -8,7 +8,7 @@
 #   service in c-storage, on each box the stack holds (the home box's, then the others' in turn, so STORAGE_BOXES can be written); sets the function's environment from a 0600 file that is deleted at once
 #   (APP_ORIGIN is the app's address: a passkey is bound to it); then sends the bundle and compares the
 #   function's CodeSha256 with the one sent; only then sets the function's description to the commit;
-#   sends the UI's files, index.html last, with the commit in its metadata.
+#   sends the UI's files, then the landing's pages (landing/*.html and landing/pages.json, kept no-cache), index.html last, with the commit in its metadata.
 #   The body encoding is on in every deployed environment, ridge as production (lib.sh's body_encoding_of), unless BODY_ENCODING=on|off
 #   is named in this run's own environment: the function is given it (bff_settings_set) and the index.html sent carries
 #   the page's meta exactly when it is on (the product's `ridge_cli page`), so the function and the page agree.
@@ -150,11 +150,18 @@ aws lambda update-function-configuration --function-name "$BFF_NAME" --descripti
 lambda_wait "$BFF_NAME" "$bff_wait"
 ok "the function's description names the commit"
 
-step "the UI's files, index.html last"
-# Every file but index.html is named by its hash: kept a year. index.html is read again at each visit,
-# and carries the commit, which the check reads back through CloudFront.
-aws s3 cp "$ui/" "s3://$UI_BUCKET/" --recursive --exclude index.html \
+step "the UI's files, the landing's pages, index.html last"
+# Every file but the pages and index.html is named by its hash: kept a year. The landing's pages
+# (landing/*.html and landing/pages.json) keep their names, as index.html does, and are read again at each
+# visit. index.html is last: it carries the commit, which the check reads back through CloudFront.
+aws s3 cp "$ui/" "s3://$UI_BUCKET/" --recursive --exclude index.html --exclude 'landing/*.html' --exclude landing/pages.json \
   --cache-control 'public, max-age=31536000, immutable' --only-show-errors
+if [ -d "$ui/landing" ]; then
+  aws s3 cp "$ui/landing/" "s3://$UI_BUCKET/landing/" --recursive --exclude '*' --include '*.html' \
+    --cache-control no-cache --content-type 'text/html; charset=utf-8' --only-show-errors
+  aws s3 cp "$ui/landing/" "s3://$UI_BUCKET/landing/" --recursive --exclude '*' --include pages.json \
+    --cache-control no-cache --content-type 'application/json; charset=utf-8' --only-show-errors
+fi
 aws s3 cp "$WORK/index.html" "s3://$UI_BUCKET/index.html" \
   --cache-control no-cache --content-type 'text/html; charset=utf-8' --metadata "commit=$sha" --only-show-errors
 echo "shipped $sha"
