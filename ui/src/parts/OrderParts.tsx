@@ -314,6 +314,10 @@ export function outsideLine(t: TFunction, order: Pick<Order, 'outside'>): string
     : `${carrier} · ${t('orders.outsideCodeIs', { code: outside.code })}`;
 }
 
+/** The words of how an order left outside that a search reads: the carrier's name and its code; none for the counter or an order that did not. */
+export const outsideWords = (order: Pick<Order, 'outside'>): string[] =>
+  order.outside?.how === 'carrier' ? [order.outside.carrier, order.outside.code ?? ''] : [];
+
 /** Where the driver would be in a list, for an order that left outside: "Giao ngoài · tại quầy" or "Giao ngoài · {carrier}"; none for one that did not. */
 export function outsideTag(t: TFunction, order: Pick<Order, 'outside'>): string | undefined {
   const { outside } = order;

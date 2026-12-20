@@ -3760,7 +3760,6 @@ export function createFakeApi({
           const day = dayOfOrder(id);
           const list = ordersAt(day);
           const found = orderAt(day, id);
-          const link = found.record.request;
           // over a version that moved: one already as asked is answered as it stands, any other is a conflict
           if (found.v !== request.version) {
             return sameValue(found.record.outside, request.outside)
@@ -3784,7 +3783,7 @@ export function createFakeApi({
                   },
             ],
             [day],
-            link ? [madeOn(link.id)!] : [],
+            [],
           );
           enter('order.outside', id, found.record, docs.get(id)!.record, flowed({ moved, passed }));
           return { kind: 'done', doc: { ...docs.get(id)!, request: null } as never };
@@ -3801,7 +3800,6 @@ export function createFakeApi({
           const day = dayOfOrder(id);
           const list = ordersAt(day);
           const found = orderAt(day, id);
-          const link = found.record.request;
           // over a version that moved: one already delivered so is answered as it stands, any other is a conflict
           if (found.v !== request.version) {
             return found.record.state === 'fulfilled' && found.record.outside?.how === 'carrier'
@@ -3812,7 +3810,7 @@ export function createFakeApi({
           const { docs, moved, passed } = flowing(
             [{ kind: 'order', id, button: 'fulfil', next: found.record }],
             [day],
-            link ? [madeOn(link.id)!] : [],
+            [],
           );
           enter(
             'order.outside-done',

@@ -62,7 +62,7 @@ import { textIn } from '../../listSheet';
 import { groupsShown, pageOfRows } from '../../paging';
 import { useListState } from '../../useListState';
 import { OrderSheet } from '../../parts/OrderSheet';
-import { outsideTag } from '../../parts/OrderParts';
+import { outsideTag, outsideWords } from '../../parts/OrderParts';
 import { customerPathFor } from '../../parts/personPaths';
 import { plainPress, useQuick } from '../../quick';
 
@@ -137,8 +137,7 @@ export function OrdersPage(page: PageProps) {
         order.customer.name,
         phoneText,
         order.request?.driver.name ?? '',
-        order.outside?.how === 'carrier' ? order.outside.carrier : '',
-        order.outside?.how === 'carrier' ? (order.outside.code ?? '') : '',
+        ...outsideWords(order),
         t(`orders.state.${order.state}`),
         words.of('order', order) ?? '',
       ],

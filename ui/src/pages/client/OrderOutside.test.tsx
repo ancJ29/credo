@@ -1,4 +1,4 @@
-import { DEMO_ORDERS } from '@credo/shared/demo';
+import { DEMO_ORDERS, DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -121,6 +121,37 @@ describe('the order page’s "Giao ngoài"', () => {
     });
   });
 
+  it('sends nothing on Enter while no way is chosen or no carrier is named, and the planned day is no longer said once the order has left outside', async () => {
+    atWidth('wide');
+    const drawn = openApp(at(free), {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) =>
+        spied.sendOrderOutside.mockImplementation(async (id, asked) => {
+          const answer = await original.sendOrderOutside(id, asked);
+          // the order as a day's list that holds a planned day would keep it
+          return answer.kind === 'done'
+            ? {
+                ...answer,
+                doc: { ...answer.doc, record: { ...answer.doc.record, deliverOn: '2026-11-05' } },
+              }
+            : answer;
+        }),
+    });
+    await pageTitled(free);
+    await user.click(await press(words.orders.outside));
+    const dialog = await inWindow();
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
+    const name = await carrierName();
+    await user.type(name, '{Enter}');
+    expect(drawn.api.sendOrderOutside).not.toHaveBeenCalled();
+    await user.type(name, 'Bưu điện{Enter}');
+
+    await waitFor(() => expect(drawn.api.sendOrderOutside).toHaveBeenCalledOnce());
+    expect(await press(words.orders.outsideDone)).toBeTruthy();
+    expect(screen.queryByText(new RegExp(words.orders.deliverOn))).toBeNull();
+  });
+
   it('is a press of the row on a phone too, in a window the same', async () => {
     atWidth('phone');
     const drawn = openApp(at(free), { as: LAN, language: 'vi' });
@@ -177,6 +208,23 @@ describe('the order page’s "Giao ngoài"', () => {
     dialog = await choose();
     await user.click(await dialog.findByRole('button', { name: words.orders.showTheirs }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: titled })).toBeNull());
+  });
+
+  it('keeps the order at its step where the company holds no "Đã gửi" in the confirmed stage', async () => {
+    atWidth('wide');
+    const drawn = openApp(at(free), { as: LAN, language: 'vi' });
+    await pageTitled(free);
+    expect(await drawn.api.saveFlowSetup({ flow: DEMO_WAREHOUSE, version: null })).toBeTruthy();
+    await user.click(await press(words.orders.outside));
+    const dialog = await inWindow();
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
+    await user.type(await carrierName(), 'Bưu điện');
+    await user.click(dialog.getByRole('button', { name: words.orders.outsideCarrierMain }));
+
+    await waitFor(() => expect(drawn.api.sendOrderOutside).toHaveBeenCalledOnce());
+    const sent = await drawn.api.sendOrderOutside.mock.results[0]!.value;
+    expect(sent.doc.record).toMatchObject({ state: 'confirmed', outside: { how: 'carrier' } });
+    expect(sent.doc.record).not.toHaveProperty('status');
   });
 
   it('says a refused delivery is not allowed and a failed one could not be saved, and offers the newer order after a conflict; a second press while one is out is not sent', async () => {

@@ -40,10 +40,16 @@ function OutsideDialog({
   const [code, setCode] = useState('');
   const ready = how === 'counter' || (how === 'carrier' && carrier.trim() !== '');
   const send = () => {
-    if (how === 'counter') onSend({ how });
-    else if (how === 'carrier') {
-      onSend({ how, carrier: carrier.trim(), ...(code.trim() === '' ? {} : { code: code.trim() }) });
-    }
+    // the main waits (disabled) for a choice and a carrier's name, and so does Enter in a box
+    onSend(
+      how === 'counter'
+        ? { how }
+        : {
+            how: 'carrier',
+            carrier: carrier.trim(),
+            ...(code.trim() === '' ? {} : { code: code.trim() }),
+          },
+    );
   };
   return (
     <Dialog
@@ -106,7 +112,9 @@ function OutsideDialog({
             conflict: t('orders.conflict'),
             reload: t('orders.showTheirs'),
           }}
-          onReload={() => outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current)}
+          onReload={() =>
+            outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current)
+          }
         />
       </Stack>
     </Dialog>
@@ -148,18 +156,16 @@ export function useOutside(
           },
         }
       : undefined,
-    done:
-      awaiting
-        ? {
-            word: t('orders.outsideDone'),
-            onPress: () => {
-              if (finishing.busy) return;
-              void finishing
-                .run(() => page.api.outsideDelivered(awaiting.record.id, { version: awaiting.v }))
-                .then((done) => done && onDone(done.doc));
-            },
-          }
-        : undefined,
+    done: awaiting
+      ? {
+          word: t('orders.outsideDone'),
+          onPress: () => {
+            void finishing
+              .run(() => page.api.outsideDelivered(awaiting.record.id, { version: awaiting.v }))
+              .then((done) => done && onDone(done.doc));
+          },
+        }
+      : undefined,
     dialog:
       asking && offered ? (
         <OutsideDialog
@@ -168,7 +174,9 @@ export function useOutside(
           outcome={going.outcome}
           onSend={(outside) =>
             void going
-              .run(() => page.api.sendOrderOutside(offered.record.id, { version: offered.v, outside }))
+              .run(() =>
+                page.api.sendOrderOutside(offered.record.id, { version: offered.v, outside }),
+              )
               .then((done) => done && finishedAt(done.doc))
           }
           onTheirs={(current) => {

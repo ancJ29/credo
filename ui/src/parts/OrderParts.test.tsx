@@ -14,6 +14,7 @@ import {
   noRequestOf,
   outsideLine,
   outsideTag,
+  outsideWords,
   ProofPhoto,
 } from './OrderParts';
 import { createI18n } from '../i18n';
@@ -231,6 +232,13 @@ describe('how an order left with no company delivery', () => {
     expect(outsideLine(say, counter)).toBe(vi.outsideCounter);
     expect(outsideLine(say, carrier)).toBe('Nhà vận chuyển: GHN');
     expect(outsideLine(say, coded)).toBe('Nhà vận chuyển: GHN · Mã vận đơn: A1');
+  });
+
+  it('is read by a search as the carrier and its code, and the counter and an order that did not leave so give none', () => {
+    expect(outsideWords({})).toEqual([]);
+    expect(outsideWords(counter)).toEqual([]);
+    expect(outsideWords(carrier)).toEqual(['GHN', '']);
+    expect(outsideWords(coded)).toEqual(['GHN', 'A1']);
   });
 
   it('is said in a list where the driver would be, none for an order that did not', () => {
