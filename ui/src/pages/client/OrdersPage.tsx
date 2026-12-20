@@ -62,6 +62,7 @@ import { textIn } from '../../listSheet';
 import { groupsShown, pageOfRows } from '../../paging';
 import { useListState } from '../../useListState';
 import { OrderSheet } from '../../parts/OrderSheet';
+import { outsideTag, outsideWords } from '../../parts/OrderParts';
 import { customerPathFor } from '../../parts/personPaths';
 import { plainPress, useQuick } from '../../quick';
 
@@ -136,6 +137,7 @@ export function OrdersPage(page: PageProps) {
         order.customer.name,
         phoneText,
         order.request?.driver.name ?? '',
+        ...outsideWords(order),
         t(`orders.state.${order.state}`),
         words.of('order', order) ?? '',
       ],
@@ -224,7 +226,7 @@ export function OrdersPage(page: PageProps) {
       line: [
         order.number,
         isWalkIn(order.customer) ? t('orders.walkIn') : undefined,
-        withDriver ? order.request?.driver.name : undefined,
+        withDriver ? (order.request?.driver.name ?? outsideTag(t, order)) : undefined,
         withDriver && orderDayOf(order) !== order.day
           ? t('orders.orderedOnRow', { day: shownDay(orderDayOf(order), language) })
           : undefined,
@@ -368,7 +370,7 @@ export function OrdersPage(page: PageProps) {
                     </Table.Td>
                   )}
                   <Table.Td style={ONE_LINE}>{marked(order)}</Table.Td>
-                  <Table.Td>{order.request?.driver.name ?? ''}</Table.Td>
+                  <Table.Td>{order.request?.driver.name ?? outsideTag(t, order) ?? ''}</Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>

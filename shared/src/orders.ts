@@ -428,6 +428,22 @@ export function walkInCopyOf(request: WalkInRequest): WalkIn {
   return { walkIn: true, name: request.name, extra };
 }
 
+/** The longest a carrier's name and its tracking code are. */
+export const CARRIER_MAX = 80;
+export const CARRIER_CODE_MAX = 60;
+
+/** How an order left with no company delivery ("Giao ngoài"): handed over at the counter, or sent with a carrier outside the
+ * company, by its name and, where it has one, its tracking code. */
+export const outsideSchema = z.discriminatedUnion('how', [
+  z.strictObject({ how: z.literal('counter') }),
+  z.strictObject({
+    how: z.literal('carrier'),
+    carrier: z.string().trim().min(1).max(CARRIER_MAX),
+    code: z.string().trim().min(1).max(CARRIER_CODE_MAX).optional(),
+  }),
+]);
+export type Outside = z.infer<typeof outsideSchema>;
+
 /** An order: its customer as at the order, the lines and total priced by the app, and its live
  * request (none for a draft, a cancelled order, or a confirmed one whose request was cancelled). A
  * fulfilled order keeps its delivered request. */
@@ -459,6 +475,8 @@ export const orderSchema = z.strictObject({
   orderedOn: daySchema.optional(),
   /** That a person marked the order urgent; none is not urgent. Shown while the order is open. Read through `orderOpen`. */
   urgent: z.literal(true).optional(),
+  /** How the order left with no company delivery (counter or outside carrier); none for one that did not. Dropped by the reopen. */
+  outside: outsideSchema.optional(),
   /** The day the office plans to deliver, chosen on the form while the order is a draft; none is none. The send window opens on it. */
   deliverOn: daySchema.optional(),
   /** The order this one was copied from: its id, with its number kept as a memo; none for an order made new. */
@@ -771,11 +789,11 @@ export type SavedDelivery = z.infer<typeof savedDeliverySchema>;
 export function correctable(
   order: Pick<
     Order,
-    'state' | 'goods' | 'restGoods' | 'goodsOut' | 'returning' | 'delivered' | 'request'
+    'state' | 'goods' | 'restGoods' | 'goodsOut' | 'returning' | 'delivered' | 'request' | 'outside'
   >,
   live: Pick<DeliveryRequest, 'state' | 'status'> | null | undefined,
 ): boolean {
-  if (order.state !== 'confirmed') return false;
+  if (order.state !== 'confirmed' || order.outside !== undefined) return false;
   if (order.goods !== undefined || order.restGoods !== undefined || order.returning === true) {
     return false;
   }
@@ -920,6 +938,32 @@ export const mayReopen = (
   (order.delivered?.length ?? 0) === 0 &&
   order.goods !== 'out' &&
   order.returning !== true;
+
+/** An order left with no company delivery ("Giao ngoài"), over the version read: at the counter or with a carrier. */
+export const outsideOrderRequestSchema = z.strictObject({
+  version: tagSchema,
+  outside: outsideSchema,
+});
+export type OutsideOrderRequest = z.infer<typeof outsideOrderRequestSchema>;
+
+/** An order sent with a carrier marked delivered, over the version read. */
+export const outsideDoneRequestSchema = z.strictObject({ version: tagSchema });
+export type OutsideDoneRequest = z.infer<typeof outsideDoneRequestSchema>;
+
+/** Whether a confirmed order may leave with no company delivery: no live delivery, no part delivered, no goods asked back,
+ * and not sent outside already. */
+export const mayGoOutside = (
+  order: Pick<Order, 'state' | 'request' | 'delivered' | 'returning' | 'outside'>,
+): boolean =>
+  order.state === 'confirmed' &&
+  order.request === null &&
+  (order.delivered?.length ?? 0) === 0 &&
+  order.returning !== true &&
+  order.outside === undefined;
+
+/** Whether an order sent with a carrier waits for its delivery to be confirmed: still confirmed. */
+export const awaitsOutside = (order: Pick<Order, 'state' | 'outside'>): boolean =>
+  order.state === 'confirmed' && order.outside?.how === 'carrier';
 
 /** A driver's own waiting delivery that could not be made, over the version read: the reason is required. */
 export const failDeliveryRequestSchema = z.strictObject({

@@ -37,6 +37,8 @@ import { flowIconNode, ICON_SIZES, PRESS_QUERY } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { StatusNote } from './OrderHead';
+import { type useOutside } from './OrderOutside';
+import { IconSend } from '@tabler/icons-react';
 import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
 import { type Outcome, useSave } from '../useSave';
@@ -227,6 +229,7 @@ export function OrderStatusRow({
   mayEdit,
   mayCancel,
   urgent,
+  outside,
   plain = false,
   filled,
   part = 'row',
@@ -253,6 +256,8 @@ export function OrderStatusRow({
   mayCancel: boolean;
   /** The press that marks the order urgent or takes the mark off, plain, after the give and the reopen; none draws none (a phone has it in the "⋯" menu). */
   urgent?: { word: string; icon: ReactNode; onPress: () => void };
+  /** The page's "Giao ngoài" (`useOutside`): its press after the give, the finish of an order sent with a carrier ("Xác nhận đã giao", filled where the row's next step is not), the window, and what the last press said; none draws none. */
+  outside?: ReturnType<typeof useOutside>;
   /** `row`: the forward presses and the note (and the windows of the give and of the reopen); `cancel`: the take-away alone, with its window, drawn last on the page. Both parts are drawn from the same props. */
   part?: 'row' | 'cancel';
   /** The window open (the page's, so that a turn of the width or a new draw of the row keeps it open); the reopen's is opened by the page's "⋯" menu. */
@@ -290,7 +295,10 @@ export function OrderStatusRow({
   const cancelAct = actOf('order', 'cancel');
   const confirmAct = actOf('order', 'confirm');
   const confirmColour = colourOf('order', 'confirm');
-  const gives = mayEdit && (confirming || (order.state === 'confirmed' && order.request === null));
+  const gives =
+    mayEdit &&
+    (confirming ||
+      (order.state === 'confirmed' && order.request === null && order.outside === undefined));
   // the confirm of a draft says the act the company named for it; a give of a confirmed order says credo's words
   const giveLabel =
     confirming && confirmAct !== undefined
@@ -323,6 +331,25 @@ export function OrderStatusRow({
   const reopens = mayEdit && mayReopen(order);
   const reopenAct = actOf('order', 'reopen');
   const reopenWord = reopenAct ?? t('flow.button.order.reopen');
+  if (outside?.go) {
+    acts.push({
+      key: 'outside',
+      word: outside.go.word,
+      symbol: <IconSend size={ICON_SIZES.button} />,
+      onPress: outside.go.onPress,
+    });
+  }
+  if (outside?.done) {
+    // the legacy's own act for delivered: drawn as the delivered step is, filled where the row has no next step
+    acts.push({
+      key: 'outside-done',
+      word: outside.done.word,
+      colour: colourOf('order', 'fulfil'),
+      icon: iconOf('order', 'fulfil'),
+      main: !plain && filled && !hasNext,
+      onPress: outside.done.onPress,
+    });
+  }
   if (urgent !== undefined) {
     acts.push({ key: 'urgent', word: urgent.word, symbol: urgent.icon, onPress: urgent.onPress });
   }
@@ -407,13 +434,16 @@ export function OrderStatusRow({
         unsaved={unsaved}
         filled={filled && (!gives || steps1)}
         acts={acts}
-        busy={steps.busy}
+        busy={steps.busy || outside?.busy === true}
         below={
-          <StepSays
-            outcome={said.outcome}
-            forbidden={t('orders.cancelOrderForbidden')}
-            onTheirs={onTheirs}
-          />
+          <>
+            <StepSays
+              outcome={said.outcome}
+              forbidden={t('orders.cancelOrderForbidden')}
+              onTheirs={onTheirs}
+            />
+            {outside?.says}
+          </>
         }
         onDone={onDone}
         onTheirs={onTheirs}
@@ -453,6 +483,7 @@ export function OrderStatusRow({
           }}
         />
       )}
+      {outside?.dialog}
       {reopens && (
         <CancelAsk
           calm

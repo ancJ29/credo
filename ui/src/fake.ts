@@ -55,6 +55,7 @@ import {
   type CancelRequest,
   type ReopenOrderRequest,
   mayReopen,
+  sameValue,
   type FailDeliveryRequest,
   failDeliveryRequestSchema,
   type ReceivedBackRequest,
@@ -75,6 +76,13 @@ import {
   withPaymentCancelled,
   withClosePayments,
   type Payment,
+  type OutsideOrderRequest,
+  outsideOrderRequestSchema,
+  type OutsideDoneRequest,
+  outsideDoneRequestSchema,
+  mayGoOutside,
+  awaitsOutside,
+  outsideSentAt,
   orderOpen,
   requestOrderOf,
   asShown,
@@ -1409,7 +1417,7 @@ export function createFakeApi({
     if (isWrongDate(request.id, DEMO_TODAY)) throw new ApiError(400, true, null, WRONG_DATE);
     const allowed = confirming
       ? found.state === 'draft'
-      : found.state === 'confirmed' && live === null;
+      : found.state === 'confirmed' && live === null && found.outside === undefined;
     if (v !== request.version || !allowed) return metIn(ordersAt(day), id);
     // A draft is confirmed only with its customer and products still in the lists, as the BFF holds it.
     if (confirming) mustStillHold(found);
@@ -3435,6 +3443,7 @@ export function createFakeApi({
             confirmedOn: _on,
             dropped: _dropped,
             corrected: _corrected,
+            outside: _outside,
             ...rest
           } = record;
           const { docs, moved, passed } = flowing(
@@ -3803,6 +3812,46 @@ export function createFakeApi({
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
+    sendOrderOutside: (id, request: OutsideOrderRequest) =>
+      call<OrderResult>(
+        'sendOrderOutside',
+        () => {
+          mayOnly('orders.canEdit');
+          if (!outsideOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          // over a version that moved: one already as asked is answered as it stands, any other is a conflict
+          if (found.v !== request.version) {
+            return sameValue(found.record.outside, request.outside)
+              ? { kind: 'done', doc: { ...standing(list, id), request: null } }
+              : metIn(list, id);
+          }
+          if (!mayGoOutside(found.record)) return metIn(list, id);
+          const { dropped: _dropped, ...rest } = found.record;
+          const next: Order = { ...rest, outside: request.outside };
+          const sentAt = outsideSentAt(flowOf(DEMO_CODE).flow);
+          const { docs, moved, passed } = flowing(
+            [
+              request.outside.how === 'counter'
+                ? { kind: 'order', id, button: 'fulfil', next }
+                : {
+                    kind: 'order',
+                    id,
+                    button: 'send',
+                    next,
+                    ...(sentAt === undefined ? {} : { status: sentAt }),
+                  },
+            ],
+            [day],
+            [],
+          );
+          enter('order.outside', id, found.record, docs.get(id)!.record, flowed({ moved, passed }));
+          return { kind: 'done', doc: { ...docs.get(id)!, request: null } as never };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
     cancelPayment: (id, paymentId: string, request: CancelPaymentRequest) =>
       call<OrderResult>(
         'cancelPayment',
@@ -3824,6 +3873,39 @@ export function createFakeApi({
           const saved = putIn(list, next);
           enter('order.paymentCancel', id, found.record, next);
           return { kind: 'done', doc: { ...saved, request: null } };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    outsideDelivered: (id, request: OutsideDoneRequest) =>
+      call<OrderResult>(
+        'outsideDelivered',
+        () => {
+          mayOnly('orders.canEdit');
+          if (!outsideDoneRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          // over a version that moved: one already delivered so is answered as it stands, any other is a conflict
+          if (found.v !== request.version) {
+            return found.record.state === 'fulfilled' && found.record.outside?.how === 'carrier'
+              ? { kind: 'done', doc: { ...standing(list, id), request: null } }
+              : metIn(list, id);
+          }
+          if (!awaitsOutside(found.record)) return metIn(list, id);
+          const { docs, moved, passed } = flowing(
+            [{ kind: 'order', id, button: 'fulfil', next: found.record }],
+            [day],
+            [],
+          );
+          enter(
+            'order.outside-done',
+            id,
+            found.record,
+            docs.get(id)!.record,
+            flowed({ moved, passed }),
+          );
+          return { kind: 'done', doc: { ...docs.get(id)!, request: null } as never };
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),

@@ -104,6 +104,10 @@ export const orderRoutes = {
   seen: (id: string) => `${ROUTES.orders}/${id}/seen`,
   /** The order marked urgent, or not. */
   urgent: (id: string) => `${ROUTES.orders}/${id}/urgent`,
+  /** The order left with no company delivery: at the counter or with an outside carrier. */
+  outside: (id: string) => `${ROUTES.orders}/${id}/outside`,
+  /** An order sent with a carrier marked delivered. */
+  outsideDone: (id: string) => `${ROUTES.orders}/${id}/outside-done`,
   /** The order moved to another of the company's statuses inside its stage. */
   status: (id: string) => `${ROUTES.orders}/${id}/status`,
   /** A payment recorded against the order. */

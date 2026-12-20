@@ -18,10 +18,18 @@ const HELD_DAYS = 3;
 
 /** "Giữ N ngày": a confirmed order whose goods are set aside and which has no delivery, confirmed `HELD_DAYS` or more days before `today`: how many days, else none. Worked out, never stored. */
 export function heldDays(
-  order: { state: string; request: unknown; goods?: string; confirmedOn?: string },
+  order: {
+    state: string;
+    request: unknown;
+    goods?: string;
+    confirmedOn?: string;
+    outside?: unknown;
+  },
   today: string,
 ): number | null {
-  if (order.state !== 'confirmed' || order.request !== null) return null;
+  if (order.state !== 'confirmed' || order.request !== null || order.outside !== undefined) {
+    return null;
+  }
   if (order.goods !== 'held' || order.confirmedOn === undefined) return null;
   const days = Math.round((Date.parse(today) - Date.parse(order.confirmedOn)) / 86_400_000);
   return days >= HELD_DAYS ? days : null;

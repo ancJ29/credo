@@ -863,6 +863,8 @@ describe('the fake Api', () => {
         'markOrderUrgent',
         'recordPayment',
         'cancelPayment',
+        'sendOrderOutside',
+        'outsideDelivered',
         'moveOrderStatus',
         'moveDeliveryStatus',
         'deliveriesCopy',
@@ -5079,6 +5081,9 @@ describe('the fake Api’s orders and delivery requests', () => {
         await api.recordPayment(sent.id, { id, amount: 1, day: DEMO_TODAY, method: 'cash' });
         return await api.cancelPayment(sent.id, id, {});
       },
+      sendOrderOutside: (api) =>
+        api.sendOrderOutside(order.id, { version: OLD, outside: { how: 'counter' } }),
+      outsideDelivered: (api) => api.outsideDelivered(order.id, { version: OLD }),
       deliveriesCopy: (api) => api.deliveriesCopy(DEMO_TODAY, ''),
       closedDaysCopy: (api) => api.closedDaysCopy(DEMO_TODAY, ''),
       cancelDelivery: async (api) =>
@@ -5101,6 +5106,8 @@ describe('the fake Api’s orders and delivery requests', () => {
       'markOrderUrgent',
       'recordPayment',
       'cancelPayment',
+      'sendOrderOutside',
+      'outsideDelivered',
       'cancelDelivery',
       'receiveOrderBack',
       'returnOrder',
@@ -7898,6 +7905,131 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     try {
       expect(await status(api.recordPayment(sent.doc.record.id, ask()))).toBe(403);
       expect(await status(api.cancelPayment(sent.doc.record.id, one.id, {}))).toBe(403);
+    } finally {
+      held.client = 'fake.session';
+    }
+  });
+
+  it('An order is handed over outside over its version: at the counter it is delivered at once, with a carrier it is sent and later confirmed delivered, with no delivery made; a draft, a version that moved, an order already out, a driver and a request that is none are answered as the BFF does', async () => {
+    const api = fake('', held);
+    const confirmedOf = async () => {
+      const draft = await draftOf(api);
+      const confirmed = await api.confirmOrder(draft.record.id, { version: draft.v });
+      if (confirmed.kind !== 'done') throw new Error('the order was confirmed');
+      return { draft, confirmed: confirmed.doc };
+    };
+    const counter = { how: 'counter' } as const;
+    const carrier = { how: 'carrier', carrier: 'Giao Hàng Nhanh', code: 'GHN-1' } as const;
+
+    // a draft is not offered it
+    const first = await draftOf(api);
+    expect(
+      await api.sendOrderOutside(first.record.id, { version: first.v, outside: counter }),
+    ).toMatchObject({ kind: 'conflict' });
+
+    // at the counter: delivered at once, no delivery; pressed again over the old version it is answered as it stands
+    const { draft, confirmed } = await confirmedOf();
+    const given = await api.sendOrderOutside(draft.record.id, {
+      version: confirmed.v,
+      outside: counter,
+    });
+    if (given.kind !== 'done') throw new Error('the order was handed over');
+    expect(given.doc.record).toMatchObject({ state: 'fulfilled', outside: counter, request: null });
+    expect(given.doc.request).toBeNull();
+    expect(
+      await api.sendOrderOutside(draft.record.id, { version: confirmed.v, outside: counter }),
+    ).toMatchObject({ kind: 'done', doc: { record: { state: 'fulfilled' } } });
+    expect(
+      await api.sendOrderOutside(draft.record.id, { version: confirmed.v, outside: carrier }),
+    ).toMatchObject({ kind: 'conflict' });
+    expect(
+      await api.sendOrderOutside(draft.record.id, { version: given.doc.v, outside: counter }),
+    ).toMatchObject({ kind: 'conflict' });
+
+    // with a carrier: sent ("Đã gửi"), the give refused, then confirmed delivered; again over the old version it stands
+    const second = await confirmedOf();
+    const sentOut = await api.sendOrderOutside(second.draft.record.id, {
+      version: second.confirmed.v,
+      outside: carrier,
+    });
+    if (sentOut.kind !== 'done') throw new Error('the order was sent');
+    expect(sentOut.doc.record).toMatchObject({
+      state: 'confirmed',
+      status: 'shipped',
+      outside: carrier,
+      request: null,
+    });
+    expect(await api.sendOrder(second.draft.record.id, give('', sentOut.doc.v))).toMatchObject({
+      kind: 'conflict',
+    });
+    expect(
+      await api.outsideDelivered(second.draft.record.id, { version: second.confirmed.v }),
+    ).toMatchObject({ kind: 'conflict' });
+    const finished = await api.outsideDelivered(second.draft.record.id, {
+      version: sentOut.doc.v,
+    });
+    if (finished.kind !== 'done') throw new Error('the order was delivered');
+    expect(finished.doc.record).toMatchObject({ state: 'fulfilled', outside: carrier });
+    expect(finished.doc.record).not.toHaveProperty('status');
+    expect(
+      await api.outsideDelivered(second.draft.record.id, { version: sentOut.doc.v }),
+    ).toMatchObject({ kind: 'done', doc: { record: { state: 'fulfilled' } } });
+    expect(
+      await api.outsideDelivered(second.draft.record.id, { version: finished.doc.v }),
+    ).toMatchObject({ kind: 'conflict' });
+
+    // delivered with no carrier named (the counter) is no sent order: a conflict over the version that moved
+    expect(await api.outsideDelivered(draft.record.id, { version: confirmed.v })).toMatchObject({
+      kind: 'conflict',
+    });
+
+    // the history names how it left, never the code
+    const lines = (await api.orderHistory(second.draft.record.id)).lines;
+    expect(lines.find((line) => line.action === 'order.outside')).toMatchObject({
+      outside: { how: 'carrier', carrier: 'Giao Hàng Nhanh' },
+    });
+    expect(JSON.stringify(lines)).not.toContain('GHN-1');
+    expect(lines.some((line) => line.action === 'order.outside-done')).toBe(true);
+
+    // the reopen takes it back to draft and drops the hand-over
+    const third = await confirmedOf();
+    const away = await api.sendOrderOutside(third.draft.record.id, {
+      version: third.confirmed.v,
+      outside: { how: 'carrier', carrier: 'Bưu điện' },
+    });
+    if (away.kind !== 'done') throw new Error('the order was sent');
+    const back = await api.reopenOrder(third.draft.record.id, { version: away.doc.v });
+    if (back.kind !== 'done') throw new Error('the order was reopened');
+    expect(back.doc.record).toMatchObject({ state: 'draft' });
+    expect(back.doc.record).not.toHaveProperty('outside');
+
+    // an order with a waiting delivery is not offered it
+    const fourth = await draftOf(api);
+    const withRequest = await api.confirmOrder(fourth.record.id, give('', fourth.v));
+    if (withRequest.kind !== 'done') throw new Error('the order was given');
+    expect(
+      await api.sendOrderOutside(fourth.record.id, {
+        version: withRequest.doc.v,
+        outside: counter,
+      }),
+    ).toMatchObject({ kind: 'conflict' });
+
+    // a request that is no request is a 400, and a driver does not edit orders
+    expect(
+      await status(
+        api.sendOrderOutside(first.record.id, {
+          version: first.v,
+          outside: { how: 'car' } as never,
+        }),
+      ),
+    ).toBe(400);
+    expect(await status(api.outsideDelivered(first.record.id, { version: 1 as never }))).toBe(400);
+    held.client = `fake.session.${driver.id}`;
+    try {
+      expect(
+        await status(api.sendOrderOutside(first.record.id, { version: first.v, outside: counter })),
+      ).toBe(403);
+      expect(await status(api.outsideDelivered(first.record.id, { version: first.v }))).toBe(403);
     } finally {
       held.client = 'fake.session';
     }

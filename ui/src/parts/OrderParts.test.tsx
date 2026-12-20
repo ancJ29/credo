@@ -1,3 +1,4 @@
+import { DEMO_ORDERS } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -5,7 +6,18 @@ import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import type { PageProps } from '../page';
-import { CancelPanel, CustomerBlock, linesLine, MovePanel, ProofPhoto } from './OrderParts';
+import {
+  CancelPanel,
+  CustomerBlock,
+  linesLine,
+  MovePanel,
+  noRequestOf,
+  outsideLine,
+  outsideTag,
+  outsideWords,
+  ProofPhoto,
+} from './OrderParts';
+import { createI18n } from '../i18n';
 
 const words = DICTIONARIES.en.orders;
 const user = userEvent.setup({ delay: null });
@@ -205,5 +217,41 @@ describe('the proof of a delivery', () => {
     await waitFor(() => expect(document.querySelector('img')).not.toBeNull());
     expect(screen.queryByText(words.proofTitle)).toBeNull();
     expect(screen.queryByText(/Taken by/)).toBeNull();
+  });
+});
+
+describe('how an order left with no company delivery', () => {
+  const say = createI18n('vi').getFixedT('vi');
+  const vi = DICTIONARIES.vi.orders;
+  const counter = { outside: { how: 'counter' } } as const;
+  const carrier = { outside: { how: 'carrier', carrier: 'GHN' } } as const;
+  const coded = { outside: { how: 'carrier', carrier: 'GHN', code: 'A1' } } as const;
+
+  it('is said as one line: the counter, or the carrier with its code where there is one; an order that did not leave so says nothing', () => {
+    expect(outsideLine(say, {})).toBeUndefined();
+    expect(outsideLine(say, counter)).toBe(vi.outsideCounter);
+    expect(outsideLine(say, carrier)).toBe('Nhà vận chuyển: GHN');
+    expect(outsideLine(say, coded)).toBe('Nhà vận chuyển: GHN · Mã vận đơn: A1');
+  });
+
+  it('is read by a search as the carrier and its code, and the counter and an order that did not leave so give none', () => {
+    expect(outsideWords({})).toEqual([]);
+    expect(outsideWords(counter)).toEqual([]);
+    expect(outsideWords(carrier)).toEqual(['GHN', '']);
+    expect(outsideWords(coded)).toEqual(['GHN', 'A1']);
+  });
+
+  it('is said in a list where the driver would be, none for an order that did not', () => {
+    expect(outsideTag(say, {})).toBeUndefined();
+    expect(outsideTag(say, counter)).toBe('Giao ngoài · tại quầy');
+    expect(outsideTag(say, carrier)).toBe('Giao ngoài · GHN');
+  });
+
+  it('is what the order says where its delivery would be, after a cancel’s reason', () => {
+    const order = { ...DEMO_ORDERS.find((one) => one.state === 'confirmed')!, request: null };
+    expect(noRequestOf(say, { ...order, ...coded })).toBe('Nhà vận chuyển: GHN · Mã vận đơn: A1');
+    expect(
+      noRequestOf(say, { ...order, state: 'cancelled', cancelReason: 'Đổi ý', ...counter }),
+    ).toBe(vi.cancelledWhy.replace('{{reason}}', 'Đổi ý'));
   });
 });

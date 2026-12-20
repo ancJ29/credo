@@ -361,7 +361,7 @@ export function registerOrderRoutes(
     mustBeToday(body.id, dateNow());
     const allowed = confirming
       ? order.state === 'draft'
-      : order.state === 'confirmed' && sent === null;
+      : order.state === 'confirmed' && sent === null && order.outside === undefined;
     if (held.v !== body.version || !allowed) throw conflict(held);
     // A draft is confirmed only with the customer and the products it names still in the lists: an
     // order already confirmed keeps what it was made with, and a send again needs none of them.

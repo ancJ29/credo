@@ -1,0 +1,361 @@
+import { DEMO_ORDERS, DEMO_WAREHOUSE } from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { openApp } from '../../../tests/open';
+import { atWidth, hideByWidthNow } from '../../../tests/width';
+import type { OrderResult } from '../../api';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.vi;
+const user = userEvent.setup({ delay: null });
+const LAN = 'EMP-0001';
+/** The one confirmed order of the data set that has no delivery. */
+const free = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
+const given = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request !== null)!;
+const draft = DEMO_ORDERS.find((one) => one.state === 'draft')!;
+const at = (order: { id: string }) => `/orders/${order.id}`;
+const pageTitled = (order: { number: string }) =>
+  screen.findByRole('heading', {
+    level: 2,
+    name: words.orders.orderTitle.replace('{{number}}', order.number),
+  });
+const press = (name: string) => screen.findByRole('button', { name });
+const titled = new RegExp(`^${words.orders.outsideTitle.replace('{{number}}', free.number)}`);
+const inWindow = async () => within(await screen.findByRole('dialog', { name: titled }));
+const carrierName = () => screen.findByRole('textbox', { name: /Nhà vận chuyển/ });
+
+beforeEach(hideByWidthNow);
+
+describe('the order page’s "Giao ngoài"', () => {
+  it('finishes the order at the counter: a window with no choice made, whose main waits for one, then delivers it with no delivery note', async () => {
+    atWidth('wide');
+    const drawn = openApp(at(free), { as: LAN, language: 'vi' });
+    await pageTitled(free);
+
+    await user.click(await press(words.orders.outside));
+    const dialog = await inWindow();
+    expect(
+      dialog.getByRole<HTMLButtonElement>('button', { name: words.orders.outsideCarrierMain })
+        .disabled,
+    ).toBe(true);
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCounter }));
+    expect(dialog.getByText(words.orders.outsideCounterNote)).toBeTruthy();
+    await user.click(dialog.getByRole('button', { name: words.orders.outsideCounterMain }));
+
+    await waitFor(() => expect(drawn.api.sendOrderOutside).toHaveBeenCalledOnce());
+    const [id, asked] = drawn.api.sendOrderOutside.mock.lastCall!;
+    expect([id, typeof asked.version, asked.outside]).toEqual([
+      free.id,
+      'string',
+      { how: 'counter' },
+    ]);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: titled })).toBeNull());
+    expect(screen.queryByRole('button', { name: words.orders.outside })).toBeNull();
+    expect(await screen.findByText(words.orders.endNote.fulfilled)).toBeTruthy();
+    expect(screen.getByText(words.orders.outside, { selector: 'h3, h2, p, span' })).toBeTruthy();
+    expect(screen.getByText(words.orders.outsideCounter)).toBeTruthy();
+  });
+
+  it('sends it with a carrier by name and code, says so in Thông tin, then confirms it delivered from the row', async () => {
+    atWidth('wide');
+    const drawn = openApp(at(free), { as: LAN, language: 'vi' });
+    await pageTitled(free);
+
+    await user.click(await press(words.orders.outside));
+    const dialog = await inWindow();
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
+    const main = dialog.getByRole('button', { name: words.orders.outsideCarrierMain });
+    expect((main as HTMLButtonElement).disabled).toBe(true);
+    await user.type(await carrierName(), '  Giao Hàng Nhanh ');
+    await user.type(dialog.getByRole('textbox', { name: words.orders.outsideCode }), 'GHN-1');
+    await user.click(main);
+
+    await waitFor(() => expect(drawn.api.sendOrderOutside).toHaveBeenCalledOnce());
+    expect(drawn.api.sendOrderOutside.mock.lastCall![1].outside).toEqual({
+      how: 'carrier',
+      carrier: 'Giao Hàng Nhanh',
+      code: 'GHN-1',
+    });
+    expect(await press(words.orders.outsideDone)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.orders.outside })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.orders.sendAgain })).toBeNull();
+    expect(screen.getByText('Giao Hàng Nhanh')).toBeTruthy();
+    expect(screen.getByText('GHN-1')).toBeTruthy();
+
+    await user.click(await press(words.orders.outsideDone));
+
+    await waitFor(() => expect(drawn.api.outsideDelivered).toHaveBeenCalledOnce());
+    expect(drawn.api.outsideDelivered.mock.lastCall![0]).toBe(free.id);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull(),
+    );
+    expect(await screen.findByText(words.orders.endNote.fulfilled)).toBeTruthy();
+  });
+
+  it('leaves the code out when none is typed, and a window closed with "keep" asks again from nothing chosen', async () => {
+    atWidth('wide');
+    const drawn = openApp(at(free), { as: LAN, language: 'vi' });
+    await pageTitled(free);
+
+    await user.click(await press(words.orders.outside));
+    let dialog = await inWindow();
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCounter }));
+    await user.click(dialog.getByRole('button', { name: words.orders.keepAsIs }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: titled })).toBeNull());
+    expect(drawn.api.sendOrderOutside).not.toHaveBeenCalled();
+
+    await user.click(await press(words.orders.outside));
+    dialog = await inWindow();
+    expect(
+      dialog.getByRole<HTMLInputElement>('radio', { name: words.orders.outsideCounter }).checked,
+    ).toBe(false);
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
+    await user.type(await carrierName(), 'Bưu điện');
+    await user.click(dialog.getByRole('button', { name: words.orders.outsideCarrierMain }));
+
+    await waitFor(() => expect(drawn.api.sendOrderOutside).toHaveBeenCalledOnce());
+    expect(drawn.api.sendOrderOutside.mock.lastCall![1].outside).toEqual({
+      how: 'carrier',
+      carrier: 'Bưu điện',
+    });
+  });
+
+  it('sends nothing on Enter while no way is chosen or no carrier is named, and the planned day is no longer said once the order has left outside', async () => {
+    atWidth('wide');
+    const drawn = openApp(at(free), {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) =>
+        spied.sendOrderOutside.mockImplementation(async (id, asked) => {
+          const answer = await original.sendOrderOutside(id, asked);
+          // the order as a day's list that holds a planned day would keep it
+          return answer.kind === 'done'
+            ? {
+                ...answer,
+                doc: { ...answer.doc, record: { ...answer.doc.record, deliverOn: '2026-11-05' } },
+              }
+            : answer;
+        }),
+    });
+    await pageTitled(free);
+    await user.click(await press(words.orders.outside));
+    const dialog = await inWindow();
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
+    const name = await carrierName();
+    await user.type(name, '{Enter}');
+    expect(drawn.api.sendOrderOutside).not.toHaveBeenCalled();
+    await user.type(name, 'Bưu điện{Enter}');
+
+    await waitFor(() => expect(drawn.api.sendOrderOutside).toHaveBeenCalledOnce());
+    expect(await press(words.orders.outsideDone)).toBeTruthy();
+    expect(screen.queryByText(new RegExp(words.orders.deliverOn))).toBeNull();
+  });
+
+  it('is a press of the row on a phone too, in a window the same', async () => {
+    atWidth('phone');
+    const drawn = openApp(at(free), { as: LAN, language: 'vi' });
+    await pageTitled(free);
+
+    await user.click(await press(words.orders.outside));
+    const dialog = await inWindow();
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCounter }));
+    await user.click(dialog.getByRole('button', { name: words.orders.outsideCounterMain }));
+
+    await waitFor(() => expect(drawn.api.sendOrderOutside).toHaveBeenCalledOnce());
+  });
+
+  it('is not offered on a draft, on an order with a delivery, nor to whoever may only see orders', async () => {
+    atWidth('wide');
+    openApp(at(draft), { as: LAN, language: 'vi' });
+    await pageTitled(draft);
+    expect(screen.queryByRole('button', { name: words.orders.outside })).toBeNull();
+    document.body.innerHTML = '';
+
+    openApp(at(given), { as: LAN, language: 'vi' });
+    await pageTitled(given);
+    expect(screen.queryByRole('button', { name: words.orders.outside })).toBeNull();
+    document.body.innerHTML = '';
+
+    openApp(at(free), { as: 'EMP-0004', language: 'vi' });
+    await pageTitled(free);
+    expect(screen.queryByRole('button', { name: words.orders.outside })).toBeNull();
+  });
+
+  it('says a refused hand-over is not allowed and a failed one could not be saved, in the window, and offers the newer order after a conflict', async () => {
+    atWidth('wide');
+    const choose = async () => {
+      await user.click(await press(words.orders.outside));
+      const dialog = await inWindow();
+      await user.click(dialog.getByRole('radio', { name: words.orders.outsideCounter }));
+      await user.click(dialog.getByRole('button', { name: words.orders.outsideCounterMain }));
+      return dialog;
+    };
+    openApp(at(free), { as: LAN, language: 'vi', cue: 'sendOrderOutside:403' });
+    await pageTitled(free);
+    let dialog = await choose();
+    expect((await dialog.findByRole('alert')).textContent).toContain(words.orders.outsideForbidden);
+    document.body.innerHTML = '';
+
+    openApp(at(free), { as: LAN, language: 'vi', cue: 'sendOrderOutside:503' });
+    await pageTitled(free);
+    dialog = await choose();
+    expect((await dialog.findByRole('alert')).textContent).toContain(words.orders.outsideFailed);
+    document.body.innerHTML = '';
+
+    openApp(at(free), { as: LAN, language: 'vi', cue: 'sendOrderOutside:409' });
+    await pageTitled(free);
+    dialog = await choose();
+    await user.click(await dialog.findByRole('button', { name: words.orders.showTheirs }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: titled })).toBeNull());
+  });
+
+  it('keeps the order at its step where the company holds no "Đã gửi" in the confirmed stage', async () => {
+    atWidth('wide');
+    const drawn = openApp(at(free), { as: LAN, language: 'vi' });
+    await pageTitled(free);
+    expect(await drawn.api.saveFlowSetup({ flow: DEMO_WAREHOUSE, version: null })).toBeTruthy();
+    await user.click(await press(words.orders.outside));
+    const dialog = await inWindow();
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
+    await user.type(await carrierName(), 'Bưu điện');
+    await user.click(dialog.getByRole('button', { name: words.orders.outsideCarrierMain }));
+
+    await waitFor(() => expect(drawn.api.sendOrderOutside).toHaveBeenCalledOnce());
+    const sent = await (drawn.api.sendOrderOutside.mock.results[0]?.value as Promise<OrderResult>);
+    if (sent.kind !== 'done') throw new Error('the order was handed over');
+    expect(sent.doc.record).toMatchObject({ state: 'confirmed', outside: { how: 'carrier' } });
+    expect(sent.doc.record).not.toHaveProperty('status');
+  });
+
+  it('says a refused delivery is not allowed and a failed one could not be saved, and offers the newer order after a conflict; a second press while one is out is not sent', async () => {
+    atWidth('wide');
+    const sentOutside = {
+      state: 'confirmed',
+      outside: { how: 'carrier', carrier: 'GHN' },
+    };
+    const sendOut = async () => {
+      await user.click(await press(words.orders.outside));
+      const dialog = await inWindow();
+      await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
+      await user.type(await carrierName(), sentOutside.outside.carrier);
+      await user.click(dialog.getByRole('button', { name: words.orders.outsideCarrierMain }));
+      return await press(words.orders.outsideDone);
+    };
+    for (const [cue, said] of [
+      ['outsideDelivered:403', words.orders.outsideForbidden],
+      ['outsideDelivered:503', words.orders.outsideFailed],
+    ] as const) {
+      openApp(at(free), { as: LAN, language: 'vi', cue });
+      await pageTitled(free);
+      await user.click(await sendOut());
+      expect((await screen.findByRole('alert')).textContent).toContain(said);
+      document.body.innerHTML = '';
+    }
+
+    openApp(at(free), { as: LAN, language: 'vi', cue: 'outsideDelivered:409' });
+    await pageTitled(free);
+    await user.click(await sendOut());
+    await user.click(await press(words.orders.showTheirs));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: words.orders.showTheirs })).toBeNull(),
+    );
+    document.body.innerHTML = '';
+
+    let answer: (() => void) | undefined;
+    const drawn = openApp(at(free), {
+      as: LAN,
+      language: 'vi',
+      override: (spied) =>
+        spied.outsideDelivered.mockImplementationOnce(
+          () =>
+            new Promise((release) => {
+              answer = () => release({ kind: 'conflict' } as never);
+            }),
+        ),
+    });
+    await pageTitled(free);
+    const finish = await sendOut();
+    await user.click(finish);
+    await user.click(finish);
+    expect(drawn.api.outsideDelivered).toHaveBeenCalledOnce();
+    answer?.();
+    await user.click(await press(words.orders.showTheirs));
+    expect(drawn.api.outsideDelivered).toHaveBeenCalledOnce();
+  });
+
+  it('draws a conflict that carries no newer order with nothing to read, in the window as under the row', async () => {
+    atWidth('wide');
+    openApp(at(free), {
+      as: LAN,
+      language: 'vi',
+      override: (spied) =>
+        spied.sendOrderOutside.mockImplementationOnce(() =>
+          Promise.resolve({ kind: 'conflict' } as never),
+        ),
+    });
+    await pageTitled(free);
+    await user.click(await press(words.orders.outside));
+    const dialog = await inWindow();
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCounter }));
+    await user.click(dialog.getByRole('button', { name: words.orders.outsideCounterMain }));
+
+    await user.click(await dialog.findByRole('button', { name: words.orders.showTheirs }));
+
+    expect(await dialog.findByRole('button', { name: words.orders.showTheirs })).toBeTruthy();
+  });
+
+  it('shows where the driver would be on the orders list ("Giao ngoài · tại quầy", or the carrier’s name), on a phone’s row too, and finds the order by the carrier’s name or code', async () => {
+    atWidth('wide');
+    openApp(at(free), { as: LAN, language: 'vi' });
+    await pageTitled(free);
+    await user.click(await press(words.orders.outside));
+    const dialog = await inWindow();
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
+    await user.type(await carrierName(), 'Giao Hàng Nhanh');
+    await user.type(dialog.getByRole('textbox', { name: words.orders.outsideCode }), 'GHN-77');
+    await user.click(dialog.getByRole('button', { name: words.orders.outsideCarrierMain }));
+    await press(words.orders.outsideDone);
+
+    await user.click(await screen.findByRole('link', { name: words.orders.back }));
+    const row = (await screen.findByText(free.number)).closest('tr')!;
+    expect(
+      within(row).getByText(words.orders.outsideWith.replace('{{carrier}}', 'Giao Hàng Nhanh')),
+    ).toBeTruthy();
+    const search = await screen.findByRole('textbox', { name: words.staff.search });
+    await user.type(search, 'GHN-77{Enter}');
+    expect(await screen.findByText(free.number)).toBeTruthy();
+    await waitFor(() => expect(screen.queryAllByRole('row')).toHaveLength(2));
+    await user.clear(search);
+    await user.type(search, 'Nhanh{Enter}');
+    await waitFor(() => expect(screen.queryAllByRole('row')).toHaveLength(2));
+    await user.clear(search);
+    await user.type(search, 'khong-co-nha-van-chuyen-nay{Enter}');
+    await waitFor(() => expect(screen.queryByText(free.number)).toBeNull());
+    document.body.innerHTML = '';
+
+    atWidth('phone');
+    openApp('/orders', {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) => {
+        // the order is handed over at the counter before the list reads its day
+        const handed = (async () => {
+          const copy = await original.ordersCopy(free.day, '');
+          const held = copy.changed && copy.data.records.find((one) => one.record.id === free.id);
+          return original.sendOrderOutside(free.id, {
+            version: held ? held.v : '',
+            outside: { how: 'counter' },
+          });
+        })();
+        spied.ordersCopy.mockImplementation(async (day, version) => {
+          await handed;
+          return original.ordersCopy(day, version);
+        });
+      },
+    });
+    expect((await screen.findAllByText(new RegExp(words.orders.outsideAt))).length).toBeGreaterThan(
+      0,
+    );
+  });
+});

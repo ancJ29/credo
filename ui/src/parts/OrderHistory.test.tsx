@@ -245,6 +245,28 @@ describe('the history of an order, on a phone', () => {
     }
   });
 
+  it('words a hand-over outside by how the order left, and the finish of one sent with a carrier', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([
+        act({ id: 'o3', action: 'order.outside-done' }),
+        act({ id: 'o2', action: 'order.outside', outside: { how: 'carrier', carrier: 'GHN' } }),
+        act({ id: 'o1', action: 'order.outside', outside: { how: 'counter' } }),
+      ]),
+    });
+    await user.click(await fold());
+
+    expect(
+      await screen.findByRole('heading', { name: vi.history.order.outsideCounter }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', {
+        name: vi.history.order.outsideCarrier.replace('{{carrier}}', 'GHN'),
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: vi.history.order.outsideDone })).toBeTruthy();
+  });
+
   it('a cancel’s line ends with the reason that was given, and one given none ends with the act alone', async () => {
     openApp(at, {
       language: 'vi',

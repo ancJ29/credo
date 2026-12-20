@@ -1,0 +1,29 @@
+info:
+  name: Hand an order over outside
+  type: http
+  seq: 18
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/orders/:id/outside"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "outside": { "how": "carrier", "carrier": "Giao Hàng Nhanh", "code": "GHN-123" } }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  A confirmed order with no live delivery handed over outside the company ("Giao ngoài") by whoever may edit orders, over the version read: "outside" is { "how": "counter" } (the order is delivered at once) or { "how": "carrier", "carrier", "code"? } (the order is sent and keeps its step, or lands on "Đã gửi" where the company holds it). No delivery is made. One already as asked is answered as it stands; a moved version, or an order not offered it, is a 409; a carrier or code out of bounds is a 400.

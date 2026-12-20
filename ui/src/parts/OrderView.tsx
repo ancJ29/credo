@@ -114,13 +114,14 @@ export function OrderView({
   const language = i18n.language as Language;
   const phone = usePhone();
   const { record: order } = doc;
-  const { request } = order;
+  const { request, outside } = order;
   const codes = useCodesNow(viewer, ['products']);
   const prices = seesPrices(viewer.user);
   const notes = useDeliveredNotes(order);
   const none = noRequestOf(t, order);
   // The planned day shows while no delivery is live and nothing was delivered; once sent, the delivery's own day does.
   const planned =
+    order.outside === undefined &&
     order.deliverOn !== undefined &&
     request === null &&
     !hasParts(order) &&
@@ -222,13 +223,25 @@ export function OrderView({
           <NoteLine note={order.note} />
         </Stack>
       )}
-      <SectionCard plain title={t('orders.sentTitle')}>
-        {phone
-          ? sentOf(
-              sentOnPhone,
-              <DeliveredBody page={viewer} order={order} fallback={sentOnPhone} />,
-            )
-          : sentOf(sentWide, <DeliveredBody page={viewer} order={order} fallback={sentWide} />)}
+      <SectionCard plain title={t(outside ? 'orders.outside' : 'orders.sentTitle')}>
+        {outside ? (
+          <Stack gap="xs">
+            {outside.how === 'counter' ? (
+              <Text>{t('orders.outsideCounter')}</Text>
+            ) : (
+              <>
+                <DetailField label={t('orders.outsideCarrierName')} value={outside.carrier} />
+                {outside.code !== undefined && (
+                  <DetailField label={t('orders.outsideCode')} value={outside.code} />
+                )}
+              </>
+            )}
+          </Stack>
+        ) : phone ? (
+          sentOf(sentOnPhone, <DeliveredBody page={viewer} order={order} fallback={sentOnPhone} />)
+        ) : (
+          sentOf(sentWide, <DeliveredBody page={viewer} order={order} fallback={sentWide} />)
+        )}
       </SectionCard>
       <OrderPayments page={viewer} doc={doc} />
     </Stack>
