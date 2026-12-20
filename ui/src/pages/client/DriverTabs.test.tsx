@@ -11,13 +11,13 @@ describe('the driver’s tabs on a phone', () => {
     openApp('/my-deliveries', { as: TUNG, language: 'vi', ownStatuses: true });
 
     await waitFor(() =>
-      expect(screen.getAllByRole('radio').map((tab) => tab.parentElement!.textContent)).toEqual([
-        expect.stringMatching(/^\d+Chờ lấy hàng$/),
-        expect.stringMatching(/^\d+Đang giao$/),
-        expect.stringMatching(/^\d+Đã giao$/),
-        expect.stringMatching(/^\d+Không giao$/),
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        expect.stringMatching(/^Chờ lấy hàng\d+$/),
+        expect.stringMatching(/^Đang giao\d+$/),
+        expect.stringMatching(/^Đã giao\d+$/),
+        expect.stringMatching(/^Không giao\d+$/),
       ]),
     );
-    expect(screen.getAllByRole('radiogroup')).toHaveLength(1);
+    expect(screen.getAllByRole('tablist')).toHaveLength(1);
   });
 });

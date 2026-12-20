@@ -9,22 +9,15 @@ const MARKS = {
   urgent: { icon: IconBolt, word: 'orders.urgent' },
 } as const;
 
-/** The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with white words and an icon, never a status's pale badge. `size` is `office` (20 high, words 11) or `driver` (28 high, words 14). Its words are the dictionary's `orders.late` and `orders.urgent`; it is never cut. */
-export function NoteMark({
-  kind,
-  size = 'office',
-}: {
-  kind: 'late' | 'urgent';
-  size?: 'office' | 'driver';
-}) {
+/** The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with white words and an icon, never a status's pale badge. One size on every screen, the driver's too (20 high, words 11). Its words are the dictionary's `orders.late` and `orders.urgent`; it is never cut. */
+export function NoteMark({ kind }: { kind: 'late' | 'urgent' }) {
   const { t } = useTranslation();
   const { icon: Icon, word } = MARKS[kind];
-  const look = NOTE_MARKS.sizes[size];
+  const look = NOTE_MARKS.size;
   return (
     <span
       className={classes.mark}
       data-mark={kind}
-      data-size={size}
       style={
         {
           '--mark-bg': flowTone(NOTE_MARKS[kind].colour)?.solid,

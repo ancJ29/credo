@@ -206,17 +206,21 @@ describe('credo’s own presses wear the colour the company gave their button', 
     const send = await screen.findByRole('button', { name: words.myDeliveries.send });
     // the driver's page draws its presses as its own tones: the delivered press carries the company's colour as its ground
     expect(send.getAttribute('data-tone')).toBe('success');
-    expect(send.getAttribute('style') ?? '').toContain(`--press-bg: ${flowTone('hue-5')?.solid}`);
+    expect(send.getAttribute('style') ?? '').toContain(`--button-bg: ${flowTone('hue-5')?.solid}`);
     const retake = screen.getByRole('button', { name: words.myDeliveries.addPhoto });
     expect(retake.getAttribute('data-tone')).toBe('plain');
-    expect(retake.getAttribute('style') ?? '').not.toContain('--press-bg: #');
+    expect(retake.getAttribute('style') ?? '').not.toContain(
+      `--button-bg: ${flowTone('hue-5')?.solid}`,
+    );
     // the failed press keeps the page’s look: no colour of the company’s, its own danger tone
     await user.click(screen.getByRole('button', { name: words.myDeliveries.fail }));
     const fail = await screen.findByRole('button', { name: words.myDeliveries.failMain });
     expect(fail.getAttribute('data-tone')).toBe('danger');
     expect(fail.hasAttribute('data-colour')).toBe(false);
     expect(fail.getAttribute('style') ?? '').not.toContain('--credo-dept');
-    expect(fail.getAttribute('style') ?? '').not.toContain('--press-bg: #');
+    expect(fail.getAttribute('style') ?? '').not.toContain(
+      `--button-bg: ${flowTone('hue-5')?.solid}`,
+    );
   });
 
   it('status-colors#S14: with no colour given a press wears its stage’s own colour, as its badge does', async () => {

@@ -62,6 +62,14 @@ export const mapUrlOf = ({ customer }: Pick<DeliveryRequest, 'customer'>) => {
   return mapUrlIsValid(url) ? url : '';
 };
 
+/** The map a driver is sent to: the customer's own link where there is one, else a Google Maps search for the address; none where there is no address. */
+export const mapTarget = (url: string, address: string) =>
+  url !== ''
+    ? url
+    : address.trim() === ''
+      ? ''
+      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+
 /** A customer as an order kept them: name and code, phone and address when there are any. The name is as written; `code` is the customer's code today where the page has it, else the one kept. */
 export function CustomerBlock({
   customer,

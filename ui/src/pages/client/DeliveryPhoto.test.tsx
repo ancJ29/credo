@@ -25,13 +25,12 @@ describe('the photo and its buttons on one screen', () => {
     atWidth('phone');
     openApp(`/my-deliveries/${waiting.id}`, { as: 'EMP-0005' });
     const bar = await screen.findByTestId('bottom-bar');
-    expect(bar.getAttribute('data-variant')).toBe('driver');
     expect(within(bar).getByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
     await userEvent.upload(await screen.findByLabelText(words.myDeliveries.photoField), picture());
 
     const image = await screen.findByRole('img', { name: words.myDeliveries.photoAlt });
     expect(image.closest('[data-testid="bottom-bar"]')).toBeNull();
-    expect(screen.getByText(words.myDeliveries.photoReview)).toBeTruthy();
+    expect(screen.getByText(new RegExp(`${words.myDeliveries.photoReview}$`))).toBeTruthy();
     for (const name of [words.myDeliveries.send, words.myDeliveries.addPhoto]) {
       expect(within(bar).getByRole('button', { name })).toBeTruthy();
     }

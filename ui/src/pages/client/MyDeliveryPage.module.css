@@ -1,85 +1,18 @@
-/* The driver's one delivery (the delivery notes memo, section 4b to 4g): dark ink on white, targets of 48 and more, one main press in the bottom bar. */
+/* The driver's one delivery (the delivery notes memo, section 4b to 4g), in the office note page's parts: its head, status box, customer card and cancel press; here the page's own blocks, the photo, the money to collect, the goods and the bottom bar's presses. */
 .page {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   max-width: 640px;
   width: 100%;
   margin-inline: auto;
-  color: var(--d-ink);
+  color: var(--credo-day-ink);
 }
 
 .head {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   max-width: 640px;
   width: 100%;
   margin-inline: auto;
-  color: var(--d-ink);
-}
-
-.top,
-.sub {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.sub {
-  justify-content: flex-start;
-  flex-wrap: wrap;
-}
-
-.number {
-  margin: 0;
-  font-size: var(--credo-fs-1_375rem);
-  font-weight: var(--credo-fw-800);
-}
-
-.marks {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-end;
-}
-
-.forDay {
-  font-size: var(--credo-fs-0_9375rem);
-  font-weight: var(--credo-fw-600);
-}
-
-.banner {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 14px;
-  border-radius: 14px;
-  color: var(--d-white);
-}
-
-.banner[data-kind='done'] {
-  background: var(--d-done);
-}
-
-.banner[data-kind='cancelled'] {
-  background: var(--d-cancelled);
-}
-
-.banner[data-kind='unsent'] {
-  background: var(--d-danger);
-}
-
-.bannerTitle {
-  margin: 0;
-  font-size: var(--credo-fs-1_0625rem);
-  font-weight: var(--credo-fw-800);
-}
-
-.bannerText {
-  margin: 0;
-  font-size: var(--credo-fs-0_9375rem);
 }
 
 .photo {
@@ -87,8 +20,8 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: contain;
-  border-radius: 14px;
-  background: var(--d-soft);
+  border-radius: 12px;
+  background: var(--credo-day-line);
 }
 
 /* The photo drawn whole, with its remove press at the corner (44 square). */
@@ -108,8 +41,8 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--d-ink);
-  color: var(--d-white);
+  background: var(--credo-day-deep);
+  color: var(--credo-day-white);
   cursor: pointer;
 }
 
@@ -134,7 +67,7 @@
   border: 0;
   border-radius: 10px;
   overflow: hidden;
-  background: var(--d-soft);
+  background: var(--credo-day-line);
   cursor: pointer;
 }
 
@@ -157,8 +90,8 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--d-ink);
-  color: var(--d-white);
+  background: var(--credo-day-deep);
+  color: var(--credo-day-white);
   cursor: pointer;
 }
 
@@ -170,82 +103,51 @@
 }
 
 .caption {
-  margin: -6px 0 0;
-  font-size: var(--credo-fs-0_875rem);
+  margin: -4px 0 0;
+  color: var(--credo-day-muted);
+  font-size: var(--credo-fs-14px);
 }
 
-.name {
-  margin: 0;
-  font-size: var(--credo-fs-1_3125rem);
-  font-weight: var(--credo-fw-800);
-}
-
-.address {
-  margin: -8px 0 0;
-  font-size: var(--credo-fs-1rem);
-  color: var(--d-soft);
-}
-
+/* The customer card's two presses side by side. */
 .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 10px;
 }
 
-.outline {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 56px;
-  border: 2px solid var(--d-outline);
-  border-radius: 14px;
-  background: var(--d-white);
-  color: var(--d-outline);
-  font: inherit;
-  font-size: var(--credo-fs-1_0625rem);
-  font-weight: var(--credo-fw-800);
-  text-decoration: none;
-}
-
-.outline[aria-disabled='true'] {
-  opacity: 0.45;
-  pointer-events: none;
-}
-
+/* The money to collect: a white box, a 1 px line, corners of 12; the sum at 22. */
 .collect {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--d-ink);
-  color: var(--d-white);
+  padding: 14px;
+  border: 1px solid var(--credo-border);
+  border-radius: 12px;
+  background: var(--credo-surface);
 }
 
 .collectLabel {
-  font-size: var(--credo-fs-1rem);
+  font-size: var(--credo-fs-15px);
   font-weight: var(--credo-fw-600);
 }
 
 .collectAmount {
-  font-size: var(--credo-fs-1_75rem);
-  font-weight: var(--credo-fw-800);
+  font-size: var(--credo-fs-22px);
+  font-weight: var(--credo-fw-700);
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
 
 .goodsTitle {
-  margin: 0;
-  font-size: var(--credo-fs-1rem);
-  font-weight: var(--credo-fw-800);
+  margin: 4px 0 -4px;
+  font-size: var(--credo-fs-14px);
+  font-weight: var(--credo-fw-600);
 }
 
 .goods {
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 
 .line {
@@ -253,61 +155,63 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 52px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--d-line);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--credo-border);
 }
 
 .lineName {
   display: block;
-  font-size: var(--credo-fs-1rem);
+  font-size: var(--credo-fs-15px);
   font-weight: var(--credo-fw-600);
   overflow-wrap: anywhere;
 }
 
 .lineCode {
   display: block;
-  font-size: var(--credo-fs-0_875rem);
-  color: var(--d-soft);
+  color: var(--credo-day-quiet);
+  font-size: var(--credo-fs-13px);
 }
 
 .lineQty {
   flex: none;
-  font-size: var(--credo-fs-1_1875rem);
-  font-weight: var(--credo-fw-800);
+  font-size: var(--credo-fs-1rem);
+  font-weight: var(--credo-fw-700);
   text-align: end;
+  white-space: nowrap;
 }
 
 .office {
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--d-ground);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .officeTitle {
   margin: 0;
-  font-size: var(--credo-fs-0_875rem);
-  font-weight: var(--credo-fw-700);
+  color: var(--credo-day-muted);
+  font-size: var(--credo-fs-14px);
 }
 
 .officeText {
   margin: 0;
-  font-size: var(--credo-fs-1rem);
+  font-size: var(--credo-fs-15px);
 }
 
+/* "Không giao được": the office's cancel press (44, a 1.5 px danger edge, words 15 at 600) with a chevron at its end. */
 .failRow {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 0 16px;
-  border: 2px solid var(--d-late-edge);
-  border-radius: 14px;
-  background: var(--d-white);
-  color: var(--d-late-ink);
+  gap: 8px;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--fail);
+  border-radius: 10px;
+  background: var(--credo-surface);
+  color: var(--fail);
   font: inherit;
-  font-size: var(--credo-fs-1_0625rem);
-  font-weight: var(--credo-fw-800);
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-600);
   text-align: start;
   cursor: pointer;
 }
@@ -316,88 +220,49 @@
   flex: 1 1 auto;
 }
 
-.reasons {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
+/* The reasons: the "Tạo phiếu giao" window's radio cards, 52 at least; the chosen one in the company's colour. */
 .reason {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 0 16px;
-  border: 2px solid var(--d-filter-edge);
-  border-radius: 14px;
-  background: var(--d-white);
-  color: var(--d-ink);
-  font: inherit;
-  font-size: var(--credo-fs-1_0625rem);
-  font-weight: var(--credo-fw-700);
-  text-align: start;
-  cursor: pointer;
-}
-
-.reason[aria-checked='true'] {
-  border-color: var(--d-ink);
-  background: var(--d-ground);
-}
-
-.radio {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border: 2px solid var(--d-filter-edge);
-  border-radius: 50%;
   box-sizing: border-box;
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 1px solid var(--credo-border);
+  border-radius: 12px;
+  background: var(--credo-surface);
 }
 
-.reason[aria-checked='true'] .radio {
-  border: 7px solid var(--d-ink);
+.reason[data-checked] {
+  border: 1.5px solid var(--mantine-primary-color-filled);
+  background: var(--credo-day-ground);
+  font-weight: var(--credo-fw-600);
 }
 
 .help {
   margin: 0;
-  font-size: var(--credo-fs-0_9375rem);
-  color: var(--d-soft);
+  color: var(--credo-day-quiet);
+  font-size: var(--credo-fs-13px);
 }
 
-/* The bottom bar's presses: 56 high, corners 14, words 17 at weight 800. */
-.press {
+/* The bottom bar's back press: a square of the bar's height on the office's grey. */
+.back {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  height: 56px;
-  min-height: 56px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 14px;
-  color: var(--d-white);
-  background: var(--press-bg, var(--d-brand));
-  font: inherit;
-  font-size: var(--credo-fs-1_0625rem);
-  font-weight: var(--credo-fw-800);
-  text-decoration: none;
+  min-height: 52px;
+  border-radius: 12px;
+  background: var(--credo-day-chip);
+  color: var(--credo-day-ink);
+}
+
+/* The bar's presses: 52 high, corners 12, words 16 at weight 700. */
+.press {
+  height: 52px;
+  border-radius: 12px;
+  font-size: var(--credo-fs-1rem);
+  font-weight: var(--credo-fw-700);
   white-space: nowrap;
-  cursor: pointer;
 }
 
-.press[data-tone='plain'] {
-  background: var(--d-bar-plain);
-  color: var(--d-ink);
-}
-
-.press[data-tone='success'] {
-  background: var(--press-bg, var(--d-success));
-}
-
-.press[data-tone='danger'] {
-  background: var(--d-danger);
-}
-
-.press[aria-disabled='true'] {
+.press:disabled,
+.press[data-disabled] {
   opacity: 0.45;
-  pointer-events: none;
 }

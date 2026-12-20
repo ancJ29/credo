@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import type { DeliveryRequest, Language } from '@credo/shared';
-import { Drawer, SegmentedControl, Stack, Text } from '@mantine/core';
-import { IconBolt, IconFilter2, IconMapPin } from '@tabler/icons-react';
+import { Drawer, Stack, Tabs, Text } from '@mantine/core';
+import { IconBolt, IconFilter2 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { shownDay } from '../../day';
@@ -11,6 +11,7 @@ import { useStateWord, useStatusWords } from '../../flow';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { NoteMark } from '../../components/atoms/NoteMark';
 import { Tag } from '../../components/atoms/Tag';
+import { flowTone } from '../../design-system/tokens';
 import { BottomSheet } from '../../components/atoms/BottomSheet';
 import { useCorrectedWords } from '../../parts/CorrectedNotice';
 import {
@@ -26,13 +27,12 @@ import {
 } from '../../driverTabs';
 import { isLate, isUrgent } from '../../deliveryMarks';
 import type { PageProps } from '../../page';
-import { driverVars, mapTarget } from '../../design-system/driverTokens';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
 import { useCodesNow } from '../../codeNow';
 import { deliveryPath, useDeliveryQuick } from '../../parts/DayDeliveries';
-import { addressOf, mapUrlOf } from '../../parts/OrderParts';
+import { addressOf } from '../../parts/OrderParts';
 import { plainPress } from '../../quick';
 import { seesPrices, useCarried } from '../../sees';
 import { usePhone } from '../../usePhone';
@@ -62,6 +62,8 @@ export function MyDeliveriesPage(page: PageProps) {
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<DriverFilter>(NO_FILTER);
   const shown = (one: string) => shownDay(one, i18n.language as Language);
+  /** A day as day and month, "04/11". */
+  const dateOf = (one: string) => `${one.slice(8)}/${one.slice(5, 7)}`;
   const keys = driverTabKeys(words.flow);
   const rowsOf = (tab: string) => tabRows(words.flow, all, tab, day);
   const asked = params.get(TAB_KEY);
@@ -75,81 +77,66 @@ export function MyDeliveriesPage(page: PageProps) {
   const card = (request: DeliveryRequest) => {
     const late = isLate(request, day);
     const address = addressOf(request);
-    const target = mapTarget(mapUrlOf(request), address);
     return (
-      <div key={request.id} className={classes.card} data-late={late} data-testid="driver-card">
-        <div className={classes.row}>
-          <span className={classes.number}>{request.number}</span>
+      <Link
+        key={request.id}
+        to={deliveryPath(request, true)}
+        className={classes.row}
+        data-late={late}
+        data-testid="driver-card"
+        onClick={phone ? undefined : plainPress(() => quick.open(request.id))}
+      >
+        <span className={classes.top}>
+          <span className={classes.customer}>{request.customer.name}</span>
+          <span className={classes.amount}>{money(request.total)}</span>
+        </span>
+        {address !== '' && <span className={classes.address}>{address}</span>}
+        <span className={classes.meta}>
           {request.state === 'waiting' ? (
-            (late || isUrgent(request)) && (
-              <span className={classes.marks}>
-                {late && <NoteMark kind="late" size="driver" />}
-                {isUrgent(request) && <NoteMark kind="urgent" size="driver" />}
-              </span>
-            )
+            <>
+              {late && <NoteMark kind="late" />}
+              {isUrgent(request) && <NoteMark kind="urgent" />}
+            </>
           ) : (
             <StatusBadge
               status={request.state}
               word={words.of('request', request)}
               stepColour={words.colourOf('request', request)}
               stepIcon={words.iconOf('request', request)}
-              size="driver"
+              size="sm"
             />
           )}
-        </div>
-        {request.day !== day && (
-          <p className={classes.since}>{t('myDeliveries.since', { day: shown(request.day) })}</p>
-        )}
-        {request.state === 'waiting' && request.corrected && (
-          <div>
+          <span className={classes.number}>{request.number}</span>
+          {request.day !== day && (
+            <span>{`· ${t('myDeliveries.sinceShort', { date: dateOf(request.day) })}`}</span>
+          )}
+          {request.state === 'waiting' && request.corrected && (
             <Tag meaning="warning">{correctedWords(request.corrected.at)}</Tag>
-          </div>
-        )}
-        <Link
-          to={deliveryPath(request, true)}
-          className={classes.open}
-          onClick={phone ? undefined : plainPress(() => quick.open(request.id))}
-        >
-          {request.customer.name}
-        </Link>
-        {address !== '' && (
-          <div className={classes.row}>
-            <span className={classes.address}>{address}</span>
-            {target !== '' && (
-              // The map is its own press, above the card's link.
-              <a
-                className={classes.map}
-                href={target}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={t('myDeliveries.mapOf', { name: request.customer.name })}
-              >
-                <IconMapPin size={22} aria-hidden />
-              </a>
-            )}
-          </div>
-        )}
-        {request.note !== undefined && (
-          <p className={classes.note}>{t('orders.noteShown', { note: request.note })}</p>
-        )}
+          )}
+        </span>
         {request.state === 'cancelled' && request.cancelReason !== undefined && (
-          <p className={classes.note}>
+          <span className={classes.why}>
             {t('orders.cancelledWhy', { reason: request.cancelReason })}
-          </p>
+          </span>
         )}
-        <div className={classes.money}>
-          <span className={classes.moneyLabel}>{t('myDeliveries.collectLabel')}</span>
-          <span className={classes.amount}>{money(request.total)}</span>
-        </div>
-      </div>
+      </Link>
     );
   };
 
-  const heading = (key: string, title: string, count: number) => (
-    <h3
-      key={key}
-      className={key === 'late' ? `${classes.head} ${classes.late}` : classes.head}
-    >{`${title} · ${count}`}</h3>
+  /** A group's card: its name (the late one in the danger's ink) and how many notes it holds, then its rows. */
+  const group = (key: string, title: string, rows: DeliveryRequest[]) => (
+    <section key={key} className={classes.card} aria-label={title}>
+      <div className={classes.groupHead}>
+        <h3
+          className={classes.groupName}
+          style={key === 'late' ? { color: flowTone('danger')?.text } : undefined}
+        >
+          {title}
+        </h3>
+        <span className={classes.count}>{t('orders.notesOf', { n: rows.length })}</span>
+      </div>
+      {rows.map(card)}
+    </section>
   );
 
   const groupWords = {
@@ -166,7 +153,10 @@ export function MyDeliveriesPage(page: PageProps) {
       ? WAITING_GROUPS.map((group) => ({
           key: group,
           title: groupWords[group],
-          rows: rows.filter((one) => groupOf(one, day) === group),
+          // The urgent first in a group, the rest as the tab holds them (by day, then number): a stable sort.
+          rows: rows
+            .filter((one) => groupOf(one, day) === group)
+            .sort((a, b) => Number(isUrgent(b)) - Number(isUrgent(a))),
         }))
       : [...new Set(rows.map((one) => one.day))].map((one) => ({
           key: one,
@@ -177,13 +167,8 @@ export function MyDeliveriesPage(page: PageProps) {
       <Stack gap="md">
         {isWaitingTab(tab) && <DriverFilterBar filter={filter} onChange={setFilter} />}
         {groups
-          .filter(({ rows: group }) => group.length > 0)
-          .map(({ key, title, rows: group }) => (
-            <Stack key={key} gap="sm">
-              {heading(key, title, group.length)}
-              {group.map(card)}
-            </Stack>
-          ))}
+          .filter(({ rows: held }) => held.length > 0)
+          .map(({ key, title, rows: held }) => group(key, title, held))}
         {/* Until every day is read the list may be missing a request made long ago: no "none" before. */}
         {rows.length === 0 && made.whole && <Text c="dimmed">{t('myDeliveries.tabEmpty')}</Text>}
       </Stack>
@@ -191,28 +176,35 @@ export function MyDeliveriesPage(page: PageProps) {
   };
 
   return (
-    <Stack gap="md" className={classes.page} style={driverVars()}>
+    <Stack gap="md" className={classes.page}>
       <PageHeader title={t('nav.myDeliveries')} />
       <CopyFailed failed={copies.checkFailed} />
       <Loaded status={copies.status} onRetry={copies.reload}>
-        <SegmentedControl
-          fullWidth
-          className={classes.tabs}
+        <Tabs
           value={open}
-          onChange={(next) => setParams({ [TAB_KEY]: next }, { replace: true })}
-          data={keys.map((tab) => ({
-            value: tab,
-            label: (
-              <span className={classes.tab}>
-                {made.whole && <span className={classes.count}>{rowsOf(tab).length}</span>}
+          onChange={(next) => setParams({ [TAB_KEY]: next as string }, { replace: true })}
+          keepMounted={false}
+        >
+          <Tabs.List className={classes.tabs}>
+            {keys.map((tab) => (
+              <Tabs.Tab
+                key={tab}
+                value={tab}
+                className={classes.tab}
+                rightSection={
+                  made.whole ? (
+                    <span className={classes.pill}>{rowsOf(tab).length}</span>
+                  ) : undefined
+                }
+              >
                 {label(tab)}
-              </span>
-            ),
-          }))}
-          transitionDuration={0}
-          styles={{ label: { padding: 0 } }}
-        />
-        {panel(open)}
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+          <Tabs.Panel value={open} pt="md">
+            {panel(open)}
+          </Tabs.Panel>
+        </Tabs>
         <MadeDays {...made.line} />
       </Loaded>
       {quick.sheet}
@@ -230,6 +222,7 @@ function DriverFilterBar({
 }) {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
+  const warning = flowTone('warning');
   const dayWords = {
     '': t('myDeliveries.allDays'),
     late: t('orders.late'),
@@ -246,16 +239,17 @@ function DriverFilterBar({
           aria-haspopup="dialog"
           onClick={() => setOpened(true)}
         >
-          <IconFilter2 size={22} aria-hidden />
+          <IconFilter2 size={20} aria-hidden />
           {t('myDeliveries.filterDay', { day: dayWords[filter.day] })}
         </button>
         <button
           type="button"
           className={filter.urgent ? `${classes.filter} ${classes.on}` : classes.filter}
+          style={{ '--warn-bg': warning?.tint, '--warn-edge': warning?.solid } as CSSProperties}
           aria-pressed={filter.urgent}
           onClick={() => onChange({ ...filter, urgent: !filter.urgent })}
         >
-          <IconBolt size={22} className={classes.bolt} aria-hidden />
+          <IconBolt size={20} className={classes.bolt} aria-hidden />
           {t('myDeliveries.onlyUrgent')}
         </button>
       </div>

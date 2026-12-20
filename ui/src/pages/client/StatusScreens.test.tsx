@@ -447,8 +447,8 @@ describe('the colour a company gives a status, on every screen of one order', ()
       override: (spied) => holdRequests(spied, [onTheWay]),
     });
     // a waiting-stage delivery is told by its tab (the company's word for the step), never by a chip on its card
-    const tab = await screen.findByRole('radio', { name: 'Đang giao' });
-    expect((tab as HTMLInputElement).checked).toBe(true);
+    const tab = await screen.findByRole('tab', { name: /^Đang giao/ });
+    expect(tab.getAttribute('aria-selected')).toBe('true');
     expect(await screen.findByText(onTheWay.number)).toBeTruthy();
     expect(chips()).toEqual([]);
   });

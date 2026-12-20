@@ -1726,7 +1726,7 @@ export const ENTRIES: Entry[] = [
     name: 'StatusBadge',
     kind: 'Marks',
     description:
-      "A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. Drawn from one colour name's fixed values (the tint as ground, the border, the text): a status the company gave none is drawn in its stage's own name. `stepColour` (a name of the company’s thirteen, `FLOW_COLOURS`) draws the chip in that colour in place of the stage’s; `stepIcon` (a name of `FLOW_ICONS`) draws that icon before the word, in the text's colour; `size` (`md`, `sm` for a list row, `xs` for a chip in a line, `driver` for the driver's phone) is its height. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.",
+      "A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. Drawn from one colour name's fixed values (the tint as ground, the border, the text): a status the company gave none is drawn in its stage's own name. `stepColour` (a name of the company’s thirteen, `FLOW_COLOURS`) draws the chip in that colour in place of the stage’s; `stepIcon` (a name of `FLOW_ICONS`) draws that icon before the word, in the text's colour; `size` (`md`, `sm` for a list row, `xs` for a chip in a line) is its height. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.",
     props:
       'status: Status · word?: string | undefined · stepColour?: FlowColour | undefined · stepIcon?: FlowIcon | undefined · size?: keyof typeof SIZES',
     useWhen: ['A record’s status is shown as a chip beside its name or in its row.'],
@@ -1768,16 +1768,6 @@ export const ENTRIES: Entry[] = [
         name: 'The thirteen colours',
         node: <ColourRow />,
       },
-      {
-        name: 'The driver’s size',
-        node: (
-          <Group>
-            {(['waiting', 'delivered', 'cancelled'] as const).map((status) => (
-              <StatusBadge key={status} status={status} size="driver" />
-            ))}
-          </Group>
-        ),
-      },
     ],
   },
   {
@@ -1785,8 +1775,8 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with white words and an icon, never a status\'s pale badge. `size` is `office` (20 high, words 11) or `driver` (28 high, words 14). Its words are the dictionary\'s `orders.late` and `orders.urgent`; it is never cut.',
-    props: "kind: 'late' | 'urgent' · size?: 'office' | 'driver'",
+      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with white words and an icon, never a status\'s pale badge. One size on every screen, the driver\'s too (20 high, words 11). Its words are the dictionary\'s `orders.late` and `orders.urgent`; it is never cut.',
+    props: "kind: 'late' | 'urgent'",
     useWhen: ['A delivery note is late or urgent: beside its number or its status.'],
     dontUseWhen: [
       'A record’s status: that is StatusBadge’s.',
@@ -1807,15 +1797,6 @@ export const ENTRIES: Entry[] = [
         node: (
           <Group>
             <NoteMark kind="urgent" />
-          </Group>
-        ),
-      },
-      {
-        name: 'The driver’s size',
-        node: (
-          <Group>
-            <NoteMark kind="late" size="driver" />
-            <NoteMark kind="urgent" size="driver" />
           </Group>
         ),
       },
@@ -3200,8 +3181,8 @@ export const ENTRIES: Entry[] = [
     name: 'BottomBar',
     kind: 'Overlays',
     description:
-      "The fixed bar at the foot of a page that has a main action (a \"Tạo phiếu giao\" window, the driver's note, the day's close): white, a line above it, over the page's content. Its children are laid out in one row, the first (a back press, 52 px square, or 56 for `driver`) at its own size and the last, the main press, filling the rest. `driver` has more room under it (28 px) for the phone's safe area. While it is drawn the floating back, section and home buttons are not (the shell is told), and the phone's bottom bar is left out; a block as tall as the bar is drawn in the page's flow, so nothing hides behind it. Pages without a bar keep the floating buttons.",
-    props: "variant?: 'office' | 'driver' · children: ReactNode",
+      "The fixed bar at the foot of a page that has a main action (a \"Tạo phiếu giao\" window, the driver's note, the day's close): white, a line above it, over the page's content. Its children are laid out in one row, the first (a back press, 52 px square) at its own size and the last, the main press, filling the rest. While it is drawn the floating back, section and home buttons are not (the shell is told), and the phone's bottom bar is left out; a block as tall as the bar is drawn in the page's flow, so nothing hides behind it. Pages without a bar keep the floating buttons.",
+    props: 'children: ReactNode',
     useWhen: ['A page has a main action at its foot that the floating buttons would cover.'],
     dontUseWhen: [
       'A record’s page with no main action: that keeps RecordDock’s floating buttons.',
