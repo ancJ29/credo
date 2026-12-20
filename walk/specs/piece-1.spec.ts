@@ -297,9 +297,8 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('heading', { level: 2, name: words.nav.home, exact: true }),
   ).toBeVisible();
-  // 32. The owner's home, once the days it reads are all read.
-  await allDaysRead(page);
-  await at('32-home');
+  // 32. The owner's home, once the days it reads are all read, but no picture: the home differs between the fake's demo day and the stack's real day (its look is the walks page's scene `admin-setup/32-home` and the driver walk's `driver-7-home`).
+  await allDaysRead(page, words.home.nothing);
   await openSettings(page, words, width, false);
   await expect(page.getByRole('heading', { level: 2, name: words.settings.title })).toBeVisible();
   // 23. The landing: every group as a card, at every width.

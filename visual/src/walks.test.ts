@@ -244,7 +244,9 @@ describe('the walks', () => {
       [...read(`specs/${name}`).matchAll(/await at\('([^']+)'/g)].map((m) => m[1]),
     );
 
-    expect(inSpecs.sort()).toEqual(
+    // Screens drawn from the fake alone, which a walk takes no picture of: the home differs between the fake's demo day and the stack's real day.
+    const noBase = ['32-home'];
+    expect([...inSpecs, ...noBase].sort()).toEqual(
       WALKS.flatMap((walk) => walk.screens.map((screen) => screen.id)).sort(),
     );
   });
