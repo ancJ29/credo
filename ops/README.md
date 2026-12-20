@@ -547,8 +547,12 @@ The six demo copies on ridge (two invented companies, three copies each, the cod
 written; no script or job fills or remakes them, and no day is added. Partners still sign in to them, and
 `ops/root-password.sh` ([the root password](#the-demo-copies-root-password)) and `ops/company-restore.sh`
 ([restoring the records](#restoring-the-records)) still act on them. After a destroy they are gone with the records,
-and nothing makes them again: the operator makes empty clients at `/operator`. Demo data is made on a local stack
-alone (`pnpm local up`, `pnpm stack`, `pnpm demo`), never on ridge.
+and nothing makes them again: the operator makes empty clients at `/operator`. The demo's dated data (products, orders,
+deliveries, day closes) is made on a local stack alone (`pnpm local up`, `pnpm stack`, `pnpm demo`), never on ridge: `pnpm demo`
+builds its own stack on this Mac and writes straight into that stack's storage, so it cannot reach ridge. What reaches a ridge
+company is `pnpm seed`: it signs in as the company's root through the app's own API and adds the demo's staff and its six
+customers only ([the operator guide](../docs/operator-guide.md#fill-a-company-with-the-demos-staff-and-customers)); the root's
+password is the one the sign-up's approval showed once, or the one the operator gave.
 
 ## The site's password
 
