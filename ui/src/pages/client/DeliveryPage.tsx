@@ -165,9 +165,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     const move_ =
       one.state === 'waiting' && can(page.user, 'orders.canEdit') ? (
         <MoveDay
-          hint={t('orders.moveDayLast', {
-            day: shownDay(addDays(madeOn(one.id) as string, SEND_AHEAD_DAYS), language),
-          })}
           minDay={
             [orderDayOf(one.order), addDays(madeOn(one.id) as string, -SEND_BEHIND_DAYS)].sort()[1]
           }

@@ -86,6 +86,9 @@ export const SAMPLES: Record<
     codeValue: string;
     secretValue: string;
     passwordHint: string;
+    codeHint: string;
+    sectionLine: string;
+    fileHint: string;
     departmentHint: string;
     departmentError: string;
     colourHint: string;
@@ -119,6 +122,9 @@ export const SAMPLES: Record<
     codeValue: 'NV-001',
     secretValue: 'a-long-secret',
     passwordHint: 'At least eight characters.',
+    codeHint: 'Leave empty to get one made.',
+    sectionLine: 'Saved as soon as it is chosen.',
+    fileHint: 'A spreadsheet in .xlsx or .csv.',
     departmentHint: 'The department the person works in.',
     departmentError: 'Pick a department first.',
     colourHint: 'A hex value such as the palette gives.',
@@ -158,6 +164,9 @@ export const SAMPLES: Record<
     codeValue: 'NV-001',
     secretValue: 'mat-khau-dai',
     passwordHint: 'Ít nhất tám ký tự.',
+    codeHint: 'Để trống để hệ thống tự tạo.',
+    sectionLine: 'Lưu ngay khi được chọn.',
+    fileHint: 'Bảng tính dạng .xlsx hoặc .csv.',
     departmentHint: 'Phòng ban mà nhân viên làm việc.',
     departmentError: 'Hãy chọn phòng ban trước.',
     colourHint: 'Mã màu như bảng màu cho.',

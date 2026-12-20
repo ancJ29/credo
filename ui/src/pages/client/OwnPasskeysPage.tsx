@@ -1,5 +1,5 @@
 import { type PasskeyItem, type SessionReply } from '@credo/shared';
-import { Stack, Text } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api';
@@ -91,7 +91,6 @@ export function OwnPasskeysPage(props: Props) {
           <FormMessage kind="warning">{t('ownPasskey.off')}</FormMessage>
         ) : (
           <>
-            <Text c="dimmed">{t('ownPasskeys.text')}</Text>
             {removed && removal.outcome === null && (
               <FormMessage kind="success">{t('ownPasskeys.removed')}</FormMessage>
             )}

@@ -233,7 +233,7 @@ export function StatusBox({
   icon: FlowIcon | undefined;
   glyph?: ReactNode;
   title: string;
-  line: string;
+  line?: string;
   /** `alert` where the box is news the reader must act on. */
   role?: 'alert';
 }) {
@@ -261,9 +261,11 @@ export function StatusBox({
         <Text {...TYPE.bodyStrong} inherit component="div">
           {title}
         </Text>
-        <Text inherit component="div">
-          {line}
-        </Text>
+        {line !== undefined && (
+          <Text inherit component="div">
+            {line}
+          </Text>
+        )}
       </Stack>
     </Group>
   );
@@ -283,15 +285,7 @@ export function NoteStatusBox({ page, doc }: { page: PageProps; doc: DeliveryDoc
   const colour = words.colourOf('request', request);
   const icon = words.iconOf('request', request);
   if (request.state === 'waiting') {
-    return (
-      <StatusBox
-        state="waiting"
-        colour={colour}
-        icon={icon}
-        title={t('orders.boxWaiting')}
-        line={t('orders.boxWaitingLine')}
-      />
-    );
+    return <StatusBox state="waiting" colour={colour} icon={icon} title={t('orders.boxWaiting')} />;
   }
   if (request.state === 'delivered') {
     const at = request.deliveredAt;
@@ -305,7 +299,6 @@ export function NoteStatusBox({ page, doc }: { page: PageProps; doc: DeliveryDoc
             ? (words.of('request', request) ?? t('orders.state.delivered'))
             : t('orders.boxDelivered', { time: minuteOf(at, language), day: dayOf(at, language) })
         }
-        line={t('orders.boxDeliveredLine')}
       />
     );
   }
@@ -398,7 +391,6 @@ export function NoteInfo({
 
 /** The change of a waiting note's day: its own box and press on one row, the last day it takes said under them. The press waits until another day, inside the days allowed, is picked. */
 export function MoveDay({
-  hint,
   minDay,
   maxDay,
   current,
@@ -407,7 +399,6 @@ export function MoveDay({
   onDay,
   onMove,
 }: {
-  hint: string;
   minDay: string;
   maxDay: string;
   current: string;
@@ -444,7 +435,6 @@ export function MoveDay({
             </ActionButton>
           </Box>
         </Group>
-        <Text {...TYPE.caption}>{hint}</Text>
       </Stack>
     </form>
   );

@@ -112,7 +112,6 @@ export function StaffRecords({ plain, links }: { plain?: boolean; links?: boolea
       stickyName
       columns={columns}
       items={items}
-      note={[t('staff.noteLeftLast')]}
     />
   );
 }

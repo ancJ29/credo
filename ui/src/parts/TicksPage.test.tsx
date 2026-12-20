@@ -11,7 +11,6 @@ const BACK = { href: '/operator/clients/demo', children: 'Minh Phát' };
 
 const props = (over: Partial<Parameters<typeof TicksPage>[0]> = {}) => ({
   title: 'Fields',
-  intro: 'Choose what is recorded.',
   back: BACK,
   saved: false,
   changed: [],
@@ -25,12 +24,11 @@ const page = (over: Partial<Parameters<typeof TicksPage>[0]> = {}) =>
   draw(<TicksPage {...props(over)} />);
 
 describe('TicksPage', () => {
-  it('draws the way back above the title, the intro under it and the ticks, and no bar, mark or message while nothing changed', () => {
+  it('draws the way back above the title and the ticks, and no bar, mark or message while nothing changed', () => {
     page();
 
     expect(screen.getByRole('link', { name: 'Minh Phát' }).getAttribute('href')).toBe(BACK.href);
     expect(screen.getByRole('heading', { level: 2, name: 'Fields' })).toBeTruthy();
-    expect(screen.getByText('Choose what is recorded.')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: 'Photo' })).toBeTruthy();
     expect(screen.queryByTestId('save-bar')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();

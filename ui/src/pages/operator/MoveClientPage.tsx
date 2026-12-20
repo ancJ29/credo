@@ -189,7 +189,6 @@ function MoveForm({
             <Stack gap="lg">
               <BoxChoice
                 label={t('operator.moveBox')}
-                description={t('operator.moveBoxHint')}
                 boxes={others}
                 value={picked}
                 onChange={setPicked}

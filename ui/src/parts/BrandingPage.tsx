@@ -51,12 +51,11 @@ export function BrandingPage({
   const letter = markLetter(draft.name);
   const tile = (
     kind: PictureKind,
-    words: { label: string; hint?: string; none: string; choose: string; remove: string },
+    words: { label: string; none: string; choose: string; remove: string },
     address: string | undefined,
   ) => (
     <PictureField
       label={words.label}
-      hint={words.hint}
       picture={address}
       none={words.none}
       letter={letter}
@@ -87,7 +86,7 @@ export function BrandingPage({
               onChange={(field, value) => change({ [field]: value })}
             />
           </SettingsSection>
-          <SettingsSection title={t('settings.pictures')} line={t('settings.picturesNote')} beside>
+          <SettingsSection title={t('settings.pictures')} beside>
             <Stack gap="sm">
               <div className={classes.tiles}>
                 {tile(
@@ -104,7 +103,6 @@ export function BrandingPage({
                   'logo-on-colour',
                   {
                     label: t('settings.logoOnColour'),
-                    hint: t('settings.logoOnColourHint'),
                     none: t('settings.logoOnColourNone'),
                     choose: t('settings.logoOnColourChoose'),
                     remove: t('settings.logoOnColourRemove'),
@@ -125,7 +123,6 @@ export function BrandingPage({
                   'app-icon',
                   {
                     label: t('settings.appIcon'),
-                    hint: t('settings.appIconHint'),
                     none: t('settings.iconDrawn'),
                     choose: t('settings.appIconChoose'),
                     remove: t('settings.appIconRemove'),

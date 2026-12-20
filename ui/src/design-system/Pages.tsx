@@ -358,7 +358,6 @@ function OfficeRequestSample() {
         <MovePanel
           title={t('orders.moveDay')}
           label={t('orders.moveDayLabel')}
-          hint={t('orders.moveDayLast', { day: shownDay(addDays(DAY, 60), language) })}
           minDay={DAY}
           maxDay={addDays(DAY, 60)}
           current={DAY}
@@ -881,7 +880,6 @@ function NewRecord({ refused }: { refused: boolean }) {
               <TextInput label={t('addPerson.shortName')} defaultValue={words.shortName} />
               <TextInput
                 label={t('addPerson.code')}
-                description={t('addPerson.codeHint')}
                 error={refused && t('addPerson.codeInvalid')}
                 defaultValue={refused ? '!' : ''}
               />
@@ -1257,10 +1255,7 @@ function Choose() {
   const { t } = useTranslation();
   return (
     <Stack p="md" gap="lg">
-      <div>
-        <PageHeader title={t('import.title')} />
-        <Text c="dimmed">{t('import.intro')}</Text>
-      </div>
+      <PageHeader title={t('import.title')} />
       <Panel>
         <Stack gap="lg">
           <Stack gap="xs" align="flex-start">
@@ -1270,7 +1265,6 @@ function Choose() {
             accept=".xlsx,.csv"
             label={t('import.file')}
             fileInputProps={{ 'aria-label': t('import.file') }}
-            description={t('import.fileHint')}
             placeholder={t('import.pickFile')}
           />
           <Text>{t('import.chosen', { name: 'staff.xlsx' })}</Text>
@@ -1474,7 +1468,6 @@ function PasskeyToAdd() {
   return (
     <Stack p="md" gap="lg">
       <OwnHead title={t('ownPasskey.title')} />
-      <Text c="dimmed">{t('ownPasskey.text')}</Text>
       <ActionRow>
         <ActionButton meaning="main" submit>
           {t('ownPasskey.submit')}
@@ -1550,7 +1543,6 @@ function OwnPasskeysSample({
           </ActionButton>
         }
       />
-      <Text c="dimmed">{t('ownPasskeys.text')}</Text>
       {state === 'removed' && <FormMessage kind="success">{t('ownPasskeys.removed')}</FormMessage>}
       {state === 'empty' ? (
         <PageState state="empty">{t('ownPasskeys.none')}</PageState>
@@ -1591,7 +1583,6 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
       >
         <Stack gap="sm" align="flex-start">
           <DetailField label={t('person.passkeysCount')} value="2" />
-          <Text {...TYPE.caption}>{t('person.passkeysWhat')}</Text>
         </Stack>
       </SectionCard>
       <DangerZone
@@ -2341,7 +2332,6 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                 />
                 <PictureField
                   label={t('settings.logoOnColour')}
-                  hint={t('settings.logoOnColourHint')}
                   picture={logoOnColour}
                   none={t('settings.logoOnColourNone')}
                   letter="A"
@@ -2364,7 +2354,6 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                 />
                 <PictureField
                   label={t('settings.appIcon')}
-                  hint={t('settings.appIconHint')}
                   picture={icons.app}
                   none={t('settings.iconDrawn')}
                   letter="A"
@@ -2634,7 +2623,6 @@ function PictureFieldSample({
     <Stack w={480} maw="100%">
       <PictureField
         label={t('settings.logoOnColour')}
-        hint={t('settings.logoOnColourHint')}
         picture={picture}
         none={t('settings.logoOnColourNone')}
         letter="A"

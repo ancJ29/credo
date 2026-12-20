@@ -37,7 +37,6 @@ describe('the first order of a new company, on a phone', () => {
 
     // the empty page leads on, and the one button is the order's
     expect(await screen.findByText(words.orders.emptyDays.replace('{{days}}', '7'))).toBeTruthy();
-    expect(screen.getByText(words.orders.empty)).toBeTruthy();
     await user.click(screen.getByRole('link', { name: words.orders.new }));
     // a new order on a phone is filled a stage at a time: the customer first
     await screen.findByRole('button', { name: words.orders.stepNext });

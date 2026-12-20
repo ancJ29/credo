@@ -25,7 +25,6 @@ function Ticks({ state }: { state: 'changed' | 'saved' | 'failed' }) {
     <Stack p="md">
       <TicksPage
         title={t('operator.switchesTitle', { name: shop })}
-        intro={t('operator.switchesIntro')}
         back={{ href: '#', children: t('nav.clients') }}
         saved={state === 'saved'}
         message={
@@ -41,13 +40,11 @@ function Ticks({ state }: { state: 'changed' | 'saved' | 'failed' }) {
         <Stack gap="lg">
           <Checkbox
             label={t('setup.fieldShortName')}
-            description={t('operator.switchesShortNameLine')}
             checked={ticked.shortName}
             onChange={(event) => setTicked({ ...ticked, shortName: event.currentTarget.checked })}
           />
           <Checkbox
             label={t('setup.fieldPhoto')}
-            description={t('operator.switchesPhotoLine')}
             checked={ticked.avatar}
             onChange={(event) => setTicked({ ...ticked, avatar: event.currentTarget.checked })}
           />
@@ -60,7 +57,6 @@ function Ticks({ state }: { state: 'changed' | 'saved' | 'failed' }) {
           />
           <TickGroup
             label={t('setup.fieldPersonal')}
-            note={t('setup.fieldPersonalNote')}
             items={items}
             onChange={(key, on) =>
               setPersonal(on ? [...personal, key] : personal.filter((each) => each !== key))

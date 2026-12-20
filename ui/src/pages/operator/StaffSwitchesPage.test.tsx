@@ -52,7 +52,6 @@ describe('what credo switches on for a company’s people', () => {
         .filter((one) => !one.hasAttribute('aria-current'))
         .map((one) => one.getAttribute('href')),
     ).toEqual([`/operator/clients/${DEMO_CODE}`]);
-    expect(screen.getByText(words.operator.switchesIntro)).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.parts.cancel })).toBeNull();
     expect(bar()).toBeNull();
   });
@@ -169,8 +168,6 @@ describe('what credo switches on for a company’s people', () => {
     const all = screen.getAllByRole('checkbox');
     expect(all).toHaveLength(9);
     expect(all[0]).toBe(await box(words.setup.fieldShortName));
-    expect(screen.getByText(words.setup.fieldPersonalNote)).toBeTruthy();
-    expect(screen.getByText(words.operator.switchesShortNameLine)).toBeTruthy();
 
     for (const word of [
       words.setup.fieldShortName,

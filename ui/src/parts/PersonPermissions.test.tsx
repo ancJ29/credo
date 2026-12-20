@@ -47,7 +47,6 @@ describe('PersonPermissions', () => {
           tick(words.permissions.staff_canView).getAttribute('aria-describedby') ?? '',
         )?.textContent,
       ).toBe(words.permissions.differsPerson);
-      expect(screen.getByText(words.person.permissionsIntro)).toBeTruthy();
       expect(screen.queryAllByRole('radio')).toHaveLength(0);
     },
   );
@@ -87,8 +86,6 @@ describe('PersonPermissions', () => {
   it('says what a person with no department and no position is read against: everyone’s permissions', () => {
     drawn(true, vi.fn(), true);
 
-    expect(screen.getByText(words.person.permissionsIntroBase)).toBeTruthy();
-    expect(screen.queryByText(words.person.permissionsIntro)).toBeNull();
     expect(
       document.getElementById(
         tick(words.permissions.staff_canView).getAttribute('aria-describedby') ?? '',

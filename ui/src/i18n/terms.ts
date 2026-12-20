@@ -43,11 +43,6 @@ export const TERMS: Term[] = [
         at: 'orders.placeNone',
         why: "a company's own customer, said where the address pick has none saved",
       },
-      {
-        at: 'contact.kept',
-        why: "a company's own customer, said under the window that adds their contact",
-      },
-      { at: 'orders.empty', why: "an order's customer, said beside its product in the empty page" },
       { at: 'orders.searchPlaceholder', why: "an order's customer, the search box's hint" },
       {
         at: 'orders.walkInLine',
@@ -106,10 +101,6 @@ export const TERMS: Term[] = [
       },
       {
         at: 'passkey.dead',
-        why: "an operator's own invitation in the console, not a staff person's sign-in",
-      },
-      {
-        at: 'operator.methodQrLine',
         why: "an operator's own invitation in the console, not a staff person's sign-in",
       },
     ],

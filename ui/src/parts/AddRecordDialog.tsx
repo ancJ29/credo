@@ -344,7 +344,6 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
             <TextInput
               ref={codeBox}
               label={t('lists.columns.code')}
-              description={t('lists.codeHint')}
               autoCapitalize="characters"
               autoComplete="off"
               value={form.code}

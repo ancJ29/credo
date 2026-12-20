@@ -24,20 +24,17 @@ function SwitchesForm({ api, client, doc, onSignedOut }: ClientFormProps<StaffSw
   return (
     <TicksPage
       title={t('operator.switchesTitle', { name: client.name })}
-      intro={t('operator.switchesIntro')}
       back={{ href: companyAddress(client.code), children: client.name }}
       {...page}
     >
       <Stack gap="lg">
         <Checkbox
           label={t('setup.fieldShortName')}
-          description={t('operator.switchesShortNameLine')}
           checked={ticks.shortName}
           onChange={(event) => tick('shortName', event.currentTarget.checked)}
         />
         <Checkbox
           label={t('setup.fieldPhoto')}
-          description={t('operator.switchesPhotoLine')}
           checked={ticks.avatar}
           onChange={(event) => tick('avatar', event.currentTarget.checked)}
         />
@@ -48,7 +45,6 @@ function SwitchesForm({ api, client, doc, onSignedOut }: ClientFormProps<StaffSw
         />
         <TickGroup
           label={t('setup.fieldPersonal')}
-          note={t('setup.fieldPersonalNote')}
           items={PERSONAL.map(([key, word]) => ({ key, label: t(word), ticked: ticks[key] }))}
           onChange={(key, ticked) => tick(key as keyof StaffSwitches, ticked)}
         />

@@ -88,29 +88,6 @@ describe('PageState', () => {
     expect(screen.getByRole('button').getAttribute('data-variant')).toBe('default');
   });
 
-  it('an empty list says a hint under its add, with one link to where it leads, and no other state does', () => {
-    const hint = {
-      text: 'Before adding people, set up',
-      link: 'Settings › Staff',
-      to: '/settings/staff',
-    };
-    const { unmount } = draw(
-      <PageState state="empty" title="No staff" hint={hint}>
-        None yet.
-      </PageState>,
-    );
-    const link = screen.getByRole('link', { name: 'Settings › Staff' });
-    expect(link.getAttribute('href')).toBe('/settings/staff');
-    expect(link.parentElement?.textContent).toBe('Before adding people, set up Settings › Staff');
-    unmount();
-    draw(
-      <PageState state="forbidden" title="Denied" hint={hint}>
-        Ask the owner.
-      </PageState>,
-    );
-    expect(screen.queryByRole('link')).toBeNull();
-  });
-
   it('an empty or a nothing state is centred, and the others stay at the left', () => {
     for (const [state, centred] of [
       ['empty', true],
@@ -151,7 +128,6 @@ describe('PageState', () => {
         title="Nobody yet"
         mark={<svg data-icon="people" />}
         add={<button type="button">Add</button>}
-        hint={{ text: 'See', link: 'setup', to: '/settings' }}
       >
         Add the first.
       </PageState>,
@@ -160,7 +136,6 @@ describe('PageState', () => {
     expect(title.getAttribute('style')).toContain('--title-fz: var(--mantine-font-size-lg)');
     expect(screen.getByText('Add the first.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'setup' })).toBeTruthy();
     backToWide();
   });
 

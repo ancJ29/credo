@@ -68,9 +68,7 @@ describe('the permissions tab of a person, in a company that holds the layer eve
       withTuan(false);
       await permissionsTab();
 
-      expect(await screen.findByText(words.person.permissionsIntroBase)).toBeTruthy();
-      expect(screen.queryByText(words.person.permissionsIntro)).toBeNull();
-      expect(screen.getAllByText(words.permissions.differsBase).length).toBeGreaterThan(0);
+      expect((await screen.findAllByText(words.permissions.differsBase)).length).toBeGreaterThan(0);
       expect(screen.queryByText(words.permissions.differsPerson)).toBeNull();
     },
   );
@@ -83,9 +81,9 @@ describe('the permissions tab of a person, in a company that holds the layer eve
       withTuan(true);
       await permissionsTab();
 
-      expect(await screen.findByText(words.person.permissionsIntro)).toBeTruthy();
-      expect(screen.queryByText(words.person.permissionsIntroBase)).toBeNull();
-      expect(screen.getAllByText(words.permissions.differsPerson).length).toBeGreaterThan(0);
+      expect((await screen.findAllByText(words.permissions.differsPerson)).length).toBeGreaterThan(
+        0,
+      );
     },
   );
 
@@ -97,8 +95,7 @@ describe('the permissions tab of a person, in a company that holds the layer eve
       withTuan(false, false);
       await permissionsTab();
 
-      expect(await screen.findByText(words.person.permissionsIntro)).toBeTruthy();
-      expect(screen.queryByText(words.person.permissionsIntroBase)).toBeNull();
+      expect((await screen.findAllByRole('heading', { level: 4 })).length).toBeGreaterThan(0);
       expect(screen.queryByText(words.permissions.differsBase)).toBeNull();
     },
   );
@@ -111,8 +108,7 @@ describe('the permissions tab of a person, in a company that holds the layer eve
       withTuan(false, true, true);
       await permissionsTab();
 
-      expect(await screen.findByText(words.person.permissionsIntro)).toBeTruthy();
-      expect(screen.queryByText(words.person.permissionsIntroBase)).toBeNull();
+      expect((await screen.findAllByRole('heading', { level: 4 })).length).toBeGreaterThan(0);
     },
   );
 });

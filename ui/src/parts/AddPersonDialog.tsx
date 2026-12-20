@@ -251,7 +251,6 @@ export function AddPersonDialog({
   const codeBox = (
     <TextInput
       label={t('addPerson.code')}
-      description={t('addPerson.codeHint')}
       autoCapitalize="characters"
       autoComplete="off"
       error={(tried && !codeOk && t('addPerson.codeInvalid')) || taken}

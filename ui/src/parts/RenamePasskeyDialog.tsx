@@ -54,7 +54,6 @@ export function RenamePasskeyDialog({
       <Stack>
         <TextInput
           label={t('passkey.renameLabel')}
-          description={t('passkey.renameHint')}
           autoComplete="off"
           maxLength={PASSKEY_NAME_MAX}
           error={field ?? undefined}

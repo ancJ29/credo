@@ -47,7 +47,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 15 | On "Khách hàng" look for the button "Nhập từ Excel" (Import from Excel) | The button is drawn at the computer width. On a phone it is not drawn: the import is a computer's act | Computer | [ ] | Note: |
 | 16 | On a phone, open "Khách hàng" | There is no button "Nhập từ Excel" | Phone | [ ] | Note: |
-| 17 | Press "Nhập từ Excel" | The page "Nhập danh sách khách hàng từ Excel", the line "Chưa lưu gì cho đến khi bạn xác nhận nhập." and the button "Tải tệp mẫu Excel" (Download the Excel template) | Computer | [ ] | Note: |
+| 17 | Press "Nhập từ Excel" | The page "Nhập danh sách khách hàng từ Excel", the button "Tải tệp mẫu Excel" (Download the Excel template) | Computer | [ ] | Note: |
 | 18 | Press "Tải tệp mẫu Excel". Open the file in Excel or a spreadsheet program | A file with the columns "Mã" (Code), "Tên" (Name), "Số điện thoại", "Địa chỉ", "Ghi chú", sample rows and a sheet "Hướng dẫn các cột" (Guide to the columns) | Computer | [ ] | Note: |
 | 19 | Replace the sample rows with three customers: codes `NK-901`, `NK-902`, `NK-903`, any names, phones as texts so the first 0 stays. Save as `.xlsx` or "CSV UTF-8" | A file of three rows | Computer | [ ] | Note: |
 | 20 | Choose the file in "Tệp Excel" and press "Đọc tệp" (Read the file) | A table "Kiểm tra dữ liệu nhập" (Check the data to import) with "3 dòng sẵn sàng, 0 dòng lỗi." (3 rows ready, 0 rows with errors) and each row "Hợp lệ" (Valid). Nothing is saved yet | Computer | [ ] | Note: |

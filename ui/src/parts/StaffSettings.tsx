@@ -351,7 +351,7 @@ export function StaffForm({
         )}
         <Stack gap="lg" className={classes.sections}>
           {base !== undefined && (
-            <SettingsSection title={t('setup.base')} line={t('setup.baseLine')} split>
+            <SettingsSection title={t('setup.base')} split>
               <RowList
                 rows={[
                   <OpenableRow
@@ -382,7 +382,7 @@ export function StaffForm({
               </FormMessage>
             </SettingsSection>
           )}
-          <SettingsSection title={t('setup.departments')} line={t('setup.departmentsLine')} split>
+          <SettingsSection title={t('setup.departments')} split>
             <UnitList
               kind="departments"
               drafts={departments}
@@ -417,7 +417,7 @@ export function StaffForm({
               onOpen={setOpen}
             />
           </SettingsSection>
-          <SettingsSection title={t('setup.numberingTitle')} line={t('setup.numberingLine')} split>
+          <SettingsSection title={t('setup.numberingTitle')} split>
             <NumberingFields
               value={fields}
               onChange={({ prefix, digits }) => setFields({ ...fields, prefix, digits })}

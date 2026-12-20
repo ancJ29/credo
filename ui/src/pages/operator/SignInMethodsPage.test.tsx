@@ -42,7 +42,6 @@ describe('what credo’s operator sets as a company’s sign-in methods', () => 
     expect(links.map((one) => one.getAttribute('href'))).toEqual([
       `/operator/clients/${DEMO_CODE}`,
     ]);
-    expect(screen.getByText(words.operator.methodsIntro)).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.parts.cancel })).toBeNull();
     expect(bar()).toBeNull();
   });
