@@ -251,7 +251,7 @@ describe('a closed day', () => {
       new Set(['EMP-0001']),
     );
     expect(DEMO_RECONCILIATIONS.every((one) => one.closedBy.id === manager.id)).toBe(true);
-    const short = DEMO_RECONCILIATIONS.filter((one) => one.difference !== 0);
+    const short = DEMO_RECONCILIATIONS.filter((one) => one.difference);
     expect(short.map((one) => [one.day, one.driver.code, one.difference])).toEqual([
       [addDays(DEMO_TODAY, -1), 'EMP-0006', -20_000],
     ]);
@@ -264,14 +264,15 @@ describe('a closed day', () => {
       expect(one.requests.map((request) => request.id)).toEqual(
         mine.delivered.map((request) => request.id),
       );
-      expect(one.toCollect).toBe(mine.toCollect);
-      expect(one.difference).toBe(gapOf(one.toCollect!, one.handedIn!));
+      // a day with no total held has no cash, none of the three
+      expect(one.toCollect).toBe(mine.collects ? mine.toCollect : undefined);
+      expect(one.difference).toBe(mine.collects ? gapOf(one.toCollect!, one.handedIn!) : undefined);
       expect(new Date(one.closedAt).toISOString()).toBe(`${one.day}T10:45:00.000Z`);
     }
     // one a driver a day
     const keys = DEMO_RECONCILIATIONS.map((one) => `${one.day}.${one.driver.id}`);
     expect(new Set(keys).size).toBe(keys.length);
-    // every driver who had a request on a past day has it closed, a cancelled-only day with 0
+    // every driver who had a request on a past day has it closed, a cancelled-only day with no cash
     const asked = new Set(
       DEMO_DELIVERIES.filter((one) => one.day < DEMO_TODAY).map(
         (one) => `${one.day}.${one.driver.id}`,
@@ -279,7 +280,7 @@ describe('a closed day', () => {
     );
     expect(new Set(keys)).toEqual(asked);
     expect(
-      DEMO_RECONCILIATIONS.some((one) => one.requests.length === 0 && one.toCollect === 0),
+      DEMO_RECONCILIATIONS.some((one) => one.requests.length === 0 && one.toCollect === undefined),
     ).toBe(true);
   });
 });
