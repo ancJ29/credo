@@ -117,16 +117,13 @@ export function StaffNoMatch({
   return (
     <PageState
       state="empty"
-
       title={search !== '' ? t('staff.noMatchSearch', { q: search }) : t('staff.noMatchFilters')}
       add={
         <ActionButton meaning="other" onClick={searchOnly ? onClearSearch : onClear}>
           {searchOnly ? t('staff.searchOff') : t('staff.filtersClear')}
         </ActionButton>
       }
-    >
-      {searchOnly ? t('staff.noMatchSearchTip') : t('staff.noMatchFiltersTip')}
-    </PageState>
+    />
   );
 }
 
