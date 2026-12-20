@@ -271,7 +271,7 @@ const numbered = (page: Page, number: string) =>
     );
 
 async function walk(page: Page, language: Language, width: number) {
-  const at = (screen: string) => shot(page, screen, language, width);
+  const at = (screen: string, mask: Locator[] = []) => shot(page, screen, language, width, mask);
   const words = DICTIONARIES[language];
   /** A company that sets nothing runs credo's default flow, which confirms first: a draft's press is the act of the status it leads to ("Mới"), and a status shows the default's own word ("Mới", "Đã giao"), never the dictionary's state word. */
   const confirmAct = statusAct(DEFAULT_FLOW, 'order', 'confirmed', language)!;
@@ -526,7 +526,16 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(title(words.orders.requestHead.replace('{{number}}', waiting.number))).toBeVisible();
   // A delivered note opens on its proof tab at every width: its photo is drawn at once.
   await expect(page.getByRole('alert')).toContainText(words.orders.proofMissing);
-  await at('orders-15-photo-missing');
+  // The box's title says the minute and the day the server took the delivery: the fake's story clock on one side, the real clock on the stack. It is one block of the title's own words on both sides, so the mask hides the time and moves nothing.
+  const deliveredAt = page.getByText(
+    new RegExp(
+      `^${words.orders.boxDelivered
+        .split(/\{\{\w+\}\}/)
+        .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .join('.+')}$`,
+    ),
+  );
+  await at('orders-15-photo-missing', [deliveredAt]);
 
   // 16. The orders searched: last, so no kept search meets an earlier step on the fake. The words narrow the weeks
   // shown to the orders of the customer named, and today's draft, another customer's, is gone.
