@@ -1009,6 +1009,15 @@ describe('Gallery', () => {
     expect(optional.getByText(settings.edited)).toBeDefined();
     await user.click(optional.getByRole('switch'));
     expect(optional.getByRole<HTMLInputElement>('switch').checked).toBe(true);
+    // the prices question: opened by a press, answered (kept at once) and closed by "Cancel"
+    const asking = figure('The prices question');
+    const ask = settings.prices;
+    await user.click(asking.getByRole('button', { name: ask.askTitle }));
+    const question = within(screen.getByRole('dialog', { name: ask.askTitle }));
+    await user.click(question.getByRole('radio', { name: ask.askYes }));
+    await user.click(question.getByRole('button', { name: ask.askContinue }));
+    await user.click(question.getByRole('button', { name: DICTIONARIES.en.parts.cancel }));
+    expect(screen.queryByRole('dialog', { name: ask.askTitle })).toBeNull();
     // 1. The basics: four titled blocks in order and a preview, one main, no message.
     const basics = figure('The basics');
     expect(
