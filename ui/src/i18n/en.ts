@@ -2103,6 +2103,7 @@ export const en = {
     waitingLine: 'Will be cancelled when the day is finalized.',
     undeliveredHead: 'Not delivered · {{n}} delivery notes',
     undeliveredLine: 'Cancelled when the day was finalized. The orders can be delivered again.',
+    cashRecorded: 'Cash recorded as paid on {{n}} orders',
     closedLine: '{{name}} finalized it at {{time}} · {{day}}. It cannot be changed.',
     cancelWarn: '{{count}} pending delivery notes will be cancelled.',
     reorder: 'Their orders can be delivered again.',

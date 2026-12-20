@@ -2093,6 +2093,7 @@ export const vi: Dictionary = {
     waitingLine: 'Sẽ bị hủy khi chốt sổ.',
     undeliveredHead: 'Chưa giao · {{n}} phiếu',
     undeliveredLine: 'Đã hủy khi chốt sổ. Đơn có thể giao lại.',
+    cashRecorded: 'Đã ghi thu tiền mặt vào {{n}} đơn hàng',
     closedLine: '{{name}} chốt lúc {{time}} · {{day}}. Không sửa được nữa.',
     cancelWarn: '{{count}} phiếu đang chờ giao sẽ bị hủy.',
     reorder: 'Đơn của chúng có thể giao lại.',

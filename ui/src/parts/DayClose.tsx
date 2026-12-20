@@ -67,13 +67,23 @@ function useGapLook(gap: number | null) {
 }
 
 /** The box a closed day starts with: the lock, "Đã chốt sổ" and who closed it and when. */
-export function ClosedBox({ title, text }: { title: string; text: string }) {
+export function ClosedBox({
+  title,
+  text,
+  recorded,
+}: {
+  title: string;
+  text: string;
+  /** What the close recorded of the cash, one line; none where it says nothing of it. */
+  recorded?: string;
+}) {
   return (
     <div className={classes.closed} style={toneOf('success')} role="status">
       <IconLock size={22} aria-hidden />
       <div>
         <div className={classes.closedTitle}>{title}</div>
         <div>{text}</div>
+        {recorded !== undefined && <div>{recorded}</div>}
       </div>
     </div>
   );

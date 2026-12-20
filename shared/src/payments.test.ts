@@ -18,6 +18,7 @@ import {
   withPaymentCancelled,
 } from './orders';
 import { orderActOf } from './order-history';
+import { closePaymentOf, withClosePayments } from './reconciliations';
 import { orderRoutes } from './wire';
 
 const ID = '01JABCDEFGHJKMNPQRSTVWXYZ0';
@@ -187,5 +188,32 @@ describe('An order’s payments', () => {
     ).not.toHaveProperty('method');
     // a record that holds no payments says no method
     expect(orderActOf(entry('order.payment', {}) as never)).not.toHaveProperty('method');
+  });
+
+  it('makes a close’s payment of a note: its total in cash on the driver’s day, from the note; and records each note once, never past the most', () => {
+    const note = { id: `D20261220${ID}`, number: 'GH-261220-001', total: 300_000 };
+    expect(closePaymentOf(note, '2026-12-20', BY, 9, OTHER)).toEqual({
+      id: OTHER,
+      amount: 300_000,
+      day: '2026-12-20',
+      method: 'cash',
+      by: BY,
+      at: 9,
+      from: { id: note.id, number: note.number },
+    });
+    const order = { total: 300_000 } as Order;
+    let made = 0;
+    const next = () => `${made++}`;
+    const once = withClosePayments(order, [note], '2026-12-20', BY, 9, next);
+    expect(once.payments).toHaveLength(1);
+    // pressed again, or the payment cancelled: nothing more, the same order
+    expect(withClosePayments(once, [note], '2026-12-20', BY, 9, next)).toBe(once);
+    const cancelled = withPaymentCancelled(once, '0', { at: 2, by: BY });
+    expect(withClosePayments(cancelled, [note], '2026-12-20', BY, 9, next)).toBe(cancelled);
+    const full = {
+      total: 1,
+      payments: Array.from({ length: PAYMENTS_MAX }, (_, at) => payment({ id: `${at}` })),
+    } as Order;
+    expect(withClosePayments(full, [note], '2026-12-20', BY, 9, next)).toBe(full);
   });
 });

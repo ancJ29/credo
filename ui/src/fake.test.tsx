@@ -6304,6 +6304,17 @@ describe('the fake Api’s days settled', () => {
         closedBy: { code: 'EMP-0001' },
       },
     });
+    // each delivered note's total is recorded as a cash payment on its order, once
+    const delivered = (await requestsOn(api, DEMO_TODAY)).filter(
+      (one) => one.driver.id === tung.id && one.state === 'delivered',
+    );
+    expect(delivered.length).toBeGreaterThan(0);
+    for (const note of delivered) {
+      const { payments } = (await orderAt(api, note.order.day, note.order.id)).record;
+      expect(payments?.filter(({ from }) => from?.id === note.id)).toMatchObject([
+        { amount: note.total, method: 'cash', day: DEMO_TODAY, by: { code: 'EMP-0001' } },
+      ]);
+    }
     // the request that waited is cancelled over its tag, its order freed to be sent again
     expect((await deliveryAt(api, DEMO_TODAY, waiting.id)).record.state).toBe('cancelled');
     expect((await orderAt(api, waiting.order.day, waiting.order.id)).record.request).toBeNull();

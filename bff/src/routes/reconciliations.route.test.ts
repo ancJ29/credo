@@ -203,11 +203,12 @@ describe('Rows 4, 11 and 12: the close', () => {
     const reply = await d.close(d.tung, await d.asked(d.tung, 0));
 
     expect(reply.statusCode).toBe(200);
-    // the close's own entry and one beside it for each request it cancelled
+    // the close's own entry, one beside it for each request it cancelled and one for the payment of the delivered note
     expect(entries.map(({ action }) => action)).toEqual([
       'reconciliation.close',
       'delivery.cancel',
       'delivery.cancel',
+      'order.payment',
     ]);
     const memo = entries[0]?.memo as {
       before: { cancelled: { id: string; state: string }[] };
@@ -237,7 +238,8 @@ describe('Rows 4, 11 and 12: the close', () => {
     const reply = await d.close(d.tung, await d.asked(d.tung, 0));
 
     expect(reply.statusCode).toBe(200);
-    const [close, ...beside] = entries;
+    const [close, ...rest] = entries;
+    const beside = rest.filter(({ action }) => action === 'delivery.cancel');
     expect(close?.targetId).toBe(d.tung.employee.id);
     expect(beside.map(({ targetId }) => targetId).sort()).toEqual(
       [first, second].map((one) => one.request.record.id).sort(),
@@ -267,7 +269,8 @@ describe('Rows 4, 11 and 12: the close', () => {
     entries.length = 0;
     const alone = await d.close(d.nam, await d.asked(d.nam, 0));
     expect(alone.statusCode).toBe(200);
-    expect(entries.map(({ action }) => action)).toEqual(['reconciliation.close']);
+    // the close's own, and the payment of the one note it counted
+    expect(entries.map(({ action }) => action)).toEqual(['reconciliation.close', 'order.payment']);
   });
 
   it('words-details#11: the cancel entered for a request holds the order its rule moved, that order alone', async () => {
@@ -554,7 +557,7 @@ describe('Rows 7, 14 and 15: the figures are the app’s', () => {
 });
 
 describe('the close’s writes', () => {
-  it('is two writes: the waiting requests cancelled with their orders freed in one call, then the closed day in its own list', async () => {
+  it('is three writes: the waiting requests cancelled with their orders freed in one call, then the cash recorded on the orders, then the closed day in its own list', async () => {
     const f = flaky();
     const d = await dayEnd({ wrap: f.wrap });
     await d.deliver();
@@ -571,7 +574,12 @@ describe('the close’s writes', () => {
     f.plan.on = undefined;
 
     expect(reply.statusCode).toBe(200);
-    expect(writes).toEqual([d.keys.deliveries, d.w.t.keys.orders(DAY), d.keys.closedDays]);
+    expect(writes).toEqual([
+      d.keys.deliveries,
+      d.w.t.keys.orders(DAY),
+      d.w.t.keys.orders(DAY),
+      d.keys.closedDays,
+    ]);
     expect((await d.requests()).map((one) => one.state)).toEqual([
       'delivered',
       'cancelled',
@@ -1000,7 +1008,7 @@ describe('The race table: what lands while a driver’s day is closing', () => {
     expect((await d.w.closedOn(DAY)).records.map(({ v }) => v)).toEqual([written]);
   });
 
-  it('Race, closed twice at once with nothing to cancel: the press that lost the write cancelled nothing, wrote nothing and entered nothing', async () => {
+  it('Race, closed twice at once with nothing to cancel: the press that lost the write cancelled nothing and wrote only the cash', async () => {
     const recorded = recordingActivity();
     const f = flaky();
     const d = await dayEnd({ wrap: f.wrap, activity: recorded.client });
@@ -1015,7 +1023,11 @@ describe('The race table: what lands while a driver’s day is closing', () => {
 
     expect(reply.statusCode).toBe(200);
     expect(await d.listed()).toHaveLength(1);
-    expect(recorded.entries).toEqual([]);
+    // the press that lost the write did record the cash (the other, over it, found it held): its own entries say so, and no cancel
+    expect(recorded.entries.map(({ action }) => action)).toEqual([
+      'reconciliation.close',
+      'order.payment',
+    ]);
   });
 
   it('Race, closed twice at once with other cash: one closed day, and the other press is a 409 carrying it', async () => {
@@ -1715,4 +1727,116 @@ describe('The race table over several made-days: one driver’s day sits in more
     expect(entered).toEqual(cancelled.map((one) => one.request.record.id).sort());
     expect(await d.listed()).toHaveLength(0);
   }, 120_000);
+});
+
+describe('the close records the cash', () => {
+  it('records each delivered note’s total as a cash payment on its order, on the driver’s day, by the closer and from the note, so that the order reads paid; a request cancelled by the close records none, and each payment is entered beside the close as the close’s', async () => {
+    const recorded = recordingActivity();
+    const d = await dayEnd({ activity: recorded.client });
+    const done = await d.deliver();
+    const waiting = await d.sentTo();
+    recorded.entries.length = 0;
+
+    const reply = await d.close(d.tung, await d.asked(d.tung, 0));
+
+    expect(reply.statusCode).toBe(200);
+    const paid = await d.w.storedOrder(done.order.record.id);
+    expect(paid.payments).toHaveLength(1);
+    expect(paid.payments?.[0]).toMatchObject({
+      amount: done.request.record.total,
+      day: DAY,
+      method: 'cash',
+      by: { code: 'OFFICE' },
+      from: { id: done.request.record.id, number: done.request.record.number },
+    });
+    expect(paid.payments?.[0]).not.toHaveProperty('cancelled');
+    expect((await d.w.storedOrder(waiting.order.record.id)).payments).toBeUndefined();
+    const entry = recorded.entries.find(({ action }) => action === 'order.payment');
+    expect(entry).toMatchObject({
+      targetId: done.order.record.id,
+      memo: { byClose: true, outcome: 'saved' },
+    });
+    expect(recorded.entries.filter(({ action }) => action === 'order.payment')).toHaveLength(1);
+  });
+
+  it('records what is missing when the close is pressed again over a day closed already, once, and never again a payment the office cancelled or on an order holding the most', async () => {
+    const recorded = recordingActivity();
+    const d = await dayEnd({ activity: recorded.client });
+    const one = await d.deliver();
+    const two = await d.deliver();
+    const body = await d.asked(d.tung, 0);
+    expect((await d.close(d.tung, body)).statusCode).toBe(200);
+    const heldBy = async (id: string) => (await d.w.storedOrder(id)).payments ?? [];
+    const [kept] = await heldBy(one.order.record.id);
+    // a day closed before payments were recorded: one order holds none, the other's was cancelled by the office
+    await d.w.alterOrder(one.order.record.id, { payments: undefined });
+    await d.w.alterOrder(two.order.record.id, {
+      payments: (await heldBy(two.order.record.id)).map((payment) => ({
+        ...payment,
+        cancelled: { at: 1, by: payment.by },
+      })),
+    });
+    recorded.entries.length = 0;
+
+    const again = await d.close(d.tung, body);
+
+    expect(again.statusCode).toBe(200);
+    expect(await heldBy(one.order.record.id)).toHaveLength(1);
+    expect((await heldBy(one.order.record.id))[0]?.from?.id).toBe(kept?.from?.id);
+    expect(await heldBy(two.order.record.id)).toHaveLength(1);
+    expect((await heldBy(two.order.record.id))[0]).toHaveProperty('cancelled');
+    expect(recorded.entries.map(({ action }) => action)).toEqual([
+      'reconciliation.close',
+      'order.payment',
+    ]);
+    // pressed once more, nothing is missing: nothing is written or entered
+    recorded.entries.length = 0;
+    expect((await d.close(d.tung, body)).statusCode).toBe(200);
+    expect(await heldBy(one.order.record.id)).toHaveLength(1);
+    expect(recorded.entries).toEqual([]);
+  });
+
+  it('leaves an order that holds the most payments as it is, and one the day’s list no longer holds', async () => {
+    const d = await dayEnd();
+    const full = await d.deliver();
+    const gone = await d.deliver();
+    await d.w.alterOrder(full.order.record.id, {
+      payments: Array.from({ length: 40 }, () => ({
+        id: newId(),
+        amount: 1,
+        day: DAY,
+        method: 'cash',
+        by: { id: null, code: null, name: 'root' },
+        at: 1,
+      })),
+    });
+    await d.w.alterOrder(gone.order.record.id, null);
+
+    const reply = await d.close(d.tung, await d.asked(d.tung, 0));
+
+    expect(reply.statusCode).toBe(200);
+    expect((await d.w.storedOrder(full.order.record.id)).payments).toHaveLength(40);
+  });
+
+  it('enters nothing for a press that found the cash recorded and lost the write of the closed day', async () => {
+    const recorded = recordingActivity();
+    const f = flaky();
+    const d = await dayEnd({ wrap: f.wrap, activity: recorded.client });
+    await d.deliver();
+    const body = await d.asked(d.tung, 0);
+    // a first press stops at the closed day's write, after the cash was recorded
+    f.plan.on = (key) => (key === d.keys.closedDays ? 'throw' : null);
+    expect((await d.close(d.tung, body)).statusCode).toBe(503);
+    f.plan.on = undefined;
+    recorded.entries.length = 0;
+    f.at('before', d.keys.closedDays, async () => {
+      expect((await d.close(d.tung, body)).statusCode).toBe(200);
+      recorded.entries.length = 0;
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(200);
+    expect(recorded.entries).toEqual([]);
+  });
 });

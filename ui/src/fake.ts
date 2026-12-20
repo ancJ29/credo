@@ -73,6 +73,8 @@ import {
   paymentProblem,
   withPayment,
   withPaymentCancelled,
+  withClosePayments,
+  type Payment,
   orderOpen,
   requestOrderOf,
   asShown,
@@ -1574,6 +1576,19 @@ export function createFakeApi({
   /** A driver's day closed as the BFF closes it: the cash is whole đồng, the request has to name
    * the day as it is, and one write cancels those still waiting and adds the closed day. A day closed
    * already over the same requests and cash is answered as it stands. */
+  /** The cash of the delivered notes recorded as payments on their orders, each note once, as the BFF's close records it; entered beside the close's own. */
+  const recordCash = (notes: DeliveryRequest[], day: string, closer: Payment['by'], at: number) => {
+    for (const orderDay of new Set(notes.map(({ order }) => order.day))) {
+      const list = ordersAt(orderDay);
+      for (const order of list.records()) {
+        const mine = notes.filter((note) => note.order.id === order.id);
+        const after = withClosePayments(order, mine, day, closer, at, newId);
+        if (after === order) continue;
+        putIn(list, after);
+        enter('order.payment', order.id, order, after, { byClose: true });
+      }
+    }
+  };
   const closeDay = (day: string, driverId: string, request: CloseDayRequest): CloseDayResult => {
     mayOnly('deliveries.canEdit');
     const lists = madeDaysFor(day, addDays(DEMO_TODAY, 1)).map(dayAt);
@@ -1589,6 +1604,13 @@ export function createFakeApi({
         already.requests.map((one) => one.id),
       )
     ) {
+      // pressed again: the cash of the notes it covers that no payment holds yet is recorded now
+      recordCash(
+        asked.filter(({ id }) => already.requests.some((one) => one.id === id)),
+        day,
+        already.closedBy,
+        already.closedAt,
+      );
       return { kind: 'closed', reconciliation: structuredClone(already) };
     }
     const seen = driverDay(asked, driverId);
@@ -1632,6 +1654,7 @@ export function createFakeApi({
         : { id: null, code: null, name: ROOT.name },
       closedAt: Date.now(),
     };
+    recordCash(now.delivered, day, made.closedBy, made.closedAt);
     closedAt(day).put([made]);
     enter(
       'reconciliation.close',

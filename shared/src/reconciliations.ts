@@ -7,7 +7,11 @@ import {
   driverSchema,
   numberOrder,
   documentNumberSchema,
+  type Order,
+  PAYMENTS_MAX,
+  type Payment,
   TOTAL_MAX,
+  withPayment,
 } from './orders';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { nameSchema } from './records';
@@ -119,3 +123,38 @@ export const closeRequestFor = (day: DriverDay, handedIn: number): CloseDayReque
 /** Whether two lists name the same requests, whatever the order. */
 export const sameIds = (a: readonly string[], b: readonly string[]) =>
   [...a].sort().join() === [...b].sort().join();
+
+/** The payment a close records for a delivered note: its total in cash, on the driver's day, by the closer, from the note. The one place a close's payment is made; `id` is the payment's own. */
+export const closePaymentOf = (
+  note: Pick<DeliveryRequest, 'id' | 'number' | 'total'>,
+  day: string,
+  closer: Payment['by'],
+  at: number,
+  id: string,
+): Payment => ({
+  id,
+  amount: note.total,
+  day,
+  method: 'cash',
+  by: closer,
+  at,
+  from: { id: note.id, number: note.number },
+});
+
+/** The order with the cash of each of these notes recorded as a payment, the one place a close writes them: a note whose payment the order holds already (cancelled or not) is skipped, so a close pressed again records each once and a payment the office cancelled stays cancelled; an order holding the most payments takes no more. The order itself where nothing was added. */
+export function withClosePayments(
+  order: Order,
+  notes: readonly Pick<DeliveryRequest, 'id' | 'number' | 'total'>[],
+  day: string,
+  closer: Payment['by'],
+  at: number,
+  newId: () => string,
+): Order {
+  let next = order;
+  for (const note of notes) {
+    const held = next.payments ?? [];
+    if (held.some(({ from }) => from?.id === note.id) || held.length >= PAYMENTS_MAX) continue;
+    next = withPayment(next, closePaymentOf(note, day, closer, at, newId()));
+  }
+  return next;
+}
