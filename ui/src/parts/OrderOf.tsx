@@ -48,7 +48,6 @@ import { useOutside } from './OrderOutside';
 import { OrderCorrect, OrderMoveDay } from './OrderCorrect';
 import { PaymentTag } from './OrderPayments';
 import { useTurns } from '../turns';
-import { NeverSignedIn } from './NeverSignedIn';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
 import { type OrderResult } from '../api';
 import { useOrder } from '../orders';
@@ -474,9 +473,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 plain={correcting}
                 request={{ ...doc.record.request, state: 'waiting' }}
               />
-            )}
-            {doc.record.state === 'confirmed' && doc.record.request && (
-              <NeverSignedIn page={page} driver={doc.record.request.driver} />
             )}
             <GoodsBack
               key={`back:${doc.v}`}

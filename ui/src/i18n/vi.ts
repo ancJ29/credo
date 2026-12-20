@@ -1864,7 +1864,6 @@ export const vi: Dictionary = {
     moveForbidden: 'Bạn không được đổi ngày giao.',
     moveClosed: 'Ngày này đã chốt sổ cho tài xế. Hãy chọn ngày khác.',
     requestCancelled: 'Phiếu giao hàng đã được hủy.',
-    neverSignedIn: '{{name}} chưa đăng nhập lần nào nên chưa thấy đơn này.',
     orderNotThere: 'Không tìm thấy đơn hàng này hoặc đường dẫn không đúng.',
     requestNotThere: 'Không tìm thấy phiếu giao hàng này hoặc đường dẫn không đúng.',
     cancelFailed: 'Không thể hủy phiếu giao. Vui lòng thử lại.',
