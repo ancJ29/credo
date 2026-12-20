@@ -128,4 +128,4 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 - What comes next is in [Next, in order](../products.md#next-in-order).
 - **To ask for a change,** tell us what the person at the screen cannot do and why it matters. Question and answer are written on the [questions and answers](questions.md) page.
 
-Last read against the system on 2026-12-20 16:55. It is read again as each campaign closes and every Friday.
+Last read against the system on 2026-12-20 16:50. It is read again as each campaign closes and every Friday.
