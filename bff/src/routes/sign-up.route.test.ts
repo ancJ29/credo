@@ -23,16 +23,12 @@ afterAll(async () => {
   await cs.stop();
 });
 
-/** A key's hash as the phone sends it: any 64 hex digits, one for each number. */
-const keyHash = (n: number) => String(n).padStart(2, '0').repeat(32);
-
 /** The address OK's name makes. */
 const CODE = 'phu-quy';
 const OK = {
   name: 'Phú Quý',
   contactName: 'Nguyễn Văn An',
   contactPhone: '+84 901 234 567',
-  keyHash: keyHash(1),
 };
 const TYPED = 'Correct-horse-9!';
 
@@ -83,7 +79,6 @@ describe('a sign-up writes one waiting request and nothing of a company', () => 
       name: 'Phú Quý',
       contactName: 'Nguyễn Văn An',
       contactPhone: '0901234567',
-      keyHash: OK.keyHash,
       sentAt: t.time.now(),
     });
     expect(await t.client.getRecord(recordKeys.client('phu-quy'))).toBeNull();
@@ -141,7 +136,7 @@ describe('an address kept, taken, being deleted or already waiting is passed ove
       ['Going Co', 5],
       ['Phú Quý', 6],
     ] as const) {
-      const reply = await signUp(t, { ...OK, name, keyHash: keyHash(at) });
+      const reply = await signUp(t, { ...OK, name, contactName: `Owner ${at}` });
       expect(reply.statusCode, name).toBe(201);
       found[name] = signUpReplySchema.parse(reply.json()).code;
     }
@@ -166,8 +161,8 @@ describe('two sign-ups of one name at once leave two requests', () => {
     const t = await counted();
 
     const both = await Promise.all([
-      signUp(t, { ...OK, contactName: 'First', keyHash: keyHash(3) }),
-      signUp(t, { ...OK, contactName: 'Second', keyHash: keyHash(4) }),
+      signUp(t, { ...OK, contactName: 'First' }),
+      signUp(t, { ...OK, contactName: 'Second' }),
     ]);
 
     expect(both.map((reply) => reply.statusCode)).toEqual([201, 201]);
@@ -244,7 +239,7 @@ describe('with 20 requests waiting a sign-up is a 503 that writes nothing', () =
     t.puts.length = 0;
 
     const again = await signUp(t);
-    const byName = await signUp(t, { ...OK, keyHash: keyHash(2) });
+    const byName = await signUp(t, { ...OK, contactName: 'Another' });
 
     expect([again.statusCode, again.json()]).toEqual([201, { code: CODE }]);
     expect(byName.statusCode).toBe(503);
@@ -265,8 +260,7 @@ describe('a field past its bound, or one the page no longer sends, is a 400 that
     ['a phone past 20', { contactPhone: '0'.repeat(21) }],
     ['a phone with a letter', { contactPhone: '090a' }],
     ['a phone that is no phone', { contactPhone: '0901' }],
-    ['no key hash', { keyHash: undefined }],
-    ['a key hash that is a secret', { keyHash: 'A'.repeat(43) }],
+    ['a key hash sent', { keyHash: 'ab'.repeat(32) }],
     ['one field more', { box: 'home' }],
   ];
 
@@ -293,20 +287,14 @@ describe('a field past its bound, or one the page no longer sends, is a 400 that
 });
 
 describe('the request keeps no password, and no hash of one', () => {
-  it('stores the boxes and the key’s hash alone, and no answer carries a secret', async () => {
+  it('stores the three boxes and the time alone, and no answer carries a secret', async () => {
     const t = await counted();
 
     const reply = await signUp(t);
     const found = await t.client.getRecord(recordKeys.signUp('phu-quy'));
 
     const kept = storedSignUpSchema.parse(found?.data);
-    expect(Object.keys(kept).sort()).toEqual([
-      'contactName',
-      'contactPhone',
-      'keyHash',
-      'name',
-      'sentAt',
-    ]);
+    expect(Object.keys(kept).sort()).toEqual(['contactName', 'contactPhone', 'name', 'sentAt']);
     expect(JSON.stringify(found?.data)).not.toContain('scrypt');
     expect(reply.body).not.toContain('scrypt');
   });
@@ -350,7 +338,7 @@ describe('the address is made from the name where she chose none', () => {
   const ask = (t: T, n: number, over: object = {}) =>
     signUp(t, {
       ...NAMED,
-      keyHash: keyHash(n),
+      contactName: `Hoa ${n}`,
       ...over,
     });
 
@@ -456,7 +444,7 @@ describe('the address is made from the name where she chose none', () => {
     await signUp(t);
 
     const again = await signUp(t);
-    const other = await signUp(t, { ...OK, keyHash: keyHash(2) });
+    const other = await signUp(t, { ...OK, contactName: 'Another' });
 
     expect(again.statusCode).toBe(201);
     expect(signUpReplySchema.parse(again.json())).toEqual({ code: CODE });
@@ -479,13 +467,11 @@ describe('the address is made from the name where she chose none', () => {
     expect(again.statusCode).toBe(201);
   });
 
-  it('keeps the hash of the key and no secret: the record holds the hash it was sent, and the answer holds the code alone', async () => {
+  it('answers the code alone', async () => {
     const t = await counted();
 
     const reply = await ask(t, 5);
 
     expect(reply.json()).toEqual({ code: 'gach-men-phu-quy' });
-    expect((await waitingRecord(t, 'gach-men-phu-quy'))?.keyHash).toBe(keyHash(5));
-    expect(reply.body).not.toContain(keyHash(5));
   });
 });

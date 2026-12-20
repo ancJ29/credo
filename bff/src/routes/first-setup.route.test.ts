@@ -216,25 +216,8 @@ describe('Who is told of the first setup, and who is asked', () => {
     expect((await t.me()).firstSetup).toEqual({ state: 'open', ask: true, quiet: [] });
   });
 
-  it('tells the owner after a sign-up’s key, and after a passkey, as after a password', async () => {
+  it('tells the owner after a passkey as after a password', async () => {
     const t = await company();
-    const key = { secret: 'a-secret-the-phone-made-0123456789abcdef', hash: '' };
-    const { sha256Hex } = await import('@credo/shared');
-    key.hash = await sha256Hex(key.secret);
-    await t.client.putRecord(
-      t.keys.signUpKey,
-      { hash: key.hash, expiresAt: t.time.now() + 86_400_000, generation: '' },
-      null,
-    );
-    const traded = await t.door.inject({
-      method: 'POST',
-      url: signInRoutes.signUpKey,
-      headers: { 'x-device-id': DEVICE },
-      payload: { secret: key.secret },
-    });
-    expect(traded.statusCode).toBe(200);
-    expect(sessionReplySchema.parse(traded.json()).firstSetup?.state).toBe('open');
-
     await putPart(t.client, t.id, 'signin-methods', {
       code: true,
       email: false,

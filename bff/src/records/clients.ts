@@ -99,9 +99,6 @@ type NewClient = {
   /** The phone number of a company that signed itself up, kept as its owner's sign-in name, in a
    * record of its own: the approval hands it, nothing else does. */
   ownerPhone?: string;
-  /** The hash of the secret the owner's phone made, and until when it trades for her sign-in: kept
-   * in a record of its own, with the root's generation it starts at. Only an approval hands it. */
-  signUpKey?: { hash: string; expiresAt: number };
   /** The company's owner, who becomes its first person (NV-001, no department, position or right of
    * her own) and the one the root's record links to: the operator's create and a sign-up's approval
    * give her, the data set, the demo and the terminal's making none, which leaves a root with no
@@ -126,7 +123,6 @@ async function writeClient(
     firstSetup,
     switches = NO_SWITCHES,
     ownerPhone,
-    signUpKey,
     owner,
   }: NewClient,
   rootHash: () => Promise<string>,
@@ -183,9 +179,6 @@ async function writeClient(
   await createRecord(company, keys.user(ROOT_NAME), root);
   if (logo !== undefined) await createRecord(company, keys.picture('logo'), { picture: logo });
   if (ownerPhone) await createRecord(company, keys.ownerPhone, { phone: ownerPhone });
-  if (signUpKey) {
-    await createRecord(company, keys.signUpKey, { ...signUpKey, generation: root.generation });
-  }
   const index: StoredClient = { id, name, madeAt, ...(box ? { box: box.name } : {}) };
   const saved = await storage.putRecord(recordKeys.client(code), index, null);
   return saved === 'moved' ? 'taken' : { id };

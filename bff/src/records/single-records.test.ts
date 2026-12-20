@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest';
 import { newId } from '../ids';
 import { keepPhotos, type PhotoFiling, readPhotos, writePhoto } from './delivery-photos';
 import { type RecordStore, tenantStorage } from './records';
-import { spendSignUpKey } from './sign-up-key';
 import { replaceQr, spendQr } from './staff-records';
 
 const TENANT = newId();
@@ -257,7 +256,7 @@ describe('the photo records of a delivery', () => {
   });
 });
 
-describe('a person’s one-time sign-in and the sign-up key', () => {
+describe('a person’s one-time sign-in', () => {
   it('is replaced over what it held, and spent once: the second spend finds it moved', async () => {
     const { held, storage } = memory();
     await replaceQr(storage, 'p1', { hash: HASH_A, expiresAt: 1 });
@@ -267,14 +266,6 @@ describe('a person’s one-time sign-in and the sign-up key', () => {
     expect(await spendQr(storage, 'p1', 'old')).toBe('moved');
     expect(await spendQr(storage, 'p1', tag)).toBe('spent');
     expect(held.has(KEYS.signInQr('p1'))).toBe(false);
-  });
-
-  it('spends the key’s record over its tag, once', async () => {
-    const { held, storage } = memory();
-    held.set(KEYS.signUpKey, { data: {}, tag: 'k1' });
-    expect(await spendSignUpKey(storage, 'k0')).toBe('moved');
-    expect(await spendSignUpKey(storage, 'k1')).toBe('spent');
-    expect(await spendSignUpKey(storage, 'k1')).toBe('moved');
   });
 
   it('is a fault where the QR record moved on every try', async () => {

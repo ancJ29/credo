@@ -28,7 +28,6 @@ const ASKED = {
   name: 'Phú Quý',
   contactName: 'Nguyễn Văn An',
   contactPhone: '0901 234 567',
-  keyHash: 'cd'.repeat(32),
 };
 /** The address ASKED's name makes. */
 const CODE = 'phu-quy';
@@ -273,7 +272,7 @@ describe('credo is told by one fixed log line when a request is saved', () => {
     // the keys are pinned below, so nothing else can carry a value
     const { time: _time, pid: _pid, hostname: _host, ...own } = lines[0] ?? {};
     const text = JSON.stringify(own);
-    for (const shown of [CODE, 'Phú', '901', ASKED.keyHash]) {
+    for (const shown of [CODE, 'Phú', '901']) {
       expect(text).not.toContain(shown);
     }
     expect(Object.keys(lines[0] ?? {}).sort()).toEqual([
@@ -291,7 +290,6 @@ describe('credo is told by one fixed log line when a request is saved', () => {
     await t.ask();
     t.lines.length = 0;
 
-    expect((await t.ask({ ...ASKED, keyHash: 'ef'.repeat(32) })).statusCode).toBe(409);
     expect((await t.ask({ ...ASKED, name: '公司 123' })).statusCode).toBe(400);
     expect((await t.ask({ ...ASKED, code: 'operator' })).statusCode).toBe(400);
 

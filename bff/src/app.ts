@@ -419,7 +419,7 @@ export function buildApp({
   registerConfigRoutes(app);
   registerManifestRoute(app, { readConfig, tenantOfCode });
   registerPictureRoutes(app, { readConfig, tenantOfCode });
-  const signIns = { now, serviceKey, viewOf, rootViewOf, signInAs, renewed };
+  const signIns = { now, serviceKey, viewOf, signInAs, renewed };
   registerSignInRoutes(app, { ...signIns, endKept });
   registerOwnPasskeyRoutes(app, { ...signIns, origin });
 

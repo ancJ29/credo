@@ -13,7 +13,6 @@ import {
   signInQrRequestSchema,
   signInRequestSchema,
   signInRoutes,
-  signUpKeyRequestSchema,
   staffConfig,
   type StoredUser,
   waitAfter,
@@ -30,7 +29,6 @@ import { readOwnerPhone } from '../records/owner-phone';
 import type { TenantStorage } from '../records/records';
 import { readSignInMethods } from '../records/sign-in-methods';
 import { clearWait, countTry, waitKeyFrom } from '../records/sign-in-wait';
-import { readSignUpKey, spendSignUpKey } from '../records/sign-up-key';
 import { readEmployee, readStaff } from '../records/staff-list';
 import {
   readEmailClaim,
@@ -56,8 +54,6 @@ export type SignInDeps = {
     user: StoredUser,
     handed?: Handed,
   ) => Promise<Who | null>;
-  /** The root's view, which is never none. */
-  rootViewOf: (storage: TenantStorage, name: string, user: StoredUser) => Promise<Who>;
   /** The one ending of every way in: the device's kept session ended, a new one issued to it, and
    * the person answered. */
   signInAs: (
@@ -174,7 +170,6 @@ export function registerSignInRoutes(
     now,
     serviceKey,
     viewOf,
-    rootViewOf,
     signInAs,
     renewed,
     endKept,
@@ -258,38 +253,6 @@ export function registerSignInRoutes(
         generation: signed.generation,
         view,
       });
-    },
-  );
-
-  /** The key a company's sign-up left on its owner's phone, traded for the root's sign-in. Every
-   * refusal is the same 401, which says only that the key is not good: no key held (a company credo
-   * made, or one already traded), a wrong secret, past its `SIGN_UP_KEY_DAYS`, or the root's password changed
-   * since the approval. The record is removed over the tag it was read at before the session is
-   * issued, so two phones holding one secret sign in one. The secret and its hash are in no answer,
-   * entry or log line. */
-  app.post(
-    signInRoutes.signUpKey,
-    guarded(openInCompany(BEFORE_SIGN_IN), { exempt: SIGN_IN_EXEMPT }),
-    async (request): Promise<SessionReplyBody> => {
-      const device = deviceOf(request);
-      const body = parse(signUpKeyRequestSchema, request.body);
-      const { storage } = request;
-      const held = await readSignUpKey(storage);
-      const opened = held ? await sha256Hex(body.secret) : '';
-      const found = held ? await readRootSignIn(storage) : null;
-      if (
-        !held ||
-        !found ||
-        held.key.expiresAt <= now() ||
-        found.user.generation !== held.key.generation ||
-        !constantTimeEqual(Buffer.from(held.key.hash), Buffer.from(opened))
-      ) {
-        throw unauthorized();
-      }
-      const view = await rootViewOf(storage, ROOT_NAME, found.user);
-      if ((await spendSignUpKey(storage, held.tag)) === 'moved') throw unauthorized();
-      const { generation } = found.user;
-      return await signInAs(request, device, { name: ROOT_NAME, generation, view });
     },
   );
 

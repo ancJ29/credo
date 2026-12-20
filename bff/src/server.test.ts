@@ -340,7 +340,6 @@ describe('the sign-up day a local stack holds', () => {
           name: 'Phú Quý',
           contactName: 'Nguyễn Văn An',
           contactPhone: '0901 234 567',
-          keyHash: 'ab'.repeat(32),
         },
       });
       expect(sent.statusCode).toBeLessThan(300);

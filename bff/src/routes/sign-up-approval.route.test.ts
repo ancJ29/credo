@@ -35,7 +35,6 @@ const ASKED = {
   name: 'Phú Quý',
   contactName: 'Nguyễn Văn An',
   contactPhone: '0901 234 567',
-  keyHash: 'ab'.repeat(32),
 };
 
 /** A BFF with an operator joined and signed in, whose store counts the writes to any company's
@@ -108,11 +107,11 @@ describe('The operator lists the waiting requests, oldest first, with no passwor
     const t = await operators();
     await t.ask({ ...ASKED, name: 'First Co' });
     t.time.advance(1000);
-    await t.ask({ ...ASKED, name: 'Second Co', keyHash: 'cd'.repeat(32) });
+    await t.ask({ ...ASKED, name: 'Second Co' });
     // two sent in one instant keep the order of their codes
     t.time.advance(1000);
-    await t.ask({ ...ASKED, name: 'B Co', keyHash: 'ef'.repeat(32) });
-    await t.ask({ ...ASKED, name: 'A Co', keyHash: '12'.repeat(32) });
+    await t.ask({ ...ASKED, name: 'B Co' });
+    await t.ask({ ...ASKED, name: 'A Co' });
 
     const reply = await t.operator.list();
 
@@ -125,7 +124,6 @@ describe('The operator lists the waiting requests, oldest first, with no passwor
       contactPhone: '0901234567',
     });
     expect(reply.body).not.toContain('scrypt');
-    expect(reply.body).not.toContain(ASKED.keyHash);
   });
 
   it('lists and approves an old request that holds a passwordHash and no key, beside a new one: the password is a made one and the old hash is never used', async () => {
@@ -152,12 +150,11 @@ describe('The operator lists the waiting requests, oldest first, with no passwor
     expect(listed[0]).toMatchObject({ name: 'Old Co', contactName: 'Nguyễn Văn An' });
     const approved = await t.operator.approve('old-co');
     expect(approved.statusCode).toBe(200);
-    const { password } = signUpApprovedReplySchema.parse(approved.json());
+    const password = signUpApprovedReplySchema.parse(approved.json()).password ?? '';
     const line = storedClientSchema.parse(
       (await t.client.getRecord(recordKeys.client('old-co')))?.data,
     );
-    // No key was ever made for it: nothing trades, and the company opens as any other.
-    expect(await t.client.getRecord(recordKeys.tenant(line.id).signUpKey)).toBeNull();
+    // The company opens as any other.
     expect(await t.client.getRecord(recordKeys.signUp('old-co'))).toBeNull();
     const root = (await t.client.getRecord(recordKeys.tenant(line.id).user('root')))?.data as {
       passwordHash: string;
@@ -348,11 +345,11 @@ describe('the approval’s first password is made anew for each company and is i
     });
     const op = await joinedOperator(t);
     const passwords: string[] = [];
-    for (const [at, name] of ['One Co', 'Two Co'].entries()) {
+    for (const name of ['One Co', 'Two Co']) {
       await t.app.inject({
         method: 'POST',
         url: signUpRoutes.send,
-        payload: { ...ASKED, name, keyHash: String(at + 1).repeat(64) },
+        payload: { ...ASKED, name },
       });
       const approved = await t.app.inject({
         method: 'POST',

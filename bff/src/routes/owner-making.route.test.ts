@@ -239,7 +239,6 @@ describe('A sign-up’s approval makes her the first person, with her phone', ()
         name: 'Phú Quý',
         contactName: HER,
         contactPhone: '0901 234 567',
-        keyHash: 'cd'.repeat(32),
       },
     });
     expect(asked.statusCode).toBe(201);

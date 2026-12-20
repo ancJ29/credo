@@ -4,10 +4,8 @@ import {
   clientLinkPath,
   codeCandidates,
   codeFromName,
-  DAY_MS,
   normalisePhone,
   recordKeys,
-  SIGN_UP_KEY_DAYS,
   signUpReplySchema,
   signUpRequestSchema,
   SIGN_UPS_WAITING_MAX,
@@ -51,12 +49,12 @@ const codeOf = (key: string) => key.slice(recordKeys.signUpPrefix.length);
 /**
  * A company asks to start, with no session and no company: the one route anyone can call that
  * writes a record, so its limits are the whole of its defence. In this order, each before the next
- * costs anything: the body under its schema (the name, a real phone, the hash of the owner's key; no
- * address and no password, which a body holding is a 400), the same request pressed again answered with
+ * costs anything: the body under its schema (the name, the owner's name and a real phone; no
+ * address, password or key, which a body holding is a 400), the same request pressed again answered with
  * its own address, the queue counted (at most `SIGN_UPS_WAITING_MAX` wait, else 503, writing nothing),
  * then the addresses the name makes tried in turn (the proposal, then `-2` to `-9`): one already held
- * is passed over, and one that waits under this very hash is the same request pressed again and answers
- * its address. Nothing is hashed here, and the answer names the code and nothing else. It makes no
+ * is passed over, and one that waits under this very name, owner and phone is the same request pressed again and answers
+ * its address. Nothing is hashed here, no key is made, and the answer names the code and nothing else. It makes no
  * company: no index line, settings or root; the approval makes the first password.
  */
 export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Deps) {
@@ -71,8 +69,9 @@ export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Dep
       const proposal = codeFromName(body.name);
       if (proposal === null) throw new HttpError(400, 'Bad request');
       const tried = codeCandidates(proposal);
-      const sentBefore = (code: string) => wasSentBefore(storage, code, body.keyHash);
-      // The same boxes pressed twice send the same hash: that is one request, and it keeps its address. It is answered with its own address before the queue is counted:
+      const sent = { ...body, contactPhone: normalisePhone(body.contactPhone) };
+      const sentBefore = (code: string) => wasSentBefore(storage, code, sent);
+      // The same boxes pressed twice are the same name, owner and phone: that is one request, and it keeps its address. It is answered with its own address before the queue is counted:
       // the twentieth to wait is not told it is full.
       for (const code of tried) {
         if (await sentBefore(code))
@@ -87,7 +86,6 @@ export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Dep
           name: body.name,
           contactName: body.contactName,
           contactPhone: normalisePhone(body.contactPhone),
-          keyHash: body.keyHash,
           sentAt: now(),
         });
         if (sent === 'taken') {
@@ -105,7 +103,7 @@ export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Dep
     },
   );
 
-  /** The waiting requests, oldest first, for the operator: each with its code and no hash. */
+  /** The waiting requests, oldest first, for the operator: each with its code and nothing else of the request. */
   app.get(
     signUpRoutes.list,
     guarded(operatorOnly, { exempt: 'a list changes no client’s data' }),
@@ -153,10 +151,6 @@ export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Dep
           name: asked.contactName,
           ...(owner.ownerPhone === undefined ? {} : { phone: owner.ownerPhone }),
         },
-        // A request that holds a key hands it on: it trades once for the owner's sign-in.
-        ...(asked.keyHash === undefined
-          ? {}
-          : { signUpKey: { hash: asked.keyHash, expiresAt: now() + SIGN_UP_KEY_DAYS * DAY_MS } }),
       });
       if (made === 'taken') throw new HttpError(409, 'That code is taken');
       declare(request, operatorOf(operator), made.id, made.id).saved(null, {

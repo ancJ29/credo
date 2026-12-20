@@ -478,7 +478,6 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       └── /count (POST)',
         '├── /api/auth/sign-in (POST)',
         '│   └── -qr (POST)',
-        '├── /api/auth/sign-up-key (POST)',
         '├── /api/auth/sign-out (POST)',
         '├── /api/auth/me (GET, HEAD)',
         '│   └── thods (GET, HEAD)',
