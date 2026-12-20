@@ -286,7 +286,7 @@ export function AddPersonDialog({
       opened
       onClose={onClose}
       title={t('addPerson.title')}
-      subject={short ? t('addPerson.nameEnough') : t('addPerson.intro')}
+      subject={short ? undefined : t('addPerson.intro')}
       problem={
         taken
           ? t('addPerson.taken')
