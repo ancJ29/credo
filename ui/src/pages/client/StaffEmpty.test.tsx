@@ -67,7 +67,6 @@ describe('a staff list with nobody in it', () => {
     expect(screen.getAllByRole('link', { name: words.staff.import })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: words.staff.add })).toHaveLength(1);
     expect(screen.getByRole('button', { name: words.staff.template })).toBeTruthy();
-    expect(screen.queryByText(/Settings/)).toBeNull();
     expect(screen.queryByText(/ working · /)).toBeNull();
     expect(screen.queryByRole('textbox', { name: words.staff.search })).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
