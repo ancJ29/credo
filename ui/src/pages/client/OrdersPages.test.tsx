@@ -15,6 +15,7 @@ import {
   goneProduct,
   newestOrdersFirst,
   ORDER_LIST_DAYS,
+  paymentStateOf,
   type OrderDoc,
   phoneShown,
   madeOn,
@@ -138,8 +139,10 @@ describe('the orders list', () => {
         }[one.state] +
           // an order a person marked urgent, still open, carries "Gấp"
           (orderIsUrgent(one) ? words.orders.urgent : ''),
-        // none of the data set's orders holds a payment: an open or finished one reads not paid
-        one.state === 'confirmed' || one.state === 'fulfilled' ? words.payments.state.unpaid : '',
+        // an open or finished order reads its payment state (the data set holds some payments)
+        one.state === 'confirmed' || one.state === 'fulfilled'
+          ? words.payments.state[paymentStateOf(one)]
+          : '',
         one.request?.driver.name ?? '',
       ]),
     );

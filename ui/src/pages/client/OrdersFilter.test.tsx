@@ -1,6 +1,7 @@
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { paymentShown, paymentStateOf } from '@credo/shared';
 import { Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { encodeState, readable } from '../../../tests/address';
@@ -99,22 +100,33 @@ describe('the orders’ marks and filters', () => {
     expect(within(rowOf(ord(13))).getByText(words.orders.urgent)).toBeTruthy();
   });
 
-  it('payments: from a tablet’s width the payment select keeps the orders in the state chosen (none of the data set’s is paid), writes the address’s p, and “Clear filters” takes it off', async () => {
+  it('payments: from a tablet’s width the payment select keeps the orders in the state chosen (the data set holds some paid and part paid), writes the address’s p, and “Clear filters” takes it off', async () => {
     atWidth('wide');
     drawn('/orders', NEXT_DAY);
     await screen.findByText(ord(16), {}, SLOW);
-    const all = numbers().length;
+    const shown = numbers();
+    const all = shown.length;
     const select = () => screen.getByRole('combobox', { name: words.payments.filter });
+    const inState = (...states: string[]) =>
+      DEMO_ORDERS.filter(
+        (one) =>
+          shown.includes(one.number) && paymentShown(one) && states.includes(paymentStateOf(one)),
+      )
+        .map((one) => one.number)
+        .sort();
 
     await choose(user, select(), words.payments.state.unpaid);
     expect(numbers().length).toBeGreaterThan(0);
     expect(numbers().length).toBeLessThan(all);
     expect(readable(address())).toBe('?{"p":"unpaid"}');
-    // the list stays open for another: none of the data set's orders is paid, so the same orders stay
+    expect(numbers().sort()).toEqual(inState('unpaid'));
+    // the list stays open for another: the paid ones join the unpaid ones
     const unpaid = numbers().length;
+    expect(inState('paid').length).toBeGreaterThan(0);
     await user.click(await screen.findByRole('option', { name: words.payments.state.paid }));
     await waitFor(() => expect(readable(address())).toBe('?{"p":["unpaid","paid"]}'));
-    expect(numbers()).toHaveLength(unpaid);
+    await waitFor(() => expect(numbers().sort()).toEqual(inState('unpaid', 'paid')));
+    expect(numbers().length).toBeGreaterThan(unpaid);
 
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
     await waitFor(() => expect(numbers()).toHaveLength(all));
