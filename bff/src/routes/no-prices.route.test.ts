@@ -152,7 +152,7 @@ describe('An order of products with no price is written, given and delivered in 
       version: draft.v,
     });
     expect(savedOrderSchema.parse(again.json()).record.total).toBe(190000);
-    // a part of the order given and its note's total: held where the part is wholly priced
+    // the whole order given: its note holds no total, as its order holds none
     const sent = await w.confirmed(
       await w.made({
         lines: [
@@ -163,6 +163,19 @@ describe('An order of products with no price is written, given and delivered in 
     );
     const whole = (await w.requestDoc(sent.record.request!.id)).record;
     expect(whole).not.toHaveProperty('total');
+    // a part of it, wholly priced, is given: its order holds no total, so its note holds none
+    const mixed = await w.made({
+      lines: [
+        { productId: w.ids.cement, quantity: 2 },
+        { productId: bare.id, quantity: 4 },
+      ],
+    });
+    const part = await w.confirmed(mixed, undefined, {
+      lines: [{ productId: w.ids.cement, quantity: 2 }],
+    });
+    const note = (await w.requestDoc(part.record.request!.id)).record;
+    expect(note.lines).toHaveLength(1);
+    expect(note).not.toHaveProperty('total');
   });
 
   it('refuses a save, naming the product, while prices are required and the product holds none', async () => {

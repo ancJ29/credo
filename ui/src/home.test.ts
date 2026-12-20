@@ -138,6 +138,8 @@ describe('the drivers of today and the days not closed', () => {
       { day: '2026-12-17', closed: [closeOf('a', 90)] },
       { day: '2026-12-14', closed: undefined },
     ]);
-    expect(open).toEqual([{ day: '2026-12-15', driver: { id: 'a', name: 'An' }, toCollect: 10 }]);
+    expect(open).toEqual([
+      { day: '2026-12-15', driver: { id: 'a', name: 'An' }, toCollect: 10, collects: true },
+    ]);
   });
 });
