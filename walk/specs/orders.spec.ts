@@ -31,6 +31,7 @@ import {
   ordersOf,
   required,
   shot,
+  steadyLine,
   WIDTHS,
 } from '../support';
 
@@ -535,6 +536,7 @@ async function walk(page: Page, language: Language, width: number) {
         .join('.+')}$`,
     ),
   );
+  await steadyLine(deliveredAt, [words.orders.boxDelivered]);
   await at('orders-15-photo-missing', [deliveredAt]);
 
   // 16. The orders searched: last, so no kept search meets an earlier step on the fake. The words narrow the weeks
