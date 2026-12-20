@@ -18,6 +18,8 @@ export type FlowPress =
       id: string;
       button: string;
       next: FlowRecord;
+      /** The status of the button's stage the record lands on, in place of the one it keeps; one that is not of that stage is refused. */
+      status?: string;
       made?: { kind: string; record: FlowRecord }[];
     }
   | { kind: string; id: string; move: string }
@@ -184,8 +186,15 @@ export function run(
         work.set(flowKey(made.kind, made.record.id), made);
         stirred.add(flowKey(made.kind, made.record.id));
       }
-      // a button that leaves a record in its own stage (a send) keeps the status it stands at
-      const kept = before.state === button.to ? statusIn(press.kind, before) : button.to;
+      if (
+        press.status !== undefined &&
+        statusStages(kinds, config, press.kind).get(press.status) !== button.to
+      ) {
+        throw new Refused('stage', at);
+      }
+      // a button that leaves a record in its own stage (a send) keeps the status it stands at, unless the press names one
+      const kept =
+        press.status ?? (before.state === button.to ? statusIn(press.kind, before) : button.to);
       land(press.kind, settled({ ...press.next, state: button.to }, kept), undefined, 1);
     }
     for (let at = 0; at < queue.length; at += 1) {

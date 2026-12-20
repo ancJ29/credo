@@ -223,6 +223,30 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     expect(orderActOf(urgent({ number: 'DH-1' }))).toMatchObject({ urgent: false });
   });
 
+  it('an outside act says how the order left, with the carrier’s name and never its code; one with no such record has no line', () => {
+    const outside = (after: object, action = 'order.outside') =>
+      entry({
+        action,
+        targetId: 'x1',
+        memo: { by: 'Tuấn', before: null, after, outcome: 'saved' },
+      });
+    expect(orderActOf(outside({ outside: { how: 'counter' } }))).toMatchObject({
+      action: 'order.outside',
+      outside: { how: 'counter' },
+    });
+    const carrier = orderActOf(
+      outside({ outside: { how: 'carrier', carrier: 'GHN', code: 'SECRET-1' } }),
+    );
+    expect(carrier).toMatchObject({ outside: { how: 'carrier', carrier: 'GHN' } });
+    expect(JSON.stringify(carrier)).not.toContain('SECRET-1');
+    expect(orderActOf(outside({ number: 'DH-1' }))).toBeNull();
+    expect(orderActOf(outside({ outside: { how: 'post' } }))).toBeNull();
+    // the finish names no way: its line is its own
+    const done = orderActOf(outside({ outside: { how: 'counter' } }, 'order.outside-done'));
+    expect(done).toMatchObject({ action: 'order.outside-done' });
+    expect(done).not.toHaveProperty('outside');
+  });
+
   it('reads a line from an older back end, which has no kind, as the order’s', () => {
     expect(
       orderHistoryReplySchema.parse({
