@@ -186,8 +186,26 @@ describe('the orders’ marks and filters', () => {
     expect(numbers()).toEqual([ord(16)]);
     await choose(user, day(), words.orders.dayNone);
     expect(numbers()).toEqual([ord(14)]);
-    await choose(user, day(), words.staff.pickAll);
+    await choose(user, day(), words.orders.barAllDay);
     await waitFor(() => expect(numbers().length).toBeGreaterThan(1));
+  });
+
+  it('the bar’s boxes each say what they filter while none is chosen: the status, the day, the payment and the urgent ones', async () => {
+    atWidth('wide');
+    drawn('/orders');
+    await screen.findByText(ord(16), {}, SLOW);
+    expect(
+      screen.getByRole('combobox', { name: words.orders.filterStatus }).getAttribute('placeholder'),
+    ).toBe(words.orders.barAllStatus);
+    expect(
+      screen.getByRole('combobox', { name: words.orders.filterDay }).getAttribute('value'),
+    ).toBe(words.orders.barAllDay);
+    expect(
+      screen.getByRole('combobox', { name: words.payments.filter }).getAttribute('placeholder'),
+    ).toBe(words.orders.barAllPayment);
+    expect(
+      screen.getByRole('combobox', { name: words.orders.filterOnly }).getAttribute('value'),
+    ).toBe(words.orders.barAllOrders);
   });
 
   it('order-marks#3: a link’s filters open the list narrowed', async () => {
