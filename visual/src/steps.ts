@@ -43,8 +43,9 @@ function wordsFor(
 }
 
 const PRESSED = 'button, a[href], input[type=radio], input[type=checkbox]';
+/** What a step sees: a heading, an alert, a status, a cell, a submit button or a box's own error line. */
 const SEEN =
-  'h1, h2, h3, h4, h5, h6, [role=heading], [role=alert], [role=status], td, [role=cell], button[type=submit]';
+  'h1, h2, h3, h4, h5, h6, [role=heading], [role=alert], [role=status], td, [role=cell], button[type=submit], .mantine-InputWrapper-error';
 const FILE = 'input[type=file]';
 /** A drop-down is Mantine's `Select`: a box that opens a list of options when it is pressed. */
 const SELECT = 'input[role=combobox]';
