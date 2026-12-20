@@ -127,7 +127,6 @@ const PHONE_STATES = new Set([
   'No match, on a phone',
   'No match, on the other side, on a phone',
   'First time, on a phone',
-  'The driver’s, on a phone',
 ]);
 
 /** The plates of a part to come, one for each state its contract names, drawn by `draw`. */
@@ -1262,12 +1261,12 @@ function RecordDockSample() {
 
 export const RecordDockStates = platesOf('RecordDock', () => <RecordDockSample />);
 
-/** A page's bottom bar, on a phone: the back press and the main press filling the rest; drawn by the part at its office or its driver's measures. */
-function BottomBarSample({ driver }: { driver: boolean }) {
+/** A page's bottom bar, on a phone: the back press and the main press filling the rest; drawn by the part at its measures. */
+function BottomBarSample() {
   const { t } = useTranslation();
   return (
     <Stack w={394} maw="100%" mih={120} justify="flex-end">
-      <BottomBar variant={driver ? 'driver' : 'office'}>
+      <BottomBar>
         <ActionIcon variant="default" aria-label={t('dock.back')} onClick={NOTHING}>
           <IconArrowLeft aria-hidden />
         </ActionIcon>
@@ -1279,9 +1278,7 @@ function BottomBarSample({ driver }: { driver: boolean }) {
   );
 }
 
-export const BottomBarStates = platesOf('BottomBar', ({ name }) => (
-  <BottomBarSample driver={name.startsWith('The driver')} />
-));
+export const BottomBarStates = platesOf('BottomBar', () => <BottomBarSample />);
 
 /** The line over a list read in days, growing, stopped at a day it could not read, and whole. */
 function MadeDaysSample({ name }: { name: string }) {

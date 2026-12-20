@@ -69,6 +69,7 @@ export function NoteHead({
   menu,
   driver,
   order,
+  dayWords,
 }: {
   request: DeliveryRequest;
   today: string;
@@ -76,8 +77,11 @@ export function NoteHead({
   back?: { href: string; words: string };
   badge: ReactNode;
   menu: MenuAct[];
-  driver: ReactNode;
-  order: ReactNode;
+  /** The driver's line and the order's, under the badge: the driver's own page, which is their own, leaves both out. */
+  driver?: ReactNode;
+  order?: ReactNode;
+  /** The day line in the driver's own words ("Giao hôm nay · 20/12"), where it is not the office's date. */
+  dayWords?: string;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -95,13 +99,15 @@ export function NoteHead({
         {isLate(request, today) && <NoteMark kind="late" />}
         {request.state === 'waiting' && request.order.urgent === true && <NoteMark kind="urgent" />}
         <Text {...TYPE.caption}>
-          {t('orders.forDay', { day: shownDay(request.day, language) })}
+          {dayWords ?? t('orders.forDay', { day: shownDay(request.day, language) })}
         </Text>
       </Group>
-      <Stack gap={2}>
-        <Text {...TYPE.caption}>{driver}</Text>
-        <Text {...TYPE.caption}>{order}</Text>
-      </Stack>
+      {(driver !== undefined || order !== undefined) && (
+        <Stack gap={2}>
+          <Text {...TYPE.caption}>{driver}</Text>
+          <Text {...TYPE.caption}>{order}</Text>
+        </Stack>
+      )}
     </Stack>
   );
 }
@@ -131,8 +137,16 @@ export function noteLinks(
   };
 }
 
-/** The customer's card: their circle of letters, their name (a link where the reader may open them), the phone and the address on one line that is cut with dots, and a round call button where there is a number. */
-export function CustomerCard({ page, customer }: { page: PageProps; customer: OrderCustomer }) {
+/** The customer's card: their circle of letters, their name (a link where the reader may open them), the phone and the address on one line that is cut with dots, and a round call button where there is a number. Given `acts` (the driver's two buttons, "Gọi khách" and "Bản đồ") it is drawn whole instead: the name wraps, the address and the phone each have their own line, the acts stand under them and there is no round call button. */
+export function CustomerCard({
+  page,
+  customer,
+  acts,
+}: {
+  page: PageProps;
+  customer: OrderCustomer;
+  acts?: ReactNode;
+}) {
   const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
   const address = textIn(customer.extra['address']);
@@ -140,6 +154,30 @@ export function CustomerCard({ page, customer }: { page: PageProps; customer: Or
     .filter((part) => part !== '')
     .join(' · ');
   const call = callHref(phone);
+  const name = <PersonName name={customer.name} to={customerPathFor(page.user, customer)} />;
+  if (acts !== undefined)
+    return (
+      <Stack
+        gap="sm"
+        p="sm"
+        style={{ background: 'var(--credo-surface-sunken)', borderRadius: 12 }}
+        data-part="customer-card"
+      >
+        <Group wrap="nowrap" gap="sm" align="flex-start">
+          <Box aria-hidden className={classes.letters}>
+            {initialsOf(customer.name)}
+          </Box>
+          <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
+            <Text {...TYPE.bodyStrong} component="div" style={{ overflowWrap: 'anywhere' }}>
+              {name}
+            </Text>
+            {address !== '' && <Text {...TYPE.caption}>{address}</Text>}
+            {phone !== '' && <Text {...TYPE.caption}>{phoneShown(phone)}</Text>}
+          </Stack>
+        </Group>
+        {acts}
+      </Stack>
+    );
   return (
     <Group
       wrap="nowrap"
@@ -153,7 +191,7 @@ export function CustomerCard({ page, customer }: { page: PageProps; customer: Or
       </Box>
       <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
         <Text truncate {...TYPE.bodyStrong} component="div">
-          <PersonName name={customer.name} to={customerPathFor(page.user, customer)} />
+          {name}
         </Text>
         {line !== '' && (
           <Text truncate {...TYPE.caption}>
@@ -178,21 +216,26 @@ export function CustomerCard({ page, customer }: { page: PageProps; customer: Or
   );
 }
 
-/** The box that says where the note stands, in the status's tint: its icon, its title in bold and a line under it. */
-function StatusBox({
+/** The box that says where the note stands, in the status's tint: its icon, its title in bold and a line under it. Given a `glyph`, that is drawn in place of the icon (the driver's "Chưa gửi được", a danger with an alert). */
+export function StatusBox({
   state,
   colour,
   icon,
+  glyph,
   title,
   line,
+  role,
 }: {
   state: DeliveryRequest['state'];
   /** The company's colour for the status, or none: the state's own is drawn. */
   colour: FlowColour | undefined;
   /** The company's icon for the status, or none: the state's own is drawn. */
   icon: FlowIcon | undefined;
+  glyph?: ReactNode;
   title: string;
   line: string;
+  /** `alert` where the box is news the reader must act on. */
+  role?: 'alert';
 }) {
   const tone = flowTone(colour ?? BOX_OF[state].colour);
   return (
@@ -202,6 +245,7 @@ function StatusBox({
       gap="sm"
       data-part="status-box"
       data-state={state}
+      role={role}
       style={{
         borderRadius: 12,
         padding: '12px 14px',
@@ -211,7 +255,7 @@ function StatusBox({
       }}
     >
       <Box style={{ flex: 'none', paddingTop: 2 }}>
-        {(icon === undefined ? undefined : flowIconNode(icon, 18)) ?? BOX_OF[state].icon}
+        {glyph ?? (icon === undefined ? undefined : flowIconNode(icon, 18)) ?? BOX_OF[state].icon}
       </Box>
       <Stack gap={2} style={{ minWidth: 0 }}>
         <Text {...TYPE.bodyStrong} inherit component="div">

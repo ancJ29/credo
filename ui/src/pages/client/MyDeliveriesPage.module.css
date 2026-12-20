@@ -1,33 +1,37 @@
-/* The driver's list (the delivery notes memo, section 4a): a segmented control, two filter buttons, groups of cards. */
+/* The driver's list (the delivery notes memo, section 4a), in the office's parts: its tabs with a count pill each, two filter buttons, and a card a group as the delivery notes list draws a driver's. */
 .page {
-  color: var(--d-ink);
+  color: var(--credo-day-ink);
 }
 
+/* The office tabs, a little taller; the line under them runs the page's width. */
 .tabs {
-  --sc-color: var(--d-white);
-  --sc-radius: 14px;
-  --sc-padding: 4px;
-  background: var(--d-segments);
-  border-radius: 14px;
-  padding: 4px;
+  flex-wrap: nowrap;
 }
 
 .tab {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 60px;
-  line-height: 1.15;
-  font-size: var(--credo-fs-0_8125rem);
-  font-weight: var(--credo-fw-600);
-  color: var(--d-ink);
-  text-align: center;
+  gap: 6px;
+  min-height: 48px;
+  font-size: var(--credo-fs-14px);
 }
 
-.count {
-  font-size: var(--credo-fs-1_25rem);
-  font-weight: var(--credo-fw-800);
+.pill {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: var(--credo-day-line);
+  color: var(--credo-day-ink);
+  font-size: var(--credo-fs-12px);
+  font-weight: var(--credo-fw-700);
+  font-variant-numeric: tabular-nums;
+}
+
+.tab[data-active] .pill {
+  background: var(--mantine-primary-color-filled);
+  color: var(--credo-day-white);
 }
 
 .filters {
@@ -40,15 +44,16 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 48px;
-  padding: 0 16px;
-  border: 1.5px solid var(--d-filter-edge);
-  border-radius: 14px;
-  background: var(--d-white);
-  color: var(--d-ink);
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--credo-border-strong);
+  border-radius: 10px;
+  background: var(--credo-surface);
+  color: var(--credo-text);
   font: inherit;
-  font-size: var(--credo-fs-1rem);
-  font-weight: var(--credo-fw-700);
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-600);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -60,129 +65,100 @@
 }
 
 .on {
-  background: var(--d-warn-bg);
-  border-color: var(--d-warn-edge);
+  background: var(--warn-bg);
+  border-color: var(--warn-edge);
 }
 
 .bolt {
-  color: var(--d-warn-edge);
+  color: var(--warn-edge);
 }
 
-.head {
-  margin: 0;
-  font-size: var(--credo-fs-1rem);
-  font-weight: var(--credo-fw-800);
-  color: var(--d-ink);
-}
-
-.late {
-  color: var(--d-late-ink);
-}
-
+/* A group's card: white, a 1 px line, corners of 14, the same as a driver's card on the office list. */
 .card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px;
-  border: 1.5px solid var(--d-card);
-  border-radius: 16px;
-  background: var(--d-white);
-  color: var(--d-ink);
+  box-sizing: border-box;
+  margin-bottom: 12px;
+  overflow: hidden;
+  border: 1px solid var(--credo-border);
+  border-radius: 14px;
+  background: var(--credo-surface);
+  color: var(--credo-text);
 }
 
-.card[data-late='true'] {
-  border-color: var(--d-late-edge);
-}
-
-/* The whole card opens the note: its customer's name is the link and stretches over the card; the map button sits above it. */
-.open {
-  color: inherit;
-  text-decoration: none;
-  font-size: var(--credo-fs-1_1875rem);
-  font-weight: var(--credo-fw-800);
-  overflow-wrap: anywhere;
-}
-
-.open::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 16px;
-}
-
-.row {
+.groupHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+  padding: 12px 14px 10px;
 }
 
-.number {
-  font-size: var(--credo-fs-0_9375rem);
+.groupName {
+  margin: 0;
+  font-size: var(--credo-fs-1rem);
   font-weight: var(--credo-fw-700);
 }
 
-.marks {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-end;
-}
-
-.address {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: var(--credo-fs-0_9375rem);
-  color: var(--d-soft);
-  overflow-wrap: anywhere;
-}
-
-.map {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
+.count {
   flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--d-map-bg);
-  color: var(--d-outline);
+  color: var(--credo-day-quiet);
+  font-size: var(--credo-fs-13px);
 }
 
-.note {
-  margin: 0;
-  font-size: var(--credo-fs-0_875rem);
-  color: var(--d-soft);
+/* A note's row: the customer over the total, the address, then the marks and the number; the whole row opens the note. */
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-top: 1px solid var(--credo-border);
+  color: inherit;
+  text-decoration: none;
 }
 
-.since {
-  margin: 0;
-  font-size: var(--credo-fs-0_875rem);
-  color: var(--d-soft);
-}
-
-.money {
+.top {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--d-line);
+  gap: 12px;
 }
 
-.moneyLabel {
-  font-size: var(--credo-fs-0_875rem);
+.customer {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--credo-fs-1rem);
   font-weight: var(--credo-fw-600);
-  color: var(--d-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .amount {
-  font-size: var(--credo-fs-1_3125rem);
-  font-weight: var(--credo-fw-800);
+  flex: none;
+  font-size: var(--credo-fs-1rem);
+  font-weight: var(--credo-fw-700);
   font-variant-numeric: tabular-nums;
+}
+
+.address {
+  overflow: hidden;
+  color: var(--credo-day-muted);
+  font-size: var(--credo-fs-14px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--credo-day-quiet);
+  font-size: var(--credo-fs-13px);
+}
+
+.why {
+  color: var(--credo-day-muted);
+  font-size: var(--credo-fs-13px);
 }
 
 .choices {
@@ -196,33 +172,34 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 56px;
-  padding: 0 16px;
-  border: 1.5px solid var(--d-filter-edge);
-  border-radius: 14px;
-  background: var(--d-white);
-  color: var(--d-ink);
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--credo-border);
+  border-radius: 12px;
+  background: var(--credo-surface);
+  color: var(--credo-text);
   font: inherit;
-  font-size: var(--credo-fs-1_0625rem);
-  font-weight: var(--credo-fw-700);
+  font-size: var(--credo-fs-1rem);
   text-align: start;
   cursor: pointer;
 }
 
 .chosen {
-  border: 2px solid var(--d-ink);
-  background: var(--d-ground);
+  border: 1.5px solid var(--mantine-primary-color-filled);
+  background: var(--credo-day-ground);
+  font-weight: var(--credo-fw-600);
 }
 
 .radio {
   flex: none;
   width: 22px;
   height: 22px;
-  border: 2px solid var(--d-filter-edge);
+  border: 2px solid var(--credo-day-edge);
   border-radius: 50%;
   box-sizing: border-box;
 }
 
 .chosen .radio {
-  border: 6px solid var(--d-ink);
+  border: 6px solid var(--mantine-primary-color-filled);
 }

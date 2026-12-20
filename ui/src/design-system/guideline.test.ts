@@ -124,11 +124,9 @@ const TABLES: Record<string, object> = {
 const STYLE =
   /^(c|color|colour|bg|size|fz|gap|fw|weight|w|h|mih|width|height|variant|radius|corner)$/i;
 
-/** A style-named prop a part takes on purpose, by part, with why: the badge's `size` says where the chip sits (a row's, a line's), as three heights the part fixes, never a number a screen picks; the note's mark `size` and the bottom bar's `variant` each name the office's or the driver's phone's measures, two sets the part fixes (`NOTE_MARKS`, `BOTTOM_BAR`), never a number a screen picks. */
+/** A style-named prop a part takes on purpose, by part, with why: the badge's `size` says where the chip sits (a row's, a line's), as three heights the part fixes, never a number a screen picks. */
 const STYLE_KEPT: Record<string, string[]> = {
   StatusBadge: ['size'],
-  NoteMark: ['size'],
-  BottomBar: ['variant'],
 };
 
 /** The takes of contracts that take a style, by part and prop, but those kept above. */
@@ -394,6 +392,8 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'pages/client/OrdersPage.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
   'parts/ExcelImport.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
   'pages/client/DeliveryNote.tsx': { 'an ActionIcon': 1 }, // the customer card's round call link (an anchor of 44, in the memo's own look): IconAction draws no link, open item 704: no piece cut yet
+  'pages/client/MyDeliveriesPage.tsx': { 'a Tabs': 1 }, // the driver's list (memo 4a): the office's tabs, each with a count pill, which `PageTabs`'s plain names cannot draw, open item 704: no piece cut yet
+  'pages/client/MyDeliveryPage.tsx': { 'a Button': 2 }, // the driver's bottom bar presses (memo 4b to 4g), as the day's close draws its own: a link and a button in one look, open item 704: no piece cut yet
   'parts/DayClose.tsx': { 'a Button': 4, 'a Modal': 1 }, // the day's close by the memo (section 5): the bar's press, the sheet's two presses and the confirm in a bottom sheet or a centred window, each in the memo's own look, open item 704: no piece cut yet
   'pages/client/OwnPasswordPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
   'parts/IconPreview.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet

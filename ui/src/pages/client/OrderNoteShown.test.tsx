@@ -39,18 +39,19 @@ const noted = (
 beforeEach(hideByWidthNow);
 
 describe('the note of an order is read where the order and its delivery are', () => {
-  it('on the driver’s card and on the driver’s page, phone and wide', async () => {
+  it('on the driver’s page, phone and wide, and not in the list’s rows', async () => {
     for (const width of ['phone', 'wide'] as const) {
       atWidth(width);
       const { unmount } = openApp('/my-deliveries', { as: TUNG, language: 'vi', override: noted });
-      expect((await screen.findAllByText(said)).length).toBeGreaterThan(0);
+      await screen.findAllByTestId('driver-card');
+      expect(screen.queryByText(said)).toBeNull();
       unmount();
       const page = openApp(`/my-deliveries/${waiting.id}`, {
         as: TUNG,
         language: 'vi',
         override: noted,
       });
-      // the page of one delivery heads the note as the office's, apart from the card's line
+      // the page of one delivery heads the note as the office's
       expect(await screen.findByText(words.myDeliveries.officeNote)).toBeTruthy();
       expect(await screen.findByText(NOTE)).toBeTruthy();
       page.unmount();

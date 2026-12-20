@@ -353,25 +353,22 @@ export const STATUS_BUTTON = {
 
 /**
  * The two marks of a delivery note (the design agent's memo, section 0): a solid pill with white words, not a status.
- * `late` ("Trễ", the clock) is the warning's amber solid and `urgent` ("Gấp", the bolt) the danger's red solid (white on them 4.78:1 and 5.12:1), both read from `STATUS_COLOURS`. `office` is 20 high
- * (words 11, icon 12), `driver` 28 high (words 14, icon 15); padding is before-icon then after-word.
+ * `late` ("Trễ", the clock) is the warning's amber solid and `urgent` ("Gấp", the bolt) the danger's red solid (white on them 4.78:1 and 5.12:1), both read from `STATUS_COLOURS`. `size` is the one size on every screen, the driver's too: 20 high
+ * (words 11, icon 12); padding is before-icon then after-word.
  */
 export const NOTE_MARKS = {
   late: { colour: 'warning', ink: '#ffffff' },
   urgent: { colour: 'danger', ink: '#ffffff' },
-  sizes: {
-    office: { height: 20, radius: 10, padX: '0 7px 0 5px', text: 11, icon: 12, gap: 3 },
-    driver: { height: 28, radius: 14, padX: '0 11px 0 8px', text: 14, icon: 15, gap: 4 },
-  },
+  size: { height: 20, radius: 10, padX: '0 7px 0 5px', text: 11, icon: 12, gap: 3 },
 } as const;
 
-/** The fixed bottom bar of a page with a main action (the memo, section 0): its ground, its top line and its padding (the driver's has more room under, for the phone's safe area). */
+/** The fixed bottom bar of a page with a main action (the memo, section 0): its ground, its top line and its padding. */
 export const BOTTOM_BAR = {
   bg: '#ffffff',
   line: '#e3e7ec',
-  padding: { office: '12px 16px 20px', driver: '12px 16px 28px' },
+  padding: '12px 16px 20px',
   /** The back press's square, and the gap to the main press. */
-  back: { office: 52, driver: 56 },
+  back: 52,
   gap: 12,
 } as const;
 
@@ -444,6 +441,7 @@ export const FRAME_VALUES = {
   'fs-1_3125rem': '1.3125rem',
   'fs-1_375rem': '1.375rem',
   'fs-1_75rem': '1.75rem',
+  'fs-12px': '12px',
   'fs-13px': '13px',
   'fs-14px': '14px',
   'fs-15px': '15px',
