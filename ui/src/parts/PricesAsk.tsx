@@ -1,8 +1,8 @@
-import { Group, Radio, Stack, Text } from '@mantine/core';
+import { Radio, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { Dialog } from '../components/organisms/Dialog';
-import { SEND_WINDOW, WEIGHTS } from '../design-system/tokens';
 
 /** The question put to whoever may change the settings while the company has not said whether it manages selling prices: two choices and a foot. The answer is saved by `onChoose` (true when it was kept); the window closes when the page stops asking. */
 export function PricesAsk({
@@ -24,35 +24,11 @@ export function PricesAsk({
     setBusy(false);
     setFailed(!kept);
   }
-  const card = (value: 'yes' | 'no', text: string) => {
-    const on = choice === value;
-    return (
-      <Radio.Card
-        key={value}
-        value={value}
-        radius={12}
-        p="sm"
-        mih={56}
-        style={{
-          border: on
-            ? '1.5px solid var(--mantine-primary-color-filled)'
-            : '1px solid var(--credo-border)',
-          background: on ? SEND_WINDOW.chosen : undefined,
-        }}
-      >
-        <Group wrap="nowrap" gap="sm" align="center">
-          <Radio.Indicator size={22} />
-          <Text
-            {...SEND_WINDOW.address}
-            fw={on ? WEIGHTS.emphasis : undefined}
-            style={{ overflowWrap: 'anywhere' }}
-          >
-            {text}
-          </Text>
-        </Group>
-      </Radio.Card>
-    );
-  };
+  const card = (value: 'yes' | 'no', text: string) => (
+    <ChoiceCard key={value} value={value} on={choice === value}>
+      {text}
+    </ChoiceCard>
+  );
   return (
     <Dialog
       opened

@@ -73,7 +73,7 @@ import { ColourScope } from './ColourScope';
 import { PALETTES } from './palettes';
 import { drawnLogos } from '../logoSet';
 import { ICON_SIZES, TYPE, WEIGHTS } from './tokens';
-import { ChoiceStates } from './Choices';
+import { ChoiceCardStates, ChoiceStates } from './Choices';
 import { MenuStates } from './Menus';
 import { PhotoStates, PICTURE_ON_COLOUR } from './Photos';
 import { CameraViewStates } from './CameraStates';
@@ -2485,6 +2485,21 @@ export const ENTRIES: Entry[] = [
         phone: true as const,
       },
     ],
+  },
+  {
+    group: 'Molecules',
+    name: 'ChoiceCard',
+    kind: 'Fields',
+    description:
+      'One choice of a group of radio cards: a card of at least 56 px holding the radio\'s circle and the choice\'s words, which wrap at any letter. The chosen one is framed in the brand\'s colour, its words weightier, on a pale ground. It stands inside a `Radio.Group`, which holds the value and the change.',
+    props: 'value: string · on: boolean · children: string',
+    useWhen: ['A question with a few long answers, each a sentence or an address, where one is picked.'],
+    dontUseWhen: [
+      'Short options to tick or switch: that is Choices’ (a Radio, a Checkbox, a Switch).',
+      'Three options at a glance: that is a segmented control.',
+    ],
+    instead: 'Radio',
+    states: ChoiceCardStates,
   },
   {
     group: 'Molecules',
