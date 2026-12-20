@@ -4277,7 +4277,10 @@ export const GUIDELINE: {
       ],
       fixes: ['Its least height is 56 px; the radio’s circle is 22 px.'],
       states: [
-        { name: 'One chosen', line: 'Two cards, the first framed in the brand’s colour on a pale ground.' },
+        {
+          name: 'One chosen',
+          line: 'Two cards, the first framed in the brand’s colour on a pale ground.',
+        },
         { name: 'Long words', line: 'A long answer wraps inside its card and the card grows.' },
       ],
       serves: 'A screen picks parts, never a style',

@@ -1,7 +1,7 @@
 import { Group, Radio, Stack, Text } from '@mantine/core';
 import { CHOICE_CARD, RADII, ROLES, WEIGHTS } from '../../design-system/tokens';
 
-/** One choice of a group of radio cards: a card of at least 56 px holding the radio's circle and the choice's words (they wrap at any letter), framed in the brand's colour and weightier words, on a pale ground, while it is the one chosen. It stands inside a `Radio.Group`, which holds the value and the change. */
+/** One choice of a group of radio cards: a card of at least 56 px holding the radio's circle and the choice's words, which wrap at any letter. The chosen one is framed in the brand's colour, its words weightier, on a pale ground. It stands inside a `Radio.Group`, which holds the value and the change. */
 export function ChoiceCard({
   value,
   on,
@@ -27,7 +27,11 @@ export function ChoiceCard({
       <Group wrap="nowrap" gap="sm" align="center">
         <Radio.Indicator size={22} />
         <Stack gap={0} style={{ minWidth: 0 }}>
-          <Text size="md" fw={on ? WEIGHTS.emphasis : undefined} style={{ overflowWrap: 'anywhere' }}>
+          <Text
+            size="md"
+            fw={on ? WEIGHTS.emphasis : undefined}
+            style={{ overflowWrap: 'anywhere' }}
+          >
             {children}
           </Text>
         </Stack>

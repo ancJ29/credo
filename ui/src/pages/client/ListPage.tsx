@@ -171,7 +171,8 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   const prices = seesPrices(page.user);
   // A product is added with its price while the company requires one, so only whoever sees prices adds one then.
   const mayAdd =
-    can(page.user, `${kind}.canCreate`) && (kind !== 'products' || prices || page.pricesRequired === false);
+    can(page.user, `${kind}.canCreate`) &&
+    (kind !== 'products' || prices || page.pricesRequired === false);
   const mayEdit = can(page.user, `${kind}.canEdit`);
   // The list whose add needs a price while the company requires one is asked about prices first.
   const asksPrices = list.withoutPrices.length > 0;

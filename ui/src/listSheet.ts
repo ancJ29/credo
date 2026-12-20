@@ -185,7 +185,9 @@ export function templateSheets(
         [words.import.noteColumn, words.import.noteNeeded, words.import.noteWrite],
         ...columns.map((key) => [
           headingOf(key, language),
-          neededOf(kind, pricesRequired).includes(key) ? words.import.needed : words.import.optional,
+          neededOf(kind, pricesRequired).includes(key)
+            ? words.import.needed
+            : words.import.optional,
           write[key],
         ]),
         ...fields.map((field) => [
