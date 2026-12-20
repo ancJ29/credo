@@ -580,13 +580,14 @@ the drawn icon at the settings' version with the picture version `''`.
 
 `POST /api/sign-up` takes no session and no company header, so anyone can call it. It makes no
 company: it writes one record under the requested code, beside the client index
-(`bff/src/records/sign-ups.ts`), holding the name, the contact, the day and a hash of the password the
-requester chose, never the password. Its limits: at most `SIGN_UPS_WAITING_MAX` (20) requests wait,
-counted before any hash is made, past which a 503 writes nothing; every field is bounded by its
+(`bff/src/records/sign-ups.ts`), holding the company's name, the contact's name and phone and the time
+it was sent: the requester chooses no password and the route writes no secret. Its limits: at most
+`SIGN_UPS_WAITING_MAX` (20) requests wait, past which a 503 writes nothing; every field is bounded by its
 schema; a code kept, taken, being deleted or already waiting is a 409. The route is exempt from the
-audit, since it names no company, and logs nothing of the password. The operator's three routes list
-the waiting requests, approve one (`createClientFromSignUp` makes the company with the request's own
-hash, so no first password is minted, and then removes the request) and refuse one. The bound is a
+audit, since it names no company, and logs one fixed line with nothing of the request. The operator's three
+routes list the waiting requests, approve one (`createClientFromSignUp` makes the company and its root with a
+first password made by the app's rule, answers it once beside the company's link, stores only its hash, and
+then removes the request) and refuse one. The bound is a
 hard ceiling, not a throttle: a flood fills 20 requests and is then refused until an operator
 refuses them, and the stage's throttle bounds the rate.
 
