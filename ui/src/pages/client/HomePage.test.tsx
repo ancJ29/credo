@@ -10,7 +10,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { changeRequests, holdRequests } from '../../../tests/deliveries';
-import { holdOrders } from '../../../tests/orders';
+import { changeOrders, holdOrders } from '../../../tests/orders';
 import type { Api } from '../../api';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
@@ -220,6 +220,42 @@ describe('the driver’s home', () => {
     await home();
     expect(await screen.findByText(words.myDeliveries.noCollect)).toBeTruthy();
     expect(screen.getByText(words.orders.urgent)).toBeTruthy();
+  });
+
+  it('no-prices: notes with no total draw no money to collect, no sum under the count and none in a row', async () => {
+    atWidth('phone');
+    openApp('/home', {
+      as: TUNG,
+      prices: 'none',
+      override: notesOf(({ total: _total, ...note }) => ({
+        ...note,
+        lines: note.lines.map(({ price: _price, amount: _amount, ...line }) => line),
+      })),
+    });
+    await home();
+    await screen.findAllByText(words.home.openNote);
+    expect(screen.queryByText(words.myDeliveries.collectLabel)).toBeNull();
+    expect(screen.queryByText(words.myDeliveries.noCollect)).toBeNull();
+    expect(screen.queryAllByText(/\d[.,]\d{3}/)).toHaveLength(0);
+  });
+
+  it('no-prices: all delivered with no total says no cash to hand in, and the owner’s unpaid row is gone', async () => {
+    atWidth('phone');
+    const bare = notesOf(({ total: _total, ...note }) => ({ ...note, state: 'delivered' }));
+    const first = openApp('/home', { as: TUNG, prices: 'none', override: bare });
+    await home();
+    expect(await screen.findByText(words.home.allDone)).toBeTruthy();
+    first.unmount();
+    openApp('/home', {
+      prices: 'none',
+      override: (spied, original) =>
+        changeOrders(spied, original, (doc) => ({
+          ...doc,
+          record: (({ total: _t, payments: _p, ...rest }) => rest)(doc.record),
+        })),
+    });
+    await home();
+    expect(screen.queryByText(words.home.unpaid)).toBeNull();
   });
 
   it('home-pages#12: all delivered, the card says so with the cash to hand in; once the office closed the day, the close’s box takes its place', async () => {

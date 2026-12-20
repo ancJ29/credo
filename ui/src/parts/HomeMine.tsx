@@ -65,7 +65,7 @@ export function HomeMine({
       key: one.id,
       name: one.customer.name,
       line: one.number,
-      side: money(one.total),
+      side: one.total === undefined ? undefined : money(one.total),
       to: deliveryPath(one, true),
     })),
     ...(delivered > 0 && left > 0
@@ -73,7 +73,7 @@ export function HomeMine({
           {
             key: 'delivered',
             name: `${t('home.delivered')} · ${delivered}`,
-            side: money(figures.handIn),
+            side: figures.handIn > 0 ? money(figures.handIn) : undefined,
             to: '/my-deliveries?tab=delivered',
           },
         ]
@@ -87,7 +87,9 @@ export function HomeMine({
         <>
           {made.whole && (
             <Text {...TYPE.caption}>
-              {`${t('home.left', { n: left })} · ${money(figures.toCollect)}`}
+              {figures.toCollect > 0
+                ? `${t('home.left', { n: left })} · ${money(figures.toCollect)}`
+                : t('home.left', { n: left })}
             </Text>
           )}
           <div className={classes.card}>
@@ -108,10 +110,12 @@ export function HomeMine({
                 {isUrgent(next) && <NoteMark kind="urgent" />}
               </div>
             )}
-            <div className={classes.collect}>
-              <span>{t('myDeliveries.collectLabel')}</span>
-              <span>{next.total > 0 ? money(next.total) : t('myDeliveries.noCollect')}</span>
-            </div>
+            {next.total !== undefined && (
+              <div className={classes.collect}>
+                <span>{t('myDeliveries.collectLabel')}</span>
+                <span>{next.total > 0 ? money(next.total) : t('myDeliveries.noCollect')}</span>
+              </div>
+            )}
             <ActionButton meaning="main" wide to={deliveryPath(next, true)}>
               {t('home.openNote')}
             </ActionButton>

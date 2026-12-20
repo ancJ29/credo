@@ -120,7 +120,6 @@ export const en = {
     languageDefaultLine: "Default; can't be turned off.",
     prices: {
       switch: 'Manage selling prices',
-      line: 'On: every product needs a price. Off: a price is optional and can still be typed.',
       required: 'Prices required',
       optional: 'Prices optional',
       unset: 'Not chosen',

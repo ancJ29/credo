@@ -121,7 +121,6 @@ export const vi: Dictionary = {
     languageDefaultLine: 'Mặc định, không tắt được.',
     prices: {
       switch: 'Quản lý giá bán',
-      line: 'Bật: mỗi sản phẩm phải có giá. Tắt: giá không bắt buộc, vẫn nhập được khi cần.',
       required: 'Bắt buộc có giá',
       optional: 'Giá không bắt buộc',
       unset: 'Chưa chọn',

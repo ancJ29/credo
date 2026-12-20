@@ -15,7 +15,7 @@ export function PricesPage({
   const { t } = useTranslation();
   return (
     <Stack gap="lg" className={classes.sections}>
-      <SettingsSection split title={t('settings.prices.switch')} line={t('settings.prices.line')}>
+      <SettingsSection split title={t('settings.prices.switch')}>
         <ChangedField changed={changed.includes('prices')} row>
           <Switch
             aria-label={t('settings.prices.switch')}
