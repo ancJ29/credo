@@ -8,7 +8,7 @@ Credo is a small order-and-delivery program for very small companies, about ten 
 
 It runs on a phone, a tablet or a computer, in Vietnamese and English, in a recent Chrome or Safari (an iPhone needs iOS 16.4 or newer; older devices are told so).
 
-**Where it stands.** No real company works in it yet. The shared test copy, [ridge](words.md#ridge), holds invented companies. Ridge runs everything described on this page as of 19 December 2026.
+**Where it stands.** No real company works in it yet. The shared test copy, [ridge](words.md#ridge), holds invented companies. Ridge runs everything described on this page as of 20 December 2026.
 
 ## 2. Who uses it
 
@@ -16,19 +16,21 @@ It runs on a phone, a tablet or a computer, in Vietnamese and English, in a rece
 | --- | --- | --- | --- |
 | The company's owner | Everything in the company, and what only she may do: passwords, QR codes, sign-in details to send, departments, rights, the first setup or first order, Excel imports, own steps and fields, deleting a person | Phone or computer; Excel imports on a computer | Change what only credo's people change (part 5) |
 | The office: anyone the owner gives rights | Orders, customers, products and deliveries as their rights go: write a draft, give an order to a driver, change a day, cancel, count stock, close a driver's day | Computer, tablet or phone | Anything their rights leave out, and never the owner's own acts |
-| Whoever delivers | "Đơn giao của tôi" (my deliveries): their own requests, a call button, photo, "Báo đã giao" (delivered) | Phone | Deliver another's request, deliver without the photo, or on a closed day |
+| Whoever delivers | Their own home, with the next delivery first; "Đơn giao của tôi" (my deliveries): their own requests, a call button, photo, "Báo đã giao" (delivered) | Phone | Deliver another's request, deliver without the photo, or on a closed day |
 | Credo's own people (operators) | The console: approve, refuse or add companies, give an owner a new password, move or delete a company, set what only credo sets | Computer or phone | The console has no page for a company's orders or deliveries |
 
 ## 3. How a company begins
 
-1. **It asks.** A company opens the sign-up page and gives its name, the owner's full name, a phone number and a password.
-2. **Credo approves.** A credo person calls to confirm, then approves or refuses. An operator can also add a company and hand over its sign-in link and a first password, shown once.
-3. **The owner's first minute.** The owner is the company's first person, code NV-001, shown as "Quản trị" (the one who runs the company's account). Every sign-in, hers included, opens on the home page, "Trang chủ", which is blank for now. Her first screen, shown while she is alone and the company has no department, offers two ways.
+1. **It asks.** A company opens the sign-up page and gives its name, the owner's full name and her phone number. It sets no password.
+2. **Credo approves.** A credo person calls to confirm, then approves or refuses. Approving makes a first password; credo shows the sign-in link, the phone and that password once, to send to the owner. An operator who adds a company by hand gets the same. The phone that signed up enters only with that password.
+3. **The owner's first minute.** The owner is the company's first person, code NV-001, shown as "Quản trị" (the one who runs the company's account). Every sign-in, hers included, opens on the home page, "Trang chủ" (part 3a). Her first screen, shown while she is alone and the company has no department, offers two ways.
    - **The setup.** Departments (suggested "Văn phòng", "Kho", "Giao nhận"), people in each, the staff code's look. She is not listed among them. Credo makes the people, named only by code ("Chưa nhập tên"). She presses the main button once.
    - **"Bỏ qua và tạo đơn hàng"** (make an order at once) opens a new order, a real one, and the app does not open on the setup again. She writes it as in part 4. While she alone may deliver, her name already stands in the box; she presses "Giao" and may deliver it herself ("Mở để giao hàng", then the photo).
    - **Adding a person while giving an order.** Only the owner sees "Thêm nhân viên" in the list of who delivers; a name is enough. Credo shows the message to send (step 4's sign-in details), and "Về đơn hàng" brings her back to the same order with that person chosen. If the person may not deliver, she is added anyway and the page says so.
    - **Back to the setup.** After she adds people, a grey line on the staff list, "Chưa có phòng ban.", leads back to it until a department exists or she presses "Không hiện lại". There the second button reads "Để sau" (later) and leads to the staff list. People already there stay as they are; the numbers she types are further people.
 4. **The people signed in.** She names each person ("Nhập tên") and sends the sign-in details ("thông tin đăng nhập"): a link, shared from her phone, that signs that person in once within 3 days. Credo sends no email or text.
+
+**3a. The home page.** There are two. A person who delivers sees the driver's: the next delivery first, with a call button, then the rest of the day and, where prices are kept, the cash to collect. The owner, and anyone who does not deliver, sees the office's: the orders as the orders list's own filters sort them, today's deliveries a driver a row, the days not yet closed, and "Tạo đơn hàng" (make an order). Each block shows only what the person's rights open. Both are first versions.
 
 A new company starts in Vietnamese only, with sign-in by code and password and by QR or sign-in link, and with every person holding every right until the owner narrows them. Customers, products and staff can also be loaded from Excel or CSV.
 
@@ -36,10 +38,10 @@ A new company starts in Vietnamese only, with sign-in by code and password and b
 
 | Step | Who | What credo does by itself | Can it go back? |
 | --- | --- | --- | --- |
-| 1. Write it | The office types the customer and lines; a new customer or product can be added right in the order. "Lưu nháp" saves a draft | Numbers it by its day, DH-261218-001 (the next that day is 002; each day starts again at 001), takes each product's price as it is now, works out each line and the total | Yes. A draft can be changed and saved again, or cancelled |
+| 1. Write it | The office types the customer and lines; a new customer or product can be added right in the order. "Lưu nháp" saves a draft | Numbers it by its day, DH-261218-001 (the next that day is 002; each day starts again at 001), takes each product's price as it is now, where it has one, and works out each line; the total only when every line has a price | Yes. A draft can be changed and saved again, or cancelled |
 | 2. Give it | The office presses "Giao đơn này" (or the name the company gave that button) and chooses a driver (the owner always qualifies; she may add a person here, part 3) and a day | Makes the delivery request GH-261218-001 (numbered the same way, by the day it is made) for that driver and day; the order becomes "Đã xác nhận". Where the company keeps stock, goods are set aside | The lines can no longer change. The day can move. The request can be cancelled, freeing the order to be given again. Cancelling the order cancels its waiting request |
 | 3. Deliver | The driver calls the customer, takes the photo, presses "Báo đã giao" (or the company's name for it). On a phone the app's own camera opens full screen and the photo is taken live, never picked from old ones; on a tablet or a computer it is chosen from a file | Saves the request as delivered and the order as "Đã giao hàng" together. Files the photo under the company's code and the day, with who took it and when, and keeps where it was taken (on a phone) for the company's own records, shown to no one. A line under the photo says "Taken by … at …" or, from a file, "Sent from a file by … at …". Where stock is kept, goods leave the warehouse | No. A delivered order and its request cannot be cancelled or reopened |
-| 4. Close the day | The office types the cash handed in and presses "Chốt sổ ngày" | Cancels that driver's requests still waiting that day, frees their orders, and writes the closed day with who closed it | No |
+| 4. Close the day | The office types the cash handed in and presses "Chốt sổ ngày" | Cancels that driver's requests still waiting that day, frees their orders, and writes the closed day with who closed it. Where the day's notes have no prices, one press closes it and no cash is typed | No |
 
 Each step is saved whole: order, request and stock change together or not at all, and the history records it. An order has one live request at a time.
 
@@ -53,6 +55,7 @@ Each step is saved whole: order, request and stock change together or not at all
 | Its own fields | On staff, customers and products: text, number, date or choice. Not on orders |
 | Its rights | 22 rights over staff, settings, customers, products, orders and deliveries. They stack: company-wide, then department, then position, then person; the later wins. The owner holds all |
 | Its codes | The format of staff codes, and the start of an order's and of a delivery request's code (each has its own page in Settings); the day and the day's number always follow it |
+| Whether it keeps prices | The owner's choice, "Quản lý giá bán" (manage selling prices), asked once at the first new order, product or products import, and changed in Settings. On: every product has a price. Off: a price is optional everywhere and the company may use credo for operations alone (part 7) |
 | Its languages and look | Vietnamese, English or both; name, colour, logo, look of header and menu |
 
 **Credo's people alone** change: which groups of Settings a company sees, its ways to sign in (code and password, email, QR, passkey), which personal items staff hold (picture, second phone, short name, ID card, licence, birth date, start date, address), and which machine a company lives on. They can also edit its steps, fields and rights for it.
@@ -68,9 +71,10 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 
 ## 7. The money
 
-- **Where a price comes from.** The product list's price, in whole đồng, when the draft is saved; a later change does not touch an order already given. A line is quantity times price, rounded to whole đồng; the total is the sum. There is no discount, tax, fee or part payment.
-- **What the driver collects.** The order's total, in cash. Credo records no payment per customer.
-- **The day's close.** For one driver and day, credo adds up what the delivered requests were to collect. The office types the cash handed in; the difference shows as short, exact or over.
+- **Prices are optional.** A company that answers "Không" to "Quản lý giá bán" runs credo as an operations tool: products, orders and deliveries work in quantities, and money shows only where someone typed a price. Answering "Có" makes every product need a price. Turning it off erases nothing; turning it on again asks a price of each product without one at its next save.
+- **Where a price comes from.** The product list's price, in whole đồng, when the draft is saved; a later change does not touch an order already given. A line is quantity times price, rounded to whole đồng. An order has a total, the sum, only when every line has a price; without a total it has no money to collect and no payment. There is no discount, tax, fee or part payment.
+- **What the driver collects.** The order's total, in cash, where it has one. Credo records no payment per customer.
+- **The day's close.** For one driver and day, credo adds up what the delivered requests were to collect. The office types the cash handed in; the difference shows as short, exact or over. A day with no priced note has no cash to count; a day with some counts those alone.
 - **Why it is final.** A closed day cannot change, so its figure stands for the cash; nothing more goes to that driver that day.
 
 ## 8. Rules worth knowing by heart
@@ -124,4 +128,4 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 - What comes next is in [Next, in order](../products.md#next-in-order).
 - **To ask for a change,** tell us what the person at the screen cannot do and why it matters. Question and answer are written on the [questions and answers](questions.md) page.
 
-Last read against the system on 2026-12-19 11:05. It is read again as each campaign closes and every Friday.
+Last read against the system on 2026-12-20 16:55. It is read again as each campaign closes and every Friday.
