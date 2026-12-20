@@ -476,7 +476,7 @@ describe('a delivered request', () => {
     expect(
       screen.getAllByText(words.orders.state.fulfilled).some((one) => one.closest('[data-status]')),
     ).toBe(true);
-    expect(screen.getByRole('link', { name: delivered.number })).toBeTruthy();
+    expect(screen.getByRole('link', { name: new RegExp(delivered.number) })).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 3, name: words.orders.cancelOrder })).toBeNull();
   });
 

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
+import { pressMenuAct } from '../../../tests/orderMenu';
 import { typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
 import { type Api } from '../../api';
@@ -106,6 +107,7 @@ describe('one filled button a page: the order’s notices and day move', () => {
   it('the day move is plain beside the order’s other main act', async () => {
     openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
     await heading(order.number);
+    await pressMenuAct(user, words.orders.moveDay);
     const box = await screen.findByLabelText<HTMLInputElement>(
       new RegExp(`^${words.orders.moveDayLabel}`),
     );
@@ -125,7 +127,7 @@ describe('one filled button a page: the order’s notices and day move', () => {
     // before the form opens the next move is the page's one filled button
     await waitFor(() => expect(filled().length).toBe(1));
     const before = filled();
-    await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+    await pressMenuAct(user, words.orders.correct);
     await screen.findByRole('button', { name: words.orders.correctSave });
     expect(before).not.toEqual([words.orders.correctSave]);
     expect(filled()).toEqual([words.orders.correctSave]);
@@ -138,7 +140,7 @@ describe('one filled button a page: the order’s notices and day move', () => {
     openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi', bareFlow: true });
     await heading(unsent.number);
     await waitFor(() => expect(filled()).toContain(words.orders.sendAgain));
-    await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+    await pressMenuAct(user, words.orders.correct);
     await screen.findByRole('button', { name: words.orders.correctSave });
     expect(filled()).toEqual([words.orders.correctSave]);
     await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
@@ -160,7 +162,7 @@ describe('one filled button a page: the order’s notices and day move', () => {
       await heading(order.number);
       const open = await screen.findByRole('link', { name: words.myDeliveries.open });
       expect(open.getAttribute('data-meaning')).toBe('main');
-      await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+      await pressMenuAct(user, words.orders.correct);
       await screen.findByRole('button', { name: words.orders.correctSave });
       expect(filled()).toEqual([words.orders.correctSave]);
       expect(open.getAttribute('data-meaning')).toBe('other');

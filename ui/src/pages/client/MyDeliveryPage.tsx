@@ -47,7 +47,13 @@ import { useSave } from '../../useSave';
 import { beganLookup, beganRead, placeBy, wordsBy } from '../../photo';
 import { stampLines } from '../../stamp';
 import type { Picture, PlaceReading } from '../../photoTypes';
-import { CAMERA_QUERY, flowTone, ICON_SIZES, STATUS_BUTTON } from '../../design-system/tokens';
+import {
+  CAMERA_QUERY,
+  flowTone,
+  ICON_SIZES,
+  STATUS_BUTTON,
+  WIDTHS,
+} from '../../design-system/tokens';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import type { MenuAct } from '../../components/atoms/ActionMenu';
 import { CopyFailed } from '../../parts/CopyAge';
@@ -564,7 +570,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               />
             )}
           </div>
-          <BottomBar>
+          <BottomBar column={WIDTHS.table}>
             {request.state !== 'waiting' ? (
               <>
                 {back}

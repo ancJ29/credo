@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
+import { shownDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -172,9 +173,13 @@ describe('an order’s steps follow its own rights', () => {
       override: holding('orders.canView', 'deliveries.canView'),
     });
     await heading(words.orders.orderTitle.replace('{{number}}', sent.number));
-    expect((await screen.findByRole('link', { name: number })).getAttribute('href')).toBe(
-      requestAt(sent.request!),
+    // the phone's row at every width: the number as the press, its day under it, the driver on his own line
+    const row = await screen.findByRole('link', { name: new RegExp(number) });
+    expect(row.getAttribute('href')).toBe(requestAt(sent.request!));
+    expect(row.textContent).toContain(
+      words.orders.forDay.replace('{{day}}', shownDay(sent.request!.day, 'en')),
     );
+    expect(screen.getAllByText(new RegExp(sent.request!.driver.name)).length).toBeGreaterThan(0);
   });
 });
 

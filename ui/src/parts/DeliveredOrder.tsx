@@ -1,15 +1,13 @@
 import { type DeliveredPart, type Language, type Order } from '@credo/shared';
 import { numberOf } from '../number';
-import { Anchor, Stack, Text } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { dayOf, minuteOf, shownDay } from '../day';
 import type { PageProps } from '../page';
 import { customerCodeNow, useCodesNow } from '../codeNow';
 import { useDelivery } from '../sees';
-import { usePhone } from '../usePhone';
 import { ContactBlock } from './CustomerContact';
 import { deliveryPath } from './DayDeliveries';
 import { CustomerBlock, ProofPhotos } from './OrderParts';
@@ -94,7 +92,6 @@ export function DeliveredBody({
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
-  const phone = usePhone();
   const delivery = useDelivery(page, order.request!).doc?.record;
   const at = delivery?.deliveredAt;
   if (!delivery || at === undefined) return <>{fallback}</>;
@@ -113,15 +110,9 @@ export function DeliveredBody({
         />
       </Text>
       <ProofPhotos page={page} id={delivery.id} bare />
-      {phone ? (
-        <MenuRow inset to={to} line={delivery.number}>
-          {t('orders.sentTitle')}
-        </MenuRow>
-      ) : (
-        <Anchor component={Link} to={to}>
-          {delivery.number}
-        </Anchor>
-      )}
+      <MenuRow inset to={to} line={delivery.number}>
+        {t('orders.sentTitle')}
+      </MenuRow>
     </Stack>
   );
 }
@@ -141,7 +132,6 @@ export function DeliveredParts({
 }) {
   const { i18n } = useTranslation();
   const language = i18n.language as Language;
-  const phone = usePhone();
   return (
     <Stack gap="sm">
       {parts.map((part) => {
@@ -151,17 +141,10 @@ export function DeliveredParts({
         const day = shownDay(part.day, language);
         if (!mayOpen) return <Text key={part.id}>{`${part.number} · ${day} · ${goods}`}</Text>;
         const to = `/deliveries/${part.id}`;
-        return phone ? (
+        return (
           <MenuRow key={part.id} inset to={to} line={`${day} · ${goods}`}>
             {part.number}
           </MenuRow>
-        ) : (
-          <Text key={part.id}>
-            <Anchor component={Link} to={to}>
-              {part.number}
-            </Anchor>
-            {` · ${day} · ${goods}`}
-          </Text>
         );
       })}
       {rest}

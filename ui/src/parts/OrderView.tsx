@@ -1,8 +1,7 @@
 import { type Language, type OrderDoc, type Product, orderDayOf } from '@credo/shared';
-import { Anchor, Stack, Text } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { shownDay } from '../day';
 import { useMoney } from '../number';
 import {
@@ -141,7 +140,7 @@ export function OrderView({
   const customer = (
     <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} labelled />
   );
-  // A delivered order says so in its request row, open on a phone, for whoever may see deliveries.
+  // A delivered order says so in its request row, for whoever may see deliveries.
   const delivered = order.state === 'fulfilled' && request !== null && mayOpenRequest;
   const driver = (rest: string[]) =>
     request && (
@@ -151,7 +150,7 @@ export function OrderView({
         to={staffPathFor(viewer.user, request.driver.id)}
       />
     );
-  const sentOnPhone = request ? (
+  const sentRow = request ? (
     mayOpenRequest ? (
       <Stack gap="xs">
         <MenuRow
@@ -170,21 +169,6 @@ export function OrderView({
         {driver([t('orders.forDay', { day: shownDay(request.day, language) })])}
       </Text>
     )
-  ) : (
-    <Text c="dimmed">{none}</Text>
-  );
-  const sentWide = request ? (
-    <Text>
-      {mayOpenRequest ? (
-        <Anchor component={Link} to={`/deliveries/${request.id}`}>
-          {request.number}
-        </Anchor>
-      ) : (
-        request.number
-      )}
-      {' · '}
-      {driver([t('orders.forDay', { day: shownDay(request.day, language) })])}
-    </Text>
   ) : (
     <Text c="dimmed">{none}</Text>
   );
@@ -239,10 +223,8 @@ export function OrderView({
               </>
             )}
           </Stack>
-        ) : phone ? (
-          sentOf(sentOnPhone, <DeliveredBody page={viewer} order={order} fallback={sentOnPhone} />)
         ) : (
-          sentOf(sentWide, <DeliveredBody page={viewer} order={order} fallback={sentWide} />)
+          sentOf(sentRow, <DeliveredBody page={viewer} order={order} fallback={sentRow} />)
         )}
       </SectionCard>
       <OrderPayments page={viewer} doc={doc} />

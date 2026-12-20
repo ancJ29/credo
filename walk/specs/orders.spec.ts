@@ -291,9 +291,9 @@ async function walk(page: Page, language: Language, width: number) {
     await page.getByLabel(words.orders.quantity, { exact: true }).fill(quantity);
     await press(words.orders.addLine);
   };
-  /** An order opened from the list of orders: on a phone the press on its row goes to the page; from 768 it opens the quick view, whose foot leads on to the page (its title reads as the page's, so a step then waits for what only the page has). */
+  /** An order opened from the list of orders: below 1200 the press on its row (a link) goes to the page; from 1200 the number opens the quick view, whose foot leads on to the page (its title reads as the page's, so a step then waits for what only the page has). */
   const openOrder = async (number: string) => {
-    if (width < WIDTHS.tablet) return numbered(page, number).click();
+    if (width < WIDTHS.pc) return numbered(page, number).click();
     await openRecord(
       page,
       number,
