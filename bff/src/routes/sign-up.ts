@@ -81,7 +81,12 @@ export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Dep
         throw new HttpError(503, 'Please try again later');
       }
       for (const code of tried) {
-        if (await codeIsHeld(storage, code)) continue;
+        if (await codeIsHeld(storage, code)) {
+          // A rival's very same request may have just taken it: that is this request pressed twice.
+          if (await sentBefore(code))
+            return reply.status(201).send(signUpReplySchema.parse({ code }));
+          continue;
+        }
         const sent = await addSignUp(storage, code, {
           name: body.name,
           contactName: body.contactName,
