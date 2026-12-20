@@ -38,10 +38,7 @@ import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
-import {
-  deliveryReasons,
-  ProofPhotos,
-} from '../../parts/OrderParts';
+import { deliveryReasons, ProofPhotos } from '../../parts/OrderParts';
 import { CustomerCard, NoteHead, StatusBox } from './DeliveryNote';
 import { numberOf, useMoney } from '../../number';
 import type { PageProps } from '../../page';
@@ -52,7 +49,6 @@ import { stampLines } from '../../stamp';
 import type { Picture, PlaceReading } from '../../photoTypes';
 import { CAMERA_QUERY, flowTone, ICON_SIZES, STATUS_BUTTON } from '../../design-system/tokens';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
-import { ActionButton } from '../../components/atoms/ActionButton';
 import type { MenuAct } from '../../components/atoms/ActionMenu';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';

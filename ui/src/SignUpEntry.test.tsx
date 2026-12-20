@@ -194,6 +194,5 @@ describe('the story on the fake at 390: three boxes, the operator’s approval a
     await user.click(screen.getByRole('button', { name: words.auth.submit }));
 
     await seen(() => expect(home()).toBeTruthy());
-    expect(screen.getByText(words.home.soon)).toBeTruthy();
   });
 });

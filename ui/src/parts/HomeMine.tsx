@@ -11,7 +11,7 @@ import { minuteOf } from '../day';
 import { carriedToday } from '../home';
 import { useMoney } from '../number';
 import type { PageProps } from '../page';
-import { useCarried } from '../sees';
+import { carries, useCarried } from '../sees';
 import { CallAndMap } from './CallAndMap';
 import { CopyFailed } from './CopyAge';
 import { deliveryPath } from './DayDeliveries';
@@ -44,14 +44,12 @@ export function HomeMine({
   const day = page.today();
   const { made } = carried;
   const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true });
-  const figures = carriedToday(carried, day, page.user.person as string);
+  const figures = carriedToday(carried, day);
   const language = i18n.language as Language;
-  const closed = closedCopy.data?.records.find(
-    ({ record }) => record.driver.id === page.user.person,
-  )?.record;
+  const closed = closedCopy.data?.records.find(({ record }) => carries(page.user, record))?.record;
   const { next, rest, left, delivered } = figures;
   const failure = <CopyFailed failed={carried.checkFailed} />;
-  const reading = !made.whole && !made.stopped && <MadeDays {...made.line} />;
+  const reading = !made.stopped && <MadeDays {...made.line} />;
   const nothing = left === 0 && delivered === 0;
   useReportEmpty(report, 'mine', made.whole && nothing);
   if (nothing && (!made.whole || !always)) {

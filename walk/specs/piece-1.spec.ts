@@ -14,7 +14,15 @@ import {
 } from '@credo/shared';
 import { DICTIONARIES, LANGUAGE_NAMES } from '@credo/ui/words';
 import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test';
-import { required, shot, showSideMenu, userMenuRow, versionButton, WIDTHS } from '../support';
+import {
+  allDaysRead,
+  required,
+  shot,
+  showSideMenu,
+  userMenuRow,
+  versionButton,
+  WIDTHS,
+} from '../support';
 
 /**
  * Piece 1's walk, the client's admin: twenty-two screens, each in Vietnamese and in English, each at
@@ -289,6 +297,9 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('heading', { level: 2, name: words.nav.home, exact: true }),
   ).toBeVisible();
+  // 32. The owner's home, once the days it reads are all read.
+  await allDaysRead(page);
+  await at('32-home');
   await openSettings(page, words, width, false);
   await expect(page.getByRole('heading', { level: 2, name: words.settings.title })).toBeVisible();
   // 23. The landing: every group as a card, at every width.

@@ -253,6 +253,9 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { qr: true });
   // A sign-in lands on the home page; the driver goes on from the menu (the bottom bar on a phone, the side menu from 768).
   await expect(title(words.nav.home)).toBeVisible();
+  // 7. The driver's home, once the days it reads are all read.
+  await allDaysRead(page);
+  await at('driver-7-home');
   // From 768 the menu is the side menu, closed at a tablet's width: opened for the press, and closed again so the later pictures stay as before.
   if (width >= WIDTHS.tablet) await showSideMenu(page, words);
   await page

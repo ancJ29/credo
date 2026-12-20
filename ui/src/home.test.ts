@@ -94,16 +94,17 @@ describe('a driver’s today', () => {
     const first = note({ number: 'GH-001', total: 200 });
     const second = note({ number: 'GH-002', total: 300 });
     const done = note({ number: 'GH-003', state: 'delivered', total: 700 });
-    const day = carriedToday({ earlier: [late], today: [second, first, done] }, today, 'a');
+    const day = carriedToday({ earlier: [late], today: [second, first, done] }, today);
     expect(day.next).toBe(late);
     expect(day.rest).toEqual([first, second]);
     expect(day.left).toBe(3);
     expect(day.toCollect).toBe(600);
     expect(day.delivered).toBe(1);
     expect(day.handIn).toBe(700);
-    const none = carriedToday({ earlier: [], today: [done] }, today, 'a');
+    const none = carriedToday({ earlier: [], today: [done] }, today);
     expect(none.next).toBeUndefined();
     expect(none.left).toBe(0);
+    expect(carriedToday({ earlier: [], today: [] }, today).handIn).toBe(0);
   });
 });
 

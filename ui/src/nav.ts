@@ -53,7 +53,7 @@ export const KINDS = Object.keys(LISTS) as ListKind[];
  * `ClientApp` binds each id to its page, and `Shell` imports this file, so a page cannot be imported here. `pcOnly`
  * draws a route inside the PC-only layout; `record` marks a record's page, which a phone draws without its bars. */
 const TABLE = [
-  // The home page, blank for now: where a person lands after signing in, the menu's first row for everyone.
+  // The home page: where a person lands after signing in, the menu's first row for everyone (a driver's own home, the owner's for anyone else).
   {
     id: 'home',
     path: HOME_PATH,

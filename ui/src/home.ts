@@ -24,7 +24,7 @@ export const homeKindOf = (user: UserView): 'driver' | 'owner' =>
   !user.root && mayDrive(user) ? 'driver' : 'owner';
 
 /** The rows of the owner's "Đơn hàng", most pressing first. */
-export const ORDER_ROWS = ['urgent', 'late', 'turn', 'none', 'draft', 'unpaid'] as const;
+const ORDER_ROWS = ['urgent', 'late', 'turn', 'none', 'draft', 'unpaid'] as const;
 export type OrderRowKey = (typeof ORDER_ROWS)[number];
 
 /** The statuses of the order kind that stand in a stage: its own and a company's named for it. */
@@ -94,8 +94,9 @@ const collectOf = (notes: readonly DeliveryRequest[], driverId: string) =>
 export function carriedToday(
   { earlier, today }: { earlier: readonly DeliveryRequest[]; today: readonly DeliveryRequest[] },
   day: string,
-  driverId: string,
 ) {
+  // Every note carried is the person's own: their id is the one on the notes.
+  const driverId = [...earlier, ...today][0]?.driver.id ?? '';
   const waiting = sortedNotes(
     [...earlier, ...today.filter((note) => note.state === 'waiting')],
     day,

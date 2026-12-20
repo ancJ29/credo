@@ -129,7 +129,7 @@ export function HomeToday({ page, report }: { page: PageProps; report?: Report }
           rows={rowsOfToday}
         >
           {failure}
-          {!made.whole && <MadeDays {...made.line} />}
+          <MadeDays {...made.line} />
         </HomeBlock>
       )}
       {rowsOpen.length > 0 && <HomeBlock title={t('home.open')} rows={rowsOpen} />}

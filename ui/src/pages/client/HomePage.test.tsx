@@ -18,8 +18,6 @@ import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
 const TUNG = 'EMP-0005';
-const money = (amount: number) =>
-  words.orders.money.replace('{{amount}}', new Intl.NumberFormat('en').format(amount));
 const home = () => screen.findByRole('heading', { level: 2, name: words.nav.home });
 /** The person's rights as the app reads them, changed: the root signs in as another kind of person. */
 const asUser = (change: Partial<UserView>) => (spied: Spied, original: Api) => {
@@ -49,13 +47,12 @@ describe('the owner’s home', () => {
 
 /** Every day's closes, as the office left them: those given. */
 const closedAre = (records: Partial<Reconciliation>[]) => (spied: Spied) =>
-  spied.closedDaysCopy.mockImplementation(
-    async () =>
-      ({
-        changed: true,
-        version: 'v1',
-        data: { records: records.map((record, n) => ({ v: `c${n}`, record })) },
-      }) as never,
+  spied.closedDaysCopy.mockImplementation(() =>
+    Promise.resolve({
+      changed: true,
+      version: 'v1',
+      data: { records: records.map((record, n) => ({ v: `c${n}`, record })) },
+    } as never),
   );
 const closeOf = (driver: { id: string; name: string }, over: Partial<Reconciliation> = {}) =>
   ({

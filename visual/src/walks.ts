@@ -762,6 +762,18 @@ export const WALKS: Walk[] = [
         question:
           'Does it read as the same setting as for orders, with its own prefix and its own example?',
       },
+      {
+        id: '32-home',
+        number: 32,
+        path: 'main',
+        scene: { path: '/home', steps: [{ see: 'nav.home' }] },
+        sentence: {
+          en: 'The owner’s home: what waits on her as counts that open the orders (urgent, late, not yet given a day, drafts, not paid), each driver’s day today and the days not closed, and “Create order”',
+          vi: 'Trang chủ của chủ doanh nghiệp: việc đang chờ chị dưới dạng số lượng mở ra danh sách đơn (gấp, trễ, chưa hẹn ngày, nháp, chưa thu tiền), ngày giao hôm nay của từng tài xế, các ngày chưa chốt sổ và “Tạo đơn hàng”',
+        },
+        question:
+          'Does the owner’s home show first what needs her this morning, and nothing a shop with a few staff would not use?',
+      },
     ],
   },
   {
@@ -3178,6 +3190,22 @@ export const WALKS: Walk[] = [
     part: 'delivery',
     title: { en: 'Delivering with a photo', vi: 'Giao hàng kèm ảnh' },
     screens: [
+      {
+        id: 'driver-7-home',
+        number: 7,
+        path: 'main',
+        scene: {
+          path: qrLinkWith(DEMO_DRIVER_QR_SECRET, DRIVER),
+          out: true,
+          steps: [{ see: 'nav.home' }],
+        },
+        sentence: {
+          en: 'The driver’s home: how many notes are left and their cash, the next note with its customer, address, money, call and map, and “Open the note”',
+          vi: 'Trang chủ của tài xế: còn bao nhiêu phiếu và tiền cần thu, phiếu tiếp theo kèm khách, địa chỉ, tiền, gọi và bản đồ, và “Mở phiếu giao”',
+        },
+        question:
+          'Does the driver’s home show first the next note to deliver, with its call and map, and nothing else?',
+      },
       {
         id: 'driver-1-today',
         number: 1,
