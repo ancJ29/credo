@@ -4,18 +4,13 @@ import {
   CODE_TRIES,
   codeCandidates,
   codeFromName,
-  parseSignUpKeyFragment,
-  SIGN_UP_KEY_DAYS,
   SIGN_UP_WAITING,
   SIGN_UPS_WAITING_MAX,
   signUpApprovedReplySchema,
-  signUpKeyFragment,
-  signUpKeyRequestSchema,
   signUpListReplySchema,
   signUpReplySchema,
   signUpRequestSchema,
   signUpRoutes,
-  storedSignUpKeySchema,
   storedSignUpSchema,
   waitingSignUpSchema,
 } from './signups';
@@ -25,11 +20,10 @@ const OK = {
   name: 'Gạch Men Phú Quý',
   contactName: 'Nguyễn Văn An',
   contactPhone: '+84 901 234 567',
-  keyHash: HASH,
 };
 
 describe('a company’s sign-up on the wire', () => {
-  it('takes the company’s name, her own name, the phone and the key’s hash, and no address and no password', () => {
+  it('takes the company’s name, her own name and the phone, and no address, no password and no key', () => {
     expect(signUpRequestSchema.parse(OK)).toEqual(OK);
     expect(signUpRequestSchema.safeParse({ ...OK, code: 'phu-quy' }).success).toBe(false);
     expect(signUpRequestSchema.safeParse({ ...OK, password: 'Correct-horse-9!' }).success).toBe(
@@ -42,7 +36,7 @@ describe('a company’s sign-up on the wire', () => {
     }
   });
 
-  it('bounds each field: the name 1 to 200, the phone a real one, the hash 64 hex digits', () => {
+  it('bounds each field: the name 1 to 200, the phone a real one', () => {
     const bad = (change: object) => signUpRequestSchema.safeParse({ ...OK, ...change }).success;
     expect(bad({ name: '   ' })).toBe(false);
     expect(bad({ name: 'x'.repeat(201) })).toBe(false);
@@ -57,8 +51,7 @@ describe('a company’s sign-up on the wire', () => {
     expect(bad({ contactPhone: '84901234567' })).toBe(false);
     expect(bad({ contactPhone: '090-123' })).toBe(false);
     expect(bad({ contactPhone: '090 12a' })).toBe(false);
-    expect(bad({ keyHash: HASH.slice(1) })).toBe(false);
-    expect(bad({ keyHash: HASH.toUpperCase() })).toBe(false);
+    expect(bad({ keyHash: HASH })).toBe(false);
   });
 
   it('trims the name and the phone', () => {
@@ -80,7 +73,6 @@ describe('a company’s sign-up on the wire', () => {
       name: OK.name,
       contactName: OK.contactName,
       contactPhone: '0901234567',
-      keyHash: HASH,
       sentAt: 1,
     };
     expect(storedSignUpSchema.parse(stored)).toEqual(stored);
@@ -91,11 +83,12 @@ describe('a company’s sign-up on the wire', () => {
       false,
     );
     expect(storedSignUpSchema.safeParse({ ...stored, id: 'x' }).success).toBe(false);
-    const { keyHash: _key, ...shown } = stored;
+    const shown = stored;
     const item = { code: 'phu-quy', ...shown };
     expect(waitingSignUpSchema.parse(item)).toEqual(item);
     expect(waitingSignUpSchema.safeParse({ ...item, passwordHash: 'x' }).success).toBe(false);
     expect(waitingSignUpSchema.safeParse({ ...item, keyHash: HASH }).success).toBe(false);
+    expect(storedSignUpSchema.parse({ ...stored, keyHash: HASH }).keyHash).toBe(HASH);
     expect(signUpListReplySchema.parse({ signUps: [item] })).toEqual({ signUps: [item] });
     expect(signUpListReplySchema.safeParse({ signUps: [{ ...item, password: 'x' }] }).success).toBe(
       false,
@@ -113,7 +106,7 @@ describe('a company’s sign-up on the wire', () => {
     ).toBe('k7@Qm4xT!p2W');
   });
 
-  it('a request with no key’s hash, as the data set’s, parses and is listed with its owner’s name; one with no owner’s name does not', () => {
+  it('a request parses and is listed with its owner’s name; one with no owner’s name does not', () => {
     const bare = {
       name: OK.name,
       contactName: 'Nguyễn Văn An',
@@ -127,28 +120,6 @@ describe('a company’s sign-up on the wire', () => {
     );
     const { contactName: _name, ...nameless } = bare;
     expect(storedSignUpSchema.safeParse(nameless).success).toBe(false);
-  });
-
-  it('the key a company holds is a hash, a time and the root’s generation, and trades a secret of 16 to 128 safe characters', () => {
-    const key = { hash: HASH, expiresAt: 5, generation: '' };
-    expect(storedSignUpKeySchema.parse(key)).toEqual(key);
-    expect(storedSignUpKeySchema.safeParse({ ...key, secret: 'x'.repeat(40) }).success).toBe(false);
-    expect(storedSignUpKeySchema.safeParse({ ...key, hash: 'abc' }).success).toBe(false);
-    expect(SIGN_UP_KEY_DAYS).toBe(7);
-    const secret = 'A'.repeat(43);
-    expect(signUpKeyRequestSchema.parse({ secret })).toEqual({ secret });
-    expect(signUpKeyRequestSchema.safeParse({ secret: 'short' }).success).toBe(false);
-    expect(signUpKeyRequestSchema.safeParse({ secret: `${secret}!` }).success).toBe(false);
-    expect(signUpKeyRequestSchema.safeParse({ secret, extra: 1 }).success).toBe(false);
-  });
-
-  it('the secret travels in the part of a link after #, read back only where it is one', () => {
-    const secret = 'abcdefghijklmnop_-ABCDEFGHIJKLMNOPQRSTUVWXYZ0';
-    expect(signUpKeyFragment(secret)).toBe(`#key=${secret}`);
-    expect(parseSignUpKeyFragment(signUpKeyFragment(secret))).toBe(secret);
-    for (const hash of ['', '#', '#key=', '#key=short', '#other=' + secret, `#key=${secret}&x=1`]) {
-      expect(parseSignUpKeyFragment(hash), hash).toBeNull();
-    }
   });
 
   it('no more than 20 requests wait at once', () => {
@@ -168,7 +139,6 @@ describe('a company’s sign-up on the wire', () => {
     expect(recordKeys.signUp('phu-quy').startsWith(recordKeys.clientPrefix)).toBe(false);
     expect(recordKeys.signUp('phu-quy').startsWith(recordKeys.signUpPrefix)).toBe(true);
     expect(recordKeys.client('phu-quy').startsWith(recordKeys.signUpPrefix)).toBe(false);
-    expect(recordKeys.tenant('t1').signUpKey).toBe('tenant.t1.sign-up-key');
   });
 });
 

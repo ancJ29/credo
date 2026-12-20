@@ -8,6 +8,7 @@ import {
   sha256Hex,
   SIGN_UP_KEY_DAYS,
   signInRoutes,
+  signUpApprovedReplySchema,
   signUpRoutes,
   storedClientSchema,
   storedSignUpKeySchema,
@@ -36,7 +37,6 @@ afterAll(async () => {
   await cs.stop();
 });
 
-const PASSWORD = 'Correct-horse-9!';
 const PHONE = '0901234567';
 
 /** A sign-up's key as her phone makes it: a random secret, and the hash alone that is sent. */
@@ -54,18 +54,26 @@ async function stack() {
     logger: { stream: { write: (line: string) => void lines.push(line) } },
   });
   const op = await joinedOperator(t);
-  const sendSignUp = (code: string, keyHash: string, name = 'Gạch Men Phú Quý') =>
+  /** The name of `code`'s words makes that address (`phu-quy` from "phu quy"). */
+  const sendSignUp = (code: string, keyHash: string) =>
     t.app.inject({
       method: 'POST',
       url: signUpRoutes.send,
-      payload: { code, name, contactName: 'An', contactPhone: PHONE, password: PASSWORD, keyHash },
+      payload: { name: code.replace(/-/g, ' '), contactName: 'An', contactPhone: PHONE, keyHash },
     });
-  const approve = (code: string) =>
-    t.app.inject({
+  /** The first password each approval answered, by company. */
+  const passwords = new Map<string, string>();
+  const approve = async (code: string) => {
+    const reply = await t.app.inject({
       method: 'POST',
       url: signUpRoutes.approve(code),
       headers: withAuth(op.authId),
     });
+    if (reply.statusCode === 200) {
+      passwords.set(code, signUpApprovedReplySchema.parse(reply.json()).password ?? '');
+    }
+    return reply;
+  };
   const trade = (code: string, secret: string, device = DEVICE) =>
     t.app.inject({
       method: 'POST',
@@ -81,7 +89,7 @@ async function stack() {
     const line = storedClientSchema.parse(
       (await t.client.getRecord(recordKeys.client(code)))?.data,
     );
-    return { ...key, code, id: line.id, keyRecord: recordKeys.tenant(line.id).signUpKey };
+    return { ...key, code, password: passwords.get(code) ?? '', id: line.id, keyRecord: recordKeys.tenant(line.id).signUpKey };
   };
   const me = (code: string, authId: string) =>
     t.app.inject({
@@ -211,13 +219,13 @@ describe('the key a sign-up leaves on her phone trades once for her sign-in', ()
     const company = await t.opened();
     const other = await t.opened('other-co');
     const door = scoped(t.app, company.code);
-    const root = await signIn(door, { name: 'root', password: PASSWORD });
+    const root = await signIn(door, { name: 'root', password: company.password });
 
     const changed = await door.inject({
       method: 'PUT',
       url: signInRoutes.password,
       headers: withAuth(root.body.authId),
-      payload: { current: PASSWORD, password: 'Another-horse-7!' },
+      payload: { current: company.password, password: 'Another-horse-7!' },
     });
     const traded = await t.trade(company.code, company.secret);
 
@@ -373,14 +381,7 @@ describe('the key a sign-up leaves on her phone trades once for her sign-in', ()
     await t.app.inject({
       method: 'POST',
       url: signUpRoutes.send,
-      payload: {
-        code: 'phu-quy',
-        name: 'Gạch',
-        contactName: 'An',
-        contactPhone: PHONE,
-        password: PASSWORD,
-        keyHash: key.hash,
-      },
+      payload: { name: 'Phú Quý', contactName: 'An', contactPhone: PHONE, keyHash: key.hash },
     });
     order.length = 0;
 

@@ -61,9 +61,6 @@ export async function verifyAgainstNobody(password: string) {
   return null;
 }
 
-/** A first password: random, 96 bits, shown once and stored only as its hash. */
-export const newPassword = () => randomBytes(12).toString('base64url');
-
 const CLASSES = ['abcdefghijkmnopqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '@$!%*?&'];
 
 /** A password the app makes for a person: 12 characters holding a capital, a small letter, a digit

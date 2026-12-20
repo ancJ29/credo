@@ -15,6 +15,7 @@ import {
   storedUserSchema,
   scrambleJson,
   TUNNEL_TYPE,
+  passwordIsValid,
 } from '@credo/shared';
 import { partOf } from '../../tests/settings';
 import { randomBytes } from 'node:crypto';
@@ -156,7 +157,7 @@ describe('The operator makes a client from a code and the company’s name, and 
     const reply = createClientReplySchema.parse(made.json());
     expect(reply.link).toBe('/login?client-code=acme');
     expect(reply.rootName).toBe('root');
-    expect(reply.password.length).toBeGreaterThanOrEqual(16);
+    expect(passwordIsValid(reply.password)).toBe(true);
 
     const signedIn = await signIn(scoped(t.app, 'acme'), {
       name: reply.rootName,
@@ -195,6 +196,7 @@ describe('The operator makes a client from a code and the company’s name, and 
     const one = createClientReplySchema.parse((await t.make(acme)).json());
     const two = createClientReplySchema.parse((await t.make({ ...acme, code: 'beta' })).json());
     expect(one.password).not.toBe(two.password);
+    expect(passwordIsValid(two.password)).toBe(true);
   });
 
   it('refuses a code or name that is not the exact form, and writes nothing', async () => {

@@ -236,11 +236,9 @@ describe('A sign-up’s approval makes her the first person, with her phone', ()
       method: 'POST',
       url: signUpRoutes.send,
       payload: {
-        code: 'phu-quy',
-        name: 'Gạch Men Phú Quý',
+        name: 'Phú Quý',
         contactName: HER,
         contactPhone: '0901 234 567',
-        password: 'Correct-horse-9!',
         keyHash: 'cd'.repeat(32),
       },
     });
@@ -253,7 +251,8 @@ describe('A sign-up’s approval makes her the first person, with her phone', ()
     });
 
     expect(approved.statusCode).toBe(200);
-    expect(approved.json()).toEqual({ link: clientLinkPath('phu-quy') });
+    const answer = approved.json<{ link: string; password: string }>();
+    expect(answer.link).toBe(clientLinkPath('phu-quy'));
     const line = storedClientSchema.parse(
       (await t.client.getRecord(recordKeys.client('phu-quy')))?.data,
     );
@@ -265,7 +264,7 @@ describe('A sign-up’s approval makes her the first person, with her phone', ()
       extra: { phone: '0901234567' },
     });
     const door = scoped(t.app, 'phu-quy');
-    const entered = await signIn(door, { name: '0901 234 567', password: 'Correct-horse-9!' });
+    const entered = await signIn(door, { name: '0901 234 567', password: answer.password });
     expect(entered.response.json()).toMatchObject({
       user: { name: HER, person: expect.any(String) as string },
     });

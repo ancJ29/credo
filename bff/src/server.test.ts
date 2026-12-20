@@ -337,11 +337,9 @@ describe('the sign-up day a local stack holds', () => {
         url: signUpRoutes.send,
         headers: { 'x-front-door-key': DOOR },
         payload: {
-          code: 'phu-quy',
-          name: 'Gạch Men Phú Quý',
+          name: 'Phú Quý',
           contactName: 'Nguyễn Văn An',
           contactPhone: '0901 234 567',
-          password: 'Correct-horse-9!',
           keyHash: 'ab'.repeat(32),
         },
       });

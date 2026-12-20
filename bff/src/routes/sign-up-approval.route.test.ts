@@ -6,6 +6,7 @@ import {
   type CStorageClient,
   clientLinkPath,
   recordKeys,
+  passwordIsValid,
   signUpApprovedReplySchema,
   signUpListReplySchema,
   signUpRoutes,
@@ -16,7 +17,7 @@ import {
 import { partOf } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
-import { hashPassword } from '../calling/password';
+import { hashPassword, verifyPassword } from '../calling/password';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
@@ -31,12 +32,10 @@ afterAll(async () => {
 });
 
 const ASKED = {
-  code: 'phu-quy',
-  name: 'Gạch Men Phú Quý',
+  name: 'Phú Quý',
   contactName: 'Nguyễn Văn An',
   contactPhone: '0901 234 567',
   keyHash: 'ab'.repeat(32),
-  password: 'Correct-horse-9!',
 };
 
 /** A BFF with an operator joined and signed in, whose store counts the writes to any company's
@@ -107,13 +106,13 @@ describe('a stack that holds the sign-up day stamps the request and the company 
 describe('The operator lists the waiting requests, oldest first, with no password', () => {
   it('lists each with its code, name, contact and day sent, and nothing of its hash', async () => {
     const t = await operators();
-    await t.ask({ ...ASKED, code: 'first-co', name: 'First' });
+    await t.ask({ ...ASKED, name: 'First Co' });
     t.time.advance(1000);
-    await t.ask({ ...ASKED, code: 'second-co', name: 'Second' });
+    await t.ask({ ...ASKED, name: 'Second Co', keyHash: 'cd'.repeat(32) });
     // two sent in one instant keep the order of their codes
     t.time.advance(1000);
-    await t.ask({ ...ASKED, code: 'b-co', name: 'B' });
-    await t.ask({ ...ASKED, code: 'a-co', name: 'A' });
+    await t.ask({ ...ASKED, name: 'B Co', keyHash: 'ef'.repeat(32) });
+    await t.ask({ ...ASKED, name: 'A Co', keyHash: '12'.repeat(32) });
 
     const reply = await t.operator.list();
 
@@ -121,30 +120,29 @@ describe('The operator lists the waiting requests, oldest first, with no passwor
     const listed = signUpListReplySchema.parse(reply.json()).signUps;
     expect(listed.map((one) => one.code)).toEqual(['first-co', 'second-co', 'a-co', 'b-co']);
     expect(listed[0]).toMatchObject({
-      name: 'First',
+      name: 'First Co',
       contactName: ASKED.contactName,
       contactPhone: '0901234567',
     });
     expect(reply.body).not.toContain('scrypt');
-    expect(reply.body).not.toContain(ASKED.password);
     expect(reply.body).not.toContain(ASKED.keyHash);
   });
 
-  it('lists and approves a request sent before the key, with a contact’s name and no hash, beside a new one', async () => {
+  it('lists and approves an old request that holds a passwordHash and no key, beside a new one: the password is a made one and the old hash is never used', async () => {
     const t = await operators();
-    const hash = await hashPassword(ASKED.password);
+    const oldHash = await hashPassword('Old-password-1!');
     await t.client.putRecord(
       recordKeys.signUp('old-co'),
       {
         name: 'Old Co',
         contactName: 'Nguyễn Văn An',
         contactPhone: '0901 234 567',
-        passwordHash: hash,
+        passwordHash: oldHash,
         sentAt: 1,
       },
       null,
     );
-    await t.ask({ ...ASKED, code: 'new-co', name: 'New Co' });
+    await t.ask({ ...ASKED, name: 'New Co' });
 
     const reply = await t.operator.list();
 
@@ -154,34 +152,39 @@ describe('The operator lists the waiting requests, oldest first, with no passwor
     expect(listed[0]).toMatchObject({ name: 'Old Co', contactName: 'Nguyễn Văn An' });
     const approved = await t.operator.approve('old-co');
     expect(approved.statusCode).toBe(200);
+    const { password } = signUpApprovedReplySchema.parse(approved.json());
     const line = storedClientSchema.parse(
       (await t.client.getRecord(recordKeys.client('old-co')))?.data,
     );
     // No key was ever made for it: nothing trades, and the company opens as any other.
     expect(await t.client.getRecord(recordKeys.tenant(line.id).signUpKey)).toBeNull();
     expect(await t.client.getRecord(recordKeys.signUp('old-co'))).toBeNull();
+    const root = (await t.client.getRecord(recordKeys.tenant(line.id).user('root')))?.data as {
+      passwordHash: string;
+    };
+    expect(root.passwordHash).not.toBe(oldHash);
     expect(
-      (await signIn(scoped(t.app, 'old-co'), { name: 'root', password: ASKED.password })).response
-        .statusCode,
+      (await signIn(scoped(t.app, 'old-co'), { name: 'root', password: 'Old-password-1!' }))
+        .response.statusCode,
+    ).toBe(401);
+    expect(
+      (await signIn(scoped(t.app, 'old-co'), { name: 'root', password })).response.statusCode,
     ).toBe(200);
   });
 });
 
-describe('an approval makes the company with the root’s chosen password, and the request is gone', () => {
-  it('makes the index line, the settings and the root; the root signs in by the chosen password; no request is left', async () => {
+describe('an approval makes the company with a first password made by the rule, and the request is gone', () => {
+  it('makes the index line, the settings and the root; the root signs in by the answered password; no request is left', async () => {
     const t = await operators();
     await t.ask();
-    const hash = storedSignUpSchema.parse(
-      (await t.client.getRecord(recordKeys.signUp('phu-quy')))?.data,
-    ).passwordHash;
 
     const approved = await t.operator.approve('phu-quy');
 
     expect(approved.statusCode).toBe(200);
-    expect(signUpApprovedReplySchema.parse(approved.json())).toEqual({
-      link: clientLinkPath('phu-quy'),
-    });
-    expect(approved.body).not.toContain(ASKED.password);
+    const answer = signUpApprovedReplySchema.parse(approved.json());
+    expect(answer.link).toBe(clientLinkPath('phu-quy'));
+    const password = answer.password ?? '';
+    expect(passwordIsValid(password)).toBe(true);
     expect(approved.body).not.toContain('scrypt');
     const line = storedClientSchema.parse(
       (await t.client.getRecord(recordKeys.client('phu-quy')))?.data,
@@ -192,7 +195,7 @@ describe('an approval makes the company with the root’s chosen password, and t
       ASKED.name,
     );
     const root = (await t.client.getRecord(keys.user('root')))?.data as { passwordHash: string };
-    expect(root.passwordHash).toBe(hash);
+    expect(await verifyPassword(password, root.passwordHash)).toBe(true);
     // The company starts with the layer every person has, every right ticked, and no department.
     const group = staffSetupSchema.parse((await partOf(t.client, line.id, 'staff-setup'))?.record);
     expect(group.departments).toEqual([]);
@@ -201,9 +204,7 @@ describe('an approval makes the company with the root’s chosen password, and t
     // The picture of a person is on, the rest of the switches off.
     expect((await partOf(t.client, line.id, 'staff-switches'))?.record).toEqual(STARTING_SWITCHES);
     const company = scoped(t.app, 'phu-quy');
-    expect(
-      (await signIn(company, { name: 'root', password: ASKED.password })).response.statusCode,
-    ).toBe(200);
+    expect((await signIn(company, { name: 'root', password })).response.statusCode).toBe(200);
     // 16: the company opens with code + password alone
     const door = await scoped(t.app, 'phu-quy').inject({
       method: 'GET',
@@ -319,7 +320,9 @@ describe('the approval is written in the company’s activity as "client made"',
     await t.ask();
     const before = t.activity.entries.length;
 
-    await t.operator.approve('phu-quy');
+    const { password } = signUpApprovedReplySchema.parse(
+      (await t.operator.approve('phu-quy')).json(),
+    );
 
     const written = t.activity.entries.slice(before);
     const line = storedClientSchema.parse(
@@ -332,7 +335,35 @@ describe('the approval is written in the company’s activity as "client made"',
       clientId: line.id,
       memo: { outcome: 'saved' },
     });
-    expect(JSON.stringify(written[0])).not.toContain(ASKED.password);
+    expect(JSON.stringify(written[0])).not.toContain(password);
     expect(JSON.stringify(written[0])).not.toContain('scrypt');
+  });
+});
+
+describe('the approval’s first password is made anew for each company and is in no log line', () => {
+  it('differs on two approvals, and no line the BFF logs holds either', async () => {
+    const lines: string[] = [];
+    const t = await bffOn(cs, {
+      logger: { stream: { write: (line: string) => void lines.push(line) } },
+    });
+    const op = await joinedOperator(t);
+    const passwords: string[] = [];
+    for (const [at, name] of ['One Co', 'Two Co'].entries()) {
+      await t.app.inject({
+        method: 'POST',
+        url: signUpRoutes.send,
+        payload: { ...ASKED, name, keyHash: String(at + 1).repeat(64) },
+      });
+      const approved = await t.app.inject({
+        method: 'POST',
+        url: signUpRoutes.approve(name === 'One Co' ? 'one-co' : 'two-co'),
+        headers: withAuth(op.authId),
+      });
+      passwords.push(signUpApprovedReplySchema.parse(approved.json()).password ?? '');
+    }
+
+    expect(passwords[0]).not.toBe(passwords[1]);
+    expect(lines.filter((line) => line.includes('/approve')).length).toBeGreaterThan(0);
+    for (const password of passwords) expect(lines.join('\n')).not.toContain(password);
   });
 });

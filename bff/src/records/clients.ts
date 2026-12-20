@@ -31,7 +31,7 @@ import {
   tenantConfigSchema,
 } from '@credo/shared';
 import type { FastifyRequest } from 'fastify';
-import { hashPassword, newPassword } from '../calling/password';
+import { hashPassword, madePassword } from '../calling/password';
 import { HttpError } from '../errors';
 import { newId, newVersion } from '../ids';
 import { newSettings, type PartName, plain } from './settings';
@@ -206,18 +206,17 @@ export async function createClient(
   storage: CStorageClient,
   client: NewClient,
 ): Promise<{ id: string; password: string } | 'taken'> {
-  const password = newPassword();
+  const password = madePassword();
   const made = await writeClient(storage, client, () => hashPassword(password), false);
   return made === 'taken' ? 'taken' : { id: made.id, password };
 }
 
-/** The approval of a company's own sign-up: the root's password hash the request carries, unchanged,
- * so no first password is minted or returned. */
+/** The approval of a company's own sign-up: the root's first password is made here, by the app's rule,
+ * returned once and stored as its hash alone. */
 export async function createClientFromSignUp(
   storage: CStorageClient,
   client: NewClient,
-  passwordHash: string,
-): Promise<{ id: string } | 'taken'> {
+): Promise<{ id: string; password: string } | 'taken'> {
   // Only the approval of a sign-up makes a company this way: it starts with code + password alone.
   const started = {
     ...client,
@@ -226,7 +225,9 @@ export async function createClientFromSignUp(
     switches: STARTING_SWITCHES,
     firstSetup: true,
   };
-  return await writeClient(storage, started, () => Promise.resolve(passwordHash), true);
+  const password = madePassword();
+  const made = await writeClient(storage, started, () => hashPassword(password), true);
+  return made === 'taken' ? 'taken' : { id: made.id, password };
 }
 
 /**
