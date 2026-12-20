@@ -23,7 +23,7 @@ export type SeedCtx = {
   /** Read and say what would be added; no call that writes. */
   check: boolean;
   /** How many each area added so far, set where an area has begun to add. */
-  tally: { staff?: number; customers?: number };
+  tally: { staff?: number; customers?: number; products?: number };
 };
 
 /** What a terminal gives a prompt: the keys in, the text out. */
