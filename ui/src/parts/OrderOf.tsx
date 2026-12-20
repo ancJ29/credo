@@ -44,6 +44,7 @@ import { CustomerReturn } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { OrderCorrected } from './CorrectedNotice';
 import { useUrgent } from './OrderUrgent';
+import { useOutside } from './OrderOutside';
 import { OrderCorrect, OrderMoveDay } from './OrderCorrect';
 import { useTurns } from '../turns';
 import { NeverSignedIn } from './NeverSignedIn';
@@ -200,6 +201,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     record.restart();
   };
   const urgent = useUrgent(page, doc, typed, (saved) => putOrder(client, saved), onTheirs);
+  const outside = useOutside(page, doc, editor, (saved) => putOrder(client, saved), onTheirs);
   const save = (request: SaveOrderRequest, changed: string[]) =>
     void record.save<Extract<OrderResult, { kind: 'done' }>>(
       () => page.api.saveOrder(id, request),
@@ -310,7 +312,10 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         opensToDeliver(page.user, { ...doc.record.request, state: 'waiting' })) ||
       (editor &&
         (doc.record.state === 'draft' ||
-          (doc.record.state === 'confirmed' && doc.record.request === null && !confirmFirst))));
+          (doc.record.state === 'confirmed' &&
+            doc.record.request === null &&
+            doc.record.outside === undefined &&
+            !confirmFirst))));
 
   // The notices' acts, each filled only where nothing before it is: the page has one filled button.
   const backMain = doc !== null && !otherMain && mayReceiveBack(page, doc);
@@ -339,6 +344,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       mayEdit={editor}
       mayCancel={canceller}
       urgent={phone ? undefined : urgent.act}
+      outside={outside}
       asking={asking}
       onAsk={setAsking}
       onDone={stored}
