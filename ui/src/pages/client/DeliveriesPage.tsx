@@ -208,6 +208,8 @@ export function DeliveriesPage(page: PageProps) {
                 page.today(),
               );
               const figures = driverDay(rows, driver.id);
+              // The one rule for a driver's sum: some delivered note holds a total (`driverDay`).
+              const driverCollects = seesSum && figures.collects;
               const closed = closedDays.find((one) => one.driver.id === driver.id);
               return (
                 <NotesCard
@@ -218,16 +220,13 @@ export function DeliveriesPage(page: PageProps) {
                   today={page.today()}
                   whole={made.whole}
                   wide={wide}
-                  collects={seesSum && mine.some((note) => note.total !== undefined)}
+                  collects={driverCollects}
                   // A closed day's sum is the one it was closed on: a delivery made beside it is not in it.
                   toCollect={closed?.toCollect ?? figures.toCollect}
                   delivered={figures.delivered.length}
                   closed={closed}
                   language={language}
-                  cells={withTotal(
-                    ['customer', 'address', 'order'],
-                    seesSum && mine.some((note) => note.total !== undefined),
-                  )}
+                  cells={withTotal(['customer', 'address', 'order'], driverCollects)}
                   word={wordOf}
                   colour={colourOf}
                   icon={iconOf}

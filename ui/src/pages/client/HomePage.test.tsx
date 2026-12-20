@@ -11,7 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { changeRequests, holdRequests } from '../../../tests/deliveries';
 import { changeOrders, holdOrders } from '../../../tests/orders';
-import type { Api } from '../../api';
+import { type Api, ApiError } from '../../api';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -123,6 +123,23 @@ describe('the owner’s home, at every width and for every kind of person', () =
     openApp('/home', { empty: true, override: (spied) => holdRequests(spied, []) });
     expect(await screen.findByText(words.home.nothing, {}, { timeout: 8000 })).toBeTruthy();
     expect(screen.getByRole('link', { name: words.orders.new })).toBeTruthy();
+  });
+
+  it('tidy-home: where the orders cannot be read the block says so with "Thử lại", never nothing to do, and reads them again', async () => {
+    atWidth('phone');
+    let down = true;
+    openApp('/home', {
+      override: (spied, original) =>
+        spied.ordersCopy.mockImplementation((...asked) =>
+          down ? Promise.reject(new ApiError(503)) : original.ordersCopy(...asked),
+        ),
+    });
+    expect(await screen.findByText(words.common.loadFailed)).toBeTruthy();
+    expect(screen.queryByText(words.home.nothing)).toBeNull();
+    down = false;
+    await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
+    expect(await screen.findByText(words.home.draft)).toBeTruthy();
+    expect(screen.queryByText(words.common.loadFailed)).toBeNull();
   });
 
   it('home-pages#6: a person who may open the orders and the deliveries and see no price reads no money; one who may open nothing reads the one line and no press', async () => {

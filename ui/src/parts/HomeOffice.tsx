@@ -1,9 +1,12 @@
 import { addDays, dayCopy } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { FormMessage } from '../components/molecules/FormMessage';
 import { Tag } from '../components/atoms/Tag';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { useCodesNow } from '../codeNow';
 import { useCopies } from '../copies';
+import { shortDay } from '../day';
 import { useStatusWords } from '../flow';
 import { driversOf, openDaysOf, type OrderRowKey, orderRows } from '../home';
 import { useMoney } from '../number';
@@ -14,7 +17,7 @@ import { useTurns } from '../turns';
 import { MadeDays } from './MadeDays';
 import { CopyFailed } from './CopyAge';
 import { driverDayPath } from './DayDeliveries';
-import { HomeBlock, type HomeRow, type Report, useReportEmpty } from './HomeBlock';
+import { HomeBlock, type HomeRow } from './HomeBlock';
 
 /** The days before today whose drivers' closes the home looks for. */
 const DAYS_BACK = 6;
@@ -29,14 +32,8 @@ const ORDER_WORDS = {
   unpaid: 'home.unpaid',
 } as const satisfies Record<OrderRowKey, string>;
 
-/**
- * "Đơn hàng" on the home: what waits on the person among the orders the orders' list itself reads, each row a count that
- * opens that list with the very filter set ("Đơn gấp", "Giao trễ", "Cần bạn xử lý", "Chưa hẹn ngày", "Đơn nháp", "Chưa
- * thu tiền" with what is left to take), a row only when it is not 0. Nothing is drawn when no row is.
- */
-export function HomeOrders({ page, report }: { page: PageProps; report?: Report }) {
-  const { t } = useTranslation();
-  const money = useMoney();
+/** What the home reads of the orders: the rows, whether the read failed, and whether the block has nothing to say once it is read. */
+export function useHomeOrders(page: PageProps) {
   const loaded = useOrders(page, keptWeeks(page.lists));
   const words = useStatusWords(page);
   const turns = useTurns(page, words.flow);
@@ -49,9 +46,44 @@ export function HomeOrders({ page, report }: { page: PageProps; report?: Report 
           prices,
           mine: (order) => turns.isMine(order, loaded.liveOf(order.id)),
         });
-  useReportEmpty(report, 'orders', loaded.settled && rows.length === 0);
-  if (rows.length === 0) return null;
-  const marks: HomeRow[] = rows.map(({ key, count, link, sum }) => ({
+  return {
+    rows,
+    failed: loaded.status === 'failed',
+    reload: loaded.reload,
+    checkFailed: loaded.checkFailed,
+    dayMissed: loaded.dayMissed,
+    empty: loaded.settled && rows.length === 0,
+  };
+}
+export type HomeOrdersRead = ReturnType<typeof useHomeOrders>;
+
+/**
+ * "Đơn hàng" on the home: what waits on the person among the orders the orders' list itself reads, each row a count that
+ * opens that list with the very filter set ("Đơn gấp", "Giao trễ", "Cần bạn xử lý", "Chưa hẹn ngày", "Đơn nháp", "Chưa
+ * thu tiền" with what is left to take), a row only when it is not 0. Nothing is drawn when no row is; where the orders cannot
+ * be read it says so, with "Thử lại", and where a check failed over what is held it says so above the rows.
+ */
+export function HomeOrders({ orders }: { orders: HomeOrdersRead }) {
+  const { t } = useTranslation();
+  const money = useMoney();
+  if (orders.failed) {
+    return (
+      <HomeBlock title={t('nav.orders')}>
+        <FormMessage
+          kind="error"
+          act={
+            <ActionButton meaning="other" onClick={orders.reload}>
+              {t('common.retry')}
+            </ActionButton>
+          }
+        >
+          {t('common.loadFailed')}
+        </FormMessage>
+      </HomeBlock>
+    );
+  }
+  if (orders.rows.length === 0) return null;
+  const marks: HomeRow[] = orders.rows.map(({ key, count, link, sum }) => ({
     key,
     name: t(ORDER_WORDS[key]),
     side: (
@@ -64,18 +96,15 @@ export function HomeOrders({ page, report }: { page: PageProps; report?: Report 
     ),
     to: link,
   }));
-  return <HomeBlock title={t('nav.orders')} rows={marks} />;
+  return (
+    <HomeBlock title={t('nav.orders')} rows={marks}>
+      <CopyFailed failed={orders.checkFailed} missed={orders.dayMissed} />
+    </HomeBlock>
+  );
 }
 
-/**
- * "Giao hàng hôm nay" on the home: a row a driver who holds a note of today (how many notes and how many delivered, the cash to
- * bring back or "Đã chốt sổ" once the day is closed), each opening that driver's day; under it "Chưa chốt sổ", a row for each
- * driver and day of the six days before that delivered something and was never closed. No count and no sum is drawn before every
- * day is read.
- */
-export function HomeToday({ page, report }: { page: PageProps; report?: Report }) {
-  const { t } = useTranslation();
-  const money = useMoney();
+/** What the home reads of the deliveries of today and the six days before, and of the closes of those days. */
+export function useHomeToday(page: PageProps) {
   const collects = seesCollect(page.user);
   const day = page.today();
   const codes = useCodesNow(page, ['staff']);
@@ -94,8 +123,29 @@ export function HomeToday({ page, report }: { page: PageProps; report?: Report }
   }));
   const todays = driversOf(records, day, closedOn[DAYS_BACK].closed ?? []);
   const open = made.whole ? openDaysOf(records, closedOn.slice(0, DAYS_BACK)) : [];
-  useReportEmpty(report, 'today', made.whole && todays.length === 0 && open.length === 0);
-  const failure = <CopyFailed failed={copy.checkFailed || closes.heldFailed} />;
+  return {
+    collects,
+    day,
+    made,
+    todays,
+    open,
+    failed: copy.checkFailed || closes.heldFailed,
+    empty: made.whole && todays.length === 0 && open.length === 0,
+  };
+}
+export type HomeTodayRead = ReturnType<typeof useHomeToday>;
+
+/**
+ * "Giao hàng hôm nay" on the home: a row a driver who holds a note of today (how many notes and how many delivered, the cash to
+ * bring back or "Đã chốt sổ" once the day is closed), each opening that driver's day; under it "Chưa chốt sổ", a row for each
+ * driver and day of the six days before that delivered something and was never closed. No count and no sum is drawn before every
+ * day is read.
+ */
+export function HomeToday({ today }: { today: HomeTodayRead }) {
+  const { t } = useTranslation();
+  const money = useMoney();
+  const { collects, day, made, todays, open, failed } = today;
+  const failure = <CopyFailed failed={failed} />;
   if (todays.length === 0 && open.length === 0) {
     return made.whole ? null : (
       <HomeBlock title={t('home.today')}>
@@ -119,7 +169,7 @@ export function HomeToday({ page, report }: { page: PageProps; report?: Report }
   );
   const rowsOpen: HomeRow[] = open.map(({ day: one, driver, toCollect, collects: held }) => ({
     key: `${one}-${driver.id}`,
-    name: `${driver.name} · ${`${one.slice(8)}/${one.slice(5, 7)}`}`,
+    name: `${driver.name} · ${shortDay(one)}`,
     side: collects && held ? money(toCollect) : undefined,
     to: driverDayPath(one, driver.id),
   }));
