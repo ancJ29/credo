@@ -16,7 +16,13 @@ import {
   seenRequestSchema,
   returnProblem,
   mayReopen,
+  mayGoOutside,
+  awaitsOutside,
+  outsideSentAt,
+  outsideOrderRequestSchema,
+  outsideDoneRequestSchema,
   reopenOrderRequestSchema,
+  sameValue,
   returnRequestSchema,
   serverDay,
   statusOf,
@@ -126,6 +132,7 @@ export function registerOrderStatusRoutes(
             confirmedOn: _on,
             dropped: _dropped,
             corrected: _corrected,
+            outside: _outside,
             ...rest
           } = found.record;
           return [
@@ -303,6 +310,102 @@ export function registerOrderStatusRoutes(
         : await changeAll(request, [orderPart] as const);
       const [saved, moved] = done as [(typeof done)[0], (typeof done)[1] | undefined];
       return { ...entered(request, entry, saved), request: moved ? movedOf(moved) : null };
+    },
+  );
+
+  /** An order handed over with no company delivery ("Giao ngoài", `orders.canEdit`), over the version read, while it is
+   * confirmed with no live delivery (`mayGoOutside`): at the counter it is fulfilled at once (one engine press `fulfil`);
+   * with a carrier it is sent (the press `send`) and lands on "Đã gửi" where the company's flow holds it, else keeps its
+   * step. No delivery is made. A version moved where the order already stands as asked is answered as it stands; any other
+   * moved version, or an order not offered it, is a 409. */
+  app.post(
+    orderRoutes.outside(':id'),
+    guarded(right('orders.canEdit'), { audit: 'order.outside', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(outsideOrderRequestSchema, request.body);
+      const id = filedIdOf(request, 'orders');
+      const held = await findFiled(request.storage, 'orders', id);
+      const link = held.record.request;
+      const flow = await readFlow(request.storage);
+      const act = flowAct(
+        flow,
+        [
+          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
+          { kind: 'order', of: listOf('orders', id), pressed: id },
+        ],
+        (lookup) => {
+          const found = mustFind(lookup(listOf('orders', id)), id);
+          if (found.v !== body.version) {
+            if (sameValue(found.record.outside, body.outside)) return [];
+            throw conflict(found);
+          }
+          if (!mayGoOutside(found.record)) throw conflict(found);
+          const { dropped: _dropped, ...rest } = found.record;
+          const next: Order = { ...rest, outside: body.outside };
+          const sentAt = outsideSentAt(flow);
+          return [
+            body.outside.how === 'counter'
+              ? { kind: 'order', id, button: 'fulfil', next }
+              : {
+                  kind: 'order',
+                  id,
+                  button: 'send',
+                  next,
+                  ...(sentAt === undefined ? {} : { status: sentAt }),
+                },
+          ];
+        },
+        stampOf(whoOf(request), now(), dateNow()),
+      );
+      const done = await changeAll(request, act.parts, act.fresh);
+      entry.flowed(act.flowed());
+      const [withdrawn, saved] = link ? done : [null, done[0]];
+      return {
+        ...entered(request, entry, saved),
+        request: withdrawn && movedOf(withdrawn),
+      };
+    },
+  );
+
+  /** An order sent with a carrier marked delivered (`orders.canEdit`), over the version read: one engine press `fulfil`,
+   * with no driver and no delivery. A version moved where the order is already fulfilled so is answered as it stands;
+   * any other moved version, or an order not waiting on a carrier, is a 409. */
+  app.post(
+    orderRoutes.outsideDone(':id'),
+    guarded(right('orders.canEdit'), { audit: 'order.outside-done', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(outsideDoneRequestSchema, request.body);
+      const id = filedIdOf(request, 'orders');
+      const held = await findFiled(request.storage, 'orders', id);
+      const link = held.record.request;
+      const act = flowAct(
+        await readFlow(request.storage),
+        [
+          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
+          { kind: 'order', of: listOf('orders', id), pressed: id },
+        ],
+        (lookup) => {
+          const found = mustFind(lookup(listOf('orders', id)), id);
+          if (found.v !== body.version) {
+            if (found.record.state === 'fulfilled' && found.record.outside?.how === 'carrier') {
+              return [];
+            }
+            throw conflict(found);
+          }
+          if (!awaitsOutside(found.record)) throw conflict(found);
+          return [{ kind: 'order', id, button: 'fulfil', next: found.record }];
+        },
+        stampOf(whoOf(request), now(), dateNow()),
+      );
+      const done = await changeAll(request, act.parts, act.fresh);
+      entry.flowed(act.flowed());
+      const [withdrawn, saved] = link ? done : [null, done[0]];
+      return {
+        ...entered(request, entry, saved),
+        request: withdrawn && movedOf(withdrawn),
+      };
     },
   );
 
