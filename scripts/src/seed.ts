@@ -13,6 +13,7 @@ import {
 import { sealedFetch } from './ridge-seal';
 import { seedCustomers } from './seed-customers';
 import { type PickItem, type SeedCtx, Stop } from './seed-prompt';
+import { seedProducts } from './seed-products';
 import { seedStaff } from './seed-staff';
 
 export type SeedIo = {
@@ -36,6 +37,7 @@ export type SeedIo = {
 const AREAS = {
   staff: { words: "staff: the demo's departments, positions and people", counted: 'people' },
   customers: { words: "customers: the demo's six customers", counted: 'customers' },
+  products: { words: "products: the demo's seven products", counted: 'products' },
 } as const;
 type Area = keyof typeof AREAS;
 const AREA_NAMES = Object.keys(AREAS) as Area[];
@@ -81,12 +83,12 @@ function addressOf(typed: string): string {
 }
 
 /**
- * `pnpm seed` adds the demo's staff and customers to one company of a running app. `--areas
- * staff,customers` names what to add; without it the first thing asked is a screen of checkboxes
- * (both ticked at first), and the line that gives the same run without the question is printed.
+ * `pnpm seed` adds the demo's staff, customers and products to one company of a running app. `--areas
+ * staff,customers,products` names what to add; without it the first thing asked is a screen of checkboxes
+ * (all ticked at first), and the line that gives the same run without the question is printed.
  * Then it asks for the app's address, the company's code and its root's password (typed unseen),
  * signs in as that root through the app's own API (every call sealed, as a page sends it), and adds
- * only what the company does not hold, the areas always in the order staff, customers; each area's
+ * only what the company does not hold, the areas always in the order staff, customers, products; each area's
  * file says what it adds. Nothing is changed or removed, a second run adds nothing, and the session
  * is signed out at the end. `--check` signs in, reads and says what it would add, and makes no call
  * that writes but the sign-in and the sign-out; what only the app knows (a code held by a person
@@ -186,7 +188,7 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
     try {
       const ctx: SeedCtx = { call, read, auth, out: io.out, check: args.check, tally };
       for (const area of areas) {
-        await (area === 'staff' ? seedStaff(ctx) : seedCustomers(ctx));
+        await { staff: seedStaff, customers: seedCustomers, products: seedProducts }[area](ctx);
       }
       if (args.check) io.out('check: nothing was added');
       return 0;
