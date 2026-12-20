@@ -429,21 +429,28 @@ rewrite_guard() {
   must "$1" "a behaviour admits plain HTTP" \
     '.Resources.Distribution.Properties.DistributionConfig | [.DefaultCacheBehavior, .CacheBehaviors[]] | all(.ViewerProtocolPolicy == "redirect-to-https" or .ViewerProtocolPolicy == "https-only")'
 }
-# rewrite_run <json>: the CloudFront Function's own code, run under Node on paths; prints "<path> <uri>"
+# rewrite_run <json> [host] [paths]: the CloudFront Function's own code, run under Node on paths (a space-separated
+# list, the app's own by default) with the request's host header when one is given; prints "<path> <uri>"
 rewrite_run() {
   jq -r '.Resources.UiRewrite.Properties.FunctionCode' "$1" >"$WORK/rewrite.js"
-  node -e '
+  REWRITE_HOST="${2:-}" REWRITE_PATHS="${3:-/ /login /operator /settings/brand /assets/app-3fa9.js /favicon.svg /index.html /a.b/login}" node -e '
     const vm = require("vm"), fs = require("fs");
     const ctx = {};
     vm.runInNewContext(fs.readFileSync(process.argv[1], "utf8"), ctx);
-    for (const uri of ["/", "/login", "/operator", "/settings/brand", "/assets/app-3fa9.js", "/favicon.svg", "/index.html", "/a.b/login"]) {
+    const headers = process.env.REWRITE_HOST ? { host: { value: process.env.REWRITE_HOST } } : {};
+    for (const uri of process.env.REWRITE_PATHS.split(" ")) {
       const query = { "client-code": { value: "acme" } };
-      const out = ctx.handler({ request: { uri, querystring: query, headers: {} } });
+      const out = ctx.handler({ request: { uri, querystring: query, headers: { ...headers } } });
       console.log(uri + " " + out.uri + (JSON.stringify(out.querystring) === JSON.stringify(query) ? "" : " QUERY-LOST"));
     }
   ' "$WORK/rewrite.js" 2>&1 | tr '\n' ';'
 }
 rewrite_wanted='/ /index.html;/login /index.html;/operator /index.html;/settings/brand /index.html;/assets/app-3fa9.js /assets/app-3fa9.js;/favicon.svg /favicon.svg;/index.html /index.html;/a.b/login /index.html;'
+# the landing's host (first label app): / and /en are its pages, everything else as for any host
+rewrite_landing_paths='/ /en /en/ /sign-up /login /assets/app-3fa9.js /favicon.svg /landing/index.vi.html /en/pricing'
+rewrite_landing_wanted='/ /landing/index.vi.html;/en /landing/index.en.html;/en/ /landing/index.en.html;/sign-up /index.html;/login /index.html;/assets/app-3fa9.js /assets/app-3fa9.js;/favicon.svg /favicon.svg;/landing/index.vi.html /landing/index.vi.html;/en/pricing /index.html;'
+rewrite_other_paths='/ /en /en/'
+rewrite_other_wanted='/ /index.html;/en /index.html;/en/ /index.html;'
 # row 26: the UI's bucket is private and read by the distribution alone
 # shellcheck disable=SC2016 # jq programs and the template's text, in single quotes
 bucket_guard() {
@@ -545,6 +552,13 @@ refuses "  the log's port with a default is refused" "AuditPort has a default" \
 
 passes "the page rewrite, the behaviours and no error pages (row 25)" rewrite_guard "$WORK/env.json"
 check "  a path with no extension is the app's page, a file is itself, the query is kept" "$rewrite_wanted" "$(rewrite_run "$WORK/env.json")"
+check "  on app.<domain> alone, / and /en (and /en/) are the landing's pages; /sign-up, a sign-in link, a file and an unlisted slug are as for any host, the query kept" "$rewrite_landing_wanted" "$(rewrite_run "$WORK/env.json" app.ridge.cr3do.dev "$rewrite_landing_paths")"
+check "  the host is read without its case or a port" "$rewrite_landing_wanted" "$(rewrite_run "$WORK/env.json" APP.Ridge.cr3do.dev:443 "$rewrite_landing_paths")"
+for other_host in acme.ridge.cr3do.dev operator.ridge.cr3do.dev www.ridge.cr3do.dev ridge.cr3do.dev d111111abcdef8.cloudfront.net xapp.ridge.cr3do.dev acme.app.ridge.cr3do.dev; do
+  check "  on $other_host every path is the app's, as before" "$rewrite_other_wanted" "$(rewrite_run "$WORK/env.json" "$other_host" "$rewrite_other_paths")"
+done
+check "  and on any host the app's table of paths is as before" "$rewrite_wanted" "$(rewrite_run "$WORK/env.json" acme.ridge.cr3do.dev)"
+check "  a request with no host header is the app's" "$rewrite_other_wanted" "$(rewrite_run "$WORK/env.json" '' "$rewrite_other_paths")"
 refuses "  an error page turned into the app's page is refused" "CustomErrorResponses" \
   rewrite_guard "$(mut '.Resources.Distribution.Properties.DistributionConfig.CustomErrorResponses = [{"ErrorCode":404,"ResponseCode":200,"ResponsePagePath":"/index.html"}]')"
 refuses "  the rewrite on the /api/* behaviour is refused" "/api/* is not the one extra behaviour" \
@@ -556,8 +570,12 @@ refuses "  plain HTTP is refused" "admits plain HTTP" \
 # a rewrite that sends every path to the page (files too) is not the wanted one
 jq -c '.Resources.UiRewrite.Properties.FunctionCode = "function handler(event) { event.request.uri = \"/index.html\"; return event.request; }"' "$WORK/env.json" >"$WORK/env-rewrite-all.json"
 check "  a rewrite that also takes the files is told apart" no "$([ "$(rewrite_run "$WORK/env-rewrite-all.json")" = "$rewrite_wanted" ] && echo yes || echo no)"
-jq -c '.Resources.UiRewrite.Properties.FunctionCode |= sub("return request;"; "request.querystring = {}; return request;")' "$WORK/env.json" >"$WORK/env-rewrite-query.json"
+jq -c '.Resources.UiRewrite.Properties.FunctionCode |= gsub("return request;"; "request.querystring = {}; return request;")' "$WORK/env.json" >"$WORK/env-rewrite-query.json"
 check "  and one that drops the query (the client's code)" no "$([ "$(rewrite_run "$WORK/env-rewrite-query.json")" = "$rewrite_wanted" ] && echo yes || echo no)"
+jq -c '.Resources.UiRewrite.Properties.FunctionCode |= sub("host.split\\(.\\..\\)\\[0\\] === .app."; "true")' "$WORK/env.json" >"$WORK/env-rewrite-anyhost.json"
+check "  a rewrite that serves the landing on every host is told apart" no "$([ "$(rewrite_run "$WORK/env-rewrite-anyhost.json" acme.ridge.cr3do.dev "$rewrite_other_paths")" = "$rewrite_other_wanted" ] && echo yes || echo no)"
+jq -c '.Resources.UiRewrite.Properties.FunctionCode |= sub("request.uri = ./landing/index.vi.html.;"; "request.uri = \"/landing/index.vi.html\"; request.querystring = {};")' "$WORK/env.json" >"$WORK/env-rewrite-landq.json"
+check "  and one that drops the query on the landing's page" no "$([ "$(rewrite_run "$WORK/env-rewrite-landq.json" app.ridge.cr3do.dev "$rewrite_landing_paths")" = "$rewrite_landing_wanted" ] && echo yes || echo no)"
 
 passes "the UI's bucket is private and read by the distribution alone (row 26)" bucket_guard "$WORK/env.json"
 refuses "  a bucket that allows public policy is refused" "block all public access" \
@@ -4822,6 +4840,10 @@ echo "exports.handler = async () => ({build: '$app_sha'});" >"$E2E/index.js"
 echo '<div id="root"></div>' >"$E2E/ui/index.html"
 echo 'body{}' >"$E2E/ui/assets/index-abc123.css"
 echo "console.log('$app_sha');" >"$E2E/ui/assets/index-abc123.js"
+mkdir -p "$E2E/ui/landing"
+echo '<h1>vi</h1>' >"$E2E/ui/landing/index.vi.html"
+echo '<h1>en</h1>' >"$E2E/ui/landing/index.en.html"
+echo '[""]' >"$E2E/ui/landing/pages.json"
 export APP_BUNDLE=$E2E/index.js APP_UI_DIR=$E2E/ui
 git_e2e() { git -C "$E2E/repo" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false "$@"; }
 line_of() { grep -n -- "$1" "$S/aws.calls" | head -n 1 | cut -d: -f1; }
@@ -4843,6 +4865,13 @@ check "  the environment goes first, then the code, then the description, then t
     [ "$(line_of 'lambda update-function-code')" -lt "$(line_of 'lambda update-function-configuration .*--description')" ] &&
     [ "$(line_of 'lambda update-function-configuration .*--description')" -lt "$(line_of 's3 cp .*--exclude index.html')" ] &&
     [ "$(line_of 's3 cp .*--exclude index.html')" -lt "$(line_of 's3 cp .*index.html --cache-control no-cache')" ] && echo yes || echo no)"
+check "  the landing's pages go between the hashed files and index.html: the html and then pages.json, each kept no-cache with its own type, and the hashed files' send leaves them out" "1 1 1 yes" \
+  "$(grep -c "s3 cp .*/ui/landing/ s3://ui-test-bucket/landing/ --recursive --exclude \* --include \*.html --cache-control no-cache --content-type text/html; charset=utf-8" "$S/aws.calls" || true) \
+$(grep -c "s3 cp .*/ui/landing/ s3://ui-test-bucket/landing/ --recursive --exclude \* --include pages.json --cache-control no-cache --content-type application/json; charset=utf-8" "$S/aws.calls" || true) \
+$(grep -c "s3 cp .*/ui/ s3://ui-test-bucket/ --recursive --exclude index.html --exclude landing/\*.html --exclude landing/pages.json --cache-control public, max-age=31536000, immutable" "$S/aws.calls" || true) \
+$([ "$(line_of 's3 cp .*--exclude index.html')" -lt "$(line_of 's3 cp .*--include \*.html')" ] &&
+    [ "$(line_of 's3 cp .*--include \*.html')" -lt "$(line_of 's3 cp .*--include pages.json')" ] &&
+    [ "$(line_of 's3 cp .*--include pages.json')" -lt "$(line_of 's3 cp .*index.html --cache-control no-cache')" ] && echo yes || echo no)"
 check "  the zip holds the bundle as index.js, and its checksum was compared" "$(cksum <"$E2E/index.js")" "$(unzip -p "$S/code.zip" index.js | cksum)"
 check "  the settings carry the commit as the description, and ridge's subnet and the BFF's group" "$app_sha subnet-test sg-0bff" \
   "$(cat "$S/description") $(sed -n 's/^SubnetIds=\([^,]*\),SecurityGroupIds=\(.*\)$/\1 \2/p' "$S/vpc")"
