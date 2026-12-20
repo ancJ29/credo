@@ -5587,6 +5587,8 @@ rp_make_copy() { # <code>: the operator's own create on this state's database; p
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
 }
+# The length of a first password the app makes (madePassword: 4 classes + 8 more): bff/src/calling/password.ts
+RP_PW_LEN=12
 rp_lines() { grep -c -- "$1" "$OPS_LOG_DIR"/*.log || true; }
 rp_calls() { cat "$S/aws.calls" "$S/ssh.calls" 2>/dev/null | wc -l | tr -d ' '; }
 rp_exits() { grep -c -e '-O exit' "$S/ssh.calls" || true; }
@@ -5617,7 +5619,7 @@ check "the BFF's service exists on the box, for the copies to be made with it" 0
 old1=$(rp_make_copy "$c1")
 old2=$(rp_make_copy "$c2")
 old3=$(rp_make_copy "$c3")
-check "three demo copies exist, each with its first root password" "16 16 16" "${#old1} ${#old2} ${#old3}"
+check "three demo copies exist, each with its first root password" "$RP_PW_LEN $RP_PW_LEN $RP_PW_LEN" "${#old1} ${#old2} ${#old3}"
 check "  and each root signs in with it" "200 200 200" "$(rp_status "$c1" "$old1") $(rp_status "$c2" "$old2") $(rp_status "$c3" "$old3")"
 
 # refused before the box is opened: no aws call, no ssh, and no root changed
@@ -5880,7 +5882,7 @@ GITHUB_ACTIONS='' e2e_run app.sh ridge
 check "the BFF's service exists on the stand-in box, for the two copies to be made with it" 0 "$RC"
 crr_pw=$(rp_make_copy "$c1")
 crr_pw=$crr_pw$(rp_make_copy "$c2")
-check "two demo copies exist on the live stand-in" 32 "${#crr_pw}"
+check "two demo copies exist on the live stand-in" "$((2 * RP_PW_LEN))" "${#crr_pw}"
 BOX=$S/box
 mkdir -p "$BOX/records" "$BOX/etc" "$BOX/opt" "$BOX/run" "$BOX/bin"
 ln -s "$S/db/c-storage.db" "$BOX/records/c-storage.db"
