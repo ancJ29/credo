@@ -1,17 +1,46 @@
 import { can } from '@credo/shared';
 import { IconPlus } from '@tabler/icons-react';
-import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageState } from '../../components/organisms/PageState';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ICON_SIZES } from '../../design-system/tokens';
-import { HomeMine } from '../../parts/HomeMine';
-import { HomeOrders, HomeToday } from '../../parts/HomeOffice';
+import { HomeMine, useHomeMine, type HomeMineRead } from '../../parts/HomeMine';
+import {
+  HomeOrders,
+  HomeToday,
+  useHomeOrders,
+  useHomeToday,
+  type HomeOrdersRead,
+  type HomeTodayRead,
+} from '../../parts/HomeOffice';
 import { PageShell } from '../../parts/PageShell';
 import { mayDrive, mayOpen } from '../../nav';
 import type { PageProps } from '../../page';
-import { useCarried } from '../../sees';
 import { usePhone } from '../../usePhone';
+
+/** The blocks, from what they read; where every one is empty the page says there is nothing to do. */
+function OwnerBlocks({
+  page,
+  mine,
+  orders,
+  today,
+}: {
+  page: PageProps;
+  mine: HomeMineRead | undefined;
+  orders: HomeOrdersRead | undefined;
+  today: HomeTodayRead | undefined;
+}) {
+  const { t } = useTranslation();
+  const quiet = [mine, orders, today].every((one) => one === undefined || one.empty);
+  return (
+    <>
+      {mine && !mine.nothing && <HomeMine page={page} mine={mine} />}
+      {orders && <HomeOrders orders={orders} />}
+      {today && <HomeToday today={today} />}
+      {quiet && <PageState state="empty">{t('home.nothing')}</PageState>}
+    </>
+  );
+}
 
 /**
  * The owner's home, which the office and the warehouse have too, each block drawn only where the person may open what it
@@ -23,20 +52,10 @@ export function OwnerHome(page: PageProps) {
   const { t } = useTranslation();
   const phone = usePhone();
   const { user } = page;
-  const carried = useCarried(page);
-  const drives = mayDrive(user);
-  const orders = mayOpen(user, 'orders');
-  const deliveries = mayOpen(user, 'deliveries');
-  // Which blocks have said they hold nothing; the page says "nothing to do" once every block it draws has.
-  const [emptied, setEmptied] = useState<Record<string, boolean>>({});
-  const report = useCallback(
-    (block: string, empty: boolean) => setEmptied((held) => ({ ...held, [block]: empty })),
-    [],
-  );
-  const drawn = [drives && 'mine', orders && 'orders', deliveries && 'today'].filter(
-    (block) => block !== false,
-  );
-  const quiet = drawn.every((block) => emptied[block] === true);
+  // A block the person is not shown reads nothing (its hook is told so) and is none here.
+  const mine = useHomeMine(page, mayDrive(user));
+  const orders = useHomeOrders(page, mayOpen(user, 'orders'));
+  const today = useHomeToday(page, mayOpen(user, 'deliveries'));
   const create = can(user, 'orders.canCreate');
   const add = create && (
     <ActionButton
@@ -51,10 +70,7 @@ export function OwnerHome(page: PageProps) {
   return (
     <PageShell title={t('nav.home')} level="list" status="ready" actions={!phone ? add : undefined}>
       {phone && add}
-      {drives && <HomeMine page={page} carried={carried} always={false} report={report} />}
-      {orders && <HomeOrders page={page} report={report} />}
-      {deliveries && <HomeToday page={page} report={report} />}
-      {quiet && <PageState state="empty">{t('home.nothing')}</PageState>}
+      <OwnerBlocks page={page} mine={mine} orders={orders} today={today} />
     </PageShell>
   );
 }

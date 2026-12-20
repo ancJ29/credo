@@ -940,7 +940,6 @@ export const en = {
     unpaid: 'Not paid yet',
     today: 'Deliveries today',
     open: 'Not closed',
-    next: 'Next',
     left: '{{n}} left',
     openNote: 'Open the note',
     delivered: 'Delivered',

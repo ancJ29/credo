@@ -1,5 +1,5 @@
 import { Stack, Text } from '@mantine/core';
-import { type ReactNode, useEffect } from 'react';
+import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { GroupedList } from '../components/molecules/GroupedList';
 import { SectionCard } from '../components/organisms/SectionCard';
@@ -9,14 +9,6 @@ import classes from './HomeBlock.module.css';
 
 /** One row of a home block: what it names, a grey line under it, a figure or a mark at its end, and the page it opens. */
 export type HomeRow = { key: string; name: string; line?: string; side?: ReactNode; to: string };
-
-/** What a block tells the home that holds it: whether it has nothing to draw, once it knows. */
-export type Report = (block: string, empty: boolean) => void;
-
-/** Tells the home, at each change, whether this block is empty; a block drawn with no home to tell (`report` none) tells no one. */
-export function useReportEmpty(report: Report | undefined, block: string, empty: boolean) {
-  useEffect(() => report?.(block, empty), [report, block, empty]);
-}
 
 /**
  * A block of the home: a title over what it holds. Below 768 it is plain, edge to edge, its rows the phone's rows; from 768 a

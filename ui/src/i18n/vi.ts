@@ -942,7 +942,6 @@ export const vi: Dictionary = {
     unpaid: 'Chưa thu tiền',
     today: 'Giao hàng hôm nay',
     open: 'Chưa chốt sổ',
-    next: 'Tiếp theo',
     left: 'Còn {{n}} phiếu',
     openNote: 'Mở phiếu giao',
     delivered: 'Đã giao',

@@ -11,9 +11,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { changeRequests, holdRequests } from '../../../tests/deliveries';
 import { changeOrders, holdOrders } from '../../../tests/orders';
-import type { Api } from '../../api';
+import { type Api, ApiError } from '../../api';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
+import { DAYS_A_BATCH } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -125,6 +126,23 @@ describe('the owner’s home, at every width and for every kind of person', () =
     expect(screen.getByRole('link', { name: words.orders.new })).toBeTruthy();
   });
 
+  it('tidy-home: where the orders cannot be read the block says so with "Thử lại", never nothing to do, and reads them again', async () => {
+    atWidth('phone');
+    let down = true;
+    openApp('/home', {
+      override: (spied, original) =>
+        spied.ordersCopy.mockImplementation((...asked) =>
+          down ? Promise.reject(new ApiError(503)) : original.ordersCopy(...asked),
+        ),
+    });
+    expect(await screen.findByText(words.common.loadFailed)).toBeTruthy();
+    expect(screen.queryByText(words.home.nothing)).toBeNull();
+    down = false;
+    await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
+    expect(await screen.findByText(words.home.draft)).toBeTruthy();
+    expect(screen.queryByText(words.common.loadFailed)).toBeNull();
+  });
+
   it('home-pages#6: a person who may open the orders and the deliveries and see no price reads no money; one who may open nothing reads the one line and no press', async () => {
     atWidth('phone');
     const seeing = openApp('/home', {
@@ -146,6 +164,22 @@ describe('the owner’s home, at every width and for every kind of person', () =
     seeing.unmount();
     openApp('/home', { override: asUser({ root: false, permissions: {} }) });
     expect(await screen.findByText(words.home.nothing)).toBeTruthy();
+  });
+
+  it('tidy-home: a person shown neither their own deliveries nor the list of the day reads no window of deliveries, and one shown the orders block alone still reads the orders', async () => {
+    atWidth('phone');
+    let spy: Spied | undefined;
+    openApp('/home', {
+      override: (spied, original) => {
+        spy = spied;
+        asUser({ root: false, permissions: { 'orders.canView': true } })(spied, original);
+      },
+    });
+    await home();
+    expect(await screen.findByText(words.home.draft)).toBeTruthy();
+    // Only the days an order waits on (the orders block's own read), never a batch of the deliveries' window.
+    expect(spy!.deliveriesCopy.mock.calls.length).toBeLessThan(DAYS_A_BATCH);
+    expect(spy!.closedDaysCopy).not.toHaveBeenCalled();
   });
 
   it('home-pages#7: a company that names turns gives a person with a department “Your turn” among the rows', async () => {

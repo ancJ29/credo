@@ -130,10 +130,10 @@ export const byDriverThenNumber = (codes: CodesNow) => (a: DeliveryRequest, b: D
  * `SEND_AHEAD_DAYS` on). `earlier` are those for a day before today still waiting, the oldest first, and `today` the day's own
  * that are not cancelled, those waiting first; each by number. `all` is every one carried, whatever its day or state. Ready once the newest day is held and drawing what
  * is read so far; `whole` says that every day is, and until then the page draws no "there is none". */
-export function useCarried(page: PageProps) {
+export function useCarried(page: PageProps, { enabled = true }: { enabled?: boolean } = {}) {
   const { user } = page;
   const day = page.today();
-  const made = useMadeDays('deliveries', day, page);
+  const made = useMadeDays('deliveries', day, page, day, { enabled });
   const mine = made.docs.map(({ record }) => record).filter((one) => carries(user, one));
   const waiting = (one: DeliveryRequest) => one.state === 'waiting';
   const now = mine.filter((one) => one.day === day).sort((a, b) => numberOrder(a.number, b.number));
@@ -154,8 +154,14 @@ export function useCarried(page: PageProps) {
 /** The requests for one delivery day, or for the days `day` to `to` (by day, then driver, then number), drawn from the lists of the last `MADE_DAYS` (`useMadeDays`): the same shape as
  * one copy, by driver's code and number, drawing what is read so far. `whole` says every list is held: until
  * then a page says how far it has read and draws no count, no sum and no "there is none". */
-export function useDeliveriesFor(page: PageProps, day: string, codes: CodesNow, to: string = day) {
-  const made = useMadeDays('deliveries', day, page, to);
+export function useDeliveriesFor(
+  page: PageProps,
+  day: string,
+  codes: CodesNow,
+  to: string = day,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
+  const made = useMadeDays('deliveries', day, page, to, { enabled });
   const records = useMemo(
     () =>
       made.docs

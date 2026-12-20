@@ -147,7 +147,7 @@ export function DriverDayPage(page: PageProps) {
   const dayWords = shownDay(day, language);
   // A note's sum is drawn where it holds one: a delivered note of products with no price has none.
   const collects = seesCollect(page.user);
-  const summed = collects && figures.delivered.some((one) => one.total !== undefined);
+  const summed = collects && figures.collects;
   const badgeOf = (one: DeliveryRequest) => (
     <StatusBadge
       status={one.state}

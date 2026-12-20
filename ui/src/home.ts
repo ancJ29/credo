@@ -128,21 +128,28 @@ export type DriverRow = {
   closed: Reconciliation | undefined;
 };
 
+/** The drivers who hold a note of `day`, in the order the notes are (by driver), each with their notes of the day and the day's figures (`driverDay`, the one place a day's sum is made). */
+function driverDaysOf(records: readonly DeliveryRequest[], day: string) {
+  const mine = records.filter((one) => one.day === day);
+  const drivers = [...new Map(mine.map((one) => [one.driver.id, one.driver])).values()];
+  return drivers.map((driver) => ({
+    driver,
+    notes: mine.filter((one) => one.driver.id === driver.id).length,
+    figures: driverDay(mine, driver.id),
+  }));
+}
+
 /** The drivers who hold a note of the day, in the order the notes are (by driver), each with how many notes, how many delivered, the cash to bring back (a closed day's own figure once closed) and the close. */
 export function driversOf(
   records: readonly DeliveryRequest[],
   day: string,
   closed: readonly Reconciliation[],
 ): DriverRow[] {
-  const mine = records.filter((one) => one.day === day);
-  const drivers = [...new Map(mine.map((one) => [one.driver.id, one.driver])).values()];
-  return drivers.map((driver) => {
-    const notes = mine.filter((one) => one.driver.id === driver.id);
-    const figures = driverDay(notes, driver.id);
+  return driverDaysOf(records, day).map(({ driver, notes, figures }) => {
     const close = closed.find((one) => one.driver.id === driver.id);
     return {
       driver,
-      notes: notes.length,
+      notes,
       done: figures.delivered.length,
       toCollect: close?.toCollect ?? figures.toCollect,
       collects: figures.collects,
@@ -166,13 +173,10 @@ export function openDaysOf(
 ): OpenDay[] {
   return days.flatMap(({ day, closed }) => {
     if (closed === undefined) return [];
-    const mine = records.filter((one) => one.day === day);
-    const drivers = [...new Map(mine.map((one) => [one.driver.id, one.driver])).values()];
-    return drivers.flatMap((driver) => {
-      const figures = driverDay(mine, driver.id);
-      return figures.delivered.length > 0 && !closed.some((one) => one.driver.id === driver.id)
+    return driverDaysOf(records, day).flatMap(({ driver, figures }) =>
+      figures.delivered.length > 0 && !closed.some((one) => one.driver.id === driver.id)
         ? [{ day, driver, toCollect: figures.toCollect, collects: figures.collects }]
-        : [];
-    });
+        : [],
+    );
   });
 }

@@ -83,6 +83,9 @@ export function shownDay(day: string, language: Language) {
   ).format(Date.parse(`${day}T00:00:00Z`));
 }
 
+/** A `YYYY-MM-DD` day as day and month, `04/11`. */
+export const shortDay = (day: string) => `${day.slice(8)}/${day.slice(5, 7)}`;
+
 /** Whether a time falls on the same calendar day as `now`, or the one before it, in the browser's time zone; none for any other day. */
 export function nearDay(time: number, now: number): 'today' | 'yesterday' | null {
   const day = (at: number) => {
