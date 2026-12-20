@@ -71,6 +71,8 @@ import {
   type CorrectOrderRequest,
   type SeenRequest,
   type UrgentOrderRequest,
+  type PaymentRequest,
+  type CancelPaymentRequest,
   type OutsideOrderRequest,
   type OutsideDoneRequest,
   type ReturnRequest,
@@ -1637,6 +1639,20 @@ export function createApi({
     /** An order marked urgent, or taken off, over the version read. */
     async markOrderUrgent(id: string, request: UrgentOrderRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.urgent(id), request);
+    },
+
+    /** A payment recorded against an order, by its own id (a press again is the same payment); no version. */
+    async recordPayment(id: string, request: PaymentRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.payments(id), request);
+    },
+
+    /** One of an order's payments cancelled, with a reason where one is given. */
+    async cancelPayment(
+      id: string,
+      paymentId: string,
+      request: CancelPaymentRequest,
+    ): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.paymentCancel(id, paymentId), request);
     },
 
     /** An order handed over with no company delivery (at the counter, or sent with a carrier), over the version read. */

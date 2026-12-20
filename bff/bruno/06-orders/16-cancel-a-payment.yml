@@ -1,0 +1,32 @@
+info:
+  name: Cancel a payment
+  type: http
+  seq: 16
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/orders/:id/payments/:paymentId/cancel"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+    - name: paymentId
+      value: "{{paymentId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "reason": "Nhập nhầm" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  A payment of the order cancelled, with a reason where one is given: it stays on the order, struck, and counts no more. One already cancelled is answered as it stands; one the order does not hold is a 404.

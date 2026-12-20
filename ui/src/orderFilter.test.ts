@@ -23,6 +23,7 @@ const none: OrderCriteria = {
   status: [],
   day: '',
   urgent: false,
+  payment: [],
 };
 const today = '2026-12-18';
 const id = (day: string) => `D${day.replaceAll('-', '')}01ARZ3NDEKTSV4RRFFQ69G5FAV`;
@@ -73,7 +74,7 @@ describe('the orders’ criteria in the address', () => {
     expect(setup.criteriaOf(new URLSearchParams())).toEqual(none);
     expect(setup.paramsOf(none).toString()).toBe('');
     expect(setup.stateOf(at({ u: 1 }))).toEqual({ u: 1 });
-    expect(ORDER_CLEARED).toEqual({ status: [], day: '', urgent: false });
+    expect(ORDER_CLEARED).toEqual({ status: [], day: '', urgent: false, payment: [] });
   });
 });
 
@@ -162,5 +163,37 @@ describe('the orders in a department’s turn', () => {
     expect(orderCriteriaOf(orderParamsOf({ ...none, status: [ORDER_TURN] })).status).toEqual([
       ORDER_TURN,
     ]);
+  });
+});
+
+describe('the orders’ payment filter', () => {
+  const paid = (state: string, amount: number, total = 100) =>
+    ({
+      state,
+      total,
+      request: null,
+      payments: amount === 0 ? undefined : [{ amount }],
+    }) as unknown as Order;
+
+  it('is written as p, one state as a text and several as a list, and what is no state reads as not set', () => {
+    const one = { ...none, payment: ['partial' as const] };
+    expect(orderStateOf(orderParamsOf(one))).toEqual({ p: 'partial' });
+    expect(orderCriteriaOf(orderParamsOf(one))).toEqual(one);
+    const several = { ...none, payment: ['unpaid' as const, 'paid' as const] };
+    expect(orderStateOf(orderParamsOf(several))).toEqual({ p: ['unpaid', 'paid'] });
+    expect(orderCriteriaOf(orderParamsOf(several))).toEqual(several);
+    expect(orderCriteriaOf(at({ p: ['soon', 'paid', 5] })).payment).toEqual(['paid']);
+    expect(orderCriteriaOf(at({ p: 'late' })).payment).toEqual([]);
+    expect(ORDER_CLEARED.payment).toEqual([]);
+  });
+
+  it('keeps the orders in any state chosen, and never a draft that holds no payment', () => {
+    expect(keeps(paid('confirmed', 0), { payment: ['unpaid'] })).toBe(true);
+    expect(keeps(paid('confirmed', 40), { payment: ['unpaid'] })).toBe(false);
+    expect(keeps(paid('confirmed', 40), { payment: ['partial', 'paid'] })).toBe(true);
+    expect(keeps(paid('fulfilled', 100), { payment: ['paid'] })).toBe(true);
+    expect(keeps(paid('fulfilled', 100), { payment: ['partial'] })).toBe(false);
+    expect(keeps(paid('draft', 0), { payment: ['unpaid'] })).toBe(false);
+    expect(keeps(paid('draft', 0), {})).toBe(true);
   });
 });

@@ -490,6 +490,9 @@ describe('a day that moved, a close that failed', () => {
     await userEvent.click(await closeButton());
     await userEvent.click(screen.getByRole('button', { name: words.reconcile.closeConfirm }));
     expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(words.reconcile.cashRecorded.replace('{{n}}', '\\d+'))),
+    ).toBeTruthy();
     expect(drawn.api.closeDay).toHaveBeenCalledTimes(2);
   });
 });

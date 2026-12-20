@@ -738,13 +738,15 @@ async function dayCloses(
   let gaps = 0;
   let closerId: string | undefined;
   for (const one of drivers) {
-    if (already.some(({ record }) => record.driver.id === one.id)) {
+    // A day closed already is pressed again with its stored cash and notes, as a page whose answer was lost would: the
+    // close answers it as it stands and records the cash of any note no payment holds yet (the days closed before payments).
+    const stored = already.find(({ record }) => record.driver.id === one.id)?.record;
+    if (stored) {
       skipped.push(`${one.code}'s ${day} is already closed`);
-      log(`${copy.code}: ${one.code}'s ${day} is already closed, left as it is`);
-      continue;
+      log(`${copy.code}: ${one.code}'s ${day} is already closed, its cash recorded where missing`);
     }
     const figures = driverDay(deliveries, one.id);
-    if (figures.waiting.length > 0) {
+    if (!stored && figures.waiting.length > 0) {
       skipped.push(`${one.code}'s ${day} has a request still waiting, left open`);
       log(`${copy.code}: ${one.code}'s ${day} has a request still waiting, left open`);
       continue;
@@ -763,8 +765,15 @@ async function dayCloses(
       continue;
     }
     const url = reconciliationRoutes.close(day, one.id);
+    const body = stored
+      ? {
+          delivered: stored.requests.map(({ id }) => id),
+          waiting: [],
+          handedIn: stored.handedIn,
+        }
+      : closeRequestFor(figures, handedIn);
     const result = await unlessChanged<Reconciliation>(
-      driver.send('POST', url, closeRequestFor(figures, handedIn), as),
+      driver.send('POST', url, body, as),
       `POST ${url}`,
     );
     if (result === null) {
@@ -772,6 +781,7 @@ async function dayCloses(
       log(`${copy.code}: ${one.code}'s ${day} was changed by its users, left`);
       continue;
     }
+    if (stored) continue;
     closed++;
     if (result.difference !== 0) gaps++;
   }

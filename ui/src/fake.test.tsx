@@ -861,6 +861,8 @@ describe('the fake Api', () => {
         'cancelOrder',
         'reopenOrder',
         'markOrderUrgent',
+        'recordPayment',
+        'cancelPayment',
         'sendOrderOutside',
         'outsideDelivered',
         'moveOrderStatus',
@@ -5072,6 +5074,13 @@ describe('the fake Api’s orders and delivery requests', () => {
       cancelOrder: (api) => api.cancelOrder(order.id, { version: OLD }),
       reopenOrder: (api) => api.reopenOrder(sent.id, { version: OLD }),
       markOrderUrgent: (api) => api.markOrderUrgent(order.id, { version: OLD, urgent: true }),
+      recordPayment: (api) =>
+        api.recordPayment(sent.id, { id: newId(), amount: 1, day: DEMO_TODAY, method: 'cash' }),
+      cancelPayment: async (api) => {
+        const id = newId();
+        await api.recordPayment(sent.id, { id, amount: 1, day: DEMO_TODAY, method: 'cash' });
+        return await api.cancelPayment(sent.id, id, {});
+      },
       sendOrderOutside: (api) =>
         api.sendOrderOutside(order.id, { version: OLD, outside: { how: 'counter' } }),
       outsideDelivered: (api) => api.outsideDelivered(order.id, { version: OLD }),
@@ -5095,6 +5104,8 @@ describe('the fake Api’s orders and delivery requests', () => {
       'cancelOrder',
       'reopenOrder',
       'markOrderUrgent',
+      'recordPayment',
+      'cancelPayment',
       'sendOrderOutside',
       'outsideDelivered',
       'cancelDelivery',
@@ -6300,6 +6311,17 @@ describe('the fake Api’s days settled', () => {
         closedBy: { code: 'EMP-0001' },
       },
     });
+    // each delivered note's total is recorded as a cash payment on its order, once
+    const delivered = (await requestsOn(api, DEMO_TODAY)).filter(
+      (one) => one.driver.id === tung.id && one.state === 'delivered',
+    );
+    expect(delivered.length).toBeGreaterThan(0);
+    for (const note of delivered) {
+      const { payments } = (await orderAt(api, note.order.day, note.order.id)).record;
+      expect(payments?.filter(({ from }) => from?.id === note.id)).toMatchObject([
+        { amount: note.total, method: 'cash', day: DEMO_TODAY, by: { code: 'EMP-0001' } },
+      ]);
+    }
     // the request that waited is cancelled over its tag, its order freed to be sent again
     expect((await deliveryAt(api, DEMO_TODAY, waiting.id)).record.state).toBe('cancelled');
     expect((await orderAt(api, waiting.order.day, waiting.order.id)).record.request).toBeNull();
@@ -7812,6 +7834,77 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     held.client = `fake.session.${driver.id}`;
     try {
       expect(await status(api.reopenOrder(part.record.id, { version: delivered.v }))).toBe(403);
+    } finally {
+      held.client = 'fake.session';
+    }
+  });
+
+  it('A payment is recorded on a sent order and cancelled by its id: the state follows, a press again with the same id is answered as it stands, and a draft, a sum past what is left, a day not today or a week back, a driver and a payment not held are answered as the BFF does', async () => {
+    const api = fake('', held);
+    const draft = await draftOf(api);
+    const other = await draftOf(api);
+    const sent = await api.confirmOrder(other.record.id, give('', other.v));
+    if (sent.kind !== 'done') throw new Error('the order was sent');
+    const total = sent.doc.record.total;
+    const ask = (over: object = {}) => ({
+      id: newId(),
+      amount: 1,
+      day: TODAY,
+      method: 'transfer' as const,
+      ...over,
+    });
+
+    // a draft takes none: a conflict with the order as it stands
+    expect(await api.recordPayment(draft.record.id, ask())).toMatchObject({ kind: 'conflict' });
+
+    // part, then the rest; the sums count
+    const first = ask({ amount: 1, note: 'đợt 1' });
+    const part = await api.recordPayment(sent.doc.record.id, first);
+    if (part.kind !== 'done') throw new Error('the payment was recorded');
+    expect(part.doc.record.payments).toHaveLength(1);
+    expect(part.doc.record.payments?.[0]).toMatchObject({ amount: 1, note: 'đợt 1' });
+    expect(part.doc.request).toBeNull();
+    // pressed again with the same id: as it stands
+    const again = await api.recordPayment(sent.doc.record.id, first);
+    if (again.kind !== 'done') throw new Error('the press was answered');
+    expect(again.doc.record.payments).toHaveLength(1);
+    const rest = await api.recordPayment(sent.doc.record.id, ask({ amount: total - 1 }));
+    if (rest.kind !== 'done') throw new Error('the rest was recorded');
+    expect(rest.doc.record.payments).toHaveLength(2);
+
+    // past what is left, another day than the window allows, no payment at all: a 400
+    expect(await status(api.recordPayment(sent.doc.record.id, ask()))).toBe(400);
+    const fresh = await draftOf(api);
+    const freshSent = await api.confirmOrder(fresh.record.id, give('', fresh.v));
+    if (freshSent.kind !== 'done') throw new Error('the order was sent');
+    expect(await status(api.recordPayment(fresh.record.id, ask({ day: addDays(TODAY, 1) })))).toBe(
+      400,
+    );
+    expect(await status(api.recordPayment(fresh.record.id, ask({ day: addDays(TODAY, -8) })))).toBe(
+      400,
+    );
+    expect(await status(api.recordPayment(fresh.record.id, { amount: 0 } as never))).toBe(400);
+
+    // one is cancelled by its id, once, with its reason; the sum no longer counts it
+    const [one] = rest.doc.record.payments!;
+    const cancelled = await api.cancelPayment(sent.doc.record.id, one.id, { reason: 'sai' });
+    if (cancelled.kind !== 'done') throw new Error('the payment was cancelled');
+    expect(cancelled.doc.record.payments?.[0]?.cancelled).toMatchObject({ reason: 'sai' });
+    const twice = await api.cancelPayment(sent.doc.record.id, one.id, { reason: 'khác' });
+    if (twice.kind !== 'done') throw new Error('the press was answered');
+    expect(twice.doc.record.payments?.[0]?.cancelled?.reason).toBe('sai');
+    expect(await status(api.cancelPayment(sent.doc.record.id, newId(), {}))).toBe(404);
+    expect(await status(api.cancelPayment(draft.record.id, newId(), {}))).toBe(404);
+    expect(await status(api.cancelPayment(sent.doc.record.id, one.id, { reason: ' ' }))).toBe(400);
+
+    // the history says both acts, and a driver may do neither
+    const lines = (await api.orderHistory(sent.doc.record.id)).lines.map((line) => line.action);
+    expect(lines).toContain('order.payment');
+    expect(lines).toContain('order.paymentCancel');
+    held.client = `fake.session.${driver.id}`;
+    try {
+      expect(await status(api.recordPayment(sent.doc.record.id, ask()))).toBe(403);
+      expect(await status(api.cancelPayment(sent.doc.record.id, one.id, {}))).toBe(403);
     } finally {
       held.client = 'fake.session';
     }

@@ -4,6 +4,10 @@ import {
   type FlowConfig,
   type Order,
   orderOpen,
+  PAYMENT_STATES,
+  type PaymentState,
+  paymentShown,
+  paymentStateOf,
   statusOf,
 } from '@credo/shared';
 import { readState, textOf, writeState } from './addressState';
@@ -24,6 +28,8 @@ export type OrderCriteria = SearchCriteria & {
   status: string[];
   day: OrderDay | '';
   urgent: boolean;
+  /** The payment states kept (any of them keeps an order; none is every one). */
+  payment: PaymentState[];
 };
 
 /** The statuses a state's `s` holds: a text is the one status (an old address), a list of texts several; anything else is none. */
@@ -31,6 +37,12 @@ const statusesOf = (part: unknown): string[] =>
   Array.isArray(part)
     ? part.filter((one): one is string => typeof one === 'string' && one !== '')
     : [textOf(part) ?? ''].filter((one) => one !== '');
+
+/** The payment states a state's `p` holds: a text is the one, a list several; anything that is no state is left out. */
+const paymentsOf = (part: unknown): PaymentState[] =>
+  (Array.isArray(part) ? part : [textOf(part)]).filter((one): one is PaymentState =>
+    PAYMENT_STATES.some((state) => state === one),
+  );
 
 /** The criteria an address holds in its `f` (`s` the status, or a list of several, `d` the day, `u` only the urgent, with the staff list's keys beside them); anything it does not name, or names wrongly, is not set. */
 export function orderCriteriaOf(params: URLSearchParams): OrderCriteria {
@@ -41,6 +53,7 @@ export function orderCriteriaOf(params: URLSearchParams): OrderCriteria {
     status: statusesOf(state.s),
     day: day ?? '',
     urgent: state.u === 1,
+    payment: paymentsOf(state.p),
   };
 }
 
@@ -51,6 +64,8 @@ export function orderParamsOf(criteria: OrderCriteria): URLSearchParams {
   if (first !== undefined) state.s = more.length > 0 ? criteria.status : first;
   if (criteria.day) state.d = criteria.day;
   if (criteria.urgent) state.u = 1;
+  const [paid, ...others] = criteria.payment;
+  if (paid !== undefined) state.p = others.length > 0 ? criteria.payment : paid;
   return writeState(state);
 }
 
@@ -71,7 +86,12 @@ export const orderSetup = (
 });
 
 /** The criteria "Bỏ lọc" clears besides the words. */
-export const ORDER_CLEARED = { status: [] as string[], day: '', urgent: false } as const;
+export const ORDER_CLEARED = {
+  status: [] as string[],
+  day: '',
+  urgent: false,
+  payment: [] as PaymentState[],
+} as const;
 
 /** The delivery an order stands on while it waits: its link, only while the order is confirmed. */
 const waitingLink = (order: Order) => (order.state === 'confirmed' ? order.request : null);
@@ -96,6 +116,9 @@ export function keepsOrder(
     if (!kept) return false;
   }
   if (criteria.urgent && !orderIsUrgent(order)) return false;
+  if (criteria.payment.length > 0) {
+    if (!paymentShown(order) || !criteria.payment.includes(paymentStateOf(order))) return false;
+  }
   const day = order.request?.day;
   switch (criteria.day) {
     case 'late':

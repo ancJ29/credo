@@ -8,6 +8,8 @@ import {
   orderDayOf,
   statusColour,
   type Order,
+  paymentShown,
+  paymentStateOf,
   phoneShown,
 } from '@credo/shared';
 import { Anchor, Group, Stack, Table, Text } from '@mantine/core';
@@ -58,6 +60,7 @@ import {
   orderFilters,
   orderStatusChoices,
 } from '../../parts/orderFilters';
+import { PaymentTag } from '../../parts/OrderPayments';
 import { textIn } from '../../listSheet';
 import { groupsShown, pageOfRows } from '../../paging';
 import { useListState } from '../../useListState';
@@ -210,6 +213,14 @@ export function OrdersPage(page: PageProps) {
           : shownDay(day, language);
     return t('orders.dayHead', { day: named, count });
   };
+  /** A phone row's total with the order's payment state after it ("1.500.000 · Đã thu 1 phần"): the state alone where the person sees no prices; none where nothing is drawn. */
+  const totalWords = (order: Order) =>
+    [
+      prices ? money(order.total) : undefined,
+      paymentShown(order) ? t(`payments.state.${paymentStateOf(order)}`) : undefined,
+    ]
+      .filter((part) => part !== undefined)
+      .join(' · ') || undefined;
   /** The orders found as one group a day, in the list's order (newest first), cut to the first rows a phone shows; a row says its customer over its number and driver, its total over its status (the day is the group's). */
   const dayGroups = (): OrderGroup[] => {
     const days = new Map<string, Order[]>();
@@ -233,7 +244,7 @@ export function OrdersPage(page: PageProps) {
       ]
         .filter((part) => part)
         .join(' · '),
-      total: prices ? money(order.total) : undefined,
+      total: totalWords(order),
       badge: marked(order),
       urgent: orderIsUrgent(order),
     });
@@ -343,6 +354,7 @@ export function OrdersPage(page: PageProps) {
                   </Table.Th>
                 )}
                 <Table.Th style={ONE_LINE}>{t('orders.stateHeading')}</Table.Th>
+                <Table.Th style={ONE_LINE}>{t('payments.title')}</Table.Th>
                 <Table.Th>{t('orders.driver')}</Table.Th>
               </Table.Tr>
             </Table.Thead>
@@ -370,6 +382,9 @@ export function OrdersPage(page: PageProps) {
                     </Table.Td>
                   )}
                   <Table.Td style={ONE_LINE}>{marked(order)}</Table.Td>
+                  <Table.Td style={ONE_LINE}>
+                    <PaymentTag order={order} />
+                  </Table.Td>
                   <Table.Td>{order.request?.driver.name ?? outsideTag(t, order) ?? ''}</Table.Td>
                 </Table.Tr>
               ))}

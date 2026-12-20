@@ -27,6 +27,7 @@ export const PERMISSION_LABEL = {
   'deliveries.canDelete': 'permissions.deliveries_canDelete',
   'deliveries.canDeliver': 'permissions.deliveries_canDeliver',
   'prices.canView': 'permissions.prices_canView',
+  'payments.canEdit': 'permissions.payments_canEdit',
 } as const satisfies Record<PermissionId, string>;
 
 /** Each permission with the one it needs, or none: an act on a page only someone who sees it can open, granted without it, has no page to work on. The compiler holds the table whole, so a new permission without its line is a type error. */
@@ -39,6 +40,7 @@ export const NEEDS = {
   'deliveries.canView': null,
   'deliveries.canDeliver': null,
   'prices.canView': null,
+  'payments.canEdit': 'orders.canView',
   'staff.canCreate': 'staff.canView',
   'staff.canEdit': 'staff.canView',
   'staff.canDelete': 'staff.canView',
@@ -65,6 +67,7 @@ const BOX_AREAS = [
   { area: 'orders', first: ['canView', 'canCreate', 'canEdit', 'canDelete'] },
   { area: 'deliveries', first: ['canView', 'canDelete'] },
   { area: 'prices', first: ['canView'] },
+  { area: 'payments', first: ['canEdit'] },
 ] as const satisfies readonly { area: PermissionArea; first: readonly string[] }[];
 
 /** Every right's short word, by its key in the dictionaries: typed over the catalogue, so a right added without its word does not compile. */
@@ -92,6 +95,7 @@ const SHORT_WORD = {
   'deliveries.canDelete': 'permissions.short.cancel',
   'deliveries.canDeliver': 'permissions.deliveries_canDeliver',
   'prices.canView': 'permissions.act.view',
+  'payments.canEdit': 'permissions.act.edit',
 } as const satisfies Record<PermissionId, string>;
 
 /** The boxes' rights, read from the catalogue. */

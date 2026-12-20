@@ -8,58 +8,124 @@ import {
   gapOf,
   idSchema,
   madeOn,
+  type Order,
   type Reconciliation,
   reconciliationRoutes,
   sameIds,
   stamped,
+  WRITES_PER_CALL,
+  withClosePayments,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { conflict, HttpError, parse } from '../errors';
 import type { Entry } from '../audit';
 import { entryOf, guarded, right, whoOf } from '../guard';
+import { newId } from '../ids';
 import { closedDayOf, closedDaysOf } from '../records/closed-days';
 import { deliveriesFor, deliveriesOf, latestMadeDay, waitingToCancel } from '../records/deliveries';
 import { readFlow } from '../records/flow';
-import { actorOf } from '../records/actor';
+import { type Actor, actorOf } from '../records/actor';
 import { flowAct, madeDayBatches, stampOf } from '../records/flow-act';
 import { orderDaysOf, ordersOf } from '../records/orders';
-import { change, changeAll } from '../records/whole';
+import { change, changeAll, part } from '../records/whole';
 import { registerListCopy } from './copies';
 import { dayOf, type Deps, paramsOf } from './request';
 
 const notFound = () => new HttpError(404, 'Not found');
 
+/** One entry beside the close's own, as the entry takes it. */
+type Beside = Parameters<Entry['beside']>[0][number];
+
 const statesOf = (cancelled: DeliveryRequest[], state: string) =>
   cancelled.map(({ id }) => ({ id, state }));
 
-/** The entries over the cancels made so far: the close's own, and beside it one for each request cancelled, as
- * a cancel by hand writes it, marked as the close's, so that the order's history finds it where it already
- * looks. Said after each batch of cancels, they go with the cancels whatever comes after (a batch that fails, a
- * close refused at the second look); what is said again replaces what was said before, never twice. */
+/** The entries beside the close's own for the cancels made so far: one for each request cancelled, as a cancel by hand
+ * writes it, marked as the close's, so that the order's history finds it where it already looks. */
+function cancelBesides(
+  first: DeliveryRequest[],
+  cancelled: DeliveryRequest[],
+  moved: FlowMoved[],
+): Beside[] {
+  return cancelled.map((next) => {
+    const freed = moved.filter(({ kind, id }) => kind === 'order' && id === next.order.id);
+    return {
+      id: next.id,
+      action: 'delivery.cancel' as const,
+      before: first.find(({ id }) => id === next.id),
+      after: next,
+      extra: { byClose: true, ...(freed.length > 0 ? { moved: freed, passed: [] } : {}) },
+    };
+  });
+}
+
+/** The entries over the cancels made so far: the close's own, and beside it one for each request cancelled and, once the
+ * cash is recorded, one for each payment it recorded (`order.payment` on its order, marked as the close's). Said after each
+ * batch of cancels, they go with the cancels whatever comes after (a batch that fails, a close refused at the second look);
+ * what is said again replaces what was said before, never twice. */
 function enterCancels(
   entry: Entry,
   first: DeliveryRequest[],
   cancelled: DeliveryRequest[],
   moved: FlowMoved[],
   passed: string[],
+  paid: Beside[] = [],
 ) {
   entry.saved(
     { cancelled: statesOf(cancelled, 'waiting') },
     { cancelled: statesOf(cancelled, 'cancelled') },
   );
   entry.flowed({ moved, passed });
-  entry.beside(
-    cancelled.map((next) => {
-      const freed = moved.filter(({ kind, id }) => kind === 'order' && id === next.order.id);
-      return {
-        id: next.id,
-        action: 'delivery.cancel' as const,
-        before: first.find(({ id }) => id === next.id),
-        after: next,
-        extra: { byClose: true, ...(freed.length > 0 ? { moved: freed, passed: [] } : {}) },
-      };
-    }),
-  );
+  entry.beside([...cancelBesides(first, cancelled, moved), ...paid]);
+}
+
+/** The cash of the delivered notes recorded as payments on their orders, each note once: the order lists of the notes'
+ * orders are written in batches of `WRITES_PER_CALL` lists, and an order already holding a payment from a note (cancelled or
+ * not) is skipped, so a close cut half way and pressed again records each once. Answers the entries it makes, one for
+ * each order that took a payment. */
+async function recordCash(
+  request: Parameters<typeof changeAll>[0],
+  notes: DeliveryRequest[],
+  day: string,
+  closer: Actor,
+  at: number,
+): Promise<Beside[]> {
+  const days = [...new Set(notes.map(({ order }) => order.day))];
+  const entries: Beside[] = [];
+  for (let from = 0; from < days.length; from += WRITES_PER_CALL) {
+    const done = await changeAll(
+      request,
+      days.slice(from, from + WRITES_PER_CALL).map((orderDay) =>
+        part(ordersOf(orderDay), (list) => {
+          const put: Order[] = [];
+          const made: { id: string; before: Order; after: Order }[] = [];
+          const ids = new Set(
+            notes.filter(({ order }) => order.day === orderDay).map(({ order }) => order.id),
+          );
+          for (const { record } of list.records) {
+            if (!ids.has(record.id)) continue;
+            const mine = notes.filter(({ order }) => order.id === record.id);
+            const after = withClosePayments(record, mine, day, closer, at, newId);
+            if (after === record) continue;
+            put.push(after);
+            made.push({ id: record.id, before: record, after });
+          }
+          return { put, answer: made };
+        }),
+      ),
+    );
+    entries.push(
+      ...done.flatMap(({ answer }) =>
+        answer.map(({ id, before, after }) => ({
+          id,
+          action: 'order.payment' as const,
+          before,
+          after,
+          extra: { byClose: true },
+        })),
+      ),
+    );
+  }
+  return entries;
 }
 
 /** The drivers' days closed. A day is closed once per driver, in three steps, because its count is read
@@ -70,9 +136,11 @@ function enterCancels(
  * 1. Cancel the driver's waiting requests and free their orders, one write of every list, each request
  *    only if it still waits for this day and driver. 2. Count: the day is read again, after the cancels, and the sum is made from that read alone:
  *    the delivered requests must still be those named and none may wait, else 409 with the new figures
- *    (a cancelled or delivered request never changes again, so the sum then stands still). 3. Close: the
- *    closed day is written last and once, in its own record. A stop after step 1 leaves the day open, the
- *    waiting requests cancelled and their orders able to be sent again, and pressing again closes it. */
+ *    (a cancelled or delivered request never changes again, so the sum then stands still). Record: each delivered
+ *    note's total is recorded as a cash payment on its order (a note whose payment the order holds is skipped).
+ *    3. Close: the closed day is written last and once, in its own record. A stop after step 1 or the record leaves the day
+ *    open, the waiting requests cancelled and their orders able to be sent again, and pressing again closes it, recording
+ *    what is missing. */
 export function registerReconciliationRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
@@ -117,7 +185,20 @@ export function registerReconciliationRoutes(
       const seen = figuresOf(first);
       const already = (await closedDayOf(storage, day, driverId)) ?? null;
       if (already && standing(already)) {
-        request.audit = []; // nothing was written
+        // Pressed again: the cash of the notes it covers that no payment holds yet is recorded now, as the close did.
+        const paid = await recordCash(
+          request,
+          seen.figures.delivered.filter(({ id }) => already.requests.some((one) => one.id === id)),
+          day,
+          already.closedBy,
+          already.closedAt,
+        );
+        if (paid.length === 0) {
+          request.audit = []; // nothing was written
+        } else {
+          entry.saved(null, already);
+          entry.beside(paid);
+        }
         return already;
       }
       // A day closed otherwise, another set of delivered requests than the page showed, or a waiting one it
@@ -196,6 +277,11 @@ export function registerReconciliationRoutes(
         throw conflict({ ...counted.shown, reconciliation: null });
       }
 
+      // Record the cash: each delivered note's total as a payment on its order, before the closed day is written, so a
+      // stop here leaves the day open and pressing again records what is missing.
+      const paid = await recordCash(request, counted.figures.delivered, day, closer, now());
+      if (paid.length > 0) enterCancels(entry, first, cancelled, moved, passed, paid);
+
       // 3. Close: written last and once; a close that landed meanwhile stands.
       const closed: Reconciliation = stamped(CLOSED_DAY_KIND, {
         id: driverId,
@@ -221,7 +307,7 @@ export function registerReconciliationRoutes(
           { cancelled: statesOf(cancelled, 'waiting') },
           { ...written.answer, cancelled: statesOf(cancelled, 'cancelled') },
         );
-      } else if (cancelled.length === 0) {
+      } else if (cancelled.length === 0 && paid.length === 0) {
         request.audit = []; // nothing was written
       }
       return written.answer;

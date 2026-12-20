@@ -110,6 +110,11 @@ export const orderRoutes = {
   outsideDone: (id: string) => `${ROUTES.orders}/${id}/outside-done`,
   /** The order moved to another of the company's statuses inside its stage. */
   status: (id: string) => `${ROUTES.orders}/${id}/status`,
+  /** A payment recorded against the order. */
+  payments: (id: string) => `${ROUTES.orders}/${id}/payments`,
+  /** One of the order's payments cancelled. */
+  paymentCancel: (id: string, paymentId: string) =>
+    `${ROUTES.orders}/${id}/payments/${paymentId}/cancel`,
   /** The goods of a cancelled order or delivery received back in the warehouse. */
   receivedBack: (id: string) => `${ROUTES.orders}/${id}/received-back`,
   /** A customer's return of a fulfilled order. */

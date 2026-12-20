@@ -17,6 +17,7 @@ import {
   productRoutes,
   type Reconciliation,
   reconciliationRoutes,
+  serverDay,
   CLIENT_HEADER,
   type ActivityClient,
   type CStorageClient,
@@ -291,6 +292,9 @@ export async function seedClient(
     photos,
   );
   await closeWeek(call, signIn, people, (time) => {
+    clock = time;
+  });
+  await payByHand(call, root, orders, (time) => {
     clock = time;
   });
   if (around !== undefined) {
@@ -648,6 +652,28 @@ async function closeWeek(
       ),
       waiting: [],
       handedIn: closed.handedIn,
+    });
+  }
+}
+
+/**
+ * Three of the data set's open orders paid by hand, through the route as the root, by transfer: two in part and one
+ * whole, so that every payment state is on the lists ("Chưa thu tiền" is every order no one paid).
+ */
+async function payByHand(
+  call: Call,
+  root: string,
+  orders: MadeOrders,
+  setClock: (time: number) => void,
+) {
+  const open = DEMO_ORDERS.filter((one) => one.state === 'confirmed' && orders[one.number]);
+  for (const [at, order] of open.slice(0, 3).entries()) {
+    setClock(order.madeAt + 60_000);
+    await call<SavedOrder>('POST', orderRoutes.payments(orders[order.number].orderId), root, {
+      id: newId(),
+      amount: at === 2 ? order.total : Math.floor(order.total / (at + 2)),
+      day: serverDay(order.madeAt + 60_000),
+      method: 'transfer',
     });
   }
 }

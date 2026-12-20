@@ -261,6 +261,46 @@ export const orderReturnSchema = z.strictObject({
 });
 export type OrderReturn = z.infer<typeof orderReturnSchema>;
 
+/** The most payments an order keeps: the closes of its parts and those recorded by hand. */
+export const PAYMENTS_MAX = 40;
+
+/** How a payment was made. */
+export const PAYMENT_METHODS = ['cash', 'transfer'] as const;
+export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
+export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+
+/** The person who recorded or cancelled a payment, as a record names a person (the root holds no id and no code). */
+const paymentPersonSchema = z.strictObject({
+  id: idSchema.nullable(),
+  code: codeSchema.nullable(),
+  name: nameSchema,
+});
+
+/** A sum taken against an order: its amount, the day it was taken, how, who recorded it (and when, on the server's
+ * clock), a note, the delivery whose close recorded it where a driver's day did, and when and by whom it was cancelled
+ * (a payment is never taken out, only cancelled, so the order keeps what was said). Its `id` is made by the page at the
+ * first press, so a press again is the same payment. */
+export const paymentSchema = z.strictObject({
+  id: idSchema,
+  amount: z.number().int().min(1).max(TOTAL_MAX),
+  day: daySchema,
+  method: paymentMethodSchema,
+  by: paymentPersonSchema,
+  at: z.number(),
+  note: z.string().trim().min(1).max(500).optional(),
+  from: z
+    .strictObject({ id: filedIdSchema('deliveries'), number: documentNumberSchema })
+    .optional(),
+  cancelled: z
+    .strictObject({
+      at: z.number(),
+      by: paymentPersonSchema,
+      reason: z.string().trim().min(1).max(200).optional(),
+    })
+    .optional(),
+});
+export type Payment = z.infer<typeof paymentSchema>;
+
 /** Why an order or a delivery was cancelled, as the person gave it in their own words. */
 export const cancelReasonSchema = z.string().trim().min(1).max(200);
 
@@ -455,6 +495,8 @@ export const orderSchema = z.strictObject({
   returning: z.literal(true).optional(),
   /** The goods customers brought back after the delivery, oldest first; none for an order that nobody returned. The order stays fulfilled. Written by the return alone. */
   returns: z.array(orderReturnSchema).max(RETURNS_MAX).optional(),
+  /** The sums taken against the order, oldest first; none for an order nobody paid. Its state is worked out from them (`paymentStateOf`). Written by the payment routes and the close of a driver's day alone. */
+  payments: z.array(paymentSchema).max(PAYMENTS_MAX).optional(),
   /** The server's day at the confirm, for the order's goods held with no driver and day (`confirmFirst`); none for one confirmed before. */
   confirmedOn: daySchema.optional(),
   madeAt: z.number(),
@@ -977,6 +1019,86 @@ export function returnProblem(
 export const withReturn = <T extends Pick<Order, 'returns'>>(order: T, one: OrderReturn): T => ({
   ...order,
   returns: [...(order.returns ?? []), one],
+});
+
+/** What was taken against an order: its payments not cancelled, added up. */
+export const paidOf = (order: Pick<Order, 'payments'>) =>
+  (order.payments ?? []).reduce((sum, one) => sum + (one.cancelled ? 0 : one.amount), 0);
+
+/** What is still to take: the total less what was taken, never below 0. */
+export const leftOf = (order: Pick<Order, 'total' | 'payments'>) =>
+  Math.max(0, order.total - paidOf(order));
+
+/** What was taken past the total (a total that dropped, or a close of a note already paid), never below 0. */
+export const overOf = (order: Pick<Order, 'total' | 'payments'>) =>
+  Math.max(0, paidOf(order) - order.total);
+
+export const PAYMENT_STATES = ['unpaid', 'partial', 'paid'] as const;
+export type PaymentState = (typeof PAYMENT_STATES)[number];
+
+/** An order's payment state, worked out and never typed: nothing taken is unpaid, less than the total partial, the total or more paid. */
+export const paymentStateOf = (order: Pick<Order, 'total' | 'payments'>): PaymentState => {
+  const paid = paidOf(order);
+  if (paid === 0) return 'unpaid';
+  return paid < order.total ? 'partial' : 'paid';
+};
+
+/** Whether the order's payment state is shown: a confirmed or fulfilled order, or any holding a payment. */
+export const paymentShown = (order: Pick<Order, 'state' | 'payments'>) =>
+  order.state === 'confirmed' || order.state === 'fulfilled' || (order.payments ?? []).length > 0;
+
+/** Whether an order takes a payment: confirmed or fulfilled; a draft and a cancelled order take none. */
+export const mayTakePayment = (order: Pick<Order, 'state'>) =>
+  order.state === 'confirmed' || order.state === 'fulfilled';
+
+/** A payment recorded by hand: its id (made by the page), the amount, the day, how and a note. */
+export const paymentRequestSchema = z.strictObject({
+  id: idSchema,
+  amount: z.number().int().min(1).max(TOTAL_MAX),
+  day: daySchema,
+  method: paymentMethodSchema,
+  note: noteSchema.optional(),
+});
+export type PaymentRequest = z.infer<typeof paymentRequestSchema>;
+
+/** A payment cancelled, with the reason where one is given. */
+export const cancelPaymentRequestSchema = z.strictObject({
+  reason: cancelReasonSchema.optional(),
+});
+export type CancelPaymentRequest = z.infer<typeof cancelPaymentRequestSchema>;
+
+/** Why an order refuses a payment, or none: `not-open` (a draft or cancelled order: a 409), `too-many` (the order holds
+ * `PAYMENTS_MAX`), `over` (more than is left), `day-ahead` and `day-behind` (the day is not today or up to
+ * `ORDER_BEHIND_DAYS` back). */
+export function paymentProblem(
+  order: Pick<Order, 'state' | 'total' | 'payments'>,
+  request: Pick<PaymentRequest, 'amount' | 'day'>,
+  today: string,
+): 'not-open' | 'too-many' | 'over' | 'day-ahead' | 'day-behind' | undefined {
+  if (!mayTakePayment(order)) return 'not-open';
+  if ((order.payments ?? []).length >= PAYMENTS_MAX) return 'too-many';
+  if (request.day > today) return 'day-ahead';
+  if (request.day < addDays(today, -ORDER_BEHIND_DAYS)) return 'day-behind';
+  if (request.amount > leftOf(order)) return 'over';
+  return undefined;
+}
+
+/** The order with a payment added at the end. */
+export const withPayment = <T extends Pick<Order, 'payments'>>(order: T, one: Payment): T => ({
+  ...order,
+  payments: [...(order.payments ?? []), one],
+});
+
+/** The order with the payment of this id cancelled; as it stands where it names none or the payment is already cancelled. */
+export const withPaymentCancelled = <T extends Pick<Order, 'payments'>>(
+  order: T,
+  id: string,
+  cancelled: NonNullable<Payment['cancelled']>,
+): T => ({
+  ...order,
+  payments: (order.payments ?? []).map((one) =>
+    one.id === id && !one.cancelled ? { ...one, cancelled } : one,
+  ),
 });
 
 /** An order or a delivery moved to another of the company's statuses inside its stage, over the version read. */

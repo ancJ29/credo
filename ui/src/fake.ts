@@ -67,6 +67,15 @@ import {
   type SeenRequest,
   type UrgentOrderRequest,
   urgentOrderRequestSchema,
+  type PaymentRequest,
+  type CancelPaymentRequest,
+  paymentRequestSchema,
+  cancelPaymentRequestSchema,
+  paymentProblem,
+  withPayment,
+  withPaymentCancelled,
+  withClosePayments,
+  type Payment,
   type OutsideOrderRequest,
   outsideOrderRequestSchema,
   type OutsideDoneRequest,
@@ -1575,6 +1584,19 @@ export function createFakeApi({
   /** A driver's day closed as the BFF closes it: the cash is whole đồng, the request has to name
    * the day as it is, and one write cancels those still waiting and adds the closed day. A day closed
    * already over the same requests and cash is answered as it stands. */
+  /** The cash of the delivered notes recorded as payments on their orders, each note once, as the BFF's close records it; entered beside the close's own. */
+  const recordCash = (notes: DeliveryRequest[], day: string, closer: Payment['by'], at: number) => {
+    for (const orderDay of new Set(notes.map(({ order }) => order.day))) {
+      const list = ordersAt(orderDay);
+      for (const order of list.records()) {
+        const mine = notes.filter((note) => note.order.id === order.id);
+        const after = withClosePayments(order, mine, day, closer, at, newId);
+        if (after === order) continue;
+        putIn(list, after);
+        enter('order.payment', order.id, order, after, { byClose: true });
+      }
+    }
+  };
   const closeDay = (day: string, driverId: string, request: CloseDayRequest): CloseDayResult => {
     mayOnly('deliveries.canEdit');
     const lists = madeDaysFor(day, addDays(DEMO_TODAY, 1)).map(dayAt);
@@ -1590,6 +1612,13 @@ export function createFakeApi({
         already.requests.map((one) => one.id),
       )
     ) {
+      // pressed again: the cash of the notes it covers that no payment holds yet is recorded now
+      recordCash(
+        asked.filter(({ id }) => already.requests.some((one) => one.id === id)),
+        day,
+        already.closedBy,
+        already.closedAt,
+      );
       return { kind: 'closed', reconciliation: structuredClone(already) };
     }
     const seen = driverDay(asked, driverId);
@@ -1633,6 +1662,7 @@ export function createFakeApi({
         : { id: null, code: null, name: ROOT.name },
       closedAt: Date.now(),
     };
+    recordCash(now.delivered, day, made.closedBy, made.closedAt);
     closedAt(day).put([made]);
     enter(
       'reconciliation.close',
@@ -3751,6 +3781,37 @@ export function createFakeApi({
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
+    recordPayment: (id, request: PaymentRequest) =>
+      call<OrderResult>(
+        'recordPayment',
+        () => {
+          mayOnly('payments.canEdit');
+          if (!paymentRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          // a press again of the same payment is answered as it stands
+          if ((found.record.payments ?? []).some((one) => one.id === request.id)) {
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          }
+          const problem = paymentProblem(found.record, request, DEMO_TODAY);
+          if (problem === 'not-open') return metIn(list, id);
+          if (problem) throw new ApiError(400);
+          const { id: paymentId, note, ...rest } = request;
+          const next = withPayment(found.record, {
+            ...rest,
+            id: paymentId,
+            by: stockBy(),
+            at: correctedNow().at,
+            ...(note === undefined ? {} : { note }),
+          });
+          const saved = putIn(list, next);
+          enter('order.payment', id, found.record, next);
+          return { kind: 'done', doc: { ...saved, request: null } };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
     sendOrderOutside: (id, request: OutsideOrderRequest) =>
       call<OrderResult>(
         'sendOrderOutside',
@@ -3787,6 +3848,31 @@ export function createFakeApi({
           );
           enter('order.outside', id, found.record, docs.get(id)!.record, flowed({ moved, passed }));
           return { kind: 'done', doc: { ...docs.get(id)!, request: null } as never };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    cancelPayment: (id, paymentId: string, request: CancelPaymentRequest) =>
+      call<OrderResult>(
+        'cancelPayment',
+        () => {
+          mayOnly('payments.canEdit');
+          if (!cancelPaymentRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          const held = (found.record.payments ?? []).find((one) => one.id === paymentId);
+          if (!held) throw notFound();
+          if (held.cancelled)
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          const next = withPaymentCancelled(found.record, paymentId, {
+            at: correctedNow().at,
+            by: stockBy(),
+            ...(request.reason === undefined ? {} : { reason: request.reason }),
+          });
+          const saved = putIn(list, next);
+          enter('order.paymentCancel', id, found.record, next);
+          return { kind: 'done', doc: { ...saved, request: null } };
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),

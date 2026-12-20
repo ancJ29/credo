@@ -2404,6 +2404,30 @@ describe('the API client', () => {
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ version, urgent: false });
     });
 
+    it('records a payment and cancels one with a POST to the order’s payment routes, each over no version; a refusal is an error', async () => {
+      const { calls, api } = fake(json(saved), json(saved), json({}, 403));
+      const payment = {
+        id: demoId(9),
+        amount: 500_000,
+        day: '2026-12-20',
+        method: 'cash',
+      } as const;
+
+      expect(await api.recordPayment(order.id, payment)).toEqual({ kind: 'done', doc: saved });
+      expect((await api.cancelPayment(order.id, payment.id, { reason: 'sai' })).kind).toBe('done');
+      await expect(api.cancelPayment(order.id, payment.id, {})).rejects.toMatchObject({
+        status: 403,
+      });
+
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/orders/${order.id}/payments`],
+        ['POST', `/api/orders/${order.id}/payments/${payment.id}/cancel`],
+        ['POST', `/api/orders/${order.id}/payments/${payment.id}/cancel`],
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual(payment);
+      expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ reason: 'sai' });
+    });
+
     it('hands an order over outside, and confirms one sent with a carrier delivered, with a POST over the version read to each route; a refusal is an error', async () => {
       const { calls, api } = fake(json(saved), json(saved), json({}, 409));
       const outside = { how: 'carrier', carrier: 'GHN', code: 'A1' } as const;

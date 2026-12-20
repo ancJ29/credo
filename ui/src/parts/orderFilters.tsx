@@ -1,4 +1,4 @@
-import { FLOW_KINDS, type FlowConfig } from '@credo/shared';
+import { FLOW_KINDS, type FlowConfig, PAYMENT_STATES, type PaymentState } from '@credo/shared';
 import { MultiSelect, Select } from '@mantine/core';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +14,7 @@ import type { ReactNode } from 'react';
 
 /** One filter of the orders' list, said once: the bar's select and the phone's drawer both read it. `chosen` is the key chosen, none (empty) being "all"; a `multi` filter's is its keys joined by a comma. */
 export type OrderFilter = {
-  key: 'status' | 'day' | 'only';
+  key: 'status' | 'day' | 'only' | 'payment';
   label: string;
   /** The words of "every one": the select's first choice. */
   all: string;
@@ -73,6 +73,23 @@ export function orderFilters(
       multi: false,
       set: criteria.day !== '',
       choose: (value) => ({ day: ORDER_DAYS.find((day) => day === value) ?? '' }),
+    },
+    {
+      key: 'payment',
+      label: t('payments.filter'),
+      all,
+      choices: PAYMENT_STATES.map((state) => ({
+        value: state,
+        label: t(`payments.state.${state}`),
+      })),
+      chosen: criteria.payment.join(','),
+      multi: true,
+      set: criteria.payment.length > 0,
+      choose: (value) => ({
+        payment: value
+          .split(',')
+          .filter((one): one is PaymentState => PAYMENT_STATES.some((state) => state === one)),
+      }),
     },
     {
       key: 'only',

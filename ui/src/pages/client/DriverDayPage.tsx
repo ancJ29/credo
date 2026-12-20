@@ -221,7 +221,13 @@ export function DriverDayPage(page: PageProps) {
           <DayLayout
             side={
               <>
-                {closed && <ClosedBox title={t('reconcile.closedTitle')} text={closedWords} />}
+                {closed && (
+                  <ClosedBox
+                    title={t('reconcile.closedTitle')}
+                    text={closedWords}
+                    recorded={t('reconcile.cashRecorded', { n: closed.requests.length })}
+                  />
+                )}
                 {withMoney && (
                   <MoneyCard
                     count={closed ? closed.requests.length : figures.delivered.length}

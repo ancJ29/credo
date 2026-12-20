@@ -28,6 +28,7 @@ import {
   sha256Hex,
   storedUserSchema,
   type DeliveryRequest,
+  paymentStateOf,
   type Employee,
   type Order,
   type Reconciliation,
@@ -170,6 +171,35 @@ describe('the demo generator', () => {
     expect(productSetup.customFields).toEqual(DEMO_PRODUCT_FIELDS);
     expect(DEMO_PRODUCTS.some((one) => !one.stocked)).toBe(true);
     expect(products.some(({ record }) => !record.stocked)).toBe(true);
+  });
+
+  it('The demo client’s closed days record the cash as paid, and three open orders are paid by hand by transfer: two in part and one whole', async () => {
+    const { records, storage } = memoryStorage();
+    await seedDemo(storage);
+
+    const held = [...records.values()].flatMap((value) => {
+      const list = value as { records?: { record: Order }[] };
+      return (list.records ?? []).flatMap(({ record }) =>
+        record.payments === undefined ? [] : [record],
+      );
+    });
+    const byHand = held.filter(({ payments }) => payments!.every(({ from }) => from === undefined));
+    expect(byHand.map(({ payments }) => payments![0].method)).toEqual([
+      'transfer',
+      'transfer',
+      'transfer',
+    ]);
+    expect(byHand.map((order) => paymentStateOf(order)).sort()).toEqual([
+      'paid',
+      'partial',
+      'partial',
+    ]);
+    // the closes recorded each delivered note's cash: a payment from the note, in cash
+    const closed = held.filter(({ payments }) => payments!.some(({ from }) => from !== undefined));
+    expect(closed.length).toBeGreaterThan(0);
+    expect(closed.every(({ payments }) => payments!.every(({ method }) => method === 'cash'))).toBe(
+      true,
+    );
   });
 
   it('stops the run when a list’s import is refused', async () => {

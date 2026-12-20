@@ -46,6 +46,7 @@ import { OrderCorrected } from './CorrectedNotice';
 import { useUrgent } from './OrderUrgent';
 import { useOutside } from './OrderOutside';
 import { OrderCorrect, OrderMoveDay } from './OrderCorrect';
+import { PaymentTag } from './OrderPayments';
 import { useTurns } from '../turns';
 import { NeverSignedIn } from './NeverSignedIn';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
@@ -424,16 +425,15 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                   ) : undefined
                 }
                 tags={
-                  held || (doc.record.urgent === true && orderOpen(doc.record)) ? (
-                    <>
-                      {doc.record.urgent === true && orderOpen(doc.record) && (
-                        <NoteMark kind="urgent" />
-                      )}
-                      {held ? (
-                        <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag>
-                      ) : null}
-                    </>
-                  ) : undefined
+                  <>
+                    {doc.record.urgent === true && orderOpen(doc.record) && (
+                      <NoteMark kind="urgent" />
+                    )}
+                    {held ? (
+                      <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag>
+                    ) : null}
+                    <PaymentTag order={doc.record} />
+                  </>
                 }
                 buttons={statusRow}
               />

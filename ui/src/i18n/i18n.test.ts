@@ -44,6 +44,7 @@ describe('the Vietnamese dictionary', () => {
       'orders.lineEach',
       'orders.placeLinkHint',
       'pager.range',
+      'payments.row',
       'settings.logo',
       'settings.summaryBranding',
     ]);

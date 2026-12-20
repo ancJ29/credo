@@ -16,6 +16,7 @@ import {
   useLineRow,
 } from './OrderParts';
 import { OrderHistory } from './OrderHistory';
+import { OrderPayments } from './OrderPayments';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { staffPathFor } from './personPaths';
 import { DeliveredBody, DeliveredParts, OrderCustomer } from './DeliveredOrder';
@@ -242,6 +243,7 @@ export function OrderView({
           sentOf(sentWide, <DeliveredBody page={viewer} order={order} fallback={sentWide} />)
         )}
       </SectionCard>
+      <OrderPayments page={viewer} doc={doc} />
     </Stack>
   );
   return (
