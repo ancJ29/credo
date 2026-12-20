@@ -75,6 +75,7 @@ const OFFICE_RIGHTS = {
   'deliveries.canEdit': true,
   'deliveries.canDelete': true,
   'prices.canView': true,
+  'payments.canEdit': true,
 };
 
 describe('Settings › Staff', () => {
@@ -442,12 +443,13 @@ describe('Settings › Staff', () => {
       words.permissions.deliveries_canEdit,
       words.permissions.deliveries_canDeliver,
       words.permissions.prices_canView,
+      words.permissions.payments_canEdit,
     ];
     // a department takes each as a tick in its feature's box, in the catalogue's order (a box's second row after its first); a tick's name is its right's whole name
     const office = await opened('Văn phòng');
     const boxes = rightsIn(office);
     expect(boxes.map((box) => box.getAttribute('aria-label'))).toEqual(labels);
-    // staff: all but archiving; settings no; customers and products all but the delete, which nobody holds but the root until ticked; orders all; deliveries all but driving, and prices seen
+    // staff: all but archiving; settings no; customers and products all but the delete, which nobody holds but the root until ticked; orders all; deliveries all but driving, prices seen and payments recorded
     expect(boxes.map((box) => box.checked)).toEqual([
       ...[true, true, true, false, true],
       false,
@@ -455,6 +457,7 @@ describe('Settings › Staff', () => {
       ...[true, true, true, false],
       ...[true, true, true, true],
       ...[true, true, true, false],
+      true,
       true,
     ]);
     // a position takes each as a tick too: its own value, else what its departments give, a dot where it differs
