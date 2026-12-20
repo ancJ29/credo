@@ -33,7 +33,7 @@ import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
 import { DeliveryCorrected } from '../../parts/CorrectedNotice';
-import { minuteOf } from '../../day';
+import { minuteOf, shortDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
@@ -247,7 +247,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const today = page.today();
   const reasons = deliveryReasons(t);
   const dayWords = (day: string) => {
-    const date = `${day.slice(8)}/${day.slice(5, 7)}`;
+    const date = shortDay(day);
     return day === today
       ? t('myDeliveries.forToday', { date })
       : day === addDays(today, 1)

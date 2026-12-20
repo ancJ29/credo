@@ -69,12 +69,19 @@ function useShown(page: PageProps, docs: readonly OrderDoc[], { every = false } 
  * drawn: `data` is null until the newest is, and `settled` says that every one is. A day that could not be read is
  * left out, which `checkFailed` says; only where no day is held does the list fail. `named` is a day a typed code names: where
  * it is before the weeks shown it is read beside them, its orders after theirs, and `seeking` says it is being read. */
-export function useOrders(page: PageProps, weeks: number, named?: string) {
+export function useOrders(
+  page: PageProps,
+  weeks: number,
+  named?: string,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   const today = page.today();
   const days = useCopies(
-    Array.from({ length: weeks * ORDER_LIST_DAYS + 1 }, (_, back) =>
-      dayCopy('orders', addDays(today, 1 - back)),
-    ),
+    enabled
+      ? Array.from({ length: weeks * ORDER_LIST_DAYS + 1 }, (_, back) =>
+          dayCopy('orders', addDays(today, 1 - back)),
+        )
+      : [],
     page,
   );
   // The copies of a week, the first with tomorrow before it.

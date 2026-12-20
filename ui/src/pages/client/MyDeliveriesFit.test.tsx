@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 
-describe('the driver’s list fits a phone’s window', () => {
-  it('Each tab’s count sits in a part of its own, in a tab row of its own, so a phone can tighten them and keep the row inside the window', async () => {
+// Whether the tab row fits a phone's window is the walk's pins' to prove (the row's styles); this reads only the markup they hang on.
+describe('the driver’s list on a phone', () => {
+  it('Each tab’s count sits in a part of its own', async () => {
     atWidth('phone');
     openApp('/my-deliveries', { as: 'EMP-0005' });
 
     const tabs = await screen.findAllByRole('tab');
     expect(tabs).toHaveLength(3);
-    expect(screen.getByRole('tablist').className).toMatch(/tabs/);
     await waitFor(() =>
       expect(tabs[0].querySelector('[class*="section"]')?.textContent).toMatch(/^\d+$/),
     );

@@ -4,7 +4,7 @@ import { Drawer, Stack, Tabs, Text } from '@mantine/core';
 import { IconBolt, IconFilter2 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
-import { shownDay } from '../../day';
+import { shortDay, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
 import { useStateWord, useStatusWords } from '../../flow';
@@ -62,8 +62,6 @@ export function MyDeliveriesPage(page: PageProps) {
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<DriverFilter>(NO_FILTER);
   const shown = (one: string) => shownDay(one, i18n.language as Language);
-  /** A day as day and month, "04/11". */
-  const dateOf = (one: string) => `${one.slice(8)}/${one.slice(5, 7)}`;
   const keys = driverTabKeys(words.flow);
   const rowsOf = (tab: string) => tabRows(words.flow, all, tab, day);
   const asked = params.get(TAB_KEY);
@@ -110,7 +108,7 @@ export function MyDeliveriesPage(page: PageProps) {
           )}
           <span className={classes.number}>{request.number}</span>
           {request.day !== day && (
-            <span>{`· ${t('myDeliveries.sinceShort', { date: dateOf(request.day) })}`}</span>
+            <span>{`· ${t('myDeliveries.sinceShort', { date: shortDay(request.day) })}`}</span>
           )}
           {request.state === 'waiting' && request.corrected && (
             <Tag meaning="warning">{correctedWords(request.corrected.at)}</Tag>

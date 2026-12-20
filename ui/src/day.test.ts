@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DAY_FORMAT, dayOf, localToday, minuteOf, nearDay, readDay, shownDay, timeOf } from './day';
+import {
+  DAY_FORMAT,
+  dayOf,
+  localToday,
+  minuteOf,
+  nearDay,
+  readDay,
+  shortDay,
+  shownDay,
+  timeOf,
+} from './day';
 
 describe('a made-on day', () => {
   const noon = Date.UTC(2026, 9, 29, 12);
@@ -83,5 +93,11 @@ describe('the formatters', () => {
     }
     expect(made.mock.calls.length).toBeLessThanOrEqual(4);
     made.mockRestore();
+  });
+});
+
+describe('shortDay', () => {
+  it('writes a day as day and month', () => {
+    expect(shortDay('2026-11-04')).toBe('04/11');
   });
 });
