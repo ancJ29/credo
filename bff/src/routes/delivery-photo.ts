@@ -5,7 +5,7 @@ import { actorOf } from '../records/actor';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { photoAddress, type PhotoStore } from '../photo-store';
 import { findRequest } from '../records/deliveries';
-import { readPhoto, writePhoto } from '../records/delivery-photos';
+import { readPhotos, writePhoto } from '../records/delivery-photos';
 import { mustBeDriver } from './deliveries';
 import { codeOf, filedIdOf, type Deps } from './request';
 
@@ -59,6 +59,7 @@ export function registerDeliveryPhotoRoutes(
       // Who took it is the session's person, as their record says now, never anything the phone sent.
       const name = await writePhoto(request.storage, {
         requestId: id,
+        photoId: body.id,
         env: envName,
         code: codeOf(request),
         day: photoDay(dateNow()),
@@ -88,12 +89,15 @@ export function registerDeliveryPhotoRoutes(
       const office = can(who, 'deliveries.canView');
       const { record: found } = await mustFindRequest(request);
       if (!office && found.driver.id !== who.employeeId) throw forbidden();
-      const photo = found.state === 'delivered' ? await readPhoto(request.storage, found.id) : null;
-      if (!photo) throw new HttpError(404, 'Not found');
+      const photos =
+        found.state === 'delivered' ? await readPhotos(request.storage, found.id) : null;
+      if (!photos) throw new HttpError(404, 'Not found');
       if (!photoStore) throw new HttpError(503, 'Service unavailable');
       return {
-        url: photoAddress(photoStore, photo.name, now()),
-        ...(photo.taken ? { taken: photo.taken } : {}),
+        photos: photos.map(({ name, taken }) => ({
+          url: photoAddress(photoStore, name, now()),
+          ...(taken ? { taken } : {}),
+        })),
       };
     },
   );

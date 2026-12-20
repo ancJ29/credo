@@ -469,7 +469,7 @@ describe('a delivered request', () => {
       as: LAN,
       override: (spied, original) =>
         spied.getDeliveryPhoto.mockImplementation(async (id) => ({
-          url: (await original.getDeliveryPhoto(id)).url,
+          photos: [{ url: (await original.getDeliveryPhoto(id)).photos[0].url }],
         })),
     });
 
@@ -488,7 +488,7 @@ describe('a delivered request', () => {
     const picture = await screen.findByRole('img', {
       name: words.orders.proofAlt,
     });
-    expect(picture.getAttribute('src')).toBe(`https://photos.invalid/never-arrived/${lost.id}`);
+    expect(picture.getAttribute('src')).toBe(`https://photos.invalid/never-arrived/${lost.id}/1`);
     fireEvent.error(picture);
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.orders.proofMissing);
@@ -511,7 +511,9 @@ describe('a delivered request', () => {
     const picture = await screen.findByRole('img', {
       name: words.orders.proofAlt,
     });
-    expect(picture.getAttribute('src')).toBe(`https://photos.invalid/never-arrived/${waiting.id}`);
+    expect(picture.getAttribute('src')).toBe(
+      `https://photos.invalid/never-arrived/${waiting.id}/1`,
+    );
     fireEvent.error(picture);
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.orders.proofMissing);

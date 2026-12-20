@@ -2654,8 +2654,8 @@ describe('the API client', () => {
         json({ error: 'moved', current: requestDoc }, 409),
         json({ error: 'moved' }, 409),
         json({}, 403),
-        json({ url }),
-        json({ url, taken: { by: 'Minh', at: 1_766_100_000_000 } }),
+        json({ photos: [{ url }] }),
+        json({ photos: [{ url, taken: { by: 'Minh', at: 1_766_100_000_000 } }, { url }] }),
         json({}, 404),
       );
 
@@ -2673,10 +2673,9 @@ describe('the API client', () => {
       await expect(api.deliver(request.id, { version })).rejects.toMatchObject({
         status: 403,
       });
-      expect(await api.getDeliveryPhoto(request.id)).toEqual({ url });
+      expect(await api.getDeliveryPhoto(request.id)).toEqual({ photos: [{ url }] });
       expect(await api.getDeliveryPhoto(request.id)).toEqual({
-        url,
-        taken: { by: 'Minh', at: 1_766_100_000_000, source: 'file' },
+        photos: [{ url, taken: { by: 'Minh', at: 1_766_100_000_000, source: 'file' } }, { url }],
       });
       await expect(api.getDeliveryPhoto(request.id)).rejects.toMatchObject({
         status: 404,
@@ -2696,10 +2695,11 @@ describe('the API client', () => {
     it('reads how a photo was made, and sends the shot’s place with the ask for its address', async () => {
       const url = 'https://photos.example/a?sig=1';
       const { calls, api } = fake(
-        json({ url, taken: { by: 'Minh', at: 5, source: 'camera' } }),
+        json({ photos: [{ url, taken: { by: 'Minh', at: 5, source: 'camera' } }] }),
         json({ url }),
       );
       const ask = {
+        id: '01JFQ0000000000000000000A1',
         type: 'image/jpeg' as const,
         bytes: 9,
         takenAt: 5,
@@ -2707,7 +2707,7 @@ describe('the API client', () => {
         place: { lat: 10.7769, lng: 106.7009, accuracy: 18.5, at: 5 },
       };
 
-      expect((await api.getDeliveryPhoto(request.id)).taken?.source).toBe('camera');
+      expect((await api.getDeliveryPhoto(request.id)).photos[0].taken?.source).toBe('camera');
       expect(await api.askPhotoAddress(request.id, ask)).toEqual({ kind: 'address', url });
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual(ask);
     });

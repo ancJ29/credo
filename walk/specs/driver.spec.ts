@@ -176,10 +176,13 @@ async function walk(page: Page, language: Language, width: number) {
     await expect(request()).toBeVisible();
     return client;
   };
-  /** Delivered, then the picture: on a phone the app's own camera opens, `between` is run while it shows its live picture and then its shutter is pressed; from 768 the camera's file is chosen. The preview is the picture made small, shown with Send. */
-  const takePhoto = async (between?: () => Promise<void>) => {
+  /** Delivered (or, for a second photo to the same note, "Chụp thêm"), then the picture: on a phone the app's own camera opens, `between` is run while it shows its live picture and then its shutter is pressed; from 768 the camera's file is chosen. The preview is the picture made small, shown with Send. */
+  const takePhoto = async (
+    between?: () => Promise<void>,
+    opener: string = words.myDeliveries.deliver,
+  ) => {
     if (width < WIDTHS.tablet) {
-      await press(words.myDeliveries.deliver);
+      await press(opener);
       await expect(
         page.getByRole('dialog', { name: words.camera.title }).getByRole('status'),
       ).toHaveText(words.camera.live);
@@ -187,9 +190,10 @@ async function walk(page: Page, language: Language, width: number) {
       await press(words.camera.shutter);
     } else {
       const chosen = page.waitForEvent('filechooser');
-      await press(words.myDeliveries.deliver);
+      await press(opener);
       await (await chosen).setFiles(PHOTO);
     }
+    // the photo drawn whole is one, whatever the others held are (thumbnails have their own names)
     const preview = page.getByRole('img', { name: words.myDeliveries.photoAlt });
     await expect(preview).toBeVisible();
     await expect(preview).toHaveJSProperty('complete', true);
@@ -245,12 +249,18 @@ async function walk(page: Page, language: Language, width: number) {
   // 4. Delivered: the request with its photo.
   await opened({ path: '/my-deliveries' });
   await takePhoto();
+  // a second photo to the same note: "Chụp thêm", the first becoming a thumbnail
+  await takePhoto(undefined, words.myDeliveries.addPhoto);
   await press(words.myDeliveries.send);
   // the done banner is a block of the page, no status
   await expect(page.getByRole('main')).toContainText(words.myDeliveries.done);
-  const proof = page.getByRole('img', { name: words.orders.proofAlt });
+  // the note's proof holds both photos, stacked
+  const proofs = page.getByRole('img', { name: words.orders.proofAlt });
+  await expect(proofs).toHaveCount(2);
+  const proof = proofs.first();
   await expect(proof).toBeVisible();
   await expect(proof).toHaveJSProperty('complete', true);
+  await expect(proofs.nth(1)).toHaveJSProperty('complete', true);
   // The photo's caption says when it was taken: the fake's story clock on one side, the real time on the stack, which the
   // server bounds against its own clock, so it is masked. A phone's camera gives "taken by", from 768 the photo is chosen from
   // a file and gives "sent from a file by": the lookup meets either. The caption is one block as wide as its column on both
@@ -267,7 +277,7 @@ async function walk(page: Page, language: Language, width: number) {
       new RegExp(`^(${pattern(words.orders.proofTaken)}|${pattern(words.orders.proofTakenFile)})$`),
     );
   };
-  await expect(caption()).toBeVisible();
+  await expect(caption().first()).toBeVisible();
   await at('driver-4-delivered', [caption()]);
 
   // 5. A send that failed, the photo kept. On the stack the BFF's answer is a stubbed 503.

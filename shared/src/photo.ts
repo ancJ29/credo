@@ -4,6 +4,7 @@ import { filedIdSchema, idSchema } from './ids';
 import { nameSchema, photoKindSchema, PHOTO_MIME_TYPES } from './records';
 import { closerSchema } from './reconciliations';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
+import { storedOf } from './stored';
 import { tagSchema } from './wire';
 
 /** A person's photo is one square image the browser made small: at most this many bytes, kept as a
@@ -16,6 +17,11 @@ export const PHOTO_SIDE = 256;
 export const MAX_PROOF_BYTES = 200 * 1024;
 /** The long side, in pixels, the phone shrinks a delivery's photo to. */
 export const PROOF_SIDE = 1280;
+/** The most photos one delivery note keeps. */
+export const PROOF_MAX = 5;
+/** The most photo addresses one delivery may have asked for before it is delivered (the ones sent and
+ * then removed count: the delivery keeps the `PROOF_MAX` it names). */
+export const PROOF_ASKS_MAX = 20;
 
 const PHOTO_TYPES = ['jpeg', 'png', 'webp'];
 
@@ -60,11 +66,13 @@ export const photoPlaceSchema = z.strictObject({
 });
 export type PhotoPlace = z.infer<typeof photoPlaceSchema>;
 
-/** Asking where one delivery's photo may be sent: the picture's type (the types `PHOTO_EXT` holds) and exact
+/** Asking where one delivery's photo may be sent: the photo's own id where the phone made one (the same id
+ * again overwrites that photo, never a second copy), the picture's type (the types `PHOTO_EXT` holds) and exact
  * length in bytes, the time the phone's clock gave the picture when it reached the page, how it was made, and
  * either where or why there is no place (never both). */
 export const photoAddressRequestSchema = z
   .strictObject({
+    id: idSchema.optional(),
     type: z.enum(PHOTO_MIME_TYPES),
     bytes: z.int().min(1).max(MAX_PROOF_BYTES),
     takenAt: z.int().min(0).optional(),
@@ -91,6 +99,22 @@ export const deliveryPhotoRecordSchema = z.strictObject({
   photo: idSchema.optional(),
 });
 export type DeliveryPhotoRecord = z.infer<typeof deliveryPhotoRecordSchema>;
+
+/** A delivery's photos as the link keeps them: one entry a photo, in the order the delivery shows them. */
+export const deliveryPhotoLinkSchema = z.strictObject({
+  photos: z.array(deliveryPhotoRecordSchema).max(PROOF_ASKS_MAX),
+});
+export type DeliveryPhotoLink = z.infer<typeof deliveryPhotoLinkSchema>;
+
+/** The link as it is read back: the list, or the one link written before there was a list. */
+export const storedDeliveryPhotoLinkSchema = storedOf(
+  z.union([deliveryPhotoLinkSchema, deliveryPhotoRecordSchema]),
+);
+
+/** The entries of a link as it was read back: the one-link form is a list of one. */
+export function photoLinkOf(link: z.infer<typeof storedDeliveryPhotoLinkSchema>) {
+  return 'photos' in link ? link.photos : [link];
+}
 
 /** A photo's own record: which delivery it is of, the object's key, its type and exact length, who took it
  * (as it was at the time) and when (`takenAt` the phone's clock, `receivedAt` the back end's), how it was made
@@ -119,10 +143,10 @@ export const storedPhotoRecordSchema = storedRecordOf(PHOTO_RECORD_KIND, photoRe
 export const photoAddressReplySchema = z.strictObject({ url: z.url() });
 export type PhotoAddressReply = z.infer<typeof photoAddressReplySchema>;
 
-/** The address a delivery's photo is read from, and who took it, when and how where its link names a record
- * (`by` is the name as it was at the time, `at` the phone's time, `source` `file` where the record has none, which
- * the wire's default says too). The place is never in an answer. */
-export const deliveryPhotoReplySchema = z.strictObject({
+/** The address one of a delivery's photos is read from, and who took it, when and how where its link names a
+ * record (`by` is the name as it was at the time, `at` the phone's time, `source` `file` where the record has
+ * none, which the wire's default says too). The place is never in an answer. */
+export const deliveryPhotoItemSchema = z.strictObject({
   url: z.url(),
   taken: z
     .strictObject({
@@ -132,10 +156,25 @@ export const deliveryPhotoReplySchema = z.strictObject({
     })
     .optional(),
 });
+export type DeliveryPhotoItem = z.infer<typeof deliveryPhotoItemSchema>;
+
+/** A delivery's photos, in the order it keeps them. */
+export const deliveryPhotoReplySchema = z.strictObject({
+  photos: z.array(deliveryPhotoItemSchema).min(1).max(PROOF_ASKS_MAX),
+});
 export type DeliveryPhotoReply = z.infer<typeof deliveryPhotoReplySchema>;
 
-/** Marking a request delivered once its photo was sent: the version read, no picture. */
-export const deliverSentRequestSchema = z.strictObject({ version: tagSchema });
+/** Marking a request delivered once its photos were sent: the version read, no picture, and the ids of the
+ * photos kept (1 to `PROOF_MAX`, each once, each one asked for); none named keeps the last `PROOF_MAX` asked. */
+export const deliverSentRequestSchema = z.strictObject({
+  version: tagSchema,
+  photos: z
+    .array(idSchema)
+    .min(1)
+    .max(PROOF_MAX)
+    .refine((ids) => new Set(ids).size === ids.length, 'each photo once')
+    .optional(),
+});
 export type DeliverSentRequest = z.infer<typeof deliverSentRequestSchema>;
 
 const photoSchema = z.string().refine(photoIsValid, 'an image of at most 50 KB');

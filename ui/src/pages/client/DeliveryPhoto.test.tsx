@@ -32,7 +32,7 @@ describe('the photo and its buttons on one screen', () => {
     const image = await screen.findByRole('img', { name: words.myDeliveries.photoAlt });
     expect(image.closest('[data-testid="bottom-bar"]')).toBeNull();
     expect(screen.getByText(words.myDeliveries.photoReview)).toBeTruthy();
-    for (const name of [words.myDeliveries.send, words.myDeliveries.retake]) {
+    for (const name of [words.myDeliveries.send, words.myDeliveries.addPhoto]) {
       expect(within(bar).getByRole('button', { name })).toBeTruthy();
     }
     expect(within(bar).queryByRole('button', { name: words.myDeliveries.deliver })).toBeNull();
@@ -48,7 +48,7 @@ describe('the photo and its buttons on one screen', () => {
     await userEvent.upload(camera, picture());
     fireEvent.load(await screen.findByRole('img', { name: words.myDeliveries.photoAlt }));
     expect(screen.getByRole('button', { name: words.myDeliveries.send })).toBeTruthy();
-    expect(screen.getByRole('button', { name: words.myDeliveries.retake })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.myDeliveries.addPhoto })).toBeTruthy();
 
     await userEvent.upload(camera, picture());
     fireEvent.load(await screen.findByRole('img', { name: words.myDeliveries.photoAlt }));

@@ -63,10 +63,10 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     expect(screen.queryByRole('dialog', { name: vi_.camera.title })).toBeNull();
     expect(feeds).toHaveLength(1);
     expect(vi.mocked(feeds[0].stop)).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: vi_.myDeliveries.retake })).toBeTruthy();
+    expect(screen.getByRole('button', { name: vi_.myDeliveries.addPhoto })).toBeTruthy();
 
     // take again opens the camera afresh and asks for the place afresh
-    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.retake }));
+    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.addPhoto }));
     expect(await screen.findByRole('dialog', { name: vi_.camera.title })).toBeTruthy();
     expect(place).toHaveBeenCalledTimes(2);
     expect(feeds).toHaveLength(2);
@@ -90,6 +90,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
 
     expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
       ...photoAddressRequestOf(DEMO_WALK_PROOF),
+      id: expect.any(String) as string,
       takenAt: expect.any(Number) as number,
       source: 'camera',
       place: FIX.place,
@@ -97,7 +98,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     expect(await screen.findByText(vi_.myDeliveries.done)).toBeTruthy();
     // the answer names how it was made and never where
     const read = await drawn.api.getDeliveryPhoto(waiting.id);
-    expect(read.taken?.source).toBe('camera');
+    expect(read.photos[0].taken?.source).toBe('camera');
     expect(JSON.stringify(read)).not.toContain('10.7769');
     expect(
       (await screen.findByText(new RegExp(`^${waiting.driver.name} chụp lúc `))).textContent,
@@ -136,6 +137,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
 
     expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
       ...photoAddressRequestOf(DEMO_WALK_PROOF),
+      id: expect.any(String) as string,
       takenAt: expect.any(Number) as number,
       source: 'camera',
       placeMissing: 'denied',
@@ -231,7 +233,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
 
       vi.setSystemTime(first + 60_000);
-      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.retake }));
+      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.addPhoto }));
       await userEvent.click(await shutter());
       expect((await screen.findByRole('alert')).textContent).toBe(vi_.myDeliveries.unusable);
       expect(screen.getByRole('img', { name: vi_.myDeliveries.photoAlt })).toBeTruthy();
@@ -239,6 +241,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
       expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
         ...photoAddressRequestOf(DEMO_WALK_PROOF),
+        id: expect.any(String) as string,
         takenAt: first,
         source: 'camera',
         place: FIX.place,
@@ -265,12 +268,13 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
 
       vi.setSystemTime(first + 60_000);
-      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.retake }));
+      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.addPhoto }));
       await userEvent.click(await shutter());
       // the retake waits for its place; the first photo stays and is sent as it was made
       await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
       expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
         ...photoAddressRequestOf(DEMO_WALK_PROOF),
+        id: expect.any(String) as string,
         takenAt: first,
         source: 'camera',
         place: FIX.place,

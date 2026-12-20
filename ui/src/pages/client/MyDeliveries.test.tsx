@@ -503,7 +503,7 @@ describe('a request opened on the phone, as a card', () => {
     // the bar holds the way back and the main press; the photo's presses take its place
     await userEvent.upload(await cameraField(), picture());
     await screen.findByRole('img', { name: words.myDeliveries.photoAlt });
-    for (const name of [words.myDeliveries.send, words.myDeliveries.retake]) {
+    for (const name of [words.myDeliveries.send, words.myDeliveries.addPhoto]) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
   });
@@ -568,7 +568,7 @@ describe('Delivered', () => {
     expect(screen.queryByRole('button', { name: words.myDeliveries.deliver })).toBeNull();
     expect(drawn.api.deliver).not.toHaveBeenCalled();
     clicked.mockClear();
-    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.retake }));
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.addPhoto }));
     expect(clicked).toHaveBeenCalledTimes(1);
   });
 
@@ -594,6 +594,60 @@ describe('Delivered', () => {
     expect(drawn.api.deliver).not.toHaveBeenCalled();
   });
 
+  it('several photos to one note: each shot is added and counted, one is drawn whole and the others are thumbnails, a × lets one go, the sixth is not offered, and the send puts each kept photo in turn then names the kept ids', async () => {
+    const drawn = openApp(at(waiting), { as: TUNG });
+    await take();
+    expect(screen.getByText('Photo 1/5')).toBeTruthy();
+    // no thumbnails while there is one
+    expect(screen.queryByRole('img', { name: 'Photo 1' })).toBeNull();
+    for (let at = 2; at <= 3; at++) await userEvent.upload(await cameraField(), picture());
+    expect(await screen.findByText('Photo 3/5')).toBeTruthy();
+    // the newest is drawn whole, the two before it are thumbnails
+    expect(screen.getAllByRole('img', { name: words.myDeliveries.photoAlt })).toHaveLength(1);
+    expect(screen.getByRole('img', { name: 'Photo 1' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Photo 2' })).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Photo 3' })).toBeNull();
+    // a press on a thumbnail draws that one whole, the newest becoming a thumbnail
+    await userEvent.click(screen.getByRole('img', { name: 'Photo 1' }));
+    expect(screen.getByRole('img', { name: 'Photo 3' })).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Photo 1' })).toBeNull();
+    // a thumbnail's × lets that photo go
+    await userEvent.click(
+      screen.getAllByRole('button', { name: words.myDeliveries.removePhoto })[1],
+    );
+    expect(await screen.findByText('Photo 2/5')).toBeTruthy();
+    // the shown one's × falls back to the newest
+    await userEvent.click(
+      screen.getAllByRole('button', { name: words.myDeliveries.removePhoto })[0],
+    );
+    expect(await screen.findByText('Photo 1/5')).toBeTruthy();
+    // up to five, the add press gone at five
+    for (let at = 2; at <= 5; at++) await userEvent.upload(await cameraField(), picture());
+    expect(await screen.findByText('Photo 5/5')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.myDeliveries.addPhoto })).toBeNull();
+    await userEvent.upload(await cameraField(), picture());
+    expect(screen.getByText('Photo 5/5')).toBeTruthy();
+    await userEvent.click(
+      screen.getAllByRole('button', { name: words.myDeliveries.removePhoto })[0],
+    );
+    expect(await screen.findByRole('button', { name: words.myDeliveries.addPhoto })).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
+
+    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    expect(drawn.api.askPhotoAddress).toHaveBeenCalledTimes(4);
+    expect(drawn.api.putPhoto).toHaveBeenCalledTimes(4);
+    const ids = vi.mocked(drawn.api.askPhotoAddress).mock.calls.map(([, ask]) => ask.id);
+    expect(new Set(ids).size).toBe(4);
+    expect(drawn.api.deliver).toHaveBeenCalledExactlyOnceWith(waiting.id, {
+      version: expect.any(String) as string,
+      photos: ids as string[],
+    });
+    // the office reads the four pictures
+    const read = await drawn.api.getDeliveryPhoto(waiting.id);
+    expect(read.photos).toHaveLength(4);
+  });
+
   it('Delivered is the whole request, marked once: once sent, the phone reads Delivered with the photo and who took it and when, and the order is Fulfilled', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     // the phone's clock when the picture reaches the page, which the ask carries as the photo's time
@@ -609,16 +663,20 @@ describe('Delivered', () => {
     // the photo first: an address is asked for, the picture goes to it, then the request is marked
     expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
       ...photoAddressRequestOf(DEMO_WALK_PROOF),
+      id: expect.any(String) as string,
       takenAt: shot,
       // a file chosen from 768, never a camera's shot: no place goes with it
       source: 'file',
     });
     expect(drawn.api.putPhoto).toHaveBeenCalledExactlyOnceWith(
-      `https://photos.invalid/upload/${waiting.id}`,
+      expect.stringMatching(
+        new RegExp(`^https://photos.invalid/upload/${waiting.id}/[0-9A-Z]{26}$`),
+      ) as string,
       DEMO_WALK_PROOF,
     );
     expect(drawn.api.deliver).toHaveBeenCalledExactlyOnceWith(waiting.id, {
       version,
+      photos: [expect.any(String) as string],
     });
     expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
     expect(screen.getByText(words.orders.state.delivered)).toBeTruthy();
@@ -691,6 +749,7 @@ describe('Delivered, when it goes wrong', () => {
     await waitFor(() => expect(drawn.api.deliver).toHaveBeenCalledTimes(2));
     expect(drawn.api.deliver).toHaveBeenLastCalledWith(waiting.id, {
       version,
+      photos: [expect.any(String) as string],
     });
     expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
   });
@@ -732,6 +791,7 @@ describe('Delivered, when it goes wrong', () => {
       expect(drawn.api.putPhoto).toHaveBeenCalledTimes(2);
       expect(drawn.api.deliver).toHaveBeenCalledExactlyOnceWith(waiting.id, {
         version,
+        photos: [expect.any(String) as string],
       });
       document.body.innerHTML = '';
     }
@@ -758,7 +818,10 @@ describe('Delivered, when it goes wrong', () => {
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
     await waitFor(() => expect(drawn.api.deliver).toHaveBeenCalledTimes(2));
-    expect(drawn.api.deliver).toHaveBeenLastCalledWith(waiting.id, { version: moved.v });
+    expect(drawn.api.deliver).toHaveBeenLastCalledWith(waiting.id, {
+      version: moved.v,
+      photos: [expect.any(String) as string],
+    });
     expect(drawn.api.putPhoto).toHaveBeenCalledTimes(2);
   });
 

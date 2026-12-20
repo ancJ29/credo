@@ -207,7 +207,7 @@ describe('credo’s own presses wear the colour the company gave their button', 
     // the driver's page draws its presses as its own tones: the delivered press carries the company's colour as its ground
     expect(send.getAttribute('data-tone')).toBe('success');
     expect(send.getAttribute('style') ?? '').toContain(`--press-bg: ${flowTone('hue-5')?.solid}`);
-    const retake = screen.getByRole('button', { name: words.myDeliveries.retake });
+    const retake = screen.getByRole('button', { name: words.myDeliveries.addPhoto });
     expect(retake.getAttribute('data-tone')).toBe('plain');
     expect(retake.getAttribute('style') ?? '').not.toContain('--press-bg: #');
     // the failed press keeps the page’s look: no colour of the company’s, its own danger tone

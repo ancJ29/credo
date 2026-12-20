@@ -41,7 +41,7 @@ const queryOf = (url: string) => new URL(url).searchParams;
 /** The name of the object a delivery's photo link keeps, as the ask wrote it. */
 async function objectOf(d: Awaited<ReturnType<typeof deliveryTenant>>, id: string) {
   const link = await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(id));
-  return (link?.data as { name: string }).name;
+  return (link?.data as { photos: { name: string }[] }).photos.at(-1)!.name;
 }
 
 /** A client that fails or moves the write of a chosen key, while its plan names it. */
@@ -188,12 +188,13 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     expect(listed.find((one) => one.id === done.order.record.id)?.state).toBe('fulfilled');
     const photo = await d.w.office.call.get(deliveryRoutes.photo(record.id));
     const name = await objectOf(d, record.id);
-    expect(deliveryPhotoReplySchema.parse(photo.json()).url).toContain(`/bucket/${name}?`);
+    expect(deliveryPhotoReplySchema.parse(photo.json()).photos[0].url).toContain(
+      `/bucket/${name}?`,
+    );
     // the photo is a record of its own, outside the day's list, holding the object's name and its record's id
     const stored = await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(record.id));
     expect(stored?.data).toEqual({
-      name,
-      photo: expect.stringMatching(/^[0-9A-Z]{26}$/) as string,
+      photos: [{ name, photo: expect.stringMatching(/^[0-9A-Z]{26}$/) as string }],
     });
     const day = await d.w.t.client.getRecord(d.w.t.keys.deliveries(DAY));
     expect(JSON.stringify(day?.data)).not.toContain('.jpg');
@@ -845,7 +846,7 @@ describe('Rows 7 and 17: who reads a request’s photo', () => {
     for (const reader of [d.w.office, d.w.viewer, d.tung, { call: d.w.t.rootCall }]) {
       const reply = await reader.call.get(photo);
       expect(reply.statusCode).toBe(200);
-      expect(deliveryPhotoReplySchema.parse(reply.json()).url).toContain(
+      expect(deliveryPhotoReplySchema.parse(reply.json()).photos[0].url).toContain(
         `/bucket/${await objectOf(d, id)}?`,
       );
     }
@@ -1002,8 +1003,9 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     const todo = await d.sentTo();
     const id = todo.request.record.id;
 
-    const first = await d.ask(d.tung, id, { type: 'image/jpeg', bytes: 1234 });
-    const again = await d.ask(d.tung, id, { type: 'image/jpeg', bytes: 1234 });
+    const photoId = newId();
+    const first = await d.ask(d.tung, id, { type: 'image/jpeg', bytes: 1234, id: photoId });
+    const again = await d.ask(d.tung, id, { type: 'image/jpeg', bytes: 1234, id: photoId });
 
     expect(first.statusCode).toBe(200);
     const url = photoAddressReplySchema.parse(first.json()).url;
@@ -1019,15 +1021,15 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     expect(new URL(photoAddressReplySchema.parse(again.json()).url).pathname).toBe(
       `/bucket/${name}`,
     );
-    const other = await d.ask(d.tung, id, { type: 'image/jpeg', bytes: 1235 });
+    const other = await d.ask(d.tung, id, { type: 'image/jpeg', bytes: 1235, id: photoId });
     expect(
       queryOf(photoAddressReplySchema.parse(other.json()).url).get('X-Amz-Signature'),
     ).not.toBe(queryOf(url).get('X-Amz-Signature'));
-    // a retry on the same day keeps the object and the photo's id
+    // a retry with the photo's id keeps the object, the photo's id and the one entry
     expect((await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(id)))?.data).toEqual({
-      name,
-      photo: name.split('/').pop()!.replace('.jpg', ''),
+      photos: [{ name, photo: photoId }],
     });
+    expect(name.split('/').pop()).toBe(`${photoId}.jpg`);
     // nothing the phone sends names a folder or a key
     expect((await d.ask(d.tung, id, { ...PHOTO_ASK, name: '../x', folder: 'y' })).statusCode).toBe(
       400,
@@ -1055,7 +1057,7 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     const waiting = await d.sentTo();
 
     const reply = await d.w.office.call.get(deliveryRoutes.photo(id));
-    const url = deliveryPhotoReplySchema.parse(reply.json()).url;
+    const url = deliveryPhotoReplySchema.parse(reply.json()).photos[0].url;
 
     expect(queryOf(url).get('X-Amz-Expires')).toBe('300');
     expect(queryOf(url).get('X-Amz-SignedHeaders')).toBe('host');
@@ -1159,11 +1161,100 @@ describe('The delivery keeps where it went', () => {
   });
 });
 
+describe('Several photos to a delivery note', () => {
+  /** The ids the link of a delivery holds, in order. */
+  async function linked(d: Awaited<ReturnType<typeof deliveryTenant>>, id: string) {
+    const link = await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(id));
+    return (link?.data as { photos: { photo: string }[] }).photos.map(({ photo }) => photo);
+  }
+  const deliverNamed = (
+    d: Awaited<ReturnType<typeof deliveryTenant>>,
+    id: string,
+    version: string,
+    photos?: string[],
+  ) => d.tung.call.send('POST', deliveryRoutes.deliver(id), { version, photos });
+
+  it('delivers with the photos named, kept in the order named, the others left out; the office and the driver read them in that order', async () => {
+    const d = await deliveryTenant();
+    const todo = await d.sentTo();
+    const id = todo.request.record.id;
+    const ids = [newId(), newId(), newId()];
+    for (const photoId of ids)
+      expect((await d.ask(d.tung, id, { ...PHOTO_ASK, id: photoId })).statusCode).toBe(200);
+
+    const reply = await deliverNamed(d, id, todo.request.v, [ids[2], ids[0]]);
+
+    expect(reply.statusCode).toBe(200);
+    expect(await linked(d, id)).toEqual([ids[2], ids[0]]);
+    for (const reader of [d.w.office, d.tung]) {
+      const read = deliveryPhotoReplySchema.parse(
+        (await reader.call.get(deliveryRoutes.photo(id))).json(),
+      );
+      expect(read.photos).toHaveLength(2);
+      expect(read.photos[0].url).toContain(`${ids[2]}.jpg`);
+      expect(read.photos[1].url).toContain(`${ids[0]}.jpg`);
+    }
+    // a stale resend naming a photo the delivery let go is refused, and the link stays as it was
+    const again = await deliverNamed(d, id, todo.request.v, [ids[1]]);
+    expect(again.statusCode).toBe(400);
+    // one naming the photos kept leaves the link as it is
+    const resent = await deliverNamed(d, id, todo.request.v, [ids[2], ids[0]]);
+    expect(resent.statusCode).toBeLessThan(500);
+    expect(await linked(d, id)).toEqual([ids[2], ids[0]]);
+  });
+
+  it('keeps the last five asked where the delivery names none, and a send pressed again overwrites a photo, never a second copy', async () => {
+    const d = await deliveryTenant();
+    const todo = await d.sentTo();
+    const id = todo.request.record.id;
+    const ids = Array.from({ length: 7 }, () => newId());
+    for (const photoId of ids) await d.ask(d.tung, id, { ...PHOTO_ASK, id: photoId });
+    await d.ask(d.tung, id, { ...PHOTO_ASK, id: ids[6] });
+    expect(await linked(d, id)).toHaveLength(7);
+
+    expect((await deliverNamed(d, id, todo.request.v)).statusCode).toBe(200);
+
+    expect(await linked(d, id)).toEqual(ids.slice(2));
+  });
+
+  it('refuses a photo named that was never asked for, more than five, one twice, and a request that asked none, delivering nothing', async () => {
+    const d = await deliveryTenant();
+    const todo = await d.sentTo();
+    const id = todo.request.record.id;
+    const ids = Array.from({ length: 6 }, () => newId());
+    expect((await deliverNamed(d, id, todo.request.v, [ids[0]])).statusCode).toBe(400);
+    for (const photoId of ids) await d.ask(d.tung, id, { ...PHOTO_ASK, id: photoId });
+    for (const photos of [[newId()], ids, [ids[0], ids[0]], []]) {
+      const refused = await deliverNamed(d, id, todo.request.v, photos);
+      expect(refused.statusCode).toBe(400);
+    }
+    const refused = await deliverNamed(d, id, todo.request.v, [newId()]);
+    expect(refused.json<{ details: string }>().details).toContain('photo');
+    expect(await linked(d, id)).toHaveLength(6);
+    expect((await d.w.office.call.get(deliveryRoutes.photo(id))).statusCode).toBe(404);
+  });
+
+  it('asks at most 20 addresses before delivery (a 400 past it), and refuses a photo id another delivery holds (a 409)', async () => {
+    const d = await deliveryTenant();
+    const one = (await d.sentTo()).request.record.id;
+    const two = (await d.sentTo()).request.record.id;
+    const first = newId();
+    await d.ask(d.tung, one, { ...PHOTO_ASK, id: first });
+    for (let at = 1; at < 20; at++) await d.ask(d.tung, one, PHOTO_ASK);
+    const past = await d.ask(d.tung, one, PHOTO_ASK);
+    expect(past.statusCode).toBe(400);
+    expect(past.json<{ details: string }>().details).toBe('photo: too many');
+    expect((await d.ask(d.tung, one, { ...PHOTO_ASK, id: first })).statusCode).toBe(200);
+    expect((await d.ask(d.tung, two, { ...PHOTO_ASK, id: first })).statusCode).toBe(409);
+    expect((await d.ask(d.tung, one, { ...PHOTO_ASK, id: 'nope' })).statusCode).toBe(400);
+  });
+});
+
 describe('A delivery’s photo is filed with its own record', () => {
   /** The record the delivery's link names. */
   async function recordOf(d: Awaited<ReturnType<typeof deliveryTenant>>, id: string) {
     const link = await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(id));
-    const photo = (link?.data as { photo: string }).photo;
+    const photo = (link?.data as { photos: { photo: string }[] }).photos.at(-1)!.photo;
     const stored = await d.w.t.client.getRecord(d.w.t.keys.photo(photo));
     return storedPhotoRecordSchema.parse(stored?.data);
   }
@@ -1231,10 +1322,11 @@ describe('A delivery’s photo is filed with its own record', () => {
     const d = await deliveryTenant();
     const id = (await d.sentTo()).request.record.id;
     const t0 = d.w.t.time.now();
-    await d.ask(d.tung, id, { ...PHOTO_ASK, takenAt: t0 - 1 });
+    const photoId = newId();
+    await d.ask(d.tung, id, { ...PHOTO_ASK, id: photoId, takenAt: t0 - 1 });
     const first = await recordOf(d, id);
 
-    await d.ask(d.tung, id, { ...PHOTO_ASK, bytes: 77, takenAt: t0 - 2 });
+    await d.ask(d.tung, id, { ...PHOTO_ASK, id: photoId, bytes: 77, takenAt: t0 - 2 });
     const retried = await recordOf(d, id);
     expect(retried.id).toBe(first.id);
     expect(retried).toMatchObject({ key: first.key, bytes: 77, takenAt: t0 - 2 });
@@ -1244,6 +1336,13 @@ describe('A delivery’s photo is filed with its own record', () => {
     const next = await recordOf(d, id);
     expect(next.id).not.toBe(first.id);
     expect(next.key).toContain('/2026-10-29/');
+    // the same id on the new day overwrites that photo in its place, filed under the new day
+    await d.ask(d.tung, id, { ...PHOTO_ASK, id: photoId });
+    expect((await recordOf(d, id)).id).toBe(next.id);
+    const link = await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(id));
+    const entries = (link?.data as { photos: { name: string; photo: string }[] }).photos;
+    expect(entries.map(({ photo }) => photo)).toEqual([photoId, next.id]);
+    expect(entries[0].name).toContain('/2026-10-29/');
     // the first record stays, unreferenced
     expect(await d.w.t.client.getRecord(d.w.t.keys.photo(first.id))).not.toBeNull();
   });
@@ -1268,7 +1367,7 @@ describe('A delivery’s photo is filed with its own record', () => {
     for (const reader of [d.w.office, d.tung]) {
       const read = deliveryPhotoReplySchema.parse(
         (await reader.call.get(deliveryRoutes.photo(id))).json(),
-      );
+      ).photos[0];
       expect(read.taken).toEqual({ by: d.tung.employee.name, at: takenAt, source: 'file' });
     }
 
@@ -1282,7 +1381,7 @@ describe('A delivery’s photo is filed with its own record', () => {
     );
     const plain = deliveryPhotoReplySchema.parse(
       (await d.w.office.call.get(deliveryRoutes.photo(oldId))).json(),
-    );
+    ).photos[0];
     expect(plain.taken).toBeUndefined();
     expect(plain.url).toContain('/bucket/company/old.jpg?');
   });
@@ -1293,22 +1392,23 @@ describe('A delivery’s photo is filed with its own record', () => {
     const id = todo.request.record.id;
     const place = { lat: 10.7769, lng: 106.7009, accuracy: 18.5, at: Date.UTC(2026, 9, 28, 3, 42) };
 
-    const reply = await d.ask(d.tung, id, { ...PHOTO_ASK, source: 'camera', place });
+    const photoId = newId();
+    const reply = await d.ask(d.tung, id, { ...PHOTO_ASK, id: photoId, source: 'camera', place });
     expect(reply.statusCode).toBe(200);
     expect(await recordOf(d, id)).toMatchObject({ source: 'camera', place });
     expect(JSON.stringify(reply.json())).not.toContain('10.7769');
 
     // a retry with the place refused replaces the record's place with why
-    await d.ask(d.tung, id, { ...PHOTO_ASK, source: 'file', placeMissing: 'denied' });
+    await d.ask(d.tung, id, { ...PHOTO_ASK, id: photoId, source: 'file', placeMissing: 'denied' });
     const retried = await recordOf(d, id);
     expect(retried).toMatchObject({ source: 'file', placeMissing: 'denied' });
     expect(retried.place).toBeUndefined();
 
-    await d.ask(d.tung, id, { ...PHOTO_ASK, source: 'camera', place });
+    await d.ask(d.tung, id, { ...PHOTO_ASK, id: photoId, source: 'camera', place });
     expect((await d.deliver(d.tung, id, todo.request.v, false)).statusCode).toBe(200);
     for (const reader of [d.w.office, d.tung]) {
       const read = (await reader.call.get(deliveryRoutes.photo(id))).body;
-      expect(JSON.parse(read)).toMatchObject({ taken: { source: 'camera' } });
+      expect(JSON.parse(read)).toMatchObject({ photos: [{ taken: { source: 'camera' } }] });
       expect(read).not.toContain('10.7769');
       expect(read).not.toContain('place');
     }
