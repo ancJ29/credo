@@ -105,8 +105,22 @@ describe('seed: the staff area', () => {
     const { status, out, err } = await run(state, { password: 'wrong-Pass-1!' });
     expect(status).toBe(1);
     expect(out).toEqual([]);
-    expect(err).toEqual(['POST /api/auth/sign-in was refused with 401: Unauthorized']);
+    expect(err).toEqual([
+      expect.stringMatching(
+        /^POST \/api\/auth\/sign-in was refused with 401: Unauthorized \(check the company's code and the root's password/,
+      ),
+    ]);
+    expect(err[0]).toContain('code-and-password method on');
     expect(state.calls).toEqual(['POST /api/auth/sign-in']);
+  });
+
+  it('a sign-in refused for another reason than a wrong password carries no hint', async () => {
+    const state = app({
+      refuse: { 'POST /api/auth/sign-in': { status: 503, body: { error: 'Unavailable' } } },
+    });
+    const { status, err } = await run(state);
+    expect(status).toBe(1);
+    expect(err).toEqual(['POST /api/auth/sign-in was refused with 503: Unavailable']);
   });
 
   it('a refused add midway says how many were added, and still signs out', async () => {

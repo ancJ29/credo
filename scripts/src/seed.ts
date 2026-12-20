@@ -40,6 +40,10 @@ const AREAS = {
 type Area = keyof typeof AREAS;
 const AREA_NAMES = Object.keys(AREAS) as Area[];
 
+/** What a refused sign-in is most often: a wrong code or password, or the company's code-and-password sign-in turned off (the root signs in by it). */
+const SIGN_IN_HINT =
+  "(check the company's code and the root's password, the one the approval showed once or the operator gave; the root's sign-in needs the company's code-and-password method on)";
+
 const USAGE = `usage: pnpm seed [--areas ${AREA_NAMES.join(',')}] [--check] (without --areas it asks what to add; --check adds nothing)`;
 
 /** `--areas a,b` and `--check`, each at most once, in any order; anything else is null. */
@@ -168,7 +172,12 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
 
     const session = read(
       sessionReplySchema,
-      await call('POST', ROUTES.signIn, null, { name: ROOT_NAME, password }),
+      await call('POST', ROUTES.signIn, null, { name: ROOT_NAME, password }).catch((error) => {
+        // The root signs in by the name `root` and a code with its password; say what a 401 here most often is.
+        if (error instanceof Stop && error.http === 401)
+          throw new Stop(`${error.message} ${SIGN_IN_HINT}`, 1, 401);
+        throw error;
+      }),
       'the sign-in',
     );
     io.out(`signed in as the root of ${code}`);
