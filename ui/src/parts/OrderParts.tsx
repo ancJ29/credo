@@ -36,6 +36,7 @@ import { type PageProps, useLoad } from '../page';
 import { ICON_SIZES, SEND_WINDOW, TYPE, WEIGHTS } from '../design-system/tokens';
 import { Tag } from '../components/atoms/Tag';
 import { PhoneText } from '../components/molecules/PhoneText';
+import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { deliveredOf, type Give, giveOf } from '../givePart';
 import { numberOf, priceOf, useMoney } from '../number';
@@ -66,6 +67,7 @@ export function CustomerBlock({
   code = isWalkIn(customer) ? '' : customer.code,
   to,
   aside,
+  labelled = false,
 }: {
   customer: DeliveryRequest['customer'];
   code?: string;
@@ -73,11 +75,36 @@ export function CustomerBlock({
   to?: string | undefined;
   /** A copy of the customer whose name, phone and address a head above already draws: each of those lines the same here is left out (the map link and the code stay). Left out, all are drawn. */
   aside?: DeliveryRequest['customer'];
+  /** Each of the customer, the phone and the address a labelled row (`DetailField`), all drawn, as an order's information lists them; `aside` is then not read. */
+  labelled?: boolean;
 }) {
   const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
   const address = textIn(customer.extra['address']);
   const mapUrl = address === '' ? '' : mapUrlOf({ customer });
+  if (labelled) {
+    return (
+      <Stack gap="xs">
+        <DetailField label={t('orders.customer')}>
+          <Stack gap={2}>
+            <PersonName name={customer.name} to={to} />
+            {isWalkIn(customer) ? (
+              <Tag>{t('orders.walkIn')}</Tag>
+            ) : (
+              <Text {...TYPE.caption}>{code}</Text>
+            )}
+          </Stack>
+        </DetailField>
+        {phone !== '' && (
+          <DetailField label={t('lists.columns.phone')}>
+            <PhoneText phone={phone} />
+          </DetailField>
+        )}
+        {address !== '' && <DetailField label={t('lists.columns.address')} value={address} />}
+        {mapUrl !== '' && <MapLink url={mapUrl} />}
+      </Stack>
+    );
+  }
   const same = (one: string, kept: string | undefined) => aside !== undefined && one === kept;
   return (
     <Stack gap={2}>
@@ -263,12 +290,6 @@ export const orderReasons = (t: TFunction) => [
   t('orders.reasonRefused'),
   t('orders.reasonOutOfStock'),
 ];
-
-/** The office's note for the warehouse and the driver, one line, nothing where there is none. */
-export function NoteLine({ note }: { note: string | undefined }) {
-  const { t } = useTranslation();
-  return note === undefined ? null : <Text>{t('orders.noteShown', { note })}</Text>;
-}
 
 /** The reasons a delivery's cancel offers. */
 export const deliveryReasons = (t: TFunction) => [

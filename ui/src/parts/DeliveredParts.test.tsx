@@ -80,14 +80,16 @@ describe('the customer an order’s page draws', () => {
   const { code } = cancelled.customer;
   const name = new RegExp(cancelled.customer.name);
 
-  it('draws every line of the customer where its head draws none, and leaves out those the head already shows', async () => {
+  it('draws every line of the customer plain, or as labelled rows with the code under the name', async () => {
     const whole = draw(<OrderCustomer page={pageOf()} order={cancelled} seesDeliveries />, 'vi');
     expect(await screen.findByText(name)).toBeTruthy();
+    expect(screen.queryByText(vi.orders.customer)).toBeNull();
     whole.unmount();
 
-    draw(<OrderCustomer page={pageOf()} order={cancelled} seesDeliveries inHead />, 'vi');
-    // the code stays (the head draws no code); the name the head draws is left out
-    await screen.findByText(new RegExp(code));
-    expect(screen.queryByText(name)).toBeNull();
+    draw(<OrderCustomer page={pageOf()} order={cancelled} seesDeliveries labelled />, 'vi');
+    // the label stands over the name, and the code stays with it
+    expect(await screen.findByText(vi.orders.customer)).toBeTruthy();
+    expect(screen.getByText(name)).toBeTruthy();
+    expect(screen.getByText(new RegExp(code))).toBeTruthy();
   });
 });

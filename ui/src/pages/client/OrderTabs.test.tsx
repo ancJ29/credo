@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
+import { shownDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -59,21 +60,58 @@ describe('the order page’s tabs', () => {
     }
   });
 
-  it('says no planned day for an order with a delivery, with a part delivered, or delivered whole', async () => {
+  it('says the not-chosen word for an order with no day, and no row once delivered with none live', async () => {
     atWidth('wide');
     const cases = [
-      (one: typeof unsent) => ({ ...one, request: sent.request }),
-      (one: typeof unsent) => ({ ...one, delivered: [PART] }),
-      (one: typeof unsent) => ({ ...one, state: 'fulfilled' as const }),
+      { change: (one: typeof unsent) => ({ ...one, delivered: [PART] }), row: null },
+      { change: (one: typeof unsent) => ({ ...one, state: 'fulfilled' as const }), row: null },
+      {
+        change: (one: typeof unsent) => ({ ...one, deliverOn: undefined }),
+        row: words.orders.deliverOnNone,
+      },
     ];
-    for (const change of cases) {
+    for (const { change, row } of cases) {
       const view = openApp(`/orders/${unsent.id}`, {
         as: 'EMP-0001',
         language: 'vi',
         override: planned(change),
       });
       await screen.findByRole('tab', { name: words.orders.tabInfo });
-      expect(screen.queryByText(words.orders.deliverOn, { exact: false })).toBeNull();
+      const label = await screen.findAllByText(words.orders.day);
+      expect(label.length).toBeGreaterThan(0);
+      if (row === null) {
+        expect(screen.queryByText(words.orders.deliverOn)).toBeNull();
+      } else {
+        const field = (await screen.findByText(words.orders.deliverOn)).parentElement!;
+        expect(within(field).getByText(row)).toBeTruthy();
+        expect(within(field).queryByText(shownDay(PLANNED, 'vi'))).toBeNull();
+      }
+      view.unmount();
+    }
+  });
+
+  it('says the delivery’s own day, not a planned one, for an order with a live delivery', async () => {
+    atWidth('wide');
+    openApp(`/orders/${sent.id}`, { as: 'EMP-0001', language: 'vi' });
+    const field = (await screen.findByText(words.orders.deliverOn)).parentElement!;
+    expect(within(field).getByText(shownDay(sent.request!.day, 'vi'))).toBeTruthy();
+  });
+
+  it('says the order’s own date, its note or the none word, and the customer’s name, code, phone and address as labelled rows, phone and wide', async () => {
+    for (const width of ['wide', 'phone'] as const) {
+      atWidth(width);
+      const view = openApp(`/orders/${unsent.id}`, { as: 'EMP-0001', language: 'vi' });
+      await screen.findByRole('tab', { name: words.orders.tabInfo });
+      for (const label of [
+        words.orders.day,
+        words.orders.customer,
+        words.orders.note,
+        words.lists.columns.phone,
+        words.lists.columns.address,
+      ]) {
+        expect((await screen.findAllByText(label)).length).toBeGreaterThan(0);
+      }
+      expect(screen.getByText(words.orders.noteNone)).toBeTruthy();
       view.unmount();
     }
   });

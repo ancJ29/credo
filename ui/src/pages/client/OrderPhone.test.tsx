@@ -632,7 +632,10 @@ describe('a draft on a phone', () => {
     await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
 
     await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
-    expect(await screen.findByRole('link', { name: new RegExp(`^${other.name}`) })).toBeTruthy();
+    // the head's card and the information's customer row both name them
+    expect(
+      (await screen.findAllByRole('link', { name: new RegExp(`^${other.name}`) })).length,
+    ).toBeGreaterThan(1);
     expect((await tab(vi.orders.tabInfo)).getAttribute('aria-selected')).toBe('true');
   });
 
