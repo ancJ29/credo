@@ -148,7 +148,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     setProblem(null);
     try {
       // The frame is drawn at once, before the place is waited for, so the camera may stop.
-      const at = Date.now();
+      const at = page.now?.() ?? Date.now();
       // The place at the shutter, then its words a little longer; the stamp on the picture is written from both.
       const found = (async () => {
         const place = source === 'camera' ? await placeBy(reading.current) : null;

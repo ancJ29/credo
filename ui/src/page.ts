@@ -27,6 +27,8 @@ export type PageProps = {
   company?: string;
   /** The office's day now, `YYYY-MM-DD`: the day a new order is filed under. */
   today: () => string;
+  /** The clock a photo's stamp is written from: the browser's own, or a scene's fixed one. */
+  now?: () => number;
   /** A photo chosen or taken (a file, or the camera view's frame), made small enough to send: the browser's canvas on a phone. */
   shrink: (picture: Picture, stamp?: Promise<Stamp>) => Promise<string>;
   /** The way to the device's camera, for the page that takes a photo live; none where the page is shown without one (taken as no camera). */

@@ -48,6 +48,8 @@ type Options = {
   today?: string | (() => string);
   /** Where the app keeps the staff copy; in memory only when none is given. */
   copyStore?: KeyValue;
+  /** The clock a photo's stamp is written from: the browser's own unless given. */
+  now?: () => number;
   /** What makes a delivery's photo small: the scene's stand-in unless given. */
   shrink?: (picture: Picture, stamp?: Promise<Stamp>) => Promise<string>;
   /** The way to the camera: the scene's still picture unless given. */
@@ -87,6 +89,7 @@ export function openApp(
     prices,
     language = 'en',
     today: phoneToday,
+    now,
     shrink,
     camera,
     place,
@@ -137,6 +140,7 @@ export function openApp(
           passkeys={passkeys}
           build={build}
           today={today}
+          now={now}
           shrink={shrink ?? parts.shrink}
           camera={camera ?? parts.camera}
           place={place ?? parts.place}

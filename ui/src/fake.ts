@@ -419,6 +419,8 @@ type Options = {
   device: Pick<ReturnType<typeof createDeviceStore>, 'authId' | 'operatorAuthId'> &
     Partial<Pick<ReturnType<typeof createDeviceStore>, 'clientCode'>>;
   cue: Cue | null;
+  /** The clock the fake stamps what it records with (a delivery, a photo, a close, a send): the real one unless a scene fixes it. Expiries and waits read the real clock. */
+  now?: () => number;
   /** A deploy half done: c-storage runs the newer build the others have not reached. */
   drift?: boolean;
   /** No one is allowed to deliver yet: the data set's drivers' departments lack the right. */
@@ -529,6 +531,7 @@ function memoryStore(): NonNullable<Options['storage']> {
 export function createFakeApi({
   device,
   cue,
+  now: stamp = () => Date.now(),
   drift = false,
   noDrivers = false,
   noStaff: noStaffAsked = false,
@@ -1226,7 +1229,7 @@ export function createFakeApi({
   const delivered = (found: DeliveryRequest): DeliveryRequest => ({
     ...found,
     state: 'delivered',
-    deliveredAt: found.deliveredAt ?? Date.now(),
+    deliveredAt: found.deliveredAt ?? stamp(),
   });
   /** The presses an act makes, run through the shared engine over the lists they touch, and every record
    * it gives written, each list in one put, as the BFF writes them in one call. Each record written is
@@ -1493,7 +1496,7 @@ export function createFakeApi({
       lines: structuredClone(given),
       // An order holds a total only where every line is priced, and so does each part of it.
       ...(found.total === undefined ? {} : { total: totalOf(given)! }),
-      madeAt: Date.now(),
+      madeAt: stamp(),
       ...(found.note === undefined ? {} : { note: found.note }),
       extra: {},
     };
@@ -1714,7 +1717,7 @@ export function createFakeApi({
       closedBy: by
         ? { id: by.id, code: by.code, name: by.name }
         : { id: null, code: null, name: ROOT.name },
-      closedAt: Date.now(),
+      closedAt: stamp(),
     };
     recordCash(now.delivered, day, made.closedBy, made.closedAt);
     closedAt(day).put([made]);
@@ -2173,7 +2176,7 @@ export function createFakeApi({
         clients.set(code, {
           code,
           name: waiting.name,
-          madeAt: Date.now(),
+          madeAt: stamp(),
           link: clientLinkPath(code),
         });
         keepMethods(code, STARTING_SIGN_IN_METHODS);
@@ -2217,7 +2220,7 @@ export function createFakeApi({
             name: request.name,
             contactName: request.contactName,
             contactPhone: phone,
-            sentAt: Date.now(),
+            sentAt: stamp(),
           });
           refusedCodes.delete(code);
           return { kind: 'sent' as const, code };
@@ -2368,7 +2371,7 @@ export function createFakeApi({
           held.push({
             id: response.id,
             name: deviceNameOf(window.navigator.userAgent),
-            addedAt: Date.now(),
+            addedAt: stamp(),
             lastUsedAt: null,
           });
         }
@@ -2464,13 +2467,13 @@ export function createFakeApi({
           {
             id: JOINED_PASSKEY,
             name: deviceNameOf(window.navigator.userAgent),
-            addedAt: Date.now(),
+            addedAt: stamp(),
             lastUsedAt: null,
           },
         ];
         team = team.map((one) =>
           one.id === INVITED_OPERATOR.id
-            ? { ...one, state: 'active', passkeys: 1, signedInAt: Date.now() }
+            ? { ...one, state: 'active', passkeys: 1, signedInAt: stamp() }
             : one,
         );
         return { authId: JOINED_HANDLE, expiresAt: Date.now() + HOUR, operator: INVITED_OPERATOR };
@@ -2533,7 +2536,7 @@ export function createFakeApi({
           {
             id: `fake-passkey-${added}`,
             name: deviceNameOf(window.navigator.userAgent),
-            addedAt: Date.now(),
+            addedAt: stamp(),
             lastUsedAt: null,
           },
         ];
@@ -3372,7 +3375,7 @@ export function createFakeApi({
             state: 'draft',
             ...priced(request),
             request: null,
-            madeAt: Date.now(),
+            madeAt: stamp(),
             extra: structuredClone(request.extra),
             ...(request.note ? { note: request.note } : {}),
             ...(request.urgent ? { urgent: true as const } : {}),
@@ -3584,7 +3587,7 @@ export function createFakeApi({
         // the phone's time for the picture, as the back end keeps it: its own clock where the page sent none
         const entry = {
           id: photo,
-          at: request.takenAt ?? Date.now(),
+          at: request.takenAt ?? stamp(),
           source: request.source ?? 'file',
         };
         asked.set(id, at < 0 ? [...list, entry] : list.map((one, i) => (i === at ? entry : one)));
@@ -4386,7 +4389,7 @@ export function createFakeApi({
               state: 'invited',
               addedBy: me.name,
               addedByTerminal: false,
-              addedAt: Date.now(),
+              addedAt: stamp(),
               passkeys: 0,
               signedInAt: null,
             },
@@ -4512,7 +4515,7 @@ export function createFakeApi({
         () => {
           if (clients.has(code)) return { kind: 'taken' as const };
           if (box !== undefined && box !== HOME_BOX) boxOf.set(code, box);
-          clients.set(code, { code, name, madeAt: Date.now(), link: clientLinkPath(code) });
+          clients.set(code, { code, name, madeAt: stamp(), link: clientLinkPath(code) });
           keepMethods(code, STARTING_SIGN_IN_METHODS);
           return {
             kind: 'made' as const,

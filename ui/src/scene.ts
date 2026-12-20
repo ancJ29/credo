@@ -67,6 +67,9 @@ type SceneOptions = {
   language: Language;
 };
 
+/** The clock a scene's fake stamps with: the data set's day at ten, as its seeded notes read. */
+const SCENE_NOW = Date.parse(`${DEMO_TODAY}T10:00:00Z`);
+
 /** A delivery's photo as the walks page, `pnpm report` and the tests make it: the file as chosen, read
  * as it is into a data URL. The browser's canvas, which makes a real photo small, is not in jsdom, and a
  * `FileReader` would refuse a file made by another realm (`pnpm report` draws on a jsdom window in plain
@@ -118,6 +121,8 @@ export function sceneParts({
     api: createFakeApi({
       device,
       cue: parsed,
+      // what a scene stamps reads the demo's day at ten, never the clock it is drawn on: its words are an answer's fingerprint
+      now: () => SCENE_NOW,
       drift,
       noDrivers,
       noStaff,
@@ -134,6 +139,8 @@ export function sceneParts({
     build: DEMO_SERVICES.build,
     /** The data set's today, whatever day the page is drawn on. */
     today: () => DEMO_TODAY,
+    /** The clock the photo's stamp is written from: the same fixed one the fake stamps with. */
+    now: () => SCENE_NOW,
     /** What makes a delivery's photo small: the file itself, as chosen. */
     shrink: asChosen,
     /** The camera is a still picture of the data set's: it opens at once and gives the same frame each time. */
