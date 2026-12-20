@@ -49,6 +49,9 @@ import {
   type StoredCustomers,
   type StoredProducts,
   newFiledId,
+  driverDay,
+  type DeliveryRequest,
+  closeRequestFor,
 } from '@credo/shared';
 import {
   DEMO_CLIENTS,
@@ -590,14 +593,21 @@ async function replayAround(
       const mine = requests.filter((one) => one.driver.id === driver.id);
       // a driver's day with a delivery still waiting is left open, as the office does
       if (mine.some((one) => one.state === 'waiting')) continue;
-      const done = mine.filter((one) => one.state === 'delivered');
-      await call<Reconciliation>('POST', reconciliationRoutes.close(day, driver.id), office, {
-        delivered: done.map(({ id }) => id),
-        waiting: [],
-        handedIn: done.reduce((sum, one) => sum + one.total!, 0),
-      });
+      await call<Reconciliation>(
+        'POST',
+        reconciliationRoutes.close(day, driver.id),
+        office,
+        closeBodyOf(mine, driver.id),
+      );
     }
   }
+}
+
+/** The close of a driver's day as the office presses it with every cash counted as the notes say: the cash is asked of
+ * a day with money to collect (some delivered note holds a total) and refused for one with none. */
+export function closeBodyOf(requests: readonly DeliveryRequest[], driverId: string) {
+  const day = driverDay(requests, driverId);
+  return closeRequestFor(day, day.collects ? day.toCollect : undefined);
 }
 
 /** The hour the office closes the days around today, in Vietnam. */
@@ -655,7 +665,8 @@ async function closeWeek(
         (one) => requests.find((request) => request.number === one.number)!.id,
       ),
       waiting: [],
-      handedIn: closed.handedIn,
+      // a day with no cash (none to collect) sends none
+      ...(closed.handedIn === undefined ? {} : { handedIn: closed.handedIn }),
     });
   }
 }

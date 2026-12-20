@@ -1121,7 +1121,7 @@ const SHORT_BY = 20_000;
 
 /** Every driver's day before `DEMO_TODAY` closed by `EMP-0001` at the day's end, with the cash
  * exactly what it was to collect but yesterday's `EMP-0006`, short `SHORT_BY`. Today's are open. A
- * driver whose only request of a day was cancelled has nothing to collect, and closes with 0. */
+ * driver whose only request of a day was cancelled has nothing to collect, and closes with no cash. */
 export const DEMO_RECONCILIATIONS: Reconciliation[] = (() => {
   const manager = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0001')!;
   const days = [...new Set(DEMO_DELIVERIES.map((one) => one.day))]
@@ -1134,7 +1134,7 @@ export const DEMO_RECONCILIATIONS: Reconciliation[] = (() => {
       ).values(),
     ].sort((a, b) => a.code.localeCompare(b.code));
     return drivers.map((driver): Reconciliation => {
-      const { delivered, toCollect } = driverDay(
+      const { delivered, toCollect, collects } = driverDay(
         DEMO_DELIVERIES.filter((one) => one.day === day),
         driver.id,
       );
@@ -1149,9 +1149,8 @@ export const DEMO_RECONCILIATIONS: Reconciliation[] = (() => {
           number,
           total,
         })),
-        toCollect,
-        handedIn,
-        difference: handedIn - toCollect,
+        // a day whose delivered notes hold no total has no cash: none of the three, as the close leaves it
+        ...(collects ? { toCollect, handedIn, difference: handedIn - toCollect } : {}),
         closedBy: { id: manager.id, code: manager.code, name: manager.name },
         closedAt: atVietnam(day, CLOSED_AT),
       };

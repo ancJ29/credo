@@ -79,7 +79,7 @@ import {
 } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { daysAround } from './demo-days';
-import { ROOT_NAME, seedClient, seedDemo, setDemoRootPassword } from './generator';
+import { closeBodyOf, ROOT_NAME, seedClient, seedDemo, setDemoRootPassword } from './generator';
 import { FORGETTING_SINK } from './running/photo-store';
 
 const ORIGIN = 'http://localhost:3181';
@@ -702,6 +702,23 @@ describe('the demo generator', () => {
           expect(kept.get(new URL(url).pathname)?.equals(drawn[at]), request.number).toBe(true),
         );
       }
+    });
+
+    it('A close names the cash only for a day whose delivered notes hold a total: none for a day with none to collect', () => {
+      const note = DEMO_DELIVERIES.find((one) => one.state === 'delivered' && one.total)!;
+      const id = note.driver.id;
+      expect(closeBodyOf([note], id)).toEqual({
+        delivered: [note.id],
+        waiting: [],
+        handedIn: note.total,
+      });
+      // the same note with no total, or only cancelled: no cash is sent, and none is asked
+      const unpriced = { ...note, total: undefined };
+      expect(closeBodyOf([unpriced], id)).toEqual({ delivered: [note.id], waiting: [] });
+      expect(closeBodyOf([{ ...note, state: 'cancelled' }], id)).toEqual({
+        delivered: [],
+        waiting: [],
+      });
     });
 
     it('The data set’s past days are closed through the route, as EMP-0001 at the time the data set gives, with its cash and its requests, and today’s are open', async () => {
