@@ -18,6 +18,8 @@ export type OrderFilter = {
   label: string;
   /** The words of "every one": the select's first choice. */
   all: string;
+  /** The words of "every one" in the bar's select, naming what it filters ("Tất cả trạng thái"): the bar's boxes show only this word, so the drawer's plain `all` would leave five boxes reading alike. */
+  barAll: string;
   choices: FilterChoice[];
   chosen: string;
   /** Whether several choices may be on at once (the status). */
@@ -59,6 +61,7 @@ export function orderFilters(
       key: 'status',
       label: t('orders.filterStatus'),
       all,
+      barAll: t('orders.barAllStatus'),
       choices: orderStatusChoices(flow, wordOf, t, turns),
       chosen: criteria.status.join(','),
       multi: true,
@@ -69,6 +72,7 @@ export function orderFilters(
       key: 'day',
       label: t('orders.filterDay'),
       all,
+      barAll: t('orders.barAllDay'),
       choices: ORDER_DAYS.map((day) => ({ value: day, label: dayWords[day] })),
       chosen: criteria.day,
       multi: false,
@@ -82,6 +86,7 @@ export function orderFilters(
             key: 'payment' as const,
             label: t('payments.filter'),
             all,
+            barAll: t('orders.barAllPayment'),
             choices: PAYMENT_STATES.map((state) => ({
               value: state,
               label: t(`payments.state.${state}`),
@@ -103,6 +108,7 @@ export function orderFilters(
       key: 'only',
       label: t('orders.filterOnly'),
       all,
+      barAll: t('orders.barAllOrders'),
       choices: [{ value: 'urgent', label: t('orders.onlyUrgent') }],
       chosen: criteria.urgent ? 'urgent' : '',
       multi: false,
@@ -119,20 +125,21 @@ const drafted = (filters: OrderFilter[], draft: Record<string, string>): Partial
     {},
   );
 
-/** The bar's selects from a tablet's width, each in the row. */
+/** The bar's selects from a tablet's width: the status in the row, the others in the row from a PC's width and in "More" below it. */
 export const orderBarFilters = (
   filters: OrderFilter[],
   narrow: (next: Partial<OrderCriteria>) => void,
 ): BarFilter[] =>
-  filters.map(({ key, label, all, choices, chosen, multi, set, choose }) => ({
+  filters.map(({ key, label, barAll, choices, chosen, multi, set, choose }) => ({
     key,
     label,
     set,
-    row: 'always',
+    // The status stays in the row from a tablet's width; the others join it from a PC's, and below it are in "More", as the staff list's.
+    row: key === 'status' ? 'always' : 'wide',
     control: multi ? (
       <MultiSelect
         aria-label={label}
-        placeholder={chosen === '' ? all : undefined}
+        placeholder={chosen === '' ? barAll : undefined}
         value={chosen === '' ? [] : chosen.split(',')}
         onChange={(values) => narrow(choose(values.join(',')))}
         data={choices}
@@ -144,7 +151,7 @@ export const orderBarFilters = (
         allowDeselect={false}
         value={chosen}
         onChange={(value) => narrow(choose(value as string))}
-        data={[{ value: '', label: all }, ...choices]}
+        data={[{ value: '', label: barAll }, ...choices]}
       />
     ),
   }));

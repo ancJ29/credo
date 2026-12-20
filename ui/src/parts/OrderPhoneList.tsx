@@ -74,7 +74,7 @@ export type OrderGroup = {
   more?: { label: string; onPress: () => void };
 };
 
-/** The phone's orders: a head a day, then a row each, the whole row the link to the order, running to the screen's edges. */
+/** The phone's and the tablet's orders: a head a day, then a row each, the whole row the link to the order, running to the screen's edges. */
 export function OrderPhoneList({ groups }: { groups: OrderGroup[] }) {
   const style = {
     '--muted': ORDER_ROWS.muted,

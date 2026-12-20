@@ -86,6 +86,45 @@ describe('the orders’ quick view', () => {
     expect((await sheetOf(parted)).getAllByText(/\b2,5\b/).length).toBeGreaterThan(0);
   });
 
+  it('heads with the status, “Gấp” and the payment state, then the day and the total; its customer part starts with the name and phone and ends with the code', async () => {
+    if (!unsent) throw new Error('no such order in the data set');
+    const urgent = { ...unsent, urgent: true as const };
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(urgent) });
+    await user.click(await numberOf(urgent));
+
+    const sheet = await sheetOf(urgent);
+    expect(sheet.getByText(words.payments.state.unpaid)).toBeTruthy();
+    expect(sheet.getAllByText(words.orders.urgent).length).toBeGreaterThan(0);
+    // the head's line and the goods' last row both say it
+    expect(
+      sheet.getAllByText(new RegExp(urgent.total!.toLocaleString('vi-VN'))).length,
+    ).toBeGreaterThan(1);
+    const text =
+      (await screen.findByRole('dialog', { name: orderTitle(urgent.number) })).textContent ?? '';
+    const part = text.slice(text.indexOf(words.orders.customer));
+    const at = (label: string) => part.indexOf(label);
+    expect(at(words.lists.columns.name)).toBeGreaterThan(-1);
+    expect(at(words.lists.columns.name)).toBeLessThan(at(words.lists.columns.phone));
+    expect(at(words.lists.columns.phone)).toBeLessThan(at(words.lists.columns.code));
+  });
+
+  it('a person who sees no prices reads no total in the head', async () => {
+    if (!unsent) throw new Error('no such order in the data set');
+    openApp('/orders', {
+      as: LAN,
+      language: 'vi',
+      override: (spied) => {
+        listing(unsent)(spied);
+        spied.me.mockResolvedValue({
+          user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+        });
+      },
+    });
+    await user.click(await numberOf(unsent));
+    const sheet = await sheetOf(unsent);
+    expect(sheet.queryByText(new RegExp(unsent.total!.toLocaleString('vi-VN')))).toBeNull();
+  });
+
   it('says a sent order’s request, its driver and day, and the phone and address as the order kept them', async () => {
     openApp('/orders', { as: LAN, language: 'vi', override: listing(sent) });
     await user.click(await numberOf(sent));
@@ -229,12 +268,13 @@ describe('the orders’ quick view', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('from a tablet’s width draws the same panel, the goods as rows', async () => {
+  it('is a panel from 1200 only: a tablet’s press on a row opens the page at once, with no panel', async () => {
     atWidth('rows');
     openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
-    await user.click(await numberOf(draft));
+    await user.click((await screen.findAllByRole('link', { name: new RegExp(draft.number) }))[0]);
 
-    expect((await sheetOf(draft)).getAllByRole('listitem').length).toBeGreaterThan(1);
+    expect(await onPage()).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

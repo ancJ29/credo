@@ -1,5 +1,5 @@
 import type { FlowColour, FlowIcon, Language, Order } from '@credo/shared';
-import { isWalkIn, orderDayOf, phoneShown } from '@credo/shared';
+import { isWalkIn, orderDayOf, orderOpen, phoneShown } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
@@ -8,14 +8,17 @@ import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { textIn } from '../listSheet';
 import { customerCodeNow, type CodesNow } from '../codeNow';
+import { NoteMark } from '../components/atoms/NoteMark';
+import { useMoney } from '../number';
 import { PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
 import { hasParts, LinesTable, noRequestOf } from './OrderParts';
+import { PaymentTag } from './OrderPayments';
 
 /** What an order's quick view asks of its list: the order's page, or the page opened for editing. */
 export type OrderAct = 'open' | 'edit';
 
-/** An order's quick view over the orders' list, drawn from the order the list already holds, with no call of its own: its number, its state's badge, the customer and the day, "Sửa" for a draft that whoever opens it may edit (every other state has no act), the customer's code as it is today, phone and address as the order kept them, the goods as rows with the total last (up to 50 lines, scrolling over the foot), its request as words, and at its foot the full page. Its history, and the phone or address the page fills from the customer's record, stay on the page. */
+/** An order's quick view over the orders' list, drawn from the order the list already holds, with no call of its own: its number, its state's badge with "Gấp" and the payment state, the customer, the day and the total (for whoever sees prices), "Sửa" for a draft that whoever opens it may edit (every other state has no act), the customer's name and phone, the address as the order kept them, the note and, last, the customer's code as it is today, the goods as rows with the total last (up to 50 lines, scrolling over the foot), its request as words, and at its foot the full page. Its history, and the phone or address the page fills from the customer's record, stay on the page. */
 export function OrderSheet({
   order,
   word,
@@ -45,6 +48,7 @@ export function OrderSheet({
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
+  const money = useMoney();
   const { customer, request } = order;
   const phone = textIn(customer.extra['phone']);
   const said = request
@@ -67,6 +71,8 @@ export function OrderSheet({
       tags={
         <>
           <StatusBadge status={order.state} word={word} stepColour={colour} stepIcon={icon} />
+          {order.urgent === true && orderOpen(order) && <NoteMark kind="urgent" />}
+          <PaymentTag order={order} />
           {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
         </>
       }
@@ -74,6 +80,7 @@ export function OrderSheet({
         <>
           <PersonName name={customer.name} to={customerTo} onClick={onClose} />
           {` · ${shownDay(orderDayOf(order), language)}`}
+          {prices && order.total !== undefined && ` · ${money(order.total)}`}
         </>
       }
       acts={
@@ -91,10 +98,11 @@ export function OrderSheet({
         {
           title: t('orders.customer'),
           fields: [
-            { label: t('lists.columns.code'), value: customerCodeNow(codes, customer) },
+            { label: t('lists.columns.name'), value: customer.name },
             { label: t('lists.columns.phone'), value: phone && phoneShown(phone) },
             { label: t('lists.columns.address'), value: textIn(customer.extra['address']) },
             { label: t('orders.note'), value: order.note },
+            { label: t('lists.columns.code'), value: customerCodeNow(codes, customer) },
           ],
         },
         {
