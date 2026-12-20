@@ -123,6 +123,8 @@ export type DriverRow = {
   notes: number;
   done: number;
   toCollect: number;
+  /** Whether a delivered note holds a total, else there is no sum to draw. */
+  collects: boolean;
   closed: Reconciliation | undefined;
 };
 
@@ -143,13 +145,19 @@ export function driversOf(
       notes: notes.length,
       done: figures.delivered.length,
       toCollect: close?.toCollect ?? figures.toCollect,
+      collects: figures.collects,
       closed: close,
     };
   });
 }
 
 /** A driver's delivered notes of an earlier day that no close holds. */
-export type OpenDay = { day: string; driver: { id: string; name: string }; toCollect: number };
+export type OpenDay = {
+  day: string;
+  driver: { id: string; name: string };
+  toCollect: number;
+  collects: boolean;
+};
 
 /** The driver-days among `days` (each with the closes read for it, none where its copy is not held) that delivered something and were never closed, the oldest day first. A day whose closes are not held is left out: no day is called open on a guess. */
 export function openDaysOf(
@@ -163,7 +171,7 @@ export function openDaysOf(
     return drivers.flatMap((driver) => {
       const figures = driverDay(mine, driver.id);
       return figures.delivered.length > 0 && !closed.some((one) => one.driver.id === driver.id)
-        ? [{ day, driver, toCollect: figures.toCollect }]
+        ? [{ day, driver, toCollect: figures.toCollect, collects: figures.collects }]
         : [];
     });
   });

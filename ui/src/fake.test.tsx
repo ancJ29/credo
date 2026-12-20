@@ -7258,12 +7258,13 @@ describe('the fake Api’s stock figures', () => {
 
 describe('the fake Api’s orders given in parts', () => {
   /** The office's calls and a driver's, on one fake: whoever the held handle names. */
-  const company = (flow?: FlowConfig) => {
+  const company = (flow?: FlowConfig, prices?: 'some') => {
     const held = { client: 'fake.session' };
     const api = createFakeApi({
       device: { authId: () => held.client, operatorAuthId: () => null },
       cue: parseCue(null),
       ...(flow ? { flow } : {}),
+      ...(prices ? { prices } : {}),
     });
     const driver = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
     const product = DEMO_PRODUCTS[1];
@@ -7349,6 +7350,28 @@ describe('the fake Api’s orders given in parts', () => {
       done.total,
     );
     expect(api).toBeTruthy();
+  });
+
+  it('no-prices: a part of an order that holds no total holds none, though its own lines are priced', async () => {
+    const { api, give, orderOf } = company(undefined, 'some');
+    const priced = DEMO_PRODUCTS[0];
+    const made = (await firstMade(
+      api.createOrder({
+        id: newFiledId('orders', DEMO_TODAY, newId()),
+        customerId: DEMO_CUSTOMERS[0].id,
+        lines: [
+          { productId: priced.id, quantity: 2 },
+          { productId: DEMO_PRODUCTS[1].id, quantity: 3 },
+        ],
+        extra: {},
+      }),
+    )) as { v: string; record: { id: string } };
+    const id = made.record.id;
+    expect((await orderOf(id)).record).not.toHaveProperty('total');
+    const part = await give(id, [{ productId: priced.id, quantity: 2 }], 'confirmOrder');
+    if (part.kind !== 'done') throw new Error('the give was made');
+    expect(part.doc.request?.record.lines).toHaveLength(1);
+    expect(part.doc.request?.record).not.toHaveProperty('total');
   });
 
   it('part-give#2: keeps at most PARTS_MAX parts: the next give is refused', async () => {

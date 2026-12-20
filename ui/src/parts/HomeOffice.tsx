@@ -104,21 +104,23 @@ export function HomeToday({ page, report }: { page: PageProps; report?: Report }
     );
   }
   const notes = todays.reduce((sum, row) => sum + row.notes, 0);
-  const rowsOfToday: HomeRow[] = todays.map(({ driver, notes: n, done, toCollect, closed }) => ({
-    key: driver.id,
-    name: driver.name,
-    line: made.whole ? t('orders.notesOfDone', { n, done }) : undefined,
-    side: closed ? (
-      <Tag meaning="success">{t('reconcile.closedTitle')}</Tag>
-    ) : collects && made.whole ? (
-      money(toCollect)
-    ) : undefined,
-    to: driverDayPath(day, driver.id),
-  }));
-  const rowsOpen: HomeRow[] = open.map(({ day: one, driver, toCollect }) => ({
+  const rowsOfToday: HomeRow[] = todays.map(
+    ({ driver, notes: n, done, toCollect, collects: held, closed }) => ({
+      key: driver.id,
+      name: driver.name,
+      line: made.whole ? t('orders.notesOfDone', { n, done }) : undefined,
+      side: closed ? (
+        <Tag meaning="success">{t('reconcile.closedTitle')}</Tag>
+      ) : collects && held && made.whole ? (
+        money(toCollect)
+      ) : undefined,
+      to: driverDayPath(day, driver.id),
+    }),
+  );
+  const rowsOpen: HomeRow[] = open.map(({ day: one, driver, toCollect, collects: held }) => ({
     key: `${one}-${driver.id}`,
     name: `${driver.name} · ${`${one.slice(8)}/${one.slice(5, 7)}`}`,
-    side: collects ? money(toCollect) : undefined,
+    side: collects && held ? money(toCollect) : undefined,
     to: driverDayPath(one, driver.id),
   }));
   return (

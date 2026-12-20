@@ -134,7 +134,7 @@ async function priced(
   return { customer: { ...customer, extra }, lines: lines.lines, total: lines.total };
 }
 
-/** A note's `total`, where its lines come to one. */
+/** A note's `total`, where its lines come to one: the part's own sum, never the order's whole. */
 const totalHeld = (lines: Parameters<typeof totalOf>[0]) => {
   const total = totalOf(lines);
   return total === undefined ? {} : { total };
@@ -435,8 +435,8 @@ export function registerOrderRoutes(
           order: requestOrderOf(order),
           customer: withPlace(order.customer, body.place),
           lines: given,
-          // The note's total is what its lines come to where every one is priced, else none.
-          ...totalHeld(given),
+          // The note's total is what its lines come to, only where its order holds a total.
+          ...(order.total === undefined ? {} : totalHeld(given)),
           madeAt: now(),
           ...(order.note === undefined ? {} : { note: order.note }),
           extra: {},

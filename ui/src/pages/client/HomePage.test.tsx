@@ -100,6 +100,24 @@ describe('the owner’s home, at every width and for every kind of person', () =
     expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
   });
 
+  it('no-prices: a company whose delivered notes hold no total reads no sum, not "0", beside a driver and an open day', async () => {
+    atWidth('phone');
+    openApp('/home', {
+      prices: 'none',
+      override: (spied, original) => {
+        closedAre([])(spied);
+        changeRequests(spied, original, ({ total: _total, ...note }) => ({
+          ...note,
+          state: 'delivered',
+          deliveredAt: note.madeAt,
+        }));
+      },
+    });
+    await home();
+    expect(await screen.findByRole('heading', { name: words.home.open })).toBeTruthy();
+    expect(screen.queryAllByText(/^0\s*VND$/)).toHaveLength(0);
+  });
+
   it('home-pages#5: a company with nothing yet says so in one line and offers "Create order"', async () => {
     atWidth('phone');
     openApp('/home', { empty: true, override: (spied) => holdRequests(spied, []) });

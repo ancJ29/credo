@@ -1497,7 +1497,7 @@ export function createFakeApi({
       order: requestOrderOf(found),
       customer: structuredClone(withPlace(found.customer, request.place)),
       lines: structuredClone(given),
-      ...totalHeld(given),
+      ...(found.total === undefined ? {} : totalHeld(given)),
       madeAt: Date.now(),
       ...(found.note === undefined ? {} : { note: found.note }),
       extra: {},
