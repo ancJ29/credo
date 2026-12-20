@@ -247,7 +247,7 @@ describe('the products’ list, drawn as the customers’ list is', () => {
 
 describe('a product’s page, read first', () => {
   it.each(WIDTHS)(
-    'at %s opens with no box, the note section drawn and a missing note a dash from 768 and words on a phone',
+    'at %s opens with no box, the head’s name and code not repeated and a missing note left out',
     async (width) => {
       atWidth(width);
       openApp(`/products/${first.id}`, { language: 'vi', override: noteOfFirst('') });
@@ -256,20 +256,27 @@ describe('a product’s page, read first', () => {
       expect(textboxes()).toHaveLength(0);
       expect(screen.queryByRole('switch')).toBeNull();
       expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+      expect(screen.queryByText('—')).toBeNull();
+      // no basic card: the head says the name and the code
+      expect(
+        screen.queryByRole('heading', { level: 3, name: words.lists.products.basic }),
+      ).toBeNull();
       if (width === 'phone') {
         // a section holding nothing is left out of a phone's record
         expect(
           screen.queryByRole('button', { name: new RegExp(`^${words.lists.products.note}`) }),
         ).toBeNull();
       } else {
-        expect(section(words.lists.products.note).getByText('—')).toBeTruthy();
+        expect(
+          screen.queryByRole('heading', { level: 3, name: words.lists.products.note }),
+        ).toBeNull();
         expect(
           section(words.lists.products.stock).getByText(
             first.stocked ? words.lists.yes : words.lists.no,
           ),
         ).toBeTruthy();
-        // the code stands under the name, in the head's line, and in the basic section
-        expect(screen.getAllByText(new RegExp(first.code)).length).toBeGreaterThan(1);
+        // the code stands in the head's line alone
+        expect(screen.getAllByText(new RegExp(first.code))).toHaveLength(1);
       }
     },
   );

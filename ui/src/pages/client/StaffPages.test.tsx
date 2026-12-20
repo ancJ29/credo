@@ -570,7 +570,9 @@ describe('the staff list', () => {
         name: words.staff.openFull,
       }),
     );
-    expect(await screen.findByRole('heading', { level: 3, name: words.person.basic })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { level: 3, name: words.person.contacts }),
+    ).toBeTruthy();
     expect(document.activeElement).not.toBe(name);
   });
 
@@ -1855,7 +1857,7 @@ describe('the personal card: the ID card, the licence, the two dates and the add
         });
       },
     });
-    await cardOf(words.person.basic);
+    await cardOf(words.person.contacts);
     expect(screen.queryByText('45 Lê Lợi, Quận 3, TP. Hồ Chí Minh')).toBeNull();
     expect(screen.queryByRole('heading', { level: 3, name: words.fields.personalCard })).toBeNull();
   });

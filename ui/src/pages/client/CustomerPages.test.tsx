@@ -400,7 +400,7 @@ describe('the customers’ list, drawn as the staff list is', () => {
 
 describe('a customer’s page, read first', () => {
   it.each(WIDTHS)(
-    'at %s opens with no box, the note section drawn and a missing value a dash from 768 and words on a phone',
+    'at %s opens with no box, the head’s name and code not repeated and a missing value left out',
     async (width) => {
       atWidth(width);
       openApp(`/customers/${first.id}`, {
@@ -411,18 +411,25 @@ describe('a customer’s page, read first', () => {
       await screen.findByRole('heading', { level: 2, name: first.name });
       expect(textboxes()).toHaveLength(0);
       expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+      expect(screen.queryByText('—')).toBeNull();
+      // no basic card: the head says the name and the code
+      expect(
+        screen.queryByRole('heading', { level: 3, name: words.lists.customers.basic }),
+      ).toBeNull();
       if (width === 'phone') {
         // folded rows: the address row holds nothing, so it is left out
         expect(
           screen.queryByRole('button', { name: new RegExp(`^${words.lists.customers.address}`) }),
         ).toBeNull();
       } else {
-        expect(section(words.lists.customers.address).getByText('—')).toBeTruthy();
+        expect(
+          screen.queryByRole('heading', { level: 3, name: words.lists.customers.address }),
+        ).toBeNull();
         expect(
           section(words.lists.customers.note).getByText(String(first.extra['note'])),
         ).toBeTruthy();
-        // the code stands under the name, in the head's line, and in the basic section
-        expect(screen.getAllByText(new RegExp(first.code)).length).toBeGreaterThan(1);
+        // the code stands in the head's line alone
+        expect(screen.getAllByText(new RegExp(first.code))).toHaveLength(1);
       }
     },
   );
@@ -836,7 +843,7 @@ describe('a customer’s own fields, on their page', () => {
     expect(screen.queryByRole('heading', { level: 3, name: ownTitle })).toBeNull();
   });
 
-  it('reads each field in the side column after the note: the value as the company named it, a dash where there is none', async () => {
+  it('reads each field in the side column after the note: the value as the company named it, a field with no value left out', async () => {
     atWidth('wide');
     openApp(`/customers/${first.id}`, {
       language: 'vi',
@@ -848,8 +855,8 @@ describe('a customer’s own fields, on their page', () => {
     const own = section(ownTitle);
     expect(await own.findByText('Đại lý')).toBeTruthy();
     expect(own.getByText(GROUP.label.vi)).toBeTruthy();
-    expect(own.getByText(TAX.label.vi)).toBeTruthy();
-    expect(own.getByText('—')).toBeTruthy();
+    expect(own.queryByText(TAX.label.vi)).toBeNull();
+    expect(own.queryByText('—')).toBeNull();
     expect(textboxes()).toHaveLength(0);
     const titles = screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent);
     expect(titles.indexOf(words.lists.customers.note)).toBeLessThan(titles.indexOf(ownTitle));

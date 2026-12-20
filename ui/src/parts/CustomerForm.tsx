@@ -168,14 +168,11 @@ export function CustomerForm({
 
   const [noteFirst = '', ...noteRest] = note.trim().split('\n');
   const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
-  // Read on a phone, a section with nothing is left out; from 768 its place is kept and a dash stands in it.
-  const lean = phoneWidth && !editing;
-  const text = (value: string) =>
-    value === '' ? (
-      <Text size="sm">—</Text>
-    ) : (
-      <Text {...(phoneWidth ? TYPE.fieldValuePhone : { size: 'sm' })}>{value}</Text>
-    );
+  // Read at any width, a section with nothing is left out, and the head already says the name and the code.
+  const lean = !editing;
+  const text = (value: string) => (
+    <Text {...(phoneWidth ? TYPE.fieldValuePhone : { size: 'sm' })}>{value}</Text>
+  );
 
   const basic = (
     <SectionCard
@@ -294,7 +291,6 @@ export function CustomerForm({
                 {mapUrl !== '' && <MapLink url={mapUrl} />}
               </>
             )}
-            {address === '' && book.length === 0 && text('')}
             {book.map((place) => (
               <Stack key={place.id} gap={0}>
                 {text(place.address)}
@@ -347,7 +343,7 @@ export function CustomerForm({
         {phoneWidth ? (
           // One ruled list: the rows hold no gap between them.
           <Stack gap={0}>
-            {!lean && basic}
+            {editing && basic}
             {contacts}
             {where}
             {notes}
@@ -358,7 +354,7 @@ export function CustomerForm({
           <DetailColumns
             main={
               <Stack gap="lg">
-                {basic}
+                {editing && basic}
                 {contacts}
                 {where}
               </Stack>

@@ -173,7 +173,7 @@ describe('what was typed on a customer’s page and not saved stays when the wid
     });
     vi.setSystemTime(Date.now() + 61_000);
     await openRecordPage(customer.name, words.staff.openFull, user);
-    await screen.findByRole('heading', { level: 3, name: words.lists.customers.basic });
+    await screen.findAllByRole('heading', { level: 3 });
     expect(hasCancel()).toBe(false);
 
     answer();

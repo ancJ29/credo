@@ -13,8 +13,8 @@ const noted = DEMO_PRODUCTS.find((one) => one.id.endsWith('301'))!;
 const plain = DEMO_PRODUCTS.find((one) => one.id.endsWith('302'))!;
 const READER = { 'products.canView': true };
 
-/** What only the product's page has: its first card. The quick view's title reads as the page's, so a test never waits for that. */
-const onPage = () => screen.findByRole('heading', { level: 3, name: words.lists.products.basic });
+/** What only the product's page has: a card of its own. The quick view's title reads as the page's, so a test never waits for that. */
+const onPage = () => screen.findByRole('heading', { level: 3, name: words.lists.products.stock });
 const nameOf = (product: { name: string }) => screen.findByRole('link', { name: product.name });
 const sheetOf = async (product: { name: string }) =>
   within(await screen.findByRole('dialog', { name: product.name }));
