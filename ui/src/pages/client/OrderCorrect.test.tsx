@@ -1,4 +1,4 @@
-import { DAY_CLOSED, madeOn, type OrderDoc, SEND_AHEAD_DAYS, addDays } from '@credo/shared';
+import { DAY_CLOSED, madeOn, type OrderDoc, addDays } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -221,18 +221,6 @@ describe('order-correct: the day moved from the order’s page', () => {
       new RegExp(`^${words.orders.moveDayLabel}`),
     );
     const later = addDays(mine.day, 2);
-    expect(
-      screen.getByText(
-        words.orders.moveDayLast.replace(
-          '{{day}}',
-          new Intl.DateTimeFormat('vi', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-          }).format(Date.parse(`${addDays(madeOn(mine.id) as string, SEND_AHEAD_DAYS)}T12:00:00`)),
-        ),
-      ),
-    ).toBeTruthy();
     typeDay(box, later);
     await user.click(await screen.findByRole('button', { name: words.orders.moveDaySubmit }));
     await waitFor(() => expect(drawn.api.moveDelivery).toHaveBeenCalledOnce());

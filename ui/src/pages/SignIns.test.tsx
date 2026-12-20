@@ -67,7 +67,6 @@ describe('an email on a person', () => {
     const { api } = openApp(at('EMP-0002'));
     await toSignIn();
     const give = await openEmail();
-    expect(give.getByText(words.person.emailText)).toBeTruthy();
     expect(give.queryByRole('button', { name: words.person.emailRemove })).toBeNull();
     await user.type(give.getByLabelText(words.person.emailNew), ' Hung@Minh-Phat.Example ');
     await userEvent.click(give.getByRole('button', { name: words.parts.save }));
@@ -342,7 +341,7 @@ describe('the walk spec’s passkey scenes, replayed on the real router', () => 
     expect(
       await screen.findByRole('heading', { level: 2, name: words.ownPasskey.title }),
     ).toBeTruthy();
-    expect(await screen.findByText(words.ownPasskey.text)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: words.ownPasskey.submit })).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: words.ownPasskey.submit }));
     expect((await screen.findByRole('status')).textContent).toContain(words.ownPasskey.added);

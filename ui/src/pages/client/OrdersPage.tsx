@@ -326,9 +326,7 @@ export function OrdersPage(page: PageProps) {
               </ActionButton>
             )
           }
-        >
-          {t('orders.empty')}
-        </PageState>
+        />
       ) : found.length === 0 ? (
         loaded.seeking ? (
           <PageState state="loading" />

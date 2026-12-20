@@ -33,7 +33,6 @@ describe('Settings › Orders and Settings › Delivery requests', () => {
       expect(
         screen.getByRole('heading', { level: 3, name: words.documents.ordersTitle }),
       ).toBeTruthy();
-      expect(screen.getByText(words.documents.line)).toBeTruthy();
       expect(prefix().value).toBe('DH-');
       expect(digits().value).toBe('3');
       expect(example(/^First code today: DH-\d{6}-001$/)).toBeTruthy();

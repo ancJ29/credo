@@ -99,7 +99,6 @@ describe('a client’s settings as a file, for the operator', () => {
         .filter((one) => !one.hasAttribute('aria-current'))
         .map((one) => one.getAttribute('href')),
     ).toEqual([`/operator/clients/${DEMO_CODE}`]);
-    expect(screen.getByText(words.settings.file.copyLine)).toBeTruthy();
   });
 
   it('“Download .json” hands the browser the copy of the client’s stored settings, named for the client', async () => {

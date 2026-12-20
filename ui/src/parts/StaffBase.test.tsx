@@ -46,7 +46,6 @@ describe('Settings › Staff, where the company holds the layer everybody has', 
     await ready();
 
     expect(screen.getByText(words.setup.base)).toBeTruthy();
-    expect(screen.getByText(words.setup.baseLine)).toBeTruthy();
     const titles = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(titles[0]).toBe(words.setup.base);
     expect(screen.queryByRole('group', { name: edit(words.setup.baseRow) })).toBeNull();

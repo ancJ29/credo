@@ -38,8 +38,8 @@ const item = (key: string, over: Partial<RecordItem> = {}): RecordItem => ({
   ...over,
 });
 
-const list = (items: RecordItem[], note?: string[]) =>
-  draw(<RecordList words={words} columns={columns} items={items} note={note} />);
+const list = (items: RecordItem[]) =>
+  draw(<RecordList words={words} columns={columns} items={items} />);
 
 const list2 = (items: RecordItem[], groups: RecordGroup[]) =>
   draw(<RecordList words={words} columns={columns} items={items} groups={groups} />);
@@ -285,26 +285,6 @@ describe('RecordList', () => {
     expect(screen.getByRole('button', { name: 'Approve' }).getAttribute('data-variant')).toBe(
       'filled',
     );
-  });
-
-  it('says the note under the list, each line in its place, at every width, and none when it has none', () => {
-    atWidth('rows');
-    const { unmount } = list(itemsOf('a'), ['8 of 26 people', 'People who left come last']);
-    expect(screen.getByText('8 of 26 people')).toBeDefined();
-    expect(screen.getByText('People who left come last')).toBeDefined();
-    unmount();
-
-    atWidth('wide');
-    const wide = list(itemsOf('a'), ['8 of 26 people']);
-    expect(screen.getByText('8 of 26 people')).toBeDefined();
-    wide.unmount();
-
-    atWidth('phone');
-    const bare = list(itemsOf('a'));
-    expect(screen.queryByText('8 of 26 people')).toBeNull();
-    bare.unmount();
-    list(itemsOf('a'), []);
-    expect(screen.queryByText('8 of 26 people')).toBeNull();
   });
 
   it('draws a title as plain words where it has no press, and no status column where no record has a status', () => {

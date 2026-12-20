@@ -45,7 +45,6 @@ import {
   paramsOf,
   stateOf,
 } from '../../staffFilter';
-import { holdsUnits } from '../../staffNames';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { useCarried } from '../../useDeletedName';
 import { useListState } from '../../useListState';
@@ -196,8 +195,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         addTo={addTo}
         importFile={importFile}
         onTemplate={user.root ? () => void saveStaffTemplate(setup, language) : undefined}
-        // The hint speaks of departments and positions: a company with neither hears nothing of them.
-        hintShown={user.root && page.staffSetupShown !== false && holdsUnits(setup)}
       />
       {onPhone && copyAge}
     </>
@@ -229,7 +226,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         }),
       )}
       groups={phoneList ? [{ key: 'all', keys: rows.map(({ id }) => id) }] : undefined}
-      note={!phoneList && criteria.status === 'all' ? [t('staff.noteLeftLast')] : []}
     />
   );
   const phoneBody = (

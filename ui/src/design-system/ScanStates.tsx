@@ -61,7 +61,7 @@ export function ScanCard({ state }: { state: ScanState }) {
         {state === 'link' && (
           <>
             <Stack gap={0} w="100%">
-              <DoorHeading title={t('qrScan.title')} subtitle={t('qrScan.text')} />
+              <DoorHeading title={t('qrScan.title')} />
             </Stack>
             <Button variant="gradient" size="md" fullWidth leftSection={<IconQrcode size={18} />}>
               {t('qrScan.scan')}

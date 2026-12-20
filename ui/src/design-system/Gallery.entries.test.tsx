@@ -445,12 +445,12 @@ describe('Gallery', () => {
     ]);
     const { vi } = DICTIONARIES;
     const kinds = [
-      ['Text', vi.addPerson.code, vi.addPerson.codeHint, vi.addPerson.codeInvalid],
+      ['Text', vi.addPerson.code, SAMPLES.vi.codeHint, vi.addPerson.codeInvalid],
       ['Password', vi.auth.password, SAMPLES.vi.passwordHint, vi.auth.refused],
       ['Number', vi.lists.columns.price, vi.lists.write.price, vi.lists.products.priceInvalid],
       ['Long text', vi.lists.columns.note, vi.import.writeNote, vi.lists.tooLong],
       ['Drop-down', vi.addPerson.department, SAMPLES.vi.departmentHint, SAMPLES.vi.departmentError],
-      ['File', vi.import.file, vi.import.fileHint, vi.import.unreadable],
+      ['File', vi.import.file, SAMPLES.vi.fileHint, vi.import.unreadable],
       ['Colour', vi.settings.colourBrand, SAMPLES.vi.colourHint, SAMPLES.vi.colourError],
     ];
     for (const [name, label, hint, error] of kinds) {
@@ -789,7 +789,6 @@ describe('Gallery', () => {
     };
     const toAdd = bodyOf('A passkey to add');
     expect(toAdd.getByRole('heading', { level: 2, name: en.ownPasskey.title })).toBeDefined();
-    expect(toAdd.getByText(en.ownPasskey.text)).toBeDefined();
     const add = toAdd.getByRole('button', { name: en.ownPasskey.submit });
     expect(add.getAttribute('data-variant')).toBe('filled');
     expect(toAdd.getAllByRole('button')).toHaveLength(1);
@@ -835,7 +834,6 @@ describe('Gallery', () => {
     // 1. The list, drawn from `PasskeyList` as a row each: the heading, what a passkey is, three rows by name, each its menu of Rename and Remove.
     const list = bodyOf('Your passkeys', true);
     expect(list.getByRole('heading', { level: 2, name: en.ownPasskeys.title })).toBeDefined();
-    expect(list.getByText(en.ownPasskeys.text)).toBeDefined();
     const cards = list.getAllByRole('row').slice(1);
     expect(cards).toHaveLength(3);
     expect(cards[0].textContent).toContain('iPhone · Safari');

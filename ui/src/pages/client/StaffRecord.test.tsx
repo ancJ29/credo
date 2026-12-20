@@ -506,10 +506,8 @@ describe('the company’s own fields', () => {
     await user.click(await screen.findByRole('button', { name: edit('Loại hợp đồng') }));
     const saved = screen.getByDisplayValue<HTMLInputElement>('contract');
     expect(saved.disabled).toBe(true);
-    expect(screen.queryByText(words.setup.ownKeyHint)).toBeNull();
     await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
     expect(lastOf(starting(words.setup.ownKey)).hasAttribute('disabled')).toBe(false);
-    expect(screen.getByText(words.setup.ownKeyHint)).toBeTruthy();
   });
 });
 

@@ -19,17 +19,15 @@ function MethodsForm({ api, client, doc, onSignedOut }: ClientFormProps<ClientSi
   return (
     <TicksPage
       title={t('operator.methodsTitle', { name: client.name })}
-      intro={t('operator.methodsIntro')}
       back={{ href: companyAddress(client.code), children: client.name }}
       {...page}
       problem={signInMethodsIsValid(ticks) ? null : t('operator.methodsNoWayIn')}
     >
       <Stack gap="lg">
-        {METHOD_WORDS.map(([key, label, line]) => (
+        {METHOD_WORDS.map(([key, label]) => (
           <Checkbox
             key={key}
             label={t(label)}
-            description={line === null ? undefined : t(line)}
             checked={ticks[key]}
             onChange={(event) => tick(key, event.currentTarget.checked)}
           />

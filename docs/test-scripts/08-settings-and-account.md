@@ -31,7 +31,7 @@
 
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
-| 9 | In "Cài đặt" open "Đơn hàng" (Orders) | The page "Mã đơn hàng" (Order codes) with the boxes "Tiền tố" (Prefix) and "Số chữ số" (Digits) and the lines "Ngày tạo luôn nằm trong mã; số thứ tự bắt đầu lại từ 1 mỗi ngày." (The day is always in the code; the number starts at 1 each day) and "Mã đầu tiên hôm nay: …" (The first code today) | Both | [ ] | Note: |
+| 9 | In "Cài đặt" open "Đơn hàng" (Orders) | The page "Mã đơn hàng" (Order codes) with the boxes "Tiền tố" (Prefix) and "Số chữ số" (Digits) and the line "Mã đầu tiên hôm nay: …" (The first code today) | Both | [ ] | Note: |
 | 10 | Type `TN` as the prefix | The example "Mã đầu tiên hôm nay" follows what you type, with `TN` and today's day | Both | [ ] | Note: |
 | 11 | Open "Phiếu giao hàng" in Settings and type `TN` as its prefix too | "Tiền tố này đang dùng cho …" (This prefix is used for …): two kinds of record cannot share a prefix | Both | [ ] | Note: |
 | 12 | Save the order prefix `TN` and write a new draft order | The new order's number begins `TN-` and the day. Orders made before keep their old codes | Both | [ ] | Note: |

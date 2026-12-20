@@ -146,8 +146,6 @@ function useStateWords() {
     const read: Record<string, string> = {
       Forbidden: t('forbidden.text'),
       Nothing: t('nothing.text'),
-      Empty: t('staff.empty'),
-      'First time': t('staff.empty'),
       Failed: t('common.loadFailed'),
     };
     return read[name] ?? words.messages[name] ?? '';
@@ -211,7 +209,7 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
   if (name === 'First time, on a phone')
     return (
       <Stack w={394} maw="100%">
-        <StaffNobody phone canAdd addTo="/staff/new" importFile={null} hintShown />
+        <StaffNobody phone canAdd addTo="/staff/new" importFile={null} />
       </Stack>
     );
   const state =
@@ -237,11 +235,6 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
         mark={name === 'First time' ? <IconUsers size={ICON_SIZES.mark} /> : undefined}
         onRetry={NOTHING}
         add={<ActionButton meaning="other">{t('staff.add')}</ActionButton>}
-        hint={{
-          text: t('staff.emptyHint'),
-          link: t('staff.emptyHintLink'),
-          to: '/settings/staff',
-        }}
       >
         {words(name)}
       </PageState>
@@ -646,9 +639,7 @@ const SAMPLE_ITEMS = [
 /** A group of ticks at each of its states, drawn by the part itself: all, some and none ticked; a tick pressed is drawn so. */
 function TickGroupSample({ name }: { name: string }) {
   const { t } = useTranslation();
-  const start = { 'All ticked': 3, 'Some ticked': 1, 'None ticked': 0, 'With its note': 1 }[
-    name as 'All ticked'
-  ];
+  const start = { 'All ticked': 3, 'Some ticked': 1, 'None ticked': 0 }[name as 'All ticked'];
   const [ticked, setTicked] = useState<Record<string, boolean>>(
     Object.fromEntries(SAMPLE_ITEMS.map(([key], at) => [key, at < start])),
   );
@@ -656,7 +647,6 @@ function TickGroupSample({ name }: { name: string }) {
     <Stack w={394} maw="100%">
       <TickGroup
         label={t('setup.fieldPersonal')}
-        note={name === 'With its note' ? t('setup.fieldPersonalNote') : undefined}
         items={SAMPLE_ITEMS.map(([key, word]) => ({
           key,
           label: t(word),
@@ -937,7 +927,7 @@ function SettingsSectionSample({ name }: { name: string }) {
     <Stack w={name === 'Two columns' ? 960 : 600} maw="100%">
       <SettingsSection
         title={t('settings.identity')}
-        line={name === 'Title only' ? undefined : t('settings.picturesNote')}
+        line={name === 'Title only' ? undefined : words.sectionLine}
         beside={name === 'With a line beside'}
         split={name === 'Two columns'}
       >

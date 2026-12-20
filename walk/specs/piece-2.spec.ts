@@ -746,10 +746,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       page.getByRole('banner').getByRole('button', { name: 'Trần Văn Hùng', exact: true }),
     ).toBeVisible();
 
-    // 25. A person adds a passkey from the user menu: what it is, and that the password stays.
+    // 25. A person adds a passkey from the user menu: the add press.
     await open(page, language, { path: '/passkey', as: 'EMP-0002' });
     await expect(title(words.ownPasskey.title)).toBeVisible();
-    await expect(page.getByText(words.ownPasskey.text)).toBeVisible();
     await at('staff-25-add-passkey');
 
     // 26. The press and the touch: the passkey is added, and how to use it next time.

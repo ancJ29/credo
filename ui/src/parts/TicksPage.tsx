@@ -100,14 +100,13 @@ export function useTicks<
 
 /**
  * A page of ticks saved as the root's settings are, as the operator draws the staff record's items
- * and a company's sign-in methods: the way back (above the title, and on a phone in its one title row), the intro, where there is one, as its subtitle, the
+ * and a company's sign-in methods: the way back (above the title, and on a phone in its one title row), the
  * "Saved" mark by the title for a few seconds after a save, what the last save said, then the ticks
  * in the settings' column, and the save bar at the foot while a tick differs from what is saved.
  * The ticks are the caller's, and so are the words.
  */
 export function TicksPage({
   title,
-  intro,
   back,
   saved,
   message,
@@ -119,7 +118,6 @@ export function TicksPage({
   children,
 }: {
   title: string;
-  intro?: string;
   back: { href: string; children: string };
   /** Whether the "Saved" mark is by the title. */
   saved: boolean;
@@ -140,7 +138,6 @@ export function TicksPage({
       <PageHeader
         title={title}
         back={back}
-        subtitle={intro}
         actions={
           saved && (
             <Text role="status" fw={WEIGHTS.label} c={TONES.success}>

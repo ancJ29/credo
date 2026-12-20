@@ -125,7 +125,7 @@ describe('Gallery', () => {
     // The phone's first-time list is the phone block with its mark and a full-width add.
     const phoneFirst = framed('First time, on a phone, at the phone’s width', 'phone');
     expect(phoneFirst.getByRole('status').querySelector('svg.tabler-icon-users')).not.toBeNull();
-    expect(phoneFirst.getByText(DICTIONARIES.vi.staff.empty)).toBeTruthy();
+    expect(phoneFirst.getByText(DICTIONARIES.vi.staff.emptyTitle)).toBeTruthy();
     expect(phoneFirst.getByRole('link', { name: DICTIONARIES.vi.staff.add })).toBeTruthy();
     expect(
       framed('No match, on a phone, at the phone’s width', 'phone').getByRole('heading', {
@@ -664,7 +664,6 @@ describe('Gallery', () => {
     ]);
     // The sample is drawn as the staff list draws it: the root may switch every person, the one who left included.
     expect(table.getAllByRole('switch')).toHaveLength(3);
-    expect(table.getByText(en.staff.noteLeftLast)).toBeDefined();
     const tablet = framed('Staff, rows', 'rows', 'Staff, rows, at the tablet’s width');
     expect(tablet.queryByRole('table')).toBeNull();
     expect(tablet.getAllByTestId('record')).toHaveLength(3);
@@ -802,15 +801,12 @@ describe('Gallery', () => {
       [...part().getByRole('figure', { name }).querySelectorAll('[data-variant="filled"]')].map(
         (one) => one.textContent,
       );
-    // 1. Choose: the file field and its hint, the template, one main to read the file.
+    // 1. Choose: the file field, the template, one main to read the file.
     const choose = figure('Choose');
     // the box a person presses, and the file input behind it, which carries the same name
     expect(choose.getAllByLabelText('Excel file').map((one) => one.getAttribute('type'))).toContain(
       'file',
     );
-    expect(
-      choose.getByText('.xlsx or .csv (UTF-8) format, up to 2 MB and 500 rows.'),
-    ).toBeDefined();
     expect(choose.getByRole('button', { name: 'Download template' })).toBeDefined();
     expect(mains('Choose')).toEqual(['Read file']);
     expect(choose.queryByRole('table')).toBeNull();
@@ -1242,7 +1238,6 @@ describe('Gallery', () => {
     const words = DICTIONARIES.vi.settings;
     const empty = part().getByRole('figure', { name: 'Empty' });
     expect(within(empty).getByRole('textbox', { name: words.name })).toBeDefined();
-    expect(within(empty).getByText(words.formattedNameHint)).toBeDefined();
     expect(within(empty).getByRole('textbox', { name: words.description })).toBeDefined();
     expect(empty.querySelector('b')).toBeNull();
     // the formatted name sits under the advanced fold, in each state
@@ -1309,7 +1304,6 @@ describe('Gallery', () => {
     const at = (name: string) => part().getByRole('figure', { name });
     const withOne = within(at('With a picture'));
     expect(withOne.getByText(words.logoOnColour)).toBeDefined();
-    expect(withOne.getByText(words.logoOnColourHint)).toBeDefined();
     expect(at('With a picture').querySelector('img')).not.toBeNull();
     expect(withOne.getByRole('button', { name: words.logoOnColourChoose })).toBeDefined();
     await user.click(withOne.getByRole('button', { name: words.logoOnColourRemove }));
@@ -1514,17 +1508,12 @@ describe('Gallery', () => {
     cleanup();
 
     open(`${BASE}/organisms/page-state`);
-    const hinted = plate('Empty').getByRole('link', {
-      name: DICTIONARIES.vi.staff.emptyHintLink,
-    });
-    expect(hinted.getAttribute('href')).toBe('/settings/staff');
+    expect(inSample(plate('Empty').queryAllByRole('link'))).toHaveLength(0);
     expect(inSample(plate('Forbidden').queryAllByRole('link'))).toHaveLength(0);
     cleanup();
 
     open(`${BASE}/molecules/tick-group`);
-    expect(stateNames()).toEqual(['All ticked', 'Some ticked', 'None ticked', 'With its note']);
-    expect(plate('With its note').getByText(DICTIONARIES.vi.setup.fieldPersonalNote)).toBeDefined();
-    expect(plate('Some ticked').queryByText(DICTIONARIES.vi.setup.fieldPersonalNote)).toBeNull();
+    expect(stateNames()).toEqual(['All ticked', 'Some ticked', 'None ticked']);
   });
 
   describe('the search box over the side list', () => {
@@ -1881,7 +1870,6 @@ describe('the draft on a phone and the goods being edited', () => {
     expect(page.queryByRole('textbox')).toBeNull();
     expect(page.queryByRole('switch')).toBeNull();
     expect(page.getAllByText(words.lists.columns.stocked).length).toBeGreaterThan(0);
-    expect(page.queryByText(words.lists.write.price)).toBeNull();
     expect(page.queryByRole('button', { name: words.settings.save })).toBeNull();
     expect(page.queryByRole('button', { name: words.person.edit })).toBeNull();
   });

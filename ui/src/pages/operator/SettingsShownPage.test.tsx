@@ -41,9 +41,6 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
     expect(links.map((one) => one.getAttribute('href'))).toEqual([
       `/operator/clients/${DEMO_CODE}`,
     ]);
-    expect(
-      screen.getByText(words.operator.shownIntro.replace('{{name}}', 'Minh Phát')),
-    ).toBeTruthy();
     expect(bar()).toBeNull();
   });
 
@@ -59,17 +56,16 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
     ).toBeTruthy();
   });
 
-  it('draws the three groups, each its name over what it holds, all ticked for a company nobody has set', async () => {
+  it('draws the three groups, each its name, all ticked for a company nobody has set', async () => {
     open();
 
-    for (const [name, line] of [
-      [words.settings.group.branding.name, words.operator.brandingPurpose],
-      [words.settings.group.languages.name, words.operator.languagesPurpose],
-      [words.settings.group.staff.name, words.settings.group.staff.purpose],
-    ] as const) {
+    for (const name of [
+      words.settings.group.branding.name,
+      words.settings.group.languages.name,
+      words.settings.group.staff.name,
+    ]) {
       const one = await box(name);
       expect(one.checked).toBe(true);
-      expect(screen.getByText(line)).toBeTruthy();
     }
   });
 

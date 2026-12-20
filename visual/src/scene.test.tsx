@@ -91,13 +91,13 @@ describe('a scene on the walks page', () => {
   it('shows why a step failed under the app, and stops', async () => {
     const { container } = scene({
       path: '/staff',
-      steps: [{ press: 'staff.empty' }],
+      steps: [{ press: 'staff.emptyTitle' }],
     });
 
     await waitFor(() => expect(phase(container)).toBe('failed'), ENDS);
 
     expect(container.querySelector('[data-scene-failed]')!.textContent).toBe(
-      `step 1 ({"press":"staff.empty"}): found no button, link or choice named “${words.staff.empty}”`,
+      `step 1 ({"press":"staff.emptyTitle"}): found no button, link or choice named “${words.staff.emptyTitle}”`,
     );
   });
 
@@ -125,7 +125,7 @@ describe('a scene on the walks page', () => {
   });
 
   it('draws nothing more once it is gone, whether its steps ended or failed', async () => {
-    for (const steps of [[], [{ press: 'staff.empty' }]]) {
+    for (const steps of [[], [{ press: 'staff.emptyTitle' }]]) {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
       const { container, unmount } = scene({ path: '/staff', steps });
       expect(phase(container)).toBe('running');

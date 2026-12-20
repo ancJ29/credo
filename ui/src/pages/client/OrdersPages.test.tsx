@@ -220,7 +220,11 @@ describe('the orders list', () => {
       },
     });
 
-    expect(await screen.findByText(wordsVi.orders.empty)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        wordsVi.orders.emptyDays.replace('{{days}}', String(ORDER_LIST_DAYS)),
+      ),
+    ).toBeTruthy();
     // an empty list says nothing of the days it covers
     expect(
       screen.queryByText(wordsVi.orders.since.split('{{day}}')[0], { exact: false }),
@@ -283,7 +287,7 @@ describe('the orders list', () => {
     });
     const said = (days: number) =>
       screen.queryByText(words.orders.emptyDays.replace('{{days}}', String(days)));
-    await screen.findByText(words.orders.empty);
+    await screen.findByText(words.orders.emptyDays.replace('{{days}}', String(ORDER_LIST_DAYS)));
     expect(said(ORDER_LIST_DAYS)).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.earlier }));

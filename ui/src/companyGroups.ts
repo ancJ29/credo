@@ -30,7 +30,6 @@ export const COMPANY_GROUPS = [
     section: 'brand',
     icon: IconEye,
     name: 'operator.shown',
-    purpose: 'operator.shownPurpose',
   },
   {
     id: 'branding',
@@ -49,14 +48,12 @@ export const COMPANY_GROUPS = [
     section: 'brand',
     icon: IconFileSettings,
     name: 'operator.settingsFile',
-    purpose: 'operator.settingsFilePurpose',
   },
   {
     id: 'flow',
     section: 'brand',
     icon: IconArrowsSplit,
     name: 'settings.group.flow.name',
-    purpose: 'settings.group.flow.purpose',
   },
   {
     id: 'sign-in-methods',
@@ -69,14 +66,12 @@ export const COMPANY_GROUPS = [
     section: 'signIn',
     icon: IconKey,
     name: 'operator.rootPassword',
-    purpose: 'operator.rootPurpose',
   },
   {
     id: 'staff-setup',
     section: 'staff',
     icon: IconSitemap,
     name: 'operator.staffSetup',
-    purpose: 'settings.group.staff.purpose',
   },
   {
     id: 'staff',
@@ -89,14 +84,12 @@ export const COMPANY_GROUPS = [
     section: 'lists',
     icon: IconAddressBook,
     name: 'settings.group.customers.name',
-    purpose: 'settings.group.customers.purpose',
   },
   {
     id: 'product-setup',
     section: 'lists',
     icon: IconBox,
     name: 'settings.group.products.name',
-    purpose: 'settings.group.products.purpose',
   },
   {
     id: 'move',
@@ -131,22 +124,22 @@ export const COMPANY_SECTIONS = [
 export const companyAddress = (code: string, id?: CompanyGroupId): string =>
   id ? `/operator/clients/${code}/${id}` : `/operator/clients/${code}`;
 
-/** The groups of the company's Settings credo may hide, each with the word that names it and the line under it, in the order the page draws them. */
+/** The groups of the company's Settings credo may hide, each with the word that names it, in the order the page draws them. */
 export const SHOWN_WORDS = [
-  ['branding', 'settings.group.branding.name', 'operator.brandingPurpose'],
-  ['languages', 'settings.group.languages.name', 'operator.languagesPurpose'],
-  ['staff', 'settings.group.staff.name', 'settings.group.staff.purpose'],
-  ['customers', 'settings.group.customers.name', 'settings.group.customers.purpose'],
-  ['products', 'settings.group.products.name', 'settings.group.products.purpose'],
-] as const satisfies readonly (readonly [(typeof SHOWN_GROUPS)[number], string, string])[];
+  ['branding', 'settings.group.branding.name'],
+  ['languages', 'settings.group.languages.name'],
+  ['staff', 'settings.group.staff.name'],
+  ['customers', 'settings.group.customers.name'],
+  ['products', 'settings.group.products.name'],
+] as const satisfies readonly (readonly [(typeof SHOWN_GROUPS)[number], string])[];
 
-/** The four sign-in methods, each with the word that names it and, where it has one, the line under it, in the order the page draws them. */
+/** The four sign-in methods, each with the word that names it, in the order the page draws them. */
 export const METHOD_WORDS = [
-  ['code', 'operator.methodCode', 'operator.methodCodeLine'],
-  ['email', 'operator.methodEmail', 'operator.methodEmailLine'],
-  ['qr', 'operator.methodQr', 'operator.methodQrLine'],
-  ['passkey', 'operator.methodPasskey', null],
-] as const satisfies readonly (readonly [keyof SignInMethods, string, string | null])[];
+  ['code', 'operator.methodCode'],
+  ['email', 'operator.methodEmail'],
+  ['qr', 'operator.methodQr'],
+  ['passkey', 'operator.methodPasskey'],
+] as const satisfies readonly (readonly [keyof SignInMethods, string])[];
 
 /** The staff record's items, each with the word that names it, in the order the page draws them. */
 export const SWITCH_WORDS = [

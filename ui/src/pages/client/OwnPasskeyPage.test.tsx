@@ -24,7 +24,6 @@ describe('the add-a-passkey page', () => {
       await screen.findByRole('heading', { level: 2, name: words.ownPasskey.title }),
     ).toBeTruthy();
     await opened();
-    expect(screen.getByText(words.ownPasskey.text)).toBeTruthy();
     expect(api.ownPasskeyOptions).toHaveBeenCalledOnce();
     expect(api.ownPasskeyAdd).not.toHaveBeenCalled();
 

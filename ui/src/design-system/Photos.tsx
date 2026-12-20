@@ -43,9 +43,6 @@ function PersonPhoto() {
           </ActionButton>
         )}
       </FileButton>
-      <Text size="xs" c="dimmed">
-        {t('person.photoHint')}
-      </Text>
     </Stack>
   );
 }

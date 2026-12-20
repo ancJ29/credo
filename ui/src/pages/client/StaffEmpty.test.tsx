@@ -59,54 +59,20 @@ describe('a staff list with nobody in it', () => {
     }
   });
 
-  it('says how to start for the root: the title, the words, Excel, add, the template and a line to Settings › Staff, and no counts line, no filters and no table', async () => {
+  it('says how to start for the root: the title, Excel, add and the template, and no counts line, no filters and no table', async () => {
     openApp('/staff', { noStaff: true });
 
     expect(await screen.findByRole('heading', { name: words.staff.emptyTitle })).toBeTruthy();
-    expect(screen.getByText(words.staff.empty)).toBeTruthy();
     // each act once: the heading's own are left to the empty state
     expect(screen.getAllByRole('link', { name: words.staff.import })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: words.staff.add })).toHaveLength(1);
     expect(screen.getByRole('button', { name: words.staff.template })).toBeTruthy();
-    const hint = screen.getByRole('link', { name: words.staff.emptyHintLink });
-    expect(hint.getAttribute('href')).toBe('/settings/staff');
-    expect(hint.parentElement?.textContent).toBe(
-      `${words.staff.emptyHint} ${words.staff.emptyHintLink}`,
-    );
+    expect(screen.queryByText(/Settings/)).toBeNull();
     expect(screen.queryByText(/ working · /)).toBeNull();
     expect(screen.queryByRole('textbox', { name: words.staff.search })).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
     // the first-time list begins with the round pale mark of the people icon
     expect(screen.getByRole('status').querySelector('svg.tabler-icon-users')).not.toBeNull();
-  });
-
-  it('leaves the line to Settings › Staff out while credo does not show the company that group', async () => {
-    openApp('/staff', {
-      noStaff: true,
-      override: (spied, original) =>
-        spied.getConfig.mockImplementation(async () => ({
-          ...(await original.getConfig()),
-          shown: {
-            branding: true,
-            languages: true,
-            staff: false,
-            customers: false,
-            products: false,
-          },
-        })),
-    });
-
-    expect(await screen.findByRole('heading', { name: words.staff.emptyTitle })).toBeTruthy();
-    expect(screen.getByText(words.staff.empty)).toBeTruthy();
-    expect(screen.queryByRole('link', { name: words.staff.emptyHintLink })).toBeNull();
-  });
-
-  it('does not ask the root for departments before people: the hint holds no "before" in either language', async () => {
-    openApp('/staff', { noStaff: true });
-    const hint = (await screen.findByRole('link', { name: words.staff.emptyHintLink }))
-      .parentElement;
-    expect(hint?.textContent).not.toMatch(/Before/);
-    expect(wordsVi.staff.emptyHint).not.toMatch(/Trước khi/);
   });
 
   it('gives the template in the language shown, the one the import page gives', async () => {
@@ -118,7 +84,7 @@ describe('a staff list with nobody in it', () => {
     expect(saved[0]?.name).toBe('staff-vi.xlsx');
   });
 
-  it('the add leads to the dialog over the empty list, and the link to the import page and the one to Settings › Staff lead there', async () => {
+  it('the add leads to the dialog over the empty list, and the link to the import page leads there', async () => {
     openApp('/staff', { noStaff: true });
     // the empty state is drawn first: the add is pressed once the page has settled, not on a link the load redraws
     expect(await screen.findByRole('heading', { name: words.staff.emptyTitle })).toBeTruthy();
@@ -136,12 +102,10 @@ describe('a staff list with nobody in it', () => {
     expect(screen.getAllByRole('link', { name: words.staff.add })).toHaveLength(1);
     expect(screen.queryByRole('link', { name: words.staff.import })).toBeNull();
     expect(screen.queryByRole('button', { name: words.staff.template })).toBeNull();
-    expect(screen.queryByRole('link', { name: words.staff.emptyHintLink })).toBeNull();
     adder.unmount();
 
     openApp('/staff', { noStaff: true, ...holding('staff.canView') });
     expect(await screen.findByRole('heading', { name: words.staff.emptyTitle })).toBeTruthy();
-    expect(screen.getByText(words.staff.empty)).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.staff.add })).toBeNull();
     expect(screen.queryByRole('button', { name: words.staff.template })).toBeNull();
   });
@@ -150,6 +114,5 @@ describe('a staff list with nobody in it', () => {
     openApp('/staff', { noStaff: true, language: 'vi' });
 
     expect(await screen.findByRole('heading', { name: wordsVi.staff.emptyTitle })).toBeTruthy();
-    expect(screen.getByText(wordsVi.staff.empty)).toBeTruthy();
   });
 });

@@ -1,11 +1,10 @@
 import { avatarLetters, type Employee, notNamed, type PhotoReply } from '@credo/shared';
-import { FileButton, Stack, Text } from '@mantine/core';
+import { FileButton, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { PhotoPreview } from '../components/molecules/PhotoPreview';
 import { Dialog } from '../components/organisms/Dialog';
-import { TYPE } from '../design-system/tokens';
 import { personLine } from '../staffNames';
 import type { PageProps } from '../page';
 import { shrinkToPhoto } from '../photo';
@@ -102,7 +101,6 @@ export function PhotoDialog({
             </ActionButton>
           )}
         </FileButton>
-        <Text {...TYPE.caption}>{t('person.photoHint')}</Text>
       </Stack>
     </Dialog>
   );

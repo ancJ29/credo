@@ -153,7 +153,6 @@ const PASSKEY_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]
   'operator-passkeys:pk-2-passkeys': (w) => [
     `heading: ${w.passkey.title}`,
     `button: ${w.passkey.add}`,
-    `main: ${w.passkey.intro}`,
   ],
   'operator-passkeys:pk-7-rename': (w) => [
     `heading: ${w.passkey.renameTitle}`,
@@ -379,12 +378,12 @@ describe('the app’s own scenes, drawn', () => {
     const lacking = {
       id: 'x-1-nothing',
       walk: 'a-walk',
-      scene: { path: '/staff', steps: [{ press: 'staff.empty' }] },
+      scene: { path: '/staff', steps: [{ press: 'staff.emptyTitle' }] },
     };
     await expect(
       drawnSceneWords(lacking, 'en', { limits: { findFor: 100, stillFor: 10, stillAtMost: 50 } }),
     ).rejects.toThrow(
-      `walk a-walk, screen x-1-nothing: step 1 ({"press":"staff.empty"}): found no button, link or choice named “${DICTIONARIES.en.staff.empty}”`,
+      `walk a-walk, screen x-1-nothing: step 1 ({"press":"staff.emptyTitle"}): found no button, link or choice named “${DICTIONARIES.en.staff.emptyTitle}”`,
     );
   });
 
@@ -392,7 +391,7 @@ describe('the app’s own scenes, drawn', () => {
     const stuck = {
       id: 'x-2-stuck',
       walk: 'a-walk',
-      scene: { path: '/staff', steps: [{ press: 'staff.empty' }] },
+      scene: { path: '/staff', steps: [{ press: 'staff.emptyTitle' }] },
     };
     // The deadline must fall after step 1 begins, which waits on the page's first draw: how long that
     // takes is this machine's, so it is measured here, by a scene whose step fails the moment it begins.
@@ -410,7 +409,7 @@ describe('the app’s own scenes, drawn', () => {
         limits: { findFor: endsIn + 5000, stillFor: 10, stillAtMost: 50 },
       }),
     ).rejects.toThrow(
-      `walk a-walk, screen x-2-stuck: the scene did not end in ${endsIn} ms, stuck at step 1 ({"press":"staff.empty"})`,
+      `walk a-walk, screen x-2-stuck: the scene did not end in ${endsIn} ms, stuck at step 1 ({"press":"staff.emptyTitle"})`,
     );
   }, 30_000);
 

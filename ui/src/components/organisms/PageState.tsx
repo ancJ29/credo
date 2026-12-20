@@ -1,15 +1,11 @@
-import { Anchor, Center, Loader, Stack, Text, Title } from '@mantine/core';
+import { Center, Loader, Stack, Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { PHONE_QUERY, SPACING, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { ActionButton } from '../atoms/ActionButton';
 import { FormMessage } from '../molecules/FormMessage';
 import classes from './PageState.module.css';
-
-// A hint: the words before a link, the link's own words and where it leads.
-type PageHint = { text: string; link: string; to: string };
 
 /** See its gallery entry. */
 export function PageState({
@@ -17,7 +13,6 @@ export function PageState({
   title,
   onRetry,
   add,
-  hint,
   mark,
   children,
 }: {
@@ -25,7 +20,6 @@ export function PageState({
   title?: string;
   onRetry?: () => void;
   add?: ReactNode;
-  hint?: PageHint;
   mark?: ReactNode;
   children?: string;
 }) {
@@ -80,14 +74,6 @@ export function PageState({
         </Text>
       )}
       {state === 'empty' && add && (phone ? <div className={classes.acts}>{add}</div> : add)}
-      {state === 'empty' && hint && (
-        <Text {...TYPE.caption} className={phone ? classes.acts : undefined}>
-          {hint.text}{' '}
-          <Anchor component={Link} to={hint.to}>
-            {hint.link}
-          </Anchor>
-        </Text>
-      )}
     </Stack>
   );
 }

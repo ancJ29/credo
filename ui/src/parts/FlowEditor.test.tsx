@@ -458,7 +458,6 @@ describe('FlowEditor', () => {
     expect(
       screen.getByRole<HTMLInputElement>('textbox', { name: words.setup.ownNameEn }).placeholder,
     ).toBe(DICTIONARIES.en.orders.state.confirmed);
-    expect(screen.getByText(edit.nameHint)).toBeTruthy();
     await user.clear(vi);
     await user.clear(screen.getByRole('textbox', { name: words.setup.ownNameEn }));
     expect(screen.getByRole('button', { name: pencilName(states.confirmed) })).toBeTruthy();

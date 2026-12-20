@@ -901,7 +901,6 @@ describe('the customers and the products', () => {
     expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.queryByText(words.lists.write.price)).toBeNull();
     expect(document.querySelector('[data-required], [aria-required="true"]')).toBeNull();
   });
 
@@ -1207,7 +1206,7 @@ describe('the customers and the products', () => {
       DEMO_CUSTOMER_FIELDS[1].label.en,
       words.lists.customers.note,
     ]);
-    expect(dialog.getByText(words.lists.codeHint)).toBeTruthy();
+    expect(dialog.queryByText(/2–20/)).toBeNull();
     customer.unmount();
 
     openApp('/products/new');

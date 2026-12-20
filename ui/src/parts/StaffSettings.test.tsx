@@ -278,7 +278,6 @@ describe('Settings › Staff', () => {
   it('Each open unit heads its ticks with whose they are, and the sections say which permission beats which, with no line on how the page saves', async () => {
     openApp(PATH);
     await title();
-    expect(screen.getByText(words.setup.departmentsLine)).toBeTruthy();
     const department = await opened('Kho');
     expect(department.getByText(words.setup.permsDepartment)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: edit('Nhân viên') }));
