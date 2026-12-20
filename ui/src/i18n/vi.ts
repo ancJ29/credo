@@ -1600,6 +1600,8 @@ export const vi: Dictionary = {
     outsideCarrier: 'Gửi nhà vận chuyển',
     outsideCounterNote: 'Đơn hoàn tất ngay, không tạo phiếu giao hàng.',
     outsideCarrierName: 'Nhà vận chuyển',
+    outsideCarrierIs: 'Nhà vận chuyển: {{carrier}}',
+    outsideCodeIs: 'Mã vận đơn: {{code}}',
     outsideCode: 'Mã vận đơn',
     outsideCounterMain: 'Xác nhận đã giao',
     outsideCarrierMain: 'Xác nhận đã gửi',

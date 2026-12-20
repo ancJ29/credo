@@ -303,11 +303,33 @@ export function useDeliveredNotes(order: Order) {
   );
 }
 
+/** How an order left with no company delivery, as one line ("Giao ngoài"): at the counter, or the carrier's name and its code where it has one; none for an order that did not. */
+export function outsideLine(t: TFunction, order: Pick<Order, 'outside'>): string | undefined {
+  const { outside } = order;
+  if (outside === undefined) return undefined;
+  if (outside.how === 'counter') return t('orders.outsideCounter');
+  const carrier = t('orders.outsideCarrierIs', { carrier: outside.carrier });
+  return outside.code === undefined
+    ? carrier
+    : `${carrier} · ${t('orders.outsideCodeIs', { code: outside.code })}`;
+}
+
+/** Where the driver would be in a list, for an order that left outside: "Giao ngoài · tại quầy" or "Giao ngoài · {carrier}"; none for one that did not. */
+export function outsideTag(t: TFunction, order: Pick<Order, 'outside'>): string | undefined {
+  const { outside } = order;
+  if (outside === undefined) return undefined;
+  return outside.how === 'counter'
+    ? t('orders.outsideAt')
+    : t('orders.outsideWith', { carrier: outside.carrier });
+}
+
 /** What an order says where its delivery would be, when it has none: why a cancelled order was cancelled, why its delivery was (and that it can be given again), or that none was made. */
 export function noRequestOf(t: TFunction, order: Order) {
   if (order.state === 'cancelled' && order.cancelReason !== undefined) {
     return t('orders.cancelledWhy', { reason: order.cancelReason });
   }
+  const outside = outsideLine(t, order);
+  if (outside !== undefined) return outside;
   const { dropped } = order;
   // Between its parts, or once its rest was cancelled, an order says what is true of the rest; the parts' own deliveries are listed by the page.
   if (hasParts(order)) {

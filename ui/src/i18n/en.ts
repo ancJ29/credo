@@ -1606,6 +1606,8 @@ export const en = {
     outsideCarrier: 'Send with a carrier',
     outsideCounterNote: 'The order is finished at once; no delivery note is made.',
     outsideCarrierName: 'Carrier',
+    outsideCarrierIs: 'Carrier: {{carrier}}',
+    outsideCodeIs: 'Tracking code: {{code}}',
     outsideCode: 'Tracking code',
     outsideCounterMain: 'Confirm delivered',
     outsideCarrierMain: 'Confirm sent',
