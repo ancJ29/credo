@@ -395,7 +395,6 @@ describe('Closed days: a second company cannot reach the first one’s', () => {
     const close = await w.beta.send('POST', reconciliationRoutes.close(DAY, w.secondDriverId), {
       delivered: [],
       waiting: [w.waiting.request.record.id],
-      handedIn: 0,
     });
 
     expect(close.statusCode).toBe(404);

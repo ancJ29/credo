@@ -176,7 +176,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
       );
       expect(closed.map((one) => one.driver.id).sort()).toEqual([...drivers].sort());
       for (const one of closed) {
-        const expected = closeOf(A1.client, A1.scenario, day, one.driver.code, one.toCollect);
+        const expected = closeOf(A1.client, A1.scenario, day, one.driver.code, one.toCollect!);
         expect(one.handedIn).toBe(expected.handedIn);
         expect(one.closedAt).toBe(expected.at);
         expect(one.closedBy.code).toBe(manager.code);
@@ -362,7 +362,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
             const { record } = records.at(-1)!;
             const theirs = {
               v: newVersion(),
-              record: { ...record, handedIn: record.handedIn + 1 },
+              record: { ...record, handedIn: record.handedIn! + 1 },
             };
             await other.putRecord(key, { records: [...records.slice(0, -1), theirs] }, ifTag);
           }

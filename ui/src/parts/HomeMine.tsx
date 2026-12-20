@@ -128,17 +128,23 @@ export function HomeMine({
             <ClosedBox
               title={t('reconcile.closedTitle')}
               text={minuteOf(closed.closedAt, language)}
-              recorded={`${t('home.handIn')} · ${money(closed.handedIn)}`}
+              recorded={
+                closed.handedIn === undefined
+                  ? undefined
+                  : `${t('home.handIn')} · ${money(closed.handedIn)}`
+              }
             />
           ) : (
             <div className={classes.card}>
               <Text component="h4" className={classes.cardName}>
                 {t('home.allDone')}
               </Text>
-              <div className={classes.collect}>
-                <span>{t('home.handIn')}</span>
-                <span>{money(figures.handIn)}</span>
-              </div>
+              {figures.handIn > 0 && (
+                <div className={classes.collect}>
+                  <span>{t('home.handIn')}</span>
+                  <span>{money(figures.handIn)}</span>
+                </div>
+              )}
             </div>
           )}
         </>

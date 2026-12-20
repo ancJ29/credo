@@ -279,8 +279,9 @@ function ConfirmBody({
   onKeep,
   onConfirm,
 }: {
-  toCollect: number;
-  handedIn: number;
+  /** None, with the cash, for a day with no money to collect: no sums are drawn. */
+  toCollect?: number;
+  handedIn?: number;
   waiting: number;
   busy: boolean;
   onKeep: () => void;
@@ -288,23 +289,27 @@ function ConfirmBody({
 }) {
   const { t } = useTranslation();
   const money = useMoney();
-  const look = useGapLook(handedIn - toCollect);
+  const look = useGapLook(
+    handedIn === undefined || toCollect === undefined ? null : handedIn - toCollect,
+  );
   return (
     <div>
-      <div className={classes.sums}>
-        <div className={classes.sum}>
-          <span>{t('reconcile.collect')}</span>
-          <span className={classes.sumAmount}>{money(toCollect)}</span>
+      {handedIn !== undefined && toCollect !== undefined && (
+        <div className={classes.sums}>
+          <div className={classes.sum}>
+            <span>{t('reconcile.collect')}</span>
+            <span className={classes.sumAmount}>{money(toCollect)}</span>
+          </div>
+          <div className={classes.sum}>
+            <span>{t('reconcile.handedShort')}</span>
+            <span className={classes.sumAmount}>{money(handedIn)}</span>
+          </div>
+          <div className={`${classes.sum} ${classes.sumGap}`} style={look.style}>
+            <span>{look.words}</span>
+            {look.amount !== '' && <span className={classes.sumAmount}>{look.amount}</span>}
+          </div>
         </div>
-        <div className={classes.sum}>
-          <span>{t('reconcile.handedShort')}</span>
-          <span className={classes.sumAmount}>{money(handedIn)}</span>
-        </div>
-        <div className={`${classes.sum} ${classes.sumGap}`} style={look.style}>
-          <span>{look.words}</span>
-          {look.amount !== '' && <span className={classes.sumAmount}>{look.amount}</span>}
-        </div>
-      </div>
+      )}
       <div className={classes.warn} style={toneOf('warning')} role="note">
         <IconAlertTriangle size={22} aria-hidden style={{ flex: 'none' }} />
         <span>

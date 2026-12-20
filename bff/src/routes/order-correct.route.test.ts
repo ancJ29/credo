@@ -193,7 +193,6 @@ describe('A confirmed order put right before its goods are set aside', () => {
         (await d.w.dueOn(DAY)).map((one) => one.record),
         d.tung.employee.id,
       ),
-      0,
     );
     const closed = await d.w.office.call.send(
       'POST',

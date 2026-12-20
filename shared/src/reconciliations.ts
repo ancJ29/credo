@@ -28,6 +28,8 @@ export const CLOSED_DAY_KIND: RecordKind = {
       version: '20261215-1105-c4d9',
       migrate: (older) => ({ id: older.id ?? (older.driver as { id?: string } | undefined)?.id }),
     },
+    // A day of notes with no total: `toCollect`, `handedIn` and `difference` all three or none.
+    { version: '20261220-1700-9c3e', migrate: null },
   ],
 };
 
@@ -57,18 +59,26 @@ export const closerSchema = z.strictObject({
  * day's list of closed days: the delivered requests it covers, what they
  * were to collect, the cash handed in and the difference (handed in minus to collect, below 0 short,
  * above it over). `closedAt` is the BFF's clock when it was closed; no screen shows it. */
-export const reconciliationSchema = z.strictObject({
-  id: idSchema,
-  day: daySchema,
-  driver: driverSchema,
-  requests: z.array(closedRequestSchema).max(REQUESTS_MAX),
-  toCollect: z.number().int().min(0).max(TOTAL_MAX),
-  handedIn: handedInSchema,
-  difference: z.number().int(),
-  closedBy: closerSchema,
-  closedAt: z.number(),
-  schemaVersion: schemaVersionSchema.optional(),
-});
+export const reconciliationSchema = z
+  .strictObject({
+    id: idSchema,
+    day: daySchema,
+    driver: driverSchema,
+    requests: z.array(closedRequestSchema).max(REQUESTS_MAX),
+    /** None, with `handedIn` and `difference`, for a day whose delivered notes held no total: none is none, never 0. */
+    toCollect: z.number().int().min(0).max(TOTAL_MAX).optional(),
+    handedIn: handedInSchema.optional(),
+    difference: z.number().int().optional(),
+    closedBy: closerSchema,
+    closedAt: z.number(),
+    schemaVersion: schemaVersionSchema.optional(),
+  })
+  .refine(
+    (day) =>
+      (day.toCollect === undefined) === (day.handedIn === undefined) &&
+      (day.toCollect === undefined) === (day.difference === undefined),
+    { message: 'the sum to collect, the cash and the difference, all or none' },
+  );
 export type Reconciliation = z.infer<typeof reconciliationSchema>;
 /** A closed day as it is read from the store, a copy or an answer: migrated, then read loosely. */
 export const closedDaySchema = storedRecordOf(CLOSED_DAY_KIND, reconciliationSchema);
@@ -94,7 +104,8 @@ export type ClosedDaysCopy = z.infer<typeof closedDaysCopySchema>;
 export const closeDayRequestSchema = z.strictObject({
   delivered: z.array(filedIdSchema('deliveries')).max(REQUESTS_MAX),
   waiting: z.array(filedIdSchema('deliveries')).max(REQUESTS_MAX),
-  handedIn: handedInSchema,
+  /** The cash: given when some delivered note holds a total, left out when none does. */
+  handedIn: handedInSchema.optional(),
 });
 export type CloseDayRequest = z.infer<typeof closeDayRequestSchema>;
 
@@ -108,7 +119,9 @@ export function driverDay(requests: readonly DeliveryRequest[], driverId: string
   const delivered = mine.filter((one) => one.state === 'delivered');
   const waiting = mine.filter((one) => one.state === 'waiting');
   const toCollect = delivered.reduce((sum, one) => sum + (one.total ?? 0), 0);
-  return { delivered, waiting, toCollect, tooLarge: toCollect > TOTAL_MAX };
+  /** Whether some delivered note holds a total: only then is there money to collect and cash to count. */
+  const collects = delivered.some((one) => one.total !== undefined);
+  return { delivered, waiting, toCollect, collects, tooLarge: toCollect > TOTAL_MAX };
 }
 type DriverDay = ReturnType<typeof driverDay>;
 
@@ -116,10 +129,10 @@ type DriverDay = ReturnType<typeof driverDay>;
 export const gapOf = (toCollect: number, handedIn: number) => handedIn - toCollect;
 
 /** The close the page asks for: the requests of the day it shows, and the cash. */
-export const closeRequestFor = (day: DriverDay, handedIn: number): CloseDayRequest => ({
+export const closeRequestFor = (day: DriverDay, handedIn?: number): CloseDayRequest => ({
   delivered: day.delivered.map((one) => one.id),
   waiting: day.waiting.map((one) => one.id),
-  handedIn,
+  ...(handedIn === undefined ? {} : { handedIn }),
 });
 
 /** Whether two lists name the same requests, whatever the order. */

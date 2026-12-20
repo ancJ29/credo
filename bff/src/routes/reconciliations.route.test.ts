@@ -11,6 +11,9 @@ import {
   orderRoutes,
   reconciliationRoutes,
   reconciliationSchema,
+  ROUTES,
+  savedProductSchema,
+  startingConfig,
   type StoredDeliveries,
   TOTAL_MAX,
   WRITES_PER_CALL,
@@ -106,8 +109,11 @@ async function dayEnd(options: Parameters<typeof ordersTenant>[1] = {}) {
   /** The requests for the day as the office reads them, from whichever list each was made in. */
   const requests = async () => (await w.dueOn(DAY)).map(({ record }) => record);
   /** The close a page makes of a driver's day as it now is. */
-  const asked = async (driver: typeof tung, handedIn: number) =>
-    closeRequestFor(driverDay(await requests(), driver.employee.id), handedIn);
+  const asked = async (driver: typeof tung, handedIn = 0) => {
+    const day = driverDay(await requests(), driver.employee.id);
+    // the page draws a cash box only for a day with money to collect
+    return closeRequestFor(day, day.collects ? handedIn : undefined);
+  };
   const close = (
     driver: typeof tung,
     body: unknown,
@@ -286,7 +292,7 @@ describe('Rows 4, 11 and 12: the close', () => {
     expect(moved.statusCode).toBe(200);
     recorded.entries.length = 0;
 
-    expect((await d.close(d.tung, await d.asked(d.tung, 0))).statusCode).toBe(200);
+    expect((await d.close(d.tung, await d.asked(d.tung))).statusCode).toBe(200);
 
     const cancel = (todo: typeof prepared) =>
       recorded.entries.find(
@@ -372,16 +378,62 @@ describe('Rows 4, 11 and 12: the close', () => {
     expect(await d.listed(d.w.t.rootCall)).toEqual([]);
   });
 
-  it('A driver whose only request was cancelled closes with nothing to collect and 0', async () => {
+  it('A driver whose only request was cancelled closes with nothing to collect, no cash asked and none kept', async () => {
     const d = await dayEnd();
     const todo = await d.sentTo();
     await d.w.office.call.send('POST', deliveryRoutes.cancel(todo.request.record.id), {
       version: todo.request.v,
     });
 
-    const reply = await d.close(d.tung, await d.asked(d.tung, 0));
+    const reply = await d.close(d.tung, await d.asked(d.tung));
 
-    expect(reconciliationSchema.parse(reply.json())).toMatchObject({ requests: [], toCollect: 0 });
+    const day = reconciliationSchema.parse(reply.json());
+    expect(day.requests).toEqual([]);
+    expect(day).not.toHaveProperty('toCollect');
+    expect(day).not.toHaveProperty('handedIn');
+    expect(day).not.toHaveProperty('difference');
+  });
+
+  it('A day of notes holding no total is closed with no cash and writes no money or payment; cash sent with it is a 400, and a day with a total asks the cash', async () => {
+    const d = await dayEnd();
+    await putPart(d.w.t.client, d.w.t.id, 'config', { ...startingConfig('Acme'), prices: false });
+    const reply = await d.w.t.rootCall.send('POST', ROUTES.products, {
+      code: 'SP-NONE',
+      name: 'Công lắp',
+      unit: 'lần',
+      stocked: false,
+      extra: {},
+    });
+    const bare = savedProductSchema.parse(reply.json()).record;
+    const bareDay = { lines: [{ productId: bare.id, quantity: 2 }] };
+    const free = await d.deliver(d.tung, bareDay);
+
+    const withCash = { ...(await d.asked(d.tung)), handedIn: 0 };
+    expect((await d.close(d.tung, withCash)).statusCode).toBe(400);
+    expect((await d.listed()).length).toBe(0);
+    const day = await d.closed(d.tung);
+    expect(day.requests.map(({ id }) => id)).toEqual([free.request.record.id]);
+    expect(day).not.toHaveProperty('toCollect');
+    expect(day).not.toHaveProperty('handedIn');
+    expect(day).not.toHaveProperty('difference');
+    expect((await d.w.storedOrder(free.order.record.id)).payments).toBeUndefined();
+    // pressed again, it is the close as it stands
+    const again = await d.close(d.tung, await d.asked(d.tung));
+    expect(again.statusCode).toBe(200);
+
+    // the other driver delivers one note with a total and one without: the cash is asked, of the first alone
+    const priced = await d.deliver(d.nam);
+    const unpriced = await d.deliver(d.nam, bareDay);
+    const { handedIn: _cash, ...noCash } = await d.asked(d.nam);
+    expect((await d.close(d.nam, noCash)).statusCode).toBe(400);
+    const total = priced.request.record.total!;
+    const mixed = await d.closed(d.nam, total);
+    expect(mixed).toMatchObject({ toCollect: total, handedIn: total, difference: 0 });
+    expect(mixed.requests.map(({ id }) => id).sort()).toEqual(
+      [priced.request.record.id, unpriced.request.record.id].sort(),
+    );
+    expect((await d.w.storedOrder(priced.order.record.id)).payments).toHaveLength(1);
+    expect((await d.w.storedOrder(unpriced.order.record.id)).payments).toBeUndefined();
   });
 
   it('Cash that is no whole đồng from 0 to the most is a 400, and so is a day whose sum passes the most; nothing is cancelled', async () => {
@@ -697,7 +749,7 @@ describe('the close’s writes', () => {
       return null;
     };
 
-    expect((await d.close(d.tung, await d.asked(d.tung, 0))).statusCode).toBe(200);
+    expect((await d.close(d.tung, await d.asked(d.tung))).statusCode).toBe(200);
     f.plan.on = undefined;
 
     expect(writes).toBe(1);
@@ -711,7 +763,7 @@ describe('the close’s writes', () => {
     const f = flaky();
     const d = await dayEnd({ wrap: f.wrap });
     const waiting = await d.sentTo();
-    const body = await d.asked(d.tung, 0);
+    const body = await d.asked(d.tung);
     f.plan.on = (key) => (key.includes('.orders.') ? 'throw' : null);
 
     const stopped = await d.close(d.tung, body);
@@ -736,7 +788,7 @@ describe('the close’s writes', () => {
     const elsewhere = await d.w.ordersOn(DAY);
     recorded.entries.length = 0;
 
-    expect((await d.close(d.tung, await d.asked(d.tung, 0))).statusCode).toBe(200);
+    expect((await d.close(d.tung, await d.asked(d.tung))).statusCode).toBe(200);
 
     // the cancel is entered all the same, with no order moved by it
     const cancel = recorded.entries.find(({ action }) => action === 'delivery.cancel');
@@ -756,7 +808,7 @@ describe('The race table: what lands while a driver’s day is closing', () => {
     const first = await d.deliver();
     const late = await d.sentTo();
     const other = await d.sentTo();
-    return { f, d, first, late, other, body: await d.asked(d.tung, 0) };
+    return { f, d, first, late, other, body: await d.asked(d.tung) };
   }
   /** A request delivered by its driver, photo first, as the phone does. */
   const deliverNow = async (
