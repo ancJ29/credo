@@ -99,15 +99,15 @@ describe('the walks', () => {
     expect(() => resolveDrawn(lacking(99, 'empty'), SCREENS)).toThrow('"99 empty"');
   });
 
-  it('holds piece 1’s eight screens in the app frame’s numbers, screen 9 after them, the white frame’s 10 and 11, the sign-in wait’s 12, the preview’s 13, the formatted name’s 14 to 16, the sign-up’s four as 17 to 20, the logo for the coloured header’s 21, the icons’ 22, and the settings list’s, save bar’s, orders’ code and Staff page’s 23 to 26, the opened position’s 27, the statuses’ 28 and the customers’ own fields’ 29 in Settings and the delivery requests’ code’s 31 (30, the refused sign-up’s, is gone with the key that page needed)', () => {
+  it('holds piece 1’s eight screens in the app frame’s numbers, screen 9 after them, the white frame’s 10 and 11, the sign-in wait’s 12, the preview’s 13, the formatted name’s 14 to 16, the sign-up’s four as 17 to 20, the logo for the coloured header’s 21, the icons’ 22, and the settings list’s, save bar’s, orders’ code and Staff page’s 23 to 26, the opened position’s 27, the statuses’ 28 and the customers’ own fields’ 29 in Settings and the delivery requests’ code’s 31 and the owner’s home’s 32 (30, the refused sign-up’s, is gone with the key that page needed)', () => {
     const screens = WALKS[0].screens;
 
     expect(screens.map((screen) => screen.number)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
-      27, 28, 29, 31,
+      27, 28, 29, 31, 32,
     ]);
     expect(screens.filter((screen) => screen.path === 'main').map((s) => s.number)).toEqual([
-      1, 3, 4, 5, 10, 11, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31,
+      1, 3, 4, 5, 10, 11, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32,
     ]);
     expect(screens.filter((screen) => screen.path === 'wrong').map((s) => s.number)).toEqual([
       2, 6, 7, 8, 9, 12, 18, 20,
@@ -955,11 +955,12 @@ describe('the walks', () => {
     ]);
   });
 
-  it('The driver’s walk: the phone’s seven screens, the first from the QR link with nobody signed in, the rest the data set’s driver, the failures cued as the spec cues them and on the wrong path', () => {
+  it('The driver’s walk: the phone’s eight screens, the first from the QR link with nobody signed in, the rest the data set’s driver, the failures cued as the spec cues them and on the wrong path', () => {
     const walk = WALKS[10];
 
     expect(walk).toMatchObject({ id: 'driver-deliveries', person: 'driver', part: 'delivery' });
     expect(walk.screens.map((screen) => [screen.id, screen.number, screen.path])).toEqual([
+      ['driver-7-home', 7, 'main'],
       ['driver-1-today', 1, 'main'],
       ['driver-2-request', 2, 'main'],
       ['driver-3-camera', 3, 'main'],
@@ -969,12 +970,16 @@ describe('the walks', () => {
       ['driver-6-cancelled', 6, 'wrong'],
     ]);
     expect(walk.screens.filter((screen) => screen.scene === undefined)).toEqual([]);
+    // the home is the QR link's landing, shot first: its scene is the first screen's
     expect(walk.screens[0].scene).toMatchObject({ out: true });
     expect(walk.screens[0].scene!.path).toContain(`qr=${DEMO_EMPLOYEES[4].id}.`);
-    expect(walk.screens.slice(1).map((screen) => screen.scene!.as)).toEqual(
+    expect(walk.screens[1].scene).toMatchObject({ out: true });
+    expect(walk.screens[1].scene!.path).toContain(`qr=${DEMO_EMPLOYEES[4].id}.`);
+    expect(walk.screens.slice(2).map((screen) => screen.scene!.as)).toEqual(
       Array(6).fill('EMP-0005'),
     );
     expect(walk.screens.map((screen) => screen.scene!.cue)).toEqual([
+      undefined,
       undefined,
       undefined,
       undefined,
@@ -984,18 +989,18 @@ describe('the walks', () => {
       'deliver:409',
     ]);
     // the camera opens on Delivered, at the phone's width alone and waited on until its picture is live
-    expect(walk.screens[2]).toMatchObject({ id: 'driver-3-camera', device: 'phone' });
-    expect(walk.screens[2].scene!.steps).toEqual([
+    expect(walk.screens[3]).toMatchObject({ id: 'driver-3-camera', device: 'phone' });
+    expect(walk.screens[3].scene!.steps).toEqual([
       { press: 'myDeliveries.deliver' },
       { see: 'camera.live' },
     ]);
     // the photo is chosen as the camera's file (the scene's page is drawn wide, where Delivered opens the file chooser;
     // the browser's walk presses the shutter on a phone), then sent
-    expect(walk.screens[3].scene!.steps).toEqual([
+    expect(walk.screens[4].scene!.steps).toEqual([
       { press: 'myDeliveries.deliver' },
       { attach: 'myDeliveries.photoField', file: 'photo' },
     ]);
-    expect(walk.screens[4].scene!.steps!.at(-1)).toEqual({ press: 'myDeliveries.send' });
+    expect(walk.screens[5].scene!.steps!.at(-1)).toEqual({ press: 'myDeliveries.send' });
   });
 
   it('Each driver screen opens in the walk spec as its scene does: signed in by the QR link for the first, the cue the scene names for the others', () => {
@@ -1005,10 +1010,12 @@ describe('the walks', () => {
     for (let index = 1; index < parts.length; index += 2)
       before.set(parts[index], parts[index - 1]);
 
+    // the home is shot as the code lands, and the next screen goes on from that landing: a screen with no opening of its own stands on the last one
+    let opened = '';
     for (const screen of WALKS[10].screens) {
       const { cue, out } = screen.scene!;
       const steps = before.get(screen.id)!;
-      const opened = [...steps.matchAll(/(?:opened|open)\(([^)]*)\)/g)].at(-1)?.[1] ?? '';
+      opened = [...steps.matchAll(/(?:opened|open)\(([^)]*)\)/g)].at(-1)?.[1] ?? opened;
       expect(opened.includes(`cue: '${cue}'`), `${screen.id}: cue`).toBe(cue !== undefined);
       expect(opened.includes('qr: true'), `${screen.id}: qr`).toBe(out === true);
     }

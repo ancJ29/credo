@@ -7,7 +7,6 @@ import {
   type FlowColour,
   type Language,
   madeOn,
-  normalisePhone,
   photoAddressRequestOf,
   type PhotoSource,
   PROOF_MAX,
@@ -23,8 +22,6 @@ import {
   IconCircleX,
   IconCopy,
   IconList,
-  IconMapPin,
-  IconPhone,
   IconRefresh,
   IconX,
 } from '@tabler/icons-react';
@@ -38,15 +35,10 @@ import { DeliveryMoves } from '../../parts/StatusMoves';
 import { DeliveryCorrected } from '../../parts/CorrectedNotice';
 import { minuteOf } from '../../day';
 import { Loaded } from '../../frame/Loaded';
+import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
-import {
-  addressOf,
-  deliveryReasons,
-  mapTarget,
-  mapUrlOf,
-  ProofPhotos,
-} from '../../parts/OrderParts';
+import { deliveryReasons, ProofPhotos } from '../../parts/OrderParts';
 import { CustomerCard, NoteHead, StatusBox } from './DeliveryNote';
 import { numberOf, useMoney } from '../../number';
 import type { PageProps } from '../../page';
@@ -57,7 +49,6 @@ import { stampLines } from '../../stamp';
 import type { Picture, PlaceReading } from '../../photoTypes';
 import { CAMERA_QUERY, flowTone, ICON_SIZES, STATUS_BUTTON } from '../../design-system/tokens';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
-import { ActionButton } from '../../components/atoms/ActionButton';
 import type { MenuAct } from '../../components/atoms/ActionMenu';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
@@ -66,7 +57,6 @@ import { CameraView } from '../../components/organisms/CameraView';
 import { BottomBar } from '../../components/organisms/BottomBar';
 import { SaveMessage } from '../../components/organisms/SaveMessage';
 import { useCodesNow } from '../../codeNow';
-import { textIn } from '../../listSheet';
 import { useMatches } from '../../useMatches';
 import { newId } from '../../ids';
 import { usePhone } from '../../usePhone';
@@ -449,39 +439,13 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               </>
             )}
             <FilledCustomer page={page} customer={request.customer}>
-              {(customer) => {
-                const number = textIn(customer.extra['phone']);
-                const address = addressOf({ customer } as typeof request);
-                const target = mapTarget(mapUrlOf({ customer }), address);
-                return (
-                  <CustomerCard
-                    page={page}
-                    customer={customer}
-                    acts={
-                      <div className={classes.pair}>
-                        <ActionButton
-                          meaning="other"
-                          wide
-                          icon={<IconPhone size={ICON_SIZES.button} />}
-                          disabled={number === ''}
-                          {...(number === '' ? {} : { href: `tel:${normalisePhone(number)}` })}
-                        >
-                          {t('myDeliveries.call')}
-                        </ActionButton>
-                        <ActionButton
-                          meaning="other"
-                          wide
-                          icon={<IconMapPin size={ICON_SIZES.button} />}
-                          disabled={target === ''}
-                          {...(target === '' ? {} : { href: target })}
-                        >
-                          {t('myDeliveries.mapButton')}
-                        </ActionButton>
-                      </div>
-                    }
-                  />
-                );
-              }}
+              {(customer) => (
+                <CustomerCard
+                  page={page}
+                  customer={customer}
+                  acts={<CallAndMap customer={customer} />}
+                />
+              )}
             </FilledCustomer>
             <div className={classes.collect}>
               <span className={classes.collectLabel}>{t('myDeliveries.collectLabel')}</span>

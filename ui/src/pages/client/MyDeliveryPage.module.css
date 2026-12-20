@@ -108,13 +108,6 @@
   font-size: var(--credo-fs-14px);
 }
 
-/* The customer card's two presses side by side. */
-.pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
 /* The money to collect: a white box, a 1 px line, corners of 12; the sum at 22. */
 .collect {
   display: flex;

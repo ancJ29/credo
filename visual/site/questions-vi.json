@@ -208,5 +208,7 @@
   "Can the admin read each status and where it moves next, and find Edit to change them?": "Quản trị có đọc được từng trạng thái và nơi nó chuyển tiếp, và thấy nút Sửa để đổi không?",
   "Would the admin know where to add a field every customer carries, and what each one is?": "Quản trị có biết thêm trường mà mọi khách hàng đều có ở đâu, và mỗi trường là gì không?",
   "Would you know these are that company’s own statuses, saved in its root’s place?": "Bạn có biết đây là trạng thái riêng của công ty đó, được lưu thay cho tài khoản root của công ty không?",
-  "Would you know this is the form the company’s root sees, saved in the root’s place?": "Bạn có biết đây là biểu mẫu mà tài khoản root của công ty thấy, được lưu thay cho tài khoản root không?"
+  "Would you know this is the form the company’s root sees, saved in the root’s place?": "Bạn có biết đây là biểu mẫu mà tài khoản root của công ty thấy, được lưu thay cho tài khoản root không?",
+  "Does the owner’s home show first what needs her this morning, and nothing a shop with a few staff would not use?": "Trang chủ của chủ doanh nghiệp có cho thấy trước tiên việc cần chị sáng nay, và không có gì mà một cửa hàng vài nhân viên không dùng đến?",
+  "Does the driver’s home show first the next note to deliver, with its call and map, and nothing else?": "Trang chủ của tài xế có cho thấy trước tiên phiếu cần giao tiếp theo, kèm gọi và bản đồ, và không gì khác?"
 }

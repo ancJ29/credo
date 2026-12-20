@@ -430,7 +430,7 @@ function ClientAppBody({
       password: <OwnPasswordPage {...props} onSession={replaced} />,
       passkey: <OwnPasskeyPage {...props} passkeys={passkeys} />,
       passkeys: <OwnPasskeysPage {...props} onSession={replaced} />,
-      home: <HomePage />,
+      home: <HomePage {...props} />,
       more: <MorePage home={HOME_PATH} />,
       'my-deliveries': <MyDeliveriesPage {...props} />,
       'my-delivery': <MyDeliveryPage {...props} />,

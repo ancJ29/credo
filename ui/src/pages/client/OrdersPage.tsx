@@ -33,10 +33,9 @@ import { heldDays } from '../../deliveryMarks';
 import { StatusMarked } from '../../parts/StatusMarked';
 import { useStateWord, useStatusWords } from '../../flow';
 import type { PageProps } from '../../page';
-import { DAYS_KEPT } from '../../copies';
 import { customerCodeNow, useCodesNow } from '../../codeNow';
 import { seesPrices } from '../../sees';
-import { useOrders } from '../../orders';
+import { keptWeeks, useOrders } from '../../orders';
 import { CopyFailed } from '../../parts/CopyAge';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { useListNarrowing } from '../../parts/ListNarrowing';
@@ -69,20 +68,8 @@ import { outsideTag, outsideWords } from '../../parts/OrderParts';
 import { customerPathFor } from '../../parts/personPaths';
 import { plainPress, useQuick } from '../../quick';
 
-/** The most weeks the page opens with: those whose days the browser keeps, so that however far back it was last
- * read, opening it asks for no more days than that at once. */
 /** The orders of "Cần bạn xử lý" drawn first; the rest come at the press of "more". */
 const YOURS_FIRST = 5;
-
-const MOST_WEEKS = DAYS_KEPT.orders / ORDER_LIST_DAYS;
-
-/** The weeks this device kept for the orders, 1 where none (or an unreadable value) is kept. */
-function keptWeeks(lists: PageProps['lists']) {
-  const weeks = lists?.read('orderWeeks')?.['weeks'];
-  return typeof weeks === 'number' && Number.isInteger(weeks) && weeks >= 1
-    ? Math.min(weeks, MOST_WEEKS)
-    : 1;
-}
 
 /** The orders of the last `ORDER_LIST_DAYS`, newest first, each with its number, day, customer, total, state
  * and the driver of the one sent; the `ORDER_LIST_DAYS` before are one click away once the last row is shown. The search
