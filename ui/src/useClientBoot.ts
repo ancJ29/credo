@@ -44,7 +44,7 @@ export const askOptions = (api: Api): Promise<Asked | null> =>
 
 /**
  * What the client app is before it draws a page: the settings read and read again, who is signed in, the sign-in's door
- * (its methods, its passkey options, a QR code, an invitation, a sign-up key left on this phone), the one cache of
+ * (its methods, its passkey options, a QR code, an invitation), the one cache of
  * the company and the session, and the offer of a new version. It holds every state of that machine; the app only draws it.
  */
 export function useClientBoot({

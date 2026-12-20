@@ -131,7 +131,7 @@ export function HomeMine({
               recorded={
                 closed.handedIn === undefined
                   ? undefined
-                  : `${t('home.handIn')} · ${money(closed.handedIn)}`
+                  : t('reconcile.closeCash', { amount: money(closed.handedIn) })
               }
             />
           ) : (
@@ -141,7 +141,7 @@ export function HomeMine({
               </Text>
               {figures.handIn > 0 && (
                 <div className={classes.collect}>
-                  <span>{t('home.handIn')}</span>
+                  <span>{t('myDeliveries.collectLabel')}</span>
                   <span>{money(figures.handIn)}</span>
                 </div>
               )}
