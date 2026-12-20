@@ -325,15 +325,12 @@ export function registerOrderStatusRoutes(
       const entry = entryOf(request);
       const body = parse(outsideOrderRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
-      const held = await findFiled(request.storage, 'orders', id);
-      const link = held.record.request;
+      await findFiled(request.storage, 'orders', id);
       const flow = await readFlow(request.storage);
+      // no delivery list is read: an order with a delivery is a 409 before the engine looks at its link
       const act = flowAct(
         flow,
-        [
-          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
-          { kind: 'order', of: listOf('orders', id), pressed: id },
-        ],
+        [{ kind: 'order', of: listOf('orders', id), pressed: id }],
         (lookup) => {
           const found = mustFind(lookup(listOf('orders', id)), id);
           if (found.v !== body.version) {
@@ -358,13 +355,9 @@ export function registerOrderStatusRoutes(
         },
         stampOf(whoOf(request), now(), dateNow()),
       );
-      const done = await changeAll(request, act.parts, act.fresh);
+      const [saved] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
-      const [withdrawn, saved] = link ? done : [null, done[0]];
-      return {
-        ...entered(request, entry, saved),
-        request: withdrawn && movedOf(withdrawn),
-      };
+      return { ...entered(request, entry, saved), request: null };
     },
   );
 
@@ -378,14 +371,10 @@ export function registerOrderStatusRoutes(
       const entry = entryOf(request);
       const body = parse(outsideDoneRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
-      const held = await findFiled(request.storage, 'orders', id);
-      const link = held.record.request;
+      await findFiled(request.storage, 'orders', id);
       const act = flowAct(
         await readFlow(request.storage),
-        [
-          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
-          { kind: 'order', of: listOf('orders', id), pressed: id },
-        ],
+        [{ kind: 'order', of: listOf('orders', id), pressed: id }],
         (lookup) => {
           const found = mustFind(lookup(listOf('orders', id)), id);
           if (found.v !== body.version) {
@@ -399,13 +388,9 @@ export function registerOrderStatusRoutes(
         },
         stampOf(whoOf(request), now(), dateNow()),
       );
-      const done = await changeAll(request, act.parts, act.fresh);
+      const [saved] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
-      const [withdrawn, saved] = link ? done : [null, done[0]];
-      return {
-        ...entered(request, entry, saved),
-        request: withdrawn && movedOf(withdrawn),
-      };
+      return { ...entered(request, entry, saved), request: null };
     },
   );
 
