@@ -273,8 +273,30 @@ describe('the orders’ search and pages', () => {
     expect(address()).toBe('');
   });
 
-  it('finds an order by the customer’s code of today as well as by the code it was written with, and by the one kept alone where the customers’ copy is not there', async () => {
+  it('at a tablet’s width (768 to 1199) the orders are rows, not a table: the urgent group, a head a day, a page of 20 and its pager, the status in the bar and the other filters in “More”', async () => {
     atWidth('rows');
+    drawn('/orders');
+    await screen.findByRole('link', named(sorted[0]), SLOW);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getAllByRole('heading', { level: 3 })[0].textContent).toBe(
+      words.orders.urgentGroup.replace('{{count}}', '1'),
+    );
+    expect(phoneRows()).toHaveLength(DEMO_ORDERS.length);
+    expect(screen.getByRole('combobox', { name: words.orders.filterStatus })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.staff.filterMore })).toBeTruthy();
+  });
+
+  it('at a tablet’s width a size chosen under the pager cuts the rows to the page', async () => {
+    atWidth('rows');
+    drawn('/orders', { clones: 21 });
+    await screen.findByText(pagerWords.range(1, 20, 21));
+    expect(phoneRows()).toHaveLength(20);
+    await user.click(screen.getByRole('button', { name: pagerWords.goTo(2) }));
+    await waitFor(() => expect(phoneRows()).toHaveLength(1));
+  });
+
+  it('finds an order by the customer’s code of today as well as by the code it was written with, and by the one kept alone where the customers’ copy is not there', async () => {
+    atWidth('wide');
     drawn('/orders', { codeNow: 'MOI-77' });
     await screen.findByText(ord(16), {}, SLOW);
     const ofCustomer = DEMO_ORDERS.filter(
@@ -289,7 +311,7 @@ describe('the orders’ search and pages', () => {
   });
 
   it('finds by the code kept in the order where the customers’ copy cannot be read', async () => {
-    atWidth('rows');
+    atWidth('wide');
     drawn('/orders', { codeNow: null });
     await screen.findByText(ord(16), {}, SLOW);
     await search(draftCustomer.code);
@@ -314,7 +336,7 @@ describe('the orders’ search and pages', () => {
   });
 
   it('a search finds an order by its number, its customer’s code, its customer’s name typed without accents or its phone in any typed form, its driver’s name, or its state’s word', async () => {
-    atWidth('rows');
+    atWidth('wide');
     drawn('/orders');
     await screen.findByText(ord(16), {}, SLOW);
 
@@ -345,7 +367,7 @@ describe('the orders’ search and pages', () => {
   }, 30_000);
 
   it('from 768 the search box sits above the table and narrows it; a search that finds nothing says so, with “Clear filters”, and the week before is offered under it', async () => {
-    atWidth('rows');
+    atWidth('wide');
     const { weeksRead } = drawn('/orders', { older: true });
     await screen.findByText(ord(16), {}, SLOW);
     const table = screen.getByRole('table');
@@ -390,7 +412,7 @@ describe('the orders’ search and pages', () => {
   });
 
   it('from 768, 21 orders give a page of 20 and the pager, and “Show previous 7 days” is drawn on the last page alone', async () => {
-    atWidth('rows');
+    atWidth('wide');
     drawn('/orders', { clones: 21 });
     await screen.findByText(pagerWords.range(1, 20, 21));
     expect(numbers()).toHaveLength(20);
@@ -408,7 +430,7 @@ describe('the orders’ search and pages', () => {
   });
 
   it('a size chosen under the pager is written in the address and shows every order on one page', async () => {
-    atWidth('rows');
+    atWidth('wide');
     drawn('/orders', { clones: 21 });
     await screen.findByText(pagerWords.range(1, 20, 21));
 
@@ -491,7 +513,7 @@ describe('the orders’ search and pages', () => {
       () => 1000,
       scope,
     );
-    atWidth('rows');
+    atWidth('wide');
     drawn(`/orders?f=${encodeState({ q: 'sua nha' })}`, { lists });
     await screen.findByText(ord(16));
     expect(numbers()).toEqual([ord(16), ord(10), ord(4)]);
@@ -503,7 +525,7 @@ describe('the orders’ search and pages', () => {
   });
 
   it('an empty week keeps its empty line alone, with no search and no pager, and offers the week before', async () => {
-    atWidth('rows');
+    atWidth('wide');
     drawn('/orders', { none: true });
     await screen.findByText(words.orders.emptyDays.replace('{{days}}', '7'));
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -511,7 +533,7 @@ describe('the orders’ search and pages', () => {
   });
 
   it('an empty page names the days it shows: 7, then 14 after the week before is asked for', async () => {
-    atWidth('rows');
+    atWidth('wide');
     drawn('/orders', { none: true });
     expect(
       await screen.findByText(words.orders.emptyDays.replace('{{days}}', String(ORDER_LIST_DAYS))),
@@ -546,7 +568,7 @@ describe('the orders’ search and pages', () => {
         () => 1000,
         { ...scope, person },
       );
-    atWidth('rows');
+    atWidth('wide');
     const first = drawn('/orders', { older: true, lists: keeping('root') });
     await screen.findByText(ord(16));
     await user.click(earlier()!);
@@ -600,7 +622,7 @@ describe('the orders’ search and pages', () => {
         () => 1000,
         scope,
       );
-      atWidth('rows');
+      atWidth('wide');
       const { weeksRead, unmount } = drawn('/orders', { lists });
       await screen.findByText(ord(16));
       expect(weeksRead()).toBe(opened);
@@ -613,7 +635,7 @@ describe('the orders’ search and pages', () => {
     const gate = new Promise<void>((done) => {
       release = done;
     });
-    atWidth('rows');
+    atWidth('wide');
     drawn('/orders', { older: true, gate });
     await screen.findByText(ord(16));
     // the first week's own read is held only for the weeks before: wait for the table
@@ -642,7 +664,7 @@ describe('the orders’ search and pages', () => {
   }, 30_000);
 
   it('from 768 each shape of a code finds it in the table, its day part alone too, and clearing leaves it out', async () => {
-    atWidth('rows');
+    atWidth('wide');
     drawn('/orders', { far: true });
     await screen.findByText(ord(16), {}, SLOW);
     for (const typed of [
@@ -659,7 +681,7 @@ describe('the orders’ search and pages', () => {
   }, 30_000);
 
   it('a name, a phone, an old code, a day that is not real or a day to come ask for no far day and say no match', async () => {
-    atWidth('rows');
+    atWidth('wide');
     const { strays } = drawn('/orders', { far: true });
     await screen.findByText(ord(16), {}, SLOW);
     const future = dayCode(ORDER_NUMBERING, addDays(DEMO_TODAY, 5), 1);
@@ -675,7 +697,7 @@ describe('the orders’ search and pages', () => {
     const gate = new Promise<void>((done) => {
       release = done;
     });
-    atWidth('rows');
+    atWidth('wide');
     drawn('/orders', { far: true, gate });
     await screen.findByText(ord(16), {}, SLOW);
     await search(FAR_CODE);
@@ -686,7 +708,7 @@ describe('the orders’ search and pages', () => {
   }, 30_000);
 
   it('a walk-in buyer is marked beside the name in the table, and is found by that word', async () => {
-    atWidth('rows');
+    atWidth('wide');
     drawn('/orders', { placed: true });
     const cell = (await screen.findByText(WALK_IN, {}, SLOW)).closest('tr')!;
     expect(within(cell).getByText(words.orders.walkIn)).toBeTruthy();

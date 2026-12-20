@@ -3,6 +3,7 @@ import {
   type Customer,
   type CustomField,
   type Employee,
+  type Product,
   scrambleJson,
   type StaffSetup,
   type StaffUnit,
@@ -26,6 +27,9 @@ export type App = {
   customers: Customer[];
   /** The own fields the company has set for its customers. */
   customerFields: CustomField[];
+  products: Product[];
+  /** The own fields the company has set for its products. */
+  productFields: CustomField[];
   version: string;
   employees: Employee[];
   /** The call count that answers with a refusal, by `METHOD path`, and with what. */
@@ -46,6 +50,8 @@ export const app = (over: Partial<App> = {}): App => ({
   setup: emptySetup(),
   customers: [],
   customerFields: [],
+  products: [],
+  productFields: [],
   version: '',
   employees: [],
   refuse: {},
@@ -171,7 +177,7 @@ export function fake(state: App): typeof fetch {
       return json(200, {
         changed: true,
         version: newId(),
-        data: { customers: state.customerFields, products: [] },
+        data: { customers: state.customerFields, products: state.productFields },
       });
     }
     if (key === 'GET /api/copies/customers') {
@@ -185,6 +191,29 @@ export function fake(state: App): typeof fetch {
       state.customers.push(customer);
       const copy = { before: newId(), after: newId() };
       return json(200, { v: newId(), record: customer, copy });
+    }
+    if (key === 'GET /api/copies/products') {
+      const records = state.products.map((record) => ({ v: newId(), record }));
+      return json(200, { changed: true, version: newId(), data: { records } });
+    }
+    if (key === 'POST /api/products') {
+      const code = body.code.trim().toUpperCase();
+      if (state.products.some((one) => one.code === code)) return json(409, { error: 'Conflict' });
+      const { unit, price, stocked } = body as unknown as Pick<
+        Product,
+        'unit' | 'price' | 'stocked'
+      >;
+      const product: Product = {
+        id: newId(),
+        code,
+        name: body.name,
+        unit,
+        ...(price === undefined ? {} : { price }),
+        stocked,
+        extra: body.extra,
+      };
+      state.products.push(product);
+      return json(200, { v: newId(), record: product, copy: { before: newId(), after: newId() } });
     }
     if (path.endsWith('/archive')) {
       if (state.archiveFails) return json(500, { error: 'Server error' });

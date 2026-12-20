@@ -1775,7 +1775,7 @@ export const GUIDELINE: {
       takes: [
         {
           prop: 'column',
-          is: 'content',
+          is: 'meaning',
           line: 'The column’s heading, which names the button and its dropdown.',
         },
         {
@@ -2573,6 +2573,11 @@ export const GUIDELINE: {
           prop: 'children',
           is: 'content',
           line: 'The presses, in one row: the first is the back press (square), the last is the main press and fills the rest. One child is the main press alone.',
+        },
+        {
+          prop: 'column',
+          is: 'meaning',
+          line: 'The width of the page’s content column in px, for a page whose content is held to one: at a PC (1200 and up) the presses sit in a column of that width, centred under the content; with none, or on a phone and a tablet, the presses run the bar’s whole width.',
         },
       ],
       decides: [],
