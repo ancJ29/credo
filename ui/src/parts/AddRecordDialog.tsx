@@ -315,7 +315,6 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
       opened
       onClose={onClose}
       title={t(`lists.${kind}.newTitle`)}
-      subject={t(`lists.${kind}.newIntro`)}
       problem={
         tooLong
           ? t('lists.tooLong')

@@ -46,7 +46,6 @@ describe('the first order of a new company, on a phone', () => {
     await user.type(await customerBox(), 'Hưng Thịnh');
     await user.click(await optionNamed(words.lists.addTyped.replace('{{name}}', 'Hưng Thịnh')));
     const customer = await dialogOf(words.lists.customers.newTitle);
-    expect(customer.getByText(words.lists.customers.newIntro)).toBeTruthy();
     expect(
       customer.getByRole<HTMLInputElement>('textbox', { name: starting(words.lists.columns.name) })
         .value,

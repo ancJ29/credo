@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 type Props = {
   label: string;
-  description: string;
+  description?: string;
   boxes: BoxItem[];
   value: string;
   onChange: (box: string) => void;
