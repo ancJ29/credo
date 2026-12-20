@@ -237,10 +237,7 @@ export function OrderView({
             )}
           </Stack>
         ) : phone ? (
-          sentOf(
-            sentOnPhone,
-            <DeliveredBody page={viewer} order={order} fallback={sentOnPhone} />,
-          )
+          sentOf(sentOnPhone, <DeliveredBody page={viewer} order={order} fallback={sentOnPhone} />)
         ) : (
           sentOf(sentWide, <DeliveredBody page={viewer} order={order} fallback={sentWide} />)
         )}

@@ -16,8 +16,6 @@ import { failedWords } from '../failedWords';
 import type { PageProps } from '../page';
 import { type Outcome, useSave } from '../useSave';
 
-type How = 'counter' | 'carrier' | '';
-
 /** The window of "Giao ngoài": how the order leaves with no company delivery, none chosen first (the counter finishes the order with no way back, so a slip never finishes one); for a carrier its name and, if it has one, its code. */
 function OutsideDialog({
   doc,
@@ -35,7 +33,7 @@ function OutsideDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const [how, setHow] = useState<How>('');
+  const [how, setHow] = useState('');
   const [carrier, setCarrier] = useState('');
   const [code, setCode] = useState('');
   const ready = how === 'counter' || (how === 'carrier' && carrier.trim() !== '');
@@ -43,7 +41,7 @@ function OutsideDialog({
     // the main waits (disabled) for a choice and a carrier's name, and so does Enter in a box
     onSend(
       how === 'counter'
-        ? { how }
+        ? { how: 'counter' }
         : {
             how: 'carrier',
             carrier: carrier.trim(),
@@ -72,11 +70,7 @@ function OutsideDialog({
       }}
     >
       <Stack gap="sm">
-        <Radio.Group
-          label={t('orders.outsideHow')}
-          value={how}
-          onChange={(value) => setHow(value as How)}
-        >
+        <Radio.Group label={t('orders.outsideHow')} value={how} onChange={setHow}>
           <Stack gap="xs" mt="xs">
             <Radio value="counter" label={t('orders.outsideCounter')} />
             <Radio value="carrier" label={t('orders.outsideCarrier')} />

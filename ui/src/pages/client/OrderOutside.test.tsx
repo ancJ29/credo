@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
+import type { OrderResult } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -35,7 +36,7 @@ describe('the order page’s "Giao ngoài"', () => {
     await user.click(await press(words.orders.outside));
     const dialog = await inWindow();
     expect(
-      (dialog.getByRole('button', { name: words.orders.outsideCarrierMain }) as HTMLButtonElement)
+      dialog.getByRole<HTMLButtonElement>('button', { name: words.orders.outsideCarrierMain })
         .disabled,
     ).toBe(true);
     await user.click(dialog.getByRole('radio', { name: words.orders.outsideCounter }));
@@ -107,8 +108,7 @@ describe('the order page’s "Giao ngoài"', () => {
     await user.click(await press(words.orders.outside));
     dialog = await inWindow();
     expect(
-      (dialog.getByRole('radio', { name: words.orders.outsideCounter }) as HTMLInputElement)
-        .checked,
+      dialog.getByRole<HTMLInputElement>('radio', { name: words.orders.outsideCounter }).checked,
     ).toBe(false);
     await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
     await user.type(await carrierName(), 'Bưu điện');
@@ -222,7 +222,8 @@ describe('the order page’s "Giao ngoài"', () => {
     await user.click(dialog.getByRole('button', { name: words.orders.outsideCarrierMain }));
 
     await waitFor(() => expect(drawn.api.sendOrderOutside).toHaveBeenCalledOnce());
-    const sent = await drawn.api.sendOrderOutside.mock.results[0]!.value;
+    const sent = await (drawn.api.sendOrderOutside.mock.results[0]?.value as Promise<OrderResult>);
+    if (sent.kind !== 'done') throw new Error('the order was handed over');
     expect(sent.doc.record).toMatchObject({ state: 'confirmed', outside: { how: 'carrier' } });
     expect(sent.doc.record).not.toHaveProperty('status');
   });

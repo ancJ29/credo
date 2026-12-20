@@ -135,7 +135,7 @@ describe('An order handed over outside', () => {
     ]);
 
     expect(replies.map((reply) => reply.statusCode)).toEqual(Array(9).fill(409));
-    expect(replies[4]!.json<{ current: OrderDoc }>().current.record).toEqual(
+    expect(replies[4].json<{ current: OrderDoc }>().current.record).toEqual(
       await w.storedOrder(plain.record.id),
     );
     expect(await w.storedOrder(plain.record.id)).not.toHaveProperty('outside');
