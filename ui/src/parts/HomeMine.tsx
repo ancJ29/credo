@@ -1,4 +1,4 @@
-import { dayCopy, type Language } from '@credo/shared';
+import { dayCopy, type Language, type Reconciliation } from '@credo/shared';
 import { Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -17,49 +17,70 @@ import { CopyFailed } from './CopyAge';
 import { deliveryPath } from './DayDeliveries';
 import { ClosedBox } from './DayClose';
 import { FilledCustomer } from './CustomerContact';
-import { HomeBlock, type HomeRow, type Report, useReportEmpty } from './HomeBlock';
+import { HomeBlock, type HomeRow } from './HomeBlock';
 import { MadeDays } from './MadeDays';
+import { SectionCard } from '../components/organisms/SectionCard';
 import classes from './HomeBlock.module.css';
+
+/** What the home reads of a person's own deliveries: what they carry, the close of today's day and the figures of it. `nothing` is no note left and none delivered; `empty` that, with every day read. Where the person is not shown the block (`shown` false) nothing is read and the answer is none. */
+export function useHomeMine(page: PageProps): HomeMineRead;
+export function useHomeMine(page: PageProps, shown: boolean): HomeMineRead | undefined;
+export function useHomeMine(page: PageProps, shown = true): HomeMineRead | undefined {
+  const carried = useCarried(page, { enabled: shown });
+  const day = page.today();
+  const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true, enabled: shown });
+  const figures = carriedToday(carried, day);
+  const closed = closedCopy.data?.records.find(({ record }) => carries(page.user, record))?.record;
+  const nothing = figures.left === 0 && figures.delivered === 0;
+  return shown
+    ? { carried, day, figures, closed, nothing, empty: carried.made.whole && nothing }
+    : undefined;
+}
+export type HomeMineRead = {
+  carried: ReturnType<typeof useCarried>;
+  day: string;
+  figures: ReturnType<typeof carriedToday>;
+  closed: Reconciliation | undefined;
+  nothing: boolean;
+  empty: boolean;
+};
+
+/** What a driver's home says where they hold no note: the read's failure and how far it has read, and, once every day is read, that there is none today with the way to the list. */
+export function HomeNoNotes({ mine }: { mine: HomeMineRead }) {
+  const { t } = useTranslation();
+  const { made } = mine.carried;
+  return (
+    <HomeBlock title={t('nav.myDeliveries')}>
+      <CopyFailed failed={mine.carried.checkFailed} />
+      {!made.stopped && <MadeDays {...made.line} />}
+      {made.whole && (
+        <>
+          <Text {...TYPE.caption}>{t('home.noNotes')}</Text>
+          <ActionButton meaning="other" wide to="/my-deliveries">
+            {t('nav.myDeliveries')}
+          </ActionButton>
+        </>
+      )}
+    </HomeBlock>
+  );
+}
 
 /**
  * A person's own deliveries on the home (only for whoever may be named a driver, who is shown every sum a delivery collects): how many notes are left and the cash on them, the next one as a card (the late first,
  * then the urgent, then by number: the office's order of a driver's day) with the customer, the address, the money to collect
  * and "Gọi", "Bản đồ" and "Mở phiếu giao"; the others as rows, and one row for what was delivered today. With nothing left and
- * something delivered, "Đã giao hết" and the cash to hand in, or the close's box once the office closed the day. With nothing
- * at all it draws nothing, unless it is the whole home (`always`), which says there is none today.
+ * something delivered, "Đã giao hết" and the cash to hand in, or the close's box once the office closed the day. Drawn only
+ * where there is something (`mine.nothing` false); the driver's own home says the rest (`HomeNoNotes`).
  */
-export function HomeMine({
-  page,
-  carried,
-  always,
-  report,
-}: {
-  page: PageProps;
-  carried: ReturnType<typeof useCarried>;
-  always: boolean;
-  report?: Report;
-}) {
+export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
-  const day = page.today();
+  const { carried, day, figures, closed } = mine;
   const { made } = carried;
-  const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true });
-  const figures = carriedToday(carried, day);
   const language = i18n.language as Language;
-  const closed = closedCopy.data?.records.find(({ record }) => carries(page.user, record))?.record;
   const { next, rest, left, delivered } = figures;
   const failure = <CopyFailed failed={carried.checkFailed} />;
   const reading = !made.stopped && <MadeDays {...made.line} />;
-  const nothing = left === 0 && delivered === 0;
-  useReportEmpty(report, 'mine', made.whole && nothing);
-  if (nothing && (!made.whole || !always)) {
-    return always ? (
-      <HomeBlock title={t('nav.myDeliveries')}>
-        {failure}
-        {reading}
-      </HomeBlock>
-    ) : null;
-  }
   const rows: HomeRow[] = [
     ...rest.map((one) => ({
       key: one.id,
@@ -92,10 +113,7 @@ export function HomeMine({
                 : t('home.left', { n: left })}
             </Text>
           )}
-          <div className={classes.card}>
-            <Text component="h4" className={classes.cardName}>
-              {next.customer.name}
-            </Text>
+          <SectionCard title={next.customer.name}>
             <FilledCustomer page={page} customer={next.customer}>
               {(customer) => (
                 <>
@@ -119,7 +137,7 @@ export function HomeMine({
             <ActionButton meaning="main" wide to={deliveryPath(next, true)}>
               {t('home.openNote')}
             </ActionButton>
-          </div>
+          </SectionCard>
         </>
       )}
       {made.whole && !next && delivered > 0 && (
@@ -135,26 +153,15 @@ export function HomeMine({
               }
             />
           ) : (
-            <div className={classes.card}>
-              <Text component="h4" className={classes.cardName}>
-                {t('home.allDone')}
-              </Text>
+            <SectionCard title={t('home.allDone')}>
               {figures.handIn > 0 && (
                 <div className={classes.collect}>
                   <span>{t('myDeliveries.collectLabel')}</span>
                   <span>{money(figures.handIn)}</span>
                 </div>
               )}
-            </div>
+            </SectionCard>
           )}
-        </>
-      )}
-      {nothing && (
-        <>
-          <Text {...TYPE.caption}>{t('home.noNotes')}</Text>
-          <ActionButton meaning="other" wide to="/my-deliveries">
-            {t('nav.myDeliveries')}
-          </ActionButton>
         </>
       )}
     </HomeBlock>

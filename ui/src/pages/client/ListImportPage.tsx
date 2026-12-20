@@ -87,7 +87,7 @@ export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }
 
 function ListImport({ kind, ...page }: PageProps & { kind: ListKind }) {
   const { api } = page;
-  const priced = page.prices !== false;
+  const pricesRequired = page.pricesRequired !== false;
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const loaded = useLoad(
@@ -134,11 +134,11 @@ function ListImport({ kind, ...page }: PageProps & { kind: ListKind }) {
       listPath={`/${kind}`}
       template={async () =>
         saveAs(
-          await writeWorkbook(templateSheets(kind, language, fields, priced)),
+          await writeWorkbook(templateSheets(kind, language, fields, pricesRequired)),
           `${kind}-${language}.xlsx`,
         )
       }
-      read={(sheet) => readList(kind, sheet, taken, fields, language, priced)}
+      read={(sheet) => readList(kind, sheet, taken, fields, language, pricesRequired)}
       reasonOf={(problem) => reasonOf(problem, t, language)}
       columns={(['code', 'name', ...LISTS[kind].preview] as const).map((key) => ({
         heading: headingOf(key, language),

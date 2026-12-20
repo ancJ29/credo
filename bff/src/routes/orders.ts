@@ -53,7 +53,7 @@ import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf } from '../records/closed-days';
 import { findRequest } from '../records/deliveries';
 import { readDocumentSetup } from '../records/document-setup';
-import { pricesRequired } from '../records/config';
+import { readPricesRequired } from '../records/config';
 import { readFlow } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
@@ -97,15 +97,15 @@ async function priced(
   held: readonly { productId: string; code: string }[] = [],
 ) {
   // A walk-in buyer is no record: the copy is made from the save alone, and no customer is read.
-  const [customer, products, required] = await Promise.all([
+  const [customer, products, pricesRequired] = await Promise.all([
     body.walkIn
       ? walkInCopyOf(body.walkIn)
       : // Both callers parse with a schema that names a customer or a walk-in buyer, one of the two.
         customerOf(storage, body.customerId as string),
     productsOf(storage),
-    pricesRequired(storage),
+    readPricesRequired(storage),
   ]);
-  const lines = priceLines(body.lines, products, required);
+  const lines = priceLines(body.lines, products, pricesRequired);
   // A customer or a product the lists lack (deleted, or never there) is named, so the page can say which is gone.
   if (!customer) throw new HttpError(400, 'Bad request', { details: GONE_CUSTOMER });
   if (lines.kind === 'unknown') {

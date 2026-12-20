@@ -539,9 +539,11 @@ export function useMadeDays<K extends MadeKind>(
   day: string,
   page: PageProps,
   to: string = day,
+  { enabled = true }: { enabled?: boolean } = {},
 ) {
   const client = useQueryClient();
-  const days = MADE_WINDOW[kind](day, addDays(page.today(), 1), to);
+  // A page that is not shown the list reads none of its days (`enabled` false): nothing is asked, nothing drawn.
+  const days = enabled ? MADE_WINDOW[kind](day, addDays(page.today(), 1), to) : [];
   const names = days.map((made) => dayCopy(kind, made));
   const windowKey = days.join(' ');
   // What the device keeps of these days is read all together and put into the app's memory in one go, with the

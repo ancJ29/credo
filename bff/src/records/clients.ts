@@ -184,6 +184,17 @@ async function writeClient(
   return saved === 'moved' ? 'taken' : { id };
 }
 
+/** Makes the root's first password, by the app's rule, and writes the client with its hash alone; `fromSignUp` is `writeClient`'s last flag. The password is returned here once. */
+async function madeWithPassword(
+  storage: CStorageClient,
+  client: NewClient,
+  fromSignUp: boolean,
+): Promise<{ id: string; password: string } | 'taken'> {
+  const password = madePassword();
+  const made = await writeClient(storage, client, () => hashPassword(password), fromSignUp);
+  return made === 'taken' ? 'taken' : { id: made.id, password };
+}
+
 /**
  * Makes a client: its settings and its root under a freshly minted id, then the code's index. The
  * index is written last, and with `If-None-Match: *`, so it alone makes the client: a failure
@@ -199,9 +210,7 @@ export async function createClient(
   storage: CStorageClient,
   client: NewClient,
 ): Promise<{ id: string; password: string } | 'taken'> {
-  const password = madePassword();
-  const made = await writeClient(storage, client, () => hashPassword(password), false);
-  return made === 'taken' ? 'taken' : { id: made.id, password };
+  return madeWithPassword(storage, client, false);
 }
 
 /** The approval of a company's own sign-up: the root's first password is made here, by the app's rule,
@@ -218,9 +227,7 @@ export async function createClientFromSignUp(
     switches: STARTING_SWITCHES,
     firstSetup: true,
   };
-  const password = madePassword();
-  const made = await writeClient(storage, started, () => hashPassword(password), true);
-  return made === 'taken' ? 'taken' : { id: made.id, password };
+  return madeWithPassword(storage, started, true);
 }
 
 /**

@@ -158,12 +158,12 @@ describe('the delivery notes of a company that typed no price', () => {
       as: OFFICE,
       language: 'vi',
       override: barely(
-        DEMO_DELIVERIES.filter((one) => one.driver.id !== TUNG.id).map((one) => one.id),
+        DEMO_DELIVERIES.filter((one) => one.driver.id === TUNG.id).map((one) => one.id),
       ),
     });
 
     await screen.findAllByText(waiting.number);
-    // the heading of the total column is drawn once for the drivers whose notes hold one
+    // the heading of the total column is drawn for the driver whose delivered note holds one (`driverDay`’s rule)
     expect(screen.getAllByText(words.orders.total).length).toBeGreaterThan(0);
   });
 

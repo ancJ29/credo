@@ -34,8 +34,9 @@ import { useTranslation } from 'react-i18next';
 import { dayOf, minuteOf } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
-import { ICON_SIZES, SEND_WINDOW, TYPE, WEIGHTS } from '../design-system/tokens';
+import { ICON_SIZES, SEND_WINDOW, TYPE } from '../design-system/tokens';
 import { Tag } from '../components/atoms/Tag';
+import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
@@ -886,37 +887,11 @@ function PlaceBoxes({
         )}
       </Stack>
     );
-  const card = (value: string, text: string) => {
-    const on = valueOf(places.key) === value;
-    return (
-      <Radio.Card
-        key={value}
-        value={value}
-        radius={12}
-        p="sm"
-        mih={56}
-        style={{
-          border: on
-            ? '1.5px solid var(--mantine-primary-color-filled)'
-            : '1px solid var(--credo-border)',
-          background: on ? SEND_WINDOW.chosen : undefined,
-        }}
-      >
-        <Group wrap="nowrap" gap="sm" align="center">
-          <Radio.Indicator size={22} />
-          <Stack gap={0} style={{ minWidth: 0 }}>
-            <Text
-              {...SEND_WINDOW.address}
-              fw={on ? WEIGHTS.emphasis : undefined}
-              style={{ overflowWrap: 'anywhere' }}
-            >
-              {text}
-            </Text>
-          </Stack>
-        </Group>
-      </Radio.Card>
-    );
-  };
+  const card = (value: string, text: string) => (
+    <ChoiceCard key={value} value={value} on={valueOf(places.key) === value}>
+      {text}
+    </ChoiceCard>
+  );
   return (
     <Stack gap="xs" w="100%">
       <Radio.Group

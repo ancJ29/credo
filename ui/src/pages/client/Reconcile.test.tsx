@@ -81,7 +81,10 @@ describe('the day’s end in Delivery requests', () => {
       TUNG_COLLECT,
     );
     const nam = screen.getByRole('region', { name: 'Đặng Hoài Nam' });
-    expect(within(nam).getByRole('link', { name: /^Reconcile/ }).textContent).toContain(money(0));
+    // a driver with no delivered note holding a total has no money to bring back: no "0" is drawn
+    expect(within(nam).getByRole('link', { name: /^Reconcile/ }).textContent).not.toContain(
+      money(0),
+    );
     expect(
       screen.queryByText(words.reconcile.dayClosedGap.split(' ·')[0], { exact: false }),
     ).toBeNull();
