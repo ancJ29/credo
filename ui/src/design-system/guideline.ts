@@ -904,7 +904,7 @@ export const GUIDELINE: {
         {
           prop: 'size',
           is: 'meaning',
-          line: 'How tall the chip is: `md` (26) by default, `sm` for a list row (24), `xs` for a chip in a line (22), `driver` for the driver’s phone (30, words 14 at weight 700, icon 16). None draws `md`, as before.',
+          line: 'How tall the chip is: `md` (26) by default, `sm` for a list row (24), `xs` for a chip in a line (22). None draws `md`, as before.',
         },
       ],
       decides: [
@@ -2550,11 +2550,6 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Which mark a delivery note wears: `late` (“Trễ”, the danger’s solid, a clock with a mark) or `urgent` (“Gấp”, the warning’s solid, a bolt). Its words are the dictionary’s.',
         },
-        {
-          prop: 'size',
-          is: 'meaning',
-          line: 'The office’s (20 high, words 11) by default, or the driver’s phone’s (28 high, words 14).',
-        },
       ],
       decides: [
         {
@@ -2573,7 +2568,6 @@ export const GUIDELINE: {
       states: [
         { name: 'Late', line: 'A waiting note past its day: “Trễ” on the danger’s solid.' },
         { name: 'Urgent', line: 'A note marked urgent: “Gấp” on the warning’s solid.' },
-        { name: 'The driver’s size', line: 'Both marks at 28 high, for the driver’s phone.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: 'review',
@@ -2582,11 +2576,6 @@ export const GUIDELINE: {
     {
       part: 'BottomBar',
       takes: [
-        {
-          prop: 'variant',
-          is: 'meaning',
-          line: '`office` (padding 12 16 20, a back press 52 square) by default, or `driver` (12 16 28, back press 56) for the driver’s phone.',
-        },
         {
           prop: 'children',
           is: 'content',
@@ -2603,10 +2592,6 @@ export const GUIDELINE: {
         {
           name: 'On a phone',
           line: 'The back press square at the left and the main press filling the rest.',
-        },
-        {
-          name: 'The driver’s, on a phone',
-          line: 'The same with more room under it (28) and a 56 square back press.',
         },
       ],
       serves: 'A screen picks parts, never a style',

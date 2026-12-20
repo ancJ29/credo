@@ -1,6 +1,6 @@
 // What the words.*.test.tsx files share: the proofs of the piece-2 walks' screens (a line only a scene whose steps
 // ran can hold), the reader of a dictionary key left showing, and the three shares the proofs' cases are cut in.
-import { addDays, LANGUAGES, phoneShown } from '@credo/shared';
+import { addDays, LANGUAGES, phoneShown, PROOF_MAX } from '@credo/shared';
 import {
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
@@ -195,11 +195,14 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'office-orders:orders-21-quick-view': (w) =>
     `heading: ${w.orders.orderTitle.replace('{{number}}', WAITING.order.number)}`,
   'driver-deliveries:driver-1-today': (w) => `heading: ${w.nav.myDeliveries}`,
-  'driver-deliveries:driver-2-request': () => `heading: ${WAITING_OF_DRIVER.number}`,
+  'driver-deliveries:driver-2-request': (w) =>
+    `heading: ${w.orders.requestHead.replace('{{number}}', WAITING_OF_DRIVER.number)}`,
   // the camera's line says its picture is live, as the steps wait for
   'driver-deliveries:driver-3-camera': (w) => `status: ${w.camera.live}`,
   // the preview and its buttons exist only once the photo was chosen
-  'driver-deliveries:driver-3-photo': (w) => `main: ${w.myDeliveries.photoReview}`,
+  // the count and the line that asks to check the photo are one caption
+  'driver-deliveries:driver-3-photo': (w) =>
+    `main: ${w.myDeliveries.photoCount.replace('{{count}}', '1').replace('{{max}}', String(PROOF_MAX))} · ${w.myDeliveries.photoReview}`,
   'driver-deliveries:driver-4-delivered': (w) => `main: ${w.myDeliveries.done}`,
   // the failure is an alert with its title and its text
   'driver-deliveries:driver-5-send-failed': (w) => `alert: ${w.myDeliveries.unsentText}`,

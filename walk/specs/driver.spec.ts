@@ -230,9 +230,12 @@ async function walk(page: Page, language: Language, width: number) {
       await panel.getByRole('button', { name: words.myDeliveries.open, exact: true }).click();
       await expect(panel).toHaveCount(0);
     }
-    // the driver's page heads itself with the note's number alone, a first-level heading
+    // the driver's page heads itself as the office's note page does: "Phiếu giao <number>"
     await expect(
-      page.getByRole('heading', { level: 1, name: waiting.number, exact: true }),
+      page.getByRole('heading', {
+        name: words.orders.requestHead.replace('{{number}}', waiting.number),
+        exact: true,
+      }),
     ).toBeVisible();
     return client;
   };

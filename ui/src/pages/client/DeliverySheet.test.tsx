@@ -31,13 +31,10 @@ const onPage = () => screen.findByRole('link', { name: words.reconcile.back });
 /** The link of a note: a table's own number (a tablet's list), or a row's whole line, which holds the number. */
 const numberOf = (request: { number: string }) =>
   screen.findByRole('link', { name: new RegExp(request.number) });
-/** The press of a card of the driver's own list: the customer's name, the card's link to the page. */
-const cardOf = async (request: { number: string; customer: { name: string } }) => {
+/** The press of a card of the driver's own list: the whole row, a link to the page. */
+const cardOf = async (request: { number: string }) => {
   await screen.findAllByTestId('driver-card');
-  const card = screen
-    .getByText(request.number)
-    .closest<HTMLElement>('[data-testid="driver-card"]')!;
-  return within(card).getByRole('link', { name: request.customer.name });
+  return screen.getByText(request.number).closest<HTMLElement>('[data-testid="driver-card"]')!;
 };
 const sheetOf = async (request: { number: string }) =>
   within(await screen.findByRole('dialog', { name: title(request.number) }));
