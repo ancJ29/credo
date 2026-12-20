@@ -114,6 +114,27 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     ).toContain(waiting.driver.name);
   });
 
+  it('writes the shot’s time from the clock the app is given, and from the browser’s own when it has none', async () => {
+    atWidth('phone');
+    const { camera } = stillCamera();
+    const drawn = openApp(at, {
+      as: 'EMP-0005',
+      language: 'vi',
+      camera,
+      now: () => 4_321,
+      place: () => Promise.resolve(FIX),
+    });
+    await userEvent.click(await deliverPress());
+    await userEvent.click(await shutter());
+    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
+
+    expect(drawn.api.askPhotoAddress).toHaveBeenCalledWith(
+      waiting.id,
+      expect.objectContaining({ takenAt: 4_321 }),
+    );
+  });
+
   it('closes on Close with nothing taken, stops the stream and leaves the press to try again', async () => {
     atWidth('phone');
     const { camera, feeds } = stillCamera();

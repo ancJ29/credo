@@ -1,7 +1,16 @@
 import { BARE_FLOW, DEFAULT_FLOW } from '@credo/shared';
+import { photoAddressRequestOf } from '@credo/shared';
 import { ownFlowOf } from '@credo/shared/demo';
+import { versionAt } from '../tests/deliveries';
 import { personOf } from '../tests/staff';
-import { DEMO_CODE, DEMO_EMPLOYEES, DEMO_OPERATOR_ID, DEMO_WALK_PROOF } from '@credo/shared/demo';
+import {
+  DEMO_CODE,
+  DEMO_DELIVERIES,
+  DEMO_EMPLOYEES,
+  DEMO_OPERATOR_ID,
+  DEMO_TODAY,
+  DEMO_WALK_PROOF,
+} from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { drawApp } from '../tests/render';
@@ -26,6 +35,24 @@ describe('a scene’s parts', () => {
     expect(device.language()).toBe('en');
     expect(device.authId()).toBe(`fake.session.${DEMO_EMPLOYEES[0]?.id}`);
     expect((await api.me()).user).toMatchObject({ name: 'Nguyễn Thị Lan', root: false });
+  });
+
+  it('stamp what a scene records with the data set’s day at ten, whatever the clock says', async () => {
+    const { api } = sceneParts({ as: 'EMP-0005', language: 'en' });
+    const waiting = DEMO_DELIVERIES.find(
+      (one) => one.day === DEMO_TODAY && one.driver.code === 'EMP-0005' && one.state === 'waiting',
+    )!;
+    const asked = await api.askPhotoAddress(waiting.id, photoAddressRequestOf(DEMO_WALK_PROOF));
+    await api.putPhoto(asked.kind === 'address' ? asked.url : '', DEMO_WALK_PROOF);
+    const done = await api.deliver(waiting.id, {
+      version: await versionAt(api, DEMO_TODAY, waiting.id),
+    });
+
+    expect(done.kind === 'done' && done.doc.record.deliveredAt).toBe(
+      Date.parse(`${DEMO_TODAY}T10:00:00Z`),
+    );
+    // the page's own clock, which stamps a photo as it is taken, reads the same time
+    expect(sceneParts({ language: 'en' }).now()).toBe(Date.parse(`${DEMO_TODAY}T10:00:00Z`));
   });
 
   it('sign the operator in, with a handle kept apart from the root’s, when asked', async () => {
