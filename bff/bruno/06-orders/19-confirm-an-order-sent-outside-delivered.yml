@@ -1,0 +1,29 @@
+info:
+  name: Confirm an order sent outside delivered
+  type: http
+  seq: 19
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/orders/:id/outside-done"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  An order sent with an outside carrier marked delivered by whoever may edit orders, over the version read; the order is then fulfilled. One already delivered is answered as it stands; an order not waiting on a carrier is a 409.

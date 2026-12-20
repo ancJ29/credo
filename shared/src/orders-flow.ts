@@ -25,7 +25,9 @@ export const OUTSIDE_SENT = 'shipped';
 /** The status a carrier's send lands on under a company's flow: `OUTSIDE_SENT` where it holds that key in the confirmed stage,
  * else none (the order keeps its step). */
 export const outsideSentAt = (flow: FlowConfig): string | undefined =>
-  flow.kinds['order']?.statuses.some(({ key, stage }) => key === OUTSIDE_SENT && stage === 'confirmed')
+  flow.kinds['order']?.statuses.some(
+    ({ key, stage }) => key === OUTSIDE_SENT && stage === 'confirmed',
+  )
     ? OUTSIDE_SENT
     : undefined;
 

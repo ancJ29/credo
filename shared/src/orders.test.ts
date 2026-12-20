@@ -25,6 +25,11 @@ import {
   afterPart,
   asShown,
   correctable,
+  awaitsOutside,
+  mayGoOutside,
+  outsideDoneRequestSchema,
+  outsideOrderRequestSchema,
+  outsideSchema,
   correctedLines,
   correctOrderRequestSchema,
   seenRequestSchema,
@@ -529,6 +534,8 @@ describe('the lists and the routes', () => {
     expect(deliveryRoutes.cancel('b')).toBe('/api/deliveries/b/cancel');
     expect(orderRoutes.status('a')).toBe('/api/orders/a/status');
     expect(orderRoutes.urgent('a')).toBe('/api/orders/a/urgent');
+    expect(orderRoutes.outside('a')).toBe('/api/orders/a/outside');
+    expect(orderRoutes.outsideDone('a')).toBe('/api/orders/a/outside-done');
     expect(deliveryRoutes.status('b')).toBe('/api/deliveries/b/status');
     expect(deliveryRoutes.deliver('b')).toBe('/api/deliveries/b/deliver');
     expect(deliveryRoutes.day('b')).toBe('/api/deliveries/b/day');
@@ -1221,6 +1228,10 @@ describe('an order put right before its goods are set aside', () => {
     expect(correctable(confirmed, { state: 'delivered' })).toBe(false);
     // the delivery carries a part
     expect(correctable({ ...confirmed, request: { ...link, part: [] } }, waiting)).toBe(false);
+    // handed over outside: nothing is put right any more
+    expect(
+      correctable({ ...confirmed, request: null, outside: { how: 'counter' } }, undefined),
+    ).toBe(false);
   });
 
   it('order-correct#2: is refused to any other state, to goods set aside or gone or coming back, and to an order with a part delivered', () => {
@@ -1626,6 +1637,60 @@ describe('an order taken back to draft', () => {
     expect(mayReopen({ ...open, goods: 'held' })).toBe(true);
     expect(mayReopen({ ...open, returning: true })).toBe(false);
     expect(mayReopen({ ...open, delivered: [{} as never] })).toBe(false);
+  });
+});
+
+describe('an order handed over outside ("Giao ngoài")', () => {
+  const open = { state: 'confirmed' as const, request: null };
+  it('is the counter, or a carrier by its name and a code that may be left out, both trimmed and bounded', () => {
+    expect(outsideSchema.parse({ how: 'counter' })).toEqual({ how: 'counter' });
+    expect(outsideSchema.parse({ how: 'carrier', carrier: '  GHN ', code: ' A1 ' })).toEqual({
+      how: 'carrier',
+      carrier: 'GHN',
+      code: 'A1',
+    });
+    expect(outsideSchema.parse({ how: 'carrier', carrier: 'GHN' })).toEqual({
+      how: 'carrier',
+      carrier: 'GHN',
+    });
+    for (const bad of [
+      { how: 'carrier' },
+      { how: 'carrier', carrier: '  ' },
+      { how: 'carrier', carrier: 'x'.repeat(81) },
+      { how: 'carrier', carrier: 'GHN', code: '' },
+      { how: 'carrier', carrier: 'GHN', code: 'x'.repeat(61) },
+      { how: 'counter', carrier: 'GHN' },
+      { how: 'post' },
+    ]) {
+      expect(outsideSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+    }
+  });
+  it('asks for the version read and the way it leaves, or the version alone for the finish', () => {
+    expect(outsideOrderRequestSchema.parse({ version: TAG, outside: { how: 'counter' } })).toEqual({
+      version: TAG,
+      outside: { how: 'counter' },
+    });
+    expect(outsideOrderRequestSchema.safeParse({ version: TAG }).success).toBe(false);
+    expect(outsideDoneRequestSchema.parse({ version: TAG })).toEqual({ version: TAG });
+    expect(outsideDoneRequestSchema.safeParse({ version: TAG, outside: {} }).success).toBe(false);
+  });
+  it('is offered to a confirmed order with no live delivery, no part delivered, no goods asked back and not sent outside already', () => {
+    expect(mayGoOutside(open)).toBe(true);
+    for (const state of ['draft', 'fulfilled', 'cancelled'] as const) {
+      expect(mayGoOutside({ ...open, state }), state).toBe(false);
+    }
+    expect(mayGoOutside({ ...open, request: { id: 'x' } as never })).toBe(false);
+    expect(mayGoOutside({ ...open, delivered: [{} as never] })).toBe(false);
+    expect(mayGoOutside({ ...open, delivered: [] })).toBe(true);
+    expect(mayGoOutside({ ...open, returning: true })).toBe(false);
+    expect(mayGoOutside({ ...open, outside: { how: 'counter' } })).toBe(false);
+  });
+  it('waits for its delivery to be confirmed only while it is confirmed and sent with a carrier', () => {
+    const carrier = { how: 'carrier' as const, carrier: 'GHN' };
+    expect(awaitsOutside({ state: 'confirmed', outside: carrier })).toBe(true);
+    expect(awaitsOutside({ state: 'confirmed', outside: { how: 'counter' } })).toBe(false);
+    expect(awaitsOutside({ state: 'confirmed' })).toBe(false);
+    expect(awaitsOutside({ state: 'fulfilled', outside: carrier })).toBe(false);
   });
 });
 

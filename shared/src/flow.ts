@@ -194,8 +194,7 @@ export function run(
       }
       // a button that leaves a record in its own stage (a send) keeps the status it stands at, unless the press names one
       const kept =
-        press.status ??
-        (before.state === button.to ? statusIn(press.kind, before) : button.to);
+        press.status ?? (before.state === button.to ? statusIn(press.kind, before) : button.to);
       land(press.kind, settled({ ...press.next, state: button.to }, kept), undefined, 1);
     }
     for (let at = 0; at < queue.length; at += 1) {
