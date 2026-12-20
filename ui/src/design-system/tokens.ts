@@ -57,6 +57,9 @@ export const SHEET_VARS = () => ({ root: { '--drawer-height': 'auto' } });
 /** The phone's width as a media query: below the `sm` break the frame and the stylesheets use. Its one home, read by `usePhone` and by the dialog. */
 export const PHONE_QUERY = BREAK_QUERIES.phone;
 
+/** The band written under a delivery's photo (the stamp): near-black ground, white text, drawn into the picture's pixels, so no stylesheet reads it. */
+export const STAMP_BAND = { ground: '#111111', ink: '#ffffff' } as const;
+
 /** A phone by its device, not its width turned: a touch screen whose shorter side is below `sm` (a phone held sideways, or shown as a desktop site, is still one; a tablet is not). The delivery photo is taken with the app's own camera where it matches. */
 export const CAMERA_QUERY =
   '(pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 767px)';

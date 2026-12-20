@@ -13,7 +13,7 @@ import type { PlaceWords } from './photoTypes';
 /** Where the lookup goes. */
 export const NOMINATIM_REVERSE = 'https://nominatim.openstreetmap.org/reverse';
 /** How long one call may take. */
-export const LOOKUP_MS = 4000;
+const LOOKUP_MS = 4000;
 /** The least time between two calls, as the policy asks (one a second). */
 export const LOOKUP_GAP_MS = 1000;
 /** How many answers are kept: a second shot within about 11 metres of one is answered from here. */

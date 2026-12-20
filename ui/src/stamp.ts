@@ -8,7 +8,7 @@ export const OSM_CREDIT = '© OpenStreetMap';
  * how it was made, the place read for it (none read for a file's) and its words where a lookup gave them. `say` is
  * the app's `t`, in the driver's language. */
 /** The words a stamp says, by their keys in the dictionaries. */
-export type StampKey =
+type StampKey =
   'stamp.head' | 'stamp.denied' | 'stamp.unavailable' | 'stamp.timeout' | 'stamp.file';
 
 export type StampInput = {

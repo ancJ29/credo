@@ -402,6 +402,18 @@ describe('a delivery request opened on a phone', () => {
     expect(screen.queryByRole('button', { name: words.orders.cancelRequest })).toBeNull();
   });
 
+  it('a delivered note of the demo that holds two pictures shows both on its proof tab, in the order kept', async () => {
+    atWidth('phone');
+    const two = DEMO_DELIVERIES.find(
+      (one) => one.state === 'delivered' && DEMO_DELIVERY_PHOTOS[one.id].length === 2,
+    )!;
+    openApp(at(two), { as: LAN });
+
+    const pictures = await screen.findAllByRole('img', { name: words.orders.proofAlt });
+    expect(pictures.map((one) => one.getAttribute('src'))).toEqual(DEMO_DELIVERY_PHOTOS[two.id]);
+    expect(DEMO_DELIVERY_PHOTOS[two.id][0]).not.toBe(DEMO_DELIVERY_PHOTOS[two.id][1]);
+  });
+
   it('a delivered one opens on its proof tab and shows the photo, the information beside it', async () => {
     atWidth('phone');
     const delivered = today.find((one) => one.state === 'delivered')!;
@@ -411,8 +423,10 @@ describe('a delivery request opened on a phone', () => {
     const proof = screen.getByRole('tab', { name: words.orders.proofTitle });
     expect(proof.getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('tab', { name: words.orders.tabInfo })).toBeTruthy();
-    const picture = await screen.findByRole('img', { name: words.orders.proofAlt });
-    expect(picture.getAttribute('src')).toBe(DEMO_DELIVERY_PHOTOS[delivered.id]);
+    const pictures = await screen.findAllByRole('img', { name: words.orders.proofAlt });
+    expect(pictures.map((one) => one.getAttribute('src'))).toEqual(
+      DEMO_DELIVERY_PHOTOS[delivered.id],
+    );
   });
 });
 
@@ -441,10 +455,12 @@ describe('a delivered request', () => {
     ).toBeTruthy();
     expect(screen.getByText(words.orders.state.delivered)).toBeTruthy();
     expect(screen.getByRole('tab', { name: words.orders.proofTitle })).toBeTruthy();
-    const proof = await screen.findByRole('img', {
+    const proofs = await screen.findAllByRole('img', {
       name: words.orders.proofAlt,
     });
-    expect(proof.getAttribute('src')).toBe(DEMO_DELIVERY_PHOTOS[delivered.id]);
+    expect(proofs.map((one) => one.getAttribute('src'))).toEqual(
+      DEMO_DELIVERY_PHOTOS[delivered.id],
+    );
     // who took it and when, in one line under the picture
     expect(await screen.findByText(takenLine(delivered))).toBeTruthy();
     // no cancel is offered after it

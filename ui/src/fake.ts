@@ -937,7 +937,10 @@ export function createFakeApi({
    * since. A picture of `null` never arrived; `at` and `source` are the phone's where the photo was asked for. */
   type Proof = { picture: string | null; at?: number; source?: PhotoSource };
   const proofs = new Map<string, Proof[]>(
-    Object.entries(DEMO_DELIVERY_PHOTOS).map(([id, picture]) => [id, [{ picture }]]),
+    Object.entries(DEMO_DELIVERY_PHOTOS).map(([id, list]) => [
+      id,
+      list.map((picture) => ({ picture })),
+    ]),
   );
   // The data set's last delivered request of a past day, not the first driver's, is the one whose
   // picture never arrived: its address leads nowhere, as the office's page must show.

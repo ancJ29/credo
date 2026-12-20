@@ -689,7 +689,7 @@ describe('pnpm stack -- <command>', () => {
       });
       const delivered = await call(\`\${base}/deliver\`, { auth, body: { version: request.v } });
       const where = await call(\`\${base}/photo\`, { auth });
-      const back = await fetch(where.json.url, { headers: { origin: env.CREDO_URL } });
+      const back = await fetch(where.json.photos[0].url, { headers: { origin: env.CREDO_URL } });
       const same = Buffer.from(await back.arrayBuffer()).equals(bytes);
       const steps = [asked.status, sent.status, preflight.status, delivered.status, where.status, back.status, same];
       process.exit(steps.join() === '200,200,200,200,200,200,true' ? 0 : 1);`;

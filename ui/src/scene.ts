@@ -7,7 +7,7 @@ import {
   DEMO_TODAY,
   DEMO_WALK_PROOF,
 } from '@credo/shared/demo';
-import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
+import type { Camera, Picture, PlaceReader, PlaceWords } from './photoTypes';
 import { createDeviceStore } from './device';
 import { createFakeApi, createFakePasskeys, parseCue } from './fake';
 

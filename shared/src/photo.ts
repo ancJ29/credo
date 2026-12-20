@@ -86,10 +86,7 @@ export const photoAddressRequestSchema = z
     placeWords: placeWordsSchema.optional(),
     placeMissing: placeMissingSchema.optional(),
   })
-  .refine(
-    (ask) => ask.place === undefined || ask.placeMissing === undefined,
-    'a place or why none',
-  )
+  .refine((ask) => ask.place === undefined || ask.placeMissing === undefined, 'a place or why none')
   .refine((ask) => ask.placeWords === undefined || ask.place !== undefined, 'words need a place');
 export type PhotoAddressRequest = z.infer<typeof photoAddressRequestSchema>;
 

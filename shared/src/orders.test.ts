@@ -769,9 +769,22 @@ describe('the states', () => {
       const order = DEMO_ORDERS.find((one) => one.id === request.order.id)!;
       expect(order.state, request.number).toBe('fulfilled');
       expect(order.request?.id, request.number).toBe(request.id);
-      expect(proofIsValid(DEMO_DELIVERY_PHOTOS[request.id]), request.number).toBe(true);
-      expect(DEMO_DELIVERY_PHOTOS[request.id].length, request.number).toBeLessThan(10_000);
+      const pictures = DEMO_DELIVERY_PHOTOS[request.id];
+      expect(pictures.length, request.number).toBeGreaterThanOrEqual(1);
+      expect(pictures.length, request.number).toBeLessThanOrEqual(2);
+      for (const picture of pictures) {
+        expect(proofIsValid(picture), request.number).toBe(true);
+        expect(picture.length, request.number).toBeLessThan(10_000);
+      }
+      // two pictures to a note are two different ones
+      expect(new Set(pictures).size, request.number).toBe(pictures.length);
     }
+    // every third delivered note holds two, the rest one
+    const lists = delivered.map((request) => DEMO_DELIVERY_PHOTOS[request.id].length);
+    expect(lists.filter((count) => count === 2).length).toBeGreaterThan(0);
+    expect(lists.filter((count) => count === 2).length).toBe(
+      lists.filter((_count, at) => at % 3 === 2).length,
+    );
     const past = DEMO_DELIVERIES.filter((request) => request.day < DEMO_TODAY);
     expect(past.every((request) => ['delivered', 'cancelled'].includes(request.state))).toBe(true);
     for (const request of past.filter((one) => one.state === 'delivered')) {
@@ -785,7 +798,7 @@ describe('the states', () => {
     expect(early).toHaveLength(1);
     expect(early[0].deliveredAt!).toBeLessThan(Date.UTC(2026, 10, 4, 3, 0));
     expect(today.filter((request) => request.state === 'waiting').length).toBeGreaterThan(1);
-    expect(new Set(Object.values(DEMO_DELIVERY_PHOTOS)).size).toBe(3);
+    expect(new Set(Object.values(DEMO_DELIVERY_PHOTOS).flat()).size).toBe(3);
   });
 });
 

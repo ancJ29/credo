@@ -6071,12 +6071,10 @@ describe('the fake Api’s deliveries', () => {
     for (const held of [as('EMP-0001'), tung, { client: 'fake.session' }]) {
       // who took it and when: the request's driver, at the time the data set delivered it
       expect(await fake('', held).getDeliveryPhoto(delivered.id)).toEqual({
-        photos: [
-          {
-            url: DEMO_DELIVERY_PHOTOS[delivered.id],
-            taken: { by: delivered.driver.name, at: delivered.deliveredAt, source: 'camera' },
-          },
-        ],
+        photos: DEMO_DELIVERY_PHOTOS[delivered.id].map((url) => ({
+          url,
+          taken: { by: delivered.driver.name, at: delivered.deliveredAt, source: 'camera' },
+        })),
       });
     }
     // a driver who is not its own and a person with no right to see delivery requests

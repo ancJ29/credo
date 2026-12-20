@@ -708,10 +708,12 @@ describe('Delivered', () => {
   it('A request already delivered opens with its photo and no button', async () => {
     openApp(at(delivered), { as: TUNG });
 
-    const proof = await screen.findByRole('img', {
+    const proofs = await screen.findAllByRole('img', {
       name: words.orders.proofAlt,
     });
-    expect(proof.getAttribute('src')).toBe(DEMO_DELIVERY_PHOTOS[delivered.id]);
+    expect(proofs.map((one) => one.getAttribute('src'))).toEqual(
+      DEMO_DELIVERY_PHOTOS[delivered.id],
+    );
     expect(screen.queryByRole('button', { name: words.myDeliveries.deliver })).toBeNull();
   });
 });

@@ -16,6 +16,7 @@ import type {
   PlaceWords,
   Stamp,
 } from './photoTypes';
+import { STAMP_BAND } from './design-system/tokens';
 import { wrapLines } from './stamp';
 
 /** JPEG qualities tried in turn, the first that keeps the picture within the photo's limit wins. */
@@ -186,9 +187,9 @@ function bandBeneath(frame: HTMLCanvasElement, stamp: Stamp): HTMLCanvasElement 
   canvas.height = frame.height + band;
   const context = canvas.getContext('2d')!;
   context.drawImage(frame, 0, 0);
-  context.fillStyle = '#111111';
+  context.fillStyle = STAMP_BAND.ground;
   context.fillRect(0, frame.height, canvas.width, band);
-  context.fillStyle = '#ffffff';
+  context.fillStyle = STAMP_BAND.ink;
   context.textBaseline = 'top';
   let y = frame.height + pad + (line - size) / 2;
   context.font = `bold ${size}px ${family}`;

@@ -124,10 +124,12 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
         if (request.state !== 'delivered') continue;
         delivered++;
         // the record names the object, and the object is the picture, sent under 10 KB
-        const { name, photo } = (await storage.getRecord(keys.deliveryPhoto(request.id)))!.data as {
-          name: string;
-          photo: string;
+        const { photos } = (await storage.getRecord(keys.deliveryPhoto(request.id)))!.data as {
+          photos: { name: string; photo: string }[];
         };
+        // the seed sends one picture a note, each under an id of its own that the delivery named
+        expect(photos).toHaveLength(1);
+        const { name, photo } = photos[0];
         expect(kept.get(`/seed/${name}`)!.length).toBeLessThan(10_000);
         // the photo's own record names who took it and when: the delivery's own time, so a caption reads true
         const record = (await storage.getRecord(keys.photo(photo)))!.data as {
