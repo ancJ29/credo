@@ -24,6 +24,7 @@ import { useState } from 'react';
 import { OrderChips, OrderPhoneList, type OrderGroup } from '../../parts/OrderPhoneList';
 import { flowTone, ORDER_ROWS } from '../../design-system/tokens';
 import { usePhone } from '../../usePhone';
+import { useWide } from '../../useWide';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { shownDay } from '../../day';
@@ -82,6 +83,8 @@ export function OrdersPage(page: PageProps) {
   const [weeks, setWeeks] = useState(() => keptWeeks(page.lists));
   const navigate = useNavigate();
   const phone = usePhone();
+  // From a PC's width (1200) the orders are a table under headings; below it, a phone's and a tablet's alike, one row an order.
+  const wide = useWide();
   const state = useListState(orderSetup(page.lists, 'orders'));
   const { criteria, rowsShown } = state;
   // A typed code names its day, read beside the weeks where it is before them.
@@ -215,8 +218,11 @@ export function OrdersPage(page: PageProps) {
       .join(' · ') || undefined;
   /** The orders found as one group a day, in the list's order (newest first), cut to the first rows a phone shows; a row says its customer over its number and driver, its total over its status (the day is the group's). */
   const dayGroups = (): OrderGroup[] => {
+    // A phone draws the first `rowsShown` rows of everything found; a tablet the rows of the page it is on.
+    const urgentRows = phone ? urgentFound : pageRows.filter(orderIsUrgent);
+    const restRows = phone ? restFound : pageRows.filter((order) => !orderIsUrgent(order));
     const days = new Map<string, Order[]>();
-    for (const order of restFound) days.set(order.day, [...(days.get(order.day) ?? []), order]);
+    for (const order of restRows) days.set(order.day, [...(days.get(order.day) ?? []), order]);
     const groups = [...days].map(([day, orders]) => ({
       key: day,
       title: dayHead(day, orders.length),
@@ -243,18 +249,18 @@ export function OrdersPage(page: PageProps) {
     // "Đơn gấp · N" above every other group, counted with the rows shown; "Cần bạn xử lý" follows it.
     const shown = groupsShown(
       [
-        ...(urgentFound.length > 0
+        ...(urgentRows.length > 0
           ? [
               {
                 key: 'urgent',
                 title: t('orders.urgentGroup', { count: urgentFound.length }),
-                rows: urgentFound,
+                rows: urgentRows,
               },
             ]
           : []),
         ...groups,
       ],
-      rowsShown,
+      phone ? rowsShown : pageRows.length,
     ).map(({ key, title, rows: orders }) => ({
       key,
       title,
@@ -325,10 +331,10 @@ export function OrdersPage(page: PageProps) {
         ) : (
           narrowing.noMatch
         )
-      ) : phone ? (
+      ) : !wide ? (
         <Stack gap="xs">
           <OrderPhoneList groups={dayGroups()} />
-          {pager}
+          {phone && pager}
         </Stack>
       ) : (
         <TableScroll>
@@ -443,7 +449,7 @@ export function OrdersPage(page: PageProps) {
         <Text c="dimmed">{t('orders.since', { day: shownDay(from, language) })}</Text>
       )}
       {!phone && !nobody && narrowing.bar(orderBarFilters(filters, state.narrow))}
-      {!phone && yours.length > 0 && (
+      {wide && yours.length > 0 && (
         <SectionCard title={yoursTitle}>
           <Stack gap="sm" align="flex-start">
             <DataTable

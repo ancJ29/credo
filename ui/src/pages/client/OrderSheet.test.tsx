@@ -229,12 +229,13 @@ describe('the orders’ quick view', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('from a tablet’s width draws the same panel, the goods as rows', async () => {
+  it('is a panel from 1200 only: a tablet’s press on a row opens the page at once, with no panel', async () => {
     atWidth('rows');
     openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
-    await user.click(await numberOf(draft));
+    await user.click((await screen.findAllByRole('link', { name: new RegExp(draft.number) }))[0]);
 
-    expect((await sheetOf(draft)).getAllByRole('listitem').length).toBeGreaterThan(1);
+    expect(await onPage()).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

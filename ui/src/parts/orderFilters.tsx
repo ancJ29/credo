@@ -125,7 +125,7 @@ const drafted = (filters: OrderFilter[], draft: Record<string, string>): Partial
     {},
   );
 
-/** The bar's selects from a tablet's width, each in the row. */
+/** The bar's selects from a tablet's width: the status in the row, the others in the row from a PC's width and in "More" below it. */
 export const orderBarFilters = (
   filters: OrderFilter[],
   narrow: (next: Partial<OrderCriteria>) => void,
@@ -134,7 +134,8 @@ export const orderBarFilters = (
     key,
     label,
     set,
-    row: 'always',
+    // The status stays in the row from a tablet's width; the others join it from a PC's, and below it are in "More", as the staff list's.
+    row: key === 'status' ? 'always' : 'wide',
     control: multi ? (
       <MultiSelect
         aria-label={label}
