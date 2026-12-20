@@ -242,8 +242,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         },
       ]
     : [];
-  // A phone's other acts, after the copy: the correction, the delivery's day and the call, each as its button was on the page.
-  const phoneActs = [
+  // The acts after the copy, at every width: the correction and the delivery's day.
+  const orderActs = [
     ...copyAct,
     ...(mayCorrect
       ? [
@@ -264,16 +264,17 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         ]
       : []),
     ...reopenActs,
-    ...(call
-      ? [
-          {
-            label: t('staff.call'),
-            icon: <IconPhone size={ICON_SIZES.button} />,
-            onClick: () => window.location.assign(call),
-          },
-        ]
-      : []),
   ];
+  // The call is a phone's act alone.
+  const callActs = call
+    ? [
+        {
+          label: t('staff.call'),
+          icon: <IconPhone size={ICON_SIZES.button} />,
+          onClick: () => window.location.assign(call),
+        },
+      ]
+    : [];
   const edit: EditAct | undefined = drafting
     ? {
         editing,
@@ -283,7 +284,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       }
     : undefined;
 
-  // The "⋯" menu: on a phone the edit of a draft first, then the copy, the correction, the day and the call; from 768 the copy.
+  // The "⋯" menu: the copy, the correction, the day and the move back to draft at every width; a phone adds the edit of a draft first, and the call last.
   const menuActs = phone
     ? [
         ...(edit && !edit.editing
@@ -298,9 +299,10 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         ...(urgent.act
           ? [{ label: urgent.act.word, icon: urgent.act.icon, onClick: urgent.act.onPress }]
           : []),
-        ...phoneActs,
+        ...orderActs,
+        ...callActs,
       ]
-    : [...copyAct, ...reopenActs];
+    : orderActs;
 
   // The page's own main act, besides the next move: the press to the driver's page, or the confirm and the send (a card, a dialog or a quick act).
   // Where a company confirms first, a confirmed order's give is not one: the row's next step is filled, the give only at a step with none.
@@ -508,11 +510,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 onTheirs={onTheirs}
                 onOpen={setCorrecting}
                 pressed={askedCorrect}
-                quiet={phone}
               />
             )}
-            {mayMoveDay && !phone && <OrderMoveDay page={page} doc={copy.live!} />}
-            {mayMoveDay && phone && movingDay && (
+            {mayMoveDay && movingDay && (
               <Dialog opened sheet onClose={() => setMovingDay(false)} title={t('orders.moveDay')}>
                 <OrderMoveDay page={page} doc={copy.live!} />
               </Dialog>

@@ -1,9 +1,8 @@
 import { isWalkIn, type Order } from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
-import { atWidth } from '../../tests/width';
 import { createI18n, DICTIONARIES } from '../i18n';
 import { sceneParts } from '../scene';
 import { DeliveredParts, OrderCustomer } from './DeliveredOrder';
@@ -21,23 +20,14 @@ const part = {
 };
 const parted = { ...base, delivered: [part] } as Order;
 
-afterEach(() => atWidth('wide'));
-
 describe('the deliveries an order was delivered in', () => {
-  it('lists each part with a link to its delivery from 768, the goods beside it, then what is true of the rest', () => {
+  it('lists each part as a row to press to its delivery, at every width, the goods under its number, then what is true of the rest', () => {
     draw(<DeliveredParts parts={parted.delivered!} mayOpen rest={<p>the rest</p>} />, 'vi');
-    expect(screen.getByRole('link', { name: part.number }).getAttribute('href')).toBe(
-      `/deliveries/${part.id}`,
-    );
+    expect(
+      screen.getByRole('link', { name: new RegExp(`^${part.number}`) }).getAttribute('href'),
+    ).toBe(`/deliveries/${part.id}`);
     expect(screen.getByText(new RegExp(`${line.name} 1 ${line.unit}`))).toBeTruthy();
     expect(screen.getByText('the rest')).toBeTruthy();
-  });
-
-  it('is a row to press on a phone', () => {
-    atWidth('phone');
-    draw(<DeliveredParts parts={parted.delivered!} mayOpen rest={null} />, 'vi');
-    const link = screen.getByRole('link', { name: new RegExp(`^${part.number}`) });
-    expect(link.getAttribute('href')).toBe(`/deliveries/${part.id}`);
   });
 
   it('is plain words for one who may not open deliveries', () => {

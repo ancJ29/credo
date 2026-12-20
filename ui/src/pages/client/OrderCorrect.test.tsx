@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp, type Spied } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
+import { menuAct, pressMenuAct } from '../../../tests/orderMenu';
 import { typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
 import { ApiError, type Api } from '../../api';
@@ -31,13 +32,6 @@ const mark = { at: AT, by: 'Lan' };
 
 afterEach(() => atWidth('wide'));
 
-/** The press that opens the correction: a button on the page, and on a phone one of the ⋯ menu's. */
-const correctButton = async (width: 'phone' | 'wide') => {
-  if (width === 'phone')
-    await user.click(await screen.findByRole('button', { name: words.person.moreActs }));
-  return await screen.findByRole('button', { name: words.orders.correct });
-};
-
 describe('order-correct: a confirmed order put right', () => {
   it.each(['phone', 'wide'] as const)(
     'at %s: "Sửa đơn" opens the lines and the note, the save sends the version and the lines typed, and the form closes on the answer',
@@ -46,7 +40,7 @@ describe('order-correct: a confirmed order put right', () => {
       const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
       await heading(order.number);
       expect(drawn.api.correctOrder).not.toHaveBeenCalled();
-      await user.click(await correctButton(width));
+      await pressMenuAct(user, words.orders.correct);
       const boxes = await screen.findAllByLabelText(words.orders.quantity);
       // each line's box, and the box of the row that adds a product
       expect(boxes).toHaveLength(order.lines.length + 1);
@@ -70,14 +64,14 @@ describe('order-correct: a confirmed order put right', () => {
       expect(body.version.length).toBeGreaterThan(0);
       // the form is closed again, and the press to open it is drawn anew
       expect(screen.queryByLabelText(words.orders.quantity)).toBeNull();
-      expect(await correctButton(width)).toBeTruthy();
+      expect(await menuAct(user, words.orders.correct)).toBeTruthy();
     },
   );
 
   it('a change of a quantity alone sends no note', async () => {
     const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
     await heading(order.number);
-    await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+    await pressMenuAct(user, words.orders.correct);
     const box = (await screen.findAllByLabelText(words.orders.quantity))[0];
     await user.clear(box);
     await user.type(box, '8');
@@ -92,7 +86,7 @@ describe('order-correct: a confirmed order put right', () => {
   it('a product is added with its own quantity, a row is removed (never the last one), and a quantity that is no quantity shuts the save', async () => {
     openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', bareFlow: true });
     await heading(order.number);
-    await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+    await pressMenuAct(user, words.orders.correct);
     const rowBox = (await screen.findAllByLabelText(words.orders.quantity))[0];
     const save = () => screen.getByRole('button', { name: words.orders.correctSave });
     await user.clear(rowBox);
@@ -148,7 +142,7 @@ describe('order-correct: a confirmed order put right', () => {
     );
     // closed again by "Hủy", nothing sent
     await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
-    expect(await screen.findByRole('button', { name: words.orders.correct })).toBeTruthy();
+    expect(await menuAct(user, words.orders.correct)).toBeTruthy();
   });
 
   it('says it could not be saved, and shows their newer order on a conflict', async () => {
@@ -158,7 +152,7 @@ describe('order-correct: a confirmed order put right', () => {
       cue: 'correctOrder:503',
     });
     await heading(order.number);
-    await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+    await pressMenuAct(user, words.orders.correct);
     await user.type(await screen.findByLabelText(words.orders.note), 'x');
     await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
     expect((await screen.findAllByRole('alert')).map((one) => one.textContent)).toContain(
@@ -168,7 +162,7 @@ describe('order-correct: a confirmed order put right', () => {
 
     openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', cue: 'correctOrder:409' });
     await heading(order.number);
-    await user.click(await screen.findByRole('button', { name: words.orders.correct }));
+    await pressMenuAct(user, words.orders.correct);
     await user.type(await screen.findByLabelText(words.orders.note), 'x');
     await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
     await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
@@ -178,7 +172,8 @@ describe('order-correct: a confirmed order put right', () => {
   it('is not offered to a person who may not edit orders, nor to an order whose goods are set aside or whose delivery has gone on', async () => {
     const viewer = openApp(`/orders/${order.id}`, { as: WAREHOUSE, language: 'vi' });
     await heading(order.number);
-    expect(screen.queryByRole('button', { name: words.orders.correct })).toBeNull();
+    // no "⋯" menu at all: nothing in it is allowed
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
     viewer.unmount();
 
     const held = openApp(`/orders/${order.id}`, {
@@ -190,7 +185,7 @@ describe('order-correct: a confirmed order put right', () => {
         ),
     });
     await heading(order.number);
-    expect(screen.queryByRole('button', { name: words.orders.correct })).toBeNull();
+    expect(await menuAct(user, words.orders.correct)).toBeNull();
     held.unmount();
 
     openApp(`/orders/${order.id}`, {
@@ -209,7 +204,7 @@ describe('order-correct: a confirmed order put right', () => {
         }),
     });
     await heading(order.number);
-    expect(screen.queryByRole('button', { name: words.orders.correct })).toBeNull();
+    expect(await menuAct(user, words.orders.correct)).toBeNull();
   });
 });
 
@@ -217,6 +212,7 @@ describe('order-correct: the day moved from the order’s page', () => {
   it('draws the delivery’s day card on the order and moves the day over the delivery’s version, the order reading the new day', async () => {
     const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
     await heading(order.number);
+    await pressMenuAct(user, words.orders.moveDay);
     const box = await screen.findByLabelText<HTMLInputElement>(
       new RegExp(`^${words.orders.moveDayLabel}`),
     );
@@ -237,6 +233,7 @@ describe('order-correct: the day moved from the order’s page', () => {
         spied.moveDelivery.mockRejectedValue(new ApiError(400, true, null, DAY_CLOSED)),
     });
     await heading(order.number);
+    await pressMenuAct(user, words.orders.moveDay);
     const box = await screen.findByLabelText<HTMLInputElement>(
       new RegExp(`^${words.orders.moveDayLabel}`),
     );
@@ -250,6 +247,7 @@ describe('order-correct: the day moved from the order’s page', () => {
   it('says it could not be moved, and offers their newer delivery', async () => {
     openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', cue: 'moveDelivery:409' });
     await heading(order.number);
+    await pressMenuAct(user, words.orders.moveDay);
     const box = await screen.findByLabelText<HTMLInputElement>(
       new RegExp(`^${words.orders.moveDayLabel}`),
     );

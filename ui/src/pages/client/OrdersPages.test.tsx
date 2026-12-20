@@ -897,7 +897,7 @@ describe('an order read', () => {
     expect(screen.getAllByText(sentToday.customer.name)).toHaveLength(2);
     // the head's customer line holds the phone with the address
     expect(document.body.textContent).toContain(sentToday.customer.extra['phone'] as string);
-    const link = screen.getByRole('link', { name: sentToday.request!.number });
+    const link = screen.getByRole('link', { name: new RegExp(sentToday.request!.number) });
     expect(link.getAttribute('href')).toBe(`/deliveries/${sentToday.request!.id}`);
     expect(document.body.textContent).toContain(
       words.orders.byDriver.replace('{{name}}', sentToday.request!.driver.name),
@@ -1009,7 +1009,7 @@ describe('confirming an order', () => {
     expect(
       screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
     ).toBe(true);
-    expect(screen.getByRole('link', { name: number })).toBeTruthy();
+    expect(screen.getByRole('link', { name: new RegExp(number) })).toBeTruthy();
     // the information tab's request line names the driver (a link to the person) and the day it is for
     const sent = document.body.textContent ?? '';
     expect(sent).toContain(words.orders.byDriver.replace('{{name}}', driver.name));
@@ -1514,7 +1514,7 @@ describe('cancelling and sending again', () => {
     expect((await screen.findByRole('status')).textContent).toBe(
       words.orders.done.sent.replace('{{number}}', number),
     );
-    expect(screen.getByRole('link', { name: number })).toBeTruthy();
+    expect(screen.getByRole('link', { name: new RegExp(number) })).toBeTruthy();
     // the old request keeps its own number
     expect(unsent.request).toBeNull();
     expect(

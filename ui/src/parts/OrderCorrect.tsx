@@ -54,8 +54,7 @@ export function OrderCorrect({
   onDone,
   onTheirs,
   onOpen,
-  pressed = 0,
-  quiet = false,
+  pressed,
 }: {
   page: PageProps;
   doc: OrderDoc;
@@ -63,10 +62,8 @@ export function OrderCorrect({
   onTheirs: (current: OrderDoc) => void;
   /** Told while the form is open (and false once it closes or the part goes): the page's one filled button is its save then. */
   onOpen: (open: boolean) => void;
-  /** A phone's menu item "Sửa đơn" pressed: each press opens the form. */
-  pressed?: number;
-  /** The press that opens the form is the head's menu item (a phone): no button is drawn here. */
-  quiet?: boolean;
+  /** The head's menu item "Sửa đơn" pressed: each press opens the form (no button is drawn here). */
+  pressed: number;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -161,16 +158,7 @@ export function OrderCorrect({
     />
   );
   if (!open) {
-    return (
-      <>
-        {says}
-        {!quiet && (
-          <ActionButton meaning="other" wide={false} onClick={() => setOpen(true)}>
-            {t('orders.correct')}
-          </ActionButton>
-        )}
-      </>
-    );
+    return <>{says}</>;
   }
   return (
     <SectionCard record title={t('orders.correct')}>
