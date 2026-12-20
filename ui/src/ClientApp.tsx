@@ -433,7 +433,7 @@ function ClientAppBody({
     onBehind: () => setBehind(true),
     staffSetupShown,
     languages: config.languages,
-    prices: pricesOn(config),
+    pricesRequired: pricesOn(config),
     ...(config.prices === undefined && can(who, 'settings.canEdit')
       ? { choosePrices: (on: boolean) => choosePrices(who, on) }
       : {}),

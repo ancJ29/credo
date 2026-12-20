@@ -122,7 +122,7 @@ function FormFields({
   // Without the right to see prices the form draws none; the lines keep the prices they hold.
   const prices = seesPrices(page.user);
   /** Whether the company requires a price: a line whose product has none says so. */
-  const required = page.prices !== false;
+  const required = page.pricesRequired !== false;
   const lineRow = useLineRow(prices);
   /** The day the order is typed in: it files, numbers and lists the order. */
   const madeDay = doc?.record.day ?? page.today();

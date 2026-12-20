@@ -39,7 +39,7 @@ import { entered } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { newId } from '../ids';
-import { pricesRequired } from '../records/config';
+import { readPricesRequired } from '../records/config';
 import { actorOf } from '../records/actor';
 import { findFiled, listOf } from '../records/filed';
 import { readFlow } from '../records/flow';
@@ -215,7 +215,7 @@ export function registerOrderStatusRoutes(
       const held = await findFiled(storage, 'orders', id);
       const link = held.record.request;
       const products = (await readWhole(storage, PRODUCT_LIST)).records.map(({ record }) => record);
-      const required = await pricesRequired(storage);
+      const pricesRequired = await readPricesRequired(storage);
       const who = whoOf(request);
       const act = flowAct(
         await readFlow(storage),
@@ -231,7 +231,7 @@ export function registerOrderStatusRoutes(
               )?.record
             : undefined;
           if (found.v !== body.version || !correctable(found.record, live)) throw conflict(found);
-          const priced = correctedLines(found.record.lines, body.lines, products, required);
+          const priced = correctedLines(found.record.lines, body.lines, products, pricesRequired);
           if (priced.kind !== 'priced') {
             throw new HttpError(400, 'Bad request', {
               details:

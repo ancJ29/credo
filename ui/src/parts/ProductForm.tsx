@@ -54,7 +54,7 @@ export function ProductForm({
   taken = false,
   holderOf = () => null,
   prices = true,
-  priceRequired = true,
+  pricesRequired = true,
 }: {
   doc: ProductDoc;
   /** The company's own fields of its products, as they stood when the form was drawn. */
@@ -76,7 +76,7 @@ export function ProductForm({
   /** Whether the person sees prices: without it the price box and line are not drawn and the price read goes back unchanged. */
   prices?: boolean;
   /** Whether the company requires a price: the box is required (and marked) then, and a price left empty is none, never 0. */
-  priceRequired?: boolean;
+  pricesRequired?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
@@ -108,7 +108,7 @@ export function ProductForm({
   const unitValue = unitSchema.safeParse(unit);
   // A price left empty is none where the company does not require one: never a 0.
   const priceValue =
-    price === '' && !priceRequired
+    price === '' && !pricesRequired
       ? ({ success: true, data: undefined } as const)
       : priceSchema.safeParse(price);
   // A note left as it was keeps its key, even one that is not text; an emptied one removes it.
@@ -225,7 +225,7 @@ export function ProductForm({
           {prices && (
             <NumberInput
               label={t('lists.columns.price')}
-              required={priceRequired}
+              required={pricesRequired}
               // Nothing is cut or clamped by the box: what is typed or pasted stays as it is,
               // and the shared schema refuses a minus, a decimal or a size out of range.
               hideControls
@@ -251,7 +251,7 @@ export function ProductForm({
               label={t('lists.columns.price')}
               value={
                 product.price === undefined
-                  ? priceRequired
+                  ? pricesRequired
                     ? t('lists.products.noPrice')
                     : ''
                   : money(product.price)

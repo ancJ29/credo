@@ -4256,6 +4256,39 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'ChoiceCard',
+      takes: [
+        {
+          prop: 'value',
+          is: 'content',
+          line: 'The choice’s value in its `Radio.Group`, which holds the chosen one and the change.',
+        },
+        {
+          prop: 'on',
+          is: 'meaning',
+          line: 'Whether this is the chosen card: framed in the brand’s colour, its words weightier, on a pale ground.',
+        },
+        { prop: 'children', is: 'content', line: 'The choice’s words, which wrap at any letter.' },
+      ],
+      decides: [
+        { what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] },
+        { what: 'Its frame while not chosen.', from: [{ table: 'ROLES', key: 'border' }] },
+        { what: 'The chosen words’ weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+      ],
+      fixes: ['Its least height is 56 px; the radio’s circle is 22 px.'],
+      states: [
+        {
+          name: 'One chosen',
+          line: 'Two cards, the first framed in the brand’s colour on a pale ground.',
+        },
+        { name: 'Long words', line: 'A long answer wraps inside its card and the card grows.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/ChoiceCard.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'DoorCard',
       takes: [
         { prop: 'name', is: 'content', line: 'The company’s name.' },

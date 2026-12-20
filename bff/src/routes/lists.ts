@@ -39,7 +39,7 @@ import { newId } from '../ids';
 import { counting, mustHoldCode } from '../records/codes';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { change, type Doc, mustHold, type Whole, type WholeList, saveOver } from '../records/whole';
-import { pricesRequired } from '../records/config';
+import { readPricesRequired } from '../records/config';
 import { registerListCopy } from './copies';
 import { idOf } from './request';
 
@@ -174,7 +174,7 @@ export function registerListRoutes(app: FastifyInstance) {
       list: Whole<Record>,
       rows: unknown[],
       schema: z.ZodType<{ id?: string | undefined; code?: string | undefined }>,
-      priced: boolean,
+      pricesRequired: boolean,
     ) {
       const codes = new Set(list.records.map(({ record }) => record.code));
       const { prefix } = kind.numbering;
@@ -182,7 +182,7 @@ export function registerListRoutes(app: FastifyInstance) {
       const results = rows.map((raw): Result<Record> => {
         const row = schema.safeParse(raw);
         // A row the company's settings refuse (no price where one is required) is a row that is not valid.
-        if (!row.success || (kind.holds && !kind.holds(row.data as Row, priced))) {
+        if (!row.success || (kind.holds && !kind.holds(row.data as Row, pricesRequired))) {
           return { kind: 'refused', reason: 'invalid' };
         }
         const sent = row.data.id;
@@ -214,9 +214,9 @@ export function registerListRoutes(app: FastifyInstance) {
       async (request) => {
         const entry = entryOf(request);
         const { rows } = parse(importCallSchema, request.body);
-        const priced = kind.holds ? await pricesRequired(request.storage) : true;
+        const pricesRequired = kind.holds ? await readPricesRequired(request.storage) : true;
         const done = await change(request, kind.list, (list) =>
-          added(list, rows, kind.importRow, priced),
+          added(list, rows, kind.importRow, pricesRequired),
         );
         entry.created(done.put.map(({ record }) => record));
         return { results: done.answer };
@@ -231,9 +231,9 @@ export function registerListRoutes(app: FastifyInstance) {
       guarded(right(kind.rights.create), { audit: kind.audits.create }),
       async (request) => {
         const entry = entryOf(request);
-        const priced = kind.holds ? await pricesRequired(request.storage) : true;
+        const pricesRequired = kind.holds ? await readPricesRequired(request.storage) : true;
         const done = await change(request, kind.list, (list) =>
-          added(list, [request.body], kind.row, priced),
+          added(list, [request.body], kind.row, pricesRequired),
         );
         const [result] = done.answer;
         // Pressed again: nothing was written and nothing is entered; what the list holds is answered where
@@ -264,7 +264,7 @@ export function registerListRoutes(app: FastifyInstance) {
         const entry = entryOf(request);
         const id = idOf(request);
         const body = parse(kind.save, request.body);
-        if (kind.holds && !kind.holds(body, await pricesRequired(request.storage))) {
+        if (kind.holds && !kind.holds(body, await readPricesRequired(request.storage))) {
           throw new HttpError(400, 'Bad request');
         }
         const saved = await change(request, kind.list, (list) => {
