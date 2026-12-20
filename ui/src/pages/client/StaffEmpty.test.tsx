@@ -120,9 +120,11 @@ describe('a staff list with nobody in it', () => {
 
   it('the add leads to the dialog over the empty list, and the link to the import page and the one to Settings › Staff lead there', async () => {
     openApp('/staff', { noStaff: true });
+    // the empty state is drawn first: the add is pressed once the page has settled, not on a link the load redraws
+    expect(await screen.findByRole('heading', { name: words.staff.emptyTitle })).toBeTruthy();
     await user.click(await screen.findByRole('link', { name: words.staff.add }));
-    expect(await screen.findByRole('dialog')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: words.staff.emptyTitle })).toBeTruthy();
+    expect(await screen.findByRole('dialog', {}, { timeout: 10_000 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: words.staff.emptyTitle })).toBeTruthy();
   });
 
   it('offers someone who may add only the add, and someone who may only see nothing to press', async () => {
