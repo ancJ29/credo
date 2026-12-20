@@ -303,8 +303,7 @@ export type SetEmailResult =
 
 /** A waiting company made, with the path it signs in at and the first password the server made for its owner (null from an older BFF, which kept her own); or its address made meanwhile. */
 export type ApproveSignUpResult =
-  | { kind: 'approved'; link: string; password: string | null }
-  | { kind: 'taken' };
+  { kind: 'approved'; link: string; password: string | null } | { kind: 'taken' };
 
 /** A company's sign-up sent, with the address its name made; or every address its name makes taken. */
 export type SignUpResult = { kind: 'sent'; code: string } | { kind: 'taken' };

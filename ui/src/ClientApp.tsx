@@ -2,12 +2,7 @@ import { ErrorBoundary } from './frame/ErrorBoundary';
 import { NewVersion } from './components/organisms/NewVersion';
 import { useDialogOpen } from './newVersion';
 import { Offer } from './parts/Offer';
-import {
-  type Language,
-  settingsShownOf,
-  type SessionReply,
-  type UserView,
-} from '@credo/shared';
+import { type Language, settingsShownOf, type SessionReply, type UserView } from '@credo/shared';
 import { QueryClientProvider, replaceEqualDeep } from '@tanstack/react-query';
 import { Fragment, type ReactElement, Suspense, lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -475,8 +470,7 @@ function ClientAppBody({
   const inviting = qr === null && invitation !== null && inviteStatus !== 'done';
   const landing =
     !user &&
-    ((qr !== null && qrStatus !== 'done') ||
-      (invitation !== null && inviteStatus !== 'done'));
+    ((qr !== null && qrStatus !== 'done') || (invitation !== null && inviteStatus !== 'done'));
   const chooseLanguage = (next: Language) => {
     device.setLanguage(next);
     setChosen(next);

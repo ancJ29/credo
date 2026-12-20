@@ -597,11 +597,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/sign-up',
           cue: 'signUp:409',
-          steps: [
-            ...SIGN_UP_FILLED,
-            { press: 'signUp.submit' },
-            { see: 'signUp.taken' },
-          ],
+          steps: [...SIGN_UP_FILLED, { press: 'signUp.submit' }, { see: 'signUp.taken' }],
         },
         sentence: {
           en: 'Every address the name makes is taken: said under the company name',
@@ -969,7 +965,8 @@ export const WALKS: Walk[] = [
           en: 'An approval: the sheet of what to send her (the sign-in link, her phone and the first password), each to copy',
           vi: 'Đã duyệt: tờ thông tin để gửi cho chị ấy (đường dẫn đăng nhập, số điện thoại và mật khẩu khởi tạo), mỗi mục có nút sao chép',
         },
-        question: 'Does it hold what you send her to sign in: the link, her phone and the password?',
+        question:
+          'Does it hold what you send her to sign in: the link, her phone and the password?',
       },
       {
         id: 'op-14-staff-switches',

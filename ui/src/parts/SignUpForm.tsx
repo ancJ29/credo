@@ -60,8 +60,7 @@ export function SignUpForm({
   const icons = useIconSizes();
   const typed = (field: keyof SignUpValues) => (event: { currentTarget: { value: string } }) =>
     onValue(field, event.currentTarget.value);
-  const onName =
-    problem === 'nameInvalid' || problem === 'nameNoLetter' || problem === 'taken';
+  const onName = problem === 'nameInvalid' || problem === 'nameNoLetter' || problem === 'taken';
   return (
     <form onSubmit={(event) => onSubmit(event)}>
       <Stack gap="md">
