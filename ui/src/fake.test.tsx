@@ -1822,6 +1822,110 @@ describe('the fake Api', () => {
     expect(await cued.signUp(asking('Anything Co'))).toEqual({ kind: 'taken' });
   });
 
+  it('C: Two fresh fakes mint the same QR link for the same person, so a screen that shows it reads the same on every build', async () => {
+    const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
+    const first = await fake('', { client: 'fake.session' }).issueQr(bao.id);
+    const second = await fake('', { client: 'fake.session' }).issueQr(bao.id);
+
+    expect(second.link).toBe(first.link);
+  });
+
+  it('C: A QR code signs in once as the person it was shown for, a new code cancels the last, and a company whose operator turned the QR sign-in off shows and accepts none', async () => {
+    const api = fake('', BOTH);
+    const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
+
+    // the data set holds one for the phone's walk, and spending it uses it up
+    expect((await api.signInQr(bao.id, DEMO_QR_SECRET)).user.name).toBe(bao.name);
+    expect(await status(api.signInQr(bao.id, DEMO_QR_SECRET))).toBe(401);
+
+    const first = await api.issueQr(bao.id);
+    const second = await api.issueQr(bao.id);
+    const secretOf = (link: string) => link.split('.').pop()!;
+    expect(first.link).toBe(`/login?client-code=${DEMO_CODE}&qr=${bao.id}.${secretOf(first.link)}`);
+    expect(second.expiresAt - Date.now()).toBeGreaterThan(14 * 60_000);
+    expect(second.expiresAt - Date.now()).toBeLessThanOrEqual(15 * 60_000);
+    expect(await status(api.signInQr(bao.id, secretOf(first.link)))).toBe(401);
+    expect((await api.signInQr(bao.id, secretOf(second.link))).authId).toBe(
+      `fake.session.${bao.id}`,
+    );
+    expect(await status(api.signInQr(bao.id, secretOf(second.link)))).toBe(401);
+    expect(await status(api.signInQr('missing', secretOf(second.link)))).toBe(401);
+    expect(await status(api.issueQr('missing'))).toBe(404);
+
+    // someone who left is refused whatever the code says
+    const left = DEMO_EMPLOYEES.find((person) => person.archived)!;
+    const issued = await api.issueQr(left.id);
+    const archivedRead = await personOf(api, left.id);
+    expect(archivedRead.employee.archived).toBe(true);
+    expect(await status(api.signInQr(left.id, secretOf(issued.link)))).toBe(401);
+  });
+
+  it('An invitation is a link of its own with three days, signs the person in once, replaces a QR code and is replaced by one', async () => {
+    const api = fake('', BOTH);
+    const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
+    const secretOf = (link: string) =>
+      new URL(link, 'http://x').searchParams.get('invite')!.split('.')[1];
+
+    const invite = await api.issueInvite(bao.id);
+
+    expect(invite.link).toBe(
+      `/login?invite=${bao.id}.${secretOf(invite.link)}&client-code=${DEMO_CODE}`,
+    );
+    expect(invite.expiresAt - Date.now()).toBeGreaterThan(2.9 * 86_400_000);
+    const qr = await api.issueQr(bao.id);
+    expect(await status(api.signInQr(bao.id, secretOf(invite.link)))).toBe(401);
+    const again = await api.issueInvite(bao.id);
+    expect(await status(api.signInQr(bao.id, qr.link.split('.').pop()!))).toBe(401);
+    expect((await api.signInQr(bao.id, secretOf(again.link))).user.name).toBe(bao.name);
+    expect(await status(api.signInQr(bao.id, secretOf(again.link)))).toBe(401);
+    expect(await status(api.issueInvite('missing'))).toBe(404);
+  });
+
+  it('An invitation sent is closed by every act that gives the person’s sign-in a new generation (a new code is none), as on the server, and a QR code is closed by none', async () => {
+    const held = { client: 'fake.session' };
+    const api = fake('', held);
+    const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
+    const secretOf = (link: string) =>
+      new URL(link, 'http://x').searchParams.get('invite')!.split('.')[1];
+    const closed = async (act: () => Promise<unknown>) => {
+      const sent = await api.issueInvite(bao.id);
+      await act();
+      return await status(api.signInQr(bao.id, secretOf(sent.link)));
+    };
+    const version = async () => (await personOf(api, bao.id)).version;
+
+    expect(await closed(() => api.setPassword(bao.id, null))).toBe(401);
+    expect(
+      await closed(async () => {
+        const off = await api.archiveEmployee(bao.id, await version());
+        if (off.kind === 'archived') await api.restoreEmployee(bao.id, off.doc.version);
+      }),
+    ).toBe(401);
+    // a new code is no new generation: the invitation stands, and opens once
+    expect(
+      await closed(async () =>
+        api.saveEmployee(bao.id, {
+          version: await version(),
+          name: bao.name,
+          extra: {},
+          code: 'EMP-0099',
+        }),
+      ),
+    ).toBe('answered');
+    expect(await closed(() => api.removePersonPasskeys(bao.id))).toBe(401);
+    held.client = `fake.session.${bao.id}`;
+    expect(await closed(() => api.changePassword('Old-password-1!', 'New-password-2@'))).toBe(401);
+    await api.ownPasskeyAdd({ token: 'fake.token', response: CREDENTIAL });
+    expect(await closed(() => api.ownPasskeyRemove(CREDENTIAL.id))).toBe(401);
+
+    // untouched, it opens once; a QR code, never an invitation, is left alone by the same acts
+    const sent = await api.issueInvite(bao.id);
+    expect((await api.signInQr(bao.id, secretOf(sent.link))).user.name).toBe(bao.name);
+    const code = await api.issueQr(bao.id);
+    await api.setPassword(bao.id, null);
+    expect((await api.signInQr(bao.id, code.link.split('.').pop()!)).user.name).toBe(bao.name);
+  });
+
   it('an approved sign-up’s phone number is its owner’s sign-in name, and the door says it', async () => {
     const api = createFakeApi({
       device: {
