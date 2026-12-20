@@ -1203,6 +1203,26 @@ describe('Several photos to a delivery note', () => {
     expect(await linked(d, id)).toEqual([ids[2], ids[0]]);
   });
 
+  it('refuses another driver’s deliver naming photos before the photo list is touched, and the delivery’s own driver still delivers', async () => {
+    const d = await deliveryTenant();
+    const todo = await d.sentTo();
+    const id = todo.request.record.id;
+    const ids = [newId(), newId()];
+    for (const photoId of ids)
+      expect((await d.ask(d.tung, id, { ...PHOTO_ASK, id: photoId })).statusCode).toBe(200);
+    const before = await linked(d, id);
+
+    const refused = await d.nam.call.send('POST', deliveryRoutes.deliver(id), {
+      version: todo.request.v,
+      photos: [ids[1]],
+    });
+
+    expect(refused.statusCode).toBe(403);
+    expect(await linked(d, id)).toEqual(before);
+    expect((await deliverNamed(d, id, todo.request.v, ids)).statusCode).toBe(200);
+    expect(await linked(d, id)).toEqual(ids);
+  });
+
   it('keeps the last five asked where the delivery names none, and a send pressed again overwrites a photo, never a second copy', async () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
