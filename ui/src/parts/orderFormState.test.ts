@@ -1,0 +1,151 @@
+import type { OrderDoc, Product } from '@credo/shared';
+import { describe, expect, it } from 'vitest';
+import {
+  heldBy,
+  joined,
+  pricedLines,
+  saveOf,
+  stepOf,
+  STAGES,
+  type FormBoxes,
+} from './orderFormState';
+
+const doc = (record: Record<string, unknown>, v = 3) => ({ v, record }) as unknown as OrderDoc;
+const product = (id: string, price?: number) =>
+  ({
+    id,
+    code: `C${id}`,
+    name: `P${id}`,
+    unit: 'kg',
+    ...(price === undefined ? {} : { price }),
+  }) as Product;
+
+const boxes: FormBoxes = {
+  customerId: 'c1',
+  walkInOn: false,
+  buyer: { name: '', phone: '', address: '', mapUrl: '' },
+  lines: [{ productId: 'a', quantity: 2 }],
+  note: '',
+  orderedOn: '2026-12-20',
+  deliverOn: '',
+};
+
+describe('the order form state', () => {
+  it('joins a product added twice into one line, capped', () => {
+    expect(joined([{ productId: 'a', quantity: 1 }], 'a', 2)).toEqual([
+      { productId: 'a', quantity: 3 },
+    ]);
+    expect(joined([], 'a', 2)).toEqual([{ productId: 'a', quantity: 2 }]);
+  });
+
+  it('draws lines at the saved price, else the list price, else none', () => {
+    const saved = doc({ lines: [{ productId: 'a', quantity: 1, price: 5 }] });
+    const lines = [
+      { productId: 'a', quantity: 2 },
+      { productId: 'b', quantity: 1 },
+      { productId: 'c', quantity: 1 },
+      { productId: 'gone', quantity: 1 },
+    ];
+    const drawn = pricedLines(lines, [product('a', 9), product('b', 4), product('c')], saved);
+    expect(drawn.map((line) => line.price)).toEqual([5, 4, undefined]);
+    expect(drawn[0]?.amount).toBe(10);
+    expect(drawn[2]).not.toHaveProperty('amount');
+    expect(pricedLines([{ productId: 'b', quantity: 1 }], [product('b', 4)], null)[0]?.price).toBe(
+      4,
+    );
+  });
+
+  it('reads which step shows', () => {
+    expect(stepOf(NaN, [true, true, true])).toBe(1);
+    expect(stepOf(2.5, [true, true, true])).toBe(1);
+    expect(stepOf(0, [true, true, true])).toBe(1);
+    expect(stepOf(STAGES + 1, [true, true, true])).toBe(1);
+    expect(stepOf(3, [true, true, true])).toBe(3);
+    expect(stepOf(3, [true, false, true])).toBe(2);
+    expect(stepOf(STAGES, [true, true, true])).toBe(STAGES);
+  });
+
+  it('holds a walk-in buyer, trimmed, against the order', () => {
+    const buyer = { name: ' Lan ', phone: '', address: '', mapUrl: '' };
+    const walkIn = doc({
+      customer: { walkIn: true, name: 'Lan', extra: {} },
+      lines: [],
+    });
+    const held = heldBy({ ...boxes, walkInOn: true, buyer, lines: [] }, '2026-12-20');
+    expect(held.customer(walkIn)).toBe(true);
+    expect(
+      heldBy(
+        { ...boxes, walkInOn: true, buyer: { ...buyer, name: 'Mai' }, lines: [] },
+        '2026-12-20',
+      ).customer(walkIn),
+    ).toBe(false);
+    expect(held.customer(null)).toBe(false);
+  });
+
+  it('names what a walk-in save sends and what it changed', () => {
+    const buyer = { name: 'Lan', phone: '0900000000', address: ' 1 St ', mapUrl: ' http://m ' };
+    const { request, changed } = saveOf(
+      {
+        ...boxes,
+        walkInOn: true,
+        buyer,
+        note: ' hi ',
+        deliverOn: '2026-12-21',
+        orderedOn: '2026-12-19',
+      },
+      boxes.lines,
+      { doc: null, madeDay: '2026-12-20', copyFrom: 'o1', urgent: true, repriced: false },
+    );
+    expect(request).toMatchObject({
+      walkIn: { name: 'Lan', phone: '0900000000', address: '1 St', mapUrl: 'http://m' },
+      copiedFrom: 'o1',
+      urgent: true,
+      note: 'hi',
+      orderedOn: '2026-12-19',
+      deliverOn: '2026-12-21',
+    });
+    expect(changed).toEqual(['details', 'lines']);
+    const bare = saveOf(
+      { ...boxes, walkInOn: true, buyer: { name: 'Lan', phone: '', address: '', mapUrl: 'x' } },
+      [],
+      { doc: null, madeDay: '2026-12-20', copyFrom: undefined, urgent: false, repriced: false },
+    );
+    expect(bare.request.walkIn).toEqual({ name: 'Lan' });
+  });
+
+  it('sends a draft over its version and changes nothing when nothing moved', () => {
+    const draft = doc({
+      customer: { kind: 'customer', id: 'c1', name: 'X' },
+      lines: [{ productId: 'a', quantity: 2 }],
+      extra: { k: 1 },
+      orderedOn: '2026-12-20',
+      deliverOn: '2026-12-22',
+      day: '2026-12-20',
+    });
+    const same = saveOf({ ...boxes, deliverOn: '2026-12-22' }, boxes.lines, {
+      doc: draft,
+      madeDay: '2026-12-20',
+      copyFrom: undefined,
+      urgent: false,
+      repriced: false,
+    });
+    expect(same.request).toMatchObject({
+      customerId: 'c1',
+      version: 3,
+      extra: { k: 1 },
+      orderedOn: '2026-12-20',
+      deliverOn: '2026-12-22',
+    });
+    expect(same.request).not.toHaveProperty('note');
+    expect(same.changed).toEqual([]);
+    const cleared = saveOf({ ...boxes, deliverOn: '' }, boxes.lines, {
+      doc: draft,
+      madeDay: '2026-12-20',
+      copyFrom: undefined,
+      urgent: false,
+      repriced: true,
+    });
+    expect(cleared.request).toMatchObject({ deliverOn: '' });
+    expect(cleared.changed).toEqual(['details', 'lines']);
+  });
+});

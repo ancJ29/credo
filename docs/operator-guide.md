@@ -265,7 +265,7 @@ cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" 
 It first shows one screen of checkboxes, staff and customers both ticked (arrows or j and k move, space ticks, 1 and 2 tick a line,
 `a` ticks all or none, Enter goes on, `q` or Esc stops), and prints the line that gives the same run without the question, for
 example `pnpm seed --areas customers`. Then it asks for the app's address, the company's code and the company's root password (typed,
-and shown nowhere), and signs in as that root. It adds only what the company does not hold: a department or position missing by name, a
+and shown nowhere; the 12-character one the sign-up's approval showed once, or the one set under "New root password"), and signs in as that root by the name `root`, which needs the company's code and password sign-in on. It fills staff and customers only: products, stock, orders, deliveries and day closes stay empty on ridge. It adds only what the company does not hold: a department or position missing by name, a
 person missing by code, one of the demo's six customers (`KH-001` to `KH-006`) missing by code. Nothing is changed or removed, a second
 run adds nothing, and the session is signed out at the end, Ctrl-C included. `--check` signs in, says what it would add (`would add
 ...`) and adds nothing; a code held by a person who left it cannot see. You will see `signed in as the root of` the code, one line for
