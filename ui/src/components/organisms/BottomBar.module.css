@@ -24,3 +24,8 @@
   flex: 1 1 0;
   min-width: 0;
 }
+
+/* At a PC, given the page's content width (`--bar-column`): the presses sit in a column of that width, centred in the bar, the bar's line and white still reaching both edges. */
+.held {
+  padding-inline: max(16px, calc((100% - var(--bar-column)) / 2));
+}

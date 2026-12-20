@@ -414,7 +414,6 @@ export function FirstSetupForm({
     );
   }
 
-  const names = draft.rows.map((row) => row.name.trim() || t('firstSetup.willUnnamed')).join(', ');
   return (
     <Box ref={root} w="100%">
       <Group align="flex-start" wrap="nowrap" gap="lg">
@@ -436,40 +435,11 @@ export function FirstSetupForm({
               {codeBoxes}
             </Stack>
           </SectionCard>
-          <SectionCard title={t('firstSetup.willMake')}>
-            <Stack gap="xs">
-              <Text>
-                {draft.rows.length === 0
-                  ? t('firstSetup.noDepartments')
-                  : t('firstSetup.willDepartments', {
-                      departments: t(
-                        draft.rows.length === 1
-                          ? 'firstSetup.departmentsOfOne'
-                          : 'firstSetup.departmentsOf',
-                        { count: draft.rows.length },
-                      ),
-                      names,
-                    })}
-              </Text>
-              <Text>
-                {read.codes?.first
-                  ? t('firstSetup.willStaff', {
-                      staff: staffWords(read.people),
-                      first: read.codes.first,
-                      last: read.codes.last,
-                    })
-                  : t('firstSetup.willNobody')}
-              </Text>
-              {read.people > 0 && (
-                <Text size="sm" c="dimmed">
-                  {t('firstSetup.willUnnamed')}
-                </Text>
-              )}
-              {status}
-              {main}
-              {later}
-            </Stack>
-          </SectionCard>
+          <Stack gap="xs">
+            {status}
+            {main}
+            {later}
+          </Stack>
         </Stack>
       </Group>
     </Box>
