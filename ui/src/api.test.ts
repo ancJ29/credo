@@ -2404,6 +2404,28 @@ describe('the API client', () => {
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ version, urgent: false });
     });
 
+    it('hands an order over outside, and confirms one sent with a carrier delivered, with a POST over the version read to each route; a refusal is an error', async () => {
+      const { calls, api } = fake(json(saved), json(saved), json({}, 409));
+      const outside = { how: 'carrier', carrier: 'GHN', code: 'A1' } as const;
+
+      expect(await api.sendOrderOutside(order.id, { version, outside })).toEqual({
+        kind: 'done',
+        doc: saved,
+      });
+      expect((await api.outsideDelivered(order.id, { version })).kind).toBe('done');
+      await expect(api.outsideDelivered(order.id, { version })).rejects.toMatchObject({
+        status: 409,
+      });
+
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/orders/${order.id}/outside`],
+        ['POST', `/api/orders/${order.id}/outside-done`],
+        ['POST', `/api/orders/${order.id}/outside-done`],
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version, outside });
+      expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ version });
+    });
+
     it('sends the delivery’s id the page made, as it made it', async () => {
       const { calls, api } = fake(json(sent));
       const id = newFiledId('deliveries', '2026-11-04', demoId(7));
