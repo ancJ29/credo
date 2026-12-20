@@ -884,7 +884,7 @@ function PlaceBoxes({
         )}
       </Stack>
     );
-  const card = (value: string, text: string, hint?: string) => {
+  const card = (value: string, text: string) => {
     const on = valueOf(places.key) === value;
     return (
       <Radio.Card
@@ -910,7 +910,6 @@ function PlaceBoxes({
             >
               {text}
             </Text>
-            {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
           </Stack>
         </Group>
       </Radio.Card>
@@ -925,7 +924,7 @@ function PlaceBoxes({
       >
         <Stack gap={6} mt="xs">
           {options.map((one) => card(valueOf(one.key), one.label))}
-          {card('other', t('orders.placeNew'), t('orders.placeNewHint'))}
+          {card('other', t('orders.placeNew'))}
         </Stack>
       </Radio.Group>
       {chosen && chosen.mapUrl !== '' && <MapLink url={chosen.mapUrl} />}

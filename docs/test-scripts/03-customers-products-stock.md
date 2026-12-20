@@ -22,7 +22,7 @@
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Open "Khách hàng" (Customers) | The list of customers with a search box "Tìm tên, mã, điện thoại, địa chỉ" and the button "Thêm khách hàng" (Add customer). The demo's customers, for example `Cửa hàng Vật liệu Hưng Thịnh` (KH-001), are in it | Both | [ ] | Note: |
-| 2 | Press "Thêm khách hàng" | The window "Tạo khách hàng mới" (Create a customer) with "Chỉ cần tên. Các thông tin khác có thể bổ sung sau." | Both | [ ] | Note: |
+| 2 | Press "Thêm khách hàng" | The window "Tạo khách hàng mới" (Create a customer) | Both | [ ] | Note: |
 | 3 | Press "Tạo khách hàng" (Create customer) with the name empty | Nobody is created: "Vui lòng nhập tên khách hàng." (Please enter the customer's name) | Both | [ ] | Note: |
 | 4 | Type the name `Cửa hàng Thử Nghiệm` and, in the phone box, `123`. Press "Tạo khách hàng" | The phone is refused: "Số điện thoại gồm 10 hoặc 11 chữ số, bắt đầu bằng 0." | Both | [ ] | Note: |
 | 5 | Put `0908123456` in the phone box and press "Tạo khách hàng" | The window closes and the customer is in the list, with a code made by credo | Both | [ ] | Note: |
@@ -35,7 +35,7 @@
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
 | 9 | Open "Sản phẩm" (Products) | The list of products with a search box "Tìm tên, mã, đơn vị tính" and the button "Thêm sản phẩm" (Add product). `Xi măng PCB40` (VT-001) is in it | Both | [ ] | Note: |
-| 10 | Press "Thêm sản phẩm" | The window "Tạo sản phẩm mới" (Create a product) with "Chỉ cần tên và giá. Các thông tin khác có thể bổ sung sau." (The name and the price are enough.) | Both | [ ] | Note: |
+| 10 | Press "Thêm sản phẩm" | The window "Tạo sản phẩm mới" (Create a product) | Both | [ ] | Note: |
 | 11 | Type the name `Gạch ống 4 lỗ`, the unit `viên` (the box proposes "cái"), the price `1500` ("Đơn giá (VNĐ)"), and press "Tạo sản phẩm" (Create product) | The product is in the list with "1.500 / viên" or the price as the app writes whole đồng | Both | [ ] | Note: |
 | 12 | Try a product with the price `0` or a word as price | The price is refused: "Giá phải là số nguyên dương tính bằng VNĐ." (The price must be a whole positive number in đồng) | Both | [ ] | Note: |
 | 13 | Open the new product. Press "Sửa", change the price to `1800`, press "Lưu thay đổi" | "Đã cập nhật thông tin sản phẩm." The price reads 1.800 | Both | [ ] | Note: |

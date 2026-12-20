@@ -99,13 +99,7 @@ export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
               onChange={(event) => setOwnerName(event.currentTarget.value)}
             />
             {boxes.length > 1 && (
-              <BoxChoice
-                label={t('operator.box')}
-                description={t('operator.boxHint')}
-                boxes={boxes}
-                value={box}
-                onChange={setBox}
-              />
+              <BoxChoice label={t('operator.box')} boxes={boxes} value={box} onChange={setBox} />
             )}
             <ActionRow>
               <ActionButton meaning="other" to="/operator/clients">

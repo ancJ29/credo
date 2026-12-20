@@ -23,7 +23,7 @@
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
 | 1 | In window A, open "Nhân viên" (Staff) | The list "Nhân viên" with the demo company's people, a search box "Tìm tên, mã, SĐT" (Search name, code, phone) and the button "Thêm nhân viên" (Add employee) | Both | [ ] | Note: |
-| 2 | Press "Thêm nhân viên" | The window "Thêm nhân viên" with the line "Chỉ cần tên. Các thông tin khác có thể bổ sung sau." (The name is enough. The rest can be added later.) and the boxes "Họ và tên" (Full name), "Mã nhân viên" (Staff code), "Số điện thoại" (Phone number) | Both | [ ] | Note: |
+| 2 | Press "Thêm nhân viên" | The window "Thêm nhân viên" with the boxes "Họ và tên" (Full name), "Mã nhân viên" (Staff code), "Số điện thoại" (Phone number) | Both | [ ] | Note: |
 | 3 | Leave the name empty and press "Thêm nhân viên" | Nobody is added: the window stays open and the name box is marked as needed | Both | [ ] | Note: |
 | 4 | Type the name `Phan Thanh Thử` and the phone `0907000111`, leave the code empty, press "Thêm nhân viên" | "Đã thêm nhân viên thành công" (Staff member added successfully), with "Tên đăng nhập" (Username, the new code) and a "Mật khẩu khởi tạo" (Initial password) shown once. Write the code down | Both | [ ] | Note: |
 | 5 | Press "Mở hồ sơ" (Open profile) | The person's page, with the tabs "Hồ sơ" (Profile), "Đăng nhập" (Sign-in), "Quyền" (Permissions), "Lịch sử" (History) and the acts "Gửi thông tin đăng nhập", "Mã QR", "Đặt mật khẩu" | Both | [ ] | Note: |
