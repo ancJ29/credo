@@ -2156,6 +2156,41 @@ export const en = {
     zalo: 'If you opened this from Zalo, open this link in Chrome.',
     other: 'If this device cannot be updated, open Credo on another phone or computer.',
   },
+  landing: {
+    home: {
+      title: 'Credo · Orders and deliveries for dealers and distributors',
+      signIn: 'Sign in',
+      signUp: 'Sign up for a trial',
+      badge: 'For dealers and distributors who deliver their own goods',
+      heroTitle: 'See every order on your phone, without calling your drivers.',
+      heroLead:
+        'Credo puts your orders, your warehouse and your drivers in one app on your phone. No more searching for orders in Zalo groups, notebooks or Excel files.',
+      cardsTitle: 'Does this sound familiar?',
+      card1: 'Customers order by Zalo or by phone, and orders get missed.',
+      card2: 'You spend hours calling drivers to ask whether they delivered.',
+      card3: 'The cash drivers bring back does not match what customers owed.',
+      card4: 'A customer says the goods never came, and you have no proof of delivery.',
+      stepsTitle: 'One order in Credo',
+      step1Title: 'Write the order once',
+      step1Text:
+        'Pick the customer, the products and the quantities. The warehouse sees it at once.',
+      step2Title: 'Give it to a driver',
+      step2Text: 'Pick a driver, and the order shows on their phone at once.',
+      step3Title: 'Collect the right amount',
+      step3Text: 'The driver knows exactly how much to collect.',
+      step4Title: 'Proof of delivery',
+      step4Text: 'The photo and the time of delivery come back to you.',
+      band: 'Drivers see only their own orders, staff see only the work given to them, and you see everything.',
+      howtoTitle: 'Try it in 5 minutes',
+      howtoLead: 'You can try it on your own, with no one to guide you.',
+      howto1: 'Add a few customers and products (a name and a price are enough).',
+      howto2: 'Write an order and play the driver yourself.',
+      howto3: 'Take a photo and press “{{button}}” to finish.',
+      contactTitle: 'Get a trial account',
+      contactText:
+        'Leave your company’s name and phone number. We will call to confirm and send your trial account the same day.',
+    },
+  },
 };
 
 type Words<T> = { [K in keyof T]: T[K] extends string ? string : Words<T[K]> };
