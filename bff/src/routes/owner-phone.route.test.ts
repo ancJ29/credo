@@ -2,6 +2,7 @@ import {
   DEVICE_HEADER,
   recordKeys,
   signInMethodsReplySchema,
+  signUpApprovedReplySchema,
   signUpRoutes,
   storedOwnerPhoneSchema,
   waitReplySchema,
@@ -24,13 +25,12 @@ afterAll(async () => {
 
 const PHONE = '0901234567';
 const ASKED = {
-  code: 'phu-quy',
-  name: 'Gạch Men Phú Quý',
+  name: 'Phú Quý',
   contactName: 'Nguyễn Văn An',
   contactPhone: '0901 234 567',
-  password: 'Correct-horse-9!',
-  keyHash: 'cd'.repeat(32),
 };
+/** The address ASKED's name makes. */
+const CODE = 'phu-quy';
 const WRONG = 'not the password';
 
 /** A BFF whose request log is kept line by line, an operator joined, and the calls a sign-up's
@@ -43,14 +43,21 @@ async function stack() {
   const op = await joinedOperator(t);
   const ask = (payload: object = ASKED) =>
     t.app.inject({ method: 'POST', url: signUpRoutes.send, payload });
-  const approve = (code = ASKED.code) =>
-    t.app.inject({
+  /** The first password each approval answered, by company. */
+  const made = new Map<string, string>();
+  const approve = async (code = CODE) => {
+    const reply = await t.app.inject({
       method: 'POST',
       url: signUpRoutes.approve(code),
       headers: withAuth(op.authId),
     });
-  const door = (code = ASKED.code) => scoped(t.app, code);
-  const enter = async (name: string, password = ASKED.password, code = ASKED.code) => {
+    if (reply.statusCode === 200) {
+      made.set(code, signUpApprovedReplySchema.parse(reply.json()).password ?? '');
+    }
+    return reply;
+  };
+  const door = (code = CODE) => scoped(t.app, code);
+  const enter = async (name: string, password = made.get(CODE) ?? '', code = CODE) => {
     const { response } = await signIn(door(code), { name, password });
     return { status: response.statusCode, body: response.json<Record<string, unknown>>() };
   };
@@ -59,11 +66,11 @@ async function stack() {
     expect((await ask({ ...ASKED, ...over })).statusCode).toBe(201);
     expect((await approve()).statusCode).toBe(200);
   };
-  return { ...t, op, lines, ask, approve, door, enter, approved };
+  return { ...t, op, lines, made, ask, approve, door, enter, approved };
 }
 
 describe('the owner of a company that signed itself up signs in by her phone number', () => {
-  it('opens the company in any form of the number, as the owner, with the password she chose', async () => {
+  it('opens the company in any form of the number, as the owner, with the password the approval made', async () => {
     const t = await stack();
     await t.approved();
 
@@ -91,7 +98,7 @@ describe('the owner of a company that signed itself up signs in by her phone num
   it('keeps the number in a record of the company’s own and not in the root’s sign-in record', async () => {
     const t = await stack();
     await t.approved();
-    const line = (await t.client.getRecord(recordKeys.client(ASKED.code)))?.data as { id: string };
+    const line = (await t.client.getRecord(recordKeys.client(CODE)))?.data as { id: string };
     const keys = recordKeys.tenant(line.id);
 
     expect(storedOwnerPhoneSchema.parse((await t.client.getRecord(keys.ownerPhone))?.data)).toEqual(
@@ -107,7 +114,7 @@ describe('the owner of a company that signed itself up signs in by her phone num
   it('refuses the number with a wrong password, a letter in it, another number, or a stranger’s company', async () => {
     const t = await stack();
     await t.approved();
-    await t.ask({ ...ASKED, code: 'other-co', contactPhone: '0912 000 111' });
+    await t.ask({ ...ASKED, name: 'Other Co', contactPhone: '0912 000 111' });
     await t.approve('other-co');
 
     expect((await t.enter(PHONE, WRONG)).status).toBe(401);
@@ -115,14 +122,14 @@ describe('the owner of a company that signed itself up signs in by her phone num
     expect((await t.enter('0901234568')).status).toBe(401);
     expect((await t.enter('09012345')).status).toBe(401);
     // her number is her name in her company alone
-    expect((await t.enter(PHONE, ASKED.password, 'other-co')).status).toBe(401);
-    expect((await t.enter('0912000111', ASKED.password, 'other-co')).status).toBe(200);
+    expect((await t.enter(PHONE, t.made.get('other-co'), 'other-co')).status).toBe(401);
+    expect((await t.enter('0912000111', t.made.get('other-co'), 'other-co')).status).toBe(200);
   });
 
   it('does not open where the operator switched the code sign-in off, as "root" does not', async () => {
     const t = await stack();
     await t.approved();
-    const line = (await t.client.getRecord(recordKeys.client(ASKED.code)))?.data as { id: string };
+    const line = (await t.client.getRecord(recordKeys.client(CODE)))?.data as { id: string };
     await putPart(t.client, line.id, 'signin-methods', {
       code: false,
       email: false,
@@ -138,14 +145,14 @@ describe('the owner of a company that signed itself up signs in by her phone num
     const t = await stack();
     // The server now refuses such a phone; a request stored before it is still approved.
     expect((await t.ask({ ...ASKED, contactPhone: '0901234567' })).statusCode).toBe(201);
-    const stored = await t.client.getRecord(recordKeys.signUp(ASKED.code));
+    const stored = await t.client.getRecord(recordKeys.signUp(CODE));
     await t.client.putRecord(
-      recordKeys.signUp(ASKED.code),
+      recordKeys.signUp(CODE),
       { ...(stored?.data as object), contactPhone: '12 34' },
       stored?.tag ?? null,
     );
     expect((await t.approve()).statusCode).toBe(200);
-    const line = (await t.client.getRecord(recordKeys.client(ASKED.code)))?.data as { id: string };
+    const line = (await t.client.getRecord(recordKeys.client(CODE)))?.data as { id: string };
 
     expect(await t.client.getRecord(recordKeys.tenant(line.id).ownerPhone)).toBeNull();
     expect((await t.enter('1234')).status).toBe(401);
@@ -265,7 +272,7 @@ describe('credo is told by one fixed log line when a request is saved', () => {
     // the keys are pinned below, so nothing else can carry a value
     const { time: _time, pid: _pid, hostname: _host, ...own } = lines[0] ?? {};
     const text = JSON.stringify(own);
-    for (const shown of [ASKED.code, 'Gạch', '901', ASKED.password, ASKED.keyHash]) {
+    for (const shown of [CODE, 'Phú', '901']) {
       expect(text).not.toContain(shown);
     }
     expect(Object.keys(lines[0] ?? {}).sort()).toEqual([
@@ -278,14 +285,13 @@ describe('credo is told by one fixed log line when a request is saved', () => {
     ]);
   });
 
-  it('writes none for a refused request: a taken code, a bad body, a kept code', async () => {
+  it('writes none for a refused request: a body with a code, a name with no letter', async () => {
     const t = await stack();
     await t.ask();
     t.lines.length = 0;
 
-    expect((await t.ask({ ...ASKED, keyHash: 'ef'.repeat(32) })).statusCode).toBe(409);
-    expect((await t.ask({ ...ASKED, code: 'x' })).statusCode).toBe(400);
-    expect((await t.ask({ ...ASKED, code: 'operator' })).statusCode).toBe(409);
+    expect((await t.ask({ ...ASKED, name: '公司 123' })).statusCode).toBe(400);
+    expect((await t.ask({ ...ASKED, code: 'operator' })).statusCode).toBe(400);
 
     expect(told(t.lines)).toEqual([]);
   });

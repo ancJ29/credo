@@ -16,7 +16,6 @@ export const GUARDS: Record<string, Rule> = {
   'PUT /api/pictures/:kind': 'settings.canEdit',
   'POST /api/auth/sign-in': 'company',
   'POST /api/auth/sign-in-qr': 'company',
-  'POST /api/auth/sign-up-key': 'company',
   'GET /api/auth/methods': 'company',
   'POST /api/auth/sign-out': 'company',
   'GET /api/auth/me': 'person',

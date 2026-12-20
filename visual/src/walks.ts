@@ -92,8 +92,6 @@ export type Scene = {
   noQr?: true;
   /** No one is allowed to deliver yet: the data set's drivers' departments lack the right. */
   noDrivers?: true;
-  /** The address of a company's sign-up that an operator refused: this phone made it, holds its key, and meets its refusal. */
-  refusedSignUp?: string;
   /** A delivered request whose picture never arrived: the driver asked where to send it and delivered. */
   photoLost?: true;
   /** A company as it is made, its admin alone in it and the first setup in this state: it speaks Vietnamese alone, so its scene and its steps are in Vietnamese whatever language the page draws. */
@@ -156,18 +154,15 @@ export const PARTS: Part[] = [
 const personAt = (code: string) => `/staff/${DEMO_EMPLOYEES.find((p) => p.code === code)!.id}`;
 
 /** A company's name as its asker types it, which makes the address the data set does not hold. */
-/** The address of the sign-up the refused-sign-up scene's operator refused. */
-const REFUSED_SIGN_UP = 'gach-men-phu-quy';
 const SIGN_UP_NAME: Step = { fill: 'signUp.name', text: 'Gạch Men Phú Quý' };
 
-/** The other three boxes of a company's sign-up: her own name, the phone and the password. */
+/** The other two boxes of a company's sign-up: her own name and the phone. */
 const SIGN_UP_REST: Step[] = [
   { fill: 'signUp.contactName', text: 'Lê Hoàng Nam' },
   { fill: 'signUp.contactPhone', text: '0903 111 222' },
-  { fill: 'signUp.password', text: 'Gach-Men-2026!' },
 ];
 
-/** A company's sign-up form, filled as its asker fills it: three boxes, the address made from the name. */
+/** A company's sign-up form, filled as its asker fills it: three boxes. */
 const SIGN_UP_FILLED: Step[] = [SIGN_UP_NAME, ...SIGN_UP_REST];
 
 /** The add dialog's fold of the rest, opened as a person opens it before typing in it. */
@@ -589,10 +584,11 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/sign-up', steps: SIGN_UP_FILLED },
         sentence: {
-          en: 'A company asks to start: four boxes filled and the address made from the name, in credo’s own card',
-          vi: 'Một công ty xin mở: bốn ô đã điền và địa chỉ làm từ tên, trong thẻ riêng của Credo',
+          en: 'A company asks to start: three boxes filled (the company, her name, her phone), in credo’s own card',
+          vi: 'Một công ty xin mở: ba ô đã điền (công ty, tên của bạn, số điện thoại), trong thẻ riêng của Credo',
         },
-        question: 'Would a company know what to fill in, and that an operator checks it first?',
+        question:
+          'Would a company know what to fill in, and that Credo calls and sends the sign-in details?',
       },
       {
         id: '18-sign-up-taken',
@@ -600,19 +596,14 @@ export const WALKS: Walk[] = [
         path: 'wrong',
         scene: {
           path: '/sign-up',
-          steps: [
-            SIGN_UP_NAME,
-            { press: 'signUp.changeAddress' },
-            { fill: 'signUp.code', text: 'hoa-sen' },
-            ...SIGN_UP_REST,
-            { press: 'signUp.submit' },
-          ],
+          cue: 'signUp:409',
+          steps: [...SIGN_UP_FILLED, { press: 'signUp.submit' }, { see: 'signUp.taken' }],
         },
         sentence: {
-          en: 'The address she chose is taken: said on the address itself',
-          vi: 'Địa chỉ bạn chọn đã có người dùng: báo ngay ở ô địa chỉ',
+          en: 'Every address the name makes is taken: said under the company name',
+          vi: 'Mọi địa chỉ làm từ tên này đã có người dùng: báo ngay dưới ô tên công ty',
         },
-        question: 'Does it say the address is taken, and where to change it?',
+        question: 'Does it say the name is taken, and to add a word to the company name?',
       },
       {
         id: '19-sign-up-sent',
@@ -623,10 +614,10 @@ export const WALKS: Walk[] = [
           steps: [...SIGN_UP_FILLED, { press: 'signUp.submit' }, { see: 'signUp.waitingTitle' }],
         },
         sentence: {
-          en: 'On her phone, at her company’s address: what happens next, and the address to copy',
-          vi: 'Trên điện thoại của quản trị công ty, tại địa chỉ công ty: điều gì xảy ra tiếp theo và địa chỉ để sao chép',
+          en: 'On her phone, after sending: what happens next, with no address and no password',
+          vi: 'Trên điện thoại của quản trị công ty, sau khi gửi: điều gì xảy ra tiếp theo, không có địa chỉ và không có mật khẩu',
         },
-        question: 'Does it say what happens next, and which address to open once approved?',
+        question: 'Does it say what happens next: Credo calls, then sends the sign-in details?',
       },
       {
         id: '20-address-waiting',
@@ -758,23 +749,6 @@ export const WALKS: Walk[] = [
         },
         question:
           'Would the admin know where to add a field every customer carries, and what each one is?',
-      },
-      {
-        id: '30-sign-up-refused',
-        number: 30,
-        path: 'wrong',
-        scene: {
-          path: `/login?client-code=${REFUSED_SIGN_UP}`,
-          out: true,
-          refusedSignUp: REFUSED_SIGN_UP,
-          steps: [{ see: 'signUp.refusedTitle' }],
-        },
-        sentence: {
-          en: 'The phone of a company credo did not open: one sentence saying so, and the way to sign up again',
-          vi: 'Điện thoại của công ty mà Credo chưa mở: một câu nói rõ điều đó, và nút đăng ký lại',
-        },
-        question:
-          'Does it say plainly that credo did not open the company, and how to sign up again?',
       },
       {
         id: '31-settings-deliveries',
@@ -984,14 +958,15 @@ export const WALKS: Walk[] = [
           steps: [
             { press: 'operator.approve' },
             { press: 'operator.approve' },
-            { see: 'operator.approved', with: { name: 'Sơn Hà Vật Liệu' } },
+            { see: 'operator.approvedTitle', with: { name: 'Sơn Hà Vật Liệu' } },
           ],
         },
         sentence: {
-          en: 'An approval: the company is made, and open at its address',
-          vi: 'Đã duyệt: công ty được tạo, và mở tại địa chỉ của mình',
+          en: 'An approval: the sheet of what to send her (the sign-in link, her phone and the first password), each to copy',
+          vi: 'Đã duyệt: tờ thông tin để gửi cho chị ấy (đường dẫn đăng nhập, số điện thoại và mật khẩu khởi tạo), mỗi mục có nút sao chép',
         },
-        question: 'Does it say the company is approved and open, and is it in the list?',
+        question:
+          'Does it hold what you send her to sign in: the link, her phone and the password?',
       },
       {
         id: 'op-14-staff-switches',

@@ -2,13 +2,7 @@ import { ErrorBoundary } from './frame/ErrorBoundary';
 import { NewVersion } from './components/organisms/NewVersion';
 import { useDialogOpen } from './newVersion';
 import { Offer } from './parts/Offer';
-import {
-  companyOwnAddress,
-  type Language,
-  settingsShownOf,
-  type SessionReply,
-  type UserView,
-} from '@credo/shared';
+import { type Language, settingsShownOf, type SessionReply, type UserView } from '@credo/shared';
 import { QueryClientProvider, replaceEqualDeep } from '@tanstack/react-query';
 import { Fragment, type ReactElement, Suspense, lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -64,7 +58,6 @@ import { OwnPasskeyPage } from './pages/client/OwnPasskeyPage';
 import { OwnPasskeysPage } from './pages/client/OwnPasskeysPage';
 import { OwnPasswordPage } from './pages/client/OwnPasswordPage';
 import { QrLanding } from './pages/client/QrLanding';
-import { RefusedSignUp } from './pages/client/RefusedSignUp';
 import { SettingsPage } from './pages/client/SettingsPage';
 import { Shell } from './frame/Shell';
 import { StaffAddPage, StaffListPage } from './pages/client/StaffListPage';
@@ -274,7 +267,6 @@ function ClientAppBody({
     queries,
     retry,
     scanRemember,
-    secret,
     setAsked,
     setBehind,
     setChosen,
@@ -307,20 +299,7 @@ function ClientAppBody({
         {phase === 'unknown' ? (
           <UnknownClient />
         ) : phase === 'waiting' ? (
-          <WaitingClient
-            address={
-              code !== null && secret !== null
-                ? companyOwnAddress(window.location.origin, code)
-                : undefined
-            }
-          />
-        ) : phase === 'refused' ? (
-          <RefusedSignUp
-            onAgain={() => {
-              device.clearSignUpKey(String(code));
-              void navigate('/sign-up');
-            }}
-          />
+          <WaitingClient onOpen={retry} />
         ) : (
           <Boot status={phase} onRetry={retry} />
         )}
@@ -491,9 +470,7 @@ function ClientAppBody({
   const inviting = qr === null && invitation !== null && inviteStatus !== 'done';
   const landing =
     !user &&
-    ((qr !== null && qrStatus !== 'done') ||
-      (invitation !== null && inviteStatus !== 'done') ||
-      secret !== null);
+    ((qr !== null && qrStatus !== 'done') || (invitation !== null && inviteStatus !== 'done'));
   const chooseLanguage = (next: Language) => {
     device.setLanguage(next);
     setChosen(next);

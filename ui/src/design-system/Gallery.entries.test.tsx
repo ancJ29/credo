@@ -666,8 +666,6 @@ describe('Gallery', () => {
       'One language, no switch',
       'An address with no company',
       'Waiting for approval',
-      'Waiting, on her phone',
-      'Sign-up not approved',
     ]);
     const plate = (name: string) => within(part().getByRole('figure', { name }));
     const switchOf = (name: string) =>
@@ -913,8 +911,7 @@ describe('Gallery', () => {
     const fill = (text: string, values: Record<string, string>) =>
       Object.entries(values).reduce((made, [name, v]) => made.replaceAll(`{{${name}}}`, v), text);
     const NAME = 'Gạch Men Phú Quý';
-    // 1. The door card's three: the form with the address as a grey line, the address she chose and
-    // was refused, the password's rules ticked as it is typed.
+    // 1. The door card's two: the form with its three boxes, and the name refused as taken.
     open(`${BASE}/organisms/door-card`);
     const card = (name: string) => within(part().getByRole('figure', { name }));
     expect(stateNames().slice(8)).toEqual(DOOR_CARD_STATES.slice(8));
@@ -924,15 +921,12 @@ describe('Gallery', () => {
     for (const label of [words.signUp.name, words.signUp.contactName, words.signUp.contactPhone]) {
       expect(form.getByRole('textbox', { name: label }), label).toBeDefined();
     }
-    expect(form.getByLabelText(words.signUp.password, { exact: false })).toBeDefined();
+    expect(form.getAllByRole('textbox')).toHaveLength(3);
+    expect(form.queryByLabelText(/Mật khẩu|Password/)).toBeNull();
     expect(
-      part().getByRole('figure', { name: 'A company’s sign-up' }).querySelector('[data-proposal]')
-        ?.textContent,
-    ).toBe(fill(words.signUp.address, { address: 'phu-quy.example.test' }));
-    expect(form.getByRole('button', { name: words.signUp.changeAddress })).toBeDefined();
-    expect(form.queryByRole('textbox', { name: words.signUp.code })).toBeNull();
+      part().getByRole('figure', { name: 'A company’s sign-up' }).querySelector('[data-proposal]'),
+    ).toBeNull();
     expect(form.getByText(words.signUp.phoneHint)).toBeDefined();
-    expect(form.getByText(words.person.passwordHint)).toBeDefined();
     expect(form.getByRole('button', { name: words.signUp.submit })).toBeDefined();
     // The sample is drawn, not sent: a press on its button must not load the page again.
     const sample = form.getByRole('button', { name: words.signUp.submit }).closest('form')!;
@@ -940,21 +934,15 @@ describe('Gallery', () => {
     fireEvent(sample, sent);
     expect(sent.defaultPrevented).toBe(true);
     expect(form.queryByText(words.signUp.taken)).toBeNull();
-    const taken = card('An address taken');
-    expect(taken.getByRole('textbox', { name: words.signUp.code })).toBeDefined();
+    const taken = card('A name taken');
     expect(taken.getByText(words.signUp.taken)).toBeDefined();
     expect(taken.getByRole('button', { name: words.signUp.submit })).toBeDefined();
-    const typing = card('A password being typed');
-    expect(typing.queryByText(words.person.passwordHint)).toBeNull();
-    expect(typing.getByText(words.person.passwordRules.length)).toBeDefined();
     cleanup();
     // 2. The unknown address and the waiting screen, on the door's page.
     const doorPage = ENTRIES.find((each) => each.name === 'DoorPage')!;
     expect(doorPage.states.slice(3).map((state) => state.name)).toEqual([
       'An address with no company',
       'Waiting for approval',
-      'Waiting, on her phone',
-      'Sign-up not approved',
     ]);
     drawn(doorPage);
     // The door plates' language is the one the page last picked, which an earlier test may have
@@ -970,20 +958,14 @@ describe('Gallery', () => {
     expect(waiting.getByRole('heading', { name: dict.signUp.waitingTitle })).toBeDefined();
     expect(waiting.getByText(dict.signUp.waitingText)).toBeDefined();
     expect(inSample(waiting.queryAllByRole('link'))).toHaveLength(0);
-    const own = card('Waiting, on her phone');
-    expect(own.getByText(dict.signUp.waitingOwn)).toBeDefined();
-    expect(own.getByRole('button', { name: new RegExp(dict.signUp.copyAddress) })).toBeDefined();
-    expect(own.getByText(dict.signUp.waitingElsewhere)).toBeDefined();
-    const refused = card('Sign-up not approved');
-    expect(refused.getByRole('heading', { name: dict.signUp.refusedTitle })).toBeDefined();
-    expect(refused.getByText(dict.signUp.refusedText)).toBeDefined();
-    expect(refused.getByRole('button', { name: dict.signUp.again })).toBeDefined();
+    expect(waiting.getByRole('button', { name: dict.signUp.waitingOpen })).toBeDefined();
     cleanup();
-    // 3. The list page's two: the waiting rows above the companies, and a refusal asked.
+    // 3. The list page's three: the waiting rows above the companies, a refusal asked, and an approval made.
     const list = ENTRIES.find((each) => each.name === 'The list page')!;
     expect(list.states.slice(9).map((state) => state.name)).toEqual([
       'Waiting for approval',
       'A refusal asked',
+      'An approval made',
       'Customers, rows',
       'Customers, own columns',
       'Products',
@@ -1025,6 +1007,14 @@ describe('Gallery', () => {
     expect(asked.getByText(dict.operator.refuseAsk)).toBeDefined();
     expect(asked.getByRole('button', { name: dict.operator.refuseConfirm })).toBeDefined();
     expect(asked.getByRole('button', { name: dict.operator.refuseCancel })).toBeDefined();
+    const made = barIn('An approval made');
+    expect(
+      made.getByRole('dialog', {
+        name: new RegExp(fill(dict.operator.approvedTitle, { name: NAME })),
+      }),
+    ).toBeDefined();
+    expect(made.getByLabelText(dict.operator.firstPassword)).toBeDefined();
+    expect(made.getByRole('button', { name: dict.parts.done })).toBeDefined();
     // 4. The words: Vietnamese beside English.
     expect(words.signUp.title).toBe('Đăng ký công ty của bạn');
     expect(words.operator.approve).toBe('Duyệt');

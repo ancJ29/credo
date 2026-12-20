@@ -190,7 +190,6 @@ const STALE_AFTER = {
   issueQr: NOTHING,
   issueInvite: NOTHING,
   signInQr: NOTHING,
-  tradeSignUpKey: NOTHING,
   changePassword: NOTHING,
   getPhoto: NOTHING,
 } satisfies Record<keyof Api, QueryKey[]>;

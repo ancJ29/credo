@@ -74,8 +74,8 @@ describe('The route list: every route names who may call it, and every route tha
     expect(declared.length + exempt.length).toBe(changing.length);
     expect({ declared: declared.length, exempt: exempt.length, total: changing.length }).toEqual({
       declared: 74,
-      exempt: 25,
-      total: 99,
+      exempt: 24,
+      total: 98,
     });
   });
 
@@ -103,7 +103,6 @@ describe('The route list: every route names who may call it, and every route tha
       'POST /api/auth/sign-in',
       'POST /api/auth/sign-in-qr',
       'POST /api/auth/sign-out',
-      'POST /api/auth/sign-up-key',
       'POST /api/copies',
       'POST /api/first-setup/quiet',
       'POST /api/operator/join',

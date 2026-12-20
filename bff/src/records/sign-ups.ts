@@ -43,14 +43,19 @@ export async function addSignUp(
     : 'sent';
 }
 
-/** Whether the request under a code is this very one: it parses and holds this key's hash. The same
- * boxes pressed twice send the same hash. */
+/** Whether the request under a code is this very one: it parses and holds the same company name, owner's
+ * name and phone. The same boxes pressed twice send the same three. */
 export async function sentBefore(
   storage: CStorageClient,
   code: string,
-  keyHash: string,
+  sent: { name: string; contactName: string; contactPhone: string },
 ): Promise<boolean> {
   const held = await storage.getRecord(recordKeys.signUp(code));
   const read = held ? storedSignUpSchema.safeParse(held.data) : null;
-  return read?.success === true && read.data.keyHash === keyHash;
+  return (
+    read?.success === true &&
+    read.data.name === sent.name &&
+    read.data.contactName === sent.contactName &&
+    read.data.contactPhone === sent.contactPhone
+  );
 }

@@ -90,7 +90,7 @@ export function App(props: Props) {
         test={props.test}
         {...props.look}
       >
-        <SignUpPage api={props.api} device={props.device} />
+        <SignUpPage api={props.api} />
       </Providers>
     );
   }

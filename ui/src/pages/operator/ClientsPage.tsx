@@ -21,6 +21,7 @@ import { companyAddress } from '../../companyGroups';
 import { dayOf } from '../../day';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { Loaded } from '../../frame/Loaded';
+import { ApprovedSheet } from '../../parts/ApprovedSheet';
 import { CompanySheet } from '../../parts/CompanySheet';
 import { useQuick } from '../../quick';
 import { useLoad, type OperatorPageProps } from '../../page';
@@ -60,6 +61,10 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
   const sending = useRef(false);
   const approving = useSave<null>({ onSignedOut });
   const refusing = useSave<null>({ onSignedOut });
+  /** The company an approval just made, with the first password the server made for its owner: the sheet of what to send her, kept in this page's state alone, so closed it is gone. */
+  const [made, setMade] = useState<{ company: WaitingSignUp; password: string | null } | null>(
+    null,
+  );
   const [said, setSaid] = useState<
     | { kind: 'approved' | 'copied'; name: string }
     | { kind: 'taken' | 'failed' | 'unavailable' | 'clipboard' }
@@ -77,6 +82,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
     if (result.kind === 'taken') return setSaid({ kind: 'taken' });
     signUps.put(latest.current.filter((other) => other.code !== one.code));
     setSaid({ kind: 'approved', name: one.name });
+    setMade({ company: one, password: result.password });
     loaded.reload();
   }
 
@@ -272,6 +278,13 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
               t('operator.approveAsk'),
             ],
           }}
+        />
+      )}
+      {made && (
+        <ApprovedSheet
+          company={made.company}
+          password={made.password}
+          onDone={() => setMade(null)}
         />
       )}
       {refused && (

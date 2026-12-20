@@ -69,9 +69,6 @@ export const recordKeys = {
      * record, never inside the root's sign-in record, which an older back end would refuse to read
      * after a rollback. A company credo made has none. */
     ownerPhone: `tenant.${id}.owner-phone`,
-    /** The key a company's sign-up left on its owner's phone: the hash of a secret, written before the
-     * index when a request that held one is approved, removed by its one trade. Its own record. */
-    signUpKey: `tenant.${id}.sign-up-key`,
     /** The demo seed's ledger for the tenant, the seed's alone: the BFF never reads it, and its key
      * starts with none of the prefixes the BFF lists. */
     seed: `tenant.${id}.seed`,

@@ -341,6 +341,8 @@ describe('the waiting companies above the list', () => {
   afterEach(() => vi.useRealTimers());
 
   const sentAt = Date.UTC(2026, 10, 3, 12);
+  /** The first password the approval answers. */
+  const MADE = 'k7@Qm4xT!p2W';
   const waiting = {
     code: 'son-ha',
     name: 'Sơn Hà Vật Liệu',
@@ -352,7 +354,9 @@ describe('the waiting companies above the list', () => {
     const api = {
       listClients: vi.fn(() => Promise.resolve(SOME)),
       listSignUps: vi.fn(() => Promise.resolve([waiting])),
-      approveSignUp: vi.fn(() => Promise.resolve({ kind: 'approved' as const, link: '/login' })),
+      approveSignUp: vi.fn(() =>
+        Promise.resolve({ kind: 'approved' as const, link: '/login', password: MADE }),
+      ),
       refuseSignUp: vi.fn(() => Promise.resolve()),
       ...extra,
     };
@@ -512,18 +516,54 @@ describe('the waiting companies above the list', () => {
     await waitFor(() => expect(onSignedOut).toHaveBeenCalledOnce());
   });
 
-  it('approves a company: says so by its name, takes it off the waiting rows and reads the companies again', async () => {
+  it('approves a company: opens the sheet of what to send her (the link, her phone and the password, each to copy), and "Done" closes it, leaving the line that says so, the waiting rows without it and the companies read again', async () => {
     const api = apiOf();
     await screen.findByText(waiting.name);
 
     await approve();
 
+    const sheet = await screen.findByRole('dialog');
+    expect(
+      within(sheet).getByText(words.operator.approvedTitle.replace('{{name}}', waiting.name)),
+    ).toBeTruthy();
+    expect(
+      within(sheet).getByText(
+        words.operator.approvedIntro.replace('{{contactName}}', waiting.contactName),
+      ),
+    ).toBeTruthy();
+    expect(within(sheet).getByLabelText(words.operator.link)).toBeTruthy();
+    expect(within(sheet).getByDisplayValue('0903-555-012')).toBeTruthy();
+    expect(within(sheet).getByDisplayValue(MADE)).toBeTruthy();
+    expect(
+      within(sheet).getAllByRole('button', { name: new RegExp(words.operator.copy) }),
+    ).toHaveLength(3);
+    await userEvent.click(within(sheet).getByRole('button', { name: words.parts.done }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Closed, the password is gone from the page.
+    expect(screen.queryByDisplayValue(MADE)).toBeNull();
     expect((await screen.findByRole('status')).textContent).toContain(
       words.operator.approved.replace('{{name}}', waiting.name),
     );
     expect(api.approveSignUp).toHaveBeenCalledExactlyOnceWith('son-ha');
     expect(screen.queryByRole('button', { name: words.operator.approve })).toBeNull();
     expect(api.listClients).toHaveBeenCalledTimes(2);
+  });
+
+  it('from an older BFF, which made no password, the sheet holds the link and the phone and no password row', async () => {
+    apiOf({
+      approveSignUp: vi.fn(() =>
+        Promise.resolve({ kind: 'approved' as const, link: '/login', password: null }),
+      ),
+    });
+    await screen.findByText(waiting.name);
+
+    await approve();
+
+    const sheet = await screen.findByRole('dialog');
+    expect(
+      within(sheet).getAllByRole('button', { name: new RegExp(words.operator.copy) }),
+    ).toHaveLength(2);
+    expect(within(sheet).queryByLabelText(words.operator.firstPassword)).toBeNull();
   });
 
   it('asks before an approval in a window: the company, its code, its owner and what opens; the row’s press sends nothing and Not now keeps the request', async () => {
@@ -563,7 +603,8 @@ describe('the waiting companies above the list', () => {
   });
 
   it('two presses on the window’s Approve send one approval, which is busy until the answer and closes the window', async () => {
-    let answer: (value: { kind: 'approved'; link: string }) => void = () => undefined;
+    let answer: (value: { kind: 'approved'; link: string; password: string }) => void = () =>
+      undefined;
     const api = apiOf({
       approveSignUp: vi.fn(
         () =>
@@ -582,8 +623,12 @@ describe('the waiting companies above the list', () => {
 
     expect(api.approveSignUp).toHaveBeenCalledExactlyOnceWith('son-ha');
     expect(screen.getByRole('dialog')).toBeTruthy();
-    act(() => answer({ kind: 'approved', link: '/login' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    act(() => answer({ kind: 'approved', link: '/login', password: MADE }));
+    // The window gives way to the sheet of what to send her.
+    expect(
+      await screen.findByText(words.operator.approvedTitle.replace('{{name}}', waiting.name)),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.operator.approve })).toBeNull();
     expect(api.approveSignUp).toHaveBeenCalledTimes(1);
   });
 

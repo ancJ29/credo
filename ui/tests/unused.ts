@@ -41,7 +41,6 @@ export const staffCalls = {
   issueQr: down,
   issueInvite: down,
   signInQr: down,
-  tradeSignUpKey: down,
   changePassword: down,
   getPhoto: down,
   savePhoto: down,
