@@ -4,10 +4,8 @@ import {
   clientLinkPath,
   codeCandidates,
   codeFromName,
-  DAY_MS,
   normalisePhone,
   recordKeys,
-  SIGN_UP_KEY_DAYS,
   signUpReplySchema,
   signUpRequestSchema,
   SIGN_UPS_WAITING_MAX,
@@ -20,7 +18,6 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { declare, operatorOf } from '../audit';
 import { guarded, open, operatorOn, operatorOnly } from '../guard';
-import { hashPassword } from '../calling/password';
 import { HttpError, parse } from '../errors';
 import { createClientFromSignUp } from '../records/clients';
 import { every } from '../records/records';
@@ -52,14 +49,13 @@ const codeOf = (key: string) => key.slice(recordKeys.signUpPrefix.length);
 /**
  * A company asks to start, with no session and no company: the one route anyone can call that
  * writes a record, so its limits are the whole of its defence. In this order, each before the next
- * costs anything: the body under its schema (the name, a real phone, the password by the app's rule,
- * the hash of the owner's key, and an address only where she chose one), the same request pressed again answered with its own address, the queue counted (at most
- * `SIGN_UPS_WAITING_MAX` wait, else 503, writing nothing), then the addresses tried in turn (hers
- * alone; or the name's, then `-2` to `-9`): one already held is passed over (a chosen one is a 409),
- * one that waits under this very hash is the same request pressed again and answers its address,
- * and the password is hashed once, only when a free address is found. The request holds the hashes
- * alone, and the answer names the code and nothing else. It makes no company: no index line,
- * settings or root.
+ * costs anything: the body under its schema (the name, the owner's name and a real phone; no
+ * address, password or key, which a body holding is a 400), the same request pressed again answered with
+ * its own address, the queue counted (at most `SIGN_UPS_WAITING_MAX` wait, else 503, writing nothing),
+ * then the addresses the name makes tried in turn (the proposal, then `-2` to `-9`): one already held
+ * is passed over, and one that waits under this very name, owner and phone is the same request pressed again and answers
+ * its address. Nothing is hashed here, no key is made, and the answer names the code and nothing else. It makes no
+ * company: no index line, settings or root; the approval makes the first password.
  */
 export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Deps) {
   app.post(
@@ -69,13 +65,13 @@ export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Dep
     }),
     async (request, reply) => {
       const body = parse(signUpRequestSchema, request.body);
-      // The address she chose, or the one her name makes; a name with no Latin letter makes none.
-      const proposal = body.code ?? codeFromName(body.name);
+      // The address her name makes; a name with no Latin letter makes none. It is tried at `-2` to `-9` after.
+      const proposal = codeFromName(body.name);
       if (proposal === null) throw new HttpError(400, 'Bad request');
-      // Her own address is tried alone; one made from the name is tried at `-2` to `-9` after it.
-      const tried = body.code === undefined ? codeCandidates(proposal) : [proposal];
-      const sentBefore = (code: string) => wasSentBefore(storage, code, body.keyHash);
-      // The same boxes pressed twice send the same hash: that is one request, and it keeps its address. It is answered with its own address before the queue is counted:
+      const tried = codeCandidates(proposal);
+      const sent = { ...body, contactPhone: normalisePhone(body.contactPhone) };
+      const sentBefore = (code: string) => wasSentBefore(storage, code, sent);
+      // The same boxes pressed twice are the same name, owner and phone: that is one request, and it keeps its address. It is answered with its own address before the queue is counted:
       // the twentieth to wait is not told it is full.
       for (const code of tried) {
         if (await sentBefore(code))
@@ -84,16 +80,12 @@ export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Dep
       if ((await countSignUps(storage)) >= SIGN_UPS_WAITING_MAX) {
         throw new HttpError(503, 'Please try again later');
       }
-      let passwordHash: string | undefined;
       for (const code of tried) {
         if (await codeIsHeld(storage, code)) continue;
-        passwordHash ??= await hashPassword(body.password);
         const sent = await addSignUp(storage, code, {
           name: body.name,
           contactName: body.contactName,
           contactPhone: normalisePhone(body.contactPhone),
-          passwordHash,
-          keyHash: body.keyHash,
           sentAt: now(),
         });
         if (sent === 'taken') {
@@ -111,7 +103,7 @@ export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Dep
     },
   );
 
-  /** The waiting requests, oldest first, for the operator: each with its code and no hash. */
+  /** The waiting requests, oldest first, for the operator: each with its code and nothing else of the request. */
   app.get(
     signUpRoutes.list,
     guarded(operatorOnly, { exempt: 'a list changes no client’s data' }),
@@ -132,10 +124,10 @@ export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Dep
   );
 
   /**
-   * An approval makes the company as the operator's add does, but with the root's password hash the
-   * request carries, unchanged, so no password is minted or answered; then the request goes. A code
-   * made meanwhile is a 409 and the request stays for a refusal. The entry is the add's, "client
-   * made", naming the new company and no password. A request that fails to go after the company is
+   * An approval makes the company as the operator's add does, with a first password made by the app's
+   * rule and answered once beside the link; then the request goes. A code made meanwhile is a 409 and
+   * the request stays for a refusal. The entry is the add's, "client made", naming the new company and
+   * no password. A request that fails to go after the company is
    * made is a harmless leftover: its code is the company's now, so no one can ask it again.
    */
   app.post<{ Params: { code: string } }>(
@@ -150,31 +142,23 @@ export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Dep
       if (!waiting) throw new HttpError(404, 'Not found');
       const asked = storedSignUpSchema.parse(waiting.data);
       const owner = ownerPhoneOf(asked.contactPhone);
-      const made = await createClientFromSignUp(
-        storage,
-        {
-          code: code.data,
-          name: asked.name,
-          madeAt: now(),
-          ...owner,
-          owner: {
-            name: asked.contactName,
-            ...(owner.ownerPhone === undefined ? {} : { phone: owner.ownerPhone }),
-          },
-          // A request that holds a key hands it on: it trades once for the owner's sign-in.
-          ...(asked.keyHash === undefined
-            ? {}
-            : { signUpKey: { hash: asked.keyHash, expiresAt: now() + SIGN_UP_KEY_DAYS * DAY_MS } }),
+      const made = await createClientFromSignUp(storage, {
+        code: code.data,
+        name: asked.name,
+        madeAt: now(),
+        ...owner,
+        owner: {
+          name: asked.contactName,
+          ...(owner.ownerPhone === undefined ? {} : { phone: owner.ownerPhone }),
         },
-        asked.passwordHash,
-      );
+      });
       if (made === 'taken') throw new HttpError(409, 'That code is taken');
       declare(request, operatorOf(operator), made.id, made.id).saved(null, {
         code: code.data,
         name: asked.name,
       });
       await storage.removeRecord(key, waiting.tag);
-      return reply.status(200).send({ link: clientLinkPath(code.data) });
+      return reply.status(200).send({ link: clientLinkPath(code.data), password: made.password });
     },
   );
 

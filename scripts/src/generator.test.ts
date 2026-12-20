@@ -319,6 +319,14 @@ describe('the demo generator', () => {
 
     expect(listed.statusCode).toBe(200);
     expect(listed.json()).toEqual({ signUps: DEMO_SIGN_UPS });
+    // The request holds its three boxes and the day, and no password hash.
+    const kept = await storage.getRecord(recordKeys.signUp(DEMO_SIGN_UPS[0]?.code ?? ''));
+    expect(Object.keys(kept?.data as object).sort()).toEqual([
+      'contactName',
+      'contactPhone',
+      'name',
+      'sentAt',
+    ]);
   });
 
   it('The data set names the root as the BFF does, so the fake’s sign-in is the real one’s', () => {

@@ -7,7 +7,6 @@ import {
   type OptionsReply,
   manifestAddress,
   parseQr,
-  parseSignUpKeyFragment,
   type SessionReply,
   type UserView,
 } from '@credo/shared';
@@ -20,9 +19,6 @@ import { boot, SIGNED_OUT } from './boot';
 import { useFirstSetup } from './useFirstSetup';
 import { withStaleMarks } from './queries';
 import { clearCopies, copyPersisters, type KeyValue, persistCopies } from './copies';
-
-/** How often a waiting company's page asks whether it has opened, while it is in view. */
-const WAITING_ASK_MS = 20_000;
 
 /** The language a device shows once the settings are known: its user's choice, while the company
  * still offers it, else the company's default. */
@@ -84,9 +80,7 @@ export function useClientBoot({
         asking.current = false;
       });
   };
-  const [phase, setPhase] = useState<'loading' | 'unavailable' | 'unknown' | 'waiting' | 'refused'>(
-    'loading',
-  );
+  const [phase, setPhase] = useState<'loading' | 'unavailable' | 'unknown' | 'waiting'>('loading');
   const [doc, setDoc] = useState<ConfigDoc | null>(null);
   const [user, setUser] = useState<UserView | null>(null);
   const setup = useFirstSetup();
@@ -110,19 +104,10 @@ export function useClientBoot({
     ownerPhone?: boolean;
   } | null>(null);
   /** What the address named when the app opened; the sign-in's own navigation does not change it. */
-  const { search, hash, pathname } = useLocation();
+  const { search } = useLocation();
   const [linked] = useState(
     () => (address === undefined ? null : companyOfAddress(address)) ?? linkedCode(search),
   );
-  /** The key a sign-up carried here after `#`, from the page of another address: it is kept on this phone
-   * for this company at once, and the address is then cleared of it, so it is never in a history or a
-   * shared link. */
-  const [carried] = useState(() => {
-    const secret = parseSignUpKeyFragment(hash);
-    const company = clientCodeSchema.safeParse(linked ?? device.clientCode());
-    if (secret !== null && company.success) device.setSignUpKey(company.data, secret);
-    return secret !== null && company.success;
-  });
   /** The QR code the address carried when the app opened: it signs this device in once the
    * settings are known, and the address is then cleared of it. */
   const [qr] = useState(() => parseQr(new URLSearchParams(search).get('qr')));
@@ -141,12 +126,6 @@ export function useClientBoot({
   /** The card's "Remember me" as it stood when "Use a QR code" was pressed. */
   const [scanRemember, setScanRemember] = useState(true);
   const navigate = useNavigate();
-  useEffect(() => {
-    if (carried) void navigate({ pathname, search }, { replace: true });
-    // Once, as the app opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const [attempt, setAttempt] = useState(0);
   /** The company the address or the device names, for the head's link to its phone-app description. */
   const named = clientCodeSchema.safeParse(linked ?? device.clientCode());
@@ -177,64 +156,24 @@ export function useClientBoot({
   // Once at boot: a kept narrowing never read again would stay in the browser for good.
   useEffect(() => device.sweepLists(), [device]);
 
-  /** What the settings read found, taken in: the company open, or the screen of the address. An address
-   * that is unknown to the phone that made its sign-up is the refusal of it. */
+  /** What the settings read found, taken in: the company open, or the screen of the address. */
   const settle = useCallback(
     (found: Found) => {
-      if (found.kind !== 'ready') {
-        const own = code !== null && device.signUpKey(code) !== null;
-        return setPhase(found.kind === 'unknown' && own ? 'refused' : found.kind);
-      }
+      if (found.kind !== 'ready') return setPhase(found.kind);
       // Kept, so the next boot speaks this language while the settings load, or fail to.
       device.setShownLanguage(languageShown(found.doc.config, device.language()));
       setDoc(found.doc);
       setUser(found.user);
       take(found.firstSetup);
     },
-    [device, code, take],
-  );
-
-  /** The settings read once more where it said the address is unknown: one such answer is not believed
-   * (an approval between the server's two reads looks the same for a moment), two in a row are. */
-  const confirmed = useCallback(
-    async (found: Found) => {
-      if (found.kind !== 'unknown') return found;
-      const again = await boot(api, device, linked, copyStore);
-      return again.kind === 'unknown' ? found : again;
-    },
-    [api, device, linked, copyStore],
+    [device, take],
   );
 
   useEffect(() => {
-    void boot(api, device, linked, copyStore)
-      // The phone that made the sign-up asks twice before it believes its company is unknown.
-      .then((found) =>
-        code !== null && device.signUpKey(code) !== null ? confirmed(found) : found,
-      )
-      .then(settle);
+    void boot(api, device, linked, copyStore).then(settle);
     // A retry runs the boot again; nothing else does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, device, linked, copyStore, attempt]);
-
-  // A company that waits is asked again every `WAITING_ASK_MS` while the page is in view, and at once when
-  // she comes back to it; a failed ask changes nothing on the screen. Hidden, nothing is asked.
-  useEffect(() => {
-    if (phase !== 'waiting' || doc) return;
-    const ask = () => {
-      if (document.visibilityState !== 'visible') return;
-      void boot(api, device, linked, copyStore)
-        .then(confirmed)
-        .then((found) => {
-          if (found.kind !== 'waiting' && found.kind !== 'unavailable') settle(found);
-        });
-    };
-    const timer = setInterval(ask, WAITING_ASK_MS);
-    document.addEventListener('visibilitychange', ask);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', ask);
-    };
-  }, [phase, doc, api, device, linked, copyStore, confirmed, settle]);
 
   /** A session the service gave: kept on the device (for good where `remember`), the copies of the last person emptied, the person set. */
   const enter = useCallback(
@@ -310,32 +249,6 @@ export function useClientBoot({
     void navigate('/', { replace: true });
   }, [user, navigate]);
 
-  /** The secret a sign-up left on this phone for this company, while there is no sign-in: once the
-   * company is open it is traded, once, for the owner's sign-in, and the phone enters by itself. */
-  const secret = code !== null && !user ? device.signUpKey(code) : null;
-  const keyAsked = useRef(false);
-  const [, spent] = useState(0);
-  useEffect(() => {
-    if (!doc || code === null || secret === null || keyAsked.current) return;
-    keyAsked.current = true;
-    void api.tradeSignUpKey(secret).then(
-      (session) => {
-        device.clearSignUpKey(code);
-        enterByQr(session);
-      },
-      (error: unknown) => {
-        if (error instanceof ApiError && error.status === SIGNED_OUT) {
-          // Not good any more (spent, past its days, or the password changed): the ordinary door.
-          device.clearSignUpKey(code);
-          return spent((n) => n + 1);
-        }
-        // Not a refusal of the key: the service is unavailable, and a retry trades again.
-        keyAsked.current = false;
-        unavailable();
-      },
-    );
-  }, [api, device, doc, code, secret, enterByQr, unavailable]);
-
   useEffect(() => {
     if (!doc) return;
     // The methods are read signed in too: the frame lists the own passkey page only where the company has it on.
@@ -373,7 +286,6 @@ export function useClientBoot({
     queries,
     retry,
     scanRemember,
-    secret,
     setAsked,
     setBehind,
     setChosen,

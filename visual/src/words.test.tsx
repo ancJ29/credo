@@ -317,7 +317,7 @@ describe('the operators walk, drawn', () => {
   });
 });
 
-/** What each of the statuses', own fields' and refusal's scenes must say, in either language: the line that makes it that screen. */
+/** What each of the statuses' and own fields' scenes must say, in either language: the line that makes it that screen. */
 const SETTINGS_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]> = {
   'admin-setup:28-settings-flow': (w) => [
     `heading: ${w.settings.group.flow.name}`,
@@ -326,10 +326,6 @@ const SETTINGS_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[
   'admin-setup:29-settings-customers': (w) => [
     `heading: ${w.settings.group.customers.name}`,
     `heading: ${w.lists.ownTitle}`,
-  ],
-  'admin-setup:30-sign-up-refused': (w) => [
-    `heading: ${w.signUp.refusedTitle}`,
-    `button: ${w.signUp.again}`,
   ],
   'operator-setup:op-34-client-flow': (w) => [
     `heading: ${w.settings.group.flow.name}`,
@@ -341,8 +337,8 @@ const SETTINGS_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[
   ],
 };
 
-describe('the statuses, own fields and refused sign-up, drawn', () => {
-  it('Each of the five is drawn as a fake scene saying what its question asks about, in both languages, never a key', async () => {
+describe('the statuses and own fields, drawn', () => {
+  it('Each of the four is drawn as a fake scene saying what its question asks about, in both languages, never a key', async () => {
     const drawn = resolveDrawn(WALKS.slice(0, 2), SCREENS);
 
     for (const [key, proof] of Object.entries(SETTINGS_PROOF)) {

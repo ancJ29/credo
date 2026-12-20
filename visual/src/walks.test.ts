@@ -99,23 +99,23 @@ describe('the walks', () => {
     expect(() => resolveDrawn(lacking(99, 'empty'), SCREENS)).toThrow('"99 empty"');
   });
 
-  it('holds piece 1’s eight screens in the app frame’s numbers, screen 9 after them, the white frame’s 10 and 11, the sign-in wait’s 12, the preview’s 13, the formatted name’s 14 to 16, the sign-up’s four as 17 to 20, the logo for the coloured header’s 21, the icons’ 22, and the settings list’s, save bar’s, orders’ code and Staff page’s 23 to 26, the opened position’s 27, the statuses’ 28 and the customers’ own fields’ 29 in Settings, the refused sign-up’s 30 and the delivery requests’ code’s 31', () => {
+  it('holds piece 1’s eight screens in the app frame’s numbers, screen 9 after them, the white frame’s 10 and 11, the sign-in wait’s 12, the preview’s 13, the formatted name’s 14 to 16, the sign-up’s four as 17 to 20, the logo for the coloured header’s 21, the icons’ 22, and the settings list’s, save bar’s, orders’ code and Staff page’s 23 to 26, the opened position’s 27, the statuses’ 28 and the customers’ own fields’ 29 in Settings and the delivery requests’ code’s 31 (30, the refused sign-up’s, is gone with the key that page needed)', () => {
     const screens = WALKS[0].screens;
 
     expect(screens.map((screen) => screen.number)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
-      27, 28, 29, 30, 31,
+      27, 28, 29, 31,
     ]);
     expect(screens.filter((screen) => screen.path === 'main').map((s) => s.number)).toEqual([
       1, 3, 4, 5, 10, 11, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31,
     ]);
     expect(screens.filter((screen) => screen.path === 'wrong').map((s) => s.number)).toEqual([
-      2, 6, 7, 8, 9, 12, 18, 20, 30,
+      2, 6, 7, 8, 9, 12, 18, 20,
     ]);
-    // The refusal is the phone's own: the scene's address is the code the spec's sign-up makes, and the phone holds its key.
-    const refused = screens.find((screen) => screen.id === '30-sign-up-refused')!;
-    expect(refused.scene).toMatchObject({ out: true, refusedSignUp: 'gach-men-phu-quy' });
-    expect(refused.scene!.path).toBe('/login?client-code=gach-men-phu-quy');
+    // The sign-up's 18 is the cued 409, and no screen holds a refused sign-up any more.
+    const taken = screens.find((screen) => screen.id === '18-sign-up-taken')!;
+    expect(taken.scene).toMatchObject({ path: '/sign-up', cue: 'signUp:409' });
+    expect(screens.some((screen) => screen.id === '30-sign-up-refused')).toBe(false);
     expect(read('specs/piece-1.spec.ts')).toContain("const SIGN_UP_CODE = 'gach-men-phu-quy';");
   });
 

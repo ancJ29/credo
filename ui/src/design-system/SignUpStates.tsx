@@ -4,10 +4,10 @@ import { IconCheck, IconX } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DoorCard } from '../components/organisms/DoorCard';
+import { ApprovedSheet } from '../parts/ApprovedSheet';
 import { PageShell } from '../parts/PageShell';
 import { SignUpForm } from '../parts/SignUpForm';
 import { UnknownClient } from '../pages/client/UnknownClient';
-import { RefusedSignUp } from '../pages/client/RefusedSignUp';
 import { WaitingClient } from '../pages/client/WaitingClient';
 import { Dialog } from '../components/organisms/Dialog';
 import { RecordList } from '../components/organisms/RecordList';
@@ -16,30 +16,19 @@ import { dayOf } from '../day';
 import { NOTHING, SAMPLES, useLanguage } from './samples';
 import { ICON_SIZES } from './tokens';
 
-/** The company the sign-up samples name, and the address it asked for: invented, no client's. */
+/** The company the sign-up samples name and the code its name makes: invented, no client's. */
 const COMPANY = 'Gạch Men Phú Quý';
 const CODE = 'phu-quy';
-const ADDRESS = 'phu-quy.example.test';
 /** The day the console's waiting row was asked on, at noon UTC. */
 const ASKED = Date.UTC(2026, 10, 24, 12);
 
-/** A company's sign-up on credo's own card, no company's logo: the app's own form (`SignUpForm`) with sample values, its four boxes, the address made from the name as one grey line with "Change" under it (an address she chose is the box, here with its refusal), and the password with its rules ticked as it is typed. */
-export function SignUpCard({ state }: { state: 'form' | 'taken' | 'typing' }) {
+/** A company's sign-up on credo's own card, no company's logo: the app's own form (`SignUpForm`) with sample values, its three boxes (the company's name, her own name and her phone), and the name's refusal where it is taken. */
+export function SignUpCard({ state }: { state: 'form' | 'taken' }) {
   return (
     <DoorCard name={CREDO_BRAND.name}>
       <SignUpForm
-        values={{
-          name: COMPANY,
-          contactName: '',
-          contactPhone: '',
-          password: state === 'typing' ? 'Gach-Men-9' : '',
-        }}
+        values={{ name: COMPANY, contactName: '', contactPhone: '' }}
         onValue={NOTHING}
-        address={ADDRESS}
-        open={state === 'taken'}
-        code={CODE}
-        onCode={NOTHING}
-        onChangeAddress={NOTHING}
         problem={state === 'taken' ? 'taken' : null}
         busy={false}
         onSubmit={(event) => event.preventDefault()}
@@ -48,33 +37,17 @@ export function SignUpCard({ state }: { state: 'form' | 'taken' | 'typing' }) {
   );
 }
 
-/** The screen at an address no company holds, or one that signed up and waits (for anybody, or on the phone that made the sign-up, with its address to copy), or the refusal that phone alone sees, as the app draws them, on a door's page cut to the plate's height. */
-export function UnknownAddressSample({
-  waiting,
-  own,
-  refused,
-}: {
-  waiting?: boolean;
-  own?: boolean;
-  refused?: boolean;
-}) {
+/** The screen at an address no company holds, or one that signed up and waits (for anybody, with its press to open the sign-in page), as the app draws them, on a door's page cut to the plate's height. */
+export function UnknownAddressSample({ waiting }: { waiting?: boolean }) {
   return (
-    <Box style={{ '--door-page-height': own ? '520px' : '360px' }}>
-      {refused ? (
-        <RefusedSignUp onAgain={NOTHING} />
-      ) : own ? (
-        <WaitingClient address={ADDRESS} />
-      ) : waiting ? (
-        <WaitingClient />
-      ) : (
-        <UnknownClient />
-      )}
+    <Box style={{ '--door-page-height': '360px' }}>
+      {waiting ? <WaitingClient onOpen={NOTHING} /> : <UnknownClient />}
     </Box>
   );
 }
 
-/** The console's Clients page with one company waiting above the list, drawn as the list draws a record: its name and code, contact and the day asked, "Approve" the main act and refusing in the menu; `asked` opens the refusal's dialog over it. */
-export function WaitingRows({ asked }: { asked?: boolean }) {
+/** The console's Clients page with one company waiting above the list, drawn as the list draws a record: its name and code, contact and the day asked, "Approve" the main act and refusing in the menu; `asked` opens the refusal's dialog over it, `approved` the sheet of what the approval made, to send her. */
+export function WaitingRows({ asked, approved }: { asked?: boolean; approved?: boolean }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const words = SAMPLES[language];
@@ -131,6 +104,18 @@ export function WaitingRows({ asked }: { asked?: boolean }) {
               },
             ]}
           />
+          {approved && (
+            <ApprovedSheet
+              company={{
+                name: COMPANY,
+                code: CODE,
+                contactName: words.person,
+                contactPhone: words.phone,
+              }}
+              password="k7@Qm4xT!p2W"
+              onDone={NOTHING}
+            />
+          )}
           {asked && (
             <Dialog
               opened

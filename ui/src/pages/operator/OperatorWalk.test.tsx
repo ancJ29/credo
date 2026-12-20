@@ -71,6 +71,12 @@ describe.each(['en', 'vi'] as const)('the operator’s screens 5 to 7, in %s', (
         name: words.operator.approve,
       }),
     );
+    // the sheet of what to send her, then "Done" and the line that says it
+    const sheet = await screen.findByRole('dialog');
+    expect(
+      within(sheet).getByText(words.operator.approvedTitle.replace('{{name}}', 'Sơn Hà Vật Liệu')),
+    ).toBeTruthy();
+    await userEvent.click(within(sheet).getByRole('button', { name: words.parts.done }));
     expect(
       await screen.findByText(words.operator.approved.replace('{{name}}', 'Sơn Hà Vật Liệu')),
     ).toBeTruthy();

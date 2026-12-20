@@ -17,3 +17,6 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
+
+docs: |-
+  Makes the company from a waiting request. The answer holds the sign-in `link` and the first `password` the server made, shown once.

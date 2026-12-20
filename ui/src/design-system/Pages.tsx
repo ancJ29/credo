@@ -586,6 +586,7 @@ export const ListPageStates = [
   { name: 'At the phone', node: <PhoneStaffList />, phone: true as const },
   { name: 'Waiting for approval', node: <WaitingRows />, pc: true as const },
   { name: 'A refusal asked', node: <WaitingRows asked />, pc: true as const },
+  { name: 'An approval made', node: <WaitingRows approved />, pc: true as const },
   { name: 'Customers, rows', node: <ListState state="list" />, tablet: true as const },
   { name: 'Customers, own columns', node: <ListState state="own" />, pc: true as const },
   { name: 'Products', node: <ListState state="list" kind="products" />, pc: true as const },

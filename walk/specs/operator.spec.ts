@@ -184,10 +184,21 @@ async function walk(page: Page, language: Language, width: number) {
     })
     .getByRole('button', { name: words.operator.approve, exact: true })
     .click();
+  // The answer is the sheet of what to send her: the sign-in link (its port differs on every run) and the first
+  // password (made anew on the stack, the fake's own on the fake) are masked; her phone is the data set's.
+  const sheet = page.getByRole('dialog').filter({
+    hasText: words.operator.approvedTitle.replace('{{name}}', 'Sơn Hà Vật Liệu'),
+  });
+  await expect(sheet).toBeVisible();
+  await at('op-13-approved', [
+    sheet.getByLabel(words.operator.link, { exact: true }),
+    sheet.getByLabel(words.operator.firstPassword, { exact: true }),
+  ]);
+  // "Done" closes it, and the line that says the company is approved stays, with no picture of its own.
+  await sheet.getByRole('button', { name: words.parts.done, exact: true }).click();
   await expect(
     page.getByText(words.operator.approved.replace('{{name}}', 'Sơn Hà Vật Liệu')),
   ).toBeVisible();
-  await at('op-13-approved');
 
   // 21. A company's page: what credo sets for Minh Phát, a card for each group with what is set now. It is
   // shot before screen 14 saves, so its lines show the data set's ticks on the fake and on the stack.
