@@ -46,7 +46,6 @@ export function SceneView({
         noQr: scene.noQr,
         noDrivers: scene.noDrivers,
         photoLost: scene.photoLost,
-        refusedSignUp: scene.refusedSignUp,
         firstSetup: scene.firstSetup,
         // A company as it is made speaks Vietnamese alone.
         language: scene.firstSetup ? 'vi' : language,

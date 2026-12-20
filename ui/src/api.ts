@@ -301,10 +301,12 @@ export type NewPerson = Omit<AddEmployeeRequest, 'code'> & { code?: string };
 export type SetEmailResult =
   { kind: 'set'; doc: SavedEmployee } | { kind: 'taken' } | Moved<EmployeeDoc>;
 
-/** A waiting company made, with the path it signs in at; or its address made meanwhile. */
-export type ApproveSignUpResult = { kind: 'approved'; link: string } | { kind: 'taken' };
+/** A waiting company made, with the path it signs in at and the first password the server made for its owner (null from an older BFF, which kept her own); or its address made meanwhile. */
+export type ApproveSignUpResult =
+  | { kind: 'approved'; link: string; password: string | null }
+  | { kind: 'taken' };
 
-/** A company's sign-up sent, with the address it asked for; or that address taken. */
+/** A company's sign-up sent, with the address its name made; or every address its name makes taken. */
 export type SignUpResult = { kind: 'sent'; code: string } | { kind: 'taken' };
 
 /** One's own password changed, with the session that replaces every other; or the current one wrong. */
@@ -804,9 +806,9 @@ export function createApi({
       return (await read(response, personPasskeysReplySchema)).count;
     },
 
-    /** A company asks to start, with no session and no company: a 409 is an address she chose that is
-     * taken, kept or already waiting; a 503 a full queue, for the page to say. The answer holds the
-     * address the company was given. */
+    /** A company asks to start, with no session and no company: a 409 is every address the name makes
+     * held; a 503 a full queue, for the page to say. The answer holds the address the company was
+     * given. */
     async signUp(request: SignUpRequest): Promise<SignUpResult> {
       const response = await send('POST', signUpRoutes.send, request);
       if (response.status === 409) return { kind: 'taken' };
@@ -821,13 +823,14 @@ export function createApi({
       return (await read(response, signUpListReplySchema)).signUps;
     },
 
-    /** Makes the waiting company, as the console's add does but with the root's chosen password; a
-     * 409 is an address made meanwhile, and the request stays. */
+    /** Makes the waiting company, as the console's add does, and answers the first password made for its
+     * owner, shown once; a 409 is an address made meanwhile, and the request stays. */
     async approveSignUp(code: string): Promise<ApproveSignUpResult> {
       const response = await send('POST', signUpRoutes.approve(code), undefined, 'operator');
       if (response.status === 409) return { kind: 'taken' };
       if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'approved', link: (await read(response, signUpApprovedReplySchema)).link };
+      const approved = await read(response, signUpApprovedReplySchema);
+      return { kind: 'approved', link: approved.link, password: approved.password ?? null };
     },
 
     /** Removes a waiting request, freeing its address. */
@@ -1800,14 +1803,6 @@ export function createApi({
     /** A phone opening a QR code's link: a 401 is a code used before, or past its time. */
     async signInQr(id: string, secret: string): Promise<SessionReply> {
       const response = await send('POST', signInRoutes.qr, { id, secret });
-      if (!response.ok) throw new ApiError(response.status);
-      return await read(response, sessionReplySchema);
-    },
-
-    /** The key a sign-up left on this phone, traded once for the owner's sign-in after the approval: a
-     * 401 is a key spent, past its 7 days, or one the company does not hold, said one way for all. */
-    async tradeSignUpKey(secret: string): Promise<SessionReply> {
-      const response = await send('POST', signInRoutes.signUpKey, { secret });
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, sessionReplySchema);
     },

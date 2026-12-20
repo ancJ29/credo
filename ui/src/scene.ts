@@ -23,9 +23,6 @@ const memory = (initial: Record<string, string>) => {
   };
 };
 
-/** The secret a refused sign-up's phone holds: the shape a sign-up makes one in. */
-const REFUSED_SIGN_UP_SECRET = 'fake-sign-up-secret-0001';
-
 /** The camera as the walks page and the tests have it: it opens at once on a still picture, the data set's drawn
  * one, and a shot of it gives that picture. */
 const standInCamera: Camera = () =>
@@ -61,8 +58,6 @@ type SceneOptions = {
   noQr?: boolean;
   /** A delivered request whose picture never arrived. */
   photoLost?: boolean;
-  /** The address of a company's sign-up that an operator refused: this phone made it, holds its key, and meets its refusal. */
-  refusedSignUp?: string;
   /** The company runs the second config: its own statuses and the rule between an order and its delivery. */
   ownStatuses?: boolean | 'prepared' | 'warehouse' | 'turns';
   /** The company runs credo's own confirm and give press: the legacy statuses without confirm-first. */
@@ -101,7 +96,6 @@ export function sceneParts({
   firstSetup,
   noQr,
   photoLost,
-  refusedSignUp,
   ownStatuses,
   bareFlow,
   language,
@@ -116,8 +110,6 @@ export function sceneParts({
       ...(operator ? { 'credo.operator': 'fake.operator' } : {}),
     }),
   );
-  // The phone that asked holds the secret its sign-up was sent with.
-  if (refusedSignUp !== undefined) device.setSignUpKey(refusedSignUp, REFUSED_SIGN_UP_SECRET);
   const parsed = parseCue(cue ?? null);
   return {
     api: createFakeApi({
@@ -130,7 +122,6 @@ export function sceneParts({
       firstSetup,
       noQr,
       photoLost,
-      refused: refusedSignUp === undefined ? [] : [refusedSignUp],
       ...(ownStatuses ? { flow: ownFlowOf(ownStatuses) } : bareFlow ? { flow: BARE_FLOW } : {}),
     }),
     device,

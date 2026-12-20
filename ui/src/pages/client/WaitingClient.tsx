@@ -1,20 +1,17 @@
 import { Stack, Text, Title } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { CREDO_BRAND } from '../../brand';
-import { CopyText } from '../../components/molecules/CopyText';
+import { ActionButton } from '../../components/atoms/ActionButton';
 import { DoorCard } from '../../components/organisms/DoorCard';
 import { DoorPage } from '../../components/organisms/DoorPage';
-import { TYPE } from '../../design-system/tokens';
-import { WebAddress } from '../../webAddress';
 
 /**
  * A company that signed itself up and waits for a credo operator's approval: its address says so, in
- * credo's own colour and name, with no form and nothing to press, since nothing signs in until
- * approval. On the phone that made the sign-up (`address` given) it says what happens next, shows the
- * company's address with the way to copy it, and opens by itself once the company is approved; on any
- * other it says only that the company waits.
+ * credo's own colour and name, and says what happens next: Credo calls, then sends the sign-in details.
+ * Nothing signs in by itself and nothing asks again; "Open the sign-in page" reads the address once
+ * more, for the owner who has the details in hand.
  */
-export function WaitingClient({ address }: { address?: string }) {
+export function WaitingClient({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();
   return (
     <DoorPage>
@@ -23,23 +20,10 @@ export function WaitingClient({ address }: { address?: string }) {
           <Title order={2} size="h4">
             {t('signUp.waitingTitle')}
           </Title>
-          {address === undefined ? (
-            <Text>{t('signUp.waitingText')}</Text>
-          ) : (
-            <>
-              <Text>{t('signUp.waitingOwn')}</Text>
-              <Stack gap={4} data-sent-address>
-                <Text {...TYPE.caption}>{t('signUp.code')}</Text>
-                <Text>
-                  <WebAddress address={address} />
-                </Text>
-              </Stack>
-              <CopyText value={address} label={t('signUp.copyAddress')} about={t('signUp.code')} />
-              <Text size="sm" c="dimmed">
-                {t('signUp.waitingElsewhere')}
-              </Text>
-            </>
-          )}
+          <Text>{t('signUp.waitingText')}</Text>
+          <ActionButton meaning="quiet" onClick={onOpen}>
+            {t('signUp.waitingOpen')}
+          </ActionButton>
         </Stack>
       </DoorCard>
     </DoorPage>
