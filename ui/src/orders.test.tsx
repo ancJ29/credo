@@ -16,8 +16,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from './api';
-import { putDelivery, putOrder, useCopiesAsk, useCopy } from './copies';
-import { useOrder, useOrders } from './orders';
+import { DAYS_KEPT, putDelivery, putOrder, useCopiesAsk, useCopy } from './copies';
+import { keptWeeks, useOrder, useOrders } from './orders';
 import type { PageProps } from './page';
 import { makeQueryClient } from './queries';
 
@@ -413,5 +413,18 @@ describe('one order', () => {
     act(() => putDelivery(client, { ...dropped, order: { ...docOf(unsent, C), copy: again } }));
     await waitFor(() => expect(result.current.shown.doc).toEqual(docOf(unsent, C)));
     expect(ordersCopy).toHaveBeenCalledOnce();
+  });
+});
+
+describe('keptWeeks', () => {
+  const lists = (weeks: unknown) => ({ read: () => ({ weeks }) }) as unknown as PageProps['lists'];
+
+  it('home-pages#15: is the weeks the device kept, within the most it keeps, and 1 where none or an odd value is kept', () => {
+    expect(keptWeeks(undefined)).toBe(1);
+    expect(keptWeeks(lists('3'))).toBe(1);
+    expect(keptWeeks(lists(0))).toBe(1);
+    expect(keptWeeks(lists(1.5))).toBe(1);
+    expect(keptWeeks(lists(2))).toBe(2);
+    expect(keptWeeks(lists(1000))).toBe(DAYS_KEPT.orders / ORDER_LIST_DAYS);
   });
 });
