@@ -247,7 +247,7 @@ async function theirSave(page: Page, office: Office) {
   expect(saved.ok(), 'their save goes through').toBe(true);
 }
 
-/** An order or a request of a list by its number: the number's link from 768; on a phone a delivery request's plain row (a button), found by its grey line, whose text starts with the number (the row's name is its customer's alone; on a driver's day the order's code is the line's last part, which another row's line may hold too), an order's row (a link to the order, its grey line starting with the number) and an order page's row to its request (a link whose words start with the number). */
+/** An order or a request of a list by its number: the number's link from 768; on a phone a delivery request's plain row (a button), found by its grey line, whose text starts with the number (the row's name is its customer's alone; on a driver's day the order's code is the line's last part, which another row's line may hold too), an order's row (a link to the order, its grey line starting with the number) and an order page's row to its request (a link whose words start with the number), and the delivery notes' day list from 768 below 1200: a card's row is a link that begins with the customer's name, the number alone in its own span (`NotesCard`), so it is found by that span's whole text, never by the name. */
 const numbered = (page: Page, number: string) =>
   page
     .getByRole('link', { name: number, exact: true })
@@ -263,6 +263,11 @@ const numbered = (page: Page, number: string) =>
     )
     .or(
       page.locator('a[href^="/deliveries/"]').filter({ hasText: new RegExp(`^${number}(?!\\d)`) }),
+    )
+    .or(
+      page.locator('a[href^="/deliveries/"]').filter({
+        has: page.locator('span').filter({ hasText: new RegExp(`^${number}$`) }),
+      }),
     );
 
 async function walk(page: Page, language: Language, width: number) {
@@ -295,9 +300,9 @@ async function walk(page: Page, language: Language, width: number) {
       words.orders.orderTitle.replace('{{number}}', number),
     );
   };
-  /** A delivery request opened from the day's list of requests, as an order is: its number on a phone goes to the page; from 768 it opens the quick view, whose foot leads on to the page. */
+  /** A delivery request opened from the day's list of requests: below 1200 the list is a card a driver whose rows are links to the page (the number is a link at 390 and at 768 alike); from 1200 it is a table, whose press on the number opens the quick view, whose foot leads on to the page. */
   const openRequest = async (number: string) => {
-    if (width < WIDTHS.tablet) return numbered(page, number).click();
+    if (width < WIDTHS.pc) return numbered(page, number).click();
     await openRecord(
       page,
       number,
