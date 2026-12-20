@@ -439,6 +439,39 @@ describe('the address is made from the name where she chose none', () => {
     expect(await waitingRecord(t, 'gach-men-phu-quy-3')).toBeNull();
   });
 
+  it('answers the address a rival request of the same boxes took between the first look and the count', async () => {
+    let unseen = true;
+    const bare = await bffOn(cs, {
+      wrap: (client): CStorageClient => ({
+        ...client,
+        getRecord: async (key) => {
+          // The first look at the waiting address finds nothing, as when the rival has not yet written.
+          if (key === recordKeys.signUp('gach-men-phu-quy-2') && unseen) {
+            unseen = false;
+            return null;
+          }
+          return await client.getRecord(key);
+        },
+      }),
+    });
+    const t: T = { ...bare, puts: [] };
+    await t.client.putRecord(
+      recordKeys.signUp('gach-men-phu-quy'),
+      { name: 'x', contactName: 'y', contactPhone: '0', sentAt: 1 },
+      null,
+    );
+    await t.client.putRecord(
+      recordKeys.signUp('gach-men-phu-quy-2'),
+      { name: NAMED.name, contactName: 'Hoa 1', contactPhone: NAMED.contactPhone, sentAt: 1 },
+      null,
+    );
+
+    const reply = await ask(t, 1);
+
+    expect(signUpReplySchema.parse(reply.json())).toEqual({ code: 'gach-men-phu-quy-2' });
+    expect(await waitingRecord(t, 'gach-men-phu-quy-3')).toBeNull();
+  });
+
   it('answers the same request pressed again with its address, and a different key goes to the next', async () => {
     const t = await counted();
     await signUp(t);

@@ -1,4 +1,11 @@
-import { EVERY_SIGN_IN_METHOD, type HeldCopies, NO_SWITCHES, recordKeys } from '@credo/shared';
+import {
+  EVERY_SIGN_IN_METHOD,
+  type HeldCopies,
+  newestOf,
+  NO_SWITCHES,
+  PRODUCT_KIND,
+  recordKeys,
+} from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { memoryStorage } from '../../tests/memory-storage';
 import { putPart } from '../../tests/settings';
@@ -96,10 +103,17 @@ describe('the copies that moved', () => {
       record: { id: newId(), code: `M-${n + 1}`, name, extra: {} },
     })),
   });
+  /** A copy carries a product as the store keeps it, in the kind's newest form. */
   const products = (...names: string[]) => ({
     records: list(...names).records.map(({ v, record }) => ({
       v,
-      record: { ...record, unit: 'bao', price: 1, stocked: false },
+      record: {
+        ...record,
+        unit: 'bao',
+        price: 1,
+        stocked: false,
+        schemaVersion: newestOf(PRODUCT_KIND),
+      },
     })),
   });
 
