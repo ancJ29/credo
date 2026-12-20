@@ -107,7 +107,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
     stock: can(page.user, `${kind}.canView`),
     // The price column is drawn when some product holds a price: a company that typed none sees no money column.
     prices: seesPrices(page.user) && holdsPrice,
-    priceRequired: page.prices !== false,
+    pricesRequired: page.pricesRequired !== false,
   });
   const { drawn: columns, button: columnChoice } = useColumnChoice({
     keep: page.shownColumns?.(kind),
@@ -171,7 +171,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   const prices = seesPrices(page.user);
   // A product is added with its price while the company requires one, so only whoever sees prices adds one then.
   const mayAdd =
-    can(page.user, `${kind}.canCreate`) && (kind !== 'products' || prices || page.prices === false);
+    can(page.user, `${kind}.canCreate`) && (kind !== 'products' || prices || page.pricesRequired === false);
   const mayEdit = can(page.user, `${kind}.canEdit`);
   // The list whose add needs a price while the company requires one is asked about prices first.
   const asksPrices = list.withoutPrices.length > 0;

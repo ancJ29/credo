@@ -13,7 +13,7 @@ import type { TenantStorage } from './records';
 
 /** Whether the company requires a price (`pricesOn` of its settings): one read of the settings record. A company holding no
  * settings is read as one that requires it. */
-export async function pricesRequired(storage: TenantStorage): Promise<boolean> {
+export async function readPricesRequired(storage: TenantStorage): Promise<boolean> {
   const config = (await readSettings(storage))?.part('config')?.record;
   return config === undefined || pricesOn(config);
 }
