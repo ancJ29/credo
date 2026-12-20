@@ -2,20 +2,12 @@ import {
   ADDRESS_MAX,
   can,
   type Customer,
-  customerIdOf,
-  isWalkIn,
   type Language,
-  normalisePhone,
-  type OrderCustomer,
   type OrderDoc,
-  type OrderLine,
   phoneIsValid,
   phoneShown,
-  addQuantities,
-  amountOf,
   NAME_MAX,
   NOTE_MAX,
-  QUANTITY_MAX,
   type Product,
   type SaveOrderRequest,
   addDays,
@@ -27,6 +19,23 @@ import {
   plannableOn,
   totalOf,
 } from '@credo/shared';
+import {
+  buyerOf,
+  type Buyer,
+  type CopyStart,
+  type FormBoxes,
+  type Lines,
+  heldBy,
+  joined,
+  linesOf,
+  noteOf,
+  choiceOf,
+  walkInOf,
+  pricedLines,
+  saveOf,
+  STAGES,
+  stepOf,
+} from './orderFormState';
 import { Group, SimpleGrid, Stack, Switch, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useNavigate, useSearchParams } from 'react-router';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
@@ -65,59 +74,10 @@ type Existing = {
   onDirty: (dirty: boolean) => void;
 };
 
-/** The stages a new order's form has on a phone: customer, day, products, note. */
-const STAGES = 4;
-
-type Lines = { productId: string; quantity: number }[];
-
-/** A walk-in buyer as the four boxes hold them: the phone as its digits. */
-export type Buyer = { name: string; phone: string; address: string; mapUrl: string };
-const NO_BUYER: Buyer = { name: '', phone: '', address: '', mapUrl: '' };
-
-/** The buyer an order's customer copy holds, as the boxes hold them; none for a customer's copy. */
-export const buyerOf = (customer: OrderCustomer | undefined): Buyer =>
-  customer && isWalkIn(customer)
-    ? {
-        name: customer.name,
-        phone: normalisePhone(textIn(customer.extra['phone'])),
-        address: textIn(customer.extra['address']),
-        mapUrl: textIn(customer.extra['mapUrl']),
-      }
-    : NO_BUYER;
-
-/** What the customer box holds for an order: the customer's id, none for a walk-in buyer (the switch holds that). */
-const choiceOf = (customer: OrderCustomer | undefined) =>
-  customer ? (customerIdOf(customer) ?? '') : '';
-
-/** Whether an order's buyer is a walk-in ("Khách lẻ"): the switch's start. */
-const walkInOf = (customer: OrderCustomer | undefined) =>
-  customer !== undefined && isWalkIn(customer);
-
-/** What a new order starts from when it is a copy: the original's customer and lines alone, and where it came from. */
-export type CopyStart = {
-  customerId: string;
-  /** The original's buyer where it was for a walk-in (`customerId` is then empty). */
-  walkIn?: Buyer;
-  lines: Lines;
-  from: { id: string; number: string };
-};
+export { buyerOf, type CopyStart };
 
 /** The window the order's add row opened over it: a customer's or a product's, with what was typed. */
 type Adding = { kind: 'customer' | 'product'; typed: string; window: number };
-
-/** A product added twice is one line: its quantity grows, up to the most a line holds. */
-function joined(lines: Lines, productId: string, quantity: number): Lines {
-  const kept = lines.find((line) => line.productId === productId);
-  const grown = Math.min(addQuantities(kept?.quantity ?? 0, quantity), QUANTITY_MAX);
-  return kept
-    ? lines.map((line) => (line === kept ? { ...line, quantity: grown } : line))
-    : [...lines, { productId, quantity: grown }];
-}
-
-const noteOf = (doc: OrderDoc | null) => doc?.record.note ?? '';
-
-const linesOf = (doc: OrderDoc | null): Lines =>
-  doc?.record.lines.map(({ productId, quantity }) => ({ productId, quantity })) ?? [];
 
 /** The draft's customer and lines as the form edits them. A line already saved is drawn at the price
  * it was saved at, as Confirm will copy it, and marked when its product's price has moved since,
@@ -230,23 +190,7 @@ function FormFields({
     window.setTimeout(() => box.current?.focus(), 60);
 
   const moved = movedOf(doc, products);
-  const priced = lines.flatMap((line) => {
-    const product = products.find((one) => one.id === line.productId);
-    if (!product) return [];
-    const price = doc?.record.lines.find((one) => one.productId === line.productId)?.price;
-    // A line holds a price and its amount, or neither: a product with no price makes a line with none.
-    const saved = price ?? product.price;
-    return [
-      {
-        productId: product.id,
-        code: product.code,
-        name: product.name,
-        unit: product.unit,
-        quantity: line.quantity,
-        ...(saved === undefined ? {} : { price: saved, amount: amountOf(saved, line.quantity) }),
-      } satisfies OrderLine,
-    ];
-  });
+  const priced = pricedLines(lines, products, doc);
   // a line the form dropped no longer asks to be saved at its new price
   const repriced = priced.some((line) => moved.has(line.productId));
   // The total is drawn only where every line holds a price.
@@ -308,31 +252,9 @@ function FormFields({
     products.find((one) => one.id === lastLine?.productId)?.unit ??
     products.at(-1)?.unit ??
     t('lists.products.firstUnit');
-  const buyerHeld = (order: OrderDoc | null) => {
-    const kept = buyerOf(order?.record.customer);
-    return (
-      buyer.name.trim() === kept.name &&
-      buyer.phone === kept.phone &&
-      buyer.address.trim() === kept.address &&
-      buyer.mapUrl.trim() === kept.mapUrl
-    );
-  };
-  const customerHeld = (order: OrderDoc | null) =>
-    walkInOn === walkInOf(order?.record.customer) &&
-    (walkInOn ? buyerHeld(order) : customerId === choiceOf(order?.record.customer));
-  const linesHeld = (order: OrderDoc | null) =>
-    JSON.stringify(lines) === JSON.stringify(linesOf(order));
-  const noteHeld = (order: OrderDoc | null) => note.trim() === noteOf(order);
-  const orderedHeld = (order: OrderDoc | null) =>
-    orderedOn === (order ? orderDayOf(order.record) : madeDay);
-  const deliverHeld = (order: OrderDoc | null) => deliverOn === (order?.record.deliverOn ?? '');
-  const holds = (order: OrderDoc | null) =>
-    customerHeld(order) &&
-    linesHeld(order) &&
-    noteHeld(order) &&
-    orderedHeld(order) &&
-    deliverHeld(order);
-  const dirty = !holds(doc) || copy !== undefined;
+  const boxes: FormBoxes = { customerId, walkInOn, buyer, lines, note, orderedOn, deliverOn };
+  const held = heldBy(boxes, madeDay);
+  const dirty = !held.all(doc) || copy !== undefined;
   // What the page is told also counts the add row (a product chosen, a quantity typed, not added yet):
   // a person typed it, and a narrowing window must not let it go. The newer-order line below keeps
   // reading `dirty` alone; the steps beside the form also count a product in hand (`inHand`), which a
@@ -346,7 +268,7 @@ function FormFields({
   }, [holding, onDirty]);
   // A newer order is drawn when nothing was typed, or when what was typed is that order itself (a
   // save just made): then the form follows it.
-  if (latest && doc && latest.v !== doc.v && (!dirty || holds(latest))) {
+  if (latest && doc && latest.v !== doc.v && (!dirty || held.all(latest))) {
     setDoc(latest);
     setCustomerId(choiceOf(latest.record.customer));
     setWalkInOn(walkInOf(latest.record.customer));
@@ -390,37 +312,14 @@ function FormFields({
   const save = (confirmNow?: true) => {
     const sent = inHand ? joined(lines, productId, quantity) : lines;
     if (inHand) addLine();
-    onSave(
-      {
-        ...(walkInOn
-          ? {
-              walkIn: {
-                name: buyer.name.trim(),
-                ...(buyer.phone ? { phone: buyer.phone } : {}),
-                ...(buyer.address.trim() ? { address: buyer.address.trim() } : {}),
-                ...(buyer.address.trim() && buyer.mapUrl.trim()
-                  ? { mapUrl: buyer.mapUrl.trim() }
-                  : {}),
-              },
-            }
-          : { customerId }),
-        lines: sent,
-        extra: doc?.record.extra ?? {},
-        ...(copy ? { copiedFrom: copy.from.id } : {}),
-        ...(!existing && urgent ? { urgent: true as const } : {}),
-        ...(noteHeld(null) && noteHeld(doc) ? {} : { note: note.trim() }),
-        // Sent only where it is set (not the day typed in) or the draft held one, so a body without it is as before.
-        ...(orderedOn !== madeDay || doc?.record.orderedOn !== undefined ? { orderedOn } : {}),
-        // The plan: '' clears the one a draft held; none and none sends nothing.
-        ...(deliverOn !== '' || doc?.record.deliverOn !== undefined ? { deliverOn } : {}),
-        ...(doc ? { version: doc.v } : {}),
-      },
-      [
-        ...(customerHeld(doc) && orderedHeld(doc) && deliverHeld(doc) ? [] : ['details']),
-        ...(JSON.stringify(sent) === JSON.stringify(linesOf(doc)) && !repriced ? [] : ['lines']),
-      ],
-      confirmNow,
-    );
+    const { request, changed } = saveOf(boxes, sent, {
+      doc,
+      madeDay,
+      copyFrom: copy?.from.id,
+      urgent: !existing && urgent,
+      repriced,
+    });
+    onSave(request, changed, confirmNow);
   };
 
   const productPicker = (
@@ -690,10 +589,7 @@ function FormFields({
     orderedReady && deliverReady,
     (lines.length > 0 || inHand) && !badQuantity && !badProduct,
   ];
-  const asked = Number(params.get('step'));
-  const wanted = Number.isInteger(asked) && asked >= 1 && asked <= STAGES ? asked : 1;
-  // A stage whose earlier ones are not valid (a reload, an address typed) is not shown: the first unfinished one is.
-  const step = Math.min(wanted, stageReady.findIndex((ready) => !ready) + 1 || STAGES);
+  const step = stepOf(Number(params.get('step')), stageReady);
   /** The stages this visit went forward through, so that "Quay lại" can take the history back one. */
   const forward = useRef(0);
   const navigate = useNavigate();
