@@ -1793,7 +1793,6 @@ function RecordPage({ state }: { state: RecordState }) {
         newer={lost ? { phone: '0903 111 999' } : {}}
         today={SAMPLE_TODAY}
         codeBox={codeBox}
-        withoutBasic={phone && !editing}
         danger={!editing ? <DangerZone rows={dangerRows} collapsible /> : undefined}
       />
       {editing && changed && (

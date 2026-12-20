@@ -271,7 +271,7 @@ describe('the customers and the products', () => {
     await openRecordPage(first.name, words.staff.openFull);
 
     expect(
-      await screen.findByRole('heading', { level: 3, name: words.lists.customers.basic }),
+      await screen.findByRole('heading', { level: 3, name: words.lists.customers.contacts }),
     ).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
     await userEvent.click(await backLink(words.lists.customers.back));
@@ -291,8 +291,8 @@ describe('the customers and the products', () => {
     expect(await screen.findByRole('heading', { level: 2, name: first.name })).toBeTruthy();
     const titles = () =>
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+    // no basic card: the head says the name and the code
     expect(titles()).toEqual([
-      words.lists.customers.basic,
       words.lists.customers.contacts,
       words.lists.customers.address,
       words.lists.customers.note,
@@ -300,9 +300,6 @@ describe('the customers and the products', () => {
       words.parts.dangerZone,
     ]);
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
-    const basic = card(words.lists.customers.basic);
-    expect(basic.getByText(first.code)).toBeTruthy();
-    expect(basic.getByText(first.name)).toBeTruthy();
     expect(
       card(words.lists.customers.contacts).getByText(phoneShown(textOf(first.extra['phone']))),
     ).toBeTruthy();
@@ -346,7 +343,6 @@ describe('the customers and the products', () => {
     openApp(`/customers/${first.id}`, { language: 'vi' });
     expect(await screen.findByRole('heading', { level: 2, name: first.name })).toBeTruthy();
     expect(titles()).toEqual([
-      wordsVi.lists.customers.basic,
       wordsVi.lists.customers.contacts,
       wordsVi.lists.customers.address,
       wordsVi.lists.customers.note,
@@ -355,28 +351,20 @@ describe('the customers and the products', () => {
     ]);
   });
 
-  it('A customer with no note keeps its Note card, a dash in it, for the editor and for a reader alike; the editor’s boxes give a place to write one', async () => {
+  it('A customer with no note has no Note card in the reading, for the editor and for a reader alike; the editor’s boxes give a place to write one', async () => {
     const quiet = DEMO_CUSTOMERS[1];
     const office = openApp(`/customers/${quiet.id}`);
 
     expect(await screen.findByRole('heading', { level: 2, name: quiet.name })).toBeTruthy();
-    expect(
-      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual([
-      words.lists.customers.basic,
+    const titles = () =>
+      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+    expect(titles()).toEqual([
       words.lists.customers.contacts,
       words.lists.customers.address,
-      words.lists.customers.note,
       words.person.ownFields,
       words.parts.dangerZone,
     ]);
-    const note = () =>
-      within(
-        screen
-          .getByRole('heading', { level: 3, name: words.lists.customers.note })
-          .closest('section')!,
-      );
-    expect(note().getByText('—')).toBeTruthy();
+    expect(screen.queryByText('—')).toBeNull();
     await edit();
     expect(valueOf(screen.getByRole('textbox', { name: words.lists.customers.note }))).toBe('');
     office.unmount();
@@ -389,19 +377,15 @@ describe('the customers and the products', () => {
       },
     });
     expect(await screen.findByRole('heading', { level: 2, name: quiet.name })).toBeTruthy();
-    expect(
-      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual([
-      words.lists.customers.basic,
+    expect(titles()).toEqual([
       words.lists.customers.contacts,
       words.lists.customers.address,
-      words.lists.customers.note,
       words.person.ownFields,
     ]);
-    expect(note().getByText('—')).toBeTruthy();
+    expect(screen.queryByText('—')).toBeNull();
   });
 
-  it('A reader of a customer with no address reads the missing-value words, not an empty box', async () => {
+  it('A reader of a customer with no address has no Address card, not an empty box', async () => {
     const noted = DEMO_CUSTOMERS[0];
     openApp(`/customers/${noted.id}`, {
       override: (spied, original) => {
@@ -422,14 +406,11 @@ describe('the customers and the products', () => {
     });
     expect(await screen.findByRole('heading', { level: 2, name: noted.name })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: words.lists.columns.address })).toBeNull();
-    // from 768 the place is kept and a dash stands in it (a phone says "Chưa có thông tin", read in the customers' page tests)
+    // read at every width, a card with nothing in it is left out
     expect(
-      within(
-        (
-          await screen.findByRole('heading', { level: 3, name: words.lists.customers.address })
-        ).closest('section')!,
-      ).getByText('—'),
-    ).toBeTruthy();
+      screen.queryByRole('heading', { level: 3, name: words.lists.customers.address }),
+    ).toBeNull();
+    expect(screen.queryByText('—')).toBeNull();
   });
 
   it('Whoever may only see orders sees the values as text, with no “Sửa”, no box and no save bar', async () => {
@@ -443,7 +424,7 @@ describe('the customers and the products', () => {
     });
 
     expect(await screen.findByRole('heading', { level: 2, name: noted.name })).toBeTruthy();
-    expect(screen.getAllByText(noted.name).length).toBeGreaterThan(1);
+    expect(screen.getAllByText(noted.name)).toHaveLength(1);
     expect(screen.getByText(String(noted.extra['note']))).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
     expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
@@ -683,7 +664,7 @@ describe('the customers and the products', () => {
     await openRecordPage(first.name, words.parts.openPage);
 
     expect(
-      await screen.findByRole('heading', { level: 3, name: words.lists.products.basic }),
+      await screen.findByRole('heading', { level: 3, name: words.lists.products.unitPrice }),
     ).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
     await userEvent.click(await backLink(words.lists.products.back));
@@ -697,7 +678,6 @@ describe('the customers and the products', () => {
     const card = (title: string) =>
       within(screen.getByRole('heading', { level: 3, name: title }).closest('section')!);
     const headings = (of: typeof words) => [
-      of.lists.products.basic,
       of.lists.products.unitPrice,
       of.lists.products.stock,
       of.lists.products.note,
@@ -712,9 +692,6 @@ describe('the customers and the products', () => {
     ).toEqual(headings(words));
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
-    const basic = card(words.lists.products.basic);
-    expect(basic.getByText(noted.name)).toBeTruthy();
-    expect(basic.getByText(noted.code)).toBeTruthy();
     const unit = card(words.lists.products.unitPrice);
     expect(unit.getByText(noted.unit)).toBeTruthy();
     expect(
@@ -1069,34 +1046,30 @@ describe('the customers and the products', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('A product with no note has its Note card, a dash in it, for the editor and for a reader alike; the editor’s box gives a place to write one', async () => {
+  it('A product with no note has no Note card in the reading, for the editor and for a reader alike; the editor’s box gives a place to write one', async () => {
     const quiet = DEMO_PRODUCTS.find((one) => textOf(one.extra['note']) === '')!;
-    const headings = [
-      words.lists.products.basic,
-      words.lists.products.unitPrice,
-      words.lists.products.stock,
-      words.lists.products.note,
-      words.person.ownFields,
-    ];
+    // the company's own fields hold no value on it, so their card is left out too
+    const headings = [words.lists.products.unitPrice, words.lists.products.stock];
+    const titles = () =>
+      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
     const office = openApp(`/products/${quiet.id}`);
 
     expect(await screen.findByRole('heading', { level: 2, name: quiet.name })).toBeTruthy();
-    expect(
-      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual([...headings, words.parts.dangerZone]);
-    const note = () =>
-      within(
-        screen
-          .getByRole('heading', { level: 3, name: words.lists.products.note })
-          .closest('section')!,
-      );
-    expect(note().getByText('—')).toBeTruthy();
-    expect(office.container.querySelectorAll('.mantine-Grid-col')).toHaveLength(2);
+    expect(titles()).toEqual([...headings, words.parts.dangerZone]);
+    expect(screen.queryByText('—')).toBeNull();
     await edit();
-    expect(valueOf(note().getByRole('textbox'))).toBe('');
+    expect(
+      valueOf(
+        within(
+          screen
+            .getByRole('heading', { level: 3, name: words.lists.products.note })
+            .closest('section')!,
+        ).getByRole('textbox'),
+      ),
+    ).toBe('');
     office.unmount();
 
-    const reader = openApp(`/products/${quiet.id}`, {
+    openApp(`/products/${quiet.id}`, {
       override: (spied) => {
         spied.me.mockResolvedValue({
           user: { name: 'Xem', root: false, permissions: READER },
@@ -1105,16 +1078,12 @@ describe('the customers and the products', () => {
     });
     expect(await screen.findByRole('heading', { level: 2, name: quiet.name })).toBeTruthy();
     // A reader who does not see prices has the unit card with no price in its title.
-    expect(
-      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(
+    expect(titles()).toEqual(
       headings.map((title) =>
         title === words.lists.products.unitPrice ? words.lists.columns.unit : title,
       ),
     );
-    expect(note().getByText('—')).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(reader.container.querySelectorAll('.mantine-Grid-col')).toHaveLength(2);
   });
 
   it('The product’s page says so, and offers another try, when the product cannot be read', async () => {
@@ -1545,7 +1514,7 @@ describe('the lists open from a copy the browser keeps', () => {
         kind === 'customers' ? words.staff.openFull : words.parts.openPage,
       );
       await screen.findByRole('heading', { level: 2, name: one.name });
-      await screen.findByRole('heading', { level: 3, name: words.lists[kind].basic });
+      await screen.findByRole('button', { name: words.person.edit });
       expect(screen.queryByLabelText(words.common.loading)).toBeNull();
       await edit();
       await userEvent.clear(boxOf(words.lists.columns.name));

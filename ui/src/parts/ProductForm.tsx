@@ -163,8 +163,8 @@ export function ProductForm({
 
   const [noteFirst = '', ...noteRest] = note.trim().split('\n');
   const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
-  // Read on a phone, a section with nothing is left out; from 768 its place is kept and a dash stands in it.
-  const lean = phoneWidth && !editing;
+  // Read at any width, a section with nothing is left out, and the head already says the name and the code.
+  const lean = !editing;
 
   const basic = (
     <SectionCard
@@ -246,15 +246,11 @@ export function ProductForm({
       ) : (
         <FieldPair>
           <DetailField label={t('lists.columns.unit')} value={product.unit} />
-          {prices && (
+          {prices && (product.price !== undefined || pricesRequired) && (
             <DetailField
               label={t('lists.columns.price')}
               value={
-                product.price === undefined
-                  ? pricesRequired
-                    ? t('lists.products.noPrice')
-                    : ''
-                  : money(product.price)
+                product.price === undefined ? t('lists.products.noPrice') : money(product.price)
               }
             />
           )}
@@ -306,8 +302,6 @@ export function ProductForm({
             value={note}
             onChange={(event) => setNote(event.currentTarget.value)}
           />
-        ) : note === '' ? (
-          <Text size="sm">—</Text>
         ) : (
           <Text {...(phoneWidth ? TYPE.fieldValuePhone : { size: 'sm' })}>{note}</Text>
         )}
@@ -336,7 +330,7 @@ export function ProductForm({
         {phoneWidth ? (
           // One ruled list: the rows hold no gap between them.
           <Stack gap={0}>
-            {!lean && basic}
+            {editing && basic}
             {unitPrice}
             {stock}
             {notes}
@@ -347,7 +341,7 @@ export function ProductForm({
           <DetailColumns
             main={
               <Stack gap="lg">
-                {basic}
+                {editing && basic}
                 {unitPrice}
                 {stock}
               </Stack>

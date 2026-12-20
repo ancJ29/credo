@@ -91,8 +91,8 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call }) => {
     atWidth('wide');
     openApp(`/${kind}/${record.id}`, { language: 'vi', as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: record.name });
-    // the page is read: its last section's title is drawn once it is whole
-    await screen.findByText(words.lists[kind].note);
+    // the page is read: its sections' titles are drawn once it is whole
+    await screen.findAllByRole('heading', { level: 3 });
 
     expect(noZone()).toBeNull();
     expect(screen.queryByRole('button', { name: act })).toBeNull();

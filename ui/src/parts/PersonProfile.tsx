@@ -12,12 +12,11 @@ import { IconId, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PhoneInput } from '../components/atoms/PhoneInput';
-import { UnitWords } from '../components/atoms/UnitWords';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { DetailField } from '../components/molecules/DetailField';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { personalLines, type PersonalKey, type PersonalTexts } from '../sees';
-import { departmentOf, unitName } from '../staffNames';
+import { unitName } from '../staffNames';
 import { DetailColumns, FieldPair } from './DetailCards';
 import { usePhone } from '../usePhone';
 import type { useCodeBox } from './useCodeBox';
@@ -51,8 +50,6 @@ type Props = {
   codeBox: Pick<ReturnType<typeof useCodeBox>, 'setBox' | 'code' | 'setCode' | 'differs' | 'error'>;
   /** The card of the person's dangerous acts, drawn last in the side (below 992, last of the tab); none while the person is edited or where no act is the viewer's. */
   danger?: ReactNode;
-  /** Leaves out the basic card while the person is read, where the page's header already shows each of its values (a phone's). */
-  withoutBasic?: boolean;
 };
 
 /** The Profile tab of a person's page: the basic details, contacts, note, personal information and the company's own fields, read as text, or as boxes while the person is edited in place. */
@@ -71,14 +68,13 @@ export function PersonProfile({
   today,
   codeBox,
   danger,
-  withoutBasic,
 }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const { fields, customFields } = staffConfig(setup);
-  // Read on a phone, a field with no value leaves the page: a row of dashes reads as broken, and the edit shows every box.
+  // Read at any width, a field with no value leaves the page: a row of dashes reads as broken, and the edit shows every box.
   const phone = usePhone();
-  const lean = phone && !editing;
+  const lean = !editing;
   const kept = (value: string) => !lean || value !== '';
   const latest = (key: string) =>
     newer[key] === undefined ? undefined : t('person.latest', { value: newer[key] });
@@ -104,7 +100,6 @@ export function PersonProfile({
       showError={tried}
     />
   );
-  const department = departmentOf(employee.department, setup.departments);
   const unit = (key: 'department' | 'position', label: string, units: readonly StaffUnit[]) =>
     root ? (
       <Select
@@ -137,67 +132,37 @@ export function PersonProfile({
       icon={<IconUser size={ICON_SIZES.inline} />}
       title={t('person.basic')}
     >
-      {editing ? (
-        <FieldPair>
-          <TextInput
-            label={t('person.name')}
-            required
-            description={latest('name')}
-            value={draft.name}
-            onChange={(event) => onChange({ name: event.currentTarget.value })}
-          />
-          {fields.shortName && text('shortName', t('person.shortName'), { max: SHORT_NAME_MAX })}
-          <TextInput
-            ref={(node) => codeBox.setBox(node)}
-            label={t('person.code')}
-            required
-            autoCapitalize="characters"
-            autoComplete="off"
-            // Her sign-in name is the root's to change: a colleague reads it and no line promises a change.
-            readOnly={employee.owner === true && !root}
-            description={
-              latest('code') ??
-              (codeBox.differs && (employee.owner !== true || root)
-                ? t('person.codeSignIn')
-                : undefined)
-            }
-            value={codeBox.code}
-            error={codeBox.error}
-            onChange={(event) => codeBox.setCode(event.currentTarget.value)}
-          />
-          {setup.departments.length > 0 &&
-            unit('department', t('person.department'), setup.departments)}
-          {setup.positions.length > 0 && unit('position', t('person.position'), setup.positions)}
-        </FieldPair>
-      ) : (
-        <FieldPair>
-          <DetailField label={t('person.name')} value={employee.name} />
-          {fields.shortName && (
-            <DetailField label={t('person.shortName')} value={employee.shortName} />
-          )}
-          <DetailField label={t('person.code')} value={employee.code} />
-          {setup.departments.length > 0 && (
-            <DetailField
-              label={t('person.department')}
-              value={
-                department ? (
-                  <UnitWords
-                    department={department.name}
-                    slot={department.slot}
-                    locked={employee.archived}
-                  />
-                ) : undefined
-              }
-            />
-          )}
-          {setup.positions.length > 0 && (
-            <DetailField
-              label={t('person.position')}
-              value={unitName(employee.position, setup.positions) ?? ''}
-            />
-          )}
-        </FieldPair>
-      )}
+      <FieldPair>
+        <TextInput
+          label={t('person.name')}
+          required
+          description={latest('name')}
+          value={draft.name}
+          onChange={(event) => onChange({ name: event.currentTarget.value })}
+        />
+        {fields.shortName && text('shortName', t('person.shortName'), { max: SHORT_NAME_MAX })}
+        <TextInput
+          ref={(node) => codeBox.setBox(node)}
+          label={t('person.code')}
+          required
+          autoCapitalize="characters"
+          autoComplete="off"
+          // Her sign-in name is the root's to change: a colleague reads it and no line promises a change.
+          readOnly={employee.owner === true && !root}
+          description={
+            latest('code') ??
+            (codeBox.differs && (employee.owner !== true || root)
+              ? t('person.codeSignIn')
+              : undefined)
+          }
+          value={codeBox.code}
+          error={codeBox.error}
+          onChange={(event) => codeBox.setCode(event.currentTarget.value)}
+        />
+        {setup.departments.length > 0 &&
+          unit('department', t('person.department'), setup.departments)}
+        {setup.positions.length > 0 && unit('position', t('person.position'), setup.positions)}
+      </FieldPair>
     </SectionCard>
   );
 
@@ -249,13 +214,11 @@ export function PersonProfile({
           value={draft.note}
           onChange={(event) => onChange({ note: event.currentTarget.value })}
         />
-      ) : draft.note === '' && lean ? (
+      ) : draft.note === '' ? (
         <NothingYet />
       ) : (
         // the section's title says it is the note: its text stands under it with no label of its own
-        <Text {...(phone ? TYPE.fieldValuePhone : { size: 'sm' })}>
-          {draft.note === '' ? '—' : draft.note}
-        </Text>
+        <Text {...(phone ? TYPE.fieldValuePhone : { size: 'sm' })}>{draft.note}</Text>
       )}
     </SectionCard>
   );
@@ -335,7 +298,7 @@ export function PersonProfile({
   if (phone) {
     return (
       <Stack gap={0}>
-        {!withoutBasic && basic}
+        {editing && basic}
         {contact}
         {note}
         {sidePart}
@@ -346,7 +309,7 @@ export function PersonProfile({
     <DetailColumns
       main={
         <Stack gap="lg">
-          {!withoutBasic && basic}
+          {editing && basic}
           {contact}
           {note}
         </Stack>

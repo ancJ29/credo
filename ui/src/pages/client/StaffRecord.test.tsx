@@ -282,7 +282,8 @@ describe('the company’s own fields', () => {
       expect(await screen.findByText('41.5')).toBeTruthy();
       expect(screen.getByText('Permanent')).toBeTruthy();
       expect(screen.getByText('51C-999.99')).toBeTruthy();
-      expect(screen.getByText('Contract date')).toBeTruthy();
+      // a field with no value is left out of the page
+      expect(screen.queryByText('Contract date')).toBeNull();
       expect(api.addEmployee).toHaveBeenCalledWith(
         expect.objectContaining({
           extra: { shoe: 41.5, contract: 'permanent', plate: '51C-999.99' },
@@ -587,7 +588,7 @@ describe('a code changed', () => {
       person('EMP-0004').id,
       expect.objectContaining({ code: 'NV-12', name: person('EMP-0004').name }),
     );
-    expect(screen.getAllByText('NV-12').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/NV-12/).length).toBeGreaterThan(0);
     // the same person, by id: their department is still theirs
     expect(screen.getAllByText('Kho').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
@@ -773,15 +774,14 @@ describe('a photo', () => {
     user.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, file);
   const dialog = async () => within(await screen.findByRole('dialog'));
 
-  it('The department in the basic card, read from 768, is drawn in its slot’s colour as the page’s head draws it, as words and never as a chip', async () => {
+  it('The department in the head, read from 768, is drawn in its slot’s colour, as words and never as a chip', async () => {
     const hung = person('EMP-0002');
     const unit = DEMO_STAFF_SETUP.departments.find((each) => each.id === hung.department?.id)!;
     openApp(readAt('EMP-0002'));
-    await screen.findByText(words.person.department);
-
-    const drawn = screen.getAllByText(unit.name);
-    // the head's words and the basic card's
-    expect(drawn.length).toBeGreaterThanOrEqual(2);
+    const drawn = await screen.findAllByText(unit.name);
+    // the head's words alone: no basic card repeats them
+    expect(drawn).toHaveLength(1);
+    expect(screen.queryByText(words.person.department)).toBeNull();
     for (const node of drawn) {
       expect(node.closest('.mantine-Badge-root')).toBeNull();
       expect(node.getAttribute('style')).toContain(`color: var(--credo-dept-${unit.colourSlot})`);
@@ -1185,7 +1185,7 @@ describe('the person’s page keeps what the person did', () => {
       person('EMP-0004').id,
       expect.objectContaining({ code: 'NV-12' }),
     );
-    expect(screen.getAllByText('NV-12').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/NV-12/).length).toBeGreaterThan(0);
   });
 
   it('A value kept on a person that no longer fits its field is theirs until another is typed: a removed choice is listed as itself, and only a changed value is refused', async () => {

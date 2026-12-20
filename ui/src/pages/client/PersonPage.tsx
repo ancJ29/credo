@@ -371,7 +371,6 @@ function PersonForm({
           newer={editing ? newer : {}}
           today={page.today()}
           codeBox={codeBox}
-          withoutBasic={phone && !editing}
           danger={
             !editing && dangerRows.length > 0 ? (
               <DangerZone rows={dangerRows} collapsible />

@@ -13,7 +13,8 @@ const [first, second] = DEMO_CUSTOMERS;
 const READER = { 'customers.canView': true };
 
 /** What only the customer's page has: its first card. The quick view's title reads as the page's, so a test never waits for that. */
-const onPage = () => screen.findByRole('heading', { level: 3, name: words.lists.customers.basic });
+const onPage = () =>
+  screen.findByRole('heading', { level: 3, name: words.lists.customers.contacts });
 const nameOf = (customer: { name: string }) => screen.findByRole('link', { name: customer.name });
 const sheetOf = async (customer: { name: string }) =>
   within(await screen.findByRole('dialog', { name: customer.name }));

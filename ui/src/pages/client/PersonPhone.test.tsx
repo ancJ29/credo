@@ -311,13 +311,13 @@ describe('a person’s page on a phone', () => {
     expect(dialog.closest('.mantine-Drawer-content')).not.toBeNull();
   });
 
-  it('at 768 and up the header keeps its acts and the “…” menu, and the basic card is drawn', async () => {
+  it('at 768 and up the header keeps its acts and the “…” menu, and no basic card is drawn', async () => {
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
 
     expect(screen.getByRole('button', { name: words.person.openPassword })).toBeTruthy();
     expect(screen.getByRole('button', { name: words.person.moreActs })).toBeTruthy();
-    expect(basic()).not.toBeNull();
+    expect(basic()).toBeNull();
   });
 
   it('the head is one title row, the pencil alone, over the person, the way back being the dock’s; the chip only for a locked person', async () => {
