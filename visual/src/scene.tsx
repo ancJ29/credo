@@ -90,6 +90,7 @@ export function SceneView({
           passkeys={parts.passkeys}
           build={parts.build}
           today={parts.today}
+          now={parts.now}
           shrink={parts.shrink}
           camera={parts.camera}
           place={parts.place}

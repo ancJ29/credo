@@ -31,6 +31,8 @@ type Props = {
   look?: Look;
   /** The office's day now, for a client's pages; the browser's own when none is given. */
   today?: () => string;
+  /** The clock a photo's stamp is written from; the browser's own when none is given. */
+  now?: () => number;
   /** Makes a delivery's photo small enough to send; the browser's own when none is given. */
   shrink?: (picture: Picture, stamp?: Promise<Stamp>) => Promise<string>;
   /** The way to the device's camera; the browser's own by default. */

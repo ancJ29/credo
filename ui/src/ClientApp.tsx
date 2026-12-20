@@ -87,6 +87,8 @@ type Props = {
   look?: Look;
   /** The office's day now; the data set's on the fake, the browser's own otherwise. */
   today?: () => string;
+  /** The clock a photo's stamp is written from; the browser's own by default. */
+  now?: () => number;
   /** Makes a delivery's photo small enough to send; the browser's own by default. */
   shrink?: (picture: Picture, stamp?: Promise<Stamp>) => Promise<string>;
   /** The way to the device's camera for a delivery's photo; the browser's own when none is given. */
@@ -244,6 +246,7 @@ function ClientAppBody({
   address,
   look,
   today = localToday,
+  now,
   shrink = shrinkToProof,
   camera = openCamera,
   place = readPlace,
@@ -436,6 +439,7 @@ function ClientAppBody({
       : {}),
     company: config.name,
     today,
+    now,
     shrink,
     camera,
     place,
