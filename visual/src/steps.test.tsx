@@ -129,6 +129,7 @@ function Page({ later = false }: { later?: boolean }) {
           <h2>Late list</h2>
           <h3>Late Bình An</h3>
           <div role="alert">Late notice</div>
+          <p className="mantine-InputWrapper-error">Late box error</p>
           <table>
             <tbody>
               <tr>
@@ -460,7 +461,7 @@ describe('a scene’s steps', () => {
 
     await runSteps(
       document.body,
-      [{ see: 'form.list' }, { see: 'Bình An', text: true }],
+      [{ see: 'form.list' }, { see: 'Bình An', text: true }, { see: 'Late box error', text: true }],
       { form: { list: 'Late list' } },
       { ...QUICK, findFor: 1000 },
     );

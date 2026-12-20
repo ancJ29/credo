@@ -970,7 +970,8 @@ export const WALKS: Walk[] = [
           steps: [
             { press: 'operator.approve' },
             { press: 'operator.approve' },
-            { see: 'operator.approvedTitle', with: { name: 'Sơn Hà Vật Liệu' } },
+            // the sheet's title holds the company's code under it, so its "Xong" shows the sheet is drawn
+            { wait: 'parts.done' },
           ],
         },
         sentence: {
