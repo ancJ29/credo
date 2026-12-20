@@ -96,7 +96,14 @@ export function registerDeliveryRoutes(
       const id = filedIdOf(request, 'deliveries');
       const { storage } = request;
       // The delivery's own day is the one a closed day is looked for on, read before the photo.
-      const { day, order: linked, state } = (await findFiled(storage, 'deliveries', id)).record;
+      const {
+        day,
+        order: linked,
+        state,
+        driver,
+      } = (await findFiled(storage, 'deliveries', id)).record;
+      // Another driver's delivery is refused before its photo link is touched (checked again inside the act).
+      if (driver.id !== driverId) throw forbidden();
       // The photos were asked for first, a link to their names: none, or a kept id with no ask, and no
       // picture was sent, so the request stays waiting. While it waits the link is rewritten to the photos
       // kept; a request no longer waiting keeps its link as it is. A driver who may see and change customers fixes where the delivery went:
