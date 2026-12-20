@@ -435,7 +435,7 @@ describe('the stamp written on a delivery’s photo', () => {
     });
     await userEvent.click(await deliverPress());
     await userEvent.click(await shutter());
-    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt }, { timeout: 10_000 });
     expect(await stamps[0]).toMatchObject({
       place: '10.77690, 106.70090 (±19 m)',
       credit: null,

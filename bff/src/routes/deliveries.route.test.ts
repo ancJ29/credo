@@ -49,9 +49,15 @@ function flaky() {
   const plan: {
     on?: (key: string) => 'throw' | 'moved' | null;
     unreadable?: (key: string) => boolean;
+    /** Runs before the versions of lists are asked, once the plan sets it. */
+    beforeTags?: (names: string[]) => Promise<void>;
   } = {};
   const wrap = (client: CStorageClient): CStorageClient => ({
     ...client,
+    async tags(names) {
+      await plan.beforeTags?.(names);
+      return await client.tags(names);
+    },
     async getRecord(key) {
       if (plan.unreadable?.(key)) throw new CStorageError(null, 'c-storage did not answer');
       return await client.getRecord(key);
@@ -1221,6 +1227,38 @@ describe('Several photos to a delivery note', () => {
     expect(await linked(d, id)).toEqual(before);
     expect((await deliverNamed(d, id, todo.request.v, ids)).statusCode).toBe(200);
     expect(await linked(d, id)).toEqual(ids);
+  });
+
+  it('refuses the deliver of a request moved to another driver after the first look, inside the act too, and delivers nothing', async () => {
+    const f = flaky();
+    const d = await deliveryTenant({ wrap: f.wrap });
+    const todo = await d.sentTo();
+    const id = todo.request.record.id;
+    await d.ask(d.tung, id);
+    const closed = d.w.t.keys.closedDays(DAY);
+    let moved = false;
+    f.plan.beforeTags = async (names) => {
+      if (moved || !names.includes(closed)) return;
+      moved = true;
+      const key = d.w.t.keys.deliveries(DAY);
+      const held = (await d.w.t.client.getRecord(key))!;
+      const list = held.data as {
+        records: { v: string; record: { id: string; driver: { id: string } } }[];
+      };
+      const first = list.records.find(({ record }) => record.id === id)!;
+      first.v = newVersion();
+      first.record.driver = { ...first.record.driver, id: d.nam.employee.id };
+      await d.w.t.client.putRecord(key, list, held.tag);
+    };
+
+    const refused = await d.tung.call.send('POST', deliveryRoutes.deliver(id), {
+      version: todo.request.v,
+    });
+    f.plan.beforeTags = undefined;
+
+    expect(moved).toBe(true);
+    expect(refused.statusCode).toBe(403);
+    expect((await d.w.requestDoc(id)).record.state).toBe('waiting');
   });
 
   it('keeps the last five asked where the delivery names none, and a send pressed again overwrites a photo, never a second copy', async () => {
