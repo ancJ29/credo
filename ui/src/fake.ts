@@ -66,6 +66,13 @@ import {
   type SeenRequest,
   type UrgentOrderRequest,
   urgentOrderRequestSchema,
+  type PaymentRequest,
+  type CancelPaymentRequest,
+  paymentRequestSchema,
+  cancelPaymentRequestSchema,
+  paymentProblem,
+  withPayment,
+  withPaymentCancelled,
   orderOpen,
   requestOrderOf,
   asShown,
@@ -3738,6 +3745,62 @@ export function createFakeApi({
             kind: 'done',
             doc: { ...docs.get(id)!, request: (waiting && docs.get(waiting.id)) ?? null } as never,
           };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    recordPayment: (id, request: PaymentRequest) =>
+      call<OrderResult>(
+        'recordPayment',
+        () => {
+          mayOnly('payments.canEdit');
+          if (!paymentRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          // a press again of the same payment is answered as it stands
+          if ((found.record.payments ?? []).some((one) => one.id === request.id)) {
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          }
+          const problem = paymentProblem(found.record, request, DEMO_TODAY);
+          if (problem === 'not-open') return metIn(list, id);
+          if (problem) throw new ApiError(400);
+          const { id: paymentId, note, ...rest } = request;
+          const next = withPayment(found.record, {
+            ...rest,
+            id: paymentId,
+            by: stockBy(),
+            at: correctedNow().at,
+            ...(note === undefined ? {} : { note }),
+          });
+          const saved = putIn(list, next);
+          enter('order.payment', id, found.record, next);
+          return { kind: 'done', doc: { ...saved, request: null } };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    cancelPayment: (id, paymentId: string, request: CancelPaymentRequest) =>
+      call<OrderResult>(
+        'cancelPayment',
+        () => {
+          mayOnly('payments.canEdit');
+          if (!cancelPaymentRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          const held = (found.record.payments ?? []).find((one) => one.id === paymentId);
+          if (!held) throw notFound();
+          if (held.cancelled)
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          const next = withPaymentCancelled(found.record, paymentId, {
+            at: correctedNow().at,
+            by: stockBy(),
+            ...(request.reason === undefined ? {} : { reason: request.reason }),
+          });
+          const saved = putIn(list, next);
+          enter('order.paymentCancel', id, found.record, next);
+          return { kind: 'done', doc: { ...saved, request: null } };
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),

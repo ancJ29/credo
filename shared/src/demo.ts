@@ -334,6 +334,7 @@ export const DEMO_STAFF_SETUP: StaffSetup = {
         'deliveries.canEdit': true,
         'deliveries.canDelete': true,
         'prices.canView': true,
+        'payments.canEdit': true,
       },
       extra: {},
     },

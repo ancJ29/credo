@@ -223,6 +223,28 @@ describe('the history of an order, on a phone', () => {
     expect(screen.getByRole('heading', { name: vi.history.order.urgentOff })).toBeTruthy();
   });
 
+  it('words a payment by how it was taken or by the close that recorded it, and the cancel of one', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([
+        act({ id: 'p4', action: 'order.paymentCancel', method: 'cash' }),
+        act({ id: 'p3', action: 'order.payment', byClose: true, method: 'cash' }),
+        act({ id: 'p2', action: 'order.payment', method: 'transfer' }),
+        act({ id: 'p1', action: 'order.payment', method: 'cash' }),
+      ]),
+    });
+    await user.click(await fold());
+
+    for (const word of [
+      vi.history.order.paymentCancelled,
+      vi.history.order.paymentClosed,
+      vi.history.order.paymentTransfer,
+      vi.history.order.paymentCash,
+    ]) {
+      expect(await screen.findByRole('heading', { name: word })).toBeTruthy();
+    }
+  });
+
   it('a cancel’s line ends with the reason that was given, and one given none ends with the act alone', async () => {
     openApp(at, {
       language: 'vi',

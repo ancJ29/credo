@@ -11,7 +11,8 @@ import { z } from 'zod';
  * `orders.canDelete` cancels it; `deliveries.canEdit` closes a driver's day and `deliveries.canDelete`
  * cancels a request;
  * `deliveries.canDeliver` marks a person the office may name as a request's driver;
- * `prices.canView` sees prices, amounts and totals (the sum a delivery collects is drawn to a driver and the office besides). */
+ * `prices.canView` sees prices, amounts and totals (the sum a delivery collects is drawn to a driver and the office besides);
+ * `payments.canEdit` records and cancels the payments taken against an order; off until the owner gives it, the root always may. */
 export const PERMISSIONS = [
   'staff.canView',
   'staff.canCreate',
@@ -36,6 +37,7 @@ export const PERMISSIONS = [
   'deliveries.canDelete',
   'deliveries.canDeliver',
   'prices.canView',
+  'payments.canEdit',
 ] as const;
 export type PermissionId = (typeof PERMISSIONS)[number];
 

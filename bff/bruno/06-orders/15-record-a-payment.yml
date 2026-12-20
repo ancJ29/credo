@@ -1,0 +1,29 @@
+info:
+  name: Record a payment
+  type: http
+  seq: 15
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/orders/:id/payments"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "id": "01JABCDEFGHJKMNPQRSTVWXYZ0", "amount": 500000, "day": "2026-12-20", "method": "transfer" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  A payment recorded against a confirmed or fulfilled order by whoever holds "payments.canEdit" (the root always does). The id is the page's own, so a press again is answered as it stands. An amount past what is left, a day ahead of today or over a week back is a 400; a draft or cancelled order is a 409.

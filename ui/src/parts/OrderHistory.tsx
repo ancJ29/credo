@@ -21,6 +21,8 @@ const WORD = {
   'order.correct': 'history.by.orderCorrect',
   'order.urgent': 'history.by.orderUrgent',
   'order.return': 'history.by.orderReturn',
+  'order.payment': 'history.by.orderPayment',
+  'order.paymentCancel': 'history.by.orderPaymentCancel',
   'delivery.deliver': 'history.order.delivered',
   'delivery.cancel': 'history.by.deliveryCancel',
   'delivery.day': 'history.by.deliveryDay',
@@ -89,12 +91,25 @@ function useLines(page: PageProps) {
                   : act.urgent !== undefined && act.action === 'order.urgent'
                     ? t(act.urgent ? 'history.order.urgentOn' : 'history.order.urgentOff')
                     : t(word);
+      // a payment's line says how it was taken, and that a day's close recorded it
+      const paid =
+        act.action === 'order.payment'
+          ? t(
+              act.byClose
+                ? 'history.order.paymentClosed'
+                : act.method === 'transfer'
+                  ? 'history.order.paymentTransfer'
+                  : 'history.order.paymentCash',
+            )
+          : act.action === 'order.paymentCancel'
+            ? t('history.order.paymentCancelled')
+            : undefined;
       return [
         {
           id: act.id,
           kind: KIND(act.action),
           // a cancel's line ends with the reason given
-          title: act.reason === undefined ? title : `${title}: ${act.reason}`,
+          title: paid ?? (act.reason === undefined ? title : `${title}: ${act.reason}`),
           at: time,
           day,
           object: <Named word={t('history.byWho')} name={act.by ?? t('history.owner')} />,

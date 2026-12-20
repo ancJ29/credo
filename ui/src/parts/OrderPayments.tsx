@@ -1,0 +1,322 @@
+import {
+  can,
+  type Language,
+  leftOf,
+  mayTakePayment,
+  type Order,
+  type OrderDoc,
+  overOf,
+  paidOf,
+  type Payment,
+  type PaymentMethod,
+  paymentShown,
+  paymentStateOf,
+  readNumberText,
+  type SavedOrder,
+} from '@credo/shared';
+import { Group, Stack, Text, TextInput } from '@mantine/core';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { SideSwitch } from '../components/atoms/SideSwitch';
+import { Tag } from '../components/atoms/Tag';
+import { Dialog } from '../components/organisms/Dialog';
+import { SaveMessage } from '../components/organisms/SaveMessage';
+import { SectionCard } from '../components/organisms/SectionCard';
+import { putOrder } from '../copies';
+import { TYPE } from '../design-system/tokens';
+import { shownDay } from '../day';
+import { newId } from '../ids';
+import { plainNumberOf, useMoney } from '../number';
+import type { PageProps } from '../page';
+import { seesPrices } from '../sees';
+import { useSave } from '../useSave';
+import { DayBox } from './DayBox';
+
+/** The tone of each payment state: red stays the urgent's and the late's. */
+const TONE = { unpaid: 'brand', partial: 'warning', paid: 'success' } as const;
+
+/** An order's payment state as a tag, for whoever sees the order (no sum in it): drawn on a confirmed or fulfilled order, or any holding a payment. */
+export function PaymentTag({ order }: { order: Pick<Order, 'state' | 'total' | 'payments'> }) {
+  const { t } = useTranslation();
+  if (!paymentShown(order)) return null;
+  const state = paymentStateOf(order);
+  return <Tag meaning={TONE[state]}>{t(`payments.state.${state}`)}</Tag>;
+}
+
+/** One payment as the section reads it: the day, how and how much, who recorded it (or the close that did), its note; a cancelled one struck and dimmed with who cancelled it. */
+function PaymentRow({
+  payment,
+  onCancel,
+}: {
+  payment: Payment;
+  /** The press that cancels it; none where this person may not or it is cancelled already. */
+  onCancel?: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const money = useMoney();
+  const { cancelled } = payment;
+  return (
+    <Stack gap={2} data-testid="payment">
+      <Text
+        {...TYPE.bodyStrong}
+        td={cancelled ? 'line-through' : undefined}
+        c={cancelled ? 'dimmed' : undefined}
+      >
+        {t('payments.row', {
+          day: shownDay(payment.day, i18n.language as Language),
+          method: t(`payments.${payment.method}`),
+          amount: money(payment.amount),
+        })}
+      </Text>
+      <Text {...TYPE.caption} c="dimmed">
+        {payment.from
+          ? t('payments.fromClose', { number: payment.from.number })
+          : t('payments.byWho', { name: payment.by.name })}
+      </Text>
+      {payment.note !== undefined && (
+        <Text {...TYPE.caption} c="dimmed">
+          {payment.note}
+        </Text>
+      )}
+      {cancelled && (
+        <Text {...TYPE.caption} c="dimmed">
+          {[
+            t('payments.cancelledBy', { name: cancelled.by.name }),
+            ...(cancelled.reason === undefined ? [] : [cancelled.reason]),
+          ].join(' · ')}
+        </Text>
+      )}
+      {onCancel && (
+        <Group>
+          <ActionButton meaning="other" onClick={onCancel}>
+            {t('payments.cancel')}
+          </ActionButton>
+        </Group>
+      )}
+    </Stack>
+  );
+}
+
+/** The amount typed, whole đồng from 1 to what is left: none until it is one. */
+const amountOf = (text: string, language: string, left: number) => {
+  const read = readNumberText(text, language, { minus: false, decimals: 0 });
+  return read.kind === 'number' && read.value >= 1 && read.value <= left ? read.value : null;
+};
+
+/**
+ * The payments taken against an order, a section of its information: what was taken and what is left (or taken over), a
+ * row for each payment, and for whoever holds `payments.canEdit` "Ghi nhận thanh toán" while something is left, and on
+ * each payment not cancelled "Hủy khoản thu". Drawn only to whoever sees prices, since it is all sums; the state's words
+ * show to everyone in the head (`PaymentTag`). The window's payment gets its id at the first press, so a press again is
+ * the same payment.
+ */
+export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc }) {
+  const { t, i18n } = useTranslation();
+  const client = useQueryClient();
+  const money = useMoney();
+  const save = useSave<OrderDoc>(page);
+  const cancelSave = useSave<OrderDoc>(page);
+  const [open, setOpen] = useState<string | null>(null);
+  const [amount, setAmount] = useState('');
+  const [day, setDay] = useState<string | null>(null);
+  const [method, setMethod] = useState<PaymentMethod>('cash');
+  const [note, setNote] = useState('');
+  const [cancelling, setCancelling] = useState<Payment | null>(null);
+  const [reason, setReason] = useState('');
+  const { record: order } = doc;
+  if (!seesPrices(page.user) || !paymentShown(order)) return null;
+  const language = i18n.language;
+  const left = leftOf(order);
+  const over = overOf(order);
+  const mayRecord = can(page.user, 'payments.canEdit');
+  const mayTake = mayRecord && mayTakePayment(order) && left > 0;
+  const today = page.today();
+  const typed = amountOf(amount, language, left);
+  const stored = (saved: SavedOrder) => putOrder(client, saved);
+  const press = (paymentId: string) => {
+    if (typed === null || day === null) return;
+    void save
+      .run(() =>
+        page.api.recordPayment(order.id, {
+          id: paymentId,
+          amount: typed,
+          day,
+          method,
+          ...(note.trim() === '' ? {} : { note: note.trim() }),
+        }),
+      )
+      .then((done) => {
+        if (!done) return;
+        setOpen(null);
+        stored(done.doc);
+      });
+  };
+  const cancelPress = (payment: Payment) => {
+    void cancelSave
+      .run(() =>
+        page.api.cancelPayment(order.id, payment.id, {
+          ...(reason.trim() === '' ? {} : { reason: reason.trim() }),
+        }),
+      )
+      .then((done) => {
+        if (!done) return;
+        setCancelling(null);
+        stored(done.doc);
+      });
+  };
+  const summary =
+    order.state === 'cancelled'
+      ? t('payments.cancelledOrder', { paid: money(paidOf(order)) })
+      : over > 0
+        ? t('payments.summaryOver', {
+            paid: money(paidOf(order)),
+            total: money(order.total),
+            over: money(over),
+          })
+        : t('payments.summary', {
+            paid: money(paidOf(order)),
+            total: money(order.total),
+            left: money(left),
+          });
+  const payments = order.payments ?? [];
+  const { outcome } = save;
+  const cancelOutcome = cancelSave.outcome;
+  return (
+    <SectionCard plain title={t('payments.title')}>
+      <Stack gap="xs">
+        <Text {...TYPE.bodyStrong}>{summary}</Text>
+        {mayTake && (
+          <Group>
+            <ActionButton
+              meaning="other"
+              onClick={() => {
+                save.clear();
+                setAmount(plainNumberOf(left, language));
+                setDay(today);
+                setMethod('cash');
+                setNote('');
+                setOpen(newId());
+              }}
+            >
+              {t('payments.record')}
+            </ActionButton>
+          </Group>
+        )}
+        {payments.length === 0 ? (
+          <Text c="dimmed">{t('payments.none')}</Text>
+        ) : (
+          payments.map((one) => (
+            <PaymentRow
+              key={one.id}
+              payment={one}
+              onCancel={
+                mayRecord && !one.cancelled
+                  ? () => {
+                      cancelSave.clear();
+                      setReason('');
+                      setCancelling(one);
+                    }
+                  : undefined
+              }
+            />
+          ))
+        )}
+      </Stack>
+      {open !== null && (
+        <Dialog
+          opened
+          onClose={() => setOpen(null)}
+          title={t('payments.record')}
+          subject={order.number}
+          acts={{
+            main: {
+              label: t('payments.record'),
+              onClick: () => press(open),
+              disabled: typed === null || day === null,
+              busy: save.busy,
+            },
+          }}
+        >
+          <Stack gap="sm">
+            <TextInput
+              label={t('payments.amount')}
+              inputMode="numeric"
+              autoComplete="off"
+              value={amount}
+              error={typed === null ? t('payments.amountBad', { left: money(left) }) : undefined}
+              onChange={(event) => setAmount(event.currentTarget.value)}
+            />
+            <DayBox
+              label={t('payments.day')}
+              maxDate={today}
+              value={day}
+              onChange={(next) => setDay(next)}
+            />
+            <SideSwitch
+              label={t('payments.method')}
+              value={method}
+              sides={[
+                { value: 'cash', label: t('payments.cash') },
+                { value: 'transfer', label: t('payments.transfer') },
+              ]}
+              onChange={(next) => setMethod(next as PaymentMethod)}
+            />
+            <TextInput
+              label={t('payments.note')}
+              autoComplete="off"
+              value={note}
+              onChange={(event) => setNote(event.currentTarget.value)}
+            />
+            <SaveMessage
+              outcome={outcome?.kind ?? null}
+              words={{
+                failed: t('payments.failed'),
+                forbidden: t('payments.forbidden'),
+                conflict: t('payments.conflict'),
+                reload: t('payments.reload'),
+              }}
+              onReload={() => setOpen(null)}
+            />
+          </Stack>
+        </Dialog>
+      )}
+      {cancelling !== null && (
+        <Dialog
+          opened
+          onClose={() => setCancelling(null)}
+          title={t('payments.cancel')}
+          subject={order.number}
+          acts={{
+            main: {
+              label: t('payments.cancelConfirm'),
+              onClick: () => cancelPress(cancelling),
+              busy: cancelSave.busy,
+            },
+            danger: true,
+          }}
+        >
+          <Stack gap="sm">
+            <TextInput
+              label={t('payments.cancelReason')}
+              autoComplete="off"
+              value={reason}
+              onChange={(event) => setReason(event.currentTarget.value)}
+            />
+            <SaveMessage
+              outcome={cancelOutcome?.kind ?? null}
+              words={{
+                failed: t('payments.cancelFailed'),
+                forbidden: t('payments.forbidden'),
+                conflict: t('payments.conflict'),
+                reload: t('payments.reload'),
+              }}
+              onReload={() => setCancelling(null)}
+            />
+          </Stack>
+        </Dialog>
+      )}
+    </SectionCard>
+  );
+}

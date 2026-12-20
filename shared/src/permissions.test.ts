@@ -171,8 +171,9 @@ describe('permissions', () => {
       'deliveries.canDelete',
       'deliveries.canDeliver',
       'prices.canView',
+      'payments.canEdit',
     ]);
-    expect(PERMISSIONS).toHaveLength(23);
+    expect(PERMISSIONS).toHaveLength(24);
     // each of the three levels takes any of them, and nothing the catalogue lacks
     const everything = Object.fromEntries(PERMISSIONS.map((id) => [id, true]));
     expect(permissionLayerSchema.safeParse(everything).success).toBe(true);
@@ -264,6 +265,7 @@ describe('permissions', () => {
       'orders',
       'deliveries',
       'prices',
+      'payments',
     ]);
     expect(PERMISSION_AREAS.flatMap(permissionsOf)).toEqual([...PERMISSIONS]);
     expect(permissionsOf('deliveries')).toEqual([
