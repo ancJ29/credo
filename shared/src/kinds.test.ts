@@ -24,6 +24,7 @@ const STAMP_ONLY = new Set([
   'product:20261220-1612-9c3e',
   'order:20261220-1630-3b7d',
   'request:20261220-1630-8e2a',
+  'closedDay:20261220-1700-9c3e',
 ]);
 
 describe('the kinds of record', () => {

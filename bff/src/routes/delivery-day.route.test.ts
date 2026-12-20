@@ -55,7 +55,6 @@ async function movingTenant(options: Parameters<typeof ordersTenant>[1] = {}) {
         (await w.dueOn(day)).map((one) => one.record),
         tung.employee.id,
       ),
-      0,
     );
     const reply = await w.office.call.send(
       'POST',

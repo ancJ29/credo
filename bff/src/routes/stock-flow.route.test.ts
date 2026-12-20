@@ -464,7 +464,6 @@ describe('A day closed over several orders of one product', () => {
         (await s.w.dueOn(DAY)).map(({ record }) => record),
         s.driver.employee.id,
       ),
-      0,
     );
     const reply = await s.w.office.call.send(
       'POST',
@@ -707,7 +706,6 @@ describe('Goods coming back under a company’s table', () => {
         (await s.w.dueOn(DAY)).map(({ record }) => record),
         s.driver.employee.id,
       ),
-      0,
     );
     const closed = await s.w.office.call.send(
       'POST',
@@ -888,7 +886,6 @@ describe('Goods coming back under a company’s table', () => {
         (await s.w.dueOn(DAY)).map(({ record }) => record),
         next.employee.id,
       ),
-      0,
     );
     const closed = await s.w.office.call.send(
       'POST',

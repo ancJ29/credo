@@ -220,7 +220,7 @@ export function DeliveriesPage(page: PageProps) {
                   wide={wide}
                   collects={seesSum && mine.some((note) => note.total !== undefined)}
                   // A closed day's sum is the one it was closed on: a delivery made beside it is not in it.
-                  toCollect={closed ? closed.toCollect : figures.toCollect}
+                  toCollect={closed?.toCollect ?? figures.toCollect}
                   delivered={figures.delivered.length}
                   closed={closed}
                   language={language}

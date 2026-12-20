@@ -104,7 +104,7 @@ export function DriverDayPage(page: PageProps) {
             codes,
           );
 
-  async function close(amount: number) {
+  async function close(amount: number | undefined) {
     setAnswer(null);
     const result = await run(() => api.closeDay(day, driverId, closeRequestFor(figures, amount)));
     setAsking(false);
@@ -136,11 +136,14 @@ export function DriverDayPage(page: PageProps) {
   const canClose = made.whole && can(page.user, 'deliveries.canEdit');
   const notYet = day > page.today();
   const gap = closed
-    ? closed.difference
+    ? (closed.difference ?? null)
     : handedIn === null
       ? null
       : gapOf(figures.toCollect, handedIn);
-  const off = handedIn === null || figures.tooLarge;
+  // A day with no note holding a total has no money to collect: no cash box, and the close sends no cash.
+  const cashed = figures.collects;
+  const cashOf = cashed ? handedIn : undefined;
+  const off = cashed && (handedIn === null || figures.tooLarge);
   const dayWords = shownDay(day, language);
   // A note's sum is drawn where it holds one: a delivered note of products with no price has none.
   const collects = seesCollect(page.user);
@@ -227,17 +230,23 @@ export function DriverDayPage(page: PageProps) {
                   <ClosedBox
                     title={t('reconcile.closedTitle')}
                     text={closedWords}
-                    recorded={t('reconcile.cashRecorded', { n: closed.requests.length })}
+                    recorded={
+                      closed.handedIn === undefined
+                        ? undefined
+                        : t('reconcile.cashRecorded', {
+                            n: closed.requests.filter((one) => one.total !== undefined).length,
+                          })
+                    }
                   />
                 )}
-                {withMoney && (
+                {(closed ? closed.handedIn !== undefined : closing && cashed) && (
                   <MoneyCard
                     count={closed ? closed.requests.length : figures.delivered.length}
-                    toCollect={closed ? closed.toCollect : figures.toCollect}
+                    toCollect={closed?.toCollect ?? figures.toCollect}
                     cash={cash}
                     onCash={setCash}
                     readOnly={asking}
-                    closed={closed}
+                    closed={closed?.handedIn === undefined ? null : { handedIn: closed.handedIn }}
                     gap={gap}
                   >
                     {figures.tooLarge && closed === null && (
@@ -251,6 +260,13 @@ export function DriverDayPage(page: PageProps) {
                       />
                     )}
                   </MoneyCard>
+                )}
+                {closing && !cashed && !phone && (
+                  <DayPress
+                    off={off}
+                    onClose={() => setAsking(true)}
+                    words={t('reconcile.close')}
+                  />
                 )}
                 {closed === null && made.whole && notYet && (
                   <Text c="dimmed">{t('reconcile.notYet')}</Text>
@@ -284,16 +300,16 @@ export function DriverDayPage(page: PageProps) {
               words={t('reconcile.close')}
             />
           )}
-          {handedIn !== null && closing && (
+          {(!cashed || handedIn !== null) && closing && (
             <DayConfirm
               opened={asking}
               onClose={() => setAsking(false)}
               title={t('reconcile.closeAsk', { name: driver.name })}
-              toCollect={figures.toCollect}
-              handedIn={handedIn}
+              toCollect={cashed ? figures.toCollect : undefined}
+              handedIn={cashOf ?? undefined}
               waiting={figures.waiting.length}
               busy={busy}
-              onConfirm={() => void close(handedIn)}
+              onConfirm={() => void close(cashOf ?? undefined)}
             />
           )}
         </PageShell>

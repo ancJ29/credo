@@ -142,7 +142,7 @@ export function driversOf(
       driver,
       notes: notes.length,
       done: figures.delivered.length,
-      toCollect: close ? close.toCollect : figures.toCollect,
+      toCollect: close?.toCollect ?? figures.toCollect,
       closed: close,
     };
   });

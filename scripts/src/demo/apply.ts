@@ -783,7 +783,7 @@ async function dayCloses(
     }
     if (stored) continue;
     closed++;
-    if (result.difference !== 0) gaps++;
+    if (result.difference) gaps++;
   }
   log(`${copy.code}: ${day} closed: ${closed} drivers' days, ${gaps} with a gap`);
 }

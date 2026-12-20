@@ -6121,8 +6121,11 @@ describe('the fake Api’s days settled', () => {
   const nam = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0006')!;
   const YESTERDAY = addDays(DEMO_TODAY, -1);
   /** The close a page makes of a driver's day as the fake now holds it. */
-  const askFor = async (api: ReturnType<typeof fake>, driverId: string, handedIn: number) =>
-    closeRequestFor(driverDay(await requestsOn(api, DEMO_TODAY), driverId), handedIn);
+  const askFor = async (api: ReturnType<typeof fake>, driverId: string, handedIn: number) => {
+    const day = driverDay(await requestsOn(api, DEMO_TODAY), driverId);
+    // the page draws a cash box only for a day with money to collect
+    return closeRequestFor(day, day.collects ? handedIn : undefined);
+  };
 
   it('The fake’s move of a waiting request’s day answers as the BFF does: the day changes in place, its order reads it, the log says before and after; a day outside what a send allows, a day closed for its driver and a request that no longer waits are refused', async () => {
     const held = { client: office.client };
@@ -6263,8 +6266,10 @@ describe('the fake Api’s days settled', () => {
     const byRoot = await root.closeDay(DEMO_TODAY, nam.id, await askFor(root, nam.id, 0));
     expect(byRoot).toMatchObject({
       kind: 'closed',
-      reconciliation: { closedBy: { id: null, code: null, name: DEMO_ROOT_NAME }, toCollect: 0 },
+      reconciliation: { closedBy: { id: null, code: null, name: DEMO_ROOT_NAME } },
     });
+    // a day with nothing delivered has no money: no sum, no cash, no difference
+    expect(byRoot.kind === 'closed' && byRoot.reconciliation).not.toHaveProperty('toCollect');
   });
 
   it('words-details#13: a close enters the cancel of each request it made, as the order’s history reads it: by the closer, marked, once, and the closer’s own page keeps the close’s line alone', async () => {
@@ -6351,6 +6356,11 @@ describe('the fake Api’s days settled', () => {
     for (const handedIn of [-1, 0.5, TOTAL_MAX + 1]) {
       expect(await status(api.closeDay(DEMO_TODAY, tung.id, { ...request, handedIn }))).toBe(400);
     }
+    // the cash is asked of a day with money to collect
+    const noCash = await askFor(api, tung.id, 0);
+    expect(
+      await status(api.closeDay(DEMO_TODAY, tung.id, { ...noCash, handedIn: undefined })),
+    ).toBe(400);
   });
 
   it('A close that names another set of requests than the day holds closes nothing and cancels nothing', async () => {

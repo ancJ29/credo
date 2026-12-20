@@ -1654,10 +1654,12 @@ export function createFakeApi({
     const asked = dueOn(day);
     const driver = asked.find((one) => one.driver.id === driverId)?.driver;
     if (!driver) throw notFound();
-    if (!handedInSchema.safeParse(request.handedIn).success) throw new ApiError(400);
+    if (request.handedIn !== undefined && !handedInSchema.safeParse(request.handedIn).success)
+      throw new ApiError(400);
     const already = closedFor(day, driverId);
     if (
-      already?.handedIn === request.handedIn &&
+      already !== undefined &&
+      already.handedIn === request.handedIn &&
       sameIds(
         request.delivered,
         already.requests.map((one) => one.id),
@@ -1683,6 +1685,8 @@ export function createFakeApi({
     ) {
       return { kind: 'moved' };
     }
+    // The cash is asked of a day with money to collect and refused for one with none.
+    if ((request.handedIn === undefined) === seen.collects) throw new ApiError(400);
     if (seen.tooLarge) throw new ApiError(400);
     // Three steps, as the BFF takes them: cancel the waiting, count from a read made after, close.
     const mine = lists.flatMap((list) =>
@@ -1705,9 +1709,13 @@ export function createFakeApi({
       day,
       driver,
       requests: now.delivered.map(({ id, number, total }) => ({ id, number, total })),
-      toCollect: now.toCollect,
-      handedIn: request.handedIn,
-      difference: gapOf(now.toCollect, request.handedIn),
+      ...(request.handedIn === undefined
+        ? {}
+        : {
+            toCollect: now.toCollect,
+            handedIn: request.handedIn,
+            difference: gapOf(now.toCollect, request.handedIn),
+          }),
       closedBy: by
         ? { id: by.id, code: by.code, name: by.name }
         : { id: null, code: null, name: ROOT.name },
