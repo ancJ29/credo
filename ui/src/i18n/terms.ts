@@ -50,6 +50,10 @@ export const TERMS: Term[] = [
       },
       { at: 'orders.stage1', why: "an order's customer, the first stage of its form on a phone" },
       {
+        at: 'landing.home.howto1',
+        why: "a company's own customers, which the sales page tells a visitor to add",
+      },
+      {
         at: 'contact.keep',
         why: "a company's own customer, the press that saves an address for them and the line when their addresses are full",
       },

@@ -6,6 +6,10 @@ import { SoftwareAuthenticator } from '@credo/bff/tests/authenticator';
 import {
   type BodyEncoding,
   ceremonyOptionsSchema,
+  isLandingHost,
+  LANDING_LABEL,
+  LANDING_PAGES_FILE,
+  landingTarget,
   LOCAL_PASSKEY_PATH,
   TUNNEL_ROOM_BYTES,
 } from '@credo/shared';
@@ -56,7 +60,9 @@ const sendError = (response: ServerResponse, status: number, error: string) =>
  * The local front, standing where CloudFront and the HTTP API stand: the UI's files, and `/api`
  * on to the BFF. Each `/api` call goes on as it came, any method and any body, and the BFF's answer
  * comes back with its status; the front asks for nothing and signs nothing, but for the door's key. With no BFF, as under
- * `pnpm fake`, every `/api` call is a 404.
+ * `pnpm fake`, every `/api` call is a 404. On the landing's name (`app.localhost:<port>`, the way a
+ * browser reaches this machine by a name of its own) a page request is the landing's page where the
+ * build holds one, and the app's own page otherwise.
  */
 export function createFront({
   staticDir,
@@ -139,9 +145,21 @@ export function createFront({
     }
   }
 
+  /** The slugs of the landing's pages the build wrote, from its `landing/pages.json`; none where the
+   * build holds none (the first page is read by its own file, so none is no loss there). */
+  async function landingSlugs(): Promise<string[]> {
+    try {
+      const listed: unknown = JSON.parse(await readFile(resolve(root, LANDING_PAGES_FILE), 'utf8'));
+      return Array.isArray(listed) ? listed.filter((slug) => typeof slug === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
   /** The file the path names inside the UI's folder; anything else is the app's own page, which
-   * routes it. A page that cannot be read answers 500 and leaves the front standing. */
-  async function page(response: ServerResponse, pathname: string) {
+   * routes it. On the landing's name, a path the landing answers is its page's file. A page that
+   * cannot be read answers 500 and leaves the front standing. */
+  async function page(response: ServerResponse, pathname: string, host: string | undefined) {
     let wanted = index;
     try {
       const candidate = resolve(root, `.${decodeURIComponent(pathname)}`);
@@ -150,6 +168,13 @@ export function createFront({
       // a path that does not decode names no file
     }
     try {
+      const target = isLandingHost(host)
+        ? landingTarget(host, pathname, await landingSlugs())
+        : null;
+      if (target !== null) {
+        const landing = await readFile(resolve(root, target)).catch(() => null);
+        if (landing) return send(response, 200, landing, TYPES['.html']);
+      }
       const bytes = await readFile(wanted).catch(() => null);
       if (bytes && wanted !== index) return send(response, 200, bytes, TYPES[extname(wanted)]);
       return send(response, 200, withEncoding(bytes ?? (await readFile(index))), TYPES['.html']);
@@ -158,12 +183,17 @@ export function createFront({
     }
   }
 
-  /** The name a call is addressed by is the front's own, `localhost` or `127.0.0.1` on its port: a
-   * page that rebinds its own name to this machine names another Host, and neither the passkey's
+  /** The name a call is addressed by is the front's own, `localhost` or `127.0.0.1` on its port, or
+   * the landing's `app.localhost` on it (the sign-up the landing leads to calls `/api` by that name):
+   * a page that rebinds its own name to this machine names another Host, and neither the passkey's
    * answer nor the `/api` proxy is for it. */
   const mine = (host: string | undefined) => {
     const { port } = server.address() as AddressInfo;
-    return host === `localhost:${port}` || host === `127.0.0.1:${port}`;
+    return [
+      `localhost:${port}`,
+      `127.0.0.1:${port}`,
+      `${LANDING_LABEL}.localhost:${port}`,
+    ].includes(host as string);
   };
 
   const server = createServer((request, response) => {
@@ -184,7 +214,9 @@ export function createFront({
       void answerPasskey(request, response);
       return;
     }
-    void (proxied ? api(request, response, url) : page(response, url.pathname));
+    void (proxied
+      ? api(request, response, url)
+      : page(response, url.pathname, request.headers.host));
   });
   return server;
 }

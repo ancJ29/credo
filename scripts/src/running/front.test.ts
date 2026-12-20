@@ -266,7 +266,7 @@ describe('the local front, as to the name a call is addressed by', () => {
     const address = await listen(server);
     const { port } = new URL(address);
     try {
-      for (const host of [`localhost:${port}`, `127.0.0.1:${port}`]) {
+      for (const host of [`localhost:${port}`, `127.0.0.1:${port}`, `app.localhost:${port}`]) {
         expect(await withHost(address, host, 'GET', '/api/x'), host).toBe(404);
         expect(
           await withHost(
@@ -284,6 +284,10 @@ describe('the local front, as to the name a call is addressed by', () => {
         `evil.example:${port}`,
         'localhost',
         `localhost:${+port + 1}`,
+        `app.localhost:${+port + 1}`,
+        `x.app.localhost:${port}`,
+        `acme.localhost:${port}`,
+        `app.localhost`,
       ]) {
         expect(await withHost(address, host, 'GET', '/api/x'), host).toBe(403);
         expect(await withHost(address, host, 'POST', LOCAL_PASSKEY_PATH), host).toBe(403);
@@ -293,6 +297,116 @@ describe('the local front, as to the name a call is addressed by', () => {
     } finally {
       await close(server);
       await rm(folder, { recursive: true, force: true });
+    }
+  });
+});
+
+/** A page request with a Host of the caller's choosing: its status, type and text. */
+const pageWithHost = (address: string, host: string, path: string) =>
+  new Promise<{ status: number; type: string; text: string }>((resolve, reject) => {
+    const { port } = new URL(address);
+    const call = httpRequest({ host: '127.0.0.1', port, path, headers: { host } }, (answer) => {
+      const chunks: Buffer[] = [];
+      answer.on('data', (chunk: Buffer) => chunks.push(chunk));
+      answer.on('end', () =>
+        resolve({
+          status: answer.statusCode ?? 0,
+          type: String(answer.headers['content-type']),
+          text: Buffer.concat(chunks).toString(),
+        }),
+      );
+    });
+    call.on('error', reject);
+    call.end();
+  });
+
+describe('the local front, on the landing’s name', () => {
+  const APP = '<div id="root"></div>';
+  const open = async (files: Record<string, string>) => {
+    const folder = await mkdtemp(join(tmpdir(), 'credo-front-landing-'));
+    await mkdir(join(folder, 'landing'));
+    await writeFile(join(folder, 'index.html'), APP);
+    for (const [name, text] of Object.entries(files)) await writeFile(join(folder, name), text);
+    const server = createFront({ staticDir: folder, bffUrl: null });
+    const address = await listen(server);
+    const { port } = new URL(address);
+    return {
+      address,
+      landing: `app.localhost:${port}`,
+      app: `localhost:${port}`,
+      done: async () => {
+        await close(server);
+        await rm(folder, { recursive: true, force: true });
+      },
+    };
+  };
+
+  it('answers `/` with the first page in Vietnamese and `/en` and `/en/` in English, and `localhost` with the app as before', async () => {
+    const t = await open({
+      'landing/index.vi.html': '<p>vi</p>',
+      'landing/index.en.html': '<p>en</p>',
+      'landing/pages.json': '[""]',
+    });
+    try {
+      expect(await pageWithHost(t.address, t.landing, '/')).toEqual({
+        status: 200,
+        type: 'text/html; charset=utf-8',
+        text: '<p>vi</p>',
+      });
+      expect((await pageWithHost(t.address, t.landing, '/en')).text).toBe('<p>en</p>');
+      expect((await pageWithHost(t.address, t.landing, '/en/')).text).toBe('<p>en</p>');
+      expect((await pageWithHost(t.address, t.landing, '/?utm=x')).text).toBe('<p>vi</p>');
+      for (const path of ['/', '/en', '/en/']) {
+        expect((await pageWithHost(t.address, t.app, path)).text, path).toBe(APP);
+        expect((await pageWithHost(t.address, `acme.localhost:1`, path)).text, path).toBe(APP);
+      }
+    } finally {
+      await t.done();
+    }
+  });
+
+  it('answers a slug the pages list as its page, in each language, and any other path as the app', async () => {
+    const t = await open({
+      'landing/index.vi.html': '<p>vi</p>',
+      'landing/index.en.html': '<p>en</p>',
+      'landing/prices.vi.html': '<p>giá</p>',
+      'landing/prices.en.html': '<p>prices</p>',
+      'landing/pages.json': '["","prices"]',
+    });
+    try {
+      expect((await pageWithHost(t.address, t.landing, '/prices')).text).toBe('<p>giá</p>');
+      expect((await pageWithHost(t.address, t.landing, '/en/prices')).text).toBe('<p>prices</p>');
+      for (const path of ['/other', '/en/other', '/sign-up', '/login?client-code=acme']) {
+        expect((await pageWithHost(t.address, t.landing, path)).text, path).toBe(APP);
+      }
+      // a slug is a page on the landing's name alone
+      expect((await pageWithHost(t.address, t.app, '/prices')).text).toBe(APP);
+    } finally {
+      await t.done();
+    }
+  });
+
+  it('answers the app where the build holds no page, no list, or a list that is no list of slugs', async () => {
+    for (const list of [null, 'not json', '{"a":1}', '["", 3, "prices"]']) {
+      const t = await open(list === null ? {} : { 'landing/pages.json': list });
+      try {
+        expect((await pageWithHost(t.address, t.landing, '/')).text, String(list)).toBe(APP);
+        expect((await pageWithHost(t.address, t.landing, '/en')).text, String(list)).toBe(APP);
+        expect((await pageWithHost(t.address, t.landing, '/prices')).text, String(list)).toBe(APP);
+      } finally {
+        await t.done();
+      }
+    }
+  });
+
+  it('serves a landing file by its own path, as any file of the build', async () => {
+    const t = await open({ 'landing/index.vi.html': '<p>vi</p>' });
+    try {
+      expect((await pageWithHost(t.address, t.app, '/landing/index.vi.html')).text).toBe(
+        '<p>vi</p>',
+      );
+    } finally {
+      await t.done();
     }
   });
 });
