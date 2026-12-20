@@ -18,6 +18,7 @@ import { useListState } from '../../useListState';
 import type { PageProps } from '../../page';
 import { CopyAge } from '../../parts/CopyAge';
 import { AddRecordDialog } from '../../parts/AddRecordDialog';
+import { PricesAsk } from '../../parts/PricesAsk';
 import { KindRecords } from '../../parts/KindRecords';
 import { kindTable } from '../../parts/kindTable';
 import { unitsOf } from '../../parts/ProductStock';
@@ -172,6 +173,8 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   const mayAdd =
     can(page.user, `${kind}.canCreate`) && (kind !== 'products' || prices || page.prices === false);
   const mayEdit = can(page.user, `${kind}.canEdit`);
+  // The list whose add needs a price while the company requires one is asked about prices first.
+  const asksPrices = list.withoutPrices.length > 0;
   const widthKeep = page.columnWidths?.(kind);
   // The add's address carries the list's narrowing, so closing the window returns to the list as it was.
   const addAt = `/${kind}/new${search}`;
@@ -301,7 +304,13 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
           }}
         />
       )}
-      {adding && mayAdd && (
+      {adding && mayAdd && asksPrices && page.choosePrices && (
+        <PricesAsk
+          onChoose={page.choosePrices}
+          onClose={() => void navigate(`/${kind}${search}`)}
+        />
+      )}
+      {adding && mayAdd && !(asksPrices && page.choosePrices) && (
         <AddRecordDialog
           kind={kind}
           page={page}

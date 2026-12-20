@@ -73,12 +73,13 @@ const productShown = (
 });
 
 /** What each list shows and takes: the columns of its file in the template's order, the ones every
- * row needs, the ones its search reads and the preview shows beside the code and the name. `cells` makes the
+ * row needs, the ones of them a company that does not require prices does not need (`withoutPrices`), the ones its search reads and the preview shows beside the code and the name. `cells` makes the
  * cells of the list's copy; `send` is the list's import call. */
 export const LISTS = {
   customers: {
     columns: ['code', 'name', 'phone', 'address', 'note'],
     needed: ['code', 'name'],
+    withoutPrices: [],
     searched: ['code', 'name', 'phone', 'address'],
     preview: ['phone'],
     cells: (data: StoredCustomers): Shown[] =>
@@ -88,6 +89,7 @@ export const LISTS = {
   products: {
     columns: ['code', 'name', 'unit', 'price', 'stocked', 'note'],
     needed: ['code', 'name', 'unit', 'price'],
+    withoutPrices: ['price'],
     searched: ['code', 'name', 'unit'],
     preview: ['unit', 'price', 'stocked'],
     cells: (data: StoredProducts, language: Language): Shown[] =>
@@ -132,12 +134,19 @@ export function readPrice(typed: string): number | null {
   return priceSchema.safeParse(price).success ? price : null;
 }
 
+/** The columns every row needs: the kind's own, less those a company that does not require prices does not need. */
+const neededOf = (kind: ListKind, priced: boolean) =>
+  (LISTS[kind].needed as readonly ColumnKey[]).filter(
+    (key) => priced || !(LISTS[kind].withoutPrices as readonly ColumnKey[]).includes(key),
+  );
+
 /** The template, as sheets of cells: the list's sheet (the headings and two sample rows) and a
  * sheet that says what each column takes. Every sample is text. */
 export function templateSheets(
   kind: ListKind,
   language: Language,
   fields: readonly CustomField[] = [],
+  priced = true,
 ): { name: string; rows: string[][] }[] {
   const words = DICTIONARIES[language];
   const columns = LISTS[kind].columns;
@@ -176,9 +185,7 @@ export function templateSheets(
         [words.import.noteColumn, words.import.noteNeeded, words.import.noteWrite],
         ...columns.map((key) => [
           headingOf(key, language),
-          (LISTS[kind].needed as readonly ColumnKey[]).includes(key)
-            ? words.import.needed
-            : words.import.optional,
+          neededOf(kind, priced).includes(key) ? words.import.needed : words.import.optional,
           write[key],
         ]),
         ...fields.map((field) => [
@@ -229,6 +236,8 @@ const ROWS: Record<
       code: string;
       extra: Record<string, unknown>;
       problems: Problem[];
+      /** Whether the company requires a price: an empty price cell is no price where it does not. */
+      priced: boolean;
     }) => { asked: ListRequest; stocked: boolean | null };
     schema: { safeParse: (row: ListRequest) => { success: boolean } };
   }
@@ -241,9 +250,10 @@ const ROWS: Record<
     schema: importCustomerRowSchema,
   },
   products: {
-    read: ({ cell, code, extra, problems }) => {
+    read: ({ cell, code, extra, problems, priced }) => {
       if (cell('unit') === '' || cell('unit').length > UNIT_MAX) problems.push({ kind: 'unit' });
-      const price = readPrice(cell('price'));
+      const none = cell('price') === '' && !priced;
+      const price = none ? undefined : readPrice(cell('price'));
       if (price === null) problems.push({ kind: 'price', typed: cell('price') });
       const stocked = readStocked(cell('stocked'));
       if (stocked === null) problems.push({ kind: 'stocked', typed: cell('stocked') });
@@ -252,7 +262,7 @@ const ROWS: Record<
           code,
           name: cell('name'),
           unit: cell('unit'),
-          price: price ?? 0,
+          ...(price === undefined ? {} : { price: price ?? 0 }),
           stocked: stocked ?? true,
           extra,
         },
@@ -275,6 +285,7 @@ export function readList(
   taken: ReadonlySet<string>,
   fields: readonly CustomField[] = [],
   language = DEFAULT_NUMBER_LANGUAGE,
+  priced = true,
 ): ReadResult<ReadRow> {
   const keys = LISTS[kind].columns;
   // The fixed columns come first, so a field named as one (a "Ghi chú") finds no column of its own: the first match wins.
@@ -322,7 +333,7 @@ export function readList(
       if (read === null) problems.push({ kind: 'field', field });
       else if (read.value !== undefined) extra[field.key] = read.value;
     }
-    const { asked, stocked } = ROWS[kind].read({ cell, code, extra, problems });
+    const { asked, stocked } = ROWS[kind].read({ cell, code, extra, problems, priced });
     // The row as the add reads it, so no row that the add would refuse is offered.
     if (problems.length === 0 && !ROWS[kind].schema.safeParse(asked).success) {
       problems.push({ kind: 'row' });

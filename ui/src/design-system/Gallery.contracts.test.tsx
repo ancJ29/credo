@@ -980,6 +980,7 @@ describe('Gallery', () => {
       'A colour of its own',
       'The prices, required',
       'The prices, optional and edited',
+      'The prices question',
       'The customers’ own fields',
       'The products’ own fields',
     ]);
@@ -1220,6 +1221,7 @@ describe('Gallery', () => {
       'A colour of its own',
       'The prices, required',
       'The prices, optional and edited',
+      'The prices question',
       'The customers’ own fields',
       'The products’ own fields',
     ]);

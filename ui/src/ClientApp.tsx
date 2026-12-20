@@ -3,6 +3,7 @@ import { NewVersion } from './components/organisms/NewVersion';
 import { useDialogOpen } from './newVersion';
 import { Offer } from './parts/Offer';
 import {
+  can,
   type Language,
   pricesOn,
   settingsShownOf,
@@ -34,7 +35,7 @@ import { FirstSetupHold } from './useFirstSetup';
 import { FirstSetupPage } from './pages/client/FirstSetupPage';
 import { StaffNamesPage } from './pages/client/StaffNamesPage';
 import { ListPage } from './pages/client/ListPage';
-import { type PageProps } from './page';
+import { type PageProps, refusal } from './page';
 import { makeQueryClient } from './queries';
 import { clearCopies, endCopies, type KeyValue, useCopiesAsk } from './copies';
 import { openCamera, readPlace, shrinkToProof } from './photo';
@@ -408,6 +409,18 @@ function ClientAppBody({
     setUser(session.user);
   };
 
+  /** The company's answer to whether it manages selling prices, saved over the settings held and taken in at once; true when it was kept. */
+  const choosePrices = async (who: UserView, on: boolean) => {
+    try {
+      const result = await pageApi.saveConfig({ ...config, prices: on }, doc.version);
+      if (result.kind === 'saved') setDoc(result.doc);
+      return result.kind === 'saved';
+    } catch (error) {
+      refusal(error, { onSignedOut: () => signedOut(who), onForbidden: () => void readAgain(who) });
+      return false;
+    }
+  };
+
   const first = user ? homeOf(user) : undefined;
   const pageFor = (who: UserView): PageProps => ({
     api: pageApi,
@@ -418,6 +431,9 @@ function ClientAppBody({
     staffSetupShown,
     languages: config.languages,
     prices: pricesOn(config),
+    ...(config.prices === undefined && can(who, 'settings.canEdit')
+      ? { choosePrices: (on: boolean) => choosePrices(who, on) }
+      : {}),
     company: config.name,
     today,
     shrink,

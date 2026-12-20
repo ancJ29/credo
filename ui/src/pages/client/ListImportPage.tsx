@@ -7,6 +7,7 @@ import type {
 } from '@credo/shared';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import type { Api } from '../../api';
 import { COPIES } from '../../copies';
 import { writeWorkbook } from '../../importFile';
@@ -25,6 +26,7 @@ import { type PageProps, useLoad } from '../../page';
 import { PhoneText } from '../../components/molecules/PhoneText';
 import { ExcelImport } from '../../parts/ExcelImport';
 import { PageShell } from '../../parts/PageShell';
+import { PricesAsk } from '../../parts/PricesAsk';
 import { saveAs } from '../../saveAs';
 
 /** A list's records as their cells, read from the back end now, past the copy this browser keeps: the
@@ -75,7 +77,17 @@ function reasonOf(problem: Problem, t: TFunction, language: Language) {
 /** Customers or products from an Excel file, the root's: `ExcelImport` given the kind's entry of
  * `LISTS`. The codes taken are the list's and the own fields the company's, both read anew each time the page opens. */
 export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }) {
+  const navigate = useNavigate();
+  // A list that needs a price while the company requires one asks about prices first, once.
+  if (page.choosePrices && LISTS[kind].withoutPrices.length > 0) {
+    return <PricesAsk onChoose={page.choosePrices} onClose={() => void navigate(`/${kind}`)} />;
+  }
+  return <ListImport kind={kind} {...page} />;
+}
+
+function ListImport({ kind, ...page }: PageProps & { kind: ListKind }) {
   const { api } = page;
+  const priced = page.prices !== false;
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const loaded = useLoad(
@@ -122,11 +134,11 @@ export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }
       listPath={`/${kind}`}
       template={async () =>
         saveAs(
-          await writeWorkbook(templateSheets(kind, language, fields)),
+          await writeWorkbook(templateSheets(kind, language, fields, priced)),
           `${kind}-${language}.xlsx`,
         )
       }
-      read={(sheet) => readList(kind, sheet, taken, fields, language)}
+      read={(sheet) => readList(kind, sheet, taken, fields, language, priced)}
       reasonOf={(problem) => reasonOf(problem, t, language)}
       columns={(['code', 'name', ...LISTS[kind].preview] as const).map((key) => ({
         heading: headingOf(key, language),

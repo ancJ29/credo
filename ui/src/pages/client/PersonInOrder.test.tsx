@@ -9,6 +9,7 @@ import { useSendChoice } from '../../parts/OrderParts';
 import { choose } from '../../../tests/choose';
 import { changeSetup, openApp, person, type Spied } from '../../../tests/open';
 import { orderDocsOn } from '../../../tests/orders';
+import { answerPrices } from '../../../tests/pricesAsk';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth, type Width } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
@@ -59,6 +60,7 @@ async function draft(width: Width, { override }: Options = {}) {
   await user.click(
     await screen.findByRole('button', { name: words.firstSetup.toOrder }, { timeout: 10_000 }),
   );
+  await answerPrices(user);
   await screen.findByRole('button', {
     name: width === 'phone' ? words.orders.stepNext : words.orders.saveDraft,
   });
