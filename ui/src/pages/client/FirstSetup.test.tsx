@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { changeCopy, changePeople, changeSetup, openApp } from '../../../tests/open';
+import { answerPrices } from '../../../tests/pricesAsk';
 import { atWidth, type Width } from '../../../tests/width';
 import { CHECK_EVERY_MS } from '../../copies';
 import { ApiError } from '../../api';
@@ -558,10 +559,21 @@ const Moves = () => {
   );
 };
 // The new order's form: "Lưu nháp" from 768, and on a phone its first stage, which holds "Tiếp".
-const newOrder = () =>
-  screen.findByRole('button', {
+const orderButton = () =>
+  screen.queryByRole('button', {
     name: new RegExp(`^(${DICTIONARIES.vi.orders.saveDraft}|${DICTIONARIES.vi.orders.stepNext})$`),
   });
+/** The new order's form: a company that has not answered about prices is asked first, once, and answers before the form draws. */
+const newOrder = async () => {
+  await waitFor(() =>
+    expect(
+      orderButton() ??
+        screen.queryByRole('dialog', { name: DICTIONARIES.vi.settings.prices.askTitle }),
+    ).not.toBeNull(),
+  );
+  if (!orderButton()) await answerPrices(user);
+  return await waitFor(() => orderButton()!);
+};
 const ordersShown = async (page: 'orders' | 'home' = 'orders') =>
   expect(
     await screen.findAllByRole('heading', { name: DICTIONARIES.vi.nav[page] }),

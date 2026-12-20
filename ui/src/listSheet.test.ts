@@ -351,6 +351,35 @@ describe('reading a file', () => {
     expect(read.kind === 'read' && read.rows[0]?.request).toMatchObject({ price: 88000 });
   });
 
+  it('A company that does not require prices reads an empty price cell as no price, never a 0, and still refuses one that is no number; one that requires them refuses the empty cell', () => {
+    const table = products(['SP-1', 'Không giá', 'bao', ''], ['SP-2', 'Một chữ', 'bao', 'xin giá']);
+
+    const optional = readList('products', table, none, [], 'vi', false);
+    expect(optional.kind === 'read' && optional.rows.map((row) => row.problems)).toEqual([
+      [],
+      [{ kind: 'price', typed: 'xin giá' }],
+    ]);
+    const request = optional.kind === 'read' ? optional.rows[0]?.request : null;
+    expect(request).not.toHaveProperty('price');
+    const required = readList('products', table, none);
+    expect(required.kind === 'read' && required.rows[0]?.problems).toEqual([
+      { kind: 'price', typed: '' },
+    ]);
+  });
+
+  it('The template calls the price column required only for a company that requires prices; every other column is told as before', () => {
+    const noteOf = (priced: boolean, key: 'price' | 'unit') => {
+      const [, notes] = templateSheets('products', 'vi', [], priced);
+      return notes.rows.find((row) => row[0] === headingOf(key, 'vi'))?.[1];
+    };
+
+    expect(noteOf(true, 'price')).toBe(DICTIONARIES.vi.import.needed);
+    expect(noteOf(false, 'price')).toBe(DICTIONARIES.vi.import.optional);
+    expect(noteOf(false, 'unit')).toBe(DICTIONARIES.vi.import.needed);
+    const [, customerNotes] = templateSheets('customers', 'vi', [], false);
+    expect(customerNotes.rows[1]?.[1]).toBe(DICTIONARIES.vi.import.needed);
+  });
+
   it('A file over 500 rows, or without its code or name column, is refused before any row is read, saying what to fix', () => {
     const reason = (table: Table) => {
       const read = readList('customers', table, none);

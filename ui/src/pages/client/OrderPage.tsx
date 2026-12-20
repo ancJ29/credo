@@ -18,6 +18,7 @@ import { FormMessage } from '../../components/molecules/FormMessage';
 import { buyerOf, type CopyStart, Editor } from '../../parts/OrderForm';
 import { putDoc, putOrder } from '../../copies';
 import { ApiError } from '../../api';
+import { PricesAsk } from '../../parts/PricesAsk';
 import { NotThere } from '../../parts/NotThere';
 import { newId } from '../../ids';
 import { beforeState } from '../../useBefore';
@@ -28,9 +29,14 @@ import { OrderOf, SaveSays } from '../../parts/OrderOf';
 import { Loaded } from '../../frame/Loaded';
 import { useOrder } from '../../orders';
 
-/** A new order: the form, and the order's own page once it is saved. With `?copy=<order id>` the form starts as a copy of that order. */
+/** A new order: the question about prices first while none is answered, then the form, and the order's own page once it is saved. With `?copy=<order id>` the form starts as a copy of that order. */
 export function NewOrderPage(page: PageProps) {
   const [params] = useSearchParams();
+  const navigate = useNavigate();
+  // A company that has not said whether it manages prices is asked first, by whoever may answer: the form's price boxes depend on it.
+  if (page.choosePrices) {
+    return <PricesAsk onChoose={page.choosePrices} onClose={() => void navigate('/orders')} />;
+  }
   const from = params.get('copy');
   return from !== null && filedKindOf(from) === 'orders' && madeOn(from) !== null ? (
     <CopyOrderPage page={page} id={from} />

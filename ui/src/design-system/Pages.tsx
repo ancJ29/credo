@@ -111,6 +111,7 @@ import { RecordPicker } from '../parts/RecordPicker';
 import { CancelPanel, CustomerBlock, LinesTable, MovePanel, SendForm } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
 import { MenuGroup } from '../components/atoms/MenuGroup';
+import { PricesAsk } from '../parts/PricesAsk';
 import { PricesPage } from '../parts/PricesPage';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
@@ -2481,6 +2482,22 @@ function PricesPageSample({ off }: { off: boolean }) {
   );
 }
 
+/** The question about prices, opened by a press: nothing is saved here, the answer is kept at once. */
+function PricesAskSample() {
+  const { t } = useTranslation();
+  const [opened, setOpened] = useState(false);
+  return (
+    <InPlace>
+      <ActionButton meaning="other" onClick={() => setOpened(true)}>
+        {t('settings.prices.askTitle')}
+      </ActionButton>
+      {opened && (
+        <PricesAsk onChoose={() => Promise.resolve(true)} onClose={() => setOpened(false)} />
+      )}
+    </InPlace>
+  );
+}
+
 /** The palette's buttons for a colour that is none of the six: none checked, a tag beside the heading naming the company's own. */
 function OwnColourSample() {
   const [colour, setColour] = useState('#2f7d6d');
@@ -2501,6 +2518,7 @@ export const SettingsPageStates = [
   { name: 'A colour of its own', node: <OwnColourSample /> },
   { name: 'The prices, required', node: <PricesPageSample off={false} /> },
   { name: 'The prices, optional and edited', node: <PricesPageSample off /> },
+  { name: 'The prices question', node: <PricesAskSample /> },
   {
     name: 'The customers’ own fields',
     node: (

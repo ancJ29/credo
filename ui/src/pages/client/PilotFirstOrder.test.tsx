@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { recordsIn } from '../../../tests/lists';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
+import { answerPrices } from '../../../tests/pricesAsk';
 import { orderDocsOn } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -123,6 +124,7 @@ describe('the first order of a new owner who goes straight to it', () => {
 
     // the first screen's second way leads to a new order
     await user.click(await screen.findByRole('button', { name: words.firstSetup.toOrder }));
+    await answerPrices(user);
     await screen.findByRole('button', { name: words.orders.stepNext });
 
     // the customer and the product are added in the order
