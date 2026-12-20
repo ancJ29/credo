@@ -87,13 +87,8 @@ export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Dep
             return reply.status(201).send(signUpReplySchema.parse({ code }));
           continue;
         }
-        const sent = await addSignUp(storage, code, {
-          name: body.name,
-          contactName: body.contactName,
-          contactPhone: normalisePhone(body.contactPhone),
-          sentAt: now(),
-        });
-        if (sent === 'taken') {
+        const added = await addSignUp(storage, code, { ...sent, sentAt: now() });
+        if (added === 'taken') {
           // A rival got there first: the very same request sent at once is not a second one.
           if (await sentBefore(code)) {
             return reply.status(201).send(signUpReplySchema.parse({ code }));
