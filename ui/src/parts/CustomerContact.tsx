@@ -17,8 +17,11 @@ import {
 import { Anchor, Stack, Text, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
+import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import type { MenuAct } from '../components/atoms/ActionMenu';
+import { ICON_SIZES } from '../design-system/tokens';
 import { MapLink } from '../components/atoms/MapLink';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { newId } from '../ids';
@@ -188,26 +191,18 @@ function CustomerContact({
 }
 
 /**
- * The customer of a delivery or an order as it is read: the copy it kept (its code as it is today), its empty phone and address filled
- * on the screen from the customer's record as the list holds it now (a place the copy holds is never changed).
- * For one without the right to see and change customers it is the copy alone, the code too where they may not even see the list, and no call is made for it. Given `act`
- * (the driver's own waiting delivery), the act stands under it while the copy lacks a phone or an address: "Add
- * a phone number and address" (or the one missing) and, once both are known, "Edit"; a customer deleted since
- * has none.
+ * The customer of a delivery or an order as it is read: the copy it kept (its code as it is today), its empty phone and address
+ * filled on the screen from the customer's record as the list holds it now (a place the copy holds is never changed).
+ * For one without the right to see and change customers it is the copy alone, the code too where they may not even see the list, and no call is made for it.
  */
 export function ContactBlock({
   page,
   customer,
-  act,
   fill = true,
-  aside,
   labelled,
 }: {
   page: PageProps;
   customer: OrderCustomer;
-  act?: boolean;
-  /** A copy whose name, phone and address a head above already draws (see `CustomerBlock`'s `aside`). */
-  aside?: OrderCustomer;
   /** The block as labelled rows (see `CustomerBlock`'s `labelled`). */
   labelled?: boolean;
   /** False where the copy is final (a delivered request's): its phone and address are never filled from the list (its code is still read from it). */
@@ -220,73 +215,71 @@ export function ContactBlock({
         customer={customer}
         code={code}
         to={customerPathFor(page.user, customer)}
-        aside={aside}
         labelled={labelled}
       />
     );
   }
-  return (
-    <FilledBlock
-      page={page}
-      customer={customer}
-      code={code}
-      act={act}
-      aside={aside}
-      labelled={labelled}
-    />
-  );
+  return <FilledBlock page={page} customer={customer} code={code} labelled={labelled} />;
 }
 
 function FilledBlock({
   page,
   customer,
   code,
-  act,
-  aside,
   labelled,
 }: {
   page: PageProps;
   customer: OrderCustomer;
   code: string;
-  act?: boolean;
-  aside?: OrderCustomer | undefined;
   labelled?: boolean | undefined;
 }) {
-  const { t } = useTranslation();
-  const phone = usePhone();
-  const [open, setOpen] = useState(false);
   const copy = useCopy('customers', page, { every: true });
   const doc = copy.data?.records.find(({ record }) => record.id === customerIdOf(customer)) ?? null;
-  const shown = filledFrom(customer, doc?.record);
-  const lacks = PLACES.filter((place) => valueOf(shown, place) === '');
-  const copyLacks = PLACES.some((place) => valueOf(customer, place) === '');
-  const words =
-    lacks.length === 2
+  return (
+    <CustomerBlock
+      customer={filledFrom(customer, doc?.record)}
+      code={code}
+      to={customerPathFor(page.user, customer)}
+      labelled={labelled}
+    />
+  );
+}
+
+/**
+ * The correction of a driver's own waiting delivery, as one act of the page's "⋯" menu and the window it opens: while the copy
+ * lacks a phone or an address, "Add a phone number and address" (or the one missing) and, once the list holds both, "Edit"; none
+ * for a customer deleted since, a walk-in, or one the person may not see and change. `act` is null where there is none.
+ */
+export function useContactFix(
+  page: PageProps,
+  customer: OrderCustomer | undefined,
+  waiting: boolean,
+): { act: MenuAct | null; dialog: ReactNode } {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const lacks = (one: Pick<Customer, 'extra'>) =>
+    PLACES.filter((place) => valueOf(one, place) === '');
+  const asked =
+    waiting && customer !== undefined && mayFill(page.user) && lacks(customer).length > 0;
+  const copy = useCopy('customers', page, { every: true, enabled: asked });
+  const doc =
+    copy.data?.records.find(({ record }) => record.id === customerIdOf(customer!)) ?? null;
+  if (!asked || doc === null || isWalkIn(customer)) return { act: null, dialog: null };
+  const missing = lacks(filledFrom(customer, doc.record));
+  const label =
+    missing.length === 2
       ? t('contact.addBoth')
-      : lacks[0] === 'phone'
+      : missing[0] === 'phone'
         ? t('contact.addPhone')
-        : lacks[0] === 'address'
+        : missing[0] === 'address'
           ? t('contact.addAddress')
           : t('person.edit');
-  return (
-    <Stack gap="sm">
-      <CustomerBlock
-        customer={shown}
-        code={code}
-        to={customerPathFor(page.user, customer)}
-        aside={aside}
-        labelled={labelled}
-      />
-      {act && doc !== null && copyLacks && (
-        <ActionButton meaning="other" wide={phone} onClick={() => setOpen(true)}>
-          {words}
-        </ActionButton>
-      )}
-      {open && doc !== null && !isWalkIn(customer) && (
-        <CustomerContact page={page} copy={customer} doc={doc} onClose={() => setOpen(false)} />
-      )}
-    </Stack>
-  );
+  return {
+    act: { label, icon: <IconPencil size={ICON_SIZES.field} />, onClick: () => setOpen(true) },
+    dialog: open && (
+      <CustomerContact page={page} copy={customer} doc={doc} onClose={() => setOpen(false)} />
+    ),
+  };
 }
 
 /** The customer as the screen holds them (the copy, its empty places filled from the list for whoever may see and change customers), given to `children`: for a part of the page that is not the block itself, such as the call. For anyone else it is the copy and nothing is read. */

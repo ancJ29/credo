@@ -10,6 +10,13 @@ export type Pickable = { id: string; name: string; line: string; words: string[]
 
 /** The id the last row carries: no record's id (a record's is 26 letters and digits). */
 const ADD = '+';
+/** Where the list stands: under its own box, as wide as the box, drawn inside the window the box is in (never carried to the page's end, where a window's own position moves it: a list opened in a phone's full-screen window stood 200 px from the left and 160 px past the right edge), flipped above where the room under is short and shifted back where it would pass an edge. */
+const LIST_PLACE = {
+  withinPortal: false,
+  position: 'bottom-start',
+  width: 'target',
+  middlewares: { flip: true, shift: true },
+} as const;
 /** The most records drawn at once: a person who does not see theirs types one more letter. */
 const DRAWN_MAX = 50;
 
@@ -96,6 +103,7 @@ export function RecordPicker({
       label={label}
       placeholder={placeholder}
       leftSection={icon}
+      comboboxProps={LIST_PLACE}
       required={required}
       error={left && value === '' && search.trim() !== '' ? t('lists.pickFromList') : undefined}
       onBlurCapture={() => {

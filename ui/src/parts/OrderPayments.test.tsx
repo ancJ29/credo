@@ -12,7 +12,8 @@ import { OrderPayments, PaymentTag } from './OrderPayments';
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
 const BY = { id: null, code: null, name: 'Lan' };
-const confirmed = DEMO_ORDERS.find((one) => one.state === 'confirmed')!;
+// The data set's first confirmed order holds payments (the demo is as the stack's seed leaves it); these tests start from one that holds none.
+const { payments: _paid, ...confirmed } = DEMO_ORDERS.find((one) => one.state === 'confirmed')!;
 const TOTAL = 1_000_000;
 const ID = '01JABCDEFGHJKMNPQRSTVWXYZ0';
 

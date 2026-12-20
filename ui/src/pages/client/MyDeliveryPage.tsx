@@ -38,7 +38,7 @@ import { DeliveryMoves } from '../../parts/StatusMoves';
 import { DeliveryCorrected } from '../../parts/CorrectedNotice';
 import { minuteOf } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import { ContactBlock, FilledCustomer } from '../../parts/CustomerContact';
+import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import {
   addressOf,
@@ -271,12 +271,14 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
       <IconArrowLeft size={22} aria-hidden />
     </Link>
   );
+  const fix = useContactFix(page, request?.customer, request?.state === 'waiting');
   const menu: MenuAct[] = [
     {
       label: t('orders.menuCopy'),
       icon: <IconCopy size={ICON_SIZES.field} />,
       onClick: () => void navigator.clipboard?.writeText(request!.number),
     },
+    ...(fix.act === null ? [] : [fix.act]),
   ];
 
   return (
@@ -316,6 +318,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
         >
           <div className={classes.page}>
             {pulling}
+            {fix.dialog}
             <CopyFailed failed={copy.checkFailed} />
             {request.state === 'cancelled' && (
               <StatusBox
@@ -480,17 +483,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 );
               }}
             </FilledCustomer>
-            {request.state === 'waiting' &&
-              (textIn(request.customer.extra['phone']) === '' ||
-                textIn(request.customer.extra['address']) === '') && (
-                // A copy lacking its phone or address: the act to add them, under the customer's lines.
-                <ContactBlock
-                  page={page}
-                  customer={request.customer}
-                  act
-                  aside={request.customer}
-                />
-              )}
             <div className={classes.collect}>
               <span className={classes.collectLabel}>{t('myDeliveries.collectLabel')}</span>
               <span className={classes.collectAmount}>

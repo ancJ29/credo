@@ -18,8 +18,10 @@ import {
   REQUEST_NUMBERING,
   requestOrderOf,
   type RequestState,
+  serverDay,
+  withPayment,
 } from './orders';
-import { driverDay, type Reconciliation } from './reconciliations';
+import { driverDay, type Reconciliation, withClosePayments } from './reconciliations';
 import type { Employee, StaffSetup, UnitLink } from './staff';
 
 /** The demo company's colour: the stock steel palette's shade 7, as Settings › Branding's steel swatch stores it. */
@@ -1154,6 +1156,41 @@ export const DEMO_RECONCILIATIONS: Reconciliation[] = (() => {
   });
 })();
 
+/** The orders as the stack leaves them after its seed: the cash of every delivered note of a closed day recorded as a
+ * payment on its order (what a close records, by the closer at the close's time), and the first three confirmed orders
+ * paid by hand by the root, by transfer, two in part and the third whole (`scripts/src/generator.ts`' `payByHand`), so
+ * that every payment state is on the lists of the fake as on the stack's. Their ids are the data set's own. */
+(() => {
+  let made = 0;
+  const newId = () => demoId(6000 + made++);
+  for (const closed of DEMO_RECONCILIATIONS) {
+    for (const note of closed.requests) {
+      const request = DEMO_DELIVERIES.find(({ id }) => id === note.id)!;
+      const order = DEMO_ORDERS.find(({ id }) => id === request.order.id)!;
+      Object.assign(
+        order,
+        withClosePayments(order, [note], closed.day, closed.closedBy, closed.closedAt, newId),
+      );
+    }
+  }
+  DEMO_ORDERS.filter((one) => one.state === 'confirmed')
+    .slice(0, 3)
+    .forEach((order, at) => {
+      const takenAt = order.madeAt + 60_000;
+      Object.assign(
+        order,
+        withPayment(order, {
+          id: newId(),
+          amount: at === 2 ? order.total : Math.floor(order.total / (at + 2)),
+          day: serverDay(takenAt),
+          method: 'transfer',
+          by: { id: null, code: null, name: DEMO_ROOT_NAME },
+          at: takenAt,
+        }),
+      );
+    });
+})();
+
 /** A company's own statuses for its orders and deliveries, the second config: the proof that the engine
  * knows no company. A delivery under way ("Đang giao") puts its order there too. */
 export const DEMO_OWN_STATUSES: FlowConfig = {
@@ -1251,7 +1288,6 @@ export const DEMO_PREPARED: FlowConfig = {
 export const DEMO_WAREHOUSE: FlowConfig = {
   kinds: {
     order: {
-      confirmFirst: true,
       statuses: [
         { key: 'confirmed', stage: 'confirmed', word: { vi: 'Chờ kho', en: 'With the warehouse' } },
         { key: 'prepared', stage: 'confirmed', word: { vi: 'Đã soạn hàng', en: 'Prepared' } },
@@ -1267,6 +1303,7 @@ export const DEMO_WAREHOUSE: FlowConfig = {
         ['on-the-way', 'prepared'],
       ],
       goods: { confirmed: 'held', prepared: 'held', 'on-the-way': 'out', fulfilled: 'out' },
+      confirmFirst: true,
     },
     request: DEMO_OWN_STATUSES.kinds.request,
   },

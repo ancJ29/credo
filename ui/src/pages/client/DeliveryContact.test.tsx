@@ -50,6 +50,11 @@ const open = (extra: Record<string, unknown>, more?: (spied: Spied) => void) =>
     },
   });
 const press = async (name: string) => await user.click(await screen.findByRole('button', { name }));
+/** An act of the page's “⋯” menu: the menu opened, the act pressed. */
+const fromMenu = async (name: string) => {
+  await press(words.orders.requestActs);
+  await user.click(await within(await screen.findByRole('dialog')).findByRole('button', { name }));
+};
 const windowOf = async () => within(await screen.findByRole('dialog'));
 const box = (label: string) => screen.getByRole<HTMLInputElement>('textbox', { name: label });
 const saved = (v: string, extra: Record<string, unknown>): CustomerDoc => ({
@@ -64,7 +69,7 @@ describe('a phone and an address added from the delivery', () => {
     const drawn = open({});
     const { v } = await docIn(drawn.api, 'customers', record.id);
 
-    await press(words.contact.addBoth);
+    await fromMenu(words.contact.addBoth);
     const form = await windowOf();
     expect(
       form.getByRole('heading', {
@@ -91,15 +96,18 @@ describe('a phone and an address added from the delivery', () => {
       extra: { phone: PHONE, address: ADDRESS },
     });
     expect(drawn.api.deliver).not.toHaveBeenCalled();
+    // The contact is drawn once, in the card: its call press holds the number, its address stands once, and the correction is
+    // the “⋯” menu's act, no longer a block under the card.
     expect(
-      (
-        await screen.findByRole('link', {
-          name: words.phone.call.replace('{{phone}}', '0903-111-001'),
-        })
-      ).getAttribute('href'),
+      (await screen.findByRole('link', { name: words.myDeliveries.call })).getAttribute('href'),
     ).toBe(`tel:${PHONE}`);
-    expect(screen.getByText(words.orders.address.replace('{{address}}', ADDRESS))).toBeTruthy();
-    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+    expect(screen.getAllByText(ADDRESS)).toHaveLength(1);
+    expect(screen.queryByText(words.orders.address.replace('{{address}}', ADDRESS))).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
+    await press(words.orders.requestActs);
+    expect(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: words.person.edit }),
+    ).toBeTruthy();
     expect((await docIn(drawn.api, 'customers', record.id)).record.extra).toEqual({
       phone: PHONE,
       address: ADDRESS,
@@ -112,7 +120,7 @@ describe('a phone and an address added from the delivery', () => {
     const drawn = open({});
     const { v } = await docIn(drawn.api, 'customers', record.id);
 
-    await press(words.contact.addBoth);
+    await fromMenu(words.contact.addBoth);
     const form = await windowOf();
     await user.type(box(words.lists.columns.phone), PHONE);
     await user.type(box(words.lists.columns.address), ADDRESS);
@@ -131,7 +139,7 @@ describe('a phone and an address added from the delivery', () => {
     record.extra = { phone: '0909000111' };
     open({ phone: '0909000111' });
 
-    await press(words.contact.addAddress);
+    await fromMenu(words.contact.addAddress);
     await windowOf();
 
     expect(screen.queryByRole('textbox', { name: words.lists.columns.phone })).toBeNull();
@@ -143,7 +151,7 @@ describe('a phone and an address added from the delivery', () => {
     record.extra = { phone: PHONE, address: ADDRESS };
     const drawn = open({});
 
-    await press(words.person.edit);
+    await fromMenu(words.person.edit);
     const form = await windowOf();
     expect(box(words.lists.columns.phone).value).toBe(PHONE);
     await user.clear(box(words.lists.columns.phone));
@@ -159,7 +167,7 @@ describe('a phone and an address added from the delivery', () => {
     record.extra = { phone: PHONE, address: ADDRESS };
     const drawn = open({});
     const { v } = await docIn(drawn.api, 'customers', record.id);
-    await press(words.person.edit);
+    await fromMenu(words.person.edit);
     const form = await windowOf();
     await user.clear(box(words.lists.columns.phone));
     await user.click(form.getByRole('button', { name: words.parts.save }));
@@ -231,7 +239,7 @@ describe('a phone and an address added from the delivery', () => {
     rights();
     record.extra = {};
     open({}, (spied) => spied.saveCustomer.mockRejectedValue(new ApiError(503)));
-    await press(words.contact.addBoth);
+    await fromMenu(words.contact.addBoth);
     const form = await windowOf();
     await user.type(box(words.lists.columns.phone), PHONE);
     await user.click(form.getByRole('button', { name: words.parts.save }));
@@ -246,7 +254,7 @@ describe('a phone and an address added from the delivery', () => {
     rights();
     record.extra = {};
     open({}, (spied) => spied.saveCustomer.mockRejectedValue(new ApiError(403)));
-    await press(words.contact.addBoth);
+    await fromMenu(words.contact.addBoth);
     const form = await windowOf();
     await user.type(box(words.lists.columns.phone), PHONE);
     await user.click(form.getByRole('button', { name: words.parts.save }));
@@ -277,7 +285,7 @@ describe('two people adding at once', () => {
     rights();
     record.extra = {};
     const drawn = open({}, moved(saved('c9', { note: 'giao buổi sáng' })));
-    await press(words.contact.addBoth);
+    await fromMenu(words.contact.addBoth);
     const form = await typeBoth();
     await user.click(form.getByRole('button', { name: words.parts.save }));
 
@@ -294,7 +302,7 @@ describe('two people adding at once', () => {
     rights();
     record.extra = {};
     const drawn = open({}, moved(saved('c9', { phone: PHONE, address: ADDRESS })));
-    await press(words.contact.addBoth);
+    await fromMenu(words.contact.addBoth);
     const form = await typeBoth();
     await user.click(form.getByRole('button', { name: words.parts.save }));
 
@@ -306,7 +314,7 @@ describe('two people adding at once', () => {
     rights();
     record.extra = {};
     const drawn = open({}, moved(saved('c9', { phone: '0909000111' })));
-    await press(words.contact.addBoth);
+    await fromMenu(words.contact.addBoth);
     const form = await typeBoth();
     await user.click(form.getByRole('button', { name: words.parts.save }));
 
@@ -330,7 +338,7 @@ describe('two people adding at once', () => {
     rights();
     record.extra = {};
     open({}, moved(saved('c9', { address: '1 Lê Lợi' })));
-    await press(words.contact.addBoth);
+    await fromMenu(words.contact.addBoth);
     const form = await typeBoth();
     await user.click(form.getByRole('button', { name: words.parts.save }));
 
@@ -343,7 +351,7 @@ describe('two people adding at once', () => {
     rights();
     record.extra = {};
     const one = open({}, (spied) => spied.saveCustomer.mockRejectedValue(new ApiError(404)));
-    await press(words.contact.addBoth);
+    await fromMenu(words.contact.addBoth);
     const form = await typeBoth();
     await user.click(form.getByRole('button', { name: words.parts.save }));
     expect(await form.findByText(words.lists.customers.saveFailed)).toBeTruthy();
@@ -356,7 +364,7 @@ describe('two people adding at once', () => {
         current: saved('c9', { note: 'x' }),
       }),
     );
-    await press(words.contact.addBoth);
+    await fromMenu(words.contact.addBoth);
     const again = await typeBoth();
     await user.click(again.getByRole('button', { name: words.parts.save }));
     expect(await again.findByText(words.lists.customers.saveFailed)).toBeTruthy();

@@ -75,16 +75,13 @@ export function CustomerBlock({
   customer,
   code = isWalkIn(customer) ? '' : customer.code,
   to,
-  aside,
   labelled = false,
 }: {
   customer: DeliveryRequest['customer'];
   code?: string;
   /** The customer's page, where whoever reads may open it: the name is its link. */
   to?: string | undefined;
-  /** A copy of the customer whose name, phone and address a head above already draws: each of those lines the same here is left out (the map link and the code stay). Left out, all are drawn. */
-  aside?: DeliveryRequest['customer'];
-  /** Each of the customer, the phone and the address a labelled row (`DetailField`), all drawn, as an order's information lists them; `aside` is then not read. */
+  /** Each of the customer, the phone and the address a labelled row (`DetailField`), all drawn, as an order's information lists them. */
   labelled?: boolean;
 }) {
   const { t } = useTranslation();
@@ -114,17 +111,12 @@ export function CustomerBlock({
       </Stack>
     );
   }
-  const same = (one: string, kept: string | undefined) => aside !== undefined && one === kept;
   return (
     <Stack gap={2}>
-      {!same(customer.name, aside?.name) && <PersonName name={customer.name} to={to} />}
+      <PersonName name={customer.name} to={to} />
       {isWalkIn(customer) ? <Tag>{t('orders.walkIn')}</Tag> : <Text {...TYPE.caption}>{code}</Text>}
-      {phone !== '' && !same(phone, aside && textIn(aside.extra['phone'])) && (
-        <PhoneText phone={phone} />
-      )}
-      {address !== '' && !same(address, aside && textIn(aside.extra['address'])) && (
-        <Text size="sm">{t('orders.address', { address })}</Text>
-      )}
+      {phone !== '' && <PhoneText phone={phone} />}
+      {address !== '' && <Text size="sm">{t('orders.address', { address })}</Text>}
       {mapUrl !== '' && <MapLink url={mapUrl} />}
     </Stack>
   );

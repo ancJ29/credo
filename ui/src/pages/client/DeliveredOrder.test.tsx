@@ -283,7 +283,12 @@ describe('the story on the phone', () => {
         name: new RegExp(`^${words.myDeliveries.toDo}`),
       });
       await user.click(within(group).getAllByRole('button')[0]);
-      await user.click(await screen.findByRole('button', { name: words.contact.addBoth }));
+      await user.click(await screen.findByRole('button', { name: words.orders.requestActs }));
+      await user.click(
+        await within(await screen.findByRole('dialog')).findByRole('button', {
+          name: words.contact.addBoth,
+        }),
+      );
       await user.type(
         await screen.findByRole('textbox', { name: words.lists.columns.phone }),
         '0903111001',
@@ -293,11 +298,7 @@ describe('the story on the phone', () => {
         '12 Nguyễn Trãi',
       );
       await user.click(screen.getByRole('button', { name: words.parts.save }));
-      expect(
-        await screen.findByRole('link', {
-          name: words.phone.call.replace('{{phone}}', '0903-111-001'),
-        }),
-      ).toBeTruthy();
+      expect(await screen.findByRole('link', { name: words.myDeliveries.call })).toBeTruthy();
 
       const file = new File([Uint8Array.from([137, 80, 78, 71])], 'a.png', { type: 'image/png' });
       await user.upload(await screen.findByLabelText(words.myDeliveries.photoField), file);

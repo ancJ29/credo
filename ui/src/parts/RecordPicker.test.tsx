@@ -57,3 +57,36 @@ describe('a picker over a long list', () => {
     expect(await optionsOf(user, drawn())).toHaveLength(50);
   });
 });
+
+describe('where a picker draws its list', () => {
+  it('draws it inside the window its box is in, never in a portal at the end of the page', async () => {
+    draw(
+      <div data-testid="window">
+        <RecordPicker
+          label="Sản phẩm"
+          placeholder="Chọn"
+          records={RECORDS}
+          value=""
+          onChange={vi.fn()}
+          noMatch="Không có"
+        />
+      </div>,
+      'vi',
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Sản phẩm' }));
+
+    const list = await screen.findByRole('listbox');
+    expect(screen.getByTestId('window').contains(list)).toBe(true);
+  });
+
+  it('opens it under the box, as wide as the box', async () => {
+    await user.click(drawn());
+
+    const dropdown = (await screen.findByRole('listbox')).closest<HTMLElement>(
+      '.mantine-Popover-dropdown',
+    )!;
+    // The library's own settings for them; jsdom lays nothing out, a browser shows the places.
+    expect(dropdown.getAttribute('data-position')).toBe('bottom-start');
+    expect(dropdown.style.width).toMatch(/^\d+px$/);
+  });
+});

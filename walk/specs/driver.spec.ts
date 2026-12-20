@@ -290,18 +290,21 @@ async function walk(page: Page, language: Language, width: number) {
   // sides; at 390 it is about 45 characters of caption size in the column's 358 px, and the file caption (about 58 characters
   // in English, 46 in Vietnamese) is read in the wider columns from 768; neither side differs by more than two characters,
   // so they wrap alike or not at all. A mask hides the words, not their length.
-  const caption = (): Locator => {
-    const pattern = (template: string) =>
-      template
-        .split(/\{\{\w+\}\}/)
-        .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-        .join('.+');
-    return page.getByText(
+  const pattern = (template: string) =>
+    template
+      .split(/\{\{\w+\}\}/)
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('.+');
+  const caption = (): Locator =>
+    page.getByText(
       new RegExp(`^(${pattern(words.orders.proofTaken)}|${pattern(words.orders.proofTakenFile)})$`),
     );
-  };
+  // The done box's title says the minute the server took the delivery: the fake's story clock on one side, the real time on the stack. It is a block as wide as the box's text on both sides, so the mask hides the minute and moves nothing.
+  const deliveredAt = (): Locator =>
+    page.getByText(new RegExp(`^${pattern(words.myDeliveries.doneAt)}$`));
   await expect(caption().first()).toBeVisible();
-  await at('driver-4-delivered', FULL() ? [caption(), proofs] : [caption()]);
+  // The photos are masked on both sides: the stack's carry the server's own minute, the fake's the story clock, and with them unmasked on one side only the bottom bar would show through one mask and not the other.
+  await at('driver-4-delivered', [caption(), deliveredAt(), proofs]);
 
   // 5. A send that failed, the photo kept. On the stack the BFF's answer is a stubbed 503.
   if (FULL()) {
