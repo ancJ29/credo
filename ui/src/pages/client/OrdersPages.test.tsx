@@ -129,7 +129,7 @@ describe('the orders list', () => {
         one.number,
         day(one.day),
         one.customer.name,
-        money(one.total),
+        money(one.total!),
         {
           draft: words.orders.state.draft,
           // a company that sets nothing runs the legacy statuses: a confirmed order is "New"
@@ -141,7 +141,7 @@ describe('the orders list', () => {
           (orderIsUrgent(one) ? words.orders.urgent : ''),
         // an open or finished order reads its payment state (the data set holds some payments)
         one.state === 'confirmed' || one.state === 'fulfilled'
-          ? words.payments.state[paymentStateOf(one)]
+          ? words.payments.state[paymentStateOf({ ...one, total: one.total! })]
           : '',
         one.request?.driver.name ?? '',
       ]),
@@ -355,10 +355,10 @@ describe('the orders list on a phone', () => {
 
     const sent = await phoneRow(sentToday.number);
     expect(sent.textContent).toContain(`${sentToday.number} · ${sentToday.request!.driver.name}`);
-    expect(sent.textContent).toContain(money(sentToday.total));
+    expect(sent.textContent).toContain(money(sentToday.total!));
     const open = await phoneRow(unsent.number);
     expect(open.textContent).toContain(unsent.number);
-    expect(open.textContent).toContain(money(unsent.total));
+    expect(open.textContent).toContain(money(unsent.total!));
     expect(within(sent).queryByText(new RegExp(day(sentToday.day)))).toBeNull();
   });
 
@@ -495,7 +495,7 @@ describe('a new order', () => {
     await heading(orderTitle(sentToday.number));
     expect(screen.getByText('Tên cũ')).toBeTruthy();
     expect(rows()[1]?.[2]).toBe('1');
-    expect(rows().at(-1)).toEqual(['', '', '', words.orders.total, money(sentToday.total)]);
+    expect(rows().at(-1)).toEqual(['', '', '', words.orders.total, money(sentToday.total!)]);
   });
 
   it('An order is saved as a draft and changed again, or confirmed; once confirmed it is not changed', async () => {
@@ -1544,7 +1544,7 @@ describe('a draft read at the prices it was saved at', () => {
       '',
       '',
       words.orders.total,
-      money(draftYesterday.total),
+      money(draftYesterday.total!),
       '',
     ]);
     expect(draftYesterday.total).toBe(1_800_000 + 5 * 410_000);

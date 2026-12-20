@@ -84,7 +84,11 @@ import {
   REQUEST_NUMBERING,
   ORDER_STATES,
   type Order,
+  orderLineSchema,
   orderSchema,
+  isPriced,
+  totalOf,
+  unpricedProduct,
   priceLines,
   REQUEST_STATES,
   firstSaveOrderRequestSchema,
@@ -142,6 +146,7 @@ describe('pricing an order', () => {
         { productId: fee.id, quantity: 1 },
       ],
       DEMO_PRODUCTS,
+      true,
     );
 
     expect(priced).toEqual({
@@ -189,8 +194,8 @@ describe('pricing an order', () => {
     );
     // the week of orders keeps each line at the price it was saved at, and the customer whole
     for (const order of DEMO_ORDERS) {
-      expect(order.total).toBe(order.lines.reduce((sum, one) => sum + one.amount, 0));
-      for (const one of order.lines) expect(one.amount).toBe(amountOf(one.price, one.quantity));
+      expect(order.total).toBe(order.lines.reduce((sum, one) => sum + one.amount!, 0));
+      for (const one of order.lines) expect(one.amount!).toBe(amountOf(one.price!, one.quantity));
       expect(order.customer).toEqual(
         DEMO_CUSTOMERS.find((c) => c.id === customerIdOf(order.customer)),
       );
@@ -244,17 +249,20 @@ describe('pricing an order', () => {
     expect(save([{ ...one, quantity: 0.0005 }])).toBe(false);
     expect(save([{ ...one, quantity: 2.5555 }])).toBe(false);
     expect(save([one, { productId: cement.id, quantity: 2 }])).toBe(false);
-    expect(priceLines([{ productId: 'nope', quantity: 1 }], DEMO_PRODUCTS)).toEqual({
+    expect(priceLines([{ productId: 'nope', quantity: 1 }], DEMO_PRODUCTS, true)).toEqual({
       kind: 'unknown',
       productId: 'nope',
     });
     const dear = { ...cement, price: 10 ** 12 };
-    expect(priceLines([{ productId: cement.id, quantity: 100_000 }], [dear]).kind).toBe(
+    expect(priceLines([{ productId: cement.id, quantity: 100_000 }], [dear], true).kind).toBe(
       'too-large',
     );
     expect(
-      priceLines([{ productId: cement.id, quantity: Math.ceil(TOTAL_MAX / 10 ** 12) }], [dear])
-        .kind,
+      priceLines(
+        [{ productId: cement.id, quantity: Math.ceil(TOTAL_MAX / 10 ** 12) }],
+        [dear],
+        true,
+      ).kind,
     ).toBe('priced');
   });
 });
@@ -865,7 +873,7 @@ describe('a customer copy filled from the record', () => {
     expect(addQuantities(0.1, 0.2)).toBe(0.3);
     expect(thousandthsOf(1.005)).toBe(1005);
     expect(
-      priceLines([{ productId: cement.id, quantity: 2.5 }], [{ ...cement, price: 320_000 }]),
+      priceLines([{ productId: cement.id, quantity: 2.5 }], [{ ...cement, price: 320_000 }], true),
     ).toMatchObject({ kind: 'priced', total: 800_000 });
   });
 });
@@ -933,6 +941,7 @@ describe('an order delivered in parts', () => {
       { productId: sand.id, quantity: 3 },
     ],
     DEMO_PRODUCTS,
+    true,
   );
   if (priced.kind !== 'priced') throw new Error('priced');
   const base: Order = {
@@ -947,7 +956,7 @@ describe('an order delivered in parts', () => {
     ...DEMO_DELIVERIES[0],
     id,
     lines,
-    total: lines.reduce((sum, one) => sum + one.amount, 0),
+    total: lines.reduce((sum, one) => sum + one.amount!, 0),
   });
   const partOfCement = (quantity: number) => {
     const lines = partOf(base, [{ productId: cement.id, quantity }]);
@@ -960,7 +969,7 @@ describe('an order delivered in parts', () => {
     expect(partOf(base, undefined)).toEqual(priced.lines);
     expect(isWhole(base)).toBe(false);
     expect(partOf(base, [{ productId: cement.id, quantity: 6 }])).toEqual([
-      { ...cementLine, quantity: 6, amount: amountOf(cementLine.price, 6) },
+      { ...cementLine, quantity: 6, amount: amountOf(cementLine.price!, 6) },
     ]);
   });
 
@@ -970,9 +979,9 @@ describe('an order delivered in parts', () => {
     const second = partOf(mid, [{ productId: cement.id, quantity: 4.5 }])!;
     const last = withPart(mid, carried(filed(2), second));
     const ending = partOf(last, [{ productId: cement.id, quantity: 3 }])!;
-    const sum = [first, second, ending].flat().reduce((total, one) => total + one.amount, 0);
+    const sum = [first, second, ending].flat().reduce((total, one) => total + one.amount!, 0);
     expect(sum).toBe(cementLine.amount);
-    expect(ending[0].amount).toBe(cementLine.amount - first[0].amount - second[0].amount);
+    expect(ending[0].amount!).toBe(cementLine.amount! - first[0].amount! - second[0].amount!);
     expect(restOf(last)).toEqual([
       { ...cementLine, quantity: 3, amount: ending[0].amount },
       sandLine,
@@ -990,7 +999,7 @@ describe('an order delivered in parts', () => {
   it('part-give#4: a part with a figure finer than a thousandth never drifts: 0,1 and 0,2 and 0,3 are one', () => {
     const tenth: Order = {
       ...base,
-      lines: [{ ...cementLine, quantity: 0.6, amount: amountOf(cementLine.price, 0.6) }],
+      lines: [{ ...cementLine, quantity: 0.6, amount: amountOf(cementLine.price!, 0.6) }],
     };
     const one = withPart(
       tenth,
@@ -1167,12 +1176,12 @@ describe('an order delivered in parts', () => {
         {
           productId: cement.id,
           quantity: 7,
-          amount: first.lines[0].amount + second.lines[0].amount,
+          amount: first.lines[0].amount! + second.lines[0].amount!,
         },
         { productId: sand.id, quantity: 3, amount: sandLine.amount },
       ],
     });
-    expect(done.total).toBe(done.lines[0].amount + done.lines[1].amount);
+    expect(done.total).toBe(done.lines[0].amount! + done.lines[1].amount!);
     expect(done).not.toHaveProperty('status');
     expect(done).not.toHaveProperty('dropped');
     expect(orderSchema.safeParse(done).error?.issues).toBeUndefined();
@@ -1268,7 +1277,7 @@ describe('an order put right before its goods are set aside', () => {
   });
 
   it('order-correct#3: a line kept keeps its code, name, unit and price and its amount follows its quantity; a line added takes the product’s today', () => {
-    const held = priceLines([{ productId: cement.id, quantity: 10 }], DEMO_PRODUCTS);
+    const held = priceLines([{ productId: cement.id, quantity: 10 }], DEMO_PRODUCTS, true);
     if (held.kind !== 'priced') throw new Error('priced');
     const old = [{ ...held.lines[0], price: 1000, amount: 10000 }];
     const done = correctedLines(
@@ -1278,6 +1287,7 @@ describe('an order put right before its goods are set aside', () => {
         { productId: fee.id, quantity: 1 },
       ],
       DEMO_PRODUCTS,
+      true,
     );
     expect(done).toEqual({
       kind: 'priced',
@@ -1290,24 +1300,27 @@ describe('an order put right before its goods are set aside', () => {
           unit: fee.unit,
           price: fee.price,
           quantity: 1,
-          amount: amountOf(fee.price, 1),
+          amount: amountOf(fee.price!, 1),
         },
       ],
-      total: 4000 + amountOf(fee.price, 1),
+      total: 4000 + amountOf(fee.price!, 1),
     });
     // a product the order held and the list lost is kept; one that neither holds is unknown
-    expect(correctedLines(old, [{ productId: cement.id, quantity: 1 }], [])).toMatchObject({
+    expect(correctedLines(old, [{ productId: cement.id, quantity: 1 }], [], true)).toMatchObject({
       kind: 'priced',
     });
-    expect(correctedLines(old, [{ productId: 'ghost', quantity: 1 }], DEMO_PRODUCTS)).toEqual({
-      kind: 'unknown',
-      productId: 'ghost',
-    });
+    expect(correctedLines(old, [{ productId: 'ghost', quantity: 1 }], DEMO_PRODUCTS, true)).toEqual(
+      {
+        kind: 'unknown',
+        productId: 'ghost',
+      },
+    );
     expect(
       correctedLines(
         old,
         [{ productId: cement.id, quantity: (TOTAL_MAX / 1000) * 2 }],
         DEMO_PRODUCTS,
+        true,
       ),
     ).toEqual({
       kind: 'too-large',
@@ -1333,7 +1346,7 @@ describe('an order put right before its goods are set aside', () => {
   });
 
   it('order-correct#5: an order given before parts, its lines and its delivery’s put right together, is delivered whole and read fulfilled, never as a part', () => {
-    const lines = priceLines([{ productId: cement.id, quantity: 4 }], DEMO_PRODUCTS);
+    const lines = priceLines([{ productId: cement.id, quantity: 4 }], DEMO_PRODUCTS, true);
     if (lines.kind !== 'priced') throw new Error('priced');
     const corrected: Order = {
       ...confirmed,
@@ -1713,5 +1726,131 @@ describe('orderOpen', () => {
     expect(orderOpen({ state: 'confirmed' })).toBe(true);
     expect(orderOpen({ state: 'fulfilled' })).toBe(false);
     expect(orderOpen({ state: 'cancelled' })).toBe(false);
+  });
+});
+
+describe('a price optional', () => {
+  const bare = { ...cement, id: demoId(990), code: 'VT-990', price: undefined };
+  const askedCement = { productId: cement.id, quantity: 2 };
+  const askedBare = { productId: bare.id, quantity: 3 };
+  const draft = DEMO_ORDERS.find((one) => one.state === 'draft') ?? DEMO_ORDERS[0];
+  const unpricedLine = (quantity: number) => {
+    const { price: _price, amount: _amount, ...line } = draft.lines[0];
+    return { ...line, quantity };
+  };
+
+  it('A line holds a price and its amount, or neither: none is none, never 0', () => {
+    const [line] = draft.lines;
+    const { price: _price, amount: _amount, ...none } = line;
+    expect(orderLineSchema.safeParse(line).success).toBe(true);
+    expect(orderLineSchema.safeParse(none).success).toBe(true);
+    expect(orderLineSchema.safeParse({ ...none, price: 5 }).success).toBe(false);
+    expect(orderLineSchema.safeParse({ ...none, amount: 5 }).success).toBe(false);
+    expect(orderLineSchema.safeParse({ ...line, price: 0 }).success).toBe(false);
+    expect(isPriced(line)).toBe(true);
+    expect(isPriced(none)).toBe(false);
+    expect(isPriced({ ...none, price: 5 })).toBe(false);
+  });
+
+  it('An order and a delivery hold a total exactly when every line is priced', () => {
+    const lines = [unpricedLine(1), draft.lines[0]];
+    const { total: _total, ...held } = draft;
+    expect(orderSchema.safeParse(draft).success).toBe(true);
+    expect(orderSchema.safeParse({ ...held, lines: [unpricedLine(1)] }).success).toBe(true);
+    expect(orderSchema.safeParse({ ...held, lines }).success).toBe(true);
+    expect(orderSchema.safeParse({ ...draft, lines }).success).toBe(false);
+    expect(orderSchema.safeParse(held).success).toBe(false);
+    const note = DEMO_DELIVERIES[0];
+    const { total: _noteTotal, ...noteHeld } = note;
+    expect(deliveryRequestSchema.safeParse(note).success).toBe(true);
+    expect(deliveryRequestSchema.safeParse(noteHeld).success).toBe(false);
+    expect(deliveryRequestSchema.safeParse({ ...noteHeld, lines: [unpricedLine(1)] }).success).toBe(
+      true,
+    );
+    expect(deliveryRequestSchema.safeParse({ ...note, lines: [unpricedLine(1)] }).success).toBe(
+      false,
+    );
+  });
+
+  it('adds the lines only where every one holds an amount', () => {
+    expect(totalOf([draft.lines[0], draft.lines[0]])).toBe(draft.lines[0].amount! * 2);
+    expect(totalOf([draft.lines[0], unpricedLine(1)])).toBeUndefined();
+    expect(totalOf([])).toBe(0);
+  });
+
+  it('prices a line at its product’s price where it holds one, and none where it holds none', () => {
+    const bothAsked = [askedCement, askedBare];
+    // required: a product with no price is named, nothing else is priced
+    expect(priceLines(bothAsked, [cement, bare], true)).toEqual({
+      kind: 'unpriced',
+      productId: bare.id,
+    });
+    // optional: the line has no price and no amount, and no total comes of it
+    const lone = priceLines([askedBare], [bare], false);
+    expect(lone).toEqual({
+      kind: 'priced',
+      lines: [
+        {
+          productId: bare.id,
+          code: bare.code,
+          name: bare.name,
+          unit: bare.unit,
+          quantity: 3,
+        },
+      ],
+    });
+    // some priced: the priced line has its amount, the order no total
+    const some = priceLines([askedCement, askedBare], [cement, bare], false);
+    expect(some).toMatchObject({ kind: 'priced' });
+    expect(some).not.toHaveProperty('total');
+    expect(some.kind === 'priced' && isPriced(some.lines[0])).toBe(true);
+    // all priced: a total, as always
+    expect(priceLines([askedCement], [cement], false)).toMatchObject({
+      kind: 'priced',
+      total: amountOf(cement.price!, 2),
+    });
+  });
+
+  it('corrects a line kept as it was, priced or not, and asks a price of a line added only while prices are required', () => {
+    const old = [unpricedLine(1)];
+    const keep = { productId: old[0].productId, quantity: 4 };
+    // a line the order held without a price keeps none, even while prices are required
+    const kept = correctedLines(old, [keep], [], true);
+    expect(kept).toEqual({ kind: 'priced', lines: [{ ...old[0], quantity: 4 }] });
+    // a line added of a product with no price: refused while required, written bare while optional
+    expect(correctedLines(old, [keep, askedBare], [bare], true)).toEqual({
+      kind: 'unpriced',
+      productId: bare.id,
+    });
+    const added = correctedLines(old, [keep, askedBare], [bare], false);
+    expect(added).toMatchObject({ kind: 'priced' });
+    expect(added).not.toHaveProperty('total');
+  });
+
+  it('names a product with no price in a refusal as it names one that is gone', () => {
+    expect(goneOf(unpricedProduct('p1', 'VT-9'))).toEqual({ kind: 'unpriced', code: 'VT-9' });
+    expect(goneOf(unpricedProduct('p1'))).toEqual({ kind: 'unpriced', code: null });
+    expect(goneOf(goneProduct('p1', 'VT-9'))).toEqual({ kind: 'product', code: 'VT-9' });
+    expect(goneOf('product-other:1')).toBeNull();
+    expect(goneOf(undefined)).toBeNull();
+  });
+
+  it('takes the parts of an order with no price in quantities alone, and its rest keeps none', () => {
+    const lines = [unpricedLine(10)];
+    const order: Order = { ...draft, lines, total: undefined, request: null };
+    const { total: _total, ...held } = order;
+    const first = partOf(held, [{ productId: lines[0].productId, quantity: 4 }]);
+    expect(first).toEqual([{ ...lines[0], quantity: 4 }]);
+    const withFirst = withPart(held, {
+      id: DEMO_DELIVERIES[0].id,
+      number: DEMO_DELIVERIES[0].number,
+      day: DEMO_DELIVERIES[0].day,
+      lines: first!,
+    });
+    expect(restOf(withFirst)).toEqual([{ ...lines[0], quantity: 6 }]);
+    const done = withoutRest(withFirst);
+    expect(done.lines).toEqual([{ ...lines[0], quantity: 4 }]);
+    expect(done).not.toHaveProperty('total');
+    expect(orderSchema.safeParse(done).success).toBe(true);
   });
 });

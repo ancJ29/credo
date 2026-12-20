@@ -58,6 +58,8 @@ export type Spec<D, V> = {
     stock: ReactNode;
     /** Whether the person sees prices: a product's price box and line are drawn only then. */
     prices: boolean;
+    /** Whether the company requires a price: a product's price box is required then. */
+    required: boolean;
     /** The save bar's undo: the edit ends, what was typed is dropped. */
     onUndo: () => void;
     onSave: (values: V) => void;
@@ -161,6 +163,7 @@ export const PRODUCT: Spec<ProductDoc, ProductValues> = {
     danger,
     stock,
     prices,
+    required,
     onUndo,
     onSave,
   }) => (
@@ -173,6 +176,7 @@ export const PRODUCT: Spec<ProductDoc, ProductValues> = {
       danger={danger}
       stock={stock}
       prices={prices}
+      priceRequired={required}
       onUndo={onUndo}
       onSave={onSave}
       taken={taken}

@@ -18,6 +18,7 @@ import {
   changesHiddenGroup,
   settingsShownOf,
   settingsShownSchema,
+  pricesOn,
   startingConfig,
   CREDO_COLOUR,
 } from './config';
@@ -233,6 +234,7 @@ describe('A save that changes a group the company is not shown', () => {
       'defaultLanguage',
       'formattedName',
       'description',
+      'prices',
     ]);
     const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);
     expect(
@@ -281,5 +283,16 @@ describe('startingConfig', () => {
     });
     expect(startingConfig('Acme', { colour: '#112233' }).colour).toBe('#112233');
     expect(tenantConfigSchema.safeParse(startingConfig('Acme')).success).toBe(true);
+    // a new company has made no choice about prices yet
+    expect(startingConfig('Acme')).not.toHaveProperty('prices');
+  });
+
+  it('reads the price switch as on until the company chose off: absent is on', () => {
+    const base = startingConfig('Acme');
+    expect(pricesOn(base)).toBe(true);
+    expect(pricesOn({ ...base, prices: true })).toBe(true);
+    expect(pricesOn({ ...base, prices: false })).toBe(false);
+    expect(tenantConfigSchema.safeParse({ ...base, prices: false }).data?.prices).toBe(false);
+    expect(tenantConfigSchema.safeParse({ ...base, prices: 'no' }).success).toBe(false);
   });
 });

@@ -125,7 +125,7 @@ describe('an order given in parts, on a phone', () => {
     const rest = await lastGive('sendOrder');
     expect(rest.body).not.toHaveProperty('lines');
     expect(rest.request.lines.map(({ quantity }) => quantity)).toEqual([line.quantity - 1]);
-    expect(first.request.total + rest.request.total).toBe(draft.total);
+    expect(first.request.total! + rest.request.total!).toBe(draft.total);
     await deliver(rest.request.id);
 
     await reread();

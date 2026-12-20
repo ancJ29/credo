@@ -154,17 +154,19 @@ export function useLineRow(prices = true) {
     key: line.productId,
     name: `${more.code ?? line.code} · ${line.name}`,
     unit: line.unit,
-    price: priceOf(line.price, i18n.language),
+    // A line of a product with no price holds neither price nor amount: its cells are empty, never 0.
+    price: line.price === undefined ? '' : priceOf(line.price, i18n.language),
     quantity: numberOf(line.quantity, i18n.language),
-    amount: priceOf(line.amount, i18n.language),
-    each: prices
-      ? t('orders.lineEach', {
-          quantity: numberOf(line.quantity, i18n.language),
-          unit: line.unit,
-          price: money(line.price),
-        })
-      : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
-    sum: money(line.amount),
+    amount: line.amount === undefined ? '' : priceOf(line.amount, i18n.language),
+    each:
+      prices && line.price !== undefined
+        ? t('orders.lineEach', {
+            quantity: numberOf(line.quantity, i18n.language),
+            unit: line.unit,
+            price: money(line.price),
+          })
+        : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
+    sum: line.amount === undefined ? '' : money(line.amount),
     note:
       more.note ??
       (!prices || more.moved === undefined
@@ -190,16 +192,17 @@ export function LinesTable({
   totalShown = prices,
 }: {
   lines: readonly OrderLine[];
-  total: number;
+  /** The order's or delivery's total: none where a line holds no price. */
+  total: number | undefined;
   rows?: boolean;
   totalLabel?: string;
   /** What to say under a line, by product: how much of it was delivered. */
   notes?: ReadonlyMap<string, string>;
   /** Each product's code as it is today (`useCodesNow`); none draws the codes the lines kept. */
   codes?: CodesNow;
-  /** Draw prices and amounts: off for a person who does not see prices. */
+  /** Draw prices and amounts: off for a person who does not see prices, and where no line holds a price. */
   prices?: boolean;
-  /** Draw the total: it follows `prices`, and a delivery's sum to collect is drawn to more people. */
+  /** Draw the total: it follows `prices`, and a delivery's sum to collect is drawn to more people; never where there is none. */
   totalShown?: boolean;
 }) {
   const { t } = useTranslation();
@@ -216,9 +219,12 @@ export function LinesTable({
         }),
       )}
       rows={rows}
-      prices={prices}
-      totalShown={totalShown}
-      total={{ label: totalLabel ?? t('orders.total'), amount: money(total) }}
+      prices={prices && lines.some((line) => line.price !== undefined)}
+      totalShown={totalShown && total !== undefined}
+      total={{
+        label: totalLabel ?? t('orders.total'),
+        amount: total === undefined ? '' : money(total),
+      }}
     />
   );
 }

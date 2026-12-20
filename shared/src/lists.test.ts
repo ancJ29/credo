@@ -30,6 +30,7 @@ import {
   importProductsReplySchema,
   PRICE_MAX,
   priceSchema,
+  PRODUCT_KIND,
   productDocSchema,
   productsCopySchema,
   productSchema,
@@ -43,6 +44,7 @@ import {
 } from './lists';
 import { addDays } from './orders';
 import { recordKeys } from './records';
+import { stamped } from './schema-forms';
 import {
   COPIES_ROUTE,
   copiesReplySchema,
@@ -114,7 +116,12 @@ describe('the customer and the product', () => {
 describe('a list stored whole', () => {
   const LISTS = [
     { stored: storedCustomersSchema, copy: customersCopySchema, records: DEMO_CUSTOMERS },
-    { stored: storedProductsSchema, copy: productsCopySchema, records: DEMO_PRODUCTS },
+    {
+      stored: storedProductsSchema,
+      copy: productsCopySchema,
+      // stamped with the newest form, as a record written now is: a record with none is read as the first and migrated
+      records: DEMO_PRODUCTS.map((product) => stamped(PRODUCT_KIND, product)),
+    },
   ];
 
   it('Each list is its records, each with a version beside it, and the last numbers given; before any number is given it holds none', () => {
@@ -254,10 +261,14 @@ describe('the add requests', () => {
       const { [missing]: _left, ...rest } = customer;
       expect(addCustomerRequestSchema.safeParse(rest).success, missing).toBe(false);
     }
-    for (const missing of ['name', 'unit', 'price', 'stocked', 'extra'] as const) {
+    for (const missing of ['name', 'unit', 'stocked', 'extra'] as const) {
       const { [missing]: _left, ...rest } = product;
       expect(addProductRequestSchema.safeParse(rest).success, missing).toBe(false);
     }
+    // a price may be left out: a company may run with none
+    const { price: _noPrice, ...priceless } = product;
+    expect(addProductRequestSchema.safeParse(priceless).data).not.toHaveProperty('price');
+    expect(addProductRequestSchema.safeParse({ ...product, price: 0 }).success).toBe(false);
     // the code may be left out of an add by hand, and never out of an import's row
     const { code: _customerCode, ...customerBare } = customer;
     const { code: _productCode, ...productBare } = product;

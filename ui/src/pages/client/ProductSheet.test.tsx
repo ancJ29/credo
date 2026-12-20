@@ -36,7 +36,7 @@ describe('the products’ quick view', () => {
     expect(sheet.getByText(DEMO_PRODUCT_FIELDS[0].label.vi)).toBeTruthy();
     expect(sheet.getByText(String(noted.extra['brand']))).toBeTruthy();
     expect(sheet.getByText(noted.unit)).toBeTruthy();
-    expect(sheet.getByText(money(noted.price))).toBeTruthy();
+    expect(sheet.getByText(money(noted.price!))).toBeTruthy();
     expect(sheet.getByText(words.lists.yes)).toBeTruthy();
     expect(sheet.getByText(String(noted.extra['note']))).toBeTruthy();
     expect(

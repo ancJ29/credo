@@ -34,6 +34,7 @@ export function companyConfig(client: string, name: string): TenantConfig {
     defaultLanguage: 'vi',
     formattedName: '',
     description: '',
+    prices: true,
   };
 }
 

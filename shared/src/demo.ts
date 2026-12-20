@@ -20,6 +20,7 @@ import {
   type RequestState,
   serverDay,
   withPayment,
+  totalOf,
 } from './orders';
 import { driverDay, type Reconciliation, withClosePayments } from './reconciliations';
 import type { Employee, StaffSetup, UnitLink } from './staff';
@@ -44,6 +45,7 @@ export const DEMO_CONFIG: TenantConfig = {
   defaultLanguage: 'vi',
   formattedName: '',
   description: '',
+  prices: true,
 };
 
 export const DEMO_CODE = 'demo';
@@ -1015,6 +1017,7 @@ const WEEK = (() => {
         quantity,
       })),
       DEMO_PRODUCTS,
+      true,
     ) as Extract<Priced, { kind: 'priced' }>; // every code is in the data set's lists, as its test reads
     // a line named with its saved price keeps it, the amount and the total following
     const lines = priced.lines.map((line, at) => {
@@ -1023,7 +1026,7 @@ const WEEK = (() => {
         ? line
         : { ...line, price: saved, amount: amountOf(saved, line.quantity) };
     });
-    const total = lines.reduce((sum, line) => sum + line.amount, 0);
+    const total = totalOf(lines)!; // the data set prices every line
     const madeAt = atVietnam(day, spec.time);
     const order: Order = {
       id: newFiledId('orders', day, demoId(401 + index)),
@@ -1181,7 +1184,7 @@ export const DEMO_RECONCILIATIONS: Reconciliation[] = (() => {
         order,
         withPayment(order, {
           id: newId(),
-          amount: at === 2 ? order.total : Math.floor(order.total / (at + 2)),
+          amount: at === 2 ? order.total! : Math.floor(order.total! / (at + 2)),
           day: serverDay(takenAt),
           method: 'transfer',
           by: { id: null, code: null, name: DEMO_ROOT_NAME },

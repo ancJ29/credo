@@ -161,7 +161,7 @@ describe('Rows 4, 11 and 12: the close', () => {
     const second = await d.deliver();
     const waiting = await d.sentTo();
     await d.deliver(d.nam);
-    const total = first.request.record.total + second.request.record.total;
+    const total = first.request.record.total! + second.request.record.total!;
 
     const reply = await d.close(d.tung, await d.asked(d.tung, total - 5000));
 
@@ -345,7 +345,7 @@ describe('Rows 4, 11 and 12: the close', () => {
     const [again] = await d.listed();
     const after = driverDay(await d.requests(), d.tung.employee.id);
     expect(again?.toCollect).toBe(after.toCollect);
-    expect(again?.requests.reduce((sum, one) => sum + one.total, 0)).toBe(after.toCollect);
+    expect(again?.requests.reduce((sum, one) => sum + one.total!, 0)).toBe(after.toCollect);
   });
 
   it('A person whose staff record goes between their sign-in and the close closes nothing: a 401, the day’s waiting request is left as it was and no closed day is written', async () => {
@@ -827,7 +827,7 @@ describe('The race table: what lands while a driver’s day is closing', () => {
     expect(record.requests.map(({ id }) => id)).toEqual(
       [first, late].map((one) => one.request.record.id),
     );
-    expect(record.toCollect).toBe(first.request.record.total + late.request.record.total);
+    expect(record.toCollect).toBe(first.request.record.total! + late.request.record.total!);
   });
 
   it('Race, delivered after its cancel: the driver reads "cancelled" and the cash leaves it out', async () => {
@@ -1226,7 +1226,7 @@ describe('The race table over several made-days: one driver’s day sits in more
     expect(record.requests.map(({ id }) => id)).toEqual(
       [first, late].map((one) => one.request.record.id),
     );
-    expect(record.toCollect).toBe(first.request.record.total + late.request.record.total);
+    expect(record.toCollect).toBe(first.request.record.total! + late.request.record.total!);
   });
 
   it('Race, delivered after its cancel, over several made-days: the driver reads "cancelled" and the cash leaves it out', async () => {

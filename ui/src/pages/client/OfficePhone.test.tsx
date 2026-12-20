@@ -122,7 +122,7 @@ describe('the office’s tables on a phone', () => {
     });
 
     const row = await noteRowOf(request.customer.name, request.number);
-    expect(row.textContent).toContain(money(request.total));
+    expect(row.textContent).toContain(money(request.total!));
     expect(row.textContent).not.toContain('Somewhere 1');
     expect(within(row).getByText(words.orders.state.delivered)).toBeTruthy();
     await user.click(row);
@@ -175,9 +175,9 @@ describe('the office’s tables on a phone', () => {
     expect(screen.queryByRole('table')).toBeNull();
     // the sum to collect stands in the money card, beside the delivered row's own total
     await wholeLine();
-    expect(screen.getAllByText(money(request.total))).toHaveLength(2);
+    expect(screen.getAllByText(money(request.total!))).toHaveLength(2);
     const waitingRow = await noteRowOf(waiting.customer.name, waiting.number);
-    expect(waitingRow.textContent).not.toContain(money(waiting.total));
+    expect(waitingRow.textContent).not.toContain(money(waiting.total!));
     await user.click(row);
     expect(
       await heading(words.orders.requestTitle.replace('{{number}}', request.number)),

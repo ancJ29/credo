@@ -402,10 +402,11 @@ async function replayWeek(
       ...line,
       product: products.find(({ record }) => record.code === line.code)!,
     }));
+    // The data set prices every line, so a line's price is held.
     const moved = lines.filter(({ price, product }) => price !== product.record.price);
     let saved: SavedOrder;
     try {
-      for (const { product, price } of moved) await setPrice(product, price);
+      for (const { product, price } of moved) await setPrice(product, price!);
       // The generator is the page here: it makes the id on the day the data set says, and the BFF's clock,
       // set to the order's time above, holds that day against its own.
       saved = await call<SavedOrder>('POST', ROUTES.orders, root, {
@@ -419,7 +420,7 @@ async function replayWeek(
       });
     } finally {
       // closed even when the order fails, or the seeded list is left at yesterday's price
-      for (const { product } of moved) await setPrice(product, product.record.price);
+      for (const { product } of moved) await setPrice(product, product.record.price!);
     }
     const request = DEMO_DELIVERIES.find((one) => one.order.id === order.id);
     let doc = saved;
@@ -593,7 +594,7 @@ async function replayAround(
       await call<Reconciliation>('POST', reconciliationRoutes.close(day, driver.id), office, {
         delivered: done.map(({ id }) => id),
         waiting: [],
-        handedIn: done.reduce((sum, one) => sum + one.total, 0),
+        handedIn: done.reduce((sum, one) => sum + one.total!, 0),
       });
     }
   }
@@ -674,7 +675,7 @@ async function payByHand(
     setClock(order.madeAt + 60_000);
     await call<SavedOrder>('POST', orderRoutes.payments(orders[order.number].orderId), root, {
       id: newId(),
-      amount: at === 2 ? order.total : Math.floor(order.total / (at + 2)),
+      amount: at === 2 ? order.total! : Math.floor(order.total! / (at + 2)),
       day: serverDay(order.madeAt + 60_000),
       method: 'transfer',
     });

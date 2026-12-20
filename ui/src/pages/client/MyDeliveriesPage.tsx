@@ -88,7 +88,9 @@ export function MyDeliveriesPage(page: PageProps) {
       >
         <span className={classes.top}>
           <span className={classes.customer}>{request.customer.name}</span>
-          <span className={classes.amount}>{money(request.total)}</span>
+          {request.total !== undefined && (
+            <span className={classes.amount}>{money(request.total)}</span>
+          )}
         </span>
         {address !== '' && <span className={classes.address}>{address}</span>}
         <span className={classes.meta}>

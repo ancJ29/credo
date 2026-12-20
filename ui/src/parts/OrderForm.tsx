@@ -8,6 +8,7 @@ import {
   normalisePhone,
   type OrderCustomer,
   type OrderDoc,
+  type OrderLine,
   phoneIsValid,
   phoneShown,
   addQuantities,
@@ -24,6 +25,7 @@ import {
   orderDayOf,
   SEND_AHEAD_DAYS,
   plannableOn,
+  totalOf,
 } from '@credo/shared';
 import { Group, SimpleGrid, Stack, Switch, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -159,6 +161,8 @@ function FormFields({
   const headings = useLineHeadings();
   // Without the right to see prices the form draws none; the lines keep the prices they hold.
   const prices = seesPrices(page.user);
+  /** Whether the company requires a price: a line whose product has none says so. */
+  const required = page.prices !== false;
   const lineRow = useLineRow(prices);
   /** The day the order is typed in: it files, numbers and lists the order. */
   const madeDay = doc?.record.day ?? page.today();
@@ -230,6 +234,7 @@ function FormFields({
     const product = products.find((one) => one.id === line.productId);
     if (!product) return [];
     const price = doc?.record.lines.find((one) => one.productId === line.productId)?.price;
+    // A line holds a price and its amount, or neither: a product with no price makes a line with none.
     const saved = price ?? product.price;
     return [
       {
@@ -237,15 +242,15 @@ function FormFields({
         code: product.code,
         name: product.name,
         unit: product.unit,
-        price: saved,
         quantity: line.quantity,
-        amount: amountOf(saved, line.quantity),
-      },
+        ...(saved === undefined ? {} : { price: saved, amount: amountOf(saved, line.quantity) }),
+      } satisfies OrderLine,
     ];
   });
   // a line the form dropped no longer asks to be saved at its new price
   const repriced = priced.some((line) => moved.has(line.productId));
-  const total = priced.reduce((sum, line) => sum + line.amount, 0);
+  // The total is drawn only where every line holds a price.
+  const total = totalOf(priced);
   const removeLine = (id: string) => setLines(lines.filter((line) => line.productId !== id));
   // A line whose product the list no longer holds is drawn from the line the draft was saved with,
   // after the others and marked, so that it can be removed; it counts in no total.
@@ -256,7 +261,12 @@ function FormFields({
   );
   const rows = [
     ...priced.map((line) =>
-      lineRow(line, { moved: moved.get(line.productId), act: () => removeLine(line.productId) }),
+      lineRow(line, {
+        moved: moved.get(line.productId),
+        // While prices are required, a line whose product has no price says so: the save names it.
+        ...(required && line.price === undefined ? { note: t('lists.products.noPrice') } : {}),
+        act: () => removeLine(line.productId),
+      }),
     ),
     ...gone.map((saved) =>
       lineRow(saved, {
@@ -286,7 +296,7 @@ function FormFields({
       products.map((one): Pickable => ({
         id: one.id,
         name: one.name,
-        line: `${prices ? t('lists.products.priceLine', { price: money(one.price), unit: one.unit }) : one.unit} · ${one.code}`,
+        line: `${prices && one.price !== undefined ? t('lists.products.priceLine', { price: money(one.price), unit: one.unit }) : one.unit} · ${one.code}`,
         words: [one.name, one.code, one.unit],
         phone: '',
       })),
@@ -541,8 +551,13 @@ function FormFields({
         <RecordLines
           headings={headings}
           lines={rows}
-          prices={prices}
-          total={{ label: t('orders.total'), amount: money(total) }}
+          prices={
+            prices &&
+            // While prices are required the column is drawn, so that a line with no price can say so.
+            (required || [...priced, ...gone].some((line) => line.price !== undefined))
+          }
+          totalShown={total !== undefined}
+          total={{ label: t('orders.total'), amount: total === undefined ? '' : money(total) }}
         />
       )}
     </>
@@ -625,7 +640,7 @@ function FormFields({
         record={!existing}
         icon={<IconPackage size={ICON_SIZES.inline} />}
         title={t('orders.lines')}
-        line={linesLine(t, priced.length, prices ? money(total) : null)}
+        line={linesLine(t, priced.length, prices && total !== undefined ? money(total) : null)}
       >
         {linesPart}
       </SectionCard>
@@ -712,7 +727,7 @@ function FormFields({
         <DetailField label={t('orders.day')} value={orderedReady ? shownDay(day, language) : ''} />
         <DetailField
           label={t('orders.lines')}
-          value={linesLine(t, priced.length, prices ? money(total) : null)}
+          value={linesLine(t, priced.length, prices && total !== undefined ? money(total) : null)}
         />
       </Stack>
     </>,

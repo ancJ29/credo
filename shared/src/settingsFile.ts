@@ -41,6 +41,11 @@ import {
 } from './staff';
 import { type ConfigDoc, type PictureView, pictureAddress, pictureOfAddress } from './wire';
 
+/** The settings a file brings, laid over the company's own: a file that names no choice about prices (one written before the
+ * choice, or by a company that had made none) leaves the company's as it is. */
+export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): TenantConfig =>
+  file.prices === undefined && held.prices !== undefined ? { ...file, prices: held.prices } : file;
+
 /** The name a settings file gives its own kind, so another file is never read as one. */
 export const SETTINGS_FILE_FORMAT = 'credo-settings';
 /** The version of the settings file's shape, the one that is read. */
@@ -54,7 +59,7 @@ export type FileUnit = { name: string; permissions: PermissionLayer };
 /** The four pictures as the file carries them: each kind's address in credo with its version, or `null` where none is stored; a kind a file leaves out is not held. */
 export type FilePictures = Partial<Record<PictureKind, string | null>>;
 
-/** What a client's file holds, a part each: the nine settings, the groups its Settings shows, its sign-in methods, its staff record's items, its departments and positions by name, its own fields and its code's numbering. */
+/** What a client's file holds, a part each: the ten settings, the groups its Settings shows, its sign-in methods, its staff record's items, its departments and positions by name, its own fields and its code's numbering. */
 export type ClientConfiguration = {
   settings: TenantConfig;
   /** The groups a file names: a file from before a group was added names fewer, and a group it does not name is left as the company has it. */
@@ -173,7 +178,7 @@ export function settingsFileOf(parts: Partial<ClientConfiguration>, company: str
     version: SETTINGS_FILE_VERSION,
     company,
   };
-  // The schema is strict, so the nine settings are taken first and the rest of the record is left behind.
+  // The schema is strict, so the ten settings are taken first and the rest of the record is left behind.
   if (parts.settings) file.settings = tenantConfigSchema.parse(take(SETTINGS, parts.settings));
   for (const part of ['shown', 'signInMethods', 'staffSwitches'] as const) {
     const held = parts[part];

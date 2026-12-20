@@ -8,6 +8,7 @@ import {
   picturesOf,
   readSettingsFile,
   SETTINGS_FILE_MAX_BYTES,
+  settingsAfterFile,
   STAFF_PARTS,
   staffPartsOf,
   type ClientConfiguration,
@@ -159,7 +160,11 @@ async function savePart(
   onCopied: (picture: PictureKind) => void,
 ): Promise<{ kind: 'saved'; docs: Docs } | { kind: 'conflict' }> {
   if (part === 'settings') {
-    const config = file.settings as ClientConfiguration['settings'];
+    // A file that names no choice about prices leaves the company's own.
+    const config = settingsAfterFile(
+      file.settings as ClientConfiguration['settings'],
+      docs.settings.config,
+    );
     return after(
       docs,
       'settings',

@@ -69,6 +69,7 @@ export function kindTable({
   t,
   stock = false,
   prices = true,
+  priceRequired = true,
 }: {
   kind: ListKind;
   /** Every own field the company holds for the kind. */
@@ -77,8 +78,10 @@ export function kindTable({
   t: TFunction;
   /** Offer the two figures of a product as columns, off while nobody chose, after the tick of the stock (the products' list on a computer). The rows then carry them (`Shown.figures`); without it the table is what it was. */
   stock?: boolean;
-  /** Draw the price column: off for a person who does not see prices. */
+  /** Draw the price column: off for a person who does not see prices, and where no product holds a price. */
   prices?: boolean;
+  /** Whether the company requires a price: a product with none says so in the column. */
+  priceRequired?: boolean;
 }) {
   const groups = [
     { key: 'basic', label: t('person.basic') },
@@ -101,7 +104,8 @@ export function kindTable({
       // A fixed fact the search reads already (the phone, the address, the unit) adds nothing here.
       words: (row) => (searched ? [row[id]!] : []),
       // An empty fact says "—", in every column.
-      cell: (row) => row[id] || '—',
+      cell: (row) =>
+        row[id] || (id === 'price' && priceRequired ? t('lists.products.noPrice') : '—'),
     }));
   // The figures stand after the tick of the stock, "—" where the product keeps none and nothing where they are not known yet.
   const figures = (stock ? FIGURES[kind] : []).map(({ id, word }): ListColumn<Shown> => ({

@@ -483,12 +483,14 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 );
               }}
             </FilledCustomer>
-            <div className={classes.collect}>
-              <span className={classes.collectLabel}>{t('myDeliveries.collectLabel')}</span>
-              <span className={classes.collectAmount}>
-                {request.total > 0 ? money(request.total) : t('myDeliveries.noCollect')}
-              </span>
-            </div>
+            {request.total !== undefined && (
+              <div className={classes.collect}>
+                <span className={classes.collectLabel}>{t('myDeliveries.collectLabel')}</span>
+                <span className={classes.collectAmount}>
+                  {request.total > 0 ? money(request.total) : t('myDeliveries.noCollect')}
+                </span>
+              </div>
+            )}
             {!failOpen && (
               <>
                 <h2 className={classes.goodsTitle}>{t('myDeliveries.goods')}</h2>

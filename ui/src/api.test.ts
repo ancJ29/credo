@@ -5,6 +5,7 @@ import {
   customerIdOf,
   DEFAULT_FLOW,
   newestOf,
+  PRODUCT_KIND,
   ORDER_KIND,
   REQUEST_KIND,
   HELD_COPIES_MAX,
@@ -1529,6 +1530,8 @@ describe('the API client', () => {
             price: 5000,
             stocked: true,
             extra: {},
+            // a record as the server writes it carries the newest form
+            schemaVersion: newestOf(PRODUCT_KIND),
           },
           add: (api: Api) =>
             api.addProduct({ name: 'Một', unit: 'bao', price: 5000, stocked: true, extra: {} }),

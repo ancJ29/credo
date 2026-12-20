@@ -39,6 +39,7 @@ import { newId } from '../ids';
 import { counting, mustHoldCode } from '../records/codes';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { change, type Doc, mustHold, type Whole, type WholeList, saveOver } from '../records/whole';
+import { pricesRequired } from '../records/config';
 import { registerListCopy } from './copies';
 import { idOf } from './request';
 
@@ -65,6 +66,9 @@ type ListKind<
   /** Whether a record holds every value an add by hand sent (`customerAddedAs`): what an add pressed
    * again is answered by. */
   addedAs: (row: Row, record: Record) => boolean;
+  /** Whether a row or a save holds what the company's settings ask of it: a product's price while prices are required.
+   * None where the kind asks nothing of the settings, and then they are never read. */
+  holds?: (value: Row | Save, pricesRequired: boolean) => boolean;
   /** A row of an import call: the code is required. */
   importRow: z.ZodType<{ code: string }>;
   /** How a code is made when an add leaves it out. */
@@ -127,6 +131,7 @@ const PRODUCTS: ListKind<Product, SaveProductRequest, AddProductRequest> = {
   record: productSchema,
   row: addProductRequestSchema,
   addedAs: productAddedAs,
+  holds: (value, pricesRequired) => !pricesRequired || value.price !== undefined,
   importRow: importProductRowSchema,
   numbering: PRODUCT_NUMBERING,
   save: saveProductRequestSchema,
@@ -169,13 +174,17 @@ export function registerListRoutes(app: FastifyInstance) {
       list: Whole<Record>,
       rows: unknown[],
       schema: z.ZodType<{ id?: string | undefined; code?: string | undefined }>,
+      priced: boolean,
     ) {
       const codes = new Set(list.records.map(({ record }) => record.code));
       const { prefix } = kind.numbering;
       let { numbering } = list;
       const results = rows.map((raw): Result<Record> => {
         const row = schema.safeParse(raw);
-        if (!row.success) return { kind: 'refused', reason: 'invalid' };
+        // A row the company's settings refuse (no price where one is required) is a row that is not valid.
+        if (!row.success || (kind.holds && !kind.holds(row.data as Row, priced))) {
+          return { kind: 'refused', reason: 'invalid' };
+        }
         const sent = row.data.id;
         const found = sent && list.records.find(({ record }) => record.id === sent);
         // Only the add by hand's schema holds an id, so the row is its own.
@@ -205,7 +214,10 @@ export function registerListRoutes(app: FastifyInstance) {
       async (request) => {
         const entry = entryOf(request);
         const { rows } = parse(importCallSchema, request.body);
-        const done = await change(request, kind.list, (list) => added(list, rows, kind.importRow));
+        const priced = kind.holds ? await pricesRequired(request.storage) : true;
+        const done = await change(request, kind.list, (list) =>
+          added(list, rows, kind.importRow, priced),
+        );
         entry.created(done.put.map(({ record }) => record));
         return { results: done.answer };
       },
@@ -219,8 +231,9 @@ export function registerListRoutes(app: FastifyInstance) {
       guarded(right(kind.rights.create), { audit: kind.audits.create }),
       async (request) => {
         const entry = entryOf(request);
+        const priced = kind.holds ? await pricesRequired(request.storage) : true;
         const done = await change(request, kind.list, (list) =>
-          added(list, [request.body], kind.row),
+          added(list, [request.body], kind.row, priced),
         );
         const [result] = done.answer;
         // Pressed again: nothing was written and nothing is entered; what the list holds is answered where
@@ -251,6 +264,9 @@ export function registerListRoutes(app: FastifyInstance) {
         const entry = entryOf(request);
         const id = idOf(request);
         const body = parse(kind.save, request.body);
+        if (kind.holds && !kind.holds(body, await pricesRequired(request.storage))) {
+          throw new HttpError(400, 'Bad request');
+        }
         const saved = await change(request, kind.list, (list) => {
           const step = saveOver(list, id, body.version, (found) => kind.apply(found, body));
           if (!step.put) return step;

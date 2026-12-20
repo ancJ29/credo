@@ -147,7 +147,7 @@ describe('My deliveries', () => {
     );
     const first = cards.find((card) => openOf(card).getAttribute('href') === at(waiting))!;
     expect(first.textContent).toBe(
-      `${waiting.customer.name}${money(waiting.total)}${waiting.customer.extra['address'] as string}${waiting.number}`,
+      `${waiting.customer.name}${money(waiting.total!)}${waiting.customer.extra['address'] as string}${waiting.number}`,
     );
     await tabs();
     expect(tab(flowWord('request', 'waiting'), waits.length).getAttribute('aria-selected')).toBe(
@@ -473,7 +473,7 @@ describe('a request opened on the phone', () => {
     );
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByText(words.myDeliveries.collectLabel)).toBeTruthy();
-    expect(screen.getByText(money(waiting.total))).toBeTruthy();
+    expect(screen.getByText(money(waiting.total!))).toBeTruthy();
     expect(screen.getByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();
   });
@@ -491,9 +491,9 @@ describe('a request opened on the phone', () => {
       expect(rows[at].textContent).toContain(
         `${new Intl.NumberFormat('en').format(line.quantity)} ${line.unit}`,
       );
-      expect(rows[at].textContent).not.toContain(money(line.amount));
+      expect(rows[at].textContent).not.toContain(money(line.amount!));
     });
-    expect(screen.getByText(money(waiting.total))).toBeTruthy();
+    expect(screen.getByText(money(waiting.total!))).toBeTruthy();
   });
 
   it('reads a customer with no phone and no address, and says so of a request that is not there, another driver’s the same', async () => {
@@ -540,7 +540,7 @@ describe('a request opened on the phone, as a card', () => {
     expect(screen.getByRole('link', { name: words.myDeliveries.mapButton })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: words.myDeliveries.goods })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.goods })).toBeNull();
-    expect(screen.getByText(money(waiting.total))).toBeTruthy();
+    expect(screen.getByText(money(waiting.total!))).toBeTruthy();
     // the bar holds the way back and the main press; the photo's presses take its place
     await userEvent.upload(await cameraField(), picture());
     await screen.findByRole('img', { name: words.myDeliveries.photoAlt });
@@ -1065,8 +1065,8 @@ describe('a driver who is granted prices, and a place with a map link', () => {
       const drawn = openApp(at(waiting), { as: TUNG });
       await numbered(waiting.number);
       expect(screen.queryByRole('table')).toBeNull();
-      expect(goodsRows()[0].textContent).not.toContain(money(waiting.lines[0].amount));
-      expect(screen.getByText(money(waiting.total))).toBeTruthy();
+      expect(goodsRows()[0].textContent).not.toContain(money(waiting.lines[0].amount!));
+      expect(screen.getByText(money(waiting.total!))).toBeTruthy();
       drawn.unmount();
     }
   });

@@ -21,5 +21,10 @@ export function failedWords(t: TFunction, general: string, detail: string | null
   const gone = goneOf(detail);
   if (gone === null) return general;
   if (gone.kind === 'customer') return t('orders.customerGone');
+  if (gone.kind === 'unpriced') {
+    return gone.code === null
+      ? t('orders.lineUnpriced')
+      : t('orders.productUnpriced', { code: gone.code });
+  }
   return gone.code === null ? t('orders.lineGone') : t('orders.productGone', { code: gone.code });
 }

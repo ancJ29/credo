@@ -63,7 +63,7 @@ describe('A confirmed order put right before its goods are set aside', () => {
       lines: order.lines.map((line) =>
         line.productId === d.w.ids.cement ? { ...line, price: 1000, amount: 10000 } : line,
       ),
-      total: 10000 + order.lines[1].amount,
+      total: 10000 + order.lines[1].amount!,
     });
     const reply = await d.correct(id, await d.orderV(id), { note: 'Gọi trước khi giao' });
     expect(reply.statusCode).toBe(200);

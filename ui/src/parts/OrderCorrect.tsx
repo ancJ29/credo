@@ -99,7 +99,7 @@ export function OrderCorrect({
       list.map((one: Product): Pickable => ({
         id: one.id,
         name: one.name,
-        line: `${prices ? t('lists.products.priceLine', { price: money(one.price), unit: one.unit }) : one.unit} · ${one.code}`,
+        line: `${prices && one.price !== undefined ? t('lists.products.priceLine', { price: money(one.price), unit: one.unit }) : one.unit} · ${one.code}`,
         words: [one.name, one.code, one.unit],
         phone: '',
       })),

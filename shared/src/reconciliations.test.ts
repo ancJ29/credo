@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_RECONCILIATIONS, DEMO_TODAY, demoId } from './demo';
+import {
+  DEMO_DELIVERIES,
+  DEMO_EMPLOYEES,
+  DEMO_ORDERS,
+  DEMO_RECONCILIATIONS,
+  DEMO_TODAY,
+  demoId,
+} from './demo';
 import { newFiledId } from './ids';
 import { addDays, type DeliveryRequest, REQUEST_KIND, TOTAL_MAX } from './orders';
 import {
   closeDayRequestSchema,
   closeRequestFor,
   driverDay,
+  closePaymentOf,
   gapOf,
   handedInSchema,
   reconciliationSchema,
@@ -14,6 +22,7 @@ import {
   sameIds,
   storedClosedDaysSchema,
   storedDeliveriesSchema,
+  withClosePayments,
 } from './reconciliations';
 import { stamped, upgraded } from './schema-forms';
 import { reconciliationRoutes } from './wire';
@@ -36,6 +45,34 @@ describe('a driver’s day', () => {
     expect(day.toCollect).toBe(day.delivered[0].total);
     expect(day.waiting[0].total).toBeGreaterThan(0);
     expect(day.tooLarge).toBe(false);
+  });
+
+  it('A note with no total adds nothing to collect and no payment: only the notes that hold one count', () => {
+    const delivered = today.filter(
+      (one) => one.driver.code === 'EMP-0005' && one.state === 'delivered',
+    );
+    const { total: _gone, ...bare } = delivered[0];
+    const note = { ...bare, lines: [{ ...bare.lines[0], price: undefined, amount: undefined }] };
+    const mixed = driverDay(
+      [delivered[0], { ...note, id: delivered[0].id + 'x' }],
+      delivered[0].driver.id,
+    );
+    expect(mixed.delivered).toHaveLength(2);
+    expect(mixed.toCollect).toBe(delivered[0].total);
+    expect(driverDay([note], delivered[0].driver.id).toCollect).toBe(0);
+    const order = DEMO_ORDERS[0];
+    const closer = { id: null, code: null, name: 'root' };
+    let made = 0;
+    const newId = () => demoId(700 + made++);
+    const done = withClosePayments(order, [note, delivered[0]], '2026-12-20', closer, 5, newId);
+    expect(done.payments?.map((one) => one.from?.id)).toEqual([
+      ...(order.payments ?? []).map((one) => one.from?.id),
+      delivered[0].id,
+    ]);
+    expect(withClosePayments(order, [note], '2026-12-20', closer, 5, newId)).toBe(order);
+    expect(closePaymentOf({ ...delivered[0], total: 7 }, '2026-12-20', closer, 5, 'x').amount).toBe(
+      7,
+    );
   });
 
   it('A driver’s day is in number order as a number: past 999, and an old code before every new one', () => {

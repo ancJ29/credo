@@ -166,7 +166,9 @@ export function NotesCard({
               {isUrgent(note) && <NoteMark kind="urgent" />}
               <span className={classes.code}>{note.number}</span>
             </span>
-            {collects && <span className={classes.total}>{money(note.total)}</span>}
+            {collects && note.total !== undefined && (
+              <span className={classes.total}>{money(note.total)}</span>
+            )}
             <span className={classes.state}>
               <StatusBadge
                 size="sm"

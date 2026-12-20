@@ -2,7 +2,13 @@ import { ErrorBoundary } from './frame/ErrorBoundary';
 import { NewVersion } from './components/organisms/NewVersion';
 import { useDialogOpen } from './newVersion';
 import { Offer } from './parts/Offer';
-import { type Language, settingsShownOf, type SessionReply, type UserView } from '@credo/shared';
+import {
+  type Language,
+  pricesOn,
+  settingsShownOf,
+  type SessionReply,
+  type UserView,
+} from '@credo/shared';
 import { QueryClientProvider, replaceEqualDeep } from '@tanstack/react-query';
 import { Fragment, type ReactElement, Suspense, lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -411,6 +417,7 @@ function ClientAppBody({
     onBehind: () => setBehind(true),
     staffSetupShown,
     languages: config.languages,
+    prices: pricesOn(config),
     company: config.name,
     today,
     shrink,

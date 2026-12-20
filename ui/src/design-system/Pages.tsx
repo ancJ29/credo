@@ -111,11 +111,20 @@ import { RecordPicker } from '../parts/RecordPicker';
 import { CancelPanel, CustomerBlock, LinesTable, MovePanel, SendForm } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
 import { MenuGroup } from '../components/atoms/MenuGroup';
+import { PricesPage } from '../parts/PricesPage';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
 import { settingsAddress } from '../settingsGroups';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
-import { addDays, drawIcon, MAX_LOGO_BYTES, phoneShown, pngOf, storedDeflate } from '@credo/shared';
+import {
+  addDays,
+  drawIcon,
+  MAX_LOGO_BYTES,
+  phoneShown,
+  pngOf,
+  storedDeflate,
+  type TenantConfig,
+} from '@credo/shared';
 import { FilterBar } from './Fields';
 import { PhoneStaffList } from './PhoneParts';
 import { SheetSample, StaffRecords } from './StaffRecords';
@@ -2449,8 +2458,35 @@ function SettingsLandingSample() {
           defaultLanguage: 'vi',
           formattedName: '',
           description: '',
+          prices: false,
         }}
         unsaved={['languages']}
+      />
+    </Stack>
+  );
+}
+
+/** The prices' page: its one switch, on, and off with its change marked. */
+function PricesPageSample({ off }: { off: boolean }) {
+  const words = SAMPLES[useLanguage()];
+  const config: TenantConfig = {
+    name: words.shop,
+    colour: PALETTES[1].shades[7],
+    whiteHeader: false,
+    whiteMenu: false,
+    menuIcons: false,
+    languages: ['vi'],
+    defaultLanguage: 'vi',
+    formattedName: '',
+    description: '',
+  };
+  const [draft, setDraft] = useState<TenantConfig>({ ...config, prices: !off });
+  return (
+    <Stack p="md" maw={960}>
+      <PricesPage
+        draft={draft}
+        changed={draft.prices === false ? ['prices'] : []}
+        change={(next) => setDraft({ ...draft, ...next })}
       />
     </Stack>
   );
@@ -2474,6 +2510,8 @@ export const SettingsPageStates = [
   { name: 'Refused', node: <SettingsPage state="refused" /> },
   { name: 'A formatted name', node: <SettingsPage state="formatted" /> },
   { name: 'A colour of its own', node: <OwnColourSample /> },
+  { name: 'The prices, required', node: <PricesPageSample off={false} /> },
+  { name: 'The prices, optional and edited', node: <PricesPageSample off /> },
   {
     name: 'The customers’ own fields',
     node: (

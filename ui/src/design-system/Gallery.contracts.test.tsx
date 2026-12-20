@@ -982,6 +982,8 @@ describe('Gallery', () => {
       'Refused',
       'A formatted name',
       'A colour of its own',
+      'The prices, required',
+      'The prices, optional and edited',
       'The customers’ own fields',
       'The products’ own fields',
     ]);
@@ -989,7 +991,7 @@ describe('Gallery', () => {
     const figure = (name: string) => within(part().getByRole('figure', { name }));
     // 0. The landing: a card a group, the one with an unsaved change marked.
     const landing = figure('The landing');
-    expect(inSample(landing.getAllByRole('link'))).toHaveLength(2);
+    expect(inSample(landing.getAllByRole('link'))).toHaveLength(3);
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
     // a colour of the company's own: none of the six checked, its tag beside the heading
     const own = figure('A colour of its own');
@@ -1001,6 +1003,15 @@ describe('Gallery', () => {
     await user.click(own.getAllByRole('radio')[0]);
     expect(own.queryByText('Custom color')).toBeNull();
     expect((own.getAllByRole('radio')[0] as HTMLInputElement).checked).toBe(true);
+    // the prices' page: its one switch, on, and off with its change marked
+    const required = figure('The prices, required');
+    expect(required.getByRole<HTMLInputElement>('switch').checked).toBe(true);
+    expect(required.queryByText(settings.edited)).toBeNull();
+    const optional = figure('The prices, optional and edited');
+    expect(optional.getByRole<HTMLInputElement>('switch').checked).toBe(false);
+    expect(optional.getByText(settings.edited)).toBeDefined();
+    await user.click(optional.getByRole('switch'));
+    expect(optional.getByRole<HTMLInputElement>('switch').checked).toBe(true);
     // 1. The basics: four titled blocks in order and a preview, one main, no message.
     const basics = figure('The basics');
     expect(
@@ -1211,6 +1222,8 @@ describe('Gallery', () => {
       'Refused',
       'A formatted name',
       'A colour of its own',
+      'The prices, required',
+      'The prices, optional and edited',
       'The customers’ own fields',
       'The products’ own fields',
     ]);

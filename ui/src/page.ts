@@ -19,6 +19,8 @@ export type PageProps = {
   staffSetupShown?: boolean;
   /** The languages the company uses, which the statuses page draws one name box for (one language) or two (both); none where the page is shown without the app. */
   languages?: readonly Language[];
+  /** Whether the company requires a price (`pricesOn`): it decides only whether a price box is required; none where the page is shown without the app (taken as required). */
+  prices?: boolean;
   /** The company's name, which the invitation's message names; none where the page is shown without the settings. */
   company?: string;
   /** The office's day now, `YYYY-MM-DD`: the day a new order is filed under. */

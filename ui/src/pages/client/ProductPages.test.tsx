@@ -71,7 +71,7 @@ const byName = (down: boolean) =>
 const money = (price: number) => new Intl.NumberFormat('vi').format(price);
 /** A product's grey line: its code and its price per unit. */
 const lineOf = (one: (typeof DEMO_PRODUCTS)[number]) =>
-  `${one.code} · ${words.orders.money.replace('{{amount}}', money(one.price))}/${one.unit}`;
+  `${one.code} · ${words.orders.money.replace('{{amount}}', money(one.price!))}/${one.unit}`;
 
 /** A label as a pattern from its start, its parentheses and dots plain. */
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
@@ -108,7 +108,7 @@ describe('the products’ list, drawn as the customers’ list is', () => {
     // the price, heading and cells, stands at the right
     expect(heads[2].style.textAlign).toBe('right');
     const row = within(screen.getByRole('link', { name: first.name }).closest('tr')!);
-    expect(row.getByText(money(first.price)).closest('td')!.style.textAlign).toBe('right');
+    expect(row.getByText(money(first.price!)).closest('td')!.style.textAlign).toBe('right');
     expect(row.getByText(first.unit)).toBeTruthy();
     expect(row.getByText(first.stocked ? words.lists.yes : words.lists.no)).toBeTruthy();
     expect(screen.getByRole('link', { name: first.name }).getAttribute('href')).toBe(

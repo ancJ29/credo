@@ -20,6 +20,8 @@ import {
   GONE_CUSTOMER,
   goneProduct,
   priceLines,
+  totalOf,
+  unpricedProduct,
   ROUTES,
   notedAs,
   datedAs,
@@ -51,6 +53,7 @@ import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf } from '../records/closed-days';
 import { findRequest } from '../records/deliveries';
 import { readDocumentSetup } from '../records/document-setup';
+import { pricesRequired } from '../records/config';
 import { readFlow } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
@@ -94,19 +97,29 @@ async function priced(
   held: readonly { productId: string; code: string }[] = [],
 ) {
   // A walk-in buyer is no record: the copy is made from the save alone, and no customer is read.
-  const [customer, products] = await Promise.all([
+  const [customer, products, required] = await Promise.all([
     body.walkIn
       ? walkInCopyOf(body.walkIn)
       : // Both callers parse with a schema that names a customer or a walk-in buyer, one of the two.
         customerOf(storage, body.customerId as string),
     productsOf(storage),
+    pricesRequired(storage),
   ]);
-  const lines = priceLines(body.lines, products);
+  const lines = priceLines(body.lines, products, required);
   // A customer or a product the lists lack (deleted, or never there) is named, so the page can say which is gone.
   if (!customer) throw new HttpError(400, 'Bad request', { details: GONE_CUSTOMER });
   if (lines.kind === 'unknown') {
     throw new HttpError(400, 'Bad request', {
       details: goneProduct(
+        lines.productId,
+        held.find((line) => line.productId === lines.productId)?.code,
+      ),
+    });
+  }
+  // With prices required, a product with no price is named as a gone one is.
+  if (lines.kind === 'unpriced') {
+    throw new HttpError(400, 'Bad request', {
+      details: unpricedProduct(
         lines.productId,
         held.find((line) => line.productId === lines.productId)?.code,
       ),
@@ -120,6 +133,12 @@ async function priced(
   const { addresses: _book, ...extra } = customer.extra;
   return { customer: { ...customer, extra }, lines: lines.lines, total: lines.total };
 }
+
+/** A note's `total`, where its lines come to one. */
+const totalHeld = (lines: Parameters<typeof totalOf>[0]) => {
+  const total = totalOf(lines);
+  return total === undefined ? {} : { total };
+};
 
 /** A draft's customer and each product of its lines are still in the lists, else a 400 that names the first one gone. */
 async function mustStillHold(storage: TenantStorage, order: Order) {
@@ -416,7 +435,8 @@ export function registerOrderRoutes(
           order: requestOrderOf(order),
           customer: withPlace(order.customer, body.place),
           lines: given,
-          total: given.reduce((sum, line) => sum + line.amount, 0),
+          // The note's total is what its lines come to where every one is priced, else none.
+          ...totalHeld(given),
           madeAt: now(),
           ...(order.note === undefined ? {} : { note: order.note }),
           extra: {},

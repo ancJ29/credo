@@ -368,7 +368,8 @@ export function NoteInfo({
   note,
   move,
 }: {
-  total: number;
+  /** The note's total: none where a line holds no price, and then there is nothing to collect. */
+  total: number | undefined;
   collects: boolean;
   note: string | undefined;
   move: ReactNode;
@@ -377,7 +378,7 @@ export function NoteInfo({
   const money = useMoney();
   return (
     <Stack gap="md">
-      {collects && (
+      {collects && total !== undefined && (
         <Group justify="space-between" wrap="nowrap" align="baseline">
           <Text {...TYPE.caption}>{t('orders.collectTotal')}</Text>
           <Text {...TYPE.credential} className={classes.figure}>
@@ -490,17 +491,19 @@ export function NoteLines({
         row(
           line.productId,
           `${codes('products', { id: line.productId, code: line.code })} · ${line.name}`,
-          prices
+          prices && line.price !== undefined
             ? t('orders.lineEach', {
                 quantity: numberOf(line.quantity, i18n.language),
                 unit: line.unit,
                 price: money(line.price),
               })
             : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
-          prices ? money(line.amount) : undefined,
+          prices && line.amount !== undefined ? money(line.amount) : undefined,
         ),
       )}
-      {totalShown && row('total', t('orders.total'), undefined, money(request.total))}
+      {totalShown &&
+        request.total !== undefined &&
+        row('total', t('orders.total'), undefined, money(request.total))}
     </Stack>
   );
 }
