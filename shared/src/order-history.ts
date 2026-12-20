@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ROOT_ACTOR, type ReadEntry } from './activity';
-import { daySchema } from './orders';
+import { daySchema, outsideSchema } from './orders';
 
 /** The most entries one read of the log gives, as the audit service allows. */
 export const ORDER_HISTORY_PAGE = 100;
@@ -23,6 +23,8 @@ export const ORDER_ACTIONS = [
   'order.correct',
   'order.urgent',
   'order.return',
+  'order.outside',
+  'order.outside-done',
   'delivery.deliver',
   'delivery.cancel',
   'delivery.day',
@@ -56,6 +58,10 @@ export const orderActSchema = z.strictObject({
     .optional(),
   /** For the mark of an order urgent or not: which it was set to. */
   urgent: z.boolean().optional(),
+  /** For the hand-over outside the company: how the order left, with the carrier's name (never its code). */
+  outside: z
+    .strictObject({ how: z.enum(['counter', 'carrier']), carrier: z.string().optional() })
+    .optional(),
   /** For the cancel of an order or a delivery, why, as the person gave it. */
   reason: z.string().optional(),
   /** For the cancel of a delivery that a driver's day closed made: that it was the close, not a press. */
@@ -130,6 +136,18 @@ const urgentAfter = (memo: z.infer<typeof memoSchema>) => {
   return after.success && after.data.urgent === true;
 };
 
+const outsideSchemaOf = z.looseObject({ outside: outsideSchema.optional() });
+
+/** How the order left after an `order.outside` act, as the memo's record after the act holds it; the code stays off. */
+const outsideAfter = (memo: z.infer<typeof memoSchema>): OrderAct['outside'] => {
+  const after = outsideSchemaOf.safeParse(memo.after);
+  const outside = after.success ? after.data.outside : undefined;
+  if (outside === undefined) return undefined;
+  return outside.how === 'counter'
+    ? { how: 'counter' }
+    : { how: 'carrier', carrier: outside.carrier };
+};
+
 /** The memo of an entry that stood: none for a refused attempt or a memo in no known shape. */
 const stoodOf = (entry: ReadEntry) => {
   const memo = memoSchema.safeParse(entry.memo);
@@ -154,6 +172,8 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
       : undefined;
   if ((action.data === 'order.status' || action.data === 'delivery.status') && status === undefined)
     return null;
+  const outside = action.data === 'order.outside' ? outsideAfter(memo) : undefined;
+  if (action.data === 'order.outside' && outside === undefined) return null;
   const reason =
     action.data === 'order.cancel' || action.data === 'delivery.cancel'
       ? reasonOf(memo)
@@ -164,6 +184,7 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     at: entry.createdAt,
     by: entry.actorId === ROOT_ACTOR ? null : memo.by,
     ...(action.data === 'order.urgent' ? { urgent: urgentAfter(memo) } : {}),
+    ...(outside === undefined ? {} : { outside }),
     ...(reason === undefined ? {} : { reason }),
     ...(to === undefined ? {} : { to }),
     ...(day === undefined ? {} : { day }),

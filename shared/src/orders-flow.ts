@@ -19,6 +19,16 @@ const LIVE_ORDER = ['confirmed', 'fulfilled'];
 /** Whether an order is not yet finished: its state is neither of the order kind's ends (fulfilled, cancelled). */
 export const orderOpen = (order: Pick<Order, 'state'>) => !ORDER_FLOW.ends.includes(order.state);
 
+/** The status an order sent with an outside carrier lands on where the company's flow holds it in the confirmed stage ("Đã gửi"). */
+export const OUTSIDE_SENT = 'shipped';
+
+/** The status a carrier's send lands on under a company's flow: `OUTSIDE_SENT` where it holds that key in the confirmed stage,
+ * else none (the order keeps its step). */
+export const outsideSentAt = (flow: FlowConfig): string | undefined =>
+  flow.kinds['order']?.statuses.some(({ key, stage }) => key === OUTSIDE_SENT && stage === 'confirmed')
+    ? OUTSIDE_SENT
+    : undefined;
+
 /** What the engine is told of an order: its stages, its buttons (the checks of a person's press stay in the
  * route), the delivery it names, and what holds whatever a company's config says: an order cancelled
  * cancels its waiting delivery. */
