@@ -166,6 +166,26 @@ async function walk(page: Page, language: Language, width: number) {
   await page.addInitScript(stillCamera, DEMO_WALK_PROOF);
   await page.context().grantPermissions(['geolocation']);
   await page.context().setGeolocation({ latitude: 10.7769, longitude: 106.7009, accuracy: 20 });
+  // The street's words are OpenStreetMap's lookup, never called from a walk: a fixed answer, a street in Quận 1 (the cross-origin answer carries its permission, as the real one does).
+  await page.route('https://nominatim.openstreetmap.org/**', (route) =>
+    route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*' },
+      json: {
+        address: {
+          house_number: '12',
+          road: 'Nguyễn Huệ',
+          quarter: 'Bến Nghé',
+          city_district: 'Quận 1',
+          city: 'Thành phố Hồ Chí Minh',
+          postcode: '700000',
+          country: 'Việt Nam',
+        },
+      },
+    }),
+  );
+  // The phone's clock stands still at one minute, so the date and time written on each photo never move its pictures (on the stack the real clock is the server's to bound, and the photos are masked instead).
+  if (!FULL()) await page.clock.setFixedTime(new Date('2026-12-19T03:42:00+07:00'));
   const words = DICTIONARIES[language];
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
@@ -176,10 +196,13 @@ async function walk(page: Page, language: Language, width: number) {
     await expect(request()).toBeVisible();
     return client;
   };
-  /** Delivered, then the picture: on a phone the app's own camera opens, `between` is run while it shows its live picture and then its shutter is pressed; from 768 the camera's file is chosen. The preview is the picture made small, shown with Send. */
-  const takePhoto = async (between?: () => Promise<void>) => {
+  /** Delivered (or, for a second photo to the same note, "Chụp thêm"), then the picture: on a phone the app's own camera opens, `between` is run while it shows its live picture and then its shutter is pressed; from 768 the camera's file is chosen. The preview is the picture made small, shown with Send. */
+  const takePhoto = async (
+    between?: () => Promise<void>,
+    opener: string = words.myDeliveries.deliver,
+  ) => {
     if (width < WIDTHS.tablet) {
-      await press(words.myDeliveries.deliver);
+      await press(opener);
       await expect(
         page.getByRole('dialog', { name: words.camera.title }).getByRole('status'),
       ).toHaveText(words.camera.live);
@@ -187,9 +210,10 @@ async function walk(page: Page, language: Language, width: number) {
       await press(words.camera.shutter);
     } else {
       const chosen = page.waitForEvent('filechooser');
-      await press(words.myDeliveries.deliver);
+      await press(opener);
       await (await chosen).setFiles(PHOTO);
     }
+    // the photo drawn whole is one, whatever the others held are (thumbnails have their own names)
     const preview = page.getByRole('img', { name: words.myDeliveries.photoAlt });
     await expect(preview).toBeVisible();
     await expect(preview).toHaveJSProperty('complete', true);
@@ -245,12 +269,18 @@ async function walk(page: Page, language: Language, width: number) {
   // 4. Delivered: the request with its photo.
   await opened({ path: '/my-deliveries' });
   await takePhoto();
+  // a second photo to the same note: "Chụp thêm", the first becoming a thumbnail
+  await takePhoto(undefined, words.myDeliveries.addPhoto);
   await press(words.myDeliveries.send);
   // the done banner is a block of the page, no status
   await expect(page.getByRole('main')).toContainText(words.myDeliveries.done);
-  const proof = page.getByRole('img', { name: words.orders.proofAlt });
+  // the note's proof holds both photos, stacked
+  const proofs = page.getByRole('img', { name: words.orders.proofAlt });
+  await expect(proofs).toHaveCount(2);
+  const proof = proofs.first();
   await expect(proof).toBeVisible();
   await expect(proof).toHaveJSProperty('complete', true);
+  await expect(proofs.nth(1)).toHaveJSProperty('complete', true);
   // The photo's caption says when it was taken: the fake's story clock on one side, the real time on the stack, which the
   // server bounds against its own clock, so it is masked. A phone's camera gives "taken by", from 768 the photo is chosen from
   // a file and gives "sent from a file by": the lookup meets either. The caption is one block as wide as its column on both
@@ -267,8 +297,8 @@ async function walk(page: Page, language: Language, width: number) {
       new RegExp(`^(${pattern(words.orders.proofTaken)}|${pattern(words.orders.proofTakenFile)})$`),
     );
   };
-  await expect(caption()).toBeVisible();
-  await at('driver-4-delivered', [caption()]);
+  await expect(caption().first()).toBeVisible();
+  await at('driver-4-delivered', FULL() ? [caption(), proofs] : [caption()]);
 
   // 5. A send that failed, the photo kept. On the stack the BFF's answer is a stubbed 503.
   if (FULL()) {
@@ -296,7 +326,12 @@ async function walk(page: Page, language: Language, width: number) {
 for (const [device, width] of Object.entries(WIDTHS)) {
   test.describe(`a driver delivering with a photo, on a ${device} (${width})`, () => {
     // A phone is a touch screen: the app opens its own camera only where `(pointer: coarse)` matches (`CAMERA_QUERY`), which Chromium answers only for a context with touch. From 768 the browser is the desktop's, as before.
-    test.use({ viewport: { width, height: 800 }, hasTouch: width < WIDTHS.tablet });
+    test.use({
+      viewport: { width, height: 800 },
+      hasTouch: width < WIDTHS.tablet,
+      // the stamp writes the phone's own hour: Vietnam's, whatever the machine
+      timezoneId: 'Asia/Ho_Chi_Minh',
+    });
 
     for (const [language, name] of [
       ['vi', 'Vietnamese'],

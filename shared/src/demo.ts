@@ -1003,7 +1003,7 @@ const driverOf = (code: string): Driver => {
 const WEEK = (() => {
   const orders: Order[] = [];
   const requests: DeliveryRequest[] = [];
-  const photos: Record<string, string> = {};
+  const photos: Record<string, string[]> = {};
   WEEK_OF_ORDERS.forEach((spec, index) => {
     const day = addDays(DEMO_TODAY, -spec.back);
     const customer = DEMO_CUSTOMERS.find((one) => one.code === spec.customer)!;
@@ -1064,7 +1064,12 @@ const WEEK = (() => {
       request.state = 'delivered';
       request.deliveredAt = atVietnam(request.day, deliveredTime);
       order.state = 'fulfilled';
-      photos[request.id] = DEMO_PROOFS[Object.keys(photos).length % DEMO_PROOFS.length];
+      // every third delivered note holds two pictures, the second another of the three
+      const drawn = Object.keys(photos).length;
+      photos[request.id] =
+        drawn % 3 === 2
+          ? [DEMO_PROOFS[drawn % DEMO_PROOFS.length], DEMO_PROOFS[(drawn + 1) % DEMO_PROOFS.length]]
+          : [DEMO_PROOFS[drawn % DEMO_PROOFS.length]];
     }
     // what the old rule called "Gấp": a delivery still waiting for the day its order was made
     if (request.state === 'waiting' && request.day === day) {
@@ -1082,8 +1087,9 @@ const WEEK = (() => {
 export const DEMO_ORDERS: Order[] = WEEK.orders;
 export const DEMO_DELIVERIES: DeliveryRequest[] = WEEK.requests;
 
-/** The drawn photo of each delivered request, by the request's id: three pictures in turn. */
-export const DEMO_DELIVERY_PHOTOS: Record<string, string> = WEEK.photos;
+/** The drawn photos of each delivered request, by the request's id: three pictures in turn, and every third request two
+ * of them (different ones). */
+export const DEMO_DELIVERY_PHOTOS: Record<string, string[]> = WEEK.photos;
 
 /** The code the next order made today is given: the demo's today has its own orders, and the day's count goes on from them. */
 export const DEMO_NEXT_ORDER_NUMBER = dayCode(

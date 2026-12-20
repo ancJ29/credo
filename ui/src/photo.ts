@@ -1,4 +1,5 @@
 import {
+  type Language,
   photoIsValid,
   photoPlaceSchema,
   PHOTO_SIDE,
@@ -6,7 +7,17 @@ import {
   proofIsValid,
   PROOF_SIDE,
 } from '@credo/shared';
-import type { Camera, CameraFeed, Picture, PlaceReader, PlaceReading } from './photoTypes';
+import type {
+  Camera,
+  CameraFeed,
+  Picture,
+  PlaceReader,
+  PlaceReading,
+  PlaceWords,
+  Stamp,
+} from './photoTypes';
+import { STAMP_BAND } from './design-system/tokens';
+import { wrapLines } from './stamp';
 
 /** JPEG qualities tried in turn, the first that keeps the picture within the photo's limit wins. */
 const QUALITIES = [0.85, 0.7, 0.55, 0.4, 0.25];
@@ -15,6 +26,9 @@ const PROOF_QUALITIES = [0.8, 0.7, 0.6, 0.5, 0.4];
 
 /** How long a shot waits for a fix that has not come, past the shutter. */
 export const PLACE_WAIT_MS = 3000;
+
+/** How long the words of the place are waited for at the shutter, past the place itself. */
+export const WORDS_WAIT_MS = 2000;
 
 /** A stream as a feed: shown in the video element and played, and every track stopped with the feed. */
 export function feedOf(stream: MediaStream): CameraFeed {
@@ -66,6 +80,35 @@ export async function placeBy(
   }
 }
 
+/** The lookup of a fix's words, begun the moment the fix comes: none where no read was begun, or the fix is no place, or the page
+ * has no lookup. */
+export const beganLookup = (
+  reading: Promise<PlaceReading> | null,
+  look: PlaceWords | undefined,
+  language: Language,
+): Promise<string | null> | null =>
+  reading === null
+    ? null
+    : reading.then((fix) => ('place' in fix && look ? look(fix.place, language) : null));
+
+/** The words of the place at the shutter: the lookup begun as the fix came, or, if it has not answered, the one it gives
+ * within `wait` milliseconds more; none begun, none in time or none found goes without. */
+export async function wordsBy(
+  looking: Promise<string | null> | null,
+  wait = WORDS_WAIT_MS,
+): Promise<string | null> {
+  if (looking === null) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), wait);
+  });
+  try {
+    return await Promise.race([looking, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /* v8 ignore start -- untested: they draw on a canvas, which jsdom does not have, and the walks page and the page's tests put a stand-in for them; the walk's browser and the human's phone hold them */
 /**
  * The middle square of a picture, made `PHOTO_SIDE` pixels wide and kept as a JPEG within the
@@ -99,11 +142,13 @@ export async function shrinkToPhoto(file: File): Promise<string> {
 
 /**
  * A delivery's photo: the whole picture, upright by its own orientation (a file's) or as the camera's frame is,
- * at most `PROOF_SIDE` pixels on its long side and kept as a JPEG at the first quality that holds it within the
- * proof's limit. A frame is drawn before anything is awaited, so the camera may be stopped as soon as this is
- * called. Throws when the file is no picture the browser reads, or stays too large at the lowest quality.
+ * at most `PROOF_SIDE` pixels on its long side, with the stamp written in a band beneath it (the note and the driver, the
+ * place, the date and time: near-black, white text, its size the picture's width ÷ 26, nothing of the scene covered),
+ * kept as a JPEG at the first quality that holds it within the proof's limit. A frame is drawn before anything is
+ * awaited, so the camera may be stopped as soon as this is called; the stamp's lines are waited for after. Throws when
+ * the file is no picture the browser reads, or stays too large at the lowest quality.
  */
-export async function shrinkToProof(picture: Picture): Promise<string> {
+export async function shrinkToProof(picture: Picture, stamp?: Promise<Stamp>): Promise<string> {
   const source: ImageBitmap | HTMLVideoElement =
     picture instanceof File
       ? await createImageBitmap(picture, { imageOrientation: 'from-image' })
@@ -112,15 +157,54 @@ export async function shrinkToProof(picture: Picture): Promise<string> {
   const height = 'videoHeight' in source ? source.videoHeight : source.height;
   if (width === 0 || height === 0) throw new Error('the camera has given no picture yet');
   const scale = Math.min(1, PROOF_SIDE / Math.max(width, height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
-  canvas.getContext('2d')?.drawImage(source, 0, 0, canvas.width, canvas.height);
+  const frame = document.createElement('canvas');
+  frame.width = Math.round(width * scale);
+  frame.height = Math.round(height * scale);
+  frame.getContext('2d')?.drawImage(source, 0, 0, frame.width, frame.height);
+  const canvas = stamp ? bandBeneath(frame, await stamp) : frame;
   for (const quality of PROOF_QUALITIES) {
     const photo = canvas.toDataURL('image/jpeg', quality);
     if (proofIsValid(photo)) return photo;
   }
   throw new Error('the picture stays larger than a delivery’s photo may be');
+}
+
+/** The frame with its stamp's band added beneath it. */
+function bandBeneath(frame: HTMLCanvasElement, stamp: Stamp): HTMLCanvasElement {
+  const size = frame.width / 26;
+  const pad = size * 0.6;
+  const line = size * 1.3;
+  const small = size * 0.7;
+  const family = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  const measure = document.createElement('canvas').getContext('2d')!;
+  measure.font = `${size}px ${family}`;
+  const room = frame.width - 2 * pad;
+  const place = wrapLines(stamp.place, (text) => measure.measureText(text).width <= room, 2);
+  const rows = 1 + place.length + 1;
+  const band = Math.ceil(pad * 2 + rows * line + (stamp.credit === null ? 0 : small * 1.3));
+  const canvas = document.createElement('canvas');
+  canvas.width = frame.width;
+  canvas.height = frame.height + band;
+  const context = canvas.getContext('2d')!;
+  context.drawImage(frame, 0, 0);
+  context.fillStyle = STAMP_BAND.ground;
+  context.fillRect(0, frame.height, canvas.width, band);
+  context.fillStyle = STAMP_BAND.ink;
+  context.textBaseline = 'top';
+  let y = frame.height + pad + (line - size) / 2;
+  context.font = `bold ${size}px ${family}`;
+  context.fillText(stamp.head, pad, y, room);
+  context.font = `${size}px ${family}`;
+  for (const text of [...place, stamp.time]) {
+    y += line;
+    context.fillText(text, pad, y, room);
+  }
+  if (stamp.credit !== null) {
+    context.font = `${small}px ${family}`;
+    context.textAlign = 'right';
+    context.fillText(stamp.credit, canvas.width - pad, y + line, room);
+  }
+  return canvas;
 }
 
 /** The back camera, no sound: the browser asks the driver; its refusal or lack is the camera view's to say. */
@@ -136,7 +220,9 @@ export const openCamera: Camera = async () => {
 /** One high-accuracy read, within 10 seconds, taking a fix up to 30 seconds old; never followed and never failing. */
 export const readPlace: PlaceReader = () =>
   new Promise((resolve) => {
-    if (!navigator.geolocation) return resolve({ missing: 'unavailable' });
+    // a page that is not secure (a phone on the Mac's plain-http address) has no geolocation: none, never refused
+    if (!window.isSecureContext || !navigator.geolocation)
+      return resolve({ missing: 'unavailable' });
     navigator.geolocation.getCurrentPosition(
       (position) => resolve(placeOf(position, Date.now())),
       (error) => resolve({ missing: missingOf(error.code) }),

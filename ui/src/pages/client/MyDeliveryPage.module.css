@@ -91,6 +91,84 @@
   background: var(--d-soft);
 }
 
+/* The photo drawn whole, with its remove press at the corner (44 square). */
+.shown {
+  position: relative;
+}
+
+.remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--d-ink);
+  color: var(--d-white);
+  cursor: pointer;
+}
+
+/* The other photos beside the one drawn: square, 64 wide, each with its own remove press. */
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.thumb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+
+.thumbShow {
+  display: block;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--d-soft);
+  cursor: pointer;
+}
+
+.thumbShow img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumbRemove {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--d-ink);
+  color: var(--d-white);
+  cursor: pointer;
+}
+
+/* A hit area of 44 around the small mark. */
+.thumbRemove::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
 .caption {
   margin: -6px 0 0;
   font-size: var(--credo-fs-0_875rem);

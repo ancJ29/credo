@@ -9,6 +9,7 @@ import {
   normalisePhone,
   photoAddressRequestOf,
   type PhotoSource,
+  PROOF_MAX,
 } from '@credo/shared';
 import {
   IconArrowLeft,
@@ -22,6 +23,7 @@ import {
   IconPhone,
   IconRefresh,
   IconAlertTriangle,
+  IconX,
 } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,12 +37,13 @@ import { minuteOf } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { ContactBlock, FilledCustomer } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
-import { addressOf, deliveryReasons, mapUrlOf, ProofPhoto } from '../../parts/OrderParts';
+import { addressOf, deliveryReasons, mapUrlOf, ProofPhotos } from '../../parts/OrderParts';
 import { numberOf, useMoney } from '../../number';
 import type { PageProps } from '../../page';
 import { useDelivery } from '../../sees';
 import { useSave } from '../../useSave';
-import { beganRead, placeBy } from '../../photo';
+import { beganLookup, beganRead, placeBy, wordsBy } from '../../photo';
+import { stampLines } from '../../stamp';
 import type { Picture, PlaceReading } from '../../photoTypes';
 import { CAMERA_QUERY, flowTone } from '../../design-system/tokens';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
@@ -56,9 +59,21 @@ import { driverVars, mapTarget } from '../../design-system/driverTokens';
 import { isLate, isUrgent } from '../../deliveryMarks';
 import { textIn } from '../../listSheet';
 import { useMatches } from '../../useMatches';
+import { newId } from '../../ids';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import classes from './MyDeliveryPage.module.css';
+
+/** A photo the driver holds before reporting the delivery: made small, with the phone's clock when it reached the page, how it was made and the place read for it where it was the camera's. */
+type Held = {
+  id: string;
+  picture: string;
+  takenAt: number;
+  source: PhotoSource;
+  place: PlaceReading | null;
+  /** The place in words, where a lookup of the fix gave them in time. */
+  placeWords: string | null;
+};
 
 /**
  * One of the driver's requests opened on the phone: the customer, the goods and the money to
@@ -95,8 +110,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
   const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
   const language = i18n.language as Language;
-  /** The photo as it will be sent: made small, kept until it is sent. */
-  const [photo, setPhoto] = useState<string | null>(null);
+  /** The photos as they will be sent, in the order taken: each made small and kept until they are sent. Each
+   * has its own id, so a send cut half way and pressed again overwrites each photo, never a second copy. */
+  const [photos, setPhotos] = useState<Held[]>([]);
+  /** The photo drawn whole, by its id; none named, the newest. */
+  const [chosen, setChosen] = useState<string | null>(null);
+  const photo = photos.find(({ id: one }) => one === chosen) ?? photos.at(-1) ?? null;
   const [problem, setProblem] = useState<'unusable' | null>(null);
   /** The day the delivery was for when the page first showed it: a waiting delivery that is for another day now was
    * moved by the office, whether this phone met the move by its own minute's ask or a press was refused for it. */
@@ -105,17 +124,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   // "Không giao được": its own save, so the photo's message is not shared with it
   const failing = useSave<DeliveryDoc>(page);
   const camera = useRef<HTMLInputElement>(null);
-  /** The clock of this phone when the picture reached the page: the time the photo is kept as taken at. */
-  const takenAt = useRef(0);
   /** Whether the app's own camera is open. */
   const [cameraOpen, setCameraOpen] = useState(false);
   /** The read of the place begun as the camera opened. */
   const reading = useRef<Promise<PlaceReading> | null>(null);
-  /** How the photo kept was made, and the place read for it where it was the camera's. */
-  const made = useRef<{ source: PhotoSource; place: PlaceReading | null }>({
-    source: 'file',
-    place: null,
-  });
+  /** The lookup of the place's words, begun the moment its fix came. */
+  const looking = useRef<Promise<string | null> | null>(null);
   /** Whether "Không giao được" is open with its reasons, and the one chosen. */
   const [failOpen, setFailOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -135,25 +149,44 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     setProblem(null);
     try {
       // The frame is drawn at once, before the place is waited for, so the camera may stop.
-      const shrinking = page.shrink(picture);
       const at = Date.now();
-      const place = source === 'camera' ? await placeBy(reading.current) : null;
-      const shrunk = await shrinking;
-      made.current = { source, place };
-      takenAt.current = at;
-      setPhoto(shrunk);
+      // The place at the shutter, then its words a little longer; the stamp on the picture is written from both.
+      const found = (async () => {
+        const place = source === 'camera' ? await placeBy(reading.current) : null;
+        const words = place !== null && 'place' in place ? await wordsBy(looking.current) : null;
+        return { place, words };
+      })();
+      const stamp = found.then(({ place, words }) =>
+        stampLines({
+          say: (key, values) => t(key, values),
+          number: request!.number,
+          driver: request!.driver,
+          at,
+          source,
+          place,
+          words,
+        }),
+      );
+      const shrinking = page.shrink(picture, stamp);
+      const { place, words } = await found;
+      const small = await shrinking;
+      const added = { id: newId(), picture: small, takenAt: at, source, place, placeWords: words };
+      setPhotos((were) => (were.length >= PROOF_MAX ? were : [...were, added]));
+      setChosen(added.id);
     } catch {
       setProblem('unusable');
     }
   }
 
-  /** Delivered, or Take again: on a phone (by its device, held either way) the app's own camera opens and the place is asked for; else the file input. */
+  /** Delivered, or Take another: on a phone (by its device, held either way) the app's own camera opens and the place is asked for; else the file input. */
   function takePicture() {
     if (!hasCamera) {
       camera.current?.click();
       return;
     }
     reading.current = beganRead(page.place);
+    // the lookup of the place's words begins the moment the fix comes, so the words are usually there at the shutter
+    looking.current = beganLookup(reading.current, page.placeWords, language);
     setCameraOpen(true);
   }
 
@@ -171,30 +204,39 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     const sent = await run(async () => {
       // The photo first: an address is asked for, the picture goes to it, then the request is marked
       // delivered. A stop between leaves the request waiting, and Send again asks afresh.
-      const { source, place } = made.current;
-      const asked = await api.askPhotoAddress(id, {
-        ...photoAddressRequestOf(photo!),
-        takenAt: takenAt.current,
-        source,
-        // a shot's place, or why it has none; a file's has neither
-        ...(place === null
-          ? {}
-          : 'place' in place
-            ? { place: place.place }
-            : { placeMissing: place.missing }),
-      });
-      if (asked.kind === 'conflict') return { kind: 'moved' as const, current: asked.current };
-      await api.putPhoto(asked.url, photo!);
-      const result = await api.deliver(id, { version });
+      for (const one of photos) {
+        const { place, placeWords } = one;
+        const asked = await api.askPhotoAddress(id, {
+          ...photoAddressRequestOf(one.picture),
+          id: one.id,
+          takenAt: one.takenAt,
+          source: one.source,
+          // a shot's place, or why it has none; a file's has neither
+          ...(place === null
+            ? {}
+            : 'place' in place
+              ? { place: place.place, ...(placeWords === null ? {} : { placeWords }) }
+              : { placeMissing: place.missing }),
+        });
+        if (asked.kind === 'conflict') return { kind: 'moved' as const, current: asked.current };
+        await api.putPhoto(asked.url, one.picture);
+      }
+      const result = await api.deliver(id, { version, photos: photos.map(({ id: one }) => one) });
       return result.kind === 'done' ? result : { kind: 'moved' as const, current: result.current };
     });
     if (sent === null) return;
     if (sent.kind === 'done') putDelivery(client, sent.doc);
     else
       putDoc(client, dayCopy('deliveries', madeOn(sent.current.record.id) as string), sent.current);
-    // Sent, or refused because the request is no longer waiting: the photo is not needed now.
+    // Sent, or refused because the request is no longer waiting: the photos are not needed now.
     if (sent.kind === 'moved' && sent.current.record.state === 'waiting') return;
-    setPhoto(null);
+    setPhotos([]);
+  }
+
+  /** A photo let go before the delivery is reported: the one drawn whole falls back to the newest. */
+  function remove(photoId: string) {
+    setPhotos((were) => were.filter(({ id: one }) => one !== photoId));
+    setChosen(null);
   }
 
   /** The delivery could not be made: cancelled with the reason, its order freed for the office to give again. */
@@ -307,7 +349,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current)
               }
             />
-            {request.state === 'delivered' && <ProofPhoto page={page} id={request.id} bare />}
+            {request.state === 'delivered' && <ProofPhotos page={page} id={request.id} bare />}
             {request.state === 'waiting' && (
               <>
                 {/* The camera, opened by the bar's press; the picture it gives is chosen here. */}
@@ -326,7 +368,53 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 )}
                 {photo !== null && (
                   <>
-                    <img className={classes.photo} src={photo} alt={t('myDeliveries.photoAlt')} />
+                    <div className={classes.shown}>
+                      <img
+                        className={classes.photo}
+                        src={photo.picture}
+                        alt={t('myDeliveries.photoAlt')}
+                      />
+                      <button
+                        type="button"
+                        className={classes.remove}
+                        aria-label={t('myDeliveries.removePhoto')}
+                        onClick={() => remove(photo.id)}
+                      >
+                        <IconX size={20} aria-hidden />
+                      </button>
+                    </div>
+                    {photos.length > 1 && (
+                      <div className={classes.thumbs}>
+                        {photos.map(
+                          (one, at) =>
+                            one.id !== photo.id && (
+                              <div key={one.id} className={classes.thumb}>
+                                <button
+                                  type="button"
+                                  className={classes.thumbShow}
+                                  onClick={() => setChosen(one.id)}
+                                >
+                                  <img
+                                    src={one.picture}
+                                    alt={t('myDeliveries.photoThumb', { n: at + 1 })}
+                                  />
+                                </button>
+                                <button
+                                  type="button"
+                                  className={classes.thumbRemove}
+                                  aria-label={t('myDeliveries.removePhoto')}
+                                  onClick={() => remove(one.id)}
+                                >
+                                  <IconX size={16} aria-hidden />
+                                </button>
+                              </div>
+                            ),
+                        )}
+                      </div>
+                    )}
+                    <p className={classes.caption}>
+                      {t('myDeliveries.photoCount', { count: photos.length, max: PROOF_MAX })}
+                    </p>
                     <p className={classes.caption}>{t('myDeliveries.photoReview')}</p>
                   </>
                 )}
@@ -542,7 +630,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   {t('myDeliveries.failMain')}
                 </button>
               </>
-            ) : photo === null ? (
+            ) : photos.length === 0 ? (
               <>
                 {back}
                 <button
@@ -558,16 +646,18 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               </>
             ) : (
               <>
-                <button
-                  type="button"
-                  className={classes.press}
-                  data-tone="plain"
-                  style={{ ...driverVars(), width: 'auto' }}
-                  onClick={takePicture}
-                >
-                  <IconRefresh size={24} aria-hidden />
-                  {t('myDeliveries.retake')}
-                </button>
+                {photos.length < PROOF_MAX && (
+                  <button
+                    type="button"
+                    className={classes.press}
+                    data-tone="plain"
+                    style={{ ...driverVars(), width: 'auto' }}
+                    onClick={takePicture}
+                  >
+                    <IconCamera size={24} aria-hidden />
+                    {t('myDeliveries.addPhoto')}
+                  </button>
+                )}
                 <button
                   type="button"
                   className={classes.press}

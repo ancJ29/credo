@@ -5146,8 +5146,12 @@ describe('the fake Api’s orders and delivery requests', () => {
 
     expect((await deliveryAt(parts!.api, lost.day, lost.id)).record.state).toBe('delivered');
     expect(await parts!.api.getDeliveryPhoto(lost.id)).toEqual({
-      url: `https://photos.invalid/never-arrived/${lost.id}`,
-      taken: { by: lost.driver.name, at: expect.any(Number) as number, source: 'camera' },
+      photos: [
+        {
+          url: `https://photos.invalid/never-arrived/${lost.id}/1`,
+          taken: { by: lost.driver.name, at: expect.any(Number) as number, source: 'camera' },
+        },
+      ],
     });
     expect((await deliveryAt(plain!.api, lost.day, lost.id)).record.state).toBe('waiting');
   });
@@ -5974,10 +5978,11 @@ describe('the fake Api’s deliveries', () => {
       403,
     );
     expect(await status(api.putPhoto('https://elsewhere.invalid/upload/x', photo))).toBe(403);
-    const asked = await api.askPhotoAddress(waiting.id, ask);
+    const photoId = newId();
+    const asked = await api.askPhotoAddress(waiting.id, { ...ask, id: photoId });
     expect(asked).toEqual({
       kind: 'address',
-      url: `https://photos.invalid/upload/${waiting.id}`,
+      url: `https://photos.invalid/upload/${waiting.id}/${photoId}`,
     });
     expect(await status(api.putPhoto((asked as { url: string }).url, 'not a photo'))).toBe(400);
     expect((await deliveryAt(api, DEMO_TODAY, waiting.id)).record.state).toBe('waiting');
@@ -6066,8 +6071,10 @@ describe('the fake Api’s deliveries', () => {
     for (const held of [as('EMP-0001'), tung, { client: 'fake.session' }]) {
       // who took it and when: the request's driver, at the time the data set delivered it
       expect(await fake('', held).getDeliveryPhoto(delivered.id)).toEqual({
-        url: DEMO_DELIVERY_PHOTOS[delivered.id],
-        taken: { by: delivered.driver.name, at: delivered.deliveredAt, source: 'camera' },
+        photos: DEMO_DELIVERY_PHOTOS[delivered.id].map((url) => ({
+          url,
+          taken: { by: delivered.driver.name, at: delivered.deliveredAt, source: 'camera' },
+        })),
       });
     }
     // a driver who is not its own and a person with no right to see delivery requests
@@ -6083,13 +6090,21 @@ describe('the fake Api’s deliveries', () => {
     });
     // an ask that names no time is the fake's own: the phone's time is the one the ask names
     expect(await api.getDeliveryPhoto(waiting.id)).toEqual({
-      url: photo,
-      taken: { by: waiting.driver.name, at: expect.any(Number) as number, source: 'file' },
+      photos: [
+        {
+          url: photo,
+          taken: { by: waiting.driver.name, at: expect.any(Number) as number, source: 'file' },
+        },
+      ],
     });
     // the data set’s lost one, and a delivery whose picture was asked for but never sent, lead nowhere
     expect(await fake('', as('EMP-0001')).getDeliveryPhoto(lost.id)).toEqual({
-      url: `https://photos.invalid/never-arrived/${lost.id}`,
-      taken: { by: lost.driver.name, at: lost.deliveredAt, source: 'camera' },
+      photos: [
+        {
+          url: `https://photos.invalid/never-arrived/${lost.id}/1`,
+          taken: { by: lost.driver.name, at: lost.deliveredAt, source: 'camera' },
+        },
+      ],
     });
     const again = fake('', tung);
     await again.askPhotoAddress(waiting.id, ask);
@@ -6097,9 +6112,53 @@ describe('the fake Api’s deliveries', () => {
       version: await versionAt(again, DEMO_TODAY, waiting.id),
     });
     expect(await again.getDeliveryPhoto(waiting.id)).toEqual({
-      url: `https://photos.invalid/never-arrived/${waiting.id}`,
-      taken: { by: waiting.driver.name, at: expect.any(Number) as number, source: 'file' },
+      photos: [
+        {
+          url: `https://photos.invalid/never-arrived/${waiting.id}/1`,
+          taken: { by: waiting.driver.name, at: expect.any(Number) as number, source: 'file' },
+        },
+      ],
     });
+  });
+
+  it('A delivery keeps several photos: the ones named in the order named, the last five where none are named; an unasked one, a sixth, one twice or a past-20 ask is refused, and an id another delivery holds is a 409', async () => {
+    const who = { client: tung.client };
+    const api = fake('', who);
+    const ids = Array.from({ length: 7 }, () => newId());
+    const send = async (id: string, photoId: string, picture = photo) => {
+      const asked = await api.askPhotoAddress(id, { ...ask, id: photoId });
+      await api.putPhoto(asked.kind === 'address' ? asked.url : '', picture);
+    };
+    const version = async () => await versionAt(api, DEMO_TODAY, waiting.id);
+    const second = Object.values(DEMO_PHOTOS)[0];
+    for (const photoId of ids) await send(waiting.id, photoId);
+    // an id held again overwrites, it is never a second copy
+    await send(waiting.id, ids[0], second);
+    // one that was never asked for, a sixth, one twice and none at all
+    for (const photos of [[newId()], ids.slice(0, 6), [ids[0], ids[0]], []]) {
+      expect(await status(api.deliver(waiting.id, { version: await version(), photos }))).toBe(400);
+    }
+    expect(
+      await status(api.deliver(waiting.id, { version: await version(), photos: [ids[1], ids[0]] })),
+    ).toBe('answered');
+    expect((await deliveryAt(api, DEMO_TODAY, waiting.id)).record.state).toBe('delivered');
+    const read = await api.getDeliveryPhoto(waiting.id);
+    expect(read.photos.map(({ url }) => url)).toEqual([photo, second]);
+
+    // none named: the last five asked, by the second driver on their own request; an id of another delivery's photo
+    who.client = nam.client;
+    const theirs = todays('EMP-0006').find((one) => one.state === 'waiting')!;
+    expect(await status(api.askPhotoAddress(theirs.id, { ...ask, id: ids[0] }))).toBe(409);
+    const more = Array.from({ length: 7 }, () => newId());
+    for (const photoId of more) await send(theirs.id, photoId);
+    await api.deliver(theirs.id, { version: await versionAt(api, DEMO_TODAY, theirs.id) });
+    expect((await api.getDeliveryPhoto(theirs.id)).photos).toHaveLength(5);
+  });
+
+  it('A delivery asks for at most 20 addresses before it is delivered', async () => {
+    const api = fake('', tung);
+    for (let at = 0; at < 20; at++) await api.askPhotoAddress(waiting.id, ask);
+    expect(await status(api.askPhotoAddress(waiting.id, ask))).toBe(400);
   });
 
   it('A photo is read back with the phone’s time that the ask named, as who took it and when', async () => {
@@ -6110,7 +6169,7 @@ describe('the fake Api’s deliveries', () => {
       version: await versionAt(api, DEMO_TODAY, waiting.id),
     });
 
-    expect((await api.getDeliveryPhoto(waiting.id)).taken).toEqual({
+    expect((await api.getDeliveryPhoto(waiting.id)).photos[0].taken).toEqual({
       by: waiting.driver.name,
       at: shot,
       source: 'file',
@@ -6125,13 +6184,22 @@ describe('the fake Api’s deliveries', () => {
         api.askPhotoAddress(waiting.id, { ...ask, source: 'camera', place: { ...place, lat: 91 } }),
       ),
     ).toBe(400);
-    await api.askPhotoAddress(waiting.id, { ...ask, source: 'camera', place });
+    // the place in words rides beside a place only
+    expect(await status(api.askPhotoAddress(waiting.id, { ...ask, placeWords: 'a street' }))).toBe(
+      400,
+    );
+    await api.askPhotoAddress(waiting.id, {
+      ...ask,
+      source: 'camera',
+      place,
+      placeWords: 'a street',
+    });
     await api.deliver(waiting.id, {
       version: await versionAt(api, DEMO_TODAY, waiting.id),
     });
 
     const read = await api.getDeliveryPhoto(waiting.id);
-    expect(read.taken?.source).toBe('camera');
+    expect(read.photos[0].taken?.source).toBe('camera');
     expect(JSON.stringify(read)).not.toContain('10.7769');
   });
 
@@ -6533,7 +6601,7 @@ describe('the fake Api’s days settled', () => {
     const now = driverDay(await requestsOn(api, DEMO_TODAY), tung.id);
     expect(now.waiting).toEqual([]);
     expect(now.delivered).toHaveLength(2);
-    expect((await api.getDeliveryPhoto(ask.waiting[0])).url).toBe(DEMO_WALK_PROOF);
+    expect((await api.getDeliveryPhoto(ask.waiting[0])).photos[0].url).toBe(DEMO_WALK_PROOF);
     const freed = now.delivered.find((one) => one.id === ask.waiting[0])!;
     expect((await orderAt(api, freed.order.day, freed.order.id)).record.state).toBe('fulfilled');
     // the cue came once: the same close, over the new set, goes through

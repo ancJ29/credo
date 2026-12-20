@@ -163,6 +163,9 @@ import {
   withoutRest,
   photoAddressRequestSchema,
   proofIsValid,
+  PROOF_ASKS_MAX,
+  PROOF_MAX,
+  deliverSentRequestSchema,
   normaliseEmployeeCode,
   baseSetup,
   normaliseSignInName,
@@ -930,8 +933,15 @@ export function createFakeApi({
     return held;
   };
   const closedFor = (day: string, driverId: string) => closedAt(day).at(driverId)?.record;
-  /** Each delivered request's photo, by the request's id; the data set's, then any sent since. */
-  const proofs = new Map(Object.entries(DEMO_DELIVERY_PHOTOS));
+  /** Each delivered request's photos in the order kept, by the request's id; the data set's, then any sent
+   * since. A picture of `null` never arrived; `at` and `source` are the phone's where the photo was asked for. */
+  type Proof = { picture: string | null; at?: number; source?: PhotoSource };
+  const proofs = new Map<string, Proof[]>(
+    Object.entries(DEMO_DELIVERY_PHOTOS).map(([id, list]) => [
+      id,
+      list.map((picture) => ({ picture })),
+    ]),
+  );
   // The data set's last delivered request of a past day, not the first driver's, is the one whose
   // picture never arrived: its address leads nowhere, as the office's page must show.
   proofs.delete(
@@ -939,13 +949,10 @@ export function createFakeApi({
       (one) => one.state === 'delivered' && one.day < DEMO_TODAY && one.driver.code !== 'EMP-0005',
     ).at(-1)!.id,
   );
-  /** The requests whose photo's address was asked for, and the pictures sent to those addresses. */
-  const asked = new Set<string>();
+  /** The photos each request has had an address asked for, in the order asked, by the request's id: the photo's
+   * id, the phone's time for it and how it was made. The pictures sent to those addresses are by the photo's id. */
+  const asked = new Map<string, { id: string; at: number; source: PhotoSource }[]>();
   const sent = new Map<string, string>();
-  /** The phone's time for each picture asked for, by the request it is of. */
-  const takenAt = new Map<string, number>();
-  /** How each picture asked for was made; a delivery nobody asked for here (the data set's own) reads as the camera's. */
-  const madeBy = new Map<string, PhotoSource>();
   /** The next number of a kind in a day's list, past what the list holds, as the BFF draws it; the list keeps
    * the count of the kind. */
   const drawn = <Held extends { id: string; number: string }>(
@@ -1270,8 +1277,8 @@ export function createFakeApi({
   const flowed = ({ moved, passed }: { moved: FlowMoved[]; passed: string[] }) =>
     moved.length || passed.length ? { moved, passed } : {};
   /** A waiting request marked delivered by a driver the page is not, with the photo held for it, if any. */
-  const deliverRequest = (found: DeliveryRequest, photo: string | null) => {
-    if (photo !== null) proofs.set(found.id, photo);
+  const deliverRequest = (found: DeliveryRequest, photo: string | null = null) => {
+    if (photo !== null) proofs.set(found.id, [{ picture: photo }]);
     flowing(
       [{ kind: 'request', id: found.id, button: 'deliver', next: delivered(found) }],
       [found.order.day],
@@ -1283,7 +1290,7 @@ export function createFakeApi({
     const lost = DEMO_DELIVERIES.find(
       (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0006',
     )!;
-    deliverRequest(lost, null);
+    deliverRequest(lost);
   }
   /** A save's customer and lines as the BFF prices them: a customer or a product the lists lack
    * is a 400. */
@@ -3480,8 +3487,19 @@ export function createFakeApi({
           const driver = mayDeliver();
           const { v, record: found } = requestAt(id);
           if (found.driver.id !== driver.id) throw new ApiError(403);
-          // No address asked for: no photo was meant to be sent, so nothing is delivered.
-          if (v === request.version && found.state === 'waiting' && !asked.has(id))
+          // No address asked for, or a photo kept that was never asked for: no photo was meant to be sent,
+          // so nothing is delivered.
+          if (!deliverSentRequestSchema.shape.photos.safeParse(request.photos).success)
+            throw new ApiError(400);
+          const held = asked.get(id) ?? [];
+          const kept = request.photos
+            ? request.photos.map((photo) => held.find((one) => one.id === photo))
+            : held.slice(-PROOF_MAX);
+          if (
+            v === request.version &&
+            found.state === 'waiting' &&
+            (kept.length === 0 || kept.includes(undefined))
+          )
             throw new ApiError(400);
           // A driver who may see and change customers fixes where the delivery went, as the BFF does.
           const user = signedInUser(device.authId()!);
@@ -3493,8 +3511,16 @@ export function createFakeApi({
           });
           const { version } = request;
           const done = settle('delivery.deliver', id, version, deliver, 'deliver');
-          const photo = sent.get(id);
-          if (done.kind === 'done' && photo) proofs.set(id, photo);
+          if (done.kind === 'done' && found.state === 'waiting') {
+            proofs.set(
+              id,
+              (kept as NonNullable<(typeof kept)[number]>[]).map(({ id: photo, at, source }) => ({
+                picture: sent.get(photo) ?? null,
+                at,
+                source,
+              })),
+            );
+          }
           return done;
         },
         // The office cancels the order, and so the request, before the driver's send arrives.
@@ -3512,20 +3538,36 @@ export function createFakeApi({
         const found = requestAt(id).record;
         if (found.driver.id !== driver.id) throw new ApiError(403);
         if (found.state !== 'waiting') return metIn(dayAt(madeOn(id)!), id);
-        asked.add(id);
+        const photo = request.id ?? newId();
+        // a photo's id held by another delivery's photo is a conflict, and a delivery asks for so many addresses
+        if (
+          [...asked].some(([other, list]) => other !== id && list.some((one) => one.id === photo))
+        )
+          throw new ApiError(409);
+        const list = asked.get(id) ?? [];
+        const at = list.findIndex((one) => one.id === photo);
+        if (at < 0 && list.length >= PROOF_ASKS_MAX) throw new ApiError(400);
         // the phone's time for the picture, as the back end keeps it: its own clock where the page sent none
-        takenAt.set(id, request.takenAt ?? Date.now());
-        madeBy.set(id, request.source ?? 'file');
+        const entry = {
+          id: photo,
+          at: request.takenAt ?? Date.now(),
+          source: request.source ?? 'file',
+        };
+        asked.set(id, at < 0 ? [...list, entry] : list.map((one, i) => (i === at ? entry : one)));
         enter('delivery.photo', found.id, null, { number: found.number, day: found.day });
-        return { kind: 'address', url: `${PHOTO_STORE}/upload/${id}` };
+        return { kind: 'address', url: `${PHOTO_STORE}/upload/${id}/${photo}` };
       }),
 
     putPhoto: (url, photo) =>
       call('putPhoto', () => {
-        const id = url.slice(`${PHOTO_STORE}/upload/`.length);
-        if (!url.startsWith(`${PHOTO_STORE}/upload/`) || !asked.has(id)) throw new ApiError(403);
+        const [id, photoId] = url.slice(`${PHOTO_STORE}/upload/`.length).split('/');
+        if (
+          !url.startsWith(`${PHOTO_STORE}/upload/`) ||
+          !asked.get(id)?.some((one) => one.id === photoId)
+        )
+          throw new ApiError(403);
         if (!proofIsValid(photo)) throw new ApiError(400);
-        sent.set(id, photo);
+        sent.set(photoId, photo);
       }),
 
     getDeliveryPhoto: (id) =>
@@ -3534,13 +3576,16 @@ export function createFakeApi({
         if (found.state !== 'delivered') throw notFound();
         // A picture that never arrived leaves an address that leads nowhere. Who took it and when: the request's
         // driver, at the phone's time where one was asked for, else the time the delivery was made.
+        const kept = proofs.get(found.id) ?? [{ picture: null }];
         return {
-          url: proofs.get(found.id) ?? `${PHOTO_STORE}/never-arrived/${found.id}`,
-          taken: {
-            by: found.driver.name,
-            at: takenAt.get(found.id) ?? found.deliveredAt!,
-            source: madeBy.get(found.id) ?? 'camera',
-          },
+          photos: kept.map(({ picture, at, source }, number) => ({
+            url: picture ?? `${PHOTO_STORE}/never-arrived/${found.id}/${number + 1}`,
+            taken: {
+              by: found.driver.name,
+              at: at ?? found.deliveredAt!,
+              source: source ?? 'camera',
+            },
+          })),
         };
       }),
 

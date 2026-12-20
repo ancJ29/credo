@@ -639,7 +639,7 @@ async function dayDeliveries(
   if (planned.length === 0) return stats;
   const { records } = await deliveriesOn(driver, day);
   const drivers = await deliverersOf(driver);
-  const photos = [...new Set(Object.values(DEMO_DELIVERY_PHOTOS))];
+  const photos = [...new Set(Object.values(DEMO_DELIVERY_PHOTOS).flat())];
   for (const plan of planned) {
     // an order given its delivery note and left waiting at a step of the default flow is not delivered yet
     if (openFateOf(copy.client, copy.scenario, plan, within.today)?.given) continue;
@@ -673,7 +673,7 @@ async function dayDeliveries(
     if (as === null) throw new Error(`the seed found no sign-in record for ${request.driver.code}`);
     const photo = photos[Math.floor(plan.photoDraw * photos.length)];
     // The phone's order: ask where to send the picture, send it, then mark delivered.
-    await sendPicture(driver.photos, photo, plan.deliverAt, async (body) => {
+    const kept = await sendPicture(driver.photos, photo, plan.deliverAt, async (body) => {
       const asked = await driver.must<PhotoAddressReply>(
         'POST',
         deliveryRoutes.photoAddress(request.id),
@@ -683,7 +683,7 @@ async function dayDeliveries(
       return asked.url;
     });
     const done = await unlessChanged<SavedDelivery>(
-      driver.send('POST', deliveryRoutes.deliver(request.id), { version }, as),
+      driver.send('POST', deliveryRoutes.deliver(request.id), { version, photos: [kept] }, as),
       `POST ${deliveryRoutes.deliver(request.id)}`,
     );
     if (done === null) {

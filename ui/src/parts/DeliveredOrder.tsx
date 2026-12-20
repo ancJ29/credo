@@ -12,7 +12,7 @@ import { useDelivery } from '../sees';
 import { usePhone } from '../usePhone';
 import { ContactBlock } from './CustomerContact';
 import { deliveryPath } from './DayDeliveries';
-import { CustomerBlock, ProofPhoto } from './OrderParts';
+import { CustomerBlock, ProofPhotos } from './OrderParts';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { customerPathFor, staffPathFor } from './personPaths';
 
@@ -112,7 +112,7 @@ export function DeliveredBody({
           to={staffPathFor(page.user, delivery.driver.id)}
         />
       </Text>
-      <ProofPhoto page={page} id={delivery.id} bare />
+      <ProofPhotos page={page} id={delivery.id} bare />
       {phone ? (
         <MenuRow inset to={to} line={delivery.number}>
           {t('orders.sentTitle')}

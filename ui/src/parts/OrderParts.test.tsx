@@ -15,7 +15,7 @@ import {
   outsideLine,
   outsideTag,
   outsideWords,
-  ProofPhoto,
+  ProofPhotos,
 } from './OrderParts';
 import { createI18n } from '../i18n';
 
@@ -210,7 +210,9 @@ describe('the grey line of the goods’ row', () => {
 
 describe('the proof of a delivery', () => {
   const proof = (
-    reply: { url: string; taken?: { by: string; at: number; source: 'camera' | 'file' } },
+    reply: {
+      photos: { url: string; taken?: { by: string; at: number; source: 'camera' | 'file' } }[];
+    },
     over: { fold?: boolean; bare?: boolean } = {},
   ) => {
     const page = {
@@ -218,13 +220,15 @@ describe('the proof of a delivery', () => {
       onSignedOut: vi.fn(),
       onForbidden: vi.fn(),
     } as unknown as PageProps;
-    return draw(<ProofPhoto page={page} id="d1" {...over} />);
+    return draw(<ProofPhotos page={page} id="d1" {...over} />);
   };
   const URL = 'https://photos.example/a?sig=1';
 
   it('is drawn in a card of its own where it is not bare, with who took it and when', async () => {
     atWidth('wide');
-    proof({ url: URL, taken: { by: 'Minh', at: 1_766_000_000_000, source: 'camera' } });
+    proof({
+      photos: [{ url: URL, taken: { by: 'Minh', at: 1_766_000_000_000, source: 'camera' } }],
+    });
 
     expect(await screen.findByText(words.proofTitle)).toBeTruthy();
     expect(await screen.findByText(/Taken by Minh/)).toBeTruthy();
@@ -233,7 +237,7 @@ describe('the proof of a delivery', () => {
   it('says it was sent from a file, and on a phone folds the card with its line', async () => {
     atWidth('phone');
     proof(
-      { url: URL, taken: { by: 'Minh', at: 1_766_000_000_000, source: 'file' } },
+      { photos: [{ url: URL, taken: { by: 'Minh', at: 1_766_000_000_000, source: 'file' } }] },
       { fold: true },
     );
 
@@ -245,11 +249,37 @@ describe('the proof of a delivery', () => {
 
   it('is the photo alone where it is bare, and says nothing of who where that is not known', async () => {
     atWidth('wide');
-    proof({ url: URL }, { bare: true });
+    proof({ photos: [{ url: URL }] }, { bare: true });
 
     await waitFor(() => expect(document.querySelector('img')).not.toBeNull());
     expect(screen.queryByText(words.proofTitle)).toBeNull();
     expect(screen.queryByText(/Taken by/)).toBeNull();
+  });
+
+  it('stacks several photos in the order kept, each with its own line, and one that never arrived says so in its own place', async () => {
+    atWidth('wide');
+    const second = 'https://photos.example/b?sig=1';
+    proof(
+      {
+        photos: [
+          { url: URL, taken: { by: 'Minh', at: 1_766_000_000_000, source: 'camera' } },
+          { url: second, taken: { by: 'Minh', at: 1_766_000_060_000, source: 'file' } },
+        ],
+      },
+      { bare: true },
+    );
+
+    await waitFor(() => expect(document.querySelectorAll('img')).toHaveLength(2));
+    expect([...document.querySelectorAll('img')].map((one) => one.getAttribute('src'))).toEqual([
+      URL,
+      second,
+    ]);
+    expect(screen.getByText(/Taken by Minh/)).toBeTruthy();
+    expect(screen.getByText(/Sent from a file by Minh/)).toBeTruthy();
+    fireEvent.error(document.querySelectorAll('img')[1]);
+    expect(await screen.findByText(words.proofMissing)).toBeTruthy();
+    expect(document.querySelectorAll('img')).toHaveLength(1);
+    expect(screen.getByText(/Taken by Minh/)).toBeTruthy();
   });
 });
 

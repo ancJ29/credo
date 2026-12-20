@@ -685,11 +685,16 @@ describe('the demo generator', () => {
       // sent, with the drawn picture's bytes
       for (const request of requests.filter((one) => one.state === 'delivered')) {
         const mine = DEMO_DELIVERIES.find((one) => one.number === request.number)!;
-        const { url } = (await call('GET', `/api/deliveries/${request.id}/photo`, root)).json<{
-          url: string;
+        const { photos } = (await call('GET', `/api/deliveries/${request.id}/photo`, root)).json<{
+          photos: { url: string }[];
         }>();
-        const drawn = Buffer.from(DEMO_DELIVERY_PHOTOS[mine.id].split(',')[1], 'base64');
-        expect(kept.get(new URL(url).pathname)?.equals(drawn), request.number).toBe(true);
+        const drawn = DEMO_DELIVERY_PHOTOS[mine.id].map((one) =>
+          Buffer.from(one.split(',')[1], 'base64'),
+        );
+        expect(photos, request.number).toHaveLength(drawn.length);
+        photos.forEach(({ url }, at) =>
+          expect(kept.get(new URL(url).pathname)?.equals(drawn[at]), request.number).toBe(true),
+        );
       }
     });
 

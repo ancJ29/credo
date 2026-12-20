@@ -6,7 +6,7 @@ import { type Mock, vi } from 'vitest';
 import { type Api } from '../src/api';
 import { App } from '../src/App';
 import { DICTIONARIES } from '../src/i18n';
-import type { Camera, Picture, PlaceReader } from '../src/photoTypes';
+import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from '../src/photoTypes';
 import { sceneParts } from '../src/scene';
 import type { KeyValue } from '../src/copies';
 import { drawApp } from './render';
@@ -47,11 +47,13 @@ type Options = {
   /** Where the app keeps the staff copy; in memory only when none is given. */
   copyStore?: KeyValue;
   /** What makes a delivery's photo small: the scene's stand-in unless given. */
-  shrink?: (picture: Picture) => Promise<string>;
+  shrink?: (picture: Picture, stamp?: Promise<Stamp>) => Promise<string>;
   /** The way to the camera: the scene's still picture unless given. */
   camera?: Camera;
   /** The way to the place: the scene's fixed point unless given. */
   place?: PlaceReader;
+  /** The way to the words of the place: the scene's fixed street unless given (`null`: none), never OpenStreetMap. */
+  placeWords?: PlaceWords | null;
   /** Changes a call before the app draws, given the fake as it was before the spies. */
   override?: (api: Spied, original: Api) => void;
   /** Drawn beside the app inside its router, e.g. a button that moves the address as the browser's history does. */
@@ -85,6 +87,7 @@ export function openApp(
     shrink,
     camera,
     place,
+    placeWords,
     override,
     copyStore,
     beside,
@@ -133,6 +136,7 @@ export function openApp(
           shrink={shrink ?? parts.shrink}
           camera={camera ?? parts.camera}
           place={place ?? parts.place}
+          placeWords={placeWords === null ? undefined : (placeWords ?? parts.placeWords)}
           copyStore={copyStore}
           pageIsOld={pageIsOld}
           test

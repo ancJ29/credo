@@ -18,6 +18,7 @@ import {
   SEND_BEHIND_DAYS,
   samePlace,
   sendableOn,
+  type DeliveryPhotoItem,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
 import { Box, Group, Image, Input, Radio, Stack, Text, TextInput } from '@mantine/core';
@@ -1116,8 +1117,49 @@ export function SendForm({
   );
 }
 
-/** A delivered request's photo, drawn from the address its own route gives, in a record's section (the register's open row on a phone, a card from 768). Given `fold`, on a phone the section is a fold, closed when the page opens, and the photo is read at its first opening. Given `bare`, the photo alone with no frame of its own, for a section that already holds it (from 768 at most 420 wide). A picture that never arrived leaves an address that leads nowhere: the page then says so, never a broken picture. */
-export function ProofPhoto({
+/** One of a delivered request's photos, drawn whole with its caption (who took it, when and how). A picture that never arrived says so in its own place. */
+function ProofOne({
+  photo,
+  bare,
+  phone,
+  language,
+}: {
+  photo: DeliveryPhotoItem;
+  bare?: boolean;
+  phone: boolean;
+  language: Language;
+}) {
+  const { t } = useTranslation();
+  const [missing, setMissing] = useState(false);
+  if (missing) return <FormMessage kind="warning">{t('orders.proofMissing')}</FormMessage>;
+  const { taken } = photo;
+  return (
+    <Stack gap="xs">
+      <Image
+        src={photo.url}
+        alt={t('orders.proofAlt')}
+        radius="md"
+        maw={bare && !phone ? PROOF_WIDTH : undefined}
+        // On a phone a proof is drawn whole at no more than half the screen's height, so what follows it is in reach.
+        mah={phone ? '50dvh' : undefined}
+        fit={phone ? 'contain' : undefined}
+        onError={() => setMissing(true)}
+      />
+      {taken && (
+        <Text {...TYPE.caption}>
+          {t(taken.source === 'file' ? 'orders.proofTakenFile' : 'orders.proofTaken', {
+            name: taken.by,
+            time: minuteOf(taken.at, language),
+            day: dayOf(taken.at, language),
+          })}
+        </Text>
+      )}
+    </Stack>
+  );
+}
+
+/** A delivered request's photos, drawn from the addresses its own route gives, stacked in the order kept, in a record's section (the register's open row on a phone, a card from 768). Given `fold`, on a phone the section is a fold, closed when the page opens, and the photos are read at its first opening. Given `bare`, the photos alone with no frame of their own, for a section that already holds them (from 768 each at most 420 wide). */
+export function ProofPhotos({
   page,
   id,
   fold,
@@ -1134,43 +1176,24 @@ export function ProofPhoto({
   const loaded = useLoad(['delivery-photo', id], () => page.api.getDeliveryPhoto(id), page, {
     fresh: true,
   });
-  const [missing, setMissing] = useState(false);
-  const photo = (
+  const photos = (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {loaded.data &&
-        (missing ? (
-          <FormMessage kind="warning">{t('orders.proofMissing')}</FormMessage>
-        ) : (
-          <Stack gap="xs">
-            <Image
-              src={loaded.data.url}
-              alt={t('orders.proofAlt')}
-              radius="md"
-              maw={bare && !phone ? PROOF_WIDTH : undefined}
-              // On a phone the proof is drawn whole at no more than half the screen's height, so what follows it is in reach.
-              mah={phone ? '50dvh' : undefined}
-              fit={phone ? 'contain' : undefined}
-              onError={() => setMissing(true)}
+      {loaded.data && (
+        <Stack gap="md">
+          {loaded.data.photos.map((photo, at) => (
+            <ProofOne
+              key={`${at}-${photo.url}`}
+              photo={photo}
+              bare={bare}
+              phone={phone}
+              language={language}
             />
-            {loaded.data.taken && (
-              <Text {...TYPE.caption}>
-                {t(
-                  loaded.data.taken.source === 'file'
-                    ? 'orders.proofTakenFile'
-                    : 'orders.proofTaken',
-                  {
-                    name: loaded.data.taken.by,
-                    time: minuteOf(loaded.data.taken.at, language),
-                    day: dayOf(loaded.data.taken.at, language),
-                  },
-                )}
-              </Text>
-            )}
-          </Stack>
-        ))}
+          ))}
+        </Stack>
+      )}
     </Loaded>
   );
-  if (bare) return photo;
+  if (bare) return photos;
   return (
     <SectionCard
       record
@@ -1178,7 +1201,7 @@ export function ProofPhoto({
       title={t('orders.proofTitle')}
       line={fold ? t('orders.proofLine') : undefined}
     >
-      {photo}
+      {photos}
     </SectionCard>
   );
 }

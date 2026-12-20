@@ -37,7 +37,7 @@ import { Loaded } from '../../frame/Loaded';
 import { FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver } from '../../parts/OpenToDeliver';
-import { CancelAsk, deliveryReasons, ProofPhoto } from '../../parts/OrderParts';
+import { CancelAsk, deliveryReasons, ProofPhotos } from '../../parts/OrderParts';
 import type { PageProps } from '../../page';
 import { useSave } from '../../useSave';
 import { ICON_SIZES, WIDE_QUERY } from '../../design-system/tokens';
@@ -196,7 +196,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             {
               value: 'proof',
               label: t('orders.proofTitle'),
-              panel: <ProofPhoto page={page} id={one.id} bare />,
+              panel: <ProofPhotos page={page} id={one.id} bare />,
             },
             info,
             lines,

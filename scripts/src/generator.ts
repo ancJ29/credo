@@ -442,22 +442,23 @@ async function replayWeek(
       setClock(request.deliveredAt!);
       const driver = await signInAs(request.driver.code);
       // The phone's order: ask where to send the picture, send it, then mark delivered.
-      await sendPicture(
-        photos,
-        DEMO_DELIVERY_PHOTOS[request.id],
-        request.deliveredAt!,
-        async (body) => {
-          const asked = await call<PhotoAddressReply>(
-            'POST',
-            deliveryRoutes.photoAddress(sent!.record.id),
-            driver,
-            body,
-          );
-          return asked.url;
-        },
-      );
+      // each picture its own ask and its own put, the delivery then naming them
+      const kept: string[] = [];
+      for (const picture of DEMO_DELIVERY_PHOTOS[request.id]) {
+        kept.push(
+          await sendPicture(photos, picture, request.deliveredAt!, async (body) => {
+            const asked = await call<PhotoAddressReply>(
+              'POST',
+              deliveryRoutes.photoAddress(sent!.record.id),
+              driver,
+              body,
+            );
+            return asked.url;
+          }),
+        );
+      }
       const delivered = deliveryRoutes.deliver(sent!.record.id);
-      await call<SavedDelivery>('POST', delivered, driver, { version: sent!.v });
+      await call<SavedDelivery>('POST', delivered, driver, { version: sent!.v, photos: kept });
     } else if (request?.state === 'cancelled') {
       const cancelled = deliveryRoutes.cancel(sent!.record.id);
       await call<SavedDelivery>('POST', cancelled, root, { version: sent!.v });
@@ -497,7 +498,7 @@ async function replayAround(
   const { customers, products } = await listsOf(call, root);
   const { setup, people } = await staffOf(call, root);
   const drivers = driversOf(setup, people);
-  const pictures = Object.values(DEMO_DELIVERY_PHOTOS);
+  const pictures = Object.values(DEMO_DELIVERY_PHOTOS).flat();
   const at = (day: string, time: string) => {
     const wanted = vietnamAt(day, time);
     return day === today && now >= vietnamAt(day, '07:00') ? Math.min(wanted, now) : wanted;
@@ -556,7 +557,7 @@ async function replayAround(
       const deliveredAt = at(spec.sentFor!, spec.deliveredAt!);
       setClock(deliveredAt);
       const driver = await signInAs(spec.driver!);
-      await sendPicture(
+      const kept = await sendPicture(
         photos,
         pictures[delivered % pictures.length],
         deliveredAt,
@@ -573,6 +574,7 @@ async function replayAround(
       delivered += 1;
       await call<SavedDelivery>('POST', deliveryRoutes.deliver(sent.record.id), driver, {
         version: sent.v,
+        photos: [kept],
       });
     }
   }
