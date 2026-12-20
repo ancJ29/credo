@@ -314,6 +314,7 @@ describe('a company’s own address', () => {
     expect(companyOfAddress('Minh-Phat.ridge.example.test')).toBe('minh-phat');
     expect(companyOfAddress('acme.example')).toBeNull();
     expect(companyOfAddress('localhost')).toBeNull();
+    expect(companyOfAddress('app.ridge.example.test')).toBeNull();
     expect(companyOfAddress('127.0.0.1')).toBeNull();
     expect(companyOfAddress('10.1.2.3.4')).toBeNull();
     expect(companyOfAddress('operator.ridge.example.test')).toBeNull();

@@ -132,6 +132,7 @@ describe('an address kept, taken, being deleted or already waiting is passed ove
     for (const [name, at] of [
       ['WWW', 2],
       ['Operator', 3],
+      ['App', 7],
       ['Taken Co', 4],
       ['Going Co', 5],
       ['Phú Quý', 6],
@@ -144,13 +145,14 @@ describe('an address kept, taken, being deleted or already waiting is passed ove
     expect(found).toEqual({
       WWW: 'www-2',
       Operator: 'operator-2',
+      App: 'app-2',
       'Taken Co': 'taken-co-2',
       'Going Co': 'going-co-2',
       'Phú Quý': 'phu-quy-2',
     });
-    expect(t.puts).toHaveLength(5);
+    expect(t.puts).toHaveLength(6);
     expect(await waitingRecord(t)).toEqual(first);
-    for (const code of ['www', 'operator', 'taken-co', 'going-co']) {
+    for (const code of ['www', 'operator', 'app', 'taken-co', 'going-co']) {
       expect(await waitingRecord(t, code), code).toBeNull();
     }
   });
