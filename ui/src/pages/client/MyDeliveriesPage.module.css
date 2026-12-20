@@ -1,17 +1,34 @@
 /* The driver's list (the delivery notes memo, section 4a), in the office's parts: its tabs with a count pill each, two filter buttons, and a card a group as the delivery notes list draws a driver's. */
 .page {
+  min-width: 0;
   color: var(--credo-day-ink);
 }
 
-/* The office tabs, a little taller; the line under them runs the page's width. */
+/* The office tabs, a little taller; the line under them runs the page's width. The row keeps to the window: where three names and their counts are wider than it, the row scrolls sideways inside itself and never widens the page. */
 .tabs {
   flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .tab {
-  gap: 6px;
+  flex: none;
+  gap: 0;
   min-height: 48px;
   font-size: var(--credo-fs-14px);
+  white-space: nowrap;
+}
+
+/* On a phone a tab keeps 8 px each side and 6 px before its count, so the three stand in one row at 390. */
+@media (--phone) {
+  .tab {
+    padding-inline: 8px;
+  }
+
+  .tab .section {
+    margin-inline-start: 6px;
+  }
 }
 
 .pill {
