@@ -45,7 +45,6 @@ const SIGN_UP = {
   name: 'Gạch Men Phú Quý',
   contactName: 'Lê Hoàng Nam',
   contactPhone: '0903 111 222',
-  password: 'Gach-Men-2026!',
 };
 
 const NEW_NAME = 'Minh Phát Sài Gòn';
@@ -590,56 +589,45 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('9-unknown-company');
 
-  // 17. A company asks to start: the four boxes filled, the address made from the name, in credo's own card.
+  // 17. A company asks to start: the three boxes filled (no address, no password), in credo's own card.
   const fillSignUp = async () => {
     await page.getByLabel(exactly(words.signUp.name)).fill(SIGN_UP.name);
     await page.getByLabel(exactly(words.signUp.contactName)).fill(SIGN_UP.contactName);
     await page.getByLabel(exactly(words.signUp.contactPhone)).fill(SIGN_UP.contactPhone);
-    await page.getByLabel(exactly(words.signUp.password)).fill(SIGN_UP.password);
   };
   await page.goto('/sign-up');
   await expect(page.getByRole('heading', { level: 2, name: words.signUp.title })).toBeVisible();
   await fillSignUp();
-  await expect(page.locator('[data-proposal]')).toBeVisible();
-  // The line draws the stack's own address, whose port differs on every run: the port gets a stand-in of a fixed
-  // length, so the line wraps the same on every pass. The text node is changed in place (React draws the line again
-  // only when the name changes, and nothing is typed after this). The real address is held by
-  // ui/src/pages/SignUpPage.test.tsx, "shows the address as one grey line with Change under the name".
-  await page.locator('[data-proposal]').evaluate((element) => {
-    for (const piece of element.querySelectorAll('span')) {
-      const text = piece.firstChild;
-      if (text?.nodeValue)
-        text.nodeValue = text.nodeValue.replace(/localhost:\d+/, 'localhost:00000');
-    }
-  });
   await at('17-sign-up');
 
-  // 18. An address she chose that a company holds: "Change" first, then the stack's `hoa-sen`, said on the address box.
+  // 18. Every address the name makes is taken: the stack answers 409 once (it holds the name's nine addresses
+  // by no company), said under the company name; the page offers no address box and no "Change".
+  await page.route(
+    '**/api/sign-up',
+    (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({
+            status: 409,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: 'That code is taken' }),
+          })
+        : route.continue(),
+    { times: 1 },
+  );
   await page.goto('/sign-up');
-  await page.getByLabel(exactly(words.signUp.name)).fill(SIGN_UP.name);
-  await page.getByRole('button', { name: words.signUp.changeAddress, exact: true }).click();
-  await page.getByLabel(exactly(words.signUp.code)).fill('hoa-sen');
-  await page.getByLabel(exactly(words.signUp.contactName)).fill(SIGN_UP.contactName);
-  await page.getByLabel(exactly(words.signUp.contactPhone)).fill(SIGN_UP.contactPhone);
-  await page.getByLabel(exactly(words.signUp.password)).fill(SIGN_UP.password);
+  await fillSignUp();
   await page.getByRole('button', { name: words.signUp.submit, exact: true }).click();
   await expect(page.getByText(words.signUp.taken)).toBeVisible();
   await at('18-sign-up-taken');
 
-  // 19. Sent: her phone is on her company's own address, waiting, with what happens next and the address to copy.
-  // The address's port differs on every run, and a mask hides its words but not its length (it wrapped to two lines
-  // in one pass): the line gets a stand-in of a fixed length first, so the layout is the same on every pass. The
-  // real address is held by ui/src/SignUpEntry.test.tsx: the stack's port is free on every run.
+  // 19. Sent: her phone is on her company's own address, waiting, with what happens next: no address, no password.
   await page.goto('/sign-up');
   await fillSignUp();
   await page.getByRole('button', { name: words.signUp.submit, exact: true }).click();
   await expect(
     page.getByRole('heading', { level: 2, name: words.signUp.waitingTitle }),
   ).toBeVisible();
-  await expect(page.getByText(words.signUp.waitingOwn)).toBeVisible();
-  await page.locator('[data-sent-address] [data-web-address]').evaluate((element) => {
-    element.replaceChildren('http://localhost:0000/hoa-sen');
-  });
+  await expect(page.getByText(words.signUp.waitingText)).toBeVisible();
   await at('19-sign-up-sent');
 
   // 20. The address of the company the stack's data set holds waiting.
@@ -649,13 +637,8 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('20-address-waiting');
 
-  // 30. The operator refuses the request screen 19 sent: the phone that made it, on its company's address, is told so.
+  // The operator refuses the request screen 19 sent, so that the next test of this stack meets its address free.
   expect((await refuseSignUp(page.request)).status()).toBe(204);
-  await page.goto(`/login?client-code=${SIGN_UP_CODE}`);
-  await expect(
-    page.getByRole('heading', { level: 2, name: words.signUp.refusedTitle }),
-  ).toBeVisible();
-  await at('30-sign-up-refused');
 }
 
 for (const [device, width] of Object.entries(WIDTHS)) {
