@@ -49,17 +49,20 @@ type Props = {
 
 /** The operator's door is `/operator`; it is drawn outside the client's boot, which asks a
  * company's settings before anything, and an operator belongs to none. */
+export const OPERATOR_PATH = '/operator';
 const isOperatorPath = (pathname: string) =>
-  pathname === '/operator' || pathname.startsWith('/operator/');
+  pathname === OPERATOR_PATH || pathname.startsWith(`${OPERATOR_PATH}/`);
 
 /** The sign-up page is `/sign-up` at any address: a company asks for its address there, before any
  * company's boot, since it belongs to none yet. */
-const isSignUpPath = (pathname: string) => pathname === '/sign-up';
+export const SIGN_UP_PATH = '/sign-up';
+const isSignUpPath = (pathname: string) => pathname === SIGN_UP_PATH;
 
 /** The design system's gallery sits at `/48b74d079/gallery` and below it; like the operator's door
  * it is drawn outside the client's boot and asks nobody to sign in. */
+export const GALLERY_PATH = '/48b74d079/gallery';
 const isGalleryPath = (pathname: string) =>
-  pathname === '/48b74d079/gallery' || pathname.startsWith('/48b74d079/gallery/');
+  pathname === GALLERY_PATH || pathname.startsWith(`${GALLERY_PATH}/`);
 
 /** The gallery's code, samples and words are a chunk of their own: a client's phone never fetches it. */
 const Gallery = lazy(() => import('./design-system/Gallery').then((m) => ({ default: m.Gallery })));

@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 import { breakNames } from './breakNames.mjs';
 import { en } from './src/i18n/en.ts';
 import { vi } from './src/i18n/vi.ts';
+import { landingPagesPlugin } from './landingPages.ts';
 import { unsupportedPagePlugin } from './unsupportedPage.ts';
 
 /** The least browser, Vite's own default written out so that an upgrade cannot move it. The check
@@ -13,7 +14,12 @@ export const TARGET = ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios1
 /** The app as the local front serves it; `/api` is the front's, so the UI knows no host. The fake
  * build (`--mode fake`) is the same app with `?fake` compiled in, in a folder of its own. */
 export default defineConfig(({ mode }) => ({
-  plugins: [breakNames(BREAK_QUERIES), unsupportedPagePlugin(vi, en, TARGET), react()],
+  plugins: [
+    breakNames(BREAK_QUERIES),
+    unsupportedPagePlugin(vi, en, TARGET),
+    landingPagesPlugin(),
+    react(),
+  ],
   // The commit the build was made from (`ops/app.sh` gives it), `dev` for any other build: the
   // Services status page shows it and compares it with the BFF's and c-storage's.
   define: {

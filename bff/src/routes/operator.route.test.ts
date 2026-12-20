@@ -226,7 +226,7 @@ describe('A code kept back for the app’s own address is refused as taken, and 
       },
     });
     calls.length = 0;
-    for (const code of ['operator', 'www']) {
+    for (const code of ['operator', 'www', 'app']) {
       const refused = await t.make({ code, name: 'Kept Back', ownerName: 'Nguyễn Thị Hoa' });
       expect(refused.statusCode, code).toBe(409);
       expect(refused.json(), code).toEqual({ error: 'That code is taken' });

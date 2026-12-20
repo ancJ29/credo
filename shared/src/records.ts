@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { PictureKind } from './config';
 import { dayIsValid } from './fields';
 import { idSchema } from './ids';
+import { LANDING_LABEL } from './landing';
 
 /** What the BFF's one c-storage service holds, and under which keys. A client is a tenant: its
  * records sit under its minted id, and its code reaches the id through one index record. This is
@@ -165,8 +166,8 @@ export const clientCodeSchema = z
   .regex(new RegExp(`^[a-z][a-z0-9-]{1,${CLIENT_CODE_MAX - 2}}[a-z0-9]$`));
 
 /** The codes kept back from companies, since each is a name of the app's own on the one domain:
- * `operator` is the operator's address and `www` the one a visitor guesses. */
-export const KEPT_CODES: readonly string[] = ['operator', 'www'];
+ * `operator` is the operator's address, `www` the one a visitor guesses and `app` the landing's. */
+export const KEPT_CODES: readonly string[] = ['operator', 'www', LANDING_LABEL];
 
 /** A code as typed or linked, to the form the BFF takes: spaces around it go and capitals fall. */
 export const normaliseClientCode = (raw: string) => raw.trim().toLowerCase();
