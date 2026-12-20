@@ -261,10 +261,12 @@ export const runDemo = (
       existing: builtArtifacts,
       up: (artifacts, use) =>
         withStack(artifacts, async (stack) => {
+          const now = settings.now ?? Date.now;
           out('making the demo copies');
           const copies = await startDemo(
             stack.storage,
-            vietnamToday((settings.now ?? Date.now)()),
+            vietnamToday(now()),
+            now,
             settings.partner,
             stack.photos,
           );

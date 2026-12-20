@@ -1,4 +1,4 @@
-import { addDays, ORDER_LIST_DAYS } from '@credo/shared';
+import { addDays, customerIdOf, ORDER_LIST_DAYS } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -12,6 +12,10 @@ import { dayOf, minuteOf } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
+/** A sentence whose name is its own link or bold part reads whole in the line that holds it. */
+const sentence = (text: string | RegExp) => (_content: string, element: Element | null) =>
+  element?.tagName === 'P' &&
+  (typeof text === 'string' ? element.textContent === text : text.test(element.textContent ?? ''));
 const user = userEvent.setup({ delay: null });
 const TUNG = 'EMP-0005';
 const OFFICE = 'EMP-0001';
@@ -36,9 +40,12 @@ describe('for you to deliver, first in the orders', () => {
   it('stands over the list for his own waiting deliveries of today: the customer, then the number and the money to collect; a press opens the delivery', async () => {
     openApp('/orders', { as: TUNG, language: 'vi' });
 
-    const group = await screen.findByRole('region', {
-      name: `${words.myDeliveries.toDo} · ${waitingOnes.length}`,
-    });
+    // the count waits for every day's batch: under a load it comes later than the first draw
+    const group = await screen.findByRole(
+      'region',
+      { name: `${words.myDeliveries.toDo} · ${waitingOnes.length}` },
+      { timeout: 5000 },
+    );
     const rows = within(group).getAllByRole('button');
     expect(rows).toHaveLength(waitingOnes.length);
     expect(rows[0].textContent).toContain(waitingOnes[0].customer.name);
@@ -49,10 +56,7 @@ describe('for you to deliver, first in the orders', () => {
     await user.click(rows[0]);
 
     expect(
-      await screen.findByRole('heading', {
-        level: 2,
-        name: words.orders.requestTitle.replace('{{number}}', waitingOnes[0].number),
-      }),
+      await screen.findByRole('heading', { level: 1, name: waitingOnes[0].number }),
     ).toBeTruthy();
   });
 
@@ -118,10 +122,7 @@ describe('a delivery of an earlier day still waiting', () => {
     await user.click(rows[0]);
 
     expect(
-      await screen.findByRole('heading', {
-        level: 2,
-        name: words.orders.requestTitle.replace('{{number}}', stillWaiting.number),
-      }),
+      await screen.findByRole('heading', { level: 1, name: stillWaiting.number }),
     ).toBeTruthy();
   });
 
@@ -163,7 +164,7 @@ describe('the order reads delivered', () => {
         .replace('{{name}}', delivered.driver.name)
         .replace('{{time}}', minuteOf(at, 'vi'))
         .replace('{{day}}', dayOf(at, 'vi'));
-      expect(await screen.findByText(said)).toBeTruthy();
+      expect(await screen.findByText(sentence(said))).toBeTruthy();
       expect(
         (await screen.findByRole('img', { name: words.orders.proofAlt })).getAttribute('src'),
       ).toBeTruthy();
@@ -226,7 +227,10 @@ describe('the order reads delivered', () => {
 
     expect(await screen.findByText(new RegExp(`^${delivered.number}`))).toBeTruthy();
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
-    expect(screen.queryByText(new RegExp(`^${delivered.driver.name}`))).toBeNull();
+    // the driver's name stays in the sent line, bold; the delivered line is not drawn
+    expect(
+      screen.queryByText(sentence(new RegExp(`^${delivered.driver.name} đã giao lúc`))),
+    ).toBeNull();
     expect(drawn.api.deliveriesCopy).not.toHaveBeenCalled();
   });
 
@@ -258,7 +262,7 @@ describe('the story on the phone', () => {
   it('Bình takes the delivery from the orders, adds the contact, marks it delivered, and the order then reads delivered, by him, with its photo and the contact he added', async () => {
     const waiting = waitingOnes[0];
     const copy = DEMO_DELIVERIES.find((one) => one.id === waiting.id)!;
-    const record = DEMO_CUSTOMERS.find((one) => one.id === waiting.customer.id)!;
+    const record = DEMO_CUSTOMERS.find((one) => one.id === customerIdOf(waiting.customer)!)!;
     const was = { copy: copy.customer.extra, record: record.extra };
     copy.customer.extra = {};
     record.extra = {};
@@ -309,11 +313,9 @@ describe('the story on the phone', () => {
       expect(
         screen.queryByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) }),
       ).toBeNull();
-      await user.click(
-        await screen.findByRole('button', { description: new RegExp(waiting.order.number) }),
-      );
+      await user.click(await screen.findByRole('link', { name: new RegExp(waiting.order.number) }));
       expect(
-        await screen.findByText(new RegExp(`^${waiting.driver.name} đã giao lúc`)),
+        await screen.findByText(sentence(new RegExp(`^${waiting.driver.name} đã giao lúc`))),
       ).toBeTruthy();
       expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
     } finally {

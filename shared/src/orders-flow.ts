@@ -16,6 +16,21 @@ const goodsLines = (lines: readonly { productId: string; quantity: number }[]) =
   lines.map(({ productId, quantity }) => ({ item: productId, quantity }));
 const LIVE_ORDER = ['confirmed', 'fulfilled'];
 
+/** Whether an order is not yet finished: its state is neither of the order kind's ends (fulfilled, cancelled). */
+export const orderOpen = (order: Pick<Order, 'state'>) => !ORDER_FLOW.ends.includes(order.state);
+
+/** The status an order sent with an outside carrier lands on where the company's flow holds it in the confirmed stage ("Đã gửi"). */
+export const OUTSIDE_SENT = 'shipped';
+
+/** The status a carrier's send lands on under a company's flow: `OUTSIDE_SENT` where it holds that key in the confirmed stage,
+ * else none (the order keeps its step). */
+export const outsideSentAt = (flow: FlowConfig): string | undefined =>
+  flow.kinds['order']?.statuses.some(
+    ({ key, stage }) => key === OUTSIDE_SENT && stage === 'confirmed',
+  )
+    ? OUTSIDE_SENT
+    : undefined;
+
 /** What the engine is told of an order: its stages, its buttons (the checks of a person's press stay in the
  * route), the delivery it names, and what holds whatever a company's config says: an order cancelled
  * cancels its waiting delivery. */
@@ -27,6 +42,8 @@ export const ORDER_FLOW: FlowKind = {
     confirm: { from: ['draft'], to: 'confirmed' },
     send: { from: ['confirmed'], to: 'confirmed' },
     cancel: { from: ['draft', 'confirmed'], to: 'cancelled' },
+    // a confirmed order taken back to draft (`mayReopen` is the route's check)
+    reopen: { from: ['confirmed'], to: 'draft' },
     fulfil: {
       from: ['confirmed'],
       to: 'fulfilled',
@@ -63,6 +80,13 @@ export const ORDER_FLOW: FlowKind = {
     at: { confirmed: ['free', 'held', 'out'], fulfilled: ['out'] },
   },
   enter: {
+    // an order back to draft cancels its waiting delivery, with no reason
+    draft: (_order, before, get) => {
+      const id = linkOf(before)?.id;
+      return id !== undefined && get('request', id)?.state === 'waiting'
+        ? [{ kind: 'request', id, stage: 'cancelled' }]
+        : [];
+    },
     cancelled: (order, before, get) => {
       const id = linkOf(before)?.id;
       return [
@@ -144,9 +168,9 @@ export const REQUEST_FLOW: FlowKind = {
   },
 };
 
-/** What a company that sets nothing runs: today's two automatic things, as rules. A delivery delivered
- * fulfils its order; one cancelled leaves its order where a confirmed order stands. */
-export const DEFAULT_FLOW: FlowConfig = {
+/** The engine's own, with no step of a company's: today's two automatic things, as rules. A delivery
+ * delivered fulfils its order; one cancelled leaves its order where a confirmed order stands. */
+export const BARE_FLOW: FlowConfig = {
   kinds: { order: { statuses: [], moves: [] }, request: { statuses: [], moves: [] } },
   rules: [
     {
@@ -160,4 +184,103 @@ export const DEFAULT_FLOW: FlowConfig = {
       then: { link: 'order', status: 'confirmed' },
     },
   ],
+};
+
+/** What a company that sets nothing runs: the legacy app's default order statuses (new, confirmed, ready,
+ * shipped, delivered, cancelled), their words and colours (the nearest of credo's, never a hex) and the
+ * button each carries; the company confirms first, and the steps go forward only. */
+export const DEFAULT_FLOW: FlowConfig = {
+  kinds: {
+    order: {
+      confirmFirst: true,
+      statuses: [
+        {
+          key: 'draft',
+          stage: 'draft',
+          word: { vi: 'Nháp', en: 'Draft' },
+          colour: 'hue-1',
+          icon: 'pencil',
+        },
+        {
+          key: 'confirmed',
+          stage: 'confirmed',
+          word: { vi: 'Mới', en: 'New' },
+          colour: 'info',
+          icon: 'file-plus',
+          act: { vi: 'Mới', en: 'New' },
+        },
+        {
+          key: 'accepted',
+          stage: 'confirmed',
+          word: { vi: 'Đã xác nhận', en: 'Confirmed' },
+          colour: 'hue-3',
+          icon: 'circle-check',
+          act: { vi: 'Xác nhận', en: 'Confirm' },
+        },
+        {
+          key: 'ready',
+          stage: 'confirmed',
+          word: { vi: 'Có hàng', en: 'In stock' },
+          colour: 'hue-5',
+          icon: 'package',
+          act: { vi: 'Có hàng', en: 'Mark ready' },
+        },
+        {
+          key: 'shipped',
+          stage: 'confirmed',
+          word: { vi: 'Đã gửi', en: 'Shipped' },
+          colour: 'warning',
+          icon: 'truck',
+          act: { vi: 'Gửi hàng', en: 'Ship' },
+        },
+        {
+          key: 'fulfilled',
+          stage: 'fulfilled',
+          word: { vi: 'Đã giao', en: 'Delivered' },
+          colour: 'success',
+          icon: 'package-export',
+        },
+        {
+          key: 'cancelled',
+          stage: 'cancelled',
+          word: { vi: 'Đã hủy', en: 'Cancelled' },
+          colour: 'danger',
+          icon: 'circle-x',
+          act: { vi: 'Hủy', en: 'Cancel' },
+        },
+      ],
+      moves: [
+        ['confirmed', 'accepted'],
+        ['accepted', 'ready'],
+        ['ready', 'shipped'],
+      ],
+    },
+    request: {
+      statuses: [
+        {
+          key: 'waiting',
+          stage: 'waiting',
+          word: { vi: 'Đang chờ giao', en: 'Waiting' },
+          colour: 'hue-9',
+          icon: 'clock',
+        },
+        {
+          key: 'delivered',
+          stage: 'delivered',
+          word: { vi: 'Đã giao', en: 'Delivered' },
+          colour: 'success',
+          icon: 'package-export',
+        },
+        {
+          key: 'cancelled',
+          stage: 'cancelled',
+          word: { vi: 'Đã hủy', en: 'Cancelled' },
+          colour: 'danger',
+          icon: 'circle-x',
+        },
+      ],
+      moves: [],
+    },
+  },
+  rules: BARE_FLOW.rules.slice(0, 1),
 };

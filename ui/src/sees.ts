@@ -288,3 +288,10 @@ export function personalLines(
     [...line('startDate', shown.startDate), ...line('address', shown.address)],
   ];
 }
+
+/** Whether a user is drawn prices, amounts and totals: the one place the screens ask. */
+export const seesPrices = (user: UserView) => can(user, 'prices.canView');
+
+/** Whether a user is drawn the sum a delivery collects: whoever sees prices, and whoever delivers or closes a driver's day. */
+export const seesCollect = (user: UserView) =>
+  seesPrices(user) || can(user, 'deliveries.canDeliver') || can(user, 'deliveries.canEdit');

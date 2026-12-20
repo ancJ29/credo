@@ -10,7 +10,7 @@ import type { OutsideAddresses } from './outsideLinks';
 import { SignUpPage } from './pages/SignUpPage';
 import { UnknownClient } from './pages/client/UnknownClient';
 import type { Passkeys } from './passkeys';
-import type { Camera, Picture, PlaceReader } from './photoTypes';
+import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
 import type { KeyValue } from './copies';
 import { type Look, Providers } from './frame/Providers';
 
@@ -32,11 +32,13 @@ type Props = {
   /** The office's day now, for a client's pages; the browser's own when none is given. */
   today?: () => string;
   /** Makes a delivery's photo small enough to send; the browser's own when none is given. */
-  shrink?: (picture: Picture) => Promise<string>;
+  shrink?: (picture: Picture, stamp?: Promise<Stamp>) => Promise<string>;
   /** The way to the device's camera; the browser's own by default. */
   camera?: Camera;
   /** The way to the device's place; the browser's own by default. */
   place?: PlaceReader;
+  /** The way to the words of a place; OpenStreetMap's own by default. */
+  placeWords?: PlaceWords;
   /** Where the staff copy is kept between visits; in memory only when none is given. */
   copyStore?: KeyValue;
   /** Whether the site serves another page than this one open (`siteServesAnother`), given by the page that is the app's own. */

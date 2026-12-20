@@ -1,4 +1,4 @@
-import type { Language } from '@credo/shared';
+import { BARE_FLOW, type Language } from '@credo/shared';
 import {
   DEMO_CODE,
   DEMO_EMPLOYEES,
@@ -7,7 +7,7 @@ import {
   DEMO_TODAY,
   DEMO_WALK_PROOF,
 } from '@credo/shared/demo';
-import type { Camera, Picture, PlaceReader } from './photoTypes';
+import type { Camera, Picture, PlaceReader, PlaceWords } from './photoTypes';
 import { createDeviceStore } from './device';
 import { createFakeApi, createFakePasskeys, parseCue } from './fake';
 
@@ -34,6 +34,9 @@ const standInCamera: Camera = () =>
 /** The place as the walks page and the tests have it: a fixed point, read at once. */
 const standInPlace: PlaceReader = () =>
   Promise.resolve({ place: { lat: 10.7769, lng: 106.7009, accuracy: 20, at: 0 } });
+
+/** The words of the place as the walks page and the tests have it: a fixed street, never a call to OpenStreetMap. */
+const standInWords: PlaceWords = () => Promise.resolve('12 Nguyễn Huệ, Bến Nghé, Quận 1');
 
 type SceneOptions = {
   /** The data-set person already signed in, by code: the root when it names none. */
@@ -62,6 +65,8 @@ type SceneOptions = {
   refusedSignUp?: string;
   /** The company runs the second config: its own statuses and the rule between an order and its delivery. */
   ownStatuses?: boolean | 'prepared' | 'warehouse' | 'turns';
+  /** The company runs credo's own confirm and give press: the legacy statuses without confirm-first. */
+  bareFlow?: true;
   language: Language;
 };
 
@@ -98,6 +103,7 @@ export function sceneParts({
   photoLost,
   refusedSignUp,
   ownStatuses,
+  bareFlow,
   language,
 }: SceneOptions) {
   const found = as === undefined ? null : DEMO_EMPLOYEES.find((person) => person.code === as);
@@ -125,7 +131,7 @@ export function sceneParts({
       noQr,
       photoLost,
       refused: refusedSignUp === undefined ? [] : [refusedSignUp],
-      ...(ownStatuses ? { flow: ownFlowOf(ownStatuses) } : {}),
+      ...(ownStatuses ? { flow: ownFlowOf(ownStatuses) } : bareFlow ? { flow: BARE_FLOW } : {}),
     }),
     device,
     passkeys: createFakePasskeys({ cue: parsed }),
@@ -139,5 +145,7 @@ export function sceneParts({
     camera: standInCamera,
     /** The place is a fixed point, read at once. */
     place: standInPlace,
+    /** The words of the place are a fixed street. */
+    placeWords: standInWords,
   };
 }

@@ -3,8 +3,8 @@ import { firstMade } from '../../tests/made';
 import { newId } from '../ids';
 import { driversIn } from '../../tests/staff';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { type OrderAct } from '@credo/shared';
-import { screen, within } from '@testing-library/react';
+import { isWalkIn, type OrderAct } from '@credo/shared';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp, person } from '../../tests/open';
@@ -19,6 +19,8 @@ const ruled = (word: string, after: string) =>
   vi.history.order.ruled.replace('{{word}}', word).replace('{{after}}', after);
 const given = (name: string) => vi.history.order.given.replace('{{name}}', name);
 const sent = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'confirmed')!;
+if (isWalkIn(sent.customer)) throw new Error('a walk-in buyer');
+const sentCustomerId = sent.customer.id;
 const at = `/orders/${sent.id}`;
 const NOW = `${DEMO_TODAY}T09:00:00.000Z`;
 const act = (over: Partial<OrderAct> & Pick<OrderAct, 'id' | 'action'>): OrderAct => ({
@@ -33,8 +35,8 @@ const STORY: OrderAct[] = [
 ];
 const reading = (lines: OrderAct[]) => (spied: ReturnType<typeof openApp>['api']) =>
   spied.orderHistory.mockResolvedValue({ lines });
-/** The row the history is folded in on a phone: its press, named by the title. */
-const fold = () => screen.findByRole('button', { name: vi.history.title });
+/** The history's tab under the order's head: its press, named by the title. */
+const fold = () => screen.findByRole('tab', { name: vi.history.title });
 
 describe('the history of an order, on a phone', () => {
   beforeEach(() => atWidth('phone'));
@@ -109,6 +111,7 @@ describe('the history of an order, on a phone', () => {
   it('words-details#22: a company that sets nothing reads no rule’s line for a status that is only credo’s own state, the order delivered and the delivery cancelled alike, and a status it no longer holds as written', async () => {
     openApp(at, {
       language: 'vi',
+      bareFlow: true,
       override: reading([
         act({
           id: 'y4',
@@ -206,6 +209,64 @@ describe('the history of an order, on a phone', () => {
     }
   });
 
+  it('words the urgent mark and the taking of it off, each as the line the mark made', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([
+        act({ id: 'u2', action: 'order.urgent', urgent: false }),
+        act({ id: 'u1', action: 'order.urgent', urgent: true }),
+      ]),
+    });
+    await user.click(await fold());
+
+    expect(await screen.findByRole('heading', { name: vi.history.order.urgentOn })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: vi.history.order.urgentOff })).toBeTruthy();
+  });
+
+  it('words a payment by how it was taken or by the close that recorded it, and the cancel of one', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([
+        act({ id: 'p4', action: 'order.paymentCancel', method: 'cash' }),
+        act({ id: 'p3', action: 'order.payment', byClose: true, method: 'cash' }),
+        act({ id: 'p2', action: 'order.payment', method: 'transfer' }),
+        act({ id: 'p1', action: 'order.payment', method: 'cash' }),
+      ]),
+    });
+    await user.click(await fold());
+
+    for (const word of [
+      vi.history.order.paymentCancelled,
+      vi.history.order.paymentClosed,
+      vi.history.order.paymentTransfer,
+      vi.history.order.paymentCash,
+    ]) {
+      expect(await screen.findByRole('heading', { name: word })).toBeTruthy();
+    }
+  });
+
+  it('words a hand-over outside by how the order left, and the finish of one sent with a carrier', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([
+        act({ id: 'o3', action: 'order.outside-done' }),
+        act({ id: 'o2', action: 'order.outside', outside: { how: 'carrier', carrier: 'GHN' } }),
+        act({ id: 'o1', action: 'order.outside', outside: { how: 'counter' } }),
+      ]),
+    });
+    await user.click(await fold());
+
+    expect(
+      await screen.findByRole('heading', { name: vi.history.order.outsideCounter }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', {
+        name: vi.history.order.outsideCarrier.replace('{{carrier}}', 'GHN'),
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: vi.history.order.outsideDone })).toBeTruthy();
+  });
+
   it('a cancel’s line ends with the reason that was given, and one given none ends with the act alone', async () => {
     openApp(at, {
       language: 'vi',
@@ -244,7 +305,7 @@ describe('the history of an order, on a phone', () => {
     openApp(at, {
       language: 'vi',
       override: reading([
-        act({ id: 'n2', action: 'order.reopen' as never }),
+        act({ id: 'n2', action: 'order.teleport' as never }),
         act({ id: 'n1', action: 'order.save' }),
       ]),
     });
@@ -286,17 +347,15 @@ describe('the history of an order, on a phone', () => {
 });
 
 describe('the history of an order, from 768', () => {
-  it('is a card with a press, and reads only when it is pressed', async () => {
+  it('is a tab, and reads only when its tab is opened', async () => {
     atWidth('wide');
     const { api } = openApp(at, { language: 'vi', override: reading(STORY) });
-    const card = (await screen.findByRole('heading', { name: vi.history.title })).closest(
-      'section',
-    )!;
+    const tab = await fold();
     expect(api.orderHistory).not.toHaveBeenCalled();
 
-    await user.click(within(card).getByRole('button', { name: vi.history.open }));
+    await user.click(tab);
 
-    expect(await within(card).findByText(given('Bình'))).toBeTruthy();
+    expect(await screen.findByText(given('Bình'))).toBeTruthy();
     expect(api.orderHistory).toHaveBeenCalledExactlyOnceWith(sent.id);
   });
 
@@ -320,7 +379,7 @@ describe('the fake keeps what it did to an order and its deliveries', () => {
     const made = await firstMade(
       api.createOrder({
         id: newFiledId('orders', sent.day, newId()),
-        customerId: sent.customer.id,
+        customerId: sentCustomerId,
         lines: sent.lines.map((line) => ({ productId: line.productId, quantity: 1 })),
         extra: {},
       }),

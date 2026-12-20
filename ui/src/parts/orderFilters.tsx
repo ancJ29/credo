@@ -1,5 +1,5 @@
-import { FLOW_KINDS, type FlowConfig } from '@credo/shared';
-import { Select } from '@mantine/core';
+import { FLOW_KINDS, type FlowConfig, PAYMENT_STATES, type PaymentState } from '@credo/shared';
+import { MultiSelect, Select } from '@mantine/core';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { BarFilter } from '../components/molecules/FilterBar';
@@ -12,18 +12,31 @@ import { flowRows } from '../flowView';
 import { ORDER_DAYS, ORDER_TURN, type OrderCriteria, type OrderDay } from '../orderFilter';
 import type { ReactNode } from 'react';
 
-/** One filter of the orders' list, said once: the bar's select and the phone's drawer both read it. `chosen` is the key chosen, none (empty) being "all". */
+/** One filter of the orders' list, said once: the bar's select and the phone's drawer both read it. `chosen` is the key chosen, none (empty) being "all"; a `multi` filter's is its keys joined by a comma. */
 export type OrderFilter = {
-  key: 'status' | 'day' | 'only';
+  key: 'status' | 'day' | 'only' | 'payment';
   label: string;
   /** The words of "every one": the select's first choice. */
   all: string;
   choices: FilterChoice[];
   chosen: string;
+  /** Whether several choices may be on at once (the status). */
+  multi: boolean;
   set: boolean;
   /** What choosing a key (or none) gives. */
   choose: (value: string) => Partial<OrderCriteria>;
 };
+
+/** The status filter's choices: the order kind's statuses in path order (`wordOf` says each by its key), "Cần bạn xử lý" first where `turns` says the viewer has a department's turn. */
+export const orderStatusChoices = (
+  flow: FlowConfig,
+  wordOf: (status: string) => string,
+  t: TFunction,
+  turns = false,
+): FilterChoice[] => [
+  ...(turns ? [{ value: ORDER_TURN, label: t('orders.yourTurn') }] : []),
+  ...flowRows(FLOW_KINDS, flow, 'order').map(({ key }) => ({ value: key, label: wordOf(key) })),
+];
 
 /** The three filters, in the bar's order: the status of the order kind in path order (`wordOf` says each by its key; "Cần bạn xử lý", the orders in the viewer's department's turn, comes first where `turns` says the viewer has one), the delivery day and the urgent ones alone. */
 export function orderFilters(
@@ -45,16 +58,11 @@ export function orderFilters(
       key: 'status',
       label: t('orders.filterStatus'),
       all,
-      choices: [
-        ...(turns ? [{ value: ORDER_TURN, label: t('orders.yourTurn') }] : []),
-        ...flowRows(FLOW_KINDS, flow, 'order').map(({ key }) => ({
-          value: key,
-          label: wordOf(key),
-        })),
-      ],
-      chosen: criteria.status,
-      set: criteria.status !== '',
-      choose: (value) => ({ status: value }),
+      choices: orderStatusChoices(flow, wordOf, t, turns),
+      chosen: criteria.status.join(','),
+      multi: true,
+      set: criteria.status.length > 0,
+      choose: (value) => ({ status: value.split(',').filter((one) => one !== '') }),
     },
     {
       key: 'day',
@@ -62,8 +70,26 @@ export function orderFilters(
       all,
       choices: ORDER_DAYS.map((day) => ({ value: day, label: dayWords[day] })),
       chosen: criteria.day,
+      multi: false,
       set: criteria.day !== '',
       choose: (value) => ({ day: ORDER_DAYS.find((day) => day === value) ?? '' }),
+    },
+    {
+      key: 'payment',
+      label: t('payments.filter'),
+      all,
+      choices: PAYMENT_STATES.map((state) => ({
+        value: state,
+        label: t(`payments.state.${state}`),
+      })),
+      chosen: criteria.payment.join(','),
+      multi: true,
+      set: criteria.payment.length > 0,
+      choose: (value) => ({
+        payment: value
+          .split(',')
+          .filter((one): one is PaymentState => PAYMENT_STATES.some((state) => state === one)),
+      }),
     },
     {
       key: 'only',
@@ -71,6 +97,7 @@ export function orderFilters(
       all,
       choices: [{ value: 'urgent', label: t('orders.onlyUrgent') }],
       chosen: criteria.urgent ? 'urgent' : '',
+      multi: false,
       set: criteria.urgent,
       choose: (value) => ({ urgent: value === 'urgent' }),
     },
@@ -89,12 +116,21 @@ export const orderBarFilters = (
   filters: OrderFilter[],
   narrow: (next: Partial<OrderCriteria>) => void,
 ): BarFilter[] =>
-  filters.map(({ key, label, all, choices, chosen, set, choose }) => ({
+  filters.map(({ key, label, all, choices, chosen, multi, set, choose }) => ({
     key,
     label,
     set,
     row: 'always',
-    control: (
+    control: multi ? (
+      <MultiSelect
+        aria-label={label}
+        placeholder={chosen === '' ? all : undefined}
+        value={chosen === '' ? [] : chosen.split(',')}
+        onChange={(values) => narrow(choose(values.join(',')))}
+        data={choices}
+        clearable
+      />
+    ) : (
       <Select
         aria-label={label}
         allowDeselect={false}
@@ -118,11 +154,12 @@ export function OrderFilterDrawer({
   narrow: (next: Partial<OrderCriteria>) => void;
 }) {
   const { t } = useTranslation();
-  const groups: FilterGroup[] = filters.map(({ key, label, all, choices, chosen }) => ({
+  const groups: FilterGroup[] = filters.map(({ key, label, all, choices, chosen, multi }) => ({
     key,
     label,
     choices: [{ value: '', label: all }, ...choices],
     chosen,
+    multi,
     reset: '',
   }));
   return (

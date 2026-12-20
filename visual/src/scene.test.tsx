@@ -77,6 +77,7 @@ describe('a scene on the walks page', () => {
         ],
       },
       'en',
+      LOADING,
     );
 
     await waitFor(() => expect(phase(container)).toBe('done'), ENDS);

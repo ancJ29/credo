@@ -1,4 +1,403 @@
-/* The photo's presses, brought into view, stop above the phone's bottom bar (its height, grown by the text size, and its safe area) with a little air, never under it. */
-.presses {
-  scroll-margin-block-end: calc(48px + 32px * var(--credo-scale, 1) + env(safe-area-inset-bottom));
+/* The driver's one delivery (the delivery notes memo, section 4b to 4g): dark ink on white, targets of 48 and more, one main press in the bottom bar. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 640px;
+  width: 100%;
+  margin-inline: auto;
+  color: var(--d-ink);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 640px;
+  width: 100%;
+  margin-inline: auto;
+  color: var(--d-ink);
+}
+
+.top,
+.sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sub {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.number {
+  margin: 0;
+  font-size: var(--credo-fs-1_375rem);
+  font-weight: var(--credo-fw-800);
+}
+
+.marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.forDay {
+  font-size: var(--credo-fs-0_9375rem);
+  font-weight: var(--credo-fw-600);
+}
+
+.banner {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  border-radius: 14px;
+  color: var(--d-white);
+}
+
+.banner[data-kind='done'] {
+  background: var(--d-done);
+}
+
+.banner[data-kind='cancelled'] {
+  background: var(--d-cancelled);
+}
+
+.banner[data-kind='unsent'] {
+  background: var(--d-danger);
+}
+
+.bannerTitle {
+  margin: 0;
+  font-size: var(--credo-fs-1_0625rem);
+  font-weight: var(--credo-fw-800);
+}
+
+.bannerText {
+  margin: 0;
+  font-size: var(--credo-fs-0_9375rem);
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 14px;
+  background: var(--d-soft);
+}
+
+/* The photo drawn whole, with its remove press at the corner (44 square). */
+.shown {
+  position: relative;
+}
+
+.remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--d-ink);
+  color: var(--d-white);
+  cursor: pointer;
+}
+
+/* The other photos beside the one drawn: square, 64 wide, each with its own remove press. */
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.thumb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+
+.thumbShow {
+  display: block;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--d-soft);
+  cursor: pointer;
+}
+
+.thumbShow img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumbRemove {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--d-ink);
+  color: var(--d-white);
+  cursor: pointer;
+}
+
+/* A hit area of 44 around the small mark. */
+.thumbRemove::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.caption {
+  margin: -6px 0 0;
+  font-size: var(--credo-fs-0_875rem);
+}
+
+.name {
+  margin: 0;
+  font-size: var(--credo-fs-1_3125rem);
+  font-weight: var(--credo-fw-800);
+}
+
+.address {
+  margin: -8px 0 0;
+  font-size: var(--credo-fs-1rem);
+  color: var(--d-soft);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  border: 2px solid var(--d-outline);
+  border-radius: 14px;
+  background: var(--d-white);
+  color: var(--d-outline);
+  font: inherit;
+  font-size: var(--credo-fs-1_0625rem);
+  font-weight: var(--credo-fw-800);
+  text-decoration: none;
+}
+
+.outline[aria-disabled='true'] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.collect {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--d-ink);
+  color: var(--d-white);
+}
+
+.collectLabel {
+  font-size: var(--credo-fs-1rem);
+  font-weight: var(--credo-fw-600);
+}
+
+.collectAmount {
+  font-size: var(--credo-fs-1_75rem);
+  font-weight: var(--credo-fw-800);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.goodsTitle {
+  margin: 0;
+  font-size: var(--credo-fs-1rem);
+  font-weight: var(--credo-fw-800);
+}
+
+.goods {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--d-line);
+}
+
+.lineName {
+  display: block;
+  font-size: var(--credo-fs-1rem);
+  font-weight: var(--credo-fw-600);
+  overflow-wrap: anywhere;
+}
+
+.lineCode {
+  display: block;
+  font-size: var(--credo-fs-0_875rem);
+  color: var(--d-soft);
+}
+
+.lineQty {
+  flex: none;
+  font-size: var(--credo-fs-1_1875rem);
+  font-weight: var(--credo-fw-800);
+  text-align: end;
+}
+
+.office {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--d-ground);
+}
+
+.officeTitle {
+  margin: 0;
+  font-size: var(--credo-fs-0_875rem);
+  font-weight: var(--credo-fw-700);
+}
+
+.officeText {
+  margin: 0;
+  font-size: var(--credo-fs-1rem);
+}
+
+.failRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 2px solid var(--d-late-edge);
+  border-radius: 14px;
+  background: var(--d-white);
+  color: var(--d-late-ink);
+  font: inherit;
+  font-size: var(--credo-fs-1_0625rem);
+  font-weight: var(--credo-fw-800);
+  text-align: start;
+  cursor: pointer;
+}
+
+.failRow > span {
+  flex: 1 1 auto;
+}
+
+.reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reason {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 2px solid var(--d-filter-edge);
+  border-radius: 14px;
+  background: var(--d-white);
+  color: var(--d-ink);
+  font: inherit;
+  font-size: var(--credo-fs-1_0625rem);
+  font-weight: var(--credo-fw-700);
+  text-align: start;
+  cursor: pointer;
+}
+
+.reason[aria-checked='true'] {
+  border-color: var(--d-ink);
+  background: var(--d-ground);
+}
+
+.radio {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--d-filter-edge);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.reason[aria-checked='true'] .radio {
+  border: 7px solid var(--d-ink);
+}
+
+.help {
+  margin: 0;
+  font-size: var(--credo-fs-0_9375rem);
+  color: var(--d-soft);
+}
+
+/* The bottom bar's presses: 56 high, corners 14, words 17 at weight 800. */
+.press {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 56px;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  color: var(--d-white);
+  background: var(--press-bg, var(--d-brand));
+  font: inherit;
+  font-size: var(--credo-fs-1_0625rem);
+  font-weight: var(--credo-fw-800);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.press[data-tone='plain'] {
+  background: var(--d-bar-plain);
+  color: var(--d-ink);
+}
+
+.press[data-tone='success'] {
+  background: var(--press-bg, var(--d-success));
+}
+
+.press[data-tone='danger'] {
+  background: var(--d-danger);
+}
+
+.press[aria-disabled='true'] {
+  opacity: 0.45;
+  pointer-events: none;
 }

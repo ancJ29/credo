@@ -1,4 +1,4 @@
-import { DEFAULT_FLOW, FLOW_KINDS, type FlowKinds } from '@credo/shared';
+import { BARE_FLOW, DEFAULT_FLOW, FLOW_KINDS, type FlowKinds } from '@credo/shared';
 import { DEMO_OWN_STATUSES, DEMO_PREPARED } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { flowPath, flowRows, stageOf } from './flowView';
@@ -17,13 +17,13 @@ const shape = (rows: ReturnType<typeof flowRows>) =>
 
 describe('flowRows', () => {
   it('own-statuses#flow-screen: reads a company that set nothing as the stages themselves, with the buttons that leave each stage and no move, a rule-only button and a button that stays in its stage left out', () => {
-    expect(shape(flowRows(FLOW_KINDS, DEFAULT_FLOW, 'order'))).toEqual([
+    expect(shape(flowRows(FLOW_KINDS, BARE_FLOW, 'order'))).toEqual([
       ['draft', 'draft', true, 1, false, false, [], ['confirm>confirmed', 'cancel>cancelled']],
-      ['confirmed', 'confirmed', true, 1, false, false, [], ['cancel>cancelled']],
+      ['confirmed', 'confirmed', true, 1, false, false, [], ['cancel>cancelled', 'reopen>draft']],
       ['fulfilled', 'fulfilled', true, 1, false, true, [], []],
       ['cancelled', 'cancelled', true, 1, false, true, [], []],
     ]);
-    expect(shape(flowRows(FLOW_KINDS, DEFAULT_FLOW, 'request'))).toEqual([
+    expect(shape(flowRows(FLOW_KINDS, BARE_FLOW, 'request'))).toEqual([
       ['waiting', 'waiting', true, 1, false, false, [], ['deliver>delivered', 'cancel>cancelled']],
       ['delivered', 'delivered', true, 1, false, true, [], []],
       ['cancelled', 'cancelled', true, 1, false, true, [], []],
@@ -33,8 +33,26 @@ describe('flowRows', () => {
   it('own-statuses#flow-screen: reads the second config: the company’s statuses after their stage’s own, each with the moves the map allows and named where the company gave a word', () => {
     expect(shape(flowRows(FLOW_KINDS, DEMO_OWN_STATUSES, 'order'))).toEqual([
       ['draft', 'draft', true, 1, false, false, [], ['confirm>confirmed', 'cancel>cancelled']],
-      ['confirmed', 'confirmed', true, 2, true, false, ['on-the-way'], ['cancel>cancelled']],
-      ['on-the-way', 'confirmed', false, 2, true, false, ['confirmed'], ['cancel>cancelled']],
+      [
+        'confirmed',
+        'confirmed',
+        true,
+        2,
+        true,
+        false,
+        ['on-the-way'],
+        ['cancel>cancelled', 'reopen>draft'],
+      ],
+      [
+        'on-the-way',
+        'confirmed',
+        false,
+        2,
+        true,
+        false,
+        ['confirmed'],
+        ['cancel>cancelled', 'reopen>draft'],
+      ],
       ['fulfilled', 'fulfilled', true, 1, true, true, [], []],
       ['cancelled', 'cancelled', true, 1, false, true, [], []],
     ]);
@@ -91,7 +109,7 @@ describe('flowRows and the goods', () => {
   });
 
   it('own-stock#S17: reads a company with no table as not touching, the delivery as saying nothing, and a word this version does not know as written', () => {
-    expect(goodsOf(DEFAULT_FLOW)).toEqual([
+    expect(goodsOf(BARE_FLOW)).toEqual([
       'draft:free',
       'confirmed:free',
       'fulfilled:free',
@@ -110,11 +128,58 @@ describe('flowRows and the goods', () => {
   });
 });
 
+describe('the default a company that set nothing runs', () => {
+  it('own-statuses#flow-screen: reads credo’s default as the legacy statuses, each named, four steps of one stage going forward only, a back to draft from each, and a cancelled delivery taking nothing back', () => {
+    expect(shape(flowRows(FLOW_KINDS, DEFAULT_FLOW, 'order'))).toEqual([
+      ['draft', 'draft', true, 1, true, false, [], ['confirm>confirmed', 'cancel>cancelled']],
+      [
+        'confirmed',
+        'confirmed',
+        true,
+        4,
+        true,
+        false,
+        ['accepted'],
+        ['cancel>cancelled', 'reopen>draft'],
+      ],
+      [
+        'accepted',
+        'confirmed',
+        false,
+        4,
+        true,
+        false,
+        ['ready'],
+        ['cancel>cancelled', 'reopen>draft'],
+      ],
+      [
+        'ready',
+        'confirmed',
+        false,
+        4,
+        true,
+        false,
+        ['shipped'],
+        ['cancel>cancelled', 'reopen>draft'],
+      ],
+      ['shipped', 'confirmed', false, 4, true, false, [], ['cancel>cancelled', 'reopen>draft']],
+      ['fulfilled', 'fulfilled', true, 1, true, true, [], []],
+      ['cancelled', 'cancelled', true, 1, true, true, [], []],
+    ]);
+    expect(shape(flowRows(FLOW_KINDS, DEFAULT_FLOW, 'request'))).toEqual([
+      ['waiting', 'waiting', true, 1, true, false, [], ['deliver>delivered', 'cancel>cancelled']],
+      ['delivered', 'delivered', true, 1, true, true, [], []],
+      ['cancelled', 'cancelled', true, 1, true, true, [], []],
+    ]);
+    expect(stageOf(FLOW_KINDS, DEFAULT_FLOW, 'order', 'shipped')).toBe('confirmed');
+  });
+});
+
 describe('stageOf', () => {
   it('own-statuses#flow-screen: gives the stage a status stands in, the status itself where the config does not name it', () => {
     expect(stageOf(FLOW_KINDS, DEMO_OWN_STATUSES, 'order', 'on-the-way')).toBe('confirmed');
-    expect(stageOf(FLOW_KINDS, DEFAULT_FLOW, 'order', 'draft')).toBe('draft');
-    expect(stageOf(FLOW_KINDS, DEFAULT_FLOW, 'order', 'gone')).toBe('gone');
+    expect(stageOf(FLOW_KINDS, BARE_FLOW, 'order', 'draft')).toBe('draft');
+    expect(stageOf(FLOW_KINDS, BARE_FLOW, 'order', 'gone')).toBe('gone');
   });
 });
 
@@ -133,9 +198,9 @@ describe('flowPath', () => {
     ] as const;
 
   it('flow-ux#2: reads a company that set nothing as numbered steps ending with the first end, the other end an exit, how each is reached and what the code always does', () => {
-    const order = flowPath(FLOW_KINDS, DEFAULT_FLOW, 'order');
+    const order = flowPath(FLOW_KINDS, BARE_FLOW, 'order');
     expect(order.steps.map(line)).toEqual([
-      [1, 'draft', [], [], [], null, null, null],
+      [1, 'draft', ['reopen'], [], [], 'draft', null, null],
       [2, 'confirmed', ['confirm'], ['request/cancelled'], [], null, null, null],
       [3, 'fulfilled', [], ['request/delivered'], [], null, null, null],
     ]);
@@ -143,7 +208,7 @@ describe('flowPath', () => {
       [null, 'cancelled', ['cancel*'], [], [], 'cancelled', null, null],
     ]);
     expect(order.free).toEqual([]);
-    const request = flowPath(FLOW_KINDS, DEFAULT_FLOW, 'request');
+    const request = flowPath(FLOW_KINDS, BARE_FLOW, 'request');
     expect(request.steps.map(line)).toEqual([
       [1, 'waiting', [], [], [], null, null, null],
       [2, 'delivered', ['deliver'], [], ['order/fulfilled'], 'delivered', null, null],
@@ -153,10 +218,30 @@ describe('flowPath', () => {
     ]);
   });
 
+  it('flow-ux#2: reads credo’s default as six numbered steps, the four of one stage each leading to the next, a cancelled delivery named nowhere', () => {
+    const order = flowPath(FLOW_KINDS, DEFAULT_FLOW, 'order');
+    expect(order.steps.map(line)).toEqual([
+      [1, 'draft', ['reopen'], [], [], 'draft', null, null],
+      [2, 'confirmed', ['confirm'], [], [], null, null, ['accepted']],
+      [3, 'accepted', [], [], [], null, null, ['ready']],
+      [4, 'ready', [], [], [], null, null, ['shipped']],
+      [5, 'shipped', [], [], [], null, null, []],
+      [6, 'fulfilled', [], ['request/delivered'], [], null, null, null],
+    ]);
+    expect(order.exits.map(line)).toEqual([
+      [null, 'cancelled', ['cancel*'], [], [], 'cancelled', null, null],
+    ]);
+    expect(order.free).toEqual([]);
+    const request = flowPath(FLOW_KINDS, DEFAULT_FLOW, 'request');
+    expect(request.exits.map(line)).toEqual([
+      [null, 'cancelled', ['cancel'], [], [], 'cancelled', null, null],
+    ]);
+  });
+
   it('flow-ux#3/#4/#5/#6: reads the second config: the free stage said once with its numbers, each rule at the step that starts it, the goods only where held or out', () => {
     const order = flowPath(FLOW_KINDS, DEMO_OWN_STATUSES, 'order');
     expect(order.steps.map(line)).toEqual([
-      [1, 'draft', [], [], [], null, null, null],
+      [1, 'draft', ['reopen'], [], [], 'draft', null, null],
       [
         2,
         'confirmed',

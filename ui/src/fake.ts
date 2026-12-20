@@ -53,6 +53,9 @@ import {
   REF_SEES,
   type Ref,
   type CancelRequest,
+  type ReopenOrderRequest,
+  mayReopen,
+  sameValue,
   type FailDeliveryRequest,
   failDeliveryRequestSchema,
   type ReceivedBackRequest,
@@ -62,6 +65,27 @@ import {
   type CorrectOrderRequest,
   seenRequestSchema,
   type SeenRequest,
+  type UrgentOrderRequest,
+  urgentOrderRequestSchema,
+  type PaymentRequest,
+  type CancelPaymentRequest,
+  paymentRequestSchema,
+  cancelPaymentRequestSchema,
+  paymentProblem,
+  withPayment,
+  withPaymentCancelled,
+  withClosePayments,
+  type Payment,
+  type OutsideOrderRequest,
+  outsideOrderRequestSchema,
+  type OutsideDoneRequest,
+  outsideDoneRequestSchema,
+  mayGoOutside,
+  awaitsOutside,
+  outsideSentAt,
+  orderOpen,
+  requestOrderOf,
+  asShown,
   type ReturnRequest,
   returnRequestSchema,
   returnProblem,
@@ -84,7 +108,9 @@ import {
   copyPartsOf,
   daySchema,
   deliveryRequestSchema,
+  customerIdOf,
   filledFrom,
+  isWalkIn,
   deliveryIdsOf,
   orderActsOf,
   type Driver,
@@ -133,9 +159,13 @@ import {
   partOf,
   partOfLink,
   priceLines,
+  walkInCopyOf,
   withoutRest,
   photoAddressRequestSchema,
   proofIsValid,
+  PROOF_ASKS_MAX,
+  PROOF_MAX,
+  deliverSentRequestSchema,
   normaliseEmployeeCode,
   baseSetup,
   normaliseSignInName,
@@ -158,6 +188,7 @@ import {
   HOME_BOX,
   type MoveClientReply,
   sendableOn,
+  withPlace,
   saveConfigRequestSchema,
   saveStaffSwitchesRequestSchema,
   clientFlowReplySchema,
@@ -194,6 +225,12 @@ import {
   madeDaysFor,
   addDays,
   WRONG_DATE,
+  datedAs,
+  orderableOn,
+  orderDayOf,
+  ORDER_DATE_REFUSED,
+  DELIVER_DATE_REFUSED,
+  plannableOn,
   withCodeName,
   nameStaffRequestSchema,
   notNamed,
@@ -896,8 +933,15 @@ export function createFakeApi({
     return held;
   };
   const closedFor = (day: string, driverId: string) => closedAt(day).at(driverId)?.record;
-  /** Each delivered request's photo, by the request's id; the data set's, then any sent since. */
-  const proofs = new Map(Object.entries(DEMO_DELIVERY_PHOTOS));
+  /** Each delivered request's photos in the order kept, by the request's id; the data set's, then any sent
+   * since. A picture of `null` never arrived; `at` and `source` are the phone's where the photo was asked for. */
+  type Proof = { picture: string | null; at?: number; source?: PhotoSource };
+  const proofs = new Map<string, Proof[]>(
+    Object.entries(DEMO_DELIVERY_PHOTOS).map(([id, list]) => [
+      id,
+      list.map((picture) => ({ picture })),
+    ]),
+  );
   // The data set's last delivered request of a past day, not the first driver's, is the one whose
   // picture never arrived: its address leads nowhere, as the office's page must show.
   proofs.delete(
@@ -905,13 +949,10 @@ export function createFakeApi({
       (one) => one.state === 'delivered' && one.day < DEMO_TODAY && one.driver.code !== 'EMP-0005',
     ).at(-1)!.id,
   );
-  /** The requests whose photo's address was asked for, and the pictures sent to those addresses. */
-  const asked = new Set<string>();
+  /** The photos each request has had an address asked for, in the order asked, by the request's id: the photo's
+   * id, the phone's time for it and how it was made. The pictures sent to those addresses are by the photo's id. */
+  const asked = new Map<string, { id: string; at: number; source: PhotoSource }[]>();
   const sent = new Map<string, string>();
-  /** The phone's time for each picture asked for, by the request it is of. */
-  const takenAt = new Map<string, number>();
-  /** How each picture asked for was made; a delivery nobody asked for here (the data set's own) reads as the camera's. */
-  const madeBy = new Map<string, PhotoSource>();
   /** The next number of a kind in a day's list, past what the list holds, as the BFF draws it; the list keeps
    * the count of the kind. */
   const drawn = <Held extends { id: string; number: string }>(
@@ -1236,8 +1277,8 @@ export function createFakeApi({
   const flowed = ({ moved, passed }: { moved: FlowMoved[]; passed: string[] }) =>
     moved.length || passed.length ? { moved, passed } : {};
   /** A waiting request marked delivered by a driver the page is not, with the photo held for it, if any. */
-  const deliverRequest = (found: DeliveryRequest, photo: string | null) => {
-    if (photo !== null) proofs.set(found.id, photo);
+  const deliverRequest = (found: DeliveryRequest, photo: string | null = null) => {
+    if (photo !== null) proofs.set(found.id, [{ picture: photo }]);
     flowing(
       [{ kind: 'request', id: found.id, button: 'deliver', next: delivered(found) }],
       [found.order.day],
@@ -1249,7 +1290,7 @@ export function createFakeApi({
     const lost = DEMO_DELIVERIES.find(
       (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0006',
     )!;
-    deliverRequest(lost, null);
+    deliverRequest(lost);
   }
   /** A save's customer and lines as the BFF prices them: a customer or a product the lists lack
    * is a 400. */
@@ -1257,7 +1298,11 @@ export function createFakeApi({
     request: SaveOrderRequest,
     held: readonly { productId: string; code: string }[] = [],
   ) => {
-    const customer = customers.at(request.customerId)?.record;
+    const customer = request.walkIn
+      ? walkInCopyOf(request.walkIn)
+      : request.customerId === undefined
+        ? undefined
+        : customers.at(request.customerId)?.record;
     const lines = priceLines(request.lines, products.records());
     if (!customer) throw new ApiError(400, false, null, GONE_CUSTOMER);
     if (lines.kind === 'unknown')
@@ -1268,7 +1313,14 @@ export function createFakeApi({
         goneProduct(lines.productId, held.find((line) => line.productId === lines.productId)?.code),
       );
     if (lines.kind !== 'priced') throw new ApiError(400);
-    return { customer: structuredClone(customer), lines: lines.lines, total: lines.total };
+    if (isWalkIn(customer)) return { customer, lines: lines.lines, total: lines.total };
+    // The customer's other addresses stay in their book: they do not travel in every order and delivery.
+    const { addresses: _book, ...extra } = structuredClone(customer.extra);
+    return {
+      customer: { ...structuredClone(customer), extra },
+      lines: lines.lines,
+      total: lines.total,
+    };
   };
   /** The office's cancel of an order over the version read: its request is cancelled first, then the
    * order, as the BFF writes them. One cancelled already as this act leaves it writes nothing. */
@@ -1319,7 +1371,9 @@ export function createFakeApi({
   };
   /** A draft's customer and each product of its lines are still in the lists, else a 400, as the BFF holds it. */
   const mustStillHold = (order: Order) => {
-    if (!customers.at(order.customer.id)) throw new ApiError(400, false, null, GONE_CUSTOMER);
+    const customerId = customerIdOf(order.customer);
+    if (customerId !== null && !customers.at(customerId))
+      throw new ApiError(400, false, null, GONE_CUSTOMER);
     const gone = order.lines.find((line) => !products.at(line.productId));
     if (gone) throw new ApiError(400, false, null, goneProduct(gone.productId, gone.code));
   };
@@ -1370,12 +1424,12 @@ export function createFakeApi({
     if (isWrongDate(request.id, DEMO_TODAY)) throw new ApiError(400, true, null, WRONG_DATE);
     const allowed = confirming
       ? found.state === 'draft'
-      : found.state === 'confirmed' && live === null;
+      : found.state === 'confirmed' && live === null && found.outside === undefined;
     if (v !== request.version || !allowed) return metIn(ordersAt(day), id);
     // A draft is confirmed only with its customer and products still in the lists, as the BFF holds it.
     if (confirming) mustStillHold(found);
     const driver = driversNow().find((one) => one.id === request.driverId);
-    if (!driver || !sendableOn(found.day, madeOn(request.id)!, request.day))
+    if (!driver || !sendableOn(orderDayOf(found), madeOn(request.id)!, request.day))
       throw new ApiError(400);
     // A driver whose day is closed is sent nothing more for it.
     if (closedFor(request.day, driver.id)) throw new ApiError(400, true, null, DAY_CLOSED);
@@ -1396,8 +1450,8 @@ export function createFakeApi({
       day: request.day,
       state: 'waiting',
       driver,
-      order: { id: found.id, day: found.day, number: found.number },
-      customer: structuredClone(found.customer),
+      order: requestOrderOf(found),
+      customer: structuredClone(withPlace(found.customer, request.place)),
       lines: structuredClone(given),
       total: given.reduce((sum, line) => sum + line.amount, 0),
       madeAt: Date.now(),
@@ -1537,6 +1591,19 @@ export function createFakeApi({
   /** A driver's day closed as the BFF closes it: the cash is whole đồng, the request has to name
    * the day as it is, and one write cancels those still waiting and adds the closed day. A day closed
    * already over the same requests and cash is answered as it stands. */
+  /** The cash of the delivered notes recorded as payments on their orders, each note once, as the BFF's close records it; entered beside the close's own. */
+  const recordCash = (notes: DeliveryRequest[], day: string, closer: Payment['by'], at: number) => {
+    for (const orderDay of new Set(notes.map(({ order }) => order.day))) {
+      const list = ordersAt(orderDay);
+      for (const order of list.records()) {
+        const mine = notes.filter((note) => note.order.id === order.id);
+        const after = withClosePayments(order, mine, day, closer, at, newId);
+        if (after === order) continue;
+        putIn(list, after);
+        enter('order.payment', order.id, order, after, { byClose: true });
+      }
+    }
+  };
   const closeDay = (day: string, driverId: string, request: CloseDayRequest): CloseDayResult => {
     mayOnly('deliveries.canEdit');
     const lists = madeDaysFor(day, addDays(DEMO_TODAY, 1)).map(dayAt);
@@ -1552,6 +1619,13 @@ export function createFakeApi({
         already.requests.map((one) => one.id),
       )
     ) {
+      // pressed again: the cash of the notes it covers that no payment holds yet is recorded now
+      recordCash(
+        asked.filter(({ id }) => already.requests.some((one) => one.id === id)),
+        day,
+        already.closedBy,
+        already.closedAt,
+      );
       return { kind: 'closed', reconciliation: structuredClone(already) };
     }
     const seen = driverDay(asked, driverId);
@@ -1595,6 +1669,7 @@ export function createFakeApi({
         : { id: null, code: null, name: ROOT.name },
       closedAt: Date.now(),
     };
+    recordCash(now.delivered, day, made.closedBy, made.closedAt);
     closedAt(day).put([made]);
     enter(
       'reconciliation.close',
@@ -3238,21 +3313,39 @@ export function createFakeApi({
         }
         // The fake's own date is the data set's today, as the page's is.
         if (isWrongDate(request.id, DEMO_TODAY)) throw new ApiError(400, true, null, WRONG_DATE);
-        const made: Order = {
-          id: request.id,
-          number: dayCode(
-            documentSetups.orders.setup.numbering,
+        // The order it is copied from is one of the company's, else a bad link.
+        const original = request.copiedFrom
+          ? ordersAt(madeOn(request.copiedFrom) ?? '').at(request.copiedFrom)?.record
+          : undefined;
+        if (request.copiedFrom && !original) throw new ApiError(400);
+        if (request.orderedOn !== undefined && !orderableOn(day, request.orderedOn))
+          throw new ApiError(400, true, null, ORDER_DATE_REFUSED);
+        if (
+          request.deliverOn !== undefined &&
+          request.deliverOn !== '' &&
+          !plannableOn(day, request.orderedOn ?? day, request.deliverOn)
+        )
+          throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
+        const made: Order = datedAs(
+          {
+            id: request.id,
+            number: dayCode(
+              documentSetups.orders.setup.numbering,
+              day,
+              drawn(ordersAt(day), 'orders', day),
+            ),
             day,
-            drawn(ordersAt(day), 'orders', day),
-          ),
-          day,
-          state: 'draft',
-          ...priced(request),
-          request: null,
-          madeAt: Date.now(),
-          extra: structuredClone(request.extra),
-          ...(request.note ? { note: request.note } : {}),
-        };
+            state: 'draft',
+            ...priced(request),
+            request: null,
+            madeAt: Date.now(),
+            extra: structuredClone(request.extra),
+            ...(request.note ? { note: request.note } : {}),
+            ...(request.urgent ? { urgent: true as const } : {}),
+            ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
+          },
+          request,
+        );
         enter('order.create', made.id, null, { number: made.number, day: made.day });
         return {
           kind: 'done' as const,
@@ -3281,13 +3374,25 @@ export function createFakeApi({
           const list = ordersAt(day);
           const found = orderAt(day, id);
           if (found.record.state !== 'draft') return metIn(list, id);
-          const next: Order = notedAs(
-            {
-              ...found.record,
-              ...priced(request, found.record.lines),
-              extra: structuredClone(request.extra),
-            },
-            request.note,
+          if (request.orderedOn !== undefined && !orderableOn(day, request.orderedOn))
+            throw new ApiError(400, true, null, ORDER_DATE_REFUSED);
+          const planned = request.deliverOn ?? found.record.deliverOn;
+          if (
+            planned !== undefined &&
+            planned !== '' &&
+            !plannableOn(day, request.orderedOn ?? orderDayOf(found.record), planned)
+          )
+            throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
+          const next: Order = datedAs(
+            notedAs(
+              {
+                ...found.record,
+                ...priced(request, found.record.lines),
+                extra: structuredClone(request.extra),
+              },
+              request.note,
+            ),
+            request,
           );
           if (found.v !== request.version) {
             if (!sameWhateverTheKeyOrder(next, found.record)) return metIn(list, id);
@@ -3324,6 +3429,57 @@ export function createFakeApi({
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
+    reopenOrder: (id, request: ReopenOrderRequest) =>
+      call(
+        'reopenOrder',
+        (): OrderResult => {
+          mayOnly('orders.canEdit');
+          const day = dayOfOrder(id);
+          const found = orderAt(day, id);
+          const { record } = found;
+          if (found.v !== request.version) {
+            if (record.state === 'draft') {
+              return { kind: 'done', doc: { ...standing(ordersAt(day), id), request: null } };
+            }
+            return metIn(ordersAt(day), id);
+          }
+          if (!mayReopen(record)) return metIn(ordersAt(day), id);
+          const { request: link } = record;
+          const {
+            status: _status,
+            confirmedOn: _on,
+            dropped: _dropped,
+            corrected: _corrected,
+            outside: _outside,
+            ...rest
+          } = record;
+          const { docs, moved, passed } = flowing(
+            [
+              {
+                kind: 'order',
+                id,
+                button: 'reopen',
+                next: { ...rest, state: 'draft', request: null },
+              },
+            ],
+            [day],
+            link ? [madeOn(link.id)!] : [],
+          );
+          enter(
+            'order.reopen',
+            id,
+            null,
+            { number: record.number, day },
+            flowed({ moved, passed }),
+          );
+          return {
+            kind: 'done',
+            doc: { ...docs.get(id)!, request: (link && docs.get(link.id)) ?? null } as never,
+          };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
     deliver: (id, request) =>
       call<DeliveryResult>(
         'deliver',
@@ -3331,21 +3487,40 @@ export function createFakeApi({
           const driver = mayDeliver();
           const { v, record: found } = requestAt(id);
           if (found.driver.id !== driver.id) throw new ApiError(403);
-          // No address asked for: no photo was meant to be sent, so nothing is delivered.
-          if (v === request.version && found.state === 'waiting' && !asked.has(id))
+          // No address asked for, or a photo kept that was never asked for: no photo was meant to be sent,
+          // so nothing is delivered.
+          if (!deliverSentRequestSchema.shape.photos.safeParse(request.photos).success)
+            throw new ApiError(400);
+          const held = asked.get(id) ?? [];
+          const kept = request.photos
+            ? request.photos.map((photo) => held.find((one) => one.id === photo))
+            : held.slice(-PROOF_MAX);
+          if (
+            v === request.version &&
+            found.state === 'waiting' &&
+            (kept.length === 0 || kept.includes(undefined))
+          )
             throw new ApiError(400);
           // A driver who may see and change customers fixes where the delivery went, as the BFF does.
           const user = signedInUser(device.authId()!);
           const fills = can(user, 'customers.canView') && can(user, 'customers.canEdit');
-          const record = fills ? customers.at(found.customer.id)?.record : null;
+          const record = fills ? customers.at(customerIdOf(found.customer) ?? '')?.record : null;
           const deliver = (one: DeliveryRequest) => ({
             ...delivered(one),
             customer: filledFrom(one.customer, record),
           });
           const { version } = request;
           const done = settle('delivery.deliver', id, version, deliver, 'deliver');
-          const photo = sent.get(id);
-          if (done.kind === 'done' && photo) proofs.set(id, photo);
+          if (done.kind === 'done' && found.state === 'waiting') {
+            proofs.set(
+              id,
+              (kept as NonNullable<(typeof kept)[number]>[]).map(({ id: photo, at, source }) => ({
+                picture: sent.get(photo) ?? null,
+                at,
+                source,
+              })),
+            );
+          }
           return done;
         },
         // The office cancels the order, and so the request, before the driver's send arrives.
@@ -3363,20 +3538,36 @@ export function createFakeApi({
         const found = requestAt(id).record;
         if (found.driver.id !== driver.id) throw new ApiError(403);
         if (found.state !== 'waiting') return metIn(dayAt(madeOn(id)!), id);
-        asked.add(id);
+        const photo = request.id ?? newId();
+        // a photo's id held by another delivery's photo is a conflict, and a delivery asks for so many addresses
+        if (
+          [...asked].some(([other, list]) => other !== id && list.some((one) => one.id === photo))
+        )
+          throw new ApiError(409);
+        const list = asked.get(id) ?? [];
+        const at = list.findIndex((one) => one.id === photo);
+        if (at < 0 && list.length >= PROOF_ASKS_MAX) throw new ApiError(400);
         // the phone's time for the picture, as the back end keeps it: its own clock where the page sent none
-        takenAt.set(id, request.takenAt ?? Date.now());
-        madeBy.set(id, request.source ?? 'file');
+        const entry = {
+          id: photo,
+          at: request.takenAt ?? Date.now(),
+          source: request.source ?? 'file',
+        };
+        asked.set(id, at < 0 ? [...list, entry] : list.map((one, i) => (i === at ? entry : one)));
         enter('delivery.photo', found.id, null, { number: found.number, day: found.day });
-        return { kind: 'address', url: `${PHOTO_STORE}/upload/${id}` };
+        return { kind: 'address', url: `${PHOTO_STORE}/upload/${id}/${photo}` };
       }),
 
     putPhoto: (url, photo) =>
       call('putPhoto', () => {
-        const id = url.slice(`${PHOTO_STORE}/upload/`.length);
-        if (!url.startsWith(`${PHOTO_STORE}/upload/`) || !asked.has(id)) throw new ApiError(403);
+        const [id, photoId] = url.slice(`${PHOTO_STORE}/upload/`.length).split('/');
+        if (
+          !url.startsWith(`${PHOTO_STORE}/upload/`) ||
+          !asked.get(id)?.some((one) => one.id === photoId)
+        )
+          throw new ApiError(403);
         if (!proofIsValid(photo)) throw new ApiError(400);
-        sent.set(id, photo);
+        sent.set(photoId, photo);
       }),
 
     getDeliveryPhoto: (id) =>
@@ -3385,13 +3576,16 @@ export function createFakeApi({
         if (found.state !== 'delivered') throw notFound();
         // A picture that never arrived leaves an address that leads nowhere. Who took it and when: the request's
         // driver, at the phone's time where one was asked for, else the time the delivery was made.
+        const kept = proofs.get(found.id) ?? [{ picture: null }];
         return {
-          url: proofs.get(found.id) ?? `${PHOTO_STORE}/never-arrived/${found.id}`,
-          taken: {
-            by: found.driver.name,
-            at: takenAt.get(found.id) ?? found.deliveredAt!,
-            source: madeBy.get(found.id) ?? 'camera',
-          },
+          photos: kept.map(({ picture, at, source }, number) => ({
+            url: picture ?? `${PHOTO_STORE}/never-arrived/${found.id}/${number + 1}`,
+            taken: {
+              by: found.driver.name,
+              at: at ?? found.deliveredAt!,
+              source: source ?? 'camera',
+            },
+          })),
         };
       }),
 
@@ -3582,6 +3776,185 @@ export function createFakeApi({
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
+    markOrderUrgent: (id, request: UrgentOrderRequest) =>
+      call<OrderResult>(
+        'markOrderUrgent',
+        () => {
+          mayOnly('orders.canEdit');
+          if (!urgentOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          const link = found.record.request;
+          const live = link ? requestAt(link.id).record : undefined;
+          // finished as it is shown: a conflict, as the BFF has it
+          if (!orderOpen(asShown(found.record, live))) return metIn(list, id);
+          const flagged = <R extends { urgent?: true }>(record: R): R => {
+            const { urgent: _was, ...rest } = record;
+            return (request.urgent ? { ...rest, urgent: true } : rest) as R;
+          };
+          const next = flagged(found.record);
+          // over a version that moved: one already as asked is answered as it stands, any other is a conflict
+          if (found.v !== request.version) {
+            return (next.urgent ?? false) === (found.record.urgent ?? false)
+              ? { kind: 'done', doc: { ...standing(list, id), request: null } }
+              : metIn(list, id);
+          }
+          const waiting = live?.state === 'waiting' ? live : undefined;
+          const { docs } = flowing(
+            [
+              { kind: 'order', id, touch: next },
+              ...(waiting
+                ? [
+                    {
+                      kind: 'request' as const,
+                      id: waiting.id,
+                      touch: { ...waiting, order: flagged(waiting.order) },
+                    },
+                  ]
+                : []),
+            ],
+            [day],
+            link ? [madeOn(link.id)!] : [],
+          );
+          enter('order.urgent', id, found.record, next);
+          return {
+            kind: 'done',
+            doc: { ...docs.get(id)!, request: (waiting && docs.get(waiting.id)) ?? null } as never,
+          };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    recordPayment: (id, request: PaymentRequest) =>
+      call<OrderResult>(
+        'recordPayment',
+        () => {
+          mayOnly('payments.canEdit');
+          if (!paymentRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          // a press again of the same payment is answered as it stands
+          if ((found.record.payments ?? []).some((one) => one.id === request.id)) {
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          }
+          const problem = paymentProblem(found.record, request, DEMO_TODAY);
+          if (problem === 'not-open') return metIn(list, id);
+          if (problem) throw new ApiError(400);
+          const { id: paymentId, note, ...rest } = request;
+          const next = withPayment(found.record, {
+            ...rest,
+            id: paymentId,
+            by: stockBy(),
+            at: correctedNow().at,
+            ...(note === undefined ? {} : { note }),
+          });
+          const saved = putIn(list, next);
+          enter('order.payment', id, found.record, next);
+          return { kind: 'done', doc: { ...saved, request: null } };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    sendOrderOutside: (id, request: OutsideOrderRequest) =>
+      call<OrderResult>(
+        'sendOrderOutside',
+        () => {
+          mayOnly('orders.canEdit');
+          if (!outsideOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          // over a version that moved: one already as asked is answered as it stands, any other is a conflict
+          if (found.v !== request.version) {
+            return sameValue(found.record.outside, request.outside)
+              ? { kind: 'done', doc: { ...standing(list, id), request: null } }
+              : metIn(list, id);
+          }
+          if (!mayGoOutside(found.record)) return metIn(list, id);
+          const { dropped: _dropped, ...rest } = found.record;
+          const next: Order = { ...rest, outside: request.outside };
+          const sentAt = outsideSentAt(flowOf(DEMO_CODE).flow);
+          const { docs, moved, passed } = flowing(
+            [
+              request.outside.how === 'counter'
+                ? { kind: 'order', id, button: 'fulfil', next }
+                : {
+                    kind: 'order',
+                    id,
+                    button: 'send',
+                    next,
+                    ...(sentAt === undefined ? {} : { status: sentAt }),
+                  },
+            ],
+            [day],
+            [],
+          );
+          enter('order.outside', id, found.record, docs.get(id)!.record, flowed({ moved, passed }));
+          return { kind: 'done', doc: { ...docs.get(id)!, request: null } as never };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    cancelPayment: (id, paymentId: string, request: CancelPaymentRequest) =>
+      call<OrderResult>(
+        'cancelPayment',
+        () => {
+          mayOnly('payments.canEdit');
+          if (!cancelPaymentRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          const held = (found.record.payments ?? []).find((one) => one.id === paymentId);
+          if (!held) throw notFound();
+          if (held.cancelled)
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          const next = withPaymentCancelled(found.record, paymentId, {
+            at: correctedNow().at,
+            by: stockBy(),
+            ...(request.reason === undefined ? {} : { reason: request.reason }),
+          });
+          const saved = putIn(list, next);
+          enter('order.paymentCancel', id, found.record, next);
+          return { kind: 'done', doc: { ...saved, request: null } };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    outsideDelivered: (id, request: OutsideDoneRequest) =>
+      call<OrderResult>(
+        'outsideDelivered',
+        () => {
+          mayOnly('orders.canEdit');
+          if (!outsideDoneRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          // over a version that moved: one already delivered so is answered as it stands, any other is a conflict
+          if (found.v !== request.version) {
+            return found.record.state === 'fulfilled' && found.record.outside?.how === 'carrier'
+              ? { kind: 'done', doc: { ...standing(list, id), request: null } }
+              : metIn(list, id);
+          }
+          if (!awaitsOutside(found.record)) return metIn(list, id);
+          const { docs, moved, passed } = flowing(
+            [{ kind: 'order', id, button: 'fulfil', next: found.record }],
+            [day],
+            [],
+          );
+          enter(
+            'order.outside-done',
+            id,
+            found.record,
+            docs.get(id)!.record,
+            flowed({ moved, passed }),
+          );
+          return { kind: 'done', doc: { ...docs.get(id)!, request: null } as never };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
     returnOrder: (id, request: ReturnRequest) =>
       call<OrderResult>(
         'returnOrder',
@@ -3661,7 +4034,8 @@ export function createFakeApi({
           const found = requestAt(id);
           const { record } = found;
           if (record.state !== 'waiting') return metIn(list, id);
-          if (!sendableOn(record.order.day, madeOn(id)!, request.day)) throw new ApiError(400);
+          if (!sendableOn(orderDayOf(record.order), madeOn(id)!, request.day))
+            throw new ApiError(400);
           if (closedFor(request.day, record.driver.id)) {
             throw new ApiError(400, true, null, DAY_CLOSED);
           }

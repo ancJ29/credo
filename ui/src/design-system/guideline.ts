@@ -821,6 +821,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The colour a company picked for the act, one of the thirteen step colours by name: a main is filled in it with white words, another is outlined in it (a white ground, its words and edge in the colour); a quiet one and a danger never take it, and with none the button looks as it always did.',
         },
+        {
+          prop: 'actIcon',
+          is: 'meaning',
+          line: 'The icon the company gave the status the act moves to, one of the six by name: it is drawn before the words of a coloured main or another; none draws no icon.',
+        },
       ],
       decides: [
         {
@@ -885,6 +890,21 @@ export const GUIDELINE: {
           prop: 'stepColour',
           is: 'meaning',
           line: 'The colour the company gave the step, one of its thirteen by name (the four meanings and the nine department hues): the chip is drawn in it in place of the state’s; none draws the state’s own.',
+        },
+        {
+          prop: 'stepIcon',
+          is: 'meaning',
+          line: 'The icon the company gave the step, one of the six by name: it is drawn before the word, in the chip’s size and hidden from a screen reader; none draws no icon.',
+        },
+        {
+          prop: 'size',
+          is: 'meaning',
+          line: 'The chip’s height: the usual (`md`, 26 px), the small of a list row (`sm`, 24) or the smallest, a chip inside a line (`xs`, 22); the words and the icon follow it.',
+        },
+        {
+          prop: 'size',
+          is: 'meaning',
+          line: 'How tall the chip is: `md` (26) by default, `sm` for a list row (24), `xs` for a chip in a line (22), `driver` for the driver’s phone (30, words 14 at weight 700, icon 16). None draws `md`, as before.',
         },
       ],
       decides: [
@@ -952,6 +972,11 @@ export const GUIDELINE: {
           prop: 'recordColour',
           is: 'meaning',
           line: 'The company’s own colour for where the record stands, one of its thirteen by name: the chip is drawn in it; none draws the status’s own.',
+        },
+        {
+          prop: 'recordIcon',
+          is: 'meaning',
+          line: 'The company’s own icon for where the record stands, one of its six by name: the chip draws it before the word; none draws no icon.',
         },
         {
           prop: 'subtitle',
@@ -1036,6 +1061,11 @@ export const GUIDELINE: {
           line: 'The company’s own colour for where the record stands, one of its thirteen by name: the chip is drawn in it; none draws the status’s own.',
         },
         {
+          prop: 'statusIcon',
+          is: 'meaning',
+          line: 'The company’s own icon for where the record stands, one of its six by name: the chip draws it before the word; none draws no icon.',
+        },
+        {
           prop: 'subtitle',
           is: 'content',
           line: 'The line under the title (a code, a day, an intro), dimmed; none draws none.',
@@ -1069,6 +1099,11 @@ export const GUIDELINE: {
           prop: 'docked',
           is: 'meaning',
           line: 'Whether a record’s way back is the page’s dock’s: the title row then holds the edit alone, and is not drawn without one.',
+        },
+        {
+          prop: 'headAct',
+          is: 'content',
+          line: 'What acts at the end of the title’s own line (the order page’s ⋯ menu), where the page’s dock holds the way back; none draws none.',
         },
         {
           prop: 'level',
@@ -1694,6 +1729,16 @@ export const GUIDELINE: {
           prop: 'rows',
           is: 'content',
           line: 'Draws the phone’s ruled list at every width, for goods in a narrow place such as a quick view’s panel (`WIDTHS.sheet`).',
+        },
+        {
+          prop: 'prices',
+          is: 'meaning',
+          line: 'Whether the price and amount columns and each row’s sum are drawn; false for a person who does not see prices (default: drawn).',
+        },
+        {
+          prop: 'totalShown',
+          is: 'meaning',
+          line: 'Whether the total row is drawn; false leaves it out where the sum is not for this person to see (default: drawn).',
         },
       ],
       decides: [
@@ -2498,6 +2543,77 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'NoteMark',
+      takes: [
+        {
+          prop: 'kind',
+          is: 'meaning',
+          line: 'Which mark a delivery note wears: `late` (“Trễ”, the danger’s solid, a clock with a mark) or `urgent` (“Gấp”, the warning’s solid, a bolt). Its words are the dictionary’s.',
+        },
+        {
+          prop: 'size',
+          is: 'meaning',
+          line: 'The office’s (20 high, words 11) by default, or the driver’s phone’s (28 high, words 14).',
+        },
+      ],
+      decides: [
+        {
+          what: 'Its ground, the solid of the danger’s or the warning’s colour; its words are white.',
+          from: [
+            { table: 'TONES', key: 'danger' },
+            { table: 'TONES', key: 'warning' },
+          ],
+        },
+      ],
+      fixes: [
+        'Its look: a solid pill with white words at weight 700 and an icon before them, never the pale badge of a status; it is not a status, so it never stands in `StatusBadge`’s place.',
+        'Its place: before the number on a phone’s row, after the badge in a table, at the right of the number on a page; a late mark exists only on a waiting note.',
+        'Its words are never cut: one line at every width.',
+      ],
+      states: [
+        { name: 'Late', line: 'A waiting note past its day: “Trễ” on the danger’s solid.' },
+        { name: 'Urgent', line: 'A note marked urgent: “Gấp” on the warning’s solid.' },
+        { name: 'The driver’s size', line: 'Both marks at 28 high, for the driver’s phone.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: 'review',
+      followed: 'yes',
+    },
+    {
+      part: 'BottomBar',
+      takes: [
+        {
+          prop: 'variant',
+          is: 'meaning',
+          line: '`office` (padding 12 16 20, a back press 52 square) by default, or `driver` (12 16 28, back press 56) for the driver’s phone.',
+        },
+        {
+          prop: 'children',
+          is: 'content',
+          line: 'The presses, in one row: the first is the back press (square), the last is the main press and fills the rest. One child is the main press alone.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its place: fixed at the foot of the screen, white, a line above it, over the page; a block as tall as the bar is drawn in the page’s flow so nothing hides behind it.',
+        'While it is drawn the floating back, section and home buttons are not (the page’s shell is told), and the phone’s own bottom bar is left out; a page without it keeps them as before.',
+        'Its use: a page whose one main action sits at the foot (a window that creates, the driver’s note, the day’s close); a page with no main action keeps the floating buttons.',
+      ],
+      states: [
+        {
+          name: 'On a phone',
+          line: 'The back press square at the left and the main press filling the rest.',
+        },
+        {
+          name: 'The driver’s, on a phone',
+          line: 'The same with more room under it (28) and a 56 square back press.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: 'review',
+      followed: 'yes',
+    },
+    {
       part: 'RecordDock',
       takes: [
         {
@@ -2583,6 +2699,16 @@ export const GUIDELINE: {
           prop: 'mainFirst',
           is: 'meaning',
           line: 'Whether it opens with its main act focused in place of its first box, where the boxes come filled in and the act can be pressed.',
+        },
+        {
+          prop: 'quiet',
+          is: 'meaning',
+          line: 'Whether it opens with no box focused, where a box’s list or the keyboard would open over what the window shows; a press on a box does as usual.',
+        },
+        {
+          prop: 'bar',
+          is: 'content',
+          line: 'On a phone’s full screen, the foot as the app’s bottom bar: a square back press (named by its words) that closes it, then the main act filling the rest; none keeps the stacked buttons.',
         },
         {
           prop: 'children',
@@ -3355,6 +3481,51 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/PhoneInput.test.tsx' },
+      followed: 'yes',
+    },
+    {
+      part: 'MapLink',
+      takes: [{ prop: 'url', is: 'content', line: 'The place’s Google Maps link.' }],
+      decides: [],
+      fixes: [
+        'The words “Xem bản đồ” from the dictionary, with a map pin before them, in the link’s colour.',
+        'It opens a new tab (`target="_blank"`, `rel="noopener noreferrer"`) and is a press high.',
+      ],
+      states: [{ name: 'A link', line: 'The pin and the words, pressed to open the map.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/Gallery.entries.test.tsx' },
+      followed: 'yes',
+    },
+    {
+      part: 'PersonName',
+      takes: [
+        {
+          prop: 'name',
+          is: 'content',
+          line: 'The person’s or customer’s name, as the order or delivery names them.',
+        },
+        {
+          prop: 'to',
+          is: 'content',
+          line: 'The page the name opens, where whoever reads may open it; none (a walk-in buyer, a person with no right to open the page, a name the log kept with no id) draws the name as bold text.',
+        },
+        {
+          prop: 'onClick',
+          is: 'content',
+          line: 'What a window does as the link is followed, so it closes; none does nothing more.',
+        },
+      ],
+      decides: [{ what: 'The name’s weight.', from: [{ table: 'TYPE', key: 'bodyStrong' }] }],
+      fixes: [
+        'The name is bold, in the surrounding text’s size, a link only where `to` says so.',
+        'A sentence written with the name’s mark (`NamedIn`) draws the name as this part, so the words around it stay the dictionary’s.',
+      ],
+      states: [
+        { name: 'A link', line: 'The name bold and pressed to open its page.' },
+        { name: 'The name alone', line: 'The name bold, as text.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/Gallery.entries.test.tsx' },
       followed: 'yes',
     },
     {
@@ -4573,6 +4744,21 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The one move the page makes its filled button, above the others, the word it says and, where the company picked one, its colour (filled in it); none keeps the row as it was.',
         },
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'The page’s own presses beside the moves (the confirm, the give), each its key, its words, the company’s colour for it and what it does; the one marked main is the filled button, the others come after the moves.',
+        },
+        {
+          prop: 'take',
+          is: 'content',
+          line: 'The row’s last button, the take-away (a cancel): its words, the company’s colour where it gave one and what it does; outlined in red with a circle-X, so a colour is never its only sign.',
+        },
+        {
+          prop: 'arranged',
+          is: 'meaning',
+          line: 'The order page’s row: the main step, the plain press, then the outlined ones and the take-away, in two rows below 1200 and in one line from it; none keeps the row as it was.',
+        },
         { prop: 'onMove', is: 'content', line: 'What a press does, given the status’s key.' },
         {
           prop: 'says',
@@ -4590,6 +4776,7 @@ export const GUIDELINE: {
         'One button for each move, in the order the company’s map lists them, each an ActionButton of another meaning than the main.',
         'A press moves at once: no question is asked.',
         'With no move there is no row, not an empty one.',
+        'The take-away is the row’s last button, outlined in red with its circle-X.',
       ],
       states: [
         { name: 'No move', line: 'Nothing is drawn.' },
@@ -4609,52 +4796,17 @@ export const GUIDELINE: {
           name: 'In colours',
           line: 'A filled main and two others, outlined in the colours a company picked for them, and one with none picked in the default look.',
         },
+        {
+          name: 'A draft order, held while unsaved',
+          line: 'The give filled and waiting, the cancel last in red, and under them the line that says to save first.',
+        },
+        {
+          name: 'A confirmed order, a move and the cancel',
+          line: 'One move and, last, the cancel outlined in red with its circle-X.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/MoveRow.test.tsx' },
-      followed: 'yes',
-      used: true,
-    },
-    {
-      part: 'OrderPath',
-      takes: [
-        { prop: 'label', is: 'content', line: 'The strip’s words, “Các bước của đơn”.' },
-        {
-          prop: 'steps',
-          is: 'content',
-          line: 'The steps in order, each its key and word, whether the record has passed it, stands at it or has it ahead, and the company’s word for where it stands where that differs; none draws nothing.',
-        },
-        {
-          prop: 'words',
-          is: 'content',
-          line: 'What a reader of the screen hears for a passed step and one still ahead.',
-        },
-      ],
-      decides: [
-        {
-          what: 'The gap between the label and the steps, and between a step and its icon.',
-          from: [{ table: 'SPACING', key: 'xs' }],
-        },
-        { what: 'The gap between two steps.', from: [{ table: 'SPACING', key: 'md' }] },
-        { what: 'The icon’s size.', from: [{ table: 'ICON_SIZES', key: 'field' }] },
-      ],
-      fixes: [
-        'A passed step is ticked in the success tone, the step the record stands at is a filled mark with its word bold, and a step ahead an empty mark with its word dimmed.',
-        'The step the record stands at is the list’s current step for a reader of the screen.',
-        'It knows no kind or status: the page gives it the steps.',
-      ],
-      states: [
-        { name: 'A draft', line: 'The first step filled, the others empty.' },
-        { name: 'Confirmed', line: 'The first ticked, the second filled, the last empty.' },
-        {
-          name: 'The company’s own status',
-          line: 'As confirmed, and the company’s word under the second.',
-        },
-        { name: 'Fulfilled', line: 'The first two ticked, the last filled.' },
-        { name: 'No steps', line: 'Nothing is drawn.' },
-      ],
-      serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/molecules/OrderPath.test.tsx' },
       followed: 'yes',
       used: true,
     },
@@ -4959,7 +5111,7 @@ export const GUIDELINE: {
         {
           prop: 'groups',
           is: 'content',
-          line: 'The filters, one section each: its key, its name, its choices (key, words and, for a department, its colour slot: the chip then begins with a dot of that colour), the key chosen now and the key a clear sets it back to (none for a view such as a status).',
+          line: 'The filters, one section each: its key, its name, its choices (key, words and, for a department, its colour slot: the chip then begins with a dot of that colour), the key chosen now and the key a clear sets it back to (none for a view such as a status); a filter marked multi lets several choices be on at once, its chosen and its draft their keys joined by a comma, “All” clearing them.',
         },
         {
           prop: 'set',

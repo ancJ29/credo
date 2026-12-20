@@ -1,6 +1,7 @@
 import { Stack } from '@mantine/core';
-import type { FlowColour } from '@credo/shared';
-import type { ReactNode } from 'react';
+import type { FlowColour, FlowIcon } from '@credo/shared';
+import { useCallback, useState, type ReactNode } from 'react';
+import { BottomBarContext } from '../footing';
 import type { Status } from '../components/atoms/StatusBadge';
 import { PageHeader, type RecordCard } from '../components/organisms/PageHeader';
 import { Loaded } from '../frame/Loaded';
@@ -33,6 +34,7 @@ export function PageShell({
   recordStatus,
   recordWord,
   recordColour,
+  recordIcon,
   subtitle,
   lead,
   head,
@@ -48,6 +50,7 @@ export function PageShell({
   recordStatus?: Status;
   recordWord?: string | undefined;
   recordColour?: FlowColour | undefined;
+  recordIcon?: FlowIcon | undefined;
   subtitle?: ReactNode;
   lead?: ReactNode;
   head?: ReactNode;
@@ -63,29 +66,41 @@ export function PageShell({
   // A record's page on a phone (its way back leads to a kind's list) has no app bar and no bottom bar: the frame is told, and the page draws the dock, except while it edits (the save bar holds the foot, "Cancel" the way out).
   const kind = card && back && phone ? recordKindOf(back.href) : undefined;
   useRecordPage(!!kind);
-  const docked = !!kind && !card?.edit?.editing;
+  // A page that draws a bottom bar tells its shell: the floating dock would cover the bar's main press, so it is left out.
+  const [bars, setBars] = useState(0);
+  const lendBar = useCallback(() => {
+    setBars((held) => held + 1);
+    return () => setBars((held) => held - 1);
+  }, []);
+  const docked = !!kind && !card?.edit?.editing && bars === 0;
   return (
-    <Stack gap={head || (card && back && phone) ? 'xs' : 'lg'} pb={docked ? DOCK_FOOT : undefined}>
-      {head ?? (
-        <PageHeader
-          title={title}
-          back={back && { ...back, parent }}
-          actions={actions}
-          status={recordStatus}
-          statusWord={recordWord}
-          statusColour={recordColour}
-          subtitle={subtitle}
-          lead={lead}
-          card={card}
-          docked={!!kind}
-          level={level}
-          phoneBack={more}
-        />
-      )}
-      <Loaded status={status} onRetry={onRetry ?? NO_RETRY}>
-        {children}
-      </Loaded>
-      {docked && <PageDock kind={kind} back={back?.href} />}
-    </Stack>
+    <BottomBarContext.Provider value={lendBar}>
+      <Stack
+        gap={head || (card && back && phone) ? 'xs' : 'lg'}
+        pb={docked ? DOCK_FOOT : undefined}
+      >
+        {head ?? (
+          <PageHeader
+            title={title}
+            back={back && { ...back, parent }}
+            actions={actions}
+            status={recordStatus}
+            statusWord={recordWord}
+            statusColour={recordColour}
+            statusIcon={recordIcon}
+            subtitle={subtitle}
+            lead={lead}
+            card={card}
+            docked={!!kind}
+            level={level}
+            phoneBack={more}
+          />
+        )}
+        <Loaded status={status} onRetry={onRetry ?? NO_RETRY}>
+          {children}
+        </Loaded>
+        {docked && <PageDock kind={kind} back={back?.href} />}
+      </Stack>
+    </BottomBarContext.Provider>
   );
 }

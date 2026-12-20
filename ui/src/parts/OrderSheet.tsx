@@ -1,5 +1,5 @@
-import type { FlowColour, Language, Order } from '@credo/shared';
-import { phoneShown } from '@credo/shared';
+import type { FlowColour, FlowIcon, Language, Order } from '@credo/shared';
+import { isWalkIn, orderDayOf, phoneShown } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
@@ -7,8 +7,10 @@ import { Sheet } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { textIn } from '../listSheet';
-import type { CodesNow } from '../codeNow';
-import { LinesTable, noRequestOf } from './OrderParts';
+import { customerCodeNow, type CodesNow } from '../codeNow';
+import { PersonName } from '../components/atoms/PersonName';
+import { Tag } from '../components/atoms/Tag';
+import { hasParts, LinesTable, noRequestOf } from './OrderParts';
 
 /** What an order's quick view asks of its list: the order's page, or the page opened for editing. */
 export type OrderAct = 'open' | 'edit';
@@ -18,8 +20,11 @@ export function OrderSheet({
   order,
   word,
   colour,
+  icon,
   mayEdit,
+  customerTo,
   codes,
+  prices = true,
   onClose,
   onAct,
 }: {
@@ -27,9 +32,14 @@ export function OrderSheet({
   /** The company's own word for where the order stands, where it has one. */
   word?: string | undefined;
   colour?: FlowColour | undefined;
+  icon?: FlowIcon | undefined;
   mayEdit: boolean;
+  /** The customer's page, for whoever may open customers: the name in the line is its link. */
+  customerTo?: string | undefined;
   /** The customer's and the goods' codes as they are today (`useCodesNow`). */
   codes: CodesNow;
+  /** Draw prices, amounts and the total: off for a person who does not see prices. */
+  prices?: boolean;
   onClose: () => void;
   onAct: (act: OrderAct) => void;
 }) {
@@ -43,14 +53,29 @@ export function OrderSheet({
         t('orders.byDriver', { name: request.driver.name }),
         t('orders.forDay', { day: shownDay(request.day, language) }),
       ].join(' · ')
-    : noRequestOf(t, order);
+    : [
+        noRequestOf(t, order),
+        ...(order.deliverOn !== undefined && !hasParts(order) && order.state !== 'fulfilled'
+          ? [`${t('orders.deliverOn')}: ${shownDay(order.deliverOn, language)}`]
+          : []),
+      ].join(' · ');
   return (
     <Sheet
       opened
       onClose={onClose}
       title={t('orders.orderTitle', { number: order.number })}
-      tags={<StatusBadge status={order.state} word={word} stepColour={colour} />}
-      line={`${customer.name} · ${shownDay(order.day, language)}`}
+      tags={
+        <>
+          <StatusBadge status={order.state} word={word} stepColour={colour} stepIcon={icon} />
+          {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
+        </>
+      }
+      line={
+        <>
+          <PersonName name={customer.name} to={customerTo} onClick={onClose} />
+          {` · ${shownDay(orderDayOf(order), language)}`}
+        </>
+      }
       acts={
         mayEdit && order.state === 'draft'
           ? [
@@ -66,7 +91,7 @@ export function OrderSheet({
         {
           title: t('orders.customer'),
           fields: [
-            { label: t('lists.columns.code'), value: codes('customers', customer) },
+            { label: t('lists.columns.code'), value: customerCodeNow(codes, customer) },
             { label: t('lists.columns.phone'), value: phone && phoneShown(phone) },
             { label: t('lists.columns.address'), value: textIn(customer.extra['address']) },
             { label: t('orders.note'), value: order.note },
@@ -74,7 +99,15 @@ export function OrderSheet({
         },
         {
           title: t('orders.lines'),
-          body: <LinesTable lines={order.lines} total={order.total} rows codes={codes} />,
+          body: (
+            <LinesTable
+              lines={order.lines}
+              total={order.total}
+              rows
+              codes={codes}
+              prices={prices}
+            />
+          ),
         },
         { title: t('orders.sentTitle'), body: said },
       ]}

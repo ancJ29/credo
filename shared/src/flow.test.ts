@@ -11,7 +11,7 @@ import { type FlowPress, type FlowResult, flowKey, run, statusOf } from './flow'
 import { checkFlow, type FlowConfig, type FlowKinds, type FlowRecord } from './flow-config';
 import type { GoodsChange } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
-import { DEFAULT_FLOW } from './orders-flow';
+import { BARE_FLOW, DEFAULT_FLOW, outsideSentAt } from './orders-flow';
 
 type World = Map<string, { kind: string; record: FlowRecord }>;
 
@@ -64,6 +64,13 @@ const cancelOrder = (world: World): FlowPress => ({
   id: 'O1',
   button: 'cancel',
   next: { ...recordOf(world, 'order', 'O1'), request: null },
+});
+
+const reopenOrder = (world: World): FlowPress => ({
+  kind: 'order',
+  id: 'O1',
+  button: 'reopen',
+  next: { ...recordOf(world, 'order', 'O1'), state: 'draft', request: null },
 });
 
 describe('the flow engine on the default config', () => {
@@ -138,7 +145,7 @@ describe('the flow engine on the default config', () => {
     expect('cancelReason' in recordOf(bare, 'request', 'D1')).toBe(false);
   });
 
-  it('own-statuses#6: an order cancelled cancels its waiting delivery, and a status moves once a press, so the rule that would free the order is passed', () => {
+  it('own-statuses#6: an order cancelled cancels its waiting delivery, and the default carries no rule to free the order', () => {
     const world = pair('confirmed', 'waiting');
     const result = run(FLOW_KINDS, DEFAULT_FLOW, world, [cancelOrder(world)]);
     const next = after(world, result);
@@ -151,8 +158,49 @@ describe('the flow engine on the default config', () => {
     expect(recordOf(next, 'request', 'D1').state).toBe('cancelled');
     expect(result).toMatchObject({
       moved: [{ kind: 'request', id: 'D1', from: 'waiting', to: 'cancelled', rule: null }],
+      passed: [],
+    });
+  });
+
+  it('own-statuses#6: the engine’s own rules, with no step of a company, pass the rule that would free the order once a press moved it', () => {
+    const world = pair('confirmed', 'waiting');
+    const result = run(FLOW_KINDS, BARE_FLOW, world, [cancelOrder(world)]);
+    expect(recordOf(after(world, result), 'request', 'D1').state).toBe('cancelled');
+    expect(result).toMatchObject({
+      moved: [{ kind: 'request', id: 'D1', from: 'waiting', to: 'cancelled', rule: null }],
       passed: ['cancelled-frees'],
     });
+  });
+
+  it('back-to-draft: an order taken back to draft cancels its waiting delivery, with no reason, and the default carries no rule to free it', () => {
+    const world = pair('confirmed', 'waiting');
+    const result = run(FLOW_KINDS, DEFAULT_FLOW, world, [reopenOrder(world)]);
+    const next = after(world, result);
+    expect(recordOf(next, 'order', 'O1')).toMatchObject({ state: 'draft', request: null });
+    expect(recordOf(next, 'request', 'D1').state).toBe('cancelled');
+    expect('cancelReason' in recordOf(next, 'request', 'D1')).toBe(false);
+    expect(result).toMatchObject({
+      moved: [{ kind: 'request', id: 'D1', from: 'waiting', to: 'cancelled', rule: null }],
+      passed: [],
+    });
+  });
+
+  it('back-to-draft: an order with no delivery, one already delivered or a delivery that is gone has none to cancel', () => {
+    const bare = worldOf(['order', order('confirmed', null)]);
+    expect(run(FLOW_KINDS, DEFAULT_FLOW, bare, [reopenOrder(bare)])).toMatchObject({ moved: [] });
+    const done = pair('confirmed', 'delivered');
+    const kept = run(FLOW_KINDS, DEFAULT_FLOW, done, [reopenOrder(done)]);
+    expect(kept).toMatchObject({ moved: [] });
+    expect(recordOf(after(done, kept), 'request', 'D1').state).toBe('delivered');
+    const gone = worldOf(['order', order('confirmed', 'D1')]);
+    expect(run(FLOW_KINDS, DEFAULT_FLOW, gone, [reopenOrder(gone)])).toMatchObject({ moved: [] });
+  });
+
+  it('back-to-draft: only a confirmed order is taken back; a draft or a cancelled one is refused', () => {
+    for (const state of ['draft', 'cancelled', 'fulfilled']) {
+      const world = worldOf(['order', order(state, null)]);
+      expect(run(FLOW_KINDS, DEFAULT_FLOW, world, [reopenOrder(world)])).toHaveProperty('refused');
+    }
   });
 
   it('own-statuses#6: a draft cancelled has no delivery to cancel, and a send makes one without moving', () => {
@@ -1204,5 +1252,74 @@ describe('the goods of an order delivered in parts', () => {
     expect(run(FLOW_KINDS, DEMO_WAREHOUSE, start, [move('prepared')])).toEqual({
       refused: { reason: 'goods-word', at: 'order/O1' },
     });
+  });
+});
+
+describe('a press that names the status its stage is left at', () => {
+  const sendOut = (world: World, status?: string): FlowPress => ({
+    kind: 'order',
+    id: 'O1',
+    button: 'send',
+    next: recordOf(world, 'order', 'O1'),
+    ...(status === undefined ? {} : { status }),
+  });
+  const alone = () => worldOf(['order', order('confirmed', null, 'ready')]);
+
+  it('outside#1: a send with no delivery lands the order on the status named, in its own stage, in place of the one it keeps', () => {
+    const world = alone();
+    const kept = run(FLOW_KINDS, DEFAULT_FLOW, world, [sendOut(world)]);
+    expect(recordOf(after(world, kept), 'order', 'O1')).toMatchObject({
+      state: 'confirmed',
+      status: 'ready',
+    });
+    const named = run(FLOW_KINDS, DEFAULT_FLOW, world, [sendOut(world, 'shipped')]);
+    expect(recordOf(after(world, named), 'order', 'O1')).toMatchObject({
+      state: 'confirmed',
+      status: 'shipped',
+    });
+    expect(named).toMatchObject({ moved: [] });
+  });
+
+  it('outside#2: a status that is not of the stage the button lands on, or is none, is refused as the stage', () => {
+    const world = alone();
+    for (const status of ['fulfilled', 'cancelled', 'nowhere']) {
+      expect(run(FLOW_KINDS, DEFAULT_FLOW, world, [sendOut(world, status)]), status).toEqual({
+        refused: { reason: 'stage', at: 'order/O1' },
+      });
+    }
+  });
+
+  it('outside#3: the confirmed stage’s "shipped" is the status a carrier’s send lands on where the company holds it there, else none', () => {
+    expect(outsideSentAt(DEFAULT_FLOW)).toBe('shipped');
+    expect(outsideSentAt(BARE_FLOW)).toBeUndefined();
+    expect(outsideSentAt({ kinds: {}, rules: [] })).toBeUndefined();
+    const moved = {
+      ...DEFAULT_FLOW,
+      kinds: {
+        ...DEFAULT_FLOW.kinds,
+        order: {
+          ...DEFAULT_FLOW.kinds['order'],
+          statuses: DEFAULT_FLOW.kinds['order'].statuses.map((one) =>
+            one.key === 'shipped' ? { ...one, stage: 'fulfilled' } : one,
+          ),
+        },
+      },
+    };
+    expect(outsideSentAt(moved)).toBeUndefined();
+  });
+
+  it('outside#4: a fulfil with no delivery finishes the order at once, whatever status it stood at', () => {
+    const world = alone();
+    const done = run(FLOW_KINDS, DEFAULT_FLOW, world, [
+      {
+        kind: 'order',
+        id: 'O1',
+        button: 'fulfil',
+        next: recordOf(world, 'order', 'O1'),
+      },
+    ]);
+    const finished = recordOf(after(world, done), 'order', 'O1');
+    expect(finished).toMatchObject({ state: 'fulfilled' });
+    expect(finished).not.toHaveProperty('status');
   });
 });

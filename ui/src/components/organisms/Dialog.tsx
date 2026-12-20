@@ -1,5 +1,6 @@
 import type { FlowColour } from '@credo/shared';
 import { Drawer, Group, List, Modal, Stack, Text, ThemeIcon } from '@mantine/core';
+import { IconArrowLeft } from '@tabler/icons-react';
 import { type ReactNode, type SubmitEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PHONE_QUERY, SIZES, TONES, TOKENS, TYPE } from '../../design-system/tokens';
@@ -26,7 +27,7 @@ export type DialogActs = { main: DialogAct; others?: DialogAct[]; danger?: boole
 // What a confirm says about what will happen: the tile in a tone with its icon, which starts the header, and the lines.
 export type DialogConfirm = { tone: keyof typeof TONES; icon: ReactNode; lines: string[] };
 
-/** The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size) and the subject under it, what it holds, an optional problem and a foot of acts (the main one drawn in the colour it is given, never in a danger's; on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has; given `mainFirst` it opens with its main act focused in place of its first box (for a dialog whose boxes come filled in). */
+/** The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size) and the subject under it, what it holds, an optional problem and a foot of acts (the main one drawn in the colour it is given, never in a danger's; on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has; given `mainFirst` it opens with its main act focused in place of its first box (for a dialog whose boxes come filled in); given `bar` (the label of its back press, and a `draw` that sets the back press and the main act in the app's `BottomBar`, which a part of this level cannot import), on a phone's full screen the foot is that bar (a square back press that closes the dialog, then the main act filling the rest) in place of the stacked buttons, and drawn as before without it. */
 export function Dialog({
   opened,
   onClose,
@@ -39,6 +40,8 @@ export function Dialog({
   wide,
   hold,
   mainFirst,
+  quiet,
+  bar,
   children,
 }: {
   opened: boolean;
@@ -52,6 +55,10 @@ export function Dialog({
   wide?: boolean;
   hold?: boolean;
   mainFirst?: boolean;
+  /** Opens with no box focused (a box's list or the keyboard would open over what the window shows); a press on a box does as usual. */
+  quiet?: boolean;
+  /** A phone's full-screen foot as a `BottomBar`: the accessible name of its back press, and the call that draws the bar round the back press and the main act. None: the stacked buttons, as before. */
+  bar?: { back: string; draw: (back: ReactNode, main: ReactNode) => ReactNode };
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -131,6 +138,7 @@ export function Dialog({
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const form = formRef.current;
+    if (quiet) return;
     // Given `mainFirst`, the window has opened on something once anything in it is marked: the main act, or a box where the main act could not be pressed. It never goes on from there, whatever the main act's state later (a press waiting, a day cleared, a box that arrives): that would move the focus, and the box's list with it, under her hands. Without `mainFirst` the first box is looked for after every draw, as boxes may come after the dialog opens.
     if (mainFirst && form?.querySelector('[data-autofocus]')) return;
     // A read-only value (the credentials after adding a person) is never the first focus: a text box always shows its focus, and the value would look chosen. A dialog holding only such values opens on its main act; the value and its copy act are still reached by Tab.
@@ -170,7 +178,14 @@ export function Dialog({
             </div>
           )}
         </Stack>
-        {foot.length === 0 ? null : phone ? (
+        {foot.length === 0 ? null : phone && bar !== undefined && !asSheet ? (
+          bar.draw(
+            <button type="button" className={classes.back} aria-label={bar.back} onClick={onClose}>
+              <IconArrowLeft size={24} aria-hidden />
+            </button>,
+            foot[foot.length - 1],
+          )
+        ) : phone ? (
           <Stack gap="xs" className={asSheet ? undefined : classes.foot}>
             {foot.reverse()}
           </Stack>

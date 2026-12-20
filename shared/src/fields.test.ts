@@ -49,6 +49,8 @@ describe('a company’s own fields', () => {
       'startDate',
       'birthDate',
       'address',
+      'mapUrl',
+      'addresses',
       'constructor',
       'prototype',
       'isDeleted',
@@ -63,7 +65,7 @@ describe('a company’s own fields', () => {
   });
 
   it('a setup holds no own field whose key the app keeps for itself, the start date’s, the birth date’s and the address’s among them', () => {
-    for (const key of ['address', 'birthDate', 'startDate', 'isDeleted']) {
+    for (const key of ['address', 'mapUrl', 'addresses', 'birthDate', 'startDate', 'isDeleted']) {
       expect(customFieldsSchema.safeParse([{ key, label, kind: 'text' }]).success, key).toBe(false);
     }
     expect(customFieldsSchema.safeParse([{ key: 'street', label, kind: 'text' }]).success).toBe(

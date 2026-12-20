@@ -1,0 +1,125 @@
+/* The phone's orders list (memo section 7): a row of status chips, a head a day, and rows of a name over a number, a total over a badge. */
+.chips {
+  display: flex;
+  gap: calc(8px * var(--credo-scale, 1));
+  margin-inline: calc(-1 * var(--mantine-spacing-md));
+  padding: calc(4px * var(--credo-scale, 1)) calc(16px * var(--credo-scale, 1))
+    calc(12px * var(--credo-scale, 1));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: calc(8px * var(--credo-scale, 1));
+  min-height: calc(36px * var(--credo-scale, 1));
+  padding: 0 calc(14px * var(--credo-scale, 1));
+  border: 1px solid var(--credo-border);
+  border-radius: calc(18px * var(--credo-scale, 1));
+  background: var(--mantine-color-body);
+  color: var(--credo-text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--chip-on-bg);
+  border-color: var(--chip-on-bg);
+  color: var(--chip-on-text);
+}
+
+.dot {
+  width: calc(8px * var(--credo-scale, 1));
+  height: calc(8px * var(--credo-scale, 1));
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.list {
+  margin-inline: calc(-1 * var(--mantine-spacing-md));
+}
+
+.head {
+  margin: 0;
+  padding: calc(8px * var(--credo-scale, 1)) calc(16px * var(--credo-scale, 1));
+  background: var(--head-bg);
+  color: var(--muted);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: calc(12px * var(--credo-scale, 1));
+  min-height: calc(72px * var(--credo-scale, 1));
+  padding: calc(12px * var(--credo-scale, 1)) calc(16px * var(--credo-scale, 1));
+  border-bottom: 1px solid var(--credo-border);
+  background: var(--mantine-color-body);
+  color: var(--credo-text);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.urgent {
+  background: var(--urgent-bg);
+}
+
+.row:active {
+  background: var(--credo-hover-ink);
+}
+
+.left {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name,
+.line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line {
+  color: var(--muted);
+}
+
+.right {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(6px * var(--credo-scale, 1));
+  max-width: 60%;
+}
+
+.total {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.more {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--credo-border);
+  padding: calc(12px * var(--credo-scale, 1)) calc(16px * var(--credo-scale, 1));
+  background: var(--mantine-color-body);
+  color: var(--credo-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}

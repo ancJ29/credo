@@ -121,7 +121,7 @@ describe('the stand-in for the photo bucket', () => {
     const asks: unknown[] = [];
     const kept: [string, Buffer, string][] = [];
     const png = `data:image/png;base64,${BYTES.toString('base64')}`;
-    await sendPicture(
+    const id = await sendPicture(
       { store: settings, keep: (...args) => void kept.push(args) },
       png,
       1_766_100_000_000,
@@ -131,9 +131,17 @@ describe('the stand-in for the photo bucket', () => {
       },
     );
     expect(asks).toEqual([
-      { type: 'image/jpeg', bytes: BYTES.length, takenAt: 1_766_100_000_000, source: 'camera' },
+      {
+        id: expect.stringMatching(/^[0-9A-Z]{26}$/) as string,
+        type: 'image/jpeg',
+        bytes: BYTES.length,
+        takenAt: 1_766_100_000_000,
+        source: 'camera',
+      },
     ]);
     expect(kept).toEqual([['http://store.test/x', BYTES, 'image/jpeg']]);
+    // it gives the id the ask carried, which the delivery names to keep the photo
+    expect((asks[0] as { id: string }).id).toBe(id);
     expect(FORGETTING_SINK.keep('http://store.test/x', BYTES, 'image/jpeg')).toBeUndefined();
   });
 });

@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth, backToWide } from '../../../tests/width';
 import { MoveRow } from './MoveRow';
 
 const moves = [
@@ -24,10 +25,10 @@ describe('MoveRow', () => {
       />,
     );
     const main = screen.getByRole('button', { name: 'Chốt đơn' });
-    expect(main.getAttribute('data-variant')).toBe('filled');
+    expect(main.getAttribute('data-look')).toBe('filled');
     expect(main.getAttribute('data-colour')).toBe('hue-2');
     const coloured = screen.getByRole('button', { name: 'Bắt đầu giao' });
-    expect(coloured.getAttribute('data-variant')).toBe('outline');
+    expect(coloured.getAttribute('data-look')).toBe('outline');
     expect(coloured.getAttribute('data-colour')).toBe('success');
     const plain = screen.getByRole('button', { name: 'Chuyển sang Chờ giao' });
     expect(plain.getAttribute('data-variant')).toBe('default');
@@ -156,5 +157,172 @@ describe('MoveRow', () => {
     ]);
     await userEvent.click(screen.getByRole('button', { name: 'Chuyển sang Chờ giao' }));
     expect(onMove).toHaveBeenCalledExactlyOnceWith('confirmed');
+  });
+});
+
+describe('MoveRow, the page’s own presses', () => {
+  afterEach(backToWide);
+
+  const give = vi.fn();
+  const confirm = vi.fn();
+  const cancel = vi.fn();
+  const onMove = vi.fn();
+  const row = (props: Partial<React.ComponentProps<typeof MoveRow>> = {}) => (
+    <MoveRow
+      label="Presses"
+      moves={[{ key: 'b', word: 'Bắt đầu giao', colour: 'success', icon: 'truck' }]}
+      acts={[
+        {
+          key: 'confirm',
+          word: 'Xác nhận',
+          colour: 'info',
+          icon: 'check',
+          main: true,
+          onPress: confirm,
+        },
+        { key: 'give', word: 'Giao đơn này', uiIcon: true, onPress: give },
+        { key: 'again', word: 'Giao lại', colour: 'hue-3', onPress: vi.fn() },
+      ]}
+      take={{ word: 'Hủy đơn', onPress: cancel }}
+      busy={false}
+      onMove={onMove}
+      {...props}
+    />
+  );
+
+  it('draws the acts after the moves, the one marked main filled and first on a phone, a plain act with its own icon, and the take-away in red', async () => {
+    atWidth('phone');
+    draw(row({ hint: 'A hint', says: <p>Said</p> }));
+
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((one) => one.textContent)).toEqual([
+      'Xác nhận',
+      'Bắt đầu giao',
+      'Giao đơn này',
+      'Giao lại',
+      'Hủy đơn',
+    ]);
+    expect(buttons[0].getAttribute('data-look')).toBe('filled');
+    expect(buttons[0].getAttribute('data-colour')).toBe('info');
+    expect(buttons[1].getAttribute('data-look')).toBe('outline');
+    expect(buttons[2].getAttribute('data-look')).toBe('plain');
+    expect(buttons[2].querySelector('svg')).not.toBeNull();
+    expect(buttons[4].getAttribute('data-colour')).toBe('danger');
+    expect(buttons[4].querySelector('svg')).not.toBeNull();
+    expect(screen.getByText('A hint')).toBeTruthy();
+    expect(screen.getByText('Said')).toBeTruthy();
+    await userEvent.click(buttons[0]);
+    await userEvent.click(buttons[1]);
+    await userEvent.click(buttons[2]);
+    await userEvent.click(buttons[4]);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(onMove).toHaveBeenCalledWith('b');
+    expect(give).toHaveBeenCalledOnce();
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it('draws the filled act in line with the others from 768, and a given main move keeps the marked act among them as it is', () => {
+    draw(row({ main: { key: 'a', word: 'Chốt đơn', colour: 'hue-2' } }));
+
+    expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual([
+      'Chốt đơn',
+      'Bắt đầu giao',
+      'Xác nhận',
+      'Giao đơn này',
+      'Giao lại',
+      'Hủy đơn',
+    ]);
+    expect(screen.getByRole('button', { name: 'Xác nhận' }).getAttribute('data-look')).toBe(
+      'outline',
+    );
+  });
+
+  it('arranged, on a PC: one line in the fixed order, the main step, the plain press, the moves, the coloured presses, the take-away', async () => {
+    draw(row({ arranged: true, hint: 'A hint', says: <p>Said</p> }));
+
+    const group = screen.getByRole('group', { name: 'Presses' });
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((one) => one.textContent),
+    ).toEqual(['Xác nhận', 'Giao đơn này', 'Bắt đầu giao', 'Giao lại', 'Hủy đơn']);
+    expect(screen.getByRole('button', { name: 'Xác nhận' }).getAttribute('data-look')).toBe(
+      'filled',
+    );
+    expect(screen.getByRole('button', { name: 'Giao lại' }).getAttribute('data-look')).toBe(
+      'outline',
+    );
+    expect(screen.getByText('A hint')).toBeTruthy();
+    expect(screen.getByText('Said')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Giao đơn này' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu giao' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Giao lại' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy đơn' }));
+    expect(give).toHaveBeenCalledOnce();
+    expect(onMove).toHaveBeenCalledWith('b');
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it('arranged, with a main move given: it leads, and the marked act is drawn among the others', async () => {
+    draw(row({ arranged: true, main: { key: 'a', word: 'Chốt đơn' } }));
+
+    expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual([
+      'Chốt đơn',
+      'Giao đơn này',
+      'Bắt đầu giao',
+      'Xác nhận',
+      'Giao lại',
+      'Hủy đơn',
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: 'Chốt đơn' }));
+    expect(onMove).toHaveBeenCalledWith('a');
+  });
+
+  it('arranged, below 1200: the main beside the plain press, each as wide as its words, the rest in rows of two and a lone one the whole width', () => {
+    atWidth('rows');
+    const { container } = draw(row({ arranged: true }));
+
+    const lines = [...(container.querySelector('[role="group"]')?.children ?? [])];
+    const wordsOf = (line: Element) =>
+      [...line.querySelectorAll('button')].map((one) => one.textContent);
+    expect(lines.map(wordsOf)).toEqual([
+      ['Xác nhận', 'Giao đơn này'],
+      ['Bắt đầu giao', 'Giao lại'],
+      ['Hủy đơn'],
+    ]);
+    const first = [...lines[0].children] as HTMLElement[];
+    // each as wide as its words, the two on one line when they fit and one a line when they do not
+    expect(first[0].style.flex).toBe('1 1 auto');
+    expect(first[1].style.flex).toBe('1 1 auto');
+    expect((first[0].parentElement as HTMLElement).style.flexWrap).toBe('wrap');
+    // the rest in rows of two share the line evenly
+    expect(([...lines[1].children] as HTMLElement[]).map((one) => one.style.flex)).toEqual([
+      '1 1 0px',
+      '1 1 0px',
+    ]);
+  });
+
+  it('arranged, below 1200 with no main and no plain press: the rows hold the rest only', () => {
+    atWidth('rows');
+    const { container } = draw(row({ arranged: true, acts: [], take: undefined }));
+
+    const lines = [...(container.querySelector('[role="group"]')?.children ?? [])];
+    expect(lines).toHaveLength(1);
+    expect([...lines[0].querySelectorAll('button')].map((one) => one.textContent)).toEqual([
+      'Bắt đầu giao',
+    ]);
+    expect((lines[0].children[0] as HTMLElement).style.flex).toBe('1 1 0px');
+  });
+
+  it('draws nothing where there is no move, no act and no take-away, and takes no press of a move while busy or held', async () => {
+    const { container, rerender } = draw(
+      <MoveRow label="Presses" moves={[]} busy={false} onMove={onMove} />,
+    );
+    expect(container.querySelector('[role="group"]')).toBeNull();
+
+    onMove.mockClear();
+    rerender(row({ busy: true, disabled: true, arranged: true }));
+    await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu giao' }));
+    expect(onMove).not.toHaveBeenCalled();
   });
 });

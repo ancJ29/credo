@@ -96,12 +96,25 @@ export const orderRoutes = {
   confirm: (id: string) => `${ROUTES.orders}/${id}/confirm`,
   send: (id: string) => `${ROUTES.orders}/${id}/send`,
   cancel: (id: string) => `${ROUTES.orders}/${id}/cancel`,
+  /** A confirmed order taken back to draft. */
+  reopen: (id: string) => `${ROUTES.orders}/${id}/reopen`,
   /** A confirmed order's lines and note put right before its goods are set aside. */
   correct: (id: string) => `${ROUTES.orders}/${id}/correct`,
   /** The order's "corrected" mark read, and cleared. */
   seen: (id: string) => `${ROUTES.orders}/${id}/seen`,
+  /** The order marked urgent, or not. */
+  urgent: (id: string) => `${ROUTES.orders}/${id}/urgent`,
+  /** The order left with no company delivery: at the counter or with an outside carrier. */
+  outside: (id: string) => `${ROUTES.orders}/${id}/outside`,
+  /** An order sent with a carrier marked delivered. */
+  outsideDone: (id: string) => `${ROUTES.orders}/${id}/outside-done`,
   /** The order moved to another of the company's statuses inside its stage. */
   status: (id: string) => `${ROUTES.orders}/${id}/status`,
+  /** A payment recorded against the order. */
+  payments: (id: string) => `${ROUTES.orders}/${id}/payments`,
+  /** One of the order's payments cancelled. */
+  paymentCancel: (id: string, paymentId: string) =>
+    `${ROUTES.orders}/${id}/payments/${paymentId}/cancel`,
   /** The goods of a cancelled order or delivery received back in the warehouse. */
   receivedBack: (id: string) => `${ROUTES.orders}/${id}/received-back`,
   /** A customer's return of a fulfilled order. */

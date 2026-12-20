@@ -1,7 +1,7 @@
 import { addDays } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { MantineProvider } from '@mantine/core';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { I18nextProvider } from 'react-i18next';
@@ -12,6 +12,15 @@ import { createI18n, DICTIONARIES } from '../../i18n';
 import { SendForm } from '../../parts/OrderParts';
 
 const words = DICTIONARIES.vi;
+
+/** The give window is titled by the act and the order it is for, so its name is read by its start. */
+const giveTitle = new RegExp(`^${words.orders.confirm}`);
+
+/** The give window's own press: the page's press under it has the same name, so it is read inside the window. */
+const giveSubmit = () =>
+  within(screen.getByRole('dialog', { name: giveTitle })).getByRole<HTMLButtonElement>('button', {
+    name: words.orders.confirmSubmit,
+  });
 const DRIVER = 'Võ Thanh Tùng';
 const draftToday = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 
@@ -36,6 +45,27 @@ const nobody = (seesStaff: boolean) =>
   );
 
 describe('the driver box of a step that sends', () => {
+  it('says its hint under the boxes when it is given one', () => {
+    render(
+      <MantineProvider env="test">
+        <I18nextProvider i18n={createI18n('vi')}>
+          <SendForm
+            drivers={[{ id: 'd1', code: 'EMP-0005', name: 'Võ Thanh Tùng' }]}
+            driverId=""
+            day={DEMO_TODAY}
+            minDay={DEMO_TODAY}
+            maxDay={addDays(DEMO_TODAY, 60)}
+            hint="Chọn tài xế trước"
+            onDriver={() => {}}
+            onDay={() => {}}
+          />
+        </I18nextProvider>
+      </MantineProvider>,
+    );
+
+    expect(screen.getByText('Chọn tài xế trước')).toBeTruthy();
+  });
+
   it('is drawn as wide as the day box beside it, never at an input’s own width', () => {
     render(
       <MantineProvider env="test">
@@ -55,8 +85,8 @@ describe('the driver box of a step that sends', () => {
 
     const box = screen
       .getByRole('combobox', { name: words.orders.driver })
-      .closest('[style*="max-width"]');
-    expect(box?.getAttribute('style')).toContain('width: 100%');
+      .closest('[style*="width: 100%"]');
+    expect(box).not.toBeNull();
   });
 
   it('person-in-order: draws exactly as before where the row that adds and the person added are left out, or given as none: the same markup, and no row in the list', async () => {
@@ -178,10 +208,12 @@ describe('the driver box of a step that sends', () => {
   });
 
   it('keeps the driver on a second press of the chosen driver, and Confirm stays on', async () => {
-    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi' });
+    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi', bareFlow: true });
     const user = userEvent.setup({ delay: null });
+    // the confirm's press opens the dialog that holds the boxes
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     const box = await screen.findByRole('combobox', { name: words.orders.driver });
-    const confirm = screen.getByRole('button', { name: words.orders.confirmSubmit });
+    const confirm = giveSubmit();
     expect(confirm.hasAttribute('disabled')).toBe(true);
 
     await choose(user, box, named(DRIVER));

@@ -100,11 +100,8 @@ describe('a page whose re-read failed says so under its head', () => {
         as: LAN,
         override: (spied) => spied.checkCopies.mockRejectedValue(new ApiError(503)),
       });
-      // a phone's row is named by its customer, its code leading the grey line under it
-      const found = () =>
-        width === 'phone'
-          ? screen.findByRole('button', { description: new RegExp(any.order.number) })
-          : screen.findByRole('link', { name: new RegExp(any.order.number) });
+      // a phone's row is a link too, named by its customer with the grey line under it, the code leading that
+      const found = () => screen.findByRole('link', { name: new RegExp(any.order.number) });
       await found();
       expect(screen.queryByText(FAILED)).toBeNull();
 
@@ -128,9 +125,11 @@ describe('a page whose re-read failed says so under its head', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: words.reconcile.title.replace('{{name}}', any.driver.name),
+        name: words.reconcile.open,
       }),
     ).toBeTruthy();
+    // the driver is named under the head
+    expect(await screen.findByText(new RegExp(`^${any.driver.name} · `))).toBeTruthy();
     await wholeLine();
     expect(screen.queryByText(FAILED)).toBeNull();
 
@@ -139,7 +138,7 @@ describe('a page whose re-read failed says so under its head', () => {
     await link(day);
     expect(await screen.findByText(FAILED)).toBeTruthy();
     // what was held is still drawn
-    expect(screen.getByText(any.order.number, { exact: false })).toBeTruthy();
+    expect(screen.getByText(any.number, { exact: false })).toBeTruthy();
   });
 
   it('Settings > Staff: a save is kept for the next visit, and a re-read that fails says so over it', async () => {

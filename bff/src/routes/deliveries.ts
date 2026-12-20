@@ -7,11 +7,13 @@ import {
   deliverSentRequestSchema,
   failDeliveryRequestSchema,
   deliveryRoutes,
+  customerIdOf,
   filledFrom,
   madeOn,
   moveDeliveryRequestSchema,
   seenRequestSchema,
   moveStatusRequestSchema,
+  orderDayOf,
   sendableOn,
   FLOW_KINDS,
   mayMove,
@@ -23,7 +25,7 @@ import { conflict, forbidden, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf } from '../records/closed-days';
 import { cancelledRequest, deliveriesOf } from '../records/deliveries';
-import { hasPhotoRecord } from '../records/delivery-photos';
+import { keepPhotos } from '../records/delivery-photos';
 import { findFiled, listOf } from '../records/filed';
 import { CUSTOMER_LIST } from '../records/lists';
 import { readFlow } from '../records/flow';
@@ -94,12 +96,13 @@ export function registerDeliveryRoutes(
       const id = filedIdOf(request, 'deliveries');
       const { storage } = request;
       // The delivery's own day is the one a closed day is looked for on, read before the photo.
-      const { day, order: linked } = (await findFiled(storage, 'deliveries', id)).record;
-      // The photo was asked for first, a record of its name: none, and no picture was sent, so the
-      // request stays waiting. A driver who may see and change customers fixes where the delivery went:
+      const { day, order: linked, state } = (await findFiled(storage, 'deliveries', id)).record;
+      // The photos were asked for first, a link to their names: none, or a kept id with no ask, and no
+      // picture was sent, so the request stays waiting. While it waits the link is rewritten to the photos
+      // kept; a request no longer waiting keeps its link as it is. A driver who may see and change customers fixes where the delivery went:
       // its copy's empty phone and address are filled from the customer's record as it is now. Any other
       // driver's is written as is.
-      const photo = await hasPhotoRecord(storage, id);
+      const photo = await keepPhotos(storage, id, body.photos, state === 'waiting');
       // A waiting request of a day closed for its driver is delivered by nobody: the office moves it or cancels it.
       const closed = await closedDayOf(storage, day, driverId);
       const fills = can(who, 'customers.canView') && can(who, 'customers.canEdit');
@@ -123,7 +126,7 @@ export function registerDeliveryRoutes(
             ...found,
             customer: filledFrom(
               found.customer,
-              customers.find(({ record }) => record.id === found.customer.id)?.record,
+              customers.find(({ record }) => record.id === customerIdOf(found.customer))?.record,
             ),
             state: 'delivered',
             deliveredAt: found.deliveredAt ?? now(),
@@ -157,7 +160,7 @@ export function registerDeliveryRoutes(
       const held = await findFiled(storage, 'deliveries', id);
       // One that no longer waits is shown as it is now, before any day is judged.
       if (held.record.state !== 'waiting') throw conflict(held);
-      if (!sendableOn(held.record.order.day, madeOn(id) as string, body.day)) {
+      if (!sendableOn(orderDayOf(held.record.order), madeOn(id) as string, body.day)) {
         throw new HttpError(400, 'Bad request', {
           details: 'a day on or after the order’s day, not too far from the day it was sent',
         });

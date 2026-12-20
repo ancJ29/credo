@@ -8,3 +8,12 @@ export function useOwnFoot(on: boolean) {
   const register = useContext(FootingContext);
   useLayoutEffect(() => (on ? register?.() : undefined), [on, register]);
 }
+
+/** What a page's shell lends its children: a call that says "a bottom bar is drawn", and gives back the call that says it is gone. */
+export const BottomBarContext = createContext<(() => () => void) | null>(null);
+
+/** Tells the page's shell, while `on`, that a bottom bar is drawn, so the floating back, section and home buttons are left out under it. Told before the first paint, and taken back as the bar goes. Nothing where no shell lends it (a bar drawn alone, the gallery). */
+export function useBottomBar(on: boolean) {
+  const register = useContext(BottomBarContext);
+  useLayoutEffect(() => (on ? register?.() : undefined), [on, register]);
+}

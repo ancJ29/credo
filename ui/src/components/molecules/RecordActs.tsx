@@ -14,7 +14,8 @@ export type EditAct = {
   edit: string;
   stop: string;
   onEdit: () => void;
-  onStop: () => void;
+  // Absent where the page draws its own stop (a head that replaces the page header).
+  onStop?: () => void;
 };
 
 // A head act that is `tight`: a framed button with its words from the PC's width, and below it (a tablet's head is narrower) the same act as a framed icon named by them. Both are drawn and the stylesheet hides one, so the first paint is already the right one.

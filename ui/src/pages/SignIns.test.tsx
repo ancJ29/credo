@@ -46,8 +46,9 @@ const withEmail = (data: Parameters<Parameters<typeof changeCopy>[2]>[0]) => ({
   })),
 });
 
-/** The user's menu, opened by the button that names the person. */
-const openUserMenu = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+/** The user's menu, opened by the header's button that names the person (a list may name them too, once it has drawn). */
+const openUserMenu = (name: string) =>
+  userEvent.click(screen.getAllByRole('button', { name }).find((button) => button.ariaHasPopup)!);
 
 /** The Sign-in tab's email button, named for the act: add where none is held, change where one is. */
 const emailButton = new RegExp(`^(${words.person.emailAdd}|${words.person.emailChange})$`);

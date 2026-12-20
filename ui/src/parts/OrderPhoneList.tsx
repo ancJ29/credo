@@ -1,0 +1,129 @@
+import { Text } from '@mantine/core';
+import type { CSSProperties, ReactNode } from 'react';
+import { Link } from 'react-router';
+import { ORDER_ROWS, WEIGHTS } from '../design-system/tokens';
+import classes from './OrderPhoneList.module.css';
+
+/** One status chip: its key, its word, the orders it would keep and the `solid` of its colour. */
+export type OrderChip = { value: string; label: string; count: number; solid: string };
+
+/** The phone's row of status chips under the search: "Tất cả" first, then a chip a status, each a dot in the status's colour beside its word and count. Pressing one toggles it in the filter's statuses (`onChoose`, with its key; "Tất cả" gives '' and clears them), several may be chosen and each is dark; "Tất cả" is dark while none is. The scrollbar is hidden. */
+export function OrderChips({
+  all,
+  chips,
+  chosen,
+  onChoose,
+  label,
+}: {
+  all: { label: string; count: number };
+  chips: OrderChip[];
+  chosen: string[];
+  onChoose: (value: string) => void;
+  label: string;
+}) {
+  const one = (value: string, word: string, count: number, solid: string) => {
+    const on = value === '' ? chosen.length === 0 : chosen.includes(value);
+    return (
+      <button
+        key={value}
+        type="button"
+        className={classes.chip}
+        aria-pressed={on}
+        onClick={() => onChoose(value)}
+        style={
+          {
+            '--dot': on ? ORDER_ROWS.chosen.text : solid,
+            '--chip-on-bg': ORDER_ROWS.chosen.bg,
+            '--chip-on-text': ORDER_ROWS.chosen.text,
+          } as CSSProperties
+        }
+      >
+        <span className={classes.dot} aria-hidden />
+        <Text component="span" fz="0.875rem" fw={WEIGHTS.emphasis} inherit>
+          {word}
+        </Text>
+        <span className={classes.count}>{count}</span>
+      </button>
+    );
+  };
+  return (
+    <div className={classes.chips} role="group" aria-label={label}>
+      {one('', all.label, all.count, ORDER_ROWS.muted)}
+      {chips.map(({ value, label: word, count, solid }) => one(value, word, count, solid))}
+    </div>
+  );
+}
+
+/** One order's row: where it opens, the customer, the line under it, the total (none where the person sees no prices) and the status badge with its marks. */
+export type OrderRow = {
+  key: string;
+  to: string;
+  name: string;
+  line: string;
+  total?: string | undefined;
+  badge: ReactNode;
+  /** An order marked urgent and not finished: its row on the red ground. */
+  urgent?: boolean;
+};
+
+/** A day's group: its head ("Hôm nay · 19/12/2026 · 11 đơn"), its rows and, where more wait, the press that shows them. */
+export type OrderGroup = {
+  key: string;
+  title: string;
+  rows: OrderRow[];
+  more?: { label: string; onPress: () => void };
+};
+
+/** The phone's orders: a head a day, then a row each, the whole row the link to the order, running to the screen's edges. */
+export function OrderPhoneList({ groups }: { groups: OrderGroup[] }) {
+  const style = {
+    '--muted': ORDER_ROWS.muted,
+    '--head-bg': ORDER_ROWS.head,
+    '--urgent-bg': ORDER_ROWS.urgent.bg,
+  } as CSSProperties;
+  return (
+    <div className={classes.list} style={style}>
+      {groups.map(({ key, title, rows, more }) => (
+        <section key={key} aria-label={title}>
+          <Text component="h3" className={classes.head} fz="0.8125rem" fw={WEIGHTS.emphasis}>
+            {title}
+          </Text>
+          {rows.map(({ key: row, to, name, line, total, badge, urgent }) => (
+            <Link
+              key={row}
+              to={to}
+              className={urgent === true ? `${classes.row} ${classes.urgent}` : classes.row}
+            >
+              <span className={classes.left}>
+                <Text component="span" className={classes.name} fz="1rem" fw={WEIGHTS.emphasis}>
+                  {name}
+                </Text>
+                <Text component="span" className={classes.line} fz="0.8125rem">
+                  {line}
+                </Text>
+              </span>
+              <span className={classes.right}>
+                {total !== undefined && (
+                  <Text
+                    component="span"
+                    className={classes.total}
+                    fz="0.9375rem"
+                    fw={WEIGHTS.emphasis}
+                  >
+                    {total}
+                  </Text>
+                )}
+                {badge}
+              </span>
+            </Link>
+          ))}
+          {more && (
+            <button type="button" className={classes.more} onClick={more.onPress}>
+              {more.label}
+            </button>
+          )}
+        </section>
+      ))}
+    </div>
+  );
+}

@@ -21,6 +21,14 @@ const productBox = () =>
   screen.findByRole<HTMLInputElement>('combobox', { name: words.orders.product });
 const optionNamed = async (name: string | RegExp) =>
   await within(await screen.findByRole('listbox')).findByRole('option', { name });
+const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
+/** A new order on a phone is filled a stage at a time: the products are the third, after a customer and a day. */
+const toProducts = async () => {
+  await user.type(await customerBox(), DEMO_CUSTOMERS[0].name);
+  await user.click(await optionNamed(starting(DEMO_CUSTOMERS[0].name)));
+  await next();
+  await next();
+};
 const windowOf = async (title: string) =>
   within(await screen.findByRole('dialog', { name: starting(title) }));
 const boxIn = (
@@ -104,6 +112,33 @@ describe('adding a customer from the order', () => {
     expect(boxIn(customer, words.lists.columns.name).value).toBe('Cô Hạnh');
   });
 
+  it('a phone, an address and its Google Maps link are sent together; a link that is not Google Maps’ waits, said at its box once the press was tried', async () => {
+    atWidth('phone');
+    const drawn = openApp('/orders/new', { as: LAN, language: 'vi' });
+    await user.type(await customerBox(), 'Cô Ba');
+    await user.click(await optionNamed(adds('Cô Ba')));
+    const customer = await windowOf(words.lists.customers.newTitle);
+    await user.type(boxIn(customer, words.lists.columns.phone), '0909123456');
+    await user.type(boxIn(customer, words.lists.columns.address), '12 Lê Lợi');
+    await user.click(customer.getByRole('button', { name: words.places.addLink }));
+    await user.type(boxIn(customer, words.places.link), 'https://example.com/x');
+
+    await user.click(customer.getByRole('button', { name: words.lists.customers.create }));
+
+    expect(await customer.findByText(words.places.invalid)).toBeTruthy();
+    expect(drawn.api.addCustomer).not.toHaveBeenCalled();
+    await user.clear(boxIn(customer, words.places.link));
+    await user.type(boxIn(customer, words.places.link), 'https://maps.app.goo.gl/abc');
+    await user.click(customer.getByRole('button', { name: words.lists.customers.create }));
+
+    await waitFor(async () => expect((await customerBox()).value).toBe('Cô Ba'));
+    expect(drawn.api.addCustomer).toHaveBeenCalledExactlyOnceWith({
+      id: AN_ID,
+      name: 'Cô Ba',
+      extra: { phone: '0909123456', address: '12 Lê Lợi', mapUrl: 'https://maps.app.goo.gl/abc' },
+    });
+  });
+
   it('a failed add is said in the window and keeps what was typed', async () => {
     atWidth('phone');
     openApp('/orders/new', {
@@ -125,6 +160,7 @@ describe('adding a product from the order', () => {
   it('asks the name, the unit and the price, says each at its box, and “Hủy” goes back with nothing chosen', async () => {
     atWidth('phone');
     const drawn = openApp('/orders/new', { as: LAN, language: 'vi' });
+    await toProducts();
     await user.type(await productBox(), 'Gạch');
     await user.click(await optionNamed(adds('Gạch')));
     const product = await windowOf(words.lists.products.newTitle);
@@ -145,6 +181,7 @@ describe('adding a product from the order', () => {
   it('starts the unit as the last one used: the unit of the order’s last line, else of the product last in the list', async () => {
     atWidth('phone');
     openApp('/orders/new', { as: LAN, language: 'vi' });
+    await toProducts();
     const last = DEMO_PRODUCTS.at(-1)!;
     await user.type(await productBox(), 'Mới');
     await user.click(await optionNamed(adds('Mới')));
@@ -180,6 +217,7 @@ describe('adding a product from the order', () => {
         );
       },
     });
+    await toProducts();
     await user.type(await productBox(), 'Gạch');
     await user.click(await optionNamed(adds('Gạch')));
     const product = await windowOf(words.lists.products.newTitle);
@@ -224,6 +262,7 @@ describe('adding a product from the order', () => {
   it('a product chosen by mistake is let go by emptying the box, and then no line is saved', async () => {
     atWidth('phone');
     openApp('/orders/new', { as: LAN, language: 'vi' });
+    await toProducts();
     await user.type(await productBox(), DEMO_PRODUCTS[1].code);
     await user.click(await optionNamed(starting(DEMO_PRODUCTS[1].name)));
     expect((await productBox()).value).toBe(DEMO_PRODUCTS[1].name);
@@ -246,6 +285,14 @@ describe('the order of someone who may not add', () => {
     await user.type(await customerBox(), 'zzzz');
     expect(await screen.findByText(words.lists.customers.noMatch)).toBeTruthy();
     expect(screen.queryByRole('option')).toBeNull();
+    // no customer may be chosen, so a walk-in buyer takes the order on to its products
+    await user.click(screen.getByRole('switch', { name: words.orders.walkIn }));
+    await user.type(
+      screen.getByRole('textbox', { name: starting(words.orders.walkInName) }),
+      'Khách',
+    );
+    await next();
+    await next();
     await user.type(await productBox(), 'zzzz');
     expect(await screen.findByText(words.lists.products.noMatch)).toBeTruthy();
   });

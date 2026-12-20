@@ -42,12 +42,14 @@ describe('Gallery, the samples', () => {
     expect(figure('With an icon').getByRole('button').querySelector('svg')).not.toBeNull();
     const colours = figure('In a colour').getAllByRole('button');
     expect(colours).toHaveLength(2 * (FLOW_COLOURS.length + 1));
-    expect(colours.filter((one) => one.getAttribute('data-variant') === 'filled')).toHaveLength(
-      FLOW_COLOURS.length + 1,
-    );
-    expect(colours.filter((one) => one.getAttribute('data-variant') === 'outline')).toHaveLength(
+    // A coloured main is a status button filled in its colour, a coloured other one outlined in it; the two with no colour keep the default look (no `data-look`).
+    expect(colours.filter((one) => one.getAttribute('data-look') === 'filled')).toHaveLength(
       FLOW_COLOURS.length,
     );
+    expect(colours.filter((one) => one.getAttribute('data-look') === 'outline')).toHaveLength(
+      FLOW_COLOURS.length,
+    );
+    expect(colours.filter((one) => one.getAttribute('data-look') === null)).toHaveLength(2);
     const frame = part().getByTitle<HTMLIFrameElement>('Wide, on a phone, at the phone’s width');
     atWidth('phone');
     act(() => {

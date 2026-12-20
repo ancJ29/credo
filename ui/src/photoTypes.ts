@@ -1,4 +1,4 @@
-import type { PhotoPlace, PlaceMissing } from '@credo/shared';
+import type { Language, PhotoPlace, PlaceMissing } from '@credo/shared';
 
 /** The camera view's frame as the page and the shrink read it: the video element, by its size alone, so that a page that only
  * passes it on needs no browser types. */
@@ -24,3 +24,11 @@ export type Camera = () => Promise<CameraFeed>;
 export type PlaceReading = { place: PhotoPlace } | { missing: PlaceMissing };
 /** The page's way to the place: one read, which never fails. */
 export type PlaceReader = () => Promise<PlaceReading>;
+
+/** The place of a fix in words (a street, a ward, a city) in a language, or none where a lookup gave nothing; the page's
+ * lookup never fails. */
+export type PlaceWords = (place: PhotoPlace, language: Language) => Promise<string | null>;
+
+/** What is written on a delivery's photo, line by line: the note and the driver, the place, the date and time by the
+ * phone's clock, and the credit where the place's words came from OpenStreetMap. */
+export type Stamp = { head: string; place: string; time: string; credit: string | null };

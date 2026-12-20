@@ -1,5 +1,5 @@
-import type { DeliveryRequest, FlowColour } from '@credo/shared';
-import { Anchor } from '@mantine/core';
+import type { DeliveryRequest, FlowColour, FlowIcon } from '@credo/shared';
+import { Anchor, Group } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
@@ -11,7 +11,10 @@ import { plainPress, useQuick } from '../quick';
 import { isLate, isUrgent } from '../deliveryMarks';
 import { DeliverySheet } from './DeliverySheet';
 import { StatusMarked } from './StatusMarked';
-import { addressOf } from './OrderParts';
+import { NoteMark } from '../components/atoms/NoteMark';
+import { StatusBadge } from '../components/atoms/StatusBadge';
+import { addressOf, mapUrlOf } from './OrderParts';
+import { MapLink } from '../components/atoms/MapLink';
 import classes from './DayDeliveries.module.css';
 
 /** A delivery request's own page: the office's, or the driver's (`own`). The id says the day it was made, which finds it. */
@@ -28,10 +31,17 @@ export function useDeliveryQuick(
     own = false,
     word,
     colour,
+    icon,
+    prices = true,
+    collects = true,
   }: {
     own?: boolean;
+    /** Draw the goods' prices and amounts, and the sum to collect: off for a person who is not drawn them. */
+    prices?: boolean;
+    collects?: boolean;
     word?: (request: DeliveryRequest) => string | undefined;
     colour?: (request: DeliveryRequest) => FlowColour | undefined;
+    icon?: (request: DeliveryRequest) => FlowIcon | undefined;
   } = {},
 ): { open: (id: string) => void; sheet: ReactNode } {
   const navigate = useNavigate();
@@ -40,9 +50,12 @@ export function useDeliveryQuick(
     <DeliverySheet
       own={own}
       codes={codes}
+      prices={prices}
+      collects={collects}
       request={shown}
       word={word?.(shown)}
       colour={colour?.(shown)}
+      icon={icon?.(shown)}
       onClose={close}
       onOpen={() => {
         close();
@@ -58,18 +71,33 @@ function Marked({
   request,
   word,
   colour,
+  icon,
   today,
+  pills = false,
 }: {
   request: DeliveryRequest;
   word: string | undefined;
   colour: FlowColour | undefined;
+  icon: FlowIcon | undefined;
   today: string;
+  /** The marks are the solid pills of `NoteMark`, after the badge on one line, in place of the tags. */
+  pills?: boolean;
 }) {
+  if (pills) {
+    return (
+      <Group gap={6} wrap="nowrap" component="span">
+        <StatusBadge status={request.state} word={word} stepColour={colour} stepIcon={icon} />
+        {isLate(request, today) && <NoteMark kind="late" />}
+        {isUrgent(request) && <NoteMark kind="urgent" />}
+      </Group>
+    );
+  }
   return (
     <StatusMarked
       status={request.state}
       word={word}
       stepColour={colour}
+      stepIcon={icon}
       late={isLate(request, today)}
       urgent={isUrgent(request)}
     />
@@ -85,7 +113,7 @@ const CELLS = {
   total: { heading: 'orders.total', oneLine: true, number: true },
   state: { heading: 'orders.stateHeading', oneLine: true, number: false },
 } as const;
-type Cell = keyof typeof CELLS;
+export type Cell = keyof typeof CELLS;
 
 /** Delivery requests as the app's table from 768, on the office's day and on one driver's: each its number, which
  * opens the quick view (`onQuick`) at a plain press and its page in a new tab, then the cells the page asks for; `sum`
@@ -97,8 +125,10 @@ export function DeliveryTable({
   sum,
   word,
   colour,
+  icon,
   today,
   onQuick,
+  pills,
 }: {
   requests: readonly DeliveryRequest[];
   cells: readonly Cell[];
@@ -108,20 +138,40 @@ export function DeliveryTable({
   word?: (request: DeliveryRequest) => string | undefined;
   /** The company's own colour for where a delivery stands, where it has one. */
   colour?: (request: DeliveryRequest) => FlowColour | undefined;
+  /** The company's own icon for where a delivery stands, where it has one. */
+  icon?: (request: DeliveryRequest) => FlowIcon | undefined;
   /** Today's day: the state is drawn with "Trễ" and "Gấp" where they hold. */
   today: string;
   onQuick: (id: string) => void;
+  /** The marks are drawn as `NoteMark`'s solid pills after the badge; left out, the tags as before. */
+  pills?: boolean;
 }) {
   const { t } = useTranslation();
   const money = useMoney();
   const drawn = (request: DeliveryRequest): Record<Cell, ReactNode> => ({
     driver: request.driver.name,
     customer: request.customer.name,
-    address: addressOf(request),
+    address: (
+      <>
+        {addressOf(request)}
+        {addressOf(request) !== '' && mapUrlOf(request) !== '' && (
+          <div onClick={(event) => event.stopPropagation()}>
+            <MapLink url={mapUrlOf(request)} />
+          </div>
+        )}
+      </>
+    ),
     order: request.order.number,
     total: money(request.total),
     state: (
-      <Marked request={request} word={word?.(request)} colour={colour?.(request)} today={today} />
+      <Marked
+        request={request}
+        word={word?.(request)}
+        colour={colour?.(request)}
+        icon={icon?.(request)}
+        today={today}
+        pills={pills}
+      />
     ),
   });
   // The range's table, with the driver's column, is the widest: it gives back room at a tablet's width.
@@ -164,6 +214,7 @@ export function useDeliveryRow(
   today: string,
   word: (request: DeliveryRequest) => string | undefined,
   colour: (request: DeliveryRequest) => FlowColour | undefined,
+  icon: (request: DeliveryRequest) => FlowIcon | undefined,
 ) {
   const navigate = useNavigate();
   return (
@@ -177,7 +228,13 @@ export function useDeliveryRow(
     ...(state
       ? {
           tag: (
-            <Marked request={request} word={word(request)} colour={colour(request)} today={today} />
+            <Marked
+              request={request}
+              word={word(request)}
+              colour={colour(request)}
+              icon={icon(request)}
+              today={today}
+            />
           ),
         }
       : {}),

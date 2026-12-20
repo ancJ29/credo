@@ -28,6 +28,7 @@ import {
   sha256Hex,
   storedUserSchema,
   type DeliveryRequest,
+  paymentStateOf,
   type Employee,
   type Order,
   type Reconciliation,
@@ -77,7 +78,8 @@ import {
   OPERATOR_NAME,
 } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
-import { ROOT_NAME, seedClient, seedDemo } from './generator';
+import { daysAround } from './demo-days';
+import { ROOT_NAME, seedClient, seedDemo, setDemoRootPassword } from './generator';
 import { FORGETTING_SINK } from './running/photo-store';
 
 const ORIGIN = 'http://localhost:3181';
@@ -119,6 +121,24 @@ describe('the demo generator', () => {
     expect(joined.session.operator.name).toBe(DEMO_INVITED_NAME);
   });
 
+  it('The demo root’s password is replaced by the caller’s own, and the first one no longer signs in', async () => {
+    const { storage } = memoryStorage();
+    const { rootPassword } = await seedDemo(storage);
+
+    await setDemoRootPassword(storage, 'a-password-of-my-own');
+
+    const app = appOn(storage);
+    const root = (password: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/sign-in',
+        headers: { 'x-device-id': 'device-aaaa-0001', 'x-client-code': DEMO_CODE },
+        payload: { name: ROOT_NAME, password },
+      });
+    expect((await root('a-password-of-my-own')).json()).toMatchObject({ user: { root: true } });
+    expect((await root(rootPassword)).statusCode).toBe(401);
+  });
+
   it('The demo client holds the data set’s customers and products, each under a minted id, with the stocked flag as the data set has it', async () => {
     const { records, storage } = memoryStorage();
     await seedDemo(storage);
@@ -151,6 +171,35 @@ describe('the demo generator', () => {
     expect(productSetup.customFields).toEqual(DEMO_PRODUCT_FIELDS);
     expect(DEMO_PRODUCTS.some((one) => !one.stocked)).toBe(true);
     expect(products.some(({ record }) => !record.stocked)).toBe(true);
+  });
+
+  it('The demo client’s closed days record the cash as paid, and three open orders are paid by hand by transfer: two in part and one whole', async () => {
+    const { records, storage } = memoryStorage();
+    await seedDemo(storage);
+
+    const held = [...records.values()].flatMap((value) => {
+      const list = value as { records?: { record: Order }[] };
+      return (list.records ?? []).flatMap(({ record }) =>
+        record.payments === undefined ? [] : [record],
+      );
+    });
+    const byHand = held.filter(({ payments }) => payments!.every(({ from }) => from === undefined));
+    expect(byHand.map(({ payments }) => payments![0].method)).toEqual([
+      'transfer',
+      'transfer',
+      'transfer',
+    ]);
+    expect(byHand.map((order) => paymentStateOf(order)).sort()).toEqual([
+      'paid',
+      'partial',
+      'partial',
+    ]);
+    // the closes recorded each delivered note's cash: a payment from the note, in cash
+    const closed = held.filter(({ payments }) => payments!.some(({ from }) => from !== undefined));
+    expect(closed.length).toBeGreaterThan(0);
+    expect(closed.every(({ payments }) => payments!.every(({ method }) => method === 'cash'))).toBe(
+      true,
+    );
   });
 
   it('stops the run when a list’s import is refused', async () => {
@@ -604,7 +653,7 @@ describe('the demo generator', () => {
         number: order.number,
         day: order.day,
         state: order.state,
-        customer: order.customer.code,
+        customer: 'code' in order.customer ? order.customer.code : '',
         lines: order.lines.map((line) => [line.code, line.quantity, line.amount]),
         total: order.total,
         request: order.request && [
@@ -636,11 +685,16 @@ describe('the demo generator', () => {
       // sent, with the drawn picture's bytes
       for (const request of requests.filter((one) => one.state === 'delivered')) {
         const mine = DEMO_DELIVERIES.find((one) => one.number === request.number)!;
-        const { url } = (await call('GET', `/api/deliveries/${request.id}/photo`, root)).json<{
-          url: string;
+        const { photos } = (await call('GET', `/api/deliveries/${request.id}/photo`, root)).json<{
+          photos: { url: string }[];
         }>();
-        const drawn = Buffer.from(DEMO_DELIVERY_PHOTOS[mine.id].split(',')[1], 'base64');
-        expect(kept.get(new URL(url).pathname)?.equals(drawn), request.number).toBe(true);
+        const drawn = DEMO_DELIVERY_PHOTOS[mine.id].map((one) =>
+          Buffer.from(one.split(',')[1], 'base64'),
+        );
+        expect(photos, request.number).toHaveLength(drawn.length);
+        photos.forEach(({ url }, at) =>
+          expect(kept.get(new URL(url).pathname)?.equals(drawn[at]), request.number).toBe(true),
+        );
       }
     });
 
@@ -671,6 +725,112 @@ describe('the demo generator', () => {
 
       expect(closed.map(shape)).toEqual(DEMO_RECONCILIATIONS.map(shape));
       expect(closed.some((one) => one.day === DEMO_TODAY)).toBe(false);
+    });
+
+    describe('the local copy’s days around today', () => {
+      /** A calendar day and a Vietnam time of it, in milliseconds. */
+      const vietnamAt = (day: string, time: string) => {
+        const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+        const [hour, minute] = time.split(':').map(Number) as [number, number];
+        return Date.UTC(year, month - 1, date, hour - 7, minute);
+      };
+      const TODAY = '2026-03-11';
+
+      /** The company seeded with `around` set, and each day's orders, requests and closings read back. */
+      async function seededAround(around: number) {
+        const { storage } = memoryStorage();
+        const { code, rootPassword } = await seedClient(
+          storage,
+          'around-1',
+          undefined,
+          undefined,
+          FORGETTING_SINK,
+          [],
+          undefined,
+          around,
+        );
+        const { call, signIn } = bff(storage, code);
+        const root = (await signIn(ROOT_NAME, rootPassword))!;
+        const orders: Order[] = [];
+        const requests: DeliveryRequest[] = [];
+        const closed: Reconciliation[] = [];
+        for (let offset = -15; offset <= 8; offset++) {
+          const day = addDays(TODAY, offset);
+          orders.push(
+            ...(await call('GET', copyRoute(dayCopy('orders', day)), root))
+              .json<{ data: StoredOrders }>()
+              .data.records.map(({ record }) => record),
+          );
+          requests.push(
+            ...(await call('GET', copyRoute(dayCopy('deliveries', day)), root))
+              .json<{ data: StoredDeliveries }>()
+              .data.records.map(({ record }) => record),
+          );
+          closed.push(
+            ...(await call('GET', copyRoute(dayCopy('closed-days', day)), root))
+              .json<{ data: StoredClosedDays }>()
+              .data.records.map(({ record }) => record),
+          );
+        }
+        return { orders, requests, closed };
+      }
+
+      it('makes each day’s orders as the days say: a draft alone, both cancels, the delivered ones with a time, and the past days closed', async () => {
+        const now = vietnamAt(TODAY, '12:00');
+        const { orders, requests, closed } = await seededAround(now);
+        const specs = daysAround(TODAY);
+        const around = orders.filter((one) => one.day >= addDays(TODAY, -14));
+
+        expect(around).toHaveLength(specs.length);
+        const count = (kind: string) => specs.filter((one) => one.kind === kind).length;
+        // a draft and an order not yet given its delivery note have no request
+        const placed = specs.filter((one) => one.kind !== 'draft' && one.kind !== 'ungiven');
+        expect(around.filter((one) => one.state === 'draft')).toHaveLength(count('draft'));
+        expect(around.filter((one) => one.state === 'cancelled')).toHaveLength(
+          count('order-cancelled'),
+        );
+        const aroundRequests = requests.filter(
+          (one) => one.day >= addDays(TODAY, -14) && one.day <= addDays(TODAY, 7),
+        );
+        expect(aroundRequests).toHaveLength(placed.length);
+        expect(aroundRequests.filter((one) => one.state === 'cancelled')).toHaveLength(
+          count('request-cancelled') + count('order-cancelled'),
+        );
+        const delivered = aroundRequests.filter((one) => one.state === 'delivered');
+        expect(delivered).toHaveLength(count('delivered'));
+        for (const one of delivered) expect(one.deliveredAt).toBeDefined();
+        // a time of today past the moment of the run is held at it
+        for (const one of around.filter((one) => one.day === TODAY)) {
+          expect(one.madeAt).toBeLessThanOrEqual(now);
+        }
+        // a driver's day before today is closed unless one of its requests still waits (a late delivery, "Trễ"): a day
+        // is closed where some driver has no waiting request, and none of today's or later
+        const driverDays = new Map<string, boolean>();
+        for (const one of placed.filter((spec) => spec.sentFor! < TODAY)) {
+          const key = `${one.sentFor!}|${one.driver!}`;
+          driverDays.set(key, (driverDays.get(key) ?? false) || one.kind === 'waiting');
+        }
+        const closedDays = [...new Set(closed.map((one) => one.day))].sort();
+        expect(closedDays).toEqual(
+          [
+            ...new Set(
+              [...driverDays].filter(([, waiting]) => !waiting).map(([key]) => key.split('|')[0]),
+            ),
+          ].sort(),
+        );
+      });
+
+      it('keeps the days’ own times when the run is before seven in the morning in Vietnam', async () => {
+        const { orders } = await seededAround(vietnamAt(TODAY, '05:00'));
+        const specs = daysAround(TODAY).filter((one) => one.day === TODAY);
+        const mine = orders
+          .filter((one) => one.day === TODAY)
+          .map((one) => one.madeAt)
+          .sort();
+
+        expect(mine).toEqual(specs.map((one) => vietnamAt(TODAY, one.time)).sort());
+        expect(Math.max(...mine)).toBeGreaterThan(vietnamAt(TODAY, '05:00'));
+      });
     });
 
     it('Each photo the data set holds is on its person, and no one else has one', async () => {

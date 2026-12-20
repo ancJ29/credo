@@ -1,17 +1,27 @@
 import {
+  ADDRESSES_MAX,
   ATTEMPTS,
   can,
   type Customer,
+  customerIdOf,
+  customerPlaces,
   type CustomerDoc,
   filledFrom,
+  isWalkIn,
   normalisePhone,
+  type OrderCustomer,
   phoneIsValid,
   phoneShown,
+  samePlace,
 } from '@credo/shared';
-import { Stack, TextInput } from '@mantine/core';
+import { Anchor, Stack, Text, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { MapLink } from '../components/atoms/MapLink';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { newId } from '../ids';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { Dialog } from '../components/organisms/Dialog';
@@ -21,14 +31,15 @@ import { mergeExtra } from '../ownTexts';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 import { usePhone } from '../usePhone';
-import { useCodesNow } from '../codeNow';
+import { customerCodeNow, useCodesNow } from '../codeNow';
 import { CustomerBlock } from './OrderParts';
+import { customerPathFor } from './personPaths';
 
 type Place = 'phone' | 'address';
 const PLACES: readonly Place[] = ['phone', 'address'];
 
 /** What a place holds in a customer, as a box holds it: a phone's digits alone. */
-const valueOf = (customer: Customer, place: Place) =>
+const valueOf = (customer: Pick<Customer, 'extra'>, place: Place) =>
   place === 'phone'
     ? normalisePhone(textIn(customer.extra['phone']))
     : textIn(customer.extra['address']).trim();
@@ -189,16 +200,41 @@ export function ContactBlock({
   customer,
   act,
   fill = true,
+  aside,
+  labelled,
 }: {
   page: PageProps;
-  customer: Customer;
+  customer: OrderCustomer;
   act?: boolean;
+  /** A copy whose name, phone and address a head above already draws (see `CustomerBlock`'s `aside`). */
+  aside?: OrderCustomer;
+  /** The block as labelled rows (see `CustomerBlock`'s `labelled`). */
+  labelled?: boolean;
   /** False where the copy is final (a delivered request's): its phone and address are never filled from the list (its code is still read from it). */
   fill?: boolean;
 }) {
-  const code = useCodesNow(page, ['customers'])('customers', customer);
-  if (!fill || !mayFill(page.user)) return <CustomerBlock customer={customer} code={code} />;
-  return <FilledBlock page={page} customer={customer} code={code} act={act} />;
+  const code = customerCodeNow(useCodesNow(page, ['customers']), customer);
+  if (!fill || !mayFill(page.user)) {
+    return (
+      <CustomerBlock
+        customer={customer}
+        code={code}
+        to={customerPathFor(page.user, customer)}
+        aside={aside}
+        labelled={labelled}
+      />
+    );
+  }
+  return (
+    <FilledBlock
+      page={page}
+      customer={customer}
+      code={code}
+      act={act}
+      aside={aside}
+      labelled={labelled}
+    />
+  );
 }
 
 function FilledBlock({
@@ -206,17 +242,21 @@ function FilledBlock({
   customer,
   code,
   act,
+  aside,
+  labelled,
 }: {
   page: PageProps;
-  customer: Customer;
+  customer: OrderCustomer;
   code: string;
   act?: boolean;
+  aside?: OrderCustomer | undefined;
+  labelled?: boolean | undefined;
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
   const [open, setOpen] = useState(false);
   const copy = useCopy('customers', page, { every: true });
-  const doc = copy.data?.records.find(({ record }) => record.id === customer.id) ?? null;
+  const doc = copy.data?.records.find(({ record }) => record.id === customerIdOf(customer)) ?? null;
   const shown = filledFrom(customer, doc?.record);
   const lacks = PLACES.filter((place) => valueOf(shown, place) === '');
   const copyLacks = PLACES.some((place) => valueOf(customer, place) === '');
@@ -230,13 +270,19 @@ function FilledBlock({
           : t('person.edit');
   return (
     <Stack gap="sm">
-      <CustomerBlock customer={shown} code={code} />
+      <CustomerBlock
+        customer={shown}
+        code={code}
+        to={customerPathFor(page.user, customer)}
+        aside={aside}
+        labelled={labelled}
+      />
       {act && doc !== null && copyLacks && (
         <ActionButton meaning="other" wide={phone} onClick={() => setOpen(true)}>
           {words}
         </ActionButton>
       )}
-      {open && doc !== null && (
+      {open && doc !== null && !isWalkIn(customer) && (
         <CustomerContact page={page} copy={customer} doc={doc} onClose={() => setOpen(false)} />
       )}
     </Stack>
@@ -250,8 +296,8 @@ export function FilledCustomer({
   children,
 }: {
   page: PageProps;
-  customer: Customer;
-  children: (filled: Customer) => ReactNode;
+  customer: OrderCustomer;
+  children: (filled: OrderCustomer) => ReactNode;
 }) {
   if (!mayFill(page.user)) return <>{children(customer)}</>;
   return <Filled page={page} customer={customer} children={children} />;
@@ -263,10 +309,132 @@ function Filled({
   children,
 }: {
   page: PageProps;
-  customer: Customer;
-  children: (filled: Customer) => ReactNode;
+  customer: OrderCustomer;
+  children: (filled: OrderCustomer) => ReactNode;
 }) {
   const copy = useCopy('customers', page, { every: true });
-  const doc = copy.data?.records.find(({ record }) => record.id === customer.id);
+  const doc = copy.data?.records.find(({ record }) => record.id === customerIdOf(customer));
   return <>{children(filledFrom(customer, doc?.record))}</>;
+}
+
+/**
+ * A delivery's address kept for its customer, from the office's delivery page: "Save the address for the customer" under the
+ * customer's block, drawn only for a customer who is a record the person may change, where the delivery's address is not empty
+ * and none of the customer's addresses is the same place. Confirmed, the address and its map link become the customer's
+ * main address (where there is none) or join their book; a full book (the main one and `ADDRESSES_MAX` others) draws the act
+ * disabled with its reason. A customer saved by someone else first is read again and the act judged again.
+ */
+export function KeepPlace({ page, customer }: { page: PageProps; customer: OrderCustomer }) {
+  if (isWalkIn(customer) || !mayFill(page.user)) return null;
+  return <Keep page={page} customer={customer} />;
+}
+
+function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
+  const { api } = page;
+  const { t } = useTranslation();
+  const phone = usePhone();
+  const client = useQueryClient();
+  const copy = useCopy('customers', page, { every: true });
+  const { busy, outcome, run } = useSave<null>(page);
+  const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [moved, setMoved] = useState(false);
+  const doc = copy.data?.records.find(({ record }) => record.id === customer.id) ?? null;
+  const address = textIn(customer.extra['address']).trim();
+  const mapUrl = textIn(customer.extra['mapUrl']).trim();
+  const places = doc === null ? [] : customerPlaces(doc.record);
+  const hasMain = doc !== null && textIn(doc.record.extra['address']).trim() !== '';
+  const book = places.slice(hasMain ? 1 : 0);
+  const full = hasMain && book.length >= ADDRESSES_MAX;
+  const offered =
+    doc !== null && address !== '' && !places.some((place) => samePlace(place, { address }));
+
+  async function keep(target: NonNullable<typeof doc>) {
+    setMoved(false);
+    const extra = hasMain
+      ? {
+          ...target.record.extra,
+          addresses: [...book, { id: newId(), address, ...(mapUrl ? { mapUrl } : {}) }],
+        }
+      : mergeExtra(target.record.extra, { address, mapUrl: mapUrl || undefined });
+    const sent = await run(async () => {
+      const result = await api.saveCustomer(target.record.id, {
+        version: target.v,
+        name: target.record.name,
+        extra,
+      });
+      return result.kind === 'conflict'
+        ? { kind: 'moved' as const, theirs: result.current }
+        : result;
+    });
+    if (sent === null) return;
+    if (sent.kind === 'moved') {
+      putDoc(client, 'customers', sent.theirs);
+      setMoved(true);
+      setOpen(false);
+      return;
+    }
+    putDoc(client, 'customers', sent.doc, sent.copy);
+    setSaved(true);
+    setOpen(false);
+  }
+
+  const problem =
+    outcome?.kind === 'failed'
+      ? t('lists.customers.saveFailed')
+      : outcome?.kind === 'forbidden'
+        ? t('lists.customers.saveForbidden')
+        : undefined;
+
+  return (
+    <Stack gap="sm">
+      {saved && (
+        <FormMessage kind="success">{t('contact.keepDone', { name: customer.name })}</FormMessage>
+      )}
+      {moved && (
+        <FormMessage kind="error">{t('contact.keepMoved', { name: customer.name })}</FormMessage>
+      )}
+      {offered && (
+        <>
+          <ActionButton
+            meaning="other"
+            wide={phone}
+            disabled={full}
+            onClick={() => {
+              setSaved(false);
+              setOpen(true);
+            }}
+          >
+            {t('contact.keep')}
+          </ActionButton>
+          {full && (
+            <Text size="sm">
+              {t('contact.keepFull', { max: ADDRESSES_MAX })}{' '}
+              <Anchor component={Link} to={`/customers/${customer.id}`}>
+                {customer.name}
+              </Anchor>
+            </Text>
+          )}
+        </>
+      )}
+      {open && offered && doc !== null && (
+        <Dialog
+          opened
+          sheet
+          onClose={() => setOpen(false)}
+          title={t('contact.keepTitle', { name: customer.name })}
+          problem={problem}
+          acts={{
+            main: { label: t('contact.keepSave'), onClick: () => void keep(doc), busy },
+            others: [{ label: t('parts.cancel'), onClick: () => setOpen(false) }],
+          }}
+        >
+          <Stack gap="xs">
+            <Text>{address}</Text>
+            {mapUrl !== '' && <MapLink url={mapUrl} />}
+          </Stack>
+        </Dialog>
+      )}
+    </Stack>
+  );
 }

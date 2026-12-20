@@ -6,12 +6,15 @@ import { flowKeySchema } from './flow-config';
 import { DAY_MS, filedIdSchema, idSchema } from './ids';
 import {
   type Customer,
+  ADDRESS_MAX,
   CUSTOMER_KIND,
   customerSchema,
+  mapUrlIsValid,
   priceSchema,
   type Product,
   unitSchema,
 } from './lists';
+import { phoneIsValid } from './phone';
 import { can, layersOf, resolvePermissions } from './permissions';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { storedOf } from './stored';
@@ -171,11 +174,19 @@ export function amountOf(price: number, quantity: number): number {
  * no version of its own, so a change of a product's `code`, `name`, `unit` or `price` is a form of these
  * two as well as of the product's. */
 export const ORDER_KIND: RecordKind = {
-  forms: [{ version: '20261215-1328-5e7b', migrate: null }],
+  forms: [
+    { version: '20261215-1328-5e7b', migrate: null },
+    // A walk-in buyer: a second shape of `customer`, which holds no customer's form, so a later customer
+    // form's migration gives nothing to a copy marked `walkIn`.
+    { version: '20261219-1612-d4a9', migrate: null },
+  ],
   holds: { customer: CUSTOMER_KIND },
 };
 export const REQUEST_KIND: RecordKind = {
-  forms: [{ version: '20261215-1552-a7e1', migrate: null }],
+  forms: [
+    { version: '20261215-1552-a7e1', migrate: null },
+    { version: '20261219-1612-e6b3', migrate: null },
+  ],
   holds: { customer: CUSTOMER_KIND },
 };
 
@@ -250,6 +261,46 @@ export const orderReturnSchema = z.strictObject({
 });
 export type OrderReturn = z.infer<typeof orderReturnSchema>;
 
+/** The most payments an order keeps: the closes of its parts and those recorded by hand. */
+export const PAYMENTS_MAX = 40;
+
+/** How a payment was made. */
+export const PAYMENT_METHODS = ['cash', 'transfer'] as const;
+export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
+export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+
+/** The person who recorded or cancelled a payment, as a record names a person (the root holds no id and no code). */
+const paymentPersonSchema = z.strictObject({
+  id: idSchema.nullable(),
+  code: codeSchema.nullable(),
+  name: nameSchema,
+});
+
+/** A sum taken against an order: its amount, the day it was taken, how, who recorded it (and when, on the server's
+ * clock), a note, the delivery whose close recorded it where a driver's day did, and when and by whom it was cancelled
+ * (a payment is never taken out, only cancelled, so the order keeps what was said). Its `id` is made by the page at the
+ * first press, so a press again is the same payment. */
+export const paymentSchema = z.strictObject({
+  id: idSchema,
+  amount: z.number().int().min(1).max(TOTAL_MAX),
+  day: daySchema,
+  method: paymentMethodSchema,
+  by: paymentPersonSchema,
+  at: z.number(),
+  note: z.string().trim().min(1).max(500).optional(),
+  from: z
+    .strictObject({ id: filedIdSchema('deliveries'), number: documentNumberSchema })
+    .optional(),
+  cancelled: z
+    .strictObject({
+      at: z.number(),
+      by: paymentPersonSchema,
+      reason: z.string().trim().min(1).max(200).optional(),
+    })
+    .optional(),
+});
+export type Payment = z.infer<typeof paymentSchema>;
+
 /** Why an order or a delivery was cancelled, as the person gave it in their own words. */
 export const cancelReasonSchema = z.string().trim().min(1).max(200);
 
@@ -268,6 +319,130 @@ export function notedAs<T extends { note?: string }>(held: T, note: string | und
   const { note: _was, ...rest } = held;
   return (note === '' ? rest : { ...rest, note }) as T;
 }
+
+/** What a refusal marks when an order's own date is outside what `orderableOn` allows. */
+export const ORDER_DATE_REFUSED = 'order-date';
+
+/** What a refusal marks when an order's planned delivery day is outside what `plannableOn` allows. */
+export const DELIVER_DATE_REFUSED = 'deliver-date';
+
+/** How many days before the day an order is typed in its own date may be. */
+export const ORDER_BEHIND_DAYS = 7;
+
+/** How many days after the day an order is typed in its own date may be. */
+export const ORDER_AHEAD_DAYS = 1;
+
+/** Whether an order typed in on `madeDay` may be dated `day`: from `ORDER_BEHIND_DAYS` before it to `ORDER_AHEAD_DAYS`
+ * after it. The one judge, for the server, the fake and the date box. */
+export const orderableOn = (madeDay: string, day: string) =>
+  dayIsValid(day) &&
+  day <= addDays(madeDay, ORDER_AHEAD_DAYS) &&
+  day >= addDays(madeDay, -ORDER_BEHIND_DAYS);
+
+/** Whether an order typed in on `madeDay` and dated `orderDay` may plan its delivery for `day`: from its own date to
+ * `SEND_AHEAD_DAYS` after the day it is typed in, so the plan always fits the send (`sendableOn`). */
+export const plannableOn = (madeDay: string, orderDay: string, day: string) =>
+  dayIsValid(day) && day >= orderDay && day <= addDays(madeDay, SEND_AHEAD_DAYS);
+
+/** The date an order was placed: its own, else the day it was typed in. The one way a screen reads "Ngày đặt". */
+export const orderDayOf = (order: Pick<Order, 'day' | 'orderedOn'>) => order.orderedOn ?? order.day;
+
+/** What a delivery keeps of its order: its id, its day, its own date and its urgent flag where held, and its number. */
+export const requestOrderOf = (
+  order: Pick<Order, 'id' | 'day' | 'orderedOn' | 'urgent' | 'number'>,
+): DeliveryRequest['order'] => ({
+  id: order.id,
+  day: order.day,
+  ...(order.orderedOn === undefined ? {} : { orderedOn: order.orderedOn }),
+  ...(order.urgent === undefined ? {} : { urgent: order.urgent }),
+  number: order.number,
+});
+
+/** An order with the dates a save sent set: `orderedOn` stored only where it is not the day typed in. Left out, the
+ * stored one stays. */
+export function datedAs(
+  held: Order,
+  body: Pick<SaveOrderRequest, 'orderedOn' | 'deliverOn'>,
+): Order {
+  let next = held;
+  if (body.orderedOn !== undefined) {
+    const { orderedOn: _was, ...rest } = next;
+    next = body.orderedOn === held.day ? rest : { ...rest, orderedOn: body.orderedOn };
+  }
+  if (body.deliverOn !== undefined) {
+    const { deliverOn: _was, ...rest } = next;
+    next = body.deliverOn === '' ? rest : { ...rest, deliverOn: body.deliverOn };
+  }
+  return next;
+}
+
+/** A walk-in buyer ("Khách lẻ") as an order or a delivery keeps them: no record behind it, so no id and no code. The
+ * phone, the address and the map link are in `extra` (`phone`, `address`, `mapUrl`), where a customer's copy holds them. */
+export const walkInSchema = z.strictObject({
+  walkIn: z.literal(true),
+  name: nameSchema,
+  extra: extraSchema,
+  schemaVersion: schemaVersionSchema.optional(),
+});
+export type WalkIn = z.infer<typeof walkInSchema>;
+
+/** What an order's or a delivery's `customer` holds: a customer's copy, or a walk-in buyer. */
+export const orderCustomerSchema = z.union([customerSchema, walkInSchema]);
+export type OrderCustomer = z.infer<typeof orderCustomerSchema>;
+
+/** Whether a copy is a walk-in buyer's. */
+export const isWalkIn = (customer: OrderCustomer): customer is WalkIn => 'walkIn' in customer;
+
+/** The id of the customer a copy was made from, or null for a walk-in buyer (no record). */
+export const customerIdOf = (customer: OrderCustomer): string | null =>
+  isWalkIn(customer) ? null : customer.id;
+
+/** The delivery's copy of an order's customer or buyer, with the address and the map link chosen at the send; a place with no link takes the copy's link away. The order's own copy is not changed. */
+export const withPlace = (
+  customer: OrderCustomer,
+  place: { address: string; mapUrl?: string } | undefined,
+): OrderCustomer => {
+  if (place === undefined) return customer;
+  const { mapUrl: _gone, ...extra } = customer.extra;
+  return {
+    ...customer,
+    extra: { ...extra, address: place.address, ...(place.mapUrl ? { mapUrl: place.mapUrl } : {}) },
+  };
+};
+
+/** A walk-in buyer as a save names them: the name, and the phone, the address and its map link when typed (a phone typed is checked). */
+export const walkInRequestSchema = z.strictObject({
+  name: nameSchema,
+  phone: z.string().refine(phoneIsValid, 'a phone').optional(),
+  address: z.string().trim().max(ADDRESS_MAX).optional(),
+  mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
+});
+export type WalkInRequest = z.infer<typeof walkInRequestSchema>;
+
+/** The copy an order keeps of a walk-in buyer: the one function for the server and the fake. */
+export function walkInCopyOf(request: WalkInRequest): WalkIn {
+  const extra: Record<string, unknown> = {};
+  if (request.phone) extra['phone'] = request.phone;
+  if (request.address) extra['address'] = request.address;
+  if (request.address && request.mapUrl) extra['mapUrl'] = request.mapUrl;
+  return { walkIn: true, name: request.name, extra };
+}
+
+/** The longest a carrier's name and its tracking code are. */
+export const CARRIER_MAX = 80;
+export const CARRIER_CODE_MAX = 60;
+
+/** How an order left with no company delivery ("Giao ngoài"): handed over at the counter, or sent with a carrier outside the
+ * company, by its name and, where it has one, its tracking code. */
+export const outsideSchema = z.discriminatedUnion('how', [
+  z.strictObject({ how: z.literal('counter') }),
+  z.strictObject({
+    how: z.literal('carrier'),
+    carrier: z.string().trim().min(1).max(CARRIER_MAX),
+    code: z.string().trim().min(1).max(CARRIER_CODE_MAX).optional(),
+  }),
+]);
+export type Outside = z.infer<typeof outsideSchema>;
 
 /** An order: its customer as at the order, the lines and total priced by the app, and its live
  * request (none for a draft, a cancelled order, or a confirmed one whose request was cancelled). A
@@ -288,7 +463,7 @@ export const orderSchema = z.strictObject({
     .array(z.strictObject({ item: z.string(), quantity: z.number() }))
     .max(LINES_MAX)
     .optional(),
-  customer: customerSchema,
+  customer: orderCustomerSchema,
   lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
   total: z.number().int().min(1).max(TOTAL_MAX),
   request: requestLinkSchema.nullable(),
@@ -296,6 +471,18 @@ export const orderSchema = z.strictObject({
   cancelReason: cancelReasonSchema.optional(),
   /** The office's note for the warehouse and the driver, copied to the delivery at each give. */
   note: noteSchema.optional(),
+  /** The date the customer placed the order, where it is not the day it was typed in (`day`); none is `day`. Read through `orderDayOf`. */
+  orderedOn: daySchema.optional(),
+  /** That a person marked the order urgent; none is not urgent. Shown while the order is open. Read through `orderOpen`. */
+  urgent: z.literal(true).optional(),
+  /** How the order left with no company delivery (counter or outside carrier); none for one that did not. Dropped by the reopen. */
+  outside: outsideSchema.optional(),
+  /** The day the office plans to deliver, chosen on the form while the order is a draft; none is none. The send window opens on it. */
+  deliverOn: daySchema.optional(),
+  /** The order this one was copied from: its id, with its number kept as a memo; none for an order made new. */
+  copiedFrom: z
+    .strictObject({ id: filedIdSchema('orders'), number: documentNumberSchema })
+    .optional(),
   /** The delivery of a confirmed order that was cancelled, and why: cleared when the order is given again. */
   dropped: z
     .strictObject({ number: documentNumberSchema, reason: cancelReasonSchema.optional() })
@@ -308,6 +495,8 @@ export const orderSchema = z.strictObject({
   returning: z.literal(true).optional(),
   /** The goods customers brought back after the delivery, oldest first; none for an order that nobody returned. The order stays fulfilled. Written by the return alone. */
   returns: z.array(orderReturnSchema).max(RETURNS_MAX).optional(),
+  /** The sums taken against the order, oldest first; none for an order nobody paid. Its state is worked out from them (`paymentStateOf`). Written by the payment routes and the close of a driver's day alone. */
+  payments: z.array(paymentSchema).max(PAYMENTS_MAX).optional(),
   /** The server's day at the confirm, for the order's goods held with no driver and day (`confirmFirst`); none for one confirmed before. */
   confirmedOn: daySchema.optional(),
   madeAt: z.number(),
@@ -334,9 +523,13 @@ export const deliveryRequestSchema = z
     order: z.strictObject({
       id: filedIdSchema('orders'),
       day: daySchema,
+      /** The order's own date where it is not its filing day (`day`), as the order holds it: the move's first day reads it through `orderDayOf`. */
+      orderedOn: daySchema.optional(),
+      /** The order's urgent flag as it was when the delivery was made, or last set while it waited. */
+      urgent: z.literal(true).optional(),
       number: documentNumberSchema,
     }),
-    customer: customerSchema,
+    customer: orderCustomerSchema,
     lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
     total: z.number().int().min(1).max(TOTAL_MAX),
     madeAt: z.number(),
@@ -360,14 +553,23 @@ export type DeliveryRequest = z.infer<typeof deliveryRequestSchema>;
  * customer's record as it is now: a place the copy already holds is never changed, and with no record
  * (the customer deleted since) the copy is returned as it is. The one function for the screen, the fake
  * and the server. */
-export function filledFrom(copy: Customer, record: Customer | null | undefined): Customer {
-  if (!record) return copy;
+export function filledFrom<C extends OrderCustomer>(
+  copy: C,
+  record: Customer | null | undefined,
+): C {
+  if (!record || isWalkIn(copy)) return copy;
   const extra: Record<string, unknown> = { ...copy.extra };
   for (const place of ['phone', 'address'] as const) {
     const held = copy.extra[place];
     const now = record.extra[place];
     if ((typeof held !== 'string' || held === '') && typeof now === 'string' && now !== '') {
       extra[place] = now;
+      // The map link comes with the address it fills, never beside another address.
+      if (place === 'address') {
+        const { mapUrl } = record.extra;
+        if (typeof mapUrl === 'string' && mapUrl !== '') extra['mapUrl'] = mapUrl;
+        else delete extra['mapUrl'];
+      }
     }
   }
   return { ...copy, extra };
@@ -587,11 +789,11 @@ export type SavedDelivery = z.infer<typeof savedDeliverySchema>;
 export function correctable(
   order: Pick<
     Order,
-    'state' | 'goods' | 'restGoods' | 'goodsOut' | 'returning' | 'delivered' | 'request'
+    'state' | 'goods' | 'restGoods' | 'goodsOut' | 'returning' | 'delivered' | 'request' | 'outside'
   >,
   live: Pick<DeliveryRequest, 'state' | 'status'> | null | undefined,
 ): boolean {
-  if (order.state !== 'confirmed') return false;
+  if (order.state !== 'confirmed' || order.outside !== undefined) return false;
   if (order.goods !== undefined || order.restGoods !== undefined || order.returning === true) {
     return false;
   }
@@ -621,11 +823,20 @@ export type CorrectOrderRequest = z.infer<typeof correctOrderRequestSchema>;
 export const seenRequestSchema = z.strictObject({ version: tagSchema });
 export type SeenRequest = z.infer<typeof seenRequestSchema>;
 
+/** An order marked urgent, or not, over the version read. */
+export const urgentOrderRequestSchema = z.strictObject({ version: tagSchema, urgent: z.boolean() });
+export type UrgentOrderRequest = z.infer<typeof urgentOrderRequestSchema>;
+
+const namesOneBuyer = (body: { customerId?: string; walkIn?: unknown }) =>
+  (body.customerId === undefined) !== (body.walkIn === undefined);
+
 /** A draft's save: the customer and the lines by id and quantity, never a price or a total. A
  * product twice is refused. `version` is absent for the first save and is the tag read after it;
  * the two routes each hold it to one of those, below. */
 export const saveOrderRequestSchema = z.strictObject({
-  customerId: idSchema,
+  /** The customer's id, or `walkIn` instead: a body names exactly one of the two. */
+  customerId: idSchema.optional(),
+  walkIn: walkInRequestSchema.optional(),
   lines: z
     .array(z.strictObject({ productId: idSchema, quantity: quantitySchema }))
     .min(1)
@@ -637,6 +848,10 @@ export const saveOrderRequestSchema = z.strictObject({
   extra: extraInputSchema,
   /** The note for the warehouse and the driver: left out, the stored one stays; `''` removes it. */
   note: z.string().trim().max(NOTE_MAX).optional(),
+  /** The date the customer placed the order: left out, the stored one stays; the day the order is typed in clears it. */
+  orderedOn: daySchema.optional(),
+  /** The planned delivery day: left out, the stored one stays; `''` clears it. */
+  deliverOn: z.union([daySchema, z.literal('')]).optional(),
   version: tagSchema.optional(),
 });
 export type SaveOrderRequest = z.infer<typeof saveOrderRequestSchema>;
@@ -647,12 +862,21 @@ export type SaveOrderRequest = z.infer<typeof saveOrderRequestSchema>;
  * lost. An add with none is refused. */
 export const firstSaveOrderRequestSchema = saveOrderRequestSchema
   .omit({ version: true })
-  .safeExtend({ id: filedIdSchema('orders') });
+  .safeExtend({
+    id: filedIdSchema('orders'),
+    /** The order this one is copied from, by its id; it must be one of the company's. */
+    copiedFrom: filedIdSchema('orders').optional(),
+    /** That the order is urgent from the start; left out, it is not. */
+    urgent: z.literal(true).optional(),
+  })
+  .refine(namesOneBuyer, 'a customer or a walk-in buyer, one of the two');
 export type FirstSaveOrderRequest = z.infer<typeof firstSaveOrderRequestSchema>;
 
 /** A save again: the tag the page read is required, and a malformed one is a 400, never read as a
  * version that moved. */
-export const resaveOrderRequestSchema = saveOrderRequestSchema.safeExtend({ version: tagSchema });
+export const resaveOrderRequestSchema = saveOrderRequestSchema
+  .safeExtend({ version: tagSchema })
+  .refine(namesOneBuyer, 'a customer or a walk-in buyer, one of the two');
 
 /** Confirming a draft, or sending a confirmed order again: the driver and the day, and the delivery's
  * `id`, the page's own, made at the press from its own date (`newFiledId`): it says the day the delivery
@@ -671,6 +895,13 @@ export const sendOrderRequestSchema = z.strictObject({
       (lines) => new Set(lines.map((line) => line.productId)).size === lines.length,
       'a product once',
     )
+    .optional(),
+  /** The address this delivery goes to, chosen or typed at the send (with its map link, where it has one); left out, the order's own. It is the delivery's alone. */
+  place: z
+    .strictObject({
+      address: z.string().trim().min(1).max(ADDRESS_MAX),
+      mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
+    })
     .optional(),
 });
 export type SendOrderRequest = z.infer<typeof sendOrderRequestSchema>;
@@ -693,6 +924,46 @@ export const cancelRequestSchema = z.strictObject({
   reason: cancelReasonSchema.optional(),
 });
 export type CancelRequest = z.infer<typeof cancelRequestSchema>;
+
+/** Taking a confirmed order back to draft over the version read. */
+export const reopenOrderRequestSchema = z.strictObject({ version: tagSchema });
+export type ReopenOrderRequest = z.infer<typeof reopenOrderRequestSchema>;
+
+/** Whether a confirmed order may go back to draft: nothing of it has left (no part delivered, its goods not out,
+ * nothing asked back). */
+export const mayReopen = (
+  order: Pick<Order, 'state' | 'goods' | 'returning' | 'delivered'>,
+): boolean =>
+  order.state === 'confirmed' &&
+  (order.delivered?.length ?? 0) === 0 &&
+  order.goods !== 'out' &&
+  order.returning !== true;
+
+/** An order left with no company delivery ("Giao ngoài"), over the version read: at the counter or with a carrier. */
+export const outsideOrderRequestSchema = z.strictObject({
+  version: tagSchema,
+  outside: outsideSchema,
+});
+export type OutsideOrderRequest = z.infer<typeof outsideOrderRequestSchema>;
+
+/** An order sent with a carrier marked delivered, over the version read. */
+export const outsideDoneRequestSchema = z.strictObject({ version: tagSchema });
+export type OutsideDoneRequest = z.infer<typeof outsideDoneRequestSchema>;
+
+/** Whether a confirmed order may leave with no company delivery: no live delivery, no part delivered, no goods asked back,
+ * and not sent outside already. */
+export const mayGoOutside = (
+  order: Pick<Order, 'state' | 'request' | 'delivered' | 'returning' | 'outside'>,
+): boolean =>
+  order.state === 'confirmed' &&
+  order.request === null &&
+  (order.delivered?.length ?? 0) === 0 &&
+  order.returning !== true &&
+  order.outside === undefined;
+
+/** Whether an order sent with a carrier waits for its delivery to be confirmed: still confirmed. */
+export const awaitsOutside = (order: Pick<Order, 'state' | 'outside'>): boolean =>
+  order.state === 'confirmed' && order.outside?.how === 'carrier';
 
 /** A driver's own waiting delivery that could not be made, over the version read: the reason is required. */
 export const failDeliveryRequestSchema = z.strictObject({
@@ -748,6 +1019,86 @@ export function returnProblem(
 export const withReturn = <T extends Pick<Order, 'returns'>>(order: T, one: OrderReturn): T => ({
   ...order,
   returns: [...(order.returns ?? []), one],
+});
+
+/** What was taken against an order: its payments not cancelled, added up. */
+export const paidOf = (order: Pick<Order, 'payments'>) =>
+  (order.payments ?? []).reduce((sum, one) => sum + (one.cancelled ? 0 : one.amount), 0);
+
+/** What is still to take: the total less what was taken, never below 0. */
+export const leftOf = (order: Pick<Order, 'total' | 'payments'>) =>
+  Math.max(0, order.total - paidOf(order));
+
+/** What was taken past the total (a total that dropped, or a close of a note already paid), never below 0. */
+export const overOf = (order: Pick<Order, 'total' | 'payments'>) =>
+  Math.max(0, paidOf(order) - order.total);
+
+export const PAYMENT_STATES = ['unpaid', 'partial', 'paid'] as const;
+export type PaymentState = (typeof PAYMENT_STATES)[number];
+
+/** An order's payment state, worked out and never typed: nothing taken is unpaid, less than the total partial, the total or more paid. */
+export const paymentStateOf = (order: Pick<Order, 'total' | 'payments'>): PaymentState => {
+  const paid = paidOf(order);
+  if (paid === 0) return 'unpaid';
+  return paid < order.total ? 'partial' : 'paid';
+};
+
+/** Whether the order's payment state is shown: a confirmed or fulfilled order, or any holding a payment. */
+export const paymentShown = (order: Pick<Order, 'state' | 'payments'>) =>
+  order.state === 'confirmed' || order.state === 'fulfilled' || (order.payments ?? []).length > 0;
+
+/** Whether an order takes a payment: confirmed or fulfilled; a draft and a cancelled order take none. */
+export const mayTakePayment = (order: Pick<Order, 'state'>) =>
+  order.state === 'confirmed' || order.state === 'fulfilled';
+
+/** A payment recorded by hand: its id (made by the page), the amount, the day, how and a note. */
+export const paymentRequestSchema = z.strictObject({
+  id: idSchema,
+  amount: z.number().int().min(1).max(TOTAL_MAX),
+  day: daySchema,
+  method: paymentMethodSchema,
+  note: noteSchema.optional(),
+});
+export type PaymentRequest = z.infer<typeof paymentRequestSchema>;
+
+/** A payment cancelled, with the reason where one is given. */
+export const cancelPaymentRequestSchema = z.strictObject({
+  reason: cancelReasonSchema.optional(),
+});
+export type CancelPaymentRequest = z.infer<typeof cancelPaymentRequestSchema>;
+
+/** Why an order refuses a payment, or none: `not-open` (a draft or cancelled order: a 409), `too-many` (the order holds
+ * `PAYMENTS_MAX`), `over` (more than is left), `day-ahead` and `day-behind` (the day is not today or up to
+ * `ORDER_BEHIND_DAYS` back). */
+export function paymentProblem(
+  order: Pick<Order, 'state' | 'total' | 'payments'>,
+  request: Pick<PaymentRequest, 'amount' | 'day'>,
+  today: string,
+): 'not-open' | 'too-many' | 'over' | 'day-ahead' | 'day-behind' | undefined {
+  if (!mayTakePayment(order)) return 'not-open';
+  if ((order.payments ?? []).length >= PAYMENTS_MAX) return 'too-many';
+  if (request.day > today) return 'day-ahead';
+  if (request.day < addDays(today, -ORDER_BEHIND_DAYS)) return 'day-behind';
+  if (request.amount > leftOf(order)) return 'over';
+  return undefined;
+}
+
+/** The order with a payment added at the end. */
+export const withPayment = <T extends Pick<Order, 'payments'>>(order: T, one: Payment): T => ({
+  ...order,
+  payments: [...(order.payments ?? []), one],
+});
+
+/** The order with the payment of this id cancelled; as it stands where it names none or the payment is already cancelled. */
+export const withPaymentCancelled = <T extends Pick<Order, 'payments'>>(
+  order: T,
+  id: string,
+  cancelled: NonNullable<Payment['cancelled']>,
+): T => ({
+  ...order,
+  payments: (order.payments ?? []).map((one) =>
+    one.id === id && !one.cancelled ? { ...one, cancelled } : one,
+  ),
 });
 
 /** An order or a delivery moved to another of the company's statuses inside its stage, over the version read. */
@@ -872,14 +1223,24 @@ export function madeDaysFor(day: string, today: string, to: string = day): strin
  * order, `extra` and the note. What the server made (the number, the prices, the total) and the day, which
  * nobody types, are never compared. */
 export const orderAddedAs = (
-  row: Pick<FirstSaveOrderRequest, 'customerId' | 'lines' | 'extra' | 'note'>,
+  row: Pick<
+    FirstSaveOrderRequest,
+    'customerId' | 'walkIn' | 'lines' | 'extra' | 'note' | 'orderedOn' | 'deliverOn' | 'urgent'
+  >,
   record: Order,
 ) =>
-  row.customerId === record.customer.id &&
+  (row.walkIn !== undefined
+    ? isWalkIn(record.customer) &&
+      record.customer.name === row.walkIn.name &&
+      sameValue(record.customer.extra, walkInCopyOf(row.walkIn).extra)
+    : row.customerId === customerIdOf(record.customer)) &&
   row.lines.length === record.lines.length &&
   row.lines.every(
     (line, at) =>
       line.productId === record.lines[at].productId && line.quantity === record.lines[at].quantity,
   ) &&
   sameValue(row.extra, record.extra) &&
-  (row.note ?? '') === (record.note ?? '');
+  (row.note ?? '') === (record.note ?? '') &&
+  (row.orderedOn ?? record.day) === orderDayOf(record) &&
+  (row.deliverOn ?? '') === (record.deliverOn ?? '') &&
+  (row.urgent ?? false) === (record.urgent ?? false);

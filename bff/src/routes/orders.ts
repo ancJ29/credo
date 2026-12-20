@@ -10,14 +10,24 @@ import {
   type Driver,
   driversOf,
   madeOn,
+  customerIdOf,
+  isWalkIn,
   orderAddedAs,
+  walkInCopyOf,
   type Order,
   orderRoutes,
+  requestOrderOf,
   GONE_CUSTOMER,
   goneProduct,
   priceLines,
   ROUTES,
   notedAs,
+  datedAs,
+  orderableOn,
+  orderDayOf,
+  plannableOn,
+  DELIVER_DATE_REFUSED,
+  ORDER_DATE_REFUSED,
   dayCode,
   nextDayNumber,
   firstSaveOrderRequestSchema,
@@ -30,6 +40,7 @@ import {
   saveOrderRequestSchema,
   sendableOn,
   sendOrderRequestSchema,
+  withPlace,
   serverDay,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -82,8 +93,12 @@ async function priced(
   body: z.infer<typeof saveOrderRequestSchema>,
   held: readonly { productId: string; code: string }[] = [],
 ) {
+  // A walk-in buyer is no record: the copy is made from the save alone, and no customer is read.
   const [customer, products] = await Promise.all([
-    customerOf(storage, body.customerId),
+    body.walkIn
+      ? walkInCopyOf(body.walkIn)
+      : // Both callers parse with a schema that names a customer or a walk-in buyer, one of the two.
+        customerOf(storage, body.customerId as string),
     productsOf(storage),
   ]);
   const lines = priceLines(body.lines, products);
@@ -100,12 +115,16 @@ async function priced(
   if (lines.kind !== 'priced') {
     throw new HttpError(400, 'Bad request', { details: 'a customer and products of the lists' });
   }
-  return { customer, lines: lines.lines, total: lines.total };
+  // The customer's other addresses stay in their book: they do not travel in every order and delivery.
+  if (isWalkIn(customer)) return { customer, lines: lines.lines, total: lines.total };
+  const { addresses: _book, ...extra } = customer.extra;
+  return { customer: { ...customer, extra }, lines: lines.lines, total: lines.total };
 }
 
 /** A draft's customer and each product of its lines are still in the lists, else a 400 that names the first one gone. */
 async function mustStillHold(storage: TenantStorage, order: Order) {
-  if (!(await customerOf(storage, order.customer.id))) {
+  const customerId = customerIdOf(order.customer);
+  if (customerId !== null && !(await customerOf(storage, customerId))) {
     throw new HttpError(400, 'Bad request', { details: GONE_CUSTOMER });
   }
   const held = new Set((await productsOf(storage)).map((product) => product.id));
@@ -149,6 +168,23 @@ async function mustBeOpen(storage: TenantStorage, day: string, driver: Driver) {
  * request one of its own day's (`records/deliveries.ts`). Each act that touches both is one write of both
  * lists or none (`changeAll`), so no stop leaves one without the other. Each act answers both, each as
  * its list now holds it. */
+/** An order's own date, where one is sent, is from a week before the day it was typed in to the day after it (400). */
+function mustBeOrderable(madeDay: string, orderedOn: string | undefined) {
+  if (orderedOn !== undefined && !orderableOn(madeDay, orderedOn)) {
+    throw new HttpError(400, 'Bad request', {
+      details: ORDER_DATE_REFUSED,
+    });
+  }
+}
+
+/** The planned delivery day, where one is held, is from the order's own date to 60 days after the day it is typed in
+ * (400). `orderDay` and `deliverOn` are the ones the save leaves the order with. */
+function mustBePlannable(madeDay: string, orderDay: string, deliverOn: string | undefined) {
+  if (deliverOn !== undefined && deliverOn !== '' && !plannableOn(madeDay, orderDay, deliverOn)) {
+    throw new HttpError(400, 'Bad request', { details: DELIVER_DATE_REFUSED });
+  }
+}
+
 export function registerOrderRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
@@ -179,7 +215,18 @@ export function registerOrderRoutes(
       );
       if (standing) return again(standing, standingCopy);
       mustBeToday(id, dateNow());
+      mustBeOrderable(day, body.orderedOn);
+      mustBePlannable(day, body.orderedOn ?? day, body.deliverOn);
       const { customer, lines, total } = await priced(storage, body);
+      // The order it is copied from is one of this company's, else a bad link; its number is kept beside its id as a memo.
+      const original = body.copiedFrom
+        ? (await readWhole(storage, listOf('orders', body.copiedFrom))).records.find(
+            ({ record }) => record.id === body.copiedFrom,
+          )?.record
+        : undefined;
+      if (body.copiedFrom && !original) {
+        throw new HttpError(400, 'Bad request', { details: 'an order of the company to copy' });
+      }
       // How the code is made, read once before the write: a save of it during this add applies to the next.
       const numbering = (await readDocumentSetup(storage, 'orders')).setup.numbering;
       const { put, answer, copy } = await change(request, listOf('orders', id), (list) => {
@@ -188,19 +235,24 @@ export function registerOrderRoutes(
         // The number is drawn in the day's own list, in the write of the order: a list moved by another
         // add is read again and the number drawn again.
         const count = nextDayNumber(list, 'orders', day);
-        const order: Order = {
-          id,
-          number: dayCode(numbering, day, count),
-          day,
-          state: 'draft',
-          customer,
-          lines,
-          total,
-          request: null,
-          madeAt: now(),
-          extra: body.extra,
-          ...(body.note ? { note: body.note } : {}),
-        };
+        const order: Order = datedAs(
+          {
+            id,
+            number: dayCode(numbering, day, count),
+            day,
+            state: 'draft',
+            customer,
+            lines,
+            total,
+            request: null,
+            madeAt: now(),
+            extra: body.extra,
+            ...(body.note ? { note: body.note } : {}),
+            ...(body.urgent ? { urgent: true as const } : {}),
+            ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
+          },
+          body,
+        );
         return { put: [order], numbering: { ...list.numbering, orders: count }, answer: null };
       });
       // Pressed at the same moment as another: the one that wrote first is the order.
@@ -220,11 +272,22 @@ export function registerOrderRoutes(
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
       mustBeDraft(held);
+      mustBeOrderable(held.record.day, body.orderedOn);
+      // The plan is judged against the date the save leaves: the one it sends, else the stored one, and the plan it
+      // sends, else the stored one (a new date after a kept plan is refused).
+      mustBePlannable(
+        held.record.day,
+        body.orderedOn ?? orderDayOf(held.record),
+        body.deliverOn ?? held.record.deliverOn,
+      );
       const { customer, lines, total } = await priced(request.storage, body, held.record.lines);
       const saved = await change(request, listOf('orders', id), (list) => {
         mustBeDraft(mustFind(list, id));
         return saveOver(list, id, body.version, (found) =>
-          notedAs({ ...found, customer, lines, total, extra: body.extra }, body.note),
+          datedAs(
+            notedAs({ ...found, customer, lines, total, extra: body.extra }, body.note),
+            body,
+          ),
         );
       });
       return { ...entered(request, entry, saved), request: null };
@@ -278,7 +341,6 @@ export function registerOrderRoutes(
     const body = said;
     const { storage } = request;
     const id = filedIdOf(request, 'orders');
-    const day = madeOn(id) as string;
     const held = await findFiled(storage, 'orders', id);
     const order = held.record;
     const { request: sent } = await shown(storage, order);
@@ -299,13 +361,13 @@ export function registerOrderRoutes(
     mustBeToday(body.id, dateNow());
     const allowed = confirming
       ? order.state === 'draft'
-      : order.state === 'confirmed' && sent === null;
+      : order.state === 'confirmed' && sent === null && order.outside === undefined;
     if (held.v !== body.version || !allowed) throw conflict(held);
     // A draft is confirmed only with the customer and the products it names still in the lists: an
     // order already confirmed keeps what it was made with, and a send again needs none of them.
     if (confirming) await mustStillHold(storage, order);
     const driver = await driverOf(storage, body.driverId);
-    if (!driver || !sendableOn(day, madeOn(body.id) as string, body.day)) {
+    if (!driver || !sendableOn(orderDayOf(order), madeOn(body.id) as string, body.day)) {
       throw new HttpError(400, 'Bad request', {
         details: 'a driver who delivers, on or after the order’s day, not too far from today',
       });
@@ -351,8 +413,8 @@ export function registerOrderRoutes(
           day: body.day,
           state: 'waiting',
           driver,
-          order: { id, day, number: order.number },
-          customer: order.customer,
+          order: requestOrderOf(order),
+          customer: withPlace(order.customer, body.place),
           lines: given,
           total: given.reduce((sum, line) => sum + line.amount, 0),
           madeAt: now(),

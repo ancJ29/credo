@@ -16,7 +16,7 @@ describe('a company’s statuses and rules as the operator sets them', () => {
     const save = (flow: unknown) => saveClientFlowRequestSchema.safeParse({ flow, version: null });
     expect(save(DEFAULT_FLOW).success).toBe(true);
     expect(save(DEMO_OWN_STATUSES).success).toBe(true);
-    const refused = save({ ...DEFAULT_FLOW, rules: [DEFAULT_FLOW.rules[1]] });
+    const refused = save({ ...DEFAULT_FLOW, rules: [] });
     expect(refused.success).toBe(false);
     expect(refused.error?.issues.map((issue) => issue.message)).toEqual([
       expect.stringMatching(/^unentered at /) as string,

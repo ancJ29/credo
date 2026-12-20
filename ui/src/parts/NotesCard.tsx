@@ -1,0 +1,184 @@
+import type {
+  DeliveryRequest,
+  FlowColour,
+  FlowIcon,
+  Language,
+  Reconciliation,
+} from '@credo/shared';
+import type { CSSProperties } from 'react';
+import { IconChevronRight, IconLock, IconSquarePlus } from '@tabler/icons-react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { NoteMark } from '../components/atoms/NoteMark';
+import { StatusBadge } from '../components/atoms/StatusBadge';
+import { flowTone, STATUS_BUTTON } from '../design-system/tokens';
+import { isLate, isUrgent } from '../deliveryMarks';
+import { minuteOf } from '../day';
+import { useMoney } from '../number';
+import { type Cell, DeliveryTable, deliveryPath } from './DayDeliveries';
+import classes from './NotesCard.module.css';
+
+/** The letters of a driver's circle: the first letters of the last two words of the name ("Đặng Hoài Nam" is HN). */
+const lettersOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .flatMap((word) => {
+      const letter = /\p{L}/u.exec(word);
+      return letter ? [letter[0].toUpperCase()] : [];
+    })
+    .slice(-2)
+    .join('');
+
+/** The notes of a day in the order a driver's card draws them: late first, then urgent, then the rest by number. */
+export function sortedNotes(notes: readonly DeliveryRequest[], today: string): DeliveryRequest[] {
+  const rank = (note: DeliveryRequest) => (isLate(note, today) ? 0 : isUrgent(note) ? 1 : 2);
+  return [...notes].sort(
+    (a, b) => rank(a) - rank(b) || (a.number < b.number ? -1 : a.number > b.number ? 1 : 0),
+  );
+}
+
+/**
+ * One driver's card on the delivery notes list: the driver's circle and name with how many notes they hold (and, from
+ * 1200, how many are delivered), the day's close row inside it (a link to the close: open, grey, with the sum to bring
+ * back; closed, green, with the time and whether the cash matched), then the notes: a phone's row is the customer over
+ * the number (the marks before it) and the total over the badge, a tablet's the same on one line, and from 1200 a table.
+ */
+export function NotesCard({
+  driver,
+  notes,
+  day,
+  today,
+  whole,
+  wide,
+  collects,
+  toCollect,
+  delivered,
+  closed,
+  language,
+  cells,
+  word,
+  colour,
+  icon,
+  onQuick,
+}: {
+  driver: { id: string; name: string };
+  notes: readonly DeliveryRequest[];
+  day: string;
+  today: string;
+  /** Every day is read: the count and the sum are of all the notes, so they are drawn only then. */
+  whole: boolean;
+  /** From 1200: the table and the close pill in the head. */
+  wide: boolean;
+  /** The sum a note collects is drawn to this person. */
+  collects: boolean;
+  /** The sum the driver brings back, of the delivered notes. */
+  toCollect: number;
+  delivered: number;
+  closed: Reconciliation | undefined;
+  language: Language;
+  cells: readonly Cell[];
+  word: (note: DeliveryRequest) => string | undefined;
+  colour: (note: DeliveryRequest) => FlowColour | undefined;
+  icon: (note: DeliveryRequest) => FlowIcon | undefined;
+  onQuick: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  const money = useMoney();
+  const gap = closed?.difference ?? 0;
+  const tone = flowTone('success');
+  const close = (
+    <Link
+      to={`/deliveries/${day}/drivers/${driver.id}`}
+      className={classes.close}
+      aria-label={t('reconcile.openFor', { name: driver.name })}
+      data-closed={closed ? '' : undefined}
+      style={
+        closed && tone
+          ? ({ '--close-bg': tone.tint, '--close-ink': tone.text } as CSSProperties)
+          : ({ '--close-bg': STATUS_BUTTON.plain.bg } as CSSProperties)
+      }
+    >
+      {closed ? <IconLock size={20} aria-hidden /> : <IconSquarePlus size={20} aria-hidden />}
+      <span className={classes.closeText}>
+        <span className={classes.closeName}>{t('reconcile.open')}</span>
+        <span className={classes.closeLine}>
+          {closed
+            ? t('reconcile.rowClosedAt', { time: minuteOf(closed.closedAt, language) })
+            : collects
+              ? t('orders.collectTotal')
+              : t('reconcile.dayOpen')}
+        </span>
+      </span>
+      <span className={classes.closeValue}>
+        {closed
+          ? gap === 0
+            ? t('reconcile.rowMatch')
+            : gap < 0
+              ? t('reconcile.rowShort', { amount: money(-gap) })
+              : t('reconcile.rowOver', { amount: money(gap) })
+          : collects && whole
+            ? money(toCollect)
+            : ''}
+      </span>
+      <IconChevronRight size={18} aria-hidden />
+    </Link>
+  );
+  return (
+    <section className={classes.card} aria-label={driver.name}>
+      <div className={classes.head}>
+        <span className={classes.letters} aria-hidden>
+          {lettersOf(driver.name)}
+        </span>
+        <div className={classes.who}>
+          <h3 className={classes.name}>{driver.name}</h3>
+          {wide && whole && (
+            <span className={classes.count}>
+              {t('orders.notesOfDone', { n: notes.length, done: delivered })}
+            </span>
+          )}
+        </div>
+        {!wide && whole && (
+          <span className={classes.count}>{t('orders.notesOf', { n: notes.length })}</span>
+        )}
+        {wide && close}
+      </div>
+      {!wide && close}
+      {wide ? (
+        <div className={classes.table}>
+          <DeliveryTable
+            pills
+            requests={notes}
+            word={word}
+            colour={colour}
+            icon={icon}
+            today={today}
+            cells={cells}
+            label={driver.name}
+            onQuick={onQuick}
+          />
+        </div>
+      ) : (
+        notes.map((note) => (
+          <Link key={note.id} to={deliveryPath(note)} className={classes.row}>
+            <span className={classes.customer}>{note.customer.name}</span>
+            <span className={classes.number}>
+              {isLate(note, today) && <NoteMark kind="late" />}
+              {isUrgent(note) && <NoteMark kind="urgent" />}
+              <span className={classes.code}>{note.number}</span>
+            </span>
+            {collects && <span className={classes.total}>{money(note.total)}</span>}
+            <span className={classes.state}>
+              <StatusBadge
+                size="sm"
+                status={note.state}
+                word={word(note)}
+                stepColour={colour(note)}
+                stepIcon={icon(note)}
+              />
+            </span>
+          </Link>
+        ))
+      )}
+    </section>
+  );
+}

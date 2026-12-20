@@ -1,5 +1,5 @@
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { ORDER_LIST_DAYS, phoneShown } from '@credo/shared';
+import { isWalkIn, ORDER_LIST_DAYS, phoneShown } from '@credo/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -21,6 +21,11 @@ const unsent = DEMO_ORDERS.find(
 );
 const cancelled = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'cancelled');
 const delivered = DEMO_ORDERS.find((one) => one.state === 'fulfilled')!;
+/** The customer of a demo order, which is never a walk-in buyer. */
+const customerOf = (order: { customer: (typeof DEMO_ORDERS)[number]['customer'] }) => {
+  if (isWalkIn(order.customer)) throw new Error('a walk-in buyer');
+  return order.customer;
+};
 const orderTitle = (number: string) => words.orders.orderTitle.replace('{{number}}', number);
 
 /** What only the order's page has: its way back to the list. The quick view's title reads as the page's, so a test never waits for that. */
@@ -47,7 +52,7 @@ describe('the orders’ quick view', () => {
 
     const sheet = await sheetOf(draft);
     expect(sheet.getByText(words.orders.state.draft)).toBeTruthy();
-    expect(sheet.getByText(draft.customer.code)).toBeTruthy();
+    expect(sheet.getByText(customerOf(draft).code)).toBeTruthy();
     expect(sheet.getByText(draft.lines[0].name, { exact: false })).toBeTruthy();
     expect(
       sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
@@ -100,6 +105,34 @@ describe('the orders’ quick view', () => {
     expect((await sheetOf(unsent)).getByText(words.orders.notSent)).toBeTruthy();
   });
 
+  it('says the planned day of an order with no request, nothing delivered and not done, and none otherwise; a walk-in buyer’s order wears its tag', async () => {
+    if (!unsent) throw new Error('no such order in the data set');
+    const planned = { ...unsent, deliverOn: '2027-01-15' };
+    const part = {
+      id: sent.request!.id,
+      number: sent.request!.number,
+      day: sent.request!.day,
+      lines: sent.lines,
+    };
+    const walkIn = { ...draft, customer: { walkIn: true as const, name: 'Anh Ba', extra: {} } };
+    const cases = [
+      { order: planned, said: true },
+      { order: { ...planned, delivered: [part] }, said: false },
+      { order: { ...planned, state: 'fulfilled' as const }, said: false },
+    ];
+    for (const { order, said } of cases) {
+      const { unmount } = openApp('/orders', { as: LAN, language: 'vi', override: listing(order) });
+      await user.click(await numberOf(order));
+      const sheet = await sheetOf(order);
+      expect(!!sheet.queryByText(new RegExp(`${words.orders.deliverOn}: `))).toBe(said);
+      expect(sheet.queryByText(words.orders.walkIn)).toBeNull();
+      unmount();
+    }
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(walkIn) });
+    await user.click(await numberOf(walkIn));
+    expect((await sheetOf(walkIn)).getByText(words.orders.walkIn)).toBeTruthy();
+  });
+
   it('offers “Sửa” on a draft to whoever may edit, and on no other order', async () => {
     const orders = [draft, sent, ...(cancelled ? [cancelled] : [])];
     openApp('/orders', { as: LAN, language: 'vi', override: listing(...orders) });
@@ -118,7 +151,8 @@ describe('the orders’ quick view', () => {
     await user.click(await numberOf(delivered));
 
     const sheet = await sheetOf(delivered);
-    expect(sheet.getByText(words.orders.state.fulfilled)).toBeTruthy();
+    // a company that sets nothing says it as the legacy app did
+    expect(sheet.getByText('Đã giao')).toBeTruthy();
     expect(sheet.queryByRole('button', { name: words.person.edit })).toBeNull();
   });
 
@@ -188,9 +222,7 @@ describe('the orders’ quick view', () => {
   it('is a panel only from 768: a phone’s press opens the page at once, with no panel', async () => {
     atWidth('phone');
     openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
-    await user.click(
-      (await screen.findAllByRole('button', { description: new RegExp(draft.number) }))[0],
-    );
+    await user.click((await screen.findAllByRole('link', { name: new RegExp(draft.number) }))[0]);
 
     // a phone's record page draws the dock, whose back is its way out
     expect(await screen.findByRole('button', { name: words.dock.back })).toBeTruthy();
@@ -212,7 +244,7 @@ describe('the orders’ quick view, codes of today', () => {
     const moved = (spied: Spied, original: Parameters<typeof changeCodes>[1]) => {
       holdOrders(spied, [sent]);
       changeCodes(spied, original, {
-        customers: { [sent.customer.id]: 'KH-7001' },
+        customers: { [customerOf(sent).id]: 'KH-7001' },
         products: { [item.productId]: 'SP-7001' },
       });
     };
@@ -222,7 +254,7 @@ describe('the orders’ quick view, codes of today', () => {
     const sheet = await sheetOf(sent);
     expect(await sheet.findByText('KH-7001')).toBeTruthy();
     expect(sheet.getByText(`SP-7001 · ${item.name}`)).toBeTruthy();
-    expect(sheet.queryByText(sent.customer.code)).toBeNull();
+    expect(sheet.queryByText(customerOf(sent).code)).toBeNull();
     drawn.unmount();
 
     const read = openApp('/orders', {
@@ -236,7 +268,7 @@ describe('the orders’ quick view, codes of today', () => {
     await user.click(await numberOf(sent));
 
     const kept = await sheetOf(sent);
-    expect(kept.getByText(sent.customer.code)).toBeTruthy();
+    expect(kept.getByText(customerOf(sent).code)).toBeTruthy();
     expect(kept.getByText(`${item.code} · ${item.name}`)).toBeTruthy();
     expect(read.api.customersCopy).not.toHaveBeenCalled();
     expect(read.api.productsCopy).not.toHaveBeenCalled();

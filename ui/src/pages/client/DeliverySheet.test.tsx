@@ -1,6 +1,7 @@
-import { addDays, MADE_DAYS } from '@credo/shared';
+import type { OrderCustomer } from '@credo/shared';
+import { addDays, customerIdOf, MADE_DAYS } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { daysRead, holdRequests, wholeLine, windowFor } from '../../../tests/deliveries';
@@ -15,6 +16,9 @@ const user = userEvent.setup({ delay: null });
 const LAN = 'EMP-0001';
 const TUNG = person('EMP-0005');
 const todays = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY);
+const codeOfCustomer = (customer: OrderCustomer): string =>
+  'code' in customer ? customer.code : '';
+
 const waiting = todays.find((one) => one.state === 'waiting' && one.driver.id === TUNG.id)!;
 const delivered = {
   ...todays.find((one) => one.state === 'delivered' && one.driver.id === TUNG.id)!,
@@ -24,8 +28,17 @@ const title = (number: string) => words.orders.requestTitle.replace('{{number}}'
 
 /** What only the page has: its way back to the list. The quick view's title reads as the page's, so a test never waits for that. */
 const onPage = () => screen.findByRole('link', { name: words.reconcile.back });
+/** The link of a note: a table's own number (a tablet's list), or a row's whole line, which holds the number. */
 const numberOf = (request: { number: string }) =>
-  screen.findByRole('link', { name: request.number });
+  screen.findByRole('link', { name: new RegExp(request.number) });
+/** The press of a card of the driver's own list: the customer's name, the card's link to the page. */
+const cardOf = async (request: { number: string; customer: { name: string } }) => {
+  await screen.findAllByTestId('driver-card');
+  const card = screen
+    .getByText(request.number)
+    .closest<HTMLElement>('[data-testid="driver-card"]')!;
+  return within(card).getByRole('link', { name: request.customer.name });
+};
 const sheetOf = async (request: { number: string }) =>
   within(await screen.findByRole('dialog', { name: title(request.number) }));
 const listing = (...requests: typeof todays) => ({
@@ -45,7 +58,7 @@ describe('the deliveries’ quick view, from the day’s list', () => {
       sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([words.orders.sentTitle, words.orders.customer, words.orders.lines]);
     expect(sheet.getByText(waiting.order.number)).toBeTruthy();
-    expect(sheet.getByText(waiting.customer.code)).toBeTruthy();
+    expect(sheet.getByText(codeOfCustomer(waiting.customer))).toBeTruthy();
     const rows = sheet.getAllByRole('listitem');
     expect(rows).toHaveLength(waiting.lines.length + 1);
     expect(rows.at(-1)!.textContent).toContain(words.orders.collectTotal);
@@ -84,9 +97,7 @@ describe('the deliveries’ quick view, from the day’s list', () => {
   it('is a panel only from 768: a phone’s press opens the page at once, with no panel', async () => {
     atWidth('phone');
     openApp('/deliveries', { as: LAN, language: 'vi', ...listing(waiting) });
-    await user.click(
-      (await screen.findAllByRole('button', { description: new RegExp(waiting.number) }))[0],
-    );
+    await user.click(await numberOf(waiting));
 
     // a phone's record page draws the dock, whose back is its way out
     await screen.findByRole('button', { name: words.dock.back });
@@ -94,20 +105,19 @@ describe('the deliveries’ quick view, from the day’s list', () => {
   });
 });
 
-describe('the deliveries’ quick view, from a driver’s day', () => {
+describe('a driver’s day, whose rows open the page and no panel', () => {
   const day = `/deliveries/${DEMO_TODAY}/drivers/${TUNG.id}`;
 
-  it('keeps the cash typed while a panel opens and closes, and the save still sends it', async () => {
+  it('draws each note as a row that leads to its page, and the cash typed still goes with the close', async () => {
     const { api } = openApp(day, { as: LAN, language: 'vi' });
     const cash = await screen.findByLabelText<HTMLInputElement>(words.reconcile.cash);
     await user.type(cash, '47380000');
 
-    await user.click(await numberOf(delivered));
-    await sheetOf(delivered);
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await numberOf(delivered)).getAttribute('href')).toBe(`/deliveries/${delivered.id}`);
+    expect((await numberOf(waiting)).getAttribute('href')).toBe(`/deliveries/${waiting.id}`);
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect((await screen.findByLabelText<HTMLInputElement>(words.reconcile.cash)).value).toBe(
-      '47.380.000',
+      '47.380.000 đ',
     );
 
     await user.click(await screen.findByRole('button', { name: words.reconcile.close }));
@@ -119,24 +129,23 @@ describe('the deliveries’ quick view, from a driver’s day', () => {
     );
   });
 
-  it('opens a waiting one from its own table, and closes the confirm of the close as the panel opens', async () => {
+  it('opens a waiting one on its own page by a press on its row, with no panel', async () => {
     openApp(day, { as: LAN, language: 'vi' });
     await user.type(await screen.findByLabelText(words.reconcile.cash), '47380000');
     await user.click(await screen.findByRole('button', { name: words.reconcile.close }));
     await screen.findByRole('button', { name: words.reconcile.closeConfirm });
 
     await user.click(await numberOf(waiting));
-    await sheetOf(waiting);
-    expect(screen.queryByRole('button', { name: words.reconcile.closeConfirm })).toBeNull();
-    await user.click((await sheetOf(waiting)).getByRole('button', { name: words.parts.openPage }));
     await onPage();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: words.reconcile.closeConfirm })).toBeNull();
   });
 });
 
 describe('the deliveries’ quick view, from “Giao hàng của tôi”', () => {
   it('opens a waiting card as a panel whose foot leads to the page where the driver delivers', async () => {
     const { api } = openApp('/my-deliveries', { as: 'EMP-0005', language: 'vi' });
-    await user.click(await screen.findByRole('link', { name: new RegExp(waiting.number) }));
+    await user.click(await cardOf(waiting));
 
     const sheet = await sheetOf(waiting);
     expect(sheet.queryByRole('button', { name: words.parts.openPage })).toBeNull();
@@ -149,7 +158,7 @@ describe('the deliveries’ quick view, from “Giao hàng của tôi”', () =>
 
   it('leads a delivered card to its own page by “Mở trang đầy đủ”', async () => {
     openApp('/my-deliveries?tab=delivered', { as: 'EMP-0005', language: 'vi' });
-    await user.click(await screen.findByRole('link', { name: new RegExp(delivered.number) }));
+    await user.click(await cardOf(delivered));
 
     const sheet = await sheetOf(delivered);
     expect(sheet.queryByRole('button', { name: words.myDeliveries.open })).toBeNull();
@@ -164,7 +173,7 @@ describe('the deliveries’ quick view, from “Giao hàng của tôi”', () =>
       language: 'vi',
       override: (spied) => holdRequests(spied, [old]),
     });
-    await user.click(await screen.findByRole('link', { name: new RegExp(old.number) }));
+    await user.click(await cardOf(old));
     await user.click((await sheetOf(old)).getByRole('button', { name: words.myDeliveries.open }));
 
     expect(await screen.findByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
@@ -173,7 +182,7 @@ describe('the deliveries’ quick view, from “Giao hàng của tôi”', () =>
   it('opens the page at once on a phone, with no panel', async () => {
     atWidth('phone');
     openApp('/my-deliveries', { as: 'EMP-0005', language: 'vi' });
-    await user.click(await screen.findByRole('link', { name: new RegExp(waiting.number) }));
+    await user.click(await cardOf(waiting));
 
     expect(await screen.findByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -189,7 +198,7 @@ describe('the deliveries’ quick view, codes of today', () => {
       override: (spied, original) => {
         holdRequests(spied, [waiting]);
         changeCodes(spied, original, {
-          customers: { [waiting.customer.id]: 'KH-7001' },
+          customers: { [customerIdOf(waiting.customer)!]: 'KH-7001' },
           products: { [item.productId]: 'SP-7001' },
         });
       },
@@ -199,6 +208,6 @@ describe('the deliveries’ quick view, codes of today', () => {
     const sheet = await sheetOf(waiting);
     expect(await sheet.findByText('KH-7001')).toBeTruthy();
     expect(sheet.getByText(`SP-7001 · ${item.name}`)).toBeTruthy();
-    expect(sheet.queryByText(waiting.customer.code)).toBeNull();
+    expect(sheet.queryByText(codeOfCustomer(waiting.customer))).toBeNull();
   });
 });

@@ -65,10 +65,16 @@ import {
   savedDeliverySchema,
   deliveryRoutes,
   type CancelRequest,
+  type ReopenOrderRequest,
   type FailDeliveryRequest,
   type ReceivedBackRequest,
   type CorrectOrderRequest,
   type SeenRequest,
+  type UrgentOrderRequest,
+  type PaymentRequest,
+  type CancelPaymentRequest,
+  type OutsideOrderRequest,
+  type OutsideDoneRequest,
   type ReturnRequest,
   type MoveDeliveryRequest,
   type MoveStatusRequest,
@@ -1590,6 +1596,11 @@ export function createApi({
       return await orderWrite('POST', orderRoutes.cancel(id), request);
     },
 
+    /** A confirmed order taken back to draft, its waiting delivery cancelled with it. */
+    async reopenOrder(id: string, request: ReopenOrderRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.reopen(id), request);
+    },
+
     /** An order moved to another of the company's statuses inside its stage; a 409 that carries the order is a
      * version that moved, one that carries none is a move the company's map does not allow. */
     async moveOrderStatus(id: string, request: MoveStatusRequest): Promise<OrderResult> {
@@ -1623,6 +1634,35 @@ export function createApi({
     /** An order's corrected mark read and cleared. */
     async seenOrder(id: string, request: SeenRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.seen(id), request);
+    },
+
+    /** An order marked urgent, or taken off, over the version read. */
+    async markOrderUrgent(id: string, request: UrgentOrderRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.urgent(id), request);
+    },
+
+    /** A payment recorded against an order, by its own id (a press again is the same payment); no version. */
+    async recordPayment(id: string, request: PaymentRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.payments(id), request);
+    },
+
+    /** One of an order's payments cancelled, with a reason where one is given. */
+    async cancelPayment(
+      id: string,
+      paymentId: string,
+      request: CancelPaymentRequest,
+    ): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.paymentCancel(id, paymentId), request);
+    },
+
+    /** An order handed over with no company delivery (at the counter, or sent with a carrier), over the version read. */
+    async sendOrderOutside(id: string, request: OutsideOrderRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.outside(id), request);
+    },
+
+    /** An order sent with a carrier marked delivered, over the version read. */
+    async outsideDelivered(id: string, request: OutsideDoneRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.outsideDone(id), request);
     },
 
     /** A delivery's corrected mark read and cleared by its driver. */

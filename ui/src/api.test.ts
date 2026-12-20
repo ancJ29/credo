@@ -2,8 +2,11 @@ import {
   addDays,
   CALL_WAIT_MS,
   CLOSED_DAY_KIND,
+  customerIdOf,
   DEFAULT_FLOW,
   newestOf,
+  ORDER_KIND,
+  REQUEST_KIND,
   HELD_COPIES_MAX,
   LIST_FULL,
   PAGE_BEHIND,
@@ -972,7 +975,12 @@ describe('the API client', () => {
 
     it('reads a record from a save’s answer and from a 409’s as it came, whole', async () => {
       const newer = { ...DEMO_ORDERS[0], nextField: 1, schemaVersion: '29990101-0000-ffff' };
-      const written = { day: newer.day, customerId: newer.customer.id, extra: {}, version: tag };
+      const written = {
+        day: newer.day,
+        customerId: customerIdOf(newer.customer) ?? '',
+        extra: {},
+        version: tag,
+      };
       const request = { ...written, lines: [{ productId: newer.lines[0].productId, quantity: 1 }] };
       const { api } = fake(
         json({ v: tag, record: newer, copy: { before: tag, after: tag }, request: null }),
@@ -2184,8 +2192,9 @@ describe('the API client', () => {
   });
 
   describe('the orders’ and the delivery requests’ calls', () => {
-    const order = DEMO_ORDERS[0];
-    const request = DEMO_DELIVERIES[0];
+    // the client reads a record with the schema version it was written at, stamped when the file holds none
+    const order = { ...DEMO_ORDERS[0], schemaVersion: newestOf(ORDER_KIND) };
+    const request = { ...DEMO_DELIVERIES[0], schemaVersion: newestOf(REQUEST_KIND) };
     const orderDoc = { v: demoId(95), record: order };
     const version = demoId(99);
     const requestDoc = { v: demoId(98), record: request };
@@ -2195,7 +2204,7 @@ describe('the API client', () => {
     const sent = { ...orderDoc, copy, request: { ...requestDoc, copy } };
     const cancelled = { ...requestDoc, copy, order: { ...orderDoc, copy } };
     const save = {
-      customerId: order.customer.id,
+      customerId: customerIdOf(order.customer) ?? '',
       lines: [{ productId: order.lines[0].productId, quantity: 1 }],
       extra: {},
     };
@@ -2339,6 +2348,8 @@ describe('the API client', () => {
         json(sent),
         json({}, 400),
         json({}, 403),
+        json(saved),
+        json({}, 409),
       );
 
       expect(await api.createOrder(first)).toEqual({ kind: 'done', doc: saved });
@@ -2364,9 +2375,79 @@ describe('the API client', () => {
         ['POST', `${path}/send`],
         ['POST', `${path}/cancel`],
       ]);
+      // a confirmed order taken back to draft, over the version read; a refusal is an error
+      expect(await api.reopenOrder(order.id, { version })).toEqual({ kind: 'done', doc: saved });
+      await expect(api.reopenOrder(order.id, { version })).rejects.toMatchObject({ status: 409 });
+      expect([calls[7]?.init.method, calls[7]?.path]).toEqual(['POST', `${path}/reopen`]);
+      expect(JSON.parse(calls[7]?.init.body as string)).toEqual({ version });
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ ...save, version });
       // the delivery's id is the page's own, sent as it made it
       expect(JSON.parse(calls[2]?.init.body as string)).toEqual(send);
+    });
+
+    it('marks an order urgent and takes the mark off with a POST over the version read, to the urgent route; a refusal is an error', async () => {
+      const { calls, api } = fake(json(saved), json(saved), json({}, 409));
+
+      expect(await api.markOrderUrgent(order.id, { version, urgent: true })).toEqual({
+        kind: 'done',
+        doc: saved,
+      });
+      expect((await api.markOrderUrgent(order.id, { version, urgent: false })).kind).toBe('done');
+      await expect(api.markOrderUrgent(order.id, { version, urgent: true })).rejects.toMatchObject({
+        status: 409,
+      });
+
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual(
+        Array(3).fill(['POST', `/api/orders/${order.id}/urgent`]),
+      );
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version, urgent: true });
+      expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ version, urgent: false });
+    });
+
+    it('records a payment and cancels one with a POST to the order’s payment routes, each over no version; a refusal is an error', async () => {
+      const { calls, api } = fake(json(saved), json(saved), json({}, 403));
+      const payment = {
+        id: demoId(9),
+        amount: 500_000,
+        day: '2026-12-20',
+        method: 'cash',
+      } as const;
+
+      expect(await api.recordPayment(order.id, payment)).toEqual({ kind: 'done', doc: saved });
+      expect((await api.cancelPayment(order.id, payment.id, { reason: 'sai' })).kind).toBe('done');
+      await expect(api.cancelPayment(order.id, payment.id, {})).rejects.toMatchObject({
+        status: 403,
+      });
+
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/orders/${order.id}/payments`],
+        ['POST', `/api/orders/${order.id}/payments/${payment.id}/cancel`],
+        ['POST', `/api/orders/${order.id}/payments/${payment.id}/cancel`],
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual(payment);
+      expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ reason: 'sai' });
+    });
+
+    it('hands an order over outside, and confirms one sent with a carrier delivered, with a POST over the version read to each route; a refusal is an error', async () => {
+      const { calls, api } = fake(json(saved), json(saved), json({}, 409));
+      const outside = { how: 'carrier', carrier: 'GHN', code: 'A1' } as const;
+
+      expect(await api.sendOrderOutside(order.id, { version, outside })).toEqual({
+        kind: 'done',
+        doc: saved,
+      });
+      expect((await api.outsideDelivered(order.id, { version })).kind).toBe('done');
+      await expect(api.outsideDelivered(order.id, { version })).rejects.toMatchObject({
+        status: 409,
+      });
+
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/orders/${order.id}/outside`],
+        ['POST', `/api/orders/${order.id}/outside-done`],
+        ['POST', `/api/orders/${order.id}/outside-done`],
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version, outside });
+      expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ version });
     });
 
     it('sends the delivery’s id the page made, as it made it', async () => {
@@ -2573,8 +2654,8 @@ describe('the API client', () => {
         json({ error: 'moved', current: requestDoc }, 409),
         json({ error: 'moved' }, 409),
         json({}, 403),
-        json({ url }),
-        json({ url, taken: { by: 'Minh', at: 1_766_100_000_000 } }),
+        json({ photos: [{ url }] }),
+        json({ photos: [{ url, taken: { by: 'Minh', at: 1_766_100_000_000 } }, { url }] }),
         json({}, 404),
       );
 
@@ -2592,10 +2673,9 @@ describe('the API client', () => {
       await expect(api.deliver(request.id, { version })).rejects.toMatchObject({
         status: 403,
       });
-      expect(await api.getDeliveryPhoto(request.id)).toEqual({ url });
+      expect(await api.getDeliveryPhoto(request.id)).toEqual({ photos: [{ url }] });
       expect(await api.getDeliveryPhoto(request.id)).toEqual({
-        url,
-        taken: { by: 'Minh', at: 1_766_100_000_000, source: 'file' },
+        photos: [{ url, taken: { by: 'Minh', at: 1_766_100_000_000, source: 'file' } }, { url }],
       });
       await expect(api.getDeliveryPhoto(request.id)).rejects.toMatchObject({
         status: 404,
@@ -2615,10 +2695,11 @@ describe('the API client', () => {
     it('reads how a photo was made, and sends the shot’s place with the ask for its address', async () => {
       const url = 'https://photos.example/a?sig=1';
       const { calls, api } = fake(
-        json({ url, taken: { by: 'Minh', at: 5, source: 'camera' } }),
+        json({ photos: [{ url, taken: { by: 'Minh', at: 5, source: 'camera' } }] }),
         json({ url }),
       );
       const ask = {
+        id: '01JFQ0000000000000000000A1',
         type: 'image/jpeg' as const,
         bytes: 9,
         takenAt: 5,
@@ -2626,7 +2707,7 @@ describe('the API client', () => {
         place: { lat: 10.7769, lng: 106.7009, accuracy: 18.5, at: 5 },
       };
 
-      expect((await api.getDeliveryPhoto(request.id)).taken?.source).toBe('camera');
+      expect((await api.getDeliveryPhoto(request.id)).photos[0].taken?.source).toBe('camera');
       expect(await api.askPhotoAddress(request.id, ask)).toEqual({ kind: 'address', url });
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual(ask);
     });

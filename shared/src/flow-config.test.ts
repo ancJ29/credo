@@ -417,9 +417,7 @@ describe('the check of a flow config', () => {
 
   it('own-statuses#9: refuses a stage nothing enters, so the default needs its delivered rule', () => {
     expect(problemOf(TOYS, with_({ rules: [] }))).toBe('unentered ticket/shut');
-    expect(problemOf(FLOW_KINDS, { ...DEFAULT_FLOW, rules: [DEFAULT_FLOW.rules[1]] })).toBe(
-      'unentered order/fulfilled',
-    );
+    expect(problemOf(FLOW_KINDS, { ...DEFAULT_FLOW, rules: [] })).toBe('unentered order/fulfilled');
   });
 
   it('own-statuses#9: refuses a loop in the rules', () => {

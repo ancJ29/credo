@@ -1,0 +1,228 @@
+/* The driver's list (the delivery notes memo, section 4a): a segmented control, two filter buttons, groups of cards. */
+.page {
+  color: var(--d-ink);
+}
+
+.tabs {
+  --sc-color: var(--d-white);
+  --sc-radius: 14px;
+  --sc-padding: 4px;
+  background: var(--d-segments);
+  border-radius: 14px;
+  padding: 4px;
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 60px;
+  line-height: 1.15;
+  font-size: var(--credo-fs-0_8125rem);
+  font-weight: var(--credo-fw-600);
+  color: var(--d-ink);
+  text-align: center;
+}
+
+.count {
+  font-size: var(--credo-fs-1_25rem);
+  font-weight: var(--credo-fw-800);
+}
+
+.filters {
+  display: flex;
+  gap: 12px;
+}
+
+.filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 16px;
+  border: 1.5px solid var(--d-filter-edge);
+  border-radius: 14px;
+  background: var(--d-white);
+  color: var(--d-ink);
+  font: inherit;
+  font-size: var(--credo-fs-1rem);
+  font-weight: var(--credo-fw-700);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.day {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+.on {
+  background: var(--d-warn-bg);
+  border-color: var(--d-warn-edge);
+}
+
+.bolt {
+  color: var(--d-warn-edge);
+}
+
+.head {
+  margin: 0;
+  font-size: var(--credo-fs-1rem);
+  font-weight: var(--credo-fw-800);
+  color: var(--d-ink);
+}
+
+.late {
+  color: var(--d-late-ink);
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1.5px solid var(--d-card);
+  border-radius: 16px;
+  background: var(--d-white);
+  color: var(--d-ink);
+}
+
+.card[data-late='true'] {
+  border-color: var(--d-late-edge);
+}
+
+/* The whole card opens the note: its customer's name is the link and stretches over the card; the map button sits above it. */
+.open {
+  color: inherit;
+  text-decoration: none;
+  font-size: var(--credo-fs-1_1875rem);
+  font-weight: var(--credo-fw-800);
+  overflow-wrap: anywhere;
+}
+
+.open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.number {
+  font-size: var(--credo-fs-0_9375rem);
+  font-weight: var(--credo-fw-700);
+}
+
+.marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.address {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--credo-fs-0_9375rem);
+  color: var(--d-soft);
+  overflow-wrap: anywhere;
+}
+
+.map {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--d-map-bg);
+  color: var(--d-outline);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--credo-fs-0_875rem);
+  color: var(--d-soft);
+}
+
+.since {
+  margin: 0;
+  font-size: var(--credo-fs-0_875rem);
+  color: var(--d-soft);
+}
+
+.money {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--d-line);
+}
+
+.moneyLabel {
+  font-size: var(--credo-fs-0_875rem);
+  font-weight: var(--credo-fw-600);
+  color: var(--d-soft);
+}
+
+.amount {
+  font-size: var(--credo-fs-1_3125rem);
+  font-weight: var(--credo-fw-800);
+  font-variant-numeric: tabular-nums;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 1.5px solid var(--d-filter-edge);
+  border-radius: 14px;
+  background: var(--d-white);
+  color: var(--d-ink);
+  font: inherit;
+  font-size: var(--credo-fs-1_0625rem);
+  font-weight: var(--credo-fw-700);
+  text-align: start;
+  cursor: pointer;
+}
+
+.chosen {
+  border: 2px solid var(--d-ink);
+  background: var(--d-ground);
+}
+
+.radio {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--d-filter-edge);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.chosen .radio {
+  border: 6px solid var(--d-ink);
+}

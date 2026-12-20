@@ -557,7 +557,11 @@ const Moves = () => {
     </>
   );
 };
-const newOrder = () => screen.findByRole('button', { name: DICTIONARIES.vi.orders.saveDraft });
+// The new order's form: "Lưu nháp" from 768, and on a phone its first stage, which holds "Tiếp".
+const newOrder = () =>
+  screen.findByRole('button', {
+    name: new RegExp(`^(${DICTIONARIES.vi.orders.saveDraft}|${DICTIONARIES.vi.orders.stepNext})$`),
+  });
 const ordersShown = async (page: 'orders' | 'home' = 'orders') =>
   expect(
     await screen.findAllByRole('heading', { name: DICTIONARIES.vi.nav[page] }),

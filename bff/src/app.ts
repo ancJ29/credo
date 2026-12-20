@@ -48,6 +48,7 @@ import { registerOperatorAuth } from './routes/operator-auth';
 import { registerOperatorTeamRoutes } from './routes/operator-team';
 import { registerOrderHistory } from './routes/order-history';
 import { registerOrderRoutes } from './routes/orders';
+import { registerOrderPaymentRoutes } from './routes/order-payments';
 import { registerOrderStatusRoutes } from './routes/order-status';
 import { registerOwnPasskeyRoutes } from './routes/own-passkeys';
 import { registerPersonHistory } from './routes/person-history';
@@ -457,6 +458,7 @@ export function buildApp({
   registerListRoutes(app);
   registerOrderRoutes(app, { now, dateNow: today });
   registerOrderStatusRoutes(app, { now, dateNow: today });
+  registerOrderPaymentRoutes(app, { now, dateNow: today });
   registerOrderHistory(app, { activity });
   registerDeliveryRoutes(app, { now, dateNow: today });
   registerDeliveryPhotoRoutes(app, { now, dateNow: today, photoStore, envName });

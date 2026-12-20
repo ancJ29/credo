@@ -8,7 +8,6 @@ import type { QuickAct } from '../components/atoms/QuickActs';
 import { Tag } from '../components/atoms/Tag';
 import { DetailField } from '../components/molecules/DetailField';
 import { type Move, MoveRow } from '../components/molecules/MoveRow';
-import { OrderPath, type PathStep } from '../components/molecules/OrderPath';
 import { RecordActs } from '../components/molecules/RecordActs';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
@@ -105,24 +104,46 @@ const SAMPLE_MOVES: Record<'one' | 'three' | 'none named', Move[]> = {
 function MoveRowSample({
   state,
 }: {
-  state: 'none' | 'one' | 'three' | 'unnamed' | 'busy' | 'held' | 'refused' | 'coloured';
+  state:
+    | 'none'
+    | 'one'
+    | 'three'
+    | 'unnamed'
+    | 'busy'
+    | 'held'
+    | 'refused'
+    | 'coloured'
+    | 'draft'
+    | 'confirmed';
 }) {
   const { t } = useTranslation();
   const moves =
-    state === 'none'
+    state === 'none' || state === 'draft'
       ? []
-      : state === 'coloured'
-        ? COLOURED_MOVES.moves
-        : SAMPLE_MOVES[state === 'one' ? 'one' : state === 'unnamed' ? 'none named' : 'three'];
+      : state === 'confirmed'
+        ? SAMPLE_MOVES.one
+        : state === 'coloured'
+          ? COLOURED_MOVES.moves
+          : SAMPLE_MOVES[state === 'one' ? 'one' : state === 'unnamed' ? 'none named' : 'three'];
   return (
     <Box w={480} maw="100%">
       <MoveRow
         label={t('orders.statusMoves')}
         moves={moves}
         main={state === 'coloured' ? COLOURED_MOVES.main : undefined}
+        acts={
+          state === 'draft'
+            ? [{ key: 'give', word: 'Tạo phiếu giao', main: true, onPress: NOTHING }]
+            : undefined
+        }
+        take={
+          state === 'draft' || state === 'confirmed'
+            ? { word: 'Hủy đơn hàng', onPress: NOTHING }
+            : undefined
+        }
         busy={state === 'busy'}
-        disabled={state === 'held'}
-        hint={state === 'held' ? t('orders.saveFirst') : undefined}
+        disabled={state === 'held' || state === 'draft'}
+        hint={state === 'held' || state === 'draft' ? t('orders.saveFirst') : undefined}
         onMove={NOTHING}
         says={
           state === 'refused' ? (
@@ -153,39 +174,8 @@ export const MoveRowStates: State[] = [
   { name: 'Held', node: <MoveRowSample state="held" /> },
   { name: 'Refused', node: <MoveRowSample state="refused" /> },
   { name: 'In colours', node: <MoveRowSample state="coloured" /> },
-];
-
-/** An order's three steps with the record at the first, the second, the end, or standing at a status of its company's own. */
-const PATH_WORDS = ['Nháp', 'Đã xác nhận', 'Đã giao hàng'];
-function pathAt(here: number, note?: string): PathStep[] {
-  return PATH_WORDS.map((word, index) => ({
-    key: word,
-    word,
-    at: index < here ? 'passed' : index === here ? 'here' : 'ahead',
-    ...(index === here && note !== undefined ? { note } : {}),
-  }));
-}
-
-/** The order's path in one of its states. */
-function OrderPathSample({ steps }: { steps: PathStep[] }) {
-  const { t } = useTranslation();
-  return (
-    <Box w={480} maw="100%">
-      <OrderPath
-        label={t('orders.pathLabel')}
-        steps={steps}
-        words={{ passed: t('orders.pathPassed'), ahead: t('orders.pathAhead') }}
-      />
-    </Box>
-  );
-}
-
-export const OrderPathStates: State[] = [
-  { name: 'A draft', node: <OrderPathSample steps={pathAt(0)} /> },
-  { name: 'Confirmed', node: <OrderPathSample steps={pathAt(1)} /> },
-  { name: 'The company’s own status', node: <OrderPathSample steps={pathAt(1, 'Đang giao')} /> },
-  { name: 'Fulfilled', node: <OrderPathSample steps={pathAt(2)} /> },
-  { name: 'No steps', node: <OrderPathSample steps={[]} /> },
+  { name: 'A draft order, held while unsaved', node: <MoveRowSample state="draft" /> },
+  { name: 'A confirmed order, a move and the cancel', node: <MoveRowSample state="confirmed" /> },
 ];
 
 /** What a save left, one outcome a state, in the words of the person's page. */

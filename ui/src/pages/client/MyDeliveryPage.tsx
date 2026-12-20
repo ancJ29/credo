@@ -1,53 +1,79 @@
 import {
+  addDays,
   DAY_CLOSED,
   dayCopy,
   type DeliveryDoc,
   filedKindOf,
   type Language,
   madeOn,
+  normalisePhone,
   photoAddressRequestOf,
   type PhotoSource,
+  PROOF_MAX,
 } from '@credo/shared';
-import { Image, Stack, Text, Title } from '@mantine/core';
+import {
+  IconArrowLeft,
+  IconCamera,
+  IconCheck,
+  IconChevronDown,
+  IconChevronUp,
+  IconCircleX,
+  IconList,
+  IconMapPin,
+  IconPhone,
+  IconRefresh,
+  IconAlertTriangle,
+  IconX,
+} from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
 import { DeliveryCorrected } from '../../parts/CorrectedNotice';
-import { shownDay } from '../../day';
+import { minuteOf } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import { ContactBlock } from '../../parts/CustomerContact';
+import { ContactBlock, FilledCustomer } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
-import {
-  CancelPanel,
-  deliveryReasons,
-  LinesTable,
-  NoteLine,
-  ProofPhoto,
-} from '../../parts/OrderParts';
-import { useMoney } from '../../number';
+import { addressOf, deliveryReasons, mapUrlOf, ProofPhotos } from '../../parts/OrderParts';
+import { numberOf, useMoney } from '../../number';
 import type { PageProps } from '../../page';
 import { useDelivery } from '../../sees';
 import { useSave } from '../../useSave';
-import { beganRead, placeBy } from '../../photo';
+import { beganLookup, beganRead, placeBy, wordsBy } from '../../photo';
+import { stampLines } from '../../stamp';
 import type { Picture, PlaceReading } from '../../photoTypes';
-import { CAMERA_QUERY, TYPE, WEIGHTS } from '../../design-system/tokens';
-import { ActionButton } from '../../components/atoms/ActionButton';
+import { CAMERA_QUERY, flowTone } from '../../design-system/tokens';
+import { StatusBadge } from '../../components/atoms/StatusBadge';
+import { NoteMark } from '../../components/atoms/NoteMark';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { CameraView } from '../../components/organisms/CameraView';
-import { Panel } from '../../components/organisms/Panel';
+import { BottomBar } from '../../components/organisms/BottomBar';
 import { SaveMessage } from '../../components/organisms/SaveMessage';
-import { SectionCard } from '../../components/organisms/SectionCard';
 import { useCodesNow } from '../../codeNow';
+import { driverVars, mapTarget } from '../../design-system/driverTokens';
+import { isLate, isUrgent } from '../../deliveryMarks';
+import { textIn } from '../../listSheet';
 import { useMatches } from '../../useMatches';
+import { newId } from '../../ids';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import classes from './MyDeliveryPage.module.css';
+
+/** A photo the driver holds before reporting the delivery: made small, with the phone's clock when it reached the page, how it was made and the place read for it where it was the camera's. */
+type Held = {
+  id: string;
+  picture: string;
+  takenAt: number;
+  source: PhotoSource;
+  place: PlaceReading | null;
+  /** The place in words, where a lookup of the fix gave them in time. */
+  placeWords: string | null;
+};
 
 /**
  * One of the driver's requests opened on the phone: the customer, the goods and the money to
@@ -84,8 +110,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
   const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
   const language = i18n.language as Language;
-  /** The photo as it will be sent: made small, kept until it is sent. */
-  const [photo, setPhoto] = useState<string | null>(null);
+  /** The photos as they will be sent, in the order taken: each made small and kept until they are sent. Each
+   * has its own id, so a send cut half way and pressed again overwrites each photo, never a second copy. */
+  const [photos, setPhotos] = useState<Held[]>([]);
+  /** The photo drawn whole, by its id; none named, the newest. */
+  const [chosen, setChosen] = useState<string | null>(null);
+  const photo = photos.find(({ id: one }) => one === chosen) ?? photos.at(-1) ?? null;
   const [problem, setProblem] = useState<'unusable' | null>(null);
   /** The day the delivery was for when the page first showed it: a waiting delivery that is for another day now was
    * moved by the office, whether this phone met the move by its own minute's ask or a press was refused for it. */
@@ -94,18 +124,15 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   // "Không giao được": its own save, so the photo's message is not shared with it
   const failing = useSave<DeliveryDoc>(page);
   const camera = useRef<HTMLInputElement>(null);
-  /** The clock of this phone when the picture reached the page: the time the photo is kept as taken at. */
-  const takenAt = useRef(0);
   /** Whether the app's own camera is open. */
   const [cameraOpen, setCameraOpen] = useState(false);
   /** The read of the place begun as the camera opened. */
   const reading = useRef<Promise<PlaceReading> | null>(null);
-  /** How the photo kept was made, and the place read for it where it was the camera's. */
-  const made = useRef<{ source: PhotoSource; place: PlaceReading | null }>({
-    source: 'file',
-    place: null,
-  });
-  const presses = useRef<HTMLDivElement>(null);
+  /** The lookup of the place's words, begun the moment its fix came. */
+  const looking = useRef<Promise<string | null> | null>(null);
+  /** Whether "Không giao được" is open with its reasons, and the one chosen. */
+  const [failOpen, setFailOpen] = useState(false);
+  const [reason, setReason] = useState('');
   const { doc } = copy;
   const request = doc?.record;
   if (request !== undefined && shownFor === null) setShownFor(request.day);
@@ -122,25 +149,44 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     setProblem(null);
     try {
       // The frame is drawn at once, before the place is waited for, so the camera may stop.
-      const shrinking = page.shrink(picture);
       const at = Date.now();
-      const place = source === 'camera' ? await placeBy(reading.current) : null;
-      const shrunk = await shrinking;
-      made.current = { source, place };
-      takenAt.current = at;
-      setPhoto(shrunk);
+      // The place at the shutter, then its words a little longer; the stamp on the picture is written from both.
+      const found = (async () => {
+        const place = source === 'camera' ? await placeBy(reading.current) : null;
+        const words = place !== null && 'place' in place ? await wordsBy(looking.current) : null;
+        return { place, words };
+      })();
+      const stamp = found.then(({ place, words }) =>
+        stampLines({
+          say: (key, values) => t(key, values),
+          number: request!.number,
+          driver: request!.driver,
+          at,
+          source,
+          place,
+          words,
+        }),
+      );
+      const shrinking = page.shrink(picture, stamp);
+      const { place, words } = await found;
+      const small = await shrinking;
+      const added = { id: newId(), picture: small, takenAt: at, source, place, placeWords: words };
+      setPhotos((were) => (were.length >= PROOF_MAX ? were : [...were, added]));
+      setChosen(added.id);
     } catch {
       setProblem('unusable');
     }
   }
 
-  /** Delivered, or Take again: on a phone (by its device, held either way) the app's own camera opens and the place is asked for; else the file input. */
+  /** Delivered, or Take another: on a phone (by its device, held either way) the app's own camera opens and the place is asked for; else the file input. */
   function takePicture() {
     if (!hasCamera) {
       camera.current?.click();
       return;
     }
     reading.current = beganRead(page.place);
+    // the lookup of the place's words begins the moment the fix comes, so the words are usually there at the shutter
+    looking.current = beganLookup(reading.current, page.placeWords, language);
     setCameraOpen(true);
   }
 
@@ -148,11 +194,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   function useFile() {
     setCameraOpen(false);
     camera.current?.click();
-  }
-
-  /** The picture is as tall as it is only once loaded: then Send and Take again are brought above the phone's foot. */
-  function showPresses() {
-    presses.current?.scrollIntoView?.({ block: 'end' });
   }
 
   async function send(version: string) {
@@ -163,30 +204,39 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     const sent = await run(async () => {
       // The photo first: an address is asked for, the picture goes to it, then the request is marked
       // delivered. A stop between leaves the request waiting, and Send again asks afresh.
-      const { source, place } = made.current;
-      const asked = await api.askPhotoAddress(id, {
-        ...photoAddressRequestOf(photo!),
-        takenAt: takenAt.current,
-        source,
-        // a shot's place, or why it has none; a file's has neither
-        ...(place === null
-          ? {}
-          : 'place' in place
-            ? { place: place.place }
-            : { placeMissing: place.missing }),
-      });
-      if (asked.kind === 'conflict') return { kind: 'moved' as const, current: asked.current };
-      await api.putPhoto(asked.url, photo!);
-      const result = await api.deliver(id, { version });
+      for (const one of photos) {
+        const { place, placeWords } = one;
+        const asked = await api.askPhotoAddress(id, {
+          ...photoAddressRequestOf(one.picture),
+          id: one.id,
+          takenAt: one.takenAt,
+          source: one.source,
+          // a shot's place, or why it has none; a file's has neither
+          ...(place === null
+            ? {}
+            : 'place' in place
+              ? { place: place.place, ...(placeWords === null ? {} : { placeWords }) }
+              : { placeMissing: place.missing }),
+        });
+        if (asked.kind === 'conflict') return { kind: 'moved' as const, current: asked.current };
+        await api.putPhoto(asked.url, one.picture);
+      }
+      const result = await api.deliver(id, { version, photos: photos.map(({ id: one }) => one) });
       return result.kind === 'done' ? result : { kind: 'moved' as const, current: result.current };
     });
     if (sent === null) return;
     if (sent.kind === 'done') putDelivery(client, sent.doc);
     else
       putDoc(client, dayCopy('deliveries', madeOn(sent.current.record.id) as string), sent.current);
-    // Sent, or refused because the request is no longer waiting: the photo is not needed now.
+    // Sent, or refused because the request is no longer waiting: the photos are not needed now.
     if (sent.kind === 'moved' && sent.current.record.state === 'waiting') return;
-    setPhoto(null);
+    setPhotos([]);
+  }
+
+  /** A photo let go before the delivery is reported: the one drawn whole falls back to the newest. */
+  function remove(photoId: string) {
+    setPhotos((were) => were.filter(({ id: one }) => one !== photoId));
+    setChosen(null);
   }
 
   /** The delivery could not be made: cancelled with the reason, its order freed for the office to give again. */
@@ -194,6 +244,30 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     const result = await failing.run(() => api.failDelivery(id, { version, reason: reason! }));
     if (result) putDelivery(client, result.doc);
   }
+
+  const today = page.today();
+  const reasons = deliveryReasons(t);
+  const dayWords = (day: string) => {
+    const date = `${day.slice(8)}/${day.slice(5, 7)}`;
+    return day === today
+      ? t('myDeliveries.forToday', { date })
+      : day === addDays(today, 1)
+        ? t('myDeliveries.forTomorrow', { date })
+        : day === addDays(today, -1)
+          ? t('myDeliveries.forYesterday', { date })
+          : t('myDeliveries.forOtherDay', { date });
+  };
+  const back = (
+    <Link
+      to="/my-deliveries"
+      className={classes.press}
+      data-tone="plain"
+      style={driverVars()}
+      aria-label={t('myDeliveries.back')}
+    >
+      <IconArrowLeft size={24} aria-hidden />
+    </Link>
+  );
 
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
@@ -206,191 +280,404 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           title={t('orders.requestTitle', { number: request.number })}
           back={{ href: '/my-deliveries', children: t('myDeliveries.back') }}
           card={{
-            words: t('orders.forDay', { day: shownDay(request.day, language) }),
+            words: t('orders.forDay', { day: dayWords(request.day) }),
             parent: t('nav.myDeliveries'),
           }}
-          recordStatus={request.state}
-          recordWord={words.of('request', request)}
-          recordColour={words.colourOf('request', request)}
+          head={
+            <div className={classes.head} style={driverVars()}>
+              <div className={classes.top}>
+                <h1 className={classes.number}>{request.number}</h1>
+                {(isLate(request, today) || isUrgent(request)) && (
+                  <span className={classes.marks}>
+                    {isLate(request, today) && <NoteMark kind="late" size="driver" />}
+                    {isUrgent(request) && <NoteMark kind="urgent" size="driver" />}
+                  </span>
+                )}
+              </div>
+              <div className={classes.sub}>
+                <StatusBadge
+                  status={request.state}
+                  word={words.of('request', request)}
+                  stepColour={words.colourOf('request', request)}
+                  stepIcon={words.iconOf('request', request)}
+                  size="driver"
+                />
+                <span className={classes.forDay}>{dayWords(request.day)}</span>
+              </div>
+            </div>
+          }
           status="ready"
           onRetry={copy.reload}
         >
-          {pulling}
-          <CopyFailed failed={copy.checkFailed} />
-          {request.state === 'cancelled' && (
-            <FormMessage kind="error">
-              {request.cancelReason === undefined
-                ? t('myDeliveries.cancelled')
-                : t('orders.failedWhy', { reason: request.cancelReason })}
-            </FormMessage>
-          )}
-          {request.state === 'delivered' && (
-            <FormMessage kind="success">{t('myDeliveries.done')}</FormMessage>
-          )}
-          <DeliveryCorrected
-            key={`corrected:${doc!.v}`}
-            page={page}
-            doc={doc!}
-            onDone={(saved) => putDelivery(client, saved)}
-            onTheirs={(current) =>
-              putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current)
-            }
-          />
-          <NoteLine note={request.note} />
-          {phone ? (
-            <>
-              <SectionCard record title={t('orders.customer')}>
+          <div className={classes.page} style={driverVars()}>
+            {pulling}
+            <CopyFailed failed={copy.checkFailed} />
+            {request.state === 'cancelled' && (
+              <div className={classes.banner} data-kind="cancelled" role="alert">
+                <IconCircleX size={24} aria-hidden />
+                <div>
+                  <p className={classes.bannerTitle}>{t('myDeliveries.cancelledTitle')}</p>
+                  {request.cancelReason !== undefined && (
+                    <p className={classes.bannerText}>
+                      {t('orders.cancelledWhy', { reason: request.cancelReason })}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+            {request.state === 'delivered' && (
+              <div className={classes.banner} data-kind="done">
+                <IconCheck size={24} aria-hidden />
+                <div>
+                  <p className={classes.bannerTitle}>{t('myDeliveries.done')}</p>
+                  {request.deliveredAt !== undefined && (
+                    <p className={classes.bannerText}>
+                      {t('myDeliveries.receivedAt', {
+                        time: minuteOf(request.deliveredAt, language),
+                      })}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+            <DeliveryCorrected
+              key={`corrected:${doc!.v}`}
+              page={page}
+              doc={doc!}
+              onDone={(saved) => putDelivery(client, saved)}
+              onTheirs={(current) =>
+                putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current)
+              }
+            />
+            {request.state === 'delivered' && <ProofPhotos page={page} id={request.id} bare />}
+            {request.state === 'waiting' && (
+              <>
+                {/* The camera, opened by the bar's press; the picture it gives is chosen here. */}
+                <input
+                  ref={camera}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  aria-label={t('myDeliveries.photoField')}
+                  tabIndex={-1}
+                  style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
+                  onChange={(event) => void choose(event.currentTarget.files?.[0])}
+                />
+                {problem === 'unusable' && (
+                  <FormMessage kind="error">{t('myDeliveries.unusable')}</FormMessage>
+                )}
+                {photo !== null && (
+                  <>
+                    <div className={classes.shown}>
+                      <img
+                        className={classes.photo}
+                        src={photo.picture}
+                        alt={t('myDeliveries.photoAlt')}
+                      />
+                      <button
+                        type="button"
+                        className={classes.remove}
+                        aria-label={t('myDeliveries.removePhoto')}
+                        onClick={() => remove(photo.id)}
+                      >
+                        <IconX size={20} aria-hidden />
+                      </button>
+                    </div>
+                    {photos.length > 1 && (
+                      <div className={classes.thumbs}>
+                        {photos.map(
+                          (one, at) =>
+                            one.id !== photo.id && (
+                              <div key={one.id} className={classes.thumb}>
+                                <button
+                                  type="button"
+                                  className={classes.thumbShow}
+                                  onClick={() => setChosen(one.id)}
+                                >
+                                  <img
+                                    src={one.picture}
+                                    alt={t('myDeliveries.photoThumb', { n: at + 1 })}
+                                  />
+                                </button>
+                                <button
+                                  type="button"
+                                  className={classes.thumbRemove}
+                                  aria-label={t('myDeliveries.removePhoto')}
+                                  onClick={() => remove(one.id)}
+                                >
+                                  <IconX size={16} aria-hidden />
+                                </button>
+                              </div>
+                            ),
+                        )}
+                      </div>
+                    )}
+                    <p className={classes.caption}>
+                      {t('myDeliveries.photoCount', { count: photos.length, max: PROOF_MAX })}
+                    </p>
+                    <p className={classes.caption}>{t('myDeliveries.photoReview')}</p>
+                  </>
+                )}
+                {movedTo !== null && (
+                  <FormMessage kind="warning">
+                    {t('myDeliveries.dayMoved', {
+                      day: dayWords(movedTo),
+                      button: deliverAct,
+                    })}
+                  </FormMessage>
+                )}
+                {outcome !== null &&
+                  (detail === DAY_CLOSED ? (
+                    <FormMessage kind="error">{t('myDeliveries.dayClosed')}</FormMessage>
+                  ) : (
+                    <div className={classes.banner} data-kind="unsent" role="alert">
+                      <IconAlertTriangle size={24} aria-hidden />
+                      <div>
+                        <p className={classes.bannerTitle}>{t('myDeliveries.unsent')}</p>
+                        <p className={classes.bannerText}>{t('myDeliveries.unsentText')}</p>
+                      </div>
+                    </div>
+                  ))}
+              </>
+            )}
+            <FilledCustomer page={page} customer={request.customer}>
+              {(customer) => {
+                const number = textIn(customer.extra['phone']);
+                const address = addressOf({ customer } as typeof request);
+                const target = mapTarget(mapUrlOf({ customer }), address);
+                return (
+                  <>
+                    <h2 className={classes.name}>{customer.name}</h2>
+                    {address !== '' && <p className={classes.address}>{address}</p>}
+                    <div className={classes.pair}>
+                      <a
+                        className={classes.outline}
+                        href={number === '' ? undefined : `tel:${normalisePhone(number)}`}
+                        aria-disabled={number === ''}
+                      >
+                        <IconPhone size={22} aria-hidden />
+                        {t('myDeliveries.call')}
+                      </a>
+                      <a
+                        className={classes.outline}
+                        href={target === '' ? undefined : target}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-disabled={target === ''}
+                      >
+                        <IconMapPin size={22} aria-hidden />
+                        {t('myDeliveries.mapButton')}
+                      </a>
+                    </div>
+                  </>
+                );
+              }}
+            </FilledCustomer>
+            {request.state === 'waiting' &&
+              (textIn(request.customer.extra['phone']) === '' ||
+                textIn(request.customer.extra['address']) === '') && (
+                // A copy lacking its phone or address: the act to add them, under the customer's lines.
                 <ContactBlock
                   page={page}
                   customer={request.customer}
-                  fill={request.state === 'waiting'}
-                  act={request.state === 'waiting'}
+                  act
+                  aside={request.customer}
                 />
-              </SectionCard>
-              <SectionCard record title={t('orders.lines')}>
-                <LinesTable lines={request.lines} total={request.total} codes={codes} />
-              </SectionCard>
-            </>
-          ) : (
-            <>
-              <Panel>
-                <Stack gap="sm">
-                  <Text>{t('orders.forDay', { day: shownDay(request.day, language) })}</Text>
-                  <ContactBlock
-                    page={page}
-                    customer={request.customer}
-                    fill={request.state === 'waiting'}
-                    act={request.state === 'waiting'}
-                  />
-                </Stack>
-              </Panel>
-              <LinesTable lines={request.lines} total={request.total} codes={codes} />
-            </>
-          )}
-          <Text fw={WEIGHTS.title} size="lg">
-            {t('orders.collect', { total: money(request.total) })}
-          </Text>
-          {request.state === 'delivered' && <ProofPhoto page={page} id={request.id} />}
-          <DeliveryMoves
-            key={`moves:${doc!.v}`}
-            page={page}
-            doc={doc!}
-            onDone={(saved) => putDelivery(client, saved)}
-            onTheirs={(current) =>
-              putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current)
-            }
-          />
-          {request.state === 'waiting' && (
-            <Stack gap="sm" data-open-form={photo === null ? undefined : true}>
-              {/* The camera, opened by the buttons below; the picture it gives is chosen here. */}
-              <input
-                ref={camera}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                aria-label={t('myDeliveries.photoField')}
-                tabIndex={-1}
-                style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
-                onChange={(event) => void choose(event.currentTarget.files?.[0])}
-              />
-              {problem === 'unusable' && (
-                <FormMessage kind="error">{t('myDeliveries.unusable')}</FormMessage>
               )}
-              {movedTo !== null && (
-                <FormMessage kind="warning">
-                  {t('myDeliveries.dayMoved', {
-                    day: shownDay(movedTo, language),
-                    button: deliverAct,
-                  })}
-                </FormMessage>
-              )}
-              {outcome !== null && (
-                <FormMessage kind="error">
-                  {detail === DAY_CLOSED
-                    ? t('myDeliveries.dayClosed')
-                    : t('myDeliveries.sendFailed', { button: deliverAct })}
-                </FormMessage>
-              )}
-              {photo === null ? (
-                <ActionButton meaning="main" wide={phone} onClick={takePicture}>
-                  {t('myDeliveries.deliver')}
-                </ActionButton>
-              ) : (
-                <>
-                  <Title order={3} {...TYPE.rowTitle}>
-                    {t('myDeliveries.photoTitle')}
-                  </Title>
-                  {/* Whole, never cropped, at most 280 px or half the screen's height (a short screen's), centred. */}
-                  <Image
-                    src={photo}
-                    alt={t('myDeliveries.photoAlt')}
-                    radius="md"
-                    mah="min(280px, 50dvh)"
-                    maw="100%"
-                    w="auto"
-                    fit="contain"
-                    style={{ alignSelf: 'center' }}
-                    onLoad={showPresses}
-                  />
-                  <Stack gap="sm" ref={presses} className={classes.presses}>
-                    <ActionButton
-                      meaning="main"
-                      wide={phone}
-                      actColour={deliverColour}
-                      busy={busy}
-                      onClick={() => void send(doc!.v)}
+            <div className={classes.collect}>
+              <span className={classes.collectLabel}>{t('myDeliveries.collectLabel')}</span>
+              <span className={classes.collectAmount}>
+                {request.total > 0 ? money(request.total) : t('myDeliveries.noCollect')}
+              </span>
+            </div>
+            {!failOpen && (
+              <>
+                <h2 className={classes.goodsTitle}>{t('myDeliveries.goods')}</h2>
+                <div className={classes.goods}>
+                  {request.lines.map((line) => (
+                    <div key={line.productId} className={classes.line}>
+                      <div>
+                        <span className={classes.lineName}>{line.name}</span>
+                        <span className={classes.lineCode}>
+                          {codes('products', { id: line.productId, code: line.code })}
+                        </span>
+                      </div>
+                      <span className={classes.lineQty}>
+                        {`${numberOf(line.quantity, language)} ${line.unit}`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                {request.note !== undefined && (
+                  <div className={classes.office}>
+                    <p className={classes.officeTitle}>{t('myDeliveries.officeNote')}</p>
+                    <p className={classes.officeText}>{request.note}</p>
+                  </div>
+                )}
+                <DeliveryMoves
+                  key={`moves:${doc!.v}`}
+                  page={page}
+                  doc={doc!}
+                  onDone={(saved) => putDelivery(client, saved)}
+                  onTheirs={(current) =>
+                    putDoc(
+                      client,
+                      dayCopy('deliveries', madeOn(current.record.id) as string),
+                      current,
+                    )
+                  }
+                />
+              </>
+            )}
+            {request.state === 'waiting' && (
+              <>
+                <button
+                  type="button"
+                  className={classes.failRow}
+                  aria-expanded={failOpen}
+                  onClick={() => setFailOpen(!failOpen)}
+                >
+                  <IconCircleX size={24} aria-hidden />
+                  <span>{t('myDeliveries.fail')}</span>
+                  {failOpen ? (
+                    <IconChevronUp size={22} aria-hidden />
+                  ) : (
+                    <IconChevronDown size={22} aria-hidden />
+                  )}
+                </button>
+                {failOpen && (
+                  <>
+                    <div
+                      role="radiogroup"
+                      aria-label={t('orders.cancelWhy')}
+                      className={classes.reasons}
                     >
-                      {deliverAct}
-                    </ActionButton>
-                    <ActionButton meaning="other" wide={phone} onClick={takePicture}>
-                      {t('myDeliveries.again')}
-                    </ActionButton>
-                  </Stack>
-                </>
-              )}
-            </Stack>
-          )}
-          {request.state === 'waiting' && (
-            <>
-              <SaveMessage
-                outcome={failing.outcome?.kind ?? null}
-                words={{
-                  failed: t('myDeliveries.failFailed'),
-                  forbidden: t('myDeliveries.failForbidden'),
-                  conflict: t('orders.conflict'),
-                  reload: t('orders.showTheirs'),
+                      {reasons.map((one) => (
+                        <button
+                          key={one}
+                          type="button"
+                          role="radio"
+                          aria-checked={reason === one}
+                          className={classes.reason}
+                          onClick={() => setReason(one)}
+                        >
+                          <span className={classes.radio} aria-hidden />
+                          {one}
+                        </button>
+                      ))}
+                    </div>
+                    <p className={classes.help}>{t('myDeliveries.failHelp')}</p>
+                  </>
+                )}
+                <SaveMessage
+                  outcome={failing.outcome?.kind ?? null}
+                  words={{
+                    failed: t('myDeliveries.failFailed'),
+                    forbidden: t('myDeliveries.failForbidden'),
+                    conflict: t('orders.conflict'),
+                    reload: t('orders.showTheirs'),
+                  }}
+                  onReload={() =>
+                    failing.outcome?.kind === 'conflict' &&
+                    failing.outcome.current &&
+                    putDoc(
+                      client,
+                      dayCopy('deliveries', madeOn(failing.outcome.current.record.id) as string),
+                      failing.outcome.current,
+                    )
+                  }
+                />
+              </>
+            )}
+            {cameraOpen && (
+              <CameraView
+                camera={page.camera}
+                onShot={(frame) => {
+                  setCameraOpen(false);
+                  void choose(frame, 'camera');
                 }}
-                onReload={() =>
-                  failing.outcome?.kind === 'conflict' &&
-                  failing.outcome.current &&
-                  putDoc(
-                    client,
-                    dayCopy('deliveries', madeOn(failing.outcome.current.record.id) as string),
-                    failing.outcome.current,
-                  )
-                }
+                onClose={() => setCameraOpen(false)}
+                onFile={useFile}
               />
-              <CancelPanel
-                title={t('myDeliveries.fail')}
-                text={t('myDeliveries.failText')}
-                confirm={t('myDeliveries.failConfirm')}
-                busy={failing.busy}
-                reasons={deliveryReasons(t)}
-                onCancel={(reason) => void fail(doc!.v, reason)}
-              />
-            </>
-          )}
-          {cameraOpen && (
-            <CameraView
-              camera={page.camera}
-              onShot={(frame) => {
-                setCameraOpen(false);
-                void choose(frame, 'camera');
-              }}
-              onClose={() => setCameraOpen(false)}
-              onFile={useFile}
-            />
-          )}
+            )}
+          </div>
+          <BottomBar variant="driver">
+            {request.state !== 'waiting' ? (
+              <>
+                {back}
+                <Link
+                  to="/my-deliveries"
+                  className={classes.press}
+                  data-tone="main"
+                  style={driverVars()}
+                >
+                  <IconList size={24} aria-hidden />
+                  {t('myDeliveries.toList')}
+                </Link>
+              </>
+            ) : failOpen ? (
+              <>
+                {back}
+                <button
+                  type="button"
+                  className={classes.press}
+                  data-tone="danger"
+                  style={driverVars()}
+                  aria-disabled={reason === '' || failing.busy}
+                  onClick={() => reason !== '' && !failing.busy && void fail(doc!.v, reason)}
+                >
+                  <IconCircleX size={24} aria-hidden />
+                  {t('myDeliveries.failMain')}
+                </button>
+              </>
+            ) : photos.length === 0 ? (
+              <>
+                {back}
+                <button
+                  type="button"
+                  className={classes.press}
+                  data-tone="main"
+                  style={driverVars()}
+                  onClick={takePicture}
+                >
+                  <IconCamera size={24} aria-hidden />
+                  {t('myDeliveries.deliver')}
+                </button>
+              </>
+            ) : (
+              <>
+                {photos.length < PROOF_MAX && (
+                  <button
+                    type="button"
+                    className={classes.press}
+                    data-tone="plain"
+                    style={{ ...driverVars(), width: 'auto' }}
+                    onClick={takePicture}
+                  >
+                    <IconCamera size={24} aria-hidden />
+                    {t('myDeliveries.addPhoto')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={classes.press}
+                  data-tone="success"
+                  style={driverVars(deliverColour && flowTone(deliverColour)?.solid)}
+                  aria-disabled={busy}
+                  onClick={() => !busy && void send(doc!.v)}
+                >
+                  {outcome !== null && detail !== DAY_CLOSED ? (
+                    <IconRefresh size={24} aria-hidden />
+                  ) : (
+                    <IconCheck size={24} aria-hidden />
+                  )}
+                  {outcome !== null && detail !== DAY_CLOSED
+                    ? t('myDeliveries.resend')
+                    : deliverAct}
+                </button>
+              </>
+            )}
+          </BottomBar>
         </PageShell>
       )}
     </Loaded>

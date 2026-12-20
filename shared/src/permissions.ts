@@ -10,7 +10,9 @@ import { z } from 'zod';
  * `orders.canCreate` makes a draft, `orders.canEdit` saves, confirms and sends an order again,
  * `orders.canDelete` cancels it; `deliveries.canEdit` closes a driver's day and `deliveries.canDelete`
  * cancels a request;
- * `deliveries.canDeliver` marks a person the office may name as a request's driver. */
+ * `deliveries.canDeliver` marks a person the office may name as a request's driver;
+ * `prices.canView` sees prices, amounts and totals (the sum a delivery collects is drawn to a driver and the office besides);
+ * `payments.canEdit` records and cancels the payments taken against an order; off until the owner gives it, the root always may. */
 export const PERMISSIONS = [
   'staff.canView',
   'staff.canCreate',
@@ -34,6 +36,8 @@ export const PERMISSIONS = [
   'deliveries.canEdit',
   'deliveries.canDelete',
   'deliveries.canDeliver',
+  'prices.canView',
+  'payments.canEdit',
 ] as const;
 export type PermissionId = (typeof PERMISSIONS)[number];
 
@@ -59,6 +63,11 @@ export type PermissionLayer = Partial<Record<PermissionId, boolean>>;
 
 type Unit = { id: string; permissions: PermissionLayer };
 
+/** The company's own layer as every reader reads it: a layer stored before the price right does not name it and gives it,
+ * so a company already made keeps its prices until its owner takes the right away; a company with no layer has none. */
+export const commonLayer = (base: PermissionLayer | undefined): PermissionLayer | undefined =>
+  base === undefined ? undefined : { 'prices.canView': true, ...base };
+
 /** A person's layers in the order they apply, the one place that order is written: the company's own
  * (`base`, which everybody has; a company without it gives nothing), the department's, the position's, then the person's own. A unit that is not in the setup (none, or
  * since removed) adds nothing. The BFF resolves with it, the fake as the BFF does, and the person's
@@ -74,7 +83,7 @@ export function layersOf(
   const of = (units: readonly Unit[], id: string | null | undefined) =>
     units.find((unit) => unit.id === id)?.permissions ?? {};
   return [
-    setup.base ?? {},
+    commonLayer(setup.base) ?? {},
     of(setup.departments, held.departmentId),
     of(setup.positions, held.positionId),
     held.own,

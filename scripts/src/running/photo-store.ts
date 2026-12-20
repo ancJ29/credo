@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { newId } from '@credo/bff/ids';
 import { signUrl } from '@credo/bff/photo-store';
 
 /** What the back end is handed to sign with: the bucket's address by path, and its key. */
@@ -151,8 +152,9 @@ export const newPhotoKey = () => ({
 });
 
 /**
- * One picture of the data set sent: the address asked for it (by `ask`, which makes the back end's
- * call and answers the address), then the bytes kept where the address leads. The data set's pictures
+ * One picture of the data set sent: the address asked for it under an id of its own (by `ask`, which makes the back
+ * end's call and answers the address; the id is what the delivery names to keep the photo), then the bytes kept
+ * where the address leads. Gives the id. The data set's pictures
  * are drawn PNGs and the back end takes a JPEG alone, so the ask says `image/jpeg` for the same
  * length; nothing here opens the picture. The ask carries the delivery's own time as the picture's, so
  * a caption under it reads true and steady. It says the picture was taken with the camera, as the fake's
@@ -163,6 +165,7 @@ export async function sendPicture(
   photo: string,
   takenAt: number,
   ask: (request: {
+    id: string;
     type: 'image/jpeg';
     bytes: number;
     takenAt: number;
@@ -170,9 +173,11 @@ export async function sendPicture(
   }) => Promise<string>,
 ) {
   const bytes = Buffer.from(photo.split(',')[1], 'base64');
+  const id = newId();
   sink.keep(
-    await ask({ type: 'image/jpeg', bytes: bytes.length, takenAt, source: 'camera' }),
+    await ask({ id, type: 'image/jpeg', bytes: bytes.length, takenAt, source: 'camera' }),
     bytes,
     'image/jpeg',
   );
+  return id;
 }

@@ -1,44 +1,45 @@
 import {
   can,
   closeRequestFor,
-  dayCopy,
   type DeliveryRequest,
+  dayCopy,
   driverDay,
   gapOf,
   handedInSchema,
   type Language,
-  TOTAL_MAX,
 } from '@credo/shared';
-import { NumberInput, Stack, Text } from '@mantine/core';
-import type { ReactNode } from 'react';
-import { deliveriesAddress } from './DeliveriesPage';
-import { ActionRow } from '../../components/atoms/ActionRow';
+import { Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { together, useCopy } from '../../copies';
 import { personWords, useCodesNow } from '../../codeNow';
+import { seesCollect } from '../../sees';
 import { useDeliveriesFor } from '../../sees';
-import { DataTable } from '../../components/molecules/DataTable';
-import { DetailField } from '../../components/molecules/DetailField';
-import { GroupedList } from '../../components/molecules/GroupedList';
+import { dayOf, minuteOf, shownDay } from '../../day';
+import { Loaded } from '../../frame/Loaded';
+import { useMoney } from '../../number';
+import type { PageProps } from '../../page';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
-import { shownDay } from '../../day';
-import { Loaded } from '../../frame/Loaded';
-import { marksOf, useMoney } from '../../number';
-import type { PageProps } from '../../page';
 import { useSave } from '../../useSave';
-import { useGapText } from '../../ReconcileParts';
-import { TYPE, WEIGHTS } from '../../design-system/tokens';
-import { ActionButton } from '../../components/atoms/ActionButton';
+import { StatusBadge } from '../../components/atoms/StatusBadge';
+import { FormMessage } from '../../components/molecules/FormMessage';
 import { CopyFailed } from '../../parts/CopyAge';
+import {
+  ClosedBox,
+  DayBar,
+  DayConfirm,
+  DayLayout,
+  DayPress,
+  MoneyCard,
+  NoteCard,
+} from '../../parts/DayClose';
+import { deliveryPath } from '../../parts/DayDeliveries';
 import { MadeDays } from '../../parts/MadeDays';
 import { PageShell } from '../../parts/PageShell';
 import { useStatusWords } from '../../flow';
-import { DeliveryTable, useDeliveryQuick, useDeliveryRow } from '../../parts/DayDeliveries';
-import { FormMessage } from '../../components/molecules/FormMessage';
-import { RecordSections, SectionCard } from '../../components/organisms/SectionCard';
+import { deliveriesAddress } from './DeliveriesPage';
 
 /** What the page says of a try to close that was answered: nothing, a day closed, or a day that moved
  * under the page (another set of requests, or closed already); a failure that kept the cash is the save's. */
@@ -52,9 +53,7 @@ export function DriverDayPage(page: PageProps) {
   const { day = '', driverId = '' } = useParams();
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
-  const marks = marksOf(language);
   const money = useMoney();
-  const gapText = useGapText();
   const codes = useCodesNow(page, ['customers', 'products', 'staff']);
   const copy = useDeliveriesFor(page, day, codes);
   /** How far the days are read: every sum, count and "none" below, and the cash box and the close, wait for all of them. */
@@ -79,8 +78,7 @@ export function DriverDayPage(page: PageProps) {
   const words = useStatusWords(page);
   const wordOf = (request: DeliveryRequest) => words.of('request', request);
   const colourOf = (request: DeliveryRequest) => words.colourOf('request', request);
-  const quick = useDeliveryQuick(requests, codes, { word: wordOf, colour: colourOf });
-  const rowOf = useDeliveryRow(page.today(), wordOf, colourOf);
+  const iconOf = (request: DeliveryRequest) => words.iconOf('request', request);
   const driver = requests.find((one) => one.driver.id === driverId)?.driver;
   const closed =
     closedCopy.data?.records.find(({ record }) => record.id === driverId)?.record ?? null;
@@ -116,73 +114,93 @@ export function DriverDayPage(page: PageProps) {
     setAnswer(result.kind === 'closed' ? 'closed' : 'moved');
   }
 
-  // On a phone each request is a row, its sum under the rows as the table's foot says it; from 768 the app's table.
-  const requestTable = (rows: typeof requests, withTotal: boolean) =>
-    phone ? (
-      <>
-        <GroupedList
-          groups={[
-            {
-              key: 'requests',
-              rows: rows.map((one) =>
-                rowOf(one, [one.order.number, withTotal ? money(one.total) : undefined]),
-              ),
-            },
-          ]}
-        />
-        {withTotal && made.whole && (
-          <Text fw={WEIGHTS.emphasis}>
-            {t('reconcile.toCollect')} {money(figures.toCollect)}
-          </Text>
-        )}
-      </>
-    ) : (
-      <DeliveryTable
-        requests={rows}
-        word={wordOf}
-        colour={colourOf}
-        today={page.today()}
-        cells={['customer', 'order', ...(withTotal ? (['total'] as const) : [])]}
-        sum={
-          withTotal && made.whole
-            ? { words: t('reconcile.toCollect'), total: figures.toCollect }
-            : undefined
-        }
-        onQuick={(id) => {
-          // The panel and the confirm of the close never stand open together; the cash typed stays.
-          setAsking(false);
-          quick.open(id);
-        }}
-      />
-    );
-
-  // One section of the page: on a phone a register row (the delivered and the waiting folded with their grey line, the cash and the close open with no head: the box's label and the act's words name them), from 768 the card with its title.
-  const section = (
-    title: string,
-    body: ReactNode,
-    { line, bare, align }: { line?: string; bare?: boolean; align?: 'flex-start' } = {},
-  ) => (
-    <SectionCard fold bare={bare} title={title} line={line}>
-      <Stack gap="sm" align={align}>
-        {body}
-      </Stack>
-    </SectionCard>
+  const closedWords =
+    closed === null
+      ? ''
+      : t('reconcile.closedLine', {
+          name: closedBy,
+          time: minuteOf(closed.closedAt, language),
+          day: dayOf(closed.closedAt, language),
+        });
+  /** The notes the close cancelled: this driver's, cancelled with no reason of their own, and not among the delivered. */
+  const undelivered =
+    closed === null
+      ? []
+      : requests.filter(
+          (one) =>
+            one.driver.id === driverId &&
+            one.state === 'cancelled' &&
+            one.cancelReason === undefined &&
+            !closed.requests.some(({ id }) => id === one.id),
+        );
+  const canClose = made.whole && can(page.user, 'deliveries.canEdit');
+  const notYet = day > page.today();
+  const gap = closed
+    ? closed.difference
+    : handedIn === null
+      ? null
+      : gapOf(figures.toCollect, handedIn);
+  const off = handedIn === null || figures.tooLarge;
+  const dayWords = shownDay(day, language);
+  const collects = seesCollect(page.user);
+  const badgeOf = (one: DeliveryRequest) => (
+    <StatusBadge
+      status={one.state}
+      word={wordOf(one)}
+      stepColour={colourOf(one)}
+      stepIcon={iconOf(one)}
+      size="sm"
+    />
   );
+  const back = deliveriesAddress(day);
+
+  const deliveredCard = figures.delivered.length > 0 && (
+    <NoteCard
+      title={t('reconcile.deliveredHead', { n: figures.delivered.length })}
+      aside={collects ? t('reconcile.collect') : undefined}
+      rows={figures.delivered.map((one) => ({
+        key: one.id,
+        name: one.customer.name,
+        number: one.number,
+        to: deliveryPath(one),
+        right: collects ? money(one.total) : '',
+      }))}
+    />
+  );
+  const waitingRows = closed ? undelivered : figures.waiting;
+  const waitingCard = waitingRows.length > 0 && (
+    <NoteCard
+      title={t(closed ? 'reconcile.undeliveredHead' : 'reconcile.waitingHead', {
+        n: waitingRows.length,
+      })}
+      line={t(closed ? 'reconcile.undeliveredLine' : 'reconcile.waitingLine')}
+      rows={waitingRows.map((one) => ({
+        key: one.id,
+        name: one.customer.name,
+        number: one.number,
+        to: deliveryPath(one),
+        right: badgeOf(one),
+      }))}
+    />
+  );
+  // The cash and the close are of every day's requests: they wait for all to be read, as the server would refuse the close.
+  const withMoney = closed !== null || (canClose && !notYet);
+  const closing = closed === null && canClose && !notYet;
 
   return (
     <Loaded status={together(copy.status, closedCopy.status)} onRetry={reloadBoth}>
       {driver === undefined ? (
-        <Stack gap="sm">
+        <>
           <MadeDays {...made.line} />
           {made.whole && <Text c="dimmed">{t('reconcile.noRequests')}</Text>}
-        </Stack>
+        </>
       ) : (
         <PageShell
-          title={phone ? t('reconcile.open') : t('reconcile.title', { name: driver.name })}
-          subtitle={t('orders.forDay', { day: shownDay(day, language) })}
-          back={{ href: deliveriesAddress(day), children: t('reconcile.back') }}
+          title={t('reconcile.open')}
+          subtitle={`${driver.name} · ${t('orders.forDay', { day: dayWords })}`}
+          back={{ href: back, children: t('reconcile.back') }}
           card={{
-            words: `${driver.name} · ${t('orders.forDay', { day: shownDay(day, language) })}`,
+            words: `${driver.name} · ${t('orders.forDay', { day: dayWords })}`,
             parent: t('nav.short.deliveries'),
           }}
           status="ready"
@@ -191,7 +209,6 @@ export function DriverDayPage(page: PageProps) {
           {pulling}
           <CopyFailed failed={copy.checkFailed || closedCopy.checkFailed} />
           <MadeDays {...made.line} />
-          {quick.sheet}
           {answer === 'closed' && (
             <FormMessage kind="success">{t('reconcile.closedNow')}</FormMessage>
           )}
@@ -201,157 +218,79 @@ export function DriverDayPage(page: PageProps) {
             </FormMessage>
           )}
           {answer === 'moved' && <FormMessage kind="warning">{t('reconcile.moved')}</FormMessage>}
-          <RecordSections editing={false}>
-            {/* On a phone one ruled list: the register's rows hold no gap between them. */}
-            <Stack gap={phone ? 0 : 'lg'}>
-              {section(
-                t('reconcile.deliveredTitle'),
-                figures.delivered.length === 0
-                  ? made.whole && <Text c="dimmed">{t('reconcile.noDelivered')}</Text>
-                  : requestTable(figures.delivered, true),
-                {
-                  line: made.whole
-                    ? t('reconcile.bringBack', { total: money(figures.toCollect) })
-                    : undefined,
-                },
-              )}
-              {figures.waiting.length > 0 &&
-                section(t('reconcile.waitingTitle'), requestTable(figures.waiting, false), {
-                  line: made.whole
-                    ? t('orders.requestCount', { n: figures.waiting.length })
-                    : undefined,
-                })}
-              {closed ? (
-                <SectionCard record title={t('reconcile.closedTitle')}>
-                  {phone ? (
-                    <Stack gap="sm">
-                      <DetailField
-                        label={t('reconcile.toCollect')}
-                        value={money(closed.toCollect)}
+          <DayLayout
+            side={
+              <>
+                {closed && (
+                  <ClosedBox
+                    title={t('reconcile.closedTitle')}
+                    text={closedWords}
+                    recorded={t('reconcile.cashRecorded', { n: closed.requests.length })}
+                  />
+                )}
+                {withMoney && (
+                  <MoneyCard
+                    count={closed ? closed.requests.length : figures.delivered.length}
+                    toCollect={closed ? closed.toCollect : figures.toCollect}
+                    cash={cash}
+                    onCash={setCash}
+                    readOnly={asking}
+                    closed={closed}
+                    gap={gap}
+                  >
+                    {figures.tooLarge && closed === null && (
+                      <FormMessage kind="warning">{t('reconcile.tooLarge')}</FormMessage>
+                    )}
+                    {closing && !phone && (
+                      <DayPress
+                        off={off}
+                        onClose={() => setAsking(true)}
+                        words={t('reconcile.close')}
                       />
-                      <DetailField label={t('reconcile.handedIn')} value={money(closed.handedIn)} />
-                      <DetailField
-                        label={t('reconcile.difference')}
-                        value={gapText(closed.difference)}
-                      />
-                      <DetailField label={t('reconcile.closedBy')} value={closedBy} />
-                    </Stack>
-                  ) : (
-                    <DataTable
-                      label={t('reconcile.closedTitle')}
-                      columns={[
-                        { heading: t('reconcile.toCollect'), number: true },
-                        { heading: t('reconcile.handedIn'), number: true },
-                        { heading: t('reconcile.difference') },
-                        { heading: t('reconcile.closedBy') },
-                      ]}
-                      rows={[
-                        {
-                          key: 'closed',
-                          cells: [
-                            money(closed.toCollect),
-                            money(closed.handedIn),
-                            gapText(closed.difference),
-                            closedBy,
-                          ],
-                        },
-                      ]}
-                    />
-                  )}
-                  {outside.map((one) => (
-                    <FormMessage key={one.id} kind="warning">
-                      {t('reconcile.outside', { number: one.number, total: money(one.total) })}
-                    </FormMessage>
-                  ))}
-                </SectionCard>
-              ) : (
-                // The cash and the close are of every day's requests: they wait for all to be read, as the server would refuse the close.
-                made.whole &&
-                can(page.user, 'deliveries.canEdit') &&
-                (day > page.today() ? (
+                    )}
+                  </MoneyCard>
+                )}
+                {closed === null && made.whole && notYet && (
                   <Text c="dimmed">{t('reconcile.notYet')}</Text>
-                ) : (
-                  <>
-                    {section(
-                      t('reconcile.cashTitle'),
-                      <Stack gap={0} data-open-form={cash === '' ? undefined : true}>
-                        <NumberInput
-                          label={t('reconcile.cash')}
-                          description={t('reconcile.wholeDong')}
-                          allowDecimal={false}
-                          allowNegative={false}
-                          thousandSeparator={marks.group}
-                          decimalSeparator={marks.decimal}
-                          min={0}
-                          max={TOTAL_MAX}
-                          w="100%"
-                          maw={320}
-                          readOnly={asking}
-                          value={cash}
-                          onChange={(value) => setCash(typeof value === 'number' ? value : '')}
-                        />
-                        {/* On the page from the start and empty until a sum is typed, so a screen reader that watches it says the gap when it comes. */}
-                        <Text role="status" mt={handedIn === null ? undefined : 'sm'}>
-                          {handedIn === null ? '' : gapText(gapOf(figures.toCollect, handedIn))}
-                        </Text>
-                      </Stack>,
-                      { bare: true },
-                    )}
-                    {section(
-                      t('reconcile.close'),
-                      <>
-                        {figures.tooLarge && (
-                          <FormMessage kind="warning">{t('reconcile.tooLarge')}</FormMessage>
-                        )}
-                        {asking && handedIn !== null ? (
-                          <Stack gap="xs" align="flex-start">
-                            <Text {...TYPE.bodyStrong}>
-                              {t('reconcile.closeAsk', { name: driver.name })}
-                            </Text>
-                            <Text>{t('reconcile.closeCash', { amount: money(handedIn) })}</Text>
-                            <Text>
-                              {gapOf(figures.toCollect, handedIn) === 0
-                                ? t('reconcile.closeGapExact')
-                                : t('reconcile.closeGap', {
-                                    gap: gapText(gapOf(figures.toCollect, handedIn)),
-                                  })}
-                            </Text>
-                            <Text c="dimmed">{t('reconcile.closeText')}</Text>
-                            {figures.waiting.length > 0 && (
-                              <Text>
-                                {t('reconcile.closeWaiting', { count: figures.waiting.length })}
-                              </Text>
-                            )}
-                            <ActionRow>
-                              <ActionButton meaning="other" onClick={() => setAsking(false)}>
-                                {t('reconcile.keepOpen')}
-                              </ActionButton>
-                              <ActionButton
-                                meaning="main"
-                                busy={busy}
-                                onClick={() => void close(handedIn)}
-                              >
-                                {t('reconcile.closeConfirm')}
-                              </ActionButton>
-                            </ActionRow>
-                          </Stack>
-                        ) : (
-                          <ActionButton
-                            meaning="other"
-                            disabled={handedIn === null || figures.tooLarge}
-                            onClick={() => setAsking(true)}
-                          >
-                            {t('reconcile.close')}
-                          </ActionButton>
-                        )}
-                      </>,
-                      { bare: true, align: 'flex-start' },
-                    )}
-                  </>
-                ))
-              )}
-            </Stack>
-          </RecordSections>
+                )}
+              </>
+            }
+            main={
+              <>
+                {outside.map((one) => (
+                  <FormMessage key={one.id} kind="warning">
+                    {t('reconcile.outside', { number: one.number, total: money(one.total) })}
+                  </FormMessage>
+                ))}
+                {deliveredCard}
+                {figures.delivered.length === 0 && made.whole && (
+                  <Text c="dimmed">{t('reconcile.noDelivered')}</Text>
+                )}
+                {waitingCard}
+              </>
+            }
+          />
+          {phone && withMoney && (
+            <DayBar
+              back={back}
+              backLabel={t('reconcile.back')}
+              onClose={closing ? () => setAsking(true) : null}
+              off={off}
+              words={t('reconcile.close')}
+            />
+          )}
+          {handedIn !== null && closing && (
+            <DayConfirm
+              opened={asking}
+              onClose={() => setAsking(false)}
+              title={t('reconcile.closeAsk', { name: driver.name })}
+              toCollect={figures.toCollect}
+              handedIn={handedIn}
+              waiting={figures.waiting.length}
+              busy={busy}
+              onConfirm={() => void close(handedIn)}
+            />
+          )}
         </PageShell>
       )}
     </Loaded>

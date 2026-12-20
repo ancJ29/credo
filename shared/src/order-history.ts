@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ROOT_ACTOR, type ReadEntry } from './activity';
-import { daySchema } from './orders';
+import { daySchema, outsideSchema } from './orders';
 
 /** The most entries one read of the log gives, as the audit service allows. */
 export const ORDER_HISTORY_PAGE = 100;
@@ -18,9 +18,15 @@ export const ORDER_ACTIONS = [
   'order.confirm',
   'order.send',
   'order.cancel',
+  'order.reopen',
   'order.status',
   'order.correct',
+  'order.urgent',
   'order.return',
+  'order.payment',
+  'order.paymentCancel',
+  'order.outside',
+  'order.outside-done',
   'delivery.deliver',
   'delivery.cancel',
   'delivery.day',
@@ -52,9 +58,17 @@ export const orderActSchema = z.strictObject({
       kind: z.enum(['order', 'request']).default('order'),
     })
     .optional(),
+  /** For the mark of an order urgent or not: which it was set to. */
+  urgent: z.boolean().optional(),
+  /** For a payment recorded: how it was taken (never the amount: this history holds no price). */
+  method: z.enum(['cash', 'transfer']).optional(),
+  /** For the hand-over outside the company: how the order left, with the carrier's name (never its code). */
+  outside: z
+    .strictObject({ how: z.enum(['counter', 'carrier']), carrier: z.string().optional() })
+    .optional(),
   /** For the cancel of an order or a delivery, why, as the person gave it. */
   reason: z.string().optional(),
-  /** For the cancel of a delivery that a driver's day closed made: that it was the close, not a press. */
+  /** For the cancel of a delivery or the payment of a note that a driver's day closed made: that it was the close, not a press. */
   byClose: z.literal(true).optional(),
 });
 export type OrderAct = z.infer<typeof orderActSchema>;
@@ -118,6 +132,51 @@ const reasonOf = (memo: z.infer<typeof memoSchema>) => {
   return why.success ? why.data.cancelReason : undefined;
 };
 
+const urgentSchema = z.looseObject({ urgent: z.literal(true).optional() });
+
+/** Whether the order stood urgent after an `order.urgent` act, as the memo's record after the act holds it. */
+const urgentAfter = (memo: z.infer<typeof memoSchema>) => {
+  const after = urgentSchema.safeParse(memo.after);
+  return after.success && after.data.urgent === true;
+};
+
+const paymentsSchema = z.looseObject({
+  payments: z.array(
+    z.looseObject({
+      method: z.enum(['cash', 'transfer']),
+      at: z.number(),
+      cancelled: z.looseObject({ at: z.number() }).optional(),
+    }),
+  ),
+});
+
+/** The payment an `order.payment` or `order.paymentCancel` act is about, as the memo's order after the act holds it: the last
+ * one recorded, or the one cancelled last. */
+const paymentOf = (
+  memo: z.infer<typeof memoSchema>,
+  action: 'order.payment' | 'order.paymentCancel',
+) => {
+  const after = paymentsSchema.safeParse(memo.after);
+  if (!after.success) return undefined;
+  const held = after.data.payments;
+  if (action === 'order.payment') return held.at(-1);
+  return held
+    .flatMap((one) => (one.cancelled ? [{ one, at: one.cancelled.at }] : []))
+    .sort((a, b) => b.at - a.at)[0]?.one;
+};
+
+const outsideSchemaOf = z.looseObject({ outside: outsideSchema.optional() });
+
+/** How the order left after an `order.outside` act, as the memo's record after the act holds it; the code stays off. */
+const outsideAfter = (memo: z.infer<typeof memoSchema>): OrderAct['outside'] => {
+  const after = outsideSchemaOf.safeParse(memo.after);
+  const outside = after.success ? after.data.outside : undefined;
+  if (outside === undefined) return undefined;
+  return outside.how === 'counter'
+    ? { how: 'counter' }
+    : { how: 'carrier', carrier: outside.carrier };
+};
+
 /** The memo of an entry that stood: none for a refused attempt or a memo in no known shape. */
 const stoodOf = (entry: ReadEntry) => {
   const memo = memoSchema.safeParse(entry.memo);
@@ -142,20 +201,30 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
       : undefined;
   if ((action.data === 'order.status' || action.data === 'delivery.status') && status === undefined)
     return null;
+  const outside = action.data === 'order.outside' ? outsideAfter(memo) : undefined;
+  if (action.data === 'order.outside' && outside === undefined) return null;
   const reason =
     action.data === 'order.cancel' || action.data === 'delivery.cancel'
       ? reasonOf(memo)
+      : undefined;
+  const payment =
+    action.data === 'order.payment' || action.data === 'order.paymentCancel'
+      ? paymentOf(memo, action.data)
       : undefined;
   return {
     id: entry.id,
     action: action.data,
     at: entry.createdAt,
     by: entry.actorId === ROOT_ACTOR ? null : memo.by,
+    ...(payment === undefined ? {} : { method: payment.method }),
+    ...(action.data === 'order.urgent' ? { urgent: urgentAfter(memo) } : {}),
+    ...(outside === undefined ? {} : { outside }),
     ...(reason === undefined ? {} : { reason }),
     ...(to === undefined ? {} : { to }),
     ...(day === undefined ? {} : { day }),
     ...(status === undefined ? {} : { status }),
-    ...(action.data === 'delivery.cancel' && memo.byClose === true
+    ...((action.data === 'delivery.cancel' || action.data === 'order.payment') &&
+    memo.byClose === true
       ? { byClose: true as const }
       : {}),
   };

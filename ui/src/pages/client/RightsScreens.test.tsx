@@ -34,8 +34,12 @@ const waiting = DEMO_DELIVERIES.find((one) => one.state === 'waiting')!;
 const orderAt = (order: { day: string; id: string }) => `/orders/${order.id}`;
 const requestAt = (request: { day: string; id: string }) => `/deliveries/${request.id}`;
 const heading = (name: string) => screen.findByRole('heading', { name });
-const confirmShown = () => screen.queryByRole('heading', { name: words.orders.confirm });
-const cancelShown = () => screen.queryByRole('heading', { name: words.orders.cancelOrder });
+const button = (name: string) => screen.findByRole('button', { name });
+/** The status row's own presses: a draft's confirm and an order's take-away carry the company's act, here the default flow's. */
+const CONFIRM = 'New';
+const CANCEL = 'Cancel';
+const confirmShown = () => screen.queryByRole('button', { name: CONFIRM });
+const cancelShown = () => screen.queryByRole('button', { name: CANCEL });
 
 describe('a record’s buttons follow its own right', () => {
   it.each(['customers', 'products'] as const)(
@@ -51,9 +55,20 @@ describe('a record’s buttons follow its own right', () => {
       expect(screen.queryByRole('link', { name: newButton })).toBeNull();
       seeAndChange.unmount();
 
+      // a product is added with its price, so whoever may add one and may not see prices is not offered the add
+      if (kind === 'products') {
+        const noPrices = openApp(`/${kind}`, {
+          as: 'EMP-0001',
+          override: holding(`${kind}.canView`, `${kind}.canCreate`),
+        });
+        await screen.findByRole('table');
+        expect(screen.queryByRole('link', { name: newButton })).toBeNull();
+        noPrices.unmount();
+      }
+
       const seeAndAdd = openApp(`/${kind}`, {
         as: 'EMP-0001',
-        override: holding(`${kind}.canView`, `${kind}.canCreate`),
+        override: holding(`${kind}.canView`, `${kind}.canCreate`, 'prices.canView'),
       });
       await screen.findByRole('table');
       expect(screen.getByRole('link', { name: newButton })).toBeTruthy();
@@ -103,7 +118,7 @@ describe('an order’s steps follow its own rights', () => {
       as: 'EMP-0001',
       override: holding('orders.canView', 'orders.canEdit', 'customers.canView'),
     });
-    await heading(words.orders.confirm);
+    await button(CONFIRM);
     expect(cancelShown()).toBeNull();
   });
 
@@ -112,7 +127,7 @@ describe('an order’s steps follow its own rights', () => {
       as: 'EMP-0001',
       override: holding('orders.canView', 'orders.canDelete'),
     });
-    await heading(words.orders.cancelOrder);
+    await button(CANCEL);
     expect(confirmShown()).toBeNull();
     expect(screen.queryByRole('button', { name: words.orders.saveDraft })).toBeNull();
   });
@@ -124,7 +139,7 @@ describe('an order’s steps follow its own rights', () => {
       as: 'EMP-0001',
       override: holding('orders.canView', 'orders.canEdit'),
     });
-    await heading(words.orders.sendAgain);
+    await button(words.orders.sendAgain);
     expect(cancelShown()).toBeNull();
     wide.unmount();
 
@@ -171,7 +186,7 @@ describe('a delivery request’s buttons follow its own rights', () => {
       override: holding('deliveries.canView', 'deliveries.canEdit', 'orders.canView'),
     });
     await heading(title);
-    expect(screen.queryByRole('heading', { name: words.orders.cancelRequest })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.orders.cancelRequest })).toBeNull();
     changer.unmount();
 
     openApp(requestAt(waiting), {
@@ -179,7 +194,7 @@ describe('a delivery request’s buttons follow its own rights', () => {
       override: holding('deliveries.canView', 'deliveries.canDelete'),
     });
     await heading(title);
-    expect(await screen.findByRole('heading', { name: words.orders.cancelRequest })).toBeTruthy();
+    expect(await button(words.orders.cancelRequest)).toBeTruthy();
   });
 
   it('a request’s order is a link only for whoever may open orders, and else its number in words', async () => {
@@ -216,9 +231,7 @@ describe('a delivery request’s buttons follow its own rights', () => {
     await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelRequest }));
     await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
     await userEvent.click(
-      await screen.findByRole('button', {
-        name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
-      }),
+      await screen.findByRole('button', { name: words.orders.cancelNoteConfirm }),
     );
     expect((await screen.findByRole('status')).textContent).toContain(
       words.orders.requestCancelled,
@@ -234,12 +247,14 @@ describe('a driver’s day', () => {
       as: 'EMP-0001',
       override: holding('deliveries.canView', 'deliveries.canDelete'),
     });
-    await heading(words.reconcile.title.replace('{{name}}', 'Võ Thanh Tùng'));
+    expect(await screen.findByText(/^Võ Thanh Tùng · /)).toBeTruthy();
+    await screen.findByRole('heading', { name: words.reconcile.open });
     expect(screen.queryByRole('button', { name: words.reconcile.close })).toBeNull();
     canceller.unmount();
 
     openApp(day, { as: 'EMP-0001', override: holding('deliveries.canView', 'deliveries.canEdit') });
-    await heading(words.reconcile.title.replace('{{name}}', 'Võ Thanh Tùng'));
+    expect(await screen.findByText(/^Võ Thanh Tùng · /)).toBeTruthy();
+    await screen.findByRole('heading', { name: words.reconcile.open });
     expect(await screen.findByRole('button', { name: words.reconcile.close })).toBeTruthy();
   });
 });

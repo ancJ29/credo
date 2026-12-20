@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { type Api, ApiError } from './api';
 import type { ColumnWidths, ShownColumns } from './device';
 import type { ListKeep } from './listKeep';
-import type { Camera, Picture, PlaceReader } from './photoTypes';
+import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
 
 /** What every page of the staff area is given. */
 export type PageProps = {
@@ -24,11 +24,13 @@ export type PageProps = {
   /** The office's day now, `YYYY-MM-DD`: the day a new order is filed under. */
   today: () => string;
   /** A photo chosen or taken (a file, or the camera view's frame), made small enough to send: the browser's canvas on a phone. */
-  shrink: (picture: Picture) => Promise<string>;
+  shrink: (picture: Picture, stamp?: Promise<Stamp>) => Promise<string>;
   /** The way to the device's camera, for the page that takes a photo live; none where the page is shown without one (taken as no camera). */
   camera?: Camera;
   /** The way to the device's place, read once while the camera is open; none where the page is shown without one (a photo then goes without a place). */
   place?: PlaceReader;
+  /** The way to the words of a place (the phone's lookup, once its fix has come); none where the page is shown without one (a photo then shows the coordinates). */
+  placeWords?: PlaceWords;
   /** What the lists remember of their narrowing for this person; none where the page is shown without a device. */
   lists?: ListKeep;
   /** A table's column widths on this device, by the table's name; none where the page is shown without a device. */

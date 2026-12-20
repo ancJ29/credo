@@ -7,12 +7,14 @@ import { Link } from 'react-router';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { dayOf, minuteOf, shownDay } from '../day';
 import type { PageProps } from '../page';
-import { useCodesNow } from '../codeNow';
+import { customerCodeNow, useCodesNow } from '../codeNow';
 import { useDelivery } from '../sees';
 import { usePhone } from '../usePhone';
 import { ContactBlock } from './CustomerContact';
 import { deliveryPath } from './DayDeliveries';
-import { CustomerBlock, ProofPhoto } from './OrderParts';
+import { CustomerBlock, ProofPhotos } from './OrderParts';
+import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
+import { customerPathFor, staffPathFor } from './personPaths';
 
 /**
  * The customer of an order as its page draws them. A confirmed order's copy has its empty phone and address
@@ -24,28 +26,56 @@ export function OrderCustomer({
   page,
   order,
   seesDeliveries,
+  labelled = false,
 }: {
   page: PageProps;
   order: Order;
   seesDeliveries: boolean;
+  /** The customer, the phone and the address as labelled rows, all drawn (the order's information tab). Left out, the plain block. */
+  labelled?: boolean;
 }) {
-  if (order.state === 'confirmed') return <ContactBlock page={page} customer={order.customer} />;
-  if (order.state === 'fulfilled' && order.request && seesDeliveries) {
-    return <DeliveredCustomer page={page} order={order} />;
+  if (order.state === 'confirmed') {
+    return <ContactBlock page={page} customer={order.customer} labelled={labelled} />;
   }
-  return <KeptCustomer page={page} customer={order.customer} />;
+  if (order.state === 'fulfilled' && order.request && seesDeliveries) {
+    return <DeliveredCustomer page={page} order={order} labelled={labelled} />;
+  }
+  return <KeptCustomer page={page} customer={order.customer} labelled={labelled} />;
 }
 
 /** A customer as the document kept them, their code as it is today. */
-function KeptCustomer({ page, customer }: { page: PageProps; customer: Order['customer'] }) {
+function KeptCustomer({
+  page,
+  customer,
+  labelled,
+}: {
+  page: PageProps;
+  customer: Order['customer'];
+  labelled: boolean;
+}) {
   const codes = useCodesNow(page, ['customers']);
-  return <CustomerBlock customer={customer} code={codes('customers', customer)} />;
+  return (
+    <CustomerBlock
+      customer={customer}
+      code={customerCodeNow(codes, customer)}
+      to={customerPathFor(page.user, customer)}
+      labelled={labelled}
+    />
+  );
 }
 
-function DeliveredCustomer({ page, order }: { page: PageProps; order: Order }) {
+function DeliveredCustomer({
+  page,
+  order,
+  labelled,
+}: {
+  page: PageProps;
+  order: Order;
+  labelled: boolean;
+}) {
   const { doc } = useDelivery(page, order.request!);
   const { customer } = doc?.record.state === 'delivered' ? doc.record : order;
-  return <KeptCustomer page={page} customer={customer} />;
+  return <KeptCustomer page={page} customer={customer} labelled={labelled} />;
 }
 
 /**
@@ -72,13 +102,17 @@ export function DeliveredBody({
   return (
     <Stack gap="sm">
       <Text>
-        {t('orders.deliveredBy', {
-          name: delivery.driver.name,
-          time: minuteOf(at, language),
-          day: dayOf(at, language),
-        })}
+        <NamedIn
+          sentence={t('orders.deliveredBy', {
+            name: NAME_MARK,
+            time: minuteOf(at, language),
+            day: dayOf(at, language),
+          })}
+          name={delivery.driver.name}
+          to={staffPathFor(page.user, delivery.driver.id)}
+        />
       </Text>
-      <ProofPhoto page={page} id={delivery.id} bare />
+      <ProofPhotos page={page} id={delivery.id} bare />
       {phone ? (
         <MenuRow inset to={to} line={delivery.number}>
           {t('orders.sentTitle')}

@@ -94,7 +94,7 @@ describe('A config that does not parse is refused on save and stops the boot', (
   });
 
   it('reads a record stored before the frame switches with all three off', () => {
-    expect(tenantConfigSchema.parse(good)).toEqual({ ...good, ...off, ...empty });
+    expect(tenantConfigSchema.parse(good)).toEqual({ ...good, ...off, menuIcons: true, ...empty });
   });
 
   it('keeps the formatted name as typed and the description trimmed', () => {
@@ -273,7 +273,7 @@ describe('startingConfig', () => {
       colour: CREDO_COLOUR,
       whiteHeader: false,
       whiteMenu: false,
-      menuIcons: false,
+      menuIcons: true,
       languages: ['vi'],
       defaultLanguage: 'vi',
       formattedName: '',

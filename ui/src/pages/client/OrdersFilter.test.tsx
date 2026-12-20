@@ -60,18 +60,12 @@ const numbers = () =>
 /** The row of the table that holds this number, as the cells say it. */
 const rowOf = (number: string) =>
   screen.getAllByRole('row').find((row) => row.querySelector('td')?.textContent === number)!;
-/** A phone's rows by the number each names. */
+/** A phone's rows by the number each names: the whole row is a link to its order, the code leading the grey line under the customer's name. */
 const phoneRows = () =>
   screen
-    .getAllByRole('button')
-    .filter((button) => button.getAttribute('aria-labelledby')?.endsWith('-name'))
-    // the code leads the row's grey line, the first of its parts
-    .map((button) =>
-      document
-        .getElementById(button.getAttribute('aria-describedby')!)
-        ?.querySelector('span')
-        ?.textContent?.replace(/ ·$/, ''),
-    );
+    .getAllByRole('link')
+    .filter((link) => /^\/orders\/(?!new$)/.test(link.getAttribute('href') ?? ''))
+    .map((link) => /DH-[\d-]+/.exec(link.textContent ?? '')?.[0]);
 const drawer = () =>
   user.click(screen.getByRole('button', { name: new RegExp(words.staff.filterButton) }));
 const radio = (name: string) => screen.getByRole('radio', { name });
@@ -105,6 +99,28 @@ describe('the orders’ marks and filters', () => {
     expect(within(rowOf(ord(13))).getByText(words.orders.urgent)).toBeTruthy();
   });
 
+  it('payments: from a tablet’s width the payment select keeps the orders in the state chosen (none of the data set’s is paid), writes the address’s p, and “Clear filters” takes it off', async () => {
+    atWidth('wide');
+    drawn('/orders', NEXT_DAY);
+    await screen.findByText(ord(16), {}, SLOW);
+    const all = numbers().length;
+    const select = () => screen.getByRole('combobox', { name: words.payments.filter });
+
+    await choose(user, select(), words.payments.state.unpaid);
+    expect(numbers().length).toBeGreaterThan(0);
+    expect(numbers().length).toBeLessThan(all);
+    expect(readable(address())).toBe('?{"p":"unpaid"}');
+    // the list stays open for another: none of the data set's orders is paid, so the same orders stay
+    const unpaid = numbers().length;
+    await user.click(await screen.findByRole('option', { name: words.payments.state.paid }));
+    await waitFor(() => expect(readable(address())).toBe('?{"p":["unpaid","paid"]}'));
+    expect(numbers()).toHaveLength(unpaid);
+
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    await waitFor(() => expect(numbers()).toHaveLength(all));
+    expect(address()).toBe('');
+  });
+
   it('order-marks#3: from a tablet’s width the bar’s three selects narrow by status, delivery day and urgent, write the address’s f, and “Clear filters” takes them off', async () => {
     atWidth('wide');
     drawn('/orders', NEXT_DAY);
@@ -131,19 +147,19 @@ describe('the orders’ marks and filters', () => {
     await waitFor(() => expect(numbers()).toHaveLength(all));
     expect(address()).toBe('');
 
-    await choose(
-      user,
-      screen.getByRole('combobox', { name: words.orders.filterStatus }),
-      words.orders.state.draft,
-    );
+    const status = () => screen.getByRole('combobox', { name: words.orders.filterStatus });
+    await choose(user, status(), words.orders.state.draft);
     expect(numbers().length).toBeLessThan(all);
     expect(readable(address())).toBe('?{"s":"draft"}');
-    await choose(
-      user,
-      screen.getByRole('combobox', { name: words.orders.filterStatus }),
-      words.staff.pickAll,
-    );
-    expect(numbers()).toHaveLength(all);
+    const draftOnly = numbers().length;
+    // the list stays open for another: both together keep an order that has either
+    await user.click(await screen.findByRole('option', { name: 'New' }));
+    await waitFor(() => expect(numbers().length).toBeGreaterThan(draftOnly));
+    expect(readable(address())).toBe('?{"s":["draft","confirmed"]}');
+    // pressing a chosen one again takes it off
+    await user.click(await screen.findByRole('option', { name: 'New' }));
+    await waitFor(() => expect(numbers()).toHaveLength(draftOnly));
+    expect(readable(address())).toBe('?{"s":"draft"}');
   });
 
   it('order-marks#3: the day filter keeps today’s, tomorrow’s and the orders with no day yet', async () => {
@@ -183,7 +199,7 @@ describe('the orders’ marks and filters', () => {
       );
     atWidth('phone');
     const first = drawn('/orders', NEXT_DAY, lists());
-    await screen.findByRole('button', { description: new RegExp(ord(16)) }, SLOW);
+    await screen.findByRole('link', { name: new RegExp(ord(16)) }, SLOW);
     const all = phoneRows().length;
     expect(screen.getByRole('textbox', { name: words.staff.search })).toBeTruthy();
     expect(screen.getAllByText(words.orders.late)).toHaveLength(3);
@@ -207,6 +223,29 @@ describe('the orders’ marks and filters', () => {
     await drawer();
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
     await user.click(await screen.findByRole('button', { name: new RegExp(`${all}`) }));
+    await waitFor(() => expect(phoneRows()).toHaveLength(all));
+    expect(address()).toBe('');
+  });
+
+  it('on a phone a status chip under the search keeps the orders of that status alone, each chip counting what it keeps, and “All” gives every order back', async () => {
+    atWidth('phone');
+    drawn('/orders');
+    await screen.findByRole('link', { name: new RegExp(ord(16)) }, SLOW);
+    const chips = () =>
+      within(screen.getByRole('group', { name: words.orders.chipsLabel })).getAllByRole('button');
+    const all = phoneRows().length;
+    expect(chips()[0].getAttribute('aria-pressed')).toBe('true');
+    expect(chips()[0].textContent).toBe(`${words.orders.chipAll}${all}`);
+
+    const [, chip] = chips();
+    const kept = Number(chip.querySelector('span:last-child')!.textContent);
+    expect(kept).toBeGreaterThan(0);
+    await user.click(chip);
+    await waitFor(() => expect(phoneRows()).toHaveLength(kept));
+    expect(chips()[1].getAttribute('aria-pressed')).toBe('true');
+    expect(address()).not.toBe('');
+
+    await user.click(chips()[0]);
     await waitFor(() => expect(phoneRows()).toHaveLength(all));
     expect(address()).toBe('');
   });

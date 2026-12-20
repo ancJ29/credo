@@ -161,24 +161,27 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'office-orders:orders-2-new': () => 'cell: VT-002 · Cát xây tô',
   'office-orders:orders-3-confirm': (w) =>
     `combobox "${w.orders.driver}" = "${DRIVER_SHOWN}" placeholder "${w.orders.chooseDriver}"`,
+  // the draft is confirmed alone, then given: the message of a give, with the request the give made
   'office-orders:orders-4-confirmed': (w) =>
-    `status: ${w.orders.done.confirmed.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER)}`,
+    `status: ${w.orders.done.sent.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER)}`,
   'office-orders:orders-5-requests': (w) => `heading: ${w.nav.deliveries}`,
   'office-orders:orders-6-request': (w) =>
-    `heading: ${w.orders.requestTitle.replace('{{number}}', WAITING.number)}`,
-  'office-orders:orders-7-cancelled': (w) => `heading: ${w.orders.sendAgain}`,
+    `heading: ${w.orders.requestHead.replace('{{number}}', WAITING.number)}`,
+  // the order's give again is a button of the status row, at every width
+  'office-orders:orders-7-cancelled': (w) => `button: ${w.orders.sendAgain}`,
   'office-orders:orders-8-conflict': (w) => `alert: ${w.orders.conflict}`,
   'office-orders:orders-9-confirm-failed': (w) => `alert: ${w.orders.stepFailed}`,
   'office-orders:orders-10-no-drivers': (w) => `alert: ${w.orders.noDrivers}`,
   'office-orders:orders-11-fulfilled': (w) =>
     `heading: ${w.orders.orderTitle.replace('{{number}}', DELIVERED.order.number)}`,
-  'office-orders:orders-12-proof': (w) => `heading: ${w.orders.proofTitle}`,
+  // the proof is the first tab of a delivered note's page
+  'office-orders:orders-12-proof': (w) => `tab: ${w.orders.proofTitle}`,
   'office-orders:orders-13-moved-price': (w) =>
     `heading: ${w.orders.orderTitle.replace('{{number}}', DRAFT_YESTERDAY.number)}`,
   'office-orders:orders-14-repriced': (w) => `status: ${w.orders.done.saved}`,
   // jsdom loads no picture, so the browser's error on the lost address, which draws the line
-  // `orders.proofMissing`, is held by `DeliveriesPages.test.tsx`; the page's own heading is here
-  'office-orders:orders-15-photo-missing': (w) => `heading: ${w.orders.proofTitle}`,
+  // `orders.proofMissing`, is held by `DeliveriesPages.test.tsx`; the page's own tab is here
+  'office-orders:orders-15-photo-missing': (w) => `tab: ${w.orders.proofTitle}`,
   'office-orders:orders-16-search': (w) =>
     `textbox "${w.staff.search}" = "phuoc loc" placeholder "${w.orders.searchPlaceholder}"`,
   // the warehouse person reads: the list has its rows and the notice its title, and the lines that a button would add are
@@ -192,28 +195,28 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'office-orders:orders-21-quick-view': (w) =>
     `heading: ${w.orders.orderTitle.replace('{{number}}', WAITING.order.number)}`,
   'driver-deliveries:driver-1-today': (w) => `heading: ${w.nav.myDeliveries}`,
-  'driver-deliveries:driver-2-request': (w) =>
-    `heading: ${w.orders.requestTitle.replace('{{number}}', WAITING_OF_DRIVER.number)}`,
+  'driver-deliveries:driver-2-request': () => `heading: ${WAITING_OF_DRIVER.number}`,
   // the camera's line says its picture is live, as the steps wait for
   'driver-deliveries:driver-3-camera': (w) => `status: ${w.camera.live}`,
   // the preview and its buttons exist only once the photo was chosen
-  'driver-deliveries:driver-3-photo': (w) => `heading: ${w.myDeliveries.photoTitle}`,
-  'driver-deliveries:driver-4-delivered': (w) => `status: ${w.myDeliveries.done}`,
-  'driver-deliveries:driver-5-send-failed': (w) =>
-    `alert: ${w.myDeliveries.sendFailed.replace('{{button}}', w.myDeliveries.send)}`,
-  'driver-deliveries:driver-6-cancelled': (w) => `alert: ${w.myDeliveries.cancelled}`,
+  'driver-deliveries:driver-3-photo': (w) => `main: ${w.myDeliveries.photoReview}`,
+  'driver-deliveries:driver-4-delivered': (w) => `main: ${w.myDeliveries.done}`,
+  // the failure is an alert with its title and its text
+  'driver-deliveries:driver-5-send-failed': (w) => `alert: ${w.myDeliveries.unsentText}`,
+  'driver-deliveries:driver-6-cancelled': (w) => `alert: ${w.myDeliveries.cancelledTitle}`,
   'office-reconcile:reconcile-1-requests': (w) =>
     `link: ${w.reconcile.openFor.replace('{{name}}', 'Võ Thanh Tùng')}`,
-  'office-reconcile:reconcile-2-day': (w) => `heading: ${w.reconcile.waitingTitle}`,
+  'office-reconcile:reconcile-2-day': (w) =>
+    `region: ${w.reconcile.waitingHead.replace('{{n}}', '1')}`,
   // the cash typed (the sum to collect less 20,000), as the language writes a number
   'office-reconcile:reconcile-3-cash': (w) =>
-    `textbox "${w.reconcile.cash}" = "${numberIn(w, 47_380_000)}"`,
+    `textbox "${w.reconcile.cash}" = "${moneyIn(w, 47_380_000)}" placeholder "${moneyIn(w, 0)}"`,
   // the button of the check exists only once Close the day was pressed
   'office-reconcile:reconcile-4-check': (w) => `button: ${w.reconcile.closeConfirm}`,
   'office-reconcile:reconcile-5-closed': (w) => `status: ${w.reconcile.closedNow}`,
-  // the closed day's line sits in the driver's record card, a titled section (a region)
+  // the closed day's gap is a line of the driver's row, a link to the day
   'office-reconcile:reconcile-6-yesterday': (w) =>
-    `region: ${w.reconcile.dayClosedGap.replace('{{gap}}', w.reconcile.gapShort.replace('{{amount}}', moneyIn(w, 20_000)))}`,
+    `link: ${w.reconcile.rowShort.replace('{{amount}}', moneyIn(w, 20_000))}`,
   'office-reconcile:reconcile-7-moved': (w) => `alert: ${w.reconcile.moved}`,
   'office-reconcile:reconcile-8-failed': (w) => `alert: ${w.reconcile.failed}`,
   // a week's range draws the page's title over its days' cards

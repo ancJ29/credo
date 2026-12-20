@@ -32,6 +32,7 @@ import { mergeExtra, type OwnTexts, ownStored, refusedFields } from '../ownTexts
 import type { PageProps } from '../page';
 import { beforeState } from '../useBefore';
 import { useSave } from '../useSave';
+import { MapBox, mapUrlTyped } from './MapBox';
 import { OwnFieldInput } from './ownFields';
 
 /** Every box of either kind's add, as the window holds them. */
@@ -41,6 +42,7 @@ const EMPTY = {
   note: '',
   phone: '',
   address: '',
+  mapUrl: '',
   unit: '',
   stocked: true,
 };
@@ -64,7 +66,7 @@ type KindBoxes = {
   onPrice: (price: number | string) => void;
 };
 
-type Wrong = { name: boolean; phone?: boolean; unit?: boolean; price?: boolean };
+type Wrong = { name: boolean; phone?: boolean; map?: boolean; unit?: boolean; price?: boolean };
 
 /** What the window reads of a kind's boxes: which are wrong, the kind's own part of the `extra`, and the call that adds. */
 type Reading = {
@@ -130,6 +132,7 @@ function CustomerBoxes({ form, change, tried }: KindBoxes) {
         value={form.address}
         onChange={(event) => change({ address: event.currentTarget.value })}
       />
+      <MapBox value={form.mapUrl} onChange={(mapUrl) => change({ mapUrl })} tried={tried} />
     </>
   );
 }
@@ -152,10 +155,12 @@ const KINDS: Record<
       wrong: {
         name: !form.name.trim(),
         phone: form.phone !== '' && !phoneIsValid(form.phone),
+        map: !mapUrlTyped(form.mapUrl),
       },
       extra: {
         phone: phoneKept(form.phone, '').trim() || undefined,
         address: form.address.trim() || undefined,
+        mapUrl: (form.address.trim() && form.mapUrl.trim()) || undefined,
         note: form.note.trim() || undefined,
       },
       add: (api, { id, code, extra }) =>

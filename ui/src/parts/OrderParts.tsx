@@ -1,32 +1,43 @@
 import {
+  ADDRESS_MAX,
   addDays,
   can,
+  customerPlaces,
+  customerIdOf,
   type DeliveryRequest,
   type FlowColour,
+  isWalkIn,
   type Language,
+  mapUrlIsValid,
   type Order,
+  type OrderCustomer,
   type OrderDoc,
   type OrderLine,
   type Product,
   SEND_AHEAD_DAYS,
   SEND_BEHIND_DAYS,
+  samePlace,
   sendableOn,
+  type DeliveryPhotoItem,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
-import { Box, Image, Radio, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Group, Image, Input, Radio, Stack, Text, TextInput } from '@mantine/core';
 import { RecordPicker } from './RecordPicker';
 import { DayBox } from './DayBox';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { codeOrNotNamed } from '../staffNames';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { IconCircleX } from '@tabler/icons-react';
+import { MapLink } from '../components/atoms/MapLink';
+import { IconCalendar, IconCircleX, IconMapPin, IconPencil, IconUser } from '@tabler/icons-react';
 import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dayOf, minuteOf } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
-import { ICON_SIZES, TYPE } from '../design-system/tokens';
+import { ICON_SIZES, SEND_WINDOW, TYPE, WEIGHTS } from '../design-system/tokens';
+import { Tag } from '../components/atoms/Tag';
 import { PhoneText } from '../components/molecules/PhoneText';
+import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { deliveredOf, type Give, giveOf } from '../givePart';
 import { numberOf, priceOf, useMoney } from '../number';
@@ -35,30 +46,78 @@ import { DangerZone } from '../components/organisms/DangerZone';
 import { Dialog } from '../components/organisms/Dialog';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { textIn } from '../listSheet';
+import { useCopy } from '../copies';
+import { MapBox, mapUrlTyped } from './MapBox';
 import { useDrivers } from '../sees';
 import { usePhone } from '../usePhone';
+import { PersonName } from '../components/atoms/PersonName';
 import type { CodesNow } from '../codeNow';
 
 /** The address a delivery request's customer was kept with, empty where there is none. */
 export const addressOf = ({ customer }: DeliveryRequest) => textIn(customer.extra['address']);
 
+/** The Google Maps link a delivery request's customer was kept with, empty where there is none or it is not a map link. */
+export const mapUrlOf = ({ customer }: Pick<DeliveryRequest, 'customer'>) => {
+  const url = textIn(customer.extra['mapUrl']);
+  return mapUrlIsValid(url) ? url : '';
+};
+
 /** A customer as an order kept them: name and code, phone and address when there are any. The name is as written; `code` is the customer's code today where the page has it, else the one kept. */
 export function CustomerBlock({
   customer,
-  code = customer.code,
+  code = isWalkIn(customer) ? '' : customer.code,
+  to,
+  aside,
+  labelled = false,
 }: {
   customer: DeliveryRequest['customer'];
   code?: string;
+  /** The customer's page, where whoever reads may open it: the name is its link. */
+  to?: string | undefined;
+  /** A copy of the customer whose name, phone and address a head above already draws: each of those lines the same here is left out (the map link and the code stay). Left out, all are drawn. */
+  aside?: DeliveryRequest['customer'];
+  /** Each of the customer, the phone and the address a labelled row (`DetailField`), all drawn, as an order's information lists them; `aside` is then not read. */
+  labelled?: boolean;
 }) {
   const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
   const address = textIn(customer.extra['address']);
+  const mapUrl = address === '' ? '' : mapUrlOf({ customer });
+  if (labelled) {
+    return (
+      <Stack gap="xs">
+        <DetailField label={t('orders.customer')}>
+          <Stack gap={2}>
+            <PersonName name={customer.name} to={to} />
+            {isWalkIn(customer) ? (
+              <Tag>{t('orders.walkIn')}</Tag>
+            ) : (
+              <Text {...TYPE.caption}>{code}</Text>
+            )}
+          </Stack>
+        </DetailField>
+        {phone !== '' && (
+          <DetailField label={t('lists.columns.phone')}>
+            <PhoneText phone={phone} />
+          </DetailField>
+        )}
+        {address !== '' && <DetailField label={t('lists.columns.address')} value={address} />}
+        {mapUrl !== '' && <MapLink url={mapUrl} />}
+      </Stack>
+    );
+  }
+  const same = (one: string, kept: string | undefined) => aside !== undefined && one === kept;
   return (
     <Stack gap={2}>
-      <Text {...TYPE.bodyStrong}>{customer.name}</Text>
-      <Text {...TYPE.caption}>{code}</Text>
-      {phone !== '' && <PhoneText phone={phone} />}
-      {address !== '' && <Text size="sm">{t('orders.address', { address })}</Text>}
+      {!same(customer.name, aside?.name) && <PersonName name={customer.name} to={to} />}
+      {isWalkIn(customer) ? <Tag>{t('orders.walkIn')}</Tag> : <Text {...TYPE.caption}>{code}</Text>}
+      {phone !== '' && !same(phone, aside && textIn(aside.extra['phone'])) && (
+        <PhoneText phone={phone} />
+      )}
+      {address !== '' && !same(address, aside && textIn(aside.extra['address'])) && (
+        <Text size="sm">{t('orders.address', { address })}</Text>
+      )}
+      {mapUrl !== '' && <MapLink url={mapUrl} />}
     </Stack>
   );
 }
@@ -84,8 +143,8 @@ export const movedOf = (doc: OrderDoc | null, products: readonly Product[] | nul
     }),
   );
 
-/** An order line as the goods' row shows it, the one way for the table, the phone's read and the form: the "code · name", the quantity, its unit and price, the amount; given `moved` (the price its product holds now) a note says so, given `note` that note instead, and given `act` a press that removes the line. */
-export function useLineRow() {
+/** An order line as the goods' row shows it, the one way for the table, the phone's read and the form: the "code · name", the quantity, its unit and price, the amount; given `moved` (the price its product holds now) a note says so, given `note` that note instead, and given `act` a press that removes the line; with `prices` false its grey line says the quantity alone and no note of a moved price is made. */
+export function useLineRow(prices = true) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   return (
@@ -98,15 +157,17 @@ export function useLineRow() {
     price: priceOf(line.price, i18n.language),
     quantity: numberOf(line.quantity, i18n.language),
     amount: priceOf(line.amount, i18n.language),
-    each: t('orders.lineEach', {
-      quantity: numberOf(line.quantity, i18n.language),
-      unit: line.unit,
-      price: money(line.price),
-    }),
+    each: prices
+      ? t('orders.lineEach', {
+          quantity: numberOf(line.quantity, i18n.language),
+          unit: line.unit,
+          price: money(line.price),
+        })
+      : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
     sum: money(line.amount),
     note:
       more.note ??
-      (more.moved === undefined
+      (!prices || more.moved === undefined
         ? undefined
         : t('orders.priceMoved', { price: priceOf(more.moved, i18n.language) })),
     act: more.act && {
@@ -125,6 +186,8 @@ export function LinesTable({
   totalLabel,
   codes,
   notes,
+  prices = true,
+  totalShown = prices,
 }: {
   lines: readonly OrderLine[];
   total: number;
@@ -134,11 +197,15 @@ export function LinesTable({
   notes?: ReadonlyMap<string, string>;
   /** Each product's code as it is today (`useCodesNow`); none draws the codes the lines kept. */
   codes?: CodesNow;
+  /** Draw prices and amounts: off for a person who does not see prices. */
+  prices?: boolean;
+  /** Draw the total: it follows `prices`, and a delivery's sum to collect is drawn to more people. */
+  totalShown?: boolean;
 }) {
   const { t } = useTranslation();
   const money = useMoney();
   const headings = useLineHeadings();
-  const lineRow = useLineRow();
+  const lineRow = useLineRow(prices);
   return (
     <RecordLines
       headings={headings}
@@ -149,6 +216,8 @@ export function LinesTable({
         }),
       )}
       rows={rows}
+      prices={prices}
+      totalShown={totalShown}
       total={{ label: totalLabel ?? t('orders.total'), amount: money(total) }}
     />
   );
@@ -223,12 +292,6 @@ export const orderReasons = (t: TFunction) => [
   t('orders.reasonOutOfStock'),
 ];
 
-/** The office's note for the warehouse and the driver, one line, nothing where there is none. */
-export function NoteLine({ note }: { note: string | undefined }) {
-  const { t } = useTranslation();
-  return note === undefined ? null : <Text>{t('orders.noteShown', { note })}</Text>;
-}
-
 /** The reasons a delivery's cancel offers. */
 export const deliveryReasons = (t: TFunction) => [
   t('orders.reasonAway'),
@@ -262,11 +325,37 @@ export function useDeliveredNotes(order: Order) {
   );
 }
 
+/** How an order left with no company delivery, as one line ("Giao ngoài"): at the counter, or the carrier's name and its code where it has one; none for an order that did not. */
+export function outsideLine(t: TFunction, order: Pick<Order, 'outside'>): string | undefined {
+  const { outside } = order;
+  if (outside === undefined) return undefined;
+  if (outside.how === 'counter') return t('orders.outsideCounter');
+  const carrier = t('orders.outsideCarrierIs', { carrier: outside.carrier });
+  return outside.code === undefined
+    ? carrier
+    : `${carrier} · ${t('orders.outsideCodeIs', { code: outside.code })}`;
+}
+
+/** The words of how an order left outside that a search reads: the carrier's name and its code; none for the counter or an order that did not. */
+export const outsideWords = (order: Pick<Order, 'outside'>): string[] =>
+  order.outside?.how === 'carrier' ? [order.outside.carrier, order.outside.code ?? ''] : [];
+
+/** Where the driver would be in a list, for an order that left outside: "Giao ngoài · tại quầy" or "Giao ngoài · {carrier}"; none for one that did not. */
+export function outsideTag(t: TFunction, order: Pick<Order, 'outside'>): string | undefined {
+  const { outside } = order;
+  if (outside === undefined) return undefined;
+  return outside.how === 'counter'
+    ? t('orders.outsideAt')
+    : t('orders.outsideWith', { carrier: outside.carrier });
+}
+
 /** What an order says where its delivery would be, when it has none: why a cancelled order was cancelled, why its delivery was (and that it can be given again), or that none was made. */
 export function noRequestOf(t: TFunction, order: Order) {
   if (order.state === 'cancelled' && order.cancelReason !== undefined) {
     return t('orders.cancelledWhy', { reason: order.cancelReason });
   }
+  const outside = outsideLine(t, order);
+  if (outside !== undefined) return outside;
   const { dropped } = order;
   // Between its parts, or once its rest was cancelled, an order says what is true of the rest; the parts' own deliveries are listed by the page.
   if (hasParts(order)) {
@@ -282,6 +371,71 @@ export function noRequestOf(t: TFunction, order: Order) {
   return dropped?.reason === undefined
     ? t('orders.notSent')
     : `${t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason })} ${t('orders.chooseAgain')}`;
+}
+
+/** The question of a cancel, asked once and apart from where it is pressed: a bottom sheet on a phone and a dialog from 768, its reasons (where `reasons` is given, its main waits until one is chosen or typed), the confirm in the danger tone and "Keep" beside it. The dialog stays up, its main running, until the outcome is in; it then closes itself (`onClose`), so a press again asks again. */
+export function CancelAsk({
+  asking,
+  title,
+  text,
+  confirm,
+  busy,
+  reasons,
+  keep,
+  calm = false,
+  onCancel,
+  onClose,
+}: {
+  asking: boolean;
+  title: string;
+  text: string;
+  confirm: string;
+  busy: boolean;
+  reasons?: readonly string[];
+  /** The word of the press that leaves things as they are, where it is not "Giữ lại đơn hàng". */
+  keep?: string;
+  /** A step that is not a cancel (back to draft): the question in the warning tone, its main not red. */
+  calm?: boolean;
+  onCancel: (reason?: string) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const why = useReason(reasons);
+  // The dialog pressed to cancel stays up, its main running, until the outcome is in.
+  const [sent, setSent] = useState(false);
+  if (!asking && sent) setSent(false);
+  const over = asking && sent && !busy;
+  useEffect(() => {
+    if (over) onClose();
+  }, [over, onClose]);
+  return (
+    <Dialog
+      opened={asking && (!sent || busy)}
+      onClose={onClose}
+      title={title}
+      sheet
+      confirm={{
+        tone: calm ? 'warning' : 'danger',
+        icon: <IconCircleX size={ICON_SIZES.mark} />,
+        lines: [text],
+      }}
+      acts={{
+        main: {
+          label: confirm,
+          onClick: () => {
+            setSent(true);
+            onCancel(why.reason);
+          },
+          busy,
+          disabled: !why.ready,
+        },
+        others: [{ label: keep ?? t('orders.keep'), onClick: onClose }],
+        danger: !calm,
+      }}
+    >
+      {why.form}
+    </Dialog>
+  );
 }
 
 /** The cancel an order and a request both draw, asked once. With `reasons` it asks why first, from those and "another reason", its main waits until one is given and the act is told it. On a phone it is the page's danger zone, folded at the page's end: its one red row says the act and why, and a press opens a bottom sheet that asks once (the confirm in the danger tone, "Keep" beside it); the sheet stays up, its main running, until the outcome is in, and the page says it. From 768 it is a card with the ask under its text: the act, then the confirm and "Keep". */
@@ -308,8 +462,6 @@ export function CancelPanel({
   const phone = usePhone();
   const why = useReason(reasons);
   const [asking, setAsking] = useState(false);
-  // The sheet pressed to cancel stays up, its main running, until the outcome is in.
-  const [sent, setSent] = useState(false);
   if (phone) {
     return (
       <>
@@ -321,35 +473,20 @@ export function CancelPanel({
               line: text,
               icon: <IconCircleX size={ICON_SIZES.field} />,
               colour,
-              onAct: () => {
-                setSent(false);
-                setAsking(true);
-              },
+              onAct: () => setAsking(true),
             },
           ]}
         />
-        <Dialog
-          opened={asking && (!sent || busy)}
-          onClose={() => setAsking(false)}
+        <CancelAsk
+          asking={asking}
           title={title}
-          sheet
-          confirm={{ tone: 'danger', icon: <IconCircleX size={ICON_SIZES.mark} />, lines: [text] }}
-          acts={{
-            main: {
-              label: confirm,
-              onClick: () => {
-                setSent(true);
-                onCancel(why.reason);
-              },
-              busy,
-              disabled: !why.ready,
-            },
-            others: [{ label: t('orders.keep'), onClick: () => setAsking(false) }],
-            danger: true,
-          }}
-        >
-          {why.form}
-        </Dialog>
+          text={text}
+          confirm={confirm}
+          busy={busy}
+          reasons={reasons}
+          onCancel={onCancel}
+          onClose={() => setAsking(false)}
+        />
       </>
     );
   }
@@ -373,7 +510,12 @@ export function CancelPanel({
             </ActionButton>
           </ActionRow>
         ) : (
-          <ActionButton meaning="other" actColour={colour} onClick={() => setAsking(true)}>
+          <ActionButton
+            meaning="other"
+            actColour={colour ?? 'danger'}
+            actIcon="circle-x"
+            onClick={() => setAsking(true)}
+          >
             {title}
           </ActionButton>
         )}
@@ -450,14 +592,27 @@ export function MovePanel({
 /** The part of an order a give carries, by product and quantity; none is the whole rest. */
 export type SendLines = { productId: string; quantity: number }[];
 
+/** The address a delivery goes to, where it is not the order's own. */
+export type SendPlace = { address: string; mapUrl?: string };
+
+/** Whether the send window opens on the order's planned day: it lies in the window's first and last day (as `useSendBoxes` draws them). */
+const opensOn = (today: string, minDay: string, planned: string) => {
+  const least = addDays(today, -SEND_BEHIND_DAYS);
+  return planned >= (minDay > least ? minDay : least) && planned <= addDays(today, SEND_AHEAD_DAYS);
+};
+
 /** What a person has chosen for a step that sends, kept by the page and not by the card or the dialog that asks it: the page draws one or the other by its width, and a change of width must not throw a choice away. The driver (`null` while nobody has touched the box, `''` a choice let go by hand, else the id chosen) and the day picked (none until picked: the day today unless the order's is later); `reset` forgets both, for a new version of the order. The window that adds a person (`adding`, with the words typed) is the page's too, for the same reason: it is drawn once, over the card or the dialog, and a turn of the window across 768 loses nothing typed in it. A person added is chosen at once (`add`), unless the window she was added in has closed; `added` says who and whether an earlier press had saved her, until the next choice. */
-export function useSendChoice(page: PageProps, minDay: string) {
+export function useSendChoice(page: PageProps, minDay: string, planned?: string) {
   const [driverId, setDriverId] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ typed: string; window: number } | null>(null);
   const [added, setAdded] = useState<{ id: string; name: string; already: boolean } | null>(null);
   /** What each line's box of the give holds as typed, by product; a line not typed is its whole rest. */
   const [typed, setTyped] = useState<Record<string, string>>({});
+  /** The address the delivery goes to: '' the order's own, `p<n>` one of the customer's, `other` the one typed below with its map link. */
+  const [placeKey, setPlaceKey] = useState('');
+  const [placeText, setPlaceText] = useState('');
+  const [placeMap, setPlaceMap] = useState('');
   /** The window open now (its number), none once it is closed: an add's answer that comes after its window closed only fills the list. */
   const openWindow = useRef<number | null>(null);
   const windows = useRef(0);
@@ -465,7 +620,13 @@ export function useSendChoice(page: PageProps, minDay: string) {
   return {
     driverId,
     /** The day picked; a day cleared is '', which is before any order's day. */
-    day: picked ?? (today < minDay ? minDay : today),
+    day:
+      picked ??
+      (planned !== undefined && opensOn(today, minDay, planned)
+        ? planned
+        : today < minDay
+          ? minDay
+          : today),
     onDriver: (id: string) => {
       setDriverId(id);
       setAdded(null);
@@ -474,6 +635,12 @@ export function useSendChoice(page: PageProps, minDay: string) {
     typed,
     onQuantity: (productId: string, text: string) =>
       setTyped((now) => ({ ...now, [productId]: text })),
+    placeKey,
+    placeText,
+    placeMap,
+    onPlaceKey: setPlaceKey,
+    onPlaceText: setPlaceText,
+    onPlaceMap: setPlaceMap,
     adding,
     /** Opens the window that adds a person, over the order, its name box starting with `typed`. */
     openAdding: (typed: string) => {
@@ -501,6 +668,9 @@ export function useSendChoice(page: PageProps, minDay: string) {
       setAdded(keep);
       setPicked(null);
       setTyped({});
+      setPlaceKey('');
+      setPlaceText('');
+      setPlaceMap('');
     },
   };
 }
@@ -514,8 +684,15 @@ export function useSendBoxes(
   choice: SendChoice,
   /** What of the order is left to deliver, for the give's boxes of a part; none draws none. */
   rest?: readonly OrderLine[],
+  /** The order's customer or buyer: with it the boxes offer the delivery's address (the order's own, the customer's others, one typed). */
+  customer?: OrderCustomer,
 ) {
   const loaded = useDrivers(page);
+  const customerId = customer ? customerIdOf(customer) : null;
+  const customers = useCopy('customers', page, {
+    every: true,
+    enabled: customerId !== null && can(page.user, 'customers.canView'),
+  });
   const { i18n } = useTranslation();
   const give = rest && giveOf(rest, choice.typed, i18n.language);
   const { day, onDriver, onDay, adding, added } = choice;
@@ -533,9 +710,66 @@ export function useSendBoxes(
   const least = addDays(today, -SEND_BEHIND_DAYS);
   const first = minDay > least ? minDay : least;
   const last = addDays(today, SEND_AHEAD_DAYS);
+  const ownAddress = customer ? textIn(customer.extra['address']) : '';
+  const ownMap = customer ? textIn(customer.extra['mapUrl']) : '';
+  const record =
+    customerId === null
+      ? undefined
+      : customers.data?.records.find(({ record: one }) => one.id === customerId)?.record;
+  const others = (record ? customerPlaces(record) : []).filter(
+    (one) => !samePlace(one, { address: ownAddress }),
+  );
+  // The addresses known, each once: the order's own (key '') first, then the customer's others; the one typed is `other`.
+  const options = customer
+    ? [
+        ...(ownAddress === '' ? [] : [{ key: '', label: ownAddress, mapUrl: ownMap }]),
+        ...others.map((one, at) => ({
+          key: `p${at}`,
+          label: one.address,
+          mapUrl: one.mapUrl ?? '',
+        })),
+      ]
+    : [];
+  // With none known the boxes are there at once; else the first known is chosen until another choice is made.
+  const key =
+    options.length === 0
+      ? 'other'
+      : choice.placeKey === 'other' || options.some((one) => one.key === choice.placeKey)
+        ? choice.placeKey
+        : options[0].key;
+  const typedPlace = choice.placeText.trim();
+  // Typed text may be empty only where no address is known (the delivery then has none).
+  const typedOk =
+    (typedPlace === '' ? options.length === 0 : typedPlace.length <= ADDRESS_MAX) &&
+    mapUrlTyped(choice.placeMap);
+  const chosen = options.find((one) => one.key === key && key.startsWith('p'));
+  const place =
+    key === 'other'
+      ? typedPlace === ''
+        ? undefined
+        : {
+            address: typedPlace,
+            ...(choice.placeMap.trim() ? { mapUrl: choice.placeMap.trim() } : {}),
+          }
+      : chosen
+        ? { address: chosen.label, ...(chosen.mapUrl ? { mapUrl: chosen.mapUrl } : {}) }
+        : undefined;
   return {
     loaded,
     drivers: loaded.drivers,
+    places:
+      customer === undefined
+        ? undefined
+        : {
+            options,
+            key,
+            text: choice.placeText,
+            map: choice.placeMap,
+            onKey: choice.onPlaceKey,
+            onText: choice.onPlaceText,
+            onMap: choice.onPlaceMap,
+          },
+    place,
     driverId,
     held: untouched && only !== null,
     day,
@@ -551,8 +785,153 @@ export function useSendBoxes(
     give,
     onQuantity: choice.onQuantity,
     // The one judge the server uses: the box's bounds above only keep a person inside it.
-    ready: driverId !== '' && sendableOn(minDay, today, day) && !disabled && (give?.ready ?? true),
+    ready:
+      driverId !== '' &&
+      sendableOn(minDay, today, day) &&
+      !disabled &&
+      (give?.ready ?? true) &&
+      (key !== 'other' || typedOk),
   };
+}
+
+/** Where a delivery goes: none known, the box and the map link's box at once (left empty, no address) with a line saying the customer has none saved; one known, a card with it and its map link and a press to type another (and one back); several, a list of cards to choose from (the first, the order's own, chosen until another is), whose last types a new one, its boxes right under the list. */
+function PlaceBoxes({
+  places,
+}: {
+  places: {
+    options: readonly { key: string; label: string; mapUrl: string }[];
+    key: string;
+    text: string;
+    map: string;
+    onKey: (key: string) => void;
+    onText: (text: string) => void;
+    onMap: (url: string) => void;
+  };
+}) {
+  const { t } = useTranslation();
+  const { options } = places;
+  const typing = places.key === 'other';
+  const chosen = options.find((one) => one.key === places.key);
+  // The choice's values are never empty: the order's own address (key '') is `own`.
+  const valueOf = (key: string) => (key === '' ? 'own' : key);
+  const boxes = (
+    <Stack gap="sm" w="100%">
+      <TextInput
+        label={t('orders.placeText')}
+        placeholder={t('orders.placeTyped')}
+        autoComplete="off"
+        maxLength={ADDRESS_MAX}
+        value={places.text}
+        onChange={(event) => places.onText(event.currentTarget.value)}
+      />
+      <MapBox
+        value={places.map}
+        onChange={places.onMap}
+        tried
+        shown={{ label: t('orders.placeLink'), placeholder: t('orders.placeLinkHint') }}
+      />
+    </Stack>
+  );
+  if (options.length === 0)
+    return (
+      <Stack gap="xs" w="100%">
+        <Input.Label>{t('orders.place')}</Input.Label>
+        {boxes}
+        <Text {...TYPE.caption}>{t('orders.placeNone')}</Text>
+      </Stack>
+    );
+  if (options.length === 1)
+    return (
+      <Stack gap="xs" w="100%" align="flex-start">
+        <Input.Label>{t('orders.place')}</Input.Label>
+        {typing ? (
+          <>
+            {boxes}
+            <ActionButton
+              meaning="quiet"
+              icon={<IconMapPin size={ICON_SIZES.inline} />}
+              onClick={() => places.onKey(options[0].key)}
+            >
+              {t('orders.placeBack')}
+            </ActionButton>
+          </>
+        ) : (
+          <>
+            <Group
+              gap="sm"
+              wrap="nowrap"
+              align="flex-start"
+              w="100%"
+              p="sm"
+              style={{ background: SEND_WINDOW.card, borderRadius: 12 }}
+            >
+              <IconMapPin size={ICON_SIZES.inline} aria-hidden style={{ marginTop: 3 }} />
+              <Stack gap={0} style={{ minWidth: 0 }}>
+                <Text {...SEND_WINDOW.address} style={{ overflowWrap: 'anywhere' }}>
+                  {options[0].label}
+                </Text>
+                {options[0].mapUrl !== '' && <MapLink url={options[0].mapUrl} />}
+              </Stack>
+            </Group>
+            <ActionButton
+              meaning="quiet"
+              icon={<IconPencil size={ICON_SIZES.inline} />}
+              onClick={() => places.onKey('other')}
+            >
+              {t('orders.placeOther')}
+            </ActionButton>
+          </>
+        )}
+      </Stack>
+    );
+  const card = (value: string, text: string, hint?: string) => {
+    const on = valueOf(places.key) === value;
+    return (
+      <Radio.Card
+        key={value}
+        value={value}
+        radius={12}
+        p="sm"
+        mih={56}
+        style={{
+          border: on
+            ? '1.5px solid var(--mantine-primary-color-filled)'
+            : '1px solid var(--credo-border)',
+          background: on ? SEND_WINDOW.chosen : undefined,
+        }}
+      >
+        <Group wrap="nowrap" gap="sm" align="center">
+          <Radio.Indicator size={22} />
+          <Stack gap={0} style={{ minWidth: 0 }}>
+            <Text
+              {...SEND_WINDOW.address}
+              fw={on ? WEIGHTS.emphasis : undefined}
+              style={{ overflowWrap: 'anywhere' }}
+            >
+              {text}
+            </Text>
+            {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
+          </Stack>
+        </Group>
+      </Radio.Card>
+    );
+  };
+  return (
+    <Stack gap="xs" w="100%">
+      <Radio.Group
+        label={t('orders.place')}
+        value={valueOf(places.key)}
+        onChange={(value) => places.onKey(value === 'own' ? '' : value)}
+      >
+        <Stack gap={6} mt="xs">
+          {options.map((one) => card(valueOf(one.key), one.label))}
+          {card('other', t('orders.placeNew'), t('orders.placeNewHint'))}
+        </Stack>
+      </Radio.Group>
+      {chosen && chosen.mapUrl !== '' && <MapLink url={chosen.mapUrl} />}
+      {typing && boxes}
+    </Stack>
+  );
 }
 
 /** The boxes of a step that sends (Confirm, Send again): the driver among the people allowed to deliver and the day, with a line under them when the step cannot be pressed yet; with no one allowed to deliver, it says to ask the admin instead. The submit is the caller's: the panel's own button from 768, a dialog's foot on a phone. */
@@ -567,6 +946,7 @@ export function SendForm({
   add,
   added,
   give,
+  places,
   onQuantity,
   onDriver,
   onDay,
@@ -589,10 +969,21 @@ export function SendForm({
   /** The boxes of a part, one a line of what is left to deliver; none, the whole rest is given as before. */
   give?: Give;
   onQuantity?: (productId: string, text: string) => void;
+  /** Where the delivery goes: the addresses known (the order's own first, the customer's others; none, one or several) and `key` the one chosen, or `other` for one typed with its map link. None: no choice, as before. */
+  places?: {
+    options: readonly { key: string; label: string; mapUrl: string }[];
+    key: string;
+    text: string;
+    map: string;
+    onKey: (key: string) => void;
+    onText: (text: string) => void;
+    onMap: (url: string) => void;
+  };
   onDriver: (id: string) => void;
   onDay: (day: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
   const box = useRef<HTMLDivElement>(null);
   const open = add?.open ?? false;
   const chosenName = drivers.find((one) => one.id === driverId)?.name;
@@ -630,10 +1021,11 @@ export function SendForm({
       </Stack>
     );
   return (
-    <Stack ref={box} gap="sm" align="flex-start" w="100%">
-      <Box w="100%" maw={420}>
+    <Stack ref={box} gap="md" align="flex-start" w="100%">
+      <Box w="100%">
         <RecordPicker
           label={t('orders.driver')}
+          icon={<IconUser size={ICON_SIZES.field} aria-hidden />}
           placeholder={t('orders.chooseDriver')}
           records={drivers.map((driver) => ({
             id: driver.id,
@@ -667,137 +1059,107 @@ export function SendForm({
       )}
       <DayBox
         label={t('orders.sendDay')}
+        leftSection={<IconCalendar size={ICON_SIZES.field} aria-hidden />}
         w="100%"
-        maw={420}
         minDate={minDay}
         maxDate={maxDay}
         value={day || null}
         onChange={(next) => onDay(next ?? '')}
       />
-      {give?.boxes.map((line) => (
-        <TextInput
-          key={line.productId}
-          label={`${t('orders.giveQuantity')} · ${line.name}`}
-          inputMode="decimal"
-          autoComplete="off"
-          w="100%"
-          maw={420}
-          value={line.text}
-          rightSection={<Text {...TYPE.caption}>{line.unit}</Text>}
-          rightSectionWidth={64}
-          error={line.bad ? t('orders.quantityBad') : undefined}
-          onChange={(event) => onQuantity?.(line.productId, event.currentTarget.value)}
-        />
-      ))}
+      {places && <PlaceBoxes places={places} />}
+      {give !== undefined && give.boxes.length > 0 && (
+        <Stack gap="sm" w="100%" pt="md" style={{ borderTop: '1px solid var(--credo-border)' }}>
+          <Stack gap={2}>
+            <Text {...SEND_WINDOW.fieldTitle}>{t('orders.giveQuantity')}</Text>
+            <Text {...TYPE.caption}>{t('orders.giveHelp')}</Text>
+          </Stack>
+          {give.boxes.map((line) => (
+            <Stack key={line.productId} gap={4}>
+              <Group wrap="nowrap" gap="sm" align="center">
+                <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
+                  <Text {...SEND_WINDOW.partName} style={{ overflowWrap: 'anywhere' }}>
+                    {line.name}
+                  </Text>
+                  <Text {...TYPE.caption}>
+                    {t('orders.giveLeft', {
+                      quantity: numberOf(line.rest, language),
+                      unit: line.unit,
+                    })}
+                  </Text>
+                </Stack>
+                <TextInput
+                  aria-label={`${t('orders.giveQuantity')} · ${line.name}`}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  w={SEND_WINDOW.quantityW}
+                  value={line.text}
+                  styles={{
+                    input: {
+                      height: 48,
+                      textAlign: 'right',
+                      fontSize: 'var(--mantine-font-size-md)',
+                    },
+                  }}
+                  error={line.bad}
+                  onChange={(event) => onQuantity?.(line.productId, event.currentTarget.value)}
+                />
+                <Text {...SEND_WINDOW.unit} w={SEND_WINDOW.unitW} style={{ flex: 'none' }}>
+                  {line.unit}
+                </Text>
+              </Group>
+              {line.bad && <FormMessage kind="error">{t('orders.quantityBad')}</FormMessage>}
+            </Stack>
+          ))}
+        </Stack>
+      )}
       {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
     </Stack>
   );
 }
 
-/** The driver and the day a request is made for, as a card from 768 (a phone asks them in a dialog from the quick acts): Confirm and Send again both ask them. */
-export function SendPanel({
-  page,
-  title,
-  submit,
-  minDay,
-  disabled,
-  busy,
-  hint,
-  choice,
-  rest,
-  plain = false,
-  colour,
-  onSend,
+/** One of a delivered request's photos, drawn whole with its caption (who took it, when and how). A picture that never arrived says so in its own place. */
+function ProofOne({
+  photo,
+  bare,
+  phone,
+  language,
 }: {
-  page: PageProps;
-  title: string;
-  submit: string;
-  /** The colour the company gave the button of the step this press brings the order to (the confirm's); none keeps the page's look. */
-  colour?: FlowColour;
-  /** The order's own day: a request is for it or a later one. */
-  minDay: string;
-  /** The page draws another filled button (an open form's save): the send is plain beside it. */
-  plain?: boolean;
-  disabled: boolean;
-  busy: boolean;
-  /** A line under the buttons, when the panel cannot be pressed yet. */
-  hint?: string;
-  /** The driver and the day chosen, the page's (see `useSendChoice`). */
-  choice: SendChoice;
-  /** What of the order is left to deliver: the give's boxes of a part. None draws none. */
-  rest?: readonly OrderLine[];
-  onSend: (driverId: string, day: string, lines?: SendLines) => void;
+  photo: DeliveryPhotoItem;
+  bare?: boolean;
+  phone: boolean;
+  language: Language;
 }) {
-  const boxes = useSendBoxes(page, minDay, disabled, choice, rest);
-  const { loaded, drivers, driverId, day, ready, give } = boxes;
-  const send = (event: SubmitEvent) => {
-    event.preventDefault();
-    if (ready) onSend(driverId, day, give?.lines);
-  };
+  const { t } = useTranslation();
+  const [missing, setMissing] = useState(false);
+  if (missing) return <FormMessage kind="warning">{t('orders.proofMissing')}</FormMessage>;
+  const { taken } = photo;
   return (
-    <SectionCard record title={title}>
-      <Loaded status={loaded.status} onRetry={loaded.reload}>
-        <form onSubmit={send}>
-          <Stack gap="sm" align="flex-start">
-            <SendForm {...boxes} hint={hint} />
-            {drivers.length > 0 && (
-              <ActionButton
-                meaning={plain ? 'other' : 'main'}
-                actColour={colour}
-                submit
-                busy={busy}
-                disabled={!ready}
-              >
-                {submit}
-              </ActionButton>
-            )}
-          </Stack>
-        </form>
-      </Loaded>
-    </SectionCard>
+    <Stack gap="xs">
+      <Image
+        src={photo.url}
+        alt={t('orders.proofAlt')}
+        radius="md"
+        maw={bare && !phone ? PROOF_WIDTH : undefined}
+        // On a phone a proof is drawn whole at no more than half the screen's height, so what follows it is in reach.
+        mah={phone ? '50dvh' : undefined}
+        fit={phone ? 'contain' : undefined}
+        onError={() => setMissing(true)}
+      />
+      {taken && (
+        <Text {...TYPE.caption}>
+          {t(taken.source === 'file' ? 'orders.proofTakenFile' : 'orders.proofTaken', {
+            name: taken.by,
+            time: minuteOf(taken.at, language),
+            day: dayOf(taken.at, language),
+          })}
+        </Text>
+      )}
+    </Stack>
   );
 }
 
-/** The confirm of a draft for a company that confirms first: one press, no driver and day, which are chosen once the goods are ready. */
-export function ConfirmPanel({
-  title,
-  submit,
-  disabled,
-  busy,
-  hint,
-  colour,
-  onConfirm,
-}: {
-  title: string;
-  submit: string;
-  /** The colour the company gave the confirm's button; none keeps the page's look. */
-  colour?: FlowColour;
-  disabled: boolean;
-  busy: boolean;
-  /** A line under the button, when the panel cannot be pressed yet. */
-  hint?: string;
-  onConfirm: () => void;
-}) {
-  return (
-    <SectionCard record title={title}>
-      <Stack gap="sm" align="flex-start">
-        {hint && <Text c="dimmed">{hint}</Text>}
-        <ActionButton
-          meaning="main"
-          actColour={colour}
-          busy={busy}
-          disabled={disabled}
-          onClick={onConfirm}
-        >
-          {submit}
-        </ActionButton>
-      </Stack>
-    </SectionCard>
-  );
-}
-
-/** A delivered request's photo, drawn from the address its own route gives, in a record's section (the register's open row on a phone, a card from 768). Given `fold`, on a phone the section is a fold, closed when the page opens, and the photo is read at its first opening. Given `bare`, the photo alone with no frame of its own, for a section that already holds it (from 768 at most 420 wide). A picture that never arrived leaves an address that leads nowhere: the page then says so, never a broken picture. */
-export function ProofPhoto({
+/** A delivered request's photos, drawn from the addresses its own route gives, stacked in the order kept, in a record's section (the register's open row on a phone, a card from 768). Given `fold`, on a phone the section is a fold, closed when the page opens, and the photos are read at its first opening. Given `bare`, the photos alone with no frame of their own, for a section that already holds them (from 768 each at most 420 wide). */
+export function ProofPhotos({
   page,
   id,
   fold,
@@ -814,43 +1176,24 @@ export function ProofPhoto({
   const loaded = useLoad(['delivery-photo', id], () => page.api.getDeliveryPhoto(id), page, {
     fresh: true,
   });
-  const [missing, setMissing] = useState(false);
-  const photo = (
+  const photos = (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {loaded.data &&
-        (missing ? (
-          <FormMessage kind="warning">{t('orders.proofMissing')}</FormMessage>
-        ) : (
-          <Stack gap="xs">
-            <Image
-              src={loaded.data.url}
-              alt={t('orders.proofAlt')}
-              radius="md"
-              maw={bare && !phone ? PROOF_WIDTH : undefined}
-              // On a phone the proof is drawn whole at no more than half the screen's height, so what follows it is in reach.
-              mah={phone ? '50dvh' : undefined}
-              fit={phone ? 'contain' : undefined}
-              onError={() => setMissing(true)}
+      {loaded.data && (
+        <Stack gap="md">
+          {loaded.data.photos.map((photo, at) => (
+            <ProofOne
+              key={`${at}-${photo.url}`}
+              photo={photo}
+              bare={bare}
+              phone={phone}
+              language={language}
             />
-            {loaded.data.taken && (
-              <Text {...TYPE.caption}>
-                {t(
-                  loaded.data.taken.source === 'file'
-                    ? 'orders.proofTakenFile'
-                    : 'orders.proofTaken',
-                  {
-                    name: loaded.data.taken.by,
-                    time: minuteOf(loaded.data.taken.at, language),
-                    day: dayOf(loaded.data.taken.at, language),
-                  },
-                )}
-              </Text>
-            )}
-          </Stack>
-        ))}
+          ))}
+        </Stack>
+      )}
     </Loaded>
   );
-  if (bare) return photo;
+  if (bare) return photos;
   return (
     <SectionCard
       record
@@ -858,7 +1201,7 @@ export function ProofPhoto({
       title={t('orders.proofTitle')}
       line={fold ? t('orders.proofLine') : undefined}
     >
-      {photo}
+      {photos}
     </SectionCard>
   );
 }
@@ -867,5 +1210,7 @@ export function ProofPhoto({
 const PROOF_WIDTH = 420;
 
 /** The grey line of the goods' row: how many items and what they come to. */
-export const linesLine = (t: TFunction, count: number, total: string) =>
-  t(count === 1 ? 'orders.linesHeldOne' : 'orders.linesHeld', { count, total });
+export const linesLine = (t: TFunction, count: number, total: string | null) =>
+  total === null
+    ? t(count === 1 ? 'orders.linesCountOne' : 'orders.linesCount', { count })
+    : t(count === 1 ? 'orders.linesHeldOne' : 'orders.linesHeld', { count, total });

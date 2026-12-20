@@ -40,11 +40,24 @@ export const TERMS: Term[] = [
       },
       { at: 'orders.customer', why: "an order's customer, its column" },
       {
+        at: 'orders.placeNone',
+        why: "a company's own customer, said where the address pick has none saved",
+      },
+      {
         at: 'contact.kept',
         why: "a company's own customer, said under the window that adds their contact",
       },
       { at: 'orders.empty', why: "an order's customer, said beside its product in the empty page" },
       { at: 'orders.searchPlaceholder', why: "an order's customer, the search box's hint" },
+      {
+        at: 'orders.walkInLine',
+        why: "a company's own customer list, said of a walk-in buyer who is not on it",
+      },
+      { at: 'orders.stage1', why: "an order's customer, the first stage of its form on a phone" },
+      {
+        at: 'contact.keep',
+        why: "a company's own customer, the press that saves an address for them and the line when their addresses are full",
+      },
     ],
   },
   {
@@ -159,5 +172,11 @@ export const TERMS: Term[] = [
     thing: 'a button that opens a dialog',
     use: 'its words with no trailing "…" (real truncation ends in one)',
     variants: [/…$/],
+    kept: [
+      {
+        at: 'orders.placeLinkHint',
+        why: 'a link’s example in its field, which ends in “…” as the link’s start does; no button',
+      },
+    ],
   },
 ];

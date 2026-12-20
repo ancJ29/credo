@@ -23,7 +23,9 @@ import {
   personalShown,
   personalTextsOf,
   personSeen,
+  seesCollect,
   seesPersonal,
+  seesPrices,
 } from './sees';
 
 const PERSONAL = {
@@ -107,6 +109,24 @@ describe('the person signed in', () => {
     const rows = [{ employee: { id: 'a' } }, { employee: { id: 'b' } }];
     expect(mineOf(rows, { name: 'x', root: true, permissions: {}, person: 'b' })).toBe(rows[1]);
     expect(mineOf(rows, { name: 'x', root: true, permissions: {} })).toBeUndefined();
+  });
+});
+
+describe('the prices a user is drawn', () => {
+  const holding = (...ticked: string[]) =>
+    user({ permissions: resolvePermissions([Object.fromEntries(ticked.map((id) => [id, true]))]) });
+
+  it('are drawn to the root and to whoever holds the price right, and to nobody else', () => {
+    expect(seesPrices(root)).toBe(true);
+    expect(seesPrices(holding('prices.canView'))).toBe(true);
+    expect(seesPrices(holding('orders.canView', 'deliveries.canEdit'))).toBe(false);
+  });
+
+  it('draw the sum a delivery collects to whoever sees prices, delivers or closes a driver’s day, and to nobody else', () => {
+    expect(seesCollect(holding('prices.canView'))).toBe(true);
+    expect(seesCollect(holding('deliveries.canDeliver'))).toBe(true);
+    expect(seesCollect(holding('deliveries.canEdit'))).toBe(true);
+    expect(seesCollect(holding('orders.canView', 'deliveries.canView'))).toBe(false);
   });
 });
 

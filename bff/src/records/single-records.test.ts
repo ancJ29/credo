@@ -7,7 +7,7 @@ import {
 } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { newId } from '../ids';
-import { hasPhotoRecord, type PhotoFiling, readPhoto, writePhoto } from './delivery-photos';
+import { keepPhotos, type PhotoFiling, readPhotos, writePhoto } from './delivery-photos';
 import { type RecordStore, tenantStorage } from './records';
 import { spendSignUpKey } from './sign-up-key';
 import { replaceQr, spendQr } from './staff-records';
@@ -52,6 +52,7 @@ function memory(rival = false) {
 const REQUEST = newFiledId('deliveries', '2026-12-19', newId());
 const FILING: PhotoFiling = {
   requestId: REQUEST,
+  photoId: undefined,
   env: 'ridge',
   code: 'an-phat',
   day: '2026-12-19',
@@ -62,33 +63,38 @@ const FILING: PhotoFiling = {
   receivedAt: 1_766_100_005_000,
   source: 'camera',
   place: { lat: 10.7769, lng: 106.7009, accuracy: 18.5, at: 1_766_100_004_000 },
+  placeWords: undefined,
   placeMissing: undefined,
 };
 
-describe('the photo record of a delivery', () => {
+type Link = { photos: { name: string; photo?: string }[] };
+const linkOf = (held: Map<string, { data: unknown }>, request = REQUEST) =>
+  held.get(KEYS.deliveryPhoto(request))?.data as Link;
+
+describe('the photo records of a delivery', () => {
   it('is none until an address is asked for, then links the object and its own record, written again over itself', async () => {
     const { held, storage } = memory();
-    expect(await hasPhotoRecord(storage, REQUEST)).toBe(false);
-    expect(await readPhoto(storage, REQUEST)).toBeNull();
+    expect(await keepPhotos(storage, REQUEST, undefined, true)).toBe(false);
+    expect(await readPhotos(storage, REQUEST)).toBeNull();
     const name = await writePhoto(storage, FILING);
     expect(name).toMatch(/^ridge\/an-phat\/delivery\/2026-12-19\/[0-9A-Z]{26}\.jpg$/);
-    expect(await hasPhotoRecord(storage, REQUEST)).toBe(true);
-    const link = held.get(KEYS.deliveryPhoto(REQUEST))?.data as { name: string; photo: string };
-    expect(link.name).toBe(name);
+    expect(await keepPhotos(storage, REQUEST, undefined, true)).toBe(true);
+    const [entry] = linkOf(held).photos;
+    expect(entry.name).toBe(name);
     expect(name).toBe(
       photoObjectKey({
         env: 'ridge',
         code: 'an-phat',
         kind: 'delivery',
         day: '2026-12-19',
-        id: link.photo,
+        id: entry.photo!,
         type: 'image/jpeg',
       }),
     );
     // who, when and which delivery: the record the link names, stamped with its form
-    const record = storedPhotoRecordSchema.parse(held.get(KEYS.photo(link.photo))?.data);
+    const record = storedPhotoRecordSchema.parse(held.get(KEYS.photo(entry.photo!))?.data);
     expect(record).toMatchObject({
-      id: link.photo,
+      id: entry.photo,
       kind: 'delivery',
       of: { kind: 'deliveries', id: REQUEST },
       key: name,
@@ -103,10 +109,28 @@ describe('the photo record of a delivery', () => {
     expect(record.placeMissing).toBeUndefined();
     expect(record.schemaVersion).toBeDefined();
     // the read gives who, when and how, and the place stays in the record
-    expect(await readPhoto(storage, REQUEST)).toEqual({
-      name,
-      taken: { by: 'Minh', at: FILING.takenAt, source: 'camera' },
+    expect(await readPhotos(storage, REQUEST)).toEqual([
+      { name, taken: { by: 'Minh', at: FILING.takenAt, source: 'camera' } },
+    ]);
+  });
+
+  it('keeps the place in words with the place, and never alone', async () => {
+    const { held, storage } = memory();
+    await writePhoto(storage, { ...FILING, placeWords: '12 Nguyễn Huệ, Bến Nghé, Quận 1' });
+    const id = linkOf(held).photos[0].photo!;
+    expect(held.get(KEYS.photo(id))?.data).toMatchObject({
+      place: FILING.place,
+      placeWords: '12 Nguyễn Huệ, Bến Nghé, Quận 1',
     });
+    const alone = memory();
+    await writePhoto(alone.storage, {
+      ...FILING,
+      place: undefined,
+      placeWords: 'a street',
+      placeMissing: 'denied',
+    });
+    const other = linkOf(alone.held).photos[0].photo!;
+    expect(alone.held.get(KEYS.photo(other))?.data).not.toHaveProperty('placeWords');
   });
 
   it('keeps why there is no place, and reads a record with no source as a file’s', async () => {
@@ -117,61 +141,119 @@ describe('the photo record of a delivery', () => {
       place: undefined,
       placeMissing: 'denied',
     });
-    const id = (held.get(KEYS.deliveryPhoto(REQUEST))?.data as { photo: string }).photo;
+    const id = linkOf(held).photos[0].photo!;
     const kept = held.get(KEYS.photo(id))?.data as Record<string, unknown>;
     expect(kept).toMatchObject({ placeMissing: 'denied' });
     expect(kept).not.toHaveProperty('source');
     expect(kept).not.toHaveProperty('place');
-    expect(await readPhoto(storage, REQUEST)).toMatchObject({
-      taken: { source: 'file' },
+    expect(await readPhotos(storage, REQUEST)).toMatchObject([{ taken: { source: 'file' } }]);
+  });
+
+  it('adds a photo a new id, overwrites a photo sent again by its own id, and refuses an id another delivery holds', async () => {
+    const { held, storage } = memory();
+    const mine = newId();
+    const first = await writePhoto(storage, { ...FILING, photoId: mine });
+    const other = await writePhoto(storage, FILING);
+    expect(other).not.toBe(first);
+    expect(linkOf(held).photos).toHaveLength(2);
+    // the same id again: the entry and the record take the newest shot, in the same place
+    const again = await writePhoto(storage, {
+      ...FILING,
+      photoId: mine,
+      day: '2026-12-20',
+      bytes: 99,
+      takenAt: 5,
+      receivedAt: 6,
+    });
+    expect(again).toContain('/2026-12-20/');
+    expect(linkOf(held).photos.map(({ photo }) => photo)[0]).toBe(mine);
+    expect(linkOf(held).photos).toHaveLength(2);
+    expect(linkOf(held).photos[0].name).toBe(again);
+    expect(held.get(KEYS.photo(mine))?.data).toMatchObject({ bytes: 99, takenAt: 5 });
+    // another delivery's id
+    const stranger = newFiledId('deliveries', '2026-12-19', newId());
+    await expect(
+      writePhoto(storage, { ...FILING, requestId: stranger, photoId: mine }),
+    ).rejects.toMatchObject({
+      status: 409,
     });
   });
 
-  it('keeps the photo’s id on a retry of the same day, and takes a new one on another day, leaving the earlier record', async () => {
+  it('asks at most 20 addresses a delivery, a 21st being a 400 and the 20th photo sent again still allowed', async () => {
     const { held, storage } = memory();
-    const first = await writePhoto(storage, FILING);
-    const again = await writePhoto(storage, { ...FILING, bytes: 99, takenAt: 5, receivedAt: 6 });
-    expect(again).toBe(first);
-    const id = (held.get(KEYS.deliveryPhoto(REQUEST))?.data as { photo: string }).photo;
-    // the record takes the newest shot
-    expect(held.get(KEYS.photo(id))?.data).toMatchObject({ bytes: 99, takenAt: 5 });
-    const next = await writePhoto(storage, { ...FILING, day: '2026-12-20' });
-    expect(next).not.toBe(first);
-    expect(next).toContain('/2026-12-20/');
-    const link = held.get(KEYS.deliveryPhoto(REQUEST))?.data as { name: string; photo: string };
-    expect(link.name).toBe(next);
-    expect(link.photo).not.toBe(id);
-    expect(held.has(KEYS.photo(id))).toBe(true);
+    const ids = Array.from({ length: 20 }, () => newId());
+    for (const photoId of ids) await writePhoto(storage, { ...FILING, photoId });
+    await expect(writePhoto(storage, FILING)).rejects.toMatchObject({ status: 400 });
+    await writePhoto(storage, { ...FILING, photoId: ids[19] });
+    expect(linkOf(held).photos).toHaveLength(20);
   });
 
-  it('takes the back end’s time where the page sent none, and reads a link from before the record with no time', async () => {
+  it('keeps the photos named in the order named, the last five where none are named, and judges without writing where it is told not to', async () => {
+    const { held, storage } = memory();
+    const ids = Array.from({ length: 7 }, () => newId());
+    for (const photoId of ids) await writePhoto(storage, { ...FILING, photoId });
+    // a stale resend: judged, the link left as it is
+    expect(await keepPhotos(storage, REQUEST, [ids[2], ids[0]], false)).toBe(true);
+    expect(linkOf(held).photos).toHaveLength(7);
+    expect(await keepPhotos(storage, REQUEST, [newId()], true)).toBe(false);
+    expect(linkOf(held).photos).toHaveLength(7);
+    expect(await keepPhotos(storage, REQUEST, [ids[2], ids[0]], true)).toBe(true);
+    expect(linkOf(held).photos.map(({ photo }) => photo)).toEqual([ids[2], ids[0]]);
+    // already as wanted: no write
+    const tag = held.get(KEYS.deliveryPhoto(REQUEST))?.tag;
+    expect(await keepPhotos(storage, REQUEST, [ids[2], ids[0]], true)).toBe(true);
+    expect(held.get(KEYS.deliveryPhoto(REQUEST))?.tag).toBe(tag);
+    // none named: the last five asked
+    const more = memory();
+    for (const photoId of ids) await writePhoto(more.storage, { ...FILING, photoId });
+    expect(await keepPhotos(more.storage, REQUEST, undefined, true)).toBe(true);
+    expect(linkOf(more.held).photos.map(({ photo }) => photo)).toEqual(ids.slice(2));
+  });
+
+  it('takes the back end’s time where the page sent none, and reads a link from before the list as a list of one', async () => {
     const { held, storage } = memory();
     await writePhoto(storage, { ...FILING, takenAt: undefined });
-    const id = (held.get(KEYS.deliveryPhoto(REQUEST))?.data as { photo: string }).photo;
+    const id = linkOf(held).photos[0].photo!;
     expect(held.get(KEYS.photo(id))?.data).toMatchObject({ takenAt: FILING.receivedAt });
 
     held.set(KEYS.deliveryPhoto('old'), { data: { name: 'tenant/old.jpg' }, tag: 'x' });
-    expect(await readPhoto(storage, 'old')).toEqual({ name: 'tenant/old.jpg', taken: null });
+    expect(await readPhotos(storage, 'old')).toEqual([{ name: 'tenant/old.jpg', taken: null }]);
+    expect(await keepPhotos(storage, 'old', undefined, true)).toBe(true);
+    expect(held.get(KEYS.deliveryPhoto('old'))?.tag).toBe('x');
     // A link a later version wrote, with a field this one does not know, is read and its photo answered.
     held.set(KEYS.deliveryPhoto('later'), { data: { name: 'n.jpg', later: 1 }, tag: 'z' });
-    expect(await readPhoto(storage, 'later')).toEqual({ name: 'n.jpg', taken: null });
+    expect(await readPhotos(storage, 'later')).toEqual([{ name: 'n.jpg', taken: null }]);
     // a link that names a record no longer there reads the same
-    held.set(KEYS.deliveryPhoto('lost'), { data: { name: 'n.jpg', photo: newId() }, tag: 'y' });
-    expect(await readPhoto(storage, 'lost')).toEqual({ name: 'n.jpg', taken: null });
+    held.set(KEYS.deliveryPhoto('lost'), {
+      data: { photos: [{ name: 'n.jpg', photo: newId() }] },
+      tag: 'y',
+    });
+    expect(await readPhotos(storage, 'lost')).toEqual([{ name: 'n.jpg', taken: null }]);
   });
 
-  it('writes a link from before the record over its tag, with a new photo id', async () => {
+  it('writes a link from before the list over its tag, the old photo kept first, with a new photo id', async () => {
     const { held, storage } = memory();
     held.set(KEYS.deliveryPhoto(REQUEST), { data: { name: 'old/x.jpg' }, tag: 'x' });
     const name = await writePhoto(storage, FILING);
     expect(name).toContain('ridge/an-phat/delivery/');
-    expect(held.get(KEYS.deliveryPhoto(REQUEST))?.data).toMatchObject({ name });
+    expect(linkOf(held).photos.map((one) => one.name)).toEqual(['old/x.jpg', name]);
   });
 
   it('is a fault where the record moved on every try', async () => {
     const { storage } = memory(true);
     await expect(writePhoto(storage, FILING)).rejects.toThrow(CStorageError);
     await expect(writePhoto(storage, FILING)).rejects.toThrow('moved on each of its tries');
+  });
+
+  it('is a fault where the link moved on every try of the kept photos', async () => {
+    const { held, storage } = memory();
+    const [a, b] = [newId(), newId()];
+    await writePhoto(storage, { ...FILING, photoId: a });
+    await writePhoto(storage, { ...FILING, photoId: b });
+    // the same data, read from a store that refuses every write
+    const frozen = memory(true);
+    frozen.held.set(KEYS.deliveryPhoto(REQUEST), held.get(KEYS.deliveryPhoto(REQUEST))!);
+    await expect(keepPhotos(frozen.storage, REQUEST, [b], true)).rejects.toThrow('link moved');
   });
 });
 

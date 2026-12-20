@@ -1,0 +1,308 @@
+/* The day's close ("Đối soát"): the design agent's memo, section 5. Greys are the memo's fixed values; the tones of the gap and the boxes come in as variables (`--tone-bg`, `--tone-edge`, `--tone-ink`) from the status colours. */
+.page {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+}
+
+.side,
+.main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* From 768 the money card (400 px, held in view) beside the two lists. */
+@media (--from-tablet) {
+  .page {
+    grid-template-columns: 400px minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .side {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+.closed {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--tone-edge);
+  border-radius: 12px;
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  font-size: var(--credo-fs-15px);
+}
+
+.closedTitle {
+  font-size: var(--credo-fs-17px);
+  font-weight: var(--credo-fw-800);
+}
+
+.card {
+  box-sizing: border-box;
+  border: 1px solid var(--credo-day-line);
+  border-radius: 14px;
+  background: var(--credo-day-white);
+  overflow: hidden;
+}
+
+.money {
+  padding: 16px;
+}
+
+.moneyHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.label {
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-700);
+  color: var(--credo-day-ink);
+}
+
+.small {
+  font-size: var(--credo-fs-13px);
+  color: var(--credo-day-muted);
+}
+
+.amount {
+  font-size: var(--credo-fs-22px);
+  font-weight: var(--credo-fw-800);
+  font-variant-numeric: tabular-nums;
+  color: var(--credo-day-ink);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.line {
+  height: 1px;
+  margin: 12px 0;
+  background: var(--credo-day-line);
+}
+
+/* The cash box: 56 high, a 1.5 px edge, the figure 22 at weight 700 on the right. */
+.cash {
+  height: 56px;
+  min-height: 56px;
+  border: 1.5px solid var(--credo-day-edge);
+  border-radius: 12px;
+  font-size: var(--credo-fs-22px);
+  font-weight: var(--credo-fw-700);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--credo-day-deep);
+}
+
+.cash::placeholder {
+  color: var(--credo-day-edge);
+}
+
+.help {
+  margin-block: 6px 12px;
+}
+
+.gap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--tone-edge);
+  border-radius: 12px;
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+}
+
+.gapIcon {
+  flex: none;
+  display: inline-flex;
+}
+
+.gapLabel {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--credo-fs-17px);
+  font-weight: var(--credo-fw-800);
+}
+
+.gapAmount {
+  font-size: var(--credo-fs-18px);
+  font-weight: var(--credo-fw-800);
+  font-variant-numeric: tabular-nums;
+}
+
+.closedCash {
+  margin-block-start: 6px;
+  margin-block-end: 12px;
+  font-size: var(--credo-fs-22px);
+  font-weight: var(--credo-fw-800);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  color: var(--credo-day-ink);
+}
+
+.listHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-700);
+  color: var(--credo-day-ink);
+}
+
+.listLine {
+  display: block;
+  margin-block-start: 2px;
+  font-size: var(--credo-fs-13px);
+  font-weight: var(--credo-fw-400);
+  color: var(--credo-day-late);
+}
+
+.listCols {
+  font-size: var(--credo-fs-13px);
+  font-weight: var(--credo-fw-400);
+  color: var(--credo-day-muted);
+  white-space: nowrap;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 56px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--credo-day-line);
+  color: inherit;
+  text-decoration: none;
+}
+
+.row:hover {
+  background: var(--credo-day-ground);
+}
+
+.who {
+  min-width: 0;
+}
+
+.customer {
+  display: block;
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-600);
+  color: var(--credo-day-ink);
+  overflow-wrap: anywhere;
+}
+
+.number {
+  display: block;
+  font-size: var(--credo-fs-13px);
+  color: var(--credo-day-muted);
+}
+
+.right {
+  flex: none;
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-700);
+  font-variant-numeric: tabular-nums;
+  color: var(--credo-day-ink);
+}
+
+/* The confirm's three rows, in the gap's colours on the last. */
+.sums {
+  border: 1px solid var(--credo-day-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.sum {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  font-size: var(--credo-fs-15px);
+}
+
+.sum + .sum {
+  border-top: 1px solid var(--credo-day-line);
+}
+
+.sumGap {
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  font-weight: var(--credo-fw-800);
+}
+
+.sumAmount {
+  font-weight: var(--credo-fw-700);
+  font-variant-numeric: tabular-nums;
+}
+
+.warn {
+  display: flex;
+  gap: 12px;
+  margin-block-start: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  font-size: var(--credo-fs-15px);
+  line-height: 1.4;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-block-start: 16px;
+}
+
+.buttons > * {
+  height: 52px;
+  border-radius: 12px;
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-700);
+}
+
+.keep {
+  background: var(--credo-day-chip);
+  color: var(--credo-day-ink);
+}
+
+/* The bar's back press: a square of the bar's height on a grey ground. */
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--credo-day-chip);
+  color: var(--credo-day-ink);
+}
+
+.barMain {
+  height: 52px;
+  border-radius: 12px;
+  font-size: var(--credo-fs-17px);
+  font-weight: var(--credo-fw-700);
+}
+
+.barMain:disabled,
+.barMain[data-disabled] {
+  background: var(--credo-day-line);
+  color: var(--credo-day-quiet);
+  opacity: 1;
+}
+
+/* No sum typed yet: the page's grey. */
+.gap[data-gap='empty'] {
+  --tone-bg: var(--credo-day-ground);
+  --tone-edge: var(--credo-day-line);
+  --tone-ink: var(--credo-day-muted);
+}

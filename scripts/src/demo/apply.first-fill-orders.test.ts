@@ -46,6 +46,9 @@ useCStorage();
 
 describe('the copy’s orders, deliveries and closed days, written with the first fill', () => {
   const FIRST = '2026-10-08';
+  /** A customer's code; a walk-in has none. */
+  const codeOf = (customer: { code: string } | { walkIn: true }) =>
+    'code' in customer ? customer.code : '';
   const PAST = Array.from({ length: HISTORY_DAYS }, (_, at) => addDays(FIRST, at));
   /** The requests for a delivery day, from the lists of the days they were made on. */
   const deliveriesOn = async (root: Awaited<ReturnType<typeof asRoot>>, day: string) => ({
@@ -93,7 +96,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
       const held = await ordersOf(root, day);
       const planned = plannedOrders(A1.client, A1.scenario, day);
       expect(held).toHaveLength(planned.length);
-      expect(held.map((one) => `${one.customer.code}|${one.madeAt}`).sort()).toEqual(
+      expect(held.map((one) => `${codeOf(one.customer)}|${one.madeAt}`).sort()).toEqual(
         planned.map((one) => `${one.customer}|${one.madeAt}`).sort(),
       );
       drafts += held.filter((one) => one.state === 'draft').length;
@@ -121,10 +124,12 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
         if (request.state !== 'delivered') continue;
         delivered++;
         // the record names the object, and the object is the picture, sent under 10 KB
-        const { name, photo } = (await storage.getRecord(keys.deliveryPhoto(request.id)))!.data as {
-          name: string;
-          photo: string;
+        const { photos } = (await storage.getRecord(keys.deliveryPhoto(request.id)))!.data as {
+          photos: { name: string; photo: string }[];
         };
+        // the seed sends one picture a note, each under an id of its own that the delivery named
+        expect(photos).toHaveLength(1);
+        const { name, photo } = photos[0];
         expect(kept.get(`/seed/${name}`)!.length).toBeLessThan(10_000);
         // the photo's own record names who took it and when: the delivery's own time, so a caption reads true
         const record = (await storage.getRecord(keys.photo(photo)))!.data as {
@@ -216,11 +221,13 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     );
     const ledger = (await readLedger(storage, id))!;
     const last = addDays(TODAY, -1);
-    await writeLedger(storage, id, { ...ledger.ledger, lastDay: addDays(last, -1) }, ledger.tag);
+    // two days back: the first of them is the day a run before may have previewed, found without a word (`known`)
+    const first = addDays(last, -1);
+    await writeLedger(storage, id, { ...ledger.ledger, lastDay: addDays(first, -1) }, ledger.tag);
 
     const report = await applyCopy(storage, A1, TODAY);
 
-    expect(report).toMatchObject({ status: 'ok', days: [last] });
+    expect(report).toMatchObject({ status: 'ok', days: [first, last] });
     const orders = plannedOrders(A1.client, A1.scenario, last).length;
     expect(
       report.skipped.filter((line) => /^the order of .* is already there$/.test(line)),
@@ -401,6 +408,38 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     ).toBe(true);
   });
 
+  it('an order its users changed before its first confirm is left, named: the one not yet given a delivery note as the one to be sent', async () => {
+    const other = await fresh();
+    await make(other, A1);
+    const moving: CStorageClient = hooked(other, {
+      beforePut: async (key, data, ifTag) => {
+        if (!key.includes('.orders.') || !ifTag) return;
+        // every order the seed is about to confirm is saved by its users first
+        const held = storedOrdersSchema.parse((await other.getRecord(key))!.data);
+        const next = storedOrdersSchema.parse(data).records;
+        const moved = held.records.find(
+          ({ v }, at) => next[at].v !== v && next[at].record.state === 'confirmed',
+        );
+        if (!moved) return;
+        const theirs = { v: newVersion(), record: { ...moved.record, extra: { theirs: true } } };
+        const records = held.records.map((one) => (one === moved ? theirs : one));
+        await other.putRecord(key, { ...held, records }, ifTag);
+      },
+    });
+
+    const report = await applyCopy(moving, A1, TODAY);
+
+    expect(report.status).toBe('ok');
+    for (const word of ['confirmed', 'sent']) {
+      expect(
+        report.skipped.some((line) =>
+          new RegExp(`^DH-\\d{6}-\\d+ was changed by its users before it was ${word}$`).test(line),
+        ),
+        word,
+      ).toBe(true);
+    }
+  });
+
   it('a refusal of a call that is not a 404 or a 409 stops the run red, never a skip', async () => {
     const other = await fresh();
     await make(other, A1);
@@ -463,7 +502,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     expect(report.status).toBe('ok');
     const requests = await requestsOf(root, first.sendFor);
     const mine = requests.find(
-      (one) => one.customer.code === first.customer && one.madeAt === first.sentAt,
+      (one) => codeOf(one.customer) === first.customer && one.madeAt === first.sentAt,
     );
     expect(mine).toBeDefined();
     expect(mine!.driver.id).not.toBe(drawn.id);

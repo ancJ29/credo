@@ -1,4 +1,11 @@
-import { can, isDeleted, notNamed, type PermissionId } from '@credo/shared';
+import {
+  can,
+  isDeleted,
+  isWalkIn,
+  notNamed,
+  type OrderCustomer,
+  type PermissionId,
+} from '@credo/shared';
 import { useMemo } from 'react';
 import { useCopy } from './copies';
 import type { PageProps } from './page';
@@ -49,6 +56,10 @@ export function useCodesNow(page: PageProps, kinds: readonly CodeKind[]): CodesN
     return (kind, kept) => now[kind].get(kept.id) ?? kept.code;
   }, [customersHeld, productsHeld, staffHeld]);
 }
+
+/** The code an order's or a delivery's customer is shown by today; none (empty) for a walk-in buyer, who has no record and no code. */
+export const customerCodeNow = (codes: CodesNow, customer: OrderCustomer) =>
+  isWalkIn(customer) ? '' : codes('customers', customer);
 
 /**
  * A person a document names, as a line: their code as it is today, then the name as the document wrote it. A person not

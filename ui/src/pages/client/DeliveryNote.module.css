@@ -1,0 +1,18 @@
+/* The page of a delivery note's own looks: the customer's round letters and the figures that line up. */
+.letters {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--credo-brand-tint);
+  color: var(--credo-on-brand-tint);
+  font-size: var(--credo-fs-14px);
+  font-weight: var(--credo-fw-700);
+}
+
+.figure {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}

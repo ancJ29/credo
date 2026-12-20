@@ -1,5 +1,6 @@
 import {
   checkFlowMeaning,
+  BARE_FLOW,
   DEFAULT_FLOW,
   type FlowColour,
   type FlowConfig,
@@ -229,7 +230,7 @@ export function renameStatus(
   if (!was && !own) return draft;
   const blank = word.vi === '' && word.en === '';
   if (!was && blank) return draft;
-  // a stage's own status that names a turn, a colour, an act or a button colour stays listed with credo's word (`fallback`, the stage's own in both languages) where both boxes are emptied
+  // a stage's own status that names a turn, a colour, an icon, an act or a button colour stays listed with credo's word (`fallback`, the stage's own in both languages) where both boxes are emptied
   const kept = own && blank && heldBesideWord(was) ? fallback : undefined;
   return {
     ...draft,
@@ -247,11 +248,12 @@ export function renameStatus(
 }
 
 type Status = KindConfig['statuses'][number];
-/** Whether a status holds anything of the company's besides its word: a turn, a colour, the act of its button or the colour of that button. A stage's own status is listed only while it holds a word or this. */
+/** Whether a status holds anything of the company's besides its word: a turn, a colour, an icon, the act of its button or the colour of that button. A stage's own status is listed only while it holds a word or this. */
 const heldBesideWord = (status: Status | undefined) =>
   status !== undefined &&
   (status.turn !== undefined ||
     status.colour !== undefined ||
+    status.icon !== undefined ||
     status.act !== undefined ||
     status.actColour !== undefined);
 /** Whether a stage's own status holds nothing but credo's own word (`fallback`) and so is unlisted. */
@@ -895,7 +897,7 @@ export function offered(
 
 /** The one answer the kinds' own declaration gives for where a stage sends the linked record (a finished delivery: its order's finish), whatever a company's config says; `null` where it gives more than one. */
 export function declaredRule(kinds: FlowKinds, kind: string, stage: string): string | null {
-  const offer = offered(kinds, draftOf(DEFAULT_FLOW), kind, stage);
+  const offer = offered(kinds, draftOf(BARE_FLOW), kind, stage);
   const choices = offer?.choices ?? [];
   return choices.length === 1 && choices[0].to !== null ? choices[0].to : null;
 }
@@ -909,15 +911,18 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
     JSON.stringify({
       statuses: sorted(
         // each field in a fixed place: the order a status was built in is no change
-        kindOf(config, kind).statuses.map(({ key, stage, word, turn, colour, act, actColour }) => ({
-          key,
-          stage,
-          word: mended(word),
-          turn,
-          colour,
-          act: act ? mended(act) : undefined,
-          actColour,
-        })),
+        kindOf(config, kind).statuses.map(
+          ({ key, stage, word, turn, colour, icon, act, actColour }) => ({
+            key,
+            stage,
+            word: mended(word),
+            turn,
+            colour,
+            icon,
+            act: act ? mended(act) : undefined,
+            actColour,
+          }),
+        ),
         ({ key }) => key,
       ),
       order: Object.keys(kinds[kind].stands).map((stage) =>

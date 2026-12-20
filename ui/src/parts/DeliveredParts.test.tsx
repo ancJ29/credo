@@ -1,11 +1,12 @@
-import type { Order } from '@credo/shared';
+import { isWalkIn, type Order } from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { createI18n, DICTIONARIES } from '../i18n';
-import { DeliveredParts } from './DeliveredOrder';
+import { sceneParts } from '../scene';
+import { DeliveredParts, OrderCustomer } from './DeliveredOrder';
 import { noRequestOf } from './OrderParts';
 
 const vi = DICTIONARIES.vi;
@@ -53,11 +54,42 @@ describe('what an order says where its delivery would be', () => {
     expect(noRequestOf(say, { ...parted, state: 'fulfilled' })).toBe(vi.orders.restCancelled);
     expect(noRequestOf(say, parted)).toBe(vi.orders.restNotGiven);
     expect(noRequestOf(say, { ...parted, dropped: { number: 'GH-00100', reason: 'Hết xe' } })).toBe(
-      'Yêu cầu GH-00100 đã bị hủy: Hết xe. ' + vi.orders.chooseAgain,
+      'Phiếu giao GH-00100 đã bị hủy: Hết xe. ' + vi.orders.chooseAgain,
     );
   });
 
   it('with parts and neither state: no request was made', () => {
     expect(noRequestOf(say, { ...parted, state: 'cancelled' })).toBe(vi.orders.noRequest);
+  });
+});
+
+describe('the customer an order’s page draws', () => {
+  const cancelled = DEMO_ORDERS.find((one) => one.state === 'cancelled')!;
+  const pageOf = () => {
+    const { api, shrink } = sceneParts({ language: 'vi' });
+    return {
+      api,
+      user: { name: 'root', root: true, permissions: {} },
+      onSignedOut: () => {},
+      onForbidden: () => {},
+      today: () => '2026-11-04',
+      shrink,
+    };
+  };
+  if (isWalkIn(cancelled.customer)) throw new Error('a walk-in buyer');
+  const { code } = cancelled.customer;
+  const name = new RegExp(cancelled.customer.name);
+
+  it('draws every line of the customer plain, or as labelled rows with the code under the name', async () => {
+    const whole = draw(<OrderCustomer page={pageOf()} order={cancelled} seesDeliveries />, 'vi');
+    expect(await screen.findByText(name)).toBeTruthy();
+    expect(screen.queryByText(vi.orders.customer)).toBeNull();
+    whole.unmount();
+
+    draw(<OrderCustomer page={pageOf()} order={cancelled} seesDeliveries labelled />, 'vi');
+    // the label stands over the name, and the code stays with it
+    expect(await screen.findByText(vi.orders.customer)).toBeTruthy();
+    expect(screen.getByText(name)).toBeTruthy();
+    expect(screen.getByText(new RegExp(code))).toBeTruthy();
   });
 });

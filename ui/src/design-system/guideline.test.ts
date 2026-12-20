@@ -82,9 +82,11 @@ function namedMains(source: string): number {
 const MAIN_MORE_THAN_ONCE: Record<string, number> = {
   // The done state's rest, the preview's add, and the pick's read: three steps of one import, one drawn at a time.
   'parts/ExcelImport.tsx': 3,
-  // The driver's take-a-photo, then the send of the photo taken: the photo decides which.
-  'pages/client/MyDeliveryPage.tsx': 2,
   // The send's press and a company that confirms first's one press (the delivery day's move is main on a delivery's page, plain on an order's): cards of an order's page and of a delivery's, each drawn alone.
+  // The row's main press (the move, or the filled act) is drawn twice: in the plain row, and in the order page's arranged row, which builds the same press for its phone and wide forms; one row is drawn at a time.
+  'components/molecules/MoveRow.tsx': 4,
+  // The phone's form: the next stage's press at each of its first stages, and the draft's save at the last: one drawn at a time.
+  'parts/OrderForm.tsx': 2,
   // The empty list's add, and the page head's where the list holds something: two states of one page, never drawn together.
   'pages/client/OrdersPage.tsx': 2,
   // The invitation's "enter", and the refused page's way to the password: two states of one page, never drawn together.
@@ -122,10 +124,19 @@ const TABLES: Record<string, object> = {
 const STYLE =
   /^(c|color|colour|bg|size|fz|gap|fw|weight|w|h|mih|width|height|variant|radius|corner)$/i;
 
-/** The takes of contracts that take a style, by part and prop. */
+/** A style-named prop a part takes on purpose, by part, with why: the badge's `size` says where the chip sits (a row's, a line's), as three heights the part fixes, never a number a screen picks; the note's mark `size` and the bottom bar's `variant` each name the office's or the driver's phone's measures, two sets the part fixes (`NOTE_MARKS`, `BOTTOM_BAR`), never a number a screen picks. */
+const STYLE_KEPT: Record<string, string[]> = {
+  StatusBadge: ['size'],
+  NoteMark: ['size'],
+  BottomBar: ['variant'],
+};
+
+/** The takes of contracts that take a style, by part and prop, but those kept above. */
 const styled = (contracts: Pick<Contract, 'part' | 'takes'>[]) =>
   contracts.flatMap(({ part, takes }) =>
-    takes.filter(({ prop }) => STYLE.test(prop)).map(({ prop }) => `${part} takes ${prop}`),
+    takes
+      .filter(({ prop }) => STYLE.test(prop) && !(STYLE_KEPT[part] ?? []).includes(prop))
+      .map(({ prop }) => `${part} takes ${prop}`),
   );
 
 /** The decisions that read nothing, or a key its table does not have. */
@@ -378,11 +389,12 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'frame/Shell.tsx': { 'a Menu': 2, 'a Badge': 1, 'an ActionIcon': 1 }, // open item 704: no piece cut yet
   'parts/IdentityFields.tsx': { 'an Accordion': 1 }, // open item 704: no piece cut yet
   'parts/CopyAge.tsx': { 'an ActionIcon': 1 }, // open item 704: no piece cut yet
-  'parts/FlowEditor.tsx': { 'an ActionIcon': 3, 'a Badge': 1 }, // the button colour's options each draw the button as it would be, a filled Badge in its colour (a picture beside a name, not a press, which no part draws); the step's up and down arrows are ActionIcons with a tip (IconAction has no disabled), the step's pencil says whether it is open (aria-expanded) and the plus is a ring inside its press, which IconAction does not yet
+  'parts/FlowEditor.tsx': { 'an ActionIcon': 3 }, // the step's up and down arrows are ActionIcons with a tip (IconAction has no disabled), the step's pencil says whether it is open (aria-expanded) and the plus is a ring inside its press, which IconAction does not yet
   'pages/operator/ServicesPage.tsx': { 'a Badge': 2 }, // open item 704: no piece cut yet
   'pages/client/OrdersPage.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
   'parts/ExcelImport.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
-  'pages/client/MyDeliveriesPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
+  'pages/client/DeliveryNote.tsx': { 'an ActionIcon': 1 }, // the customer card's round call link (an anchor of 44, in the memo's own look): IconAction draws no link, open item 704: no piece cut yet
+  'parts/DayClose.tsx': { 'a Button': 4, 'a Modal': 1 }, // the day's close by the memo (section 5): the bar's press, the sheet's two presses and the confirm in a bottom sheet or a centred window, each in the memo's own look, open item 704: no piece cut yet
   'pages/client/OwnPasswordPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
   'parts/IconPreview.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
 };

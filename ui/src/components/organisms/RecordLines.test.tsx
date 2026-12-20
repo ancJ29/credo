@@ -174,4 +174,81 @@ describe('RecordLines', () => {
     const rows = within(screen.getByRole('table')).getAllByRole('row');
     expect(rows[2].querySelectorAll('td')[5].textContent).toBe('');
   });
+
+  it('from 768 with `prices` false draws no price or amount column, the total’s label in the column before its amount', () => {
+    atWidth('wide');
+    draw(<RecordLines headings={headings} lines={lines} total={total} prices={false} />);
+
+    const table = screen.getByRole('table');
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((head) => head.textContent),
+    ).toEqual(['Product', 'Unit', 'Quantity']);
+    const rows = within(table).getAllByRole('row');
+    expect([...rows[1].querySelectorAll('td')].map((cell) => cell.textContent)).toEqual([
+      'Sticky rice',
+      'box',
+      '12',
+    ]);
+    expect([...rows[3].querySelectorAll('td')].map((cell) => cell.textContent)).toEqual([
+      '',
+      'Total',
+      '675,000 VND',
+    ]);
+  });
+
+  it('from 768 with `prices` false and an act keeps the act’s column and the total row’s empty cell', () => {
+    atWidth('wide');
+    draw(
+      <RecordLines
+        headings={headings}
+        lines={edited(() => undefined)}
+        total={total}
+        prices={false}
+      />,
+    );
+
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect([...rows[1].querySelectorAll('td')].map((cell) => cell.textContent)).toEqual([
+      'Sticky rice',
+      'box',
+      '12',
+      'Remove',
+    ]);
+    expect([...rows[3].querySelectorAll('td')].map((cell) => cell.textContent)).toEqual([
+      '',
+      'Total',
+      '675,000 VND',
+      '',
+    ]);
+  });
+
+  it('from 768 with `totalShown` false draws no total line', () => {
+    atWidth('wide');
+    draw(<RecordLines headings={headings} lines={lines} total={total} totalShown={false} />);
+
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect(rows).toHaveLength(3);
+    expect(screen.queryByText('Total')).toBeNull();
+  });
+
+  it('on a phone with `prices` false draws no sum at a row’s end and, with `totalShown` false, no total row', () => {
+    atWidth('phone');
+    draw(
+      <RecordLines
+        headings={headings}
+        lines={lines}
+        total={total}
+        prices={false}
+        totalShown={false}
+      />,
+    );
+
+    const rows = screen.getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(screen.queryByText('480,000 VND')).toBeNull();
+    expect(screen.queryByText('Total')).toBeNull();
+    expect(within(rows[0]).getByText('12 box × 40,000 VND')).toBeDefined();
+  });
 });

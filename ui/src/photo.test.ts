@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { beganRead, feedOf, missingOf, placeBy, placeOf, PLACE_WAIT_MS } from './photo';
+import {
+  beganLookup,
+  beganRead,
+  feedOf,
+  missingOf,
+  placeBy,
+  placeOf,
+  PLACE_WAIT_MS,
+  WORDS_WAIT_MS,
+  wordsBy,
+} from './photo';
 import type { PlaceReading } from './photoTypes';
 
 describe('the camera’s stream as a feed', () => {
@@ -55,5 +65,25 @@ describe('the place', () => {
     // a read begun only where the page has a way to one
     expect(beganRead(undefined)).toBeNull();
     expect(await beganRead(() => Promise.resolve(fix))).toEqual(fix);
+  });
+
+  it('has the words of the place at the shutter as the lookup gives them, no longer than the time given, and none begun is none', async () => {
+    expect(WORDS_WAIT_MS).toBe(2000);
+    expect(await wordsBy(Promise.resolve('12 Nguyễn Huệ'))).toBe('12 Nguyễn Huệ');
+    expect(await wordsBy(Promise.resolve(null))).toBeNull();
+    // a lookup that never answers is given up on after the wait
+    expect(await wordsBy(new Promise<string | null>(() => {}), 5)).toBeNull();
+    expect(await wordsBy(null)).toBeNull();
+  });
+
+  it('begins the lookup of the words as the fix comes: none where no read was begun, the fix is no place or the page has no lookup', async () => {
+    const fix: PlaceReading = { place: { lat: 1, lng: 2, accuracy: 3, at: 4 } };
+    const look = vi.fn(() => Promise.resolve('a street'));
+    expect(beganLookup(null, look, 'vi')).toBeNull();
+    expect(await beganLookup(Promise.resolve(fix), look, 'vi')).toBe('a street');
+    expect(look).toHaveBeenCalledExactlyOnceWith(fix.place, 'vi');
+    expect(await beganLookup(Promise.resolve({ missing: 'denied' }), look, 'vi')).toBeNull();
+    expect(await beganLookup(Promise.resolve(fix), undefined, 'en')).toBeNull();
+    expect(look).toHaveBeenCalledTimes(1);
   });
 });

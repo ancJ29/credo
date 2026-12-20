@@ -1,4 +1,5 @@
 import {
+  commonLayer,
   type EmployeeDoc,
   namesHeldTwice,
   nextCode,
@@ -261,7 +262,7 @@ export function StaffForm({
     departments: draftOf(setup.departments, 0),
     positions: draftOf(setup.positions, 1000),
     fields: fieldsDraftOf(setup),
-    base: setup.base,
+    base: commonLayer(setup.base),
   }));
   // Where the company holds the layer everybody has, its rights are set here and the departments are read against them.
   const [base, setBase] = useState(first.base);

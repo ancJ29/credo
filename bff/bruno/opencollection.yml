@@ -24,6 +24,8 @@ request:
       value: ""
     - name: orderId
       value: ""
+    - name: paymentId
+      value: ""
     - name: deliveryId
       value: ""
     - name: driverId

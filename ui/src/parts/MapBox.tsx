@@ -1,0 +1,60 @@
+import { mapUrlIsValid } from '@credo/shared';
+import { TextInput } from '@mantine/core';
+import { IconMapPin } from '@tabler/icons-react';
+import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { ICON_SIZES } from '../design-system/tokens';
+
+/** The box a place's Google Maps link is pasted in, behind a small "+ Link Google Maps" button until a link is there or the button is pressed (the focus then goes to the box): empty is none, a link that is not Google Maps' is refused under the box once a save was tried. */
+export function MapBox({
+  value,
+  onChange,
+  tried,
+  label,
+  shown,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  /** A save was tried: a link that is not Google Maps' says so. */
+  tried: boolean;
+  /** The box's accessible name where its field has no label of its own. */
+  label?: string;
+  /** The box is always drawn, with this visible label and placeholder, and never behind the "+ Link Google Maps" button. None: as before. */
+  shown?: { label: string; placeholder: string };
+}) {
+  const { t } = useTranslation();
+  const [pressed, setPressed] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+  if (shown === undefined && !pressed && value === '')
+    return (
+      <ActionButton
+        meaning="quiet"
+        onClick={() => {
+          setPressed(true);
+          window.setTimeout(() => box.current?.focus(), 0);
+        }}
+      >
+        {t('places.addLink')}
+      </ActionButton>
+    );
+  return (
+    <TextInput
+      ref={box}
+      {...(shown !== undefined
+        ? { label: shown.label, placeholder: shown.placeholder }
+        : label === undefined
+          ? { label: t('places.link') }
+          : { 'aria-label': label })}
+      inputMode="url"
+      autoComplete="off"
+      leftSection={<IconMapPin size={ICON_SIZES.field} />}
+      value={value}
+      error={tried && !mapUrlTyped(value) ? t('places.invalid') : undefined}
+      onChange={(event) => onChange(event.currentTarget.value)}
+    />
+  );
+}
+
+/** Whether a map link typed is fit to save: none, or a Google Maps link. */
+export const mapUrlTyped = (value: string) => value.trim() === '' || mapUrlIsValid(value.trim());

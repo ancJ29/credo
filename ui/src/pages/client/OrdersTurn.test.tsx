@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
+import { colourValues } from '@credo/shared';
 import { choose, optionsOf } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
@@ -11,11 +12,11 @@ const user = userEvent.setup({ delay: null });
 /** A person of the warehouse and one of the office; the owner, no person, has no department. */
 const [WAREHOUSE, OFFICE] = ['EMP-0004', 'EMP-0002'];
 const mark = words.orders.yourTurn;
-/** A phone group's rows: each a button named by its customer, its grey line under it. */
+/** A phone group's rows: each a link to its order, the customer's name over its grey line. */
 const rowsOf = (group: HTMLElement) =>
   within(group)
-    .getAllByRole('button')
-    .filter((button) => button.getAttribute('aria-labelledby')?.endsWith('-name'));
+    .getAllByRole('link')
+    .filter((link) => /^\/orders\/(?!new$)/.test(link.getAttribute('href') ?? ''));
 /** The card's table, or none. */
 const card = () => screen.queryByRole('table', { name: new RegExp(`^${mark} · \\d+$`) });
 /** The orders list's rows, the card's and the filters' bar aside. */
@@ -70,11 +71,11 @@ describe('the orders whose turn it is', () => {
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.length).toBeLessThanOrEqual(5);
     const total = Number(yours.getAttribute('aria-label')!.split(' · ')[1]);
-    // every row of the card stands at the warehouse's status, drawn in its colour
+    // every row of the card stands at the warehouse's status, drawn in its colour (the company's hue 1, by the table's values)
     for (const row of rows) {
       expect(
         within(row).getByText('Chờ kho').closest('[data-status]')?.getAttribute('style'),
-      ).toContain('--credo-dept-1');
+      ).toContain(`--badge-bg: ${colourValues('hue-1')!.tint}`);
     }
     expect(rows).toHaveLength(Math.min(5, total));
     // "more" is offered for the rest, and draws them all
@@ -85,11 +86,15 @@ describe('the orders whose turn it is', () => {
 
     // the status choice has it first; choosing it keeps those orders, and the card gives way
     const status = await screen.findByRole('combobox', { name: words.orders.filterStatus });
-    expect((await optionsOf(user, status)).slice(0, 2)).toEqual([words.staff.pickAll, mark]);
+    // (a several-at-once list has no "all" entry: none chosen is all)
+    expect((await optionsOf(user, status))[0]).toBe(mark);
     await choose(user, status, mark);
     await waitFor(() => expect(card()).toBeNull());
     const kept = listRows();
-    expect(kept).toHaveLength(total);
+    // an urgent order is on top of the list, never in the card (the card holds the others): the list keeps the card's orders and the urgent ones of the turn
+    const urgentKept = kept.filter((row) => within(row).queryByText(words.orders.urgent) !== null);
+    expect(urgentKept.length).toBeGreaterThan(0);
+    expect(kept).toHaveLength(total + urgentKept.length);
     for (const row of kept) expect(within(row).getByText('Chờ kho')).toBeTruthy();
   });
 
@@ -127,7 +132,11 @@ describe('the orders whose turn it is', () => {
     openApp('/orders', { as: WAREHOUSE, language: 'vi', ownStatuses: 'turns' });
     const group = await screen.findByRole('region', { name: new RegExp(`^${mark} · \\d+$`) });
     expect(within(group).getAllByText('Chờ kho').length).toBeGreaterThan(0);
-    const first = screen.getAllByRole('region')[0];
+    // the urgent orders are the group above it, and are not drawn twice
+    const [urgent, first] = screen.getAllByRole('region');
+    expect(urgent.getAttribute('aria-label')).toBe(
+      words.orders.urgentGroup.replace('{{count}}', '1'),
+    );
     expect(first).toBe(group);
     await user.type(await screen.findByLabelText(words.staff.search), 'zzz');
     await waitFor(() =>
@@ -151,11 +160,8 @@ describe('the orders whose turn it is', () => {
     openApp('/orders', { as: WAREHOUSE, language: 'vi', ownStatuses: 'turns' });
     const group = await screen.findByRole('region', { name: new RegExp(`^${mark} · \\d+$`) });
     const named = rowsOf(group)[0];
-    // the code leads the row's grey line, the first of its parts
-    const number = document
-      .getElementById(named.getAttribute('aria-describedby')!)!
-      .querySelector('span')!
-      .textContent.replace(/ ·$/, '');
+    // the code leads the row's grey line under the customer's name, the first of its parts
+    const number = /DH-[\d-]+/.exec(named.textContent ?? '')![0];
     await user.click(named);
     expect(
       await screen.findByRole('heading', {
@@ -177,7 +183,7 @@ describe('the orders whose turn it is', () => {
           user,
           await screen.findByRole('combobox', { name: words.orders.filterStatus }),
         )
-      )[1],
+      )[0],
     ).toBe(mark);
   });
 

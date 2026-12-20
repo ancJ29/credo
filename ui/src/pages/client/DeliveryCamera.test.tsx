@@ -6,13 +6,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
-import type { Camera, CameraFeed, PlaceReader, PlaceReading } from '../../photoTypes';
+import type {
+  Camera,
+  CameraFeed,
+  PlaceReader,
+  PlaceReading,
+  PlaceWords,
+  Stamp,
+} from '../../photoTypes';
 
 const vi_ = DICTIONARIES.vi;
 const waiting = DEMO_DELIVERIES.find(
   (one) => one.day === DEMO_TODAY && one.driver.code === 'EMP-0005' && one.state === 'waiting',
 )!;
 const at = `/my-deliveries/${waiting.id}`;
+const WORDS = '12 Nguyễn Huệ, Bến Nghé, Quận 1';
 const FIX: PlaceReading = { place: { lat: 10.7769, lng: 106.7009, accuracy: 18.5, at: 5 } };
 
 /** A camera that opens on a still picture, each opening a feed of its own to see stopped. */
@@ -63,10 +71,10 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     expect(screen.queryByRole('dialog', { name: vi_.camera.title })).toBeNull();
     expect(feeds).toHaveLength(1);
     expect(vi.mocked(feeds[0].stop)).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: vi_.myDeliveries.again })).toBeTruthy();
+    expect(screen.getByRole('button', { name: vi_.myDeliveries.addPhoto })).toBeTruthy();
 
     // take again opens the camera afresh and asks for the place afresh
-    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.again }));
+    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.addPhoto }));
     expect(await screen.findByRole('dialog', { name: vi_.camera.title })).toBeTruthy();
     expect(place).toHaveBeenCalledTimes(2);
     expect(feeds).toHaveLength(2);
@@ -90,14 +98,16 @@ describe('Delivered on a phone opens the app’s own camera', () => {
 
     expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
       ...photoAddressRequestOf(DEMO_WALK_PROOF),
+      id: expect.any(String) as string,
       takenAt: expect.any(Number) as number,
       source: 'camera',
       place: FIX.place,
+      placeWords: WORDS,
     });
-    expect((await screen.findByRole('status')).textContent).toBe(vi_.myDeliveries.done);
+    expect(await screen.findByText(vi_.myDeliveries.done)).toBeTruthy();
     // the answer names how it was made and never where
     const read = await drawn.api.getDeliveryPhoto(waiting.id);
-    expect(read.taken?.source).toBe('camera');
+    expect(read.photos[0].taken?.source).toBe('camera');
     expect(JSON.stringify(read)).not.toContain('10.7769');
     expect(
       (await screen.findByText(new RegExp(`^${waiting.driver.name} chụp lúc `))).textContent,
@@ -136,11 +146,12 @@ describe('Delivered on a phone opens the app’s own camera', () => {
 
     expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
       ...photoAddressRequestOf(DEMO_WALK_PROOF),
+      id: expect.any(String) as string,
       takenAt: expect.any(Number) as number,
       source: 'camera',
       placeMissing: 'denied',
     });
-    expect((await screen.findByRole('status')).textContent).toBe(vi_.myDeliveries.done);
+    expect(await screen.findByText(vi_.myDeliveries.done)).toBeTruthy();
   });
 
   it('goes without a place where the page has no way to one, and gives up a fix that has not come three seconds after the shutter', async () => {
@@ -188,7 +199,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     expect(ask.source).toBe('file');
     expect(ask).not.toHaveProperty('place');
     expect(ask).not.toHaveProperty('placeMissing');
-    expect((await screen.findByRole('status')).textContent).toBe(vi_.myDeliveries.done);
+    expect(await screen.findByText(vi_.myDeliveries.done)).toBeTruthy();
     // the office reads that it was sent from a file
     expect(
       await screen.findByText(new RegExp(`^${waiting.driver.name} gửi từ tệp lúc `)),
@@ -231,7 +242,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
 
       vi.setSystemTime(first + 60_000);
-      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.again }));
+      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.addPhoto }));
       await userEvent.click(await shutter());
       expect((await screen.findByRole('alert')).textContent).toBe(vi_.myDeliveries.unusable);
       expect(screen.getByRole('img', { name: vi_.myDeliveries.photoAlt })).toBeTruthy();
@@ -239,9 +250,11 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
       expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
         ...photoAddressRequestOf(DEMO_WALK_PROOF),
+        id: expect.any(String) as string,
         takenAt: first,
         source: 'camera',
         place: FIX.place,
+        placeWords: WORDS,
       });
     } finally {
       vi.useRealTimers();
@@ -265,15 +278,17 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
 
       vi.setSystemTime(first + 60_000);
-      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.again }));
+      await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.addPhoto }));
       await userEvent.click(await shutter());
       // the retake waits for its place; the first photo stays and is sent as it was made
       await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
       expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
         ...photoAddressRequestOf(DEMO_WALK_PROOF),
+        id: expect.any(String) as string,
         takenAt: first,
         source: 'camera',
         place: FIX.place,
+        placeWords: WORDS,
       });
     } finally {
       vi.useRealTimers();
@@ -303,5 +318,127 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       target: { files: [] },
     });
     expect(screen.queryByRole('img', { name: vi_.myDeliveries.photoAlt })).toBeNull();
+  });
+});
+
+describe('the stamp written on a delivery’s photo', () => {
+  /** A shrink that keeps the stamp it was given, and gives the picture back. */
+  const shrinking = () => {
+    const stamps: Promise<Stamp | undefined>[] = [];
+    const shrink = vi.fn((_picture: unknown, stamp?: Promise<Stamp>) => {
+      stamps.push(Promise.resolve(stamp));
+      return Promise.resolve(DEMO_WALK_PROOF);
+    });
+    return { shrink, stamps };
+  };
+
+  it('names the note, the driver, the street in words with the credit, and the phone’s date and time; the lookup begins as the fix comes, before the shutter', async () => {
+    atWidth('phone');
+    const { camera } = stillCamera();
+    const { shrink, stamps } = shrinking();
+    const placeWords = vi.fn<PlaceWords>(() => Promise.resolve(WORDS));
+    openApp(at, {
+      as: 'EMP-0005',
+      language: 'vi',
+      camera,
+      shrink,
+      place: () => Promise.resolve(FIX),
+      placeWords,
+    });
+    await userEvent.click(await deliverPress());
+    await waitFor(() => expect(placeWords).toHaveBeenCalledExactlyOnceWith(FIX.place, 'vi'));
+    await userEvent.click(await shutter());
+    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+
+    const stamp = await stamps[0];
+    expect(stamp).toEqual({
+      head: `Phiếu giao hàng ${waiting.number} · ${waiting.driver.name} (${waiting.driver.code})`,
+      place: WORDS,
+      time: expect.stringMatching(/^\d\d\/\d\d\/\d{4} \d\d:\d\d$/) as string,
+      credit: '© OpenStreetMap',
+    });
+    expect(placeWords).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the coordinates where the lookup gives no words, and keeps no words on the photo', async () => {
+    atWidth('phone');
+    const { camera } = stillCamera();
+    const { shrink, stamps } = shrinking();
+    const drawn = openApp(at, {
+      as: 'EMP-0005',
+      language: 'vi',
+      camera,
+      shrink,
+      place: () => Promise.resolve(FIX),
+      placeWords: () => Promise.resolve(null),
+    });
+    await userEvent.click(await deliverPress());
+    await userEvent.click(await shutter());
+    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+
+    expect(await stamps[0]).toMatchObject({ place: '10.77690, 106.70090 (±19 m)', credit: null });
+    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
+    await screen.findByText(vi_.myDeliveries.done);
+    const ask = vi.mocked(drawn.api.askPhotoAddress).mock.calls[0][1];
+    expect(ask.place).toEqual(FIX.place);
+    expect(ask).not.toHaveProperty('placeWords');
+  });
+
+  it('says why there is no place where it was refused, and for a file never reads the place or its words', async () => {
+    atWidth('phone');
+    const { camera } = stillCamera();
+    const { shrink, stamps } = shrinking();
+    const placeWords = vi.fn<PlaceWords>(() => Promise.resolve(WORDS));
+    openApp(at, {
+      as: 'EMP-0005',
+      language: 'en',
+      camera,
+      shrink,
+      place: () => Promise.resolve({ missing: 'denied' }),
+      placeWords,
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: DICTIONARIES.en.myDeliveries.deliver }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: DICTIONARIES.en.camera.shutter }),
+    );
+    await screen.findByRole('img', { name: DICTIONARIES.en.myDeliveries.photoAlt });
+    expect(await stamps[0]).toMatchObject({
+      head: `Delivery note ${waiting.number} · ${waiting.driver.name} (${waiting.driver.code})`,
+      place: 'No location: not allowed',
+      credit: null,
+    });
+    expect(placeWords).not.toHaveBeenCalled();
+
+    // the phone's own camera app, by the file input: a file's, whose place is never read
+    await userEvent.upload(
+      await screen.findByLabelText(DICTIONARIES.en.myDeliveries.photoField),
+      file(),
+    );
+    await waitFor(() => expect(stamps).toHaveLength(2));
+    expect(await stamps[1]).toMatchObject({ place: 'No location: photo chosen from a file' });
+    expect(placeWords).not.toHaveBeenCalled();
+  });
+
+  it('a page with no way to the words, or none to the place, stamps what it has', async () => {
+    atWidth('phone');
+    const { camera } = stillCamera();
+    const { shrink, stamps } = shrinking();
+    openApp(at, {
+      as: 'EMP-0005',
+      language: 'vi',
+      camera,
+      shrink,
+      place: () => Promise.resolve(FIX),
+      placeWords: null,
+    });
+    await userEvent.click(await deliverPress());
+    await userEvent.click(await shutter());
+    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+    expect(await stamps[0]).toMatchObject({
+      place: '10.77690, 106.70090 (±19 m)',
+      credit: null,
+    });
   });
 });

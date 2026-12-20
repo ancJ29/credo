@@ -1,4 +1,25 @@
-import { BREAK_QUERIES, FLOW_COLOURS, type FlowColour } from '@credo/shared';
+import {
+  BREAK_QUERIES,
+  colourValues,
+  type FlowColour,
+  type FlowIcon,
+  type StatusColour,
+} from '@credo/shared';
+import {
+  IconCheck,
+  IconCircleCheck,
+  IconCircleX,
+  IconClock,
+  IconFilePlus,
+  IconPencil,
+  IconTruck,
+  IconClipboardList,
+  IconFileOff,
+  IconPackage,
+  IconPackageExport,
+  IconTruckDelivery,
+} from '@tabler/icons-react';
+import { createElement, type ReactNode } from 'react';
 import { SCALE_VAR } from '../textScale';
 
 /** The brand's gradient button and the sign-in doors' sweep (`--credo-header-gradient`): shade 7 to shade 9, at 135 degrees. The signed-in header is flat (`--credo-header-ground`). */
@@ -35,6 +56,9 @@ export const SHEET_VARS = () => ({ root: { '--drawer-height': 'auto' } });
 
 /** The phone's width as a media query: below the `sm` break the frame and the stylesheets use. Its one home, read by `usePhone` and by the dialog. */
 export const PHONE_QUERY = BREAK_QUERIES.phone;
+
+/** The band written under a delivery's photo (the stamp): near-black ground, white text, drawn into the picture's pixels, so no stylesheet reads it. */
+export const STAMP_BAND = { ground: '#111111', ink: '#ffffff' } as const;
 
 /** A phone by its device, not its width turned: a touch screen whose shorter side is below `sm` (a phone held sideways, or shown as a desktop site, is still one; a tablet is not). The delivery photo is taken with the app's own camera where it matches. */
 export const CAMERA_QUERY =
@@ -297,20 +321,84 @@ export const deptName = (slot: number) => `dept-${slot}`;
 /** A department's colour as a CSS value (`var(--credo-dept-<slot>)`), by its slot, 1 to 9: what every part that draws a department in its colour reads. */
 export const deptColour = (slot: number) => `var(--credo-${deptName(slot)})`;
 
-/** A step's colour, by its name in the company's flow (`FLOW_COLOURS`), as the theme draws it: one of the app's four tones, or one of the nine department hues; none where the name is not one of them (a stored name an older or newer release made, or an inherited one such as `constructor`), and the part keeps its own look. The one place a name becomes a colour. */
-export const flowTone = (colour: FlowColour): string | undefined => {
-  if (!(FLOW_COLOURS as readonly string[]).includes(colour)) return undefined;
-  return colour.startsWith('hue-')
-    ? deptColour(Number(colour.slice(4)))
-    : TONES[colour as keyof typeof TONES];
-};
+/** A step's colour's five fixed values (`tint`, `border`, `text`, `solid`, `hover`) by its name in the company's flow (`FLOW_COLOURS`), the design's table in `@credo/shared` (`STATUS_COLOURS`): never made from the company's colour or the theme's; none where the name is not one of the thirteen (a stored name an older or newer release made, or an inherited one such as `constructor`), and the part keeps its own look. The one place a name becomes a colour. */
+export const flowTone = (colour: FlowColour): StatusColour | undefined => colourValues(colour);
 
-/** A step's colour as a CSS colour value, for a style that Mantine's colour props do not reach: a department hue's variable, or the theme colour's main shade (7) as its variable. */
-export const flowInk = (colour: FlowColour): string | undefined => {
-  const tone = flowTone(colour);
-  if (tone === undefined) return undefined;
-  return tone.startsWith('var(') ? tone : `var(--mantine-color-${tone}-filled)`;
-};
+const FLOW_ICON_PARTS = {
+  'clipboard-list': IconClipboardList,
+  check: IconCheck,
+  package: IconPackage,
+  'truck-delivery': IconTruckDelivery,
+  'package-export': IconPackageExport,
+  'file-off': IconFileOff,
+  pencil: IconPencil,
+  'file-plus': IconFilePlus,
+  'circle-check': IconCircleCheck,
+  truck: IconTruck,
+  clock: IconClock,
+  'circle-x': IconCircleX,
+} as const satisfies Record<FlowIcon, unknown>;
+
+/** A step's icon, by its name in the company's flow (`FLOW_ICONS`), as the app draws it before a word (Tabler's, stroke 2, hidden from a screen reader) at `size` px (12 by default; a badge 15, 14 or 13, a status button 18); none where the name is not one of the list (a stored name an older or newer release made, or an inherited one such as `constructor`). The one place a name becomes an icon. */
+export const flowIconNode = (icon: FlowIcon, size = 12): ReactNode =>
+  Object.hasOwn(FLOW_ICON_PARTS, icon)
+    ? createElement(FLOW_ICON_PARTS[icon], { size, stroke: 2, 'aria-hidden': true })
+    : undefined;
+
+/** A status button's grounds that carry no status colour: white (the filled one's words, the outline one's ground) and the plain look's ground, pressed ground and words ("Giao đơn này"). */
+export const STATUS_BUTTON = {
+  white: '#ffffff',
+  plain: { bg: '#eef1f5', hover: '#e3e7ec', text: '#1b2330' },
+} as const;
+
+/**
+ * The two marks of a delivery note (the design agent's memo, section 0): a solid pill with white words, not a status.
+ * `late` ("Trễ", the clock) is the warning's amber solid and `urgent` ("Gấp", the bolt) the danger's red solid (white on them 4.78:1 and 5.12:1), both read from `STATUS_COLOURS`. `office` is 20 high
+ * (words 11, icon 12), `driver` 28 high (words 14, icon 15); padding is before-icon then after-word.
+ */
+export const NOTE_MARKS = {
+  late: { colour: 'warning', ink: '#ffffff' },
+  urgent: { colour: 'danger', ink: '#ffffff' },
+  sizes: {
+    office: { height: 20, radius: 10, padX: '0 7px 0 5px', text: 11, icon: 12, gap: 3 },
+    driver: { height: 28, radius: 14, padX: '0 11px 0 8px', text: 14, icon: 15, gap: 4 },
+  },
+} as const;
+
+/** The fixed bottom bar of a page with a main action (the memo, section 0): its ground, its top line and its padding (the driver's has more room under, for the phone's safe area). */
+export const BOTTOM_BAR = {
+  bg: '#ffffff',
+  line: '#e3e7ec',
+  padding: { office: '12px 16px 20px', driver: '12px 16px 28px' },
+  /** The back press's square, and the gap to the main press. */
+  back: { office: 52, driver: 56 },
+  gap: 12,
+} as const;
+
+/** The "Tạo phiếu giao" window (the delivery notes' memo, section 3): the grounds of the saved address's card and of the chosen address, and the type of its fields' titles, a part's name and its unit. */
+export const SEND_WINDOW = {
+  card: '#f4f6f9',
+  chosen: '#f2f6fb',
+  fieldTitle: { size: 'sm', fw: WEIGHTS.emphasis },
+  partName: { size: '0.9375rem', fw: WEIGHTS.emphasis },
+  unit: { size: '0.9375rem' },
+  address: { size: 'md' },
+  /** The quantity box's width and the unit column's. */
+  quantityW: 88,
+  unitW: 76,
+} as const;
+
+/** The phone's orders list (the design agent's memo, section 7): the ink of the chosen chip and of the words under a row's name, and the ground of a day's head. Fixed values, like the status colours. */
+export const ORDER_ROWS = {
+  chosen: { bg: '#1b2330', text: '#ffffff' },
+  muted: '#5b6472',
+  head: '#f6f7f9',
+  /** An order a person marked urgent and not finished: its row's ground, Mantine's red.1 (#ffe3e3); the list's usual ink (13:1) and muted grey (4.94:1) read on it as on white. */
+  urgent: { bg: 'var(--mantine-color-red-1)' },
+} as const;
+
+/** A step's colour as a CSS colour value for words and icons on a white or pale ground: its `text` value. */
+export const flowInk = (colour: FlowColour): string | undefined => flowTone(colour)?.text;
 
 /** A length in px grown by the text size, as a phone's larger text grows it: `calc(<px>px * var(--credo-scale, 1))`. */
 export const scaledPx = (px: number) => `calc(${px}px * var(${SCALE_VAR}, 1))`;
@@ -337,6 +425,48 @@ export const FRAME_VALUES = {
   'tip-size': '0.8125rem',
   'chip-size': `${SIZES.chip / 16}rem`,
   'avatar-size': '0.6875rem',
+  /** The order page's head and the colour picker: the fixed inks and grounds of the design (`ORDER_ROWS`, `STATUS_BUTTON`) and the two sizes no Mantine size is. */
+  'order-muted': ORDER_ROWS.muted,
+  'order-card': '#f4f6f9',
+  'order-initials-bg': STATUS_BUTTON.plain.hover,
+  'order-initials-text': '#414851',
+  'on-chip': STATUS_BUTTON.white,
+  ring: ORDER_ROWS.chosen.bg,
+  'head-size': '1.375rem',
+  'initials-size': '0.9375rem',
+  /** The delivery notes' own sizes and weights, as the memo's pages write them (the driver's phone, the day's close, the note's mark): `--credo-fs-<size>` and `--credo-fw-<weight>`, for a stylesheet's `font-size` and `font-weight`. */
+  'fs-0_8125rem': '0.8125rem',
+  'fs-0_875rem': '0.875rem',
+  'fs-0_9375rem': '0.9375rem',
+  'fs-1_0625rem': '1.0625rem',
+  'fs-1_1875rem': '1.1875rem',
+  'fs-1_25rem': '1.25rem',
+  'fs-1_3125rem': '1.3125rem',
+  'fs-1_375rem': '1.375rem',
+  'fs-1_75rem': '1.75rem',
+  'fs-13px': '13px',
+  'fs-14px': '14px',
+  'fs-15px': '15px',
+  'fs-17px': '17px',
+  'fs-18px': '18px',
+  'fs-1rem': '1rem',
+  'fs-22px': '22px',
+  'fw-400': '400',
+  'fw-600': '600',
+  'fw-700': '700',
+  'fw-800': '800',
+  /** The day's close (the delivery notes memo, section 5): its inks, lines and grounds, and the back press of a full-screen dialog's bar. */
+  'day-line': '#e3e7ec',
+  'day-ink': '#1b2330',
+  'day-deep': '#0f1620',
+  'day-muted': '#4a5361',
+  'day-quiet': '#5b6472',
+  'day-edge': '#8a93a0',
+  'day-late': '#8a0013',
+  'day-ground': '#f4f6f9',
+  'day-chip': '#eef1f5',
+  'day-white': '#ffffff',
+  'day-card-edge': '#c9d1da',
   /** The phone bar's line above, with no shadow. */
   'bar-line': '1px solid var(--mantine-color-default-border)',
 } as const;

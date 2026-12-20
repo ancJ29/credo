@@ -6,7 +6,7 @@ import {
   PERMISSIONS,
   type PermissionLayer,
 } from '@credo/shared';
-import { Anchor, Box, Group, Stack, Table, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Anchor, Box, Group, Stack, Table, Text, TextInput } from '@mantine/core';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { type ReactNode, useState } from 'react';
@@ -23,6 +23,7 @@ import {
   IconX,
   IconClipboardList,
   IconHome,
+  IconArrowLeft,
 } from '@tabler/icons-react';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
@@ -36,6 +37,8 @@ import { NumberingFields } from '../components/molecules/NumberingFields';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { CountBox } from '../components/atoms/CountBox';
+import { MapLink } from '../components/atoms/MapLink';
+import { PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
 import { RightsBox, RightsKey } from '../components/organisms/RightsBox';
 import { PERMISSION_LABEL, rightsBoxes } from '../permissionLabels';
@@ -57,6 +60,7 @@ import { StaffNobody, StaffNoMatch } from '../parts/StaffStates';
 import { PageTabs } from '../components/organisms/PageTabs';
 import { PageFoot } from '../components/organisms/PageFoot';
 import { RecordDock } from '../components/organisms/RecordDock';
+import { BottomBar } from '../components/organisms/BottomBar';
 import { MadeDays } from '../parts/MadeDays';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { AddAct } from '../components/molecules/AddAct';
@@ -123,6 +127,7 @@ const PHONE_STATES = new Set([
   'No match, on a phone',
   'No match, on the other side, on a phone',
   'First time, on a phone',
+  'The driver’s, on a phone',
 ]);
 
 /** The plates of a part to come, one for each state its contract names, drawn by `draw`. */
@@ -619,6 +624,16 @@ function CountBoxSample({ state: { name } }: { state: PartState }) {
 
 /** A count box empty, with a number, locked, and wrong. */
 export const CountBoxStates = platesOf('CountBox', (state) => <CountBoxSample state={state} />);
+
+/** A map link as the screens draw it: the pin and "Xem bản đồ", pressed to open the map in a new tab. */
+export const MapLinkStates = platesOf('MapLink', () => (
+  <MapLink url="https://maps.app.goo.gl/credo" />
+));
+
+/** A person's name as an order names them: a link to their page, and the name alone. */
+export const PersonNameStates = platesOf('PersonName', (state) => (
+  <PersonName name="Nguyễn Văn An" to={state.name === 'A link' ? '#' : undefined} />
+));
 
 /** A tag in the brand's tone, one in each meaning's, and one with a value. */
 export const TagStates = platesOf('Tag', (state) => <TagSample state={state} />);
@@ -1246,6 +1261,27 @@ function RecordDockSample() {
 }
 
 export const RecordDockStates = platesOf('RecordDock', () => <RecordDockSample />);
+
+/** A page's bottom bar, on a phone: the back press and the main press filling the rest; drawn by the part at its office or its driver's measures. */
+function BottomBarSample({ driver }: { driver: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <Stack w={394} maw="100%" mih={120} justify="flex-end">
+      <BottomBar variant={driver ? 'driver' : 'office'}>
+        <ActionIcon variant="default" aria-label={t('dock.back')} onClick={NOTHING}>
+          <IconArrowLeft aria-hidden />
+        </ActionIcon>
+        <ActionButton meaning="main" wide onClick={NOTHING}>
+          {t('settings.save')}
+        </ActionButton>
+      </BottomBar>
+    </Stack>
+  );
+}
+
+export const BottomBarStates = platesOf('BottomBar', ({ name }) => (
+  <BottomBarSample driver={name.startsWith('The driver')} />
+));
 
 /** The line over a list read in days, growing, stopped at a day it could not read, and whole. */
 function MadeDaysSample({ name }: { name: string }) {

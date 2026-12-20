@@ -5,8 +5,15 @@ import { stamped } from './schema-forms';
 import {
   deliverSentRequestSchema,
   deliveryPhotoRecordSchema,
+  deliveryPhotoItemSchema,
+  deliveryPhotoLinkSchema,
   deliveryPhotoReplySchema,
+  PROOF_ASKS_MAX,
+  PROOF_MAX,
+  photoLinkOf,
+  storedDeliveryPhotoLinkSchema,
   MAX_PHOTO_BYTES,
+  MAX_PLACE_WORDS,
   MAX_PROOF_BYTES,
   photoAddressReplySchema,
   photoAddressRequestOf,
@@ -96,6 +103,27 @@ describe('a delivery’s photo', () => {
   });
 });
 
+describe('a delivery’s link to its photos', () => {
+  const entry = { name: 'a/b.jpg', photo: demoId(3) };
+  it('is a list, at most 20 entries, and the one-link form from before reads as a list of one', () => {
+    expect(PROOF_ASKS_MAX).toBe(20);
+    expect(deliveryPhotoLinkSchema.safeParse({ photos: [entry] }).success).toBe(true);
+    expect(deliveryPhotoLinkSchema.safeParse({ photos: Array(21).fill(entry) }).success).toBe(
+      false,
+    );
+    expect(
+      photoLinkOf(storedDeliveryPhotoLinkSchema.parse({ photos: [entry, entry] })),
+    ).toHaveLength(2);
+    expect(photoLinkOf(storedDeliveryPhotoLinkSchema.parse({ name: 'a/b.jpg' }))).toEqual([
+      { name: 'a/b.jpg' },
+    ]);
+    // a field a later version added is kept
+    expect(storedDeliveryPhotoLinkSchema.parse({ photos: [entry], later: 1 })).toHaveProperty(
+      'later',
+    );
+  });
+});
+
 describe('a delivery’s photo, sent by address', () => {
   it('Asking where to send a delivery’s photo names its type and exact length (at most 200 KB), the reply is an address and never the picture, and delivering after it takes the version alone', () => {
     const tag = demoId(99);
@@ -147,6 +175,16 @@ describe('a delivery’s photo, sent by address', () => {
       false,
     );
     expect(deliverSentRequestSchema.safeParse({ version: 'nope' }).success).toBe(false);
+    // the photos kept: 1 to 5 ids, each once; the ask may name its photo's id
+    const ids = [demoId(1), demoId(2), demoId(3), demoId(4), demoId(5), demoId(6)];
+    expect(PROOF_MAX).toBe(5);
+    expect(
+      deliverSentRequestSchema.safeParse({ version: tag, photos: ids.slice(0, 5) }).success,
+    ).toBe(true);
+    for (const photos of [[], ids, [ids[0], ids[0]], ['nope']])
+      expect(deliverSentRequestSchema.safeParse({ version: tag, photos }).success).toBe(false);
+    expect(photoAddressRequestSchema.safeParse({ ...ask, id: ids[0] }).success).toBe(true);
+    expect(photoAddressRequestSchema.safeParse({ ...ask, id: 'nope' }).success).toBe(false);
   });
 });
 
@@ -213,26 +251,30 @@ describe('a photo’s own record and the answer that reads it', () => {
 
   it('is answered as an address with who and when, never a place, and who and when are optional', () => {
     const url = 'https://photos.example/a?sig=1';
-    expect(deliveryPhotoReplySchema.safeParse({ url }).success).toBe(true);
+    expect(deliveryPhotoItemSchema.safeParse({ url }).success).toBe(true);
     expect(
-      deliveryPhotoReplySchema.safeParse({ url, taken: { by: 'Minh', at: 1_766_000_000_000 } })
+      deliveryPhotoItemSchema.safeParse({ url, taken: { by: 'Minh', at: 1_766_000_000_000 } })
         .success,
     ).toBe(true);
     // how it was made is `file` where an answer from before it names none
+    expect(deliveryPhotoItemSchema.parse({ url, taken: { by: 'Minh', at: 1 } }).taken?.source).toBe(
+      'file',
+    );
     expect(
-      deliveryPhotoReplySchema.parse({ url, taken: { by: 'Minh', at: 1 } }).taken?.source,
-    ).toBe('file');
-    expect(
-      deliveryPhotoReplySchema.parse({ url, taken: { by: 'Minh', at: 1, source: 'camera' } }).taken
+      deliveryPhotoItemSchema.parse({ url, taken: { by: 'Minh', at: 1, source: 'camera' } }).taken
         ?.source,
     ).toBe('camera');
+    // the answer is the list, in the order kept, at least one photo
+    expect(deliveryPhotoReplySchema.safeParse({ photos: [{ url }, { url }] }).success).toBe(true);
+    expect(deliveryPhotoReplySchema.safeParse({ photos: [] }).success).toBe(false);
+    expect(deliveryPhotoReplySchema.safeParse({ url }).success).toBe(false);
     for (const taken of [
       { by: 'Minh', at: 1, source: 'gallery' },
       { by: '', at: 1 },
       { by: 'Minh', at: -1 },
       { by: 'Minh', at: 1, place: { lat: 1, lng: 2 } },
     ])
-      expect(deliveryPhotoReplySchema.safeParse({ url, taken }).success).toBe(false);
+      expect(deliveryPhotoItemSchema.safeParse({ url, taken }).success).toBe(false);
   });
 });
 
@@ -265,6 +307,27 @@ describe('how a photo was made and where', () => {
       { lat: 1, lng: 1, accuracy: 1 },
     ])
       expect(photoPlaceSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+  });
+
+  it('may carry the place in words, 1 to 300 characters, beside a place only', () => {
+    const words = '12 Nguyễn Huệ, Bến Nghé, Quận 1';
+    expect(photoAddressRequestSchema.safeParse({ ...ask, place, placeWords: words }).success).toBe(
+      true,
+    );
+    expect(
+      photoAddressRequestSchema.safeParse({
+        ...ask,
+        place,
+        placeWords: 'x'.repeat(MAX_PLACE_WORDS),
+      }).success,
+    ).toBe(true);
+    for (const bad of [
+      { ...ask, place, placeWords: '' },
+      { ...ask, place, placeWords: 'x'.repeat(MAX_PLACE_WORDS + 1) },
+      { ...ask, placeWords: words },
+      { ...ask, placeMissing: 'denied', placeWords: words },
+    ])
+      expect(photoAddressRequestSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
   });
 
   it('rides with the ask, a place or why there is none and never both, and every part optional', () => {

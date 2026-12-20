@@ -1,16 +1,11 @@
 import { type Language, type OrderAct, type OrderAction } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
-import { IconHistory } from '@tabler/icons-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActList, type ActKind, type ActLine } from '../components/atoms/ActList';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { SectionCard } from '../components/organisms/SectionCard';
 import { shownDay } from '../day';
-import { ICON_SIZES } from '../design-system/tokens';
 import { type PageProps, useLoad } from '../page';
-import { usePhone } from '../usePhone';
 import { isState, useStateWord, useStatusWords } from '../flow';
 import { Named, useStamp } from './PersonHistory';
 
@@ -21,9 +16,15 @@ const WORD = {
   'order.confirm': 'history.by.orderConfirm',
   'order.send': 'history.by.orderSend',
   'order.cancel': 'history.by.orderCancel',
+  'order.reopen': 'history.by.orderReopen',
   'order.status': 'history.by.orderStatus',
   'order.correct': 'history.by.orderCorrect',
+  'order.urgent': 'history.by.orderUrgent',
   'order.return': 'history.by.orderReturn',
+  'order.payment': 'history.by.orderPayment',
+  'order.paymentCancel': 'history.by.orderPaymentCancel',
+  'order.outside': 'history.by.orderOutside',
+  'order.outside-done': 'history.by.orderOutsideDone',
   'delivery.deliver': 'history.order.delivered',
   'delivery.cancel': 'history.by.deliveryCancel',
   'delivery.day': 'history.by.deliveryDay',
@@ -89,13 +90,34 @@ function useLines(page: PageProps) {
                 ? t('history.order.givenAgain', { name: act.to })
                 : act.day !== undefined && act.action === 'delivery.day'
                   ? t('history.order.moved', { day: shownDay(act.day, language) })
-                  : t(word);
+                  : act.urgent !== undefined && act.action === 'order.urgent'
+                    ? t(act.urgent ? 'history.order.urgentOn' : 'history.order.urgentOff')
+                    : act.outside !== undefined && act.action === 'order.outside'
+                      ? act.outside.how === 'counter'
+                        ? t('history.order.outsideCounter')
+                        : t('history.order.outsideCarrier', { carrier: act.outside.carrier })
+                      : act.action === 'order.outside-done'
+                        ? t('history.order.outsideDone')
+                        : t(word);
+      // a payment's line says how it was taken, and that a day's close recorded it
+      const paid =
+        act.action === 'order.payment'
+          ? t(
+              act.byClose
+                ? 'history.order.paymentClosed'
+                : act.method === 'transfer'
+                  ? 'history.order.paymentTransfer'
+                  : 'history.order.paymentCash',
+            )
+          : act.action === 'order.paymentCancel'
+            ? t('history.order.paymentCancelled')
+            : undefined;
       return [
         {
           id: act.id,
           kind: KIND(act.action),
           // a cancel's line ends with the reason given
-          title: act.reason === undefined ? title : `${title}: ${act.reason}`,
+          title: paid ?? (act.reason === undefined ? title : `${title}: ${act.reason}`),
           at: time,
           day,
           object: <Named word={t('history.byWho')} name={act.by ?? t('history.owner')} />,
@@ -134,8 +156,7 @@ function Body({ page, id, version }: { page: PageProps; id: string; version: str
   );
 }
 
-/** Who acted on an order, the last section of the order read: on a phone a folded row, read when it
- * is first opened; from 768 a card with "View history", read when pressed. */
+/** Who acted on an order, the history tab: read when the tab opens (only the open tab is drawn). */
 export function OrderHistory({
   page,
   id,
@@ -145,30 +166,5 @@ export function OrderHistory({
   id: string;
   version: string;
 }) {
-  const { t } = useTranslation();
-  const phone = usePhone();
-  const [asked, setAsked] = useState(false);
-  const body = <Body page={page} id={id} version={version} />;
-  if (phone) {
-    return (
-      <SectionCard
-        fold="history"
-        icon={<IconHistory size={ICON_SIZES.inline} />}
-        title={t('history.title')}
-      >
-        {body}
-      </SectionCard>
-    );
-  }
-  return (
-    <SectionCard icon={<IconHistory size={ICON_SIZES.inline} />} title={t('history.title')}>
-      {asked ? (
-        body
-      ) : (
-        <ActionButton meaning="other" onClick={() => setAsked(true)}>
-          {t('history.open')}
-        </ActionButton>
-      )}
-    </SectionCard>
-  );
+  return <Body page={page} id={id} version={version} />;
 }
