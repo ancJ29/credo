@@ -26,33 +26,32 @@ export function OrderCustomer({
   page,
   order,
   seesDeliveries,
-  inHead = false,
+  labelled = false,
 }: {
   page: PageProps;
   order: Order;
   seesDeliveries: boolean;
-  /** The order's head draws the order's own copy of the customer: each of its lines the same here is left out. Left out, all are drawn. */
-  inHead?: boolean;
+  /** The customer, the phone and the address as labelled rows, all drawn (the order's information tab). Left out, the plain block. */
+  labelled?: boolean;
 }) {
-  const aside = inHead ? order.customer : undefined;
   if (order.state === 'confirmed') {
-    return <ContactBlock page={page} customer={order.customer} aside={aside} />;
+    return <ContactBlock page={page} customer={order.customer} labelled={labelled} />;
   }
   if (order.state === 'fulfilled' && order.request && seesDeliveries) {
-    return <DeliveredCustomer page={page} order={order} aside={aside} />;
+    return <DeliveredCustomer page={page} order={order} labelled={labelled} />;
   }
-  return <KeptCustomer page={page} customer={order.customer} aside={aside} />;
+  return <KeptCustomer page={page} customer={order.customer} labelled={labelled} />;
 }
 
 /** A customer as the document kept them, their code as it is today. */
 function KeptCustomer({
   page,
   customer,
-  aside,
+  labelled,
 }: {
   page: PageProps;
   customer: Order['customer'];
-  aside?: Order['customer'] | undefined;
+  labelled: boolean;
 }) {
   const codes = useCodesNow(page, ['customers']);
   return (
@@ -60,7 +59,7 @@ function KeptCustomer({
       customer={customer}
       code={customerCodeNow(codes, customer)}
       to={customerPathFor(page.user, customer)}
-      aside={aside}
+      labelled={labelled}
     />
   );
 }
@@ -68,15 +67,15 @@ function KeptCustomer({
 function DeliveredCustomer({
   page,
   order,
-  aside,
+  labelled,
 }: {
   page: PageProps;
   order: Order;
-  aside?: Order['customer'] | undefined;
+  labelled: boolean;
 }) {
   const { doc } = useDelivery(page, order.request!);
   const { customer } = doc?.record.state === 'delivered' ? doc.record : order;
-  return <KeptCustomer page={page} customer={customer} aside={aside} />;
+  return <KeptCustomer page={page} customer={customer} labelled={labelled} />;
 }
 
 /**

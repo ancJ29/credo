@@ -1,4 +1,4 @@
-import { type Language, type OrderDoc, type Product } from '@credo/shared';
+import { type Language, type OrderDoc, type Product, orderDayOf } from '@credo/shared';
 import { Anchor, Stack, Text } from '@mantine/core';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +10,6 @@ import {
   hasParts,
   noRequestOf,
   useDeliveredNotes,
-  NoteLine,
   movedOf,
   useLineHeadings,
   useLineRow,
@@ -119,7 +118,7 @@ export function OrderView({
   const prices = seesPrices(viewer.user);
   const notes = useDeliveredNotes(order);
   const none = noRequestOf(t, order);
-  // The planned day shows while no delivery is live and nothing was delivered; once sent, the delivery's own day does.
+  // The planned day shows while no delivery is live and nothing was delivered; once sent, the delivery's own day does; with none, its "not chosen" word.
   const planned =
     order.outside === undefined &&
     order.deliverOn !== undefined &&
@@ -127,10 +126,16 @@ export function OrderView({
     !hasParts(order) &&
     order.state !== 'fulfilled'
       ? shownDay(order.deliverOn, language)
-      : null;
+      : request
+        ? shownDay(request.day, language)
+        : t('orders.deliverOnNone');
+  // Its row is for an order sent for a day, or one that may still be: not an outside delivery, nor one delivered in parts or whole with no live delivery.
+  const dayAsked =
+    outside === undefined &&
+    (request !== null || (!hasParts(order) && order.state !== 'fulfilled'));
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
   const customer = (
-    <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} inHead />
+    <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} labelled />
   );
   // A delivered order says so in its request row, open on a phone, for whoever may see deliveries.
   const delivered = order.state === 'fulfilled' && request !== null && mayOpenRequest;
@@ -210,19 +215,12 @@ export function OrderView({
   );
   const info = (
     <Stack gap="md">
-      {phone ? (
-        <Stack gap="xs">
-          {planned && <DetailField label={t('orders.deliverOn')} value={planned} />}
-          {customer}
-          <NoteLine note={order.note} />
-        </Stack>
-      ) : (
-        <Stack gap="xs">
-          {planned && <Text>{`${t('orders.deliverOn')}: ${planned}`}</Text>}
-          {customer}
-          <NoteLine note={order.note} />
-        </Stack>
-      )}
+      <Stack gap="xs">
+        <DetailField label={t('orders.day')} value={shownDay(orderDayOf(order), language)} />
+        {dayAsked && <DetailField label={t('orders.deliverOn')} value={planned} />}
+        {customer}
+        <DetailField label={t('orders.note')} value={order.note ?? t('orders.noteNone')} />
+      </Stack>
       <SectionCard plain title={t(outside ? 'orders.outside' : 'orders.sentTitle')}>
         {outside ? (
           <Stack gap="xs">

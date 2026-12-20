@@ -1728,6 +1728,8 @@ export const vi: Dictionary = {
       'Ngày trên máy này đang sai. Hãy chỉnh lại ngày giờ của máy rồi bấm lại; những gì đã nhập vẫn còn.',
     orderedOnRow: 'Đặt {{day}}',
     deliverOn: 'Ngày giao dự kiến',
+    deliverOnNone: 'Chưa chọn',
+    noteNone: 'Không có',
     deliverOnHint: 'Không bắt buộc. Từ ngày đặt đến 60 ngày sau ngày nhập đơn.',
     deliverDateRefused:
       'Ngày giao dự kiến phải từ ngày đặt đến 60 ngày sau ngày nhập đơn. Hãy chọn lại hoặc xóa ngày này.',

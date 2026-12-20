@@ -69,13 +69,16 @@ describe('the note of an order is read where the order and its delivery are', ()
     expect(await screen.findByText(NOTE)).toBeTruthy();
     request.unmount();
 
+    // the order's page holds it as a labelled row of its information, wide and on a phone
     const order = openApp(`/orders/${sent.id}`, { as: LAN, language: 'vi', override: noted });
-    expect(await screen.findByText(said)).toBeTruthy();
+    expect(await screen.findByText(words.orders.note)).toBeTruthy();
+    expect(await screen.findByText(NOTE)).toBeTruthy();
     order.unmount();
 
     atWidth('phone');
     openApp(`/orders/${sent.id}`, { as: LAN, language: 'vi', override: noted });
-    expect(await screen.findByText(said)).toBeTruthy();
+    expect(await screen.findByText(words.orders.note)).toBeTruthy();
+    expect(await screen.findByText(NOTE)).toBeTruthy();
   });
 
   it('as a field of each quick view', async () => {

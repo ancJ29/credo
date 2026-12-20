@@ -1735,6 +1735,8 @@ export const en = {
       'The date on this device is wrong. Set its date and time, then press again; what you typed is still here.',
     orderedOnRow: 'Ordered {{day}}',
     deliverOn: 'Planned delivery day',
+    deliverOnNone: 'Not chosen',
+    noteNone: 'None',
     deliverOnHint:
       'Optional. From the order date up to 60 days after the day the order is typed in.',
     deliverDateRefused:
