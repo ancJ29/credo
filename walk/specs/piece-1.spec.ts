@@ -297,8 +297,8 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('heading', { level: 2, name: words.nav.home, exact: true }),
   ).toBeVisible();
-  // 32. The owner's home, once the days it reads are all read.
-  await allDaysRead(page);
+  // 32. The owner's home, once the days it reads are all read: a new company's home holds nothing and says so.
+  await allDaysRead(page, words.home.nothing);
   await at('32-home');
   await openSettings(page, words, width, false);
   await expect(page.getByRole('heading', { level: 2, name: words.settings.title })).toBeVisible();

@@ -424,8 +424,11 @@ export async function reachedPath(page: Page, path: string) {
 }
 
 /** Waits until a list of the deliveries is read whole: the line over it (`MadeDays`) says how far it is read until every one of the last 90 days is held, and a whole list draws no line but a hidden mark. A picture of such a list is taken after it, since until then the list is drawn short and says so. */
-export async function allDaysRead(page: Page): Promise<void> {
-  await expect(page.locator('[data-made-days="whole"]')).toBeAttached();
+export async function allDaysRead(page: Page, nothing?: string): Promise<void> {
+  const whole = page.locator('[data-made-days="whole"]');
+  // A home with nothing to show draws no mark: it says "nothing to do" (`words.home.nothing`, passed as `nothing`) only once every block has read all its days and found none (the home reports each block empty only when its days are whole).
+  const said = nothing === undefined ? whole : whole.or(page.getByText(nothing, { exact: true }));
+  await expect(said.first()).toBeAttached();
 }
 
 /** The delivery requests made on a day (the day their ids say, not the day they are for), each with its version, as the copy answers them to whoever is signed in. */
