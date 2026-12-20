@@ -32,10 +32,12 @@ const KINDS: Record<
   products: {
     sections: (t, record, prices) => [
       {
-        title: t(prices ? 'lists.products.unitPrice' : 'lists.columns.unit'),
+        title: t(
+          prices && record.price !== undefined ? 'lists.products.unitPrice' : 'lists.columns.unit',
+        ),
         fields: [
           { label: t('lists.columns.unit'), value: record.unit },
-          ...(prices
+          ...(prices && record.price !== undefined
             ? [
                 {
                   label: t('lists.columns.price'),

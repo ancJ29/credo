@@ -63,7 +63,7 @@ describe('A payment recorded against an order', () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ targetId: sent.record.id, memo: { outcome: 'saved' } });
     // a second payment up to the total
-    const left = sent.record.total - 500_000;
+    const left = sent.record.total! - 500_000;
     const second = await pay(sent, { amount: left });
     expect(second.statusCode).toBe(200);
     expect(
@@ -96,7 +96,7 @@ describe('A payment recorded against an order', () => {
 
     expect((await pay(draft)).statusCode).toBe(409);
     expect((await pay(cancelled)).statusCode).toBe(409);
-    const over = await pay(sent, { amount: sent.record.total + 1 });
+    const over = await pay(sent, { amount: sent.record.total! + 1 });
     expect(over.statusCode).toBe(400);
     expect(over.json<{ details: string }>().details).toBe('payment-over');
     expect((await pay(sent, { day: ahead })).statusCode).toBe(400);

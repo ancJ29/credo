@@ -66,7 +66,7 @@ const productShown = (
   code,
   name,
   unit,
-  price: priceOf(price, language),
+  price: price === undefined ? undefined : priceOf(price, language),
   stocked: DICTIONARIES[language].lists[stocked ? 'yes' : 'no'],
   note: textIn(extra['note']),
   own: extra,

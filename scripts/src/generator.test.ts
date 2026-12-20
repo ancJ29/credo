@@ -189,11 +189,9 @@ describe('the demo generator', () => {
       'transfer',
       'transfer',
     ]);
-    expect(byHand.map((order) => paymentStateOf(order)).sort()).toEqual([
-      'paid',
-      'partial',
-      'partial',
-    ]);
+    expect(byHand.map((order) => paymentStateOf({ ...order, total: order.total! })).sort()).toEqual(
+      ['paid', 'partial', 'partial'],
+    );
     // the closes recorded each delivered note's cash: a payment from the note, in cash
     const closed = held.filter(({ payments }) => payments!.some(({ from }) => from !== undefined));
     expect(closed.length).toBeGreaterThan(0);

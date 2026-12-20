@@ -24,6 +24,7 @@ import {
   SETTINGS_FILE_FORMAT,
   SETTINGS_FILE_MAX_BYTES,
   SETTINGS_FILE_VERSION,
+  settingsAfterFile,
   settingsFileName,
   settingsFileOf,
   staffPartsOf,
@@ -91,7 +92,7 @@ const whole: ClientConfiguration = {
 type Parsed = { format: string; version: number; company: string; settings: TenantConfig };
 
 describe('the settings file', () => {
-  it('a copy holds the format’s name, version 4, the company’s code and the nine settings in the schema’s order, with two-space indents and a final newline; it holds no version tag, id or time, so two copies of unchanged settings are the same bytes', () => {
+  it('a copy holds the format’s name, version 4, the company’s code and the settings in the schema’s order, with two-space indents and a final newline; it holds no version tag, id or time, so two copies of unchanged settings are the same bytes', () => {
     const text = settingsFileOf({ settings: config }, 'minh-phat');
 
     expect(SETTINGS_FILE_FORMAT).toBe('credo-settings');
@@ -116,6 +117,27 @@ describe('the settings file', () => {
     ]);
     expect(file.settings).toEqual(config);
     expect(settingsFileOf({ settings: { ...config } }, 'minh-phat')).toBe(text);
+  });
+
+  it('carries the price choice last where the company made one, and leaves the company’s own where a file names none', () => {
+    const off = JSON.parse(
+      settingsFileOf({ settings: { ...config, prices: false } }, 'minh-phat'),
+    ) as Parsed;
+    expect(Object.keys(off.settings).at(-1)).toBe('prices');
+    expect(off.settings.prices).toBe(false);
+    const read = readSettingsFile(
+      settingsFileOf({ settings: { ...config, prices: false } }, 'minh-phat'),
+    );
+    expect(read).toMatchObject({ kind: 'read', parts: { settings: { prices: false } } });
+    // a file naming no choice leaves the company's as it is; one that names a choice sets it
+    expect(settingsAfterFile(config, { ...config, prices: false })).toEqual({
+      ...config,
+      prices: false,
+    });
+    expect(settingsAfterFile(config, config)).toBe(config);
+    expect(
+      settingsAfterFile({ ...config, prices: true }, { ...config, prices: false }).prices,
+    ).toBe(true);
   });
 
   it('a copy holds the settings alone, whatever else the record given to it holds', () => {

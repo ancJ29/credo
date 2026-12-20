@@ -86,7 +86,6 @@ describe('Settings’ landing, by the groups the company is shown', () => {
 
     expect(card('branding')).toBeTruthy();
     expect(card('languages')).toBeTruthy();
-    expect(screen.queryByText(words.noneShown)).toBeNull();
   });
 
   it('leaves out a group set not shown, and keeps the rest', () => {
@@ -101,7 +100,6 @@ describe('Settings’ landing, by the groups the company is shown', () => {
 
     expect(card('branding')).toBeTruthy();
     expect(card('languages')).toBeNull();
-    expect(screen.queryByText(words.noneShown)).toBeNull();
     unmount();
 
     draw(
@@ -113,7 +111,7 @@ describe('Settings’ landing, by the groups the company is shown', () => {
     expect(card('languages')).toBeTruthy();
   });
 
-  it('says credo sets the company’s settings when no group is shown, the coming ones still listed', () => {
+  it('keeps the prices’ card when no group is shown: credo does not hide it', () => {
     draw(
       <Settings
         {...props({
@@ -129,7 +127,7 @@ describe('Settings’ landing, by the groups the company is shown', () => {
       />,
     );
 
-    expect(screen.getByText(words.noneShown)).toBeTruthy();
+    expect(screen.getByRole('link', { name: new RegExp(words.group.prices.name) })).toBeTruthy();
     expect(card('branding')).toBeNull();
     expect(card('languages')).toBeNull();
   });

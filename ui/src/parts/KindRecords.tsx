@@ -28,9 +28,13 @@ const KINDS: Record<
     opening: 'parts.openPage',
     // Unit and price apart read badly on one line: the code and the price per unit, at both widths.
     tablet: (row, t, prices) =>
-      prices ? `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}` : row.code,
+      prices && row.price !== undefined
+        ? `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}`
+        : row.code,
     phone: (row, t, prices) =>
-      prices ? `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}` : row.code,
+      prices && row.price !== undefined
+        ? `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}`
+        : row.code,
   },
 };
 

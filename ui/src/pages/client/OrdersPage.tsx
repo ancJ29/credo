@@ -88,6 +88,11 @@ export function OrdersPage(page: PageProps) {
   const loaded = useOrders(page, weeks, codeDayOf(criteria.q));
   const words = useStatusWords(page);
   const rows: Order[] = loaded.data ?? [];
+  // Money is drawn where some order holds a total: a company that typed no price sees no total, no payment column and no payment filter.
+  const moneyShown = rows.some((order) => order.total !== undefined);
+  // A payment filter held in the address is let go while none is drawn.
+  const live =
+    moneyShown || criteria.payment.length === 0 ? criteria : { ...criteria, payment: [] };
   // The order whose quick view is open, found among all the orders read (every week on screen), so a search or a page changed under it never closes it.
   const quick = useQuick(rows, ({ id }) => id);
   const today = page.today();
@@ -96,7 +101,7 @@ export function OrdersPage(page: PageProps) {
   /** Whether it is the viewer's department's turn on an order, by its own status or its waiting delivery's. */
   const mine = (order: Order) => turns.isMine(order, loaded.liveOf(order.id));
   const statusWord = (key: string) => words.named('order', key) ?? stateWord(key);
-  const filters = orderFilters(criteria, words.flow, statusWord, t, turns.mine);
+  const filters = orderFilters(live, words.flow, statusWord, t, turns.mine, moneyShown);
   const filtered = filters.some(({ set }) => set);
   const narrowed = criteria.q.trim() !== '' || filtered;
   const narrowing = useListNarrowing({
@@ -135,10 +140,10 @@ export function OrdersPage(page: PageProps) {
     );
   });
   // Then the status, the day and the urgent ones the filters choose.
-  const found = typed.filter((order) => keepsOrder(order, criteria, words.flow, today, mine));
+  const found = typed.filter((order) => keepsOrder(order, live, words.flow, today, mine));
   /** How many orders the filters would keep with these criteria changed. */
   const countWith = (patch: Partial<typeof criteria>) =>
-    typed.filter((order) => keepsOrder(order, { ...criteria, ...patch }, words.flow, today, mine))
+    typed.filter((order) => keepsOrder(order, { ...live, ...patch }, words.flow, today, mine))
       .length;
   // The urgent ones (marked by a person, not finished) come first, each once, whatever their day; the rest keep their order (newest first).
   const urgentFound = found.filter(orderIsUrgent);
@@ -203,7 +208,7 @@ export function OrdersPage(page: PageProps) {
   /** A phone row's total with the order's payment state after it ("1.500.000 · Đã thu 1 phần"): the state alone where the person sees no prices; none where nothing is drawn. */
   const totalWords = (order: Order) =>
     [
-      prices ? money(order.total) : undefined,
+      prices && order.total !== undefined ? money(order.total) : undefined,
       paymentShown(order) ? t(`payments.state.${paymentStateOf(order)}`) : undefined,
     ]
       .filter((part) => part !== undefined)
@@ -333,13 +338,13 @@ export function OrdersPage(page: PageProps) {
                 <Table.Th style={ONE_LINE}>{t('orders.number')}</Table.Th>
                 <Table.Th style={ONE_LINE}>{t('orders.day')}</Table.Th>
                 <Table.Th>{t('orders.customer')}</Table.Th>
-                {prices && (
+                {prices && moneyShown && (
                   <Table.Th ta="right" style={ONE_LINE}>
                     {t('orders.total')}
                   </Table.Th>
                 )}
                 <Table.Th style={ONE_LINE}>{t('orders.stateHeading')}</Table.Th>
-                <Table.Th style={ONE_LINE}>{t('payments.title')}</Table.Th>
+                {moneyShown && <Table.Th style={ONE_LINE}>{t('payments.title')}</Table.Th>}
                 <Table.Th>{t('orders.driver')}</Table.Th>
               </Table.Tr>
             </Table.Thead>
@@ -361,15 +366,17 @@ export function OrdersPage(page: PageProps) {
                   </Table.Td>
                   <Table.Td style={ONE_LINE}>{shownDay(orderDayOf(order), language)}</Table.Td>
                   <Table.Td>{customerCell(order)}</Table.Td>
-                  {prices && (
+                  {prices && moneyShown && (
                     <Table.Td ta="right" style={ONE_LINE}>
-                      {money(order.total)}
+                      {order.total === undefined ? '' : money(order.total)}
                     </Table.Td>
                   )}
                   <Table.Td style={ONE_LINE}>{marked(order)}</Table.Td>
-                  <Table.Td style={ONE_LINE}>
-                    <PaymentTag order={order} />
-                  </Table.Td>
+                  {moneyShown && (
+                    <Table.Td style={ONE_LINE}>
+                      <PaymentTag order={order} />
+                    </Table.Td>
+                  )}
                   <Table.Td>{order.request?.driver.name ?? outsideTag(t, order) ?? ''}</Table.Td>
                 </Table.Tr>
               ))}

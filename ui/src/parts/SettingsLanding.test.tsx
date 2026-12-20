@@ -76,14 +76,19 @@ describe('SettingsLanding', () => {
   it('draws the live groups’ cards under their headings, the apart ones left out for no one signed in', () => {
     draw(landing(), 'en', '/settings');
 
-    expect(headings().map((heading) => heading.textContent)).toEqual([words.groupsCompany]);
-    expect(screen.getAllByRole('link')).toHaveLength(2);
+    // the prices' card is always live, under Operations, whoever is signed in
+    expect(headings().map((heading) => heading.textContent)).toEqual([
+      words.groupsCompany,
+      words.groupsOperations,
+    ]);
+    expect(screen.getAllByRole('link')).toHaveLength(3);
   });
 
   it('holds the sections in one block, so a computer draws them side by side as columns', () => {
     draw(landing(), 'en', '/settings');
 
-    const [company] = headings().map((heading) => heading.closest('section')!);
-    expect(company.parentElement?.children).toHaveLength(1);
+    const [company, operations] = headings().map((heading) => heading.closest('section')!);
+    expect(company.parentElement?.children).toHaveLength(2);
+    expect(operations.parentElement).toBe(company.parentElement);
   });
 });

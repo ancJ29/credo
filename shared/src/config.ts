@@ -21,7 +21,12 @@ export type TenantConfig = {
   formattedName: string;
   /** A short line under the name on the sign-in card, trimmed, at most `MAX_DESCRIPTION`; empty where none. */
   description: string;
+  /** Whether a price is required (`true`), or optional (`false`); absent until the company chose. Read through `pricesOn`. */
+  prices?: boolean;
 };
+
+/** Whether the company requires a price: its choice, and on while it made none. The one reader of `prices`. */
+export const pricesOn = (config: Pick<TenantConfig, 'prices'>) => config.prices !== false;
 
 export const isHexColour = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
 
@@ -109,6 +114,7 @@ const configShape = {
   defaultLanguage: z.enum(LANGUAGES),
   formattedName: z.string().max(MAX_FORMATTED_NAME).default(''),
   description: z.string().trim().max(MAX_DESCRIPTION).default(''),
+  prices: z.boolean().optional(),
 };
 const languagesRule = {
   path: ['languages'],
@@ -147,7 +153,7 @@ export const ALL_SHOWN: SettingsShown = {
 /** The groups a company is shown: those saved, or all where none were. */
 export const settingsShownOf = (shown?: SettingsShown | null): SettingsShown => shown ?? ALL_SHOWN;
 
-/** The nine settings' keys in the schema's order: the order a settings file writes them and lists
+/** The ten settings' keys in the schema's order: the order a settings file writes them and lists
  * their problems in. */
 export const SETTINGS = Object.keys(configShape) as readonly (keyof TenantConfig)[];
 
@@ -165,6 +171,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   defaultLanguage: 'languages',
   formattedName: 'branding',
   description: 'branding',
+  prices: null,
 };
 
 const fieldsOf = (group: ShownGroup) => SETTINGS.filter((field) => SETTING_GROUP[field] === group);

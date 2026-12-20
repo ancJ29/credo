@@ -155,6 +155,10 @@ import {
   type PhotoSource,
   GONE_CUSTOMER,
   goneProduct,
+  unpricedProduct,
+  pricesOn,
+  totalOf,
+  type OrderLine,
   PARTS_MAX,
   partOf,
   partOfLink,
@@ -435,6 +439,9 @@ type Options = {
   photoLost?: boolean;
   /** The company's statuses and rules for orders and deliveries: the default where none is given. */
   flow?: FlowConfig;
+  /** A company that chose prices optional: `off` keeps the data set's prices, `some` leaves the first product its price and no other,
+   * `none` takes every product's price away. */
+  prices?: 'off' | 'some' | 'none';
   /** Where the operator's saved staff switches are kept, so a save in the console reaches the
    * company's app in the same tab; the fake's own memory when none is given. */
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
@@ -531,6 +538,7 @@ export function createFakeApi({
   noQr = false,
   photoLost = false,
   flow = DEFAULT_FLOW,
+  prices: pricesAsked,
   storage: tabStorage = memoryStore(),
 }: Options): Api {
   // A company opened as new is made now: what the tab kept of the demo company (its switches, sign-in
@@ -550,6 +558,7 @@ export function createFakeApi({
   const noStaff = noStaffAsked || fresh;
   const empty = emptyAsked || fresh;
   let config: TenantConfig = fresh ? startingConfig(FRESH_COMPANY) : structuredClone(DEMO_CONFIG);
+  if (pricesAsked !== undefined) config = { ...config, prices: false };
   let version = 1;
   /** The company's pictures, each as the data URL itself, with the tick it was last saved at. */
   const held: Record<PictureKind, { picture: string | null; tick: number }> = {
@@ -789,7 +798,9 @@ export function createFakeApi({
   /** The company's customers and products, read through the shared schemas as the BFF reads its
    * lists. */
   const seededCustomers = empty ? [] : DEMO_CUSTOMERS;
-  const seededProducts = empty ? [] : DEMO_PRODUCTS;
+  const seededProducts = (empty ? [] : DEMO_PRODUCTS).map(({ price, ...rest }, at) =>
+    pricesAsked === 'none' || (pricesAsked === 'some' && at > 0) ? rest : { ...rest, price },
+  );
   const seededOrders = empty ? [] : DEMO_ORDERS;
   const customers = wholeList(seededCustomers.map((one) => customerSchema.parse(one)));
   const products = wholeList(seededProducts.map((one) => productSchema.parse(one)));
@@ -1285,6 +1296,33 @@ export function createFakeApi({
     )!;
     deliverRequest(lost);
   }
+  /** A product's `price` where it holds one: none is none, never a key with nothing in it. */
+  const priceOf = (price: number | undefined) => (price === undefined ? {} : { price });
+  const withoutPrice = <T extends { price?: number | undefined }>(record: T): Omit<T, 'price'> => {
+    const { price: _price, ...rest } = record;
+    return rest;
+  };
+  /** A record without its total: a save puts the total its lines come to, or none. */
+  const withoutTotal = <T extends { total?: number | undefined }>(record: T): Omit<T, 'total'> => {
+    const { total: _total, ...rest } = record;
+    return rest;
+  };
+  /** A note's `total`, where its lines come to one. */
+  const totalHeld = (lines: readonly OrderLine[]) => {
+    const total = totalOf(lines);
+    return total === undefined ? {} : { total };
+  };
+  /** A products' row schema that also asks the company's rule: a price, while the company requires one. */
+  const priceHeld = <Row extends { price?: number | undefined }>(schema: {
+    safeParse: (row: unknown) => { success: true; data: Row } | { success: false };
+  }) => ({
+    safeParse: (row: unknown) => {
+      const read = schema.safeParse(row);
+      return read.success && pricesOn(config) && read.data.price === undefined
+        ? ({ success: false } as const)
+        : read;
+    },
+  });
   /** A save's customer and lines as the BFF prices them: a customer or a product the lists lack
    * is a 400. */
   const priced = (
@@ -1296,7 +1334,7 @@ export function createFakeApi({
       : request.customerId === undefined
         ? undefined
         : customers.at(request.customerId)?.record;
-    const lines = priceLines(request.lines, products.records());
+    const lines = priceLines(request.lines, products.records(), pricesOn(config));
     if (!customer) throw new ApiError(400, false, null, GONE_CUSTOMER);
     if (lines.kind === 'unknown')
       throw new ApiError(
@@ -1305,14 +1343,27 @@ export function createFakeApi({
         null,
         goneProduct(lines.productId, held.find((line) => line.productId === lines.productId)?.code),
       );
+    if (lines.kind === 'unpriced') {
+      throw new ApiError(
+        400,
+        false,
+        null,
+        unpricedProduct(
+          lines.productId,
+          held.find((line) => line.productId === lines.productId)?.code,
+        ),
+      );
+    }
     if (lines.kind !== 'priced') throw new ApiError(400);
-    if (isWalkIn(customer)) return { customer, lines: lines.lines, total: lines.total };
+    // The total is none, never a 0, where a line holds no price.
+    const total = lines.total === undefined ? {} : { total: lines.total };
+    if (isWalkIn(customer)) return { customer, lines: lines.lines, ...total };
     // The customer's other addresses stay in their book: they do not travel in every order and delivery.
     const { addresses: _book, ...extra } = structuredClone(customer.extra);
     return {
       customer: { ...structuredClone(customer), extra },
       lines: lines.lines,
-      total: lines.total,
+      ...total,
     };
   };
   /** The office's cancel of an order over the version read: its request is cancelled first, then the
@@ -1446,7 +1497,7 @@ export function createFakeApi({
       order: requestOrderOf(found),
       customer: structuredClone(withPlace(found.customer, request.place)),
       lines: structuredClone(given),
-      total: given.reduce((sum, line) => sum + line.amount, 0),
+      ...totalHeld(given),
       madeAt: Date.now(),
       ...(found.note === undefined ? {} : { note: found.note }),
       extra: {},
@@ -3099,14 +3150,14 @@ export function createFakeApi({
             'product.create',
             products,
             request,
-            addProductRequestSchema,
+            priceHeld(addProductRequestSchema),
             (row, code) =>
               productSchema.parse({
                 id: row.id ?? newId(),
                 code,
                 name: row.name,
                 unit: row.unit,
-                price: row.price,
+                ...priceOf(row.price),
                 stocked: row.stocked,
                 extra: row.extra,
               }),
@@ -3117,11 +3168,13 @@ export function createFakeApi({
         () => ({ kind: 'taken' as const }),
       ),
 
-    saveProduct: (id, { version, code, ...values }) =>
+    saveProduct: (id, { version, code, price, ...values }) =>
       call(
         'saveProduct',
         () => {
           mayOnly('products.canEdit');
+          // A price is required while the company requires one, as the back end asks it.
+          if (pricesOn(config) && price === undefined) throw new ApiError(400);
           return saveIn(
             'product.save',
             products,
@@ -3129,8 +3182,9 @@ export function createFakeApi({
             version,
             (found) =>
               structuredClone({
-                ...found,
+                ...withoutPrice(found),
                 ...values,
+                ...priceOf(price),
                 code: code === undefined ? found.code : normaliseEmployeeCode(code),
               }),
             PRODUCT_NUMBERING,
@@ -3256,14 +3310,14 @@ export function createFakeApi({
         const { results } = importInto(
           products,
           rows,
-          importProductRowSchema,
+          priceHeld(importProductRowSchema),
           (request, code) =>
             productSchema.parse({
               id: newId(),
               code,
               name: request.name,
               unit: request.unit,
-              price: request.price,
+              ...priceOf(request.price),
               stocked: request.stocked,
               extra: request.extra,
             }),
@@ -3363,7 +3417,7 @@ export function createFakeApi({
           const next: Order = datedAs(
             notedAs(
               {
-                ...found.record,
+                ...withoutTotal(found.record),
                 ...priced(request, found.record.lines),
                 extra: structuredClone(request.extra),
               },
@@ -3690,20 +3744,30 @@ export function createFakeApi({
           if (found.v !== request.version || !correctable(found.record, live)) {
             return metIn(list, id);
           }
-          const priced = correctedLines(found.record.lines, request.lines, products.records());
+          const priced = correctedLines(
+            found.record.lines,
+            request.lines,
+            products.records(),
+            pricesOn(config),
+          );
           if (priced.kind !== 'priced') {
             throw new ApiError(
               400,
               false,
               null,
-              priced.kind === 'unknown' ? goneProduct(priced.productId) : null,
+              priced.kind === 'unknown'
+                ? goneProduct(priced.productId)
+                : priced.kind === 'unpriced'
+                  ? unpricedProduct(priced.productId)
+                  : null,
             );
           }
           const corrected = correctedNow();
           const { lines, total } = priced;
-          const { corrected: _read, ...rest } = found.record;
+          const { corrected: _read, ...rest } = withoutTotal(found.record);
+          const held = total === undefined ? {} : { total };
           const next: Order = notedAs(
-            { ...rest, lines, total, ...(live ? {} : { corrected }) },
+            { ...rest, lines, ...held, ...(live ? {} : { corrected }) },
             request.note,
           );
           const { docs, moved, passed } = flowing(
@@ -3714,7 +3778,10 @@ export function createFakeApi({
                     {
                       kind: 'request' as const,
                       id: live.id,
-                      touch: notedAs({ ...live, lines, total, corrected }, next.note ?? ''),
+                      touch: notedAs(
+                        { ...withoutTotal(live), lines, ...held, corrected },
+                        next.note ?? '',
+                      ),
                     },
                   ]
                 : []),

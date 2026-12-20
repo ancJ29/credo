@@ -118,12 +118,17 @@ export const en = {
     languages: 'Active languages',
     defaultLanguage: 'Default language',
     languageDefaultLine: "Default; can't be turned off.",
+    prices: {
+      switch: 'Manage selling prices',
+      required: 'Prices required',
+      optional: 'Prices optional',
+      unset: 'Not chosen',
+    },
     save: 'Save changes',
     saved: 'Settings saved. Your changes are now visible across all screens.',
     saveFailed: "Couldn't save settings. Your inputs have been kept; please try again.",
     saveRefused: "Settings couldn't be validated. Please check the logo, name, and color.",
     conflict: "Settings were updated in another session. Your changes weren't saved.",
-    noneShown: "Credo sets your company's settings. To change them, contact Credo.",
     conflictReload: 'Load latest settings',
     identity: 'Name and description',
     pictures: 'Images',
@@ -170,6 +175,7 @@ export const en = {
       products: {
         name: 'Products',
       },
+      prices: { name: 'Selling prices' },
       flow: {
         name: 'Statuses and rules',
       },
@@ -1535,6 +1541,7 @@ export const en = {
       conflictReload: 'Refresh latest details',
       nameNeeded: 'Product name is required (up to 200 characters).',
       unitNeeded: 'Unit of measurement is required (up to 20 characters).',
+      noPrice: 'No price',
       priceInvalid: 'Price must be a positive whole number in VND.',
       newButton: 'Add product',
       newTitle: 'New product',
@@ -1695,6 +1702,8 @@ export const en = {
     orderDateRefused:
       'The order date must be from 7 days ago up to tomorrow. Choose the order date again.',
     productGone: 'Product {{code}} was deleted. Remove this line from the order, then save again.',
+    productUnpriced: 'Product {{code}} has no price. Give the product a price, then save again.',
+    lineUnpriced: 'A product in the order has no price. Give it a price, then save again.',
     lineGone:
       'A product in this order was deleted. Remove that line from the order, then save again.',
     conflict: "Order updated by another user. Your changes weren't saved.",

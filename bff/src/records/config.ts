@@ -4,11 +4,19 @@ import {
   PICTURE_KINDS,
   pictureAddress,
   type Pictures,
+  pricesOn,
   type TenantConfig,
 } from '@credo/shared';
 import { readPicture } from './pictures';
 import { readSettings, writePart } from './settings';
 import type { TenantStorage } from './records';
+
+/** Whether the company requires a price (`pricesOn` of its settings): one read of the settings record. A company holding no
+ * settings is read as one that requires it. */
+export async function pricesRequired(storage: TenantStorage): Promise<boolean> {
+  const config = (await readSettings(storage))?.part('config')?.record;
+  return config === undefined || pricesOn(config);
+}
 
 /** The settings as they stand, with each picture named: one read of the settings record gives the
  * settings and the groups shown, which ride in the doc and are named one by one. */

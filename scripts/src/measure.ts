@@ -401,7 +401,7 @@ async function measureOn(
       const row = await cost('One product saved', async () => {
         doc = await call('PUT', productRoutes.one(id), {
           ...values,
-          price: values.price + 1,
+          price: values.price! + 1,
           version: doc.v,
         } satisfies SaveProductRequest);
       });

@@ -166,7 +166,7 @@ export function DeliveryTable({
       </>
     ),
     order: request.order.number,
-    total: money(request.total),
+    total: request.total === undefined ? '' : money(request.total),
     state: (
       <Marked
         request={request}

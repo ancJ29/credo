@@ -5,6 +5,7 @@ import {
   type FlowConfig,
   leftOf,
   type Order,
+  paymentShown,
   type Reconciliation,
   type UserView,
 } from '@credo/shared';
@@ -77,7 +78,10 @@ export function orderRows(
         key,
         count: kept.length,
         link: `/orders?${orderParamsOf(criteria).toString()}`,
-        sum: key === 'unpaid' ? kept.reduce((sum, order) => sum + leftOf(order), 0) : 0,
+        sum:
+          key === 'unpaid'
+            ? kept.filter(paymentShown).reduce((sum, order) => sum + leftOf(order), 0)
+            : 0,
       },
     ];
   });

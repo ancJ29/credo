@@ -55,6 +55,7 @@ const RULES = {
   whiteHeader: { word: 'settings.file.switch' },
   whiteMenu: { word: 'settings.file.switch' },
   menuIcons: { word: 'settings.file.switch' },
+  prices: { word: 'settings.file.switch' },
   languages: { word: 'settings.file.languages' },
   defaultLanguage: { word: 'settings.file.language' },
   formattedName: { word: 'settings.file.tooLong', max: MAX_FORMATTED_NAME },
@@ -321,10 +322,11 @@ function valueWords(
   if (item === 'languages') return settings.languages.map((one) => LANGUAGE_NAMES[one]).join(', ');
   if (item === 'defaultLanguage') return LANGUAGE_NAMES[value as Language];
   if (typeof value === 'boolean') return t(value ? 'lists.yes' : 'lists.no');
-  return value === '' ? (
-    <Placeholder inline>{t('settings.file.blank')}</Placeholder>
+  // The rest are texts; none (a setting the company never chose) and an empty one draw the blank.
+  return typeof value === 'string' && value !== '' ? (
+    value
   ) : (
-    String(value)
+    <Placeholder inline>{t('settings.file.blank')}</Placeholder>
   );
 }
 

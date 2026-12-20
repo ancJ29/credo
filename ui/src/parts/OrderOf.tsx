@@ -394,7 +394,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 statusIcon={words.iconOf('order', doc.record)}
                 facts={[
                   shownDay(orderDayOf(doc.record), i18n.language as Language),
-                  ...(seesPrices(page.user) ? [money(doc.record.total)] : []),
+                  ...(seesPrices(page.user) && doc.record.total !== undefined
+                    ? [money(doc.record.total)]
+                    : []),
                 ].join(' · ')}
                 menu={
                   menuActs.length > 0 ? (

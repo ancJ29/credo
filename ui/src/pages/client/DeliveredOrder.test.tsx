@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { changeRequests, daysRead, deliveryAt, holdRequests } from '../../../tests/deliveries';
+import { bareRequest } from '../../../tests/noPrices';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { changeOrders, orderAt as heldOrder } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
@@ -51,7 +52,7 @@ describe('for you to deliver, first in the orders', () => {
     expect(rows[0].textContent).toContain(waitingOnes[0].customer.name);
     expect(rows[0].textContent).toContain(waitingOnes[0].number);
     expect(rows[0].textContent.replace(/\s/g, ' ')).toContain(
-      collect(waitingOnes[0].total).replace(/\s/g, ' '),
+      collect(waitingOnes[0].total!).replace(/\s/g, ' '),
     );
     await user.click(rows[0]);
 
@@ -60,6 +61,25 @@ describe('for you to deliver, first in the orders', () => {
         name: words.orders.requestHead.replace('{{number}}', waitingOnes[0].number),
       }),
     ).toBeTruthy();
+  });
+
+  it('says no money to collect on a note of products with no price: the customer and the number alone', async () => {
+    openApp('/orders', {
+      as: TUNG,
+      language: 'vi',
+      prices: 'none',
+      override: (spied, original) =>
+        changeRequests(spied, original, (request) => bareRequest(request)),
+    });
+
+    const group = await screen.findByRole(
+      'region',
+      { name: `${words.myDeliveries.toDo} · ${waitingOnes.length}` },
+      { timeout: 5000 },
+    );
+    const rows = within(group).getAllByRole('button');
+    expect(rows[0].textContent).toContain(waitingOnes[0].number);
+    expect(rows[0].textContent).not.toContain(words.orders.collect.split(':')[0]);
   });
 
   it('is gone once everything is delivered, while something is typed in the search, and for anyone who may not open My deliveries', async () => {
@@ -116,7 +136,7 @@ describe('a delivery of an earlier day still waiting', () => {
     const rows = within(group).getAllByRole('button');
     expect(rows).toHaveLength(waitingOnes.length);
     expect(rows[0].textContent).toContain(
-      `${since(stillWaiting)} · ${stillWaiting.number} · ${collect(stillWaiting.total)}`.replace(
+      `${since(stillWaiting)} · ${stillWaiting.number} · ${collect(stillWaiting.total!)}`.replace(
         /\s/g,
         ' ',
       ),

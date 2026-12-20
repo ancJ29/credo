@@ -6,11 +6,11 @@ import { ClientPage } from '../../parts/ClientPage';
 import { clientCalls, SavedSettings } from '../../parts/SavedSettings';
 import type { SavedGroup } from '../../settingsGroups';
 
-/** The words of each page's title, by the group it draws. */
+/** The words of each page's title, by the group it draws: the company's own choice about prices is its own, never the operator's. */
 const TITLES = {
   branding: 'operator.brandingTitle',
   languages: 'operator.languagesTitle',
-} as const satisfies Record<SavedGroup['id'], string>;
+} as const satisfies Record<Exclude<SavedGroup['id'], 'prices'>, string>;
 
 /** The root's own page of one group, drawn over a client's settings: a save goes by the operator's calls, in the root's place. */
 function ClientSettingsForm({

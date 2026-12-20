@@ -329,13 +329,15 @@ describe('the settings page, by the groups credo shows the company', () => {
     expect(screen.getByRole('combobox', { name: words.settings.defaultLanguage })).toBeTruthy();
   });
 
-  it('says credo sets the settings when none is shown', () => {
+  it('keeps the prices’ card when none is shown: credo does not hide it', () => {
     at('/settings', {
       ...doc,
       shown: { branding: false, languages: false, staff: false, customers: false, products: false },
     });
 
-    expect(screen.getByText(words.settings.noneShown)).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: new RegExp(words.settings.group.prices.name) }),
+    ).toBeTruthy();
   });
 });
 

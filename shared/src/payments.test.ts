@@ -69,15 +69,26 @@ describe('An order’s payments', () => {
   });
 
   it('shows the state on a confirmed or fulfilled order, or any holding a payment; takes a payment on the first two only', () => {
-    expect(paymentShown({ state: 'confirmed' })).toBe(true);
-    expect(paymentShown({ state: 'fulfilled' })).toBe(true);
-    expect(paymentShown({ state: 'draft' })).toBe(false);
-    expect(paymentShown({ state: 'cancelled' })).toBe(false);
-    expect(paymentShown({ state: 'cancelled', payments: [payment()] })).toBe(true);
-    expect(mayTakePayment({ state: 'confirmed' })).toBe(true);
-    expect(mayTakePayment({ state: 'fulfilled' })).toBe(true);
-    expect(mayTakePayment({ state: 'draft' })).toBe(false);
-    expect(mayTakePayment({ state: 'cancelled' })).toBe(false);
+    expect(paymentShown({ state: 'confirmed', total: 5 })).toBe(true);
+    expect(paymentShown({ state: 'fulfilled', total: 5 })).toBe(true);
+    expect(paymentShown({ state: 'draft', total: 5 })).toBe(false);
+    expect(paymentShown({ state: 'cancelled', total: 5 })).toBe(false);
+    expect(paymentShown({ state: 'cancelled', total: 5, payments: [payment()] })).toBe(true);
+    expect(mayTakePayment({ state: 'confirmed', total: 5 })).toBe(true);
+    expect(mayTakePayment({ state: 'fulfilled', total: 5 })).toBe(true);
+    expect(mayTakePayment({ state: 'draft', total: 5 })).toBe(false);
+    expect(mayTakePayment({ state: 'cancelled', total: 5 })).toBe(false);
+  });
+
+  it('shows no state and takes no payment on an order with no total: none is none, whatever its state', () => {
+    for (const state of ['confirmed', 'fulfilled'] as const) {
+      expect(paymentShown({ state })).toBe(false);
+      expect(mayTakePayment({ state })).toBe(false);
+    }
+    const today = '2026-12-20';
+    expect(paymentProblem({ state: 'confirmed' }, { amount: 5, day: today }, today)).toBe(
+      'not-open',
+    );
   });
 
   it('refuses a payment by its reason: no open order, too many, a day ahead or too far back, more than is left', () => {

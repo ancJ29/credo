@@ -12,6 +12,7 @@ import {
   IconBuilding,
   IconArrowsSplit,
   IconClipboardList,
+  IconCoin,
   IconLanguage,
   IconTruckDelivery,
   IconUsers,
@@ -27,6 +28,7 @@ import { FlowSettings } from './parts/FlowSettings';
 import { DeliverySettings, OrderSettings } from './parts/DocumentSetupPage';
 import { CustomerSettings, ProductSettings } from './parts/ListSetupPage';
 import { LanguagesPage } from './parts/LanguagesPage';
+import { PricesPage } from './parts/PricesPage';
 import { StaffSettings } from './parts/StaffSettings';
 
 /** The fields of the stored settings a group saves, each with the word that names it in the save bar. */
@@ -40,6 +42,7 @@ export const FIELD_WORDS = {
   menuIcons: 'settings.menuIcons',
   languages: 'settings.languages',
   defaultLanguage: 'settings.defaultLanguage',
+  prices: 'settings.prices.switch',
 } as const satisfies Record<keyof TenantConfig, string>;
 
 /** How long the "Saved" mark stays by a page's title after a save. */
@@ -163,6 +166,23 @@ export const GROUPS = [
     page: ProductSettings,
     // The own fields of the products are set by the root alone, as the customers' are.
     allowed: (user) => user.root,
+  },
+  {
+    id: 'prices',
+    section: 'business',
+    icon: IconCoin,
+    status: 'ready',
+    page: PricesPage,
+    fields: ['prices'],
+    summary: (config, t) =>
+      t(
+        config.prices === undefined
+          ? 'settings.prices.unset'
+          : config.prices
+            ? 'settings.prices.required'
+            : 'settings.prices.optional',
+      ),
+    problem: () => null,
   },
   {
     id: 'flow',

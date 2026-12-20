@@ -18,7 +18,13 @@ const EXAMPLES: Record<string, Record<string, unknown>> = {
 
 /** The later forms that only add a shape or a field to be read, converting nothing: a `null` migration, named here
  * so that a later form with none stays a mistake everywhere else. */
-const STAMP_ONLY = new Set(['order:20261219-1612-d4a9', 'request:20261219-1612-e6b3']);
+const STAMP_ONLY = new Set([
+  'order:20261219-1612-d4a9',
+  'request:20261219-1612-e6b3',
+  'product:20261220-1612-9c3e',
+  'order:20261220-1630-3b7d',
+  'request:20261220-1630-8e2a',
+]);
 
 describe('the kinds of record', () => {
   it('has a version once, in one list or across two, and in the format a date, a time and four hex digits', () => {

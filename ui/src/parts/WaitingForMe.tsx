@@ -67,8 +67,10 @@ function Waiting({ page }: { page: PageProps }) {
                       }),
                     ]),
                 one.number,
-                t('orders.collect', { total: money(one.total) }),
-              ].join(' · '),
+                one.total === undefined ? '' : t('orders.collect', { total: money(one.total) }),
+              ]
+                .filter((part) => part !== '')
+                .join(' · '),
               onOpen: () => void navigate(deliveryPath(one, true)),
             })),
           },

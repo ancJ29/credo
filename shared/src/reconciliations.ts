@@ -41,7 +41,8 @@ const REQUESTS_MAX = 1000;
 const closedRequestSchema = z.strictObject({
   id: filedIdSchema('deliveries'),
   number: documentNumberSchema,
-  total: z.number().int().min(1).max(TOTAL_MAX),
+  /** None for a note that held no total (its order was not wholly priced). */
+  total: z.number().int().min(1).max(TOTAL_MAX).optional(),
 });
 
 /** Who closed a day: a person (id, code and name), or the root, which holds no person (no id, no
@@ -98,14 +99,15 @@ export const closeDayRequestSchema = z.strictObject({
 export type CloseDayRequest = z.infer<typeof closeDayRequestSchema>;
 
 /** One driver's day as a day's requests make it: the delivered, in number order, those still
- * waiting, and the sum to collect, the one place it is made. A cancelled request is left out. */
+ * waiting, and the sum to collect (of the delivered notes that hold a total), the one place it is made. A cancelled
+ * request is left out. */
 export function driverDay(requests: readonly DeliveryRequest[], driverId: string) {
   const mine = requests
     .filter((one) => one.driver.id === driverId)
     .sort((a, b) => numberOrder(a.number, b.number));
   const delivered = mine.filter((one) => one.state === 'delivered');
   const waiting = mine.filter((one) => one.state === 'waiting');
-  const toCollect = delivered.reduce((sum, one) => sum + one.total, 0);
+  const toCollect = delivered.reduce((sum, one) => sum + (one.total ?? 0), 0);
   return { delivered, waiting, toCollect, tooLarge: toCollect > TOTAL_MAX };
 }
 type DriverDay = ReturnType<typeof driverDay>;
@@ -126,7 +128,7 @@ export const sameIds = (a: readonly string[], b: readonly string[]) =>
 
 /** The payment a close records for a delivered note: its total in cash, on the driver's day, by the closer, from the note. The one place a close's payment is made; `id` is the payment's own. */
 export const closePaymentOf = (
-  note: Pick<DeliveryRequest, 'id' | 'number' | 'total'>,
+  note: Pick<DeliveryRequest, 'id' | 'number'> & { total: number },
   day: string,
   closer: Payment['by'],
   at: number,
@@ -153,8 +155,12 @@ export function withClosePayments(
   let next = order;
   for (const note of notes) {
     const held = next.payments ?? [];
+    if (note.total === undefined) continue;
     if (held.some(({ from }) => from?.id === note.id) || held.length >= PAYMENTS_MAX) continue;
-    next = withPayment(next, closePaymentOf(note, day, closer, at, newId()));
+    next = withPayment(
+      next,
+      closePaymentOf({ ...note, total: note.total }, day, closer, at, newId()),
+    );
   }
   return next;
 }

@@ -64,6 +64,8 @@ type KindBoxes = {
   wrong: Wrong;
   price: number | string;
   onPrice: (price: number | string) => void;
+  /** Whether the company requires a price: the price box is marked required then. */
+  required: boolean;
 };
 
 type Wrong = { name: boolean; phone?: boolean; map?: boolean; unit?: boolean; price?: boolean };
@@ -80,15 +82,15 @@ type Reading = {
 
 const codeOf = (code: string) => (code ? { code } : {});
 
-function ProductBoxes({ form, change, tried, wrong, price, onPrice }: KindBoxes) {
+function ProductBoxes({ form, change, tried, wrong, price, onPrice, required }: KindBoxes) {
   const { t, i18n } = useTranslation();
   const { group, decimal } = marksOf(i18n.language);
   return (
     <>
       <NumberInput
         label={t('lists.columns.price')}
-        withAsterisk
-        aria-required
+        withAsterisk={required}
+        aria-required={required}
         hideControls
         inputMode="numeric"
         // Nothing is cut or clamped by the box: what is typed or pasted stays as it is,
@@ -143,7 +145,7 @@ const KINDS: Record<
   {
     code: typeof addCustomerRequestSchema.shape.code;
     start: (typed: string, unit: string) => Form;
-    read: (form: Form, price: number | string) => Reading;
+    read: (form: Form, price: number | string, required: boolean) => Reading;
     Boxes: (boxes: KindBoxes) => React.JSX.Element;
     Folded: (boxes: KindBoxes) => React.JSX.Element | null;
   }
@@ -172,12 +174,14 @@ const KINDS: Record<
   products: {
     code: addProductRequestSchema.shape.code,
     start: (typed, unit) => ({ ...EMPTY, name: typed.trim(), unit }),
-    read: (form, price) => {
+    read: (form, price, required) => {
+      // A price left empty is none where the company does not require one: never a 0.
+      const none = price === '' && !required;
       return {
         wrong: {
           name: !nameSchema.safeParse(form.name).success,
           unit: !unitSchema.safeParse(form.unit).success,
-          price: !priceSchema.safeParse(price).success,
+          price: !none && !priceSchema.safeParse(price).success,
         },
         extra: { note: form.note.trim() || undefined },
         add: (api, { id, code, extra }) =>
@@ -186,7 +190,7 @@ const KINDS: Record<
             ...codeOf(code),
             name: nameSchema.parse(form.name),
             unit: unitSchema.parse(form.unit),
-            price: priceSchema.parse(price),
+            ...(none ? {} : { price: priceSchema.parse(price) }),
             stocked: form.stocked,
             extra,
           }),
@@ -264,7 +268,8 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
     if (taken) codeBox.current?.focus();
   }, [taken]);
   // The rules live in the shared schemas, the BFF's authority too: the form only asks them.
-  const reading = entry.read(form, price);
+  const required = page.prices !== false;
+  const reading = entry.read(form, price, required);
   // An empty code is the next number, which the BFF makes.
   const codeValue = entry.code.safeParse(form.code.trim() || undefined);
   const codeError = taken
@@ -309,7 +314,15 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
     }
   }
 
-  const boxes: KindBoxes = { form, change, tried, wrong: reading.wrong, price, onPrice: setPrice };
+  const boxes: KindBoxes = {
+    form,
+    change,
+    tried,
+    wrong: reading.wrong,
+    price,
+    onPrice: setPrice,
+    required,
+  };
   return (
     <Dialog
       opened

@@ -60,8 +60,12 @@ function GoodsRow({
           code: codes('products', { id: line.productId, code: line.code }),
         }),
       )}
-      prices={prices}
-      total={{ label: t('orders.total'), amount: money(order.total) }}
+      prices={prices && order.lines.some((line) => line.price !== undefined)}
+      totalShown={order.total !== undefined}
+      total={{
+        label: t('orders.total'),
+        amount: order.total === undefined ? '' : money(order.total),
+      }}
     />
   );
 }

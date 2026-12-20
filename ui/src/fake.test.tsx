@@ -4658,7 +4658,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       number: nextOrderCode(order.day),
       state: 'draft',
       day: order.day,
-      total: DEMO_PRODUCTS[1].price * 2,
+      total: DEMO_PRODUCTS[1].price! * 2,
       request: null,
     });
     expect((await firstMade(api.createOrder(adding()))).record.number).toBe(
@@ -7790,7 +7790,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     const again = await api.recordPayment(sent.doc.record.id, first);
     if (again.kind !== 'done') throw new Error('the press was answered');
     expect(again.doc.record.payments).toHaveLength(1);
-    const rest = await api.recordPayment(sent.doc.record.id, ask({ amount: total - 1 }));
+    const rest = await api.recordPayment(sent.doc.record.id, ask({ amount: total! - 1 }));
     if (rest.kind !== 'done') throw new Error('the rest was recorded');
     expect(rest.doc.record.payments).toHaveLength(2);
 

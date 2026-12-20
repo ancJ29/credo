@@ -142,7 +142,9 @@ export function DriverDayPage(page: PageProps) {
       : gapOf(figures.toCollect, handedIn);
   const off = handedIn === null || figures.tooLarge;
   const dayWords = shownDay(day, language);
+  // A note's sum is drawn where it holds one: a delivered note of products with no price has none.
   const collects = seesCollect(page.user);
+  const summed = collects && figures.delivered.some((one) => one.total !== undefined);
   const badgeOf = (one: DeliveryRequest) => (
     <StatusBadge
       status={one.state}
@@ -157,13 +159,13 @@ export function DriverDayPage(page: PageProps) {
   const deliveredCard = figures.delivered.length > 0 && (
     <NoteCard
       title={t('reconcile.deliveredHead', { n: figures.delivered.length })}
-      aside={collects ? t('reconcile.collect') : undefined}
+      aside={summed ? t('reconcile.collect') : undefined}
       rows={figures.delivered.map((one) => ({
         key: one.id,
         name: one.customer.name,
         number: one.number,
         to: deliveryPath(one),
-        right: collects ? money(one.total) : '',
+        right: collects && one.total !== undefined ? money(one.total) : '',
       }))}
     />
   );
@@ -257,11 +259,14 @@ export function DriverDayPage(page: PageProps) {
             }
             main={
               <>
-                {outside.map((one) => (
-                  <FormMessage key={one.id} kind="warning">
-                    {t('reconcile.outside', { number: one.number, total: money(one.total) })}
-                  </FormMessage>
-                ))}
+                {outside.map(
+                  (one) =>
+                    one.total !== undefined && (
+                      <FormMessage key={one.id} kind="warning">
+                        {t('reconcile.outside', { number: one.number, total: money(one.total) })}
+                      </FormMessage>
+                    ),
+                )}
                 {deliveredCard}
                 {figures.delivered.length === 0 && made.whole && (
                   <Text c="dimmed">{t('reconcile.noDelivered')}</Text>

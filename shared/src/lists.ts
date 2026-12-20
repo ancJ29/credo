@@ -17,7 +17,11 @@ export const CUSTOMER_KIND: RecordKind = {
 /** The forms a product has had. A change of its `code`, `name`, `unit` or `price` is a change of the
  * orders' and the requests' forms too: a line holds the product's values as at the order. */
 export const PRODUCT_KIND: RecordKind = {
-  forms: [{ version: '20261214-1433-b2c1', migrate: null }],
+  forms: [
+    { version: '20261214-1433-b2c1', migrate: null },
+    // A price is optional: a company may run with none (`config.prices`). Nothing stored changes.
+    { version: '20261220-1612-9c3e', migrate: null },
+  ],
 };
 
 /** The customers and the products the company sells to and sells: what the BFF reasons about is
@@ -94,7 +98,7 @@ export const samePlace = (a: { address: string }, b: { address: string }) => {
 
 /** The most a unit is: a bag, a tonne, a thousand bricks. */
 export const UNIT_MAX = 20;
-/** A price in whole đồng, above zero and no more than 10¹². */
+/** A price in whole đồng, above zero and no more than 10¹². None is none, never 0. */
 export const PRICE_MAX = 10 ** 12;
 export const unitSchema = z.string().trim().min(1).max(UNIT_MAX);
 export const priceSchema = z.number().int().min(1).max(PRICE_MAX);
@@ -104,7 +108,8 @@ export const productSchema = z.strictObject({
   code: codeSchema,
   name: nameSchema,
   unit: unitSchema,
-  price: priceSchema,
+  /** None where the company holds no price for it. */
+  price: priceSchema.optional(),
   /** Whether its stock is kept (Quản lý tồn kho): what the tick says is whether its two figures are shown and
    * counted; they are kept for every product an order names, ticked or not (`stock.ts`). */
   stocked: z.boolean(),
@@ -166,7 +171,7 @@ export const saveProductRequestSchema = z.strictObject({
   code: typedCode.optional(),
   name: nameSchema,
   unit: unitSchema,
-  price: priceSchema,
+  price: priceSchema.optional(),
   stocked: z.boolean(),
   extra: extraInputSchema,
 });
@@ -180,7 +185,7 @@ const customerRow = { name: nameSchema, extra: extraInputSchema };
 const productRow = {
   name: nameSchema,
   unit: unitSchema,
-  price: priceSchema,
+  price: priceSchema.optional(),
   stocked: z.boolean(),
   extra: extraInputSchema,
 };

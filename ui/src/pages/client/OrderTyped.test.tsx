@@ -557,7 +557,7 @@ describe('the quantity box', () => {
     const product = DEMO_PRODUCTS[0];
     expect(quantity().value).toBe('');
     expect(
-      screen.getAllByText(new RegExp(numberOf(amountOf(product.price, 2.5), 'vi'))).length,
+      screen.getAllByText(new RegExp(numberOf(amountOf(product.price!, 2.5), 'vi'))).length,
     ).toBeGreaterThan(0);
     await user.click(button(words.orders.saveDraft));
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());

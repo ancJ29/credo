@@ -12,7 +12,7 @@ const OFFICE = 'EMP-0001';
 const WAREHOUSE = 'EMP-0003';
 const open = DEMO_ORDERS.find(
   (one) =>
-    one.state === 'confirmed' && one.day === DEMO_TODAY && one.total > 10 && !one.payments?.length,
+    one.state === 'confirmed' && one.day === DEMO_TODAY && one.total! > 10 && !one.payments?.length,
 )!;
 const at = `/orders/${open.id}`;
 const titled = () =>

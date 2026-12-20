@@ -179,6 +179,8 @@ export const ORDER_KIND: RecordKind = {
     // A walk-in buyer: a second shape of `customer`, which holds no customer's form, so a later customer
     // form's migration gives nothing to a copy marked `walkIn`.
     { version: '20261219-1612-d4a9', migrate: null },
+    // A price optional: a line's `price` and `amount` both or neither, the total held where every line holds one.
+    { version: '20261220-1630-3b7d', migrate: null },
   ],
   holds: { customer: CUSTOMER_KIND },
 };
@@ -186,21 +188,56 @@ export const REQUEST_KIND: RecordKind = {
   forms: [
     { version: '20261215-1552-a7e1', migrate: null },
     { version: '20261219-1612-e6b3', migrate: null },
+    { version: '20261220-1630-8e2a', migrate: null },
   ],
   holds: { customer: CUSTOMER_KIND },
 };
 
-/** A line as saved: the product as it was at the save, the quantity, and the amount. */
-export const orderLineSchema = z.strictObject({
-  productId: idSchema,
-  code: codeSchema,
-  name: nameSchema,
-  unit: unitSchema,
-  price: priceSchema,
-  quantity: quantitySchema,
-  amount: z.number().int().min(1).max(TOTAL_MAX),
-});
+/** A line as saved: the product as it was at the save, the quantity, and the amount. A product with no price
+ * makes a line with neither: none is none, never 0. */
+export const orderLineSchema = z
+  .strictObject({
+    productId: idSchema,
+    code: codeSchema,
+    name: nameSchema,
+    unit: unitSchema,
+    price: priceSchema.optional(),
+    quantity: quantitySchema,
+    amount: z.number().int().min(1).max(TOTAL_MAX).optional(),
+  })
+  .refine((line) => (line.price === undefined) === (line.amount === undefined), {
+    path: ['amount'],
+    error: 'a price and its amount, both or neither',
+  });
 export type OrderLine = z.infer<typeof orderLineSchema>;
+
+/** A line holding its price and its amount. */
+export type PricedLine = OrderLine & { price: number; amount: number };
+
+/** Whether a line holds a price (and so its amount). */
+export const isPriced = (line: OrderLine): line is PricedLine =>
+  line.price !== undefined && line.amount !== undefined;
+
+/** The total of lines: their amounts added where every line holds one, else none. */
+export function totalOf(lines: readonly OrderLine[]): number | undefined {
+  let total = 0;
+  for (const line of lines) {
+    if (line.amount === undefined) return undefined;
+    total += line.amount;
+  }
+  return total;
+}
+
+/** Whether a total is held exactly when every line is priced: what an order and a delivery are stored as. */
+const totalMatchesLines = (one: { lines: readonly OrderLine[]; total?: number | undefined }) =>
+  (one.total === undefined) === (totalOf(one.lines) === undefined);
+const TOTAL_RULE = { path: ['total'], error: 'a total exactly when every line is priced' };
+
+/** A line with another quantity and, where it holds a price, another amount; a line with none keeps none. */
+const requantified = (line: OrderLine, quantity: number, amount: number | undefined): OrderLine => {
+  const { amount: _was, ...rest } = line;
+  return { ...rest, quantity, ...(amount === undefined ? {} : { amount }) };
+};
 
 export const ORDER_STATES = ['draft', 'confirmed', 'fulfilled', 'cancelled'] as const;
 export const orderStateSchema = z.enum(ORDER_STATES);
@@ -447,62 +484,65 @@ export type Outside = z.infer<typeof outsideSchema>;
 /** An order: its customer as at the order, the lines and total priced by the app, and its live
  * request (none for a draft, a cancelled order, or a confirmed one whose request was cancelled). A
  * fulfilled order keeps its delivered request. */
-export const orderSchema = z.strictObject({
-  id: filedIdSchema('orders'),
-  number: documentNumberSchema,
-  day: daySchema,
-  state: orderStateSchema,
-  /** The company's own status inside the state; none is the state's own. */
-  status: flowKeySchema.optional(),
-  /** Where the order's goods are when its company keeps stock: set aside or gone; none is nothing done. Written by the flow alone. */
-  goods: z.enum(['held', 'out']).optional(),
-  /** Where the lines of the order not on their way are while a part is on its way: set aside or gone; none is nothing done. Written by the flow alone. */
-  restGoods: z.enum(['held', 'out']).optional(),
-  /** The lines that left the warehouse for good, the parts delivered while the company kept stock. Written by the flow alone. */
-  goodsOut: z
-    .array(z.strictObject({ item: z.string(), quantity: z.number() }))
-    .max(LINES_MAX)
-    .optional(),
-  customer: orderCustomerSchema,
-  lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
-  total: z.number().int().min(1).max(TOTAL_MAX),
-  request: requestLinkSchema.nullable(),
-  /** Why it was cancelled, written by the cancel; none for one cancelled before reasons or by the day's close. */
-  cancelReason: cancelReasonSchema.optional(),
-  /** The office's note for the warehouse and the driver, copied to the delivery at each give. */
-  note: noteSchema.optional(),
-  /** The date the customer placed the order, where it is not the day it was typed in (`day`); none is `day`. Read through `orderDayOf`. */
-  orderedOn: daySchema.optional(),
-  /** That a person marked the order urgent; none is not urgent. Shown while the order is open. Read through `orderOpen`. */
-  urgent: z.literal(true).optional(),
-  /** How the order left with no company delivery (counter or outside carrier); none for one that did not. Dropped by the reopen. */
-  outside: outsideSchema.optional(),
-  /** The day the office plans to deliver, chosen on the form while the order is a draft; none is none. The send window opens on it. */
-  deliverOn: daySchema.optional(),
-  /** The order this one was copied from: its id, with its number kept as a memo; none for an order made new. */
-  copiedFrom: z
-    .strictObject({ id: filedIdSchema('orders'), number: documentNumberSchema })
-    .optional(),
-  /** The delivery of a confirmed order that was cancelled, and why: cleared when the order is given again. */
-  dropped: z
-    .strictObject({ number: documentNumberSchema, reason: cancelReasonSchema.optional() })
-    .optional(),
-  /** That the order was corrected while no delivery was live, until its next person has read it. Written by the corrections alone. */
-  corrected: correctedSchema.optional(),
-  /** The parts of the order delivered, one a delivery; none for an order delivered whole in one, or not yet. Written by the flow alone. */
-  delivered: z.array(deliveredPartSchema).max(PARTS_MAX).optional(),
-  /** The goods of the order left the warehouse and have not been received back: its delivery or the order itself was cancelled while they were out. They stay out whatever the status says, until "received back" clears this. Written by the flow alone. */
-  returning: z.literal(true).optional(),
-  /** The goods customers brought back after the delivery, oldest first; none for an order that nobody returned. The order stays fulfilled. Written by the return alone. */
-  returns: z.array(orderReturnSchema).max(RETURNS_MAX).optional(),
-  /** The sums taken against the order, oldest first; none for an order nobody paid. Its state is worked out from them (`paymentStateOf`). Written by the payment routes and the close of a driver's day alone. */
-  payments: z.array(paymentSchema).max(PAYMENTS_MAX).optional(),
-  /** The server's day at the confirm, for the order's goods held with no driver and day (`confirmFirst`); none for one confirmed before. */
-  confirmedOn: daySchema.optional(),
-  madeAt: z.number(),
-  extra: extraSchema,
-  schemaVersion: schemaVersionSchema.optional(),
-});
+export const orderSchema = z
+  .strictObject({
+    id: filedIdSchema('orders'),
+    number: documentNumberSchema,
+    day: daySchema,
+    state: orderStateSchema,
+    /** The company's own status inside the state; none is the state's own. */
+    status: flowKeySchema.optional(),
+    /** Where the order's goods are when its company keeps stock: set aside or gone; none is nothing done. Written by the flow alone. */
+    goods: z.enum(['held', 'out']).optional(),
+    /** Where the lines of the order not on their way are while a part is on its way: set aside or gone; none is nothing done. Written by the flow alone. */
+    restGoods: z.enum(['held', 'out']).optional(),
+    /** The lines that left the warehouse for good, the parts delivered while the company kept stock. Written by the flow alone. */
+    goodsOut: z
+      .array(z.strictObject({ item: z.string(), quantity: z.number() }))
+      .max(LINES_MAX)
+      .optional(),
+    customer: orderCustomerSchema,
+    lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
+    /** Held exactly when every line is priced. */
+    total: z.number().int().min(1).max(TOTAL_MAX).optional(),
+    request: requestLinkSchema.nullable(),
+    /** Why it was cancelled, written by the cancel; none for one cancelled before reasons or by the day's close. */
+    cancelReason: cancelReasonSchema.optional(),
+    /** The office's note for the warehouse and the driver, copied to the delivery at each give. */
+    note: noteSchema.optional(),
+    /** The date the customer placed the order, where it is not the day it was typed in (`day`); none is `day`. Read through `orderDayOf`. */
+    orderedOn: daySchema.optional(),
+    /** That a person marked the order urgent; none is not urgent. Shown while the order is open. Read through `orderOpen`. */
+    urgent: z.literal(true).optional(),
+    /** How the order left with no company delivery (counter or outside carrier); none for one that did not. Dropped by the reopen. */
+    outside: outsideSchema.optional(),
+    /** The day the office plans to deliver, chosen on the form while the order is a draft; none is none. The send window opens on it. */
+    deliverOn: daySchema.optional(),
+    /** The order this one was copied from: its id, with its number kept as a memo; none for an order made new. */
+    copiedFrom: z
+      .strictObject({ id: filedIdSchema('orders'), number: documentNumberSchema })
+      .optional(),
+    /** The delivery of a confirmed order that was cancelled, and why: cleared when the order is given again. */
+    dropped: z
+      .strictObject({ number: documentNumberSchema, reason: cancelReasonSchema.optional() })
+      .optional(),
+    /** That the order was corrected while no delivery was live, until its next person has read it. Written by the corrections alone. */
+    corrected: correctedSchema.optional(),
+    /** The parts of the order delivered, one a delivery; none for an order delivered whole in one, or not yet. Written by the flow alone. */
+    delivered: z.array(deliveredPartSchema).max(PARTS_MAX).optional(),
+    /** The goods of the order left the warehouse and have not been received back: its delivery or the order itself was cancelled while they were out. They stay out whatever the status says, until "received back" clears this. Written by the flow alone. */
+    returning: z.literal(true).optional(),
+    /** The goods customers brought back after the delivery, oldest first; none for an order that nobody returned. The order stays fulfilled. Written by the return alone. */
+    returns: z.array(orderReturnSchema).max(RETURNS_MAX).optional(),
+    /** The sums taken against the order, oldest first; none for an order nobody paid. Its state is worked out from them (`paymentStateOf`). Written by the payment routes and the close of a driver's day alone. */
+    payments: z.array(paymentSchema).max(PAYMENTS_MAX).optional(),
+    /** The server's day at the confirm, for the order's goods held with no driver and day (`confirmFirst`); none for one confirmed before. */
+    confirmedOn: daySchema.optional(),
+    madeAt: z.number(),
+    extra: extraSchema,
+    schemaVersion: schemaVersionSchema.optional(),
+  })
+  .refine(totalMatchesLines, TOTAL_RULE);
 export type Order = z.infer<typeof orderSchema>;
 
 export const REQUEST_STATES = ['waiting', 'delivered', 'cancelled'] as const;
@@ -531,7 +571,8 @@ export const deliveryRequestSchema = z
     }),
     customer: orderCustomerSchema,
     lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
-    total: z.number().int().min(1).max(TOTAL_MAX),
+    /** The order's total as it was given: held exactly when every line is priced. */
+    total: z.number().int().min(1).max(TOTAL_MAX).optional(),
     madeAt: z.number(),
     deliveredAt: z.number().optional(),
     /** Why it was cancelled: its own cancel's, or its order's. */
@@ -546,7 +587,8 @@ export const deliveryRequestSchema = z
   .refine(
     (one) => one.state !== 'delivered' || one.deliveredAt !== undefined,
     'when it was delivered',
-  );
+  )
+  .refine(totalMatchesLines, TOTAL_RULE);
 export type DeliveryRequest = z.infer<typeof deliveryRequestSchema>;
 
 /** A customer as an order or a request kept them, with an empty phone or address filled from the
@@ -584,14 +626,22 @@ export function restOf(order: Pick<Order, 'lines' | 'delivered'>): OrderLine[] {
       const was = taken.get(productId) ?? { thousandths: 0, amount: 0 };
       taken.set(productId, {
         thousandths: was.thousandths + thousandthsOf(quantity),
-        amount: was.amount + amount,
+        amount: was.amount + (amount ?? 0),
       });
     }
   }
   return order.lines.flatMap((line) => {
     const took = taken.get(line.productId) ?? { thousandths: 0, amount: 0 };
     const left = thousandthsOf(line.quantity) - took.thousandths;
-    return left > 0 ? [{ ...line, quantity: left / 1000, amount: line.amount - took.amount }] : [];
+    return left > 0
+      ? [
+          requantified(
+            line,
+            left / 1000,
+            line.amount === undefined ? undefined : line.amount - took.amount,
+          ),
+        ]
+      : [];
   });
 }
 
@@ -661,9 +711,13 @@ export function partOf(
       lines.push(left);
       continue;
     }
+    if (left.price === undefined || left.amount === undefined) {
+      lines.push(requantified(left, quantity, undefined));
+      continue;
+    }
     const amount = Math.min(amountOf(left.price, quantity), left.amount - 1);
     if (amount < 1) return null;
-    lines.push({ ...left, quantity, amount });
+    lines.push(requantified(left, quantity, amount));
   }
   return lines.length > 0 ? lines : null;
 }
@@ -724,16 +778,17 @@ export function withoutRest(order: Order, reason?: string): Order {
     );
     if (parts.length === 0) return [];
     const thousandths = parts.reduce((sum, one) => sum + thousandthsOf(one.quantity), 0);
-    const amount = parts.reduce((sum, one) => sum + one.amount, 0);
-    return [{ ...line, quantity: thousandths / 1000, amount }];
+    const amount = totalOf(parts);
+    return [requantified(line, thousandths / 1000, amount)];
   });
-  const { status: _status, dropped: _dropped, ...rest } = order;
+  const { status: _status, dropped: _dropped, total: _total, ...rest } = order;
+  const total = totalOf(delivered);
   return {
     ...rest,
     state: 'fulfilled',
     request: null,
     lines: delivered,
-    total: delivered.reduce((sum, line) => sum + line.amount, 0),
+    ...(total === undefined ? {} : { total }),
     ...(reason === undefined ? {} : { cancelReason: reason }),
   };
 }
@@ -1026,30 +1081,39 @@ export const paidOf = (order: Pick<Order, 'payments'>) =>
   (order.payments ?? []).reduce((sum, one) => sum + (one.cancelled ? 0 : one.amount), 0);
 
 /** What is still to take: the total less what was taken, never below 0. */
-export const leftOf = (order: Pick<Order, 'total' | 'payments'>) =>
+export const leftOf = (order: Pick<Order, 'payments'> & { total: number }) =>
   Math.max(0, order.total - paidOf(order));
 
 /** What was taken past the total (a total that dropped, or a close of a note already paid), never below 0. */
-export const overOf = (order: Pick<Order, 'total' | 'payments'>) =>
+export const overOf = (order: Pick<Order, 'payments'> & { total: number }) =>
   Math.max(0, paidOf(order) - order.total);
 
 export const PAYMENT_STATES = ['unpaid', 'partial', 'paid'] as const;
 export type PaymentState = (typeof PAYMENT_STATES)[number];
 
 /** An order's payment state, worked out and never typed: nothing taken is unpaid, less than the total partial, the total or more paid. */
-export const paymentStateOf = (order: Pick<Order, 'total' | 'payments'>): PaymentState => {
+export const paymentStateOf = (
+  order: Pick<Order, 'payments'> & { total: number },
+): PaymentState => {
   const paid = paidOf(order);
   if (paid === 0) return 'unpaid';
   return paid < order.total ? 'partial' : 'paid';
 };
 
-/** Whether the order's payment state is shown: a confirmed or fulfilled order, or any holding a payment. */
-export const paymentShown = (order: Pick<Order, 'state' | 'payments'>) =>
-  order.state === 'confirmed' || order.state === 'fulfilled' || (order.payments ?? []).length > 0;
+/** Whether the order's payment state is shown: a confirmed or fulfilled order, or any holding a payment, and holding a
+ * total (an order of products with no price has no money to collect). */
+export const paymentShown = <T extends Pick<Order, 'state' | 'total' | 'payments'>>(
+  order: T,
+): order is T & { total: number } =>
+  order.total !== undefined &&
+  (order.state === 'confirmed' || order.state === 'fulfilled' || (order.payments ?? []).length > 0);
 
-/** Whether an order takes a payment: confirmed or fulfilled; a draft and a cancelled order take none. */
-export const mayTakePayment = (order: Pick<Order, 'state'>) =>
-  order.state === 'confirmed' || order.state === 'fulfilled';
+/** Whether an order takes a payment: confirmed or fulfilled and holding a total; a draft, a cancelled order and one with
+ * no total take none. */
+export const mayTakePayment = <T extends Pick<Order, 'state' | 'total'>>(
+  order: T,
+): order is T & { total: number } =>
+  order.total !== undefined && (order.state === 'confirmed' || order.state === 'fulfilled');
 
 /** A payment recorded by hand: its id (made by the page), the amount, the day, how and a note. */
 export const paymentRequestSchema = z.strictObject({
@@ -1067,7 +1131,7 @@ export const cancelPaymentRequestSchema = z.strictObject({
 });
 export type CancelPaymentRequest = z.infer<typeof cancelPaymentRequestSchema>;
 
-/** Why an order refuses a payment, or none: `not-open` (a draft or cancelled order: a 409), `too-many` (the order holds
+/** Why an order refuses a payment, or none: `not-open` (a draft or cancelled order, or one with no total: a 409), `too-many` (the order holds
  * `PAYMENTS_MAX`), `over` (more than is left), `day-ahead` and `day-behind` (the day is not today or up to
  * `ORDER_BEHIND_DAYS` back). */
 export function paymentProblem(
@@ -1114,8 +1178,10 @@ export type MoveDeliveryRequest = z.infer<typeof moveDeliveryRequestSchema>;
 
 /** A line's amount, and why an order cannot be priced. */
 export type Priced =
-  | { kind: 'priced'; lines: OrderLine[]; total: number }
+  | { kind: 'priced'; lines: OrderLine[]; total?: number }
   | { kind: 'unknown'; productId: string }
+  /** With prices required, a product that holds none. */
+  | { kind: 'unpriced'; productId: string }
   | { kind: 'too-large' };
 
 /** What a save or a confirm of a draft says when the customer or a product it names has been deleted: the
@@ -1123,53 +1189,82 @@ export type Priced =
  * product that never was is no different: the id is not in the lists. */
 export const GONE_CUSTOMER = 'customer-gone';
 const GONE_PRODUCT = 'product-gone:';
+const UNPRICED_PRODUCT = 'product-unpriced:';
 /** A product gone, by its id and, where the draft's own lines still hold it, its code. */
 export const goneProduct = (productId: string, code?: string) =>
   `${GONE_PRODUCT}${productId}${code ? `:${code}` : ''}`;
-/** The record a refusal's `details` says is gone, or null when they say nothing of the kind. */
+/** A product with no price where one is required, by its id and, where the draft's own lines hold it, its code. */
+export const unpricedProduct = (productId: string, code?: string) =>
+  `${UNPRICED_PRODUCT}${productId}${code ? `:${code}` : ''}`;
+/** The record a refusal's `details` says is gone, or has no price where one is required, or null when they say nothing of the kind. */
 export function goneOf(
   details: string | null | undefined,
-): { kind: 'customer' } | { kind: 'product'; code: string | null } | null {
+):
+  | { kind: 'customer' }
+  | { kind: 'product'; code: string | null }
+  | { kind: 'unpriced'; code: string | null }
+  | null {
   if (details === GONE_CUSTOMER) return { kind: 'customer' };
-  if (!details?.startsWith(GONE_PRODUCT)) return null;
-  const [, code] = details.slice(GONE_PRODUCT.length).split(':');
-  return { kind: 'product', code: code ?? null };
+  const kind = details?.startsWith(GONE_PRODUCT)
+    ? ('product' as const)
+    : details?.startsWith(UNPRICED_PRODUCT)
+      ? ('unpriced' as const)
+      : null;
+  if (!details || kind === null) return null;
+  const [, code] = details
+    .slice((kind === 'product' ? GONE_PRODUCT : UNPRICED_PRODUCT).length)
+    .split(':');
+  return { kind, code: code ?? null };
+}
+
+/** A line of a product's values and a quantity: priced where the product holds a price, else with neither price nor amount. */
+const lineOf = (
+  productId: string,
+  { code, name, unit, price }: Pick<OrderLine, 'code' | 'name' | 'unit' | 'price'>,
+  quantity: number,
+): OrderLine => ({
+  productId,
+  code,
+  name,
+  unit,
+  quantity,
+  ...(price === undefined ? {} : { price, amount: amountOf(price, quantity) }),
+});
+
+/** What priced lines come to: the lines and, where every one is priced, their total; none past `TOTAL_MAX`. */
+function pricedAs(lines: OrderLine[]): Priced {
+  const total = totalOf(lines);
+  if (total !== undefined && total > TOTAL_MAX) return { kind: 'too-large' };
+  return { kind: 'priced', lines, ...(total === undefined ? {} : { total }) };
 }
 
 /** The lines priced at the products' prices: each line takes the product's code, name, unit and
- * price as they are now, and the amount is `amountOf` the price and the quantity; the total is their sum. An id the
- * list lacks, or a total past `TOTAL_MAX`, prices nothing. */
+ * price as they are now, and the amount is `amountOf` the price and the quantity; the total is their sum where every line
+ * is priced, none otherwise. An id the list lacks, a product with no price while `pricesRequired`, or a total past
+ * `TOTAL_MAX`, prices nothing. */
 export function priceLines(
   asked: readonly { productId: string; quantity: number }[],
   products: readonly Product[],
+  pricesRequired: boolean,
 ): Priced {
   const lines: OrderLine[] = [];
   for (const { productId, quantity } of asked) {
     const product = products.find((candidate) => candidate.id === productId);
     if (!product) return { kind: 'unknown', productId };
-    const { id, code, name, unit, price } = product;
-    lines.push({
-      productId: id,
-      code,
-      name,
-      unit,
-      price,
-      quantity,
-      amount: amountOf(price, quantity),
-    });
+    if (pricesRequired && product.price === undefined) return { kind: 'unpriced', productId };
+    lines.push(lineOf(product.id, product, quantity));
   }
-  const total = lines.reduce((sum, line) => sum + line.amount, 0);
-  if (total > TOTAL_MAX) return { kind: 'too-large' };
-  return { kind: 'priced', lines, total };
+  return pricedAs(lines);
 }
 
-/** The lines of a correction: a line the order held keeps its code, name, unit and price (only its quantity and so its
- * amount change), a line added takes the product's as they are today. An id the list lacks and the order never held, or a
- * total past `TOTAL_MAX`, prices nothing. */
+/** The lines of a correction: a line the order held keeps its code, name, unit and price, or none (only its quantity and so its
+ * amount change), a line added takes the product's as they are today. An id the list lacks and the order never held, a
+ * line added of a product with no price while `pricesRequired`, or a total past `TOTAL_MAX`, prices nothing. */
 export function correctedLines(
   held: readonly OrderLine[],
   asked: readonly { productId: string; quantity: number }[],
   products: readonly Product[],
+  pricesRequired: boolean,
 ): Priced {
   const lines: OrderLine[] = [];
   for (const { productId, quantity } of asked) {
@@ -1177,12 +1272,12 @@ export function correctedLines(
     const product = products.find((candidate) => candidate.id === productId);
     const source = kept ?? product;
     if (!source) return { kind: 'unknown', productId };
-    const { code, name, unit, price } = source;
-    lines.push({ productId, code, name, unit, price, quantity, amount: amountOf(price, quantity) });
+    if (!kept && pricesRequired && source.price === undefined) {
+      return { kind: 'unpriced', productId };
+    }
+    lines.push(lineOf(productId, source, quantity));
   }
-  const total = lines.reduce((sum, line) => sum + line.amount, 0);
-  if (total > TOTAL_MAX) return { kind: 'too-large' };
-  return { kind: 'priced', lines, total };
+  return pricedAs(lines);
 }
 
 /** The orders' list order: the newest day first, and within a day the later code first (`numberOrder`). */

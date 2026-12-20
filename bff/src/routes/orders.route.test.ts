@@ -1440,9 +1440,9 @@ describe('an order delivered in parts', () => {
     const done = await w.storedOrder(draft.record.id);
     expect(done).toMatchObject({ state: 'fulfilled' });
     expect(done.delivered).toHaveLength(2);
-    const carried = [sent.record, second].flatMap((one) => one.lines.map((line) => line.amount));
+    const carried = [sent.record, second].flatMap((one) => one.lines.map((line) => line.amount!));
     expect(carried.reduce((sum, amount) => sum + amount, 0)).toBe(done.total);
-    expect(sent.record.total + second.total).toBe(done.total);
+    expect(sent.record.total! + second.total!).toBe(done.total);
   });
 
   it('part-give#2: refuses a part past a line’s rest, a product that is not the order’s, and half of one, 400, writing nothing', async () => {

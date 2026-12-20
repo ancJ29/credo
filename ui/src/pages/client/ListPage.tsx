@@ -95,13 +95,18 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   const more = useMoreWay();
   // The table's columns are the person's to choose, from a PC's width alone: the company's ticks and the kind's own are where they start.
   // The products' two figures are columns a person may tick, for whoever may see the products.
+  const holdsPrice =
+    loaded.data?.records.some(({ record }) => 'price' in record && record.price !== undefined) ??
+    false;
   const table = kindTable({
     kind,
     fields,
     language,
     t,
     stock: can(page.user, `${kind}.canView`),
-    prices: seesPrices(page.user),
+    // The price column is drawn when some product holds a price: a company that typed none sees no money column.
+    prices: seesPrices(page.user) && holdsPrice,
+    priceRequired: page.prices !== false,
   });
   const { drawn: columns, button: columnChoice } = useColumnChoice({
     keep: page.shownColumns?.(kind),
@@ -163,8 +168,9 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   };
   const checking = loaded.checking || (stockDrawn && figures.checking);
   const prices = seesPrices(page.user);
-  // A product is added with its price, so only whoever sees prices adds one.
-  const mayAdd = can(page.user, `${kind}.canCreate`) && (kind !== 'products' || prices);
+  // A product is added with its price while the company requires one, so only whoever sees prices adds one then.
+  const mayAdd =
+    can(page.user, `${kind}.canCreate`) && (kind !== 'products' || prices || page.prices === false);
   const mayEdit = can(page.user, `${kind}.canEdit`);
   const widthKeep = page.columnWidths?.(kind);
   // The add's address carries the list's narrowing, so closing the window returns to the list as it was.

@@ -585,6 +585,50 @@ describe('a client’s settings as a file, for the operator', () => {
       ).toBeTruthy();
     });
 
+    it('A file that names no choice about prices leaves the company’s own: the save sends it as it is held', async () => {
+      const { api } = open();
+      const noChoice = { ...DEMO_CONFIG, name: 'Hoa Sen Mới' } as Partial<typeof DEMO_CONFIG>;
+      delete noChoice.prices;
+      await choose(
+        textFile(settingsFileOf({ settings: noChoice as typeof DEMO_CONFIG }, DEMO_CODE)),
+      );
+      await screen.findByTestId('save-bar');
+
+      await userEvent.click(save());
+
+      await waitFor(() => expect(api.setClientSettings).toHaveBeenCalledOnce());
+      expect(api.setClientSettings.mock.calls[0][1].config).toEqual({
+        ...DEMO_CONFIG,
+        name: 'Hoa Sen Mới',
+      });
+    });
+
+    it('A file that names a choice about prices sets it, and the table says it by its word, the company’s own “yes” or “no”', async () => {
+      const { api } = open();
+      await choose(demoFile({ prices: false }));
+
+      expect(await screen.findByText(words.settings.prices.switch)).toBeTruthy();
+      await userEvent.click(save());
+
+      await waitFor(() => expect(api.setClientSettings).toHaveBeenCalledOnce());
+      expect(api.setClientSettings.mock.calls[0][1].config.prices).toBe(false);
+    });
+
+    it('A company that has chosen nothing about prices shows a blank beside the file’s choice', async () => {
+      open({
+        override: (spied, original) =>
+          spied.getClientSettings.mockImplementation(async (code) => {
+            const doc = await original.getClientSettings(code);
+            const { prices: _none, ...config } = doc.config;
+            return { ...doc, config };
+          }),
+      });
+      await choose(demoFile({ prices: false }));
+
+      const row = (await screen.findByText(words.settings.prices.switch)).closest('tr')!;
+      expect(within(row).getByText(file.blank)).toBeTruthy();
+    });
+
     it('Save sends the file’s settings whole, once, with the version read; saved, “Saved” stands by the title, the file is cleared and the mark fades', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const { api } = open();

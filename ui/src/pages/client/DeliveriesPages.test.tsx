@@ -112,7 +112,7 @@ describe('the delivery requests', () => {
         one.customer.name,
         one.customer.extra['address'],
         one.order.number,
-        money(one.total),
+        money(one.total!),
         {
           waiting: flowWord('request', 'waiting'),
           delivered: words.orders.state.delivered,
@@ -262,7 +262,7 @@ describe('a delivery request opened', () => {
     ).toBeTruthy();
     // the money to collect, in the first tab
     expect(screen.getByText(words.orders.collectTotal)).toBeTruthy();
-    expect(screen.getByText(money(waiting.total))).toBeTruthy();
+    expect(screen.getByText(money(waiting.total!))).toBeTruthy();
     // the lines, in their tab: a row a line, its quantity, unit and price under its name, its amount at the end, then the total
     await userEvent.click(screen.getByRole('tab', { name: words.orders.lines }));
     const rows = waiting.lines.map((line) => noteRow(line).textContent);
@@ -272,11 +272,11 @@ describe('a delivery request opened', () => {
           `${line.code} · ${line.name}${words.orders.lineEach
             .replace('{{quantity}}', new Intl.NumberFormat('en').format(line.quantity))
             .replace('{{unit}}', line.unit)
-            .replace('{{price}}', money(line.price))}${money(line.amount)}`,
+            .replace('{{price}}', money(line.price!))}${money(line.amount!)}`,
       ),
     );
     expect(screen.getByText(words.orders.total).parentElement!.parentElement!.textContent).toBe(
-      `${words.orders.total}${money(waiting.total)}`,
+      `${words.orders.total}${money(waiting.total!)}`,
     );
   });
 
@@ -373,7 +373,7 @@ describe('a delivery request opened on a phone', () => {
     expect(
       screen.getByRole('tab', { name: words.orders.tabInfo }).getAttribute('aria-selected'),
     ).toBe('true');
-    expect(screen.getByText(money(waiting.total))).toBeTruthy();
+    expect(screen.getByText(money(waiting.total!))).toBeTruthy();
     await userEvent.click(screen.getByRole('tab', { name: words.orders.lines }));
     expect(screen.getByText(waiting.lines[0].name, { exact: false })).toBeTruthy();
     // No proof of a request not delivered, and the cancel is the page's last press (no danger zone).
@@ -955,7 +955,7 @@ describe('a delivery’s page and list of someone who is drawn no sum, and of a 
     const phone = openApp('/deliveries', { as: LAN, override: seesNoMoney });
     await wholeLine();
     expect(await screen.findAllByRole('heading', { level: 3 })).not.toHaveLength(0);
-    expect(document.body.textContent).not.toContain(money(today[0].total));
+    expect(document.body.textContent).not.toContain(money(today[0].total!));
     phone.unmount();
 
     openApp(deliveriesAddress(DEMO_TODAY, addDays(DEMO_TODAY, 1)), {
@@ -964,7 +964,7 @@ describe('a delivery’s page and list of someone who is drawn no sum, and of a 
     });
     await wholeLine();
     expect(await screen.findAllByRole('heading', { level: 3 })).not.toHaveLength(0);
-    expect(document.body.textContent).not.toContain(money(today[0].total));
+    expect(document.body.textContent).not.toContain(money(today[0].total!));
   });
 
   it('a request with a map link shows it beside its address in the table, and a press on the link does not open the sheet', async () => {

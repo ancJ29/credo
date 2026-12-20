@@ -149,18 +149,16 @@ export function SettingsLanding({
   const { t } = useTranslation();
   const more = useMoreWay();
   const live = (group: SettingsGroup) =>
-    // The statuses' and the two codes' pages have no tick for credo to hide them: they are always shown.
+    // The statuses', the two codes' and the prices' pages have no tick for credo to hide them: they are always shown.
     (group.id === 'flow' ||
+      group.id === 'prices' ||
       group.id === 'orders' ||
       group.id === 'deliveries' ||
       shown?.[group.id] !== false) &&
     (!isApart(group) || (user !== undefined && group.allowed(user)));
-  // Credo hides every group the person could open: the landing says who sets the company's settings.
-  const noneShown = !GROUPS.some(live);
   return (
     <Stack gap="xl">
       <PageHeader title={t('settings.title')} level="list" phoneBack={more} />
-      {noneShown && <Text {...TYPE.body}>{t('settings.noneShown')}</Text>}
       <div className={classes.columns}>
         {SECTIONS.map(({ section, word }) => {
           const groups = GROUPS.filter((group) => group.section === section).filter(live);

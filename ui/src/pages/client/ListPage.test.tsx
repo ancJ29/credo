@@ -144,7 +144,7 @@ describe('the customers and the products', () => {
       DEMO_PRODUCTS.map((one) => [
         `${one.name}${one.code}`,
         one.unit,
-        new Intl.NumberFormat('en').format(one.price),
+        new Intl.NumberFormat('en').format(one.price!),
         one.stocked ? words.lists.yes : words.lists.no,
         (one.extra['brand'] as string | undefined) ?? '—',
         '',
@@ -718,7 +718,7 @@ describe('the customers and the products', () => {
     const unit = card(words.lists.products.unitPrice);
     expect(unit.getByText(noted.unit)).toBeTruthy();
     expect(
-      unit.getByText(new RegExp(new Intl.NumberFormat('en').format(noted.price))),
+      unit.getByText(new RegExp(new Intl.NumberFormat('en').format(noted.price!))),
     ).toBeTruthy();
     // a product kept in stock draws its figures, which already say so: no “Có” beside them
     if (noted.stocked) {
@@ -751,7 +751,7 @@ describe('the customers and the products', () => {
           name: starting(words.lists.columns.price),
         }),
       ),
-    ).toBe(new Intl.NumberFormat('en').format(noted.price));
+    ).toBe(new Intl.NumberFormat('en').format(noted.price!));
     expect(
       card(words.lists.products.stock).getByRole<HTMLInputElement>('switch', {
         name: words.lists.columns.stocked,
@@ -770,7 +770,7 @@ describe('the customers and the products', () => {
         screen
           .getByRole('heading', { level: 3, name: wordsVi.lists.products.unitPrice })
           .closest('section')!,
-      ).getByText(new RegExp(new Intl.NumberFormat('vi').format(noted.price))),
+      ).getByText(new RegExp(new Intl.NumberFormat('vi').format(noted.price!))),
     ).toBeTruthy();
   });
 
@@ -892,7 +892,7 @@ describe('the customers and the products', () => {
     expect(screen.getByText(noted.unit)).toBeTruthy();
     // Without `prices.canView` the page draws no price at all.
     expect(
-      screen.queryByText(new RegExp(new Intl.NumberFormat('en').format(noted.price))),
+      screen.queryByText(new RegExp(new Intl.NumberFormat('en').format(noted.price!))),
     ).toBeNull();
     expect(screen.getByRole('heading', { level: 3, name: words.lists.columns.unit })).toBeTruthy();
     expect(screen.getByText(noted.extra['note'] as string)).toBeTruthy();
@@ -1741,7 +1741,7 @@ describe('the customers and the products on a phone', () => {
 
     const product = DEMO_PRODUCTS[0];
     await screen.findByRole('button', { name: product.name });
-    const amount = new Intl.NumberFormat('vi').format(product.price);
+    const amount = new Intl.NumberFormat('vi').format(product.price!);
     expect(
       screen.getAllByText(
         `${product.code} · ${wordsVi.orders.money.replace('{{amount}}', amount)}/${product.unit}`,
@@ -1937,7 +1937,7 @@ describe('the customers and the products on a phone', () => {
       const unitPriceLine = words.lists.products.priceLine
         .replace(
           '{{price}}',
-          words.orders.money.replace('{{amount}}', new Intl.NumberFormat('en').format(one.price)),
+          words.orders.money.replace('{{amount}}', new Intl.NumberFormat('en').format(one.price!)),
         )
         .replace('{{unit}}', one.unit);
       expect(lineOf(words.lists.products.unitPrice)).toBe(unitPriceLine);

@@ -3,6 +3,7 @@ import {
   DELIVER_DATE_REFUSED,
   GONE_CUSTOMER,
   goneProduct,
+  unpricedProduct,
   LIST_FULL,
   ORDER_DATE_REFUSED,
   PAGE_BEHIND,
@@ -26,6 +27,10 @@ describe('the words of a failed save', () => {
     expect(failedWords(t, 'general', GONE_CUSTOMER)).toBe('orders.customerGone');
     expect(failedWords(t, 'general', goneProduct('id-1', 'P-1'))).toBe('orders.productGone:P-1');
     expect(failedWords(t, 'general', goneProduct('id-1'))).toBe('orders.lineGone');
+    expect(failedWords(t, 'general', unpricedProduct('id-1', 'P-1'))).toBe(
+      'orders.productUnpriced:P-1',
+    );
+    expect(failedWords(t, 'general', unpricedProduct('id-1'))).toBe('orders.lineUnpriced');
     expect(failedWords(t, 'general', WRONG_DATE)).toBe('orders.wrongDate');
     expect(failedWords(t, 'general', ORDER_DATE_REFUSED)).toBe('orders.orderDateRefused');
     expect(failedWords(t, 'general', DELIVER_DATE_REFUSED)).toBe('orders.deliverDateRefused');

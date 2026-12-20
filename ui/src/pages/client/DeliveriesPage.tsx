@@ -73,7 +73,7 @@ export function DeliveriesPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   // The sum a delivery collects is drawn to whoever delivers or sees prices.
-  const collects = seesCollect(page.user);
+  const seesSum = seesCollect(page.user);
   const [params, setParams] = useSearchParams();
   const asked = daySchema.safeParse(params.get(DAY_KEY));
   const day = asked.success ? asked.data : page.today();
@@ -95,6 +95,8 @@ export function DeliveriesPage(page: PageProps) {
   // The days' closes belong to one day: a range reads none (a copy not enabled stays loading, so it is left out of what the page waits for).
   const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true, enabled: !inRange });
   const rows = copy.data?.records.map(({ record }) => record) ?? [];
+  // A sum is drawn where some note holds a total: a company that typed no price sees no money on its notes.
+  const collects = seesSum && rows.some((row) => row.total !== undefined);
   const closedDays = closedCopy.data?.records.map(({ record }) => record) ?? [];
   const dayRows = [...new Set(rows.map((row) => row.day))].map((one) => ({
     day: one,
@@ -172,7 +174,10 @@ export function DeliveriesPage(page: PageProps) {
                 rows: mine.map((request) =>
                   rowOf(
                     request,
-                    [collects ? money(request.total) : undefined, request.driver.name],
+                    [
+                      collects && request.total !== undefined ? money(request.total) : undefined,
+                      request.driver.name,
+                    ],
                     { state: true },
                   ),
                 ),
@@ -213,13 +218,16 @@ export function DeliveriesPage(page: PageProps) {
                   today={page.today()}
                   whole={made.whole}
                   wide={wide}
-                  collects={collects}
+                  collects={seesSum && mine.some((note) => note.total !== undefined)}
                   // A closed day's sum is the one it was closed on: a delivery made beside it is not in it.
                   toCollect={closed ? closed.toCollect : figures.toCollect}
                   delivered={figures.delivered.length}
                   closed={closed}
                   language={language}
-                  cells={withTotal(['customer', 'address', 'order'], collects)}
+                  cells={withTotal(
+                    ['customer', 'address', 'order'],
+                    seesSum && mine.some((note) => note.total !== undefined),
+                  )}
                   word={wordOf}
                   colour={colourOf}
                   icon={iconOf}

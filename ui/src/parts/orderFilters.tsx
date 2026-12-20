@@ -45,6 +45,7 @@ export function orderFilters(
   wordOf: (status: string) => string,
   t: TFunction,
   turns = false,
+  payments = true,
 ): OrderFilter[] {
   const all = t('staff.pickAll');
   const dayWords: Record<OrderDay, string> = {
@@ -74,23 +75,30 @@ export function orderFilters(
       set: criteria.day !== '',
       choose: (value) => ({ day: ORDER_DAYS.find((day) => day === value) ?? '' }),
     },
-    {
-      key: 'payment',
-      label: t('payments.filter'),
-      all,
-      choices: PAYMENT_STATES.map((state) => ({
-        value: state,
-        label: t(`payments.state.${state}`),
-      })),
-      chosen: criteria.payment.join(','),
-      multi: true,
-      set: criteria.payment.length > 0,
-      choose: (value) => ({
-        payment: value
-          .split(',')
-          .filter((one): one is PaymentState => PAYMENT_STATES.some((state) => state === one)),
-      }),
-    },
+    // The payment filter is drawn with the payment column: where no order holds a total there is no money to filter by.
+    ...(payments
+      ? [
+          {
+            key: 'payment' as const,
+            label: t('payments.filter'),
+            all,
+            choices: PAYMENT_STATES.map((state) => ({
+              value: state,
+              label: t(`payments.state.${state}`),
+            })),
+            chosen: criteria.payment.join(','),
+            multi: true,
+            set: criteria.payment.length > 0,
+            choose: (value: string) => ({
+              payment: value
+                .split(',')
+                .filter((one): one is PaymentState =>
+                  PAYMENT_STATES.some((state) => state === one),
+                ),
+            }),
+          },
+        ]
+      : []),
     {
       key: 'only',
       label: t('orders.filterOnly'),

@@ -62,6 +62,8 @@ type SceneOptions = {
   ownStatuses?: boolean | 'prepared' | 'warehouse' | 'turns';
   /** The company runs credo's own confirm and give press: the legacy statuses without confirm-first. */
   bareFlow?: true;
+  /** The company chose prices optional (`off`), and holds the first product's price alone (`some`) or none (`none`). */
+  prices?: 'off' | 'some' | 'none';
   language: Language;
 };
 
@@ -98,6 +100,7 @@ export function sceneParts({
   photoLost,
   ownStatuses,
   bareFlow,
+  prices,
   language,
 }: SceneOptions) {
   const found = as === undefined ? null : DEMO_EMPLOYEES.find((person) => person.code === as);
@@ -122,6 +125,7 @@ export function sceneParts({
       firstSetup,
       noQr,
       photoLost,
+      prices,
       ...(ownStatuses ? { flow: ownFlowOf(ownStatuses) } : bareFlow ? { flow: BARE_FLOW } : {}),
     }),
     device,

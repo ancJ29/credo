@@ -54,6 +54,7 @@ export function ProductForm({
   taken = false,
   holderOf = () => null,
   prices = true,
+  priceRequired = true,
 }: {
   doc: ProductDoc;
   /** The company's own fields of its products, as they stood when the form was drawn. */
@@ -74,6 +75,8 @@ export function ProductForm({
   holderOf?: (code: string) => string | null;
   /** Whether the person sees prices: without it the price box and line are not drawn and the price read goes back unchanged. */
   prices?: boolean;
+  /** Whether the company requires a price: the box is required (and marked) then, and a price left empty is none, never 0. */
+  priceRequired?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
@@ -83,7 +86,7 @@ export function ProductForm({
   const [first] = useState(() => ({
     name: product.name,
     unit: product.unit,
-    price: product.price,
+    price: product.price ?? '',
     stocked: product.stocked,
     note: textIn(product.extra['note']),
   }));
@@ -103,7 +106,11 @@ export function ProductForm({
   // The rule lives in the shared schemas, the BFF's authority too: the form only asks them.
   const nameValue = nameSchema.safeParse(name);
   const unitValue = unitSchema.safeParse(unit);
-  const priceValue = priceSchema.safeParse(price);
+  // A price left empty is none where the company does not require one: never a 0.
+  const priceValue =
+    price === '' && !priceRequired
+      ? ({ success: true, data: undefined } as const)
+      : priceSchema.safeParse(price);
   // A note left as it was keeps its key, even one that is not text; an emptied one removes it.
   const extra = mergeExtra(product.extra, {
     ...(note === first.note ? {} : { note: note.trim() || undefined }),
@@ -201,7 +208,7 @@ export function ProductForm({
       icon={<IconAdjustmentsHorizontal size={ICON_SIZES.inline} />}
       title={t(prices ? 'lists.products.unitPrice' : 'lists.columns.unit')}
       line={
-        prices
+        prices && product.price !== undefined
           ? t('lists.products.priceLine', { price: money(product.price), unit: product.unit })
           : product.unit
       }
@@ -218,7 +225,7 @@ export function ProductForm({
           {prices && (
             <NumberInput
               label={t('lists.columns.price')}
-              required
+              required={priceRequired}
               // Nothing is cut or clamped by the box: what is typed or pasted stays as it is,
               // and the shared schema refuses a minus, a decimal or a size out of range.
               hideControls
@@ -239,7 +246,18 @@ export function ProductForm({
       ) : (
         <FieldPair>
           <DetailField label={t('lists.columns.unit')} value={product.unit} />
-          {prices && <DetailField label={t('lists.columns.price')} value={money(product.price)} />}
+          {prices && (
+            <DetailField
+              label={t('lists.columns.price')}
+              value={
+                product.price === undefined
+                  ? priceRequired
+                    ? t('lists.products.noPrice')
+                    : ''
+                  : money(product.price)
+              }
+            />
+          )}
         </FieldPair>
       )}
     </SectionCard>

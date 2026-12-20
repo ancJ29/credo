@@ -216,8 +216,8 @@ describe('a waiting delivery note’s parts', () => {
     expect(
       screen.getByText(`${new Intl.NumberFormat('en').format(line.quantity)} ${line.unit}`),
     ).toBeTruthy();
-    expect(screen.queryByText(money(line.amount))).toBeNull();
-    expect(screen.queryByText(money(line.price), { exact: false })).toBeNull();
+    expect(screen.queryByText(money(line.amount!))).toBeNull();
+    expect(screen.queryByText(money(line.price!), { exact: false })).toBeNull();
   });
 });
 
