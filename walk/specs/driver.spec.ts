@@ -9,7 +9,16 @@ import {
 } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { allDaysRead, ordersOf, required, shot, showSideMenu, staffOf, WIDTHS } from '../support';
+import {
+  allDaysRead,
+  ordersOf,
+  required,
+  shot,
+  showSideMenu,
+  staffOf,
+  steadyLine,
+  WIDTHS,
+} from '../support';
 
 /**
  * The driver's phone: the walk of six screens, each in Vietnamese and in English at the three widths
@@ -304,6 +313,9 @@ async function walk(page: Page, language: Language, width: number) {
     page.getByText(new RegExp(`^${pattern(words.myDeliveries.doneAt)}$`));
   await expect(caption().first()).toBeVisible();
   // The photos are masked on both sides: the stack's carry the server's own minute, the fake's the story clock, and with them unmasked on one side only the bottom bar would show through one mask and not the other.
+  // Their words vary in length from pass to pass and can wrap: each gets a fixed stand-in of its own words before the mask.
+  await steadyLine(caption(), [words.orders.proofTaken, words.orders.proofTakenFile]);
+  await steadyLine(deliveredAt(), [words.myDeliveries.doneAt]);
   await at('driver-4-delivered', [caption(), deliveredAt(), proofs]);
 
   // 5. A send that failed, the photo kept. On the stack the BFF's answer is a stubbed 503.

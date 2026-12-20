@@ -263,6 +263,36 @@ export async function boxFigures(group: Locator): Promise<Locator[]> {
 }
 const FIGURES = 'data-walk-box-figures';
 
+/** A line that says who did something and when (`{{name}}`, `{{time}}`, `{{day}}` in its words) gets one fixed stand-in text before its picture, whatever it held. The fake says its story's clock and a stack the real one, and a name or a time of one or two digits can wrap a line or not; a mask hides the words, not their length, so the box under it would differ from pass to pass and move what is below. The stand-in is the line's own words with fixed values, the same on every pass, and still matches the lookup that masks it. `templates` are the words the line can hold (a screen may show one of several). Call it just before the picture, after the line is read; it fails when no line is found. */
+export async function steadyLine(lines: Locator, templates: string[]): Promise<void> {
+  const parts = templates.map((template) => template.split(/\{\{\w+\}\}/));
+  const steadied = await lines.evaluateAll(
+    (elements, [all, words]) => {
+      const fixed: Record<string, string> = {
+        name: 'Nguyen Van An',
+        time: '00:00',
+        day: '00/00/0000',
+      };
+      const escape = (part: string) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      let count = 0;
+      for (const element of elements) {
+        const text = element.textContent ?? '';
+        const at = all.findIndex((pieces) =>
+          new RegExp(`^${pieces.map(escape).join('.+')}$`).test(text),
+        );
+        if (at < 0) continue;
+        element.replaceChildren(
+          words[at].replace(/\{\{(\w+)\}\}/g, (_, key: string) => fixed[key] ?? '0'),
+        );
+        count++;
+      }
+      return count;
+    },
+    [parts, templates] as [string[][], string[]],
+  );
+  expect(steadied, 'a line to steady is on the page').toBeGreaterThan(0);
+}
+
 /** A mask for the time stamps of a person's history (`data-testid="history-when"`, the time of day alone: the
  * day is the heading over the rows). The times are the run's own on a stack and one fixed time on the fake, so the
  * element's own box can be a digit wider or narrower from one to the other. The mask is therefore a block of one

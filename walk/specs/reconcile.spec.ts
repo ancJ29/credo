@@ -10,7 +10,7 @@ import {
 import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { allDaysRead, deliveriesOf, required, shot, staffOf, WIDTHS } from '../support';
+import { allDaysRead, deliveriesOf, required, shot, staffOf, steadyLine, WIDTHS } from '../support';
 
 /**
  * Each driver's day settled: the office's walk of nine screens, each in Vietnamese and in English at
@@ -220,6 +220,9 @@ async function walk(page: Page, language: Language, width: number) {
         .join('.+')}$`,
     ),
   );
+  // The line's words differ in length from pass to pass (who closed it, the minute, the day), and a longer line wraps and moves
+  // the box and all below it: the line gets a fixed stand-in of its own words first, then the mask hides it.
+  await steadyLine(closedLine, [words.reconcile.closedLine]);
   await at('reconcile-5-closed', [closedLine]);
 
   // 6. Yesterday: every driver's day closed, one short.
