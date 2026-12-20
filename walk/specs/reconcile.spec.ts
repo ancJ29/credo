@@ -9,7 +9,7 @@ import {
 } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { allDaysRead, deliveriesOf, required, shot, staffOf, WIDTHS } from '../support';
 
 /**
@@ -147,7 +147,7 @@ async function driverDelivers(page: Page, client: Seeded) {
 }
 
 async function walk(page: Page, language: Language, width: number) {
-  const at = (screen: string) => shot(page, screen, language, width);
+  const at = (screen: string, mask: Locator[] = []) => shot(page, screen, language, width, mask);
   const words = DICTIONARIES[language];
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
@@ -210,7 +210,17 @@ async function walk(page: Page, language: Language, width: number) {
   // At every width the closed box leads the money card, and the cash is read as text beside its label (no box).
   await expect(page.getByText(words.reconcile.closedTitle, { exact: true })).toBeVisible();
   await expect(page.getByText(words.reconcile.cash, { exact: true })).toBeVisible();
-  await at('reconcile-5-closed');
+  // The closed box says when the close was made: the fake's story clock on one side, the server's real time on the stack, so
+  // the line is masked (a block as wide as the box on both sides; a mask hides the words, not their length).
+  const closedLine: Locator = page.getByText(
+    new RegExp(
+      `^${words.reconcile.closedLine
+        .split(/\{\{\w+\}\}/)
+        .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .join('.+')}$`,
+    ),
+  );
+  await at('reconcile-5-closed', [closedLine]);
 
   // 6. Yesterday: every driver's day closed, one short.
   await open(page, language, { path: `/deliveries?day=${YESTERDAY}` });

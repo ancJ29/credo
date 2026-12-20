@@ -192,7 +192,6 @@ export const BARE_FLOW: FlowConfig = {
 export const DEFAULT_FLOW: FlowConfig = {
   kinds: {
     order: {
-      confirmFirst: true,
       statuses: [
         {
           key: 'draft',
@@ -254,6 +253,8 @@ export const DEFAULT_FLOW: FlowConfig = {
         ['accepted', 'ready'],
         ['ready', 'shipped'],
       ],
+      // After `goods` and `moves`, where the flow's schema puts it: a settings file reads back byte for byte.
+      confirmFirst: true,
     },
     request: {
       statuses: [

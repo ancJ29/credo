@@ -415,6 +415,7 @@ async function replayWeek(
         )!.record.id,
         lines: lines.map(({ product, quantity }) => ({ productId: product.record.id, quantity })),
         extra: order.extra,
+        ...(order.urgent ? { urgent: true as const } : {}),
       });
     } finally {
       // closed even when the order fails, or the seeded list is left at yesterday's price
