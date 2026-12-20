@@ -536,7 +536,6 @@ export function CancelPanel({
 export function MovePanel({
   title,
   label,
-  hint,
   minDay,
   maxDay,
   current,
@@ -549,8 +548,6 @@ export function MovePanel({
   title: string;
   /** The box's own label. */
   label: string;
-  /** The last day allowed, said under the box. */
-  hint: string;
   /** The first and the last day the box takes (`sendableOn`). */
   minDay: string;
   maxDay: string;
@@ -583,7 +580,6 @@ export function MovePanel({
             value={day || null}
             onChange={(next) => onDay(next ?? '')}
           />
-          <Text {...TYPE.caption}>{hint}</Text>
           {offered && (
             <ActionButton meaning={filled ? 'main' : 'other'} submit busy={busy}>
               {t('orders.moveDaySubmit')}
@@ -1074,10 +1070,7 @@ export function SendForm({
       {places && <PlaceBoxes places={places} />}
       {give !== undefined && give.boxes.length > 0 && (
         <Stack gap="sm" w="100%" pt="md" style={{ borderTop: '1px solid var(--credo-border)' }}>
-          <Stack gap={2}>
-            <Text {...SEND_WINDOW.fieldTitle}>{t('orders.giveQuantity')}</Text>
-            <Text {...TYPE.caption}>{t('orders.giveHelp')}</Text>
-          </Stack>
+          <Text {...SEND_WINDOW.fieldTitle}>{t('orders.giveQuantity')}</Text>
           {give.boxes.map((line) => (
             <Stack key={line.productId} gap={4}>
               <Group wrap="nowrap" gap="sm" align="center">

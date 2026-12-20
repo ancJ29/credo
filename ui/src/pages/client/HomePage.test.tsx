@@ -1,17 +1,269 @@
-import { screen } from '@testing-library/react';
+import {
+  addDays,
+  type DeliveryRequest,
+  type Order,
+  type Reconciliation,
+  type UserView,
+} from '@credo/shared';
+import { DEMO_TODAY } from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { draw } from '../../../tests/render';
+import { changeRequests, holdRequests } from '../../../tests/deliveries';
+import { holdOrders } from '../../../tests/orders';
+import type { Api } from '../../api';
+import { openApp, person, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
-import { HomePage } from './HomePage';
+import { DICTIONARIES } from '../../i18n';
 
-describe('HomePage', () => {
-  it('is titled Home and holds the one grey line of a page that holds nothing yet, at every width', () => {
-    for (const width of ['phone', 'rows', 'wide'] as const) {
+const words = DICTIONARIES.en;
+const TUNG = 'EMP-0005';
+const home = () => screen.findByRole('heading', { level: 2, name: words.nav.home });
+/** The person's rights as the app reads them, changed: the root signs in as another kind of person. */
+const asUser = (change: Partial<UserView>) => (spied: Spied, original: Api) => {
+  spied.me.mockImplementation(async () => {
+    const answer = await original.me();
+    return { ...answer, user: { ...answer.user, ...change } };
+  });
+};
+
+describe('the owner’s home', () => {
+  it('home-pages#1: the root reads what waits on her in counts, each opening the orders list with that filter and as many rows; today’s drivers and "Create order"', async () => {
+    atWidth('phone');
+    openApp('/home');
+    await home();
+    expect(await screen.findByRole('link', { name: words.orders.new })).toBeTruthy();
+    expect(await screen.findByText(words.home.draft)).toBeTruthy();
+    expect(screen.getByText(words.home.unpaid)).toBeTruthy();
+    expect(screen.queryByText(words.home.nothing)).toBeNull();
+    expect(await screen.findByRole('heading', { name: new RegExp(words.home.today) })).toBeTruthy();
+    const draft = screen.getByText(words.home.draft).closest('button')!;
+    expect(within(draft).getByText('3')).toBeTruthy();
+    await userEvent.click(draft);
+    expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByText(/^DH-\d+/)).toHaveLength(3));
+  });
+});
+
+/** Every day's closes, as the office left them: those given. */
+const closedAre = (records: Partial<Reconciliation>[]) => (spied: Spied) =>
+  spied.closedDaysCopy.mockImplementation(() =>
+    Promise.resolve({
+      changed: true,
+      version: 'v1',
+      data: { records: records.map((record, n) => ({ v: `c${n}`, record })) },
+    } as never),
+  );
+const closeOf = (driver: { id: string; name: string }, over: Partial<Reconciliation> = {}) =>
+  ({
+    id: `X-${driver.id}`,
+    day: DEMO_TODAY,
+    driver,
+    requests: [],
+    toCollect: 100,
+    handedIn: 100,
+    difference: 0,
+    closedBy: { id: null, code: null, name: 'Root' },
+    closedAt: Date.parse(`${DEMO_TODAY}T08:30:00Z`),
+    ...over,
+  }) as Reconciliation;
+
+describe('the owner’s home, at every width and for every kind of person', () => {
+  it('home-pages#2: from 768 the blocks are cards of links and "Create order" is in the header; a driver’s day opens that driver’s close', async () => {
+    for (const width of ['rows', 'wide'] as const) {
       atWidth(width);
-      const { unmount } = draw(<HomePage />, 'en', '/home');
-      expect(screen.getByRole('heading', { name: 'Home' })).toBeTruthy();
-      expect(screen.getByText('Coming soon.')).toBeTruthy();
-      unmount();
+      const drawn = openApp('/home');
+      await home();
+      expect(await screen.findByRole('link', { name: words.orders.new })).toBeTruthy();
+      const draft = (await screen.findByText(words.home.draft)).closest('a')!;
+      expect(draft.getAttribute('href')).toMatch(/^\/orders\?f=/);
+      expect(within(draft).getByText('3')).toBeTruthy();
+      const driver = (await screen.findByText('Võ Thanh Tùng')).closest('a')!;
+      expect(driver.getAttribute('href')).toMatch(/^\/deliveries\/[\d-]+\/drivers\//);
+      drawn.unmount();
     }
+  });
+
+  it('home-pages#3: days a driver delivered and no one closed are listed under "Not closed"', async () => {
+    atWidth('phone');
+    openApp('/home', { override: closedAre([]) });
+    await home();
+    expect(await screen.findByRole('heading', { name: words.home.open })).toBeTruthy();
+    expect(screen.queryByText(words.reconcile.closedTitle)).toBeNull();
+  });
+
+  it('home-pages#4: a closed driver-day wears the tag in place of the cash', async () => {
+    atWidth('phone');
+    const { id, name } = person(TUNG);
+    openApp('/home', { override: closedAre([closeOf({ id, name }, { toCollect: 7000 })]) });
+    await home();
+    expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
+  });
+
+  it('home-pages#5: a company with nothing yet says so in one line and offers "Create order"', async () => {
+    atWidth('phone');
+    openApp('/home', { empty: true, override: (spied) => holdRequests(spied, []) });
+    expect(await screen.findByText(words.home.nothing, {}, { timeout: 8000 })).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.orders.new })).toBeTruthy();
+  });
+
+  it('home-pages#6: a person who may open the orders and the deliveries and see no price reads no money; one who may open nothing reads the one line and no press', async () => {
+    atWidth('phone');
+    const seeing = openApp('/home', {
+      override: (spied, original) => {
+        closedAre([])(spied);
+        asUser({
+          root: false,
+          permissions: { 'orders.canView': true, 'deliveries.canView': true },
+        })(spied, original);
+      },
+    });
+    await home();
+    expect(await screen.findByText(words.home.draft)).toBeTruthy();
+    expect(screen.queryByText(words.home.unpaid)).toBeNull();
+    expect(screen.queryByRole('link', { name: words.orders.new })).toBeNull();
+    await screen.findByText('Võ Thanh Tùng');
+    expect(await screen.findByRole('heading', { name: words.home.open })).toBeTruthy();
+    expect(screen.queryByText(/VND/)).toBeNull();
+    seeing.unmount();
+    openApp('/home', { override: asUser({ root: false, permissions: {} }) });
+    expect(await screen.findByText(words.home.nothing)).toBeTruthy();
+  });
+
+  it('home-pages#7: a company that names turns gives a person with a department “Your turn” among the rows', async () => {
+    atWidth('phone');
+    openApp('/home', { as: 'EMP-0003', ownStatuses: 'turns' });
+    await home();
+    await screen.findByText(words.home.draft);
+    expect(await screen.findByText(words.orders.yourTurn)).toBeTruthy();
+  });
+
+  it('home-pages#8: a confirmed order whose delivery day has passed is "late", with its amber mark, and the row opens the list with that day', async () => {
+    atWidth('phone');
+    const late = {
+      id: `O${DEMO_TODAY.replaceAll('-', '')}01ARZ3NDEKTSV4RRFFQ69G5FAV`,
+      state: 'confirmed',
+      day: DEMO_TODAY,
+      total: 0,
+      payments: [],
+      request: {
+        id: `D${DEMO_TODAY.replaceAll('-', '')}01ARZ3NDEKTSV4RRFFQ69G5FAV`,
+        day: addDays(DEMO_TODAY, -1),
+      },
+    } as unknown as Order;
+    openApp('/home', { override: (spied) => holdOrders(spied, [late]) });
+    await home();
+    const row = (await screen.findByText(words.home.late)).closest('button')!;
+    expect(within(row).getByText(words.orders.late)).toBeTruthy();
+  });
+});
+
+describe('the driver’s home', () => {
+  const notesOf =
+    (change: (note: DeliveryRequest, at: number) => DeliveryRequest) =>
+    (spied: Spied, original: Parameters<typeof changeRequests>[1]) => {
+      let at = 0;
+      changeRequests(spied, original, (note) =>
+        note.driver.code === TUNG ? change(note, at++) : note,
+      );
+    };
+
+  it('home-pages#9: the driver reads what is left and its sum, the next note as a card with its call, map and "Open the note", the others as rows, and no order and no other driver', async () => {
+    atWidth('phone');
+    openApp('/home', { as: TUNG });
+    await home();
+    expect(await screen.findByText(new RegExp(words.home.left.replace('{{n}}', '1')))).toBeTruthy();
+    expect(screen.getByText(words.myDeliveries.call)).toBeTruthy();
+    const open = screen.getByRole('link', { name: words.home.openNote });
+    expect(open.getAttribute('href')).toMatch(/^\/my-deliveries\//);
+    expect(screen.queryByText(words.orders.new)).toBeNull();
+    expect(screen.queryByText(words.home.draft)).toBeNull();
+    expect(screen.queryByText('Đặng Hoài Nam')).toBeNull();
+    const delivered = screen
+      .getByText(new RegExp(`${words.home.delivered} · 1`))
+      .closest('button')!;
+    await userEvent.click(delivered);
+    expect(
+      await screen.findByRole('heading', { level: 2, name: words.nav.myDeliveries }),
+    ).toBeTruthy();
+  });
+
+  it('home-pages#10: with several waiting the late one is next, the urgent after it; the rest are rows that open their note', async () => {
+    atWidth('phone');
+    openApp('/home', {
+      as: TUNG,
+      override: notesOf((note, at) => ({
+        ...note,
+        state: 'waiting',
+        total: at === 1 ? 0 : note.total,
+        day: at === 0 ? addDays(note.day, -1) : note.day,
+        order: at === 2 ? { ...note.order, urgent: true } : note.order,
+      })),
+    });
+    await home();
+    expect(await screen.findByText(words.orders.late)).toBeTruthy();
+    expect(screen.getAllByRole('button').length).toBeGreaterThan(2);
+  });
+
+  it('home-pages#11: a note with no total says no cash is taken; an urgent next note wears its mark', async () => {
+    atWidth('phone');
+    openApp('/home', {
+      as: TUNG,
+      override: notesOf((note) => ({
+        ...note,
+        state: 'waiting',
+        total: 0,
+        order: { ...note.order, urgent: true },
+        customer: { ...note.customer, extra: {} },
+      })),
+    });
+    await home();
+    expect(await screen.findByText(words.myDeliveries.noCollect)).toBeTruthy();
+    expect(screen.getByText(words.orders.urgent)).toBeTruthy();
+  });
+
+  it('home-pages#12: all delivered, the card says so with the cash to hand in; once the office closed the day, the close’s box takes its place', async () => {
+    atWidth('phone');
+    const delivered = notesOf((note) => ({ ...note, state: 'delivered' }));
+    const first = openApp('/home', { as: TUNG, override: delivered });
+    await home();
+    expect(await screen.findByText(words.home.allDone)).toBeTruthy();
+    expect(screen.getByText(words.home.handIn)).toBeTruthy();
+    first.unmount();
+    openApp('/home', {
+      as: TUNG,
+      override: (spied, original) => {
+        delivered(spied, original);
+        const { id, name } = person(TUNG);
+        closedAre([closeOf({ id, name }, { handedIn: 55 })])(spied);
+      },
+    });
+    await home();
+    expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
+    expect(screen.queryByText(words.home.allDone)).toBeNull();
+  });
+
+  it('home-pages#13: nothing today says so and offers the driver’s page', async () => {
+    atWidth('phone');
+    openApp('/home', { as: TUNG, override: (spied) => holdRequests(spied, []) });
+    await home();
+    expect(await screen.findByText(words.home.noNotes)).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: words.nav.myDeliveries }).length).toBeGreaterThan(1);
+  });
+
+  it('home-pages#14: an owner who carries notes reads them first on her own home, under no driver’s home', async () => {
+    atWidth('phone');
+    openApp('/home', {
+      override: (spied, original) => {
+        asUser({ person: 'OWNER-1' })(spied, original);
+        changeRequests(spied, original, (note) => ({
+          ...note,
+          driver: { ...note.driver, id: 'OWNER-1' },
+        }));
+      },
+    });
+    await home();
+    expect(await screen.findByRole('link', { name: words.home.openNote })).toBeTruthy();
+    expect(screen.getByText(words.home.draft)).toBeTruthy();
   });
 });

@@ -1515,9 +1515,9 @@ export const ENTRIES: Entry[] = [
     name: 'PictureField',
     kind: 'Fields',
     description:
-      'A tile for one picture of the company: the picture as it stands, or the mark drawn from the first letter of the name on the brand colour where none is stored, then its name, an optional hint, a button to choose another and, with a picture, one to remove it, then the message of the last try; each word comes from the screen, so the field serves any picture, and what is chosen or removed is told to the screen, which saves it.',
+      'A tile for one picture of the company: the picture as it stands, or the mark drawn from the first letter of the name on the brand colour where none is stored, then its name, a button to choose another and, with a picture, one to remove it, then the message of the last try; each word comes from the screen, so the field serves any picture, and what is chosen or removed is told to the screen, which saves it.',
     props:
-      "label: string · hint?: string · picture?: string · none: string · letter: string · brand: string · choose: string · chooseText?: string · remove: string · message?: { kind: 'saved' | 'error'; text: string } · onChoose: (file: File | null) => void · onRemove: () => void",
+      "label: string · picture?: string · none: string · letter: string · brand: string · choose: string · chooseText?: string · remove: string · message?: { kind: 'saved' | 'error'; text: string } · onChoose: (file: File | null) => void · onRemove: () => void",
     useWhen: [
       'A page lets a company choose one of its pictures: a logo, and later its icons.',
       'A picture is shown beside its choose and remove, with its refusal under it.',
@@ -2228,9 +2228,8 @@ export const ENTRIES: Entry[] = [
     name: 'TickGroup',
     kind: 'Forms',
     description:
-      'A tick for a whole group over its items: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked. The items sit indented in a tinted box under it, each its own tick with its line, and under them a note when there is one.',
-    props:
-      'label: string · note?: string · items: TickItem[] · onChange: (key: string, ticked: boolean) => void',
+      'A tick for a whole group over its items: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked. The items sit indented in a tinted box under it, each its own tick.',
+    props: 'label: string · items: TickItem[] · onChange: (key: string, ticked: boolean) => void',
     useWhen: [
       'Several items belong under one name and each is ticked on or off: the personal items of a person’s record.',
     ],
@@ -3099,9 +3098,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordList',
     kind: 'Lists',
     description:
-      "The records of a list at every width: from 1200 a table (the name, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 plain rows (`GroupedList`), one a record, under the headers of `groups` where it is given them (none: one group with no header). A row of the tablet keeps the first quick act, the others joining the top of the menu. A phone's row says the record's lead, its title, its first line and its tag (else its status), a mark and never a control (a switch there would sit inside the row's button: a record that has a switch gives its own `row`); a record with a press opens on it, its quick acts and its call on a left swipe, and one with none opens on a press its acts (the quick acts, then the menu, the dangers last in their tone) in a bottom sheet. A record's own `row` says its phone row where it says other than that. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the name's being `nameControl`, a table whose columns are `firm` is at least as wide as their start widths and scrolls in its frame, a list given `stickyName` keeps the name in sight while the table scrolls sideways, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them.",
+      "The records of a list at every width: from 1200 a table (the name, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 plain rows (`GroupedList`), one a record, under the headers of `groups` where it is given them (none: one group with no header). A row of the tablet keeps the first quick act, the others joining the top of the menu. A phone's row says the record's lead, its title, its first line and its tag (else its status), a mark and never a control (a switch there would sit inside the row's button: a record that has a switch gives its own `row`); a record with a press opens on it, its quick acts and its call on a left swipe, and one with none opens on a press its acts (the quick acts, then the menu, the dangers last in their tone) in a bottom sheet. A record's own `row` says its phone row where it says other than that. Each record gives its parts and the list places them, in the same order at every width. In the table a column may carry a control after its heading (a column menu), the name's being `nameControl`, a table whose columns are `firm` is at least as wide as their start widths and scrolls in its frame, a list given `stickyName` keeps the name in sight while the table scrolls sideways, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them.",
     props:
-      "words: RecordWords · columns: Column[] · nameControl?: ReactNode · /** The table's name column starts at this width (px); none: `PERSON_WIDTH`, room for a person's name beside an avatar. */ · nameWidth?: number · groups?: RecordGroup[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · /** The table’s name column stays in sight while the table scrolls sideways, as a list of many columns asks. */ · stickyName?: boolean · items: RecordItem[] · note?: string[]",
+      "words: RecordWords · columns: Column[] · nameControl?: ReactNode · /** The table's name column starts at this width (px); none: `PERSON_WIDTH`, room for a person's name beside an avatar. */ · nameWidth?: number · groups?: RecordGroup[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · /** The table’s name column stays in sight while the table scrolls sideways, as a list of many columns asks. */ · stickyName?: boolean · items: RecordItem[]",
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view, links to the record’s page, or both: a link whose plain press opens the quick view.',
     ],
@@ -3262,9 +3261,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageState',
     kind: 'States',
     description:
-      "What a whole page shows in the place of its body when its data is not a list or a record: loading, failed with a retry, forbidden, nothing, empty with an add and, under it, a hint of words and one link, or not found. Nothing and empty are drawn centred: the title over its grey line, then the add and the hint; given a `mark` (a list with nobody yet: the list’s icon) the empty state begins with it in a round pale mark. On a phone the centred block has room above and below and at the sides, its title in `TYPE.stateTitle` in the text's ink under the mark, its words under the title in `TYPE.caption` and its acts under them. A failed load is an error message with a default-look retry under it, the rest a title over words, spoken as a status; the loader is named and with a least height.",
+      "What a whole page shows in the place of its body when its data is not a list or a record: loading, failed with a retry, forbidden, nothing, empty with an add, or not found. Nothing and empty are drawn centred: the title over its grey line, then the add; given a `mark` (a list with nobody yet: the list’s icon) the empty state begins with it in a round pale mark. On a phone the centred block has room above and below and at the sides, its title in `TYPE.stateTitle` in the text's ink under the mark, its words under the title in `TYPE.caption` and its acts under them. A failed load is an error message with a default-look retry under it, the rest a title over words, spoken as a status; the loader is named and with a least height.",
     props:
-      "state: 'loading' | 'failed' | 'forbidden' | 'nothing' | 'empty' | 'notFound' · title?: string · onRetry?: () => void · add?: ReactNode · hint?: PageHint · mark?: ReactNode · children?: string",
+      "state: 'loading' | 'failed' | 'forbidden' | 'nothing' | 'empty' | 'notFound' · title?: string · onRetry?: () => void · add?: ReactNode · mark?: ReactNode · children?: string",
     useWhen: [
       'A page’s data is loading, failed, forbidden, empty or missing, and the page says so in the place of its body.',
     ],

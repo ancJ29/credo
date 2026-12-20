@@ -577,7 +577,6 @@ function FormFields({
   const deliverBox = (
     <DayBox
       label={t('orders.deliverOn')}
-      description={t('orders.deliverOnHint')}
       w="100%"
       maw={420}
       clearable

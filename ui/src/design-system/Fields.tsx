@@ -53,7 +53,7 @@ function TextField() {
   const words = SAMPLES[useLanguage()];
   return threeWays(
     (extra) => <TextInput label={t('addPerson.code')} defaultValue={words.codeValue} {...extra} />,
-    t('addPerson.codeHint'),
+    words.codeHint,
     t('addPerson.codeInvalid'),
   );
 }
@@ -143,6 +143,7 @@ function MultiField() {
 /** A file field: the import's spreadsheet, its format as the hint and its refusal as the error. */
 function FileField() {
   const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
   return threeWays(
     // Mantine's file field has no read-only look of its own: a field nobody may change is its disabled one.
     ({ readOnly, ...extra }) => (
@@ -155,7 +156,7 @@ function FileField() {
         {...extra}
       />
     ),
-    t('import.fileHint'),
+    words.fileHint,
     t('import.unreadable'),
   );
 }

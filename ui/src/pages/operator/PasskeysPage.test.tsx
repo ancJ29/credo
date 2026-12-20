@@ -61,8 +61,7 @@ describe('the operator’s own passkeys', () => {
       [phone, '25 Oct 2026', words.passkey.never],
     ]);
     expect(screen.getAllByText(words.passkey.inUse)).toHaveLength(1);
-    // The last use is a column here, so no line under the name repeats it; the intro is the title's subtitle; each key's delete waits in its menu, never bare on the row.
-    expect(screen.getByText(words.passkey.intro)).toBeTruthy();
+    // The last use is a column here, so no line under the name repeats it; each key's delete waits in its menu, never bare on the row.
     expect(screen.getAllByRole('button', { name: moreActs })).toHaveLength(2);
     expect(screen.queryByRole('button', { name: words.passkey.remove })).toBeNull();
     expect(screen.getByRole('button', { name: words.passkey.add })).toBeTruthy();

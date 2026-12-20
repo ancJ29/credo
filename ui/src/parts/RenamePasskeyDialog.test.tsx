@@ -24,7 +24,6 @@ describe('the dialog that renames a passkey', () => {
     expect(box().value).toBe('Mac · Chrome');
     expect(box().maxLength).toBe(40);
     expect(screen.getByText('Mac · Chrome', { selector: 'span' })).toBeTruthy();
-    expect(screen.getByText(words.passkey.renameHint)).toBeTruthy();
     await user.clear(box());
     await user.type(box(), 'Work laptop');
     await press(words.parts.save);

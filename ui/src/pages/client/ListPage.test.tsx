@@ -774,14 +774,13 @@ describe('the customers and the products', () => {
     ).toBeTruthy();
   });
 
-  it('A whole price saves as whole đồng, with the thousands mark read as the language writes it: 120.000 in Vietnamese is 120000; the price’s words describe the box', async () => {
+  it('A whole price saves as whole đồng, with the thousands mark read as the language writes it: 120.000 in Vietnamese is 120000', async () => {
     const one = DEMO_PRODUCTS[0];
     const drawn = openApp(`/products/${one.id}`, { language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: one.name });
     await userEvent.click(screen.getByRole('button', { name: wordsVi.person.edit }));
 
     const box = screen.getByRole('textbox', { name: starting(wordsVi.lists.columns.price) });
-    expect(box.getAttribute('aria-describedby')).toBeTruthy();
     await userEvent.clear(box);
     await user.type(box, '120.000');
     expect(valueOf(box)).toBe('120.000');
@@ -901,7 +900,6 @@ describe('the customers and the products', () => {
     expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.queryByText(words.lists.write.price)).toBeNull();
     expect(document.querySelector('[data-required], [aria-required="true"]')).toBeNull();
   });
 
@@ -1207,7 +1205,7 @@ describe('the customers and the products', () => {
       DEMO_CUSTOMER_FIELDS[1].label.en,
       words.lists.customers.note,
     ]);
-    expect(dialog.getByText(words.lists.codeHint)).toBeTruthy();
+    expect(dialog.queryByText(/2–20/)).toBeNull();
     customer.unmount();
 
     openApp('/products/new');

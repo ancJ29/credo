@@ -15,7 +15,7 @@ import { flowTone, STATUS_BUTTON } from '../design-system/tokens';
 import { isLate, isUrgent } from '../deliveryMarks';
 import { minuteOf } from '../day';
 import { useMoney } from '../number';
-import { type Cell, DeliveryTable, deliveryPath } from './DayDeliveries';
+import { type Cell, DeliveryTable, deliveryPath, driverDayPath } from './DayDeliveries';
 import classes from './NotesCard.module.css';
 
 /** The letters of a driver's circle: the first letters of the last two words of the name ("Đặng Hoài Nam" is HN). */
@@ -88,7 +88,7 @@ export function NotesCard({
   const tone = flowTone('success');
   const close = (
     <Link
-      to={`/deliveries/${day}/drivers/${driver.id}`}
+      to={driverDayPath(day, driver.id)}
       className={classes.close}
       aria-label={t('reconcile.openFor', { name: driver.name })}
       data-closed={closed ? '' : undefined}

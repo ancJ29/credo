@@ -19,16 +19,14 @@ function ShownForm({ api, client, doc, onSignedOut }: ClientFormProps<ClientSett
   return (
     <TicksPage
       title={t('operator.shownTitle', { name: client.name })}
-      intro={t('operator.shownIntro', { name: client.name })}
       back={{ href: companyAddress(client.code), children: client.name }}
       {...page}
     >
       <Stack gap="lg">
-        {SHOWN_WORDS.map(([key, label, line]) => (
+        {SHOWN_WORDS.map(([key, label]) => (
           <Checkbox
             key={key}
             label={t(label)}
-            description={t(line)}
             checked={ticks[key]}
             onChange={(event) => tick(key, event.currentTarget.checked)}
           />

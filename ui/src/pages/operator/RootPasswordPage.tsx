@@ -124,9 +124,7 @@ function RootPasswordForm({
               value={typed.again}
               onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
             />
-            <Text {...TYPE.caption}>
-              {t('operator.rootEmptyHint')} {t('passkey.willAsk')}
-            </Text>
+            <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
             <ActionRow>
               <ActionButton meaning="other" to={companyAddress(code)}>
                 {t('parts.cancel')}

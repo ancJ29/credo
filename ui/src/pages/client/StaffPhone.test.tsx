@@ -402,7 +402,6 @@ describe('the staff list on a phone', () => {
         name: wordsVi.staff.noMatchSearch.replace('{{q}}', 'zzzz'),
       }),
     ).toBeTruthy();
-    expect(screen.getByText(wordsVi.staff.noMatchSearchTip)).toBeTruthy();
     expect(screen.queryByRole('button', { name: wordsVi.staff.filtersClear })).toBeNull();
     await user.click(screen.getByRole('button', { name: wordsVi.staff.searchOff }));
 
@@ -425,7 +424,6 @@ describe('the staff list on a phone', () => {
       }),
     ).toBeTruthy();
     expect(screen.getByText(wordsVi.staff.otherLocked.replace('{{count}}', '1'))).toBeTruthy();
-    expect(screen.queryByText(wordsVi.staff.noMatchSearchTip)).toBeNull();
     expect(screen.queryByRole('button', { name: wordsVi.staff.searchOff })).toBeNull();
     await user.click(screen.getByRole('button', { name: wordsVi.staff.showLocked }));
 
@@ -471,7 +469,6 @@ describe('the staff list on a phone', () => {
     expect(await screen.findByText(/^[2-9] active staff match this search\.$/)).toBeTruthy();
     cleanup();
     await phoneVi(staffAt({ q: 'zzzz' }));
-    expect(screen.getByText(wordsVi.staff.noMatchSearchTip)).toBeTruthy();
     expect(screen.queryByRole('button', { name: wordsVi.staff.showLocked })).toBeNull();
   });
 
@@ -484,7 +481,6 @@ describe('the staff list on a phone', () => {
         name: wordsVi.staff.noMatchSearch.replace('{{q}}', 'zzzz'),
       }),
     ).toBeTruthy();
-    expect(screen.getByText(wordsVi.staff.noMatchFiltersTip)).toBeTruthy();
     expect(screen.queryByRole('button', { name: wordsVi.staff.searchOff })).toBeNull();
     await user.click(screen.getByRole('button', { name: wordsVi.staff.filtersClear }));
 
@@ -503,7 +499,6 @@ describe('the staff list on a phone', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: wordsVi.staff.noMatchFilters }),
     ).toBeTruthy();
-    expect(screen.getByText(wordsVi.staff.noMatchFiltersTip)).toBeTruthy();
     expect(screen.queryByRole('button', { name: wordsVi.staff.searchOff })).toBeNull();
     await user.click(screen.getByRole('button', { name: wordsVi.staff.filtersClear }));
 

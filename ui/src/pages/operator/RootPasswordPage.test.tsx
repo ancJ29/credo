@@ -42,7 +42,6 @@ describe('a client’s root password set anew', () => {
     expect(
       screen.getByText(words.operator.rootCodeHint.replace('{{code}}', 'hoa-sen')),
     ).toBeTruthy();
-    expect(screen.getByText(words.operator.rootEmptyHint, { exact: false })).toBeTruthy();
   });
 
   it('Has one way back above the title and a Cancel at the foot of the form, both to the company’s page', async () => {

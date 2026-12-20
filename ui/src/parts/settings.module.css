@@ -169,10 +169,6 @@
   grid-area: name;
 }
 
-.tileHint {
-  grid-area: hint;
-}
-
 .tileActions {
   grid-area: actions;
   display: flex;

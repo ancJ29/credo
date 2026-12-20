@@ -34,7 +34,7 @@ describe('the passkey list', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: words.ownPasskeys.title }),
     ).toBeTruthy();
-    expect(await screen.findByText(words.ownPasskeys.text)).toBeTruthy();
+    expect(await screen.findAllByRole('columnheader')).toBeTruthy();
     expect(api.ownPasskeys).toHaveBeenCalledOnce();
     expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
       words.passkey.colKey,

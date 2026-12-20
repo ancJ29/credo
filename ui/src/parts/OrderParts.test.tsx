@@ -87,7 +87,6 @@ describe('the move panel', () => {
       <MovePanel
         title="Move"
         label="Day"
-        hint="Up to the 30th"
         minDay="2026-11-01"
         maxDay="2026-11-30"
         current="2026-11-10"

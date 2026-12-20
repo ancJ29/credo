@@ -8,8 +8,20 @@ import {
   ORDER_LIST_DAYS,
   type OrderDoc,
 } from '@credo/shared';
-import { useCopies, useCopy, useSought } from './copies';
+import { DAYS_KEPT, useCopies, useCopy, useSought } from './copies';
 import type { PageProps } from './page';
+
+/** The most weeks the orders' list opens with: those whose days the browser keeps, so that however far back it was last
+ * read, opening it asks for no more days than that at once. */
+const MOST_WEEKS = DAYS_KEPT.orders / ORDER_LIST_DAYS;
+
+/** The weeks this device kept for the orders' list, 1 where none (or an unreadable value) is kept. */
+export function keptWeeks(lists: PageProps['lists']) {
+  const weeks = lists?.read('orderWeeks')?.['weeks'];
+  return typeof weeks === 'number' && Number.isInteger(weeks) && weeks >= 1
+    ? Math.min(weeks, MOST_WEEKS)
+    : 1;
+}
 
 /** What the orders' pages draw, from the days the device holds: an order is kept in its own day, its
  * request in the request's, and the two are put together here as the server puts them (`asShown`). */

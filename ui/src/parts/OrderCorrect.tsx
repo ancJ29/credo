@@ -295,7 +295,6 @@ export function OrderMoveDay({ page, doc }: { page: PageProps; doc: DeliveryDoc 
       <MovePanel
         title={t('orders.moveDay')}
         label={t('orders.moveDayLabel')}
-        hint={t('orders.moveDayLast', { day: shownDay(addDays(made, SEND_AHEAD_DAYS), language) })}
         minDay={[orderDayOf(doc.record.order), addDays(made, -SEND_BEHIND_DAYS)].sort()[1]}
         maxDay={addDays(made, SEND_AHEAD_DAYS)}
         current={doc.record.day}

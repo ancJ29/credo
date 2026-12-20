@@ -510,11 +510,7 @@ export function SettingsFile({
   const text = settingsFileOf(config, code);
   return (
     <Stack gap="lg" className={classes.sections}>
-      <SettingsSection
-        split
-        title={t('settings.file.copyTitle')}
-        line={t('settings.file.copyLine')}
-      >
+      <SettingsSection split title={t('settings.file.copyTitle')}>
         <ActionRow>
           <ActionButton
             meaning="other"

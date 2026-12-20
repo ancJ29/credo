@@ -109,7 +109,6 @@ function StaffImport({
       page={page}
       words={{
         title: t('import.title'),
-        intro: t('import.intro'),
         back: t('staff.back'),
         name: t('staff.colName'),
         noColumn: () => t('import.noName', { name: headingOf(columnsOf(setup)[0], language) }),

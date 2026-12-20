@@ -456,8 +456,7 @@ describe('a person’s permissions on a phone', () => {
     await heading('EMP-0004');
     await user.click(await screen.findByRole('tab', { name: words.person.tab.permissions }));
 
-    expect(await screen.findByText(words.person.permissionsIntro)).toBeTruthy();
-    expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(
+    expect(await screen.findAllByRole('heading', { level: 4 })).toHaveLength(
       Object.keys(words.permissions.area).length,
     );
     const ticks = screen.getAllByRole<HTMLInputElement>('checkbox');

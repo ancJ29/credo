@@ -13,19 +13,12 @@ const WORDS = {
 };
 
 describe('PictureField', () => {
-  it('draws its label and hint, the picture beside its choose and remove, and hides the picture from a reader', () => {
+  it('draws its label, the picture beside its choose and remove, and hides the picture from a reader', () => {
     const { container } = draw(
-      <PictureField
-        {...WORDS}
-        hint="Optional"
-        picture="/logo.png"
-        onChoose={vi.fn()}
-        onRemove={vi.fn()}
-      />,
+      <PictureField {...WORDS} picture="/logo.png" onChoose={vi.fn()} onRemove={vi.fn()} />,
     );
 
     expect(screen.getByText('Logo')).toBeDefined();
-    expect(screen.getByText('Optional')).toBeDefined();
     expect(container.querySelector('img')?.getAttribute('src')).toBe('/logo.png');
     expect(container.querySelector('img')?.getAttribute('alt')).toBe('');
     expect(screen.queryByText('No logo')).toBeNull();
@@ -36,7 +29,7 @@ describe('PictureField', () => {
     );
   });
 
-  it('with no picture it says none, offers no remove and draws no hint nor message', () => {
+  it('with no picture it says none, offers no remove and draws no message', () => {
     const { container } = draw(<PictureField {...WORDS} onChoose={vi.fn()} onRemove={vi.fn()} />);
 
     expect(container.querySelector('img')).toBeNull();

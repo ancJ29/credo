@@ -226,7 +226,6 @@ export function ProductForm({
             <NumberInput
               label={t('lists.columns.price')}
               required={priceRequired}
-              description={t('lists.write.price')}
               // Nothing is cut or clamped by the box: what is typed or pasted stays as it is,
               // and the shared schema refuses a minus, a decimal or a size out of range.
               hideControls

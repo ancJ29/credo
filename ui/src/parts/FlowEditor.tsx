@@ -266,7 +266,6 @@ function StatusPanel({
         <>
           {box(t('setup.ownNameVi'), 'vi')}
           {box(t('setup.ownNameEn'), 'en')}
-          <Text {...TYPE.caption}>{t('flow.edit.nameHint')}</Text>
         </>
       )}
       {offersAct &&
@@ -602,7 +601,6 @@ export function FlowEditor({
                     <Checkbox
                       mb="sm"
                       label={t('flow.confirmFirst')}
-                      description={t('flow.confirmFirstHint')}
                       checked={confirmsFirst(draft, kind)}
                       onChange={(event) =>
                         onChange(

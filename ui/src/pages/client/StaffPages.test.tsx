@@ -374,30 +374,21 @@ describe('the staff list', () => {
     ]);
   });
 
-  it('Draws no count line under the title and no note under the list, and says only that the people who left come last under “all”', async () => {
+  it('Draws no count line under the title and no note under the list', async () => {
     openApp('/staff');
     await rowOf('Nguyễn Thị Lan');
 
     expect(screen.queryByText(/7 active/)).toBeNull();
     expect(screen.queryByText(/click a name/i)).toBeNull();
     expect(screen.queryByText(/Showing/)).toBeNull();
-    expect(screen.queryByText(words.staff.noteLeftLast)).toBeNull();
-
-    await choose(
-      user,
-      screen.getByRole('combobox', { name: words.staff.status }),
-      words.staff.statusInactive,
-    );
-    await rowOf('Hoàng Gia Huy');
-    expect(screen.queryByText(words.staff.noteLeftLast)).toBeNull();
 
     await choose(
       user,
       screen.getByRole('combobox', { name: words.staff.status }),
       words.staff.statusAll,
     );
-
-    expect(screen.getByText(words.staff.noteLeftLast)).toBeTruthy();
+    await rowOf('Hoàng Gia Huy');
+    expect(screen.queryByText(/come last/i)).toBeNull();
   });
 
   it('Above a phone, while the search or a department narrows, the clear button by the filters clears them, never the status; the search box has a clear x', async () => {

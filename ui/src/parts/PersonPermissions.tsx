@@ -1,10 +1,10 @@
 import { type PermissionLayer, resolvePermissions } from '@credo/shared';
-import { Stack, Text } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { IconShieldCheck } from '@tabler/icons-react';
 import type { SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SaveBar } from '../components/organisms/SaveBar';
-import { ICON_SIZES, PHONE_QUERY, TYPE } from '../design-system/tokens';
+import { ICON_SIZES, PHONE_QUERY } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 import { PermissionEditor } from './PermissionEditor';
 import { SectionCard } from '../components/organisms/SectionCard';
@@ -50,9 +50,6 @@ export function PersonPermissions({
           icon={<IconShieldCheck size={ICON_SIZES.inline} />}
           title={t('person.permissions')}
         >
-          <Text {...TYPE.caption}>
-            {t(againstBase ? 'person.permissionsIntroBase' : 'person.permissionsIntro')}
-          </Text>
           <PermissionEditor
             kind="person"
             againstBase={againstBase}

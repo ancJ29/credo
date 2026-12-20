@@ -802,15 +802,12 @@ describe('a waiting delivery’s day changed on its own page', () => {
     return drawn;
   };
 
-  it('is a card under the status row for whoever may send an order: the day’s box with the day it has, the last day allowed said under it, and a press that comes only once another day is chosen', async () => {
+  it('is a card under the status row for whoever may send an order: the day’s box with the day it has, and a press that comes only once another day is chosen', async () => {
     const drawn = await opened();
 
     const box = await moveBox();
     expect(box.value).toBe(boxDay(waiting.day));
     expect(screen.getByText(words.orders.moveDay)).toBeTruthy();
-    expect(
-      screen.getByText(words.orders.moveDayLast.replace('{{day}}', shownDay(last, 'en'))),
-    ).toBeTruthy();
     // the card is inside the information tab, under the money to collect
     expect(
       screen.getByRole('tab', { name: words.orders.tabInfo }).getAttribute('aria-selected'),

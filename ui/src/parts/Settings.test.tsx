@@ -340,7 +340,6 @@ describe('Settings', () => {
     const light = field(words.logoOnColour);
     expect(light.querySelector('img')).toBeNull();
     expect(within(light).getByRole('img', { name: words.logoOnColourNone })).toBeTruthy();
-    expect(within(light).getByText(words.logoOnColourHint)).toBeTruthy();
     expect(within(light).getByRole('button', { name: words.logoOnColourChoose })).toBeTruthy();
     expect(within(light).queryByRole('button', { name: words.logoOnColourRemove })).toBeNull();
   });
@@ -729,7 +728,6 @@ describe('Settings, the identity fields', () => {
     expect(screen.getByRole('heading', { level: 3, name: words.identity })).toBeDefined();
     expect(screen.getByRole('textbox', { name: labelled(words.name) })).toBeDefined();
     expect(screen.getByRole('textbox', { name: words.formattedName })).toBeDefined();
-    expect(screen.getByText(words.formattedNameHint)).toBeDefined();
     // the block's caption and the page's own preview heading are the same word
     expect(screen.getAllByText(words.formattedNamePreview).length).toBeGreaterThan(0);
     expect(screen.getByRole('textbox', { name: words.description })).toBeDefined();
@@ -784,7 +782,6 @@ describe('Settings, the tab icon and the phone-app icon', () => {
       expect(one.queryByRole('button', { name: /^Remove/ })).toBeNull();
       expect(one.getByRole('button', { name: /^Choose image/ })).toBeTruthy();
     }
-    expect(screen.getByText(words.appIconHint)).toBeTruthy();
     expect(document.querySelector('[data-preview="tab"] img')?.getAttribute('src')).toBe(
       '/api/pictures/minh-phat/tab-icon?v=v1',
     );
@@ -977,7 +974,7 @@ describe('Settings, Branding as the B mock draws it', () => {
       words.pictureChoose,
     );
     expect(screen.getByText(words.picturesNone)).toBeTruthy();
-    expect(screen.getByText(words.picturesNote).parentElement?.getAttribute('data-beside')).toBe(
+    expect(screen.getByText(words.pictures).parentElement?.getAttribute('data-beside')).toBe(
       'true',
     );
     expect(screen.getByText(words.identity).parentElement?.getAttribute('data-beside')).toBeNull();

@@ -21,6 +21,10 @@ import classes from './DayDeliveries.module.css';
 export const deliveryPath = ({ id }: { id: string }, own = false) =>
   `/${own ? 'my-deliveries' : 'deliveries'}/${id}`;
 
+/** A driver's day, where its close is: the page of that driver's notes of a delivery day. */
+export const driverDayPath = (day: string, driverId: string) =>
+  `/deliveries/${day}/drivers/${driverId}`;
+
 /** The quick view of a page that lists delivery requests: `open` opens it on one of `requests` by its id, found among
  * all the page holds and not only the rows drawn, and `sheet` is the view for the page to draw, its foot the way to the
  * request's page. */

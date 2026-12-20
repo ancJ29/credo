@@ -193,6 +193,7 @@ export function MyDeliveriesPage(page: PageProps) {
                 key={tab}
                 value={tab}
                 className={classes.tab}
+                classNames={{ tabSection: classes.section }}
                 rightSection={
                   made.whole ? (
                     <span className={classes.pill}>{rowsOf(tab).length}</span>
