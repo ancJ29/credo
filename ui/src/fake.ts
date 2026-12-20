@@ -158,7 +158,6 @@ import {
   unpricedProduct,
   pricesOn,
   totalOf,
-  type OrderLine,
   PARTS_MAX,
   partOf,
   partOfLink,
@@ -1307,11 +1306,6 @@ export function createFakeApi({
     const { total: _total, ...rest } = record;
     return rest;
   };
-  /** A note's `total`, where its lines come to one. */
-  const totalHeld = (lines: readonly OrderLine[]) => {
-    const total = totalOf(lines);
-    return total === undefined ? {} : { total };
-  };
   /** A products' row schema that also asks the company's rule: a price, while the company requires one. */
   const priceHeld = <Row extends { price?: number | undefined }>(schema: {
     safeParse: (row: unknown) => { success: true; data: Row } | { success: false };
@@ -1497,7 +1491,8 @@ export function createFakeApi({
       order: requestOrderOf(found),
       customer: structuredClone(withPlace(found.customer, request.place)),
       lines: structuredClone(given),
-      ...(found.total === undefined ? {} : totalHeld(given)),
+      // An order holds a total only where every line is priced, and so does each part of it.
+      ...(found.total === undefined ? {} : { total: totalOf(given)! }),
       madeAt: Date.now(),
       ...(found.note === undefined ? {} : { note: found.note }),
       extra: {},

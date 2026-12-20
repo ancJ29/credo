@@ -257,6 +257,25 @@ describe('the driver’s home', () => {
     expect(screen.queryAllByText(/\d[.,]\d{3}/)).toHaveLength(0);
   });
 
+  it('no-prices: several notes waiting with no total read the count alone under the head, and their rows no sum', async () => {
+    atWidth('phone');
+    openApp('/home', {
+      as: TUNG,
+      prices: 'none',
+      override: notesOf(({ total: _total, ...note }) => ({
+        ...note,
+        state: 'waiting',
+        lines: note.lines.map(({ price: _price, amount: _amount, ...line }) => line),
+      })),
+    });
+    await home();
+    await screen.findAllByText(words.home.openNote);
+    expect(screen.queryAllByText(/\d[.,]\d{3}/)).toHaveLength(0);
+    expect(
+      await screen.findByText(new RegExp(`^${words.home.left.replace('{{n}}', '\\d+')}$`)),
+    ).toBeTruthy();
+  });
+
   it('no-prices: all delivered with no total says no cash to hand in, and the owner’s unpaid row is gone', async () => {
     atWidth('phone');
     const bare = notesOf(({ total: _total, ...note }) => ({ ...note, state: 'delivered' }));

@@ -6825,6 +6825,16 @@ describe('the fake Api’s company whose owner is its first person', () => {
     }
   });
 
+  it('a company whose operator turned the QR sign-in off is shown no QR code and no invitation, 403, and none signs in', async () => {
+    const off = fake('', BOTH);
+    const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
+    await operatorSets(off, { qr: false });
+
+    expect(await status(off.issueQr(bao.id))).toBe(403);
+    expect(await status(off.issueInvite(bao.id))).toBe(403);
+    expect(await status(off.signInQr(bao.id, DEMO_QR_SECRET))).toBe(401);
+  });
+
   it('SECURITY: refuses her lock, delete, password, QR code, invitation and passkeys, 403, to herself too', async () => {
     const api = owned();
     const id = await herId(api);
