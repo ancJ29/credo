@@ -255,4 +255,58 @@ describe('the order page’s "Giao ngoài"', () => {
 
     expect(await dialog.findByRole('button', { name: words.orders.showTheirs })).toBeTruthy();
   });
+
+  it('shows where the driver would be on the orders list ("Giao ngoài · tại quầy", or the carrier’s name), on a phone’s row too, and finds the order by the carrier’s name or code', async () => {
+    atWidth('wide');
+    openApp(at(free), { as: LAN, language: 'vi' });
+    await pageTitled(free);
+    await user.click(await press(words.orders.outside));
+    const dialog = await inWindow();
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
+    await user.type(await carrierName(), 'Giao Hàng Nhanh');
+    await user.type(dialog.getByRole('textbox', { name: words.orders.outsideCode }), 'GHN-77');
+    await user.click(dialog.getByRole('button', { name: words.orders.outsideCarrierMain }));
+    await press(words.orders.outsideDone);
+
+    await user.click(await screen.findByRole('link', { name: words.orders.back }));
+    const row = (await screen.findByText(free.number)).closest('tr')!;
+    expect(
+      within(row).getByText(words.orders.outsideWith.replace('{{carrier}}', 'Giao Hàng Nhanh')),
+    ).toBeTruthy();
+    const search = await screen.findByRole('textbox', { name: words.staff.search });
+    await user.type(search, 'GHN-77{Enter}');
+    expect(await screen.findByText(free.number)).toBeTruthy();
+    await waitFor(() => expect(screen.queryAllByRole('row')).toHaveLength(2));
+    await user.clear(search);
+    await user.type(search, 'Nhanh{Enter}');
+    await waitFor(() => expect(screen.queryAllByRole('row')).toHaveLength(2));
+    await user.clear(search);
+    await user.type(search, 'khong-co-nha-van-chuyen-nay{Enter}');
+    await waitFor(() => expect(screen.queryByText(free.number)).toBeNull());
+    document.body.innerHTML = '';
+
+    atWidth('phone');
+    openApp('/orders', {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) => {
+        // the order is handed over at the counter before the list reads its day
+        const handed = (async () => {
+          const copy = await original.ordersCopy(free.day, '');
+          const held = copy.changed && copy.data.records.find((one) => one.record.id === free.id);
+          return original.sendOrderOutside(free.id, {
+            version: held ? held.v : '',
+            outside: { how: 'counter' },
+          });
+        })();
+        spied.ordersCopy.mockImplementation(async (day, version) => {
+          await handed;
+          return original.ordersCopy(day, version);
+        });
+      },
+    });
+    expect((await screen.findAllByText(new RegExp(words.orders.outsideAt))).length).toBeGreaterThan(
+      0,
+    );
+  });
 });

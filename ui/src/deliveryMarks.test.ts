@@ -47,6 +47,7 @@ describe('the days an order’s goods are held', () => {
     const today = '2026-12-18';
     expect(heldDays({ ...held, request: { id: 'D' } }, today)).toBeNull();
     expect(heldDays({ ...held, goods: 'out' }, today)).toBeNull();
+    expect(heldDays({ ...held, outside: { how: 'counter' } }, today)).toBeNull();
     expect(heldDays({ ...held, goods: undefined }, today)).toBeNull();
     expect(heldDays({ ...held, confirmedOn: undefined }, today)).toBeNull();
     expect(heldDays({ ...held, state: 'cancelled' }, today)).toBeNull();
