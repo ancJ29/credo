@@ -102,7 +102,7 @@ export function DocumentSettings({
           <FormMessage kind="error">{t('setup.numberingInvalid')}</FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>
-          <SettingsSection title={title} line={t('documents.line')} split>
+          <SettingsSection title={title} split>
             <NumberingFields
               value={typed}
               onChange={setTyped}

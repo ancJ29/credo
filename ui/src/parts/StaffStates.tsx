@@ -7,21 +7,19 @@ import { PageState } from '../components/organisms/PageState';
 import { ICON_SIZES } from '../design-system/tokens';
 import classes from './StaffStates.module.css';
 
-/** The staff list with nobody yet: the mark, the title, the sentence, then the acts (on a phone: "Thêm nhân viên" full width with its "+", the template under it; a tablet's and a PC's, the import, the add and the template side by side) and the hint to the setup. `canAdd` says the add is there (drawn here, to `addTo`), `onTemplate` the template's save (none: no template button), `hintShown` the hint to the staff setup. */
+/** The staff list with nobody yet: the mark, the title, then the acts (on a phone: "Thêm nhân viên" full width with its "+", the template under it; a tablet's and a PC's, the import, the add and the template side by side). `canAdd` says the add is there (drawn here, to `addTo`), `onTemplate` the template's save (none: no template button). */
 export function StaffNobody({
   phone,
   canAdd,
   addTo,
   importFile,
   onTemplate,
-  hintShown,
 }: {
   phone: boolean;
   canAdd: boolean;
   addTo: string;
   importFile: ReactNode;
   onTemplate?: () => void;
-  hintShown: boolean;
 }) {
   const { t } = useTranslation();
   const add = canAdd && (
@@ -58,14 +56,7 @@ export function StaffNobody({
           </Group>
         )
       }
-      hint={
-        hintShown
-          ? { text: t('staff.emptyHint'), link: t('staff.emptyHintLink'), to: '/settings/staff' }
-          : undefined
-      }
-    >
-      {t('staff.empty')}
-    </PageState>
+    />
   );
 }
 
@@ -126,16 +117,13 @@ export function StaffNoMatch({
   return (
     <PageState
       state="empty"
-
       title={search !== '' ? t('staff.noMatchSearch', { q: search }) : t('staff.noMatchFilters')}
       add={
         <ActionButton meaning="other" onClick={searchOnly ? onClearSearch : onClear}>
           {searchOnly ? t('staff.searchOff') : t('staff.filtersClear')}
         </ActionButton>
       }
-    >
-      {searchOnly ? t('staff.noMatchSearchTip') : t('staff.noMatchFiltersTip')}
-    </PageState>
+    />
   );
 }
 

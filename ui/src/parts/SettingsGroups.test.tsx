@@ -200,21 +200,17 @@ describe('the landing', () => {
     expect(where()).toBe('/settings/branding');
   });
 
-  it('draws the Staff, Customers and Products cards for the root alone, each with its purpose and no summary and no Coming mark', () => {
+  it('draws the Staff, Customers and Products cards for the root alone, each with its name alone and no summary and no Coming mark', () => {
     const { unmount } = page({ group: null, apart: pageProps(ROOT) });
 
     const card = cards().find((one) => one.getAttribute('href') === '/settings/staff')!;
-    expect(card.textContent).toBe(`${words.group.staff.name}${words.group.staff.purpose}`);
+    expect(card.textContent).toBe(words.group.staff.name);
     const customers = cards().find((one) => one.getAttribute('href') === '/settings/customers')!;
-    expect(customers.textContent).toBe(
-      `${words.group.customers.name}${words.group.customers.purpose}`,
-    );
+    expect(customers.textContent).toBe(words.group.customers.name);
     const products = cards().find((one) => one.getAttribute('href') === '/settings/products')!;
-    expect(products.textContent).toBe(
-      `${words.group.products.name}${words.group.products.purpose}`,
-    );
+    expect(products.textContent).toBe(words.group.products.name);
     const flow = cards().find((one) => one.getAttribute('href') === '/settings/flow')!;
-    expect(flow.textContent).toBe(`${words.group.flow.name}${words.group.flow.purpose}`);
+    expect(flow.textContent).toBe(words.group.flow.name);
     unmount();
 
     // an office person who may edit the settings is given no Staff card

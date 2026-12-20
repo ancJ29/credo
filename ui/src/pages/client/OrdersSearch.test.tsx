@@ -505,7 +505,7 @@ describe('the orders’ search and pages', () => {
   it('an empty week keeps its empty line alone, with no search and no pager, and offers the week before', async () => {
     atWidth('rows');
     drawn('/orders', { none: true });
-    await screen.findByText(words.orders.empty);
+    await screen.findByText(words.orders.emptyDays.replace('{{days}}', '7'));
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(earlier()).toBeTruthy();
   });
@@ -527,7 +527,7 @@ describe('the orders’ search and pages', () => {
   it('a phone’s empty week keeps its title row, with no search box', async () => {
     atWidth('phone');
     drawn('/orders', { none: true });
-    await screen.findByText(words.orders.empty);
+    await screen.findByText(words.orders.emptyDays.replace('{{days}}', '7'));
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     expect(screen.getByRole('link', { name: words.orders.new })).toBeTruthy();

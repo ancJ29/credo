@@ -84,7 +84,6 @@ export function PasskeysPage({
   return (
     <PageShell
       title={t('passkey.title')}
-      subtitle={t('passkey.intro')}
       head={
         onPhone ? (
           <ListTitleRow

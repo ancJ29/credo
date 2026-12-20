@@ -8,7 +8,6 @@ const items = (ticked: boolean[]) =>
   ['One', 'Two', 'Three'].slice(0, ticked.length).map((label, at) => ({
     key: label.toLowerCase(),
     label,
-    line: at === 0 ? 'A line' : undefined,
     ticked: ticked[at],
   }));
 
@@ -31,10 +30,9 @@ describe('TickGroup', () => {
     expect(parent().indeterminate).toBe(false);
   });
 
-  it('draws each item with its line, and tells which one changed and to what', async () => {
+  it('tells which item changed and to what', async () => {
     const onChange = vi.fn();
     group([false, true], onChange);
-    expect(screen.getByText('A line')).toBeDefined();
 
     await userEvent.click(screen.getByRole('checkbox', { name: /^One/ }));
     expect(onChange).toHaveBeenCalledWith('one', true);
@@ -59,20 +57,5 @@ describe('TickGroup', () => {
       ['one', false],
       ['two', false],
     ]);
-  });
-
-  it('draws a note under its items when it is given one, and none otherwise', () => {
-    const { unmount } = draw(
-      <TickGroup
-        label="Personal"
-        items={items([true])}
-        note="Only some see these"
-        onChange={vi.fn()}
-      />,
-    );
-    expect(screen.getByText('Only some see these')).toBeDefined();
-    unmount();
-    group([true]);
-    expect(screen.queryByText('Only some see these')).toBeNull();
   });
 });

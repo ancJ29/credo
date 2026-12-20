@@ -141,7 +141,6 @@ describe('Gallery', () => {
     // 2. The scan page: the first view's two choices, then each state's own words.
     const first = view('Login link');
     expect(first.getByRole('heading', { name: words.qrScan.title })).toBeDefined();
-    expect(first.getByText(words.qrScan.text)).toBeDefined();
     expect(first.getByRole('button', { name: words.qrScan.scan })).toBeDefined();
     expect(first.getByRole('button', { name: words.qrScan.byHand })).toBeDefined();
     const camera = view('The camera');
@@ -903,7 +902,6 @@ describe('Gallery', () => {
       expect(onPhone.getByRole('button', { name: en.person.emailChange })).toBeDefined();
       expect(onPhone.getByText(en.person.passkeysTitle)).toBeDefined();
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.permissions }));
-      expect(onPhone.getByText(en.person.permissionsIntro)).toBeDefined();
       expect(onPhone.getByRole('checkbox', { name: en.permissions.staff_canView })).toBeDefined();
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.history }));
       expect(

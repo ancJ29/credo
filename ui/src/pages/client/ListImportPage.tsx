@@ -105,8 +105,6 @@ export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }
       page={page}
       words={{
         title: t(`lists.${kind}.importTitle`),
-        intro: t('lists.intro'),
-        templateHint: t('lists.templateHint'),
         back: t(`lists.${kind}.toList`),
         name: headingOf('name', language),
         noColumn: (reason) =>

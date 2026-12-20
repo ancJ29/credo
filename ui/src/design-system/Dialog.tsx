@@ -52,7 +52,7 @@ function DialogSample({ name }: { name: string }) {
       >
         <Stack>
           <TextInput label={t('addPerson.name')} required defaultValue={words.person} />
-          <TextInput label={t('addPerson.code')} description={t('addPerson.codeHint')} />
+          <TextInput label={t('addPerson.code')} />
           <Fold title={t('addPerson.more')}>
             <Stack>
               <TextInput label={t('addPerson.shortName')} />

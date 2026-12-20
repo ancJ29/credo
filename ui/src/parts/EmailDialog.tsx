@@ -1,5 +1,5 @@
 import { emailSchema, type Employee, type EmployeeDoc, type SavedEmployee } from '@credo/shared';
-import { Stack, Text, TextInput } from '@mantine/core';
+import { Stack, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '../components/organisms/Dialog';
@@ -68,7 +68,6 @@ export function EmailDialog({
       }}
     >
       <Stack>
-        <Text>{t('person.emailText')}</Text>
         <TextInput
           label={t('person.emailNew')}
           inputMode="email"

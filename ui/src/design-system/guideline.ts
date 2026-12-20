@@ -683,11 +683,6 @@ export const GUIDELINE: {
           line: 'The act of an empty list’s add button, an `ActionButton` the screen passes, only where the page’s heading offers none; drawn in no other state.',
         },
         {
-          prop: 'hint',
-          is: 'content',
-          line: 'A line under an empty list’s add: its words, and the words and address of one link; drawn in no other state.',
-        },
-        {
           prop: 'mark',
           is: 'content',
           line: 'The icon of the round pale mark (64) that begins the empty state of a list that has never had a record; drawn in no other state.',
@@ -719,8 +714,7 @@ export const GUIDELINE: {
         'Its failed message: an error message, the whole width of the column, over its retry.',
         'Its retry button: a default button under the failed message, left-aligned, with the dictionary’s retry words.',
         'Its spoken role: alert for a failed load, status for the rest, none while loading.',
-        'Its hint: a dimmed line under the add of an empty list, the words and then one link in the default look.',
-        'Its look in an empty or a nothing state: centred, the title over its grey line, then its add and hint; a no-match list is the grey line and its button alone. The others stay at the left.',
+        'Its look in an empty or a nothing state: centred, the title over its grey line, then its add; a no-match list is the grey line and its button alone. The others stay at the left.',
         'On a phone, in an empty or a nothing state: the block 48 above and below and 28 at the sides, the title in `TYPE.stateTitle` in the text’s ink (12 under the mark), its words 6 under it at 14 in grey, its acts 18 under them.',
       ],
       states: [
@@ -1516,7 +1510,7 @@ export const GUIDELINE: {
         { what: 'The preview’s weight.', from: [{ table: 'WEIGHTS', key: 'title' }] },
       ],
       fixes: [
-        'Its fields: the name, a two-row text area with its hint for the formatted name, then the description with its hint.',
+        'Its fields: the name, a two-row text area for the formatted name, then the description.',
         'Its preview: the name as BrandName draws it, redrawn with each key typed, under a caption.',
       ],
       states: [
@@ -1534,7 +1528,6 @@ export const GUIDELINE: {
       part: 'PictureField',
       takes: [
         { prop: 'label', is: 'content', line: 'The field’s name, beside the picture.' },
-        { prop: 'hint', is: 'content', line: 'A line under the name; none draws none.' },
         {
           prop: 'picture',
           is: 'content',
@@ -1573,7 +1566,7 @@ export const GUIDELINE: {
       decides: [{ what: 'The weight of its label.', from: [{ table: 'WEIGHTS', key: 'label' }] }],
       fixes: [
         'Its gap between parts: 6 px, as the settings page had it.',
-        'Its order: the picture at the left, the label, the hint and the buttons beside it, then the message.',
+        'Its order: the picture at the left, the label and the buttons beside it, then the message.',
         'Its picture: 56 px square (48 on a phone), fitted inside, hidden from a reader; where none is stored, the drawn mark with its name for a reader.',
         'Its buttons: choose is another meaning, remove is a quiet one.',
       ],
@@ -2810,12 +2803,7 @@ export const GUIDELINE: {
         {
           prop: 'items',
           is: 'content',
-          line: 'The items: each its key, its words, an optional line and whether it is ticked.',
-        },
-        {
-          prop: 'note',
-          is: 'content',
-          line: 'A line under the items, as who sees them; none draws none.',
+          line: 'The items: each its key, its words and whether it is ticked.',
         },
         {
           prop: 'onChange',
@@ -2825,7 +2813,6 @@ export const GUIDELINE: {
       ],
       decides: [
         { what: 'The gap between its ticks.', from: [{ table: 'SPACING', key: 'xs' }] },
-        { what: 'The note’s look.', from: [{ table: 'TYPE', key: 'caption' }] },
         {
           what: 'The items’ box: its padding, its indent and its tint.',
           from: [
@@ -2844,7 +2831,6 @@ export const GUIDELINE: {
         { name: 'All ticked', line: 'The group’s tick is ticked, every item ticked.' },
         { name: 'Some ticked', line: 'The group’s tick shows a dash.' },
         { name: 'None ticked', line: 'The group’s tick is empty.' },
-        { name: 'With its note', line: 'A line under the items, small and quiet.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/TickGroup.test.tsx' },
@@ -3591,11 +3577,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The records: each its lead, title (and what pressing it does, or the address of the app it links to, or both: a link whose plain press does it; none leaving the title plain words), tags, code, line, table cells, status (none in any record leaves the table no status column), quick acts (one may be the main act, drawn filled), call address and menu (none draws no “⋯”, and a list in which no record has an act has no acts column), and its own phone row where that says other than the rest.',
         },
-        {
-          prop: 'note',
-          is: 'content',
-          line: 'The lines under the list that say what is shown; none draws none.',
-        },
       ],
       decides: [
         { what: 'The gap between a row’s parts.', from: [{ table: 'SPACING', key: 'md' }] },
@@ -3609,7 +3590,6 @@ export const GUIDELINE: {
         'A name is a press, or a link where its record is given an address of the app (so a new tab and a copied address work), or both: a link whose plain press opens the quick view, a press with Ctrl, Cmd, Shift or Alt and a middle press being the browser’s own. It starts at the left on one line; its tags follow it and wrap under it where there is no room. A record with none of these has its title as plain words.',
         'Its table is framed as the rows are.',
         'A menu open stays open when the width changes and the list is drawn in another form; the menu’s dangers come last after a line (ActionMenu’s).',
-        'Its note sits under the list, dimmed, at every width.',
       ],
       states: [
         {

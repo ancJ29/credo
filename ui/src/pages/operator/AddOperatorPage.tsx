@@ -102,7 +102,6 @@ export function AddOperatorPage({
           <Stack gap="lg">
             <TextInput
               label={t('team.nameLabel')}
-              description={t('team.nameHint')}
               autoComplete="off"
               required
               error={problem === 'invalid' || problem === 'taken'}

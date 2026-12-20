@@ -54,7 +54,6 @@ export function IdentityFields({
               <ChangedField changed={!!changed.formattedName}>
                 <Textarea
                   label={t('settings.formattedName')}
-                  description={t('settings.formattedNameHint')}
                   rows={2}
                   maxLength={MAX_FORMATTED_NAME}
                   value={formattedName}

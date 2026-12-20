@@ -177,9 +177,6 @@ export function QrScanPage({ brand, api, onSession, languages, onLanguage }: Pro
             {told === 'notACode' && <FormMessage kind="error">{t('qrScan.notACode')}</FormMessage>}
             {view === 'link' && (
               <>
-                <Text size="sm" c="dimmed" ta="center">
-                  {t('qrScan.text')}
-                </Text>
                 <ActionButton
                   meaning="main"
                   icon={<IconQrcode size={18} />}

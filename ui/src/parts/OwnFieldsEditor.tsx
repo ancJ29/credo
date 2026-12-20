@@ -111,7 +111,6 @@ function OwnFieldInputs({ field, onChange: changeField, nextKey }: InputsProps) 
     <Stack gap="sm">
       <TextInput
         label={t('setup.ownKey')}
-        description={field.fixed ? undefined : t('setup.ownKeyHint')}
         required
         disabled={field.fixed}
         value={field.id}

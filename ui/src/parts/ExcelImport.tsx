@@ -10,7 +10,7 @@ import { Tag } from '../components/atoms/Tag';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { Panel } from '../components/organisms/Panel';
-import { TONES, TYPE } from '../design-system/tokens';
+import { TONES } from '../design-system/tokens';
 import { failedWords } from '../failedWords';
 import { NotUtf8Error, readFirstSheet } from '../importFile';
 import type { ReadResult, Table as Sheet } from '../importSheet';
@@ -49,8 +49,6 @@ const isBusy = ({ result }: Answered<unknown>) =>
 /** What an import says in the words of its own records. */
 type ImportWords = {
   title: string;
-  intro: string;
-  templateHint?: string;
   back: string;
   /** The name column's heading, over the rows the system was busy on. */
   name: string;
@@ -227,7 +225,6 @@ export function ExcelImport<Row extends SheetRow>({
       {back}
       <div>
         <PageHeader title={rows ? t('import.previewTitle') : words.title} />
-        {!rows && <Text c="dimmed">{words.intro}</Text>}
       </div>
       {failure && <FormMessage kind="error">{failure}</FormMessage>}
       {!rows || framed ? <Panel>{step}</Panel> : step}
@@ -270,13 +267,11 @@ function Choose<Row extends SheetRow>({
         <ActionButton meaning="other" onClick={() => void template()}>
           {t('import.template')}
         </ActionButton>
-        {words.templateHint && <Text {...TYPE.caption}>{words.templateHint}</Text>}
       </Stack>
       <FileInput
         accept=".xlsx,.csv"
         label={t('import.file')}
         fileInputProps={{ 'aria-label': t('import.file') }}
-        description={t('import.fileHint')}
         placeholder={t('import.pickFile')}
         value={file}
         onChange={(chosen) => {

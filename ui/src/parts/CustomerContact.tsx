@@ -157,7 +157,6 @@ function CustomerContact({
       opened
       onClose={onClose}
       title={t('contact.title', { name: copy.name })}
-      subject={t('contact.kept')}
       problem={problem}
       acts={{
         main: {

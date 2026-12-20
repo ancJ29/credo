@@ -46,23 +46,19 @@ describe('one company’s settings, for the operator', () => {
       words.operator.sectionDanger,
     ]);
     const base = `/operator/clients/${DEMO_CODE}`;
-    // a card has a purpose line only where its title and its summary do not say it
+    // a card has a purpose line only where an act is destroyed
     for (const [name, purpose, path] of [
-      [words.operator.shown, words.operator.shownPurpose, 'settings-shown'],
+      [words.operator.shown, null, 'settings-shown'],
       [words.settings.group.branding.name, null, 'branding'],
       [words.settings.group.languages.name, null, 'languages'],
-      [words.operator.settingsFile, words.operator.settingsFilePurpose, 'settings-file'],
-      [words.settings.group.flow.name, words.settings.group.flow.purpose, 'flow'],
+      [words.operator.settingsFile, null, 'settings-file'],
+      [words.settings.group.flow.name, null, 'flow'],
       [words.operator.methodsButton, null, 'sign-in-methods'],
-      [words.operator.rootPassword, words.operator.rootPurpose, 'root-password'],
-      [words.operator.staffSetup, words.settings.group.staff.purpose, 'staff-setup'],
+      [words.operator.rootPassword, null, 'root-password'],
+      [words.operator.staffSetup, null, 'staff-setup'],
       [words.operator.staffSwitches, null, 'staff'],
-      [
-        words.settings.group.customers.name,
-        words.settings.group.customers.purpose,
-        'customer-setup',
-      ],
-      [words.settings.group.products.name, words.settings.group.products.purpose, 'product-setup'],
+      [words.settings.group.customers.name, null, 'customer-setup'],
+      [words.settings.group.products.name, null, 'product-setup'],
       [words.operator.box, null, 'move'],
       [words.operator.deleteCompany, words.operator.deletePurpose, 'delete'],
     ] as const) {
@@ -152,10 +148,8 @@ describe('one company’s settings, for the operator', () => {
       words.setup.fieldPhoto.replaceAll(' ', '\u00a0'),
     );
     expect((await card(words.operator.box)).textContent).toContain('home');
-    // the two cards with nothing live say only what they are for
-    expect((await card(words.operator.rootPassword)).textContent).toBe(
-      `${words.operator.rootPassword}${words.operator.rootPurpose}`,
-    );
+    // a card with nothing live says only its name
+    expect((await card(words.operator.rootPassword)).textContent).toBe(words.operator.rootPassword);
   });
 
   it('says none of the items is on, and a move under way beside the server', async () => {
@@ -202,7 +196,7 @@ describe('one company’s settings, for the operator', () => {
     });
 
     const shown = await card(words.operator.shown);
-    expect(shown.textContent).toBe(`${words.operator.shown}${words.operator.shownPurpose}`);
+    expect(shown.textContent).toBe(words.operator.shown);
     expect(shown.getAttribute('href')).toBe(`${PATH}/settings-shown`);
     const methods = await card(words.operator.methodsButton);
     expect(methods.textContent).toBe(words.operator.methodsButton);
