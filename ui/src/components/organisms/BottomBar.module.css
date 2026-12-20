@@ -1,7 +1,8 @@
-/* A page's fixed bottom bar: its children in one row, the first press square, the last filling the rest; its colours and padding are the part's variables (tokens `BOTTOM_BAR`). */
+/* A page's fixed bottom bar, from the side menu's edge to the right edge (AppShell's variable gives the menu's width, none on a phone), so no press of it lies under the menu: its children in one row, the first press square, the last filling the rest; its colours and padding are the part's variables (tokens `BOTTOM_BAR`). */
 .bar {
   position: fixed;
-  inset-inline: 0;
+  inset-inline-start: var(--app-shell-navbar-offset, 0);
+  inset-inline-end: 0;
   bottom: 0;
   z-index: 11;
   display: flex;

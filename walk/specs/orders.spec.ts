@@ -347,6 +347,11 @@ async function walk(page: Page, language: Language, width: number) {
   // options only while open: so the select itself is the sign the lists have loaded.
   await expect(page.getByRole('combobox', { name: exactly(words.orders.customer) })).toBeVisible();
   await choose(words.orders.customer, customerChoice('KH-001'));
+  // A new order on a phone is filled one stage at a time (customer, day, products, note): the two presses of "Tiếp" reach the products.
+  if (width < WIDTHS.tablet) {
+    await press(words.orders.stepNext);
+    await press(words.orders.stepNext);
+  }
   await line(productChoice('VT-001'), '40');
   await line(productChoice('VT-002'), '3');
   // The lines are drawn by the goods' part: a table's rows from 768, a ruled list on a phone; the line is found by its name.
@@ -365,7 +370,11 @@ async function walk(page: Page, language: Language, width: number) {
   await at('orders-3-confirm');
 
   // 4. Given to the driver: the order's number and its request's.
-  await press(words.orders.confirmSubmit);
+  // The page's own press and the dialog's carry the same words: the dialog's is the one pressed.
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: words.orders.confirmSubmit, exact: true })
+    .click();
   await expect(page.getByRole('status')).toContainText(
     words.orders.done.sent.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER),
   );
