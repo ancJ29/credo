@@ -99,6 +99,28 @@ describe('the orders’ marks and filters', () => {
     expect(within(rowOf(ord(13))).getByText(words.orders.urgent)).toBeTruthy();
   });
 
+  it('payments: from a tablet’s width the payment select keeps the orders in the state chosen (none of the data set’s is paid), writes the address’s p, and “Clear filters” takes it off', async () => {
+    atWidth('wide');
+    drawn('/orders', NEXT_DAY);
+    await screen.findByText(ord(16), {}, SLOW);
+    const all = numbers().length;
+    const select = () => screen.getByRole('combobox', { name: words.payments.filter });
+
+    await choose(user, select(), words.payments.state.unpaid);
+    expect(numbers().length).toBeGreaterThan(0);
+    expect(numbers().length).toBeLessThan(all);
+    expect(readable(address())).toBe('?{"p":"unpaid"}');
+    // the list stays open for another: none of the data set's orders is paid, so the same orders stay
+    const unpaid = numbers().length;
+    await user.click(await screen.findByRole('option', { name: words.payments.state.paid }));
+    await waitFor(() => expect(readable(address())).toBe('?{"p":["unpaid","paid"]}'));
+    expect(numbers()).toHaveLength(unpaid);
+
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    await waitFor(() => expect(numbers()).toHaveLength(all));
+    expect(address()).toBe('');
+  });
+
   it('order-marks#3: from a tablet’s width the bar’s three selects narrow by status, delivery day and urgent, write the address’s f, and “Clear filters” takes them off', async () => {
     atWidth('wide');
     drawn('/orders', NEXT_DAY);

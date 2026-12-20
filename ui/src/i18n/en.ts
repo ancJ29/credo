@@ -1892,6 +1892,7 @@ export const en = {
     proofTakenFile: 'Sent from a file by {{name}} at {{time}}, {{day}}',
   },
   payments: {
+    filter: 'Payment',
     title: 'Payment',
     state: { unpaid: 'Not paid', partial: 'Part paid', paid: 'Paid' },
     summary: 'Paid {{paid}} / {{total}} · {{left}} left',

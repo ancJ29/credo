@@ -1881,6 +1881,7 @@ export const vi: Dictionary = {
     proofTakenFile: '{{name}} gửi từ tệp lúc {{time}}, {{day}}',
   },
   payments: {
+    filter: 'Thanh toán',
     title: 'Thanh toán',
     state: { unpaid: 'Chưa thu tiền', partial: 'Đã thu 1 phần', paid: 'Đã thu tiền' },
     summary: 'Đã thu {{paid}} / {{total}} · Còn {{left}}',

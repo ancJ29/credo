@@ -115,6 +115,7 @@ describe('the orders list', () => {
       words.orders.customer,
       words.orders.total,
       words.orders.stateHeading,
+      words.payments.title,
       words.orders.driver,
     ]);
     // the urgent orders come first, whatever their day; the rest newest first
@@ -137,6 +138,8 @@ describe('the orders list', () => {
         }[one.state] +
           // an order a person marked urgent, still open, carries "Gấp"
           (orderIsUrgent(one) ? words.orders.urgent : ''),
+        // none of the data set's orders holds a payment: an open or finished one reads not paid
+        one.state === 'confirmed' || one.state === 'fulfilled' ? words.payments.state.unpaid : '',
         one.request?.driver.name ?? '',
       ]),
     );
@@ -174,8 +177,10 @@ describe('the orders list', () => {
     openApp('/orders', { as: LAN });
     await heading(words.nav.orders);
     const [, first] = await screen.findAllByRole('row');
-    const [number, orderDay, customer, total, state, driver] = [...first.querySelectorAll('td')];
-    for (const cell of [number, orderDay, total, state]) {
+    const [number, orderDay, customer, total, state, paid, driver] = [
+      ...first.querySelectorAll('td'),
+    ];
+    for (const cell of [number, orderDay, total, state, paid]) {
       expect(cell.style.whiteSpace).toBe('nowrap');
     }
     for (const cell of [customer, driver]) expect(cell.style.whiteSpace).toBe('');
@@ -184,6 +189,7 @@ describe('the orders list', () => {
       'nowrap',
       'nowrap',
       '',
+      'nowrap',
       'nowrap',
       'nowrap',
       '',
