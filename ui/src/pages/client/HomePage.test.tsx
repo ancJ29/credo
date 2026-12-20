@@ -282,7 +282,7 @@ describe('the driver’s home', () => {
     const first = openApp('/home', { as: TUNG, override: delivered });
     await home();
     expect(await screen.findByText(words.home.allDone)).toBeTruthy();
-    expect(screen.getByText(words.home.handIn)).toBeTruthy();
+    expect(screen.getByText(words.myDeliveries.collectLabel)).toBeTruthy();
     first.unmount();
     openApp('/home', {
       as: TUNG,
@@ -295,6 +295,8 @@ describe('the driver’s home', () => {
     await home();
     expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
     expect(screen.queryByText(words.home.allDone)).toBeNull();
+    expect(screen.getByText(/^Cash remitted: .*55/)).toBeTruthy();
+    expect(screen.queryByText(words.myDeliveries.collectLabel)).toBeNull();
   });
 
   it('home-pages#12b: a driver whose delivered notes hold no total is told they are all delivered, with no cash to hand in, and the close with no cash reads closed with none', async () => {
@@ -303,7 +305,7 @@ describe('the driver’s home', () => {
     const first = openApp('/home', { as: TUNG, override: bare });
     await home();
     expect(await screen.findByText(words.home.allDone)).toBeTruthy();
-    expect(screen.queryByText(words.home.handIn)).toBeNull();
+    expect(screen.queryByText(words.myDeliveries.collectLabel)).toBeNull();
     first.unmount();
     openApp('/home', {
       as: TUNG,
@@ -320,7 +322,7 @@ describe('the driver’s home', () => {
     });
     await home();
     expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
-    expect(screen.queryByText(words.home.handIn)).toBeNull();
+    expect(screen.queryByText(words.myDeliveries.collectLabel)).toBeNull();
   });
 
   it('home-pages#13: nothing today says so and offers the driver’s page', async () => {
