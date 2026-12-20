@@ -59,6 +59,8 @@ a directory of your own making is not on this list and is not a directory (vites
   is: an organism is a block of a page, whatever it holds; below that the content test stands: an atom holds no part of ours, a molecule at least one atom of ours (`ui/src/components/organisms/DoorPage.tsx`'s `DoorPage`, the doors' template, is an organism); a piece imports
   only from the levels below, never its own, but an atom may draw `Tooltip` and `BottomSheet` (the lint names both). Every look a screen needs gets its part and gallery entry
   first, even at its first use: the rules are in the guideline.
+- **`landing/`**: a page the build writes as static HTML for a visitor not signed in, never mounted by a route
+  (`ui/src/landing/pages.ts`'s `LANDING_PAGES`; `ui/landingPages.ts` is the build step that writes them).
 - **`i18n/`**: the dictionary (`ui/src/i18n/en.ts`'s `en`).
 - **`mock/`**: the standalone harness that draws a screen on fake data
   (`ui/src/mock/MockPage.tsx`'s `MockPage`).
