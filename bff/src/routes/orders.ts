@@ -444,6 +444,7 @@ export function registerOrderRoutes(
           driver,
           ...(from === 'confirmed' ? {} : { from }),
           ...partOfLink(order, given),
+          ...(givenStatus === undefined ? {} : { landed: true as const }),
         };
         const confirmed: Order = {
           ...rest,

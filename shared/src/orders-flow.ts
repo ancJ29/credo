@@ -55,6 +55,7 @@ export const ORDER_FLOW: FlowKind = {
       from: ['confirmed'],
       to: 'fulfilled',
       rule: ['delivered'],
+      acts: true,
       // an order is fulfilled when its parts add up; a delivery of a part leaves it confirmed
       when: (order, cause) =>
         isWhole(withPart(order as unknown as Order, cause as unknown as DeliveryRequest)),
@@ -126,6 +127,13 @@ export const ORDER_FLOW: FlowKind = {
   },
 };
 
+/** An order whose give took it to the company's given step, its note gone: back at the step it was given from (the stage's own where none), as a part delivered leaves it. */
+const backFromGiven = (order: FlowRecord): FlowRecord => {
+  const { status: _status, ...rest } = order as unknown as Order;
+  const from = rest.request?.from;
+  return { ...rest, ...(from === undefined ? {} : { status: from }) };
+};
+
 /** The same of a delivery: a cancelled delivery is no longer its order's. */
 export const REQUEST_FLOW: FlowKind = {
   starts: ['waiting'],
@@ -160,7 +168,7 @@ export const REQUEST_FLOW: FlowKind = {
         patch: (order) =>
           linkOf(order)?.id === delivery.id
             ? {
-                ...order,
+                ...(linkOf(order)?.landed === true ? backFromGiven(order) : order),
                 // goods that are out with the delivery are asked back
                 ...(goesBack(order as unknown as Order) ? { returning: true } : {}),
                 request: null,

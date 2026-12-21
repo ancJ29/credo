@@ -2,6 +2,7 @@ import {
   type FlowConfig,
   type FlowKinds,
   goodsAt,
+  actedLanding,
   goodsWordIsValid,
   statusStages,
 } from '@credo/shared';
@@ -85,6 +86,8 @@ export type FlowStep = {
   named: boolean;
   /** The act the company named for the button that brings a record here (both languages), none where it named none; the page then says credo's words, or “Chuyển sang” and the name. */
   act: { vi: string; en: string } | null;
+  /** The button a rule presses and a person presses too, whose word is this step's act (the office's "Đã giao"), none for any other step. */
+  acted: string | null;
   /** Whether a way of the company's leads here: the step's act is then read by a button of the moves row. */
   led: boolean;
   /** How a record gets here: the buttons that land here (only at a stage's own status), and every rule that leads here, as the status of the kind that sets it off. */
@@ -142,6 +145,7 @@ export function flowPath(kinds: FlowKinds, config: FlowConfig, kind: string): Fl
       number: exit ? null : (number += 1),
       named: row.named,
       act: row.act,
+      acted: row.first ? (actedLanding(kinds, kind, row.stage)[0] ?? null) : null,
       led: row.led,
       how: {
         buttons: row.first ? landing(row.stage) : [],

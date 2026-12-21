@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_OWN_STATUSES, DEMO_STAFF_SETUP, DEMO_TURNS, DEMO_WAREHOUSE } from './demo';
 import {
+  actedLanding,
   isTurnOf,
   mayMove,
   movesFrom,
@@ -16,6 +17,7 @@ import {
   statusWordOf,
 } from './flow-read';
 import type { FlowConfig } from './flow-config';
+import { FLOW_KINDS } from './kinds';
 import { DEFAULT_FLOW } from './orders-flow';
 
 const order = (state: string, status?: string) => ({
@@ -341,5 +343,13 @@ describe('whose turn it is', () => {
     expect(isTurnOf(turned, D1, order('confirmed'), null)).toBe(false);
     expect(isTurnOf(turned, null, order('confirmed', 'on-the-way'))).toBe(false);
     expect(isTurnOf(turned, undefined, order('confirmed', 'on-the-way'))).toBe(false);
+  });
+});
+
+describe('office-act#1: the buttons a rule and a person both press', () => {
+  it('names the order’s fulfil at its finish stage and no button at any other stage or kind', () => {
+    expect(actedLanding(FLOW_KINDS, 'order', 'fulfilled')).toEqual(['fulfil']);
+    expect(actedLanding(FLOW_KINDS, 'order', 'confirmed')).toEqual([]);
+    expect(actedLanding(FLOW_KINDS, 'request', 'delivered')).toEqual([]);
   });
 });

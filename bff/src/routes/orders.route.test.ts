@@ -1590,6 +1590,49 @@ describe('an order delivered in parts', () => {
     });
   });
 
+  it('given-status#7: a company with a given step and no rule for a cancelled note has its order back at the step it was given from when the note is cancelled; one with no given step writes no mark', async () => {
+    const own = {
+      ...DEFAULT_FLOW,
+      kinds: { ...DEFAULT_FLOW.kinds, order: { ...DEFAULT_FLOW.kinds.order, given: 'shipped' } },
+    };
+    const { w, docOf, give } = await parts(async (tenant) => {
+      await putPart(tenant.t.client, tenant.t.id, 'flow', own);
+    });
+    const draft = await w.made();
+    const alone = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
+      version: draft.v,
+    });
+    expect(alone.statusCode).toBe(200);
+    for (const status of ['accepted', 'ready']) {
+      const moved = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {
+        version: (await docOf(draft.record.id)).v,
+        status,
+      });
+      expect(moved.statusCode).toBe(200);
+    }
+    const sent = await give(draft.record.id, 'send');
+    expect(sent.statusCode).toBe(200);
+    const stored = await w.storedOrder(draft.record.id);
+    expect(stored).toMatchObject({ status: 'shipped', request: { from: 'ready', landed: true } });
+    const note = await w.requestDoc(stored.request!.id);
+    const cancelled = await w.office.call.send('POST', deliveryRoutes.cancel(note.record.id), {
+      version: note.v,
+    });
+    expect(cancelled.statusCode).toBe(200);
+    expect(await w.storedOrder(draft.record.id)).toMatchObject({
+      state: 'confirmed',
+      status: 'ready',
+      request: null,
+    });
+
+    // no given step: no mark, and the order is as it was
+    await putPart(w.t.client, w.t.id, 'flow', DEFAULT_FLOW);
+    const other = await w.made();
+    const plain = await give(other.record.id, 'confirm');
+    expect(plain.statusCode).toBe(200);
+    expect((await w.storedOrder(other.record.id)).request).not.toHaveProperty('landed');
+  });
+
   it('part-goods#1: a company that keeps stock is given a part as any other, its link naming the part, and a whole give names none', async () => {
     const { w, give } = await parts(async (tenant) => {
       await putPart(tenant.t.client, tenant.t.id, 'flow', DEMO_PREPARED);

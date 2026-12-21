@@ -1483,6 +1483,25 @@ describe('the act of a step’s button', () => {
     expect(missing(FLOW_KINDS, other, ['vi', 'en'], words)).toEqual([]);
   });
 
+  it('office-act#1: the order’s finish step takes a button name like any press, refused where another button holds it, and a company that names none is refused nothing', () => {
+    const at = (act: { vi: string; en: string }, first: string) =>
+      setAct(
+        FLOW_KINDS,
+        setAct(FLOW_KINDS, draftOf(DEMO_PREPARED), 'order', 'prepared', name(first), credo),
+        'order',
+        'fulfilled',
+        act,
+        credo,
+      );
+    expect(missing(FLOW_KINDS, at(name('Đã giao tay'), 'Soạn hàng'), ['vi', 'en'], words)).toEqual(
+      [],
+    );
+    expect(missing(FLOW_KINDS, at(name('soạn hàng'), 'Soạn hàng'), ['vi', 'en'], words)).toEqual([
+      { kind: 'order', key: 'fulfilled', why: 'actTwice' },
+    ]);
+    expect(missing(FLOW_KINDS, draftOf(DEMO_PREPARED), ['vi', 'en'], words)).toEqual([]);
+  });
+
   it('status-colors#S9: credo’s words count as shown: a step named like the confirm, or like “Xác nhận đơn” where the company confirms first, is refused while the confirm keeps them', () => {
     const named = (act: string, first: boolean) =>
       setConfirmFirst(
@@ -1551,9 +1570,12 @@ describe('the act of a step’s button', () => {
   it('status-colors#S13: an act at a step no press lands on and no way leads to is read nowhere, and is never refused for being said twice', () => {
     const lone = setAct(
       FLOW_KINDS,
-      setAct(FLOW_KINDS, draftOf(DEMO_OWN_STATUSES), 'order', 'fulfilled', name('Xong'), credo),
-      'order',
-      'on-the-way',
+      setAct(FLOW_KINDS, draftOf(BARE_FLOW), 'request', 'waiting', name('Xong'), {
+        vi: 'Chờ',
+        en: 'Wait',
+      }),
+      'request',
+      'delivered',
       name('Xong'),
       credo,
     );

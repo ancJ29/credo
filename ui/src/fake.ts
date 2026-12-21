@@ -1522,6 +1522,7 @@ export function createFakeApi({
       driver,
       ...(from === 'confirmed' ? {} : { from }),
       ...partOfLink(found, given),
+      ...(givenStatus === undefined ? {} : { landed: true as const }),
     };
     // a give keeps goods that were asked back as they stand: they count again only once the warehouse receives them
     const withoutDropped = ({ dropped: _dropped, ...rest }: Order): Order => rest;

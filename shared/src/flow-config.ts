@@ -10,6 +10,8 @@ export type FlowButton = {
   from: readonly string[];
   to: string;
   rule?: readonly string[];
+  /** Set on a button a rule presses and a person presses too (the office's "Đã giao" of an order): its word is then the act of the step it lands on, which the editor asks for like any press's. */
+  acts?: true;
   /** The record as the button leaves it, given the record that set it off. */
   apply?: (record: FlowRecord, cause: FlowRecord) => FlowRecord;
   /** Whether a rule may press it, given the record as it stands and the record that set it off; a rule whose button says no is passed. */

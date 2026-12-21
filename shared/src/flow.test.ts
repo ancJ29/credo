@@ -11,7 +11,7 @@ import { type FlowPress, type FlowResult, flowKey, run, statusOf } from './flow'
 import { checkFlow, type FlowConfig, type FlowKinds, type FlowRecord } from './flow-config';
 import type { GoodsChange } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
-import { DEMO_KINDS } from './demo-kinds';
+import { demoKindOf } from './demo-kinds';
 import { BARE_FLOW, DEFAULT_FLOW, givenAt, officeDelivers, outsideSentAt } from './orders-flow';
 
 type World = Map<string, { kind: string; record: FlowRecord }>;
@@ -285,6 +285,28 @@ describe("the flow engine on a company's own statuses", () => {
     expect('status' in recordOf(next, 'order', 'O1')).toBe(false);
     expect(recordOf(next, 'request', 'D1')).toMatchObject({ state: 'cancelled' });
     expect(result).toMatchObject({ passed: ['cancelled-frees'] });
+  });
+
+  it('given-status#7: a note cancelled takes an order its give landed on the given step back to where it was given from, or to the stage’s own where none; an order no give landed is left as it is', () => {
+    const landedOn = (link: object) =>
+      worldOf(
+        ['order', { ...order('confirmed', null, 'shipped'), request: { id: 'D1', ...link } }],
+        ['request', delivery('waiting')],
+      );
+    const cancelled = (world: World) =>
+      recordOf(
+        after(world, run(FLOW_KINDS, DEFAULT_FLOW, world, [cancelDelivery(world)])),
+        'order',
+        'O1',
+      );
+
+    const from = cancelled(landedOn({ landed: true, from: 'ready' }));
+    expect(from).toMatchObject({ status: 'ready', request: null });
+    const bare = cancelled(landedOn({ landed: true }));
+    expect(bare).toMatchObject({ state: 'confirmed', request: null });
+    expect('status' in bare).toBe(false);
+    // no mark: the step stays where it is
+    expect(cancelled(landedOn({ from: 'ready' }))).toMatchObject({ status: 'shipped' });
   });
 
   it("own-statuses#11: a record a press moved already is passed over by a later rule, even by a move of the person's own", () => {
@@ -1326,7 +1348,7 @@ describe('a press that names the status its stage is left at', () => {
 });
 
 describe('the flow engine on a company whose give lands on a step', () => {
-  const cloth = DEMO_KINDS[1].flow!.config;
+  const cloth = demoKindOf('cloth')!.flow!.config;
   const given = (world: World, from?: string): FlowPress => ({
     kind: 'order',
     id: 'O1',

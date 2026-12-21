@@ -30,6 +30,12 @@ export const pressesLanding = (kinds: FlowKinds, kind: string, stage: string): s
     .filter(([, one]) => !one.rule && one.to === stage && one.from.some((from) => from !== stage))
     .map(([button]) => button);
 
+/** The buttons of a kind that a rule presses and a person presses too, which land on a stage: their word is the stage's act, so the editor asks for it there. */
+export const actedLanding = (kinds: FlowKinds, kind: string, stage: string): string[] =>
+  Object.entries(kinds[kind].buttons)
+    .filter(([, one]) => one.acts === true && one.to === stage)
+    .map(([button]) => button);
+
 /** The act the company named for the button that brings a record to a status of a kind, in a language; none where it named none. */
 export function statusAct(
   flow: FlowConfig,
