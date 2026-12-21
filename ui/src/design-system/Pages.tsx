@@ -2593,6 +2593,14 @@ export const BrandPreviewStates = [
       </Stack>
     ),
   },
+  {
+    name: 'Two mark letters',
+    node: (
+      <Stack w={480} maw="100%">
+        <BrandPreview name="Thanh Hoa" letters="TH" brand={PALETTES[2].shades[7]} />
+      </Stack>
+    ),
+  },
 ];
 
 /** The preview with a formatted name and a description, on a coloured header: the colours give way there and show on the card. */
