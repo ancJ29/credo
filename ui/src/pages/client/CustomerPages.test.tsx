@@ -489,6 +489,25 @@ describe('a customer’s page, read first', () => {
     },
   );
 
+  it('a phone’s customer page has the call as the phone icon beside the number in the folded contact row, a tel link at least 44 px, and no lone “Gọi điện” act under the head', async () => {
+    atWidth('phone');
+    openApp(`/customers/${first.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+
+    const shown = phoneShown(String(first.extra['phone']));
+    const call = await screen.findByRole('link', {
+      name: words.phone.call.replace('{{phone}}', shown),
+    });
+    expect(call.getAttribute('href')).toBe(
+      `tel:${String(first.extra['phone']).replace(/\D/g, '')}`,
+    );
+    expect(screen.queryByRole('group', { name: words.staff.call })).toBeNull();
+    expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: words.lists.customers.contacts }).textContent,
+    ).toContain(shown);
+  });
+
   it('a phone’s “Sửa” (the pencil) and its “Hủy” draw the same: boxes, the bar at a change, the zone folded away', async () => {
     atWidth('phone');
     openApp(`/customers/${first.id}`, { language: 'vi' });

@@ -221,6 +221,28 @@ describe('SectionCard', () => {
       expect(screen.getAllByText('0908 220 002')).toHaveLength(2);
     });
 
+    it('given `call`, a folded row draws the call link beside its number', () => {
+      atWidth('phone');
+      render(
+        <MantineProvider env="test">
+          <RecordSections editing={false}>
+            <SectionCard
+              fold="phone"
+              once
+              line="0908 220 002"
+              title="Điện thoại"
+              call={{ label: 'Gọi 0908 220 002', href: 'tel:0908220002' }}
+            >
+              <p>0908 220 002</p>
+            </SectionCard>
+          </RecordSections>
+        </MantineProvider>,
+      );
+      expect(screen.getByRole('link', { name: 'Gọi 0908 220 002' }).getAttribute('href')).toBe(
+        'tel:0908220002',
+      );
+    });
+
     it('given no line, it has none', () => {
       drawn(true, {});
       expect(screen.queryByText('Nothing yet')).toBeNull();

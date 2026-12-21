@@ -1200,6 +1200,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That the row holds one fact its line already says whole (a note): the line is drawn only while the row is folded.',
         },
+        {
+          prop: 'call',
+          is: 'content',
+          line: 'The words and the `tel:` address of the number the line says: the folded row draws a phone icon beside its chevron.',
+        },
       ],
       decides: [
         {
@@ -3252,6 +3257,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'What is inside is the one fact the line already says whole: the line is drawn only while the fold is closed.',
         },
+        {
+          prop: 'call',
+          is: 'content',
+          line: 'The call of the number the line says: drawn beside the chevron, outside the press, only while the row is closed with its line.',
+        },
         { prop: 'children', is: 'content', line: 'What is inside: the fields it hides.' },
       ],
       decides: [
@@ -4897,6 +4907,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The page’s add: its words and the address it opens or the press it does; none draws the title alone.',
         },
+        {
+          prop: 'back',
+          is: 'content',
+          line: 'The way back before the title: More’s, for a page a row of the More page opened; none draws none.',
+        },
       ],
       decides: [{ what: 'The icon’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] }],
       fixes: [
@@ -4907,6 +4922,7 @@ export const GUIDELINE: {
       states: [
         { name: 'Title and add', line: 'The title and its “+” at the end.' },
         { name: 'Title alone', line: 'The title, and nothing to add.' },
+        { name: 'With a way back', line: 'The way back before the title, and the “+” at the end.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/ListTitleRow.test.tsx' },

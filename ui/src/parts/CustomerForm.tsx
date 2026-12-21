@@ -24,6 +24,7 @@ import { type ReactNode, type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { textIn } from '../listSheet';
+import { callOf } from '../staffNames';
 import { usePhone } from '../usePhone';
 import { useCodeBox } from './useCodeBox';
 import { DetailColumns, FieldPair } from './DetailCards';
@@ -217,6 +218,7 @@ export function CustomerForm({
         icon={<IconAddressBook size={ICON_SIZES.inline} />}
         title={t('lists.customers.contacts')}
         line={phoneShown(phone)}
+        call={callOf(phone, t)}
       >
         {editing ? (
           <PhoneInput

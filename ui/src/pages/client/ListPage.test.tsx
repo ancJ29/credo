@@ -1730,7 +1730,7 @@ describe('the customers and the products on a phone', () => {
         user: { name: 'Xem', root: false, permissions: READER },
       });
 
-    it('a customer reads as the card and folded rows with their lines, the call under it, the code drawn once and no box', async () => {
+    it('a customer reads as the card and folded rows with their lines, the call beside the number in the contact row, no lone call act, the code drawn once and no box', async () => {
       atWidth('phone');
       const one = DEMO_CUSTOMERS[0];
       openApp(`/customers/${one.id}`);
@@ -1739,9 +1739,14 @@ describe('the customers and the products on a phone', () => {
       expect(screen.queryAllByRole('textbox')).toHaveLength(0);
       expect(screen.getAllByText(one.code)).toHaveLength(1);
       expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
-      expect(screen.getByRole('link', { name: words.staff.call }).getAttribute('href')).toBe(
-        `tel:${normalisePhone(textOf(one.extra['phone']))}`,
-      );
+      expect(
+        screen
+          .getByRole('link', {
+            name: words.phone.call.replace('{{phone}}', phoneShown(textOf(one.extra['phone']))),
+          })
+          .getAttribute('href'),
+      ).toBe(`tel:${normalisePhone(textOf(one.extra['phone']))}`);
+      expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
       expect(lineOf(words.lists.customers.contacts)).toBe(phoneShown(textOf(one.extra['phone'])));
       expect(lineOf(words.lists.customers.address)).toBe(textOf(one.extra['address']));
       expect(lineOf(words.lists.customers.note)).toBe(textOf(one.extra['note']).split('\n')[0]);
@@ -1763,7 +1768,9 @@ describe('the customers and the products on a phone', () => {
       });
 
       await screen.findByRole('heading', { level: 2, name: one.name });
-      expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
+      expect(
+        screen.queryByRole('link', { name: starting(words.phone.call.replace('{{phone}}', '')) }),
+      ).toBeNull();
       noArrow([words.lists.customers.contacts, words.lists.customers.note]);
       expect(lineOf(words.lists.customers.address)).toBe('Số 5');
     });

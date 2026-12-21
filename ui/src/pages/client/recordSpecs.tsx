@@ -32,8 +32,6 @@ export type Spec<D, V> = {
   holderOf: (data: CopyData[ListKind], id: string, code: string) => string | null;
   /** The name and the code the page is headed by, and the line under the title from 768 (a customer's code and phone, a product's code). */
   head: (doc: D) => { name: string; code: string; line: string };
-  /** The number a phone's quick act calls and the words naming the row of acts; null for a kind with no call. */
-  call: { words: 'lists.customers.acts'; number: (doc: D) => string } | null;
   /** The sections (by the form's fold ids) a save changed, drawn open after it on a phone. */
   changed: (read: D, values: V) => string[];
   /** The words for a 400, when it is one of this kind's outcomes (a product the server refuses). */
@@ -93,7 +91,6 @@ export const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
     code: customer.code,
     line: [customer.code, phoneShown(textIn(customer.extra['phone']))].filter(Boolean).join(' · '),
   }),
-  call: { words: 'lists.customers.acts', number: (doc) => textIn(doc.record.extra['phone']) },
   changed: (read, { extra }) => [
     ...(
       [
@@ -140,7 +137,6 @@ export const PRODUCT: Spec<ProductDoc, ProductValues> = {
       ({ record }) => record.id !== id && record.code === code,
     )?.record.name ?? null,
   head: ({ record }) => ({ name: record.name, code: record.code, line: record.code }),
-  call: null,
   changed: (read, values) => [
     ...(read.record.unit !== values.unit || read.record.price !== values.price
       ? ['unitPrice']

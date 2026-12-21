@@ -16,7 +16,7 @@ import { PhoneText } from '../components/molecules/PhoneText';
 import { DetailField } from '../components/molecules/DetailField';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { personalLines, type PersonalKey, type PersonalTexts } from '../sees';
-import { unitName } from '../staffNames';
+import { callOf, unitName } from '../staffNames';
 import { DetailColumns, FieldPair } from './DetailCards';
 import { usePhone } from '../usePhone';
 import type { useCodeBox } from './useCodeBox';
@@ -173,6 +173,7 @@ export function PersonProfile({
       icon={<IconPhone size={ICON_SIZES.inline} />}
       title={t('person.contacts')}
       line={contactLine}
+      call={callOf(draft.phone || (fields.personalPhone ? draft.personalPhone : ''), t)}
     >
       {editing ? (
         <FieldPair>
