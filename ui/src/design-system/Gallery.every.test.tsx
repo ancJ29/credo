@@ -10,13 +10,18 @@ afterEach(() => {
 });
 
 describe('Gallery', () => {
-  // Walks every entry: 30 s (item 671). 4.2 s alone on the Mac, 8.6 s under the gate's load
-  // (cmd-bc9ee9); the runner's whole ui step ran about six times slower than the Mac's (527 s
-  // against 85 s, 2026-12-01), so about 25 s there: 30 s keeps the margin.
-  it('an entry’s “instead” names an entry that exists, and the panel links to its address', () => {
-    const withInstead = ENTRIES.filter((entry) => entry.instead !== undefined);
+  // One test an entry with an “instead”, so none carries the whole loop: the single test that did
+  // timed out at 30 s on GitHub's runner (37.9 s in `ci` run 50720081189, 31.6 s in the morning's
+  // single job, 18.6 s on the Mac). Each draws one entry, under the package's own limit.
+  const withInstead = ENTRIES.filter((entry) => entry.instead !== undefined);
+
+  it('has entries with an “instead”', () => {
     expect(withInstead.length).toBeGreaterThan(0);
-    for (const entry of withInstead) {
+  });
+
+  it.each(withInstead.map((entry) => [entry.name, entry] as const))(
+    'an entry’s “instead” names an entry that exists, and the panel links to its address, %s',
+    (_name, entry) => {
       const target = ENTRIES.find(({ name }) => name === entry.instead);
       expect(target, `${entry.name} instead ${entry.instead}`).toBeDefined();
       expect(target?.name).not.toBe(entry.name);
@@ -26,15 +31,16 @@ describe('Gallery', () => {
       expect(link.getAttribute('href')).toBe(
         `${BASE}/${slugOf(target!.group)}/${slugOf(target!.name)}?language=vi&theme=steel`,
       );
-      cleanup();
-    }
+    },
+  );
 
+  it('shows “Instead:” for an entry that has one and none for an entry that has none', () => {
     open(`${BASE}/atoms/field-label`);
     expect(about().queryByText(/^Instead:/)).not.toBeNull();
     cleanup();
     open(`${BASE}/atoms/back-link`);
     expect(about().queryByText(/^Instead:/)).toBeNull();
-  }, 30_000);
+  });
 
   // Walks every entry: 30 s (item 671). One test a group, so each walks a share: the slowest took
   // 1.5 s alone on the Mac (2026-12-01); six times slower on the runner (527 s against 85 s) is
