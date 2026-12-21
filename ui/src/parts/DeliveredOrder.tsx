@@ -98,18 +98,30 @@ export function DeliveredBody({
   const to = deliveryPath(delivery);
   return (
     <Stack gap="sm">
-      <Text>
-        <NamedIn
-          sentence={t('orders.deliveredBy', {
-            name: NAME_MARK,
+      {delivery.markedBy ? (
+        <Text>
+          {t('orders.markedDelivered', {
+            name: delivery.markedBy.name,
             time: minuteOf(at, language),
             day: dayOf(at, language),
           })}
-          name={delivery.driver.name}
-          to={staffPathFor(page.user, delivery.driver.id)}
-        />
-      </Text>
-      <ProofPhotos page={page} id={delivery.id} bare />
+        </Text>
+      ) : (
+        <>
+          <Text>
+            <NamedIn
+              sentence={t('orders.deliveredBy', {
+                name: NAME_MARK,
+                time: minuteOf(at, language),
+                day: dayOf(at, language),
+              })}
+              name={delivery.driver.name}
+              to={staffPathFor(page.user, delivery.driver.id)}
+            />
+          </Text>
+          <ProofPhotos page={page} id={delivery.id} bare />
+        </>
+      )}
       <MenuRow inset to={to} line={delivery.number}>
         {t('orders.sentTitle')}
       </MenuRow>

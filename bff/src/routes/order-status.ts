@@ -20,6 +20,10 @@ import {
   mayGoOutside,
   awaitsOutside,
   outsideSentAt,
+  officeDelivers,
+  officeDeliveredRequestSchema,
+  awaitsOffice,
+  DAY_CLOSED,
   outsideOrderRequestSchema,
   outsideDoneRequestSchema,
   reopenOrderRequestSchema,
@@ -36,9 +40,10 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
-import { conflict, HttpError, parse } from '../errors';
+import { conflict, forbidden, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { newId } from '../ids';
+import { closedDayOf } from '../records/closed-days';
 import { readPricesRequired } from '../records/config';
 import { actorOf } from '../records/actor';
 import { findFiled, listOf } from '../records/filed';
@@ -396,6 +401,66 @@ export function registerOrderStatusRoutes(
       const [saved] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
       return { ...entered(request, entry, saved), request: null };
+    },
+  );
+
+  /** A waiting delivery note marked delivered in its driver's place (`orders.canEdit`), over the order's version read, where
+   * the company lets the office (`officeDelivered`; else a 403 and nothing is written): one engine press `deliver` on the
+   * note (delivered now, marked by this person), and the order follows by the company's rules, both in one write. A day
+   * closed for its driver is refused as the driver's own press is. A note already delivered by the office, the version moved,
+   * is answered as it stands; any other moved version, or an order with no waiting note, is a 409. */
+  app.post(
+    orderRoutes.delivered(':id'),
+    guarded(right('orders.canEdit'), { audit: 'order.delivered', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(officeDeliveredRequestSchema, request.body);
+      const id = filedIdOf(request, 'orders');
+      const { storage } = request;
+      const held = await findFiled(storage, 'orders', id);
+      const flow = await readFlow(storage);
+      if (!officeDelivers(flow)) throw forbidden();
+      const link = held.record.request;
+      if (!link) throw conflict(held);
+      const note = (await findFiled(storage, 'deliveries', link.id)).record;
+      // a day closed for the driver is delivered by nobody; the office moves the note or cancels it
+      if (note.state === 'waiting' && (await closedDayOf(storage, note.day, note.driver.id))) {
+        throw new HttpError(400, 'Bad request', { details: DAY_CLOSED });
+      }
+      const who = whoOf(request);
+      const act = flowAct(
+        flow,
+        [
+          { kind: 'request', of: listOf('deliveries', link.id), pressed: link.id },
+          { kind: 'order', of: listOf('orders', id), pressed: id },
+        ],
+        (lookup) => {
+          const found = mustFind(lookup(listOf('orders', id)), id);
+          const live = mustFind(lookup(listOf('deliveries', link.id)), link.id);
+          if (found.v !== body.version) {
+            if (live.record.state === 'delivered' && live.record.markedBy !== undefined) return [];
+            throw conflict(found);
+          }
+          if (!awaitsOffice(found.record)) throw conflict(found);
+          return [
+            {
+              kind: 'request',
+              id: link.id,
+              button: 'deliver',
+              next: {
+                ...live.record,
+                state: 'delivered',
+                deliveredAt: now(),
+                markedBy: { id: who.employeeId ?? null, name: who.name },
+              },
+            },
+          ];
+        },
+        stampOf(who, now(), dateNow()),
+      );
+      const [moved, saved] = await changeAll(request, act.parts, act.fresh);
+      entry.flowed(act.flowed());
+      return { ...entered(request, entry, saved), request: movedOf(moved) };
     },
   );
 

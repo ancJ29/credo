@@ -2435,6 +2435,19 @@ describe('the API client', () => {
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ version });
     });
 
+    it('reports a waiting note delivered in its driver’s place with a POST over the order’s version; a refusal is an error', async () => {
+      const { calls, api } = fake(json(saved), json({}, 403));
+
+      expect((await api.markDelivered(order.id, { version })).kind).toBe('done');
+      await expect(api.markDelivered(order.id, { version })).rejects.toMatchObject({ status: 403 });
+
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/orders/${order.id}/delivered`],
+        ['POST', `/api/orders/${order.id}/delivered`],
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version });
+    });
+
     it('sends the delivery’s id the page made, as it made it', async () => {
       const { calls, api } = fake(json(sent));
       const id = newFiledId('deliveries', '2026-11-04', demoId(7));

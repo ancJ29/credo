@@ -234,6 +234,8 @@ export const vi: Dictionary = {
         'confirm-first': 'chọn xác nhận trước cho một loại bản ghi không có nút xác nhận',
         'given-status':
           'bước đơn chuyển sang khi giao phải là một bước đã xác nhận của loại có nút giao',
+        'office-delivered':
+          'văn phòng báo đã giao được chọn cho một loại bản ghi không có nút giao',
       },
       partInvalid: '{{part}}: phải là một khối JSON.',
       partList: '{{part}}: phải là một danh sách.',
@@ -1118,6 +1120,7 @@ export const vi: Dictionary = {
       outsideCounter: 'Giao ngoài: khách nhận tại quầy',
       outsideCarrier: 'Giao ngoài: gửi qua {{carrier}}',
       outsideDone: 'Xác nhận đã giao',
+      officeDelivered: 'Báo đã giao thay tài xế',
       ruled: '{{word}}, tự động {{after}}',
       ruledRequest: 'Giao hàng chuyển sang “{{word}}”, tự động theo đơn hàng',
       closed: 'Hủy lượt giao hàng, do chốt sổ ngày của tài xế',
@@ -1156,6 +1159,7 @@ export const vi: Dictionary = {
       orderUrgent: 'Đánh dấu gấp hoặc bỏ gấp đơn hàng',
       orderOutside: 'Giao ngoài đơn hàng',
       orderOutsideDone: 'Xác nhận đã giao đơn hàng gửi ngoài',
+      orderDelivered: 'Báo đã giao thay tài xế',
       orderSeen: 'Đã hiểu việc sửa đơn hàng',
       orderReturn: 'Ghi khách trả hàng của đơn hàng',
       orderPayment: 'Ghi nhận thanh toán của đơn hàng',
@@ -1793,6 +1797,7 @@ export const vi: Dictionary = {
     lineOrder: 'Từ đơn {{name}}',
     boxWaiting: 'Chờ tài xế giao',
     boxDelivered: 'Đã giao lúc {{time}} · {{day}}',
+    markedDelivered: '{{name}} báo đã giao lúc {{time}} · {{day}}',
     boxCancelled: 'Lý do: {{reason}}',
     boxCancelledNone: 'Phiếu đã bị hủy',
     cancelByDriver: 'Tài xế {{name}} báo lúc {{time}}.',
@@ -1893,6 +1898,7 @@ export const vi: Dictionary = {
     confirmFirst: 'Xác nhận đơn trước, chọn người giao và ngày sau',
     given: 'Khi giao cho tài xế, đơn chuyển sang',
     givenNone: 'Giữ nguyên bước hiện tại',
+    officeDelivered: 'Văn phòng được báo đã giao thay tài xế',
     turn: 'Lượt của',
     turnNone: 'Không ai',
     path: {

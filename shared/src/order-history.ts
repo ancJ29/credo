@@ -27,6 +27,7 @@ export const ORDER_ACTIONS = [
   'order.paymentCancel',
   'order.outside',
   'order.outside-done',
+  'order.delivered',
   'delivery.deliver',
   'delivery.cancel',
   'delivery.day',

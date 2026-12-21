@@ -19,6 +19,8 @@ import {
   colourIn,
   confirmsFirst,
   givenIn,
+  officeDeliversIn,
+  setOfficeDelivered,
   givenOptions,
   declaredRule,
   draftOf,
@@ -618,6 +620,41 @@ describe('the goods of a draft', () => {
     expect(changed(FLOW_KINDS, DEMO_WAREHOUSE, draftOf(DEMO_WAREHOUSE))).toEqual([]);
     expect(setConfirmFirst(FLOW_KINDS, none, 'request', true)).toBe(none);
     expect(setConfirmFirst(FLOW_KINDS, none, 'nothing', true)).toBe(none);
+  });
+
+  it('office-delivered#3: turns the office’s report of a delivery on and off for the orders, keeps it when sent and a step is removed, reads it as a change, and leaves a kind with no send alone', () => {
+    const base = draftOf(DEMO_OWN_STATUSES);
+    expect(officeDeliversIn(base, 'order')).toBe(false);
+    const set = setOfficeDelivered(FLOW_KINDS, base, 'order', true);
+    expect(officeDeliversIn(set, 'order')).toBe(true);
+    expect(sent(FLOW_KINDS, set).kinds.order.officeDelivered).toBe(true);
+    expect(valid(FLOW_KINDS, sent(FLOW_KINDS, set))).toBe(true);
+    expect(changed(FLOW_KINDS, DEMO_OWN_STATUSES, set)).toEqual(['order']);
+    expect(changed(FLOW_KINDS, DEMO_OWN_STATUSES, base)).toEqual([]);
+    // a removed step leaves it set, and a new status sent under a new key too
+    expect(officeDeliversIn(removeStatus(FLOW_KINDS, withNew(), 'order', 'new-1'), 'order')).toBe(
+      false,
+    );
+    expect(
+      officeDeliversIn(
+        removeStatus(
+          FLOW_KINDS,
+          setOfficeDelivered(FLOW_KINDS, withNew(), 'order', true),
+          'order',
+          'new-1',
+        ),
+        'order',
+      ),
+    ).toBe(true);
+    // off takes the field out, as a company that never set it is; no change where it was off
+    expect(
+      setOfficeDelivered(FLOW_KINDS, set, 'order', false).config.kinds.order,
+    ).not.toHaveProperty('officeDelivered');
+    expect(
+      changed(FLOW_KINDS, DEMO_OWN_STATUSES, setOfficeDelivered(FLOW_KINDS, set, 'order', false)),
+    ).toEqual([]);
+    // a kind with no send changes nothing
+    expect(setOfficeDelivered(FLOW_KINDS, base, 'request', true)).toBe(base);
   });
 
   it('given-status#7: sets the status a give lands on among the confirmed ones, sends it under the key a new status is given, and drops it with its status', () => {

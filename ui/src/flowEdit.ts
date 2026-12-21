@@ -674,6 +674,21 @@ export function setConfirmFirst(kinds: FlowKinds, draft: FlowDraft, kind: string
   };
 }
 
+/** Whether the company lets the office report a waiting delivery note delivered in its driver's place. */
+export const officeDeliversIn = (draft: FlowDraft, kind: string) =>
+  kindOf(draft.config, kind).officeDelivered === true;
+
+/** The office's report of a delivery turned on or off for a kind whose orders are sent to a driver; any other kind changes nothing. Off, the field is left out, as a company that never set it is. */
+export function setOfficeDelivered(kinds: FlowKinds, draft: FlowDraft, kind: string, on: boolean) {
+  if (!kinds[kind]?.buttons.send) return draft;
+  return {
+    ...draft,
+    config: withKind(draft.config, kind, ({ officeDelivered: _was, ...rest }) =>
+      on ? { ...rest, officeDelivered: true as const } : rest,
+    ),
+  };
+}
+
 /** The status a give lands a kind's orders on, or none. */
 export const givenIn = (draft: FlowDraft, kind: string) => kindOf(draft.config, kind).given;
 
@@ -965,6 +980,7 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
       kept: kindOf(config, kind).goods !== undefined,
       confirmFirst: kindOf(config, kind).confirmFirst === true,
       given: kindOf(config, kind).given ?? null,
+      officeDelivered: kindOf(config, kind).officeDelivered === true,
     });
   return Object.keys(kinds).filter((kind) => read(original, kind) !== read(now, kind));
 }

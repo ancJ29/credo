@@ -33,7 +33,7 @@ import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
 import { DeliveryCorrected } from '../../parts/CorrectedNotice';
-import { minuteOf, shortDay } from '../../day';
+import { dayOf, minuteOf, shortDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
@@ -338,7 +338,13 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 title={
                   request.deliveredAt === undefined
                     ? t('orders.state.delivered')
-                    : t('myDeliveries.doneAt', { time: minuteOf(request.deliveredAt, language) })
+                    : request.markedBy
+                      ? t('orders.markedDelivered', {
+                          name: request.markedBy.name,
+                          time: minuteOf(request.deliveredAt, language),
+                          day: dayOf(request.deliveredAt, language),
+                        })
+                      : t('myDeliveries.doneAt', { time: minuteOf(request.deliveredAt, language) })
                 }
                 line={t('myDeliveries.done')}
               />
@@ -352,7 +358,9 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current)
               }
             />
-            {request.state === 'delivered' && <ProofPhotos page={page} id={request.id} bare />}
+            {request.state === 'delivered' && request.markedBy === undefined && (
+              <ProofPhotos page={page} id={request.id} bare />
+            )}
             {request.state === 'waiting' && (
               <>
                 {/* The camera, opened by the bar's press; the picture it gives is chosen here. */}

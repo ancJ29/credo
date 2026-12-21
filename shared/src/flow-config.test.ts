@@ -152,6 +152,20 @@ describe('the check of a flow config', () => {
     expect(problemOf(FLOW_KINDS, withGiven('order', 7))).toBe('shape kinds.order.given');
   });
 
+  it('office-delivered#1: passes the office’s report of a delivery on a kind with a send, refuses it on one with none or not as `true`', () => {
+    const withIt = (kind: string, on: unknown) => ({
+      ...DEMO_WAREHOUSE,
+      kinds: {
+        ...DEMO_WAREHOUSE.kinds,
+        [kind]: { ...DEMO_WAREHOUSE.kinds[kind], officeDelivered: on },
+      },
+    });
+    expect(problemOf(FLOW_KINDS, withIt('order', true))).toBe('valid');
+    expect(problemOf(FLOW_KINDS, withIt('request', true))).toBe('office-delivered request');
+    expect(problemOf(FLOW_KINDS, withIt('order', false))).toBe('shape kinds.order.officeDelivered');
+    expect(problemOf(FLOW_KINDS, DEMO_WAREHOUSE)).toBe('valid');
+  });
+
   it('flow-ux#11: passes 20 statuses of a stage with every way between them and its own (420 ways), and refuses one way more', () => {
     const keys = Array.from({ length: 20 }, (_, at) => `s-${at}`);
     const all = ['todo', ...keys];

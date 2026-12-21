@@ -666,6 +666,19 @@ describe('FlowEditor', () => {
     expect(sentNow().kinds.order).not.toHaveProperty('confirmFirst');
   });
 
+  it('office-delivered#4: a switch under the orders’ head lets the office report a delivery in the driver’s place, off by default, and the deliveries have none', async () => {
+    show(DEMO_OWN_STATUSES);
+    const box = () =>
+      screen.getByRole<HTMLInputElement>('checkbox', { name: words.flow.officeDelivered });
+    expect(screen.getAllByRole('checkbox', { name: words.flow.officeDelivered })).toHaveLength(1);
+    expect(box().checked).toBe(false);
+    await user.click(box());
+    expect(box().checked).toBe(true);
+    expect(sentNow().kinds.order.officeDelivered).toBe(true);
+    await user.click(box());
+    expect(sentNow().kinds.order).not.toHaveProperty('officeDelivered');
+  });
+
   it('given-status#8: a select under the orders’ head chooses the step a give moves the order to among the confirmed ones, and none takes it off; the deliveries have none', async () => {
     show(DEMO_OWN_STATUSES);
     const box = () => screen.getByRole<HTMLInputElement>('combobox', { name: words.flow.given });

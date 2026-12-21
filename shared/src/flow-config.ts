@@ -142,6 +142,8 @@ const kindConfigSchema = z.strictObject({
   confirmFirst: z.literal(true).optional(),
   /** The status a give to a driver lands the order on: a status of the confirmed stage, whose act is the give's word. */
   given: flowKeySchema.optional(),
+  /** The office may mark a waiting delivery note delivered in its driver's place: a switch of the company's, off by default. */
+  officeDelivered: z.literal(true).optional(),
 });
 export const flowRuleSchema = z.strictObject({
   key: flowKeySchema,
@@ -177,7 +179,8 @@ export type FlowProblem =
   | 'goods-word'
   | 'goods-unsaid'
   | 'confirm-first'
-  | 'given-status';
+  | 'given-status'
+  | 'office-delivered';
 export type FlowChecked = { flow: FlowConfig } | { problem: FlowProblem; at: string };
 
 /** Every status of a kind and its stage: each stage's own (its key is the stage's name), then the company's. */
@@ -200,13 +203,16 @@ export function checkFlow(kinds: FlowKinds, input: unknown): FlowChecked {
  * strict shape a request is read by. */
 export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecked {
   const bad = (problem: FlowProblem, at: string) => ({ problem, at });
-  for (const [kind, { statuses, moves, goods, confirmFirst, given }] of Object.entries(
-    flow.kinds,
-  )) {
+  for (const [
+    kind,
+    { statuses, moves, goods, confirmFirst, given, officeDelivered },
+  ] of Object.entries(flow.kinds)) {
     if (!Object.hasOwn(kinds, kind)) return bad('unknown-kind', kind);
     const { stands, ends } = kinds[kind];
     // confirming first is asked of a kind with a confirm button
     if (confirmFirst && !kinds[kind].buttons.confirm) return bad('confirm-first', kind);
+    // the office marks a note delivered on a kind whose confirmed orders are sent to a driver
+    if (officeDelivered && !kinds[kind].buttons.send) return bad('office-delivered', kind);
     // the given status is one of the confirmed stage, on a kind whose confirmed orders are sent
     if (given !== undefined) {
       const at = statuses.find(({ key }) => key === given);

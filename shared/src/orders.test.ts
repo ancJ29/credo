@@ -25,6 +25,7 @@ import {
   afterPart,
   asShown,
   correctable,
+  awaitsOffice,
   awaitsOutside,
   mayGoOutside,
   outsideDoneRequestSchema,
@@ -544,6 +545,7 @@ describe('the lists and the routes', () => {
     expect(orderRoutes.urgent('a')).toBe('/api/orders/a/urgent');
     expect(orderRoutes.outside('a')).toBe('/api/orders/a/outside');
     expect(orderRoutes.outsideDone('a')).toBe('/api/orders/a/outside-done');
+    expect(orderRoutes.delivered('a')).toBe('/api/orders/a/delivered');
     expect(deliveryRoutes.status('b')).toBe('/api/deliveries/b/status');
     expect(deliveryRoutes.deliver('b')).toBe('/api/deliveries/b/deliver');
     expect(deliveryRoutes.day('b')).toBe('/api/deliveries/b/day');
@@ -1710,6 +1712,27 @@ describe('an order handed over outside ("Giao ngoài")', () => {
     expect(mayGoOutside({ ...open, delivered: [] })).toBe(true);
     expect(mayGoOutside({ ...open, returning: true })).toBe(false);
     expect(mayGoOutside({ ...open, outside: { how: 'counter' } })).toBe(false);
+  });
+  it('waits for the office to report its delivery only while it is confirmed with a live note', () => {
+    expect(awaitsOffice({ state: 'confirmed', request: { id: 'x' } as never })).toBe(true);
+    expect(awaitsOffice({ state: 'confirmed', request: null })).toBe(false);
+    for (const state of ['draft', 'fulfilled', 'cancelled'] as const) {
+      expect(awaitsOffice({ state, request: { id: 'x' } as never }), state).toBe(false);
+    }
+  });
+  it('holds who marked a note delivered, with an id or a null one, and no other field of it', () => {
+    const note = { ...DEMO_DELIVERIES[0], state: 'delivered' as const, deliveredAt: 1 };
+    expect(
+      deliveryRequestSchema.safeParse({ ...note, markedBy: { id: note.driver.id, name: 'Lan' } })
+        .success,
+    ).toBe(true);
+    expect(
+      deliveryRequestSchema.safeParse({ ...note, markedBy: { id: null, name: 'Lan' } }).success,
+    ).toBe(true);
+    expect(
+      deliveryRequestSchema.safeParse({ ...note, markedBy: { id: null, name: 'Lan', x: 1 } })
+        .success,
+    ).toBe(false);
   });
   it('waits for its delivery to be confirmed only while it is confirmed and sent with a carrier', () => {
     const carrier = { how: 'carrier' as const, carrier: 'GHN' };

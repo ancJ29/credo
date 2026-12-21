@@ -297,7 +297,13 @@ export function NoteStatusBox({ page, doc }: { page: PageProps; doc: DeliveryDoc
         title={
           at === undefined
             ? (words.of('request', request) ?? t('orders.state.delivered'))
-            : t('orders.boxDelivered', { time: minuteOf(at, language), day: dayOf(at, language) })
+            : request.markedBy
+              ? t('orders.markedDelivered', {
+                  name: request.markedBy.name,
+                  time: minuteOf(at, language),
+                  day: dayOf(at, language),
+                })
+              : t('orders.boxDelivered', { time: minuteOf(at, language), day: dayOf(at, language) })
         }
       />
     );

@@ -305,7 +305,7 @@ describe('the kinds of company a seed fills', () => {
         ['confirmed', 'confirmed', 'Chờ soạn hàng', 'Xác nhận'],
         ['prepared', 'confirmed', 'Có hàng', 'Soạn'],
         ['on-the-way', 'confirmed', 'Đang giao', 'Giao'],
-        ['fulfilled', 'fulfilled', 'Hoàn tất', undefined],
+        ['fulfilled', 'fulfilled', 'Hoàn tất', 'Đã giao'],
       ]);
       expect(flow.config.kinds['order'].statuses.map((status) => status.word.en)).toEqual([
         'Draft',
@@ -320,6 +320,7 @@ describe('the kinds of company a seed fills', () => {
         ['on-the-way', 'prepared'],
       ]);
       expect(flow.config.kinds['order'].given).toBe('on-the-way');
+      expect(flow.config.kinds['order'].officeDelivered).toBe(true);
       expect(flow.config.kinds['order'].goods).toBeUndefined();
       expect(flow.config.kinds['order'].confirmFirst).toBe(true);
       expect(

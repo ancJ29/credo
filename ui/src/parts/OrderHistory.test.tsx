@@ -267,6 +267,18 @@ describe('the history of an order, on a phone', () => {
     expect(screen.getByRole('heading', { name: vi.history.order.outsideDone })).toBeTruthy();
   });
 
+  it('words the office’s report of a delivery in the driver’s place', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([act({ id: 'd1', action: 'order.delivered' })]),
+    });
+    await user.click(await fold());
+
+    expect(
+      await screen.findByRole('heading', { name: vi.history.order.officeDelivered }),
+    ).toBeTruthy();
+  });
+
   it('a cancel’s line ends with the reason that was given, and one given none ends with the act alone', async () => {
     openApp(at, {
       language: 'vi',

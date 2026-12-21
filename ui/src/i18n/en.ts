@@ -232,6 +232,8 @@ export const en = {
         'confirm-first': 'confirming first is set for a kind that has no confirm button',
         'given-status':
           'the step a give moves the order to must be a confirmed step of a kind that has a give button',
+        'office-delivered':
+          'the office reporting a delivery is set for a kind that has no give button',
       },
       partInvalid: '{{part}}: must be a JSON object.',
       partList: '{{part}}: must be a list.',
@@ -1120,6 +1122,7 @@ export const en = {
       outsideCounter: 'Handed over outside: customer collected at the counter',
       outsideCarrier: 'Handed over outside: sent with {{carrier}}',
       outsideDone: 'Confirmed delivered',
+      officeDelivered: 'Reported delivered in the driver’s place',
       ruled: '{{word}}, automatically {{after}}',
       ruledRequest: 'Delivery moved to “{{word}}”, automatically following the order',
       closed: 'Delivery cancelled as the driver’s day was closed',
@@ -1158,6 +1161,7 @@ export const en = {
       orderUrgent: 'Mark an order urgent or not',
       orderOutside: 'Hand an order over outside',
       orderOutsideDone: 'Confirm an order sent outside delivered',
+      orderDelivered: 'Report a delivery delivered in the driver’s place',
       orderSeen: 'Read an order’s correction',
       orderReturn: 'Record a customer’s return of an order',
       orderPayment: 'Record a payment of an order',
@@ -1802,6 +1806,7 @@ export const en = {
     lineOrder: 'From order {{name}}',
     boxWaiting: 'Waiting for the driver',
     boxDelivered: 'Delivered at {{time}} · {{day}}',
+    markedDelivered: '{{name}} reported it delivered at {{time}} · {{day}}',
     boxCancelled: 'Reason: {{reason}}',
     boxCancelledNone: 'The note was cancelled',
     cancelByDriver: 'Driver {{name}} reported it at {{time}}.',
@@ -1902,6 +1907,7 @@ export const en = {
     confirmFirst: 'Confirm orders first, choose who delivers and the day later',
     given: 'When given to a driver, the order moves to',
     givenNone: 'Stays at its step',
+    officeDelivered: 'The office may report a delivery delivered in the driver’s place',
     turn: 'Whose turn',
     turnNone: 'No one',
     path: {

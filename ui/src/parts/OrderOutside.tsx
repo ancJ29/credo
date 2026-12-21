@@ -1,8 +1,10 @@
 import {
+  awaitsOffice,
   awaitsOutside,
   CARRIER_CODE_MAX,
   CARRIER_MAX,
   mayGoOutside,
+  officeDelivers,
   type OrderDoc,
   type Outside,
   type SavedOrder,
@@ -13,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { Dialog } from '../components/organisms/Dialog';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { failedWords } from '../failedWords';
+import { useFlow, usePressActs } from '../flow';
 import type { PageProps } from '../page';
 import { type Outcome, useSave } from '../useSave';
 
@@ -129,8 +132,12 @@ export function useOutside(
   const going = useSave<OrderDoc>(page);
   const finishing = useSave<OrderDoc>(page);
   const [asking, setAsking] = useState(false);
+  const actOf = usePressActs(page);
+  const officeMay = officeDelivers(useFlow(page));
   const offered = editor && doc !== null && mayGoOutside(doc.record) ? doc : null;
   const awaiting = editor && doc !== null && awaitsOutside(doc.record) ? doc : null;
+  // a company that lets the office mark a waiting note delivered, in its driver's place
+  const byOffice = editor && officeMay && doc !== null && awaitsOffice(doc.record) ? doc : null;
   const close = () => {
     setAsking(false);
     going.clear();
@@ -152,14 +159,23 @@ export function useOutside(
       : undefined,
     done: awaiting
       ? {
-          word: t('orders.outsideDone'),
+          word: actOf('order', 'fulfil') ?? t('orders.outsideDone'),
           onPress: () => {
             void finishing
               .run(() => page.api.outsideDelivered(awaiting.record.id, { version: awaiting.v }))
               .then((done) => done && onDone(done.doc));
           },
         }
-      : undefined,
+      : byOffice
+        ? {
+            word: actOf('order', 'fulfil') ?? t('orders.outsideDone'),
+            onPress: () => {
+              void finishing
+                .run(() => page.api.markDelivered(byOffice.record.id, { version: byOffice.v }))
+                .then((done) => done && onDone(done.doc));
+            },
+          }
+        : undefined,
     dialog:
       asking && offered ? (
         <OutsideDialog
