@@ -32,6 +32,7 @@ export type SeedCtx = {
     staff?: number;
     customers?: number;
     products?: number;
+    stock?: number;
     flow?: number;
   };
 };

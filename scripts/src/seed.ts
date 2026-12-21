@@ -18,6 +18,7 @@ import { type PickItem, type SeedCtx, Stop } from './seed-prompt';
 import { seedProducts } from './seed-products';
 import { seedSettings } from './seed-settings';
 import { seedStaff } from './seed-staff';
+import { seedStock } from './seed-stock';
 
 export type SeedIo = {
   out: (line: string) => void;
@@ -48,6 +49,10 @@ const AREAS = {
   },
   customers: { words: "customers: the kind's own fields and customers", counted: 'customers' },
   products: { words: "products: the kind's own fields and products", counted: 'products' },
+  stock: {
+    words: 'stock: the first goods received of each product the kind stocks',
+    counted: 'stocks',
+  },
   flow: { words: "flow: the kind's own steps for orders and notes", counted: 'steps' },
 } as const;
 type Area = keyof typeof AREAS;
@@ -103,13 +108,13 @@ function addressOf(typed: string): string {
 }
 
 /**
- * `pnpm seed` fills one company of a running app with a kind of company (`--kind demo|cloth|flowers`, in `@credo/shared/demo-kinds`;
- * without it the first thing asked is which, `demo` at an empty answer). `--areas settings,staff,customers,products,flow`
+ * `pnpm seed` fills one company of a running app with a kind of company (`--kind demo|cloth|flowers|hardware`, in `@credo/shared/demo-kinds`;
+ * without it the first thing asked is which, `demo` at an empty answer). `--areas settings,staff,customers,products,stock,flow`
  * names what to add; without it a screen of checkboxes follows (all ticked at first), and the line that gives the same run
  * without the questions is printed. Then it asks for the app's address, the company's code and its root's password (typed unseen),
  * signs in as that root through the app's own API (every call sealed, as a page sends it), and sets and adds
  * only what the company has not chosen or does not hold, the areas always in the order settings, staff, customers,
- * products, flow; each area's file says what it adds. What a person changed stays, said in one line; a second run adds
+ * products, stock, flow; each area's file says what it adds. What a person changed stays, said in one line; a second run adds
  * nothing, and the session
  * is signed out at the end. `--check` signs in, reads and says what it would add, and makes no call
  * that writes but the sign-in and the sign-out; what only the app knows (a code held by a person
@@ -225,6 +230,7 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
           staff: seedStaff,
           customers: seedCustomers,
           products: seedProducts,
+          stock: seedStock,
           flow: seedFlow,
         }[area](ctx);
       }
