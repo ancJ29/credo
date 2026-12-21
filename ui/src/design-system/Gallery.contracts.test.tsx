@@ -1069,6 +1069,7 @@ describe('Gallery', () => {
       'A card with no logo',
       'A formatted name',
       'A logo for the coloured header',
+      'Two mark letters',
     ]);
     drawn(entry);
     const figures = ['A coloured header', 'A white header', 'A card with no logo'].map((name) =>
@@ -1210,6 +1211,7 @@ describe('Gallery', () => {
       'A card with no logo',
       'A formatted name',
       'A logo for the coloured header',
+      'Two mark letters',
     ]);
     const preview = part().getByRole('figure', { name: 'A formatted name' });
     const header = preview.querySelector('[data-preview="header"]')!;
