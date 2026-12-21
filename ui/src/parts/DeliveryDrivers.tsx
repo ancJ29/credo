@@ -1,0 +1,213 @@
+import {
+  commonLayer,
+  driversOf,
+  type PermissionLayer,
+  type SaveStaffSetupRequest,
+  type StaffSetup,
+  type Employee,
+} from '@credo/shared';
+import { Anchor, Checkbox, Stack, Text } from '@mantine/core';
+import { type SubmitEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { SettingsSection } from '../components/atoms/SettingsSection';
+import { SaveMessage } from '../components/organisms/SaveMessage';
+import { Loaded } from '../frame/Loaded';
+import { type PageProps, useLoad } from '../page';
+import { useStaff } from '../sees';
+import { settingsAddress } from '../settingsGroups';
+import { useSave } from '../useSave';
+
+/** The right that makes a person one the office may name as a delivery's driver. */
+const RIGHT = 'deliveries.canDeliver';
+
+type Outcome = 'saved' | 'failed' | 'refused' | 'conflict' | null;
+
+/** Whether a department's own layer, read over the company's layer everybody has, allows the right. */
+const gives = (layer: PermissionLayer, base: PermissionLayer | undefined) =>
+  layer[RIGHT] ?? base?.[RIGHT] === true;
+
+/** The setup as the BFF takes it, the one department's tick laid on its layer alone: where the company's layer
+ * already gives the right, a tick equal to it is stored as none, as Staff does; every other unit, right and
+ * part is sent as it was read. */
+export function withTicks(
+  setup: StaffSetup,
+  ticks: Readonly<Record<string, boolean>>,
+): SaveStaffSetupRequest['setup'] {
+  const base = commonLayer(setup.base);
+  const unit = ({ id, name, extra, permissions }: StaffSetup['departments'][number]) => ({
+    id,
+    name,
+    extra,
+    permissions,
+  });
+  return {
+    departments: setup.departments.map((department) => {
+      const stored = unit(department);
+      const tick = ticks[department.id];
+      if (tick === undefined || tick === gives(department.permissions, base)) return stored;
+      const { [RIGHT]: _dropped, ...others } = stored.permissions;
+      return {
+        ...stored,
+        permissions: tick === (base?.[RIGHT] === true) ? others : { ...others, [RIGHT]: tick },
+      };
+    }),
+    positions: setup.positions.map(({ id, name, extra, permissions }) => ({
+      id,
+      name,
+      extra,
+      permissions,
+    })),
+    ...(setup.base !== undefined ? { base: setup.base } : {}),
+    ...(setup.customFields !== undefined ? { customFields: setup.customFields } : {}),
+    ...(setup.numbering !== undefined ? { numbering: setup.numbering } : {}),
+    extra: setup.extra,
+  };
+}
+
+type FormProps = {
+  setup: StaffSetup;
+  people: readonly Employee[];
+  saving: boolean;
+  outcome: Outcome;
+  onSave: (setup: SaveStaffSetupRequest['setup']) => void;
+  onReload: () => void;
+};
+
+function DriversForm({ setup, people, saving, outcome, onSave, onReload }: FormProps) {
+  const { t } = useTranslation();
+  const base = commonLayer(setup.base);
+  const [first] = useState(() =>
+    Object.fromEntries(
+      setup.departments.map((department) => [department.id, gives(department.permissions, base)]),
+    ),
+  );
+  const [ticks, setTicks] = useState<Record<string, boolean>>(first);
+  const changed = setup.departments.some(
+    (department) => ticks[department.id] !== first[department.id],
+  );
+
+  const drivers = driversOf(setup, people);
+  /** The people the right gives through a position or their own rights, outside the departments ticked (the
+   * owner is always one, and is not counted). */
+  const besides = drivers.filter(({ id }) => {
+    const person = people.find((one) => one.id === id)!;
+    const department = setup.departments.find((one) => one.id === person.department?.id);
+    return person.owner !== true && !(department ? first[department.id] : base?.[RIGHT] === true);
+  }).length;
+
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    onSave(withTicks(setup, ticks));
+  };
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <SettingsSection title={t('drivers.title')} split>
+        <Stack gap="sm">
+          <SaveMessage
+            outcome={outcome}
+            words={{
+              saved: t('setup.saved'),
+              failed: t('setup.saveFailed'),
+              forbidden: t('setup.saveFailed'),
+              refused: t('setup.saveRefused'),
+              conflict: t('setup.conflict'),
+              reload: t('setup.conflictReload'),
+            }}
+            onReload={onReload}
+          />
+          {base?.[RIGHT] === true && <Text size="sm">{t('drivers.everybody')}</Text>}
+          {setup.departments.length === 0 ? (
+            <Text size="sm" c="dimmed">
+              {t('setup.none')}
+            </Text>
+          ) : (
+            <Stack gap="xs">
+              {setup.departments.map((department) => (
+                <Checkbox
+                  key={department.id}
+                  label={department.name}
+                  checked={ticks[department.id]}
+                  onChange={(event) =>
+                    setTicks({ ...ticks, [department.id]: event.currentTarget.checked })
+                  }
+                />
+              ))}
+            </Stack>
+          )}
+          {besides > 0 && (
+            <Text size="sm">
+              {t(besides === 1 ? 'drivers.besidesOne' : 'drivers.besides', { count: besides })}{' '}
+              <Anchor component={Link} to={settingsAddress('staff')} size="sm">
+                {t('settings.group.staff.name')}
+              </Anchor>
+            </Text>
+          )}
+          <Text size="sm">
+            {drivers.length === 0
+              ? t('drivers.nobody')
+              : t('drivers.names', { names: drivers.map(({ name }) => name).join(', ') })}
+          </Text>
+          {changed && (
+            <div>
+              <ActionButton meaning="main" submit busy={saving}>
+                {t('drivers.save')}
+              </ActionButton>
+            </div>
+          )}
+        </Stack>
+      </SettingsSection>
+    </form>
+  );
+}
+
+/** The root's choice, in Settings > Delivery requests, of which departments may be named a delivery's driver:
+ * the one right Staff ticks per department, read and written through the staff setup on its own version, with
+ * the people it gives today named below. */
+export function DeliveryDrivers(page: PageProps) {
+  const { api } = page;
+  const loaded = useLoad(['staff-setup-doc'], () => api.getStaffSetup(), page);
+  const copy = useStaff(page);
+  const write = useSave<undefined>(page, { refusedOn400: true });
+  const [saved, setSaved] = useState(false);
+  const doc = loaded.data;
+  const outcome: Outcome =
+    write.outcome === null
+      ? saved
+        ? 'saved'
+        : null
+      : write.outcome.kind === 'forbidden'
+        ? 'failed'
+        : write.outcome.kind;
+
+  async function save(setup: SaveStaffSetupRequest['setup'], version: string) {
+    setSaved(false);
+    const result = await write.run(() => api.saveStaffSetup(setup, version));
+    if (result) {
+      loaded.put(result.doc);
+      setSaved(true);
+    }
+  }
+
+  return (
+    <Loaded status={doc ? copy.status : loaded.status} onRetry={doc ? copy.reload : loaded.reload}>
+      {doc && copy.data && (
+        <DriversForm
+          key={doc.version}
+          setup={doc.setup}
+          people={copy.data.people.map(({ employee }) => employee)}
+          saving={write.busy}
+          outcome={outcome}
+          onSave={(setup) => void save(setup, doc.version)}
+          onReload={() => {
+            write.clear();
+            setSaved(false);
+            loaded.reload();
+          }}
+        />
+      )}
+    </Loaded>
+  );
+}
