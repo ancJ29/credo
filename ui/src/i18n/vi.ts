@@ -2177,6 +2177,11 @@ export const vi: Dictionary = {
       contactTitle: 'Nhận tài khoản dùng thử',
       contactText:
         'Để lại tên công ty và số điện thoại. Chúng tôi sẽ gọi xác nhận và gửi tài khoản dùng thử trong ngày.',
+      pictureHome: 'Trang chủ của Anh/Chị: đơn hàng và chuyến giao trong ngày',
+      pictureOrder: 'Màn hình tạo đơn hàng',
+      pictureGiven: 'Đơn đã xác nhận, đã có tài xế',
+      pictureCollect: 'Màn hình của tài xế, có số tiền cần thu',
+      pictureProof: 'Đơn đã giao, kèm ảnh và giờ giao',
     },
   },
 };

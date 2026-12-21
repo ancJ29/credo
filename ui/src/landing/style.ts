@@ -66,6 +66,8 @@ export function landingStyle(faces: readonly FontFace[]): string {
     `.badge{display:inline-block;padding:.25rem .75rem;border-radius:999px;background:color-mix(in srgb,var(--ink) 18%,transparent);font-size:${SIZE.small};font-weight:${WEIGHT.strong}}`,
     `.hero h1{margin-top:1rem;font-size:${SIZE.h1};line-height:1.25;font-weight:${WEIGHT.strong};letter-spacing:-.01em}`,
     `.hero .lead{margin-top:1rem;max-width:40rem;font-size:${SIZE.lede}}`,
+    // the app's phone: under the words on a phone, beside them from 1200; the capture's frame is the phone
+    `.shot{width:100%;max-width:18rem;height:auto;margin:2rem auto 0}`,
     `.hero-button{display:block;margin-top:1.5rem;background:var(--ink);color:var(--link)}`,
     `.hero-button:hover{background:var(--ink);opacity:.9}`,
     `section h2{font-size:${SIZE.h2};line-height:1.3;font-weight:${WEIGHT.strong};color:var(--link)}`,
@@ -76,6 +78,8 @@ export function landingStyle(faces: readonly FontFace[]): string {
     `.steps li{counter-increment:step;padding:1.125rem;border-radius:.75rem;background:var(--surface);border:1px solid var(--border)}`,
     `.steps li::before{content:counter(step);display:inline-flex;align-items:center;justify-content:center;width:1.75rem;height:1.75rem;border-radius:50%;background:var(--fill);color:var(--on-fill);font-weight:${WEIGHT.strong};font-size:${SIZE.small}}`,
     `.steps ol{counter-reset:step}`,
+    `.steps li{display:flex;flex-direction:column;align-items:flex-start}`,
+    `.steps .shot{max-width:14rem;margin:0 auto 1rem}`,
     `.steps h3{margin-top:.625rem;font-size:${SIZE.h3};line-height:1.3;font-weight:${WEIGHT.strong}}`,
     `.steps p{margin-top:.375rem;color:var(--muted)}`,
     `.band p{padding:1rem 1.25rem;border-radius:.75rem;background:var(--tint);color:var(--text);font-weight:${WEIGHT.strong};text-align:center}`,
@@ -91,6 +95,6 @@ export function landingStyle(faces: readonly FontFace[]): string {
     `footer{border-top:1px solid var(--border);background:var(--sunken)}`,
     `footer nav{flex-wrap:wrap}`,
     `${FROM_TABLET}{.top .sign-in,.top .other{display:inline}.hero{padding:4.5rem 0}.hero h1{font-size:${SIZE.h1Wide}}.hero-button,.contact-button{display:inline-block}section h2{font-size:${SIZE.h2Wide}}.cards ul,.steps ol{grid-template-columns:repeat(2,minmax(0,1fr))}}`,
-    `${FROM_WIDE}{.steps ol{grid-template-columns:repeat(4,minmax(0,1fr))}.pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:4rem}}`,
+    `${FROM_WIDE}{.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) 18rem;gap:4rem;align-items:center}.hero .shot{margin:0}.steps ol{grid-template-columns:repeat(4,minmax(0,1fr))}.pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:4rem}}`,
   ].join('\n');
 }

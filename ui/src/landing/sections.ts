@@ -1,5 +1,7 @@
 import { type Dictionary } from '../i18n/en';
-import { type Section } from './pages';
+import { type Language } from '@credo/shared';
+import { type PictureRef, type Section } from './pages';
+import { type PictureSet, pictureFile } from './pictures';
 
 /** The address a visitor's two doors lead to: the app's own sign-up and its sign-in. */
 export const SIGN_UP_HREF = '/sign-up';
@@ -11,6 +13,8 @@ export const escaped = (text: string): string =>
 
 /** What a section needs to write its words: the page's group, and the dictionary the app's own words are read from. */
 export type Context = {
+  language: Language;
+  pictures: PictureSet;
   words: Readonly<Record<string, string>>;
   dictionary: Dictionary;
 };
@@ -30,6 +34,19 @@ export function appWord({ dictionary }: Context, path: string): string {
   return at;
 }
 
+/**
+ * A picture of the app in the context's language, its words as `alt` and its size as attributes so
+ * the page does not move as it loads: the first is loaded at once, the others when they come near.
+ * A picture the build lacks is the entry's fault and stops it.
+ */
+export function pictureTag(context: Context, ref: PictureRef, place: 'hero' | 'step'): string {
+  const file = pictureFile(ref.name, context.language);
+  const picture = context.pictures[file];
+  if (picture === undefined) throw new Error(`the landing's pictures have no "${file}"`);
+  const how = place === 'hero' ? 'fetchpriority="high"' : 'loading="lazy"';
+  return `<img class="shot" src="${picture.url}" alt="${word(context, ref.alt)}" width="${picture.width}" height="${picture.height}" ${how}>`;
+}
+
 /** The link that leads to the app's sign-up, which the hero and the contact block both draw. */
 export const signUpLink = (context: Context, key: string, place: string): string =>
   `<a class="button ${place}" href="${SIGN_UP_HREF}">${word(context, key)}</a>`;
@@ -41,10 +58,13 @@ export function renderSection(section: Section, context: Context): string {
     case 'hero':
       return [
         '<section class="hero"><div class="wrap">',
+        '<div class="hero-words">',
         `<p class="badge">${w(section.badge)}</p>`,
         `<h1>${w(section.title)}</h1>`,
         `<p class="lead">${w(section.lead)}</p>`,
         signUpLink(context, section.cta, 'hero-button'),
+        '</div>',
+        pictureTag(context, section.picture, 'hero'),
         '</div></section>',
       ].join('');
     case 'cards':
@@ -60,7 +80,10 @@ export function renderSection(section: Section, context: Context): string {
         `<h2>${w(section.title)}</h2>`,
         '<ol>',
         section.items
-          .map((item) => `<li><h3>${w(item.title)}</h3><p>${w(item.text)}</p></li>`)
+          .map(
+            (item) =>
+              `<li>${pictureTag(context, item.picture, 'step')}<h3>${w(item.title)}</h3><p>${w(item.text)}</p></li>`,
+          )
           .join(''),
         '</ol></div></section>',
       ].join('');

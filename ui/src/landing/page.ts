@@ -1,6 +1,7 @@
 import { CREDO_COLOUR, LANGUAGES, type Language, landingPath } from '@credo/shared';
 import { CREDO_DRAWN } from '../brand';
 import { type Dictionary } from '../i18n/en';
+import { type PictureSet } from './pictures';
 import { LANGUAGE_NAMES } from '../i18n';
 import { type LandingPage } from './pages';
 import {
@@ -32,8 +33,9 @@ export function landingPageHtml(
   language: Language,
   dictionary: Dictionary,
   style: string,
+  pictures: PictureSet,
 ): string {
-  const context: Context = { words: dictionary.landing[page.id], dictionary };
+  const context: Context = { language, pictures, words: dictionary.landing[page.id], dictionary };
   const other = LANGUAGES.find((candidate) => candidate !== language) as Language;
   const here = landingPath(language, page.slug);
   const title = word(context, page.title);
