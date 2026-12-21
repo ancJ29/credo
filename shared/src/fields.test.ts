@@ -14,7 +14,11 @@ import {
   numberIn,
   NO_FIELDS,
   numberingSchema,
+  STAFF_FIELD_KINDS,
   staffFieldsSchema,
+  WORD_LENGTH_MAX,
+  WORDS_MAX,
+  wordsOf,
 } from './fields';
 
 const label = { vi: 'Nhãn', en: 'Label' };
@@ -140,6 +144,59 @@ describe('a company’s own fields', () => {
     expect(fieldValueShown(choice, 'b2', 'en')).toBe('Class B2');
     expect(fieldValueShown(choice, 'gone', 'en')).toBe('gone');
     expect(fieldValueShown(field('number'), 4, 'en')).toBe('4');
+  });
+});
+
+describe('a company’s own lists of values', () => {
+  const sizes = field('choices', {
+    options: ['S', 'M', 'L'].map((value) => ({
+      value,
+      label: { vi: `Cỡ ${value}`, en: `Size ${value}` },
+    })),
+  });
+  const colours = field('words');
+
+  it('a list of choices holds options as a choice does, a list of words holds none, and the staff is offered four kinds', () => {
+    const option = { value: 'S', label };
+    const parse = (kind: string, options: unknown[] = []) =>
+      customFieldSchema.safeParse({ key: 'a', label, kind, options }).success;
+    expect(parse('choices')).toBe(false);
+    expect(parse('choices', [option])).toBe(true);
+    expect(parse('choices', [option, option])).toBe(false);
+    expect(parse('words')).toBe(true);
+    expect(parse('words', [option])).toBe(false);
+    expect(STAFF_FIELD_KINDS).toEqual(['text', 'number', 'date', 'choice']);
+  });
+
+  it('reads words split on commas, trimmed, the empty dropped, each once', () => {
+    expect(wordsOf(' S, M ,,L, S ,')).toEqual(['S', 'M', 'L']);
+    expect(wordsOf('  ')).toEqual([]);
+  });
+
+  it('checks each word of choices against the options and the count and length of words, an empty value being fine', () => {
+    expect(fieldValueIsValid(sizes, 'S, L', 'vi')).toBe(true);
+    expect(fieldValueIsValid(sizes, 'S, XL', 'vi')).toBe(false);
+    expect(fieldValueIsValid(sizes, ' ', 'vi')).toBe(true);
+    expect(fieldValueIsValid(colours, 'Trắng, Đen', 'vi')).toBe(true);
+    expect(fieldValueIsValid(colours, ' ', 'vi')).toBe(true);
+    const many = (n: number) => Array.from({ length: n }, (_, at) => `w${at}`).join(', ');
+    expect(fieldValueIsValid(colours, many(WORDS_MAX), 'vi')).toBe(true);
+    expect(fieldValueIsValid(colours, many(WORDS_MAX + 1), 'vi')).toBe(false);
+    expect(fieldValueIsValid(colours, 'x'.repeat(WORD_LENGTH_MAX), 'vi')).toBe(true);
+    expect(fieldValueIsValid(colours, 'x'.repeat(WORD_LENGTH_MAX + 1), 'vi')).toBe(false);
+  });
+
+  it('stores the words as an array, nothing when empty, and writes them back joined by ", "', () => {
+    expect(fieldValueToStore(sizes, 'S, M, S', 'vi')).toEqual(['S', 'M']);
+    expect(fieldValueToStore(colours, ' ', 'vi')).toBeUndefined();
+    expect(fieldValueToText(['S', 'M', 4], 'vi')).toBe('S, M');
+    expect(fieldValueToText([], 'vi')).toBe('');
+  });
+
+  it('shows choices by the options’ names, a removed option as kept, and words as kept', () => {
+    expect(fieldValueShown(sizes, ['S', 'XL'], 'vi')).toBe('Cỡ S, XL');
+    expect(fieldValueShown(sizes, ['M'], 'en')).toBe('Size M');
+    expect(fieldValueShown(colours, ['Trắng', 'Đen'], 'vi')).toBe('Trắng, Đen');
   });
 });
 

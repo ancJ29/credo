@@ -1,5 +1,5 @@
-import type { CustomField, Language } from '@credo/shared';
-import { Select, TextInput } from '@mantine/core';
+import { type CustomField, type Language, WORDS_MAX, wordsOf } from '@credo/shared';
+import { MultiSelect, Select, TagsInput, TextInput } from '@mantine/core';
 import { IconBuilding } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { DetailField } from '../components/molecules/DetailField';
@@ -58,6 +58,48 @@ export function OwnFieldInput({ field, value: given, refused, readOnly, newer, o
             ? [{ value, label: value }]
             : []),
         ]}
+      />
+    );
+  }
+  if (field.kind === 'choices') {
+    const names = new Map(
+      field.options.map((option) => [option.value, option.label[i18n.language as Language]]),
+    );
+    const chosen = wordsOf(value);
+    return (
+      <MultiSelect
+        label={label}
+        searchable
+        placeholder={t('fields.pickMany')}
+        value={chosen}
+        disabled={readOnly}
+        error={error}
+        description={newer}
+        onChange={(values) => onChange(values.join(', '))}
+        data={[
+          ...field.options.map((option) => ({
+            value: option.value,
+            label: names.get(option.value) as string,
+          })),
+          // A value kept on the person whose option was removed: listed as itself, so it stays and saving it unchanged is no change.
+          ...chosen
+            .filter((word) => !names.has(word))
+            .map((word) => ({ value: word, label: word })),
+        ]}
+      />
+    );
+  }
+  if (field.kind === 'words') {
+    return (
+      <TagsInput
+        label={label}
+        placeholder={t('fields.typeWord')}
+        maxTags={WORDS_MAX}
+        value={wordsOf(value)}
+        readOnly={readOnly}
+        error={error}
+        description={newer}
+        onChange={(words) => onChange(words.join(', '))}
       />
     );
   }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { startingConfig, tenantConfigSchema } from './config';
 import { DEMO_KINDS, demoKindOf } from './demo-kinds';
 import { DEMO_WAREHOUSE, demoId } from './demo';
-import { fieldValueIsValid } from './fields';
+import { fieldValueIsValid, fieldValueToText } from './fields';
 import { checkFlow } from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import { saveClientFlowRequestSchema } from './flow-setting';
@@ -92,9 +92,10 @@ describe('the kinds of company a seed fills', () => {
               expect(own.has(key), `${record.code} ${key}`).toBe(true);
               const field = kind[list].fields.find((one) => one.key === key);
               if (field) {
-                expect(fieldValueIsValid(field, `${value as string}`, 'en'), record.code).toBe(
-                  true,
-                );
+                expect(
+                  fieldValueIsValid(field, fieldValueToText(value, 'en'), 'en'),
+                  record.code,
+                ).toBe(true);
               }
             }
           }
@@ -264,6 +265,25 @@ describe('the kinds of company a seed fills', () => {
       );
       expect(cloth.products.records.some((one) => one.stocked)).toBe(false);
       expect(cloth.products.fields.map((field) => field.label.vi)).toEqual(['Size', 'Màu']);
+      expect(cloth.products.fields.map((field) => [field.kind, field.inList])).toEqual([
+        ['choices', true],
+        ['words', false],
+      ]);
+      expect(cloth.products.fields[0].options.map((option) => option.value)).toEqual([
+        'S',
+        'M',
+        'L',
+        'XL',
+        '2XL',
+      ]);
+      expect(cloth.products.records[0].extra).toEqual({
+        size: ['S', 'M', 'L', 'XL', '2XL'],
+        colour: ['Trắng', 'Đen', 'Xám'],
+      });
+      expect(cloth.products.records[7].extra).toEqual({
+        size: ['L', 'XL', '2XL'],
+        colour: ['Hồng', 'Xanh mint', 'Vàng'],
+      });
     });
 
     it('prepares in the shop’s turn and delivers in the drivers’, giving the order its steps and the note its own', () => {

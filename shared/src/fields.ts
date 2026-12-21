@@ -4,8 +4,10 @@ import { readNumberText, writeNumberText } from './numberText';
 
 /** What a company's own field may hold, and how each kind is checked, kept and shown. The BFF
  * stores the field list and never reads a value: values live in a person's `extra`. */
-export const FIELD_KINDS = ['text', 'number', 'date', 'choice'] as const;
+export const FIELD_KINDS = ['text', 'number', 'date', 'choice', 'choices', 'words'] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
+/** The kinds the staff's own fields are offered: the lists' kinds less the two of many values. */
+export const STAFF_FIELD_KINDS: readonly FieldKind[] = ['text', 'number', 'date', 'choice'];
 
 /** The one key of a person's `extra` the BFF owns: set by the delete alone, never taken from a request, kept by every save. */
 export const DELETED_KEY = 'isDeleted';
@@ -56,7 +58,7 @@ export const customFieldSchema = z
   })
   .refine(
     (field) =>
-      field.kind === 'choice'
+      field.kind === 'choice' || field.kind === 'choices'
         ? field.options.length > 0 &&
           new Set(field.options.map((option) => option.value)).size === field.options.length
         : field.options.length === 0,
@@ -150,6 +152,20 @@ export function nextCode({ prefix, digits }: Numbering, codes: Iterable<string>)
  * is never given again. */
 export const numbersGivenSchema = z.record(z.string(), z.number().int().min(0));
 
+/** The most words a list of one's own words holds, and the most characters of one. */
+export const WORDS_MAX = 20;
+export const WORD_LENGTH_MAX = 40;
+
+/** The words of a list as typed: split on commas, trimmed, the empty dropped, each once. */
+export const wordsOf = (text: string) => [
+  ...new Set(
+    text
+      .split(',')
+      .map((word) => word.trim())
+      .filter((word) => word !== ''),
+  ),
+];
+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_TEXT = 500;
 
@@ -170,6 +186,13 @@ export function fieldValueIsValid(field: CustomField, raw: string, language: str
   if (field.kind === 'number') return readNumberText(text, language, OWN_NUMBER).kind === 'number';
   if (field.kind === 'date') return dayIsValid(text);
   if (field.kind === 'choice') return field.options.some((option) => option.value === text);
+  if (field.kind === 'choices') {
+    return wordsOf(text).every((word) => field.options.some((option) => option.value === word));
+  }
+  if (field.kind === 'words') {
+    const words = wordsOf(text);
+    return words.length <= WORDS_MAX && words.every((word) => word.length <= WORD_LENGTH_MAX);
+  }
   return text.length <= MAX_TEXT;
 }
 
@@ -178,6 +201,7 @@ export function fieldValueIsValid(field: CustomField, raw: string, language: str
 export function fieldValueToStore(field: CustomField, raw: string, language: string) {
   const text = raw.trim();
   if (text === '') return undefined;
+  if (field.kind === 'choices' || field.kind === 'words') return wordsOf(text);
   if (field.kind !== 'number') return text;
   const read = readNumberText(text, language, OWN_NUMBER);
   return read.kind === 'number' ? read.value : undefined;
@@ -189,12 +213,19 @@ export const fieldValueToText = (stored: unknown, language: string) =>
     ? stored
     : typeof stored === 'number'
       ? writeNumberText(stored, language)
-      : '';
+      : Array.isArray(stored)
+        ? stored.filter((word) => typeof word === 'string').join(', ')
+        : '';
 
-/** What the list and the person's page show: a choice by its name in the language, the rest as
+/** What the list and the person's page show: a choice by its name in the language, a list of choices by the names of its options, joined by ", ", the rest as
  * kept. */
 export function fieldValueShown(field: CustomField, stored: unknown, language: Language) {
   const text = fieldValueToText(stored, language);
+  if (field.kind === 'choices') {
+    return wordsOf(text)
+      .map((word) => field.options.find((option) => option.value === word)?.label[language] ?? word)
+      .join(', ');
+  }
   if (field.kind !== 'choice') return text;
   return field.options.find((option) => option.value === text)?.label[language] ?? text;
 }

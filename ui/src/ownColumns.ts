@@ -3,6 +3,7 @@ import {
   fieldValueIsValid,
   fieldValueToStore,
   type Language,
+  wordsOf,
 } from '@credo/shared';
 import { readDay } from './day';
 import { DICTIONARIES } from './i18n';
@@ -35,8 +36,15 @@ export const ownSlot = (key: string) => `own:${key}`;
 /** What a sample row of the template holds under a field: its first option, a word, a number or a day. */
 export function ownSample(field: CustomField, row: number, language: Language): string {
   if (field.kind === 'choice') return (field.options[row] ?? field.options[0]).label[language];
+  if (field.kind === 'choices') {
+    return field.options
+      .slice(0, 2)
+      .map((option) => option.label[language])
+      .join(', ');
+  }
   return {
     text: DICTIONARIES[language].import.sampleText,
+    words: DICTIONARIES[language].import.sampleWords,
     number: String(row + 1),
     date: `2026-0${row + 1}-15`,
   }[field.kind];
@@ -51,7 +59,18 @@ export function ownWrite(field: CustomField, language: Language): string {
       field.options.map((option) => option.label[language]).join(', '),
     );
   }
-  return { text: words.writeText, number: words.writeNumber, date: words.writeDate }[field.kind];
+  if (field.kind === 'choices') {
+    return words.writeChoices.replaceAll(
+      '{{names}}',
+      field.options.map((option) => option.label[language]).join(', '),
+    );
+  }
+  return {
+    text: words.writeText,
+    number: words.writeNumber,
+    date: words.writeDate,
+    words: words.writeWords,
+  }[field.kind];
 }
 
 /** What a choice cell holds as the option it names, by its key or its name in either language;
@@ -79,9 +98,13 @@ export function ownRead(
   const value =
     field.kind === 'choice'
       ? choiceValue(field, typed)
-      : field.kind === 'date'
-        ? (readDay(typed) ?? typed)
-        : typed;
+      : field.kind === 'choices'
+        ? wordsOf(typed)
+            .map((word) => choiceValue(field, word))
+            .join(', ')
+        : field.kind === 'date'
+          ? (readDay(typed) ?? typed)
+          : typed;
   return fieldValueIsValid(field, value, language)
     ? { value: fieldValueToStore(field, value, language) }
     : null;

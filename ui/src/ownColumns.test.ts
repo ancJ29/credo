@@ -8,7 +8,7 @@ const field = (kind: CustomField['kind']): CustomField => ({
   label: { vi: 'Trường', en: 'Field' },
   kind,
   options:
-    kind === 'choice'
+    kind === 'choice' || kind === 'choices'
       ? [
           { value: 'a', label: { vi: 'Đại lý', en: 'Dealer' } },
           { value: 'b', label: { vi: 'Khách lẻ', en: 'Retail' } },
@@ -67,5 +67,16 @@ describe('the columns of a company’s own fields', () => {
     });
     expect(ownRead(field('date'), '30/02/2026')).toBeNull();
     expect(ownRead(field('date'), 'today')).toBeNull();
+  });
+
+  it('give a list of choices and a list of words their sample and note, and read a cell of words by option or name', () => {
+    expect(ownSample(field('choices'), 0, 'en')).toBe('Dealer, Retail');
+    expect(ownSample(field('words'), 0, 'vi')).toBe(DICTIONARIES.vi.import.sampleWords);
+    expect(ownWrite(field('choices'), 'vi')).toContain('Đại lý, Khách lẻ');
+    expect(ownWrite(field('words'), 'en')).toBe(DICTIONARIES.en.import.writeWords);
+    expect(ownRead(field('choices'), 'Đại lý, retail, a')).toEqual({ value: ['a', 'b'] });
+    expect(ownRead(field('choices'), 'Đại lý, nope')).toBeNull();
+    expect(ownRead(field('choices'), '')).toEqual({ value: undefined });
+    expect(ownRead(field('words'), 'S, M , L, S')).toEqual({ value: ['S', 'M', 'L'] });
   });
 });

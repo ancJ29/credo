@@ -38,6 +38,7 @@ import { paletteOfColour } from '../design-system/palettes';
 import { ICON_SIZES } from '../design-system/tokens';
 import { LANGUAGE_NAMES } from '../i18n';
 import { saveAs } from '../saveAs';
+import { KIND_WORDS } from './OwnFieldsEditor';
 import { METHOD_WORDS, SHOWN_WORDS, SWITCH_WORDS } from '../companyGroups';
 import { PERMISSION_LABEL } from '../permissionLabels';
 import { FIELD_WORDS, sameValue } from '../settingsGroups';
@@ -102,14 +103,6 @@ const isListPart = (part: FilePart): part is ListPart =>
   part in LIST_PART_WORDS;
 /** Whether a part is a list's own fields, saved as a step of its own. */
 const isListFields = (part: FilePart): part is ListFieldPart => part in LIST_PART_WORDS;
-
-/** The word of each own field's kind. */
-const KIND_WORDS = {
-  text: 'setup.ownKindText',
-  number: 'setup.ownKindNumber',
-  date: 'setup.ownKindDate',
-  choice: 'setup.ownKindChoice',
-} as const;
 
 /** The word of each of the numbering's two items. */
 const NUMBERING_WORDS = {
