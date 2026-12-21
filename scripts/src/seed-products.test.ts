@@ -1,3 +1,5 @@
+import { startingConfig } from '@credo/shared';
+import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { DEMO_PRODUCT_FIELDS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { ALL, app, run } from './seed-support';
@@ -34,6 +36,7 @@ describe('seed: the products area', () => {
       'GET /api/product-setup',
       'PUT /api/product-setup',
       'GET /api/copies/products',
+      'GET /api/config',
       ...DEMO_PRODUCTS.map(() => 'POST /api/products'),
       'POST /api/auth/sign-out',
     ]);
@@ -43,7 +46,7 @@ describe('seed: the products area', () => {
       expect(state.calls.filter((call) => call.includes(route))).toEqual([]);
     }
     // each add is the code, the name, the unit, the price, whether it is stocked and the extra, as a clerk's add sends them
-    expect(JSON.parse(state.bodies[4])).toEqual({
+    expect(JSON.parse(state.bodies[5])).toEqual({
       code: 'DV-001',
       name: DEMO_PRODUCTS[0].name,
       unit: 'chuyến',
@@ -174,9 +177,57 @@ describe('seed: the products area', () => {
       'POST /api/auth/sign-in',
       'GET /api/product-setup',
       'GET /api/copies/products',
+      'GET /api/config',
       'POST /api/auth/sign-out',
     ]);
     expect(state.products).toEqual([]);
     expect(state.productFields).toEqual([]);
+  });
+
+  it('a company that requires prices takes no product without one: it is skipped with one line, a priced one is added, and the run goes on', async () => {
+    const cloth = DEMO_KINDS.find((kind) => kind.key === 'cloth')!;
+    const first = cloth.products.records[0];
+    const priced = first.price;
+    first.price = 150_000;
+    try {
+      const state = app({ config: { ...startingConfig('Acme'), prices: true } });
+      const { status, out, err } = await run(state, {}, ['--kind', 'cloth', ...AREAS]);
+      expect(status).toBe(0);
+      expect(err).toEqual([]);
+      expect(out).toContain(
+        `${cloth.products.records[1].code} skipped: it has no price and the company requires one`,
+      );
+      expect(out.at(-1)).toBe('products: 1 added, 0 already there, 7 skipped');
+      expect(state.products.map((one) => one.code)).toEqual([first.code]);
+      // the company that chose no prices takes them all, and a check ahead of the settings reads them as the kind sets them
+      const free = await run(app({ config: { ...startingConfig('Acme'), prices: false } }), {}, [
+        '--kind',
+        'cloth',
+        ...AREAS,
+        '--check',
+      ]);
+      expect(free.out.at(-2)).toBe('products: 8 would be added, 0 already there');
+      const ahead = await run(app(), {}, [
+        '--kind',
+        'cloth',
+        '--areas',
+        'settings,products',
+        '--check',
+      ]);
+      expect(ahead.out.at(-2)).toBe('products: 8 would be added, 0 already there');
+      const alone = await run(app(), {}, ['--kind', 'cloth', ...AREAS, '--check']);
+      expect(alone.out.at(-2)).toBe('products: 1 would be added, 0 already there, 7 skipped');
+      // none of them priced: nothing is added, every one is said skipped
+      first.price = priced;
+      const none = await run(app({ config: { ...startingConfig('Acme'), prices: true } }), {}, [
+        '--kind',
+        'cloth',
+        ...AREAS,
+      ]);
+      expect(none.status).toBe(0);
+      expect(none.out.at(-1)).toBe('nothing to add: 0 products are there, 8 skipped');
+    } finally {
+      first.price = priced;
+    }
   });
 });

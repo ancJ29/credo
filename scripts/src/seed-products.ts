@@ -1,8 +1,10 @@
 import {
+  configDocSchema,
   copyRoute,
   type ProductsCopy,
   productsCopySchema,
   normaliseEmployeeCode,
+  pricesOn,
   ROUTES,
   savedProductSchema,
 } from '@credo/shared';
@@ -16,7 +18,8 @@ import { type SeedCtx, Stop } from './seed-prompt';
  * time, as a clerk adds one. A product is held by its code alone, read in capitals as the app does; a 409 on an add (the
  * code is taken) counts as held too. The entry's price is sent whatever the company chose about prices (a company that
  * does not require them takes one as well). A product is sent with the own fields the company has (the keys its
- * products' fields name) beside the note; what is left out is said in one line. Starting stock is the stock
+ * products' fields name) beside the note; what is left out is said in one line. A company that requires prices
+ * refuses a product with none (the bff's 400): such a product is skipped with one line and the run goes on. Starting stock is the stock
  * area's (`seed-stock.ts`), not this one's. Nothing is changed or removed and a second run adds nothing. With `check` it reads and says what it would add
  * (`would add ...`) and writes nothing.
  */
@@ -29,15 +32,28 @@ export async function seedProducts(ctx: SeedCtx): Promise<void> {
     await call('GET', copyRoute('products'), auth),
     'the product list',
   ) as Extract<ProductsCopy, { changed: true }>;
+  const { config } = read(configDocSchema, await call('GET', ROUTES.config, auth), 'the settings');
+  // a check ahead of the settings area reads the prices as the kind will set them where the company chose none
+  const required = pricesOn(
+    check && ctx.areas.includes('settings') && config.prices === undefined
+      ? { prices: kind.settings.prices }
+      : config,
+  );
   const kept = new Set<string>(['note', ...keys]);
   let leftOut = false;
   const codes = new Set(data.records.map(({ record }) => normaliseEmployeeCode(record.code)));
   let added = 0;
   let held = 0;
+  let skipped = 0;
   if (!check) tally.products = 0;
   for (const product of kind.products.records) {
     if (codes.has(normaliseEmployeeCode(product.code))) {
       held += 1;
+      continue;
+    }
+    if (required && product.price === undefined) {
+      skipped += 1;
+      out(`${product.code} skipped: it has no price and the company requires one`);
       continue;
     }
     if (check) {
@@ -73,9 +89,10 @@ export async function seedProducts(ctx: SeedCtx): Promise<void> {
     out(`added ${product.code} ${product.name}`);
   }
   if (leftOut) out("left out: the kind's own fields of products (the company does not have them)");
+  const tail = skipped === 0 ? '' : `, ${skipped} skipped`;
   out(
     added === 0
-      ? `nothing to add: all ${held} products are there`
-      : `products: ${added} ${check ? 'would be added' : 'added'}, ${held} already there`,
+      ? `nothing to add: ${skipped === 0 ? 'all ' : ''}${held} products are there${tail}`
+      : `products: ${added} ${check ? 'would be added' : 'added'}, ${held} already there${tail}`,
   );
 }

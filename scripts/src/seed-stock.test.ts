@@ -110,6 +110,13 @@ describe('seed: the stock area', () => {
     expect(out).toContain('stock: 10 would be recorded, 0 already there');
     expect(received(state.calls)).toEqual([]);
     expect(state.stock).toEqual([]);
+    // a check of a new company with the products area ahead says "would record", as the run then does; with no products area ahead the company lacks them
+    const fresh = await run(app(), {}, [...BOTH, '--check']);
+    expect(fresh.out).toContain('would record 200 cây of SP-001 Ống nhựa PVC phi 21 as received');
+    expect(fresh.out.some((line) => line.includes('skipped'))).toBe(false);
+    expect(fresh.out).toContain('stock: 10 would be recorded, 0 already there');
+    const lacking = await run(app(), {}, [...STOCK, '--check']);
+    expect(lacking.out).toContain('SP-001 skipped: the company does not hold it');
     const done = app();
     await run(done, {}, BOTH);
     const held = await run(done, {}, [...STOCK, '--check']);

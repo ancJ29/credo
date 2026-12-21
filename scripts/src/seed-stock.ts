@@ -6,11 +6,9 @@ import {
   productRoutes,
   stockCopySchema,
   stockReplySchema,
+  thousandthsOf,
 } from '@credo/shared';
 import { type SeedCtx, Stop } from './seed-prompt';
-
-/** A figure is held in thousandths of the product's unit. */
-const THOUSANDTHS = 1000;
 
 /**
  * The stock area of `pnpm seed`: the first "Nhập hàng" of each product the kind starts with stock (the entry's `start`,
@@ -51,6 +49,18 @@ export async function seedStock(ctx: SeedCtx): Promise<void> {
     const product = products.find(
       (one) => normaliseEmployeeCode(one.code) === normaliseEmployeeCode(code),
     );
+    // a check with the products area ahead of it: the product the company lacks is added there, then recorded here
+    const coming =
+      product === undefined && check && ctx.areas.includes('products')
+        ? kind.products.records.find(
+            (one) => normaliseEmployeeCode(one.code) === normaliseEmployeeCode(code),
+          )
+        : undefined;
+    if (coming?.stocked === true) {
+      added += 1;
+      out(`would record ${units} ${coming.unit} of ${code} ${coming.name} as received`);
+      continue;
+    }
     if (product === undefined || !product.stocked) {
       skipped += 1;
       out(
@@ -71,7 +81,7 @@ export async function seedStock(ctx: SeedCtx): Promise<void> {
       read(
         stockReplySchema,
         await call('POST', productRoutes.received(product.id), auth, {
-          received: units * THOUSANDTHS,
+          received: thousandthsOf(units),
           version: '',
         }),
         `the first goods received of ${code}`,
