@@ -18,7 +18,11 @@ export default defineConfig({
       // `main.tsx`, and the walk spec runs `main.tsx` on the stack.
       exclude: ['src/**/*.test.{ts,tsx}', 'src/mock/main.tsx', 'src/main.tsx'],
       reporter: [['text', { skipFull: true }]],
-      thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
+      // A shard on GitHub (UI_SHARD set by the workflow) sees a third of the files, so it holds no
+      // threshold; the job that merges the shards' blobs does, and sets nothing.
+      thresholds: process.env.UI_SHARD
+        ? {}
+        : { statements: 100, branches: 100, functions: 100, lines: 100 },
     },
   },
 });
