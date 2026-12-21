@@ -1,7 +1,7 @@
 import {
   clientFlowReplySchema,
-  type FlowColour,
   type FlowConfig,
+  hueOfSlot,
   ROUTES,
   staffSetupDocSchema,
 } from '@credo/shared';
@@ -70,7 +70,7 @@ export async function seedFlow({
               : {
                   ...status,
                   turn: department.id,
-                  colour: `hue-${department.colourSlot}` as FlowColour,
+                  colour: hueOfSlot(department.colourSlot),
                 };
           }),
         },

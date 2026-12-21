@@ -1,4 +1,5 @@
 import { DEMO_CUSTOMER_FIELDS, DEMO_CUSTOMERS } from '@credo/shared/demo';
+import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
 import { ALL, app, run } from './seed-support';
 
@@ -189,5 +190,20 @@ describe('seed: the customers area', () => {
     ]);
     expect(state.customers).toEqual([]);
     expect(state.customerFields).toEqual([]);
+  });
+
+  it('sends a customer’s map link beside its address, as a built-in key and never as one the company lacks', async () => {
+    const cloth = DEMO_KINDS.find((kind) => kind.key === 'cloth')!;
+    const first = cloth.customers.records[0];
+    const before = first.extra;
+    first.extra = { ...before, mapUrl: 'https://maps.google.com/?q=1' };
+    try {
+      const state = app();
+      const { out } = await run(state, {}, ['--kind', 'cloth', ...AREAS]);
+      expect(state.customers[0].extra['mapUrl']).toBe('https://maps.google.com/?q=1');
+      expect(out.some((line) => line.startsWith('left out: '))).toBe(false);
+    } finally {
+      first.extra = before;
+    }
   });
 });

@@ -3,6 +3,7 @@ import {
   FLOW_KINDS,
   FLOW_LIMITS,
   type FlowColour,
+  hueOfSlot,
   type FlowConfig,
   type Language,
   statusStages,
@@ -85,7 +86,7 @@ function wordIn(config: FlowConfig, kind: string, key: string, language: Languag
 /** A department's hue (`hue-<its colour slot>`), none for an id no department holds. */
 const hueOf = (departments: readonly TurnDepartment[], id: string): FlowColour | undefined => {
   const slot = departments.find((one) => one.id === id)?.colourSlot;
-  return slot === undefined ? undefined : (`hue-${slot}` as FlowColour);
+  return slot === undefined ? undefined : hueOfSlot(slot);
 };
 
 /** What one open step holds: its name (one box where the company uses one language, two where it uses both), where the goods are, where it sends the other kind, the ways a press moves it, and its acts (up, down, remove). */

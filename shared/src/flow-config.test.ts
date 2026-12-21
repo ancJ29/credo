@@ -13,6 +13,7 @@ import {
   type FlowConfig,
   type FlowKinds,
   flowConfigSchema,
+  hueOfSlot,
 } from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import { DEFAULT_FLOW } from './orders-flow';
@@ -449,5 +450,13 @@ describe('the check of a flow config', () => {
     };
     expect(problemOf(TOYS, with_({ kinds, rules: [CLOSES, there] }))).toBe('valid');
     expect(problemOf(TOYS, with_({ kinds, rules: [CLOSES, there, back] }))).toBe('loop task/doing');
+  });
+});
+
+describe('a department’s hue', () => {
+  it('is `hue-` and its colour slot, and every slot from 1 to 9 is one of the flow colours', () => {
+    expect(hueOfSlot(1)).toBe('hue-1');
+    expect(hueOfSlot(9)).toBe('hue-9');
+    for (let slot = 1; slot <= 9; slot += 1) expect(FLOW_COLOURS).toContain(hueOfSlot(slot));
   });
 });
