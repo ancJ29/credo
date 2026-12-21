@@ -179,7 +179,7 @@ jobs:
   # The app's own gate, one job a package, so the longest job is the slowest package (the scripts tests, about
   # 15 minutes on GitHub's runner) and not their sum (about 24 minutes, measured on 11-13): each job runs
   # `pnpm --filter @credo/<package> check`, that package's typecheck and tests at 100 % and the repository-wide
-  # eslint, prettier and knip, all through ops/gate.sh; the scripts package's is split in three kinds of job, below. Each job's cap is its own `timeout-minutes`, which says why where it differs from its neighbours. The job `app` below waits on every package job and is the name the deploy waits on.
+  # eslint, prettier and knip, all through ops/gate.sh; the scripts package's and the ui package's are each split in three kinds of job, below (a shard, the stages, the merge). Each job's cap is its own `timeout-minutes`, which says why where it differs from its neighbours. The job `app` below waits on every package job and is the name the deploy waits on.
   # Go is set up in the BFF's job and the scripts' alone: the one `go build` the tests make is bff/tests/build.ts, reached
   # by the BFF's route tests and the scripts' stack tests. `--fail-if-no-match` makes a package name that matches nothing a red, not a green no-op.
   # The BFF's tests build the real c-storage, hence Go. The Lambda bundle's test runs the bundle in
@@ -424,6 +424,179 @@ jobs:
         working-directory: scripts
         run: pnpm exec vitest --merge-reports --coverage
 
+  # The ui package's gate, split as the scripts' is, with vitest's own hash split and no Go: on 12-21 `app-ui` was cut
+  # at its 28-minute cap on the run of fb6a74425, every test green (the tests were 24.6 of its minutes on two workers).
+  # `ui-shard` runs a third of the test files on a runner of its own and keeps a blob of its results and coverage;
+  # `ui-stages` runs the typecheck, eslint, prettier and knip once, the four stages of ops/gate.sh beside the test;
+  # `app-ui` (the name `app` waits on) merges the three blobs and holds the package's 100 % thresholds, which no third of
+  # the files can meet alone (UI_SHARD switches them off in a shard, ui/vitest.config.ts). On that run's times the hash
+  # split is 1.16 times a third, so no table of times as the scripts' has. The blobs are the reporter's own, hidden folder included.
+  ui-shard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The version the toolchain cache below is keyed on: .node-version.
+      - name: The pinned versions
+        id: pins
+        run: |
+          echo "node=$(cat .node-version)" >> "$GITHUB_OUTPUT"
+      # GitHub's cache is optional: a miss, or an unreachable service, leaves the setup actions to download as before.
+      - name: Restore the toolchains
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.tool_cache }}/node/${{ steps.pins.outputs.node }}
+            ~/.npm
+          key: tools-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.pins.outputs.node }}-pnpm-12.10.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: pnpm 12.10.1
+        run: npm install -g --ignore-scripts pnpm@12.10.1
+      - name: The pnpm store's path
+        id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      # A new lock file restores the nearest older store and adds what it lacks; the store is content-addressed.
+      - name: Restore the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-12.10.1-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-${{ runner.arch }}-12.10.1-
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Test shard
+        working-directory: ui
+        env:
+          UI_SHARD: ${{ matrix.shard }}
+        run: pnpm exec vitest run --coverage --reporter=default --reporter=blob --shard=${{ matrix.shard }}/3
+      - name: Keep the blob
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-blob-${{ matrix.shard }}
+          path: ui/.vitest/blob/blob-${{ matrix.shard }}-3.json
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+
+  # The four stages of ops/gate.sh that are not the test, each run whatever the one before did, as the gate does (15 minutes: eslint took 2 m 13 s on the run of fb6a74425).
+  ui-stages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The version the toolchain cache below is keyed on: .node-version.
+      - name: The pinned versions
+        id: pins
+        run: |
+          echo "node=$(cat .node-version)" >> "$GITHUB_OUTPUT"
+      # GitHub's cache is optional: a miss, or an unreachable service, leaves the setup actions to download as before.
+      - name: Restore the toolchains
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.tool_cache }}/node/${{ steps.pins.outputs.node }}
+            ~/.npm
+          key: tools-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.pins.outputs.node }}-pnpm-12.10.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: pnpm 12.10.1
+        run: npm install -g --ignore-scripts pnpm@12.10.1
+      - name: The pnpm store's path
+        id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      # A new lock file restores the nearest older store and adds what it lacks; the store is content-addressed.
+      - name: Restore the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-12.10.1-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-${{ runner.arch }}-12.10.1-
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm --filter @credo/ui run typecheck
+      - name: Eslint
+        if: ${{ !cancelled() }}
+        # eslint alone gets 6144 MB: the tree outgrew Node's default heap (batch 64 ran out at exit 134), as in ops/gate.sh.
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: pnpm exec eslint .
+      - name: Prettier
+        if: ${{ !cancelled() }}
+        run: pnpm exec prettier --check .
+      - name: Knip
+        if: ${{ !cancelled() }}
+        run: pnpm exec knip
+
+  # Waits on both, with no `if`: a red shard or a red stages job leaves it skipped, so `app` and the deploy are skipped too.
+  app-ui:
+    needs: [ui-shard, ui-stages]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The version the toolchain cache below is keyed on: .node-version.
+      - name: The pinned versions
+        id: pins
+        run: |
+          echo "node=$(cat .node-version)" >> "$GITHUB_OUTPUT"
+      # GitHub's cache is optional: a miss, or an unreachable service, leaves the setup actions to download as before.
+      - name: Restore the toolchains
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.tool_cache }}/node/${{ steps.pins.outputs.node }}
+            ~/.npm
+          key: tools-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.pins.outputs.node }}-pnpm-12.10.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: pnpm 12.10.1
+        run: npm install -g --ignore-scripts pnpm@12.10.1
+      - name: The pnpm store's path
+        id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      # A new lock file restores the nearest older store and adds what it lacks; the store is content-addressed.
+      - name: Restore the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-12.10.1-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-${{ runner.arch }}-12.10.1-
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: The shards' blobs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ui-blob-*
+          merge-multiple: true
+          path: ui/.vitest/blob
+      - name: Merge the shards
+        working-directory: ui
+        run: pnpm exec vitest --merge-reports --coverage
+
   app-shared:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -510,53 +683,9 @@ jobs:
       - name: Gate site
         run: pnpm --filter @credo/site --fail-if-no-match check
 
-  app-ui:
-    runs-on: ubuntu-24.04
-    # The same cap as scripts-shard: ui was stopped at its old cap on run 49118418501, no test red; visual takes as long beside it.
-    timeout-minutes: 28
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The version the toolchain cache below is keyed on: .node-version.
-      - name: The pinned versions
-        id: pins
-        run: |
-          echo "node=$(cat .node-version)" >> "$GITHUB_OUTPUT"
-      # GitHub's cache is optional: a miss, or an unreachable service, leaves the setup actions to download as before.
-      - name: Restore the toolchains
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ runner.tool_cache }}/node/${{ steps.pins.outputs.node }}
-            ~/.npm
-          key: tools-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.pins.outputs.node }}-pnpm-12.10.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-      - name: pnpm 12.10.1
-        run: npm install -g --ignore-scripts pnpm@12.10.1
-      - name: The pnpm store's path
-        id: store
-        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      # A new lock file restores the nearest older store and adds what it lacks; the store is content-addressed.
-      - name: Restore the pnpm store
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.store.outputs.path }}
-          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-12.10.1-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-${{ runner.arch }}-12.10.1-
-      - name: Install
-        run: pnpm install --frozen-lockfile
-      - name: Gate ui
-        run: pnpm --filter @credo/ui --fail-if-no-match check
-
   app-visual:
     runs-on: ubuntu-24.04
-    # The same cap as scripts-shard: ui was stopped at its old cap on run 49118418501, no test red; visual takes as long beside it.
+    # The 28-minute cap is visual's alone now: ui is split above, and visual's gate took about 15 minutes on 12-20.
     timeout-minutes: 28
     permissions:
       contents: read
