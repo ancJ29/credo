@@ -144,7 +144,12 @@ export function kindTable({
       // The company's own columns give way: the room the fixed ones leave at 1200, shared, never under 80.
       width: own,
       // Shown with more beside them: a day whole, a text never under 140, a number or a choice never under its start width.
-      fit: field.kind === 'date' ? 110 : field.kind === 'text' ? FIT.text : own,
+      fit:
+        field.kind === 'date'
+          ? 110
+          : field.kind === 'text' || field.kind === 'choices' || field.kind === 'words'
+            ? FIT.text
+            : own,
       whole: field.kind === 'date',
       least: OWN_LEAST,
       give: true,

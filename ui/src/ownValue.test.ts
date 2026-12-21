@@ -23,4 +23,9 @@ describe('ownValueShown', () => {
     expect(ownValueShown(field('number'), 12, 'vi')).toBe('12');
     expect(ownValueShown(field('text'), undefined, 'vi')).toBe('');
   });
+
+  it('shows a list of choices by the names of its options joined by ", ", and words as kept', () => {
+    expect(ownValueShown(field('choices'), ['a', 'gone'], 'en')).toBe('Contract, gone');
+    expect(ownValueShown(field('words'), ['Trắng', 'Đen'], 'vi')).toBe('Trắng, Đen');
+  });
 });

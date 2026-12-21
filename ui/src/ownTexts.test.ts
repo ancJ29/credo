@@ -1,6 +1,6 @@
 import type { CustomField } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { ownStored, ownTextsOf, refusedFields } from './ownTexts';
+import { INVALID, ownStored, ownTextsOf, refusedFields } from './ownTexts';
 
 const weight: CustomField = {
   key: 'kg',
@@ -34,5 +34,38 @@ describe('a company’s own number in a form’s box', () => {
     expect(ownStored('vi', [weight], { kg: '1,5' })).toEqual({ kg: 1.5 });
     expect(ownStored('en', [weight], { kg: '1,500' })).toEqual({ kg: 1500 });
     expect(refusedFields('vi', [weight], { kg: 'abc' })).toEqual(['kg']);
+  });
+});
+
+describe('a company’s own lists in a form’s box', () => {
+  const sizes: CustomField = {
+    key: 'size',
+    label: { vi: 'Size', en: 'Size' },
+    kind: 'choices',
+    options: ['S', 'M'].map((value) => ({ value, label: { vi: value, en: value } })),
+    inList: true,
+  };
+  const colours: CustomField = { ...sizes, key: 'colour', kind: 'words', options: [] };
+
+  it('a stored array is written joined by ", ", read again as the same array, and an emptied box removes it', () => {
+    const texts = ownTextsOf('vi', [sizes, colours], { size: ['S', 'M'], colour: ['Đen', 'Xám'] });
+    expect(texts).toEqual({ size: 'S, M', colour: 'Đen, Xám' });
+    expect(ownStored('vi', [sizes, colours], texts)).toEqual({
+      size: ['S', 'M'],
+      colour: ['Đen', 'Xám'],
+    });
+    expect(ownStored('vi', [sizes, colours], { size: '', colour: ' ' })).toEqual({
+      size: undefined,
+      colour: undefined,
+    });
+  });
+
+  it('refuses an option that is none, but not a removed one the person already holds', () => {
+    expect(refusedFields('vi', [sizes, colours], { size: 'S, XL', colour: 'Đen' })).toEqual([
+      'size',
+    ]);
+    expect(refusedFields('vi', [sizes], { size: 'S, XL' }, { size: 'S, XL' })).toEqual([]);
+    expect(INVALID.choices).toBe('fields.invalidChoices');
+    expect(INVALID.words).toBe('fields.invalidWords');
   });
 });
