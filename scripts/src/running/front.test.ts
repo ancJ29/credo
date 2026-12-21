@@ -266,7 +266,12 @@ describe('the local front, as to the name a call is addressed by', () => {
     const address = await listen(server);
     const { port } = new URL(address);
     try {
-      for (const host of [`localhost:${port}`, `127.0.0.1:${port}`, `app.localhost:${port}`]) {
+      for (const host of [
+        `localhost:${port}`,
+        `127.0.0.1:${port}`,
+        `app.localhost:${port}`,
+        `www.localhost:${port}`,
+      ]) {
         expect(await withHost(address, host, 'GET', '/api/x'), host).toBe(404);
         expect(
           await withHost(
@@ -288,6 +293,8 @@ describe('the local front, as to the name a call is addressed by', () => {
         `x.app.localhost:${port}`,
         `acme.localhost:${port}`,
         `app.localhost`,
+        `www.localhost:${+port + 1}`,
+        `x.www.localhost:${port}`,
       ]) {
         expect(await withHost(address, host, 'GET', '/api/x'), host).toBe(403);
         expect(await withHost(address, host, 'POST', LOCAL_PASSKEY_PATH), host).toBe(403);

@@ -7,7 +7,7 @@ import {
   type BodyEncoding,
   ceremonyOptionsSchema,
   isLandingHost,
-  LANDING_LABEL,
+  LANDING_LABELS,
   LANDING_PAGES_FILE,
   landingTarget,
   LOCAL_PASSKEY_PATH,
@@ -184,7 +184,7 @@ export function createFront({
   }
 
   /** The name a call is addressed by is the front's own, `localhost` or `127.0.0.1` on its port, or
-   * the landing's `app.localhost` on it (the sign-up the landing leads to calls `/api` by that name):
+   * the landing's `app.localhost` or `www.localhost` on it (the sign-up the landing leads to calls `/api` by that name):
    * a page that rebinds its own name to this machine names another Host, and neither the passkey's
    * answer nor the `/api` proxy is for it. */
   const mine = (host: string | undefined) => {
@@ -192,7 +192,7 @@ export function createFront({
     return [
       `localhost:${port}`,
       `127.0.0.1:${port}`,
-      `${LANDING_LABEL}.localhost:${port}`,
+      ...LANDING_LABELS.map((label) => `${label}.localhost:${port}`),
     ].includes(host as string);
   };
 
