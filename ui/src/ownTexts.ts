@@ -14,6 +14,8 @@ export const INVALID = {
   number: 'fields.invalidNumber',
   date: 'fields.invalidDate',
   choice: 'fields.invalidChoice',
+  choices: 'fields.invalidChoices',
+  words: 'fields.invalidWords',
 } as const;
 
 /** The form's start: what the person already holds under each field's key. */

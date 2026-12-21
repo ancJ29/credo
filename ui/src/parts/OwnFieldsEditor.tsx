@@ -1,4 +1,4 @@
-import { type CustomField, customFieldsSchema, FIELD_KINDS } from '@credo/shared';
+import { type CustomField, customFieldsSchema, type FieldKind, FIELD_KINDS } from '@credo/shared';
 import { Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -53,7 +53,7 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 export function ownFieldsFrom(own: readonly OwnDraft[]) {
   const twice = own.some(
     (field) =>
-      field.kind === 'choice' &&
+      hasOptions(field.kind) &&
       field.options.some(
         (option) =>
           option.value.trim() === '' &&
@@ -70,17 +70,16 @@ export function ownFieldsFrom(own: readonly OwnDraft[]) {
         key: field.id.trim(),
         label: { vi: field.vi.trim(), en: field.en.trim() },
         kind: field.kind,
-        options:
-          field.kind === 'choice'
-            ? field.options.map((option) => {
-                const value = option.value.trim() || optionValueFor(option.vi, taken);
-                taken.add(value);
-                return {
-                  value,
-                  label: { vi: option.vi.trim(), en: option.en.trim() },
-                };
-              })
-            : [],
+        options: hasOptions(field.kind)
+          ? field.options.map((option) => {
+              const value = option.value.trim() || optionValueFor(option.vi, taken);
+              taken.add(value);
+              return {
+                value,
+                label: { vi: option.vi.trim(), en: option.en.trim() },
+              };
+            })
+          : [],
         inList: field.inList,
       };
     }),
@@ -90,22 +89,30 @@ export function ownFieldsFrom(own: readonly OwnDraft[]) {
 
 type InputsProps = {
   field: OwnDraft;
+  /** The kinds the company may pick from. */
+  kinds: readonly FieldKind[];
   onChange: (next: Partial<OwnDraft>) => void;
   nextKey: () => number;
 };
 
-const KIND_WORDS = {
+/** The word of each own field's kind. */
+export const KIND_WORDS = {
   text: 'setup.ownKindText',
   number: 'setup.ownKindNumber',
   date: 'setup.ownKindDate',
   choice: 'setup.ownKindChoice',
+  choices: 'setup.ownKindChoices',
+  words: 'setup.ownKindWords',
 } as const;
+
+/** Whether a kind holds options the company lists. */
+const hasOptions = (kind: FieldKind) => kind === 'choice' || kind === 'choices';
 
 /** The word that names a kind of own field. */
 const kindWord = (kind: CustomField['kind']) => KIND_WORDS[kind];
 
 /** The inputs of one of the company's own fields: its key (fixed once saved), its names in both languages, its kind, and for a choice its options. */
-function OwnFieldInputs({ field, onChange: changeField, nextKey }: InputsProps) {
+function OwnFieldInputs({ field, kinds, onChange: changeField, nextKey }: InputsProps) {
   const { t } = useTranslation();
   return (
     <Stack gap="sm">
@@ -132,9 +139,9 @@ function OwnFieldInputs({ field, onChange: changeField, nextKey }: InputsProps) 
         label={t('setup.ownKind')}
         value={field.kind}
         onChange={(value) => changeField({ kind: value as OwnDraft['kind'] })}
-        data={FIELD_KINDS.map((kind) => ({ value: kind, label: t(KIND_WORDS[kind]) }))}
+        data={kinds.map((kind) => ({ value: kind, label: t(KIND_WORDS[kind]) }))}
       />
-      {field.kind === 'choice' && (
+      {hasOptions(field.kind) && (
         <Stack gap="xs" role="group" aria-label={`${t('setup.ownOptions')}: ${field.id}`}>
           <Text size="sm" fw={WEIGHTS.label}>
             {t('setup.ownOptions')}
@@ -211,8 +218,11 @@ export function OwnFieldsEditor({
   nextKey,
   open,
   onOpen,
+  kinds = FIELD_KINDS,
 }: {
   fields: readonly OwnDraft[];
+  /** The kinds a field may be: a list's six by default, the staff's four where it says so. */
+  kinds?: readonly FieldKind[];
   onChange: (next: OwnDraft[]) => void;
   nextKey: () => number;
   /** The row that is open, as `own:<key>`, or none. */
@@ -245,6 +255,7 @@ export function OwnFieldsEditor({
             <Stack gap="sm">
               <OwnFieldInputs
                 field={field}
+                kinds={kinds}
                 onChange={(next) => change(field.key, next)}
                 nextKey={nextKey}
               />

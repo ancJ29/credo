@@ -356,7 +356,10 @@ describe('seed: the cloth shop, whole', () => {
     expect(state.productFields.map((field) => field.key)).toEqual(['size', 'colour']);
     expect(state.products).toHaveLength(8);
     expect(state.products.every((one) => one.price === undefined && !one.stocked)).toBe(true);
-    expect(state.products[0].extra).toEqual({ size: 'S-M-L-XL', colour: 'Trắng, đen, xám' });
+    expect(state.products[0].extra).toEqual({
+      size: ['S', 'M', 'L', 'XL', '2XL'],
+      colour: ['Trắng', 'Đen', 'Xám'],
+    });
     expect(out.at(-1)).toBe('steps: set 6 own statuses and 4 rules');
     // the password is in no line (the helper checks), and nothing of another company is named
     const again = await run(state, {}, [

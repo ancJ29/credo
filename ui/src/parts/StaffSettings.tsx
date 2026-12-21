@@ -6,6 +6,7 @@ import {
   type PermissionLayer,
   type SaveStaffSetupRequest,
   type StaffSetup,
+  STAFF_FIELD_KINDS,
   staffConfig,
   type StaffUnit,
 } from '@credo/shared';
@@ -411,6 +412,7 @@ export function StaffForm({
           <SettingsSection title={t('setup.ownTitle')} id="own" split>
             <OwnFieldsEditor
               fields={fields.own}
+              kinds={STAFF_FIELD_KINDS}
               onChange={(own) => setFields({ ...fields, own })}
               nextKey={nextKey}
               open={open}
