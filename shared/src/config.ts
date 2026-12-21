@@ -23,7 +23,12 @@ export type TenantConfig = {
   description: string;
   /** Whether a price is required (`true`), or optional (`false`); absent until the company chose. Read through `pricesOn`. */
   prices?: boolean;
+  /** The one or two letters the company's drawn mark shows where it has no logo of its own (`TH`), set by the operator; absent until given, and the name's first letter is drawn. */
+  markLetters?: string;
 };
+
+/** Whether a company's mark letters are one or two characters, each one the icon drawer holds (`ICON_LETTERS` of `icons.ts`: capitals A to Z, `Đ` and digits, as stored; a test holds the two together). Written here, not read from the drawer, since the drawer's module reads this one. */
+export const markLettersAreDrawn = (letters: string): boolean => /^[A-ZĐ0-9]{1,2}$/u.test(letters);
 
 /** Whether the company requires a price: its choice, and on while it made none. The one reader of `prices`. */
 export const pricesOn = (config: Pick<TenantConfig, 'prices'>) => config.prices !== false;
@@ -114,6 +119,10 @@ const configShape = {
   defaultLanguage: z.enum(LANGUAGES),
   formattedName: z.string().max(MAX_FORMATTED_NAME).default(''),
   description: z.string().trim().max(MAX_DESCRIPTION).default(''),
+  markLetters: z
+    .string()
+    .refine((letters) => markLettersAreDrawn(letters), 'one or two letters the app draws')
+    .optional(),
   prices: z.boolean().optional(),
 };
 const languagesRule = {
@@ -153,7 +162,7 @@ export const ALL_SHOWN: SettingsShown = {
 /** The groups a company is shown: those saved, or all where none were. */
 export const settingsShownOf = (shown?: SettingsShown | null): SettingsShown => shown ?? ALL_SHOWN;
 
-/** The ten settings' keys in the schema's order: the order a settings file writes them and lists
+/** The settings' keys in the schema's order: the order a settings file writes them and lists
  * their problems in. */
 export const SETTINGS = Object.keys(configShape) as readonly (keyof TenantConfig)[];
 
@@ -171,6 +180,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   defaultLanguage: 'languages',
   formattedName: 'branding',
   description: 'branding',
+  markLetters: 'branding',
   prices: null,
 };
 

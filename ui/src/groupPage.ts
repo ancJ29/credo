@@ -11,7 +11,7 @@ export type SetEnd = {
 
 /** What a ready group's page is given to draw: the draft and the stored settings, the fields of the group that changed, and the pictures with their chooser. */
 export type GroupPageProps = {
-  /** The company's code where its page knows it: the preview draws the code's letter where the name has none the app can draw. */
+  /** The company's code where its page knows it: the preview draws the code's letter where the name has none the app can draw (and the company's mark letters, in the draft, where it was given any). */
   code?: string;
   draft: TenantConfig;
   /** The stored settings. */

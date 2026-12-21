@@ -579,11 +579,16 @@ export function createFakeApi({
   /** The drawn icon of the company as it is now, as a data URL, kept by name and colour: the tab's at 64, the phone's at 192. */
   const drawnIcons = new Map<string, string>();
   const drawnIcon = (kind: 'tab-icon' | 'app-icon') => {
-    const key = `${kind}|${config.name}|${config.colour}`;
+    const key = `${kind}|${config.name}|${config.colour}|${config.markLetters ?? ''}`;
     if (!drawnIcons.has(key)) {
       const png = pngOf(
         drawIcon(
-          { name: config.name, code: 'demo', colour: config.colour },
+          {
+            name: config.name,
+            code: 'demo',
+            colour: config.colour,
+            markLetters: config.markLetters,
+          },
           kind === 'tab-icon' ? 64 : 192,
         ),
         storedDeflate,

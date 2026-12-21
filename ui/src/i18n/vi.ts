@@ -157,6 +157,12 @@ export const vi: Dictionary = {
     formattedName: 'Tên có định dạng',
     formattedNamePreview: 'Hiển thị mẫu',
     description: 'Mô tả',
+    markLetters: 'Chữ trên logo',
+    markLettersHint:
+      'Một hoặc hai chữ cái hoặc chữ số, vẽ trên logo và biểu tượng khi chưa tải ảnh lên. Để trống: chữ cái đầu của tên.',
+    markLettersNone: 'Nhập một hoặc hai chữ cái (A đến Z, Đ) hoặc chữ số.',
+    iconDrawnLetters: 'Chưa tải lên: dùng chữ {{letters}}.',
+    picturesNoneLetters: 'Chưa có ảnh nào: ứng dụng dùng chữ {{letters}} trên nền màu thương hiệu.',
     groupsCompany: 'Công ty',
     groupsOperations: 'Nghiệp vụ',
     unsaved: '● Chưa lưu',
@@ -278,6 +284,7 @@ export const vi: Dictionary = {
       language: '{{setting}}: phải là vi hoặc en.',
       tooLong: '{{setting}}: tối đa {{max}} ký tự.',
       text: '{{setting}}: phải là văn bản.',
+      markLetters: '{{setting}}: một hoặc hai chữ cái (A đến Z, Đ) hoặc chữ số.',
       picture:
         '{{picture}}: không phải địa chỉ hình ảnh của Credo. Hãy ghi đúng như tệp đã tải về, hoặc ghi null.',
       pictureGone:

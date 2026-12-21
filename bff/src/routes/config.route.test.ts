@@ -445,6 +445,19 @@ describe('A change to a group the company is not shown is refused, whoever sends
     expect(entry?.memo).toMatchObject({ outcome: 'refused' });
   });
 
+  it('refuses the company’s own change of its mark letters while Branding is hidden: 403, writing nothing', async () => {
+    const t = await hidden({ branding: false });
+
+    const refused = await t.save({ ...company, markLetters: 'TH' }, t.first.version);
+
+    expect(refused.statusCode).toBe(403);
+    const read = configDocSchema.parse(
+      (await t.app.inject({ method: 'GET', url: '/api/config' })).json(),
+    );
+    expect(read.config.markLetters).toBeUndefined();
+    expect(read.version).toBe(t.first.version);
+  });
+
   it('passes the same save with the hidden group as stored, and a change to the group shown', async () => {
     const t = await hidden({ branding: false });
 

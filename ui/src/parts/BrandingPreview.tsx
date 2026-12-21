@@ -20,6 +20,7 @@ export function BrandingPreview({
   formatted,
   description,
   brand,
+  letters,
   whiteHeader,
   tabIcon,
   appIcon,
@@ -35,6 +36,8 @@ export function BrandingPreview({
   formatted?: string;
   description?: string;
   brand: string;
+  /** The company's mark letters, where it was given any. */
+  letters?: string;
   whiteHeader?: boolean;
   tabIcon: string;
   appIcon: string;
@@ -58,6 +61,7 @@ export function BrandingPreview({
         formatted={formatted}
         description={description}
         brand={brand}
+        letters={letters}
         whiteHeader={whiteHeader}
         changed={changed}
       />
@@ -73,7 +77,7 @@ export function BrandingPreview({
             style={{ background: brand, color: inkOn(brand) }}
             aria-hidden
           >
-            {markLetter(name)}
+            {markLetter(name, letters)}
           </span>
           <span style={{ flex: 1 }}>
             <Text fw={WEIGHTS.emphasis}>{t('settings.preview')}</Text>

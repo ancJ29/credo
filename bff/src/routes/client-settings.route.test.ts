@@ -160,6 +160,25 @@ describe('credo’s operator saves a client’s settings', () => {
     expect(served).toEqual(doc);
   });
 
+  it('stores the operator’s mark letters and reads them back, serves them to the company’s own app, and a save without them takes them away', async () => {
+    const t = await setup();
+    const { was, config } = await withNew(t);
+
+    const saved = await t.put({ config: { ...config, markLetters: 'TH' }, version: was.version });
+
+    expect(saved.statusCode).toBe(200);
+    const doc = configDocSchema.parse(saved.json());
+    expect(doc.config.markLetters).toBe('TH');
+    expect((await t.read()).config.markLetters).toBe('TH');
+    const served = (await t.app.inject({ method: 'GET', url: '/api/config' })).json<ConfigDoc>();
+    expect(served.config.markLetters).toBe('TH');
+
+    const cleared = await t.put({ config, version: doc.version });
+
+    expect(cleared.statusCode).toBe(200);
+    expect((await t.read()).config.markLetters).toBeUndefined();
+  });
+
   it('answers each value the settings’ schema refuses with a 400 naming it, and writes nothing', async () => {
     const t = await setup();
     const { was, config } = await withNew(t);
@@ -174,6 +193,9 @@ describe('credo’s operator saves a client’s settings', () => {
         { ...config, languages: ['vi'], defaultLanguage: 'en' },
         'config.languages',
       ],
+      ['markLetters', { ...config, markLetters: 'th' }, 'config.markLetters'],
+      ['markLetters', { ...config, markLetters: 'ABC' }, 'config.markLetters'],
+      ['markLetters', { ...config, markLetters: '' }, 'config.markLetters'],
       ['nothing', { ...config, nothing: 1 }, 'config'],
     ];
 

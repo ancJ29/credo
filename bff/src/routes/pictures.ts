@@ -56,7 +56,15 @@ export function registerPictureRoutes(app: FastifyInstance, deps: PictureDeps) {
         if (!doc || !isIconKind(kind.data)) throw new HttpError(404, 'Not found');
         const side = small && kind.data === 'app-icon' ? SMALL_SIDE : ICON_SIDES[kind.data];
         const drawn = pngOf(
-          drawIcon({ name: doc.config.name, code: code.data, colour: doc.config.colour }, side),
+          drawIcon(
+            {
+              name: doc.config.name,
+              code: code.data,
+              colour: doc.config.colour,
+              markLetters: doc.config.markLetters,
+            },
+            side,
+          ),
           (raw) => deflateSync(raw),
         );
         return reply

@@ -1,6 +1,7 @@
 import {
   GROUP_FIELDS,
   isHexColour,
+  markLettersAreDrawn,
   languagesAreValid,
   sameValue as sameShared,
   type TenantConfig,
@@ -36,6 +37,7 @@ export const FIELD_WORDS = {
   name: 'settings.name',
   formattedName: 'settings.formattedName',
   description: 'settings.description',
+  markLetters: 'settings.markLetters',
   colour: 'settings.colourBrand',
   whiteHeader: 'settings.whiteHeader',
   whiteMenu: 'settings.whiteMenu',
@@ -71,7 +73,12 @@ type ReadyGroup = Common & {
   /** The word of what is missing before the values may be saved, or none. */
   problem: (
     draft: TenantConfig,
-  ) => 'settings.nameRequired' | 'settings.colourRequired' | 'settings.languagesRequired' | null;
+  ) =>
+    | 'settings.nameRequired'
+    | 'settings.colourRequired'
+    | 'settings.languagesRequired'
+    | 'settings.markLettersNone'
+    | null;
 };
 
 /** A group that keeps a record of its own, not the company's settings: its page saves itself, on its own version, and only those `allowed` see its card or its page. */
@@ -101,9 +108,11 @@ export const GROUPS = [
     problem: (draft) =>
       draft.name.trim() === ''
         ? 'settings.nameRequired'
-        : isHexColour(draft.colour)
-          ? null
-          : 'settings.colourRequired',
+        : !isHexColour(draft.colour)
+          ? 'settings.colourRequired'
+          : draft.markLetters !== undefined && !markLettersAreDrawn(draft.markLetters)
+            ? 'settings.markLettersNone'
+            : null,
   },
   {
     id: 'languages',

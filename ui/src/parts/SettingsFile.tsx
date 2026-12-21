@@ -61,6 +61,7 @@ const RULES = {
   defaultLanguage: { word: 'settings.file.language' },
   formattedName: { word: 'settings.file.tooLong', max: MAX_FORMATTED_NAME },
   description: { word: 'settings.file.tooLong', max: MAX_DESCRIPTION },
+  markLetters: { word: 'settings.file.markLetters' },
 } as const satisfies Record<keyof TenantConfig, { word: `settings.file.${string}`; max?: number }>;
 type RuleWord = (typeof RULES)[keyof typeof RULES]['word'] | 'settings.file.text';
 
