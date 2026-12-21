@@ -1,15 +1,20 @@
 import { Paper, Stack, Title } from '@mantine/core';
+import { IconPhone } from '@tabler/icons-react';
 import { createContext, type ReactNode, useContext } from 'react';
-import { PHONE_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
+import { ICON_SIZES, PHONE_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { Fold } from '../atoms/Fold';
+import { IconAction } from '../atoms/IconAction';
 import { SectionTitle } from '../molecules/SectionTitle';
+
+/** The call of a folded row's number: the words naming it and its `tel:` address. */
+type Call = { label: string; href: string };
 
 // What a record's page says once for every section of it: whether it is edited, the sections a save changed and the words of an empty section's line.
 type Sections = { editing: boolean; keptOpen: readonly string[]; nothing?: string };
 const RecordSectionsContext = createContext<Sections | null>(null);
 
-/** A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is the register's open row, its title in `TYPE.rowTitle` (sentence case, still a level-3 heading) over what it holds with a thin line under it edge to edge, no fold, no small capitals, tile or padding box; from 768 it is the card. Given `plain`, it is drawn plain at every width, its title in small grey capitals over what it holds, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `fold`, on a phone the section is a record's register row (`record` too): its title row is a press of 44 px that opens and closes what it holds, the rows one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`); `bare` draws it with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged. Its fold is what `RecordSections` sets once: open while the record is edited, open where a save changed it (`fold` names it by its id; `true` names none), and `line` is its grey line, the `nothing` words of `RecordSections` in italic where it is empty; outside `RecordSections` nothing is edited or kept. Given `once` too, the row holds one fact that its `line` already says whole (a note): the line is drawn only while the row is folded, so an open row says it once. */
+/** A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is the register's open row, its title in `TYPE.rowTitle` (sentence case, still a level-3 heading) over what it holds with a thin line under it edge to edge, no fold, no small capitals, tile or padding box; from 768 it is the card. Given `plain`, it is drawn plain at every width, its title in small grey capitals over what it holds, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `fold`, on a phone the section is a record's register row (`record` too): its title row is a press of 44 px that opens and closes what it holds, the rows one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`); `bare` draws it with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged. Its fold is what `RecordSections` sets once: open while the record is edited, open where a save changed it (`fold` names it by its id; `true` names none), and `line` is its grey line, the `nothing` words of `RecordSections` in italic where it is empty; outside `RecordSections` nothing is edited or kept. Given `call` (the words and the `tel:` address of the number the line says), the folded row draws a call glyph beside its chevron (`Fold`). Given `once` too, the row holds one fact that its `line` already says whole (a note): the line is drawn only while the row is folded, so an open row says it once. */
 export function SectionCard({
   icon,
   title,
@@ -20,6 +25,7 @@ export function SectionCard({
   fold,
   line,
   once,
+  call,
 }: {
   icon?: ReactNode;
   title: string;
@@ -30,6 +36,7 @@ export function SectionCard({
   fold?: string | true;
   line?: string;
   once?: boolean;
+  call?: Call;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
   const sections = useContext(RecordSectionsContext);
@@ -60,6 +67,15 @@ export function SectionCard({
           line={none ? sections?.nothing : line}
           lineEmpty={none && sections?.nothing !== undefined}
           once={once}
+          call={
+            call && (
+              <IconAction
+                label={call.label}
+                icon={<IconPhone size={ICON_SIZES.button} />}
+                href={call.href}
+              />
+            )
+          }
           ruled
         >
           <Stack gap="xs" pt="xs" pb="md">

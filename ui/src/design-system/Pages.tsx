@@ -687,7 +687,7 @@ const SAMPLE_PRODUCT_OWN: ProductDoc = {
   record: { ...SAMPLE_PRODUCT.record, extra: { ...SAMPLE_PRODUCT.record.extra, brand: 'Dulux' } },
 };
 
-/** What the list and record samples differ by in each list kind, one record keyed by the kind: the rows and the company's own fields of its list, the record its page reads, the subtitle under the name, whether the page has the call, and the form drawn for it. A kind added to `LISTS` without an entry is a type error. */
+/** What the list and record samples differ by in each list kind, one record keyed by the kind: the rows and the company's own fields of its list, the record its page reads, the subtitle under the name, and the form drawn for it. A kind added to `LISTS` without an entry is a type error. */
 const KIND_SAMPLES: Record<
   ListKind,
   {
@@ -695,7 +695,6 @@ const KIND_SAMPLES: Record<
     fields: CustomField[];
     record: { code: string; name: string };
     subtitle: string;
-    calls: boolean;
     form: (given: {
       editing: boolean;
       reader?: boolean;
@@ -710,7 +709,6 @@ const KIND_SAMPLES: Record<
     fields: SAMPLE_OWN_FIELDS,
     record: SAMPLE_CUSTOMER.record,
     subtitle: `${SAMPLE_CUSTOMER.record.code} · ${phoneShown(textIn(SAMPLE_CUSTOMER.record.extra['phone']))}`,
-    calls: true,
     form: ({ editing, reader, danger, onUndo }) => (
       <CustomerForm
         key={String(editing)}
@@ -729,7 +727,6 @@ const KIND_SAMPLES: Record<
     fields: SAMPLE_PRODUCT_FIELDS,
     record: SAMPLE_PRODUCT.record,
     subtitle: SAMPLE_PRODUCT.record.code,
-    calls: false,
     form: ({ editing, reader, own, danger, onUndo }) => (
       <ProductForm
         key={String(editing)}
@@ -745,7 +742,7 @@ const KIND_SAMPLES: Record<
   },
 };
 
-/** A customer's or a product's page as the app draws it, from the forms themselves: the staff's page, read first at every width, "Sửa" beside the name (the pencil on a phone, with a customer's call under the card), the note and the danger zone at the side, boxes only after "Sửa" and its undo "Hủy"; one who may not change the record reads it with no "Sửa". The pencil and "Hủy" work. */
+/** A customer's or a product's page as the app draws it, from the forms themselves: the staff's page, read first at every width, "Sửa" beside the name (the pencil on a phone; the call is the number's own in the contact row), the note and the danger zone at the side, boxes only after "Sửa" and its undo "Hủy"; one who may not change the record reads it with no "Sửa". The pencil and "Hủy" work. */
 function RecordListSample({
   kind,
   editing: start,
@@ -763,7 +760,6 @@ function RecordListSample({
   danger?: boolean;
 }) {
   const { t } = useTranslation();
-  const phone = usePhone();
   const [editing, setEditing] = useState(start);
   const sample = KIND_SAMPLES[kind];
   const head = sample.record;
@@ -778,13 +774,6 @@ function RecordListSample({
     code: head.code,
     parent: t(`nav.${kind}`),
     edit: reader ? undefined : edit,
-  };
-  const call: QuickAct = {
-    key: 'call',
-    label: t('staff.call'),
-    icon: <IconPhone size={ICON_SIZES.button} />,
-    href: 'tel:0908220003',
-    only: 'phone',
   };
   const zone = danger ? (
     <DangerZone
@@ -804,14 +793,11 @@ function RecordListSample({
       <PageShell
         title={head.name}
         subtitle={sample.subtitle}
-        actions={reader ? undefined : <RecordActs acts={sample.calls ? [call] : []} edit={edit} />}
+        actions={reader ? undefined : <RecordActs acts={[]} edit={edit} />}
         back={{ href: '#', children: t(`lists.${kind}.back`) }}
         card={card}
         status="ready"
       >
-        {phone && sample.calls && !editing && (
-          <QuickActs label={t('lists.customers.acts')} acts={[call]} />
-        )}
         <RecordSections editing={editing} nothing={t('person.nothingYet')}>
           {sample.form({
             editing,
@@ -1883,13 +1869,6 @@ function RecordPage({ state }: { state: RecordState }) {
                 tight: true,
               },
             ]),
-        {
-          key: 'call',
-          label: t('staff.call'),
-          icon: <IconPhone size={ICON_SIZES.button} />,
-          href: `tel:${words.phone.replace(/\s/g, '')}`,
-          only: 'phone' as const,
-        },
       ];
   const edit: EditAct | undefined = locked
     ? undefined

@@ -1200,6 +1200,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That the row holds one fact its line already says whole (a note): the line is drawn only while the row is folded.',
         },
+        {
+          prop: 'call',
+          is: 'content',
+          line: 'The words and the `tel:` address of the number the line says: the folded row draws a phone icon beside its chevron.',
+        },
       ],
       decides: [
         {
@@ -3251,6 +3256,11 @@ export const GUIDELINE: {
           prop: 'once',
           is: 'meaning',
           line: 'What is inside is the one fact the line already says whole: the line is drawn only while the fold is closed.',
+        },
+        {
+          prop: 'call',
+          is: 'content',
+          line: 'The call of the number the line says: drawn beside the chevron, outside the press, only while the row is closed with its line.',
         },
         { prop: 'children', is: 'content', line: 'What is inside: the fields it hides.' },
       ],

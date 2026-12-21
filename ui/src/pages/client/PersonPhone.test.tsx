@@ -33,7 +33,7 @@ const basic = () => screen.queryByRole('heading', { level: 3, name: words.person
 beforeEach(hideByWidthNow);
 
 describe('a person’s page on a phone', () => {
-  it('the root, QR sign-in on, number on file: the sign-in acts first, then the call, in one row, and the edit as the title row’s pencil; no “…” menu', async () => {
+  it('the root, QR sign-in on, number on file: the sign-in acts in one row, with no call among them, and the edit as the title row’s pencil; no “…” menu', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'));
 
@@ -41,13 +41,10 @@ describe('a person’s page on a phone', () => {
       words.invite.act,
       words.person.openQr,
       words.staff.password,
-      words.staff.call,
     ]);
+    expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
     expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
-    expect(screen.getByRole('link', { name: words.staff.call }).getAttribute('href')).toBe(
-      'tel:0903111002',
-    );
     // The row draws the short word under the key, and the act is still found by its whole name.
     expect(screen.getByRole('button', { name: words.person.openPassword }).textContent).toBe(
       words.staff.password,
@@ -80,6 +77,20 @@ describe('a person’s page on a phone', () => {
     const line = title.parentElement!.parentElement!.parentElement!.textContent ?? '';
     expect(line).toContain(person('EMP-0002').code);
     expect(line).not.toContain('0903 111 002');
+  });
+
+  it('the folded contact row carries the call as the number’s own link, a tel link named by the number, outside its press', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'));
+    await heading('EMP-0002');
+
+    const call = await screen.findByRole('link', {
+      name: words.phone.call.replace('{{phone}}', '0903-111-002'),
+    });
+    expect(call.getAttribute('href')).toBe('tel:0903111002');
+    const press = within(await section(words.person.contacts)).getByRole('button');
+    expect(press.contains(call)).toBe(false);
+    expect(press.textContent).toContain('0903-111-002');
   });
 
   it('the contacts card reads the number as 0903-111-002 with a call button beside it, a tel link named by the number', async () => {
@@ -138,11 +149,11 @@ describe('a person’s page on a phone', () => {
         })),
     });
 
-    expect(await acts('EMP-0002')).toEqual([words.staff.password, words.staff.call]);
+    expect(await acts('EMP-0002')).toEqual([words.staff.password]);
     expect(screen.queryByRole('button', { name: words.invite.act })).toBeNull();
   });
 
-  it('with no number on file there is no call act', async () => {
+  it('with no number on file there is no call', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'), {
       override: (api, original) =>
@@ -160,27 +171,27 @@ describe('a person’s page on a phone', () => {
     expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
   });
 
-  it('someone with the right to edit staff, not the root, has the call and the edit', async () => {
+  it('someone with the right to edit staff, not the root, has the edit and no acts row', async () => {
     atWidth('phone');
     openApp(at('EMP-0006'), { as: 'EMP-0001' });
 
-    expect(await acts('EMP-0006')).toEqual([words.staff.call]);
+    expect(await acts('EMP-0006')).toEqual([]);
     expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
   });
 
-  it('someone who may only view staff has the call alone', async () => {
+  it('someone who may only view staff has no acts row', async () => {
     atWidth('phone');
     openApp(at('EMP-0006'), { as: 'EMP-0004' });
 
-    expect(await acts('EMP-0006')).toEqual([words.staff.call]);
+    expect(await acts('EMP-0006')).toEqual([]);
     expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
   });
 
-  it('a locked person, seen by whoever may unlock, has the unlock and the call, and no edit', async () => {
+  it('a locked person, seen by whoever may unlock, has the unlock and no edit', async () => {
     atWidth('phone');
     openApp(at('EMP-0008'));
 
-    expect(await acts('EMP-0008')).toEqual([words.person.switchOn, words.staff.call]);
+    expect(await acts('EMP-0008')).toEqual([words.person.switchOn]);
     const unlock = screen.getByRole('button', { name: words.person.switchOn });
     expect(screen.getByText(words.staff.chipInactive)).toBeTruthy();
 
