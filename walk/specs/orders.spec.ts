@@ -605,8 +605,8 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByText(words.forbidden.text, { exact: true })).toBeVisible();
   await at('orders-20-customers-refused');
 
-  // 21. The warehouse's reader presses a confirmed order's number in the list: from 768 a panel opens over the list (a phone's press opens the page, so no picture there).
-  if (width >= WIDTHS.tablet) {
+  // 21. The warehouse's reader presses a confirmed order's number in the list: from 1200 a panel opens over the list (the table's number opens the quick view); below 1200 the list is rows (the phone's), whose press opens the page, so no quick view and no picture at 390 and 768.
+  if (width >= WIDTHS.pc) {
     await open(page, language, { path: '/orders', as: WAREHOUSE });
     await numbered(page, waiting.order.number).click();
     const panel = page.getByRole('dialog', {

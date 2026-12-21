@@ -419,7 +419,12 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(addWindow()).toBeVisible();
   await typeCustomer();
   await expect(title(ADDED_NAME)).toBeVisible();
-  await expect(page.getByText(ADDED_CODE, { exact: true })).toBeVisible();
+  // the code reads alone under the title on a phone, and in the head's line with the phone ("KH-007 · 0903-555-123") from 768
+  await expect(
+    phone
+      ? page.getByText(ADDED_CODE, { exact: true })
+      : page.getByText(new RegExp(`^${ADDED_CODE}( · |$)`)),
+  ).toBeVisible();
   await at('lists-21-customer-added');
 
   // 22. The customers searched: last, so no kept search meets an earlier step on the fake. The box is always shown
