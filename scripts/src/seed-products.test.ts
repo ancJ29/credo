@@ -197,7 +197,7 @@ describe('seed: the products area', () => {
       expect(out).toContain(
         `${cloth.products.records[1].code} skipped: it has no price and the company requires one`,
       );
-      expect(out.at(-1)).toBe('products: 1 added, 0 already there, 7 skipped');
+      expect(out.at(-1)).toBe('products: 1 added, 0 already there, 49 skipped');
       expect(state.products.map((one) => one.code)).toEqual([first.code]);
       // the company that chose no prices takes them all, and a check ahead of the settings reads them as the kind sets them
       const free = await run(app({ config: { ...startingConfig('Acme'), prices: false } }), {}, [
@@ -206,7 +206,7 @@ describe('seed: the products area', () => {
         ...AREAS,
         '--check',
       ]);
-      expect(free.out.at(-2)).toBe('products: 8 would be added, 0 already there');
+      expect(free.out.at(-2)).toBe('products: 50 would be added, 0 already there');
       const ahead = await run(app(), {}, [
         '--kind',
         'cloth',
@@ -214,9 +214,9 @@ describe('seed: the products area', () => {
         'settings,products',
         '--check',
       ]);
-      expect(ahead.out.at(-2)).toBe('products: 8 would be added, 0 already there');
+      expect(ahead.out.at(-2)).toBe('products: 50 would be added, 0 already there');
       const alone = await run(app(), {}, ['--kind', 'cloth', ...AREAS, '--check']);
-      expect(alone.out.at(-2)).toBe('products: 1 would be added, 0 already there, 7 skipped');
+      expect(alone.out.at(-2)).toBe('products: 1 would be added, 0 already there, 49 skipped');
       // none of them priced: nothing is added, every one is said skipped
       first.price = priced;
       const none = await run(app({ config: { ...startingConfig('Acme'), prices: true } }), {}, [
@@ -225,7 +225,7 @@ describe('seed: the products area', () => {
         ...AREAS,
       ]);
       expect(none.status).toBe(0);
-      expect(none.out.at(-1)).toBe('nothing to add: 0 products are there, 8 skipped');
+      expect(none.out.at(-1)).toBe('nothing to add: 0 products are there, 50 skipped');
     } finally {
       first.price = priced;
     }

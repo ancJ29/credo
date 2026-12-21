@@ -243,25 +243,30 @@ describe('the kinds of company a seed fills', () => {
       expect(clerk['staff.canCreate']).toBe(false);
     });
 
-    it('holds six customers, four of them with a nhà xe in the address book, and eight products by the ri, the piece and the set, none with a price or a stock kept', () => {
-      expect(cloth.customers.records.map((one) => one.code)).toEqual([
-        'KH-001',
-        'KH-002',
-        'KH-003',
-        'KH-004',
-        'KH-005',
-        'KH-006',
+    it('holds a hundred customers, 47 of them with a nhà xe in the address book, and fifty products by the piece, the set and the pair, none with a price or a stock kept', () => {
+      const customerCodes = cloth.customers.records.map((one) => one.code);
+      expect(customerCodes).toHaveLength(100);
+      expect(customerCodes.slice(0, 6)).toEqual([
+        'SHOP-MINH-THU',
+        'SHOP-BAO-NGOC',
+        'CH-THUY-DUONG',
+        'SHOP-KIM-CHI',
+        'SHOP-HONG-NHUNG',
+        'SAP-TU-LIEN',
       ]);
+      expect(new Set(customerCodes).size).toBe(100);
+      expect(new Set(cloth.customers.records.map((one) => one.name)).size).toBe(100);
       expect(
         cloth.customers.records.filter((one) => one.extra['addresses'] !== undefined),
-      ).toHaveLength(4);
+      ).toHaveLength(47);
       expect(cloth.customers.fields.map((field) => field.label.vi)).toEqual([
         'Tỉnh/Thành',
         'Kênh đặt hàng',
       ]);
-      expect(cloth.products.records).toHaveLength(8);
+      expect(cloth.products.records).toHaveLength(50);
+      expect(new Set(cloth.products.records.map((one) => one.code)).size).toBe(50);
       expect(new Set(cloth.products.records.map((one) => one.unit))).toEqual(
-        new Set(['ri', 'cái', 'bộ']),
+        new Set(['cái', 'bộ', 'đôi']),
       );
       expect(cloth.products.records.some((one) => one.stocked)).toBe(false);
       expect(cloth.products.fields.map((field) => field.label.vi)).toEqual(['Size', 'Màu']);
@@ -275,6 +280,17 @@ describe('the kinds of company a seed fills', () => {
         'L',
         'XL',
         '2XL',
+        '29',
+        '30',
+        '31',
+        '32',
+        '34',
+        '80',
+        '90',
+        '100',
+        '110',
+        '120',
+        'FreeSize',
       ]);
       expect(cloth.products.records[0].extra).toEqual({
         size: ['S', 'M', 'L', 'XL', '2XL'],
