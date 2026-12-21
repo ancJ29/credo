@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isLandingHost,
-  LANDING_LABEL,
+  LANDING_LABELS,
   LANDING_PAGES_FILE,
   landingFile,
   landingPath,
@@ -9,21 +9,31 @@ import {
 } from './landing';
 
 describe('the landing’s host', () => {
-  it('is a name whose first label is `app` and that has another label', () => {
-    expect(LANDING_LABEL).toBe('app');
-    for (const host of ['app.localhost:3180', 'app.ridge.cr3do.dev', 'APP.Ridge.cr3do.dev:443']) {
+  it('is a name whose first label is `app` or `www` and that has another label', () => {
+    expect(LANDING_LABELS).toEqual(['app', 'www']);
+    for (const host of [
+      'app.localhost:3180',
+      'app.ridge.cr3do.dev',
+      'APP.Ridge.cr3do.dev:443',
+      'www.localhost:3180',
+      'www.ridge.cr3do.dev',
+      'WWW.Ridge.cr3do.dev:443',
+    ]) {
       expect(isLandingHost(host), host).toBe(true);
     }
   });
 
-  it('is no other name: a company’s, the operator’s, `www`, the machine’s own, none', () => {
+  it('is no other name: a company’s, the operator’s, the machine’s own, none', () => {
     for (const host of [
       'localhost:3180',
       'acme.ridge.cr3do.dev',
       'operator.ridge.cr3do.dev',
-      'www.ridge.cr3do.dev',
       'app',
       'app:3180',
+      'www',
+      'www:3180',
+      'wwwx.ridge.cr3do.dev',
+      'x.www.localhost',
       'myapp.localhost',
       'x.app.localhost',
       '',

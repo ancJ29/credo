@@ -1,9 +1,10 @@
 import { type Language } from './config';
 
-/** The first label of a host that is the landing's: `app.<env>.cr3do.dev` on ridge, `app.localhost:<port>`
- * on a Mac. The CloudFront function of `ops/env.yml` is this rule's twin on the CDN; it can import
- * nothing, so its comment names this constant. */
-export const LANDING_LABEL = 'app';
+/** The first labels of a host that is the landing's: `app.<env>.cr3do.dev` and `www.<env>.cr3do.dev` on
+ * ridge, `app.localhost:<port>` and `www.localhost:<port>` on a Mac; `www` is `app`'s twin, the same pages.
+ * The CloudFront function of `ops/env.yml` is this rule's twin on the CDN; it can import nothing, so its
+ * comment names this constant. */
+export const LANDING_LABELS: readonly string[] = ['app', 'www'];
 
 /** The folder of the build that holds the landing's pages, and the file that lists their slugs. */
 export const LANDING_DIR = 'landing';
@@ -20,12 +21,11 @@ export const landingPath = (language: Language, slug: string): string => {
   return slug === '' ? '/en' : `/en/${slug}`;
 };
 
-/** Whether a host (`Host`'s value, port and all) is the landing's: its first label is `app` and it has
- * a second one, so `app` alone is a machine's own name, not the landing's. */
+/** Whether a host (`Host`'s value, port and all) is the landing's: its first label is one of
+ * `LANDING_LABELS` and it has a second one, so `app` alone is a machine's own name, not the landing's. */
 export const isLandingHost = (host: string | undefined): boolean => {
   const [name = ''] = (host ?? '').toLowerCase().split(':');
-  const labels = name.split('.');
-  return labels.length >= 2 && labels[0] === LANDING_LABEL;
+  return LANDING_LABELS.some((label) => name.startsWith(`${label}.`));
 };
 
 /**
