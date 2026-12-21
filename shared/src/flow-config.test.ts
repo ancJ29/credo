@@ -133,6 +133,25 @@ describe('the check of a flow config', () => {
     expect(ownFlowOf('')).toBe(DEMO_OWN_STATUSES);
   });
 
+  it('given-status#1: passes a given step of the confirmed stage, and refuses one of another stage, an unknown one, and one on a kind with no send', () => {
+    const withGiven = (kind: string, given: unknown) => ({
+      ...DEMO_WAREHOUSE,
+      kinds: {
+        ...DEMO_WAREHOUSE.kinds,
+        [kind]: { ...DEMO_WAREHOUSE.kinds[kind], given },
+      },
+    });
+    expect(problemOf(FLOW_KINDS, withGiven('order', 'on-the-way'))).toBe('valid');
+    expect(problemOf(FLOW_KINDS, withGiven('order', 'fulfilled'))).toBe(
+      'given-status order/fulfilled',
+    );
+    expect(problemOf(FLOW_KINDS, withGiven('order', 'nowhere'))).toBe('given-status order/nowhere');
+    expect(problemOf(FLOW_KINDS, withGiven('request', 'picked-up'))).toBe(
+      'given-status request/picked-up',
+    );
+    expect(problemOf(FLOW_KINDS, withGiven('order', 7))).toBe('shape kinds.order.given');
+  });
+
   it('flow-ux#11: passes 20 statuses of a stage with every way between them and its own (420 ways), and refuses one way more', () => {
     const keys = Array.from({ length: 20 }, (_, at) => `s-${at}`);
     const all = ['todo', ...keys];

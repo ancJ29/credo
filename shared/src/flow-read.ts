@@ -149,8 +149,10 @@ export function movesFrom(
   const own = (key: string) => Object.hasOwn((FLOW_KINDS as FlowKinds)[kind].stands, key);
   const rank = (key: string) => (own(key) ? 0 : listed.indexOf(key) + 1);
   const pressed = (key: string) => own(key) && pressesLanding(FLOW_KINDS, kind, key).length > 0;
+  // the give and the note's presses move an order into and out of the given status, never a person's move
+  const given = kind === 'order' ? flow.kinds['order']?.given : undefined;
   return (flow.kinds[kind]?.moves ?? [])
-    .filter(([one]) => one === from)
+    .filter(([one, other]) => one === from && one !== given && other !== given)
     .map(([, to]) => to)
     .sort((one, other) => rank(one) - rank(other))
     .map((to) => ({

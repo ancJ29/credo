@@ -22,14 +22,17 @@ export const orderOpen = (order: Pick<Order, 'state'>) => !ORDER_FLOW.ends.inclu
 /** The status an order sent with an outside carrier lands on where the company's flow holds it in the confirmed stage ("Đã gửi"). */
 export const OUTSIDE_SENT = 'shipped';
 
+/** The status a give to a driver lands on under a company's flow: the one it named as `given`, else none (the order keeps its step). */
+export const givenAt = (flow: FlowConfig): string | undefined => flow.kinds['order']?.given;
+
 /** The status a carrier's send lands on under a company's flow: `OUTSIDE_SENT` where it holds that key in the confirmed stage,
- * else none (the order keeps its step). */
+ * else the given status, else none (the order keeps its step). */
 export const outsideSentAt = (flow: FlowConfig): string | undefined =>
   flow.kinds['order']?.statuses.some(
     ({ key, stage }) => key === OUTSIDE_SENT && stage === 'confirmed',
   )
     ? OUTSIDE_SENT
-    : undefined;
+    : givenAt(flow);
 
 /** What the engine is told of an order: its stages, its buttons (the checks of a person's press stay in the
  * route), the delivery it names, and what holds whatever a company's config says: an order cancelled

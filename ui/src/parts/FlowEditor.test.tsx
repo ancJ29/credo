@@ -666,6 +666,22 @@ describe('FlowEditor', () => {
     expect(sentNow().kinds.order).not.toHaveProperty('confirmFirst');
   });
 
+  it('given-status#8: a select under the orders’ head chooses the step a give moves the order to among the confirmed ones, and none takes it off; the deliveries have none', async () => {
+    show(DEMO_OWN_STATUSES);
+    const box = () => screen.getByRole<HTMLInputElement>('combobox', { name: words.flow.given });
+    expect(screen.getAllByRole('combobox', { name: words.flow.given })).toHaveLength(1);
+    expect(box().value).toBe(words.flow.givenNone);
+    await choose(user, box(), 'Đang giao');
+    expect(box().value).toBe('Đang giao');
+    expect(sentNow().kinds.order.given).toBe('on-the-way');
+    await choose(user, box(), words.flow.givenNone);
+    expect(sentNow().kinds.order).not.toHaveProperty('given');
+    cleanup();
+    // a company with no confirmed step of its own is offered none
+    show(BARE_FLOW);
+    expect(screen.queryByRole('combobox', { name: words.flow.given })).toBeNull();
+  });
+
   it('flow-ux#15: turned off and on again in one edit says nothing of counting, and gives the company’s own table back', async () => {
     show(DEMO_OWN_STATUSES);
     const tick = () => screen.getByRole<HTMLInputElement>('checkbox', { name: edit.goodsKeep });

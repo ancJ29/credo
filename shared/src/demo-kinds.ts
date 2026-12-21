@@ -206,7 +206,7 @@ const shopFlow = (
 });
 
 /** The cloth shop's steps, in its own words: an order is a draft, confirmed ("Xác nhận") into "Chờ soạn hàng", prepared ("Soạn")
- * into "Có hàng", then on its way; a note is a draft, started ("Bắt đầu giao") into "Đang giao", then delivered ("Đã giao"). */
+ * into "Có hàng", then given ("Giao") to a driver, which is "Đang giao"; a note is a draft, started ("Bắt đầu giao") into "Đang giao", then delivered ("Đã giao"). */
 const CLOTH_FLOW: DemoFlow = {
   config: {
     kinds: {
@@ -225,16 +225,21 @@ const CLOTH_FLOW: DemoFlow = {
             word: { vi: 'Có hàng', en: 'Ready' },
             act: { vi: 'Soạn', en: 'Prepare' },
           },
-          { key: 'on-the-way', stage: 'confirmed', word: { vi: 'Đang giao', en: 'On its way' } },
+          {
+            key: 'on-the-way',
+            stage: 'confirmed',
+            word: { vi: 'Đang giao', en: 'On its way' },
+            act: { vi: 'Giao', en: 'Deliver' },
+          },
           { key: 'fulfilled', stage: 'fulfilled', word: { vi: 'Hoàn tất', en: 'Done' } },
         ],
         moves: [
           ['confirmed', 'prepared'],
-          ['confirmed', 'on-the-way'],
           ['prepared', 'on-the-way'],
           ['on-the-way', 'prepared'],
         ],
         confirmFirst: true,
+        given: 'on-the-way',
       },
       request: {
         statuses: [
@@ -258,7 +263,7 @@ const CLOTH_FLOW: DemoFlow = {
       },
     },
     rules: DEMO_OWN_STATUSES.rules
-      .filter((rule) => rule.key !== 'back-to-wait')
+      .filter((rule) => rule.key !== 'back-to-wait' && rule.key !== 'on-its-way')
       .map((rule) =>
         rule.key === 'cancelled-frees'
           ? { ...rule, then: { link: 'order', status: 'prepared' } }

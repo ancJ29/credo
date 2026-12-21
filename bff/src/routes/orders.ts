@@ -4,6 +4,7 @@ import {
   confirmOrderRequestSchema,
   DAY_CLOSED,
   FLOW_KINDS,
+  givenAt,
   dayCopy,
   type CopyMoved,
   type DeliveryRequest,
@@ -387,6 +388,7 @@ export function registerOrderRoutes(
     }
     await mustBeOpen(storage, body.day, driver);
     const flow = await readFlow(storage);
+    const givenStatus = givenAt(flow);
     // How the request's code is made, read once with the flow: a save of it during this press applies to the next.
     const numbering = (await readDocumentSetup(storage, 'deliveries')).setup.numbering;
     // The part this delivery carries: the whole rest, or the lines asked, each within its line's rest.
@@ -456,6 +458,7 @@ export function registerOrderRoutes(
             button: confirming ? 'confirm' : 'send',
             next: confirmed,
             made: [{ kind: 'request', record: made }],
+            ...(givenStatus === undefined ? {} : { status: givenStatus }),
           },
         ];
       },

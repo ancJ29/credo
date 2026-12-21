@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_OWN_STATUSES, DEMO_STAFF_SETUP, DEMO_TURNS } from './demo';
+import { DEMO_OWN_STATUSES, DEMO_STAFF_SETUP, DEMO_TURNS, DEMO_WAREHOUSE } from './demo';
 import {
   isTurnOf,
   mayMove,
@@ -15,6 +15,7 @@ import {
   statusWord,
   statusWordOf,
 } from './flow-read';
+import type { FlowConfig } from './flow-config';
 import { DEFAULT_FLOW } from './orders-flow';
 
 const order = (state: string, status?: string) => ({
@@ -123,6 +124,22 @@ describe('the moves a person may make', () => {
         icon: 'file-plus',
       },
     ]);
+  });
+
+  it('given-status#5: a person is offered no move into or out of the step the give lands on', () => {
+    const given = {
+      ...DEMO_WAREHOUSE,
+      kinds: {
+        ...DEMO_WAREHOUSE.kinds,
+        order: { ...DEMO_WAREHOUSE.kinds['order'], given: 'on-the-way' },
+      },
+    };
+    const keys = (flow: FlowConfig, status: string) =>
+      movesFrom(flow, 'order', order('confirmed', status), office, 'vi').map(({ key }) => key);
+    expect(keys(DEMO_WAREHOUSE, 'prepared')).toEqual(['confirmed', 'on-the-way']);
+    expect(keys(given, 'prepared')).toEqual(['confirmed']);
+    expect(keys(given, 'on-the-way')).toEqual([]);
+    expect(keys(given, 'confirmed')).toEqual(['prepared']);
   });
 
   it('own-statuses#16: a company that sets nothing offers the legacy default’s next step with its word, act, colour and icon; a company with no kind, or a record with no move from here, offers none', () => {

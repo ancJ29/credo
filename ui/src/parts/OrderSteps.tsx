@@ -25,6 +25,7 @@ import { failedWords } from '../failedWords';
 import {
   nextMoveFor,
   useFlow,
+  useGiveAct,
   usePressActs,
   usePressColours,
   usePressIcons,
@@ -294,24 +295,27 @@ export function OrderStatusRow({
   const first = confirming || neverGiven(order);
   const cancelAct = actOf('order', 'cancel');
   const confirmAct = actOf('order', 'confirm');
+  const giveAct = useGiveAct(page);
   const confirmColour = colourOf('order', 'confirm');
   const gives =
     mayEdit &&
     (confirming ||
       (order.state === 'confirmed' && order.request === null && order.outside === undefined));
-  // the confirm of a draft says the act the company named for it; a give of a confirmed order says credo's words
+  // the confirm of a draft says the act the company named for it, a first give the act of the step it lands on; the rest are credo's words
   const giveLabel =
     confirming && confirmAct !== undefined
       ? confirmAct
-      : t(
-          alone
-            ? 'orders.confirmAlone'
-            : resting
-              ? 'orders.giveRest'
-              : first
-                ? 'orders.confirm'
-                : 'orders.sendAgain',
-        );
+      : first && !confirming && giveAct !== undefined
+        ? giveAct
+        : t(
+            alone
+              ? 'orders.confirmAlone'
+              : resting
+                ? 'orders.giveRest'
+                : first
+                  ? 'orders.confirm'
+                  : 'orders.sendAgain',
+          );
   // the colour belongs to the confirm of a draft alone: the gives keep the page's look
   const giveColour = confirming ? confirmColour : undefined;
   const acts: RowAct[] = gives
@@ -464,7 +468,7 @@ export function OrderStatusRow({
             number: order.number,
             name: order.customer.name,
           })}
-          submit={t(first ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit')}
+          submit={first ? (giveAct ?? t('orders.confirmSubmit')) : t('orders.sendAgainSubmit')}
           minDay={orderDayOf(order)}
           busy={steps.sending.busy}
           outcome={steps.sending.outcome}

@@ -82,6 +82,7 @@ import {
   outsideDoneRequestSchema,
   mayGoOutside,
   awaitsOutside,
+  givenAt,
   outsideSentAt,
   orderOpen,
   requestOrderOf,
@@ -1504,6 +1505,7 @@ export function createFakeApi({
     const from = confirming
       ? 'confirmed'
       : statusOf(FLOW_KINDS, flowOf(DEMO_CODE).flow, 'order', found);
+    const givenStatus = givenAt(flowOf(DEMO_CODE).flow);
     const link = {
       id: made.id,
       number: made.number,
@@ -1527,6 +1529,7 @@ export function createFakeApi({
             ...(confirming ? { confirmedOn: DEMO_TODAY } : {}),
           },
           made: [{ kind: 'request', record: made }],
+          ...(givenStatus === undefined ? {} : { status: givenStatus }),
         },
       ],
       [day],

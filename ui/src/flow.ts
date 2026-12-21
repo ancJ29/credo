@@ -12,6 +12,7 @@ import {
   type RequestState,
   statusOf,
   statusAct,
+  givenAt,
   statusActColour,
   statusColourOf,
   statusIcon,
@@ -57,6 +58,14 @@ export function usePressActs(page: PageProps) {
   const language = useTranslation().i18n.language as Language;
   return (kind: 'order' | 'request', button: string): string | undefined =>
     statusAct(flow, kind, FLOW_KINDS[kind].buttons[button].to, language);
+}
+
+/** The act the company named for the give, the one of the step a give lands the order on (`given`), or none: the page then says credo's words for the give. */
+export function useGiveAct(page: PageProps): string | undefined {
+  const flow = useFlow(page);
+  const language = useTranslation().i18n.language as Language;
+  const given = givenAt(flow);
+  return given === undefined ? undefined : statusAct(flow, 'order', given, language);
 }
 
 /** The colour the company gave the button of a press of credo's, read as the act is: from the stage's own step the engine's button lands on (the same presses, `usePressActs`), or none, and the press keeps the page's look. The sends, "Hủy phần còn lại" and "Không giao được" never ask. */

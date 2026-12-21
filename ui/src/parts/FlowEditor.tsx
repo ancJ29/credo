@@ -38,6 +38,8 @@ import {
   declaredRule,
   type FlowDraft,
   goodsAllowed,
+  givenIn,
+  givenOptions,
   goodsOf,
   hasOwnStatuses,
   holds,
@@ -52,6 +54,7 @@ import {
   setAct,
   setColour,
   setConfirmFirst,
+  setGiven,
   setGoods,
   setMove,
   setRule,
@@ -608,6 +611,22 @@ export function FlowEditor({
                           setConfirmFirst(FLOW_KINDS, draft, kind, event.currentTarget.checked),
                         )
                       }
+                    />
+                  )}
+                  {givenOptions(FLOW_KINDS, draft, kind).length > 0 && (
+                    <Select
+                      mb="sm"
+                      label={t('flow.given')}
+                      allowDeselect={false}
+                      value={givenIn(draft, kind) ?? ''}
+                      data={[
+                        { value: '', label: t('flow.givenNone') },
+                        ...givenOptions(FLOW_KINDS, draft, kind).map((key) => ({
+                          value: key,
+                          label: nameOf(kind, key),
+                        })),
+                      ]}
+                      onChange={(to) => onChange(setGiven(FLOW_KINDS, draft, kind, to || null))}
                     />
                   )}
                   {FLOW_KINDS[kind as keyof typeof FLOW_KINDS].goods !== undefined && (

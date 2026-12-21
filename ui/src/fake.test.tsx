@@ -7979,6 +7979,64 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     }
   });
 
+  it('given-status#9: a give, a confirm with a driver and a carrier’s send land the order on the step the company named as given, as the BFF does; a company with none keeps the step', async () => {
+    const api = fake('', { ...held, operator: 'fake.operator' });
+    const given = {
+      ...DEMO_PREPARED,
+      kinds: {
+        ...DEMO_PREPARED.kinds,
+        order: { ...DEMO_PREPARED.kinds.order, goods: undefined, given: 'on-the-way' },
+      },
+    };
+    const saved = await api.setFlow(DEMO_CODE, { flow: given, version: null });
+    expect(saved.kind).toBe('saved');
+    const stepOf = async (id: string) => (await orderAt(api, TODAY, id)).record.status;
+
+    // the confirm with a driver and a day lands on it, and the request is as before
+    const first = await draftOf(api);
+    const confirmed = await api.confirmOrder(first.record.id, give(first.record.id, first.v));
+    if (confirmed.kind !== 'done') throw new Error('the order was confirmed and given');
+    expect(confirmed.doc.record).toMatchObject({ state: 'confirmed', status: 'on-the-way' });
+    expect(confirmed.doc.record.request).not.toHaveProperty('from');
+
+    // a confirmed order at "Đã soạn hàng" is given from there, and the request names where it was given from
+    const second = await draftOf(api);
+    const alone = await api.confirmOrder(second.record.id, { version: second.v });
+    if (alone.kind !== 'done') throw new Error('the order was confirmed');
+    const prepared = await api.moveOrderStatus(second.record.id, {
+      version: alone.doc.v,
+      status: 'prepared',
+    });
+    if (prepared.kind !== 'done') throw new Error('the order was prepared');
+    const sent = await api.sendOrder(second.record.id, give(second.record.id, prepared.doc.v));
+    if (sent.kind !== 'done') throw new Error('the order was given');
+    expect(sent.doc.record).toMatchObject({
+      status: 'on-the-way',
+      request: { from: 'prepared' },
+    });
+
+    // a carrier's send lands there too where the company holds no "Đã gửi"
+    const third = await draftOf(api);
+    const kept = await api.confirmOrder(third.record.id, { version: third.v });
+    if (kept.kind !== 'done') throw new Error('the order was confirmed');
+    const out = await api.sendOrderOutside(third.record.id, {
+      version: kept.doc.v,
+      outside: { how: 'carrier', carrier: 'Bưu điện' },
+    });
+    if (out.kind !== 'done') throw new Error('the order was sent');
+    expect(await stepOf(third.record.id)).toBe('on-the-way');
+
+    // none given: the step stays
+    await api.setFlow(DEMO_CODE, {
+      flow: DEMO_PREPARED,
+      version: saved.kind === 'saved' ? saved.doc.version : null,
+    });
+    const fourth = await draftOf(api);
+    const kept2 = await api.confirmOrder(fourth.record.id, give(fourth.record.id, fourth.v));
+    if (kept2.kind !== 'done') throw new Error('the order was confirmed and given');
+    expect(kept2.doc.record.status).not.toBe('on-the-way');
+  });
+
   it('An order is handed over outside over its version: at the counter it is delivered at once, with a carrier it is sent and later confirmed delivered, with no delivery made; a draft, a version that moved, an order already out, a driver and a request that is none are answered as the BFF does', async () => {
     const api = fake('', held);
     const confirmedOf = async () => {
