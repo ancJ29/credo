@@ -4,11 +4,19 @@ import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { type Dictionary } from '../i18n/en';
 import { landingPageHtml } from './page';
 import { LANDING_PAGES } from './pages';
+import { type PictureSet, pictureFilesOf } from './pictures';
 
 const HOME = LANDING_PAGES[0];
+const PICTURES: PictureSet = Object.fromEntries(
+  pictureFilesOf(LANDING_PAGES).map((file) => [
+    file,
+    { url: `/assets/${file}-h1.webp`, width: 600, height: 1300 },
+  ]),
+);
+
 const STYLE = '.x{color:red}';
 const pageOf = (language: Language, dictionary: Dictionary = DICTIONARIES[language]) =>
-  landingPageHtml(HOME, language, dictionary, STYLE);
+  landingPageHtml(HOME, language, dictionary, STYLE, PICTURES);
 
 describe.each(LANGUAGES)('the first landing page in %s', (language) => {
   const dictionary = DICTIONARIES[language];
@@ -76,6 +84,22 @@ describe.each(LANGUAGES)('the first landing page in %s', (language) => {
     expect(html.match(/<a class="brand" href="\/(en)?"/g)).toHaveLength(2);
   });
 
+  it('shows five phones of its own language: the hero’s first, then the four steps’, each with its alt', () => {
+    const shots = [...html.matchAll(/<img class="shot" src="([^"]+)" alt="([^"]+)"/g)];
+    expect(shots.map((shot) => shot[1])).toEqual(
+      ['home', 'order', 'given', 'collect', 'proof'].map(
+        (name) => `/assets/${name}.${language}.webp-h1.webp`,
+      ),
+    );
+    expect(shots.map((shot) => shot[2])).toEqual([
+      words.pictureHome,
+      words.pictureOrder,
+      words.pictureGiven,
+      words.pictureCollect,
+      words.pictureProof,
+    ]);
+  });
+
   it('says every word of its group', () => {
     for (const [key, value] of Object.entries(words)) {
       const text = value.split('{{button}}')[0];
@@ -110,7 +134,7 @@ describe('a page’s words', () => {
 
   it('give a page with a slug its own address in the language link and in the brand', () => {
     const second = { ...HOME, slug: 'prices' };
-    const html = landingPageHtml(second, 'vi', DICTIONARIES.vi, STYLE);
+    const html = landingPageHtml(second, 'vi', DICTIONARIES.vi, STYLE, PICTURES);
     expect(html).toContain('<a class="brand" href="/prices">');
     expect(html).toContain('<a class="other" href="/en/prices"');
   });

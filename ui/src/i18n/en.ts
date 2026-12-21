@@ -2187,6 +2187,11 @@ export const en = {
       contactTitle: 'Get a trial account',
       contactText:
         'Leave your company’s name and phone number. We will call to confirm and send your trial account the same day.',
+      pictureHome: 'Your home page: the day’s orders and deliveries',
+      pictureOrder: 'Writing an order',
+      pictureGiven: 'The order confirmed, with its driver',
+      pictureCollect: 'The driver’s screen, with the amount to collect',
+      pictureProof: 'The order delivered, with its photo and time',
     },
   },
 };

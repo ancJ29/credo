@@ -1,4 +1,5 @@
 # ui
+
 Stack: React with Mantine, Vite, Vitest on jsdom · Gate: `pnpm check` from the root, which runs this package's typecheck, lint and tests at 100 % · Ship: the files in S3 behind CloudFront
 
 Everything a browser draws: the client app and the operator console, one bundle chosen by address.
@@ -60,7 +61,8 @@ a directory of your own making is not on this list and is not a directory (vites
   only from the levels below, never its own, but an atom may draw `Tooltip` and `BottomSheet` (the lint names both). Every look a screen needs gets its part and gallery entry
   first, even at its first use: the rules are in the guideline.
 - **`landing/`**: a page the build writes as static HTML for a visitor not signed in, never mounted by a route
-  (`ui/src/landing/pages.ts`'s `LANDING_PAGES`; `ui/landingPages.ts` is the build step that writes them).
+  (`ui/src/landing/pages.ts`'s `LANDING_PAGES`; `ui/landingPages.ts` is the build step that writes them;
+  `ui/src/landing/pictures/` holds the app's phone screens they show, two languages each, kept by the capture command).
 - **`i18n/`**: the dictionary (`ui/src/i18n/en.ts`'s `en`).
 - **`mock/`**: the standalone harness that draws a screen on fake data
   (`ui/src/mock/MockPage.tsx`'s `MockPage`).

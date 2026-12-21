@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { DICTIONARIES } from '../i18n';
 import { type Dictionary } from '../i18n/en';
 import { LANDING_PAGES, type Section } from './pages';
+import { type PictureSet, pictureFilesOf } from './pictures';
 import {
   appWord,
+  pictureTag,
   type Context,
   escaped,
   renderSection,
@@ -15,9 +17,18 @@ import {
 } from './sections';
 
 const HOME = LANDING_PAGES[0];
+const PICTURES: PictureSet = Object.fromEntries(
+  pictureFilesOf(LANDING_PAGES).map((file) => [
+    file,
+    { url: `/assets/${file}-h1.webp`, width: 600, height: 1300 },
+  ]),
+);
+
 const section = (kind: Section['kind']) =>
   HOME.sections.find((one) => one.kind === kind) as Section;
 const contextOf = (language: 'en' | 'vi'): Context => ({
+  language,
+  pictures: PICTURES,
   words: DICTIONARIES[language].landing.home,
   dictionary: DICTIONARIES[language],
 });
@@ -51,7 +62,7 @@ describe('the sections', () => {
   it('write the hero: the badge, the one h1, the lead, and the sign-up button', () => {
     const html = renderSection(section('hero'), EN);
     expect(html).toBe(
-      `<section class="hero"><div class="wrap"><p class="badge">${words.badge}</p><h1>${words.heroTitle}</h1><p class="lead">${words.heroLead}</p><a class="button hero-button" href="/sign-up">${words.signUp}</a></div></section>`,
+      `<section class="hero"><div class="wrap"><div class="hero-words"><p class="badge">${words.badge}</p><h1>${words.heroTitle}</h1><p class="lead">${words.heroLead}</p><a class="button hero-button" href="/sign-up">${words.signUp}</a></div><img class="shot" src="/assets/home.en.webp-h1.webp" alt="${words.pictureHome}" width="600" height="1300" fetchpriority="high"></div></section>`,
     );
     expect(html.match(/<h1>/g)).toHaveLength(1);
   });
@@ -73,8 +84,16 @@ describe('the sections', () => {
     for (const n of ['1', '2', '3', '4']) {
       const title = words[`step${n}Title`];
       const text = words[`step${n}Text`];
-      expect(html, n).toContain(`<li><h3>${title}</h3><p>${text}</p></li>`);
+      expect(html, n).toContain(`<h3>${title}</h3><p>${text}</p></li>`);
     }
+    const names = ['order', 'given', 'collect', 'proof'];
+    const alts = [words.pictureOrder, words.pictureGiven, words.pictureCollect, words.pictureProof];
+    names.forEach((name, at) => {
+      const n = at + 1;
+      expect(html).toContain(
+        `<li><img class="shot" src="/assets/${name}.en.webp-h1.webp" alt="${alts[at]}" width="600" height="1300" loading="lazy"><h3>${words[`step${n}Title`]}</h3>`,
+      );
+    });
   });
 
   it('write the band’s sentence', () => {
@@ -91,6 +110,7 @@ describe('the sections', () => {
     expect(html).toContain(DICTIONARIES.en.myDeliveries.send);
     expect(html).not.toContain('{{button}}');
     const odd: Context = {
+      ...EN,
       words: { t: 'T', l: 'L', one: 'press “{{button}}”' },
       dictionary: {
         ...EN.dictionary,
@@ -115,6 +135,36 @@ describe('the sections', () => {
     expect(SIGN_IN_HREF).toBe('/login');
     expect(signUpLink(EN, 'signUp', 'x')).toBe(
       `<a class="button x" href="/sign-up">${words.signUp}</a>`,
+    );
+  });
+});
+
+describe('the pictures of a page', () => {
+  it('are the app’s phone in the page’s language, its words as alt and its size as attributes', () => {
+    const vi = contextOf('vi');
+    const hero = renderSection(section('hero'), vi);
+    expect(hero).toContain(
+      `src="/assets/home.vi.webp-h1.webp" alt="${DICTIONARIES.vi.landing.home.pictureHome}" width="600" height="1300"`,
+    );
+    expect(hero).not.toContain('home.en.webp');
+  });
+
+  it('load at once in the hero and lazily in the steps', () => {
+    const hero = renderSection(section('hero'), EN);
+    const steps = renderSection(section('steps'), EN);
+    expect(hero).toContain('fetchpriority="high"');
+    expect(hero).not.toContain('loading="lazy"');
+    expect(steps.match(/loading="lazy"/g)).toHaveLength(4);
+    expect(steps).not.toContain('fetchpriority');
+  });
+
+  it('are written escaped, and a picture the build lacks stops it, naming the file', () => {
+    const odd: Context = { ...EN, words: { say: '"<x>"' } };
+    expect(pictureTag(odd, { name: 'home', alt: 'say' }, 'step')).toContain(
+      'alt="&quot;&lt;x&gt;&quot;"',
+    );
+    expect(() => pictureTag({ ...EN, pictures: {} }, { name: 'home', alt: 'say' }, 'hero')).toThrow(
+      'no "home.en.webp"',
     );
   });
 });
