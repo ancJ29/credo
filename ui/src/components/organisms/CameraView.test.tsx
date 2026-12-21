@@ -31,7 +31,7 @@ describe('the camera view', () => {
           throw thrown;
         });
       const view = draw(<CameraView camera={camera} {...nobody()} />, 'vi');
-      expect((await screen.findByRole('status')).textContent).toBe(line);
+      await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe(line));
       view.unmount();
     }
   });
@@ -140,7 +140,7 @@ describe('the camera view', () => {
     const held = nobody();
     draw(<CameraView camera={() => Promise.reject(failure('NotAllowedError'))} {...held} />, 'vi');
 
-    expect((await screen.findByRole('status')).textContent).toBe(vi_.refused);
+    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe(vi_.refused));
     expect(screen.queryByRole('button', { name: vi_.shutter })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: vi_.useFile }));
     expect(held.onFile).toHaveBeenCalledTimes(1);
@@ -149,7 +149,7 @@ describe('the camera view', () => {
   it('says there is none where the browser knows none, or the page gave none, and leads on the same way', async () => {
     for (const camera of [(() => Promise.reject(failure('NotFoundError'))) as Camera, undefined]) {
       const view = draw(<CameraView camera={camera} {...nobody()} />, 'vi');
-      expect((await screen.findByRole('status')).textContent).toBe(vi_.none);
+      await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe(vi_.none));
       expect(screen.getByRole('button', { name: vi_.useFile })).toBeTruthy();
       view.unmount();
     }
