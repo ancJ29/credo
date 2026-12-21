@@ -46,7 +46,7 @@ describe('a screen visited again', () => {
     const drawn = openApp('/staff');
     await screen.findAllByText('Nguyễn Thị Lan');
     await openFromList('Nguyễn Thị Lan');
-    await screen.findByRole('heading', { level: 3, name: words.person.basic });
+    await screen.findByRole('heading', { level: 3, name: words.person.contacts });
     await user.click(menu().getByRole('link', { name: words.nav.staff }));
 
     expect(screen.getAllByRole('button', { name: 'Nguyễn Thị Lan' }).length).toBeGreaterThan(0);
