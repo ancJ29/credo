@@ -29,7 +29,7 @@ export async function seedCustomers(ctx: SeedCtx): Promise<void> {
     await call('GET', copyRoute('customers'), auth),
     'the customer list',
   ) as Extract<CustomersCopy, { changed: true }>;
-  const kept = new Set<string>(['phone', 'address', 'addresses', 'note', ...keys]);
+  const kept = new Set<string>(['phone', 'address', 'mapUrl', 'addresses', 'note', ...keys]);
   let leftOut = false;
   const codes = new Set(data.records.map(({ record }) => normaliseEmployeeCode(record.code)));
   let added = 0;

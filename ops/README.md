@@ -550,8 +550,9 @@ written; no script or job fills or remakes them, and no day is added. Partners s
 and nothing makes them again: the operator makes empty clients at `/operator`. The demo's dated data (stock, orders,
 deliveries, day closes) is made on a local stack alone (`pnpm local up`, `pnpm stack`, `pnpm demo`), never on ridge: `pnpm demo`
 builds its own stack on this Mac and writes straight into that stack's storage, so it cannot reach ridge. What reaches a ridge
-company is `pnpm seed`: it signs in as the company's root through the app's own API and adds the demo's staff, its six
-customers and its seven products ([the operator guide](../docs/operator-guide.md#fill-a-company-with-the-demos-staff-customers-and-products)); the root's
+company is `pnpm seed`: it signs in as the company's root through the app's own API and fills it with a kind of shop, `--kind demo`,
+`cloth`, `flowers` or `hardware`: its settings, staff, customers, products, first stock and steps
+([the operator guide](../docs/operator-guide.md#fill-a-company-with-a-kind-of-shop-the-demo-or-a-trades)); the root's
 password is the one the sign-up's approval showed once, or the one the operator gave.
 
 ## The site's password

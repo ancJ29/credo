@@ -100,6 +100,8 @@ export const FLOW_COLOURS = [
   'hue-9',
 ] as const;
 export type FlowColour = (typeof FLOW_COLOURS)[number];
+/** A department's colour slot (1 to 9) as the hue a step is drawn in: `hue-<slot>`, the one place the two are joined. */
+export const hueOfSlot = (slot: number): FlowColour => `hue-${slot}` as FlowColour;
 /** The icons a company may give a step, by name from this list, never a free name: the six the legacy app's order statuses carry and the six the design's statuses carry (Tabler's, drawn by the page). */
 export const FLOW_ICONS = [
   'clipboard-list',

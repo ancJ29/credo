@@ -268,6 +268,14 @@ describe('the checkbox question', () => {
       });
       expect(t.written).toEqual([]);
     }
+    // the whole command: the hint names the kind and --check where the run holds them
+    const named = terminal({ tty: false });
+    await expect(
+      named.prompt.pick(ITEMS, { command: 'pnpm seed --kind cloth --check' }),
+    ).rejects.toMatchObject({
+      message:
+        'no terminal to draw the question in; give the areas: pnpm seed --kind cloth --check --areas staff,customers',
+    });
     const short = terminal({ rows: 6 });
     await expect(short.prompt.pick(ITEMS)).rejects.toMatchObject({ status: 2 });
     expect(short.written).toEqual([]);

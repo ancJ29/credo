@@ -28,7 +28,7 @@ export type SeedIo = {
   /** A question answered unseen: nothing typed is shown or kept anywhere. */
   askSecret: (question: string) => Promise<string>;
   /** The checkbox question of the areas: the values ticked, in the items' order. */
-  pick: (items: readonly PickItem[]) => Promise<string[]>;
+  pick: (items: readonly PickItem[], options?: { command?: string }) => Promise<string[]>;
   fetch?: typeof fetch;
   /** Called once the sign-in has answered with `stop`: the caller then listens for Ctrl-C and calls `stop` on it (before the
    * sign-in, Ctrl-C ends the run at once). After `stop` the next call is not made, the session is signed out and the run ends `stopped`. */
@@ -145,12 +145,15 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
       ).trim();
       kind = typed === '' ? DEMO_KINDS[0] : (demoKindOf(typed) ?? null);
       if (kind === null) throw new Stop(`that is not a kind: ${KIND_NAMES.join(', ')}`, 2);
-      io.out(`kind: ${kind.key}; the same run without the question: pnpm seed --kind ${kind.key}`);
+      io.out(
+        `kind: ${kind.key}; the same run without the question: pnpm seed --kind ${kind.key}${args.areas === null ? '' : ` --areas ${args.areas.join(',')}`}${args.check ? ' --check' : ''}`,
+      );
     }
     let named = args.areas;
     if (named === null) {
       const picked = await io.pick(
         AREA_NAMES.map((value) => ({ value, words: AREAS[value].words })),
+        { command: `pnpm seed --kind ${kind.key}${args.check ? ' --check' : ''}` },
       );
       named = AREA_NAMES.filter((name) => picked.includes(name));
       io.out(
@@ -223,7 +226,7 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
     io.listen?.(() => interrupt.abort());
     const auth = session.authId;
     try {
-      const ctx: SeedCtx = { call, read, auth, out: io.out, check: args.check, kind, tally };
+      const ctx: SeedCtx = { call, read, auth, out: io.out, check: args.check, kind, tally, areas };
       for (const area of areas) {
         await {
           settings: seedSettings,

@@ -119,7 +119,14 @@ describe('seed: the question', () => {
       'Which kind of company to fill (demo, cloth, flowers, hardware; Enter for demo)?',
     );
     expect(a.asked).toHaveLength(3);
-    expect(a.out[0]).toBe('kind: demo; the same run without the question: pnpm seed --kind demo');
+    expect(a.out[0]).toBe(
+      'kind: demo; the same run without the question: pnpm seed --kind demo --areas customers',
+    );
+    // the whole command: the areas and --check are in it
+    const checked = await run(app(), { kind: 'cloth' }, ['--areas', 'staff,customers', '--check']);
+    expect(checked.out[0]).toBe(
+      'kind: cloth; the same run without the question: pnpm seed --kind cloth --areas staff,customers --check',
+    );
     expect(first.customers).toHaveLength(DEMO_CUSTOMERS.length);
 
     const cloth = app();

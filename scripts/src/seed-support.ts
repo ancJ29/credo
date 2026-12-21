@@ -5,6 +5,7 @@ import {
   type Employee,
   type FlowConfig,
   type Product,
+  pricesOn,
   scrambleJson,
   startingConfig,
   type StaffSetup,
@@ -257,6 +258,7 @@ export function fake(state: App): typeof fetch {
         Product,
         'unit' | 'price' | 'stocked'
       >;
+      if (price === undefined && pricesOn(state.config)) return json(400, { error: 'Bad request' });
       const product: Product = {
         id: newId(),
         code,

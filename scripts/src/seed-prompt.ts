@@ -24,6 +24,8 @@ export type SeedCtx = {
   out: (line: string) => void;
   /** Read and say what would be added; no call that writes. */
   check: boolean;
+  /** The areas of the run: a check reads what an area ahead of it would add (the settings' prices, the products the stock records). */
+  areas: readonly string[];
   /** The kind of company the run fills: what each area adds. */
   kind: DemoKind;
   /** How many each area added so far, set where an area has begun to add. */
@@ -158,13 +160,17 @@ export function openPrompt({ input, output, dumb }: Terminal) {
     });
   const pick = (
     items: readonly PickItem[],
-    { now = () => new Date(), limitMs = LIMIT_MS }: { now?: () => Date; limitMs?: number } = {},
+    {
+      now = () => new Date(),
+      limitMs = LIMIT_MS,
+      command = 'pnpm seed',
+    }: { now?: () => Date; limitMs?: number; command?: string } = {},
   ) =>
     new Promise<string[]>((resolve, reject) => {
       if (ended) return reject(new Stop('stopped', 130));
       const names = items.map((item) => item.value).join(',');
       const noTerminal = (why: string) =>
-        reject(new Stop(`${why}; give the areas: pnpm seed --areas ${names}`, 2));
+        reject(new Stop(`${why}; give the areas: ${command} --areas ${names}`, 2));
       if (
         input.isTTY !== true ||
         output.isTTY !== true ||
