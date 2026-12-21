@@ -117,16 +117,22 @@ export const driverSchema = z.strictObject({ id: idSchema, code: codeSchema, nam
 export type Driver = z.infer<typeof driverSchema>;
 
 /** The people the office may name as a driver, in code order: not left, and allowed to deliver by their
- * layers; the company's owner, its first person, always. The app works them out from the staff's copy,
- * and the server asks the same before it writes one on an order. */
+ * layers; the company's owner, its first person, always. Where a department of the company holds the right
+ * in its own layer, a person with no department is none of them, the owner without one too: the company has
+ * said who delivers by department. Where none holds it, nothing of that applies. The app works them out
+ * from the staff's copy, and the server asks the same before it writes one on an order. */
 export const driversOf = (
   setup: Pick<StaffSetup, 'base' | 'departments' | 'positions'>,
   people: readonly Employee[],
-): Driver[] =>
-  people
+): Driver[] => {
+  const byDepartment = setup.departments.some(
+    ({ permissions }) => permissions['deliveries.canDeliver'] === true,
+  );
+  return people
     .filter(
       (person) =>
         !person.archived &&
+        !(byDepartment && !person.department) &&
         can(
           {
             root: person.owner === true,
@@ -143,6 +149,7 @@ export const driversOf = (
     )
     .map(({ id, code, name }) => ({ id, code, name }))
     .sort(byCode);
+};
 
 /** A quantity in thousandths: 2,5 is 2500. A number finer than a thousandth is no quantity. */
 export const thousandthsOf = (quantity: number) => Math.round(quantity * 1000);
