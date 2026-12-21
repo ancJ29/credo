@@ -90,7 +90,8 @@ function DriversForm({ setup, people, saving, outcome, onSave, onReload }: FormP
 
   const drivers = driversOf(setup, people);
   /** The people the right gives through a position or their own rights, outside the departments ticked (the
-   * owner is always one, and is not counted). */
+   * owner is always one, and is not counted). Once a department is ticked a person with no department is no
+   * driver, so none is counted. */
   const besides = drivers.filter(({ id }) => {
     const person = people.find((one) => one.id === id)!;
     const department = setup.departments.find((one) => one.id === person.department?.id);

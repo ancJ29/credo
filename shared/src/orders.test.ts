@@ -916,23 +916,61 @@ describe('the people the office may name as a driver', () => {
       person('D4', { department: link(1), permissions: { 'deliveries.canDeliver': false } }),
       person('D5'),
     ];
-    expect(codes(people)).toEqual(['D1', 'D3', 'D9']);
+    expect(codes(people)).toEqual(['D1', 'D3']);
     expect(driversOf(setup, [people[1]])).toEqual([
       { id: people[1].id, code: 'D1', name: 'Name D1' },
     ]);
-    // the layer everybody has, in a company that holds one
+    // the layer everybody has, in a company that holds one and no department
     const base = { 'deliveries.canDeliver': true };
-    expect(codes([person('D5')], { ...setup, base })).toEqual(['D5']);
+    expect(codes([person('D5')], { ...setup, departments: [unit(2)], base })).toEqual(['D5']);
   });
 
   it('are the owner whatever her layers say, and never a person who left', () => {
-    expect(codes([person('D5', { owner: true })])).toEqual(['D5']);
+    const open = { ...setup, departments: [unit(2)] };
+    expect(codes([person('D5', { owner: true })], open)).toEqual(['D5']);
     expect(
-      codes([
-        person('D5', { owner: true, archived: true }),
-        person('D1', { department: link(1), archived: true }),
-      ]),
+      codes(
+        [
+          person('D5', { owner: true, archived: true }),
+          person('D1', { department: link(1), archived: true }),
+        ],
+        open,
+      ),
     ).toEqual([]);
+  });
+
+  it('are, where a department holds the right, only people of a department: never one with none, the owner without one too', () => {
+    const people = [
+      person('D1', { department: link(1) }),
+      person('D3', { department: link(2), position: link(4) }),
+      person('D4', { department: link(2), permissions: { 'deliveries.canDeliver': true } }),
+      person('D5', { department: link(2) }),
+      person('D6', { owner: true }),
+      person('D7', { owner: true, department: link(2) }),
+      person('D9', { permissions: { 'deliveries.canDeliver': true } }),
+      person('D8', { position: link(4) }),
+    ];
+    expect(codes(people)).toEqual(['D1', 'D3', 'D4', 'D7']);
+    // the layer everybody has does not bring a person with no department back
+    const base = { 'deliveries.canDeliver': true };
+    expect(
+      codes([person('D5'), person('D6', { department: link(2) })], { ...setup, base }),
+    ).toEqual(['D6']);
+  });
+
+  it('are as before, the owner and the layer everybody has included, where no department holds the right', () => {
+    const none = { ...setup, departments: [unit(1, false), unit(2)] };
+    const people = [
+      person('D5'),
+      person('D6', { owner: true }),
+      person('D9', { permissions: { 'deliveries.canDeliver': true } }),
+      person('D8', { position: link(4) }),
+    ];
+    expect(codes(people, none)).toEqual(['D6', 'D8', 'D9']);
+    expect(codes([person('D5')], { ...none, base: { 'deliveries.canDeliver': true } })).toEqual([
+      'D5',
+    ]);
+    expect(codes([person('D5', { owner: true })], { ...none, departments: [] })).toEqual(['D5']);
   });
 });
 
