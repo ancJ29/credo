@@ -53,7 +53,7 @@ operator-setup/op-21-company steel a38f52ca3c6f
 operator-setup/op-22-settings-file steel cd7485177c6f
 operator-setup/op-23-settings-file-read steel a99c867469ae
 operator-setup/op-24-settings-file-refused steel 98e4246a78e3
-operator-setup/op-25-client-branding steel d8f466ad0e75
+operator-setup/op-25-client-branding steel c6ba2d74b2c0
 operator-setup/op-26-client-languages steel e501f48da459
 operator-setup/op-27-client-staff-setup steel e76c5b79113a
 operator-setup/op-28-settings-shown steel c483cea27f61
@@ -270,7 +270,7 @@ operator-setup/op-21-company emerald 4e03e0197d22
 operator-setup/op-22-settings-file emerald dfc067bf3fbc
 operator-setup/op-23-settings-file-read emerald e76f74beb756
 operator-setup/op-24-settings-file-refused emerald 37e71b96d3c3
-operator-setup/op-25-client-branding emerald 71576550b13e
+operator-setup/op-25-client-branding emerald 6802726657b1
 operator-setup/op-26-client-languages emerald cd7aba19294c
 operator-setup/op-27-client-staff-setup emerald 8601888df0c2
 operator-setup/op-28-settings-shown emerald 7895aa7d8396
@@ -487,7 +487,7 @@ operator-setup/op-21-company brick c07dbf0d4434
 operator-setup/op-22-settings-file brick 89168d94716f
 operator-setup/op-23-settings-file-read brick 53e824030271
 operator-setup/op-24-settings-file-refused brick ea8f2186d4ef
-operator-setup/op-25-client-branding brick 4a7634129a86
+operator-setup/op-25-client-branding brick 92ada09fa08f
 operator-setup/op-26-client-languages brick ea292924c0ce
 operator-setup/op-27-client-staff-setup brick d38c716cfd96
 operator-setup/op-28-settings-shown brick d5c5badba96f
@@ -704,7 +704,7 @@ operator-setup/op-21-company bronze 2988d8943ef4
 operator-setup/op-22-settings-file bronze 5267112d57e5
 operator-setup/op-23-settings-file-read bronze 13115b3e17a1
 operator-setup/op-24-settings-file-refused bronze 4817358495b1
-operator-setup/op-25-client-branding bronze c48b4eff175c
+operator-setup/op-25-client-branding bronze 117a269e8c57
 operator-setup/op-26-client-languages bronze 295223f038d8
 operator-setup/op-27-client-staff-setup bronze c4b8d2d30217
 operator-setup/op-28-settings-shown bronze f6459fef5c1e
@@ -921,7 +921,7 @@ operator-setup/op-21-company plum e13999b49af9
 operator-setup/op-22-settings-file plum bf98f2d92145
 operator-setup/op-23-settings-file-read plum 411b916bd9f4
 operator-setup/op-24-settings-file-refused plum eb1aaae094ca
-operator-setup/op-25-client-branding plum 50aca422b0b4
+operator-setup/op-25-client-branding plum af8c30f36ee7
 operator-setup/op-26-client-languages plum fd386f3183ce
 operator-setup/op-27-client-staff-setup plum 9635e6091629
 operator-setup/op-28-settings-shown plum 68af06c29379
@@ -1138,7 +1138,7 @@ operator-setup/op-21-company indigo 7d7be9d33c77
 operator-setup/op-22-settings-file indigo 60c71973e14f
 operator-setup/op-23-settings-file-read indigo 20301af9f79c
 operator-setup/op-24-settings-file-refused indigo f6ec825af8fd
-operator-setup/op-25-client-branding indigo 911b8029753d
+operator-setup/op-25-client-branding indigo ff57ac0e1c3c
 operator-setup/op-26-client-languages indigo 25fef8771830
 operator-setup/op-27-client-staff-setup indigo c4301620eae7
 operator-setup/op-28-settings-shown indigo cbe704e9cfda
@@ -1355,7 +1355,7 @@ operator-setup/op-21-company company 1416a8bc7074
 operator-setup/op-22-settings-file company 86baf84532c3
 operator-setup/op-23-settings-file-read company d3d7dda5ee96
 operator-setup/op-24-settings-file-refused company 894afe5ca9fc
-operator-setup/op-25-client-branding company e1a3864133de
+operator-setup/op-25-client-branding company 2117abb8840d
 operator-setup/op-26-client-languages company 7b1933d159a7
 operator-setup/op-27-client-staff-setup company 67a3a1e54fe8
 operator-setup/op-28-settings-shown company 4d5139c82f76
@@ -1572,7 +1572,7 @@ operator-setup/op-21-company terracotta f4573ecb68db
 operator-setup/op-22-settings-file terracotta d7ef870a0236
 operator-setup/op-23-settings-file-read terracotta d8fd496a2ab7
 operator-setup/op-24-settings-file-refused terracotta f41438e273ec
-operator-setup/op-25-client-branding terracotta 062f348a779b
+operator-setup/op-25-client-branding terracotta a6da95001895
 operator-setup/op-26-client-languages terracotta cf0d60da0603
 operator-setup/op-27-client-staff-setup terracotta 61015295a589
 operator-setup/op-28-settings-shown terracotta 758b52d16112
@@ -1789,7 +1789,7 @@ operator-setup/op-21-company red 6523a91ac5a2
 operator-setup/op-22-settings-file red 40ab0b9b777b
 operator-setup/op-23-settings-file-read red fde07e34d632
 operator-setup/op-24-settings-file-refused red 981997399122
-operator-setup/op-25-client-branding red 63fa63ec4175
+operator-setup/op-25-client-branding red e3b67e8ff72e
 operator-setup/op-26-client-languages red 510d016e1eac
 operator-setup/op-27-client-staff-setup red 399a878fc6de
 operator-setup/op-28-settings-shown red c538b5987f17
@@ -2006,7 +2006,7 @@ operator-setup/op-21-company amber 94086bf9bbaf
 operator-setup/op-22-settings-file amber 050bf4f9a81d
 operator-setup/op-23-settings-file-read amber ea0cc02a1562
 operator-setup/op-24-settings-file-refused amber f1dc49bc4fd9
-operator-setup/op-25-client-branding amber e37a1e2bbcbe
+operator-setup/op-25-client-branding amber a999b6be7cfe
 operator-setup/op-26-client-languages amber 90efe9464994
 operator-setup/op-27-client-staff-setup amber f20e3413999f
 operator-setup/op-28-settings-shown amber 9263ba1ce8f2
