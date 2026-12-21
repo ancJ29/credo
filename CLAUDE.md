@@ -3,6 +3,15 @@ Stack: TypeScript on Node 26, one pnpm 12 workspace; the Go services on Go 1.25 
 
 The new credo app: the same UI and a similar concept, rebuilt as UI → one BFF → c-storage.
 
+**The one principle: every kind of business is config only.** credo serves many kinds of very small business (a
+wholesale cloth shop, a flower shop, a hardware shop, the kinds to come) by each company's settings and data alone, never
+by code that asks which kind or which client a company is. The legacy app became a melting pot of custom code inside its
+main code, and credo must never repeat it (the human, 2026-12-21: "support multiple kind of SME business via config only,
+that the intention behind this approach"). A kind is an entry of data (`shared/src/demo-kinds.ts`); a need the settings
+cannot say yet is a general feature, off by default and turned on by a company's setting, so every other company sees
+exactly what it saw before. The rule is C32 of [code](docs/conventions/code.md#rules-the-human-gave); every plan, brief and
+review checks it.
+
 ## The gate
 
 Seven commands cover this repository, and this is the whole list; which of them a step runs is
