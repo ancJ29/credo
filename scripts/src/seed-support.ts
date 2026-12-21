@@ -3,14 +3,18 @@ import {
   type Customer,
   type CustomField,
   type Employee,
+  type FlowConfig,
   type Product,
   scrambleJson,
+  startingConfig,
   type StaffSetup,
   type StaffUnit,
+  type TenantConfig,
   tunnelRequestSchema,
   unscrambleJson,
 } from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_MORE_EMPLOYEES } from '@credo/shared/demo';
+import type { DemoUnit } from '@credo/shared/demo-kinds';
 import { expect } from 'vitest';
 import { runSeed } from './seed';
 
@@ -31,6 +35,13 @@ export type App = {
   /** The own fields the company has set for its products. */
   productFields: CustomField[];
   version: string;
+  /** The company's settings and the version they stand at. */
+  config: TenantConfig;
+  configVersion: string;
+  /** The own fields' versions, by list: `''` where the company never saved them. */
+  fieldVersions: { customers: string; products: string };
+  /** The company's own steps; none, a company that saved none. */
+  flow: FlowConfig | null;
   employees: Employee[];
   /** The call count that answers with a refusal, by `METHOD path`, and with what. */
   refuse: Record<string, { status: number; body: unknown; at?: number }>;
@@ -53,6 +64,10 @@ export const app = (over: Partial<App> = {}): App => ({
   products: [],
   productFields: [],
   version: '',
+  config: startingConfig('Acme'),
+  configVersion: 'c1',
+  fieldVersions: { customers: '', products: '' },
+  flow: null,
   employees: [],
   refuse: {},
   calls: [],
@@ -63,7 +78,12 @@ export const app = (over: Partial<App> = {}): App => ({
   ...over,
 });
 
-export const unit = ({ name, permissions, extra, colourSlot = 1 }: StaffUnit) => ({
+export const unit = ({
+  name,
+  permissions,
+  extra,
+  colourSlot = 1,
+}: DemoUnit & { colourSlot?: number }) => ({
   id: newId(),
   name,
   colourSlot,
@@ -79,7 +99,9 @@ type Body = {
   departmentId: string | null;
   positionId: string | null;
   setup: StaffSetup;
-  version?: string;
+  version?: string | null;
+  config: TenantConfig;
+  flow: FlowConfig;
 };
 type Reply = { status: number; text: string };
 
@@ -173,12 +195,40 @@ export function fake(state: App): typeof fetch {
         copy: { before: newId(), after: newId() },
       });
     }
-    if (key === 'GET /api/copies/list-fields') {
+    if (key === 'GET /api/config') {
+      return json(200, { config: state.config, version: state.configVersion });
+    }
+    if (key === 'PUT /api/config') {
+      if (body.version !== state.configVersion) return json(409, { error: 'Conflict' });
+      state.config = body.config;
+      state.configVersion = 'c2';
+      return json(200, { config: state.config, version: state.configVersion });
+    }
+    for (const list of ['customers', 'products'] as const) {
+      const route = `/api/${list === 'customers' ? 'customer' : 'product'}-setup`;
+      const fields = () => (list === 'customers' ? state.customerFields : state.productFields);
+      if (key === `GET ${route}`) {
+        return json(200, { setup: { customFields: fields() }, version: state.fieldVersions[list] });
+      }
+      if (key === `PUT ${route}`) {
+        if (body.version !== state.fieldVersions[list]) return json(409, { error: 'Conflict' });
+        const sent = (body as unknown as { setup: { customFields: CustomField[] } }).setup;
+        if (list === 'customers') state.customerFields = sent.customFields;
+        else state.productFields = sent.customFields;
+        state.fieldVersions[list] = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+        return json(200, { setup: sent, version: state.fieldVersions[list] });
+      }
+    }
+    if (key === 'GET /api/flow-setup') {
       return json(200, {
-        changed: true,
-        version: newId(),
-        data: { customers: state.customerFields, products: state.productFields },
+        flow: state.flow ?? { kinds: {}, rules: [] },
+        version: state.flow === null ? null : 'f1',
       });
+    }
+    if (key === 'PUT /api/flow-setup') {
+      if (body.version !== null) return json(409, { error: 'Conflict' });
+      state.flow = body.flow;
+      return json(200, { flow: state.flow, version: 'f1' });
     }
     if (key === 'GET /api/copies/customers') {
       const records = state.customers.map((record) => ({ v: newId(), record }));
@@ -226,6 +276,8 @@ export function fake(state: App): typeof fetch {
 }
 
 export type Typed = {
+  /** The answer to the question of the kind, which a case asks by naming it (`''`: Enter, the first kind); where it is left out the run is given `--kind demo`. */
+  kind?: string;
   address?: string;
   code?: string;
   password?: string;
@@ -241,15 +293,19 @@ export async function run(state: App, typed: Typed = {}, argv: string[] = ['--ar
   const err: string[] = [];
   const asked: string[] = [];
   const shown: string[][] = [];
-  const status = await runSeed(argv, {
+  const given =
+    argv.includes('--kind') || typed.kind !== undefined ? argv : ['--kind', 'demo', ...argv];
+  const status = await runSeed(given, {
     out: (line) => out.push(line),
     err: (line) => err.push(line),
     ask: (question) => {
       asked.push(question);
       return Promise.resolve(
-        question.includes('address')
-          ? (typed.address ?? 'https://ridge.example.test')
-          : (typed.code ?? ` ${CODE.toUpperCase()} `),
+        question.includes('kind')
+          ? (typed.kind ?? '')
+          : question.includes('address')
+            ? (typed.address ?? 'https://ridge.example.test')
+            : (typed.code ?? ` ${CODE.toUpperCase()} `),
       );
     },
     askSecret: () => Promise.resolve(typed.password ?? SECRET),

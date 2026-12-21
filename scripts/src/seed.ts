@@ -10,10 +10,13 @@ import {
   ROUTES,
   sessionReplySchema,
 } from '@credo/shared';
+import { DEMO_KINDS, type DemoKind, demoKindOf } from '@credo/shared/demo-kinds';
 import { sealedFetch } from './ridge-seal';
 import { seedCustomers } from './seed-customers';
+import { seedFlow } from './seed-flow';
 import { type PickItem, type SeedCtx, Stop } from './seed-prompt';
 import { seedProducts } from './seed-products';
+import { seedSettings } from './seed-settings';
 import { seedStaff } from './seed-staff';
 
 export type SeedIo = {
@@ -35,9 +38,17 @@ export type SeedIo = {
 
 /** The areas, in the order a run adds them, whatever order `--areas` names them. */
 const AREAS = {
-  staff: { words: "staff: the demo's departments, positions and people", counted: 'people' },
-  customers: { words: "customers: the demo's six customers", counted: 'customers' },
-  products: { words: "products: the demo's seven products", counted: 'products' },
+  settings: {
+    words: "settings: the kind's prices and colour, where the company chose none",
+    counted: 'settings',
+  },
+  staff: {
+    words: "staff: the kind's common rights, departments, positions and people",
+    counted: 'people',
+  },
+  customers: { words: "customers: the kind's own fields and customers", counted: 'customers' },
+  products: { words: "products: the kind's own fields and products", counted: 'products' },
+  flow: { words: "flow: the kind's own steps for orders and notes", counted: 'steps' },
 } as const;
 type Area = keyof typeof AREAS;
 const AREA_NAMES = Object.keys(AREAS) as Area[];
@@ -46,15 +57,24 @@ const AREA_NAMES = Object.keys(AREAS) as Area[];
 const SIGN_IN_HINT =
   "(check the company's code and the root's password, the one the approval showed once or the operator gave; the root's sign-in needs the company's code-and-password method on)";
 
-const USAGE = `usage: pnpm seed [--areas ${AREA_NAMES.join(',')}] [--check] (without --areas it asks what to add; --check adds nothing)`;
+const KIND_NAMES = DEMO_KINDS.map((kind) => kind.key);
 
-/** `--areas a,b` and `--check`, each at most once, in any order; anything else is null. */
-function parseArgs(argv: string[]): { areas: Area[] | null; check: boolean } | null {
+const USAGE = `usage: pnpm seed [--kind ${KIND_NAMES.join('|')}] [--areas ${AREA_NAMES.join(',')}] [--check] (without --kind or --areas it asks; --check adds nothing)`;
+
+/** `--kind k`, `--areas a,b` and `--check`, each at most once, in any order; anything else is null. */
+function parseArgs(
+  argv: string[],
+): { kind: DemoKind | null; areas: Area[] | null; check: boolean } | null {
+  let kind: DemoKind | null = null;
   let areas: Area[] | null = null;
   let check = false;
   for (let at = 0; at < argv.length; at += 1) {
     if (argv[at] === '--check' && !check) {
       check = true;
+    } else if (argv[at] === '--kind' && kind === null) {
+      kind = demoKindOf(argv[at + 1] ?? '') ?? null;
+      at += 1;
+      if (kind === null) return null;
     } else if (argv[at] === '--areas' && areas === null) {
       const value = argv[at + 1] ?? '';
       at += 1;
@@ -66,7 +86,7 @@ function parseArgs(argv: string[]): { areas: Area[] | null; check: boolean } | n
       return null;
     }
   }
-  return { areas, check };
+  return { kind, areas, check };
 }
 
 /** The app's address: `https://`, or `http://` on this machine for a test against the local demo. */
@@ -83,13 +103,14 @@ function addressOf(typed: string): string {
 }
 
 /**
- * `pnpm seed` adds the demo's staff, customers and products to one company of a running app. `--areas
- * staff,customers,products` names what to add; without it the first thing asked is a screen of checkboxes
- * (all ticked at first), and the line that gives the same run without the question is printed.
- * Then it asks for the app's address, the company's code and its root's password (typed unseen),
- * signs in as that root through the app's own API (every call sealed, as a page sends it), and adds
- * only what the company does not hold, the areas always in the order staff, customers, products; each area's
- * file says what it adds. Nothing is changed or removed, a second run adds nothing, and the session
+ * `pnpm seed` fills one company of a running app with a kind of company (`--kind demo|cloth`, in `@credo/shared/demo-kinds`;
+ * without it the first thing asked is which, `demo` at an empty answer). `--areas settings,staff,customers,products,flow`
+ * names what to add; without it a screen of checkboxes follows (all ticked at first), and the line that gives the same run
+ * without the questions is printed. Then it asks for the app's address, the company's code and its root's password (typed unseen),
+ * signs in as that root through the app's own API (every call sealed, as a page sends it), and sets and adds
+ * only what the company has not chosen or does not hold, the areas always in the order settings, staff, customers,
+ * products, flow; each area's file says what it adds. What a person changed stays, said in one line; a second run adds
+ * nothing, and the session
  * is signed out at the end. `--check` signs in, reads and says what it would add, and makes no call
  * that writes but the sign-in and the sign-out; what only the app knows (a code held by a person
  * who left) it cannot say.
@@ -110,6 +131,17 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
       io.err(USAGE);
       return 2;
     }
+    let kind = args.kind;
+    if (kind === null) {
+      const typed = (
+        await io.ask(
+          `Which kind of company to fill (${KIND_NAMES.join(', ')}; Enter for ${KIND_NAMES[0]})?`,
+        )
+      ).trim();
+      kind = typed === '' ? DEMO_KINDS[0] : (demoKindOf(typed) ?? null);
+      if (kind === null) throw new Stop(`that is not a kind: ${KIND_NAMES.join(', ')}`, 2);
+      io.out(`kind: ${kind.key}; the same run without the question: pnpm seed --kind ${kind.key}`);
+    }
     let named = args.areas;
     if (named === null) {
       const picked = await io.pick(
@@ -117,7 +149,7 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
       );
       named = AREA_NAMES.filter((name) => picked.includes(name));
       io.out(
-        `chosen: ${named.join(', ')}; the same run without the question: pnpm seed --areas ${named.join(',')}${args.check ? ' --check' : ''}`,
+        `chosen: ${named.join(', ')}; the same run without the question: pnpm seed --kind ${kind.key} --areas ${named.join(',')}${args.check ? ' --check' : ''}`,
       );
     }
     const areas = named;
@@ -186,9 +218,15 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
     io.listen?.(() => interrupt.abort());
     const auth = session.authId;
     try {
-      const ctx: SeedCtx = { call, read, auth, out: io.out, check: args.check, tally };
+      const ctx: SeedCtx = { call, read, auth, out: io.out, check: args.check, kind, tally };
       for (const area of areas) {
-        await { staff: seedStaff, customers: seedCustomers, products: seedProducts }[area](ctx);
+        await {
+          settings: seedSettings,
+          staff: seedStaff,
+          customers: seedCustomers,
+          products: seedProducts,
+          flow: seedFlow,
+        }[area](ctx);
       }
       if (args.check) io.out('check: nothing was added');
       return 0;

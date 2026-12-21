@@ -2,56 +2,40 @@ import {
   copyRoute,
   type CustomersCopy,
   customersCopySchema,
-  type ListFieldsCopy,
-  listFieldsCopySchema,
   normaliseEmployeeCode,
   ROUTES,
   savedCustomerSchema,
 } from '@credo/shared';
-import { DEMO_CUSTOMERS } from '@credo/shared/demo';
+import { seedFields } from './seed-fields';
 import { type SeedCtx, Stop } from './seed-prompt';
 
 /**
- * The customers area of `pnpm seed`: adds the demo's six customers (`KH-001` to `KH-006`: code,
- * name and `extra` as the demo holds them) to the company the run is signed in to, one at a time,
+ * The customers area of `pnpm seed`: first the own fields of customers the kind brings, added by key where
+ * the company lacks them (`seedFields`), then the kind's customers (code, name and `extra` as the entry holds them: the
+ * phone, the address, the address book, the note and the own fields) to the company the run is signed in to, one at a time,
  * as a clerk adds one. A customer is held by its code alone, read in capitals as the app does; a
  * 409 on an add (the code is taken) counts as held too. A customer is sent with the own fields the company has
- * (the keys its customers' fields name, read from the copy of the lists' fields) beside the phone, the address and the
+ * (the keys its customers' fields name) beside the phone, the address, the address book and the
  * note; what is left out is said in one line. Nothing is changed or removed and a second
  * run adds nothing. With `check` it reads and says what it would add (`would add ...`) and writes
  * nothing.
  */
-export async function seedCustomers({
-  call,
-  read,
-  auth,
-  out,
-  check,
-  tally,
-}: SeedCtx): Promise<void> {
+export async function seedCustomers(ctx: SeedCtx): Promise<void> {
+  const { call, read, auth, out, check, tally, kind } = ctx;
+  const keys = await seedFields(ctx, 'customers', kind.customers.fields);
   // asked with no version held, the copy is answered whole
   const { data } = read(
     customersCopySchema,
     await call('GET', copyRoute('customers'), auth),
     'the customer list',
   ) as Extract<CustomersCopy, { changed: true }>;
-  const { data: own } = read(
-    listFieldsCopySchema,
-    await call('GET', copyRoute('list-fields'), auth),
-    'the lists’ own fields',
-  ) as Extract<ListFieldsCopy, { changed: true }>;
-  const kept = new Set<string>([
-    'phone',
-    'address',
-    'note',
-    ...own.customers.map((field) => field.key),
-  ]);
+  const kept = new Set<string>(['phone', 'address', 'addresses', 'note', ...keys]);
   let leftOut = false;
   const codes = new Set(data.records.map(({ record }) => normaliseEmployeeCode(record.code)));
   let added = 0;
   let held = 0;
   if (!check) tally.customers = 0;
-  for (const customer of DEMO_CUSTOMERS) {
+  for (const customer of kind.customers.records) {
     if (codes.has(normaliseEmployeeCode(customer.code))) {
       held += 1;
       continue;
@@ -85,7 +69,7 @@ export async function seedCustomers({
     tally.customers = added;
     out(`added ${customer.code} ${customer.name}`);
   }
-  if (leftOut) out("left out: the demo's own fields of customers (the company does not have them)");
+  if (leftOut) out("left out: the kind's own fields of customers (the company does not have them)");
   out(
     added === 0
       ? `nothing to add: all ${held} customers are there`

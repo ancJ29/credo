@@ -6,13 +6,13 @@ const AREAS = ['--areas', 'products'];
 const STAFF_ROUTES = ['/api/staff-setup', '/api/employees', '/api/copies/staff'];
 
 describe('seed: the products area', () => {
-  it('fills an empty company with the demo seven, one at a time, and calls no staff route', async () => {
+  it('fills an empty company with the demo seven, one at a time, after its own fields, and calls no staff route', async () => {
     const state = app();
     const { status, out, err } = await run(state, {}, AREAS);
     expect(status).toBe(0);
     expect(err).toEqual([]);
-    // the company has set no own field: the products go without the demo's values of them, and it is said once
-    const plain = ({ brand: _brand, weight: _weight, ...extra }: Record<string, unknown>) => extra;
+    // the kind's own fields are added first, so every value of them is sent
+    expect(state.productFields).toEqual(DEMO_PRODUCT_FIELDS);
     expect(
       state.products.map((one) => [
         one.code,
@@ -23,57 +23,63 @@ describe('seed: the products area', () => {
         one.extra,
       ]),
     ).toEqual(
-      DEMO_PRODUCTS.map((one) => [
-        one.code,
-        one.name,
-        one.unit,
-        one.price,
-        one.stocked,
-        plain(one.extra),
-      ]),
+      DEMO_PRODUCTS.map((one) => [one.code, one.name, one.unit, one.price, one.stocked, one.extra]),
     );
-    expect(out.filter((line) => line.startsWith('left out: '))).toEqual([
-      "left out: the demo's own fields of products (the company does not have them)",
-    ]);
+    expect(out.filter((line) => line.startsWith('left out: '))).toEqual([]);
+    expect(out).toContain('products: added the own field Thương hiệu');
     expect(out).toContain(`added ${DEMO_PRODUCTS[0].code} ${DEMO_PRODUCTS[0].name}`);
     expect(out.at(-1)).toBe(`products: ${DEMO_PRODUCTS.length} added, 0 already there`);
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
+      'GET /api/product-setup',
+      'PUT /api/product-setup',
       'GET /api/copies/products',
-      'GET /api/copies/list-fields',
       ...DEMO_PRODUCTS.map(() => 'POST /api/products'),
       'POST /api/auth/sign-out',
     ]);
-    // the demo gives its products no starting stock: no stock route is called
+    // the kind gives its products no starting stock: no stock route is called
     expect(state.calls.filter((call) => call.includes('/stock'))).toEqual([]);
     for (const route of STAFF_ROUTES) {
       expect(state.calls.filter((call) => call.includes(route))).toEqual([]);
     }
     // each add is the code, the name, the unit, the price, whether it is stocked and the extra, as a clerk's add sends them
-    expect(JSON.parse(state.bodies[3])).toEqual({
+    expect(JSON.parse(state.bodies[4])).toEqual({
       code: 'DV-001',
       name: DEMO_PRODUCTS[0].name,
       unit: 'chuyến',
       price: 150_000,
       stocked: false,
-      extra: plain(DEMO_PRODUCTS[0].extra),
+      extra: DEMO_PRODUCTS[0].extra,
     });
   });
 
-  it('sends the values of the own fields the company has, and only those: a company with the brand alone gets no weight', async () => {
+  it('adds only the own fields the company lacks, and a company whose products group credo hides gets the products without them, said once', async () => {
     const state = app({ productFields: [DEMO_PRODUCT_FIELDS[0]] });
     const { status, out } = await run(state, {}, AREAS);
     expect(status).toBe(0);
-    expect(state.products.map((one) => one.extra['brand'])).toEqual(
+    expect(state.productFields).toEqual(DEMO_PRODUCT_FIELDS);
+    expect(out).toContain('products: added the own field Khối lượng (kg)');
+    expect(out).not.toContain('products: added the own field Thương hiệu');
+
+    const hidden = app({
+      productFields: [DEMO_PRODUCT_FIELDS[0]],
+      fieldVersions: { customers: '', products: 'V1' },
+      refuse: { 'PUT /api/product-setup': { status: 403, body: { error: 'Forbidden' } } },
+    });
+    const shut = await run(hidden, {}, AREAS);
+    expect(shut.status).toBe(0);
+    expect(hidden.products.map((one) => one.extra['brand'])).toEqual(
       DEMO_PRODUCTS.map((one) => one.extra['brand']),
     );
-    expect(state.products.some((one) => 'weight' in one.extra)).toBe(false);
-    expect(out).toContain(
-      "left out: the demo's own fields of products (the company does not have them)",
-    );
+    expect(hidden.products.some((one) => 'weight' in one.extra)).toBe(false);
+    expect(shut.out.filter((line) => line.startsWith('left out: '))).toEqual([
+      "left out: the kind's own fields of products (credo does not show the company this group)",
+      "left out: the kind's own fields of products (the company does not have them)",
+    ]);
 
     const both = app({ productFields: DEMO_PRODUCT_FIELDS });
     const full = await run(both, {}, AREAS);
+    expect(both.calls).not.toContain('PUT /api/product-setup');
     expect(both.products.map((one) => one.extra)).toEqual(DEMO_PRODUCTS.map((one) => one.extra));
     expect(full.out.some((line) => line.startsWith('left out: '))).toBe(false);
   });
@@ -166,10 +172,11 @@ describe('seed: the products area', () => {
     expect(out.at(-1)).toBe('check: nothing was added');
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
+      'GET /api/product-setup',
       'GET /api/copies/products',
-      'GET /api/copies/list-fields',
       'POST /api/auth/sign-out',
     ]);
     expect(state.products).toEqual([]);
+    expect(state.productFields).toEqual([]);
   });
 });

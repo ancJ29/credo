@@ -2,52 +2,40 @@ import {
   copyRoute,
   type ProductsCopy,
   productsCopySchema,
-  type ListFieldsCopy,
-  listFieldsCopySchema,
   normaliseEmployeeCode,
   ROUTES,
   savedProductSchema,
 } from '@credo/shared';
-import { DEMO_PRODUCTS } from '@credo/shared/demo';
+import { seedFields } from './seed-fields';
 import { type SeedCtx, Stop } from './seed-prompt';
 
 /**
- * The products area of `pnpm seed`: adds the demo's seven products (`DV-001`, `VT-001` to `VT-006`: code,
- * name, unit, price and whether its stock is kept, as the demo holds them) to the company the run is signed in to, one at a
+ * The products area of `pnpm seed`: first the own fields of products the kind brings, added by key where the
+ * company lacks them (`seedFields`), then the kind's products (code, name, unit, price where the kind keeps
+ * prices, and whether its stock is kept, as the entry holds them) to the company the run is signed in to, one at a
  * time, as a clerk adds one. A product is held by its code alone, read in capitals as the app does; a 409 on an add (the
- * code is taken) counts as held too. The demo's price is sent whatever the company chose about prices (a company that
+ * code is taken) counts as held too. The entry's price is sent whatever the company chose about prices (a company that
  * does not require them takes one as well). A product is sent with the own fields the company has (the keys its
- * products' fields name, read from the copy of the lists' fields) beside the note; what is left out is said in one
- * line. The demo gives its products no starting stock (the local demo's stock comes from its orders alone), so none is
- * added. Nothing is changed or removed and a second run adds nothing. With `check` it reads and says what it would add
+ * products' fields name) beside the note; what is left out is said in one line. The kind gives its products no
+ * starting stock, so none is added. Nothing is changed or removed and a second run adds nothing. With `check` it reads and says what it would add
  * (`would add ...`) and writes nothing.
  */
-export async function seedProducts({
-  call,
-  read,
-  auth,
-  out,
-  check,
-  tally,
-}: SeedCtx): Promise<void> {
+export async function seedProducts(ctx: SeedCtx): Promise<void> {
+  const { call, read, auth, out, check, tally, kind } = ctx;
+  const keys = await seedFields(ctx, 'products', kind.products.fields);
   // asked with no version held, the copy is answered whole
   const { data } = read(
     productsCopySchema,
     await call('GET', copyRoute('products'), auth),
     'the product list',
   ) as Extract<ProductsCopy, { changed: true }>;
-  const { data: own } = read(
-    listFieldsCopySchema,
-    await call('GET', copyRoute('list-fields'), auth),
-    'the lists’ own fields',
-  ) as Extract<ListFieldsCopy, { changed: true }>;
-  const kept = new Set<string>(['note', ...own.products.map((field) => field.key)]);
+  const kept = new Set<string>(['note', ...keys]);
   let leftOut = false;
   const codes = new Set(data.records.map(({ record }) => normaliseEmployeeCode(record.code)));
   let added = 0;
   let held = 0;
   if (!check) tally.products = 0;
-  for (const product of DEMO_PRODUCTS) {
+  for (const product of kind.products.records) {
     if (codes.has(normaliseEmployeeCode(product.code))) {
       held += 1;
       continue;
@@ -84,7 +72,7 @@ export async function seedProducts({
     tally.products = added;
     out(`added ${product.code} ${product.name}`);
   }
-  if (leftOut) out("left out: the demo's own fields of products (the company does not have them)");
+  if (leftOut) out("left out: the kind's own fields of products (the company does not have them)");
   out(
     added === 0
       ? `nothing to add: all ${held} products are there`

@@ -1,4 +1,5 @@
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
 import { runSeed } from './seed';
 import { Stop } from './seed-prompt';
@@ -19,6 +20,12 @@ describe('seed: the arguments', () => {
       ['--areas', 'staff', '--areas', 'customers'],
       ['--check', '--check'],
       ['--areas', 'staff', '--check', 'extra'],
+      ['--kind'],
+      ['--kind', ''],
+      ['--kind', 'shop'],
+      ['--kind', 'toString'],
+      ['--kind', 'demo', '--kind', 'cloth'],
+      ['--kind=cloth'],
     ]) {
       const state = app();
       let closed = 0;
@@ -31,7 +38,7 @@ describe('seed: the arguments', () => {
       // the prompt listens on the terminal from the start: a usage error gives it back, or the command hangs
       expect(closed).toBe(1);
       expect(err).toEqual([
-        'usage: pnpm seed [--areas staff,customers,products] [--check] (without --areas it asks what to add; --check adds nothing)',
+        'usage: pnpm seed [--kind demo|cloth] [--areas settings,staff,customers,products,flow] [--check] (without --kind or --areas it asks; --check adds nothing)',
       ]);
       expect(asked).toEqual([]);
       expect(shown).toEqual([]);
@@ -42,14 +49,29 @@ describe('seed: the arguments', () => {
 
   it('adds the areas in their own order, whatever order --areas names them', async () => {
     const state = app();
-    const { status } = await run(state, {}, ['--areas', 'products,customers,staff']);
+    const { status } = await run(state, {}, [
+      '--areas',
+      'flow,products,customers,staff,settings',
+      '--kind',
+      'cloth',
+    ]);
     expect(status).toBe(0);
-    expect(state.calls.indexOf('GET /api/staff-setup')).toBeLessThan(
-      state.calls.indexOf('GET /api/copies/customers'),
-    );
-    expect(state.calls.indexOf('GET /api/copies/customers')).toBeLessThan(
-      state.calls.indexOf('GET /api/copies/products'),
-    );
+    const at = (call: string) => state.calls.indexOf(call);
+    expect(at('GET /api/config')).toBeLessThan(at('GET /api/staff-setup'));
+    expect(at('GET /api/staff-setup')).toBeLessThan(at('GET /api/customer-setup'));
+    expect(at('GET /api/customer-setup')).toBeLessThan(at('GET /api/copies/customers'));
+    expect(at('GET /api/copies/customers')).toBeLessThan(at('GET /api/product-setup'));
+    expect(at('GET /api/product-setup')).toBeLessThan(at('GET /api/copies/products'));
+    expect(at('GET /api/copies/products')).toBeLessThan(at('GET /api/flow-setup'));
+    expect(at('PUT /api/flow-setup')).toBeGreaterThan(0);
+  });
+
+  it('asks nothing about the kind when --kind is given, and fills that kind', async () => {
+    const state = app();
+    const { status, asked } = await run(state, {}, ['--areas', 'products,customers,staff']);
+    expect(status).toBe(0);
+    expect(asked.filter((question) => question.includes('kind'))).toEqual([]);
+    expect(state.products).toHaveLength(DEMO_PRODUCTS.length);
     expect(state.products).toHaveLength(DEMO_PRODUCTS.length);
     expect(state.employees).toHaveLength(ALL.length);
     expect(state.customers).toHaveLength(DEMO_CUSTOMERS.length);
@@ -69,16 +91,16 @@ describe('seed: the question', () => {
     const state = app();
     const { status, out, shown } = await run(state, { picked: ['customers'] }, []);
     expect(status).toBe(0);
-    expect(shown).toEqual([['staff', 'customers', 'products']]);
+    expect(shown).toEqual([['settings', 'staff', 'customers', 'products', 'flow']]);
     expect(out[0]).toBe(
-      'chosen: customers; the same run without the question: pnpm seed --areas customers',
+      'chosen: customers; the same run without the question: pnpm seed --kind demo --areas customers',
     );
     expect(state.employees).toEqual([]);
     expect(state.customers).toHaveLength(DEMO_CUSTOMERS.length);
     expect(state.products).toEqual([]);
     const both = await run(app(), { picked: ['products', 'customers', 'staff'] }, ['--check']);
     expect(both.out[0]).toBe(
-      'chosen: staff, customers, products; the same run without the question: pnpm seed --areas staff,customers,products --check',
+      'chosen: staff, customers, products; the same run without the question: pnpm seed --kind demo --areas staff,customers,products --check',
     );
   });
 
@@ -86,6 +108,37 @@ describe('seed: the question', () => {
     const { shown, out } = await run(app(), {}, ['--areas', 'customers']);
     expect(shown).toEqual([]);
     expect(out.some((line) => line.startsWith('chosen:'))).toBe(false);
+  });
+
+  it('asks the kind first when --kind is not given: an empty answer is the first kind, a word names one, and the line that skips the question is printed', async () => {
+    const first = app();
+    const a = await run(first, { kind: '' }, ['--areas', 'customers']);
+    expect(a.status).toBe(0);
+    expect(a.asked[0]).toBe('Which kind of company to fill (demo, cloth; Enter for demo)?');
+    expect(a.asked).toHaveLength(3);
+    expect(a.out[0]).toBe('kind: demo; the same run without the question: pnpm seed --kind demo');
+    expect(first.customers).toHaveLength(DEMO_CUSTOMERS.length);
+
+    const cloth = app();
+    const b = await run(cloth, { kind: ' cloth ', picked: ['customers'] }, []);
+    expect(b.status).toBe(0);
+    expect(b.out[0]).toBe('kind: cloth; the same run without the question: pnpm seed --kind cloth');
+    expect(b.out[1]).toBe(
+      'chosen: customers; the same run without the question: pnpm seed --kind cloth --areas customers',
+    );
+    expect(cloth.customers.map((one) => one.code)).toEqual(
+      DEMO_KINDS[1].customers.records.map((one) => one.code),
+    );
+  });
+
+  it('a word that names no kind is exit 2 before the checkboxes, the address or any call', async () => {
+    const state = app();
+    const { status, err, shown, asked } = await run(state, { kind: 'shop' }, []);
+    expect(status).toBe(2);
+    expect(err).toEqual(['that is not a kind: demo, cloth']);
+    expect(asked).toHaveLength(1);
+    expect(shown).toEqual([]);
+    expect(state.calls).toEqual([]);
   });
 
   it('a stop at it is exit 130 and one at its limit exit 2, before the address is asked', async () => {
@@ -96,7 +149,7 @@ describe('seed: the question', () => {
       const asked: string[] = [];
       const err: string[] = [];
       const state = app();
-      const code = await runSeed([], {
+      const code = await runSeed(['--kind', 'demo'], {
         out: () => undefined,
         err: (line) => err.push(line),
         ask: (question) => {
@@ -151,7 +204,7 @@ describe('seed: --check', () => {
       const b = await run(real, {}, ['--areas', 'staff,customers,products']);
       const counts = (lines: string[]) =>
         lines
-          .filter((line) => /^(people|customers|products): /.test(line))
+          .filter((line) => /^(people|customers|products): \d+ /.test(line))
           .map((line) => line.replace('would be added', 'added'));
       expect(counts(a.out)).toEqual(counts(b.out));
       const would = a.out

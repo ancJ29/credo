@@ -1,0 +1,279 @@
+import { describe, expect, it } from 'vitest';
+import { startingConfig, tenantConfigSchema } from './config';
+import { DEMO_KINDS, demoKindOf } from './demo-kinds';
+import { demoId } from './demo';
+import { fieldValueIsValid } from './fields';
+import { saveClientFlowRequestSchema } from './flow-setting';
+import {
+  addCustomerRequestSchema,
+  addProductRequestSchema,
+  deliveryPlaceSchema,
+  mapUrlIsValid,
+} from './lists';
+import { saveListSetupRequestSchema } from './list-setup';
+import { layersOf, PERMISSIONS, resolvePermissions } from './permissions';
+import { normalisePhone, phoneIsValid } from './phone';
+import { addEmployeeRequestSchema, saveStaffSetupRequestSchema } from './staff';
+
+describe('the kinds of company a seed fills', () => {
+  it('are named once each, the first being today’s demo, and one is found by its word alone', () => {
+    const keys = DEMO_KINDS.map((kind) => kind.key);
+    expect(keys).toEqual(['demo', 'cloth']);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(demoKindOf('cloth')).toBe(DEMO_KINDS[1]);
+    expect(demoKindOf('toString')).toBeUndefined();
+    expect(demoKindOf('')).toBeUndefined();
+  });
+
+  for (const kind of DEMO_KINDS) {
+    describe(`the entry ${kind.key}`, () => {
+      const departmentNames = kind.staff.departments.map((unit) => unit.name);
+
+      it('holds settings the BFF would take, and a layer of common rights that names the price right off', () => {
+        const config = { ...startingConfig('Test'), ...kind.settings };
+        expect(tenantConfigSchema.safeParse(config).success).toBe(true);
+        expect(kind.staff.base).toEqual({ 'prices.canView': false });
+      });
+
+      it('holds a staff setup the BFF would take, each unit once, and every right it names a right of the catalogue', () => {
+        const parsed = saveStaffSetupRequestSchema.safeParse({
+          setup: {
+            departments: kind.staff.departments,
+            positions: kind.staff.positions,
+            base: kind.staff.base,
+            extra: {},
+          },
+          version: '',
+        });
+        expect(parsed.success).toBe(true);
+        for (const unit of [...kind.staff.departments, ...kind.staff.positions]) {
+          for (const right of Object.keys(unit.permissions)) {
+            expect(PERMISSIONS as readonly string[], `${unit.name} ${right}`).toContain(right);
+          }
+        }
+      });
+
+      it('holds people the BFF would take, each code once, each in a department and a position the entry holds', () => {
+        const codes = kind.staff.people.map((one) => one.code);
+        expect(new Set(codes).size).toBe(codes.length);
+        const positionNames = kind.staff.positions.map((unit) => unit.name);
+        for (const one of kind.staff.people) {
+          expect(
+            addEmployeeRequestSchema.safeParse({
+              name: one.name,
+              code: one.code,
+              extra: one.extra,
+              ...(one.shortName === undefined ? {} : { shortName: one.shortName }),
+              ...(one.personal === undefined ? {} : { personal: one.personal }),
+            }).success,
+            one.code,
+          ).toBe(true);
+          if (one.department !== null) expect(departmentNames, one.code).toContain(one.department);
+          if (one.position !== null) expect(positionNames, one.code).toContain(one.position);
+        }
+      });
+
+      it('holds own fields of customers and of products the BFF would take, and every value its records hold is one its field takes', () => {
+        for (const list of ['customers', 'products'] as const) {
+          expect(
+            saveListSetupRequestSchema.safeParse({
+              setup: { customFields: kind[list].fields },
+              version: '',
+            }).success,
+            list,
+          ).toBe(true);
+          const keys = kind[list].fields.map((field) => field.key);
+          const own = new Set([...keys, 'phone', 'address', 'addresses', 'mapUrl', 'note']);
+          for (const record of kind[list].records) {
+            for (const [key, value] of Object.entries(record.extra)) {
+              expect(own.has(key), `${record.code} ${key}`).toBe(true);
+              const field = kind[list].fields.find((one) => one.key === key);
+              if (field) {
+                expect(fieldValueIsValid(field, `${value as string}`, 'en'), record.code).toBe(
+                  true,
+                );
+              }
+            }
+          }
+        }
+      });
+
+      it('holds customers the BFF would take, each code once, a phone that can be called and an address book of places the app reads', () => {
+        const codes = kind.customers.records.map((one) => one.code);
+        expect(new Set(codes).size).toBe(codes.length);
+        for (const one of kind.customers.records) {
+          expect(addCustomerRequestSchema.safeParse(one).success, one.code).toBe(true);
+          expect(phoneIsValid(normalisePhone(`${one.extra['phone'] as string}`)), one.code).toBe(
+            true,
+          );
+          const book = (one.extra['addresses'] ?? []) as unknown[];
+          const places = book.map((place) => deliveryPlaceSchema.parse(place));
+          expect(new Set(places.map((place) => place.id)).size, one.code).toBe(places.length);
+          for (const place of places) {
+            if (place.mapUrl !== undefined) expect(mapUrlIsValid(place.mapUrl)).toBe(true);
+          }
+        }
+      });
+
+      it('holds products the BFF would take, each code once, and a price exactly where the entry keeps prices', () => {
+        const codes = kind.products.records.map((one) => one.code);
+        expect(new Set(codes).size).toBe(codes.length);
+        for (const one of kind.products.records) {
+          expect(addProductRequestSchema.safeParse(one).success, one.code).toBe(true);
+          expect(one.price !== undefined, one.code).toBe(kind.settings.prices);
+        }
+      });
+
+      it('holds steps the check passes once every turn is a department’s id, each turn naming a department and a step of the entry', () => {
+        if (kind.flow === null) return;
+        const ids = Object.fromEntries(departmentNames.map((name, at) => [name, demoId(at + 1)]));
+        const config = {
+          ...kind.flow.config,
+          kinds: Object.fromEntries(
+            Object.entries(kind.flow.config.kinds).map(([name, one]) => [
+              name,
+              {
+                ...one,
+                statuses: one.statuses.map((status) => {
+                  const turn = kind.flow?.turns[`${name}/${status.key}`];
+                  return turn === undefined ? status : { ...status, turn: ids[turn] };
+                }),
+              },
+            ]),
+          ),
+        };
+        expect(saveClientFlowRequestSchema.safeParse({ flow: config, version: null }).success).toBe(
+          true,
+        );
+        for (const [turn, department] of Object.entries(kind.flow.turns)) {
+          const [name, key] = turn.split('/');
+          expect(departmentNames, turn).toContain(department);
+          expect(
+            kind.flow.config.kinds[name].statuses.some((status) => status.key === key),
+            turn,
+          ).toBe(true);
+        }
+      });
+    });
+  }
+
+  it('the demo keeps credo’s own steps, and its departments and people are today’s', () => {
+    const demo = DEMO_KINDS[0];
+    expect(demo.flow).toBeNull();
+    expect(demo.staff.departments.map((unit) => unit.name)).toEqual([
+      'Kho',
+      'Văn phòng',
+      'Giao hàng',
+    ]);
+    expect(demo.staff.people).toHaveLength(38);
+    expect(demo.staff.people.filter((one) => one.archived)).toHaveLength(5);
+    expect(demo.staff.people[0]).toMatchObject({
+      code: 'EMP-0001',
+      department: 'Văn phòng',
+      position: 'Quản lý',
+      shortName: 'Lan',
+    });
+    expect(demo.staff.people[7]).not.toHaveProperty('shortName');
+    expect(demo.staff.people.find((one) => one.department === null)).toBeDefined();
+    expect(demo.settings.prices).toBe(true);
+  });
+
+  describe('the cloth shop', () => {
+    const cloth = DEMO_KINDS[1];
+    const setup = {
+      departments: cloth.staff.departments.map((unit, at) => ({ ...unit, id: demoId(at + 1) })),
+      positions: [],
+      base: cloth.staff.base,
+    };
+    const rights = (code: string) => {
+      const one = cloth.staff.people.find((person) => person.code === code)!;
+      const unit = setup.departments.find((department) => department.name === one.department)!;
+      return resolvePermissions(
+        layersOf(setup, { departmentId: unit.id, positionId: null, own: {} }),
+      );
+    };
+
+    it('sells without prices, in its own colour, with two groups and five people, numbered after the owner', () => {
+      expect(cloth.settings).toEqual({ colour: '#484dae', prices: false });
+      expect(cloth.staff.departments.map((unit) => unit.name)).toEqual(['Nhân viên', 'Giao hàng']);
+      expect(cloth.staff.people.map((one) => one.code)).toEqual([
+        'NV-002',
+        'NV-003',
+        'NV-004',
+        'NV-005',
+        'NV-006',
+      ]);
+      expect(cloth.staff.people.map((one) => one.department)).toEqual([
+        'Nhân viên',
+        'Nhân viên',
+        'Nhân viên',
+        'Giao hàng',
+        'Giao hàng',
+      ]);
+    });
+
+    it('lets a driver deliver and do nothing else, and a person at the shop prepare, add and cancel orders', () => {
+      const driver = rights('NV-005');
+      expect(PERMISSIONS.filter((right) => driver[right])).toEqual(['deliveries.canDeliver']);
+      const clerk = rights('NV-002');
+      for (const right of [
+        'orders.canView',
+        'orders.canCreate',
+        'orders.canEdit',
+        'orders.canDelete',
+        'deliveries.canEdit',
+        'payments.canEdit',
+      ] as const) {
+        expect(clerk[right], right).toBe(true);
+      }
+      expect(clerk['settings.canEdit']).toBe(false);
+      expect(clerk['staff.canCreate']).toBe(false);
+    });
+
+    it('holds six customers, four of them with a nhà xe in the address book, and eight products by the ri, the piece and the set, none with a price or a stock kept', () => {
+      expect(cloth.customers.records.map((one) => one.code)).toEqual([
+        'KH-001',
+        'KH-002',
+        'KH-003',
+        'KH-004',
+        'KH-005',
+        'KH-006',
+      ]);
+      expect(
+        cloth.customers.records.filter((one) => one.extra['addresses'] !== undefined),
+      ).toHaveLength(4);
+      expect(cloth.customers.fields.map((field) => field.label.vi)).toEqual([
+        'Tỉnh/Thành',
+        'Kênh đặt hàng',
+      ]);
+      expect(cloth.products.records).toHaveLength(8);
+      expect(new Set(cloth.products.records.map((one) => one.unit))).toEqual(
+        new Set(['ri', 'cái', 'bộ']),
+      );
+      expect(cloth.products.records.some((one) => one.stocked)).toBe(false);
+      expect(cloth.products.fields.map((field) => field.label.vi)).toEqual(['Size', 'Màu']);
+    });
+
+    it('prepares in the shop’s turn and delivers in the drivers’, giving the order its steps and the note its own', () => {
+      const flow = cloth.flow!;
+      expect(flow.turns).toEqual({
+        'order/confirmed': 'Nhân viên',
+        'order/prepared': 'Nhân viên',
+        'order/on-the-way': 'Giao hàng',
+      });
+      expect(flow.config.kinds['order'].statuses.map((status) => status.word.vi)).toEqual([
+        'Chờ soạn hàng',
+        'Đã soạn hàng',
+        'Đang giao',
+        'Hoàn tất',
+      ]);
+      expect(flow.config.kinds['order'].statuses[1].act?.vi).toBe('Soạn xong');
+      expect(flow.config.kinds['order'].goods).toBeUndefined();
+      expect(flow.config.kinds['order'].confirmFirst).toBe(true);
+      expect(flow.config.kinds['request'].statuses.map((status) => status.word.vi)).toEqual([
+        'Chờ lấy hàng',
+        'Đang giao',
+      ]);
+    });
+  });
+});

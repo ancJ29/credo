@@ -1,3 +1,5 @@
+import type { DemoKind } from '@credo/shared/demo-kinds';
+
 /** A call the app refused, or a prompt answered with something no good. */
 export class Stop extends Error {
   constructor(
@@ -22,8 +24,16 @@ export type SeedCtx = {
   out: (line: string) => void;
   /** Read and say what would be added; no call that writes. */
   check: boolean;
+  /** The kind of company the run fills: what each area adds. */
+  kind: DemoKind;
   /** How many each area added so far, set where an area has begun to add. */
-  tally: { staff?: number; customers?: number; products?: number };
+  tally: {
+    settings?: number;
+    staff?: number;
+    customers?: number;
+    products?: number;
+    flow?: number;
+  };
 };
 
 /** What a terminal gives a prompt: the keys in, the text out. */
