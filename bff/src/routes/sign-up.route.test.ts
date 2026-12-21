@@ -474,6 +474,41 @@ describe('the address is made from the name where she chose none', () => {
     expect(await waitingRecord(t, 'gach-men-phu-quy-3')).toBeNull();
   });
 
+  it('answers the address a rival took after the held look, where the write itself finds it taken', async () => {
+    let unseen = 2;
+    const bare = await bffOn(cs, {
+      wrap: (client): CStorageClient => ({
+        ...client,
+        getRecord: async (key) => {
+          // The first look and the held look both find nothing, as when the rival writes only after them:
+          // the write then answers taken and the look after it finds the very same request.
+          if (key === recordKeys.signUp('gach-men-phu-quy-2') && unseen > 0) {
+            unseen -= 1;
+            return null;
+          }
+          return await client.getRecord(key);
+        },
+      }),
+    });
+    const t: T = { ...bare, puts: [] };
+    await t.client.putRecord(
+      recordKeys.signUp('gach-men-phu-quy'),
+      { name: 'x', contactName: 'y', contactPhone: '0', sentAt: 1 },
+      null,
+    );
+    await t.client.putRecord(
+      recordKeys.signUp('gach-men-phu-quy-2'),
+      { name: NAMED.name, contactName: 'Hoa 1', contactPhone: NAMED.contactPhone, sentAt: 1 },
+      null,
+    );
+
+    const reply = await ask(t, 1);
+
+    expect(signUpReplySchema.parse(reply.json())).toEqual({ code: 'gach-men-phu-quy-2' });
+    expect(unseen).toBe(0);
+    expect(await waitingRecord(t, 'gach-men-phu-quy-3')).toBeNull();
+  });
+
   it('answers the same request pressed again with its address, and a different key goes to the next', async () => {
     const t = await counted();
     await signUp(t);
