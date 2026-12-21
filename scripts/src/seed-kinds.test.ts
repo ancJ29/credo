@@ -349,3 +349,25 @@ describe('seed: the cloth shop, whole', () => {
     expect(a.out).toContain('would add SP-008 Đồ bộ mặc nhà');
   });
 });
+
+describe('seed: the flower shop, whole', () => {
+  it('fills a company with prices on, four people, five customers, priced products and four steps, and a second run adds nothing', async () => {
+    const state = made();
+    const all = ['--kind', 'flowers', '--areas', 'settings,staff,customers,products,flow'];
+    const { status, out, err } = await run(state, {}, all);
+    expect(status).toBe(0);
+    expect(err).toEqual([]);
+    expect(state.config).toMatchObject({ prices: true, colour: '#863b70' });
+    expect(state.employees).toHaveLength(4);
+    expect(state.customers).toHaveLength(5);
+    expect(state.customerFields.map((field) => field.key)).toEqual(['channel']);
+    expect(state.productFields.map((field) => field.key)).toEqual(['size']);
+    expect(state.products.map((one) => one.price)).toEqual([
+      450_000, 850_000, 650_000, 1_800_000, 550_000, 1_200_000, 30_000,
+    ]);
+    expect(out.at(-1)).toBe('steps: set 6 own statuses and 4 rules');
+    const again = await run(state, {}, all);
+    expect(again.out).toContain('nothing to add: all 4 people are there');
+    expect(again.out).toContain('nothing to add: all 7 products are there');
+  });
+});

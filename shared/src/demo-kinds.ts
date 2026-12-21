@@ -162,6 +162,34 @@ const CLOTH_CUSTOMER_FIELDS: CustomField[] = [
   },
 ];
 
+/** The steps of a shop that prepares an order, then hands it to the drivers: the preparing step, the prepared one and the press that
+ * makes it, in the shop's words. The turns and the note's steps are the same in every such shop. */
+type Word = { vi: string; en: string };
+
+const shopFlow = (preparing: Word, prepared: Word, act: Word): DemoFlow => ({
+  config: {
+    kinds: {
+      order: {
+        statuses: [
+          { key: 'confirmed', stage: 'confirmed', word: preparing },
+          { key: 'prepared', stage: 'confirmed', word: prepared, act },
+          { key: 'on-the-way', stage: 'confirmed', word: { vi: 'Đang giao', en: 'On its way' } },
+          { key: 'fulfilled', stage: 'fulfilled', word: { vi: 'Hoàn tất', en: 'Done' } },
+        ],
+        moves: DEMO_WAREHOUSE.kinds.order.moves,
+        confirmFirst: true,
+      },
+      request: DEMO_OWN_STATUSES.kinds.request,
+    },
+    rules: DEMO_WAREHOUSE.rules,
+  },
+  turns: {
+    'order/confirmed': 'Nhân viên',
+    'order/prepared': 'Nhân viên',
+    'order/on-the-way': 'Giao hàng',
+  },
+});
+
 const CLOTH: DemoKind = {
   key: 'cloth',
   words:
@@ -276,42 +304,155 @@ const CLOTH: DemoKind = {
       extra: { size, colour },
     })),
   },
-  flow: {
-    config: {
-      kinds: {
-        order: {
-          statuses: [
-            {
-              key: 'confirmed',
-              stage: 'confirmed',
-              word: { vi: 'Chờ soạn hàng', en: 'To prepare' },
-            },
-            {
-              key: 'prepared',
-              stage: 'confirmed',
-              word: { vi: 'Đã soạn hàng', en: 'Prepared' },
-              act: { vi: 'Soạn xong', en: 'Prepared' },
-            },
-            { key: 'on-the-way', stage: 'confirmed', word: { vi: 'Đang giao', en: 'On its way' } },
-            { key: 'fulfilled', stage: 'fulfilled', word: { vi: 'Hoàn tất', en: 'Done' } },
-          ],
-          moves: DEMO_WAREHOUSE.kinds.order.moves,
-          confirmFirst: true,
-        },
-        request: DEMO_OWN_STATUSES.kinds.request,
-      },
-      rules: DEMO_WAREHOUSE.rules,
-    },
-    turns: {
-      'order/confirmed': 'Nhân viên',
-      'order/prepared': 'Nhân viên',
-      'order/on-the-way': 'Giao hàng',
-    },
-  },
+  flow: shopFlow(
+    { vi: 'Chờ soạn hàng', en: 'To prepare' },
+    { vi: 'Đã soạn hàng', en: 'Prepared' },
+    { vi: 'Soạn xong', en: 'Prepared' },
+  ),
 };
 
+/** A flower shop: Nhân viên arrange and take the orders, Giao hàng deliver and collect the cash; only the owner closes a driver's day and records a payment. */
+const FLOWERS_NHAN_VIEN: PermissionLayer = {
+  'customers.canView': true,
+  'customers.canCreate': true,
+  'customers.canEdit': true,
+  'products.canView': true,
+  'products.canCreate': true,
+  'products.canEdit': true,
+  'orders.canView': true,
+  'orders.canCreate': true,
+  'orders.canEdit': true,
+  'orders.canDelete': true,
+  'deliveries.canView': true,
+  'deliveries.canDelete': true,
+  'prices.canView': true,
+};
+
+const priced = (code: string, name: string, unit: string, price: number, size?: string) => ({
+  code,
+  name,
+  unit,
+  price,
+  stocked: false,
+  extra: size === undefined ? {} : { size },
+});
+
+const FLOWERS: DemoKind = {
+  key: 'flowers',
+  words:
+    'flowers: Tiệm hoa Mộc Lan (a flower shop: Nhân viên and Giao hàng, prices on, drivers collect the cash)',
+  settings: { colour: '#863b70', prices: true },
+  staff: {
+    base: NO_COMMON,
+    departments: [
+      { name: 'Nhân viên', permissions: FLOWERS_NHAN_VIEN, extra: {} },
+      { name: 'Giao hàng', permissions: { 'deliveries.canDeliver': true }, extra: {} },
+    ],
+    positions: [],
+    people: [
+      person('NV-002', 'Huỳnh Kim Ngân', 'Nhân viên', '0908200002'),
+      person('NV-003', 'Trương Bảo Vy', 'Nhân viên', '0908200003'),
+      person('NV-004', 'Lý Quốc Bảo', 'Giao hàng', '0908200004'),
+      person('NV-005', 'Phan Văn Tài', 'Giao hàng', '0908200005'),
+    ],
+  },
+  customers: {
+    fields: [
+      {
+        key: 'channel',
+        label: { vi: 'Kênh', en: 'Channel' },
+        kind: 'choice',
+        options: [
+          { value: 'facebook', label: { vi: 'Facebook', en: 'Facebook' } },
+          { value: 'tiktok', label: { vi: 'TikTok', en: 'TikTok' } },
+          { value: 'zalo', label: { vi: 'Zalo', en: 'Zalo' } },
+          { value: 'phone', label: { vi: 'Điện thoại', en: 'Phone' } },
+        ],
+        inList: true,
+      },
+    ],
+    records: [
+      {
+        code: 'KH-001',
+        name: 'Công ty TNHH Sao Việt',
+        extra: {
+          phone: '0908300001',
+          address: '72 Lê Thánh Tôn, Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+          channel: 'phone',
+          note: 'Hoa lễ tân mỗi tuần, nhận trước 9 giờ.',
+        },
+      },
+      {
+        code: 'KH-002',
+        name: 'Nhà hàng Hương Sen',
+        extra: {
+          phone: '0908300002',
+          address: '15 Nguyễn Văn Trỗi, Phú Nhuận, TP. Hồ Chí Minh',
+          channel: 'zalo',
+        },
+      },
+      {
+        code: 'KH-003',
+        name: 'Quán cà phê Mộc',
+        extra: {
+          phone: '0908300003',
+          address: '203 Phan Xích Long, Phú Nhuận, TP. Hồ Chí Minh',
+          channel: 'facebook',
+        },
+      },
+      {
+        code: 'KH-004',
+        name: 'Spa Ngọc Bích',
+        extra: {
+          phone: '0908300004',
+          address: '88 Trần Não, Bình An, Thủ Đức, TP. Hồ Chí Minh',
+          channel: 'tiktok',
+        },
+      },
+      {
+        code: 'KH-005',
+        name: 'Chị Thảo (khách quen)',
+        extra: {
+          phone: '0908300005',
+          address: '31/4 Bùi Viện, Phạm Ngũ Lão, Quận 1, TP. Hồ Chí Minh',
+          channel: 'facebook',
+          note: 'Hay đặt hoa sinh nhật, gọi trước khi giao.',
+        },
+      },
+    ],
+  },
+  products: {
+    fields: [
+      {
+        key: 'size',
+        label: { vi: 'Kích cỡ', en: 'Size' },
+        kind: 'choice',
+        options: [
+          { value: 'small', label: { vi: 'Nhỏ', en: 'Small' } },
+          { value: 'medium', label: { vi: 'Vừa', en: 'Medium' } },
+          { value: 'large', label: { vi: 'Lớn', en: 'Large' } },
+        ],
+        inList: true,
+      },
+    ],
+    records: [
+      priced('SP-001', 'Bó hồng đỏ 20 bông', 'bó', 450_000, 'medium'),
+      priced('SP-002', 'Bó tulip 10 bông', 'bó', 850_000, 'medium'),
+      priced('SP-003', 'Giỏ hoa sinh nhật', 'giỏ', 650_000, 'medium'),
+      priced('SP-004', 'Lẵng hoa khai trương hai tầng', 'lẵng', 1_800_000, 'large'),
+      priced('SP-005', 'Bình hoa để bàn', 'bình', 550_000, 'small'),
+      priced('SP-006', 'Hoa cưới cầm tay', 'bó', 1_200_000, 'small'),
+      priced('DV-001', 'Phí giao hàng nội thành', 'chuyến', 30_000),
+    ],
+  },
+  flow: shopFlow(
+    { vi: 'Chờ cắm hoa', en: 'To arrange' },
+    { vi: 'Đã cắm xong', en: 'Arranged' },
+    { vi: 'Cắm xong', en: 'Arranged' },
+  ),
+};
 /** The kinds, in the order `pnpm seed` offers them: `demo` first. A new kind is one more entry. */
-export const DEMO_KINDS: readonly DemoKind[] = [DEMO, CLOTH];
+export const DEMO_KINDS: readonly DemoKind[] = [DEMO, CLOTH, FLOWERS];
 
 /** The kind a word names, none where it names none. */
 export const demoKindOf = (key: string): DemoKind | undefined =>

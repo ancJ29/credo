@@ -18,7 +18,7 @@ import { addEmployeeRequestSchema, saveStaffSetupRequestSchema } from './staff';
 describe('the kinds of company a seed fills', () => {
   it('are named once each, the first being today’s demo, and one is found by its word alone', () => {
     const keys = DEMO_KINDS.map((kind) => kind.key);
-    expect(keys).toEqual(['demo', 'cloth']);
+    expect(keys).toEqual(['demo', 'cloth', 'flowers']);
     expect(new Set(keys).size).toBe(keys.length);
     expect(demoKindOf('cloth')).toBe(DEMO_KINDS[1]);
     expect(demoKindOf('toString')).toBeUndefined();
@@ -274,6 +274,94 @@ describe('the kinds of company a seed fills', () => {
         'Chờ lấy hàng',
         'Đang giao',
       ]);
+    });
+  });
+
+  describe('the flower shop', () => {
+    const flowers = DEMO_KINDS[2];
+    const setup = {
+      departments: flowers.staff.departments.map((unit, at) => ({ ...unit, id: demoId(at + 1) })),
+      positions: [],
+      base: flowers.staff.base,
+    };
+    const rights = (code: string) => {
+      const one = flowers.staff.people.find((person) => person.code === code)!;
+      const unit = setup.departments.find((department) => department.name === one.department)!;
+      return resolvePermissions(
+        layersOf(setup, { departmentId: unit.id, positionId: null, own: {} }),
+      );
+    };
+
+    it('sells with prices, in its own colour, with two groups and four people', () => {
+      expect(flowers.settings).toEqual({ colour: '#863b70', prices: true });
+      expect(flowers.staff.people.map((one) => [one.code, one.department])).toEqual([
+        ['NV-002', 'Nhân viên'],
+        ['NV-003', 'Nhân viên'],
+        ['NV-004', 'Giao hàng'],
+        ['NV-005', 'Giao hàng'],
+      ]);
+    });
+
+    it('lets nobody but the owner close a driver’s day or record a payment, and a driver deliver and nothing else', () => {
+      for (const code of ['NV-002', 'NV-003', 'NV-004', 'NV-005']) {
+        const mine = rights(code);
+        expect(mine['deliveries.canEdit'], code).toBe(false);
+        expect(mine['payments.canEdit'], code).toBe(false);
+      }
+      expect(PERMISSIONS.filter((right) => rights('NV-004')[right])).toEqual([
+        'deliveries.canDeliver',
+      ]);
+      const clerk = rights('NV-002');
+      for (const right of [
+        'orders.canView',
+        'orders.canCreate',
+        'orders.canEdit',
+        'orders.canDelete',
+        'deliveries.canView',
+        'deliveries.canDelete',
+        'prices.canView',
+      ] as const) {
+        expect(clerk[right], right).toBe(true);
+      }
+      expect(clerk['staff.canView']).toBe(false);
+    });
+
+    it('holds five customers, and six arrangements and a delivery fee, each with a price and no stock kept', () => {
+      expect(flowers.customers.records.map((one) => one.code)).toEqual([
+        'KH-001',
+        'KH-002',
+        'KH-003',
+        'KH-004',
+        'KH-005',
+      ]);
+      expect(flowers.customers.fields.map((field) => field.label.vi)).toEqual(['Kênh']);
+      expect(flowers.products.fields.map((field) => field.label.vi)).toEqual(['Kích cỡ']);
+      expect(flowers.products.records.map((one) => one.code)).toEqual([
+        'SP-001',
+        'SP-002',
+        'SP-003',
+        'SP-004',
+        'SP-005',
+        'SP-006',
+        'DV-001',
+      ]);
+      expect(flowers.products.records.every((one) => one.price !== undefined && !one.stocked)).toBe(
+        true,
+      );
+      expect(flowers.products.records[6].extra).toEqual({});
+    });
+
+    it('arranges in the shop’s turn and delivers in the drivers’, in four steps', () => {
+      const flow = flowers.flow!;
+      expect(flow.turns).toEqual(DEMO_KINDS[1].flow!.turns);
+      expect(flow.config.kinds['order'].statuses.map((status) => status.word.vi)).toEqual([
+        'Chờ cắm hoa',
+        'Đã cắm xong',
+        'Đang giao',
+        'Hoàn tất',
+      ]);
+      expect(flow.config.kinds['order'].statuses[1].act?.vi).toBe('Cắm xong');
+      expect(flow.config.rules).toEqual(DEMO_KINDS[1].flow!.config.rules);
     });
   });
 });
