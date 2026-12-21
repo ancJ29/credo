@@ -234,23 +234,23 @@ describe('seed: the steps area', () => {
     const state = made();
     const { status, out } = await run(state, {}, AREAS);
     expect(status).toBe(0);
-    expect(out.at(-1)).toBe('steps: set 6 own statuses and 4 rules');
+    expect(out.at(-1)).toBe('steps: set 8 own statuses and 3 rules');
     const [shop, drivers] = state.setup.departments;
     const order = state.flow!.kinds['order'];
     expect(order.statuses.map((status) => [status.key, status.turn])).toEqual([
+      ['draft', undefined],
       ['confirmed', shop.id],
       ['prepared', shop.id],
       ['on-the-way', drivers.id],
       ['fulfilled', undefined],
     ]);
-    expect(order.statuses[0].colour).toBe('hue-1');
-    expect(order.statuses[3]).not.toHaveProperty('colour');
+    expect(order.statuses[1].colour).toBe('hue-1');
+    expect(order.statuses[4]).not.toHaveProperty('colour');
     expect(state.flow!.kinds['request'].statuses.some((status) => 'turn' in status)).toBe(false);
     expect(state.flow!.rules.map((rule) => rule.key)).toEqual([
       'delivered-fulfils',
       'cancelled-frees',
       'on-its-way',
-      'back-to-wait',
     ]);
     const before = state.calls.length;
     const again = await run(state, {}, AREAS);
@@ -272,7 +272,7 @@ describe('seed: the steps area', () => {
     });
     const { status } = await run(state, {}, [...KIND, '--areas', 'flow']);
     expect(status).toBe(0);
-    expect(state.flow!.kinds['order'].statuses[0].turn).toBe(state.setup.departments[0].id);
+    expect(state.flow!.kinds['order'].statuses[1].turn).toBe(state.setup.departments[0].id);
   });
 
   it('a step that names a department the company does not hold stops the run, writing nothing', async () => {
@@ -290,7 +290,7 @@ describe('seed: the steps area', () => {
     const state = app();
     const { status, out } = await run(state, {}, [...KIND, '--areas', 'flow', '--check']);
     expect(status).toBe(0);
-    expect(out).toContain('would set the steps: 6 own statuses and 4 rules');
+    expect(out).toContain('would set the steps: 8 own statuses and 3 rules');
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
       'GET /api/flow-setup',
@@ -357,7 +357,7 @@ describe('seed: the cloth shop, whole', () => {
     expect(state.products).toHaveLength(8);
     expect(state.products.every((one) => one.price === undefined && !one.stocked)).toBe(true);
     expect(state.products[0].extra).toEqual({ size: 'S-M-L-XL', colour: 'Trắng, đen, xám' });
-    expect(out.at(-1)).toBe('steps: set 6 own statuses and 4 rules');
+    expect(out.at(-1)).toBe('steps: set 8 own statuses and 3 rules');
     // the password is in no line (the helper checks), and nothing of another company is named
     const again = await run(state, {}, [
       ...KIND,

@@ -205,6 +205,73 @@ const shopFlow = (
   },
 });
 
+/** The cloth shop's steps, in its own words: an order is a draft, confirmed ("Xác nhận") into "Chờ soạn hàng", prepared ("Soạn")
+ * into "Có hàng", then on its way; a note is a draft, started ("Bắt đầu giao") into "Đang giao", then delivered ("Đã giao"). */
+const CLOTH_FLOW: DemoFlow = {
+  config: {
+    kinds: {
+      order: {
+        statuses: [
+          { key: 'draft', stage: 'draft', word: { vi: 'Nháp', en: 'Draft' } },
+          {
+            key: 'confirmed',
+            stage: 'confirmed',
+            word: { vi: 'Chờ soạn hàng', en: 'To prepare' },
+            act: { vi: 'Xác nhận', en: 'Confirm' },
+          },
+          {
+            key: 'prepared',
+            stage: 'confirmed',
+            word: { vi: 'Có hàng', en: 'Ready' },
+            act: { vi: 'Soạn', en: 'Prepare' },
+          },
+          { key: 'on-the-way', stage: 'confirmed', word: { vi: 'Đang giao', en: 'On its way' } },
+          { key: 'fulfilled', stage: 'fulfilled', word: { vi: 'Hoàn tất', en: 'Done' } },
+        ],
+        moves: [
+          ['confirmed', 'prepared'],
+          ['confirmed', 'on-the-way'],
+          ['prepared', 'on-the-way'],
+          ['on-the-way', 'prepared'],
+        ],
+        confirmFirst: true,
+      },
+      request: {
+        statuses: [
+          { key: 'waiting', stage: 'waiting', word: { vi: 'Nháp', en: 'Draft' } },
+          {
+            key: 'picked-up',
+            stage: 'waiting',
+            word: { vi: 'Đang giao', en: 'On its way' },
+            colour: 'hue-3',
+            act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
+            actColour: 'hue-3',
+          },
+          {
+            key: 'delivered',
+            stage: 'delivered',
+            word: { vi: 'Đã giao', en: 'Delivered' },
+            act: { vi: 'Đã giao', en: 'Delivered' },
+          },
+        ],
+        moves: [['waiting', 'picked-up']],
+      },
+    },
+    rules: DEMO_OWN_STATUSES.rules
+      .filter((rule) => rule.key !== 'back-to-wait')
+      .map((rule) =>
+        rule.key === 'cancelled-frees'
+          ? { ...rule, then: { link: 'order', status: 'prepared' } }
+          : rule,
+      ),
+  },
+  turns: {
+    'order/confirmed': 'Nhân viên',
+    'order/prepared': 'Nhân viên',
+    'order/on-the-way': 'Giao hàng',
+  },
+};
+
 const CLOTH: DemoKind = {
   key: 'cloth',
   words:
@@ -320,11 +387,7 @@ const CLOTH: DemoKind = {
     })),
     start: {},
   },
-  flow: shopFlow(
-    { vi: 'Chờ soạn hàng', en: 'To prepare' },
-    { vi: 'Đã soạn hàng', en: 'Prepared' },
-    { vi: 'Soạn xong', en: 'Prepared' },
-  ),
+  flow: CLOTH_FLOW,
 };
 
 /** A flower shop: Nhân viên arrange and take the orders, Giao hàng deliver and collect the cash; only the owner closes a driver's day and records a payment. */
