@@ -13,17 +13,17 @@ Find the task, paste its block, read the line under it. A task marked **in the c
 in the app; one marked **no command yet** has none anywhere in this repository. The why of every step is
 in the runbook, [`ops/README.md`](../ops/README.md), and where the two differ the runbook wins.
 
-| You meet it | Section |
-| --- | --- |
+| You meet it                                    | Section                                      |
+| ---------------------------------------------- | -------------------------------------------- |
 | once, on a new machine, account or environment | [Once, the first time](#once-the-first-time) |
-| any day | [Everyday](#everyday) |
-| a change to ship | [A change to ship](#a-change-to-ship) |
-| a client or a demo copy | [A client](#a-client) |
-| the people who run credo | [Operators](#operators) |
-| ridge down for the weekend and back | [Ridge down and back](#ridge-down-and-back) |
-| something wrong | [Something wrong](#something-wrong) |
-| records to put back | [Restore](#restore) |
-| more room for companies | [More boxes](#more-boxes) |
+| any day                                        | [Everyday](#everyday)                        |
+| a change to ship                               | [A change to ship](#a-change-to-ship)        |
+| a client or a demo copy                        | [A client](#a-client)                        |
+| the people who run credo                       | [Operators](#operators)                      |
+| ridge down for the weekend and back            | [Ridge down and back](#ridge-down-and-back)  |
+| something wrong                                | [Something wrong](#something-wrong)          |
+| records to put back                            | [Restore](#restore)                          |
+| more room for companies                        | [More boxes](#more-boxes)                    |
 
 Ridge is the one shared environment on AWS where somebody can check a piece without reading its code; a
 piece's card is in [Check a piece yourself, without code](partners/what-credo-has.md#check-a-piece-yourself-without-code).
@@ -266,7 +266,9 @@ cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" 
 
 `--kind` names what the company is filled with: `demo` (today's demo company, Minh Phát: three departments, 38 people, six customers, seven products) or
 `cloth` (Quần áo sỉ Thanh Hằng, a wholesale cloth shop: the departments Nhân viên and Giao hàng, five people, six customers, four of them
-with a nhà xe in their address book, eight products without a price, its own steps "Chờ soạn hàng", "Đã soạn hàng", "Đang giao", and prices off). A
+with a nhà xe in their address book, eight products without a price, its own steps "Chờ soạn hàng", "Đã soạn hàng", "Đang giao", and prices off) or
+`flowers` (Tiệm hoa Mộc Lan, a flower shop: Nhân viên and Giao hàng, four people, five customers, six arrangements and a delivery fee, each priced, its own steps
+"Chờ cắm hoa", "Đã cắm xong", "Đang giao", prices on; the drivers collect the cash and only the owner closes a driver's day or records a payment). A
 kind is one entry in `shared/src/demo-kinds.ts`; a new kind is one more entry. Without `--kind` the first question is which kind (Enter is `demo`).
 Then one screen of checkboxes: settings, staff, customers, products and flow (the steps), all ticked (arrows or j and k move, space ticks, 1 to 5 tick a line,
 `a` ticks all or none, Enter goes on, `q` or Esc stops), and the line that gives the same run without the questions is printed, for
