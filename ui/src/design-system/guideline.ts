@@ -4897,11 +4897,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The page’s add: its words and the address it opens or the press it does; none draws the title alone.',
         },
-        {
-          prop: 'back',
-          is: 'content',
-          line: 'The way back before the title: More’s, for a page a row of the More page opened; none draws none.',
-        },
       ],
       decides: [{ what: 'The icon’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] }],
       fixes: [
@@ -4912,7 +4907,6 @@ export const GUIDELINE: {
       states: [
         { name: 'Title and add', line: 'The title and its “+” at the end.' },
         { name: 'Title alone', line: 'The title, and nothing to add.' },
-        { name: 'With a way back', line: 'The way back before the title, and the “+” at the end.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/ListTitleRow.test.tsx' },

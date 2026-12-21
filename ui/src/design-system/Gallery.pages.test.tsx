@@ -635,9 +635,9 @@ describe('Gallery', () => {
       );
     });
 
-    it('the list title row draws its title and "+", the title alone and the way back', () => {
+    it('the list title row draws its title and "+", and the title alone', () => {
       open(`${BASE}/organisms/list-title-row`);
-      expect(stateNames()).toEqual(['Title and add', 'Title alone', 'With a way back']);
+      expect(stateNames()).toEqual(['Title and add', 'Title alone']);
       const plain = onPhone('Title and add, at the phone’s width');
       expect(
         plain.getByRole('heading', { level: 2, name: words.staff.title }).getAttribute('style'),
