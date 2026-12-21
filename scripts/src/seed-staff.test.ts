@@ -168,7 +168,7 @@ describe('seed: the staff area', () => {
   it('an app that cannot be reached is a refusal', async () => {
     const out: string[] = [];
     const err: string[] = [];
-    const status = await runSeed(['--areas', 'staff'], {
+    const status = await runSeed(['--kind', 'demo', '--areas', 'staff'], {
       out: (l) => out.push(l),
       err: (l) => err.push(l),
       ask: (q) => Promise.resolve(q.includes('address') ? 'https://ridge.example.test' : CODE),
@@ -182,7 +182,7 @@ describe('seed: the staff area', () => {
 
   it('uses the real fetch where none is given', async () => {
     const err: string[] = [];
-    const status = await runSeed(['--areas', 'staff'], {
+    const status = await runSeed(['--kind', 'demo', '--areas', 'staff'], {
       out: () => undefined,
       err: (l) => err.push(l),
       ask: (q) => Promise.resolve(q.includes('address') ? 'http://127.0.0.1:9' : CODE),
@@ -242,7 +242,7 @@ describe('seed: the staff area', () => {
 
   it('rethrows what is not its own', async () => {
     await expect(
-      runSeed(['--areas', 'staff'], {
+      runSeed(['--kind', 'demo', '--areas', 'staff'], {
         out: () => undefined,
         err: () => undefined,
         ask: () => Promise.reject(new Error('stdin closed')),
@@ -365,9 +365,11 @@ describe('seed: the staff area', () => {
   it('sends a company only the fields it has, and says what it left out', async () => {
     const state = app();
     const { out } = await run(state);
-    expect(out).toContain("left out: the demo's own fields (the company does not have them)");
+    expect(out).toContain(
+      "left out: the kind's own fields of people (the company does not have them)",
+    );
     expect(out).toContain("left out: personal items the company's switches turn off");
-    expect(out).toContain("left out: the demo's per-person permissions");
+    expect(out).toContain("left out: the kind's per-person permissions");
     const sent = state.bodies.filter((b) => b.includes('"code":"EMP-'));
     expect(sent).toHaveLength(ALL.length);
     for (const body of sent) {
@@ -392,7 +394,7 @@ describe('seed: the staff area', () => {
     });
     const { out } = await run(state);
     expect(out.filter((l) => l.startsWith('left out:'))).toEqual([
-      "left out: the demo's per-person permissions",
+      "left out: the kind's per-person permissions",
     ]);
     const five = state.bodies.find((b) => b.includes('"code":"EMP-0005"'))!;
     expect(five).toContain('"contract":"permanent"');

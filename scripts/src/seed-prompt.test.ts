@@ -300,7 +300,7 @@ describe('a stop at a prompt of the command', () => {
     const state = app();
     const out: string[] = [];
     const err: string[] = [];
-    const running = runSeed(['--areas', 'staff'], {
+    const running = runSeed(['--kind', 'demo', '--areas', 'staff'], {
       out: (l) => out.push(l),
       err: (l) => err.push(l),
       ask: t.prompt.ask,
@@ -319,7 +319,7 @@ describe('a stop at a prompt of the command', () => {
     const t = terminal();
     const state = app();
     const err: string[] = [];
-    const running = runSeed([], {
+    const running = runSeed(['--kind', 'demo'], {
       out: () => undefined,
       err: (l) => err.push(l),
       ask: t.prompt.ask,

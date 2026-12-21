@@ -256,21 +256,31 @@ and what each may do (see, add, change and cancel, record by record), custom fie
 people in each unit as counts. Credo ticks a department's or a position's rights there, never one person's. A save is made in
 the root's place without signing in as it, and a conflict shows the newer setup.
 
-### Fill a company with the demo's staff, customers and products
+### Fill a company with a kind of shop (the demo, or a trade's)
+
+First make the company in the console ("Thêm công ty"); this fills it.
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && pnpm seed
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && pnpm seed --kind cloth
 ```
 
-It first shows one screen of checkboxes, staff, customers and products all ticked (arrows or j and k move, space ticks, 1 to 3 tick a line,
-`a` ticks all or none, Enter goes on, `q` or Esc stops), and prints the line that gives the same run without the question, for
-example `pnpm seed --areas customers`. Then it asks for the app's address, the company's code and the company's root password (typed,
-and shown nowhere; the 12-character one the sign-up's approval showed once, or the one set under "New root password"), and signs in as that root by the name `root`, which needs the company's code and password sign-in on. It fills staff, customers and products: stock, orders, deliveries and day closes stay empty on ridge (the demo gives its products no starting stock, so none is received; the company's own people receive goods). It adds only what the company does not hold: a department or position missing by name, a
-person missing by code, one of the demo's six customers (`KH-001` to `KH-006`) and one of its seven products (`DV-001`, `VT-001` to `VT-006`, with the unit, the price and the own fields the company has) missing by code. Nothing is changed or removed, a second
+`--kind` names what the company is filled with: `demo` (today's demo company, Minh Phát: three departments, 38 people, six customers, seven products) or
+`cloth` (Quần áo sỉ Thanh Hằng, a wholesale cloth shop: the departments Nhân viên and Giao hàng, five people, six customers, four of them
+with a nhà xe in their address book, eight products without a price, its own steps "Chờ soạn hàng", "Đã soạn hàng", "Đang giao", and prices off). A
+kind is one entry in `shared/src/demo-kinds.ts`; a new kind is one more entry. Without `--kind` the first question is which kind (Enter is `demo`).
+Then one screen of checkboxes: settings, staff, customers, products and flow (the steps), all ticked (arrows or j and k move, space ticks, 1 to 5 tick a line,
+`a` ticks all or none, Enter goes on, `q` or Esc stops), and the line that gives the same run without the questions is printed, for
+example `pnpm seed --kind cloth --areas customers`. Then it asks for the app's address, the company's code and the company's root password (typed,
+and shown nowhere; the 12-character one the sign-up's approval showed once, or the one set under "New root password"), and signs in as that root by the name `root`, which needs the company's code and password sign-in on.
+It sets and adds only what the company has not chosen or does not hold, the areas in the order settings, staff, customers, products, flow:
+the prices and the colour where the company chose none (the colour while it is still credo's own); the company's common rights (Quyền chung) where every right
+is still ticked (a person in no department, or a driver, would hold them all), so each department then holds only what it names; a department or position missing by name; a
+person missing by code; the kind's own fields of customers and of products missing by key, before their records; a customer and a product missing by code, with the unit, the price where the kind keeps prices and the own fields the company has; the kind's own steps where the company saved none, each step's turn the department the kind names.
+Stock, orders, deliveries and day closes stay empty (the company's own people receive goods and make orders). Whatever a person changed stays, said in one line. A second
 run adds nothing, and the session is signed out at the end, Ctrl-C included. `--check` signs in, says what it would add (`would add
-...`) and adds nothing; a code held by a person who left it cannot see. You will see `signed in as the root of` the code, one line for
-each thing added, `people: N added, N already there` and `customers: N added, N already there`, `products: N added, N already there` (or `nothing to add`). Exit 2 means an
-answer that was no good (or no answer to the screen in 5 minutes) and nothing was added.
+...`, `would set ...`) and adds nothing; a code held by a person who left it cannot see. You will see `signed in as the root of` the code, one line for
+each thing set or added, `people: N added, N already there` and `customers: N added, N already there`, `products: N added, N already there` (or `nothing to add`). Exit 2 means an
+answer that was no good (or no answer to a question in 5 minutes) and nothing was added.
 
 ### Pick the box a new client lives on
 

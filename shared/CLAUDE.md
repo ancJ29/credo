@@ -56,7 +56,7 @@ Copy `lists.ts` for a shape and its bounds: `customerSchema` and the type `Custo
   (`normalise`, `colour`), as the code holds, so a search for one `normalise…` finds them all.
 - **SH7. Imports run one way.** An area imports areas beneath it and nothing imports it back, which `tsort` over the files' imports shows (it finds no cycle); the
   bottom ones import no area (`shared/src/config.ts`, `shared/src/permissions.ts`, `shared/src/equal.ts`, `shared/src/hash.ts` and `shared/src/widths.ts` among them, as that run lists them; `shared/src/records.ts` takes one type from `config.ts`). Nothing imports `demo`, which is data
-  and reached by `@credo/shared/demo` alone. A new area imports the existing ones and none imports it.
+  and reached by `@credo/shared/demo` alone (and `demo-kinds`, the kinds of company `pnpm seed --kind` fills, which imports `demo` and is reached by `@credo/shared/demo-kinds` alone). A new area imports the existing ones and none imports it.
 - **SH8. A record of a list says its form, `schemaVersion`, and a kind's forms are one list** (`KINDS`,
   `shared/src/kinds.ts`). Only a change that an old record must be converted for adds a form: at the end of the list, with a
   version of its own (date, time, four random hex digits) and the migration from the form before it. The list's order counts,

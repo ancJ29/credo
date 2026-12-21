@@ -1,5 +1,4 @@
 import {
-  type Employee,
   employeeRoutes,
   copyRoute,
   type StaffCopy,
@@ -7,17 +6,21 @@ import {
   normaliseEmployeeCode,
   ROUTES,
   staffConfig,
+  PERMISSIONS,
   staffSetupDocSchema,
   type StaffFields,
   type StaffUnit,
   type StaffSetup,
   addEmployeeReplySchema,
 } from '@credo/shared';
-import { DEMO_EMPLOYEES, DEMO_MORE_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import type { DemoPerson, DemoUnit } from '@credo/shared/demo-kinds';
 import { type SeedCtx, Stop } from './seed-prompt';
 
-/** The local demo's people, in its order: the eight, then the thirty more. */
-const DEMO_PEOPLE = [...DEMO_EMPLOYEES, ...DEMO_MORE_EMPLOYEES];
+/** Whether two layers say the same, a right left out being the same as off. */
+const sameLayer = (
+  a: Record<string, boolean | undefined>,
+  b: Record<string, boolean | undefined>,
+) => PERMISSIONS.every((right) => (a[right] ?? false) === (b[right] ?? false));
 
 const unitLink = (units: readonly StaffUnit[], name: string | undefined) =>
   units.find((unit) => unit.name.trim() === name?.trim())?.id;
@@ -25,14 +28,20 @@ const unitLink = (units: readonly StaffUnit[], name: string | undefined) =>
 /** What the demo's people carry that a company may not hold, named once each when a person is sent without it. */
 type Left = 'fields' | 'personal' | 'permissions';
 const LEFT_OUT: Record<Left, string> = {
-  fields: "left out: the demo's own fields (the company does not have them)",
+  fields: "left out: the kind's own fields of people (the company does not have them)",
   personal: "left out: personal items the company's switches turn off",
-  permissions: "left out: the demo's per-person permissions",
+  permissions: "left out: the kind's per-person permissions",
 };
 
+/** Whether a company's common rights (Quyền chung) still tick every right: what a new company is made with. */
+const ticksEverything = (base: Record<string, boolean | undefined>) =>
+  PERMISSIONS.every((right) => base[right] === true);
+
 /**
- * The staff area of `pnpm seed`: adds the demo's departments, positions and people to the company
- * the run is signed in to, and only what the company does not hold: a department or position
+ * The staff area of `pnpm seed`: adds the kind's departments, positions and people to the company
+ * the run is signed in to, and only what the company does not hold: the company's common rights (Quyền chung), set to
+ * the kind's where every right is still ticked (a person given no department would hold them all), left as they are
+ * where somebody changed them (said in one line); a department or position
  * missing by name, a person missing by code (by name too, where the company numbers its codes in
  * its own way; a code the app says is taken, by a person who left, counts as held). A person is sent
  * with the fields the company has; what is left out is said in one line a kind. Nothing is changed
@@ -40,7 +49,15 @@ const LEFT_OUT: Record<Left, string> = {
  * (`would add ...`) and makes no call that writes; a code the app holds for a person who left it
  * cannot tell, so a run may add one fewer than the check said.
  */
-export async function seedStaff({ call, read, auth, out, check, tally }: SeedCtx): Promise<void> {
+export async function seedStaff({
+  call,
+  read,
+  auth,
+  out,
+  check,
+  tally,
+  kind,
+}: SeedCtx): Promise<void> {
   // The setup: units missing by name are added; every stored one is sent back as read.
   const stored = read(
     staffSetupDocSchema,
@@ -54,22 +71,28 @@ export async function seedStaff({ call, read, auth, out, check, tally }: SeedCtx
     permissions: unit.permissions,
     extra: unit.extra,
   });
-  const fresh = (kind: 'departments' | 'positions') =>
-    DEMO_STAFF_SETUP[kind].filter((unit) => unitLink(setup[kind], unit.name) === undefined);
+  const fresh = (part: 'departments' | 'positions') =>
+    kind.staff[part].filter((unit) => unitLink(setup[part], unit.name) === undefined);
   const [newDepartments, newPositions] = [fresh('departments'), fresh('positions')];
-  const setupAdds = newDepartments.length + newPositions.length;
+  const emptied = setup.base !== undefined && ticksEverything(setup.base);
+  if (setup.base !== undefined && !emptied && !sameLayer(setup.base, kind.staff.base)) {
+    out('setup: the common rights (Quyền chung) were changed by the company; left as they are');
+  }
+  const setupAdds = newDepartments.length + newPositions.length + (emptied ? 1 : 0);
   if (setupAdds === 0) {
     out('setup: nothing to add');
   } else if (check) {
+    if (emptied) out('would set the common rights (Quyền chung) to the kind’s');
     for (const unit of newDepartments) out(`would add the department ${unit.name}`);
     for (const unit of newPositions) out(`would add the position ${unit.name}`);
   } else {
-    const unit = ({ name, permissions, extra }: StaffUnit) => ({ name, permissions, extra });
+    const unit = ({ name, permissions, extra }: DemoUnit) => ({ name, permissions, extra });
     const saved = read(
       staffSetupDocSchema,
       await call('PUT', ROUTES.staffSetup, auth, {
         setup: {
           ...setup,
+          ...(emptied ? { base: kind.staff.base } : {}),
           departments: [...setup.departments.map(keep), ...newDepartments.map(unit)],
           positions: [...setup.positions.map(keep), ...newPositions.map(unit)],
         },
@@ -78,6 +101,8 @@ export async function seedStaff({ call, read, auth, out, check, tally }: SeedCtx
       'the saved staff setup',
     );
     setup = saved.setup;
+    if (emptied)
+      out('setup: the common rights (Quyền chung) set to the kind’s (they ticked every right)');
     for (const unit of newDepartments) out(`setup: added the department ${unit.name}`);
     for (const unit of newPositions) out(`setup: added the position ${unit.name}`);
   }
@@ -95,7 +120,7 @@ export async function seedStaff({ call, read, auth, out, check, tally }: SeedCtx
   let added = 0;
   let held = 0;
   if (!check) tally.staff = 0;
-  for (const person of DEMO_PEOPLE) {
+  for (const person of kind.staff.people) {
     if (
       codes.has(normaliseEmployeeCode(person.code)) ||
       (ownNumbering && names.has(person.name.trim().toLowerCase()))
@@ -139,7 +164,7 @@ export async function seedStaff({ call, read, auth, out, check, tally }: SeedCtx
       out(`locked ${person.code}`);
     }
   }
-  for (const kind of left) out(LEFT_OUT[kind]);
+  for (const what of left) out(LEFT_OUT[what]);
   out(
     added === 0 && setupAdds === 0
       ? `nothing to add: all ${held} people are there`
@@ -148,7 +173,7 @@ export async function seedStaff({ call, read, auth, out, check, tally }: SeedCtx
 }
 
 /** The personal items and the person's own words a company holds, by what its setup switches on. */
-function addRequest(person: Employee, setup: StaffSetup, left: Set<Left>) {
+function addRequest(person: DemoPerson, setup: StaffSetup, left: Set<Left>) {
   const { fields, customFields } = staffConfig(setup);
   const kept = new Set<string>(['phone', 'note', ...customFields.map((field) => field.key)]);
   if (fields.personalPhone) kept.add('personalPhone');
@@ -171,7 +196,7 @@ function addRequest(person: Employee, setup: StaffSetup, left: Set<Left>) {
     extra,
     ...(shortName === undefined ? {} : { shortName }),
     ...(Object.keys(personal).length === 0 ? {} : { personal }),
-    departmentId: unitLink(setup.departments, person.department?.name) ?? null,
-    positionId: unitLink(setup.positions, person.position?.name) ?? null,
+    departmentId: unitLink(setup.departments, person.department ?? undefined) ?? null,
+    positionId: unitLink(setup.positions, person.position ?? undefined) ?? null,
   };
 }

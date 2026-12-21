@@ -1,0 +1,351 @@
+import { PERMISSIONS, startingConfig } from '@credo/shared';
+import { DEMO_KINDS } from '@credo/shared/demo-kinds';
+import { describe, expect, it } from 'vitest';
+import { app, emptySetup, run, unit } from './seed-support';
+
+const [DEMO, CLOTH] = DEMO_KINDS;
+const EVERY_RIGHT = Object.fromEntries(PERMISSIONS.map((right) => [right, true]));
+/** A company as the console makes it: no department, every right ticked in the common layer. */
+const made = () => app({ setup: { ...emptySetup(), base: EVERY_RIGHT }, version: 'v1' });
+const KIND = ['--kind', 'cloth'];
+
+describe('seed: the settings area', () => {
+  const AREAS = [...KIND, '--areas', 'settings'];
+
+  it('sets the prices and the colour where the company chose neither, and says each', async () => {
+    const state = app();
+    const { status, out, err } = await run(state, {}, AREAS);
+    expect(status).toBe(0);
+    expect(err).toEqual([]);
+    expect(state.config).toMatchObject({ prices: false, colour: '#484dae', name: 'Acme' });
+    expect(out.slice(1)).toEqual([
+      'settings: set prices not required',
+      'settings: set the colour #484dae',
+    ]);
+    expect(state.calls).toEqual([
+      'POST /api/auth/sign-in',
+      'GET /api/config',
+      'PUT /api/config',
+      'POST /api/auth/sign-out',
+    ]);
+  });
+
+  it('a second run sets nothing, and a choice of the company stays with one line each', async () => {
+    const state = app();
+    await run(state, {}, AREAS);
+    const again = await run(state, {}, AREAS);
+    expect(again.out.at(-1)).toBe('settings: nothing to set');
+    expect(state.calls.filter((call) => call === 'PUT /api/config')).toHaveLength(1);
+
+    // the company chose to require prices and its own colour: both stay
+    const chose = app({ config: { ...startingConfig('Acme'), prices: true, colour: '#aa0000' } });
+    const kept = await run(chose, {}, AREAS);
+    expect(kept.out.slice(1)).toEqual([
+      'settings: prices left as the company chose them (required)',
+      'settings: the colour left as the company chose it (#aa0000)',
+      'settings: nothing to set',
+    ]);
+    expect(chose.calls).not.toContain('PUT /api/config');
+
+    // the same as the kind's, in other letters: nothing to say
+    const same = app({ config: { ...startingConfig('Acme'), prices: false, colour: '#484DAE' } });
+    expect((await run(same, {}, AREAS)).out.slice(1)).toEqual(['settings: nothing to set']);
+  });
+
+  it('the demo’s colour is credo’s own, so only its prices are set, and a colour the company chose is left', async () => {
+    const state = app();
+    const { out } = await run(state, {}, ['--kind', 'demo', '--areas', 'settings']);
+    expect(out.slice(1)).toEqual(['settings: set prices required']);
+    expect(state.config.colour).toBe(startingConfig('Acme').colour);
+    const off = app({ config: { ...startingConfig('Acme'), prices: false } });
+    expect((await run(off, {}, ['--kind', 'demo', '--areas', 'settings'])).out).toContain(
+      'settings: prices left as the company chose them (not required)',
+    );
+    const own = app({ config: { ...startingConfig('Acme'), colour: '#aa0000' } });
+    expect((await run(own, {}, ['--kind', 'demo', '--areas', 'settings'])).out).toContain(
+      'settings: the colour left as the company chose it (#aa0000)',
+    );
+  });
+
+  it('--check says what it would set and writes nothing', async () => {
+    const state = app();
+    const { status, out } = await run(state, {}, [...AREAS, '--check']);
+    expect(status).toBe(0);
+    expect(out.slice(1, 3)).toEqual([
+      'would set prices not required',
+      'would set the colour #484dae',
+    ]);
+    expect(state.calls).toEqual([
+      'POST /api/auth/sign-in',
+      'GET /api/config',
+      'POST /api/auth/sign-out',
+    ]);
+    expect(state.config).toEqual(startingConfig('Acme'));
+  });
+
+  it('a refused save stops the run, an unreadable answer is a refusal, and the next area’s refusal says how many were set', async () => {
+    const refused = app({
+      refuse: { 'PUT /api/config': { status: 403, body: { error: 'Forbidden' } } },
+    });
+    const a = await run(refused, {}, AREAS);
+    expect(a.status).toBe(1);
+    expect(a.err).toEqual(['PUT /api/config was refused with 403: Forbidden']);
+    const unread = app({ refuse: { 'GET /api/config': { status: 200, body: {} } } });
+    expect((await run(unread, {}, AREAS)).err).toEqual([
+      "the app's answer for the settings could not be read",
+    ]);
+    const unsaved = app({ refuse: { 'PUT /api/config': { status: 200, body: {} } } });
+    expect((await run(unsaved, {}, AREAS)).err).toEqual([
+      "the app's answer for the saved settings could not be read",
+    ]);
+    const later = app({
+      refuse: { 'GET /api/staff-setup': { status: 403, body: { error: 'Forbidden' } } },
+    });
+    const b = await run(later, {}, [...KIND, '--areas', 'settings,staff']);
+    expect(b.err).toEqual([
+      'GET /api/staff-setup was refused with 403: Forbidden',
+      'stopped after adding 2 settings',
+    ]);
+  });
+});
+
+describe('seed: the common rights (Quyền chung)', () => {
+  const AREAS = [...KIND, '--areas', 'staff'];
+
+  it('are set to the kind’s where every right is still ticked, and a person given the driver’s department holds one right', async () => {
+    const state = made();
+    const { status, out } = await run(state, {}, AREAS);
+    expect(status).toBe(0);
+    expect(out).toContain(
+      'setup: the common rights (Quyền chung) set to the kind’s (they ticked every right)',
+    );
+    expect(state.setup.base).toEqual({ 'prices.canView': false });
+    expect(state.setup.departments.map((one) => one.name)).toEqual(['Nhân viên', 'Giao hàng']);
+    expect(state.employees.map((one) => [one.code, one.department?.name])).toEqual(
+      CLOTH.staff.people.map((one) => [one.code, one.department]),
+    );
+    expect(out.at(-1)).toBe('people: 5 added, 0 already there');
+    expect(out.filter((line) => line.startsWith('left out'))).toEqual([]);
+    // a second run says nothing of them
+    const again = await run(state, {}, AREAS);
+    expect(again.out).toContain('setup: nothing to add');
+    expect(again.out.some((line) => line.includes('Quyền chung'))).toBe(false);
+    expect(state.calls.filter((call) => call === 'PUT /api/staff-setup')).toHaveLength(1);
+  });
+
+  it('--check says it would set them and writes nothing', async () => {
+    const state = made();
+    const { out } = await run(state, {}, [...AREAS, '--check']);
+    expect(out).toContain('would set the common rights (Quyền chung) to the kind’s');
+    expect(state.calls).not.toContain('PUT /api/staff-setup');
+    expect(state.setup.base).toEqual(EVERY_RIGHT);
+  });
+
+  it('stay as the company has them where somebody changed them, one line, and where it holds none', async () => {
+    const full = {
+      departments: CLOTH.staff.departments.map(unit),
+      positions: [],
+      extra: {},
+    };
+    const changed = app({
+      setup: { ...full, base: { 'orders.canView': true } },
+      version: 'v1',
+    });
+    const a = await run(changed, {}, AREAS);
+    expect(a.out).toContain(
+      'setup: the common rights (Quyền chung) were changed by the company; left as they are',
+    );
+    expect(a.out).toContain('setup: nothing to add');
+    expect(changed.setup.base).toEqual({ 'orders.canView': true });
+    expect(changed.calls).not.toContain('PUT /api/staff-setup');
+
+    const same = app({ setup: { ...full, base: CLOTH.staff.base }, version: 'v1' });
+    expect((await run(same, {}, AREAS)).out.some((line) => line.includes('Quyền chung'))).toBe(
+      false,
+    );
+
+    // a company that holds no common layer has nothing to set and nothing to say
+    const none = app({ setup: { ...full }, version: 'v1' });
+    expect((await run(none, {}, AREAS)).out.some((line) => line.includes('Quyền chung'))).toBe(
+      false,
+    );
+  });
+
+  it('a department a person changed keeps its rights, and the kind’s other department is added', async () => {
+    const own = unit({ name: 'Nhân viên', permissions: { 'orders.canView': true }, extra: {} });
+    const state = app({
+      setup: { departments: [own], positions: [], base: EVERY_RIGHT, extra: {} },
+      version: 'v1',
+    });
+    await run(state, {}, AREAS);
+    expect(state.setup.departments.map((one) => one.name)).toEqual(['Nhân viên', 'Giao hàng']);
+    expect(state.setup.departments[0].permissions).toEqual({ 'orders.canView': true });
+    expect(state.setup.departments[0].id).toBe(own.id);
+  });
+});
+
+describe('seed: the steps area', () => {
+  const AREAS = [...KIND, '--areas', 'staff,flow'];
+
+  it('gives the order and the note the kind’s steps, each turn the id of its department, and a second run sets nothing', async () => {
+    const state = made();
+    const { status, out } = await run(state, {}, AREAS);
+    expect(status).toBe(0);
+    expect(out.at(-1)).toBe('steps: set 6 own statuses and 4 rules');
+    const [shop, drivers] = state.setup.departments;
+    const order = state.flow!.kinds['order'];
+    expect(order.statuses.map((status) => [status.key, status.turn])).toEqual([
+      ['confirmed', shop.id],
+      ['prepared', shop.id],
+      ['on-the-way', drivers.id],
+      ['fulfilled', undefined],
+    ]);
+    expect(order.statuses[0].colour).toBe('hue-1');
+    expect(order.statuses[3]).not.toHaveProperty('colour');
+    expect(state.flow!.kinds['request'].statuses.some((status) => 'turn' in status)).toBe(false);
+    expect(state.flow!.rules.map((rule) => rule.key)).toEqual([
+      'delivered-fulfils',
+      'cancelled-frees',
+      'on-its-way',
+      'back-to-wait',
+    ]);
+    const before = state.calls.length;
+    const again = await run(state, {}, AREAS);
+    expect(again.out.at(-1)).toBe('steps: the company saved its own; left as they are');
+    expect(state.calls.slice(before).filter((call) => call.startsWith('PUT'))).toEqual([]);
+  });
+
+  it('matches a department by its name as the settings file does, trimmed', async () => {
+    const state = app({
+      setup: {
+        departments: CLOTH.staff.departments.map((one) => ({
+          ...unit(one),
+          name: ` ${one.name} `,
+        })),
+        positions: [],
+        extra: {},
+      },
+      version: 'v1',
+    });
+    const { status } = await run(state, {}, [...KIND, '--areas', 'flow']);
+    expect(status).toBe(0);
+    expect(state.flow!.kinds['order'].statuses[0].turn).toBe(state.setup.departments[0].id);
+  });
+
+  it('a step that names a department the company does not hold stops the run, writing nothing', async () => {
+    const state = app();
+    const { status, err } = await run(state, {}, [...KIND, '--areas', 'flow']);
+    expect(status).toBe(1);
+    expect(err).toEqual([
+      'the steps name departments the company does not hold (Nhân viên, Giao hàng); add the staff first',
+    ]);
+    expect(state.flow).toBeNull();
+    expect(state.calls).not.toContain('PUT /api/flow-setup');
+  });
+
+  it('--check says what it would set, reading no staff setup and writing nothing', async () => {
+    const state = app();
+    const { status, out } = await run(state, {}, [...KIND, '--areas', 'flow', '--check']);
+    expect(status).toBe(0);
+    expect(out).toContain('would set the steps: 6 own statuses and 4 rules');
+    expect(state.calls).toEqual([
+      'POST /api/auth/sign-in',
+      'GET /api/flow-setup',
+      'POST /api/auth/sign-out',
+    ]);
+  });
+
+  it('a kind with no steps of its own keeps credo’s, and calls nothing about them', async () => {
+    const state = app();
+    const { status, out } = await run(state, {}, ['--kind', 'demo', '--areas', 'flow']);
+    expect(status).toBe(0);
+    expect(out).toContain('steps: this kind keeps credo’s own steps');
+    expect(state.calls.filter((call) => call.includes('flow'))).toEqual([]);
+    expect(DEMO.flow).toBeNull();
+  });
+
+  it('a refused or unreadable answer is a refusal, and the count of a stop says how many steps were set', async () => {
+    const unread = app({ refuse: { 'GET /api/flow-setup': { status: 200, body: {} } } });
+    expect((await run(unread, {}, [...KIND, '--areas', 'flow'])).err).toEqual([
+      "the app's answer for the steps could not be read",
+    ]);
+    const unsaved = made();
+    unsaved.refuse['PUT /api/flow-setup'] = { status: 200, body: {} };
+    expect((await run(unsaved, {}, AREAS)).err).toEqual([
+      "the app's answer for the saved steps could not be read",
+      'stopped after adding 5 people and 0 steps',
+    ]);
+    const refused = made();
+    refused.refuse['PUT /api/flow-setup'] = { status: 403, body: { error: 'Forbidden' } };
+    const stopped = await run(refused, {}, AREAS);
+    expect(stopped.err).toEqual([
+      'PUT /api/flow-setup was refused with 403: Forbidden',
+      'stopped after adding 5 people and 0 steps',
+    ]);
+  });
+});
+
+describe('seed: the cloth shop, whole', () => {
+  it('fills a company as the console makes it: settings, staff, customers, products and steps, each said, and a second run adds nothing', async () => {
+    const state = made();
+    const { status, out, err } = await run(state, {}, [
+      ...KIND,
+      '--areas',
+      'settings,staff,customers,products,flow',
+    ]);
+    expect(status).toBe(0);
+    expect(err).toEqual([]);
+    expect(state.config).toMatchObject({ prices: false, colour: '#484dae' });
+    expect(state.employees).toHaveLength(5);
+    expect(state.customers.map((one) => one.code)).toEqual([
+      'KH-001',
+      'KH-002',
+      'KH-003',
+      'KH-004',
+      'KH-005',
+      'KH-006',
+    ]);
+    // four customers hold their nhà xe beside the shop's own address
+    expect(
+      state.customers.filter((one) => Array.isArray(one.extra['addresses'])).map((one) => one.name),
+    ).toEqual(['Shop Minh Thư', 'Shop Bảo Ngọc', 'Cửa hàng Thùy Dương', 'Shop Kim Chi']);
+    expect(state.customerFields.map((field) => field.key)).toEqual(['province', 'channel']);
+    expect(state.productFields.map((field) => field.key)).toEqual(['size', 'colour']);
+    expect(state.products).toHaveLength(8);
+    expect(state.products.every((one) => one.price === undefined && !one.stocked)).toBe(true);
+    expect(state.products[0].extra).toEqual({ size: 'S-M-L-XL', colour: 'Trắng, đen, xám' });
+    expect(out.at(-1)).toBe('steps: set 6 own statuses and 4 rules');
+    // the password is in no line (the helper checks), and nothing of another company is named
+    const again = await run(state, {}, [
+      ...KIND,
+      '--areas',
+      'settings,staff,customers,products,flow',
+    ]);
+    expect(again.out.filter((line) => /^(settings|setup|steps): /.test(line))).toEqual([
+      'settings: nothing to set',
+      'setup: nothing to add',
+      'steps: the company saved its own; left as they are',
+    ]);
+    expect(again.out).toContain('nothing to add: all 5 people are there');
+    expect(again.out).toContain('nothing to add: all 6 customers are there');
+    expect(again.out).toContain('nothing to add: all 8 products are there');
+    expect(state.calls.filter((call) => call === 'PUT /api/config')).toHaveLength(1);
+    expect(state.calls.filter((call) => call === 'POST /api/employees')).toHaveLength(5);
+  });
+
+  it('--check on a made company writes nothing, and its lines are those the real run then does', async () => {
+    const checked = made();
+    const all = [...KIND, '--areas', 'settings,staff,customers,products,flow'];
+    const a = await run(checked, {}, [...all, '--check']);
+    expect(a.status).toBe(0);
+    expect(
+      checked.calls.filter((call) =>
+        /^(PUT|DELETE)|POST \/api\/(employees|customers|products)/.test(call),
+      ),
+    ).toEqual([]);
+    expect(a.out.at(-1)).toBe('check: nothing was added');
+    expect(a.out).toContain('would add NV-002 Lê Thị Mỹ Duyên');
+    expect(a.out).toContain('would add KH-001 Shop Minh Thư');
+    expect(a.out).toContain('would add SP-008 Đồ bộ mặc nhà');
+  });
+});

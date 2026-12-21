@@ -6,25 +6,25 @@ const AREAS = ['--areas', 'customers'];
 const STAFF_ROUTES = ['/api/staff-setup', '/api/employees', '/api/copies/staff'];
 
 describe('seed: the customers area', () => {
-  it('fills an empty company with the demo six, one at a time, and calls no staff route', async () => {
+  it('fills an empty company with the demo six, one at a time, after its own fields, and calls no staff route', async () => {
     const state = app();
     const { status, out, err } = await run(state, {}, AREAS);
     expect(status).toBe(0);
     expect(err).toEqual([]);
-    // the company has set no own field: the customers go without the demo's values of them, and it is said once
-    const plain = ({ group: _group, taxId: _taxId, ...extra }: Record<string, unknown>) => extra;
+    // the kind's own fields are added first, so every value of them is sent
+    expect(state.customerFields).toEqual(DEMO_CUSTOMER_FIELDS);
     expect(state.customers.map((one) => [one.code, one.name, one.extra])).toEqual(
-      DEMO_CUSTOMERS.map((one) => [one.code, one.name, plain(one.extra)]),
+      DEMO_CUSTOMERS.map((one) => [one.code, one.name, one.extra]),
     );
-    expect(out.filter((line) => line.startsWith('left out: '))).toEqual([
-      "left out: the demo's own fields of customers (the company does not have them)",
-    ]);
+    expect(out.filter((line) => line.startsWith('left out: '))).toEqual([]);
+    expect(out).toContain('customers: added the own field Nhóm khách hàng');
     expect(out).toContain(`added ${DEMO_CUSTOMERS[0].code} ${DEMO_CUSTOMERS[0].name}`);
     expect(out.at(-1)).toBe(`customers: ${DEMO_CUSTOMERS.length} added, 0 already there`);
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
+      'GET /api/customer-setup',
+      'PUT /api/customer-setup',
       'GET /api/copies/customers',
-      'GET /api/copies/list-fields',
       ...DEMO_CUSTOMERS.map(() => 'POST /api/customers'),
       'POST /api/auth/sign-out',
     ]);
@@ -32,29 +32,63 @@ describe('seed: the customers area', () => {
       expect(state.calls.filter((call) => call.includes(route))).toEqual([]);
     }
     // each add is the code, the name and the extra, as a clerk's add sends them
-    expect(JSON.parse(state.bodies[3])).toEqual({
+    expect(JSON.parse(state.bodies[4])).toEqual({
       code: 'KH-001',
       name: DEMO_CUSTOMERS[0].name,
-      extra: plain(DEMO_CUSTOMERS[0].extra),
+      extra: DEMO_CUSTOMERS[0].extra,
     });
   });
 
-  it('sends the values of the own fields the company has, and only those: a company with the group alone gets no tax number', async () => {
-    const state = app({ customerFields: [DEMO_CUSTOMER_FIELDS[0]] });
+  it('adds only the own fields the company lacks, by key, and never changes one it holds', async () => {
+    const own = { ...DEMO_CUSTOMER_FIELDS[0], label: { vi: 'Nhóm của tôi', en: 'Mine' } };
+    const state = app({ customerFields: [own], fieldVersions: { customers: 'V1', products: '' } });
+    const { status, out } = await run(state, {}, AREAS);
+    expect(status).toBe(0);
+    expect(state.customerFields).toEqual([own, DEMO_CUSTOMER_FIELDS[1]]);
+    expect(out).toContain('customers: added the own field Mã số thuế');
+    expect(out).not.toContain('customers: added the own field Nhóm khách hàng');
+
+    const both = app({ customerFields: DEMO_CUSTOMER_FIELDS });
+    const full = await run(both, {}, AREAS);
+    expect(both.calls).not.toContain('PUT /api/customer-setup');
+    expect(both.customers.map((one) => one.extra)).toEqual(DEMO_CUSTOMERS.map((one) => one.extra));
+    expect(full.out.some((line) => line.startsWith('left out: '))).toBe(false);
+  });
+
+  it('a company whose customers group credo hides gets the customers without the kind’s own fields, and it is said once', async () => {
+    const state = app({
+      customerFields: [DEMO_CUSTOMER_FIELDS[0]],
+      fieldVersions: { customers: 'V1', products: '' },
+      refuse: { 'PUT /api/customer-setup': { status: 403, body: { error: 'Forbidden' } } },
+    });
     const { status, out } = await run(state, {}, AREAS);
     expect(status).toBe(0);
     expect(state.customers.map((one) => one.extra['group'])).toEqual(
       DEMO_CUSTOMERS.map((one) => one.extra['group']),
     );
     expect(state.customers.some((one) => 'taxId' in one.extra)).toBe(false);
-    expect(out).toContain(
-      "left out: the demo's own fields of customers (the company does not have them)",
-    );
+    expect(out.filter((line) => line.startsWith('left out: '))).toEqual([
+      "left out: the kind's own fields of customers (credo does not show the company this group)",
+      "left out: the kind's own fields of customers (the company does not have them)",
+    ]);
+  });
 
-    const both = app({ customerFields: DEMO_CUSTOMER_FIELDS });
-    const full = await run(both, {}, AREAS);
-    expect(both.customers.map((one) => one.extra)).toEqual(DEMO_CUSTOMERS.map((one) => one.extra));
-    expect(full.out.some((line) => line.startsWith('left out: '))).toBe(false);
+  it('another refusal of the own fields stops the run, and the setup read is read', async () => {
+    const refused = app({
+      refuse: { 'PUT /api/customer-setup': { status: 500, body: { error: 'Server error' } } },
+    });
+    const stopped = await run(refused, {}, AREAS);
+    expect(stopped.status).toBe(1);
+    expect(stopped.err).toEqual(['PUT /api/customer-setup was refused with 500: Server error']);
+    expect(refused.customers).toEqual([]);
+    const unread = app({ refuse: { 'GET /api/customer-setup': { status: 200, body: {} } } });
+    expect((await run(unread, {}, AREAS)).err).toEqual([
+      "the app's answer for the customers’ own fields could not be read",
+    ]);
+    const unsaved = app({ refuse: { 'PUT /api/customer-setup': { status: 200, body: {} } } });
+    expect((await run(unsaved, {}, AREAS)).err).toEqual([
+      "the app's answer for the saved own fields of customers could not be read",
+    ]);
   });
 
   it('a second run adds nothing and says so', async () => {
@@ -141,14 +175,19 @@ describe('seed: the customers area', () => {
     expect(out.filter((line) => line.startsWith('would add '))).toEqual(
       DEMO_CUSTOMERS.map((one) => `would add ${one.code} ${one.name}`),
     );
+    expect(out.filter((line) => line.startsWith('would set '))).toEqual([
+      'would set the own field Nhóm khách hàng of customers',
+      'would set the own field Mã số thuế of customers',
+    ]);
     expect(out.at(-2)).toBe(`customers: ${DEMO_CUSTOMERS.length} would be added, 0 already there`);
     expect(out.at(-1)).toBe('check: nothing was added');
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
+      'GET /api/customer-setup',
       'GET /api/copies/customers',
-      'GET /api/copies/list-fields',
       'POST /api/auth/sign-out',
     ]);
     expect(state.customers).toEqual([]);
+    expect(state.customerFields).toEqual([]);
   });
 });
