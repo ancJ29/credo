@@ -157,6 +157,13 @@ export const en = {
     formattedName: 'Formatted name',
     formattedNamePreview: 'Preview',
     description: 'Description',
+    markLetters: 'Logo letters',
+    markLettersHint:
+      'One or two letters or digits, drawn on the logo and icons where no image is uploaded. Empty: the first letter of the name.',
+    markLettersNone: 'Enter one or two letters (A to Z, Đ) or digits.',
+    iconDrawnLetters: 'None uploaded: the letters {{letters}} are used.',
+    picturesNoneLetters:
+      'No images uploaded yet: the app uses the letters {{letters}} on your brand color.',
     groupsCompany: 'Company',
     groupsOperations: 'Operations',
     unsaved: '● Unsaved',
@@ -277,6 +284,7 @@ export const en = {
       language: '{{setting}}: must be vi or en.',
       tooLong: '{{setting}}: at most {{max}} characters.',
       text: '{{setting}}: must be text.',
+      markLetters: '{{setting}}: one or two letters (A to Z, Đ) or digits.',
       picture:
         '{{picture}}: not a Credo picture address. Write it as the downloaded file has it, or null.',
       pictureGone:

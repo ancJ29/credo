@@ -1,5 +1,5 @@
-import { type IconKind, isHexColour, type PictureKind } from '@credo/shared';
-import { ColorInput, Stack, Switch, Text } from '@mantine/core';
+import { type IconKind, isHexColour, markLettersAreDrawn, type PictureKind } from '@credo/shared';
+import { ColorInput, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useId } from 'react';
 import { createPortal } from 'react-dom';
@@ -12,6 +12,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { ChangedField } from './ChangedField';
 import { ColourButtons } from './ColourButtons';
 import { IdentityFields } from './IdentityFields';
+import { markLettersOf } from '../logoSet';
 import { markLetter } from '../markLetter';
 import { LogoMaker } from './LogoMaker';
 import { PictureField } from './PictureField';
@@ -48,7 +49,12 @@ export function BrandingPage({
   ].every((address) => !address);
   const { t } = useTranslation();
   const brand = isHexColour(draft.colour) ? draft.colour : config.colour;
-  const letter = markLetter(draft.name);
+  const letter = markLetter(draft.name, draft.markLetters);
+  /** Whether the company was given letters the app draws: the tiles and the note then say them. */
+  const lettered = draft.markLetters !== undefined && markLettersAreDrawn(draft.markLetters);
+  const iconNone = lettered
+    ? t('settings.iconDrawnLetters', { letters: letter })
+    : t('settings.iconDrawn');
   const tile = (
     kind: PictureKind,
     words: { label: string; none: string; choose: string; remove: string },
@@ -113,7 +119,7 @@ export function BrandingPage({
                   'tab-icon',
                   {
                     label: t('settings.tabIcon'),
-                    none: t('settings.iconDrawn'),
+                    none: iconNone,
                     choose: t('settings.tabIconChoose'),
                     remove: t('settings.tabIconRemove'),
                   },
@@ -123,13 +129,30 @@ export function BrandingPage({
                   'app-icon',
                   {
                     label: t('settings.appIcon'),
-                    none: t('settings.iconDrawn'),
+                    none: iconNone,
                     choose: t('settings.appIconChoose'),
                     remove: t('settings.appIconRemove'),
                   },
                   storedIcon('app-icon'),
                 )}
               </div>
+              {logoMaker && (
+                <ChangedField changed={was('markLetters')}>
+                  <TextInput
+                    label={t('settings.markLetters')}
+                    description={t('settings.markLettersHint')}
+                    error={
+                      draft.markLetters !== undefined && !lettered
+                        ? t('settings.markLettersNone')
+                        : undefined
+                    }
+                    value={draft.markLetters ?? ''}
+                    onChange={(event) =>
+                      change({ markLetters: markLettersOf(event.currentTarget.value) })
+                    }
+                  />
+                </ChangedField>
+              )}
               {logoMaker && (
                 <div>
                   <ActionButton meaning="other" onClick={openMaker}>
@@ -154,7 +177,9 @@ export function BrandingPage({
               )}
               {noPicture && (
                 <Text size="sm" c="dimmed">
-                  {t('settings.picturesNone')}
+                  {lettered
+                    ? t('settings.picturesNoneLetters', { letters: letter })
+                    : t('settings.picturesNone')}
                 </Text>
               )}
             </Stack>
@@ -205,6 +230,7 @@ export function BrandingPage({
           formatted={draft.formattedName}
           description={draft.description}
           brand={brand}
+          letters={draft.markLetters}
           whiteHeader={draft.whiteHeader}
           tabIcon={pictures['tab-icon']?.address ?? ''}
           appIcon={smallIcon(pictures['app-icon']?.address ?? '')}

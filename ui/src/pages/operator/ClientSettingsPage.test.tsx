@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { DEMO_CODE, DEMO_CONFIG } from '@credo/shared/demo';
+import { drawnLogos } from '../../logoSet';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../../i18n';
@@ -108,6 +109,109 @@ describe('a client’s Branding, set by the operator in its root’s place', () 
       undefined,
     );
     expect(api.setClientSettings).not.toHaveBeenCalled();
+  });
+});
+
+describe('the letters on a client’s logo, set by the operator', () => {
+  const lettersField = async () =>
+    await screen.findByLabelText<HTMLInputElement>(starting(words.settings.markLetters));
+  const previewHeader = (container: HTMLElement) =>
+    container.querySelector<HTMLElement>('[data-preview="header"]')!;
+
+  it('draws the box in the console’s Branding with its hint, empty for a company given none', async () => {
+    open();
+
+    const field = await lettersField();
+
+    expect(field.value).toBe('');
+    expect(screen.getByText(words.settings.markLettersHint)).toBeTruthy();
+  });
+
+  it('shows what is typed in capitals, names it in the save bar, draws it in the tiles’ note and the preview, and Save sends it', async () => {
+    const { api } = open();
+    const field = await lettersField();
+
+    await user.type(field, 'th');
+
+    expect(field.value).toBe('TH');
+    expect(screen.getByTestId('save-bar').textContent).toContain('1');
+    expect(screen.getByText(words.settings.edited)).toBeTruthy();
+    expect(
+      screen.getAllByRole('img', {
+        name: words.settings.iconDrawnLetters.replace('{{letters}}', 'TH'),
+      }),
+    ).toHaveLength(2);
+
+    await save();
+
+    await waitFor(() => expect(api.setClientSettings).toHaveBeenCalledOnce());
+    expect(api.setClientSettings.mock.calls[0]?.[1].config).toEqual({
+      ...DEMO_CONFIG,
+      markLetters: 'TH',
+    });
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+  });
+
+  it('draws different tab and phone icons once saved, and emptying the box sends no letters and brings back the name’s letter', async () => {
+    const { api } = open();
+    const field = await lettersField();
+    await user.type(field, 'th');
+    await save();
+    await waitFor(() => expect(api.setClientSettings).toHaveBeenCalledOnce());
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+    const before = (await api.getClientSettings(DEMO_CODE)).pictures;
+    expect(before['tab-icon']?.address).toMatch(/^data:image\/png/);
+
+    await user.clear(field);
+    expect(field.value).toBe('');
+    await save();
+
+    await waitFor(() => expect(api.setClientSettings).toHaveBeenCalledTimes(2));
+    const sent = api.setClientSettings.mock.calls[1]?.[1].config;
+    expect(sent).toEqual(DEMO_CONFIG);
+    expect('markLetters' in sent).toBe(true);
+    expect(sent?.markLetters).toBeUndefined();
+    const after = (await api.getClientSettings(DEMO_CODE)).pictures;
+    expect(after['tab-icon']?.address).not.toBe(before['tab-icon']?.address);
+  });
+
+  it('tells a letter the app cannot draw and holds the save, the typed text staying in the box', async () => {
+    const { api } = open();
+    const field = await lettersField();
+
+    await user.type(field, '@');
+
+    expect(field.value).toBe('@');
+    expect(await screen.findAllByText(words.settings.markLettersNone)).toHaveLength(2);
+    expect(screen.getByRole('alert').textContent).toBe(words.settings.markLettersNone);
+    await save();
+    expect(api.setClientSettings).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('img', { name: words.settings.iconDrawn })).toHaveLength(2);
+  });
+
+  it('says the letters in the note where no picture is stored at all, the name’s letter otherwise', async () => {
+    const { api, container } = open(BRANDING, {
+      override: (spied, original) => {
+        spied.getClientSettings.mockImplementation(async (code) => {
+          const doc = await original.getClientSettings(code);
+          return { ...doc, pictures: { ...doc.pictures, logo: null } };
+        });
+      },
+    });
+    const field = await lettersField();
+    expect(await screen.findByText(words.settings.picturesNone)).toBeTruthy();
+
+    await user.type(field, 'th');
+
+    expect(
+      screen.getByText(words.settings.picturesNoneLetters.replace('{{letters}}', 'TH')),
+    ).toBeTruthy();
+    expect(previewHeader(container).querySelector('img')?.getAttribute('src')).toBe(
+      drawnLogos(DEMO_CONFIG.name, DEMO_CONFIG.colour, DEMO_CODE, 'TH')[
+        DEMO_CONFIG.whiteHeader ? 'logo' : 'onColour'
+      ],
+    );
+    expect(api.getClientSettings).toHaveBeenCalled();
   });
 });
 

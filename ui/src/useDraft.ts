@@ -7,7 +7,9 @@ type Outcome = 'saved' | 'failed' | 'refused' | 'conflict' | null;
 /** The draft with every field this person has not touched taken from the settings now stored: another session's newer change is never shown as theirs, and a Save sent over it never writes the old value back. */
 const rebased = (draft: TenantConfig, before: TenantConfig, now: TenantConfig): TenantConfig => {
   const next: Record<string, unknown> = { ...draft };
-  for (const field of Object.keys(now) as (keyof TenantConfig)[])
+  for (const field of new Set([...Object.keys(before), ...Object.keys(now)]) as Set<
+    keyof TenantConfig
+  >)
     if (sameValue(draft[field], before[field])) next[field] = now[field];
   return next as TenantConfig;
 };

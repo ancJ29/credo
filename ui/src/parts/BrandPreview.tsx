@@ -17,6 +17,7 @@ export function BrandPreview({
   formatted,
   description,
   brand,
+  letters,
   whiteHeader,
   changed,
 }: {
@@ -29,13 +30,15 @@ export function BrandPreview({
   formatted?: string;
   description?: string;
   brand: string;
+  /** The company's mark letters, where it was given any: the drawn logos show them. */
+  letters?: string;
   whiteHeader?: boolean;
   /** The name or the description of the card that changed and is not saved yet: outlined. */
   changed?: { name?: boolean; description?: boolean };
 }) {
   const { t } = useTranslation();
   const white = !!whiteHeader;
-  const drawn = drawnLogos(name, brand, code);
+  const drawn = drawnLogos(name, brand, code, letters);
   return (
     <ColourScope colour={brand}>
       <Stack gap="lg">

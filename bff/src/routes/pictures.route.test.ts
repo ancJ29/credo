@@ -327,6 +327,50 @@ describe('The tab icon and the phone-app icon are two more kinds of picture', ()
     expect((await t.fetchPicture('/api/pictures/bare-co/tab-icon')).statusCode).toBe(404);
   });
 
+  it('an icon none is stored for is drawn with the company’s mark letters where it has some: the tab’s at 64, the phone’s at 512 and 192, the name’s letter again once they are taken away', async () => {
+    const t = await company();
+    const was = await t.doc();
+    const lettered = (side: number) =>
+      Buffer.from(
+        pngOf(
+          drawIcon(
+            { name: 'Acme', code: 'acme-co', colour: CREDO_COLOUR, markLetters: 'TH' },
+            side,
+          ),
+          (raw) => deflateSync(raw),
+        ),
+      );
+    const withLetters = await t.rootCall.send('PUT', '/api/config', {
+      config: { ...was.config, markLetters: 'TH' },
+      version: was.version,
+    });
+    expect(withLetters.statusCode).toBe(200);
+    const after = configDocSchema.parse(withLetters.json());
+
+    expect(
+      (await t.fetchPicture(after.pictures['tab-icon']!.address)).rawPayload.equals(lettered(64)),
+    ).toBe(true);
+    expect(
+      (await t.fetchPicture(after.pictures['app-icon']!.address)).rawPayload.equals(lettered(512)),
+    ).toBe(true);
+    expect(
+      (await t.fetchPicture(smallAddress(after.pictures['app-icon']!.address))).rawPayload.equals(
+        lettered(192),
+      ),
+    ).toBe(true);
+    expect(lettered(64).equals(drawn(64))).toBe(false);
+
+    const cleared = await t.rootCall.send('PUT', '/api/config', {
+      config: was.config,
+      version: after.version,
+    });
+    expect(
+      (
+        await t.fetchPicture(configDocSchema.parse(cleared.json()).pictures['tab-icon']!.address)
+      ).rawPayload.equals(drawn(64)),
+    ).toBe(true);
+  });
+
   it('an icon’s save takes PNGs of the kind’s sides within 200 KB; refuses another side, another type, a byte over (400), no right (403), a moved version (409)', async () => {
     const t = await company();
     const nobody = await t.staff('NOBODY', { own: { 'staff.canView': true } });

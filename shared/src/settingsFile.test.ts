@@ -135,6 +135,17 @@ describe('the settings file', () => {
       prices: false,
     });
     expect(settingsAfterFile(config, config)).toBe(config);
+    // the same for the mark letters: a file naming none leaves the company's, one that names some sets them
+    expect(settingsAfterFile(config, { ...config, markLetters: 'TH' })).toEqual({
+      ...config,
+      markLetters: 'TH',
+    });
+    expect(
+      settingsAfterFile({ ...config, markLetters: 'AB' }, { ...config, markLetters: 'TH' }),
+    ).toEqual({ ...config, markLetters: 'AB' });
+    expect(
+      settingsAfterFile({ ...config, markLetters: 'AB' }, { ...config, markLetters: 'AB' }),
+    ).toEqual({ ...config, markLetters: 'AB' });
     expect(
       settingsAfterFile({ ...config, prices: true }, { ...config, prices: false }).prices,
     ).toBe(true);
@@ -268,6 +279,15 @@ describe('a settings file read', () => {
     );
     expect(refusedWith(withSettings({ ...config, name: '' }))).toEqual([
       { kind: 'invalid', part: 'settings', setting: 'name' },
+    ]);
+  });
+
+  it('mark letters that are no text say so, and letters the app cannot draw are refused as the save refuses them', () => {
+    expect(refusedWith(withSettings({ ...config, markLetters: 5 }))).toEqual([
+      { kind: 'invalid', part: 'settings', setting: 'markLetters', notText: true },
+    ]);
+    expect(refusedWith(withSettings({ ...config, markLetters: 'abc' }))).toEqual([
+      { kind: 'invalid', part: 'settings', setting: 'markLetters' },
     ]);
   });
 

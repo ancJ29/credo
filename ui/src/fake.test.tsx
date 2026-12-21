@@ -2062,6 +2062,17 @@ describe('the fake Api', () => {
       first.pictures['tab-icon']?.address,
     );
 
+    // letters given to the company draw another icon, and taking them away draws the first again
+    const named = await api.getConfig();
+    await api.saveConfig({ ...DEMO_CONFIG, name: 'Zed Trading', markLetters: 'TH' }, named.version);
+    const lettered = await api.getConfig();
+    expect(lettered.pictures['tab-icon']?.address).not.toBe(named.pictures['tab-icon']?.address);
+    expect(lettered.pictures['app-icon']?.address).not.toBe(named.pictures['app-icon']?.address);
+    await api.saveConfig({ ...DEMO_CONFIG, name: 'Zed Trading' }, lettered.version);
+    expect((await api.getConfig()).pictures['tab-icon']?.address).toBe(
+      named.pictures['tab-icon']?.address,
+    );
+
     const uploaded = 'data:image/png;base64,AAAA';
     const saved = await api.savePicture('app-icon', uploaded, null, 'data:image/png;base64,BBBB');
     expect(saved.kind === 'saved' && saved.doc.pictures['app-icon']?.address).toBe(uploaded);

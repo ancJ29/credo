@@ -75,6 +75,26 @@ describe('A logo is an image of at most 200 KB; anything else is refused', () =>
   });
 });
 
+describe('the mark letters of a config', () => {
+  const base = {
+    name: 'Công ty A',
+    colour: '#2f7d6d',
+    languages: ['vi'],
+    defaultLanguage: 'vi',
+  };
+
+  it('are optional, one or two drawn capitals or digits, and belong to Branding', () => {
+    expect('markLetters' in tenantConfigSchema.parse(base)).toBe(false);
+    expect(tenantConfigSchema.parse({ ...base, markLetters: 'TH' }).markLetters).toBe('TH');
+    for (const bad of ['th', 'ABC', '']) {
+      const refused = tenantConfigSchema.safeParse({ ...base, markLetters: bad });
+      expect(refused.success).toBe(false);
+      expect(refused.error?.issues[0].path).toEqual(['markLetters']);
+    }
+    expect(SETTING_GROUP.markLetters).toBe('branding');
+  });
+});
+
 describe('A config that does not parse is refused on save and stops the boot', () => {
   const good = {
     name: 'Công ty A',
@@ -234,6 +254,7 @@ describe('A save that changes a group the company is not shown', () => {
       'defaultLanguage',
       'formattedName',
       'description',
+      'markLetters',
       'prices',
     ]);
     const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);
@@ -261,6 +282,7 @@ describe('A save that changes a group the company is not shown', () => {
 
   it('refuse a field changed in a hidden group, a list included', () => {
     expect(changesHiddenGroup(noBranding, stored, { ...stored, colour: '#112233' })).toBe(true);
+    expect(changesHiddenGroup(noBranding, stored, { ...stored, markLetters: 'TH' })).toBe(true);
     expect(changesHiddenGroup(noLanguages, stored, { ...stored, languages: ['vi'] })).toBe(true);
     expect(changesHiddenGroup(noLanguages, stored, { ...stored, defaultLanguage: 'en' })).toBe(
       true,

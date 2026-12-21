@@ -1,7 +1,7 @@
 import { glyphStrokes, ICON_LETTERS, logoIsValid } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { inkOn } from './design-system/onBrand';
-import { drawnLogos, letterPath, logoLetter, logoSet, svgUrl } from './logoSet';
+import { drawnLogos, letterPath, logoLetter, logoSet, markLettersOf, svgUrl } from './logoSet';
 
 const STEEL = '#3e618c';
 const pointsOf = (path: string) =>
@@ -203,5 +203,58 @@ describe('drawnLogos, what a screen draws for a company with no logo', () => {
     expect(drawnLogos('!Bao', STEEL).logo).toBe(svgUrl(logoSet('B', STEEL).logo));
     expect(drawnLogos('!?', STEEL).logo).toBe(svgUrl(logoSet('C', STEEL).logo));
     expect(drawnLogos('!?', STEEL, 'xy').logo).toBe(svgUrl(logoSet('X', STEEL).logo));
+  });
+});
+
+describe('a set of two letters', () => {
+  const paths = (drawing: string) =>
+    [
+      ...drawing.matchAll(/<path transform="translate\(([-\d.]+) 6\) scale\(0\.75\)" d="([^"]+)"/g),
+    ].map((one) => ({ tx: Number(one[1]), d: one[2] }));
+
+  it('draws one letter exactly as before: one path, no transform', () => {
+    const one = logoSet('A', STEEL).logo;
+    expect(one).toBe(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="${STEEL}"/><path d="${letterPath('A')}" fill="none" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/></svg>`,
+    );
+    expect(one).not.toContain('transform');
+  });
+
+  it('draws two letters as two paths at three quarters, the pair in the middle, TH at -3 and 15', () => {
+    const [first, second] = paths(logoSet('TH', STEEL).logo);
+    expect(first).toEqual({ tx: -3, d: letterPath('T') });
+    expect(second).toEqual({ tx: 15, d: letterPath('H') });
+    expect(paths(logoSet('TH', STEEL).app)).toHaveLength(2);
+    expect(attribute(logoSet('TH', STEEL).logo, 'stroke-width')).toBe('4');
+  });
+
+  it('keeps the widest pair, MW, inside the square, at -5.25 and 17.25', () => {
+    const drawn = paths(logoSet('MW', STEEL).logo);
+    expect(drawn.map((one) => one.tx)).toEqual([-5.25, 17.25]);
+    for (const { tx, d } of drawn)
+      for (const [x, y] of pointsOf(d)) {
+        const at = tx + 0.75 * x;
+        expect(at >= 2 && at <= 46 && 6 + 0.75 * y >= 6 && 6 + 0.75 * y <= 42).toBe(true);
+      }
+  });
+});
+
+describe('the letters a company was given', () => {
+  it('are drawn by drawnLogos where drawable, and the name’s letter where not or none', () => {
+    expect(drawnLogos('Acme', STEEL, '', 'TH')).toEqual({
+      logo: svgUrl(logoSet('TH', STEEL).logo),
+      onColour: svgUrl(logoSet('TH', STEEL).onColour),
+    });
+    expect(drawnLogos('Acme', STEEL, '', 'T@')).toEqual(drawnLogos('Acme', STEEL));
+    expect(drawnLogos('Acme', STEEL, '', undefined)).toEqual(drawnLogos('Acme', STEEL));
+  });
+
+  it('are read from what is typed: capitals, marks and spaces dropped, two kept, none for nothing, a letter the app cannot draw left in', () => {
+    expect(markLettersOf('th')).toBe('TH');
+    expect(markLettersOf(' t h x')).toBe('TH');
+    expect(markLettersOf('Đă')).toBe('ĐA');
+    expect(markLettersOf('  ')).toBeUndefined();
+    expect(markLettersOf('')).toBeUndefined();
+    expect(markLettersOf('t@')).toBe('T@');
   });
 });

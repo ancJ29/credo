@@ -1,4 +1,4 @@
-import { imageDataUrl, type PictureKind, type TenantConfig } from './config';
+import { imageDataUrl, markLettersAreDrawn, type PictureKind, type TenantConfig } from './config';
 import { clientLinkPath } from './wire';
 
 /** The drawn icon of a company with none uploaded: a square of its colour with its first letter in
@@ -60,12 +60,20 @@ export const glyphLines = (letter: string): number[][] =>
 /** The letters the drawer holds a glyph for. */
 export const ICON_LETTERS = Object.keys(GLYPHS);
 
+/** A character with its marks dropped (`Ă` gives `A`) and in capitals; `Đ` is kept. The one home of that reading. */
+export const plainLetter = (char: string): string =>
+  char.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+
 /** The first letter or digit of the plain name, its marks dropped (`Ă` gives `A`) and `Đ` kept,
  * else of the code; `C` where neither has one. */
 export const iconLetter = (name: string, code: string): string =>
-  [...`${name}${code}`]
-    .map((char) => char.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase())
-    .find((char) => char in GLYPHS) ?? 'C';
+  [...`${name}${code}`].map(plainLetter).find((char) => char in GLYPHS) ?? 'C';
+
+/** The letters a company's mark draws: the two or one the company was given where they are drawable, else the first letter of its name (or code). */
+export const drawnLetters = (name: string, code: string, markLetters?: string): string[] =>
+  markLetters !== undefined && markLettersAreDrawn(markLetters)
+    ? [...markLetters]
+    : [iconLetter(name, code)];
 
 /** A square of RGB pixels, three bytes each, row by row. */
 export type Pixels = { side: number; rgb: Uint8Array };
@@ -77,23 +85,31 @@ const distanceToLine = (px: number, py: number, [x1, y1, x2, y2]: number[]) => {
   return Math.hypot(px - x1 - along * dx, py - y1 - along * dy);
 };
 
-/** The company's icon, `side` pixels square: its colour, and its first letter in white at half the
- * height, each pixel shaded by its distance to the nearest stroke. */
+/** The company's icon, `side` pixels square: its colour, and its letters in white, each pixel shaded by its distance to the nearest stroke. One letter is drawn at half the height; two (the company's `markLetters`) side by side, each in a box 4 by 6 units of a sixteenth of the side. */
 export function drawIcon(
-  { name, code, colour }: { name: string; code: string; colour: string },
+  {
+    name,
+    code,
+    colour,
+    markLetters,
+  }: { name: string; code: string; colour: string; markLetters?: string },
   side: number,
 ): Pixels {
   const ground = [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16));
-  const unit = side / 12;
-  const left = (side - 4 * unit) / 2;
-  const top = (side - 6 * unit) / 2;
-  const lines = glyphLines(iconLetter(name, code)).map(([x1, y1, x2, y2]) => [
-    left + x1 * unit,
-    top + y1 * unit,
-    left + x2 * unit,
-    top + y2 * unit,
-  ]);
-  const half = side * 0.04;
+  const letters = drawnLetters(name, code, markLetters);
+  const one = letters.length === 1;
+  const unit = side / (one ? 12 : 16);
+  const top = one ? (side - 6 * unit) / 2 : 5 * unit;
+  const lefts = one ? [(side - 4 * unit) / 2] : [3 * unit, 9 * unit];
+  const lines = letters.flatMap((letter, at) =>
+    glyphLines(letter).map(([x1, y1, x2, y2]) => [
+      lefts[at] + x1 * unit,
+      top + y1 * unit,
+      lefts[at] + x2 * unit,
+      top + y2 * unit,
+    ]),
+  );
+  const half = side * (one ? 0.04 : 0.03);
   const rgb = new Uint8Array(side * side * 3);
   for (let y = 0; y < side; y++)
     for (let x = 0; x < side; x++) {

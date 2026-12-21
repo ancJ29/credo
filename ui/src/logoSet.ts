@@ -1,4 +1,4 @@
-import { ICON_LETTERS, glyphStrokes, iconLetter } from '@credo/shared';
+import { ICON_LETTERS, drawnLetters, glyphStrokes, plainLetter } from '@credo/shared';
 import { inkOn, WHITE } from './design-system/onBrand';
 
 /** The side of the logo's square, its corner radius and the line the letter is drawn with. */
@@ -20,7 +20,7 @@ const M_POINT = 27;
 export function logoLetter(typed: string): string | null {
   const first = [...typed.trim()][0];
   if (first === undefined) return null;
-  const plain = first.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+  const plain = plainLetter(first);
   return ICON_LETTERS.includes(plain) ? plain : null;
 }
 
@@ -91,9 +91,13 @@ function joined(strokes: Point[][]): Point[][] {
   });
 }
 
+/** The width and height of a letter's box in the logo's square. */
+const boxOf = (letter: string): [number, number] =>
+  WIDE.includes(letter) ? [22, 18] : letter === 'Đ' ? [20, 20] : [16, 20];
+
 /** The letter's strokes in the square, as one path: the glyph's grid stretched over its box in the middle, a point of the M's middle at the sample's. A stroke that ends where it starts is closed (`Z`), so its corner is joined round like the others. */
 export function letterPath(letter: string): string {
-  const [width, height] = WIDE.includes(letter) ? [22, 18] : letter === 'Đ' ? [20, 20] : [16, 20];
+  const [width, height] = boxOf(letter);
   const left = (SIDE - width) / 2;
   const top = (SIDE - height) / 2;
   const grid = letter === 'Đ' ? [glyphStrokes(letter)[0], BAR] : glyphStrokes(letter);
@@ -115,26 +119,59 @@ export function letterPath(letter: string): string {
     .join('');
 }
 
-const svg = (ground: string, ink: string, letter: string, corner: number) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIDE} ${SIDE}"><rect width="${SIDE}" height="${SIDE}" rx="${corner}" fill="${ground}"/><path d="${letterPath(letter)}" fill="none" stroke="${ink}" stroke-width="${LINE}" stroke-linejoin="round"/></svg>`;
+/** How far apart the two boxes of a pair of letters are, and the scale and the line they are drawn at (the line scales with them). */
+const PAIR_GAP = 6;
+const PAIR_SCALE = 0.75;
+
+/** The letters as the square's drawing: one letter as its path; two, each at three quarters, side by side and the pair in the middle. */
+function lettersMark(letters: readonly string[], ink: string): string {
+  const pen = `fill="none" stroke="${ink}" stroke-width="${LINE}" stroke-linejoin="round"`;
+  if (letters.length === 1) return `<path d="${letterPath(letters[0])}" ${pen}/>`;
+  const [w1, w2] = letters.map((letter) => boxOf(letter)[0]);
+  const start = (SIDE - PAIR_SCALE * (w1 + w2) - PAIR_GAP) / 2;
+  const centres = [
+    start + (PAIR_SCALE * w1) / 2,
+    start + PAIR_SCALE * w1 + PAIR_GAP + (PAIR_SCALE * w2) / 2,
+  ];
+  return letters
+    .map(
+      (letter, at) =>
+        `<path transform="translate(${centres[at] - (SIDE * PAIR_SCALE) / 2} 6) scale(${PAIR_SCALE})" d="${letterPath(letter)}" ${pen}/>`,
+    )
+    .join('');
+}
+
+const svg = (ground: string, ink: string, letters: readonly string[], corner: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIDE} ${SIDE}"><rect width="${SIDE}" height="${SIDE}" rx="${corner}" fill="${ground}"/>${lettersMark(letters, ink)}</svg>`;
 
 /** A company's set from its letter and its colour: the four drawings, each an SVG. The logo and the tab icon are the rounded square (the tab icon's corners clear); the phone-app icon is the full square, the phone cuts its own corners; the logo for the coloured header is a white square with the letter in the colour, or in its dark ink where the colour is too pale for white. */
-export function logoSet(letter: string, colour: string) {
+export function logoSet(letters: string, colour: string) {
   const ink = inkOn(colour);
+  const drawn = [...letters];
   return {
-    logo: svg(colour, ink, letter, CORNER),
-    onColour: svg(WHITE, ink === WHITE ? colour : ink, letter, CORNER),
-    tab: svg(colour, ink, letter, CORNER),
-    app: svg(colour, ink, letter, 0),
+    logo: svg(colour, ink, drawn, CORNER),
+    onColour: svg(WHITE, ink === WHITE ? colour : ink, drawn, CORNER),
+    tab: svg(colour, ink, drawn, CORNER),
+    app: svg(colour, ink, drawn, 0),
   };
 }
 
 /** An SVG as a data URL. */
 export const svgUrl = (drawing: string) => `data:image/svg+xml;base64,${btoa(drawing)}`;
 
-/** The two logos a screen draws for a company with none uploaded, as addresses: the maker's logo of its name's first letter (what the tab icon draws for a letter the app cannot draw) in its colour, and the one for the coloured header. Drawn on the screen, never stored. */
+/** The two logos a screen draws for a company with none uploaded, as addresses: the maker's logo of its mark (the company's one or two letters, else its name's first letter, what the tab icon draws for a letter the app cannot draw) in its colour, and the one for the coloured header. Drawn on the screen, never stored. */
 export type Drawn = { logo: string; onColour: string };
-export function drawnLogos(name: string, colour: string, code = ''): Drawn {
-  const set = logoSet(iconLetter(name, code), colour);
+export function drawnLogos(name: string, colour: string, code = '', markLetters?: string): Drawn {
+  const set = logoSet(drawnLetters(name, code, markLetters).join(''), colour);
   return { logo: svgUrl(set.logo), onColour: svgUrl(set.onColour) };
+}
+
+/** What a person typed in the mark-letters box as the company's setting: marks dropped, in capitals, spaces left out, the first two characters kept; none where nothing is typed. A character the app cannot draw stays in, so the box refuses it. */
+export function markLettersOf(typed: string): string | undefined {
+  const kept = [...typed]
+    .map(plainLetter)
+    .filter((char) => !/\s/.test(char))
+    .slice(0, 2)
+    .join('');
+  return kept === '' ? undefined : kept;
 }

@@ -1,7 +1,10 @@
 import { deflateSync, inflateSync, crc32 } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { markLettersAreDrawn } from './config';
 import {
   drawIcon,
+  drawnLetters,
+  plainLetter,
   ICON_KINDS,
   ICON_SIDES,
   isIconKind,
@@ -211,6 +214,62 @@ describe('the manifest', () => {
     expect('description' in plain).toBe(false);
     expect(plain.theme_color).toBe('#ffffff');
     expect(plain.lang).toBe('en');
+  });
+});
+
+describe('the letters of a drawn mark', () => {
+  const column = (icon: Pixels, x: number) =>
+    Array.from({ length: icon.side }, (_, y) => pixel(icon, x, y));
+  const half = (icon: Pixels, from: number, to: number) =>
+    Array.from({ length: icon.side }, (_, y) =>
+      Array.from({ length: to - from }, (__, x) => pixel(icon, from + x, y)),
+    );
+
+  it('Are one or two characters the drawer holds, as stored', () => {
+    for (const good of ['TH', 'Đ', '7', 'A1']) expect(markLettersAreDrawn(good)).toBe(true);
+    for (const bad of ['', 'ABC', 'th', 'Ă', '@', 'T '])
+      expect(markLettersAreDrawn(bad)).toBe(false);
+    // the rule written in the config holds exactly the letters the drawer holds
+    expect(ICON_LETTERS.every((letter) => markLettersAreDrawn(letter))).toBe(true);
+    expect(
+      [...'ABCDEFGHIJKLMNOPQRSTUVWXYZĐ0123456789'].every((letter) => ICON_LETTERS.includes(letter)),
+    ).toBe(true);
+    expect(ICON_LETTERS).toHaveLength(37);
+    expect(plainLetter('ă')).toBe('A');
+    expect(plainLetter('đ')).toBe('Đ');
+  });
+
+  it('Fall back to the name’s letter until they are drawable', () => {
+    expect(drawnLetters('Ăn Đêm', 'x')).toEqual(['A']);
+    expect(drawnLetters('Ăn Đêm', 'x', 'TH')).toEqual(['T', 'H']);
+    expect(drawnLetters('Ăn Đêm', 'x', 'D')).toEqual(['D']);
+    expect(drawnLetters('Ăn Đêm', 'x', 'T@')).toEqual(['A']);
+    expect(drawnLetters('Ăn Đêm', 'x', '')).toEqual(['A']);
+  });
+
+  it('Draw today’s pixels for a company with none, and with letters the first letter’s own', () => {
+    const same = drawIcon({ ...COMPANY, markLetters: undefined }, 64).rgb;
+    expect(same).toEqual(drawIcon(COMPANY, 64).rgb);
+    expect(drawIcon({ ...COMPANY, markLetters: 'A' }, 64).rgb).toEqual(
+      drawIcon({ ...COMPANY, name: 'A' }, 64).rgb,
+    );
+    expect(drawIcon({ ...COMPANY, markLetters: '@' }, 64).rgb).toEqual(same);
+  });
+
+  it('Draw two letters side by side, the middle column ground, each half the letter beside the other', () => {
+    for (const side of [64, 192, 512]) {
+      const pair = drawIcon({ ...COMPANY, markLetters: 'TH' }, side);
+      const middle = side / 2;
+      const ground = [0x3e, 0x61, 0x8c];
+      for (const x of [middle - 1, middle]) {
+        expect(column(pair, x).every((one) => one.join() === ground.join())).toBe(true);
+      }
+      const left = drawIcon({ ...COMPANY, markLetters: 'TX' }, side);
+      const right = drawIcon({ ...COMPANY, markLetters: 'XH' }, side);
+      expect(half(pair, 0, middle)).toEqual(half(left, 0, middle));
+      expect(half(pair, middle, side)).toEqual(half(right, middle, side));
+      expect(pair.rgb).not.toEqual(drawIcon({ ...COMPANY, markLetters: 'T' }, side).rgb);
+    }
   });
 });
 

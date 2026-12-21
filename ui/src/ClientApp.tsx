@@ -326,7 +326,7 @@ function ClientAppBody({
     logoOnColour: pictures['logo-on-colour']?.address ?? null,
     tabIcon: pictures['tab-icon']?.address ?? null,
     appIcon: pictures['app-icon'] ? smallIcon(pictures['app-icon'].address) : null,
-    drawn: drawnLogos(config.name, config.colour, String(code)),
+    drawn: drawnLogos(config.name, config.colour, String(code), config.markLetters),
   };
   // A language the company stopped offering gives way to its default.
   const language = languageShown(config, chosen);

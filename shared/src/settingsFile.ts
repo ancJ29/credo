@@ -41,10 +41,17 @@ import {
 } from './staff';
 import { type ConfigDoc, type PictureView, pictureAddress, pictureOfAddress } from './wire';
 
-/** The settings a file brings, laid over the company's own: a file that names no choice about prices (one written before the
+/** The settings a file brings, laid over the company's own: a file that names no choice about prices, or no mark letters (one written before the
  * choice, or by a company that had made none) leaves the company's as it is. */
-export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): TenantConfig =>
-  file.prices === undefined && held.prices !== undefined ? { ...file, prices: held.prices } : file;
+export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): TenantConfig => {
+  const kept: Partial<TenantConfig> = {
+    ...(file.prices === undefined && held.prices !== undefined ? { prices: held.prices } : {}),
+    ...(file.markLetters === undefined && held.markLetters !== undefined
+      ? { markLetters: held.markLetters }
+      : {}),
+  };
+  return Object.keys(kept).length === 0 ? file : { ...file, ...kept };
+};
 
 /** The name a settings file gives its own kind, so another file is never read as one. */
 export const SETTINGS_FILE_FORMAT = 'credo-settings';
@@ -59,7 +66,7 @@ export type FileUnit = { name: string; permissions: PermissionLayer };
 /** The four pictures as the file carries them: each kind's address in credo with its version, or `null` where none is stored; a kind a file leaves out is not held. */
 export type FilePictures = Partial<Record<PictureKind, string | null>>;
 
-/** What a client's file holds, a part each: the ten settings, the groups its Settings shows, its sign-in methods, its staff record's items, its departments and positions by name, its own fields and its code's numbering. */
+/** What a client's file holds, a part each: the settings, the groups its Settings shows, its sign-in methods, its staff record's items, its departments and positions by name, its own fields and its code's numbering. */
 export type ClientConfiguration = {
   settings: TenantConfig;
   /** The groups a file names: a file from before a group was added names fewer, and a group it does not name is left as the company has it. */
@@ -256,7 +263,7 @@ const languagesRead = (settings: Record<string, unknown>) =>
   (LANGUAGES as readonly unknown[]).includes(settings.defaultLanguage);
 
 /** The settings that are text. */
-const TEXT_SETTINGS: readonly string[] = ['name', 'formattedName', 'description'];
+const TEXT_SETTINGS: readonly string[] = ['name', 'formattedName', 'description', 'markLetters'];
 
 /** One unit as the file carries it, read as the save reads a unit's name and permissions. */
 const fileUnitSchema = z.strictObject({ name: nameSchema, permissions: permissionLayerSchema });
