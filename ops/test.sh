@@ -552,9 +552,11 @@ refuses "  the log's port with a default is refused" "AuditPort has a default" \
 
 passes "the page rewrite, the behaviours and no error pages (row 25)" rewrite_guard "$WORK/env.json"
 check "  a path with no extension is the app's page, a file is itself, the query is kept" "$rewrite_wanted" "$(rewrite_run "$WORK/env.json")"
-check "  on app.<domain> alone, / and /en (and /en/) are the landing's pages; /sign-up, a sign-in link, a file and an unlisted slug are as for any host, the query kept" "$rewrite_landing_wanted" "$(rewrite_run "$WORK/env.json" app.ridge.cr3do.dev "$rewrite_landing_paths")"
+check "  on app.<domain> and www.<domain> alone, / and /en (and /en/) are the landing's pages; /sign-up, a sign-in link, a file and an unlisted slug are as for any host, the query kept" "$rewrite_landing_wanted" "$(rewrite_run "$WORK/env.json" app.ridge.cr3do.dev "$rewrite_landing_paths")"
+check "  and on www.<domain>, its twin, the same" "$rewrite_landing_wanted" "$(rewrite_run "$WORK/env.json" www.ridge.cr3do.dev "$rewrite_landing_paths")"
 check "  the host is read without its case or a port" "$rewrite_landing_wanted" "$(rewrite_run "$WORK/env.json" APP.Ridge.cr3do.dev:443 "$rewrite_landing_paths")"
-for other_host in acme.ridge.cr3do.dev operator.ridge.cr3do.dev www.ridge.cr3do.dev ridge.cr3do.dev d111111abcdef8.cloudfront.net xapp.ridge.cr3do.dev acme.app.ridge.cr3do.dev; do
+check "  likewise for www" "$rewrite_landing_wanted" "$(rewrite_run "$WORK/env.json" WWW.Ridge.cr3do.dev:443 "$rewrite_landing_paths")"
+for other_host in acme.ridge.cr3do.dev operator.ridge.cr3do.dev ridge.cr3do.dev d111111abcdef8.cloudfront.net xapp.ridge.cr3do.dev wwwx.ridge.cr3do.dev acme.app.ridge.cr3do.dev acme.www.ridge.cr3do.dev; do
   check "  on $other_host every path is the app's, as before" "$rewrite_other_wanted" "$(rewrite_run "$WORK/env.json" "$other_host" "$rewrite_other_paths")"
 done
 check "  and on any host the app's table of paths is as before" "$rewrite_wanted" "$(rewrite_run "$WORK/env.json" acme.ridge.cr3do.dev)"
@@ -572,7 +574,7 @@ jq -c '.Resources.UiRewrite.Properties.FunctionCode = "function handler(event) {
 check "  a rewrite that also takes the files is told apart" no "$([ "$(rewrite_run "$WORK/env-rewrite-all.json")" = "$rewrite_wanted" ] && echo yes || echo no)"
 jq -c '.Resources.UiRewrite.Properties.FunctionCode |= gsub("return request;"; "request.querystring = {}; return request;")' "$WORK/env.json" >"$WORK/env-rewrite-query.json"
 check "  and one that drops the query (the client's code)" no "$([ "$(rewrite_run "$WORK/env-rewrite-query.json")" = "$rewrite_wanted" ] && echo yes || echo no)"
-jq -c '.Resources.UiRewrite.Properties.FunctionCode |= sub("host.split\\(.\\..\\)\\[0\\] === .app."; "true")' "$WORK/env.json" >"$WORK/env-rewrite-anyhost.json"
+jq -c '.Resources.UiRewrite.Properties.FunctionCode |= sub("label === .app. [|][|] label === .www."; "true")' "$WORK/env.json" >"$WORK/env-rewrite-anyhost.json"
 check "  a rewrite that serves the landing on every host is told apart" no "$([ "$(rewrite_run "$WORK/env-rewrite-anyhost.json" acme.ridge.cr3do.dev "$rewrite_other_paths")" = "$rewrite_other_wanted" ] && echo yes || echo no)"
 jq -c '.Resources.UiRewrite.Properties.FunctionCode |= sub("request.uri = ./landing/index.vi.html.;"; "request.uri = \"/landing/index.vi.html\"; request.querystring = {};")' "$WORK/env.json" >"$WORK/env-rewrite-landq.json"
 check "  and one that drops the query on the landing's page" no "$([ "$(rewrite_run "$WORK/env-rewrite-landq.json" app.ridge.cr3do.dev "$rewrite_landing_paths")" = "$rewrite_landing_wanted" ] && echo yes || echo no)"
