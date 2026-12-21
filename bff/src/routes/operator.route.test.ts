@@ -534,6 +534,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       ├── /urgent (POST)',
         '│       ├── /outside (POST)',
         '│       │   └── -done (POST)',
+        '│       ├── /delivered (POST)',
         '│       ├── /payments (POST)',
         '│       │   └── /:paymentId/cancel (POST)',
         '│       └── /history (GET, HEAD)',

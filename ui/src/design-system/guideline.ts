@@ -1410,6 +1410,11 @@ export const GUIDELINE: {
           line: 'The name or the description of the card that changed and is not saved yet: outlined.',
         },
         { prop: 'brand', is: 'content', line: 'The brand colour the two pictures wear.' },
+        {
+          prop: 'letters',
+          is: 'content',
+          line: 'The company’s mark letters, where it was given any: the drawn logos show them; none draws the name’s own.',
+        },
         { prop: 'whiteHeader', is: 'meaning', line: 'Whether the header is drawn white.' },
       ],
       decides: [
