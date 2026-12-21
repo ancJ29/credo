@@ -2777,8 +2777,9 @@ refuses "  a build step that does not stamp the commit is refused (row 39)" "CRE
 
 # app_guards <workflow>: row 34, the app's gate in CI, and row 24's half: the bundle under Node 24. One job a package
 # (every package pnpm-workspace.yaml lists, so none is dropped), each running that package's own check under a
-# 15-minute cap, 28 for `app-ui` and `app-visual` (the two that ran to 14.8 minutes and were stopped at 15 on a loaded runner; the
-# scripts' tests run in the shards, under 28, and `app-scripts` only merges them), and the job `app`, which the deploy waits on, needing every one of them with no `if` of its own.
+# 15-minute cap, 28 for `app-visual` alone (it ran to 14.8 minutes and was stopped at 15 on a loaded runner; the scripts' and
+# ui's tests run in their shards, under 28, and `app-scripts` and `app-ui` only merge them), and the job `app`, which the
+# deploy waits on, needing every one of them with no `if` of its own.
 job_block() { awk -v j="$2" '$0 == "  " j ":" {f = 1; next} f && /^  [A-Za-z0-9_-]+:/ {exit} f' "$1"; }
 app_guards() {
   local pkgs p block missing='' want_needs='' n24 n26 chk have
@@ -2789,13 +2790,13 @@ app_guards() {
     block=$(job_block "$1" "app-$p")
     if [ -z "$block" ]; then missing="${missing}[no job app-$p] "; continue; fi
     need() { grep -qxF -- "$1" <<<"$block" || missing="${missing}[app-$p: $1] "; }
-    # The scripts' gate is split (scripts_guards below): app-scripts is the job that merges the shards' coverage.
-    if [ "$p" = scripts ]; then
+    # The scripts' and ui's gates are split (split_guards below): app-scripts and app-ui are the jobs that merge the shards' coverage.
+    if [ "$p" = scripts ] || [ "$p" = ui ]; then
       need "        run: pnpm exec vitest --merge-reports --coverage"
     else
       need "        run: pnpm --filter @credo/$p --fail-if-no-match check"
     fi
-    case "$p" in ui | visual) need "    timeout-minutes: 28" ;; *) need "    timeout-minutes: 15" ;; esac
+    case "$p" in visual) need "    timeout-minutes: 28" ;; *) need "    timeout-minutes: 15" ;; esac
     need "          node-version-file: .node-version"
     need "    runs-on: ubuntu-24.04"
     need "        run: pnpm install --frozen-lockfile"
@@ -2804,7 +2805,7 @@ app_guards() {
     # the key may sit after the name (eight spaces) or be the step's first (`- if:`, six spaces and a dash).
     grep -qE '^      (- |  )(if|shell):' <<<"$block" && missing="${missing}[app-$p: no step-level if or shell] "
     # Go only where a test builds the real service (bff/tests/build.ts, reached by the BFF's route tests and the scripts' stack
-    # tests, which run in scripts-shard, not in app-scripts, where the shards are only merged).
+    # tests, which run in scripts-shard, not in app-scripts, where the shards are only merged; ui's shards build none).
     if [ "$p" = bff ]; then
       grep -qxF -- "          go-version-file: services/c-storage/go.mod" <<<"$block" || missing="${missing}[app-$p: Go, since its tests build c-storage] "
     else
@@ -2831,11 +2832,12 @@ app_guards() {
   grep -q 'continue-on-error' <<<"$block" && missing="${missing}[app: no continue-on-error] "
   [ -z "$missing" ] || die "the app jobs lack: $missing"
 }
-passes "the app gate is one job a package, each with its own check and a 15-minute cap, 28 for ui and visual, which ran to 14.8 minutes (the scripts' tests in shards under 28), and the job app waits on all (rows 34 and 24)" app_guards "$WORKFLOW"
+passes "the app gate is one job a package, each with its own check and a 15-minute cap, 28 for visual, which ran to 14.8 minutes (the scripts' and ui's tests in shards under 28, their jobs here only merging), and the job app waits on all (rows 34 and 24)" app_guards "$WORKFLOW"
 sed 's#^        run: pnpm --filter @credo/bff --fail-if-no-match check$#        run: pnpm --filter @credo/bff lint#' "$WORKFLOW" >"$WORK/wf-nocheck.yml"
 refuses "  a package job that does not run its package's check is refused" "app-bff: " app_guards "$WORK/wf-nocheck.yml"
 sed 's#^        run: pnpm exec vitest --merge-reports --coverage$#        run: pnpm exec vitest --merge-reports#' "$WORKFLOW" >"$WORK/wf-nomergecov.yml"
 refuses "  an app-scripts job that merges the shards without their coverage is refused" "app-scripts: " app_guards "$WORK/wf-nomergecov.yml"
+refuses "  an app-ui job that merges the shards without their coverage is refused" "app-ui: " app_guards "$WORK/wf-nomergecov.yml"
 sed 's#^          node-version: 24$#          node-version: 26#' "$WORKFLOW" >"$WORK/wf-no24.yml"
 refuses "  an app-bff job that never names Node 24 is refused" "node-version: 24" app_guards "$WORK/wf-no24.yml"
 # shellcheck disable=SC2016 # the workflow's literal text
@@ -2849,12 +2851,14 @@ awk '$0 == "  app-ui:" {skip = 1; next} skip && /^  [A-Za-z_-]+:/ {skip = 0} !sk
 refuses "  a package with no job (a dropped package) is refused" "no job app-ui" app_guards "$WORK/wf-nopkg.yml"
 awk '$0 == "  app-visual:" {f = 1} f && $0 == "    timeout-minutes: 28" {print "    timeout-minutes: 90"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-cap.yml"
 refuses "  a package job with another cap than its own is refused (app-visual's 28 raised to 90)" "app-visual:     timeout-minutes: 28" app_guards "$WORK/wf-cap.yml"
+awk '$0 == "  app-ui:" {f = 1} f && $0 == "    timeout-minutes: 15" {print "    timeout-minutes: 28"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-uicap.yml"
+refuses "  the ui merge job given the 28 minutes it no longer needs is refused (the tests run in the shards)" "app-ui:     timeout-minutes: 15" app_guards "$WORK/wf-uicap.yml"
 awk '$0 == "  app-shared:" {f = 1} f && $0 == "    timeout-minutes: 15" {print "    timeout-minutes: 28"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-cap15.yml"
 refuses "  a package job that keeps 15 minutes, given 28, is refused (app-shared)" "app-shared:     timeout-minutes: 15" app_guards "$WORK/wf-cap15.yml"
 awk '$0 == "  app-walk:" {f = 1} f && $0 == "    runs-on: ubuntu-24.04" {print; print "    continue-on-error: true"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-cont.yml"
 refuses "  a package job that may fail and go on is refused" "app-walk: no continue-on-error" app_guards "$WORK/wf-cont.yml"
-awk '$0 == "  app-ui:" {f = 1} f && /^      - name: Gate ui$/ {print; print "        if: always()"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-stepif.yml"
-refuses "  a gate step with an if of its own is refused" "app-ui: no step-level if or shell" app_guards "$WORK/wf-stepif.yml"
+awk '$0 == "  app-visual:" {f = 1} f && /^      - name: Gate visual$/ {print; print "        if: always()"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-stepif.yml"
+refuses "  a gate step with an if of its own is refused" "app-visual: no step-level if or shell" app_guards "$WORK/wf-stepif.yml"
 awk '$0 == "  app-shared:" {f = 1} f && /^      - name: Gate shared$/ {print; print "        shell: bash {0}"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-shell.yml"
 refuses "  a gate step with a shell of its own is refused" "app-shared: no step-level if or shell" app_guards "$WORK/wf-shell.yml"
 awk '$0 == "  app-walk:" {f = 1} f && /^      - name: Gate walk$/ {print "      - if: always()"; print "        name: Gate walk"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-stepif1.yml"
@@ -2863,93 +2867,135 @@ awk '$0 == "  app-shared:" {f = 1} f && /^      - name: Gate shared$/ {print "  
 refuses "  a gate step whose first key is a shell is refused" "app-shared: no step-level if or shell" app_guards "$WORK/wf-shell1.yml"
 awk '$0 == "  app-ui:" {f = 1} f && /^      - uses: actions\/setup-node/ && !d {print "      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0"; print "        with:"; print "          go-version-file: services/c-storage/go.mod"; d = 1} 1' "$WORKFLOW" >"$WORK/wf-ugo.yml"
 refuses "  a job that does not build a service but sets up Go is refused" "app-ui: no Go" app_guards "$WORK/wf-ugo.yml"
-# scripts_guards <workflow>: the scripts package's gate in three kinds of job (piece 140). Every stage of ops/gate.sh runs
-# somewhere in CI: the tests in three shards, each its own runner, keeping a blob; typecheck, eslint, prettier and knip once;
-# and app-scripts, which waits on both, merges the blobs with coverage (the package's 100 % thresholds, switched off in a shard
-# by SCRIPTS_SHARD, are checked there). Go sits in the shards, where the stack tests build c-storage.
-scripts_guards() {
-  local missing='' b
-  b=$(job_block "$1" scripts-shard)
-  [ -n "$b" ] || die "no job scripts-shard"
+# split_guards <workflow> <package>: a package's gate in three kinds of job (piece 140 for scripts, ui-shard for ui). Every
+# stage of ops/gate.sh runs somewhere in CI: the tests in three shards, each its own runner, keeping a blob; typecheck, eslint,
+# prettier and knip once; and app-<package>, which waits on both, merges the blobs with coverage (the package's 100 %
+# thresholds, switched off in a shard by SCRIPTS_SHARD or UI_SHARD, are checked there). Go sits in the scripts' shards, where
+# the stack tests build c-storage; ui's tests build no service, so no job of ui's has Go. The ops job's 20-minute cap is read once, with scripts.
+split_guards() {
+  local missing='' b pkg="$2" flag jb
+  flag="$(tr '[:lower:]' '[:upper:]' <<<"$pkg")_SHARD"
+  b=$(job_block "$1" "$pkg-shard")
+  [ -n "$b" ] || die "no job $pkg-shard"
   # shellcheck disable=SC2016 # the workflow's literal text
   grep -qxF -- "        shard: [1, 2, 3]" <<<"$b" || missing="${missing}[three shards] "
   # shellcheck disable=SC2016 # the workflow's literal text
   grep -qxF -- '        run: pnpm exec vitest run --coverage --reporter=default --reporter=blob --shard=${{ matrix.shard }}/3' <<<"$b" || missing="${missing}[the shard's run] "
   # shellcheck disable=SC2016 # the workflow's literal text
-  grep -qxF -- '          SCRIPTS_SHARD: ${{ matrix.shard }}' <<<"$b" || missing="${missing}[SCRIPTS_SHARD in a shard] "
-  grep -qxF -- "          go-version-file: services/c-storage/go.mod" <<<"$b" || missing="${missing}[Go in a shard] "
+  grep -qxF -- "          $flag: \${{ matrix.shard }}" <<<"$b" || missing="${missing}[$flag in a shard] "
+  if [ "$pkg" = scripts ]; then
+    grep -qxF -- "          go-version-file: services/c-storage/go.mod" <<<"$b" || missing="${missing}[Go in a shard] "
+  fi
   grep -qxF -- "          include-hidden-files: true" <<<"$b" || missing="${missing}[the blob's hidden folder kept] "
   grep -qxF -- "    timeout-minutes: 28" <<<"$b" || missing="${missing}[a shard's 28-minute cap] "
-  b=$(job_block "$1" scripts-stages)
-  [ -n "$b" ] || die "no job scripts-stages"
-  grep -qxF -- "        run: pnpm --filter @credo/scripts run typecheck" <<<"$b" || missing="${missing}[stages: typecheck] "
+  b=$(job_block "$1" "$pkg-stages")
+  [ -n "$b" ] || die "no job $pkg-stages"
+  grep -qxF -- "        run: pnpm --filter @credo/$pkg run typecheck" <<<"$b" || missing="${missing}[stages: typecheck] "
   grep -qxF -- "        run: pnpm exec eslint ." <<<"$b" || missing="${missing}[stages: eslint] "
   # the Eslint step alone has the larger heap, as ops/gate.sh gives it: the tree outgrew Node's default
   [ "$(awk -v heap="$GATE_HEAP" '/^      - name: /{s=$0} $0 == "          NODE_OPTIONS: " heap {print s}' <<<"$b")" = "      - name: Eslint" ] || missing="${missing}[stages: eslint's heap, the gate's] "
   [ "$(grep -c 'NODE_OPTIONS' <<<"$b")" = 1 ] || missing="${missing}[stages: NODE_OPTIONS on eslint alone] "
   grep -qxF -- "        run: pnpm exec prettier --check ." <<<"$b" || missing="${missing}[stages: prettier] "
   grep -qxF -- "        run: pnpm exec knip" <<<"$b" || missing="${missing}[stages: knip] "
-  b=$(job_block "$1" app-scripts)
-  grep -qxF -- "    needs: [scripts-shard, scripts-stages]" <<<"$b" || missing="${missing}[app-scripts: needs both] "
-  grep -qxF -- "          merge-multiple: true" <<<"$b" || missing="${missing}[app-scripts: the blobs together] "
-  grep -q 'SCRIPTS_SHARD' <<<"$b" && missing="${missing}[app-scripts: no SCRIPTS_SHARD, it holds the thresholds] "
+  b=$(job_block "$1" "app-$pkg")
+  grep -qxF -- "    needs: [$pkg-shard, $pkg-stages]" <<<"$b" || missing="${missing}[app-$pkg: needs both] "
+  grep -qxF -- "          merge-multiple: true" <<<"$b" || missing="${missing}[app-$pkg: the blobs together] "
+  grep -q "$flag" <<<"$b" && missing="${missing}[app-$pkg: no $flag, it holds the thresholds] "
   # The flag switches the thresholds off, so it stands once in the whole file: the shard's env line (a copy in the workflow's
   # env or any other job reaches the merge, or a stage, and the thresholds are lost). Comment lines do not count.
-  [ "$(grep -v '^ *#' "$1" | grep -c 'SCRIPTS_SHARD')" = 1 ] || missing="${missing}[SCRIPTS_SHARD anywhere but the shard's env line] "
+  [ "$(grep -v '^ *#' "$1" | grep -c "$flag")" = 1 ] || missing="${missing}[$flag anywhere but the shard's env line] "
   # What the old single job's guard refused (app_guards): a job or step that can lose a red. The shard's steps carry no if;
   # the stages' carry exactly the three `!cancelled()` lines; neither job has a step-level shell, a job-level if or continue-on-error.
-  local jb
-  for jb in scripts-shard scripts-stages; do
+  for jb in "$pkg-shard" "$pkg-stages"; do
     b=$(job_block "$1" "$jb")
     grep -q 'continue-on-error' <<<"$b" && missing="${missing}[$jb: no continue-on-error] "
     grep -qE '^    if:' <<<"$b" && missing="${missing}[$jb: no if of its own] "
     grep -qE '^      - shell:|^        shell:' <<<"$b" && missing="${missing}[$jb: no step-level shell] "
+    # ui's jobs build no service: no Go in any of the three.
+    if [ "$pkg" = ui ]; then grep -q 'setup-go' <<<"$b" && missing="${missing}[$jb: no Go, none of ui's tests builds a service] "; fi
   done
-  b=$(job_block "$1" scripts-shard)
-  grep -qE '^      - if:|^        if:' <<<"$b" && missing="${missing}[scripts-shard: no step-level if] "
-  b=$(job_block "$1" scripts-stages)
+  b=$(job_block "$1" "$pkg-shard")
+  grep -qE '^      - if:|^        if:' <<<"$b" && missing="${missing}[$pkg-shard: no step-level if] "
+  b=$(job_block "$1" "$pkg-stages")
   # shellcheck disable=SC2016 # the workflow's literal text
-  [ "$(grep -cxF -- '        if: ${{ !cancelled() }}' <<<"$b")" = 3 ] || missing="${missing}[scripts-stages: exactly three !cancelled() ifs] "
-  [ "$(grep -cE '^      - if:|^        if:' <<<"$b")" = 3 ] || missing="${missing}[scripts-stages: no other step-level if] "
-  grep -qxF -- "    timeout-minutes: 15" <<<"$b" || missing="${missing}[scripts-stages: a 15-minute cap] "
-  b=$(job_block "$1" ops)
-  grep -qxF -- "    timeout-minutes: 20" <<<"$b" || missing="${missing}[ops: a 20-minute cap] "
-  [ -z "$missing" ] || die "the scripts' gate lacks: $missing"
+  [ "$(grep -cxF -- '        if: ${{ !cancelled() }}' <<<"$b")" = 3 ] || missing="${missing}[$pkg-stages: exactly three !cancelled() ifs] "
+  [ "$(grep -cE '^      - if:|^        if:' <<<"$b")" = 3 ] || missing="${missing}[$pkg-stages: no other step-level if] "
+  grep -qxF -- "    timeout-minutes: 15" <<<"$b" || missing="${missing}[$pkg-stages: a 15-minute cap] "
+  if [ "$pkg" = ui ]; then b=$(job_block "$1" "app-ui"); grep -q 'setup-go' <<<"$b" && missing="${missing}[app-ui: no Go, none of ui's tests builds a service] "; fi
+  if [ "$pkg" = scripts ]; then
+    b=$(job_block "$1" ops)
+    grep -qxF -- "    timeout-minutes: 20" <<<"$b" || missing="${missing}[ops: a 20-minute cap] "
+  fi
+  [ -z "$missing" ] || die "the $pkg gate lacks: $missing"
 }
-passes "the scripts' gate is three shards, the four other stages once, and the merge that holds the thresholds (piece 140)" scripts_guards "$WORKFLOW"
+passes "the scripts' gate is three shards, the four other stages once, and the merge that holds the thresholds (piece 140)" split_guards "$WORKFLOW" scripts
+passes "ui's gate is three shards without Go, the four other stages once, and the merge that holds the thresholds (ui-shard)" split_guards "$WORKFLOW" ui
 sed 's#shard: \[1, 2, 3\]#shard: [1, 2]#' "$WORKFLOW" >"$WORK/wf-2shards.yml"
-refuses "  a scripts gate with two shards, the third third of the files run nowhere, is refused" "three shards" scripts_guards "$WORK/wf-2shards.yml"
+refuses "  a scripts gate with two shards, the third third of the files run nowhere, is refused" "three shards" split_guards "$WORK/wf-2shards.yml" scripts
 sed "/^          NODE_OPTIONS: $HEAP_RE\$/d" "$WORKFLOW" >"$WORK/wf-noheap.yml"
-refuses "  a scripts gate whose eslint step lacks the gate's heap is refused" "eslint's heap, the gate's" scripts_guards "$WORK/wf-noheap.yml"
+refuses "  a scripts gate whose eslint step lacks the gate's heap is refused" "eslint's heap, the gate's" split_guards "$WORK/wf-noheap.yml" scripts
 sed "s/^\(          NODE_OPTIONS: --max-old-space-size=\)[0-9]*\$/\1$(( ${GATE_HEAP#*=} + 1 ))/" "$WORKFLOW" >"$WORK/wf-otherheap.yml"
-refuses "  and one whose heap is not the gate's is refused" "eslint's heap, the gate's" scripts_guards "$WORK/wf-otherheap.yml"
+refuses "  and one whose heap is not the gate's is refused" "eslint's heap, the gate's" split_guards "$WORK/wf-otherheap.yml" scripts
 sed 's#^        run: pnpm exec knip$#        run: true#' "$WORKFLOW" >"$WORK/wf-noknip.yml"
-refuses "  a scripts gate whose stages job drops knip is refused" "stages: knip" scripts_guards "$WORK/wf-noknip.yml"
+refuses "  a scripts gate whose stages job drops knip is refused" "stages: knip" split_guards "$WORK/wf-noknip.yml" scripts
 sed 's#^    needs: \[scripts-shard, scripts-stages\]$#    needs: [scripts-shard]#' "$WORKFLOW" >"$WORK/wf-oneneed.yml"
-refuses "  a merge job that does not wait on the stages job is refused" "app-scripts: needs both" scripts_guards "$WORK/wf-oneneed.yml"
+refuses "  a merge job that does not wait on the stages job is refused" "app-scripts: needs both" split_guards "$WORK/wf-oneneed.yml" scripts
 awk '$0 == "  scripts-shard:" {f = 1} f && /uses: actions\/setup-go/ {skip = 4} skip > 0 {skip--; next} 1' "$WORKFLOW" >"$WORK/wf-nogo.yml"
-refuses "  the scripts' shards without Go are refused" "Go in a shard" scripts_guards "$WORK/wf-nogo.yml"
+refuses "  the scripts' shards without Go are refused" "Go in a shard" split_guards "$WORK/wf-nogo.yml" scripts
 awk '/^  VITEST_MAX_WORKERS: 2$/ {print; print "  SCRIPTS_SHARD: 1"; next} 1' "$WORKFLOW" >"$WORK/wf-envflag.yml"
-refuses "  the shard flag in the workflow's env, where the merge would turn its thresholds off, is refused" "SCRIPTS_SHARD anywhere but" scripts_guards "$WORK/wf-envflag.yml"
+refuses "  the shard flag in the workflow's env, where the merge would turn its thresholds off, is refused" "SCRIPTS_SHARD anywhere but" split_guards "$WORK/wf-envflag.yml" scripts
 awk '$0 == "  app-scripts:" {f = 1} f && /^    timeout-minutes: 15$/ {print; print "    env:"; print "      SCRIPTS_SHARD: 1"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-mergeflag.yml"
-refuses "  the shard flag in the merge job is refused" "app-scripts: no SCRIPTS_SHARD" scripts_guards "$WORK/wf-mergeflag.yml"
+refuses "  the shard flag in the merge job is refused" "app-scripts: no SCRIPTS_SHARD" split_guards "$WORK/wf-mergeflag.yml" scripts
 awk '$0 == "  scripts-stages:" {f = 1} f && /^      - name: Typecheck$/ {print; print "        continue-on-error: true"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-stcont.yml"
-refuses "  a typecheck step that may fail and go on is refused" "scripts-stages: no continue-on-error" scripts_guards "$WORK/wf-stcont.yml"
+refuses "  a typecheck step that may fail and go on is refused" "scripts-stages: no continue-on-error" split_guards "$WORK/wf-stcont.yml" scripts
 # shellcheck disable=SC2016 # the workflow's literal text
 sed 's#^        if: ${{ !cancelled() }}$#        if: false#' "$WORKFLOW" >"$WORK/wf-stif.yml"
-refuses "  a stage whose if is false is refused" "exactly three !cancelled() ifs" scripts_guards "$WORK/wf-stif.yml"
+refuses "  a stage whose if is false is refused" "exactly three !cancelled() ifs" split_guards "$WORK/wf-stif.yml" scripts
 awk '$0 == "  scripts-stages:" {f = 1} f && /^    runs-on: ubuntu-24.04$/ {print; print "    continue-on-error: true"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-stjob.yml"
-refuses "  a stages job that may fail and go on is refused" "scripts-stages: no continue-on-error" scripts_guards "$WORK/wf-stjob.yml"
+refuses "  a stages job that may fail and go on is refused" "scripts-stages: no continue-on-error" split_guards "$WORK/wf-stjob.yml" scripts
 awk '$0 == "  scripts-shard:" {f = 1} f && /^      - name: Test shard$/ {print; print "        if: always()"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-shif.yml"
-refuses "  a shard's test step with an if of its own is refused" "scripts-shard: no step-level if" scripts_guards "$WORK/wf-shif.yml"
+refuses "  a shard's test step with an if of its own is refused" "scripts-shard: no step-level if" split_guards "$WORK/wf-shif.yml" scripts
 awk '$0 == "  scripts-shard:" {f = 1} f && /^      - name: Test shard$/ {print "      - shell: bash {0}"; print "        name: Test shard"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-shsh.yml"
-refuses "  a shard step whose first key is a shell is refused" "scripts-shard: no step-level shell" scripts_guards "$WORK/wf-shsh.yml"
+refuses "  a shard step whose first key is a shell is refused" "scripts-shard: no step-level shell" split_guards "$WORK/wf-shsh.yml" scripts
 awk '$0 == "  scripts-shard:" {f = 1} f && $0 == "    timeout-minutes: 28" {print "    timeout-minutes: 40"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-shcap.yml"
-refuses "  a shard with another cap than 28 minutes is refused" "a shard's 28-minute cap" scripts_guards "$WORK/wf-shcap.yml"
+refuses "  a shard with another cap than 28 minutes is refused" "a shard's 28-minute cap" split_guards "$WORK/wf-shcap.yml" scripts
 awk '$0 == "  scripts-stages:" {f = 1} f && $0 == "    timeout-minutes: 15" {print "    timeout-minutes: 40"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-stcap.yml"
-refuses "  a stages job with another cap than 15 minutes is refused" "scripts-stages: a 15-minute cap" scripts_guards "$WORK/wf-stcap.yml"
+refuses "  a stages job with another cap than 15 minutes is refused" "scripts-stages: a 15-minute cap" split_guards "$WORK/wf-stcap.yml" scripts
 awk '$0 == "  ops:" {f = 1} f && $0 == "    timeout-minutes: 20" {print "    timeout-minutes: 10"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-opscap.yml"
-refuses "  an ops job with another cap than 20 minutes is refused" "ops: a 20-minute cap" scripts_guards "$WORK/wf-opscap.yml"
+refuses "  an ops job with another cap than 20 minutes is refused" "ops: a 20-minute cap" split_guards "$WORK/wf-opscap.yml" scripts
+sed 's#shard: \[1, 2, 3\]#shard: [1, 2]#' "$WORKFLOW" >"$WORK/wf-ui-2shards.yml"
+refuses "  a ui gate with two shards, the third third of the files run nowhere, is refused" "three shards" split_guards "$WORK/wf-ui-2shards.yml" ui
+sed "/^          NODE_OPTIONS: $HEAP_RE\$/d" "$WORKFLOW" >"$WORK/wf-ui-noheap.yml"
+refuses "  a ui gate whose eslint step lacks the gate's heap is refused" "eslint's heap, the gate's" split_guards "$WORK/wf-ui-noheap.yml" ui
+sed "s/^\(          NODE_OPTIONS: --max-old-space-size=\)[0-9]*\$/\1$(( ${GATE_HEAP#*=} + 1 ))/" "$WORKFLOW" >"$WORK/wf-ui-otherheap.yml"
+refuses "  and one whose heap is not the gate's is refused" "eslint's heap, the gate's" split_guards "$WORK/wf-ui-otherheap.yml" ui
+sed 's#^        run: pnpm exec knip$#        run: true#' "$WORKFLOW" >"$WORK/wf-ui-noknip.yml"
+refuses "  a ui gate whose stages job drops knip is refused" "stages: knip" split_guards "$WORK/wf-ui-noknip.yml" ui
+sed 's#^    needs: \[ui-shard, ui-stages\]$#    needs: [ui-shard]#' "$WORKFLOW" >"$WORK/wf-ui-oneneed.yml"
+refuses "  a merge job that does not wait on the stages job is refused" "app-ui: needs both" split_guards "$WORK/wf-ui-oneneed.yml" ui
+awk '/^  VITEST_MAX_WORKERS: 2$/ {print; print "  UI_SHARD: 1"; next} 1' "$WORKFLOW" >"$WORK/wf-ui-envflag.yml"
+refuses "  the shard flag in the workflow's env, where the merge would turn its thresholds off, is refused" "UI_SHARD anywhere but" split_guards "$WORK/wf-ui-envflag.yml" ui
+awk '$0 == "  app-ui:" {f = 1} f && /^    timeout-minutes: 15$/ {print; print "    env:"; print "      UI_SHARD: 1"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-ui-mergeflag.yml"
+refuses "  the shard flag in the merge job is refused" "app-ui: no UI_SHARD" split_guards "$WORK/wf-ui-mergeflag.yml" ui
+awk '$0 == "  ui-stages:" {f = 1} f && /^      - name: Typecheck$/ {print; print "        continue-on-error: true"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-ui-stcont.yml"
+refuses "  a typecheck step that may fail and go on is refused" "ui-stages: no continue-on-error" split_guards "$WORK/wf-ui-stcont.yml" ui
+# shellcheck disable=SC2016 # the workflow's literal text
+sed 's#^        if: ${{ !cancelled() }}$#        if: false#' "$WORKFLOW" >"$WORK/wf-ui-stif.yml"
+refuses "  a stage whose if is false is refused" "exactly three !cancelled() ifs" split_guards "$WORK/wf-ui-stif.yml" ui
+awk '$0 == "  ui-stages:" {f = 1} f && /^    runs-on: ubuntu-24.04$/ {print; print "    continue-on-error: true"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-ui-stjob.yml"
+refuses "  a stages job that may fail and go on is refused" "ui-stages: no continue-on-error" split_guards "$WORK/wf-ui-stjob.yml" ui
+awk '$0 == "  ui-shard:" {f = 1} f && /^      - name: Test shard$/ {print; print "        if: always()"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-ui-shif.yml"
+refuses "  a shard's test step with an if of its own is refused" "ui-shard: no step-level if" split_guards "$WORK/wf-ui-shif.yml" ui
+awk '$0 == "  ui-shard:" {f = 1} f && /^      - name: Test shard$/ {print "      - shell: bash {0}"; print "        name: Test shard"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-ui-shsh.yml"
+refuses "  a shard step whose first key is a shell is refused" "ui-shard: no step-level shell" split_guards "$WORK/wf-ui-shsh.yml" ui
+awk '$0 == "  ui-shard:" {f = 1} f && $0 == "    timeout-minutes: 28" {print "    timeout-minutes: 40"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-ui-shcap.yml"
+refuses "  a shard with another cap than 28 minutes is refused" "a shard's 28-minute cap" split_guards "$WORK/wf-ui-shcap.yml" ui
+awk '$0 == "  ui-stages:" {f = 1} f && $0 == "    timeout-minutes: 15" {print "    timeout-minutes: 40"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-ui-stcap.yml"
+refuses "  a stages job with another cap than 15 minutes is refused" "ui-stages: a 15-minute cap" split_guards "$WORK/wf-ui-stcap.yml" ui
+awk '$0 == "  ui-shard:" {f = 1} f && /^      - uses: actions\/setup-node/ && !d {print "      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0"; print "        with:"; print "          go-version-file: services/c-storage/go.mod"; d = 1} 1' "$WORKFLOW" >"$WORK/wf-ui-shgo.yml"
+refuses "  a ui shard that sets up Go is refused" "ui-shard: no Go" split_guards "$WORK/wf-ui-shgo.yml" ui
+awk '$0 == "  ui-stages:" {f = 1} f && /^      - uses: actions\/setup-node/ && !d {print "      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0"; print "        with:"; print "          go-version-file: services/c-storage/go.mod"; d = 1} 1' "$WORKFLOW" >"$WORK/wf-ui-stgo.yml"
+refuses "  a ui stages job that sets up Go is refused" "ui-stages: no Go" split_guards "$WORK/wf-ui-stgo.yml" ui
 sed 's# --fail-if-no-match check$# check#' "$WORKFLOW" >"$WORK/wf-nofail.yml"
 refuses "  a package job without --fail-if-no-match is refused" "--fail-if-no-match check" app_guards "$WORK/wf-nofail.yml"
 check "no DEBUG timing step is left in the workflow" 0 "$(grep -c 'DEBUG' "$WORKFLOW" || true)"
