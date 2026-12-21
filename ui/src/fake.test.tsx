@@ -4648,6 +4648,28 @@ describe('the fake Api’s orders and delivery requests', () => {
     expect((await driversIn(left)).map((one) => one.code)).toEqual(['EMP-0005']);
   });
 
+  it('The fake leaves a person with no department out of the drivers where a department holds the right, and offers them where none does', async () => {
+    const api = fake('', root);
+    const loose = DEMO_EMPLOYEES[6];
+    const found = await personOf(api, loose.id);
+    await api.saveEmployee(loose.id, {
+      version: found.version,
+      name: loose.name,
+      extra: found.employee.extra,
+      permissions: { 'deliveries.canDeliver': true },
+    });
+    expect((await driversIn(api)).map((one) => one.code)).not.toContain(loose.code);
+    const held = await api.getStaffSetup();
+    await api.saveStaffSetup(
+      {
+        ...held.setup,
+        departments: held.setup.departments.map((unit) => ({ ...unit, permissions: {} })),
+      },
+      held.version,
+    );
+    expect((await driversIn(api)).map((one) => one.code)).toContain(loose.code);
+  });
+
   it('answer 403 to anyone who may not change orders, each act by its own right; a day’s copy is the same for everybody', async () => {
     const blind = fake('', { client: `fake.session.${DEMO_EMPLOYEES[6]?.id}` });
     const seeing = fake('', warehouse);

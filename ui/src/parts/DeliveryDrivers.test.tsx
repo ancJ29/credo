@@ -263,6 +263,50 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
     },
   );
 
+  describe('a person with no department', () => {
+    const NO_DEPARTMENT = 'Bùi Ngọc Anh';
+    const withBase = (ticked: boolean) =>
+      openApp(PATH, {
+        ...company,
+        override: (spied, original) => {
+          spied.getStaffSetup.mockImplementation(async (): Promise<StaffSetupDoc> => {
+            const doc = await original.getStaffSetup();
+            return {
+              ...doc,
+              setup: {
+                ...doc.setup,
+                base: { [RIGHT]: true },
+                departments: doc.setup.departments.map((department) => ({
+                  ...department,
+                  permissions: department.name === 'Giao hàng' && ticked ? { [RIGHT]: true } : {},
+                })),
+              },
+            };
+          });
+        },
+      });
+
+    it('is named where the company has ticked no department', SLOW, async () => {
+      withBase(false);
+      expect(
+        await screen.findByText(new RegExp(`^Hiện có thể chỉ định: .*${NO_DEPARTMENT}`)),
+      ).toBeTruthy();
+    });
+
+    it(
+      'is left out of the names and of the people counted once a department is ticked',
+      SLOW,
+      async () => {
+        withBase(true);
+        await ready();
+        const line = screen.getByText(/^Hiện có thể chỉ định: /).textContent ?? '';
+        expect(line).toContain('Võ Thanh Tùng');
+        expect(line).not.toContain(NO_DEPARTMENT);
+        expect(screen.queryByText(/người khác được chỉ định nhờ vị trí/)).toBeNull();
+      },
+    );
+  });
+
   it('says nobody can be named where no one holds the right', SLOW, async () => {
     openApp(PATH, { ...company, noDrivers: true });
     expect(await screen.findByText(words.drivers.nobody)).toBeTruthy();
