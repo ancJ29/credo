@@ -355,21 +355,27 @@ describe('seed: the cloth shop, whole', () => {
     expect(err).toEqual([]);
     expect(state.config).toMatchObject({ prices: false, colour: '#484dae' });
     expect(state.employees).toHaveLength(5);
-    expect(state.customers.map((one) => one.code)).toEqual([
-      'KH-001',
-      'KH-002',
-      'KH-003',
-      'KH-004',
-      'KH-005',
-      'KH-006',
+    expect(state.customers).toHaveLength(100);
+    expect(state.customers.slice(0, 6).map((one) => one.code)).toEqual([
+      'SHOP-MINH-THU',
+      'SHOP-BAO-NGOC',
+      'CH-THUY-DUONG',
+      'SHOP-KIM-CHI',
+      'SHOP-HONG-NHUNG',
+      'SAP-TU-LIEN',
     ]);
-    // four customers hold their nhà xe beside the shop's own address
-    expect(
-      state.customers.filter((one) => Array.isArray(one.extra['addresses'])).map((one) => one.name),
-    ).toEqual(['Shop Minh Thư', 'Shop Bảo Ngọc', 'Cửa hàng Thùy Dương', 'Shop Kim Chi']);
+    // 47 customers hold their nhà xe beside the shop's own address, the first four of them the first four customers
+    const withNhaXe = state.customers.filter((one) => Array.isArray(one.extra['addresses']));
+    expect(withNhaXe).toHaveLength(47);
+    expect(withNhaXe.slice(0, 4).map((one) => one.name)).toEqual([
+      'Shop Minh Thư',
+      'Shop Bảo Ngọc',
+      'Cửa hàng Thùy Dương',
+      'Shop Kim Chi',
+    ]);
     expect(state.customerFields.map((field) => field.key)).toEqual(['province', 'channel']);
     expect(state.productFields.map((field) => field.key)).toEqual(['size', 'colour']);
-    expect(state.products).toHaveLength(8);
+    expect(state.products).toHaveLength(50);
     expect(state.products.every((one) => one.price === undefined && !one.stocked)).toBe(true);
     expect(state.products[0].extra).toEqual({
       size: ['S', 'M', 'L', 'XL', '2XL'],
@@ -388,8 +394,8 @@ describe('seed: the cloth shop, whole', () => {
       'steps: the company saved its own; left as they are',
     ]);
     expect(again.out).toContain('nothing to add: all 5 people are there');
-    expect(again.out).toContain('nothing to add: all 6 customers are there');
-    expect(again.out).toContain('nothing to add: all 8 products are there');
+    expect(again.out).toContain('nothing to add: all 100 customers are there');
+    expect(again.out).toContain('nothing to add: all 50 products are there');
     expect(state.calls.filter((call) => call === 'PUT /api/config')).toHaveLength(1);
     expect(state.calls.filter((call) => call === 'POST /api/employees')).toHaveLength(5);
   });
@@ -406,8 +412,8 @@ describe('seed: the cloth shop, whole', () => {
     ).toEqual([]);
     expect(a.out.at(-1)).toBe('check: nothing was added');
     expect(a.out).toContain('would add NV-002 Lê Thị Mỹ Duyên');
-    expect(a.out).toContain('would add KH-001 Shop Minh Thư');
-    expect(a.out).toContain('would add SP-008 Đồ bộ mặc nhà');
+    expect(a.out).toContain('would add SHOP-MINH-THU Shop Minh Thư');
+    expect(a.out).toContain('would add DO-BO-MAC-NHA Đồ bộ mặc nhà');
   });
 });
 

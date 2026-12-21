@@ -165,6 +165,8 @@ const CLOTH_CUSTOMER_FIELDS: CustomField[] = [
     options: [
       { value: 'zalo', label: { vi: 'Zalo', en: 'Zalo' } },
       { value: 'phone', label: { vi: 'Điện thoại', en: 'Phone' } },
+      { value: 'facebook', label: { vi: 'Facebook', en: 'Facebook' } },
+      { value: 'walkin', label: { vi: 'Đến sạp', en: 'Walk-in' } },
     ],
     inList: true,
   },
@@ -307,7 +309,7 @@ const CLOTH: DemoKind = {
     fields: CLOTH_CUSTOMER_FIELDS,
     records: [
       {
-        code: 'SHOP_MINH_THU',
+        code: 'SHOP-MINH-THU',
         name: 'Shop Minh Thư',
         extra: {
           phone: '0907300001',
@@ -321,7 +323,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_BAO_NGOC',
+        code: 'SHOP-BAO-NGOC',
         name: 'Shop Bảo Ngọc',
         extra: {
           phone: '0907300002',
@@ -332,7 +334,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_THUY_DUONG',
+        code: 'CH-THUY-DUONG',
         name: 'Cửa hàng Thùy Dương',
         extra: {
           phone: '0907300003',
@@ -343,7 +345,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_KIM_CHI',
+        code: 'SHOP-KIM-CHI',
         name: 'Shop Kim Chi',
         extra: {
           phone: '0907300004',
@@ -356,7 +358,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_HONG_NHUNG',
+        code: 'SHOP-HONG-NHUNG',
         name: 'Shop Hồng Nhung',
         extra: {
           phone: '0907300005',
@@ -366,7 +368,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_TU_LIEN',
+        code: 'SAP-TU-LIEN',
         name: 'Sạp Tư Liên',
         extra: {
           phone: '0907300006',
@@ -377,7 +379,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_THAO_VY',
+        code: 'SHOP-THAO-VY',
         name: 'Shop Thảo Vy',
         extra: {
           phone: '0907300007',
@@ -388,7 +390,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_NGOC_ANH',
+        code: 'CH-NGOC-ANH',
         name: 'Cửa hàng Ngọc Ánh',
         extra: {
           phone: '0907300008',
@@ -400,7 +402,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_CHIN_HANH',
+        code: 'SAP-CHIN-HANH',
         name: 'Sạp Chín Hạnh',
         extra: {
           phone: '0907300009',
@@ -410,7 +412,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_KHANH_LINH',
+        code: 'SHOP-KHANH-LINH',
         name: 'Shop Khánh Linh',
         extra: {
           phone: '0907300010',
@@ -420,7 +422,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_MAI_PHUONG',
+        code: 'SHOP-MAI-PHUONG',
         name: 'Shop Mai Phương',
         extra: {
           phone: '0907300011',
@@ -431,7 +433,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_THANH_TRUC',
+        code: 'CH-THANH-TRUC',
         name: 'Cửa hàng Thanh Trúc',
         extra: {
           phone: '0907300012',
@@ -443,7 +445,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_YEN_NHI',
+        code: 'SHOP-YEN-NHI',
         name: 'Shop Yến Nhi',
         extra: {
           phone: '0907300013',
@@ -453,7 +455,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_CO_BA',
+        code: 'SAP-CO-BA',
         name: 'Sạp Cô Ba',
         extra: {
           phone: '0907300014',
@@ -464,7 +466,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_QUYNH_ANH',
+        code: 'SHOP-QUYNH-ANH',
         name: 'Shop Quỳnh Anh',
         extra: {
           phone: '0907300015',
@@ -475,7 +477,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_HAI_YEN',
+        code: 'CH-HAI-YEN',
         name: 'Cửa hàng Hải Yến',
         extra: {
           phone: '0907300016',
@@ -486,7 +488,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_PHUONG_THAO',
+        code: 'SHOP-PHUONG-THAO',
         name: 'Shop Phương Thảo',
         extra: {
           phone: '0907300017',
@@ -496,7 +498,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_ANH_TUAN',
+        code: 'SAP-ANH-TUAN',
         name: 'Sạp Anh Tuấn',
         extra: {
           phone: '0907300018',
@@ -507,7 +509,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_MY_DUYEN',
+        code: 'SHOP-MY-DUYEN',
         name: 'Shop Mỹ Duyên',
         extra: {
           phone: '0907300019',
@@ -518,7 +520,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_BICH_NGOC',
+        code: 'CH-BICH-NGOC',
         name: 'Cửa hàng Bích Ngọc',
         extra: {
           phone: '0907300020',
@@ -530,7 +532,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_LAN_KHUE',
+        code: 'SHOP-LAN-KHUE',
         name: 'Shop Lan Khuê',
         extra: {
           phone: '0907300021',
@@ -540,7 +542,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_DIEM_MY',
+        code: 'SHOP-DIEM-MY',
         name: 'Shop Diễm My',
         extra: {
           phone: '0907300022',
@@ -551,7 +553,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_UT_PHUONG',
+        code: 'SAP-UT-PHUONG',
         name: 'Sạp Út Phượng',
         extra: {
           phone: '0907300023',
@@ -561,7 +563,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_GIA_HAN',
+        code: 'SHOP-GIA-HAN',
         name: 'Shop Gia Hân',
         extra: {
           phone: '0907300024',
@@ -571,7 +573,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_TO_NGA',
+        code: 'CH-TO-NGA',
         name: 'Cửa hàng Tố Nga',
         extra: {
           phone: '0907300025',
@@ -583,7 +585,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_CAM_TU',
+        code: 'SHOP-CAM-TU',
         name: 'Shop Cẩm Tú',
         extra: {
           phone: '0907300026',
@@ -593,7 +595,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_TRAM_ANH',
+        code: 'SHOP-TRAM-ANH',
         name: 'Shop Trâm Anh',
         extra: {
           phone: '0907300027',
@@ -604,7 +606,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_MINH_NGUYET',
+        code: 'CH-MINH-NGUYET',
         name: 'Cửa hàng Minh Nguyệt',
         extra: {
           phone: '0907300028',
@@ -615,7 +617,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_CHI_LOAN',
+        code: 'SAP-CHI-LOAN',
         name: 'Sạp Chị Loan',
         extra: {
           phone: '0907300029',
@@ -625,7 +627,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_KIEU_OANH',
+        code: 'SHOP-KIEU-OANH',
         name: 'Shop Kiều Oanh',
         extra: {
           phone: '0907300030',
@@ -636,7 +638,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_HA_MY',
+        code: 'SHOP-HA-MY',
         name: 'Shop Hà My',
         extra: {
           phone: '0907300031',
@@ -646,7 +648,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_THU_HA',
+        code: 'CH-THU-HA',
         name: 'Cửa hàng Thu Hà',
         extra: {
           phone: '0907300032',
@@ -658,7 +660,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_ANH_TUYET',
+        code: 'SHOP-ANH-TUYET',
         name: 'Shop Ánh Tuyết',
         extra: {
           phone: '0907300033',
@@ -669,7 +671,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_ANH_KHOA',
+        code: 'SAP-ANH-KHOA',
         name: 'Sạp Anh Khoa',
         extra: {
           phone: '0907300034',
@@ -679,7 +681,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_HANH_NGUYEN',
+        code: 'SHOP-HANH-NGUYEN',
         name: 'Shop Hạnh Nguyên',
         extra: {
           phone: '0907300035',
@@ -690,7 +692,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_NHU_Y',
+        code: 'CH-NHU-Y',
         name: 'Cửa hàng Như Ý',
         extra: {
           phone: '0907300036',
@@ -701,7 +703,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_THIEN_KIM',
+        code: 'SHOP-THIEN-KIM',
         name: 'Shop Thiên Kim',
         extra: {
           phone: '0907300037',
@@ -711,7 +713,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_LE_QUYEN',
+        code: 'SHOP-LE-QUYEN',
         name: 'Shop Lệ Quyên',
         extra: {
           phone: '0907300038',
@@ -722,7 +724,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_MUOI_HUONG',
+        code: 'SAP-MUOI-HUONG',
         name: 'Sạp Mười Hương',
         extra: {
           phone: '0907300039',
@@ -733,7 +735,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_DIEU_HIEN',
+        code: 'SHOP-DIEU-HIEN',
         name: 'Shop Diệu Hiền',
         extra: {
           phone: '0907300040',
@@ -744,7 +746,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_NGOC_MAI',
+        code: 'SHOP-NGOC-MAI',
         name: 'Shop Ngọc Mai',
         extra: {
           phone: '0907300041',
@@ -754,7 +756,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_XUAN_MAI',
+        code: 'CH-XUAN-MAI',
         name: 'Cửa hàng Xuân Mai',
         extra: {
           phone: '0907300042',
@@ -765,7 +767,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_VIET_HA',
+        code: 'SHOP-VIET-HA',
         name: 'Shop Việt Hà',
         extra: {
           phone: '0907300043',
@@ -775,7 +777,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_TU_ANH',
+        code: 'SHOP-TU-ANH',
         name: 'Shop Tú Anh',
         extra: {
           phone: '0907300044',
@@ -786,7 +788,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_CO_SAU',
+        code: 'SAP-CO-SAU',
         name: 'Sạp Cô Sáu',
         extra: {
           phone: '0907300045',
@@ -796,7 +798,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_MONG_TUYEN',
+        code: 'SHOP-MONG-TUYEN',
         name: 'Shop Mộng Tuyền',
         extra: {
           phone: '0907300046',
@@ -806,7 +808,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_KIM_NGAN',
+        code: 'CH-KIM-NGAN',
         name: 'Cửa hàng Kim Ngân',
         extra: {
           phone: '0907300047',
@@ -817,7 +819,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_HOAI_THUONG',
+        code: 'SHOP-HOAI-THUONG',
         name: 'Shop Hoài Thương',
         extra: {
           phone: '0907300048',
@@ -827,7 +829,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_MY_LINH',
+        code: 'SHOP-MY-LINH',
         name: 'Shop Mỹ Linh',
         extra: {
           phone: '0907300049',
@@ -839,7 +841,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_CHU_NAM',
+        code: 'SAP-CHU-NAM',
         name: 'Sạp Chú Năm',
         extra: {
           phone: '0907300050',
@@ -849,7 +851,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_YEN_VY',
+        code: 'SHOP-YEN-VY',
         name: 'Shop Yến Vy',
         extra: {
           phone: '0907300051',
@@ -859,7 +861,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_THUY_HANG',
+        code: 'CH-THUY-HANG',
         name: 'Cửa hàng Thúy Hằng',
         extra: {
           phone: '0907300052',
@@ -870,7 +872,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_DOAN_TRANG',
+        code: 'SHOP-DOAN-TRANG',
         name: 'Shop Đoan Trang',
         extra: {
           phone: '0907300053',
@@ -880,7 +882,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_BAO_TRAN',
+        code: 'SHOP-BAO-TRAN',
         name: 'Shop Bảo Trân',
         extra: {
           phone: '0907300054',
@@ -891,7 +893,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_CHI_DUNG',
+        code: 'SAP-CHI-DUNG',
         name: 'Sạp Chị Dung',
         extra: {
           phone: '0907300055',
@@ -901,7 +903,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_AN_NHIEN',
+        code: 'SHOP-AN-NHIEN',
         name: 'Shop An Nhiên',
         extra: {
           phone: '0907300056',
@@ -911,7 +913,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_NGOC_HAN',
+        code: 'CH-NGOC-HAN',
         name: 'Cửa hàng Ngọc Hân',
         extra: {
           phone: '0907300057',
@@ -922,7 +924,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_KHA_HAN',
+        code: 'SHOP-KHA-HAN',
         name: 'Shop Khả Hân',
         extra: {
           phone: '0907300058',
@@ -932,7 +934,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_HONG_HANH',
+        code: 'SHOP-HONG-HANH',
         name: 'Shop Hồng Hạnh',
         extra: {
           phone: '0907300059',
@@ -943,7 +945,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_TU_THAO',
+        code: 'SAP-TU-THAO',
         name: 'Sạp Tư Thảo',
         extra: {
           phone: '0907300060',
@@ -954,7 +956,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_TUONG_VI',
+        code: 'SHOP-TUONG-VI',
         name: 'Shop Tường Vi',
         extra: {
           phone: '0907300061',
@@ -964,7 +966,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_MAI_ANH',
+        code: 'CH-MAI-ANH',
         name: 'Cửa hàng Mai Anh',
         extra: {
           phone: '0907300062',
@@ -975,7 +977,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_LINH_DAN',
+        code: 'SHOP-LINH-DAN',
         name: 'Shop Linh Đan',
         extra: {
           phone: '0907300063',
@@ -985,7 +987,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_NHA_PHUONG',
+        code: 'SHOP-NHA-PHUONG',
         name: 'Shop Nhã Phương',
         extra: {
           phone: '0907300064',
@@ -996,7 +998,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_CO_BAY',
+        code: 'SAP-CO-BAY',
         name: 'Sạp Cô Bảy',
         extra: {
           phone: '0907300065',
@@ -1006,7 +1008,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_MINH_ANH',
+        code: 'SHOP-MINH-ANH',
         name: 'Shop Minh Anh',
         extra: {
           phone: '0907300066',
@@ -1016,7 +1018,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_THU_THUY',
+        code: 'CH-THU-THUY',
         name: 'Cửa hàng Thu Thủy',
         extra: {
           phone: '0907300067',
@@ -1027,7 +1029,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_QUE_TRAN',
+        code: 'SHOP-QUE-TRAN',
         name: 'Shop Quế Trân',
         extra: {
           phone: '0907300068',
@@ -1037,7 +1039,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_NGOC_DIEP',
+        code: 'SHOP-NGOC-DIEP',
         name: 'Shop Ngọc Diệp',
         extra: {
           phone: '0907300069',
@@ -1049,7 +1051,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_ANH_PHUC',
+        code: 'SAP-ANH-PHUC',
         name: 'Sạp Anh Phúc',
         extra: {
           phone: '0907300070',
@@ -1059,7 +1061,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_KHANH_VY',
+        code: 'SHOP-KHANH-VY',
         name: 'Shop Khánh Vy',
         extra: {
           phone: '0907300071',
@@ -1069,7 +1071,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_MY_HANH',
+        code: 'CH-MY-HANH',
         name: 'Cửa hàng Mỹ Hạnh',
         extra: {
           phone: '0907300072',
@@ -1080,7 +1082,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_KIEU_TRANG',
+        code: 'SHOP-KIEU-TRANG',
         name: 'Shop Kiều Trang',
         extra: {
           phone: '0907300073',
@@ -1090,7 +1092,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_THAO_NGUYEN',
+        code: 'SHOP-THAO-NGUYEN',
         name: 'Shop Thảo Nguyên',
         extra: {
           phone: '0907300074',
@@ -1101,7 +1103,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_CHI_HOA',
+        code: 'SAP-CHI-HOA',
         name: 'Sạp Chị Hoa',
         extra: {
           phone: '0907300075',
@@ -1111,7 +1113,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_BAO_THY',
+        code: 'SHOP-BAO-THY',
         name: 'Shop Bảo Thy',
         extra: {
           phone: '0907300076',
@@ -1121,7 +1123,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_KIM_TUYEN',
+        code: 'CH-KIM-TUYEN',
         name: 'Cửa hàng Kim Tuyến',
         extra: {
           phone: '0907300077',
@@ -1132,7 +1134,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_HAI_VY',
+        code: 'SHOP-HAI-VY',
         name: 'Shop Hải Vy',
         extra: {
           phone: '0907300078',
@@ -1142,7 +1144,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_TUYET_MAI',
+        code: 'SHOP-TUYET-MAI',
         name: 'Shop Tuyết Mai',
         extra: {
           phone: '0907300079',
@@ -1153,7 +1155,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_CHU_TAM',
+        code: 'SAP-CHU-TAM',
         name: 'Sạp Chú Tám',
         extra: {
           phone: '0907300080',
@@ -1163,7 +1165,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_THANH_HUYEN',
+        code: 'SHOP-THANH-HUYEN',
         name: 'Shop Thanh Huyền',
         extra: {
           phone: '0907300081',
@@ -1173,7 +1175,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_ANH_HONG',
+        code: 'CH-ANH-HONG',
         name: 'Cửa hàng Ánh Hồng',
         extra: {
           phone: '0907300082',
@@ -1183,7 +1185,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_YEN_TRANG',
+        code: 'SHOP-YEN-TRANG',
         name: 'Shop Yến Trang',
         extra: {
           phone: '0907300083',
@@ -1194,7 +1196,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_PHUONG_UYEN',
+        code: 'SHOP-PHUONG-UYEN',
         name: 'Shop Phương Uyên',
         extra: {
           phone: '0907300084',
@@ -1205,7 +1207,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_CO_MUOI',
+        code: 'SAP-CO-MUOI',
         name: 'Sạp Cô Mười',
         extra: {
           phone: '0907300085',
@@ -1215,7 +1217,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_NGOC_BICH',
+        code: 'SHOP-NGOC-BICH',
         name: 'Shop Ngọc Bích',
         extra: {
           phone: '0907300086',
@@ -1225,7 +1227,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_THUY_LINH',
+        code: 'CH-THUY-LINH',
         name: 'Cửa hàng Thùy Linh',
         extra: {
           phone: '0907300087',
@@ -1236,7 +1238,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_HANH_PHUC',
+        code: 'SHOP-HANH-PHUC',
         name: 'Shop Hạnh Phúc',
         extra: {
           phone: '0907300088',
@@ -1246,7 +1248,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_BICH_TRAM',
+        code: 'SHOP-BICH-TRAM',
         name: 'Shop Bích Trâm',
         extra: {
           phone: '0907300089',
@@ -1257,7 +1259,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_ANH_DAT',
+        code: 'SAP-ANH-DAT',
         name: 'Sạp Anh Đạt',
         extra: {
           phone: '0907300090',
@@ -1267,7 +1269,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_MINH_TRANG',
+        code: 'SHOP-MINH-TRANG',
         name: 'Shop Minh Trang',
         extra: {
           phone: '0907300091',
@@ -1277,7 +1279,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_DIEU_LINH',
+        code: 'CH-DIEU-LINH',
         name: 'Cửa hàng Diệu Linh',
         extra: {
           phone: '0907300092',
@@ -1288,7 +1290,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_THU_NGAN',
+        code: 'SHOP-THU-NGAN',
         name: 'Shop Thu Ngân',
         extra: {
           phone: '0907300093',
@@ -1298,7 +1300,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_CAM_NHUNG',
+        code: 'SHOP-CAM-NHUNG',
         name: 'Shop Cẩm Nhung',
         extra: {
           phone: '0907300094',
@@ -1309,7 +1311,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_CHI_PHUNG',
+        code: 'SAP-CHI-PHUNG',
         name: 'Sạp Chị Phụng',
         extra: {
           phone: '0907300095',
@@ -1319,7 +1321,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_KHANH_HUYEN',
+        code: 'SHOP-KHANH-HUYEN',
         name: 'Shop Khánh Huyền',
         extra: {
           phone: '0907300096',
@@ -1329,7 +1331,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'CH_NGOC_TRAM',
+        code: 'CH-NGOC-TRAM',
         name: 'Cửa hàng Ngọc Trâm',
         extra: {
           phone: '0907300097',
@@ -1341,7 +1343,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_ANH_NGUYET',
+        code: 'SHOP-ANH-NGUYET',
         name: 'Shop Ánh Nguyệt',
         extra: {
           phone: '0907300098',
@@ -1351,7 +1353,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SHOP_HOAI_AN',
+        code: 'SHOP-HOAI-AN',
         name: 'Shop Hoài An',
         extra: {
           phone: '0907300099',
@@ -1362,7 +1364,7 @@ const CLOTH: DemoKind = {
         },
       },
       {
-        code: 'SAP_CO_TU',
+        code: 'SAP-CO-TU',
         name: 'Sạp Cô Tư',
         extra: {
           phone: '0907300100',
@@ -1381,9 +1383,22 @@ const CLOTH: DemoKind = {
         label: { vi: 'Size', en: 'Size' },
         kind: 'choices',
         options: [
-          'S', 'M', 'L', 'XL', '2XL',
-          '29', '30', '31', '32', '34',
-          '80', '90', '100', '110', '120',
+          'S',
+          'M',
+          'L',
+          'XL',
+          '2XL',
+          '29',
+          '30',
+          '31',
+          '32',
+          '34',
+          '80',
+          '90',
+          '100',
+          '110',
+          '120',
+          'FreeSize',
         ].map((size) => ({
           value: size,
           label: { vi: size, en: size },
@@ -1399,56 +1414,338 @@ const CLOTH: DemoKind = {
       },
     ],
     records: [
-      ['COTTON_CO_TRON', 'Áo thun cotton cổ tròn', 'cái', ['S', 'M', 'L', 'XL', '2XL'], ['Trắng', 'Đen', 'Xám']],
-      ['SO_MI_NU_TAY_DAI', 'Áo sơ mi nữ tay dài', 'cái', ['S', 'M', 'L', 'XL'], ['Trắng', 'Xanh nhạt']],
-      ['JEAN_NU_ONG_SUONG', 'Quần jean nữ ống suông', 'cái', ['S', 'M', 'L', 'XL'], ['Xanh đậm', 'Xanh nhạt']],
-      ['QUAN_TAY_NAM', 'Quần tây nam', 'cái', ['S', 'M', 'L', 'XL'], ['Đen', 'Xám đậm']],
-      ['SHORT_KAKI_NAM', 'Quần short kaki nam', 'cái', ['S', 'M', 'L', 'XL'], ['Be', 'Rêu']],
-      ['DAM_SUONG_HOA_TIET', 'Đầm suông họa tiết', 'cái', ['M', 'L'], ['Hoa nhí xanh', 'Hoa nhí đỏ']],
-      ['KHOAC_DU_HAI_LOP', 'Áo khoác dù hai lớp', 'cái', ['M', 'L', 'XL', '2XL'], ['Đen', 'Xanh than']],
-      ['DO_BO_MAC_NHA', 'Đồ bộ mặc nhà', 'bộ', ['L', 'XL', '2XL'], ['Hồng', 'Xanh mint', 'Vàng']],
-      ['POLO_NAM_CA_SAU', 'Áo polo nam vải cá sấu', 'cái', ['M', 'L', 'XL', '2XL'], ['Trắng', 'Đen', 'Xanh navy', 'Đỏ đô']],
-      ['SO_MI_NAM_OXFORD', 'Áo sơ mi nam oxford tay dài', 'cái', ['S', 'M', 'L', 'XL', '2XL'], ['Trắng', 'Xanh da trời', 'Xám nhạt']],
-      ['POLO_NU_DANG_OM', 'Áo thun polo nữ dáng ôm', 'cái', ['S', 'M', 'L', 'XL'], ['Kem', 'Đen', 'Nâu tây']],
-      ['CROPTOP_GAN_TAM', 'Áo croptop gân tăm', 'cái', ['S', 'M', 'L'], ['Trắng', 'Đen', 'Be', 'Hồng phấn']],
-      ['TANK_TOP_THE_THAO_NAM', 'Áo tank top thể thao nam', 'cái', ['M', 'L', 'XL', '2XL'], ['Đen', 'Xám chì', 'Xanh rêu']],
-      ['HAI_DAY_LUA_SATIN', 'Áo hai dây lụa satin', 'cái', ['S', 'M', 'L'], ['Kem sữa', 'Đen', 'Champagne']],
-      ['LEN_CO_LO_MONG', 'Áo len cổ lọ mỏng', 'cái', ['S', 'M', 'L', 'XL'], ['Đen', 'Nâu espresso', 'Xám tro']],
-      ['CARDIGAN_DET_KIM', 'Áo cardigan dệt kim tay dài', 'cái', ['S', 'M', 'L', 'XL'], ['Be sáng', 'Xanh rêu', 'Đỏ rượu']],
-      ['HOODIE_NI_BONG', 'Áo hoodie nỉ bông unisex', 'cái', ['M', 'L', 'XL', '2XL'], ['Xám tiêu', 'Đen', 'Nâu đất']],
-      ['SWEATER_NI_DA_CA', 'Áo sweater cổ tròn nỉ da cá', 'cái', ['S', 'M', 'L', 'XL', '2XL'], ['Xanh than', 'Kem', 'Đen']],
-      ['BLAZER_NU_DANG_RONG', 'Áo blazer nữ dáng rộng', 'cái', ['S', 'M', 'L', 'XL'], ['Đen', 'Be', 'Nâu nhạt']],
-      ['VEST_NAM_CONG_SO', 'Áo vest nam công sở', 'cái', ['M', 'L', 'XL', '2XL'], ['Đen', 'Xanh đen', 'Xám than']],
-      ['SO_MI_LINEN_TAY_LO', 'Áo sơ mi linen tay lỡ', 'cái', ['S', 'M', 'L', 'XL'], ['Trắng ngà', 'Be cát', 'Xanh olive']],
-      ['AO_KIEU_CO_VUONG', 'Áo kiểu nữ cổ vuông', 'cái', ['S', 'M', 'L'], ['Trắng', 'Vàng nhạt', 'Xanh pastel']],
-      ['THUN_TAY_LO_FORM_RONG', 'Áo thun tay lỡ form rộng', 'cái', ['M', 'L', 'XL', '2XL'], ['Trắng', 'Đen', 'Tím than']],
-      ['KHOAC_BOMBER_KAKI', 'Áo khoác bomber kaki', 'cái', ['M', 'L', 'XL', '2XL'], ['Xanh rêu', 'Đen']],
-      ['KHOAC_PHAO_CHAN_BONG', 'Áo khoác phao chần bông', 'cái', ['M', 'L', 'XL', '2XL'], ['Đen', 'Xám bạc', 'Xanh navy']],
-      ['CHONG_NANG_THUN_LANH', 'Áo chống nắng vải thun lạnh', 'cái', ['S', 'M', 'L', 'XL'], ['Xám nhạt', 'Hồng đất', 'Xanh ngọc']],
-      ['JEAN_NAM_ONG_DUNG', 'Quần jean nam ống đứng', 'cái', ['29', '30', '31', '32', '34'], ['Xanh chàm', 'Xanh bạc', 'Đen']],
-      ['BAGGY_NU_TUYET_MUA', 'Quần baggy nữ vải tuyết mưa', 'cái', ['S', 'M', 'L', 'XL'], ['Đen', 'Kem', 'Nâu tây']],
-      ['CULOTTES_ONG_RONG', 'Quần culottes ống rộng', 'cái', ['S', 'M', 'L', 'XL'], ['Đen', 'Be đậm', 'Xám đá']],
-      ['JOGGER_NI_NAM', 'Quần jogger nỉ nam', 'cái', ['M', 'L', 'XL', '2XL'], ['Đen', 'Xám đậm', 'Xanh than']],
-      ['QUAN_TAY_NU_CAP_CAO', 'Quần tây nữ cạp cao', 'cái', ['S', 'M', 'L', 'XL'], ['Đen', 'Trắng sữa', 'Nâu chocolate']],
-      ['SHORT_JEAN_NU_RACH', 'Quần short jean nữ rách nhẹ', 'cái', ['S', 'M', 'L', 'XL'], ['Xanh nhạt', 'Xanh trung']],
-      ['CARGO_TUI_HOP', 'Quần cargo túi hộp unisex', 'cái', ['S', 'M', 'L', 'XL', '2XL'], ['Đen', 'Rêu đậm', 'Be']],
-      ['LEGGING_NANG_MONG', 'Quần legging nữ nâng mông', 'cái', ['S', 'M', 'L', 'XL'], ['Đen', 'Xám than', 'Nâu đỏ']],
-      ['CHAN_VAY_CHU_A_KAKI', 'Chân váy chữ A kaki', 'cái', ['S', 'M', 'L', 'XL'], ['Đen', 'Be', 'Nâu bò']],
-      ['CHAN_VAY_MIDI_XEP_LY', 'Chân váy midi xếp ly', 'cái', ['S', 'M', 'L'], ['Kem', 'Đen', 'Xanh rêu']],
-      ['CHAN_VAY_TENNIS', 'Chân váy tennis kèm quần bảo hộ', 'cái', ['S', 'M', 'L'], ['Trắng', 'Đen', 'Hồng nhạt']],
-      ['DAM_MAXI_TRE_VAI', 'Đầm maxi đi biển trễ vai', 'cái', ['S', 'M', 'L'], ['Trắng', 'Vàng bơ', 'Xanh biển']],
-      ['DAM_DU_TIEC_CO_YEM', 'Đầm dự tiệc cổ yếm', 'cái', ['S', 'M', 'L'], ['Đỏ đô', 'Đen', 'Xanh cổ vịt']],
-      ['DAM_BABYDOLL_TAY_PHONG', 'Đầm babydoll tay phồng', 'cái', ['S', 'M', 'L'], ['Trắng', 'Hồng phấn', 'Kẻ sọc xanh']],
-      ['DAM_POLO_THE_THAO', 'Đầm polo thể thao dáng ngắn', 'cái', ['S', 'M', 'L', 'XL'], ['Trắng', 'Đen', 'Xanh navy']],
-      ['PIJAMA_LUA_TAY_DAI', 'Đồ bộ lụa pijama tay dài', 'bộ', ['M', 'L', 'XL'], ['Xanh ngọc', 'Hồng đào', 'Kem']],
-      ['BO_THE_THAO_NAM', 'Đồ bộ thể thao nam thun lạnh', 'bộ', ['M', 'L', 'XL', '2XL'], ['Đen', 'Xám', 'Xanh đậm']],
-      ['SET_GILE_ONG_RONG', 'Set áo gile và quần ống rộng', 'bộ', ['S', 'M', 'L'], ['Be', 'Đen', 'Xám nhạt']],
-      ['SET_CROPTOP_CHAN_VAY', 'Set áo croptop và chân váy ngắn', 'bộ', ['S', 'M', 'L'], ['Trắng', 'Nâu nhạt']],
-      ['AO_DAI_CACH_TAN_GAM', 'Áo dài cách tân gấm', 'cái', ['S', 'M', 'L', 'XL'], ['Đỏ son', 'Vàng đồng', 'Hồng sen']],
-      ['DO_BO_BE_TRAI', 'Đồ bộ cotton bé trai', 'bộ', ['80', '90', '100', '110', '120'], ['Xanh dương', 'Vàng', 'Cam đất']],
-      ['DO_BO_BE_GAI', 'Đồ bộ cotton bé gái', 'bộ', ['80', '90', '100', '110', '120'], ['Hồng', 'Tím nhạt', 'Trắng']],
-      ['TAT_CO_CAO_COTTON', 'Tất cổ cao cotton kháng khuẩn', 'đôi', ['FreeSize'], ['Trắng', 'Đen', 'Xám']],
-      ['NON_LUOI_TRAI_CANVAS', 'Nón lưỡi trai canvas unisex', 'cái', ['FreeSize'], ['Đen', 'Be', 'Xanh navy']],
+      [
+        'COTTON-CO-TRON',
+        'Áo thun cotton cổ tròn',
+        'cái',
+        ['S', 'M', 'L', 'XL', '2XL'],
+        ['Trắng', 'Đen', 'Xám'],
+      ],
+      [
+        'SO-MI-NU-TAY-DAI',
+        'Áo sơ mi nữ tay dài',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Trắng', 'Xanh nhạt'],
+      ],
+      [
+        'JEAN-NU-ONG-SUONG',
+        'Quần jean nữ ống suông',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Xanh đậm', 'Xanh nhạt'],
+      ],
+      ['QUAN-TAY-NAM', 'Quần tây nam', 'cái', ['S', 'M', 'L', 'XL'], ['Đen', 'Xám đậm']],
+      ['SHORT-KAKI-NAM', 'Quần short kaki nam', 'cái', ['S', 'M', 'L', 'XL'], ['Be', 'Rêu']],
+      [
+        'DAM-SUONG-HOA-TIET',
+        'Đầm suông họa tiết',
+        'cái',
+        ['M', 'L'],
+        ['Hoa nhí xanh', 'Hoa nhí đỏ'],
+      ],
+      [
+        'KHOAC-DU-HAI-LOP',
+        'Áo khoác dù hai lớp',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Xanh than'],
+      ],
+      ['DO-BO-MAC-NHA', 'Đồ bộ mặc nhà', 'bộ', ['L', 'XL', '2XL'], ['Hồng', 'Xanh mint', 'Vàng']],
+      [
+        'POLO-NAM-CA-SAU',
+        'Áo polo nam vải cá sấu',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Trắng', 'Đen', 'Xanh navy', 'Đỏ đô'],
+      ],
+      [
+        'SO-MI-NAM-OXFORD',
+        'Áo sơ mi nam oxford tay dài',
+        'cái',
+        ['S', 'M', 'L', 'XL', '2XL'],
+        ['Trắng', 'Xanh da trời', 'Xám nhạt'],
+      ],
+      [
+        'POLO-NU-DANG-OM',
+        'Áo thun polo nữ dáng ôm',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Kem', 'Đen', 'Nâu tây'],
+      ],
+      [
+        'CROPTOP-GAN-TAM',
+        'Áo croptop gân tăm',
+        'cái',
+        ['S', 'M', 'L'],
+        ['Trắng', 'Đen', 'Be', 'Hồng phấn'],
+      ],
+      [
+        'TANK-TOP-TT-NAM',
+        'Áo tank top thể thao nam',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Xám chì', 'Xanh rêu'],
+      ],
+      [
+        'HAI-DAY-LUA-SATIN',
+        'Áo hai dây lụa satin',
+        'cái',
+        ['S', 'M', 'L'],
+        ['Kem sữa', 'Đen', 'Champagne'],
+      ],
+      [
+        'LEN-CO-LO-MONG',
+        'Áo len cổ lọ mỏng',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Đen', 'Nâu espresso', 'Xám tro'],
+      ],
+      [
+        'CARDIGAN-DET-KIM',
+        'Áo cardigan dệt kim tay dài',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Be sáng', 'Xanh rêu', 'Đỏ rượu'],
+      ],
+      [
+        'HOODIE-NI-BONG',
+        'Áo hoodie nỉ bông unisex',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Xám tiêu', 'Đen', 'Nâu đất'],
+      ],
+      [
+        'SWEATER-NI-DA-CA',
+        'Áo sweater cổ tròn nỉ da cá',
+        'cái',
+        ['S', 'M', 'L', 'XL', '2XL'],
+        ['Xanh than', 'Kem', 'Đen'],
+      ],
+      [
+        'BLAZER-NU-DANG-RONG',
+        'Áo blazer nữ dáng rộng',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Đen', 'Be', 'Nâu nhạt'],
+      ],
+      [
+        'VEST-NAM-CONG-SO',
+        'Áo vest nam công sở',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Xanh đen', 'Xám than'],
+      ],
+      [
+        'SO-MI-LINEN-TAY-LO',
+        'Áo sơ mi linen tay lỡ',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Trắng ngà', 'Be cát', 'Xanh olive'],
+      ],
+      [
+        'AO-KIEU-CO-VUONG',
+        'Áo kiểu nữ cổ vuông',
+        'cái',
+        ['S', 'M', 'L'],
+        ['Trắng', 'Vàng nhạt', 'Xanh pastel'],
+      ],
+      [
+        'THUN-TAY-LO-RONG',
+        'Áo thun tay lỡ form rộng',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Trắng', 'Đen', 'Tím than'],
+      ],
+      [
+        'KHOAC-BOMBER-KAKI',
+        'Áo khoác bomber kaki',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Xanh rêu', 'Đen'],
+      ],
+      [
+        'KHOAC-PHAO-CHAN-BONG',
+        'Áo khoác phao chần bông',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Xám bạc', 'Xanh navy'],
+      ],
+      [
+        'CHONG-NANG-THUN-LANH',
+        'Áo chống nắng vải thun lạnh',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Xám nhạt', 'Hồng đất', 'Xanh ngọc'],
+      ],
+      [
+        'JEAN-NAM-ONG-DUNG',
+        'Quần jean nam ống đứng',
+        'cái',
+        ['29', '30', '31', '32', '34'],
+        ['Xanh chàm', 'Xanh bạc', 'Đen'],
+      ],
+      [
+        'BAGGY-NU-TUYET-MUA',
+        'Quần baggy nữ vải tuyết mưa',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Đen', 'Kem', 'Nâu tây'],
+      ],
+      [
+        'CULOTTES-ONG-RONG',
+        'Quần culottes ống rộng',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Đen', 'Be đậm', 'Xám đá'],
+      ],
+      [
+        'JOGGER-NI-NAM',
+        'Quần jogger nỉ nam',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Xám đậm', 'Xanh than'],
+      ],
+      [
+        'QUAN-TAY-NU-CAP-CAO',
+        'Quần tây nữ cạp cao',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Đen', 'Trắng sữa', 'Nâu chocolate'],
+      ],
+      [
+        'SHORT-JEAN-NU-RACH',
+        'Quần short jean nữ rách nhẹ',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Xanh nhạt', 'Xanh trung'],
+      ],
+      [
+        'CARGO-TUI-HOP',
+        'Quần cargo túi hộp unisex',
+        'cái',
+        ['S', 'M', 'L', 'XL', '2XL'],
+        ['Đen', 'Rêu đậm', 'Be'],
+      ],
+      [
+        'LEGGING-NANG-MONG',
+        'Quần legging nữ nâng mông',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Đen', 'Xám than', 'Nâu đỏ'],
+      ],
+      [
+        'CHAN-VAY-CHU-A-KAKI',
+        'Chân váy chữ A kaki',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Đen', 'Be', 'Nâu bò'],
+      ],
+      [
+        'CHAN-VAY-MIDI-XEP-LY',
+        'Chân váy midi xếp ly',
+        'cái',
+        ['S', 'M', 'L'],
+        ['Kem', 'Đen', 'Xanh rêu'],
+      ],
+      [
+        'CHAN-VAY-TENNIS',
+        'Chân váy tennis kèm quần bảo hộ',
+        'cái',
+        ['S', 'M', 'L'],
+        ['Trắng', 'Đen', 'Hồng nhạt'],
+      ],
+      [
+        'DAM-MAXI-TRE-VAI',
+        'Đầm maxi đi biển trễ vai',
+        'cái',
+        ['S', 'M', 'L'],
+        ['Trắng', 'Vàng bơ', 'Xanh biển'],
+      ],
+      [
+        'DAM-DU-TIEC-CO-YEM',
+        'Đầm dự tiệc cổ yếm',
+        'cái',
+        ['S', 'M', 'L'],
+        ['Đỏ đô', 'Đen', 'Xanh cổ vịt'],
+      ],
+      [
+        'DAM-BABYDOLL-PHONG',
+        'Đầm babydoll tay phồng',
+        'cái',
+        ['S', 'M', 'L'],
+        ['Trắng', 'Hồng phấn', 'Kẻ sọc xanh'],
+      ],
+      [
+        'DAM-POLO-THE-THAO',
+        'Đầm polo thể thao dáng ngắn',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Trắng', 'Đen', 'Xanh navy'],
+      ],
+      [
+        'PIJAMA-LUA-TAY-DAI',
+        'Đồ bộ lụa pijama tay dài',
+        'bộ',
+        ['M', 'L', 'XL'],
+        ['Xanh ngọc', 'Hồng đào', 'Kem'],
+      ],
+      [
+        'BO-THE-THAO-NAM',
+        'Đồ bộ thể thao nam thun lạnh',
+        'bộ',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Xám', 'Xanh đậm'],
+      ],
+      [
+        'SET-GILE-ONG-RONG',
+        'Set áo gile và quần ống rộng',
+        'bộ',
+        ['S', 'M', 'L'],
+        ['Be', 'Đen', 'Xám nhạt'],
+      ],
+      [
+        'SET-CROPTOP-CHAN-VAY',
+        'Set áo croptop và chân váy ngắn',
+        'bộ',
+        ['S', 'M', 'L'],
+        ['Trắng', 'Nâu nhạt'],
+      ],
+      [
+        'AO-DAI-CACH-TAN-GAM',
+        'Áo dài cách tân gấm',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Đỏ son', 'Vàng đồng', 'Hồng sen'],
+      ],
+      [
+        'DO-BO-BE-TRAI',
+        'Đồ bộ cotton bé trai',
+        'bộ',
+        ['80', '90', '100', '110', '120'],
+        ['Xanh dương', 'Vàng', 'Cam đất'],
+      ],
+      [
+        'DO-BO-BE-GAI',
+        'Đồ bộ cotton bé gái',
+        'bộ',
+        ['80', '90', '100', '110', '120'],
+        ['Hồng', 'Tím nhạt', 'Trắng'],
+      ],
+      [
+        'TAT-CO-CAO-COTTON',
+        'Tất cổ cao cotton kháng khuẩn',
+        'đôi',
+        ['FreeSize'],
+        ['Trắng', 'Đen', 'Xám'],
+      ],
+      [
+        'NON-LUOI-TRAI-CANVAS',
+        'Nón lưỡi trai canvas unisex',
+        'cái',
+        ['FreeSize'],
+        ['Đen', 'Be', 'Xanh navy'],
+      ],
     ].map(([code, name, unit, size, colour]) => ({
       code: code as string,
       name: name as string,
