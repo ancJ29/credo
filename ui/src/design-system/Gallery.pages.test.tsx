@@ -953,7 +953,7 @@ describe('Gallery', () => {
       expect(onPhone.queryByRole('button', { name: en.person.emailChange })).toBeNull();
     });
 
-    it('on a phone draws the title row’s way back, the row of acts and the tabs', () => {
+    it('on a phone draws the title row’s way back, the row of acts (no call among them) and the tabs', () => {
       openRecordPage();
       const frame = part().getByTitle<HTMLIFrameElement>('On a phone, at the phone’s width');
       atWidth('phone');
@@ -964,7 +964,7 @@ describe('Gallery', () => {
       expect(onPhone.getByRole('link', { name: en.staff.back }).textContent).toBe(en.staff.title);
       expect(onPhone.getByRole('button', { name: en.person.edit })).toBeDefined();
       expect(onPhone.getByRole('button', { name: en.person.openQr })).toBeDefined();
-      expect(onPhone.getByRole('link', { name: en.staff.call })).toBeDefined();
+      expect(onPhone.queryByRole('link', { name: en.staff.call })).toBeNull();
       expect(onPhone.getAllByRole('tab')).toHaveLength(4);
     });
 
@@ -1085,14 +1085,17 @@ describe('Gallery', () => {
       ]);
     });
 
-    it('a customer is read first: the pencil, the call, the folded rows with their grey lines and the code drawn once', () => {
+    it('a customer is read first: the pencil, the call beside the number, the folded rows with their grey lines and the code drawn once', () => {
       open();
       const read = phoneFrame('A customer on a phone');
       expect(read.queryAllByRole('textbox')).toHaveLength(0);
       expect(read.getByRole('button', { name: en.person.edit })).toBeDefined();
-      expect(read.getByRole('link', { name: en.staff.call }).getAttribute('href')).toBe(
-        'tel:0908220003',
-      );
+      expect(
+        read
+          .getByRole('link', { name: en.phone.call.replace('{{phone}}', '0908-220-003') })
+          .getAttribute('href'),
+      ).toBe('tel:0908220003');
+      expect(read.queryByRole('link', { name: en.staff.call })).toBeNull();
       expect(read.getAllByText('KH-003')).toHaveLength(1);
       const row = (title: string) => read.getByRole('button', { name: new RegExp(`^${title}`) });
       expect(row(en.lists.customers.contacts).getAttribute('aria-expanded')).toBe('false');

@@ -7,13 +7,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import type { RecordSaved } from '../../api';
-import { IconPhone } from '@tabler/icons-react';
-import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
 import type { RecordCard } from '../../components/organisms/PageHeader';
 import { type EditAct, RecordActs } from '../../components/molecules/RecordActs';
 import { RecordSections } from '../../components/organisms/SectionCard';
 import { ICON_SIZES } from '../../design-system/tokens';
-import { callHref } from '../../staffNames';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import { dropDoc, useCopy, useSought } from '../../copies';
@@ -38,7 +35,7 @@ import { CUSTOMER, PRODUCT, type Spec } from './recordSpecs';
  * refusal keeps what was typed. A record is read first at every width: "Sửa" in the head (the pencil on a phone) turns
  * the details into boxes, the save bar counts the changes with an undo, the danger zone is not drawn while the boxes are
  * open, and the address's state can say `edit: true` to open the page editing. On a phone the head is the card (the
- * pencil for whoever may edit, a customer's call under it), the sections are folded rows with their grey lines, a pull
+ * pencil for whoever may edit), the sections are folded rows with their grey lines, a pull
  * from the top checks the copy, and a save opens the rows it changed. The code is a box of the form, saved with the rest in the same write.
  */
 export function RecordPage({ kind, ...page }: PageProps & { kind: ListKind }) {
@@ -142,21 +139,6 @@ function Record<D extends { v: string }, V>({
   const head = spec.head(doc);
   // On a phone the head is the card: the title row (the way back, the pencil or its cancel) over the name and the code.
   const card: RecordCard = { code: head.code, parent: t(`nav.${kind}`), edit };
-  const number = spec.call?.number(doc) ?? '';
-  const call = callHref(number);
-  const quick: QuickAct[] =
-    call && !editing
-      ? [
-          {
-            key: 'call',
-            label: t('staff.call'),
-            icon: <IconPhone size={ICON_SIZES.button} />,
-            href: call,
-            only: 'phone' as const,
-          },
-        ]
-      : [];
-
   // The danger zone: the form places it, and draws none while the boxes are open.
   const danger = deletable ? (
     <DangerZone
@@ -177,7 +159,7 @@ function Record<D extends { v: string }, V>({
       <PageShell
         title={head.name}
         subtitle={head.line}
-        actions={edit ? <RecordActs acts={quick} edit={edit} /> : undefined}
+        actions={edit ? <RecordActs acts={[]} edit={edit} /> : undefined}
         back={back}
         card={card}
         status="ready"
@@ -185,9 +167,6 @@ function Record<D extends { v: string }, V>({
       >
         {pulling}
         {before && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}
-        {onPhone && spec.call && quick.length > 0 && (
-          <QuickActs label={t(spec.call.words)} acts={quick} />
-        )}
         <SaveMessage
           outcome={taken ? null : record.outcome}
           words={{

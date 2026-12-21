@@ -317,7 +317,7 @@ function PersonForm({
     icon: <Icon size={ICON_SIZES.field} />,
     onAct: () => setDialog(key),
   }));
-  // The acts of the head, one list: on a PC they are the head's buttons (`RecordActs`), on a phone the row under the card (`QuickActs`): the sign-in acts first, then the call (a locked person's unlock instead of them); none while the details are boxes. The edit, the page's main act, is its own (`edit`).
+  // The acts of the head, one list: on a PC they are the head's buttons (`RecordActs`), on a phone the row under the card (`QuickActs`): the sign-in acts (a locked person's unlock instead of them; the call is the number's own, beside it in the contact row); none while the details are boxes. The edit, the page's main act, is its own (`edit`).
   const quick: QuickAct[] = editing
     ? []
     : [
@@ -331,13 +331,6 @@ function PersonForm({
             tight: key !== 'switch',
           }),
         ),
-        ...acts('call').map(({ key, label, icon: Icon, href }) => ({
-          key,
-          label: t(label),
-          icon: <Icon size={ICON_SIZES.button} />,
-          href,
-          only: 'phone' as const,
-        })),
       ];
   const edit: EditAct | undefined = editable
     ? {

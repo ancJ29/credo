@@ -161,6 +161,27 @@ describe('Fold', () => {
     expect(screen.getAllByText('Giao hàng buổi sáng')).toHaveLength(1);
   });
 
+  it('given `call`, a closed row with its line draws a tel link beside the number, outside the press, and an open row or a row with no line draws none', async () => {
+    const call = <a href="tel:0908220002">Gọi 0908-220-002</a>;
+    const closed = draw(
+      <Fold title="Liên hệ" line="0908-220-002" call={call} once>
+        <p>Inside</p>
+      </Fold>,
+    );
+    const link = screen.getByRole('link', { name: 'Gọi 0908-220-002' });
+    expect(link.getAttribute('href')).toBe('tel:0908220002');
+    expect(screen.getByRole('button', { name: 'Liên hệ' }).contains(link)).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Liên hệ' }));
+    expect(screen.queryByRole('link', { name: 'Gọi 0908-220-002' })).toBeNull();
+    closed.unmount();
+    draw(
+      <Fold title="Liên hệ" call={call}>
+        <p>Inside</p>
+      </Fold>,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('draws its title in the danger tone for a dangerous act', () => {
     draw(
       <Fold title="Danger zone" danger>

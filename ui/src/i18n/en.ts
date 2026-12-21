@@ -1503,7 +1503,6 @@ export const en = {
       createForbidden: "Permission denied: you can't create new customers.",
       codeInvalid: 'Code must be 2–20 alphanumeric characters or hyphens.',
       codeTaken: 'Customer code is already in use. Please enter a unique code.',
-      acts: 'The customer’s acts',
       delete: 'Delete customer',
       deleteForbidden: "Delete failed: you don't have permission to delete customers.",
       deleteFailed: 'Could not delete the customer. Please try again.',

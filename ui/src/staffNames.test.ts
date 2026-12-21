@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   callHref,
+  callOf,
   codeOrNotNamed,
   departmentOf,
   holdsUnits,
@@ -60,6 +61,17 @@ describe('callHref', () => {
     expect(callHref('+84-903-111-001')).toBe('tel:0903111001');
     expect(callHref(' . - ')).toBeUndefined();
     expect(callHref('')).toBeUndefined();
+  });
+});
+
+describe('callOf', () => {
+  it('names the call by the number as shown, with its address, and is nothing where no digit is left', () => {
+    const t = ((key: string, options: { phone: string }) => `${key}:${options.phone}`) as never;
+    expect(callOf('0903111001', t)).toEqual({
+      label: 'phone.call:0903-111-001',
+      href: 'tel:0903111001',
+    });
+    expect(callOf(' - ', t)).toBeUndefined();
   });
 });
 

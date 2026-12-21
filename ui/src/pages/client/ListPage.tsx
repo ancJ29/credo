@@ -28,7 +28,6 @@ import { useColumnChoice } from '../../parts/useColumnChoice';
 import { useQuick } from '../../quick';
 import { seesPrices } from '../../sees';
 import { PageShell } from '../../parts/PageShell';
-import { useMoreWay } from '../../frame/moreWay';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { useListNarrowing } from '../../parts/ListNarrowing';
 import { ListTitleRow } from '../../components/organisms/ListTitleRow';
@@ -92,8 +91,6 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   // The company's own fields the list shows as columns and searches; they come when they come.
   const fields = useListFields(kind, page).fields;
   const onPhone = usePhone();
-  // The customers' and the products' lists are opened by a row of the More page where the bar has no room for them.
-  const more = useMoreWay();
   // The table's columns are the person's to choose, from a PC's width alone: the company's ticks and the kind's own are where they start.
   // The products' two figures are columns a person may tick, for whoever may see the products.
   const holdsPrice =
@@ -224,7 +221,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
         title={t(`nav.${kind}`)}
         status={loaded.status}
         onRetry={loaded.reload}
-        head={onPhone ? <ListTitleRow title={t(`nav.${kind}`)} add={add} back={more} /> : undefined}
+        head={onPhone ? <ListTitleRow title={t(`nav.${kind}`)} add={add} /> : undefined}
         actions={
           <ActionRow>
             {loaded.checkedAt !== null && (

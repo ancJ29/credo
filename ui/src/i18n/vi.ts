@@ -1496,7 +1496,6 @@ export const vi: Dictionary = {
       createForbidden: 'Không thể tạo: bạn không có quyền thêm khách hàng mới.',
       codeInvalid: 'Mã khách hàng phải gồm 2–20 ký tự chữ, số hoặc gạch nối.',
       codeTaken: 'Mã khách hàng này đã có người sử dụng. Vui lòng chọn mã khác.',
-      acts: 'Thao tác với khách hàng',
       delete: 'Xóa khách hàng',
       deleteForbidden: 'Không thể xóa: bạn không có quyền xóa khách hàng.',
       deleteFailed: 'Không thể xóa khách hàng. Vui lòng thử lại.',

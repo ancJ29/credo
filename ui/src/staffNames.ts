@@ -4,8 +4,10 @@ import {
   type StaffSetup,
   type UnitLink,
   normalisePhone,
+  phoneShown,
   type StaffUnit,
 } from '@credo/shared';
+import type { TFunction } from 'i18next';
 
 /** A unit's name as the setup holds it now, so a rename follows the person; a unit since removed
  * reads as none (the saved name stays in the record, and the filters and groups read it the same). */
@@ -81,6 +83,14 @@ export const shortNameShown = (person: Pick<Employee, 'name' | 'shortName'>) => 
 export const callHref = (phone: string) => {
   const dialled = normalisePhone(phone);
   return dialled === '' ? undefined : `tel:${dialled}`;
+};
+
+/** The call a record's folded contact row draws beside its number (`Fold`'s `call`): the words "Call 0912-345-678" and the `tel:` address, or nothing where no digit is left. */
+export const callOf = (phone: string, t: TFunction) => {
+  const href = callHref(phone);
+  return href === undefined
+    ? undefined
+    : { label: t('phone.call', { phone: phoneShown(phone) }), href };
 };
 
 /** An ID card number as the page shows it: twelve digits in groups of three, anything else as typed. */
