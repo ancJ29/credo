@@ -16,8 +16,8 @@ import { type SeedCtx, Stop } from './seed-prompt';
  * time, as a clerk adds one. A product is held by its code alone, read in capitals as the app does; a 409 on an add (the
  * code is taken) counts as held too. The entry's price is sent whatever the company chose about prices (a company that
  * does not require them takes one as well). A product is sent with the own fields the company has (the keys its
- * products' fields name) beside the note; what is left out is said in one line. The kind gives its products no
- * starting stock, so none is added. Nothing is changed or removed and a second run adds nothing. With `check` it reads and says what it would add
+ * products' fields name) beside the note; what is left out is said in one line. Starting stock is the stock
+ * area's (`seed-stock.ts`), not this one's. Nothing is changed or removed and a second run adds nothing. With `check` it reads and says what it would add
  * (`would add ...`) and writes nothing.
  */
 export async function seedProducts(ctx: SeedCtx): Promise<void> {

@@ -371,3 +371,44 @@ describe('seed: the flower shop, whole', () => {
     expect(again.out).toContain('nothing to add: all 7 products are there');
   });
 });
+
+describe('seed: the hardware shop, whole', () => {
+  it('fills a company with four departments, eleven people, ten stocked products with their first goods received and steps in each department’s turn, and a second run adds and records nothing', async () => {
+    const state = made();
+    const all = ['--kind', 'hardware', '--areas', 'settings,staff,customers,products,stock,flow'];
+    const { status, out, err } = await run(state, {}, all);
+    expect(status).toBe(0);
+    expect(err).toEqual([]);
+    expect(state.config).toMatchObject({ prices: true, colour: '#854a00' });
+    expect(state.setup.departments.map((one) => one.name)).toEqual([
+      'Kinh doanh',
+      'Kế toán',
+      'Kho',
+      'Giao hàng',
+    ]);
+    expect(state.setup.positions.map((one) => one.name)).toEqual(['Quản lý', 'Nhân viên']);
+    expect(state.employees).toHaveLength(11);
+    expect(state.employees.find((one) => one.code === 'NV-007')).toMatchObject({
+      department: { name: 'Kho' },
+      position: { name: 'Quản lý' },
+    });
+    expect(state.customers).toHaveLength(6);
+    expect(state.stock).toHaveLength(10);
+    const order = state.flow!.kinds['order'];
+    const [kinhDoanh, , kho, giaoHang] = state.setup.departments;
+    expect(order.statuses.map((status) => status.turn)).toEqual([
+      kho.id,
+      kinhDoanh.id,
+      giaoHang.id,
+      undefined,
+    ]);
+    expect(order.goods).toMatchObject({ confirmed: 'held', 'on-the-way': 'out' });
+    expect(out.at(-1)).toBe('steps: set 6 own statuses and 4 rules');
+    const before = state.calls.length;
+    const again = await run(state, {}, all);
+    expect(again.out).toContain('nothing to add: all 11 people are there');
+    expect(again.out).toContain('nothing to record: 10 products hold figures');
+    expect(state.calls.slice(before).filter((call) => /^(PUT|DELETE)/.test(call))).toEqual([]);
+    expect(state.calls.slice(before).filter((call) => call.endsWith('/received'))).toEqual([]);
+  });
+});

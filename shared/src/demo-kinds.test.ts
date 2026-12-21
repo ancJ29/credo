@@ -11,6 +11,7 @@ import {
   mapUrlIsValid,
 } from './lists';
 import { saveListSetupRequestSchema } from './list-setup';
+import { receiveRequestSchema } from './stock';
 import { layersOf, PERMISSIONS, resolvePermissions } from './permissions';
 import { normalisePhone, phoneIsValid } from './phone';
 import { addEmployeeRequestSchema, saveStaffSetupRequestSchema } from './staff';
@@ -18,7 +19,7 @@ import { addEmployeeRequestSchema, saveStaffSetupRequestSchema } from './staff';
 describe('the kinds of company a seed fills', () => {
   it('are named once each, the first being today’s demo, and one is found by its word alone', () => {
     const keys = DEMO_KINDS.map((kind) => kind.key);
-    expect(keys).toEqual(['demo', 'cloth', 'flowers']);
+    expect(keys).toEqual(['demo', 'cloth', 'flowers', 'hardware']);
     expect(new Set(keys).size).toBe(keys.length);
     expect(demoKindOf('cloth')).toBe(DEMO_KINDS[1]);
     expect(demoKindOf('toString')).toBeUndefined();
@@ -121,6 +122,15 @@ describe('the kinds of company a seed fills', () => {
         for (const one of kind.products.records) {
           expect(addProductRequestSchema.safeParse(one).success, one.code).toBe(true);
           expect(one.price !== undefined, one.code).toBe(kind.settings.prices);
+        }
+        // a first "Nhập hàng" only for a product whose stock is kept, in whole units the route takes
+        for (const [code, units] of Object.entries(kind.products.start)) {
+          const product = kind.products.records.find((one) => one.code === code);
+          expect(product?.stocked, code).toBe(true);
+          expect(
+            receiveRequestSchema.safeParse({ received: units * 1000, version: '' }).success,
+            code,
+          ).toBe(true);
         }
       });
 
@@ -362,6 +372,115 @@ describe('the kinds of company a seed fills', () => {
       ]);
       expect(flow.config.kinds['order'].statuses[1].act?.vi).toBe('Cắm xong');
       expect(flow.config.rules).toEqual(DEMO_KINDS[1].flow!.config.rules);
+    });
+  });
+
+  describe('the hardware shop', () => {
+    const hardware = DEMO_KINDS[3];
+    const setup = {
+      departments: hardware.staff.departments.map((unit, at) => ({ ...unit, id: demoId(at + 1) })),
+      positions: hardware.staff.positions.map((unit, at) => ({ ...unit, id: demoId(at + 20) })),
+      base: hardware.staff.base,
+    };
+    const rights = (code: string) => {
+      const one = hardware.staff.people.find((person) => person.code === code)!;
+      const department = setup.departments.find((unit) => unit.name === one.department)!;
+      const position = setup.positions.find((unit) => unit.name === one.position)!;
+      return resolvePermissions(
+        layersOf(setup, { departmentId: department.id, positionId: position.id, own: {} }),
+      );
+    };
+    const allowed = (code: string) => {
+      const mine = rights(code);
+      return PERMISSIONS.filter((right) => mine[right]);
+    };
+
+    it('sells with prices, in its own colour, with four departments, two positions and eleven people numbered after the owner', () => {
+      expect(hardware.settings).toEqual({ colour: '#854a00', prices: true });
+      expect(hardware.staff.departments.map((unit) => unit.name)).toEqual([
+        'Kinh doanh',
+        'Kế toán',
+        'Kho',
+        'Giao hàng',
+      ]);
+      expect(hardware.staff.positions.map((unit) => unit.name)).toEqual(['Quản lý', 'Nhân viên']);
+      expect(hardware.staff.people.map((one) => one.code)).toEqual(
+        Array.from({ length: 11 }, (_, at) => `NV-${String(at + 2).padStart(3, '0')}`),
+      );
+      expect(
+        hardware.staff.people.filter((one) => one.position === 'Quản lý').map((one) => one.name),
+      ).toEqual(['Bùi Thị Hồng', 'Mai Thu Hà', 'Hồ Văn Sang']);
+    });
+
+    it('gives each department its own rights: Kế toán records payments and closes the days, Kho keeps the goods, a driver delivers and nothing else', () => {
+      expect(allowed('NV-010')).toEqual(['deliveries.canDeliver']);
+      const accountant = rights('NV-006');
+      expect(accountant['payments.canEdit']).toBe(true);
+      expect(accountant['deliveries.canEdit']).toBe(true);
+      expect(accountant['orders.canEdit']).toBe(false);
+      expect(accountant['staff.canView']).toBe(false);
+      const store = rights('NV-008');
+      expect(store['products.canEdit']).toBe(true);
+      expect(store['orders.canEdit']).toBe(true);
+      expect(store['orders.canCreate']).toBe(false);
+      expect(store['prices.canView']).toBe(false);
+      expect(store['payments.canEdit']).toBe(false);
+      const sales = rights('NV-003');
+      expect(sales['orders.canCreate']).toBe(true);
+      expect(sales['orders.canDelete']).toBe(true);
+      expect(sales['products.canEdit']).toBe(false);
+      expect(sales['payments.canEdit']).toBe(false);
+      expect(sales['deliveries.canEdit']).toBe(false);
+    });
+
+    it('lets a Quản lý keep the staff and a Nhân viên not', () => {
+      expect(rights('NV-002')['staff.canEdit']).toBe(true);
+      expect(rights('NV-007')['staff.canCreate']).toBe(true);
+      expect(rights('NV-003')['staff.canView']).toBe(false);
+    });
+
+    it('holds six customers and eleven products, ten of them priced with their stock kept and each with a first "Nhập hàng", the delivery fee not', () => {
+      expect(hardware.customers.records).toHaveLength(6);
+      expect(hardware.customers.fields.map((field) => field.label.vi)).toEqual([
+        'Nhóm khách hàng',
+        'Mã số thuế',
+      ]);
+      expect(hardware.products.fields.map((field) => field.label.vi)).toEqual([
+        'Thương hiệu',
+        'Quy cách',
+      ]);
+      const [fee] = hardware.products.records.filter((one) => !one.stocked);
+      expect(fee).toMatchObject({ code: 'DV-001', price: 100_000, unit: 'chuyến' });
+      expect(hardware.products.records.filter((one) => one.stocked)).toHaveLength(10);
+      expect(Object.keys(hardware.products.start)).toEqual(
+        hardware.products.records.filter((one) => one.stocked).map((one) => one.code),
+      );
+      expect(hardware.products.start['SP-006']).toBe(25);
+    });
+
+    it('holds an order’s goods at "Chờ kho" and "Đã soạn hàng" and takes them out at "Đang giao", each step in its department’s turn, in eight steps with the note’s', () => {
+      const flow = hardware.flow!;
+      expect(flow.turns).toEqual({
+        'order/confirmed': 'Kho',
+        'order/prepared': 'Kinh doanh',
+        'order/on-the-way': 'Giao hàng',
+      });
+      const order = flow.config.kinds['order'];
+      expect(order.statuses.map((status) => status.word.vi)).toEqual([
+        'Chờ kho',
+        'Đã soạn hàng',
+        'Đang giao',
+        'Hoàn tất',
+      ]);
+      expect(order.statuses[1].act?.vi).toBe('Soạn xong');
+      expect(order.goods).toEqual({
+        confirmed: 'held',
+        prepared: 'held',
+        'on-the-way': 'out',
+        fulfilled: 'out',
+      });
+      expect(flow.config.rules).toEqual(DEMO_KINDS[1].flow!.config.rules);
+      expect(DEMO_KINDS[1].flow!.config.kinds['order'].goods).toBeUndefined();
     });
   });
 });

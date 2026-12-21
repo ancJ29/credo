@@ -9,6 +9,7 @@ import {
   startingConfig,
   type StaffSetup,
   type StaffUnit,
+  type Stock,
   type TenantConfig,
   tunnelRequestSchema,
   unscrambleJson,
@@ -34,6 +35,8 @@ export type App = {
   products: Product[];
   /** The own fields the company has set for its products. */
   productFields: CustomField[];
+  /** The products' figures: one record a product that holds any. */
+  stock: Stock[];
   version: string;
   /** The company's settings and the version they stand at. */
   config: TenantConfig;
@@ -63,6 +66,7 @@ export const app = (over: Partial<App> = {}): App => ({
   customerFields: [],
   products: [],
   productFields: [],
+  stock: [],
   version: '',
   config: startingConfig('Acme'),
   configVersion: 'c1',
@@ -264,6 +268,25 @@ export function fake(state: App): typeof fetch {
       };
       state.products.push(product);
       return json(200, { v: newId(), record: product, copy: { before: newId(), after: newId() } });
+    }
+    if (key === 'GET /api/copies/stock') {
+      const records = state.stock.map((record) => ({ v: newId(), record }));
+      return json(200, { changed: true, version: newId(), data: { records } });
+    }
+    const received = /^\/api\/products\/([^/]+)\/stock\/received$/.exec(path);
+    if (received) {
+      const product = state.products.find((one) => one.id === received[1])!;
+      const { received: units } = body as unknown as { received: number };
+      state.stock.push({ id: product.id, hand: units, held: 0 });
+      return json(200, {
+        id: product.id,
+        kept: true,
+        version: newId(),
+        hand: units,
+        held: 0,
+        moves: [],
+        holds: [],
+      });
     }
     if (path.endsWith('/archive')) {
       if (state.archiveFails) return json(500, { error: 'Server error' });

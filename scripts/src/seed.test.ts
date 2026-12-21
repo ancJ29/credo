@@ -38,7 +38,7 @@ describe('seed: the arguments', () => {
       // the prompt listens on the terminal from the start: a usage error gives it back, or the command hangs
       expect(closed).toBe(1);
       expect(err).toEqual([
-        'usage: pnpm seed [--kind demo|cloth|flowers] [--areas settings,staff,customers,products,flow] [--check] (without --kind or --areas it asks; --check adds nothing)',
+        'usage: pnpm seed [--kind demo|cloth|flowers|hardware] [--areas settings,staff,customers,products,stock,flow] [--check] (without --kind or --areas it asks; --check adds nothing)',
       ]);
       expect(asked).toEqual([]);
       expect(shown).toEqual([]);
@@ -51,9 +51,9 @@ describe('seed: the arguments', () => {
     const state = app();
     const { status } = await run(state, {}, [
       '--areas',
-      'flow,products,customers,staff,settings',
+      'flow,stock,products,customers,staff,settings',
       '--kind',
-      'cloth',
+      'hardware',
     ]);
     expect(status).toBe(0);
     const at = (call: string) => state.calls.indexOf(call);
@@ -62,7 +62,8 @@ describe('seed: the arguments', () => {
     expect(at('GET /api/customer-setup')).toBeLessThan(at('GET /api/copies/customers'));
     expect(at('GET /api/copies/customers')).toBeLessThan(at('GET /api/product-setup'));
     expect(at('GET /api/product-setup')).toBeLessThan(at('GET /api/copies/products'));
-    expect(at('GET /api/copies/products')).toBeLessThan(at('GET /api/flow-setup'));
+    expect(at('GET /api/copies/products')).toBeLessThan(at('GET /api/copies/stock'));
+    expect(at('GET /api/copies/stock')).toBeLessThan(at('GET /api/flow-setup'));
     expect(at('PUT /api/flow-setup')).toBeGreaterThan(0);
   });
 
@@ -91,7 +92,7 @@ describe('seed: the question', () => {
     const state = app();
     const { status, out, shown } = await run(state, { picked: ['customers'] }, []);
     expect(status).toBe(0);
-    expect(shown).toEqual([['settings', 'staff', 'customers', 'products', 'flow']]);
+    expect(shown).toEqual([['settings', 'staff', 'customers', 'products', 'stock', 'flow']]);
     expect(out[0]).toBe(
       'chosen: customers; the same run without the question: pnpm seed --kind demo --areas customers',
     );
@@ -115,7 +116,7 @@ describe('seed: the question', () => {
     const a = await run(first, { kind: '' }, ['--areas', 'customers']);
     expect(a.status).toBe(0);
     expect(a.asked[0]).toBe(
-      'Which kind of company to fill (demo, cloth, flowers; Enter for demo)?',
+      'Which kind of company to fill (demo, cloth, flowers, hardware; Enter for demo)?',
     );
     expect(a.asked).toHaveLength(3);
     expect(a.out[0]).toBe('kind: demo; the same run without the question: pnpm seed --kind demo');
@@ -137,7 +138,7 @@ describe('seed: the question', () => {
     const state = app();
     const { status, err, shown, asked } = await run(state, { kind: 'shop' }, []);
     expect(status).toBe(2);
-    expect(err).toEqual(['that is not a kind: demo, cloth, flowers']);
+    expect(err).toEqual(['that is not a kind: demo, cloth, flowers, hardware']);
     expect(asked).toHaveLength(1);
     expect(shown).toEqual([]);
     expect(state.calls).toEqual([]);

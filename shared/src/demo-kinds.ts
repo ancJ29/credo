@@ -68,6 +68,8 @@ export type DemoKind = {
   products: {
     fields: CustomField[];
     records: Pick<Product, 'code' | 'name' | 'unit' | 'price' | 'stocked' | 'extra'>[];
+    /** The first "Nhập hàng" of a stocked product, by its code: whole units in the product's own unit. A product not named holds no figures. */
+    start: Record<string, number>;
   };
   /** Its own steps; none, a kind that keeps credo's. */
   flow: DemoFlow | null;
@@ -103,7 +105,7 @@ const DEMO: DemoKind = {
     people: [...DEMO_EMPLOYEES, ...DEMO_MORE_EMPLOYEES].map(demoPerson),
   },
   customers: { fields: DEMO_CUSTOMER_FIELDS, records: DEMO_CUSTOMERS },
-  products: { fields: DEMO_PRODUCT_FIELDS, records: DEMO_PRODUCTS },
+  products: { fields: DEMO_PRODUCT_FIELDS, records: DEMO_PRODUCTS, start: {} },
   flow: null,
 };
 
@@ -135,11 +137,17 @@ const CLOTH_NHAN_VIEN: PermissionLayer = {
   'payments.canEdit': true,
 };
 
-const person = (code: string, name: string, department: string, phone: string): DemoPerson => ({
+const person = (
+  code: string,
+  name: string,
+  department: string,
+  phone: string,
+  position: string | null = null,
+): DemoPerson => ({
   code,
   name,
   department,
-  position: null,
+  position,
   extra: { phone },
   archived: false,
   permissions: {},
@@ -166,7 +174,13 @@ const CLOTH_CUSTOMER_FIELDS: CustomField[] = [
  * makes it, in the shop's words. The turns and the note's steps are the same in every such shop. */
 type Word = { vi: string; en: string };
 
-const shopFlow = (preparing: Word, prepared: Word, act: Word): DemoFlow => ({
+const shopFlow = (
+  preparing: Word,
+  prepared: Word,
+  act: Word,
+  /** Whose turn each step is, by department, and where the order's goods are at each step (none: the shop keeps no stock). */
+  own: { turns?: Record<string, string>; goods?: Record<string, string> } = {},
+): DemoFlow => ({
   config: {
     kinds: {
       order: {
@@ -177,13 +191,14 @@ const shopFlow = (preparing: Word, prepared: Word, act: Word): DemoFlow => ({
           { key: 'fulfilled', stage: 'fulfilled', word: { vi: 'Hoàn tất', en: 'Done' } },
         ],
         moves: DEMO_WAREHOUSE.kinds.order.moves,
+        ...(own.goods === undefined ? {} : { goods: own.goods }),
         confirmFirst: true,
       },
       request: DEMO_OWN_STATUSES.kinds.request,
     },
     rules: DEMO_WAREHOUSE.rules,
   },
-  turns: {
+  turns: own.turns ?? {
     'order/confirmed': 'Nhân viên',
     'order/prepared': 'Nhân viên',
     'order/on-the-way': 'Giao hàng',
@@ -303,6 +318,7 @@ const CLOTH: DemoKind = {
       stocked: false,
       extra: { size, colour },
     })),
+    start: {},
   },
   flow: shopFlow(
     { vi: 'Chờ soạn hàng', en: 'To prepare' },
@@ -444,6 +460,7 @@ const FLOWERS: DemoKind = {
       priced('SP-006', 'Hoa cưới cầm tay', 'bó', 1_200_000, 'small'),
       priced('DV-001', 'Phí giao hàng nội thành', 'chuyến', 30_000),
     ],
+    start: {},
   },
   flow: shopFlow(
     { vi: 'Chờ cắm hoa', en: 'To arrange' },
@@ -451,8 +468,232 @@ const FLOWERS: DemoKind = {
     { vi: 'Cắm xong', en: 'Arranged' },
   ),
 };
+
+/** A hardware shop: four departments (Kinh doanh sells, Kế toán takes the money, Kho keeps the goods, Giao hàng delivers), a position Quản lý in each, stock kept, an order's goods held at "Chờ kho" and out at "Đang giao". */
+const HARDWARE_KINH_DOANH: PermissionLayer = {
+  'customers.canView': true,
+  'customers.canCreate': true,
+  'customers.canEdit': true,
+  'products.canView': true,
+  'orders.canView': true,
+  'orders.canCreate': true,
+  'orders.canEdit': true,
+  'orders.canDelete': true,
+  'deliveries.canView': true,
+  'deliveries.canDelete': true,
+  'prices.canView': true,
+};
+
+const HARDWARE_KE_TOAN: PermissionLayer = {
+  'customers.canView': true,
+  'products.canView': true,
+  'orders.canView': true,
+  'deliveries.canView': true,
+  'deliveries.canEdit': true,
+  'prices.canView': true,
+  'payments.canEdit': true,
+};
+
+const HARDWARE_KHO: PermissionLayer = {
+  'products.canView': true,
+  'products.canEdit': true,
+  'orders.canView': true,
+  'orders.canEdit': true,
+  'deliveries.canView': true,
+};
+
+/** A stocked, priced product: its starting stock is in `HARDWARE_START`. */
+const stocked = (
+  code: string,
+  name: string,
+  unit: string,
+  price: number,
+  brand: string,
+  spec: string,
+) => ({ code, name, unit, price, stocked: true, extra: { brand, spec } });
+
+const HARDWARE_PRODUCTS = [
+  stocked('SP-001', 'Ống nhựa PVC phi 21', 'cây', 28_000, 'Bình Minh', 'Dài 4 m, dày 1,6 mm'),
+  stocked('SP-002', 'Co nhựa PVC phi 21', 'cái', 3_000, 'Bình Minh', 'Co 90 độ'),
+  stocked(
+    'SP-003',
+    'Dây điện đôi 2 x 1,5 mm²',
+    'cuộn 100 m',
+    850_000,
+    'Cadivi',
+    'Ruột đồng, bọc PVC',
+  ),
+  stocked('SP-004', 'Ổ cắm ba lỗ', 'cái', 45_000, 'Điện Quang', '10 A, có dây nối đất'),
+  stocked('SP-005', 'Bóng đèn LED 12 W', 'cái', 39_000, 'Rạng Đông', 'Ánh sáng trắng, đui E27'),
+  stocked('SP-006', 'Sơn nước nội thất 18 L', 'thùng', 1_450_000, 'Dulux', 'Màu trắng mờ'),
+  stocked('SP-007', 'Vít bắn tôn 5 cm', 'hộp', 65_000, 'Tân Phát', 'Hộp 500 con'),
+  stocked('SP-008', 'Băng keo điện', 'cuộn', 8_000, 'Nano', 'Rộng 1,9 cm, đen'),
+  stocked('SP-009', 'Kìm điện', 'cái', 120_000, 'Asaki', 'Cán bọc cao su, 8 inch'),
+  stocked('SP-010', 'Búa đinh', 'cái', 95_000, 'Stanley', 'Cán gỗ, 500 g'),
+];
+
+const HARDWARE: DemoKind = {
+  key: 'hardware',
+  words:
+    'hardware: Vật tư Kim khí Tân Phát (a hardware shop: Kinh doanh, Kế toán, Kho and Giao hàng, prices on, stock kept)',
+  settings: { colour: '#854a00', prices: true },
+  staff: {
+    base: NO_COMMON,
+    departments: [
+      { name: 'Kinh doanh', permissions: HARDWARE_KINH_DOANH, extra: {} },
+      { name: 'Kế toán', permissions: HARDWARE_KE_TOAN, extra: {} },
+      { name: 'Kho', permissions: HARDWARE_KHO, extra: {} },
+      { name: 'Giao hàng', permissions: { 'deliveries.canDeliver': true }, extra: {} },
+    ],
+    positions: [
+      {
+        name: 'Quản lý',
+        permissions: { 'staff.canView': true, 'staff.canCreate': true, 'staff.canEdit': true },
+        extra: {},
+      },
+      { name: 'Nhân viên', permissions: {}, extra: {} },
+    ],
+    people: [
+      person('NV-002', 'Bùi Thị Hồng', 'Kinh doanh', '0909200002', 'Quản lý'),
+      person('NV-003', 'Ngô Văn Lợi', 'Kinh doanh', '0909200003', 'Nhân viên'),
+      person('NV-004', 'Tạ Thu Trang', 'Kinh doanh', '0909200004', 'Nhân viên'),
+      person('NV-005', 'Mai Thu Hà', 'Kế toán', '0909200005', 'Quản lý'),
+      person('NV-006', 'Đinh Ngọc Ánh', 'Kế toán', '0909200006', 'Nhân viên'),
+      person('NV-007', 'Hồ Văn Sang', 'Kho', '0909200007', 'Quản lý'),
+      person('NV-008', 'Lâm Văn Tú', 'Kho', '0909200008', 'Nhân viên'),
+      person('NV-009', 'Châu Minh Khoa', 'Kho', '0909200009', 'Nhân viên'),
+      person('NV-010', 'Dương Văn Tấn', 'Giao hàng', '0909200010', 'Nhân viên'),
+      person('NV-011', 'Cao Văn Lực', 'Giao hàng', '0909200011', 'Nhân viên'),
+      person('NV-012', 'Triệu Quang Huy', 'Giao hàng', '0909200012', 'Nhân viên'),
+    ],
+  },
+  customers: {
+    fields: [
+      {
+        key: 'group',
+        label: { vi: 'Nhóm khách hàng', en: 'Customer group' },
+        kind: 'choice',
+        options: [
+          { value: 'tradesman', label: { vi: 'Thợ', en: 'Tradesman' } },
+          { value: 'contractor', label: { vi: 'Nhà thầu', en: 'Contractor' } },
+          { value: 'dealer', label: { vi: 'Đại lý', en: 'Dealer' } },
+          { value: 'retail', label: { vi: 'Khách lẻ', en: 'Retail' } },
+        ],
+        inList: true,
+      },
+      text('taxCode', 'Mã số thuế', 'Tax code', false),
+    ],
+    records: [
+      {
+        code: 'KH-001',
+        name: 'Anh Tư thợ điện',
+        extra: {
+          phone: '0909300001',
+          address: '56 Lê Văn Việt, Hiệp Phú, Thủ Đức, TP. Hồ Chí Minh',
+          group: 'tradesman',
+          note: 'Lấy hàng buổi sáng, hay mua dây điện và ổ cắm.',
+        },
+      },
+      {
+        code: 'KH-002',
+        name: 'Công ty Xây dựng Phú Hưng',
+        extra: {
+          phone: '0909300002',
+          address: '120 Nguyễn Duy Trinh, Bình Trưng Tây, Thủ Đức, TP. Hồ Chí Minh',
+          group: 'contractor',
+          taxCode: '0312345678',
+          note: 'Giao tới công trình, gọi thủ kho trước.',
+        },
+      },
+      {
+        code: 'KH-003',
+        name: 'Nhà thầu Minh Khang',
+        extra: {
+          phone: '0909300003',
+          address: '34 Quang Trung, Gò Vấp, TP. Hồ Chí Minh',
+          group: 'contractor',
+          taxCode: '0313456789',
+        },
+      },
+      {
+        code: 'KH-004',
+        name: 'Đại lý Điện nước Tấn Lộc',
+        extra: {
+          phone: '0909300004',
+          address: '210 Quốc lộ 1A, Bình Hưng Hòa, Bình Tân, TP. Hồ Chí Minh',
+          group: 'dealer',
+          taxCode: '0314567890',
+          note: 'Lấy số lượng lớn, thanh toán chuyển khoản.',
+        },
+      },
+      {
+        code: 'KH-005',
+        name: 'Cô Ba sửa nhà',
+        extra: {
+          phone: '0909300005',
+          address: '15/2 Phan Văn Trị, Gò Vấp, TP. Hồ Chí Minh',
+          group: 'retail',
+        },
+      },
+      {
+        code: 'KH-006',
+        name: 'Trường Mầm non Hoa Sen',
+        extra: {
+          phone: '0909300006',
+          address: '8 Đường số 7, Tân Phú, Quận 7, TP. Hồ Chí Minh',
+          group: 'retail',
+          taxCode: '0315678901',
+          note: 'Giao giờ hành chính, cổng sau.',
+        },
+      },
+    ],
+  },
+  products: {
+    fields: [
+      text('brand', 'Thương hiệu', 'Brand', true),
+      text('spec', 'Quy cách', 'Specification', false),
+    ],
+    records: [
+      ...HARDWARE_PRODUCTS,
+      {
+        code: 'DV-001',
+        name: 'Phí giao hàng theo chuyến',
+        unit: 'chuyến',
+        price: 100_000,
+        stocked: false,
+        extra: {},
+      },
+    ],
+    start: {
+      'SP-001': 200,
+      'SP-002': 500,
+      'SP-003': 30,
+      'SP-004': 120,
+      'SP-005': 200,
+      'SP-006': 25,
+      'SP-007': 60,
+      'SP-008': 300,
+      'SP-009': 40,
+      'SP-010': 35,
+    },
+  },
+  flow: shopFlow(
+    DEMO_WAREHOUSE.kinds.order.statuses[0].word,
+    DEMO_WAREHOUSE.kinds.order.statuses[1].word,
+    { vi: 'Soạn xong', en: 'Prepared' },
+    {
+      turns: {
+        'order/confirmed': 'Kho',
+        'order/prepared': 'Kinh doanh',
+        'order/on-the-way': 'Giao hàng',
+      },
+      goods: DEMO_WAREHOUSE.kinds.order.goods,
+    },
+  ),
+};
+
 /** The kinds, in the order `pnpm seed` offers them: `demo` first. A new kind is one more entry. */
-export const DEMO_KINDS: readonly DemoKind[] = [DEMO, CLOTH, FLOWERS];
+export const DEMO_KINDS: readonly DemoKind[] = [DEMO, CLOTH, FLOWERS, HARDWARE];
 
 /** The kind a word names, none where it names none. */
 export const demoKindOf = (key: string): DemoKind | undefined =>
