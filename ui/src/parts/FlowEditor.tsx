@@ -190,14 +190,16 @@ function StatusPanel({
 
   // the button's name is asked where a press lands: a stage's own step one of credo's presses lands on, or a step a way leads to
   const pressed = step.how.buttons[0]?.button;
-  const offersAct = pressed !== undefined || step.led;
+  const offersAct = pressed !== undefined || step.led || step.acted !== null;
   const act = actIn(draft, kind, key);
   const actPlaceholder = (language: Language) =>
-    pressed === undefined
-      ? i18n.getFixedT(language)('orders.nextTo', {
-          status: wordIn(draft.config, kind, key, language) ?? nameOf(kind, key),
-        })
-      : credo(kind, pressed, language, confirmsFirst(draft, kind));
+    pressed !== undefined
+      ? credo(kind, pressed, language, confirmsFirst(draft, kind))
+      : step.acted !== null
+        ? i18n.getFixedT(language)('orders.outsideDone')
+        : i18n.getFixedT(language)('orders.nextTo', {
+            status: wordIn(draft.config, kind, key, language) ?? nameOf(kind, key),
+          });
   const actBox = (label: string, language: Language) => {
     const first = single !== null || language === languages[0];
     return (

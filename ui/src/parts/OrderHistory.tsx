@@ -34,6 +34,7 @@ const WORD = {
 
 /** The words of what set a rule off, by the act (`history.order.after`). */
 const AFTER = {
+  'order.delivered': 'delivered',
   'delivery.deliver': 'delivered',
   'delivery.cancel': 'cancelled',
   'delivery.status': 'moved',

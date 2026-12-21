@@ -8058,6 +8058,47 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     expect(kept2.doc.record.status).not.toBe('on-the-way');
   });
 
+  it('given-status#10: a note cancelled puts an order its give landed on the given step back where it was given from, as the BFF does; no given step writes no mark', async () => {
+    const api = fake('', { ...held, operator: 'fake.operator' });
+    const own = {
+      ...DEFAULT_FLOW,
+      kinds: { ...DEFAULT_FLOW.kinds, order: { ...DEFAULT_FLOW.kinds.order, given: 'shipped' } },
+    };
+    const saved = await api.setFlow(DEMO_CODE, { flow: own, version: null });
+    expect(saved.kind).toBe('saved');
+    const first = await draftOf(api);
+    let doc = await api.confirmOrder(first.record.id, { version: first.v });
+    if (doc.kind !== 'done') throw new Error('the order was confirmed');
+    for (const status of ['accepted', 'ready']) {
+      const moved = await api.moveOrderStatus(first.record.id, { version: doc.doc.v, status });
+      if (moved.kind !== 'done') throw new Error('the order was moved');
+      doc = moved;
+    }
+    const sent = await api.sendOrder(first.record.id, give(first.record.id, doc.doc.v));
+    if (sent.kind !== 'done') throw new Error('the order was given');
+    expect(sent.doc.record).toMatchObject({
+      status: 'shipped',
+      request: { from: 'ready', landed: true },
+    });
+    const note = await deliveryAt(api, TODAY, sent.doc.record.request!.id);
+    const cancelled = await api.cancelDelivery(note.record.id, { version: note.v });
+    if (cancelled.kind !== 'done') throw new Error('the note was cancelled');
+    expect((await orderAt(api, TODAY, first.record.id)).record).toMatchObject({
+      state: 'confirmed',
+      status: 'ready',
+      request: null,
+    });
+
+    await api.setFlow(DEMO_CODE, {
+      flow: DEFAULT_FLOW,
+      version: saved.kind === 'saved' ? saved.doc.version : null,
+    });
+    const second = await draftOf(api);
+    const plain = await api.confirmOrder(second.record.id, give(second.record.id, second.v));
+    if (plain.kind !== 'done') throw new Error('the order was given');
+    expect(plain.doc.record.request).not.toHaveProperty('landed');
+  });
+
   it('An order is handed over outside over its version: at the counter it is delivered at once, with a carrier it is sent and later confirmed delivered, with no delivery made; a draft, a version that moved, an order already out, a driver and a request that is none are answered as the BFF does', async () => {
     const api = fake('', held);
     const confirmedOf = async () => {

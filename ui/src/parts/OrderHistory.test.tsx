@@ -279,6 +279,27 @@ describe('the history of an order, on a phone', () => {
     ).toBeTruthy();
   });
 
+  it('office-act#3: the rule that finished the order after the office’s report reads “sau khi giao”', async () => {
+    openApp(at, {
+      language: 'vi',
+      ownStatuses: true,
+      override: reading([
+        act({
+          id: 'o1',
+          action: 'order.delivered',
+          ruled: { status: 'fulfilled', rule: 'delivered-fulfils', kind: 'order' },
+        }),
+      ]),
+    });
+    await user.click(await fold());
+
+    expect(
+      await screen.findByRole('heading', {
+        name: ruled('Hoàn tất', vi.history.order.after.delivered),
+      }),
+    ).toBeTruthy();
+  });
+
   it('a cancel’s line ends with the reason that was given, and one given none ends with the act alone', async () => {
     openApp(at, {
       language: 'vi',

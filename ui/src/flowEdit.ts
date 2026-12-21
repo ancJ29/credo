@@ -9,6 +9,7 @@ import {
   GOODS,
   type GoodsWord,
   type Language,
+  actedLanding,
   pressesLanding,
   statusStages,
   statusTurn,
@@ -780,7 +781,10 @@ export function missing(
     const moves = settled(kinds, draft).kinds[kind].moves;
     const drawn = statuses.filter(
       ({ key, act }) =>
-        act && (moves.some(([, to]) => to === key) || pressesLanding(kinds, kind, key).length > 0),
+        act &&
+        (moves.some(([, to]) => to === key) ||
+          pressesLanding(kinds, kind, key).length > 0 ||
+          actedLanding(kinds, kind, key).length > 0),
     );
     // a led step with no act of its own says “Chuyển sang” and its name
     const ledDefaults = statuses
@@ -788,7 +792,8 @@ export function missing(
         ({ key, act }) =>
           !act &&
           moves.some(([, to]) => to === key) &&
-          pressesLanding(kinds, kind, key).length === 0,
+          pressesLanding(kinds, kind, key).length === 0 &&
+          actedLanding(kinds, kind, key).length === 0,
       )
       .map(({ word }) => {
         const named = mended(word);

@@ -976,12 +976,13 @@ describe('FlowEditor, a step’s button name', () => {
       expect(box(edit.actEn), open).not.toBeNull();
       cleanup();
     }
-    // no press lands on a finish only a rule reaches, or on a first step of the delivery, and no way of the company leads there
-    for (const open of ['order/fulfilled', 'request/waiting']) {
-      show(BARE_FLOW, { open });
-      expect(box(edit.actVi), open).toBeNull();
-      cleanup();
-    }
+    // no press lands on a first step of the delivery, and no way of the company leads there; the order's finish is a rule's, and a person's by the office's press, so it has one
+    show(BARE_FLOW, { open: 'request/waiting' });
+    expect(box(edit.actVi)).toBeNull();
+    cleanup();
+    show(BARE_FLOW, { open: 'order/fulfilled' });
+    expect(box(edit.actVi)).not.toBeNull();
+    cleanup();
     // a step some way of the company leads to has it, and the stage's own step a way leads back to too
     show(DEMO_OWN_STATUSES, { open: 'request/waiting' });
     expect(box(edit.actVi)).not.toBeNull();
@@ -1045,7 +1046,7 @@ describe('FlowEditor, a step’s button name', () => {
     );
     cleanup();
     // a step the company has not named yet reads by the name the page gives it
-    show(DEMO_OWN_STATUSES, { open: 'order/fulfilled' });
+    show(BARE_FLOW, { open: 'request/waiting' });
     expect(box(edit.actVi)).toBeNull();
     cleanup();
     show(DEMO_OWN_STATUSES);
@@ -1053,6 +1054,30 @@ describe('FlowEditor, a step’s button name', () => {
     expect(box(edit.actVi)?.placeholder).toBe(
       words.orders.nextTo.replace('{{status}}', edit.newStatus),
     );
+  });
+
+  it('office-act#1: the order’s finish step draws the button-name box, saying the office’s word as its placeholder, and what is typed there is the act of that step; a company’s other kinds and steps are as before', async () => {
+    show(DEMO_OWN_STATUSES, { open: 'order/fulfilled' });
+    expect(box(edit.actVi)?.placeholder).toBe(words.orders.outsideDone);
+    expect(box(edit.actEn)?.placeholder).toBe(DICTIONARIES.en.orders.outsideDone);
+    await user.type(box(edit.actVi)!, 'Đã giao tay');
+    expect(own('fulfilled')).toMatchObject({
+      key: 'fulfilled',
+      stage: 'fulfilled',
+      act: { vi: 'Đã giao tay' },
+    });
+    await user.clear(box(edit.actVi)!);
+    expect(own('fulfilled')).not.toHaveProperty('act');
+    cleanup();
+    // a step no press lands on asks for none
+    show(BARE_FLOW, { open: 'request/waiting' });
+    expect(box(edit.actVi)).toBeNull();
+  });
+
+  it('office-act#2: a name the order’s finish step takes from another button is refused under its box', async () => {
+    show(DEMO_PREPARED_OWN(), { open: 'order/fulfilled' });
+    await user.type(box(edit.actVi)!, 'soạn hàng');
+    expect(screen.getByText(edit.actTwice.replace('{{name}}', 'soạn hàng'))).toBeTruthy();
   });
 
   it('status-colors#S5: a stage’s own step given a button name is listed with credo’s word, and unlisted again once it is emptied', async () => {

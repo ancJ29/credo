@@ -260,6 +260,8 @@ export const requestLinkSchema = z.strictObject({
   from: flowKeySchema.optional(),
   /** The part this delivery carries, where it is less than the whole rest: the lines of the order set at the order's own word while the rest is held at the word of `from`; none is the whole rest. */
   part: z.array(goodsPartSchema).max(LINES_MAX).optional(),
+  /** Set where the give took the order to the company's given step: a note cancelled then takes it back to `from`; none is a give that left the order's step as it was. */
+  landed: z.literal(true).optional(),
 });
 export type RequestLink = z.infer<typeof requestLinkSchema>;
 
