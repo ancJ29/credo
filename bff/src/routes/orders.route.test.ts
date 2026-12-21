@@ -772,13 +772,8 @@ describe('a save or a confirm over someone else’s newer one is refused and off
       { department: null },
     );
     const confirm = async (draft: Awaited<ReturnType<typeof w.made>>, call = w.office.call) =>
-      (
-        await call.send(
-          'POST',
-          orderRoutes.confirm(draft.record.id),
-          w.sendBody(draft, loose),
-        )
-      ).statusCode;
+      (await call.send('POST', orderRoutes.confirm(draft.record.id), w.sendBody(draft, loose)))
+        .statusCode;
 
     const first = await w.made();
     const second = await w.made();

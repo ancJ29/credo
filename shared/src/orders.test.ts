@@ -953,9 +953,9 @@ describe('the people the office may name as a driver', () => {
     expect(codes(people)).toEqual(['D1', 'D3', 'D4', 'D7']);
     // the layer everybody has does not bring a person with no department back
     const base = { 'deliveries.canDeliver': true };
-    expect(codes([person('D5'), person('D6', { department: link(2) })], { ...setup, base })).toEqual(
-      ['D6'],
-    );
+    expect(
+      codes([person('D5'), person('D6', { department: link(2) })], { ...setup, base }),
+    ).toEqual(['D6']);
   });
 
   it('are as before, the owner and the layer everybody has included, where no department holds the right', () => {
