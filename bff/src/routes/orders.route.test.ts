@@ -763,6 +763,46 @@ describe('a save or a confirm over someone else’s newer one is refused and off
     expect(await personCalls.drivers(w.t.rootCall)).toEqual([]);
     expect(confirm.statusCode).toBe(400);
   });
+
+  it('refuses a driver with no department where a department holds the right, 400, and takes them where none does', async () => {
+    const w = await ordersTenant(cs);
+    const loose = await w.t.staff(
+      'LOOSE',
+      { own: { 'deliveries.canDeliver': true } },
+      { department: null },
+    );
+    const confirm = async (draft: Awaited<ReturnType<typeof w.made>>, call = w.office.call) =>
+      (
+        await call.send(
+          'POST',
+          orderRoutes.confirm(draft.record.id),
+          w.sendBody(draft, loose),
+        )
+      ).statusCode;
+
+    const first = await w.made();
+    const second = await w.made();
+    expect(await personCalls.drivers(w.office.call)).not.toContain('LOOSE');
+    expect(await confirm(first)).toBe(400);
+    expect((await w.read(DAY, first.record.id)).record.state).toBe('draft');
+
+    const setup = (await w.t.rootCall.get('/api/staff-setup')).json<{
+      setup: { departments: object[]; positions: object[]; extra: object };
+      version: string;
+    }>();
+    const without = {
+      ...setup.setup,
+      departments: setup.setup.departments.map((unit) => ({ ...unit, permissions: {} })),
+    };
+    const saved = await w.t.rootCall.send('PUT', '/api/staff-setup', {
+      setup: without,
+      version: setup.version,
+    });
+    expect(saved.statusCode).toBe(200);
+
+    expect(await personCalls.drivers(w.t.rootCall)).toContain('LOOSE');
+    expect(await confirm(second, w.t.rootCall)).toBe(200);
+  });
 });
 
 /** The re-save of a draft, row by row of the edit-an-order plan. */
