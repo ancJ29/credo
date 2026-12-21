@@ -250,6 +250,9 @@ jobs:
   # blobs and holds the package's 100 % thresholds, which no third of the files can meet alone (SCRIPTS_SHARD switches
   # them off in a shard, scripts/vitest.config.ts). The blobs are the reporter's own, hidden folder included.
   # Go is set up in the shards alone: the stack tests build c-storage.
+  # A shard names three reporters, and a named list replaces vitest's own, which adds `github-actions` on GitHub: without
+  # the third a red shard's summary said only "exit code 1" (run 50720081189, two ui shards), so each shard names it, and a
+  # failed test shows with its file and line in the run's summary. The merge jobs name none and keep vitest's list.
   scripts-shard:
     runs-on: ubuntu-24.04
     timeout-minutes: 28
@@ -306,7 +309,7 @@ jobs:
         working-directory: scripts
         env:
           SCRIPTS_SHARD: ${{ matrix.shard }}
-        run: pnpm exec vitest run --coverage --reporter=default --reporter=blob --shard=${{ matrix.shard }}/3
+        run: pnpm exec vitest run --coverage --reporter=default --reporter=blob --reporter=github-actions --shard=${{ matrix.shard }}/3
       - name: Keep the blob
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -431,9 +434,11 @@ jobs:
   # `app-ui` (the name `app` waits on) merges the three blobs and holds the package's 100 % thresholds, which no third of
   # the files can meet alone (UI_SHARD switches them off in a shard, ui/vitest.config.ts). On that run's times the hash
   # split is 1.16 times a third, so no table of times as the scripts' has. The blobs are the reporter's own, hidden folder included.
+  # The shard's cap is 25, three times its longest run (6.3 to 8.3 minutes on runs 50720081189 and 50723168002); the three
+  # reporters are the scripts' shards' (above).
   ui-shard:
     runs-on: ubuntu-24.04
-    timeout-minutes: 28
+    timeout-minutes: 25
     permissions:
       contents: read
     strategy:
@@ -479,7 +484,7 @@ jobs:
         working-directory: ui
         env:
           UI_SHARD: ${{ matrix.shard }}
-        run: pnpm exec vitest run --coverage --reporter=default --reporter=blob --shard=${{ matrix.shard }}/3
+        run: pnpm exec vitest run --coverage --reporter=default --reporter=blob --reporter=github-actions --shard=${{ matrix.shard }}/3
       - name: Keep the blob
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

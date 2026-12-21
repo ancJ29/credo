@@ -2867,27 +2867,31 @@ awk '$0 == "  app-shared:" {f = 1} f && /^      - name: Gate shared$/ {print "  
 refuses "  a gate step whose first key is a shell is refused" "app-shared: no step-level if or shell" app_guards "$WORK/wf-shell1.yml"
 awk '$0 == "  app-ui:" {f = 1} f && /^      - uses: actions\/setup-node/ && !d {print "      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0"; print "        with:"; print "          go-version-file: services/c-storage/go.mod"; d = 1} 1' "$WORKFLOW" >"$WORK/wf-ugo.yml"
 refuses "  a job that does not build a service but sets up Go is refused" "app-ui: no Go" app_guards "$WORK/wf-ugo.yml"
-# split_guards <workflow> <package>: a package's gate in three kinds of job (piece 140 for scripts, ui-shard for ui). Every
+# split_guards <workflow> <package>: a package's gate in three kinds of job (piece 140 for scripts, ui-shard for ui; shard-reporter). Every
 # stage of ops/gate.sh runs somewhere in CI: the tests in three shards, each its own runner, keeping a blob; typecheck, eslint,
 # prettier and knip once; and app-<package>, which waits on both, merges the blobs with coverage (the package's 100 %
 # thresholds, switched off in a shard by SCRIPTS_SHARD or UI_SHARD, are checked there). Go sits in the scripts' shards, where
-# the stack tests build c-storage; ui's tests build no service, so no job of ui's has Go. The ops job's 20-minute cap is read once, with scripts.
+# the stack tests build c-storage; ui's tests build no service, so no job of ui's has Go. A shard names three reporters (default, blob, github-actions) and its own cap: scripts 28, ui 25. The ops job's 20-minute cap is read once, with scripts.
 split_guards() {
-  local missing='' b pkg="$2" flag jb
+  local missing='' b pkg="$2" flag jb cap
   flag="$(tr '[:lower:]' '[:upper:]' <<<"$pkg")_SHARD"
   b=$(job_block "$1" "$pkg-shard")
   [ -n "$b" ] || die "no job $pkg-shard"
   # shellcheck disable=SC2016 # the workflow's literal text
   grep -qxF -- "        shard: [1, 2, 3]" <<<"$b" || missing="${missing}[three shards] "
   # shellcheck disable=SC2016 # the workflow's literal text
-  grep -qxF -- '        run: pnpm exec vitest run --coverage --reporter=default --reporter=blob --shard=${{ matrix.shard }}/3' <<<"$b" || missing="${missing}[the shard's run] "
+  grep -qxF -- '        run: pnpm exec vitest run --coverage --reporter=default --reporter=blob --reporter=github-actions --shard=${{ matrix.shard }}/3' <<<"$b" || missing="${missing}[the shard's run] "
+  # a named reporter list replaces vitest's own, which adds github-actions on GitHub: without it a red shard's summary names no test (run 50720081189)
+  grep -qF -- ' --reporter=github-actions ' <<<"$b" || missing="${missing}[a shard's github-actions reporter] "
   # shellcheck disable=SC2016 # the workflow's literal text
   grep -qxF -- "          $flag: \${{ matrix.shard }}" <<<"$b" || missing="${missing}[$flag in a shard] "
   if [ "$pkg" = scripts ]; then
     grep -qxF -- "          go-version-file: services/c-storage/go.mod" <<<"$b" || missing="${missing}[Go in a shard] "
   fi
   grep -qxF -- "          include-hidden-files: true" <<<"$b" || missing="${missing}[the blob's hidden folder kept] "
-  grep -qxF -- "    timeout-minutes: 28" <<<"$b" || missing="${missing}[a shard's 28-minute cap] "
+  # each shard's own cap: three times its longest run, the scripts' 28 and ui's 25
+  cap=28; [ "$pkg" = ui ] && cap=25
+  grep -qxF -- "    timeout-minutes: $cap" <<<"$b" || missing="${missing}[a shard's $cap-minute cap] "
   b=$(job_block "$1" "$pkg-stages")
   [ -n "$b" ] || die "no job $pkg-stages"
   grep -qxF -- "        run: pnpm --filter @credo/$pkg run typecheck" <<<"$b" || missing="${missing}[stages: typecheck] "
@@ -2928,8 +2932,8 @@ split_guards() {
   fi
   [ -z "$missing" ] || die "the $pkg gate lacks: $missing"
 }
-passes "the scripts' gate is three shards, the four other stages once, and the merge that holds the thresholds (piece 140)" split_guards "$WORKFLOW" scripts
-passes "ui's gate is three shards without Go, the four other stages once, and the merge that holds the thresholds (ui-shard)" split_guards "$WORKFLOW" ui
+passes "the scripts' gate is three shards (three reporters, a 28-minute cap), the four other stages once, and the merge that holds the thresholds (piece 140)" split_guards "$WORKFLOW" scripts
+passes "ui's gate is three shards without Go (three reporters, a 25-minute cap), the four other stages once, and the merge that holds the thresholds (ui-shard)" split_guards "$WORKFLOW" ui
 sed 's#shard: \[1, 2, 3\]#shard: [1, 2]#' "$WORKFLOW" >"$WORK/wf-2shards.yml"
 refuses "  a scripts gate with two shards, the third third of the files run nowhere, is refused" "three shards" split_guards "$WORK/wf-2shards.yml" scripts
 sed "/^          NODE_OPTIONS: $HEAP_RE\$/d" "$WORKFLOW" >"$WORK/wf-noheap.yml"
@@ -2958,7 +2962,9 @@ refuses "  a shard's test step with an if of its own is refused" "scripts-shard:
 awk '$0 == "  scripts-shard:" {f = 1} f && /^      - name: Test shard$/ {print "      - shell: bash {0}"; print "        name: Test shard"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-shsh.yml"
 refuses "  a shard step whose first key is a shell is refused" "scripts-shard: no step-level shell" split_guards "$WORK/wf-shsh.yml" scripts
 awk '$0 == "  scripts-shard:" {f = 1} f && $0 == "    timeout-minutes: 28" {print "    timeout-minutes: 40"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-shcap.yml"
-refuses "  a shard with another cap than 28 minutes is refused" "a shard's 28-minute cap" split_guards "$WORK/wf-shcap.yml" scripts
+refuses "  a scripts shard with another cap than 28 minutes is refused" "a shard's 28-minute cap" split_guards "$WORK/wf-shcap.yml" scripts
+sed 's# --reporter=github-actions --shard=# --shard=#' "$WORKFLOW" >"$WORK/wf-noreporter.yml"
+refuses "  a scripts shard run without the github-actions reporter, whose red shard names no test, is refused" "a shard's github-actions reporter" split_guards "$WORK/wf-noreporter.yml" scripts
 awk '$0 == "  scripts-stages:" {f = 1} f && $0 == "    timeout-minutes: 15" {print "    timeout-minutes: 40"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-stcap.yml"
 refuses "  a stages job with another cap than 15 minutes is refused" "scripts-stages: a 15-minute cap" split_guards "$WORK/wf-stcap.yml" scripts
 awk '$0 == "  ops:" {f = 1} f && $0 == "    timeout-minutes: 20" {print "    timeout-minutes: 10"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-opscap.yml"
@@ -2988,8 +2994,12 @@ awk '$0 == "  ui-shard:" {f = 1} f && /^      - name: Test shard$/ {print; print
 refuses "  a shard's test step with an if of its own is refused" "ui-shard: no step-level if" split_guards "$WORK/wf-ui-shif.yml" ui
 awk '$0 == "  ui-shard:" {f = 1} f && /^      - name: Test shard$/ {print "      - shell: bash {0}"; print "        name: Test shard"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-ui-shsh.yml"
 refuses "  a shard step whose first key is a shell is refused" "ui-shard: no step-level shell" split_guards "$WORK/wf-ui-shsh.yml" ui
-awk '$0 == "  ui-shard:" {f = 1} f && $0 == "    timeout-minutes: 28" {print "    timeout-minutes: 40"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-ui-shcap.yml"
-refuses "  a shard with another cap than 28 minutes is refused" "a shard's 28-minute cap" split_guards "$WORK/wf-ui-shcap.yml" ui
+awk '$0 == "  ui-shard:" {f = 1} f && $0 == "    timeout-minutes: 25" {print "    timeout-minutes: 40"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-ui-shcap.yml"
+refuses "  a ui shard with another cap than 25 minutes is refused" "a shard's 25-minute cap" split_guards "$WORK/wf-ui-shcap.yml" ui
+awk '$0 == "  ui-shard:" {f = 1} f && $0 == "    timeout-minutes: 25" {print "    timeout-minutes: 28"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-ui-shcap28.yml"
+refuses "  a ui shard left at the scripts' 28 minutes is refused" "a shard's 25-minute cap" split_guards "$WORK/wf-ui-shcap28.yml" ui
+sed 's# --reporter=github-actions --shard=# --shard=#' "$WORKFLOW" >"$WORK/wf-ui-noreporter.yml"
+refuses "  a ui shard run without the github-actions reporter, whose red shard names no test, is refused" "a shard's github-actions reporter" split_guards "$WORK/wf-ui-noreporter.yml" ui
 awk '$0 == "  ui-stages:" {f = 1} f && $0 == "    timeout-minutes: 15" {print "    timeout-minutes: 40"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-ui-stcap.yml"
 refuses "  a stages job with another cap than 15 minutes is refused" "ui-stages: a 15-minute cap" split_guards "$WORK/wf-ui-stcap.yml" ui
 awk '$0 == "  ui-shard:" {f = 1} f && /^      - uses: actions\/setup-node/ && !d {print "      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0"; print "        with:"; print "          go-version-file: services/c-storage/go.mod"; d = 1} 1' "$WORKFLOW" >"$WORK/wf-ui-shgo.yml"
