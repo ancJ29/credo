@@ -30,6 +30,37 @@ describe('seed: the settings area', () => {
     ]);
   });
 
+  it('where credo hides the colour from the company its save is refused: one line, and the prices are saved without it', async () => {
+    const state = app({
+      refuse: { 'PUT /api/config': { status: 403, body: { error: 'Forbidden' }, at: 1 } },
+    });
+    const { status, out, err } = await run(state, {}, AREAS);
+    expect(status).toBe(0);
+    expect(err).toEqual([]);
+    expect(state.config).toMatchObject({ prices: false, colour: startingConfig('Acme').colour });
+    expect(out.slice(1)).toEqual([
+      'settings: the colour left as credo hides it (the company may not change its colour)',
+      'settings: set prices not required',
+    ]);
+    // only the colour to set: nothing else is saved, and the run goes on
+    const only = app({
+      config: { ...startingConfig('Acme'), prices: false },
+      refuse: { 'PUT /api/config': { status: 403, body: { error: 'Forbidden' } } },
+    });
+    const next = await run(only, {}, AREAS);
+    expect(next.status).toBe(0);
+    expect(next.out.slice(1)).toEqual([
+      'settings: the colour left as credo hides it (the company may not change its colour)',
+    ]);
+    expect(only.calls.filter((call) => call === 'PUT /api/config')).toHaveLength(1);
+    // a refusal of a save that holds no colour is not this one's
+    const other = app({
+      config: { ...startingConfig('Acme'), colour: '#aa0000' },
+      refuse: { 'PUT /api/config': { status: 403, body: { error: 'Forbidden' } } },
+    });
+    expect((await run(other, {}, AREAS)).status).toBe(1);
+  });
+
   it('a second run sets nothing, and a choice of the company stays with one line each', async () => {
     const state = app();
     await run(state, {}, AREAS);
@@ -148,7 +179,7 @@ describe('seed: the common rights (Quyền chung)', () => {
       extra: {},
     };
     const changed = app({
-      setup: { ...full, base: { 'orders.canView': true } },
+      setup: { ...full, base: { ...EVERY_RIGHT, 'orders.canView': false } },
       version: 'v1',
     });
     const a = await run(changed, {}, AREAS);
@@ -156,8 +187,20 @@ describe('seed: the common rights (Quyền chung)', () => {
       'setup: the common rights (Quyền chung) were changed by the company; left as they are',
     );
     expect(a.out).toContain('setup: nothing to add');
-    expect(changed.setup.base).toEqual({ 'orders.canView': true });
+    expect(changed.setup.base).toEqual({ ...EVERY_RIGHT, 'orders.canView': false });
     expect(changed.calls).not.toContain('PUT /api/staff-setup');
+
+    // a layer stored before a right existed does not name it: every right it names ticked, none false, it is the starting layer
+    const { 'prices.canView': _newest, ...older } = EVERY_RIGHT;
+    const old = app({ setup: { ...full, base: older }, version: 'v1' });
+    expect((await run(old, {}, AREAS)).out).toContain(
+      'setup: the common rights (Quyền chung) set to the kind’s (they ticked every right)',
+    );
+    // a layer that ticks nothing is not the starting one: it is the kind's own reading, nothing to say
+    const emptied = app({ setup: { ...full, base: {} }, version: 'v1' });
+    const none0 = await run(emptied, {}, AREAS);
+    expect(none0.out.some((line) => line.includes('Quyền chung'))).toBe(false);
+    expect(emptied.calls).not.toContain('PUT /api/staff-setup');
 
     const same = app({ setup: { ...full, base: CLOTH.staff.base }, version: 'v1' });
     expect((await run(same, {}, AREAS)).out.some((line) => line.includes('Quyền chung'))).toBe(

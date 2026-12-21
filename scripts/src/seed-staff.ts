@@ -33,9 +33,12 @@ const LEFT_OUT: Record<Left, string> = {
   permissions: "left out: the kind's per-person permissions",
 };
 
-/** Whether a company's common rights (Quyền chung) still tick every right: what a new company is made with. */
+/** Whether a company's common rights (Quyền chung) are still the starting layer: what a new company is made with ticks every
+ * right; a layer stored before a right existed does not name it, so it counts as untouched where it ticks every right it
+ * names and names none false (the price right, a missing one, reads as ticked: `commonLayer`). */
 const ticksEverything = (base: Record<string, boolean | undefined>) =>
-  PERMISSIONS.every((right) => base[right] === true);
+  PERMISSIONS.some((right) => base[right] === true) &&
+  PERMISSIONS.every((right) => base[right] !== false);
 
 /**
  * The staff area of `pnpm seed`: adds the kind's departments, positions and people to the company
