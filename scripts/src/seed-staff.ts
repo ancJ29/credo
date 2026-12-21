@@ -33,12 +33,17 @@ const LEFT_OUT: Record<Left, string> = {
   permissions: "left out: the kind's per-person permissions",
 };
 
+/** The rights that came after a company's starting layer was first written (2026-12-13): a layer made before them does not
+ * name them, so it may lack them and still be the starting layer. */
+const LATER_RIGHTS: readonly string[] = ['prices.canView', 'payments.canEdit'];
+
 /** Whether a company's common rights (Quyền chung) are still the starting layer: what a new company is made with ticks every
- * right; a layer stored before a right existed does not name it, so it counts as untouched where it ticks every right it
- * names and names none false (the price right, a missing one, reads as ticked: `commonLayer`). */
+ * right, and the settings page stores a layer as its ticked rights alone, so a layer is untouched only where it ticks every
+ * right of `PERMISSIONS`; the rights of `LATER_RIGHTS` may be missing (an older company), and no other. */
 const ticksEverything = (base: Record<string, boolean | undefined>) =>
-  PERMISSIONS.some((right) => base[right] === true) &&
-  PERMISSIONS.every((right) => base[right] !== false);
+  PERMISSIONS.every(
+    (right) => base[right] === true || (LATER_RIGHTS.includes(right) && base[right] === undefined),
+  );
 
 /**
  * The staff area of `pnpm seed`: adds the kind's departments, positions and people to the company

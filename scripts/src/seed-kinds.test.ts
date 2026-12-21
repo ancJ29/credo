@@ -178,8 +178,9 @@ describe('seed: the common rights (Quyền chung)', () => {
       positions: [],
       extra: {},
     };
+    // the page stores a layer as its ticked rights alone: a few ticked, the rest absent
     const changed = app({
-      setup: { ...full, base: { ...EVERY_RIGHT, 'orders.canView': false } },
+      setup: { ...full, base: { 'orders.canView': true } },
       version: 'v1',
     });
     const a = await run(changed, {}, AREAS);
@@ -187,15 +188,29 @@ describe('seed: the common rights (Quyền chung)', () => {
       'setup: the common rights (Quyền chung) were changed by the company; left as they are',
     );
     expect(a.out).toContain('setup: nothing to add');
-    expect(changed.setup.base).toEqual({ ...EVERY_RIGHT, 'orders.canView': false });
+    expect(changed.setup.base).toEqual({ 'orders.canView': true });
     expect(changed.calls).not.toContain('PUT /api/staff-setup');
 
-    // a layer stored before a right existed does not name it: every right it names ticked, none false, it is the starting layer
-    const { 'prices.canView': _newest, ...older } = EVERY_RIGHT;
+    // a layer stored before the later rights existed lacks only them: it is the starting layer
+    const { 'prices.canView': _price, 'payments.canEdit': _payment, ...older } = EVERY_RIGHT;
     const old = app({ setup: { ...full, base: older }, version: 'v1' });
     expect((await run(old, {}, AREAS)).out).toContain(
       'setup: the common rights (Quyền chung) set to the kind’s (they ticked every right)',
     );
+    // a layer that lacks an older right is changed: left as it is
+    const { 'orders.canView': _view, ...lacking } = EVERY_RIGHT;
+    const lacks = app({ setup: { ...full, base: lacking }, version: 'v1' });
+    expect((await run(lacks, {}, AREAS)).out).toContain(
+      'setup: the common rights (Quyền chung) were changed by the company; left as they are',
+    );
+    expect(lacks.calls).not.toContain('PUT /api/staff-setup');
+    // a layer with one right ticked false is changed too
+    const off = app({
+      setup: { ...full, base: { ...EVERY_RIGHT, 'orders.canView': false } },
+      version: 'v1',
+    });
+    await run(off, {}, AREAS);
+    expect(off.calls).not.toContain('PUT /api/staff-setup');
     // a layer that ticks nothing is not the starting one: it is the kind's own reading, nothing to say
     const emptied = app({ setup: { ...full, base: {} }, version: 'v1' });
     const none0 = await run(emptied, {}, AREAS);
