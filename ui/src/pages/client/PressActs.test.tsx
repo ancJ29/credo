@@ -1,6 +1,6 @@
 import { DEFAULT_FLOW, type FlowConfig } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
@@ -110,6 +110,55 @@ describe('credo’s own presses read the act the company named', () => {
 
     expect(await screen.findByRole('button', { name: words.orders.confirm })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Chốt đơn' })).toBeNull();
+  });
+
+  it('given-status#10: a confirmed order never given is given by the act of the step the company’s give lands on, and the window’s press says it; a given step with no act keeps credo’s words', async () => {
+    atWidth('phone');
+    const landing =
+      (act: boolean) =>
+      (flow: FlowConfig): FlowConfig => ({
+        ...acts,
+        kinds: {
+          ...acts.kinds,
+          order: {
+            ...acts.kinds.order,
+            statuses: [
+              ...acts.kinds.order.statuses,
+              {
+                key: 'on-the-way',
+                stage: 'confirmed',
+                word: { vi: 'Đang giao', en: 'On its way' },
+                ...(act ? { act: { vi: 'Giao', en: 'Deliver' } } : {}),
+              },
+            ],
+            given: 'on-the-way',
+          },
+        },
+        rules: flow.rules,
+      });
+    const open = (act: boolean) =>
+      openApp(`/orders/${unsent.id}`, {
+        as: LAN,
+        language: 'vi',
+        override: (spied, original) => {
+          flowIs(landing(act))(spied, original);
+          changeOrders(spied, original, (doc) => ({
+            ...doc,
+            record: { ...doc.record, confirmedOn: DEMO_TODAY, dropped: undefined },
+          }));
+        },
+      });
+    open(true);
+    expect(screen.queryByRole('button', { name: words.orders.confirm })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Giao' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByRole('button', { name: 'Giao' })).toBeTruthy();
+    expect(dialog.queryByRole('button', { name: words.orders.confirmSubmit })).toBeNull();
+    cleanup();
+
+    open(false);
+    expect(await screen.findByRole('button', { name: words.orders.confirm })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Giao' })).toBeNull();
   });
 
   it('status-colors#S12: a phone’s cancel row and sheet are titled by the act, and its last press says the act and the number', async () => {

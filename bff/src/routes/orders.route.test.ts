@@ -1552,6 +1552,44 @@ describe('an order delivered in parts', () => {
     });
   });
 
+  it('given-status#6: a give lands the order on the company’s given step, naming the step it was given from, and a part delivered brings it back there', async () => {
+    const own = {
+      ...DEMO_PREPARED,
+      kinds: {
+        ...DEMO_PREPARED.kinds,
+        order: { ...DEMO_PREPARED.kinds.order, goods: undefined, given: 'on-the-way' },
+      },
+    };
+    const { w, docOf, give, deliver } = await parts(async (tenant) => {
+      await putPart(tenant.t.client, tenant.t.id, 'flow', own);
+    });
+    const draft = await w.made();
+    const alone = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
+      version: draft.v,
+    });
+    expect(alone.statusCode).toBe(200);
+    const prepared = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {
+      version: (await docOf(draft.record.id)).v,
+      status: 'prepared',
+    });
+    expect(prepared.statusCode).toBe(200);
+    const sent = await give(draft.record.id, 'send', {
+      lines: [{ productId: w.ids.sand, quantity: 1 }],
+    });
+    expect(sent.statusCode).toBe(200);
+    expect(await w.storedOrder(draft.record.id)).toMatchObject({
+      state: 'confirmed',
+      status: 'on-the-way',
+      request: { from: 'prepared' },
+    });
+    await deliver(draft.record.id);
+    expect(await w.storedOrder(draft.record.id)).toMatchObject({
+      state: 'confirmed',
+      status: 'prepared',
+      request: null,
+    });
+  });
+
   it('part-goods#1: a company that keeps stock is given a part as any other, its link naming the part, and a whole give names none', async () => {
     const { w, give } = await parts(async (tenant) => {
       await putPart(tenant.t.client, tenant.t.id, 'flow', DEMO_PREPARED);

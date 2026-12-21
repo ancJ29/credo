@@ -140,6 +140,8 @@ const kindConfigSchema = z.strictObject({
   goods: z.record(flowKeySchema, z.string().max(20)).optional(),
   /** The company confirms an order first, its goods set aside, and gives it to a driver and a day later. */
   confirmFirst: z.literal(true).optional(),
+  /** The status a give to a driver lands the order on: a status of the confirmed stage, whose act is the give's word. */
+  given: flowKeySchema.optional(),
 });
 export const flowRuleSchema = z.strictObject({
   key: flowKeySchema,
@@ -174,7 +176,8 @@ export type FlowProblem =
   | 'goods-status'
   | 'goods-word'
   | 'goods-unsaid'
-  | 'confirm-first';
+  | 'confirm-first'
+  | 'given-status';
 export type FlowChecked = { flow: FlowConfig } | { problem: FlowProblem; at: string };
 
 /** Every status of a kind and its stage: each stage's own (its key is the stage's name), then the company's. */
@@ -197,11 +200,19 @@ export function checkFlow(kinds: FlowKinds, input: unknown): FlowChecked {
  * strict shape a request is read by. */
 export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecked {
   const bad = (problem: FlowProblem, at: string) => ({ problem, at });
-  for (const [kind, { statuses, moves, goods, confirmFirst }] of Object.entries(flow.kinds)) {
+  for (const [kind, { statuses, moves, goods, confirmFirst, given }] of Object.entries(
+    flow.kinds,
+  )) {
     if (!Object.hasOwn(kinds, kind)) return bad('unknown-kind', kind);
     const { stands, ends } = kinds[kind];
     // confirming first is asked of a kind with a confirm button
     if (confirmFirst && !kinds[kind].buttons.confirm) return bad('confirm-first', kind);
+    // the given status is one of the confirmed stage, on a kind whose confirmed orders are sent
+    if (given !== undefined) {
+      const at = statuses.find(({ key }) => key === given);
+      if (!kinds[kind].buttons.send || at?.stage !== kinds[kind].buttons.send.to)
+        return bad('given-status', `${kind}/${given}`);
+    }
     const seen = new Set<string>();
     for (const { key, stage } of statuses) {
       if (!Object.hasOwn(stands, stage)) return bad('unknown-stage', `${kind}/${key}`);

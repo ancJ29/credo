@@ -11,7 +11,8 @@ import { type FlowPress, type FlowResult, flowKey, run, statusOf } from './flow'
 import { checkFlow, type FlowConfig, type FlowKinds, type FlowRecord } from './flow-config';
 import type { GoodsChange } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
-import { BARE_FLOW, DEFAULT_FLOW, outsideSentAt } from './orders-flow';
+import { DEMO_KINDS } from './demo-kinds';
+import { BARE_FLOW, DEFAULT_FLOW, givenAt, outsideSentAt } from './orders-flow';
 
 type World = Map<string, { kind: string; record: FlowRecord }>;
 
@@ -1321,5 +1322,45 @@ describe('a press that names the status its stage is left at', () => {
     const finished = recordOf(after(world, done), 'order', 'O1');
     expect(finished).toMatchObject({ state: 'fulfilled' });
     expect(finished).not.toHaveProperty('status');
+  });
+});
+
+describe('the flow engine on a company whose give lands on a step', () => {
+  const cloth = DEMO_KINDS[1].flow!.config;
+  const given = (world: World, from?: string): FlowPress => ({
+    kind: 'order',
+    id: 'O1',
+    button: 'send',
+    next: {
+      ...recordOf(world, 'order', 'O1'),
+      request: { id: 'D1', day: '2026-12-02', ...(from ? { from } : {}) },
+    },
+    made: [{ kind: 'request', record: delivery('waiting', 'waiting') }],
+    status: 'on-the-way',
+  });
+  const ready = () => worldOf(['order', order('confirmed', null, 'prepared')]);
+
+  it('given-status#2: a give lands the order on the given step and its note stands at "Nháp"', () => {
+    expect(givenAt(cloth)).toBe('on-the-way');
+    const world = ready();
+    const next = after(world, run(FLOW_KINDS, cloth, world, [given(world)]));
+    expect(statusOf(FLOW_KINDS, cloth, 'order', recordOf(next, 'order', 'O1'))).toBe('on-the-way');
+    expect(statusOf(FLOW_KINDS, cloth, 'request', recordOf(next, 'request', 'D1'))).toBe('waiting');
+  });
+
+  it('given-status#3: a note cancelled puts the order back at "Có hàng", a note delivered finishes it', () => {
+    const world = ready();
+    const gave = after(world, run(FLOW_KINDS, cloth, world, [given(world)]));
+    const cancelled = after(gave, run(FLOW_KINDS, cloth, gave, [cancelDelivery(gave)]));
+    expect(statusOf(FLOW_KINDS, cloth, 'order', recordOf(cancelled, 'order', 'O1'))).toBe(
+      'prepared',
+    );
+    const done = after(gave, run(FLOW_KINDS, cloth, gave, [deliver(gave)]));
+    expect(recordOf(done, 'order', 'O1')).toMatchObject({ state: 'fulfilled' });
+  });
+
+  it('given-status#4: a company with none gives no status, and an order with no given step keeps the carrier’s own rule', () => {
+    expect(givenAt(DEMO_WAREHOUSE)).toBeUndefined();
+    expect(outsideSentAt(cloth)).toBe('on-the-way');
   });
 });

@@ -18,6 +18,8 @@ import {
   changed,
   colourIn,
   confirmsFirst,
+  givenIn,
+  givenOptions,
   declaredRule,
   draftOf,
   goodsAllowed,
@@ -33,6 +35,7 @@ import {
   renameStatus,
   sent,
   setConfirmFirst,
+  setGiven,
   setGoods,
   setMove,
   setRule,
@@ -615,6 +618,42 @@ describe('the goods of a draft', () => {
     expect(changed(FLOW_KINDS, DEMO_WAREHOUSE, draftOf(DEMO_WAREHOUSE))).toEqual([]);
     expect(setConfirmFirst(FLOW_KINDS, none, 'request', true)).toBe(none);
     expect(setConfirmFirst(FLOW_KINDS, none, 'nothing', true)).toBe(none);
+  });
+
+  it('given-status#7: sets the status a give lands on among the confirmed ones, sends it under the key a new status is given, and drops it with its status', () => {
+    const base = draftOf(DEMO_OWN_STATUSES);
+    expect(givenOptions(FLOW_KINDS, base, 'order')).toEqual(['confirmed', 'on-the-way']);
+    expect(givenOptions(FLOW_KINDS, base, 'request')).toEqual([]);
+    expect(givenOptions(FLOW_KINDS, draftOf(BARE_FLOW), 'order')).toEqual([]);
+    expect(givenIn(base, 'order')).toBeUndefined();
+    const set = setGiven(FLOW_KINDS, base, 'order', 'on-the-way');
+    expect(givenIn(set, 'order')).toBe('on-the-way');
+    expect(valid(FLOW_KINDS, sent(FLOW_KINDS, set))).toBe(true);
+    expect(changed(FLOW_KINDS, DEMO_OWN_STATUSES, set)).toEqual(['order']);
+    expect(changed(FLOW_KINDS, DEMO_OWN_STATUSES, base)).toEqual([]);
+    // a status of another stage, an unknown one and a kind with no send change nothing
+    expect(setGiven(FLOW_KINDS, base, 'order', 'fulfilled')).toBe(base);
+    expect(setGiven(FLOW_KINDS, base, 'request', 'picked-up')).toBe(base);
+    // none, where none was set, changes nothing; where one was, takes it off
+    expect(setGiven(FLOW_KINDS, base, 'order', null)).toBe(base);
+    expect(setGiven(FLOW_KINDS, set, 'order', null).config.kinds.order).not.toHaveProperty('given');
+    // a status made here is sent under its new key
+    const made = setGiven(FLOW_KINDS, withNew(), 'order', 'new-1');
+    expect(sent(FLOW_KINDS, made).kinds.order.given).toBe('da-soan-hang');
+    expect(valid(FLOW_KINDS, sent(FLOW_KINDS, made))).toBe(true);
+    // removing the given status drops it, another leaves it
+    const removed = removeStatus(FLOW_KINDS, set, 'order', 'on-the-way');
+    expect(removed.config.kinds.order).not.toHaveProperty('given');
+    expect(valid(FLOW_KINDS, sent(FLOW_KINDS, removed))).toBe(true);
+    const other = removeStatus(FLOW_KINDS, withNew(), 'order', 'new-1');
+    expect(other.config.kinds.order).not.toHaveProperty('given');
+    const stays = removeStatus(
+      FLOW_KINDS,
+      setGiven(FLOW_KINDS, withNew(), 'order', 'on-the-way'),
+      'order',
+      'new-1',
+    );
+    expect(givenIn(stays, 'order')).toBe('on-the-way');
   });
 
   it('flow-editor#14: turns the keeping on (each status takes the first word of its stage that does something) and off (the table goes), and the default keeps none', () => {

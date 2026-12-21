@@ -230,6 +230,8 @@ export const en = {
         'goods-word': 'goods are set with a word that stage does not allow',
         'goods-unsaid': 'a status where goods are held or taken out has no word for them',
         'confirm-first': 'confirming first is set for a kind that has no confirm button',
+        'given-status':
+          'the step a give moves the order to must be a confirmed step of a kind that has a give button',
       },
       partInvalid: '{{part}}: must be a JSON object.',
       partList: '{{part}}: must be a list.',
@@ -1889,6 +1891,8 @@ export const en = {
     },
     default: 'Using Credo’s default',
     confirmFirst: 'Confirm orders first, choose who delivers and the day later',
+    given: 'When given to a driver, the order moves to',
+    givenNone: 'Stays at its step',
     turn: 'Whose turn',
     turnNone: 'No one',
     path: {

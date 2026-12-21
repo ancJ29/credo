@@ -435,11 +435,13 @@ export function removeStatus(kinds: FlowKinds, draft: FlowDraft, kind: string, k
   return {
     ...draft,
     config: {
-      ...withKind(draft.config, kind, (one) => ({
+      ...withKind(draft.config, kind, ({ given, ...one }) => ({
         ...one,
         statuses: one.statuses.filter((other) => other.key !== key),
         moves: one.moves.filter(([from, to]) => from !== key && to !== key),
         ...(one.goods ? { goods: without(one.goods, key) } : {}),
+        // a give that landed on it lands nowhere now
+        ...(given === undefined || given === key ? {} : { given }),
       })),
       rules,
     },
@@ -672,6 +674,29 @@ export function setConfirmFirst(kinds: FlowKinds, draft: FlowDraft, kind: string
   };
 }
 
+/** The status a give lands a kind's orders on, or none. */
+export const givenIn = (draft: FlowDraft, kind: string) => kindOf(draft.config, kind).given;
+
+/** The statuses a give may land on: the company's own listed ones of the stage the kind's send keeps its records in. None where the kind has no send. */
+export function givenOptions(kinds: FlowKinds, draft: FlowDraft, kind: string): string[] {
+  const stage = kinds[kind]?.buttons.send?.to;
+  return kindOf(draft.config, kind)
+    .statuses.filter((one) => one.stage === stage)
+    .map(({ key }) => key);
+}
+
+/** The give's landing set to a status of the options, or taken off with none; any other status, or a kind with no send, changes nothing. Off, the field is left out, as a company that never set it is. */
+export function setGiven(kinds: FlowKinds, draft: FlowDraft, kind: string, to: string | null) {
+  if (to !== null && !givenOptions(kinds, draft, kind).includes(to)) return draft;
+  if (to === null && givenIn(draft, kind) === undefined) return draft;
+  return {
+    ...draft,
+    config: withKind(draft.config, kind, ({ given: _was, ...rest }) =>
+      to === null ? rest : { ...rest, given: to },
+    ),
+  };
+}
+
 /** A status's goods placed at a word its stage allows; any other word, or a kind that keeps none, changes nothing. */
 export function setGoods(
   kinds: FlowKinds,
@@ -837,6 +862,7 @@ export function sent(kinds: FlowKinds, draft: FlowDraft): FlowConfig {
                 ),
               }
             : {}),
+          ...(one.given === undefined ? {} : { given: keyOf(kind, one.given) }),
         },
       ]),
     ),
@@ -938,6 +964,7 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
       ),
       kept: kindOf(config, kind).goods !== undefined,
       confirmFirst: kindOf(config, kind).confirmFirst === true,
+      given: kindOf(config, kind).given ?? null,
     });
   return Object.keys(kinds).filter((kind) => read(original, kind) !== read(now, kind));
 }

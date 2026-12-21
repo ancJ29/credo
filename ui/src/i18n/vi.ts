@@ -232,6 +232,8 @@ export const vi: Dictionary = {
         'goods-word': 'hàng được khai bằng một từ mà giai đoạn đó không cho phép',
         'goods-unsaid': 'một trạng thái có giữ hoặc xuất hàng chưa được khai hàng',
         'confirm-first': 'chọn xác nhận trước cho một loại bản ghi không có nút xác nhận',
+        'given-status':
+          'bước đơn chuyển sang khi giao phải là một bước đã xác nhận của loại có nút giao',
       },
       partInvalid: '{{part}}: phải là một khối JSON.',
       partList: '{{part}}: phải là một danh sách.',
@@ -1880,6 +1882,8 @@ export const vi: Dictionary = {
     },
     default: 'Đang dùng mặc định của Credo',
     confirmFirst: 'Xác nhận đơn trước, chọn người giao và ngày sau',
+    given: 'Khi giao cho tài xế, đơn chuyển sang',
+    givenNone: 'Giữ nguyên bước hiện tại',
     turn: 'Lượt của',
     turnNone: 'Không ai',
     path: {
