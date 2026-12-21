@@ -742,6 +742,15 @@ export const vi: Dictionary = {
     numberingInvalid:
       'Tiền tố tối đa 10 ký tự chữ, số hoặc gạch nối; tổng độ dài mã tối thiểu 2 ký tự.',
   },
+  drivers: {
+    title: 'Ai được chỉ định làm tài xế',
+    everybody: 'Quyền chung cho phép mọi người được chỉ định làm tài xế.',
+    besides: '{{count}} người khác được chỉ định nhờ vị trí hoặc quyền riêng, sửa ở',
+    besidesOne: '{{count}} người khác được chỉ định nhờ vị trí hoặc quyền riêng, sửa ở',
+    names: 'Hiện có thể chỉ định: {{names}}',
+    nobody: 'Chưa có ai để chỉ định làm tài xế.',
+    save: 'Lưu tài xế',
+  },
   documents: {
     ordersTitle: 'Mã đơn hàng',
     deliveriesTitle: 'Mã phiếu giao hàng',

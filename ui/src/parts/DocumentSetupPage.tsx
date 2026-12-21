@@ -7,7 +7,9 @@ import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { settingsAddress } from '../settingsGroups';
 import { useSave } from '../useSave';
+import { DeliveryDrivers } from './DeliveryDrivers';
 import { type DocumentOutcome, DocumentSettings } from './DocumentSettings';
+import classes from './settings.module.css';
 
 /** The root's page for how a kind's code is made, in Settings: it keeps its own record and saves on its own
  * version; an outcome that is not "saved" keeps what was typed. A prefix the other kind has is said at its box. */
@@ -77,5 +79,8 @@ function DocumentSetupPage({ kind, ...page }: PageProps & { kind: DocumentSetupK
 export const OrderSettings = (page: PageProps) => <DocumentSetupPage kind="orders" {...page} />;
 /** The root's Settings > Delivery requests. */
 export const DeliverySettings = (page: PageProps) => (
-  <DocumentSetupPage kind="deliveries" {...page} />
+  <Stack gap="lg" className={classes.sections}>
+    <DocumentSetupPage kind="deliveries" {...page} />
+    <DeliveryDrivers {...page} />
+  </Stack>
 );

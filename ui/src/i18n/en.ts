@@ -740,6 +740,17 @@ export const en = {
     numberingInvalid:
       'Prefix must be up to 10 alphanumeric characters or hyphens; total code length must be at least 2 characters.',
   },
+  drivers: {
+    title: 'Who may be named a driver',
+    everybody: 'The common rights let everybody be named a driver.',
+    besides:
+      '{{count}} other people can be named through a position or their own rights, edited in',
+    besidesOne:
+      '{{count}} other person can be named through a position or their own rights, edited in',
+    names: 'Can be named now: {{names}}',
+    nobody: 'Nobody can be named a driver yet.',
+    save: 'Save drivers',
+  },
   documents: {
     ordersTitle: 'Order code',
     deliveriesTitle: 'Delivery note code',
