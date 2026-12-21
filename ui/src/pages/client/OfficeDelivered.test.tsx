@@ -1,0 +1,171 @@
+import { DEFAULT_FLOW, type FlowConfig } from '@credo/shared';
+import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { changeRequests } from '../../../tests/deliveries';
+import { openApp, type Spied } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
+import type { Api } from '../../api';
+import { dayOf, minuteOf } from '../../day';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.vi;
+const user = userEvent.setup({ delay: null });
+const LAN = 'EMP-0001';
+const TUNG = 'EMP-0005';
+/** A waiting delivery note of today and the order it was made from. */
+const waiting = DEMO_DELIVERIES.find(
+  (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === TUNG,
+)!;
+const delivered = DEMO_DELIVERIES.find(
+  (one) => one.day === DEMO_TODAY && one.state === 'delivered' && one.driver.code === TUNG,
+)!;
+const order = DEMO_ORDERS.find(({ id }) => id === waiting.order.id)!;
+const plain = (name: string) => screen.findByRole('button', { name });
+const MARKED = { id: null, name: 'Văn phòng Lan' } as const;
+const marked = (request: typeof delivered) => ({
+  ...request,
+  markedBy: MARKED,
+  deliveredAt: request.deliveredAt!,
+});
+
+/** The company's flow with the office's report of a delivery on, and the delivered step's act where one is given. */
+const on =
+  (act?: { vi: string; en: string }) =>
+  (flow: FlowConfig): FlowConfig => ({
+    ...flow,
+    kinds: {
+      ...flow.kinds,
+      order: {
+        ...flow.kinds['order'],
+        officeDelivered: true,
+        statuses: flow.kinds['order'].statuses.map((status) =>
+          act !== undefined && status.key === 'fulfilled' ? { ...status, act } : status,
+        ),
+      },
+    },
+  });
+/** The page reads the company's flow as `change` leaves it, and so does the fake's own press. */
+const flowIs = (change: (flow: FlowConfig) => FlowConfig) => (spied: Spied, original: Api) => {
+  spied.listFieldsCopy.mockImplementation(async (version) => {
+    const read = await original.listFieldsCopy(version);
+    return read.changed
+      ? { ...read, data: { ...read.data, flow: change(read.data.flow ?? DEFAULT_FLOW) } }
+      : read;
+  });
+  spied.markDelivered.mockImplementation(async (id, request) => {
+    const own = await original.getFlowSetup();
+    await original.saveFlowSetup({ flow: change(own.flow), version: own.version });
+    return await original.markDelivered(id, request);
+  });
+};
+
+describe('the order page’s report of a delivery, in the driver’s place', () => {
+  it.each([
+    ['a phone', 'phone'],
+    ['a PC', 'wide'],
+  ] as const)(
+    'on %s: a company that turned it on offers the press on an order whose note waits, and one press finishes the order',
+    async (_name, width) => {
+      atWidth(width);
+      const drawn = openApp(`/orders/${order.id}`, {
+        as: LAN,
+        language: 'vi',
+        override: flowIs(on()),
+      });
+
+      await user.click(await plain(words.orders.outsideDone));
+
+      await waitFor(() => expect(drawn.api.markDelivered).toHaveBeenCalledOnce());
+      const [id, asked] = drawn.api.markDelivered.mock.lastCall!;
+      expect([id, typeof asked.version]).toEqual([order.id, 'string']);
+      expect(await screen.findByText(words.orders.endNote.fulfilled)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull();
+      expect(drawn.api.outsideDelivered).not.toHaveBeenCalled();
+    },
+  );
+
+  it('says the delivered step’s act where the company named one', async () => {
+    atWidth('wide');
+    openApp(`/orders/${order.id}`, {
+      as: LAN,
+      language: 'vi',
+      override: flowIs(on({ vi: 'Đã giao', en: 'Delivered' })),
+    });
+
+    expect(await plain('Đã giao')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull();
+  });
+
+  it('draws no press in a company that turned nothing on, and a press is never made', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/orders/${order.id}`, { as: LAN, language: 'vi' });
+
+    await screen.findByRole('heading', {
+      level: 2,
+      name: words.orders.orderTitle.replace('{{number}}', order.number),
+    });
+    expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull();
+    expect(drawn.api.markDelivered).not.toHaveBeenCalled();
+  });
+});
+
+describe('a note the office marked delivered', () => {
+  const at = delivered.deliveredAt!;
+  const said = words.orders.markedDelivered
+    .replace('{{name}}', MARKED.name)
+    .replace('{{time}}', minuteOf(at, 'vi'))
+    .replace('{{day}}', dayOf(at, 'vi'));
+
+  it('reads who marked it where the order reads delivered, and shows no photo', async () => {
+    atWidth('wide');
+    openApp(`/orders/${delivered.order.id}`, {
+      language: 'vi',
+      override: (spied, original) =>
+        changeRequests(spied, original, (request) =>
+          request.id === delivered.id ? marked(request) : request,
+        ),
+    });
+
+    expect(await screen.findAllByText(said)).not.toHaveLength(0);
+    expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
+  });
+
+  it('reads who marked it on the note’s office page, in its box and where the photos would be', async () => {
+    atWidth('wide');
+    openApp(`/deliveries/${delivered.id}`, {
+      language: 'vi',
+      override: (spied, original) =>
+        changeRequests(spied, original, (request) =>
+          request.id === delivered.id ? marked(request) : request,
+        ),
+    });
+
+    expect((await screen.findAllByText(said)).length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
+  });
+
+  it('reads who marked it on its driver’s own page, with no photo', async () => {
+    atWidth('phone');
+    openApp(`/my-deliveries/${delivered.id}`, {
+      as: TUNG,
+      language: 'vi',
+      override: (spied, original) =>
+        changeRequests(spied, original, (request) =>
+          request.id === delivered.id ? marked(request) : request,
+        ),
+    });
+
+    expect(await screen.findByText(said)).toBeTruthy();
+    expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
+  });
+
+  it('a note its driver delivered reads as before, with its photo', async () => {
+    atWidth('phone');
+    openApp(`/my-deliveries/${delivered.id}`, { as: TUNG, language: 'vi' });
+
+    expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
+    expect(screen.queryByText(new RegExp(MARKED.name))).toBeNull();
+  });
+});

@@ -39,6 +39,8 @@ import {
   type FlowDraft,
   goodsAllowed,
   givenIn,
+  officeDeliversIn,
+  setOfficeDelivered,
   givenOptions,
   goodsOf,
   hasOwnStatuses,
@@ -627,6 +629,18 @@ export function FlowEditor({
                         })),
                       ]}
                       onChange={(to) => onChange(setGiven(FLOW_KINDS, draft, kind, to || null))}
+                    />
+                  )}
+                  {FLOW_KINDS[kind as keyof typeof FLOW_KINDS].buttons.send !== undefined && (
+                    <Checkbox
+                      mb="sm"
+                      label={t('flow.officeDelivered')}
+                      checked={officeDeliversIn(draft, kind)}
+                      onChange={(event) =>
+                        onChange(
+                          setOfficeDelivered(FLOW_KINDS, draft, kind, event.currentTarget.checked),
+                        )
+                      }
                     />
                   )}
                   {FLOW_KINDS[kind as keyof typeof FLOW_KINDS].goods !== undefined && (

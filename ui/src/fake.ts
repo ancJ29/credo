@@ -78,6 +78,10 @@ import {
   type Payment,
   type OutsideOrderRequest,
   outsideOrderRequestSchema,
+  type OfficeDeliveredRequest,
+  officeDeliveredRequestSchema,
+  officeDelivers,
+  awaitsOffice,
   type OutsideDoneRequest,
   outsideDoneRequestSchema,
   mayGoOutside,
@@ -4004,6 +4008,68 @@ export function createFakeApi({
             flowed({ moved, passed }),
           );
           return { kind: 'done', doc: { ...docs.get(id)!, request: null } as never };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    markDelivered: (id, request: OfficeDeliveredRequest) =>
+      call<OrderResult>(
+        'markDelivered',
+        () => {
+          mayOnly('orders.canEdit');
+          if (!officeDeliveredRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const found = orderAt(day, id);
+          // a company that does not let the office mark a delivery delivered is refused before anything is read
+          if (!officeDelivers(flowOf(DEMO_CODE).flow)) throw new ApiError(403);
+          const link = found.record.request;
+          if (!link) return metIn(ordersAt(day), id);
+          const note = requestAt(link.id);
+          // over a version that moved: a note already marked delivered so is answered as it stands, any other is a conflict
+          if (found.v !== request.version) {
+            return note.record.state === 'delivered' && note.record.markedBy !== undefined
+              ? {
+                  kind: 'done',
+                  doc: {
+                    ...standing(ordersAt(day), id),
+                    request: standing(dayAt(madeOn(link.id)!), link.id),
+                  },
+                }
+              : metIn(ordersAt(day), id);
+          }
+          if (!awaitsOffice(found.record) || note.record.state !== 'waiting') {
+            return metIn(ordersAt(day), id);
+          }
+          const by = stockBy();
+          const { docs, moved, passed } = flowing(
+            [
+              {
+                kind: 'request',
+                id: link.id,
+                button: 'deliver',
+                next: {
+                  ...delivered(note.record),
+                  markedBy: { id: by.id, name: by.name },
+                },
+              },
+            ],
+            [day],
+            [madeOn(link.id)!],
+          );
+          enter(
+            'order.delivered',
+            id,
+            null,
+            { number: found.record.number, day },
+            flowed({ moved, passed }),
+          );
+          return {
+            kind: 'done',
+            doc: {
+              ...docs.get(id)!,
+              request: docs.get(link.id)!,
+            } as never,
+          };
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),

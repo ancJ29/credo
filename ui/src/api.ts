@@ -74,6 +74,7 @@ import {
   type PaymentRequest,
   type CancelPaymentRequest,
   type OutsideOrderRequest,
+  type OfficeDeliveredRequest,
   type OutsideDoneRequest,
   type ReturnRequest,
   type MoveDeliveryRequest,
@@ -1665,6 +1666,11 @@ export function createApi({
     /** An order sent with a carrier marked delivered, over the version read. */
     async outsideDelivered(id: string, request: OutsideDoneRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.outsideDone(id), request);
+    },
+
+    /** A waiting delivery note marked delivered by the office, in its driver's place, over the order's version read. */
+    async markDelivered(id: string, request: OfficeDeliveredRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.delivered(id), request);
     },
 
     /** A delivery's corrected mark read and cleared by its driver. */

@@ -25,6 +25,10 @@ export const OUTSIDE_SENT = 'shipped';
 /** The status a give to a driver lands on under a company's flow: the one it named as `given`, else none (the order keeps its step). */
 export const givenAt = (flow: FlowConfig): string | undefined => flow.kinds['order']?.given;
 
+/** Whether the company lets the office mark a waiting delivery note delivered in its driver's place: off unless it says so. */
+export const officeDelivers = (flow: FlowConfig): boolean =>
+  flow.kinds['order']?.officeDelivered === true;
+
 /** The status a carrier's send lands on under a company's flow: `OUTSIDE_SENT` where it holds that key in the confirmed stage,
  * else the given status, else none (the order keeps its step). */
 export const outsideSentAt = (flow: FlowConfig): string | undefined =>

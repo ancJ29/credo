@@ -231,7 +231,12 @@ const CLOTH_FLOW: DemoFlow = {
             word: { vi: 'Đang giao', en: 'On its way' },
             act: { vi: 'Giao', en: 'Deliver' },
           },
-          { key: 'fulfilled', stage: 'fulfilled', word: { vi: 'Hoàn tất', en: 'Done' } },
+          {
+            key: 'fulfilled',
+            stage: 'fulfilled',
+            word: { vi: 'Hoàn tất', en: 'Done' },
+            act: { vi: 'Đã giao', en: 'Delivered' },
+          },
         ],
         moves: [
           ['confirmed', 'prepared'],
@@ -240,6 +245,7 @@ const CLOTH_FLOW: DemoFlow = {
         ],
         confirmFirst: true,
         given: 'on-the-way',
+        officeDelivered: true,
       },
       request: {
         statuses: [

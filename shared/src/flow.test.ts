@@ -12,7 +12,7 @@ import { checkFlow, type FlowConfig, type FlowKinds, type FlowRecord } from './f
 import type { GoodsChange } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
 import { DEMO_KINDS } from './demo-kinds';
-import { BARE_FLOW, DEFAULT_FLOW, givenAt, outsideSentAt } from './orders-flow';
+import { BARE_FLOW, DEFAULT_FLOW, givenAt, officeDelivers, outsideSentAt } from './orders-flow';
 
 type World = Map<string, { kind: string; record: FlowRecord }>;
 
@@ -1357,6 +1357,13 @@ describe('the flow engine on a company whose give lands on a step', () => {
     );
     const done = after(gave, run(FLOW_KINDS, cloth, gave, [deliver(gave)]));
     expect(recordOf(done, 'order', 'O1')).toMatchObject({ state: 'fulfilled' });
+  });
+
+  it('office-delivered#2: only a company that turns it on lets the office report a delivery, the cloth shop does, a company with none does not', () => {
+    expect(officeDelivers(cloth)).toBe(true);
+    expect(officeDelivers(DEMO_WAREHOUSE)).toBe(false);
+    expect(officeDelivers(DEFAULT_FLOW)).toBe(false);
+    expect(officeDelivers(BARE_FLOW)).toBe(false);
   });
 
   it('given-status#4: a company with none gives no status, and an order with no given step keeps the carrier’s own rule', () => {

@@ -25,6 +25,7 @@ const WORD = {
   'order.paymentCancel': 'history.by.orderPaymentCancel',
   'order.outside': 'history.by.orderOutside',
   'order.outside-done': 'history.by.orderOutsideDone',
+  'order.delivered': 'history.by.orderDelivered',
   'delivery.deliver': 'history.order.delivered',
   'delivery.cancel': 'history.by.deliveryCancel',
   'delivery.day': 'history.by.deliveryDay',
@@ -98,7 +99,9 @@ function useLines(page: PageProps) {
                         : t('history.order.outsideCarrier', { carrier: act.outside.carrier })
                       : act.action === 'order.outside-done'
                         ? t('history.order.outsideDone')
-                        : t(word);
+                        : act.action === 'order.delivered'
+                          ? t('history.order.officeDelivered')
+                          : t(word);
       // a payment's line says how it was taken, and that a day's close recorded it
       const paid =
         act.action === 'order.payment'

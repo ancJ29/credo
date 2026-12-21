@@ -1,0 +1,29 @@
+info:
+  name: Mark a delivery note delivered in its driver's place
+  type: http
+  seq: 20
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/orders/:id/delivered"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  An order's waiting delivery note marked delivered by whoever may edit orders, over the order's version read, where the company lets the office (a setting of the order's card in the statuses and rules; off by default, then a 403). The note is delivered with the person's name on it and the order follows by the company's rules. One already marked so is answered as it stands; an order with no waiting note is a 409, and a day closed for its driver is a 400.

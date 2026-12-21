@@ -108,6 +108,8 @@ export const orderRoutes = {
   outside: (id: string) => `${ROUTES.orders}/${id}/outside`,
   /** An order sent with a carrier marked delivered. */
   outsideDone: (id: string) => `${ROUTES.orders}/${id}/outside-done`,
+  /** A waiting delivery note marked delivered by the office, in its driver's place. */
+  delivered: (id: string) => `${ROUTES.orders}/${id}/delivered`,
   /** The order moved to another of the company's statuses inside its stage. */
   status: (id: string) => `${ROUTES.orders}/${id}/status`,
   /** A payment recorded against the order. */

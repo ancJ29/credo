@@ -583,6 +583,8 @@ export const deliveryRequestSchema = z
     cancelReason: cancelReasonSchema.optional(),
     /** The order's note as it was when the order was given. */
     note: noteSchema.optional(),
+    /** Who marked it delivered in its driver's place, where the company lets the office (a null id for the account's owner with no person); none for one its driver delivered. */
+    markedBy: z.strictObject({ id: idSchema.nullable(), name: nameSchema }).optional(),
     /** That the order was corrected, or this delivery moved to another day, while it waited, until its driver has read it. */
     corrected: correctedSchema.optional(),
     extra: extraSchema,
@@ -1008,6 +1010,14 @@ export type OutsideOrderRequest = z.infer<typeof outsideOrderRequestSchema>;
 /** An order sent with a carrier marked delivered, over the version read. */
 export const outsideDoneRequestSchema = z.strictObject({ version: tagSchema });
 export type OutsideDoneRequest = z.infer<typeof outsideDoneRequestSchema>;
+
+/** A waiting delivery note marked delivered by the office, over the order's version read. */
+export const officeDeliveredRequestSchema = z.strictObject({ version: tagSchema });
+export type OfficeDeliveredRequest = z.infer<typeof officeDeliveredRequestSchema>;
+
+/** Whether an order's delivery note waits to be marked delivered by the office: the order confirmed with a live note (its link goes when the note is delivered or cancelled). */
+export const awaitsOffice = (order: Pick<Order, 'state' | 'request'>): boolean =>
+  order.state === 'confirmed' && order.request !== null;
 
 /** Whether a confirmed order may leave with no company delivery: no live delivery, no part delivered, no goods asked back,
  * and not sent outside already. */

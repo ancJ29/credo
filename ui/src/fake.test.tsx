@@ -865,6 +865,7 @@ describe('the fake Api', () => {
         'cancelPayment',
         'sendOrderOutside',
         'outsideDelivered',
+        'markDelivered',
         'moveOrderStatus',
         'moveDeliveryStatus',
         'deliveriesCopy',
@@ -5042,6 +5043,14 @@ describe('the fake Api’s orders and delivery requests', () => {
       sendOrderOutside: (api) =>
         api.sendOrderOutside(order.id, { version: OLD, outside: { how: 'counter' } }),
       outsideDelivered: (api) => api.outsideDelivered(order.id, { version: OLD }),
+      markDelivered: async (api) => {
+        // the company has turned the report on, so the press is read as any other
+        const flow = await api.getFlowSetup();
+        const kinds = { ...flow.flow.kinds };
+        kinds['order'] = { ...kinds['order'], officeDelivered: true };
+        await api.saveFlowSetup({ flow: { ...flow.flow, kinds }, version: flow.version });
+        return await api.markDelivered(sent.id, { version: OLD });
+      },
       deliveriesCopy: (api) => api.deliveriesCopy(DEMO_TODAY, ''),
       closedDaysCopy: (api) => api.closedDaysCopy(DEMO_TODAY, ''),
       cancelDelivery: async (api) =>
@@ -5066,6 +5075,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       'cancelPayment',
       'sendOrderOutside',
       'outsideDelivered',
+      'markDelivered',
       'cancelDelivery',
       'receiveOrderBack',
       'returnOrder',
@@ -8157,6 +8167,87 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
         await status(api.sendOrderOutside(first.record.id, { version: first.v, outside: counter })),
       ).toBe(403);
       expect(await status(api.outsideDelivered(first.record.id, { version: first.v }))).toBe(403);
+    } finally {
+      held.client = 'fake.session';
+    }
+  });
+
+  it('An order’s waiting note is marked delivered by the office over the order’s version only where the company turns it on: the note carries who marked it, the order follows; off, a press again, a version that moved, an order with no note, a draft, a driver and a request that is none are answered as the BFF does', async () => {
+    const api = fake('', held);
+    const sentOf = async () => {
+      const draft = await draftOf(api);
+      const sent = await api.confirmOrder(draft.record.id, give('', draft.v));
+      if (sent.kind !== 'done') throw new Error('the order was given');
+      return sent.doc;
+    };
+    const first = await sentOf();
+    const flow = await api.getFlowSetup();
+
+    // off by default: refused, the note and the order untouched
+    expect(await status(api.markDelivered(first.record.id, { version: first.v }))).toBe(403);
+    expect(
+      (await orderDocsOn(api, TODAY)).find((one) => one.record.id === first.record.id),
+    ).toMatchObject({ record: { state: 'confirmed' } });
+
+    // on: a company’s own switch of the order’s card
+    const on = {
+      ...flow.flow,
+      kinds: {
+        ...flow.flow.kinds,
+        order: { ...flow.flow.kinds['order'], officeDelivered: true as const },
+      },
+    };
+    const saved = await api.saveFlowSetup({ flow: on, version: flow.version });
+    if (saved.kind !== 'saved') throw new Error('the flow was saved');
+
+    // a version that moved, over a note still waiting, is a conflict
+    expect(await api.markDelivered(first.record.id, { version: OLD })).toMatchObject({
+      kind: 'conflict',
+    });
+    const done = await api.markDelivered(first.record.id, { version: first.v });
+    if (done.kind !== 'done') throw new Error('the note was marked delivered');
+    expect(done.doc.record).toMatchObject({ state: 'fulfilled' });
+    expect(done.doc.request?.record).toMatchObject({
+      id: first.record.request!.id,
+      state: 'delivered',
+      markedBy: { name: expect.any(String) as string },
+    });
+    // pressed again over the old version: as it stands; over the new one, nothing waits
+    expect(await api.markDelivered(first.record.id, { version: first.v })).toMatchObject({
+      kind: 'done',
+      doc: { record: { state: 'fulfilled' } },
+    });
+    expect(await api.markDelivered(first.record.id, { version: done.doc.v })).toMatchObject({
+      kind: 'conflict',
+    });
+    const lines = (await api.orderHistory(first.record.id)).lines;
+    // one line for the press and one for the rule that finished the order
+    expect(
+      lines.filter((line) => line.action === 'order.delivered' && line.ruled === undefined),
+    ).toHaveLength(1);
+    expect(
+      lines.filter((line) => line.action === 'order.delivered' && line.ruled !== undefined),
+    ).toHaveLength(1);
+
+    // a draft, and a confirmed order with no note, wait for nobody
+    const draft = await draftOf(api);
+    expect(await api.markDelivered(draft.record.id, { version: draft.v })).toMatchObject({
+      kind: 'conflict',
+    });
+    const bare = await draftOf(api);
+    const confirmed = await api.confirmOrder(bare.record.id, { version: bare.v });
+    if (confirmed.kind !== 'done') throw new Error('the order was confirmed');
+    expect(confirmed.doc.record.request).toBeNull();
+    expect(await api.markDelivered(bare.record.id, { version: confirmed.doc.v })).toMatchObject({
+      kind: 'conflict',
+    });
+
+    // a request that is no request is a 400, and a driver does not edit orders
+    const last = await sentOf();
+    expect(await status(api.markDelivered(last.record.id, { version: 1 as never }))).toBe(400);
+    held.client = `fake.session.${driver.id}`;
+    try {
+      expect(await status(api.markDelivered(last.record.id, { version: last.v }))).toBe(403);
     } finally {
       held.client = 'fake.session';
     }
