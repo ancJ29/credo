@@ -53,9 +53,13 @@
   font-weight: var(--credo-weight-title);
 }
 
+/* The tag is never shrunk or cut: its words stay whole where the brand's name is long (a phone at the largest text size does not draw it, in `Shell`). */
 .badge {
   background: var(--credo-header-badge);
   color: var(--credo-on-header);
+  flex-shrink: 0;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 /* A dropdown opened inside the header keeps the page's own text colour, not the header's white. */

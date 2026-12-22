@@ -262,7 +262,7 @@ export function Shell({
                 drawn={brand.drawn}
                 white={!!whiteHeader}
               />
-              {badge && (
+              {badge && !(phone && textSize === 'larger') && (
                 <Badge variant="filled" className={head(classes.badge, 'badge')}>
                   {badge}
                 </Badge>

@@ -408,7 +408,7 @@ export const GUIDELINE: {
     widths: {
       card: 'A card that stands alone in the middle of the window: the sign-in card, the loading page, the unknown-company page. `WIDTHS.card` at most, the whole width below it.',
       column:
-        'A page that is one column of text and fields: the own-password page, a settings section’s body and the operator’s forms (the root’s password, a company’s delete, a new company, a move). `WIDTHS.column` at most.',
+        'A page that is one column of text and fields: the own-password page, a settings list (the company page’s rows, the ticks, Cài đặt’s landing), a settings section’s body and the operator’s forms (the root’s password, a company’s delete, a new company, a move). `WIDTHS.column` at most.',
       field:
         'A field of a form of several, a day field too: the order’s driver and its send day; a lone box (the default language) and the settings file’s acts. `WIDTHS.field` at most.',
       amount: 'A field that holds an amount: the cash a driver takes in. `WIDTHS.amount` at most.',
@@ -1988,6 +1988,10 @@ export const GUIDELINE: {
         'Drawn by `MorePage`’s rows and by `LanguageRow`, which passes the flag and name before its arrow (`end`), and by a record’s section for its one way to the record it came from or went to (`inset`, with its `line`).',
       ],
       states: [
+        {
+          name: 'A long grey line',
+          line: 'A grey line of more than two lines: the icon and the arrow keep their size, the line wraps at its size and stops at two lines with “…”.',
+        },
         { name: 'A way on', line: 'An icon, its words and an arrow, opening an address.' },
         { name: 'An act', line: 'Its words alone, acting when pressed.' },
         {
@@ -2012,23 +2016,20 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That its rows belong together and read as one block; false where the rows draw their own frames.',
         },
-        {
-          prop: 'columns',
-          is: 'meaning',
-          line: 'That the rows read in two columns, left to right, from 768; none is one column.',
-        },
         { prop: 'children', is: 'content', line: 'The rows it holds.' },
       ],
       decides: [],
       fixes: [
-        'Below 768 plain rows to the screen’s edges between two hairlines, the page’s side padding given back.',
+        'Below 768 plain rows to the screen’s edges between two hairlines, the page’s side padding given back; unframed, the same hairlines from 768, with no side margin.',
         'From 768, framed, a panel with the theme’s border and medium radius.',
         'Drawn by `MorePage` and by the settings landing’s sections.',
       ],
       states: [
         { name: 'Framed', line: 'The rows in a bordered panel from 768.' },
-        { name: 'Unframed', line: 'The rows with no panel of their own from 768.' },
-        { name: 'Two columns', line: 'The rows with no panel, two to a line from 768.' },
+        {
+          name: 'Unframed',
+          line: 'The rows with no panel of their own: a hairline above and below the group at every width, the rows one column.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/MenuGroup.test.tsx' },
@@ -2929,7 +2930,7 @@ export const GUIDELINE: {
         {
           prop: 'tick',
           is: 'content',
-          line: 'A tick at the end with its name, the words it shows on a phone and what it does; none draws none.',
+          line: 'A tick at the end with its name, the words it shows beside it and what it does; none draws none.',
         },
         { prop: 'open', is: 'meaning', line: 'Whether the row is open: the screen holds it.' },
         { prop: 'onToggle', is: 'content', line: 'What the pencil does.' },
@@ -2961,13 +2962,17 @@ export const GUIDELINE: {
       fixes: [
         'The pencil: at the end, drawn for each row, saying whether it is open.',
         'What opens: under the row, only while it is open.',
-        'A row with a tick, on a phone: the name on a line of its own with the pencil at its end, the mark, the note and the tick on a line under it.',
+        'A row with a tick, at every width: the name on a line of its own with the pencil at its end, the mark in a light tag, the note and the tick with its words on a line under it.',
       ],
       states: [
         { name: 'Closed', line: 'The name, its note and the pencil.' },
         {
           name: 'A department',
           line: 'The name in its colour’s words, then its note and the pencil.',
+        },
+        {
+          name: 'With a tick',
+          line: 'The name and the pencil, under them the mark in a light tag and the tick with its words, at every width.',
         },
         { name: 'Open', line: 'What the screen puts under the row, under a line.' },
         {
@@ -2994,27 +2999,22 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The words shown in place of the rows when there are none.',
         },
-        {
-          prop: 'tickHead',
-          is: 'content',
-          line: 'The words over the column of the rows’ ticks, drawn from 768; a phone’s ticks carry their own.',
-        },
       ],
       decides: [
-        { what: 'Its edge.', from: [{ table: 'ROLES', key: 'border' }] },
-        { what: 'The gap between the frame and the add.', from: [{ table: 'SPACING', key: 'sm' }] },
+        { what: 'Its lines.', from: [{ table: 'ROLES', key: 'border' }] },
+        { what: 'The gap between the rows and the add.', from: [{ table: 'SPACING', key: 'sm' }] },
         { what: 'The add’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
         { what: 'The empty words’ look.', from: [{ table: 'TYPE', key: 'caption' }] },
       ],
       fixes: [
-        'Its rows: in the order given, a line between each, in one frame.',
-        'Its add: a quiet act with a plus, under the frame, drawn also when there are no rows, and not at all where the list is given none.',
+        'Its rows: in the order given, a hairline above the first, between each and under the last, in no frame.',
+        'Its add: a quiet act with a plus, under the rows, drawn also when there are no rows, and not at all where the list is given none.',
       ],
       states: [
-        { name: 'Full', line: 'The rows in a frame, the add under it.' },
+        { name: 'Full', line: 'The rows between hairlines, the add under it.' },
         {
           name: 'Fixed',
-          line: 'One row in a frame, no add under it: a list the person cannot grow.',
+          line: 'One row between hairlines, no add under it: a list the person cannot grow.',
         },
         { name: 'Empty', line: 'The words that say there are none, the add under them.' },
       ],
@@ -4491,7 +4491,7 @@ export const GUIDELINE: {
         { what: 'The back arrow’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] },
       ],
       fixes: [
-        'Its height: 44 px at least, the title wrapping to a second line where it is long (never cut, never dropping the parent’s name, which itself takes at most half the row, or the room the acts leave where there is no title, and breaks inside its place), the acts at the end.',
+        'Its height: 44 px at least, the title beside the way back only where it fits there whole and else on its own line under it, by the stylesheet alone (never cut, never dropping the parent’s name, which itself takes at most half the row, or the room the acts leave where there is no title, and breaks inside its place), the acts at the end of the way back’s line.',
         'The title is a level-2 heading, so a page keeps one title the walk finds.',
         'A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
       ],
@@ -4504,6 +4504,10 @@ export const GUIDELINE: {
         {
           name: 'A long parent’s name',
           line: 'A long name with no title: it takes the room the acts leave and breaks inside it, never cut.',
+        },
+        {
+          name: 'A long title under the way back',
+          line: 'A title that does not fit whole beside the way back takes its own line under it, the acts staying at the way back’s line; one that fits stays beside it.',
         },
       ],
       serves: 'A screen picks parts, never a style',

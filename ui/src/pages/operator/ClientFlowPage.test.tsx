@@ -1,4 +1,4 @@
-import { DEFAULT_FLOW, type FlowConfig } from '@credo/shared';
+import { ALL_SHOWN, DEFAULT_FLOW, type FlowConfig } from '@credo/shared';
 import { DEMO_CODE, DEMO_OWN_STATUSES } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -17,7 +17,13 @@ const open = (options: Parameters<typeof openApp>[1] = {}, path = PATH) =>
 
 describe('a client’s statuses and rules, for the operator', () => {
   it('own-statuses#flow-screen: names the group, says it is saved in the root’s place, and leads back to the company', async () => {
-    const { api } = open();
+    const { api } = open({
+      override: (spied) =>
+        spied.getSettingsShown.mockResolvedValue({
+          shown: { ...ALL_SHOWN, customers: false },
+          version: null,
+        }),
+    });
 
     expect(
       await screen.findByRole('heading', { level: 2, name: words.settings.group.flow.name }),

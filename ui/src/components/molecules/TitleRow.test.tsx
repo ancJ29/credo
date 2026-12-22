@@ -116,4 +116,22 @@ describe('TitleRow', () => {
       '1.625rem',
     );
   });
+
+  it('is one row of words: the acts first (floated to the end, so they stay at the way back’s line), then the way back, then the title, which moves whole under the way back where it does not fit beside it', () => {
+    draw(
+      <TitleRow
+        title="Settings: Staff and their fields"
+        back={{ to: '/settings', label: 'Settings', words: 'Settings' }}
+        acts={<button type="button">Edit</button>}
+      />,
+      'en',
+      '/settings/staff',
+    );
+
+    const row = screen.getByRole('heading').closest<HTMLElement>('[data-title-row]')!;
+    const order = Array.from(row.children).map((child) => child.tagName.toLowerCase());
+    expect(order).toEqual(['div', 'a', 'h2']);
+    expect(row.firstElementChild?.className).toContain('acts');
+    expect(screen.getByRole('heading').className).toContain('title');
+  });
 });

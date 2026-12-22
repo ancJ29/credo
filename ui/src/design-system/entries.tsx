@@ -1716,7 +1716,7 @@ export const ENTRIES: Entry[] = [
     name: 'MenuRow',
     kind: 'Lists',
     description:
-      "A row of a menu page: an optional icon, its words and, where it opens an address or a sheet, an arrow at the end; `outside` is the address of another site, a real link opened in a new tab (`noopener noreferrer`); a line between rows and a lit row under the pointer. `end` is what sits before the arrow (the language row's flag and name); a row with it draws the arrow too. `opens` marks a row that opens a dialog, and `hiddenFrom` hides it from a width up. `line` is a second line under its words, grey; `inset` sits the row at a section's inset, with no side padding. A settings list's rows take more, each opt-in: `tag` is a `Tag` beside the name (it wraps under a long name before the name is cut), `danger` draws the icon and the name in the danger tone, `swatch` a colour before the grey line, `tick` a checkbox at the row's end in the arrow's place (the whole row its label, no grey line, never under 44 px), and `even` one height for every row of a list, that of a row with a grey line, a name with no line centred in it.",
+      "A row of a menu page: an optional icon, its words and, where it opens an address or a sheet, an arrow at the end; `outside` is the address of another site, a real link opened in a new tab (`noopener noreferrer`); a line between rows and a lit row under the pointer. `end` is what sits before the arrow (the language row's flag and name); a row with it draws the arrow too. `opens` marks a row that opens a dialog, and `hiddenFrom` hides it from a width up. `line` is a second line under its words, grey, wrapping at its size and stopping at two lines with “…” (the icon and the arrow never shrink beside it); `inset` sits the row at a section's inset, with no side padding. A settings list's rows take more, each opt-in: `tag` is a `Tag` beside the name (it wraps under a long name before the name is cut), `danger` draws the icon and the name in the danger tone, `swatch` a colour before the grey line, `tick` a checkbox at the row's end in the arrow's place (the whole row its label, no grey line, never under 44 px), and `even` one height for every row of a list, that of a row with a grey line, a name with no line centred in it.",
     props:
       "icon?: typeof IconChevronRight · to?: string · outside?: string · onClick?: () => void · end?: ReactNode · opens?: 'dialog' · hiddenFrom?: 'sm' · line?: string · inset?: boolean · tag?: ReactNode · danger?: boolean · swatch?: string · tick?: Tick · even?: boolean · children: string",
     useWhen: ['A page lists ways on or acts as rows, as the phone’s More does.'],
@@ -1732,8 +1732,8 @@ export const ENTRIES: Entry[] = [
     name: 'MenuGroup',
     kind: 'Lists',
     description:
-      "One group of a list page's rows (More's, the settings landing's): below 768 plain rows running to the screen's edges, as every list of a phone, and from 768 the same rows in a bordered panel, or with no panel where `framed` is false (the rows then draw their own frames); `columns` 2 sets the rows in two columns, reading left to right, from 768. The rows are the page's own parts; the group holds no state.",
-    props: 'children: ReactNode · framed?: boolean · columns?: 2',
+      "One group of a list page's rows (More's, the settings landing's): below 768 plain rows running to the screen's edges, as every list of a phone, and from 768 the same rows in a bordered panel, or with no panel where `framed` is false (the rows then draw their own frames, and the group a hairline above and below at every width, no side margin from 768). The rows are the page's own parts; the group holds no state.",
+    props: 'children: ReactNode · framed?: boolean',
     useWhen: ['A page groups its rows, as the phone’s More and the settings landing do.'],
     dontUseWhen: ['A list of records: that is the list page’s.', 'One row: that is MenuRow’s.'],
     instead: 'MenuRow',
@@ -2298,7 +2298,7 @@ export const ENTRIES: Entry[] = [
     name: 'OpenableRow',
     kind: 'Lists',
     description:
-      "A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (on a phone a row with a tick puts its name on a line of its own with the pencil at its end, and its mark, note and tick on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that.",
+      "A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (a row with a tick, at every width, puts its name on a line of its own with the pencil at its end, and its mark in a light tag, note and tick with its words on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that.",
     props:
       "name: string · /** A department's colour slot (1 to 9): its name is drawn in the colour the department has on every other screen. */ · slot?: number · note?: string · mark?: string · tick?: Tick · open: boolean · onToggle: () => void · openLabel: string · children?: ReactNode",
     useWhen: [
@@ -2785,9 +2785,8 @@ export const ENTRIES: Entry[] = [
     name: 'RowList',
     kind: 'Lists',
     description:
-      'A framed list of openable rows with a line between them, and under it the act that adds one, left out where the list is fixed; with no rows, the words that say so in their place. A head over the ticks of the rows names their column from 768, and on a phone each tick shows its own words.',
-    props:
-      'rows: ReactNode[] · addLabel?: string · onAdd?: () => void · empty: string · tickHead?: string',
+      "A list of openable rows with no frame, a hairline above the first, between them and under the last (as a menu page's group draws them), and under it the act that adds one, left out where the list is fixed; with no rows, the words that say so in their place.",
+    props: 'rows: ReactNode[] · addLabel?: string · onAdd?: () => void · empty: string',
     useWhen: [
       'A page lists units the person adds to and edits in place, with OpenableRows as its rows.',
     ],

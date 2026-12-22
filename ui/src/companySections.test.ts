@@ -2,7 +2,7 @@ import { SHOWN_GROUPS, type SettingsShown } from '@credo/shared';
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { OPERATOR_GROUPS, OPERATOR_ROWS } from './companyGroups';
-import { COMPANY_PAGES, SHOWN_WORDS, shownLine } from './companySections';
+import { COMPANY_PAGES, rootTagged, SHOWN_WORDS, shownLine } from './companySections';
 import { GROUPS } from './settingsGroups';
 
 const t = ((key: string, options?: Record<string, string>) =>
@@ -68,5 +68,15 @@ describe('the line of the root row', () => {
     expect(
       shownLine(Object.fromEntries(SHOWN_GROUPS.map((key) => [key, true])) as SettingsShown, t),
     ).toBe('operator.shownCount:{"on":10,"all":10}');
+  });
+
+  it('tags a section “Root” only where it is set and not all ten are', () => {
+    const all = Object.fromEntries(SHOWN_GROUPS.map((key) => [key, true])) as SettingsShown;
+    expect(SHOWN_GROUPS.some((key) => rootTagged(all, key))).toBe(false);
+
+    const nine = { ...all, flow: false };
+    expect(SHOWN_GROUPS.filter((key) => rootTagged(nine, key))).toHaveLength(9);
+    expect(rootTagged(nine, 'flow')).toBe(false);
+    expect(rootTagged(nine, 'branding')).toBe(true);
   });
 });

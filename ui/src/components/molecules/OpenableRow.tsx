@@ -5,7 +5,7 @@ import { Tag } from '../atoms/Tag';
 import classes from './OpenableRow.module.css';
 import { deptColour, ICON_SIZES, ROLES, SPACING, TYPE } from '../../design-system/tokens';
 
-// A tick at the end of a row: its name for a screen reader, the words it shows on a phone (the list above it holds them as a column head from 768), whether it is ticked, and what ticking does.
+// A tick at the end of a row: its name for a screen reader, the words it shows beside it at every width, whether it is ticked, and what ticking does.
 type Tick = {
   label: string;
   words?: string;
@@ -13,7 +13,7 @@ type Tick = {
   onChange: (checked: boolean) => void;
 };
 
-/** A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (on a phone a row with a tick puts its name on a line of its own with the pencil at its end, and its mark, note and tick on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that. */
+/** A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (a row with a tick, at every width, puts its name on a line of its own with the pencil at its end, and its mark in a light tag, note and tick with its words on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that. */
 export function OpenableRow({
   name,
   slot,
@@ -56,7 +56,7 @@ export function OpenableRow({
           </Text>
           {mark && (
             <span className={classes.mark}>
-              <Tag meaning="info">{mark}</Tag>
+              <Tag>{mark}</Tag>
             </span>
           )}
         </Group>
@@ -70,13 +70,7 @@ export function OpenableRow({
             <div className={classes.tick} onClick={(event) => event.stopPropagation()}>
               <Checkbox
                 aria-label={tick.label}
-                label={
-                  tick.words && (
-                    <Box component="span" hiddenFrom="sm">
-                      {tick.words}
-                    </Box>
-                  )
-                }
+                label={tick.words && <Box component="span">{tick.words}</Box>}
                 checked={tick.checked}
                 onChange={(event) => tick.onChange(event.currentTarget.checked)}
               />

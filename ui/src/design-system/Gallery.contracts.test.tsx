@@ -1023,14 +1023,18 @@ describe('Gallery', () => {
       company.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([
       DICTIONARIES.en.operator.sectionBrand,
+      DICTIONARIES.en.operator.sectionOperator,
+      DICTIONARIES.en.operator.sectionDanger,
+    ]);
+    expect(
+      company.getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent),
+    ).toEqual([
       settings.groupsCompany,
       settings.groupsPeople,
       settings.groupsOrders,
       settings.groupsProducts,
-      DICTIONARIES.en.operator.sectionOperator,
       DICTIONARIES.en.operator.sectionSignIn,
       DICTIONARIES.en.operator.sectionStorage,
-      DICTIONARIES.en.operator.sectionDanger,
     ]);
     expect(company.getAllByText(settings.rootTag)).toHaveLength(6);
     const three = figure('The landing, three open');
@@ -1482,6 +1486,16 @@ describe('Gallery', () => {
       closed.getByRole('button', { name: dictionary.edit.replace('{{name}}', shop) }),
     );
     expect(closed.getByRole('group')).toBeDefined();
+    // a row with a tick shows its words and ticks without opening
+    const ticked = plate('With a tick');
+    const box = ticked.getByRole<HTMLInputElement>('checkbox', {
+      name: `${dictionary.ownInList}: ${shop}`,
+    });
+    expect(ticked.getByText(dictionary.ownInList)).toBeDefined();
+    expect(box.checked).toBe(true);
+    await user.click(box);
+    expect(box.checked).toBe(false);
+    expect(ticked.queryByRole('group')).toBeNull();
     cleanup();
 
     open(`${BASE}/organisms/row-list`);

@@ -35,3 +35,7 @@ export const shownLine = (shown: SettingsShown, t: TFunction): string => {
     ? count
     : `${count} · ${namesOn(on.map((group) => t(`settings.group.${group.id}.name`)))}`;
 };
+
+/** Whether "Root" marks a section: the company's root may set it, and not all ten are set (with all ten set the tag would say nothing, and the count says it). */
+export const rootTagged = (shown: SettingsShown, id: keyof SettingsShown): boolean =>
+  shown[id] && !GROUPS.every((group) => shown[group.id]);

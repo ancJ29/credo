@@ -1,4 +1,4 @@
-/* A group of rows: below a tablet plain rows running to the screen's edges (the page's 16 px given back) between two hairlines, as a phone's list; from a tablet a bordered panel where it is framed. */
+/* A group of rows: below a tablet plain rows running to the screen's edges (the page's 16 px given back) between two hairlines, as a phone's list; from a tablet a bordered panel where it is framed, and, where it is not, the same two hairlines with no side margin (a settings list's one column). */
 .group {
   margin-inline: calc(-1 * var(--mantine-spacing-md));
   border-block: 1px solid var(--credo-border);
@@ -7,25 +7,11 @@
 @media (--from-tablet) {
   .group {
     margin-inline: 0;
-    border-block: 0;
   }
 
   .framed {
     border: 1px solid var(--credo-border);
     border-radius: var(--mantine-radius-md);
     overflow: hidden;
-  }
-}
-
-/* Two columns from a tablet, the rows reading left to right: the first two rows draw no line above (the rows' own line sits between a row and the one before it in the list). */
-@media (--from-tablet) {
-  .twice {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--mantine-spacing-xl);
-  }
-
-  .group.twice > :nth-child(2) {
-    border-top: 0;
   }
 }

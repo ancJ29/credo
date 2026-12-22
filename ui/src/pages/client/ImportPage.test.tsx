@@ -9,8 +9,9 @@ import {
 import { DEMO_STAFF_SETUP, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { changeSetup, openApp, type Spied } from '../../../tests/open';
+import { warmFirstDraw } from '../../../tests/warm';
 import { type Api, ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import { demoImportFile } from '../../importDemo';
@@ -66,6 +67,8 @@ async function chooseAndRead(file: File) {
 }
 
 const saved: { blob: Blob; name: string }[] = [];
+
+beforeAll(() => warmFirstDraw('/staff/import', words.import.template));
 
 beforeEach(() => {
   saved.length = 0;

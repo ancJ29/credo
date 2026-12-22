@@ -26,43 +26,41 @@
   }
 }
 
-/* A row with a tick, on a phone (rule 39): the name on a line of its own with the pencil at its end, and the mark, the note and the tick under it. */
-@media (--phone) {
-  .head[data-tick='true'] {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      'name name pencil'
-      'mark note tick';
-    align-items: center;
-    column-gap: var(--mantine-spacing-sm);
-  }
+/* A row with a tick, at every width (the phone's, the human's ask of 12-22): the name on a line of its own with the pencil at its end, and the mark, the note and the tick under it. */
+.head[data-tick='true'] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name name pencil'
+    'mark note tick';
+  align-items: center;
+  column-gap: var(--mantine-spacing-sm);
+}
 
-  .head[data-tick='true'] .side {
-    display: contents;
-  }
+.head[data-tick='true'] .side {
+  display: contents;
+}
 
-  .name {
-    grid-area: name;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
+.head[data-tick='true'] .name {
+  grid-area: name;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 
-  .mark {
-    grid-area: mark;
-  }
+.head[data-tick='true'] .mark {
+  grid-area: mark;
+}
 
-  .note {
-    grid-area: note;
-  }
+.head[data-tick='true'] .note {
+  grid-area: note;
+}
 
-  .tick {
-    grid-area: tick;
-  }
+.head[data-tick='true'] .tick {
+  grid-area: tick;
+}
 
-  /* The tick's column is as wide as its words, and the pencil shares it: it ends the line, not starts the column. */
-  .pencil {
-    grid-area: pencil;
-    justify-self: end;
-  }
+/* The tick's column is as wide as its words, and the pencil shares it: it ends the line, not starts the column. */
+.head[data-tick='true'] .pencil {
+  grid-area: pencil;
+  justify-self: end;
 }
