@@ -1,0 +1,12 @@
+/* What the box says is a value, drawn in the text's colour, never as a grey placeholder (rule 36). */
+.said {
+  overflow: hidden;
+  color: var(--credo-text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.field::placeholder {
+  color: var(--credo-text);
+  opacity: 1;
+}

@@ -29,6 +29,7 @@ export * from './orders-flow';
 export * from './status-colours';
 export * from './permissions';
 export * from './phone';
+export * from './prices';
 export * from './photo';
 export * from './reconciliations';
 export * from './records';

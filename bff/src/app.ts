@@ -8,12 +8,14 @@ import {
   DEVICE_HEADER,
   HOME_BOX,
   layersOf,
+  priceSightOf,
   recordKeys,
   resolvePermissions,
   type SessionReplyBody,
   SIGN_UP_WAITING,
   storedClientSchema,
   type StoredUser,
+  withheldFrom,
 } from '@credo/shared';
 import Fastify, { type FastifyRequest, type RouteOptions } from 'fastify';
 import { type Declared, type Entry, LOST_ENTRY_MESSAGES } from './audit';
@@ -421,6 +423,13 @@ export function buildApp({
     signedIn,
     operatorSignedIn: operatorSessions.operatorSignedIn,
   });
+
+  // What every answer to a person holds of money is the person's own to be sent: a record that carries a price,
+  // an amount or a total loses them on the way out for who holds no right to them, whatever route answers
+  // (a copy, a write's answer, a conflict's current record). A person who sees prices is sent the answer itself.
+  app.addHook('preSerialization', async (request, _reply, payload) =>
+    request.who ? withheldFrom(payload, priceSightOf(request.who)) : payload,
+  );
 
   registerConfigRoutes(app);
   registerManifestRoute(app, { readConfig, tenantOfCode });

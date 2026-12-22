@@ -1,0 +1,38 @@
+/* A range filter: its name, the range box, then its presets, three a row. */
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mantine-spacing-xs);
+  margin-top: var(--mantine-spacing-xs);
+}
+
+/* A preset is a choice pill, as the drawer's: lit while the range is it. */
+.preset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--credo-press);
+  padding: 0 var(--mantine-spacing-xs);
+  border: 1px solid var(--credo-border-strong);
+  border-radius: 22px;
+  background: var(--credo-surface);
+  color: var(--credo-text);
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  text-align: center;
+  cursor: pointer;
+}
+
+.lit {
+  border-color: var(--mantine-color-brand-filled);
+  background: var(--mantine-color-brand-filled);
+  color: var(--credo-on-filled);
+  font-weight: var(--credo-weight-emphasis);
+}

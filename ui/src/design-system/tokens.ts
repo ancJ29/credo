@@ -49,6 +49,8 @@ export const WIDTHS = {
   reason: 200,
   /** A button's popover: the filter bar's "More" and the columns' choice. The column menu's dropdown is as wide. */
   popover: 280,
+  /** The filter bar's popover where it holds ranges: two columns, as wide as the page allows less its margins. */
+  popoverTwo: 720,
 } as const;
 
 /** The variables of a bottom sheet's drawer: Mantine reads `size="auto"` as no size and falls back to the screen's full height, so the height it reads is given as `auto`, as tall as what the sheet holds. */

@@ -17,6 +17,7 @@ import {
   type StoredDeliveries,
   TOTAL_MAX,
   WRITES_PER_CALL,
+  withheldFrom,
 } from '@credo/shared';
 import { CStorageError, type CStorageClient } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
@@ -150,9 +151,11 @@ describe('the closed days', () => {
     await d.deliver(d.tung);
     const closed = [first, await d.closed(d.tung, 2)];
 
-    for (const reader of [d.w.office, d.tung, d.nam, d.w.someone, { call: d.w.t.rootCall }]) {
+    // who delivers closes a day and is sent its sums; who may neither is sent none of them
+    for (const reader of [d.w.office, d.tung, d.nam, { call: d.w.t.rootCall }]) {
       expect(await d.listed(reader.call)).toEqual(closed);
     }
+    expect(await d.listed(d.w.someone.call)).toEqual(withheldFrom(closed, 'none'));
     expect(await d.requests()).toHaveLength(2);
     expect(Object.keys(await d.w.deliveriesOn(DAY))).toEqual(['numbering', 'records']);
     expect(closed.map(({ id }) => id)).toEqual([d.nam.employee.id, d.tung.employee.id]);

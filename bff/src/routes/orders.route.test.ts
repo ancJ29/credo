@@ -21,6 +21,7 @@ import {
   reconciliationRoutes,
   ROUTES,
   newFiledId,
+  withheldFrom,
 } from '@credo/shared';
 import { DEMO_OWN_STATUSES, DEMO_PREPARED } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
@@ -106,10 +107,17 @@ describe('a day’s orders are one copy, the same for everybody of the company',
     const sent = await w.confirmed(await w.made());
     await w.made({ day: '2026-10-27' });
 
-    for (const { call } of [w.office, w.viewer, w.someone, { call: w.t.rootCall }]) {
+    const stored = [first, sent].map(({ v, record }) => ({ v, record }));
+    for (const { call } of [w.office, w.viewer, { call: w.t.rootCall }]) {
       const day = await w.ordersOn(DAY, call);
-      expect(day.records).toEqual([first, sent].map(({ v, record }) => ({ v, record })));
+      expect(day.records).toEqual(stored);
     }
+    // A person who holds no right to prices is sent the list without them, and nothing else changed.
+    const bare = await w.ordersOn(DAY, w.someone.call);
+    expect(bare.records).toEqual(withheldFrom(stored, 'none'));
+    expect(
+      bare.records.every(({ record }) => record.lines.every((line) => !('price' in line))),
+    ).toBe(true);
     expect(sent.record.request?.driver.code).toBe('DRV-1');
     expect(await w.ordersOn('2026-10-26')).toEqual({ records: [] });
   });
