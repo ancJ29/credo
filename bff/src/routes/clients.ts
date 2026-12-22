@@ -9,6 +9,7 @@ import {
   ROUTES,
   type ServicesReply,
   STARTING_SIGN_IN_METHODS,
+  STARTING_SHOWN,
   STARTING_SWITCHES,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
@@ -87,6 +88,7 @@ export function registerClientRoutes(
         box: { name: box, storage: held },
         methods: STARTING_SIGN_IN_METHODS,
         base: true,
+        shown: STARTING_SHOWN,
         switches: STARTING_SWITCHES,
         firstSetup: true,
         owner: { name: body.ownerName },

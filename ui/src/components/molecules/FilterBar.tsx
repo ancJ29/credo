@@ -10,7 +10,7 @@ import { ButtonPopover } from '../atoms/ButtonPopover';
 import { IconAction } from '../atoms/IconAction';
 import classes from './FilterBar.module.css';
 
-/** A list’s filters on one line that never runs past the page’s margin: the search taking the free width (never narrower than its least, `SIZES.searchLeast`; where even that leaves no room, the last control wraps under the row), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `columns` (the button that chooses the table’s columns), that button after “More”, drawn from a PC’s width alone, where the list is a table; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”; given `link` (what the page’s address is), an icon button “Copy link” (a link icon, framed as “Clear filters”, drawn from 768) after “More” and the columns’ button, which copies the address and says “Copied” for two seconds. A filter may take a `look`: `switch`, a switch with its own sentence beside it and no name above it, its row a press tall below a PC; or `range`, a range of days that names itself, standing in the popover’s right column. Where “More” holds a range its popover is two columns, as wide as the page allows less its margins and scrolling inside where it is taller than the window: the filters left of it, the ranges right. Without a `look` and a `link` the bar is drawn as it was. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first. */
+/** See its gallery entry. */
 export function FilterBar({
   search,
   filters: given,
@@ -36,14 +36,19 @@ export function FilterBar({
   // Ranges stand in a column of their own: the popover is then two columns.
   const ranges = left.filter(({ look }) => look === 'range');
   const field = ({ key, label, control, row, look }: BarFilter) => (
-    <div key={key} className={classes.field} data-look={look}>
+    <Box
+      key={key}
+      className={classes.field}
+      data-look={look}
+      hiddenFrom={row === 'wide' ? 'lg' : undefined}
+    >
       {look === undefined && (
         <Text {...TYPE.fieldLabel} aria-hidden>
           {label}
         </Text>
       )}
-      <Box hiddenFrom={row === 'wide' ? 'lg' : undefined}>{control}</Box>
-    </div>
+      {control}
+    </Box>
   );
   return (
     <div className={classes.row}>

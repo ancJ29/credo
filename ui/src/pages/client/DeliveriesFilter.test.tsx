@@ -1,6 +1,6 @@
-import { addDays, DEFAULT_FLOW, statusWord } from '@credo/shared';
-import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { addDays, customerIdOf, DEFAULT_FLOW, isWalkIn, statusWord } from '@credo/shared';
+import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,7 @@ import { openApp } from '../../../tests/open';
 import { pickDays } from '../../../tests/typeDay';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
+import { customerKeyOf, WALK_IN } from '../../listChoices';
 import { deliveriesAddress } from './DeliveriesPage';
 
 const words = DICTIONARIES.en;
@@ -64,6 +65,93 @@ describe('the delivery notes’ filter bar', () => {
     expect(within(screen.getByRole('table', { name: NAM })).getAllByRole('row')).toHaveLength(2);
   });
 
+  it('a driver’s cash to bring back, read from the close link, stays the sum of all their notes while a status or a customer narrows the list', async () => {
+    open('/deliveries');
+    await cards();
+    await wholeLine();
+    const close = (driver: string) =>
+      screen.getByRole('link', { name: words.reconcile.openFor.replace('{{name}}', driver) })
+        .textContent;
+    const before = close(TUNG);
+    expect(before).toMatch(/\d/);
+
+    await choose(user, combo(words.notesBar.status), flowWord('waiting'));
+    await waitFor(() => expect(readable(address())).toBe('?{"s":"waiting"}'));
+    expect(await cards()).toEqual([TUNG, NAM]);
+    expect(within(screen.getByRole('table', { name: TUNG })).getAllByRole('row')).toHaveLength(2);
+    expect(close(TUNG)).toBe(before);
+  });
+
+  it('a link that names a driver or a customer no note of the day names keeps the choice in its box: by name where the copy is held, by its key where not, “Khách lẻ” for a walk-in', async () => {
+    const named = new Set(today.map(({ customer }) => customerIdOf(customer)));
+    const other = DEMO_ORDERS.map(({ customer }) => customer).find(
+      (one) => !isWalkIn(one) && !named.has(one.id),
+    )!;
+    // The office (the default person) holds the staff's and the customers' copies.
+    const [somebody] = DEMO_EMPLOYEES.filter(
+      ({ id }) => !today.some(({ driver }) => driver.id === id),
+    );
+    openApp(
+      `/deliveries?day=${DEMO_TODAY}&f=${encodeState({ r: somebody.id, c: customerKeyOf(other) })}`,
+      {
+        beside: <Where />,
+      },
+    );
+    expect(await screen.findByText(words.notesBar.noMatch, {}, SLOW)).toBeTruthy();
+    const driver = await screen.findByRole<HTMLInputElement>('combobox', {
+      name: words.notesBar.driver,
+    });
+    await waitFor(() => expect(driver.value).toBe(somebody.name));
+    await waitFor(() => expect(combo(words.notesBar.customer)).toHaveProperty('value', other.name));
+    cleanup();
+
+    open(`/deliveries?day=${DEMO_TODAY}&f=${encodeState({ r: 'EMP-ghost', c: WALK_IN })}`);
+    expect(await screen.findByText(words.notesBar.noMatch, {}, SLOW)).toBeTruthy();
+    expect(await screen.findByRole('combobox', { name: words.notesBar.driver })).toHaveProperty(
+      'value',
+      'EMP-ghost',
+    );
+    expect(combo(words.notesBar.customer)).toHaveProperty('value', words.orders.walkIn);
+  });
+
+  it('draws no bar on a day with no note, and keeps it where a link narrows that day', async () => {
+    const empty = addDays(DEMO_TODAY, 40);
+    open(`/deliveries?day=${empty}`);
+    expect(await screen.findByText(words.orders.noNotes, {}, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: words.staff.search })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: words.notesBar.status })).toBeNull();
+    cleanup();
+
+    open(`/deliveries?day=${empty}&f=${encodeState({ s: 'delivered' })}`);
+    expect(await screen.findByText(words.orders.noNotes, {}, SLOW)).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.staff.filtersClear })).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: words.notesBar.driver })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: words.notesBar.customer })).toBeNull();
+  });
+
+  it('on a phone a day with no note has no search row and no “Lọc” button', async () => {
+    atWidth('phone');
+    open(`/deliveries?day=${addDays(DEMO_TODAY, 40)}`);
+    expect(await screen.findByText(words.orders.noNotes, {}, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: words.staff.search })).toBeNull();
+    expect(screen.queryByRole('button', { name: new RegExp(words.staff.filterButton) })).toBeNull();
+  });
+
+  it('on a phone the drawer of a narrowed day with no note holds the statuses alone, and shows no note to apply', async () => {
+    atWidth('phone');
+    open(`/deliveries?day=${addDays(DEMO_TODAY, 40)}&f=${encodeState({ s: 'delivered' })}`);
+    expect(await screen.findByText(words.orders.noNotes, {}, SLOW)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: new RegExp(words.staff.filterButton) }));
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByText(words.notesBar.status)).toBeTruthy();
+    expect(within(sheet).queryByText(words.notesBar.driver)).toBeNull();
+    expect(within(sheet).queryByText(words.notesBar.customer)).toBeNull();
+    expect(
+      within(sheet).getByRole<HTMLButtonElement>('button', { name: words.notesBar.filterNone })
+        .disabled,
+    ).toBe(true);
+  });
+
   it('draws a driver’s card only where a note of theirs is kept, the statuses counted as “2 statuses” and a search by customer name', async () => {
     open('/deliveries');
     await cards();
@@ -86,7 +174,11 @@ describe('the delivery notes’ filter bar', () => {
     const first = addDays(DEMO_TODAY, -6);
     open(deliveriesAddress(first, DEMO_TODAY));
     await screen.findByLabelText(words.orders.sendDay);
-    await choose(user, combo(words.notesBar.driver), NAM);
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: words.notesBar.driver }, SLOW),
+      NAM,
+    );
     await waitFor(() => expect(address()).toContain('f='));
     expect(address()).toContain(`day=${first}`);
     expect(address()).toContain(`to=${DEMO_TODAY}`);
@@ -100,7 +192,7 @@ describe('the delivery notes’ filter bar', () => {
     );
     await waitFor(() => expect(address()).toContain(`day=${addDays(DEMO_TODAY, -3)}`));
     expect(new URLSearchParams(address()).get('f')).toBe(narrowed);
-  }, 30_000);
+  });
 
   it('an old `?day=` link with no narrowing draws every driver', async () => {
     open(`/deliveries?day=${DEMO_TODAY}`);
@@ -110,10 +202,14 @@ describe('the delivery notes’ filter bar', () => {
 
   it('opens a link’s narrowing as it was, and the link icon copies the page’s address', async () => {
     const copy = vi.spyOn(navigator.clipboard, 'writeText');
-    open(`/deliveries?f=${encodeState({ s: 'delivered' })}`);
+    open(`/deliveries?day=${DEMO_TODAY}&f=${encodeState({ s: 'delivered' })}`);
     expect(await cards()).toEqual([TUNG]);
     await user.click(screen.getByRole('button', { name: words.staff.filterLink }));
-    expect(copy).toHaveBeenCalledExactlyOnceWith(window.location.href);
+    // The address the router holds: the days and the narrowing both.
+    const copied = new URL(copy.mock.calls[0][0]);
+    expect(copied.searchParams.get('f')).toBe(encodeState({ s: 'delivered' }));
+    expect(copied.searchParams.get('day')).toBe(DEMO_TODAY);
+    expect(copied.pathname).toBe('/deliveries');
   });
 
   it('on a phone the drawer holds the statuses, the drivers and the customers, and “Show N notes” applies them', async () => {
@@ -133,7 +229,7 @@ describe('the delivery notes’ filter bar', () => {
     await user.click(shown);
     await waitFor(() => expect(readable(address())).toMatch(/^\?\{"r":"/));
     expect(screen.queryByText(today.find((one) => one.driver.name === TUNG)!.number)).toBeNull();
-  }, 30_000);
+  });
 
   it('a company with its own steps finds a note by its step’s word and chooses among its steps', async () => {
     openApp('/deliveries', { as: LAN, ownStatuses: true });
@@ -146,5 +242,5 @@ describe('the delivery notes’ filter bar', () => {
     await user.type(searchBox(), '{Enter}');
     await choose(user, combo(words.notesBar.status), 'On its way');
     expect(await screen.findByText(words.notesBar.noMatch)).toBeTruthy();
-  }, 30_000);
+  });
 });

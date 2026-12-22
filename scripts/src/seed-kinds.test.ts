@@ -25,6 +25,7 @@ describe('seed: the settings area', () => {
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
       'GET /api/config',
+      'GET /api/config',
       'PUT /api/config',
       'POST /api/auth/sign-out',
     ]);
@@ -108,6 +109,7 @@ describe('seed: the settings area', () => {
     ]);
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
+      'GET /api/config',
       'GET /api/config',
       'POST /api/auth/sign-out',
     ]);
@@ -308,6 +310,7 @@ describe('seed: the steps area', () => {
     expect(out).toContain('would set the steps: 8 own statuses and 2 rules');
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
+      'GET /api/config',
       'GET /api/flow-setup',
       'POST /api/auth/sign-out',
     ]);

@@ -319,6 +319,7 @@ function ClientAppBody({
 
   const { config, pictures } = doc;
   const staffSetupShown = settingsShownOf(doc.shown).staff;
+  const pricesShown = settingsShownOf(doc.shown).prices;
   /** What every screen draws of the company: the settings, with its pictures as addresses. */
   const brand: Brand = {
     ...config,
@@ -434,7 +435,8 @@ function ClientAppBody({
     staffSetupShown,
     languages: config.languages,
     pricesRequired: pricesOn(config),
-    ...(config.prices === undefined && can(who, 'settings.canEdit')
+    // The prices' question saves the prices' switch, Selling prices' section: asked only where credo opens it.
+    ...(config.prices === undefined && pricesShown && can(who, 'settings.canEdit')
       ? { choosePrices: (on: boolean) => choosePrices(who, on) }
       : {}),
     company: config.name,

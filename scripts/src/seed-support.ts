@@ -4,6 +4,7 @@ import {
   type CustomField,
   type Employee,
   type FlowConfig,
+  type SettingsShown,
   type Product,
   pricesOn,
   scrambleJson,
@@ -42,6 +43,8 @@ export type App = {
   /** The company's settings and the version they stand at. */
   config: TenantConfig;
   configVersion: string;
+  /** The sections of Settings the operator opened to the root, as the settings name them; none, a company with no ticks saved, which has every section open. */
+  shown?: SettingsShown;
   /** The own fields' versions, by list: `''` where the company never saved them. */
   fieldVersions: { customers: string; products: string };
   /** The company's own steps; none, a company that saved none. */
@@ -201,7 +204,11 @@ export function fake(state: App): typeof fetch {
       });
     }
     if (key === 'GET /api/config') {
-      return json(200, { config: state.config, version: state.configVersion });
+      return json(200, {
+        config: state.config,
+        version: state.configVersion,
+        ...(state.shown ? { shown: state.shown } : {}),
+      });
     }
     if (key === 'PUT /api/config') {
       if (body.version !== state.configVersion) return json(409, { error: 'Conflict' });

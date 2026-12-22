@@ -108,6 +108,8 @@ describe('the range box', () => {
     fireEvent.click(field);
     const preset = await screen.findByRole('button', { name: 'Tuần này' });
     expect(preset.parentElement!.className).not.toMatch(/_list/);
+    // A press tall (rule 26) at every width, only the wrapping row is the phone's.
+    expect(preset.className).toMatch(/_preset/);
     fireEvent.click(preset);
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ day: '2026-12-21', to: '2026-12-27' });
     expect(field.textContent).toBe(boxDays('2026-12-21', '2026-12-27'));

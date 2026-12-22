@@ -1,9 +1,7 @@
 import {
   addDays,
-  customerIdOf,
   FLOW_KINDS,
   type FlowConfig,
-  isWalkIn,
   type Order,
   orderDayOf,
   orderOpen,
@@ -16,15 +14,13 @@ import {
 import { readState, textOf, writeState } from './addressState';
 import type { DayRange } from './dayPresets';
 import { isLate } from './deliveryMarks';
+import { customerKeyOf } from './listChoices';
 import type { KeptList, ListKeep } from './listKeep';
 import { type SearchCriteria, searchCriteriaOf, searchParamsOf } from './listSearch';
 import type { ListStateSetup } from './useListState';
 
 /** The status the orders' filter chooses for "Cần bạn xử lý" (the orders in the viewer's department's turn): a value no status key can be, as keys are letters, digits and dashes. */
 export const ORDER_TURN = '*turn';
-
-/** The customer the orders' filter chooses for the walk-in buyers ("Khách lẻ"): a value no customer id can be, as ids are letters, digits and dashes. */
-export const ORDER_WALK_IN = '*walk-in';
 
 /** How an order reached its customer: the company's own delivery (an order with a note), or, with none, how it left outside. */
 export const ORDER_WAYS = ['company', 'counter', 'carrier'] as const;
@@ -34,7 +30,7 @@ export type OrderWay = (typeof ORDER_WAYS)[number];
 const ORDER_RANGES = ['ordered', 'delivery', 'planned'] as const;
 export type OrderRange = (typeof ORDER_RANGES)[number];
 
-/** What narrows the orders' list: the staff list's (the words, the page, the size), then the statuses (their keys, any of them keeps an order; none is every one), the driver (an id), the customer (an id, or `ORDER_WALK_IN`), the way it was delivered, the switches (late, no delivery note yet, only the urgent), the payment states and the three ranges of days (none is every day). */
+/** What narrows the orders' list: the staff list's (the words, the page, the size), then the statuses (their keys, any of them keeps an order; none is every one), the driver (an id), the customer (an id, or `WALK_IN`), the way it was delivered, the switches (late, no delivery note yet, only the urgent), the payment states and the three ranges of days (none is every day). */
 export type OrderCriteria = SearchCriteria & {
   status: string[];
   driver: string;
@@ -199,8 +195,7 @@ export function keepsOrder(
   }
   if (criteria.driver && order.request?.driver.id !== criteria.driver) return false;
   if (criteria.customer) {
-    const own = isWalkIn(order.customer) ? ORDER_WALK_IN : customerIdOf(order.customer);
-    if (own !== criteria.customer) return false;
+    if (customerKeyOf(order.customer) !== criteria.customer) return false;
   }
   if (criteria.way && orderWayOf(order) !== criteria.way) return false;
   if (criteria.ordered && !within(orderDayOf(order), criteria.ordered)) return false;

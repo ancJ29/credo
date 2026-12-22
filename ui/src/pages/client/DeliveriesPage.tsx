@@ -1,4 +1,5 @@
 import {
+  can,
   dayCopy,
   daySchema,
   type DeliveryRequest,
@@ -14,7 +15,7 @@ import { useSearchParams } from 'react-router';
 import { MOST_DAYS, together, useCopy } from '../../copies';
 import { shownDay } from '../../day';
 import { customerCodeNow, useCodesNow } from '../../codeNow';
-import { seesCollect, seesPrices, useDeliveriesFor } from '../../sees';
+import { seesCollect, seesPrices, useDeliveriesFor, useStaff } from '../../sees';
 import { NotesCard, sortedNotes } from '../../parts/NotesCard';
 import { NotesDay, openDayBox } from '../../parts/NotesDay';
 import { Loaded } from '../../frame/Loaded';
@@ -35,7 +36,6 @@ import { DELIVERY_CLEARED, deliverySetup, keepsNote } from '../../deliveryFilter
 import { holdsTyped } from '../../listSearch';
 import { textIn } from '../../listSheet';
 import { useListState } from '../../useListState';
-import { FilterBar } from '../../components/molecules/FilterBar';
 import { useListNarrowing } from '../../parts/ListNarrowing';
 import { NoteFilterDrawer, noteBarFilters, noteChoices } from '../../parts/deliveryFilters';
 import { addressOf } from '../../parts/OrderParts';
@@ -135,10 +135,25 @@ export function DeliveriesPage(page: PageProps) {
   const { criteria } = state;
   const stateWord = useStateWord();
   const statusWord = (key: string) => words.named('request', key) ?? stateWord(key);
-  const choices = noteChoices(rows, words.flow, statusWord, t);
+  // The customers' and the staff's copies name a chosen customer or driver no note names (where the viewer may see them).
+  const customers = useCopy('customers', page, { enabled: can(page.user, 'customers.canView') });
+  const staff = useStaff(page, { enabled: can(page.user, 'staff.canView') });
+  const choices = noteChoices(
+    rows,
+    words.flow,
+    statusWord,
+    t,
+    { driver: criteria.driver, customer: criteria.customer },
+    {
+      customer: (id) => customers.data?.records.find(({ record }) => record.id === id)?.record.name,
+      driver: (id) => staff.data?.people.find(({ employee }) => employee.id === id)?.employee.name,
+    },
+  );
   const filters = noteBarFilters(criteria, choices, t, state.narrow);
   const filtered = filters.some(({ set }) => set);
   const narrowed = criteria.q.trim() !== '' || filtered;
+  // A day known to hold no note has nothing to search or filter, unless something narrows it already (a link's): then the bar stays to clear it. Until every day is read it is drawn, so it never comes and goes.
+  const barShown = rows.length > 0 || narrowed || !made.whole;
   const narrowing = useListNarrowing({
     list: state,
     words: {
@@ -209,28 +224,24 @@ export function DeliveriesPage(page: PageProps) {
   return (
     <Stack gap="lg">
       {phone ? (
-        <>
+        // The search row's room (8 px above) counts on the title row's own gap; with no note to search, the page's gap stays.
+        <Stack gap={barShown ? 'xs' : 'lg'}>
           <TitleRow title={t('nav.deliveries')} />
-          <NoteFilterDrawer
-            criteria={criteria}
-            choices={choices}
-            lead={narrowing.searchBox}
-            countOf={countWith}
-            narrow={state.narrow}
-          />
-        </>
+          {barShown && (
+            <NoteFilterDrawer
+              criteria={criteria}
+              choices={choices}
+              lead={narrowing.searchBox}
+              countOf={countWith}
+              narrow={state.narrow}
+            />
+          )}
+        </Stack>
       ) : (
         <PageHeader title={t('nav.deliveries')} actions={wide ? control : undefined} />
       )}
       {!wide && control}
-      {!phone && (
-        <FilterBar
-          search={narrowing.searchBox}
-          filters={filters}
-          clear={narrowed ? narrowing.clear : undefined}
-          link={() => window.location.href}
-        />
-      )}
+      {!phone && barShown && narrowing.bar(filters, undefined, true)}
       <CopyFailed failed={copy.checkFailed || (!inRange && closedCopy.checkFailed)} />
       <Loaded
         status={inRange ? copy.status : together(copy.status, closedCopy.status)}

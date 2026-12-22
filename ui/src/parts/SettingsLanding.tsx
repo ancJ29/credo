@@ -143,19 +143,13 @@ export function SettingsLanding({
   unsaved: readonly GroupId[];
   /** Who is signed in: a group that keeps its own record is drawn only for those it allows; none given draws none. */
   user?: UserView;
-  /** The groups the company is shown: one set false is not drawn. None draws every group. */
+  /** The sections its root may set: one set false is not drawn. None draws every section. */
   shown?: SettingsShown;
 }) {
   const { t } = useTranslation();
   const more = useMoreWay();
   const live = (group: SettingsGroup) =>
-    // The statuses', the two codes' and the prices' pages have no tick for credo to hide them: they are always shown.
-    (group.id === 'flow' ||
-      group.id === 'prices' ||
-      group.id === 'orders' ||
-      group.id === 'deliveries' ||
-      shown?.[group.id] !== false) &&
-    (!isApart(group) || (user !== undefined && group.allowed(user)));
+    shown?.[group.id] !== false && (!isApart(group) || (user !== undefined && group.allowed(user)));
   return (
     <Stack gap="xl">
       <PageHeader title={t('settings.title')} level="list" phoneBack={more} />

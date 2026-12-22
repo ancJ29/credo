@@ -79,6 +79,19 @@ describe('FilterBar', () => {
     expect(screen.getByRole('combobox', { name: 'Position' })).toBeDefined();
   });
 
+  it('at a PC “More” lists only the filters left in it, a wide filter’s name hidden with its control', async () => {
+    bar(filters());
+
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const popover = await screen.findByRole('dialog');
+    const shown = (name: string) =>
+      within(popover)
+        .queryAllByText(name)
+        .some((text) => getComputedStyle(text.closest('div')!).display !== 'none');
+    expect(shown('Contract')).toBe(true);
+    expect(shown('Position')).toBe(false);
+  });
+
   it('the badge counts the set filters inside “More” at the width, none shown at none, and names the count', () => {
     atWidth('rows');
     const { rerender } = bar(filters());

@@ -28,10 +28,34 @@ const filter = (range: DayRange | null) => {
 };
 
 describe('RangeFilter', () => {
+  it('offers no day before `minDate`: the day before is refused, the first day is not', async () => {
+    draw(
+      <RangeFilter
+        label="Ngày đặt"
+        placeholder="Tất cả ngày"
+        range={null}
+        today={TODAY}
+        presets={['today']}
+        most={31}
+        minDate="2026-12-10"
+        onChange={vi.fn()}
+      />,
+      'vi',
+    );
+    fireEvent.click(screen.getByLabelText('Ngày đặt'));
+    const day = (name: string) => screen.findByRole<HTMLButtonElement>('button', { name });
+    expect((await day('9 tháng 12 2026')).disabled).toBe(true);
+    expect((await day('10 tháng 12 2026')).disabled).toBe(false);
+  });
+
   it('draws its name, an empty range box and its presets in order, none lit', () => {
     const { box } = filter(null);
     expect(screen.getByText('Ngày đặt')).toBeTruthy();
     expect(box.textContent).toBe('Tất cả ngày');
+    // "Tất cả …" is a value in the text's colour, not a grey hint (rule 36).
+    expect(box.closest('[class*="Input-wrapper"], div')!.innerHTML).toContain(
+      '--input-placeholder-color: var(--credo-text)',
+    );
     const presets = screen.getAllByRole('button', { pressed: false });
     expect(presets.map((one) => one.textContent)).toEqual([
       words.presetToday,

@@ -62,7 +62,17 @@ describe('a save the BFF refuses on the settings page', () => {
 describe('a group credo hid meanwhile, found by a 403 on a save', () => {
   const hiddenNow: ConfigDoc = {
     ...doc,
-    shown: { branding: false, languages: true, staff: true, customers: true, products: true },
+    shown: {
+      branding: false,
+      languages: true,
+      staff: true,
+      customers: true,
+      orders: true,
+      deliveries: true,
+      products: true,
+      prices: true,
+      flow: true,
+    },
   };
 
   it('reads the settings again after a refused save and takes them, so the page can redraw without the group', async () => {
@@ -280,7 +290,11 @@ describe('the settings page, by the groups credo shows the company', () => {
     languages: false,
     staff: true,
     customers: true,
+    orders: true,
+    deliveries: true,
     products: true,
+    prices: true,
+    flow: true,
   };
   const at = (path: string, held: ConfigDoc) =>
     render(
@@ -329,15 +343,33 @@ describe('the settings page, by the groups credo shows the company', () => {
     expect(screen.getByRole('combobox', { name: words.settings.defaultLanguage })).toBeTruthy();
   });
 
-  it('keeps the prices’ card when none is shown: credo does not hide it', () => {
-    at('/settings', {
-      ...doc,
-      shown: { branding: false, languages: false, staff: false, customers: false, products: false },
-    });
+  it('draws the selling prices’ card only where credo opens it, and sends the addresses of the closed sections to the landing', async () => {
+    const closed = {
+      branding: true,
+      languages: false,
+      staff: false,
+      customers: false,
+      orders: false,
+      deliveries: false,
+      products: false,
+      prices: false,
+      flow: false,
+    };
+    const prices = () =>
+      screen.queryByRole('link', { name: starting(words.settings.group.prices.name) });
+    const first = at('/settings', { ...doc, shown: closed });
+    expect(prices()).toBeNull();
+    first.unmount();
 
-    expect(
-      screen.getByRole('link', { name: new RegExp(words.settings.group.prices.name) }),
-    ).toBeTruthy();
+    const second = at('/settings', { ...doc, shown: { ...closed, prices: true } });
+    expect(prices()).toBeTruthy();
+    second.unmount();
+
+    for (const group of ['prices', 'orders', 'deliveries', 'flow']) {
+      const gone = at(`/settings/${group}`, { ...doc, shown: closed });
+      await waitFor(() => expect(where()).toBe('/settings'));
+      gone.unmount();
+    }
   });
 });
 

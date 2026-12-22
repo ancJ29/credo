@@ -1,3 +1,4 @@
+import { ALL_SHOWN } from '@credo/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,6 +39,20 @@ describe('the question about prices, asked at the first order', () => {
     expect(dialog.getByRole('button', { name: ask.askContinue }).hasAttribute('disabled')).toBe(
       false,
     );
+  });
+
+  it('is not asked where credo does not open Selling prices to the company: the order’s form comes, prices stay required', async () => {
+    openApp('/orders/new', {
+      ...fresh,
+      override: (api, original) =>
+        api.getConfig.mockImplementation(async () => ({
+          ...(await original.getConfig()),
+          shown: { ...ALL_SHOWN, prices: false },
+        })),
+    });
+
+    expect(await orderForm()).toBeTruthy();
+    gone();
   });
 
   it('a submit of the window with nothing chosen saves nothing', async () => {
