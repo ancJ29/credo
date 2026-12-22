@@ -1,13 +1,23 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
+import { atWidth, hideByWidthNow } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { SessionEnded } from './SessionEnded';
 
 const handlers = () => ({ onContinue: vi.fn(), onSignOut: vi.fn() });
 
+beforeEach(hideByWidthNow);
+
 describe('SessionEnded', () => {
+  it('on a phone is a sheet from the foot, not the whole screen', () => {
+    atWidth('phone');
+    draw(<SessionEnded status="idle" {...handlers()} />);
+
+    expect(screen.getByRole('dialog').closest('.mantine-Drawer-content')).not.toBeNull();
+  });
+
   it('says the sign-in ended and why, and that what was typed is kept', () => {
     draw(<SessionEnded status="idle" {...handlers()} />);
 

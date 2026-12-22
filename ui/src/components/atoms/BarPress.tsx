@@ -34,9 +34,11 @@ export function BarPress({
         ? {}
         : { '--button-bg': solid.solid, '--button-hover': solid.hover, '--button-color': white }
   ) as CSSProperties;
+  // Inline, since the bottom bar's first-child rule sets a width the class alone would lose to.
+  const styled = auto ? { ...style, width: 'auto' } : style;
   const shared = {
     className: auto ? `${classes.press} ${classes.auto}` : classes.press,
-    style,
+    style: styled,
     leftSection: icon,
     'data-tone': tone,
     disabled,
