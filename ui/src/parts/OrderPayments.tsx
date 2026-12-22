@@ -20,6 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { Caption } from '../components/atoms/Caption';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { Dialog } from '../components/organisms/Dialog';
@@ -32,6 +33,7 @@ import { newId } from '../ids';
 import { plainNumberOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { seesPrices } from '../sees';
+import { usePhone } from '../usePhone';
 import { useSave } from '../useSave';
 import { DayBox } from './DayBox';
 
@@ -75,23 +77,19 @@ function PaymentRow({
           amount: money(payment.amount),
         })}
       </Text>
-      <Text {...TYPE.caption} c="dimmed">
+      <Caption>
         {payment.from
           ? t('payments.fromClose', { number: payment.from.number })
           : t('payments.byWho', { name: payment.by.name })}
-      </Text>
-      {payment.note !== undefined && (
-        <Text {...TYPE.caption} c="dimmed">
-          {payment.note}
-        </Text>
-      )}
+      </Caption>
+      {payment.note !== undefined && <Caption>{payment.note}</Caption>}
       {cancelled && (
-        <Text {...TYPE.caption} c="dimmed">
+        <Caption>
           {[
             t('payments.cancelledBy', { name: cancelled.by.name }),
             ...(cancelled.reason === undefined ? [] : [cancelled.reason]),
           ].join(' · ')}
-        </Text>
+        </Caption>
       )}
       {onCancel && (
         <Group>
@@ -119,6 +117,7 @@ const amountOf = (text: string, language: string, left: number) => {
  */
 export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc }) {
   const { t, i18n } = useTranslation();
+  const phone = usePhone();
   const client = useQueryClient();
   const money = useMoney();
   const save = useSave<OrderDoc>(page);
@@ -189,9 +188,9 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
   const { outcome } = save;
   const cancelOutcome = cancelSave.outcome;
   return (
-    <SectionCard plain title={t('payments.title')}>
+    <SectionCard fold plain title={t('payments.title')} line={summary}>
       <Stack gap="xs">
-        <Text {...TYPE.bodyStrong}>{summary}</Text>
+        {!phone && <Text {...TYPE.bodyStrong}>{summary}</Text>}
         {mayTake && (
           <Group>
             <ActionButton
@@ -210,7 +209,7 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
           </Group>
         )}
         {payments.length === 0 ? (
-          <Text c="dimmed">{t('payments.none')}</Text>
+          <Caption>{t('payments.none')}</Caption>
         ) : (
           payments.map((one) => (
             <PaymentRow

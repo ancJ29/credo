@@ -133,6 +133,25 @@ describe('Fold', () => {
     expect(screen.getByRole('button', { name: 'Note', expanded: true })).toBeTruthy();
   });
 
+  it('opens as `reveal` turns true, as first drawn or later, and a press may close it again', async () => {
+    const user = userEvent.setup();
+    const fold = (reveal: boolean) => (
+      <Fold title="Note" reveal={reveal}>
+        <input aria-label="Inside" />
+      </Fold>
+    );
+    const { rerender } = draw(fold(false));
+    expect(screen.getByRole('button', { name: 'Note', expanded: false })).toBeTruthy();
+    rerender(fold(true));
+    await user.click(screen.getByRole('button', { name: 'Note', expanded: true }));
+    expect(screen.getByRole('button', { name: 'Note', expanded: false })).toBeTruthy();
+    rerender(fold(true));
+    expect(screen.getByRole('button', { name: 'Note', expanded: false })).toBeTruthy();
+    rerender(fold(false));
+    rerender(fold(true));
+    expect(screen.getByRole('button', { name: 'Note', expanded: true })).toBeTruthy();
+  });
+
   it('told `once`, draws its line only while closed: an open row says its one fact once, and a press that closes it brings the line back', async () => {
     draw(
       <Fold title="Ghi chú" line="Giao hàng buổi sáng" titleProps={TYPE.rowTitle} ruled once>

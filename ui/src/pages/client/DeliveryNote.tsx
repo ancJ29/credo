@@ -8,7 +8,7 @@ import {
   type OrderHistoryReply,
   phoneShown,
 } from '@credo/shared';
-import { ActionIcon, Box, Divider, Group, Stack, Text } from '@mantine/core';
+import { Divider, Group, Stack, Text } from '@mantine/core';
 import {
   IconCalendar,
   IconCircleX,
@@ -23,10 +23,14 @@ import classes from './DeliveryNote.module.css';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
 import { BackLink } from '../../components/atoms/BackLink';
+import { IconAction } from '../../components/atoms/IconAction';
 import { NoteMark } from '../../components/atoms/NoteMark';
 import { NAME_MARK, NamedIn, PersonName } from '../../components/atoms/PersonName';
+import { CustomerBox } from '../../components/atoms/CustomerBox';
+import { LineRows, type LineRow } from '../../components/atoms/LineRows';
 import { TitleRow } from '../../components/molecules/TitleRow';
-import { flowIconNode, flowTone, PRESS, TYPE } from '../../design-system/tokens';
+import { ToneBox } from '../../components/atoms/ToneBox';
+import { flowIconNode, ICON_SIZES, TYPE } from '../../design-system/tokens';
 import { dayOf, minuteOf, shownDay } from '../../day';
 import { useMoney, numberOf } from '../../number';
 import { textIn } from '../../listSheet';
@@ -39,9 +43,12 @@ import { useStatusWords } from '../../flow';
 
 /** The words a delivery note's state falls back on where the company gave none: its colour and its icon, as the status box draws them. */
 const BOX_OF = {
-  waiting: { colour: 'hue-9', icon: <IconClock size={18} aria-hidden /> },
-  delivered: { colour: 'success', icon: <IconPackageExport size={18} aria-hidden /> },
-  cancelled: { colour: 'danger', icon: <IconCircleX size={18} aria-hidden /> },
+  waiting: { colour: 'hue-9', icon: <IconClock size={ICON_SIZES.button} aria-hidden /> },
+  delivered: {
+    colour: 'success',
+    icon: <IconPackageExport size={ICON_SIZES.button} aria-hidden />,
+  },
+  cancelled: { colour: 'danger', icon: <IconCircleX size={ICON_SIZES.button} aria-hidden /> },
 } as const satisfies Record<DeliveryRequest['state'], { colour: FlowColour; icon: ReactNode }>;
 
 /** A number written inside a sentence with its hyphens non-breaking, so it never breaks across two lines. */
@@ -89,7 +96,7 @@ export function NoteHead({
     <Stack gap="xs">
       {back && <BackLink href={back.href}>{back.words}</BackLink>}
       <Group justify="space-between" wrap="nowrap" align="flex-start" gap="sm">
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div className={classes.grow}>
           <TitleRow title={t('orders.requestHead', { number: request.number })} level="page" />
         </div>
         <ActionMenu label={t('orders.requestActs')} acts={menu} />
@@ -155,64 +162,32 @@ export function CustomerCard({
     .join(' · ');
   const call = callHref(phone);
   const name = <PersonName name={customer.name} to={customerPathFor(page.user, customer)} />;
+  const letters = initialsOf(customer.name);
   if (acts !== undefined)
     return (
-      <Stack
-        gap="sm"
-        p="sm"
-        style={{ background: 'var(--credo-surface-sunken)', borderRadius: 12 }}
-        data-part="customer-card"
-      >
-        <Group wrap="nowrap" gap="sm" align="flex-start">
-          <Box aria-hidden className={classes.letters}>
-            {initialsOf(customer.name)}
-          </Box>
-          <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
-            <Text {...TYPE.bodyStrong} component="div" style={{ overflowWrap: 'anywhere' }}>
-              {name}
-            </Text>
-            {address !== '' && <Text {...TYPE.caption}>{address}</Text>}
-            {phone !== '' && <Text {...TYPE.caption}>{phoneShown(phone)}</Text>}
-          </Stack>
-        </Group>
-        {acts}
-      </Stack>
+      <CustomerBox
+        letters={letters}
+        name={name}
+        lines={[address, phone === '' ? '' : phoneShown(phone)].filter((part) => part !== '')}
+        acts={acts}
+      />
     );
   return (
-    <Group
-      wrap="nowrap"
-      gap="sm"
-      p="sm"
-      style={{ background: 'var(--credo-surface-sunken)', borderRadius: 12 }}
-      data-part="customer-card"
-    >
-      <Box aria-hidden className={classes.letters}>
-        {initialsOf(customer.name)}
-      </Box>
-      <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
-        <Text truncate {...TYPE.bodyStrong} component="div">
-          {name}
-        </Text>
-        {line !== '' && (
-          <Text truncate {...TYPE.caption}>
-            {line}
-          </Text>
-        )}
-      </Stack>
-      {call !== undefined && (
-        <ActionIcon
-          component="a"
-          href={call}
-          variant="default"
-          radius="xl"
-          size={44}
-          aria-label={t('staff.call')}
-          style={{ flex: 'none', background: 'var(--credo-surface)' }}
-        >
-          <IconPhone size={20} />
-        </ActionIcon>
-      )}
-    </Group>
+    <CustomerBox
+      letters={letters}
+      name={name}
+      lines={line === '' ? [] : [line]}
+      end={
+        call === undefined ? undefined : (
+          <IconAction
+            framed
+            href={call}
+            label={t('staff.call')}
+            icon={<IconPhone size={ICON_SIZES.bar} />}
+          />
+        )
+      }
+    />
   );
 }
 
@@ -237,37 +212,19 @@ export function StatusBox({
   /** `alert` where the box is news the reader must act on. */
   role?: 'alert';
 }) {
-  const tone = flowTone(colour ?? BOX_OF[state].colour);
   return (
-    <Group
-      wrap="nowrap"
-      align="flex-start"
-      gap="sm"
-      data-part="status-box"
-      data-state={state}
-      role={role}
-      style={{
-        borderRadius: 12,
-        padding: '12px 14px',
-        background: tone?.tint,
-        color: tone?.text,
-        border: `1px solid ${tone?.border}`,
-      }}
-    >
-      <Box style={{ flex: 'none', paddingTop: 2 }}>
-        {glyph ?? (icon === undefined ? undefined : flowIconNode(icon, 18)) ?? BOX_OF[state].icon}
-      </Box>
-      <Stack gap={2} style={{ minWidth: 0 }}>
-        <Text {...TYPE.bodyStrong} inherit component="div">
-          {title}
-        </Text>
-        {line !== undefined && (
-          <Text inherit component="div">
-            {line}
-          </Text>
-        )}
-      </Stack>
-    </Group>
+    <ToneBox
+      stepColour={colour ?? BOX_OF[state].colour}
+      icon={
+        glyph ??
+        (icon === undefined ? undefined : flowIconNode(icon, ICON_SIZES.button)) ??
+        BOX_OF[state].icon
+      }
+      title={title}
+      line={line}
+      alert={role === 'alert'}
+      state={state}
+    />
   );
 }
 
@@ -427,20 +384,21 @@ export function MoveDay({
         <Divider />
         <Text {...TYPE.bodyStrong}>{t('orders.moveDay')}</Text>
         <Group gap="xs" wrap="nowrap" align="flex-start">
-          <DayBox
-            aria-label={t('orders.moveDayLabel')}
-            leftSection={<IconCalendar size={18} />}
-            minDate={minDay}
-            maxDate={maxDay}
-            value={day || null}
-            onChange={(next) => onDay(next ?? '')}
-            style={{ flex: 1, minWidth: 0 }}
-          />
-          <Box style={{ flex: 'none', minHeight: PRESS, whiteSpace: 'nowrap' }}>
+          <div className={classes.grow}>
+            <DayBox
+              aria-label={t('orders.moveDayLabel')}
+              leftSection={<IconCalendar size={ICON_SIZES.button} />}
+              minDate={minDay}
+              maxDate={maxDay}
+              value={day || null}
+              onChange={(next) => onDay(next ?? '')}
+            />
+          </div>
+          <div className={classes.fixed}>
             <ActionButton meaning="plain" submit busy={busy} disabled={!offered}>
               {t('orders.moveDayButton')}
             </ActionButton>
-          </Box>
+          </div>
         </Group>
       </Stack>
     </form>
@@ -461,46 +419,27 @@ export function NoteLines({
 }) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
-  const row = (key: string, name: string, line: string | undefined, amount: string | undefined) => (
-    <Group
-      key={key}
-      justify="space-between"
-      wrap="nowrap"
-      align="flex-start"
-      py="sm"
-      style={{ borderTop: '1px solid var(--credo-border)' }}
-    >
-      <Stack gap={0} style={{ minWidth: 0 }}>
-        <Text {...TYPE.bodyStrong}>{name}</Text>
-        {line !== undefined && <Text {...TYPE.caption}>{line}</Text>}
-      </Stack>
-      {amount !== undefined && (
-        <Text {...TYPE.bodyStrong} className={classes.figure}>
-          {amount}
-        </Text>
-      )}
-    </Group>
-  );
+  const rows: LineRow[] = request.lines.map((line) => ({
+    key: line.productId,
+    name: `${codes('products', { id: line.productId, code: line.code })} · ${line.name}`,
+    line:
+      prices && line.price !== undefined
+        ? t('orders.lineEach', {
+            quantity: numberOf(line.quantity, i18n.language),
+            unit: line.unit,
+            price: money(line.price),
+          })
+        : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
+    figure: prices && line.amount !== undefined ? money(line.amount) : undefined,
+  }));
   return (
-    <Stack gap={0}>
-      {request.lines.map((line) =>
-        row(
-          line.productId,
-          `${codes('products', { id: line.productId, code: line.code })} · ${line.name}`,
-          prices && line.price !== undefined
-            ? t('orders.lineEach', {
-                quantity: numberOf(line.quantity, i18n.language),
-                unit: line.unit,
-                price: money(line.price),
-              })
-            : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
-          prices && line.amount !== undefined ? money(line.amount) : undefined,
-        ),
-      )}
-      {totalShown &&
-        request.total !== undefined &&
-        row('total', t('orders.total'), undefined, money(request.total))}
-    </Stack>
+    <LineRows
+      rows={
+        totalShown && request.total !== undefined
+          ? [...rows, { key: 'total', name: t('orders.total'), figure: money(request.total) }]
+          : rows
+      }
+    />
   );
 }
 
@@ -519,7 +458,7 @@ export function CancelPress({
       meaning="other"
       wide
       actColour={colour ?? 'danger'}
-      icon={<IconCircleX size={18} />}
+      icon={<IconCircleX size={ICON_SIZES.button} />}
       onClick={onPress}
     >
       {words}

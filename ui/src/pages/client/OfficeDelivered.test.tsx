@@ -80,8 +80,10 @@ describe('the order page’s report of a delivery, in the driver’s place', () 
       await waitFor(() => expect(drawn.api.markDelivered).toHaveBeenCalledOnce());
       const [id, asked] = drawn.api.markDelivered.mock.lastCall!;
       expect([id, typeof asked.version]).toEqual([order.id, 'string']);
-      expect(await screen.findByText(words.orders.endNote.fulfilled)).toBeTruthy();
-      expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull();
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull(),
+      );
+      expect(screen.queryByText('Đơn đã giao xong. Không còn bước nào.')).toBeNull();
       expect(drawn.api.outsideDelivered).not.toHaveBeenCalled();
     },
   );

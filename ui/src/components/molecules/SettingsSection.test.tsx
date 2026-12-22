@@ -1,6 +1,7 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { SettingsSection } from './SettingsSection';
 
 describe('SettingsSection', () => {
@@ -119,5 +120,78 @@ describe('SettingsSection', () => {
     expect(
       screen.getByRole('heading', { name: 'Plain' }).closest('section')?.hasAttribute('id'),
     ).toBe(false);
+  });
+
+  it('draws exactly the same markup with `fold` as without it from 768', () => {
+    const plain = draw(
+      <SettingsSection title="Numbering" line="How" split>
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    const was = plain.container.innerHTML;
+    plain.unmount();
+    const folded = draw(
+      <SettingsSection title="Numbering" line="How" split fold={{ line: 'Held' }}>
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    expect(folded.container.innerHTML).toBe(was);
+  });
+
+  it('on a phone with `fold` draws a closed fold, its title the press and its line what it holds', () => {
+    atWidth('phone');
+    draw(
+      <SettingsSection title="Numbering" id="num" fold={{ line: 'First code: A-1' }}>
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    const press = screen.getByRole('button', { name: 'Numbering' });
+    expect(press.getAttribute('aria-expanded')).toBe('false');
+    expect(press.textContent).toContain('First code: A-1');
+    expect(press.closest('section')?.id).toBe('num');
+    fireEvent.click(press);
+    expect(press.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('on a phone, a section with `fold` and no title, or with no `fold`, is drawn as a plain section', () => {
+    atWidth('phone');
+    const bare = draw(
+      <SettingsSection fold={{ line: 'Held' }}>
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    bare.unmount();
+    draw(
+      <SettingsSection title="Numbering">
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    expect(screen.getByRole('heading', { name: 'Numbering' })).toBeDefined();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('on a phone, `opens` opens the fold and it stays open when `opens` goes again', () => {
+    atWidth('phone');
+    const shown = draw(
+      <SettingsSection title="Numbering" fold={{ line: 'Held' }}>
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    const open = () =>
+      screen.getByRole('button', { name: 'Numbering' }).getAttribute('aria-expanded');
+    expect(open()).toBe('false');
+    shown.rerender(
+      <SettingsSection title="Numbering" fold={{ line: 'Held', opens: true }}>
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    expect(open()).toBe('true');
+    shown.rerender(
+      <SettingsSection title="Numbering" fold={{ line: 'Held', opens: false }}>
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    expect(open()).toBe('true');
   });
 });

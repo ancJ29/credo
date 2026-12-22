@@ -191,6 +191,52 @@ describe('the customer block', () => {
     );
     expect(screen.getByText(words.walkIn)).toBeTruthy();
   });
+
+  it('labelled and headed, leaves out the name and what the head says again, and keeps the code, the walk-in tag and what the head lacks', () => {
+    const lists = DICTIONARIES.en.lists.columns;
+    const head = { phone: '0903 111 001', address: '12 Nguyễn Trãi' };
+    const same = draw(
+      <CustomerBlock
+        labelled
+        headed={head}
+        customer={kept({ ...head, mapUrl: 'https://maps.app.goo.gl/abc' })}
+      />,
+    );
+    expect(screen.getByText(words.customer)).toBeTruthy();
+    expect(screen.getByText('KH-0001')).toBeTruthy();
+    expect(screen.queryByText('Chị Lan')).toBeNull();
+    expect(screen.queryByText(lists.phone)).toBeNull();
+    expect(screen.queryByText(lists.address)).toBeNull();
+    expect(screen.getByRole('link', { name: DICTIONARIES.en.places.view })).toBeTruthy();
+    same.unmount();
+
+    const lacking = draw(
+      <CustomerBlock
+        labelled
+        headed={{ phone: '', address: '' }}
+        customer={kept({ phone: '0903 111 001', address: '12 Nguyễn Trãi' })}
+      />,
+    );
+    expect(screen.getByText(lists.phone)).toBeTruthy();
+    expect(screen.getByText(lists.address)).toBeTruthy();
+    lacking.unmount();
+
+    const noCode = draw(
+      <CustomerBlock labelled headed={{ phone: '', address: '' }} code="" customer={kept({})} />,
+    );
+    expect(screen.queryByText(words.customer)).toBeNull();
+    noCode.unmount();
+
+    draw(
+      <CustomerBlock
+        labelled
+        headed={{ phone: '', address: '' }}
+        customer={{ walkIn: true, name: 'Khách lẻ', extra: {} } as never}
+      />,
+    );
+    expect(screen.getByText(words.walkIn)).toBeTruthy();
+    expect(screen.queryByText('Khách lẻ')).toBeNull();
+  });
 });
 
 describe('the grey line of the goods’ row', () => {

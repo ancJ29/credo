@@ -178,6 +178,7 @@ export function CustomerForm({
   const basic = (
     <SectionCard
       fold="basic"
+      failed={(tried && !name.trim()) || codeBox.error !== undefined}
       icon={<IconInfoCircle size={ICON_SIZES.inline} />}
       title={t('lists.customers.basic')}
     >
@@ -213,6 +214,7 @@ export function CustomerForm({
   const contacts = (
     <SectionCard
       fold="contacts"
+      failed={tried && phone !== '' && !phoneIsValid(phone)}
       once
       icon={<IconAddressBook size={ICON_SIZES.inline} />}
       title={t('lists.customers.contacts')}
@@ -238,6 +240,7 @@ export function CustomerForm({
   const where = (
     <SectionCard
       fold="address"
+      failed={tried && (!mapUrlTyped(mapUrl) || book.some((place) => !mapUrlTyped(place.mapUrl)))}
       once
       icon={<IconMapPin size={ICON_SIZES.inline} />}
       title={t('lists.customers.address')}

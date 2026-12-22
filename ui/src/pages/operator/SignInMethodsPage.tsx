@@ -1,7 +1,7 @@
 import { type ClientSignInMethodsReply, signInMethodsIsValid } from '@credo/shared';
 import { Checkbox, Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { SettingsSection } from '../../components/atoms/SettingsSection';
+import { SettingsSection } from '../../components/molecules/SettingsSection';
 import { companyAddress, METHOD_WORDS } from '../../companyGroups';
 import type { ClientFormProps, OperatorPageProps } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';

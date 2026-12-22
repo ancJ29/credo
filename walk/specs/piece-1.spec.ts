@@ -22,6 +22,7 @@ import {
   userMenuRow,
   versionButton,
   WIDTHS,
+  unfold,
 } from '../support';
 
 /**
@@ -307,6 +308,7 @@ async function walk(page: Page, language: Language, width: number) {
   await at('3-settings');
 
   // 24. A group changed: its bar, with Undo and Save of that group alone; Undo takes it back.
+  await unfold(page, words.settings.identity);
   await page.getByLabel(words.settings.description, { exact: true }).fill(NEW_DESCRIPTION);
   await expect(page.getByTestId('save-bar')).toBeVisible();
   await at('24-save-bar');
@@ -331,6 +333,7 @@ async function walk(page: Page, language: Language, width: number) {
       name: words.settings.group.staff.name,
     }),
   ).toBeVisible();
+  await unfold(page, words.setup.departments);
   await page.getByRole('button', { name: words.setup.edit.replace('{{name}}', 'Kho') }).click();
   await expect(page.getByRole('button', { name: `${words.setup.remove} Kho` })).toBeDisabled();
   await expect(
@@ -340,6 +343,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 27. A position opened: its staff and customer rights as two framed boxes, the other three records as one table from 1280 (a position's cell is the three-way choice, each icon named by
   // its words, which does not fit a column at 768) and as folded rows at 768 and on a phone. Opening a row closes the one open, so Kho's removal message goes with it.
+  await unfold(page, words.setup.positions);
   await page
     .getByRole('button', { name: words.setup.edit.replace('{{name}}', 'Thực tập'), exact: true })
     .click();
@@ -373,6 +377,8 @@ async function walk(page: Page, language: Language, width: number) {
   await openGroup(page, words, width, 'branding');
 
   // 7. A save that failed, what was typed kept.
+  await unfold(page, words.settings.identity);
+  await unfold(page, words.settings.frame);
   await page.getByLabel(exactly(words.settings.name)).fill(NEW_NAME);
   await page.getByRole('radio', { name: words.settings.palettes.brick }).check();
   await page.getByRole('heading', { level: 2 }).click();
@@ -413,6 +419,8 @@ async function walk(page: Page, language: Language, width: number) {
   // The newer settings are read, and the walk types its own again over them.
   await page.getByRole('button', { name: words.settings.conflictReload }).click();
   await expect(page.getByLabel(exactly(words.settings.name))).toHaveValue(THEIR_NAME);
+  await unfold(page, words.settings.identity);
+  await unfold(page, words.settings.frame);
   await page.getByLabel(exactly(words.settings.name)).fill(NEW_NAME);
   await page.getByRole('radio', { name: words.settings.palettes.brick }).check();
   await page.getByRole('heading', { level: 2 }).click();
@@ -425,6 +433,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 14. The formatted name and the description typed: their preview, and the preview's header and
   // card, show them before the save.
+  await unfold(page, words.settings.identity);
   await page.getByRole('button', { name: words.settings.formattedNameAdvanced }).click();
   await page.getByLabel(words.settings.formattedName, { exact: true }).fill(NEW_FORMATTED);
   await page.getByLabel(words.settings.description, { exact: true }).fill(NEW_DESCRIPTION);
@@ -443,6 +452,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 21. The logo for the coloured header chosen: saved at once, and the header and the preview's
   // header wear it. Its screen follows 15 here and is numbered last.
+  await unfold(page, words.settings.pictures);
   const light = page.getByText(words.settings.logoOnColour, { exact: true }).locator('xpath=..');
   await light.locator('input[type="file"]').setInputFiles({
     name: 'light.svg',
@@ -535,6 +545,7 @@ async function walk(page: Page, language: Language, width: number) {
   if (width < WIDTHS.tablet) await page.goBack();
 
   // 10. Saved: the header and the menu in white.
+  await unfold(page, words.settings.frame);
   await page.getByRole('switch', { name: words.settings.whiteHeader }).check();
   await page.getByRole('switch', { name: words.settings.whiteMenu }).check();
   await page.getByRole('heading', { level: 2 }).click();
