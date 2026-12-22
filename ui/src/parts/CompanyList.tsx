@@ -123,16 +123,18 @@ export function CompanyList({
   return (
     <Stack gap="xl">
       <Block heading={t('operator.sectionBrand')}>
-        <Rows>
-          <MenuRow
-            even
-            to={companyAddress(code, ROOT_ROW.id)}
-            icon={ROOT_ROW.icon}
-            line={shown ? shownLine(shown, t) : undefined}
-          >
-            {t(ROOT_ROW.name)}
-          </MenuRow>
-        </Rows>
+        <GroupColumns>
+          <Rows>
+            <MenuRow
+              even
+              to={companyAddress(code, ROOT_ROW.id)}
+              icon={ROOT_ROW.icon}
+              line={shown ? shownLine(shown, t) : undefined}
+            >
+              {t(ROOT_ROW.name)}
+            </MenuRow>
+          </Rows>
+        </GroupColumns>
         <GroupColumns>
           {SECTIONS.map(({ section, word }) => (
             <Rows key={section} label={t(word)}>
@@ -170,17 +172,19 @@ export function CompanyList({
         </GroupColumns>
       </Block>
       <Block heading={t('operator.sectionDanger')} phoneHead>
-        <Rows>
-          <MenuRow
-            even
-            danger
-            to={companyAddress(code, DELETE_ROW.id)}
-            icon={DELETE_ROW.icon}
-            line={t(DELETE_ROW.purpose)}
-          >
-            {t(DELETE_ROW.name)}
-          </MenuRow>
-        </Rows>
+        <GroupColumns>
+          <Rows>
+            <MenuRow
+              even
+              danger
+              to={companyAddress(code, DELETE_ROW.id)}
+              icon={DELETE_ROW.icon}
+              line={t(DELETE_ROW.purpose)}
+            >
+              {t(DELETE_ROW.name)}
+            </MenuRow>
+          </Rows>
+        </GroupColumns>
       </Block>
     </Stack>
   );
