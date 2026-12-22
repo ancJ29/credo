@@ -216,6 +216,17 @@ describe('the orders list', () => {
     ]);
   });
 
+  it('draws the customer’s name as plain text, never a link to the customer’s page', async () => {
+    openApp('/orders', { as: LAN });
+    await heading(words.nav.orders);
+    const first = (await screen.findAllByRole('row')).find(
+      (row) => !row.hasAttribute('data-band') && row.querySelector('td'),
+    )!;
+    const customer = first.querySelectorAll('td')[2];
+    expect(customer.textContent).not.toBe('');
+    expect(within(customer).queryByRole('link')).toBeNull();
+  });
+
   it('opens an order from its number, and offers New order to whoever may make one', async () => {
     openApp('/orders', { as: LAN });
 

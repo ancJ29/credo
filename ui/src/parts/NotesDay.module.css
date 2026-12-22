@@ -22,7 +22,7 @@
 @media (--wide) {
   .box {
     flex: none;
-    width: var(--credo-px-260);
+    width: var(--credo-size-notes-day);
   }
 }
 

@@ -171,9 +171,9 @@
 /* A tablet's row is one line: customer, number, total, badge. */
 @media (--tablet) {
   .row {
-    grid-template-columns: minmax(0, 1fr) var(--credo-px-200) var(--credo-px-130) var(
-        --credo-px-150
-      );
+    grid-template-columns:
+      minmax(0, 1fr) var(--credo-size-notes-number) var(--credo-size-notes-total)
+      var(--credo-size-notes-state);
     grid-template-areas: 'customer number total state';
     min-height: var(--credo-px-56);
   }

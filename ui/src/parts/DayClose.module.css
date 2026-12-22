@@ -15,7 +15,7 @@
 /* From 768 the money card (400 px, held in view) beside the two lists. */
 @media (--from-tablet) {
   .page {
-    grid-template-columns: var(--credo-px-400) minmax(0, 1fr);
+    grid-template-columns: var(--credo-size-money-card) minmax(0, 1fr);
     gap: var(--mantine-spacing-md);
   }
 

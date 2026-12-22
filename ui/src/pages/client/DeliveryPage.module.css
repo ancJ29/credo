@@ -1,7 +1,7 @@
 /* From 1200 a delivery's page: the head and its side on the left, the tabs on the right. */
 .wide {
   display: grid;
-  grid-template-columns: var(--credo-px-360) minmax(0, 1fr);
+  grid-template-columns: var(--credo-size-delivery-side) minmax(0, 1fr);
   gap: var(--credo-px-24);
   align-items: start;
 }

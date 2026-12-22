@@ -395,6 +395,22 @@ export const GUIDELINE: {
       swatchStep: 'A step’s number in its tint, grown by the text size. `SIZES.swatchStep`.',
       swatchTile: 'A picture’s mark drawn on the company’s colour. `SIZES.swatchTile`.',
       fileMark: 'The thumbnail of a picture in the settings file’s table. `SIZES.fileMark`.',
+      notesDay: 'A day’s box in the notes card’s head, from 1280. `SIZES.notesDay`.',
+      notesNumber: 'The notes card’s tablet row: the number’s column. `SIZES.notesNumber`.',
+      notesTotal: 'The notes card’s tablet row: the total’s column. `SIZES.notesTotal`.',
+      notesState: 'The notes card’s tablet row: the state’s column. `SIZES.notesState`.',
+      previewColumn:
+        'The settings’ preview column beside a group’s form, from 45 rem. `SIZES.previewColumn`.',
+      previewColumnWide: 'The same column from 60 rem. `SIZES.previewColumnWide`.',
+      orderNameLeast:
+        'The least an order line’s product name is drawn wide before it wraps. `SIZES.orderNameLeast`.',
+      flowMain:
+        'The flow editor’s first card’s basis, grown by the text size, so the cards stack when the row is narrower. `SIZES.flowMain`.',
+      flowSide: 'The flow editor’s other cards’ basis, grown by the text size. `SIZES.flowSide`.',
+      moneyCard: 'The money card of a day’s close, held in view from 768. `SIZES.moneyCard`.',
+      driverPage:
+        'The driver’s one delivery: its column and its head, at most. `SIZES.driverPage`.',
+      deliverySide: 'The office delivery page’s side column from 1200. `SIZES.deliverySide`.',
     },
     tones: {
       danger:
