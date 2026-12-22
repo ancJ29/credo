@@ -135,14 +135,22 @@ func (s *Store) LastWrite() (time.Time, bool) {
 	return time.Unix(0, n), n != 0
 }
 
-// FreeBytes is what a non-root writer can still use on the disk under the database file.
-func (s *Store) FreeBytes(ctx context.Context) (uint64, error) {
+// Disks is what a non-root writer can still use on the disk under the database file and on the
+// system disk, the one under "/", which the records' own disk does not share on a box.
+func (s *Store) Disks(ctx context.Context) (records, system uint64, err error) {
 	var path string
 	if err := s.db.QueryRowContext(ctx, `SELECT file FROM pragma_database_list WHERE name = 'main'`).Scan(&path); err != nil {
-		return 0, err
+		return 0, 0, err
 	}
+	records, recordsErr := freeUnder(filepath.Dir(path))
+	system, systemErr := freeUnder("/")
+	return records, system, errors.Join(recordsErr, systemErr)
+}
+
+// freeUnder is what a non-root writer can still use on the disk holding dir.
+func freeUnder(dir string) (uint64, error) {
 	var fs syscall.Statfs_t
-	if err := syscall.Statfs(filepath.Dir(path), &fs); err != nil {
+	if err := syscall.Statfs(dir, &fs); err != nil {
 		return 0, err
 	}
 	return uint64(fs.Bavail) * uint64(fs.Bsize), nil
