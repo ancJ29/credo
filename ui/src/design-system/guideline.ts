@@ -4643,7 +4643,7 @@ export const GUIDELINE: {
         'A stage whose steps may all be pressed to each other says it once at the card’s foot, with the steps’ numbers; a stage with a way missing says at each step where a press moves it, and draws no such line.',
         'Where a step names its button, the line that tells how a record gets there says the name; at a stage’s own step it says it in place of credo’s words, and a company that confirms first reads “Xác nhận đơn” there.',
         'A step’s name is its badge: in the colour the company gave it (one of its thirteen), else its stage’s; the company’s word stands where it gave one, today’s word where it gave none.',
-        'From 1200 two cards a row, below it one under another, a phone’s card the record’s register row; never a sideways scroll.',
+        'From 1200 two cards a row, below it one under another; on a phone the kinds are the tabs of one page, one card open at a time, and a step’s “When pressed” lines stand in a closed fold whose line counts them; never a sideways scroll.',
         'Read only: it draws no press that changes anything.',
       ],
       states: [
@@ -4674,7 +4674,7 @@ export const GUIDELINE: {
         },
         {
           name: 'Statuses of its own, on a phone',
-          line: 'Each card as a register row, the same steps and lines.',
+          line: 'One tab a kind, each card a register row, the same steps; each step’s press lines in a closed fold of their own.',
         },
       ],
       serves: 'A screen picks parts, never a style',

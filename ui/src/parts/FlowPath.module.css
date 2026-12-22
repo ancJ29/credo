@@ -3,6 +3,7 @@
   list-style: none;
   margin: 0;
   padding: 0;
+  --flow-dot: calc(28px * var(--credo-scale, 1));
 }
 
 .item {
@@ -16,8 +17,8 @@
 .item::before {
   content: '';
   position: absolute;
-  inset-inline-start: 13px;
-  top: 28px;
+  inset-inline-start: calc(var(--flow-dot) / 2 - 1px);
+  top: var(--flow-dot);
   bottom: 0;
   width: 2px;
   background: var(--credo-border);
@@ -44,7 +45,7 @@
   position: relative;
   z-index: 1;
   flex: none;
-  width: 28px;
+  width: var(--flow-dot);
   display: flex;
   justify-content: center;
 }
@@ -80,8 +81,8 @@
 
 /* The step's number: a 28 px circle in the status's tint, its number in the status's text colour (both set where it is drawn). */
 .number {
-  width: 28px;
-  height: 28px;
+  width: var(--flow-dot);
+  height: var(--flow-dot);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -101,11 +102,11 @@
 }
 
 .cards > :first-child {
-  flex: 999 1 620px;
+  flex: 999 1 calc(620px * var(--credo-scale, 1));
 }
 
 .cards > :not(:first-child) {
-  flex: 1 1 360px;
+  flex: 1 1 calc(360px * var(--credo-scale, 1));
 }
 
 .goods {
@@ -138,7 +139,7 @@
 .inline {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: calc(4px * var(--credo-scale, 1));
   vertical-align: middle;
 }
 
@@ -147,8 +148,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: calc(20px * var(--credo-scale, 1));
+  height: calc(20px * var(--credo-scale, 1));
   flex: none;
   border-radius: 50%;
   border: 1px solid var(--credo-brand-line);

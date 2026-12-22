@@ -1934,6 +1934,8 @@ export const vi: Dictionary = {
       press: 'Khi bấm “{{button}}”',
       pressAny: 'Khi bấm “{{button}}”, ở bất kỳ bước nào trước đó',
       auto: 'Tự động, khi',
+      how: 'Khi bấm',
+      howCount: '{{count}} cách',
       cause: '{{kind}} chuyển sang “{{status}}”',
       or: 'hoặc',
       then: '{{kind}} chuyển sang',

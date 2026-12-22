@@ -1945,6 +1945,8 @@ export const en = {
       press: 'When “{{button}}” is pressed',
       pressAny: 'When “{{button}}” is pressed, at any step before',
       auto: 'Automatically, when',
+      how: 'When pressed',
+      howCount: '{{count}} ways',
       cause: '{{kind}} moves to “{{status}}”',
       or: 'or',
       then: '{{kind}} moves to',
