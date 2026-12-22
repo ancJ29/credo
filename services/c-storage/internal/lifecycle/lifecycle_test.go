@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -333,8 +334,14 @@ func TestBeatWritesEachTickAndStopsWithItsContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	tick := make(chan time.Time)
 	now := time.Date(2026, 12, 22, 7, 0, 0, 0, time.UTC)
+	// The loop reads the clock in its own goroutine, and the second tick's beat may still be reading it
+	// when the test moves the day on: the clock is guarded, so the test's write never races that read.
+	var clock sync.Mutex
 	done := make(chan struct{})
-	go func() { beat(ctx, st, tick, func() time.Time { return now }); close(done) }()
+	go func() {
+		beat(ctx, st, tick, func() time.Time { clock.Lock(); defer clock.Unlock(); return now })
+		close(done)
+	}()
 	read := func() string {
 		var at string
 		if err := db.QueryRow(`SELECT coalesce(max(at), '') FROM heartbeat`).Scan(&at); err != nil {
@@ -348,7 +355,9 @@ func TestBeatWritesEachTickAndStopsWithItsContext(t *testing.T) {
 		if got, want := read(), now.Format(time.RFC3339Nano); got != want {
 			t.Errorf("day %d: heartbeat at %q, want %q", day, got, want)
 		}
+		clock.Lock()
 		now = now.Add(24 * time.Hour)
+		clock.Unlock()
 	}
 	if _, err := db.Exec(`DROP TABLE heartbeat`); err != nil {
 		t.Fatalf("drop: %v", err)
