@@ -11,7 +11,9 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { StatusBadge } from '../components/atoms/StatusBadge';
+import { CardFrame } from '../components/atoms/CardFrame';
 import { flowTone, STATUS_BUTTON } from '../design-system/tokens';
+import { useIconSizes } from '../iconSizes';
 import { isLate, isUrgent } from '../deliveryMarks';
 import { minuteOf } from '../day';
 import { useMoney } from '../number';
@@ -87,6 +89,7 @@ export function NotesCard({
 }) {
   const { t } = useTranslation();
   const money = useMoney();
+  const icons = useIconSizes();
   const gap = closed?.difference;
   const tone = flowTone('success');
   const close = (
@@ -101,7 +104,11 @@ export function NotesCard({
           : ({ '--close-bg': STATUS_BUTTON.plain.bg } as CSSProperties)
       }
     >
-      {closed ? <IconLock size={20} aria-hidden /> : <IconSquarePlus size={20} aria-hidden />}
+      {closed ? (
+        <IconLock size={icons.bar} aria-hidden />
+      ) : (
+        <IconSquarePlus size={icons.bar} aria-hidden />
+      )}
       <span className={classes.closeText}>
         <span className={classes.closeName}>{t('reconcile.open')}</span>
         <span className={classes.closeLine}>
@@ -125,11 +132,11 @@ export function NotesCard({
             ? money(toCollect)
             : ''}
       </span>
-      <IconChevronRight size={18} aria-hidden />
+      <IconChevronRight size={icons.button} aria-hidden />
     </Link>
   );
   return (
-    <section className={classes.card} aria-label={driver.name}>
+    <CardFrame label={driver.name}>
       <div className={classes.head}>
         <span className={classes.letters} aria-hidden>
           {lettersOf(driver.name)}
@@ -186,6 +193,6 @@ export function NotesCard({
           </Link>
         ))
       )}
-    </section>
+    </CardFrame>
   );
 }

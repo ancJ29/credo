@@ -3897,6 +3897,61 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'ToneBox',
+      takes: [
+        { prop: 'tone', is: 'content', line: 'The status colour whose three values it sets.' },
+        {
+          prop: 'className',
+          is: 'content',
+          line: 'The stylesheet that reads the three variables.',
+        },
+        { prop: 'role', is: 'content', line: 'Its role for a reader: status or note.' },
+        { prop: 'data', is: 'content', line: 'Marks kept on it for a reader of the page.' },
+        { prop: 'children', is: 'content', line: 'What it holds.' },
+      ],
+      decides: [],
+      fixes: [
+        'Its ground, edge and ink are the colour name’s, read through the one status table; nothing else of its look: the stylesheet given draws it.',
+      ],
+      states: [
+        { name: 'Success', line: 'The three variables of success.' },
+        { name: 'Danger', line: 'The three variables of danger.' },
+        { name: 'No colour', line: 'No variable; the stylesheet’s fallback shows.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+    },
+    {
+      part: 'CardFrame',
+      takes: [
+        { prop: 'label', is: 'content', line: 'Its name for a reader of the page.' },
+        { prop: 'children', is: 'content', line: 'The rows inside.' },
+      ],
+      decides: [],
+      fixes: ['Its look: white, a 1 px line, corners of 14, what passes the edge cut.'],
+      states: [{ name: 'A card', line: 'The frame round its rows.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+    },
+    {
+      part: 'StepPress',
+      takes: [
+        { prop: 'label', is: 'content', line: 'Its name for a screen reader.' },
+        { prop: 'onClick', is: 'content', line: 'What the press does.' },
+        { prop: 'children', is: 'content', line: 'The icon.' },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: a square as tall as its parent’s `--day-h`, a strong line, corners of the theme’s md.',
+      ],
+      states: [{ name: 'A press', line: 'The square with its icon.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+    },
+    {
       part: 'DoorHeading',
       takes: [
         { prop: 'title', is: 'content', line: 'The door’s title.' },
