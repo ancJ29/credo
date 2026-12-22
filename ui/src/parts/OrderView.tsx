@@ -1,5 +1,5 @@
 import { type Language, type OrderDoc, type Product, orderDayOf } from '@credo/shared';
-import { Stack, Text } from '@mantine/core';
+import { Box, Stack, Text } from '@mantine/core';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { shownDay } from '../day';
@@ -22,7 +22,8 @@ import { useCopy } from '../copies';
 import { RecordLines } from '../components/organisms/RecordLines';
 import type { PageProps } from '../page';
 import { PageTabs } from '../components/organisms/PageTabs';
-import { SectionCard } from '../components/organisms/SectionCard';
+import { Caption } from '../components/atoms/Caption';
+import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
 import { DetailField } from '../components/molecules/DetailField';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { usePhone } from '../usePhone';
@@ -138,7 +139,7 @@ export function OrderView({
     (request !== null || (!hasParts(order) && order.state !== 'fulfilled'));
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
   const customer = (
-    <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} labelled />
+    <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} labelled headed />
   );
   // A delivered order says so in its request row, for whoever may see deliveries.
   const delivered = order.state === 'fulfilled' && request !== null && mayOpenRequest;
@@ -170,7 +171,7 @@ export function OrderView({
       </Text>
     )
   ) : (
-    <Text c="dimmed">{none}</Text>
+    <Caption>{none}</Caption>
   );
   // An order delivered in parts lists each part's delivery, then what is true of the rest: its live delivery, or the words.
   const parted = hasParts(order);
@@ -201,34 +202,62 @@ export function OrderView({
       prices={prices}
     />
   );
+  // The folds' grey lines (on a phone): the days, and who delivers and for which day.
+  const daysLine = [
+    shownDay(orderDayOf(order), language),
+    ...(dayAsked ? [`${t('orders.deliverOn')}: ${planned}`] : []),
+  ].join(' · ');
+  const sentLine = outside
+    ? outside.how === 'counter'
+      ? t('orders.outsideCounter')
+      : outside.carrier
+    : request
+      ? [
+          t('orders.byDriver', { name: request.driver.name }),
+          t('orders.forDay', { day: shownDay(request.day, language) }),
+        ].join(' · ')
+      : undefined;
   const info = (
-    <Stack gap="md">
-      <Stack gap="xs">
-        <DetailField label={t('orders.day')} value={shownDay(orderDayOf(order), language)} />
-        {dayAsked && <DetailField label={t('orders.deliverOn')} value={planned} />}
-        {customer}
-        <DetailField label={t('orders.note')} value={order.note ?? t('orders.noteNone')} />
-      </Stack>
-      <SectionCard plain title={t(outside ? 'orders.outside' : 'orders.sentTitle')}>
-        {outside ? (
+    <RecordSections editing={false}>
+      <Stack gap={phone ? 0 : 'md'}>
+        <Box pb={phone ? 'md' : undefined}>{customer}</Box>
+        <SectionCard fold plain title={t('orders.daysTitle')} line={daysLine}>
           <Stack gap="xs">
-            {outside.how === 'counter' ? (
-              <Text>{t('orders.outsideCounter')}</Text>
-            ) : (
-              <>
-                <DetailField label={t('orders.outsideCarrierName')} value={outside.carrier} />
-                {outside.code !== undefined && (
-                  <DetailField label={t('orders.outsideCode')} value={outside.code} />
-                )}
-              </>
-            )}
+            <DetailField label={t('orders.day')} value={shownDay(orderDayOf(order), language)} />
+            {dayAsked && <DetailField label={t('orders.deliverOn')} value={planned} />}
           </Stack>
-        ) : (
-          sentOf(sentRow, <DeliveredBody page={viewer} order={order} fallback={sentRow} />)
+        </SectionCard>
+        <SectionCard
+          fold
+          plain
+          title={t(outside ? 'orders.outside' : 'orders.sentTitle')}
+          line={sentLine}
+        >
+          {outside ? (
+            <Stack gap="xs">
+              {outside.how === 'counter' ? (
+                <Text>{t('orders.outsideCounter')}</Text>
+              ) : (
+                <>
+                  <DetailField label={t('orders.outsideCarrierName')} value={outside.carrier} />
+                  {outside.code !== undefined && (
+                    <DetailField label={t('orders.outsideCode')} value={outside.code} />
+                  )}
+                </>
+              )}
+            </Stack>
+          ) : (
+            sentOf(sentRow, <DeliveredBody page={viewer} order={order} fallback={sentRow} />)
+          )}
+        </SectionCard>
+        <OrderPayments page={viewer} doc={doc} />
+        {order.note !== undefined && (
+          <SectionCard fold plain once title={t('orders.note')} line={order.note}>
+            <Text>{order.note}</Text>
+          </SectionCard>
         )}
-      </SectionCard>
-      <OrderPayments page={viewer} doc={doc} />
-    </Stack>
+      </Stack>
+    </RecordSections>
   );
   return (
     <PageTabs

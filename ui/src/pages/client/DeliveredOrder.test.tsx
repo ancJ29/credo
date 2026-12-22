@@ -18,6 +18,11 @@ const sentence = (text: string | RegExp) => (_content: string, element: Element 
   element?.tagName === 'P' &&
   (typeof text === 'string' ? element.textContent === text : text.test(element.textContent ?? ''));
 const user = userEvent.setup({ delay: null });
+/** On a phone a section of the information tab is a closed fold: a press on its title opens it (left alone where it is open). */
+const openFold = async (name: string) => {
+  const press = await screen.findByRole('button', { name });
+  if (press.getAttribute('aria-expanded') === 'false') await user.click(press);
+};
 const TUNG = 'EMP-0005';
 const OFFICE = 'EMP-0001';
 const todays = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY && one.driver.code === TUNG);
@@ -188,6 +193,7 @@ describe('the order reads delivered', () => {
         .replace('{{name}}', delivered.driver.name)
         .replace('{{time}}', minuteOf(at, 'vi'))
         .replace('{{day}}', dayOf(at, 'vi'));
+      if (width === 'phone') await openFold(words.orders.sentTitle);
       expect(await screen.findByText(sentence(said))).toBeTruthy();
       expect(
         (await screen.findByRole('img', { name: words.orders.proofAlt })).getAttribute('src'),
@@ -203,7 +209,8 @@ describe('the order reads delivered', () => {
       ).toBeTruthy();
       const link = screen.getByRole('link', { name: new RegExp(delivered.number) });
       expect(link.getAttribute('href')).toBe(`/deliveries/${delivered.id}`);
-      expect(daysRead(drawn.api)).toEqual([delivered.day]);
+      // the fold, once opened, reads the delivery again beside the customer's block: the one day, read as often as the two parts ask
+      expect([...new Set(daysRead(drawn.api))]).toEqual([delivered.day]);
       const proof = screen.getByRole('img', { name: words.orders.proofAlt });
       if (width === 'wide') {
         expect(proof.style.maxWidth).toContain('26.25rem');
@@ -218,6 +225,7 @@ describe('the order reads delivered', () => {
   it('a photo that never came says so', async () => {
     openApp(orderAt(delivered), { language: 'vi' });
 
+    await openFold(words.orders.sentTitle);
     fireEvent.error(await screen.findByRole('img', { name: words.orders.proofAlt }));
     expect(await screen.findByText(words.orders.proofMissing)).toBeTruthy();
   });
@@ -342,6 +350,7 @@ describe('the story on the phone', () => {
       expect(
         await screen.findByText(sentence(new RegExp(`^${waiting.driver.name} đã giao lúc`))),
       ).toBeTruthy();
+      await openFold(words.orders.sentTitle);
       expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
     } finally {
       copy.customer.extra = was.copy;

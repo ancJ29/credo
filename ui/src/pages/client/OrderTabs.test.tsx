@@ -97,23 +97,53 @@ describe('the order page’s tabs', () => {
     expect(within(field).getByText(shownDay(sent.request!.day, 'vi'))).toBeTruthy();
   });
 
-  it('says the order’s own date, its note or the none word, and the customer’s name, code, phone and address as labelled rows, phone and wide', async () => {
+  it('says the order’s own date and the customer’s code in the information, the customer’s name, phone and address once (the head’s), and no note nor none word where none is written, phone and wide', async () => {
     for (const width of ['wide', 'phone'] as const) {
       atWidth(width);
       const view = openApp(`/orders/${unsent.id}`, { as: 'EMP-0001', language: 'vi' });
       await screen.findByRole('tab', { name: words.orders.tabInfo });
-      for (const label of [
-        words.orders.day,
-        words.orders.customer,
-        words.orders.note,
-        words.lists.columns.phone,
-        words.lists.columns.address,
-      ]) {
+      for (const label of [words.orders.daysTitle, words.orders.day, words.orders.customer]) {
         expect((await screen.findAllByText(label)).length).toBeGreaterThan(0);
       }
-      expect(screen.getByText(words.orders.noteNone)).toBeTruthy();
+      expect(screen.queryByText(words.orders.note)).toBeNull();
+      expect(screen.queryByText('Không có')).toBeNull();
+      // the head says the name, the phone and the address: the tab keeps no row of them
+      expect(screen.queryByText(words.lists.columns.phone)).toBeNull();
+      expect(screen.queryByText(words.lists.columns.address)).toBeNull();
+      expect(screen.queryAllByText(unsent.customer.name)).toHaveLength(1);
       view.unmount();
     }
+  });
+
+  it('says a written note in its own section, and the sections are closed folds on a phone and open from 768', async () => {
+    const NOTE = 'Giao trước 9 giờ';
+    const noted = planned((one) => ({ ...one, note: NOTE }));
+    atWidth('phone');
+    const view = openApp(`/orders/${unsent.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      override: noted,
+    });
+    for (const title of [
+      words.orders.daysTitle,
+      words.orders.sentTitle,
+      words.payments.title,
+      words.orders.note,
+    ]) {
+      const press = await screen.findByRole('button', { name: title });
+      expect(press.getAttribute('aria-expanded')).toBe('false');
+    }
+    // the day section's grey line says the order's day and the planned one
+    expect(
+      (await screen.findAllByText(new RegExp(shownDay(PLANNED, 'vi')))).length,
+    ).toBeGreaterThan(0);
+    view.unmount();
+
+    atWidth('wide');
+    openApp(`/orders/${unsent.id}`, { as: 'EMP-0001', language: 'vi', override: noted });
+    expect(await screen.findByText(NOTE)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.payments.title })).toBeNull();
+    expect(screen.getAllByText(words.orders.sentTitle).length).toBeGreaterThan(0);
   });
 
   it('on a phone draws the goods of an order without the prices for one who may not see them', async () => {
