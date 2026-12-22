@@ -301,6 +301,7 @@ export const vi: Dictionary = {
     formattedNameAdvanced: 'Tên có định dạng (nâng cao)',
     pictureChoose: 'Chọn ảnh',
     pictureChooseShort: 'Chọn',
+    pictureRemoveShort: 'Xóa',
     logoMaker: {
       open: 'Tạo bộ logo',
       title: 'Tạo bộ logo',

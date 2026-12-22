@@ -111,7 +111,7 @@ type Decision = { what: string; from: ThemeKey[] };
 export type PartState = {
   name: string;
   tone?: keyof typeof TONES;
-  /** The look a button of this meaning is drawn in: filled, the default look, subtle, or red filled. */
+  /** The look a button of this meaning is drawn in: filled, the default look, subtle (a quiet danger's red words too), or red filled. */
   look?: 'filled' | 'default' | 'subtle' | 'red';
   role?: 'alert' | 'status' | 'note';
   line: string;
@@ -767,7 +767,7 @@ export const GUIDELINE: {
         {
           prop: 'meaning',
           is: 'meaning',
-          line: 'What the act is to the page: the main action, another act, a quiet one, or a danger.',
+          line: 'What the act is to the page: the main action, another act, a quiet one, a danger, or a quiet danger (red words with no fill).',
         },
         { prop: 'children', is: 'content', line: 'Its words.' },
         { prop: 'onClick', is: 'content', line: 'The act it performs.' },
@@ -815,7 +815,7 @@ export const GUIDELINE: {
         {
           prop: 'actColour',
           is: 'content',
-          line: 'The colour a company picked for the act, one of the thirteen step colours by name: a main is filled in it with white words, another is outlined in it (a white ground, its words and edge in the colour); a quiet one and a danger never take it, and with none the button looks as it always did.',
+          line: 'The colour a company picked for the act, one of the thirteen step colours by name: a main is filled in it with white words, another is outlined in it (a white ground, its words and edge in the colour); a quiet one, a danger and a quiet danger never take it, and with none the button looks as it always did.',
         },
         {
           prop: 'actIcon',
@@ -839,7 +839,7 @@ export const GUIDELINE: {
         },
       ],
       fixes: [
-        'Its look from its meaning: the main action filled in the client’s colour, another the default look, a quiet one subtle, a danger red filled; a main or another given the company’s colour for its act wears it (filled, or outlined) in place.',
+        'Its look from its meaning: the main action filled in the client’s colour, another the default look, a quiet one subtle, a danger red filled, a quiet danger red subtle; a main or another given the company’s colour for its act wears it (filled, or outlined) in place.',
         'Its size: Mantine’s small, one size for every button.',
         'Its width: its words’ own, even in a column that stretches (and its place in a row unmoved), so no screen needs a wrapper or an `alignSelf` for it.',
         'Its place is its column’s, not its own: a page has one main action and a danger is only a delete’s last step, which the part cannot count; case 7 of the screens-on-parts plan holds one main a page file, and the rest, a danger’s place and a part drawn on a page, is the review’s, as the rule says.',
@@ -857,6 +857,12 @@ export const GUIDELINE: {
           look: 'red',
           tone: 'danger',
           line: 'A delete’s last step, in the dialog or on the page that confirms it.',
+        },
+        {
+          name: 'Quiet danger',
+          look: 'subtle',
+          tone: 'danger',
+          line: 'An act that removes what is saved, in a row of quiet acts (a picture’s remove): red words, no fill.',
         },
         { name: 'Busy', line: 'Its act is under way: a loader before its words, no second press.' },
         { name: 'Disabled', line: 'Its act cannot be taken yet: dimmed, no press.' },
@@ -1576,7 +1582,12 @@ export const GUIDELINE: {
         {
           prop: 'remove',
           is: 'content',
-          line: 'The words of the button that removes the picture, drawn only with one.',
+          line: 'The name of the red words that remove the picture, to a reader; drawn only with a picture.',
+        },
+        {
+          prop: 'removeText',
+          is: 'content',
+          line: 'The words the remove act shows where they are shorter than its name; its name by default.',
         },
         {
           prop: 'message',

@@ -256,6 +256,7 @@ function ActionButtonSample({ name }: { name: string }) {
         Disabled: 'main',
         'Wide, on a phone': 'main',
         'With an icon': 'other',
+        'Quiet danger': 'quietDanger',
       } as const
     )[name as 'Busy'] ?? (name.toLowerCase() as 'main');
   const label =
@@ -264,6 +265,7 @@ function ActionButtonSample({ name }: { name: string }) {
       Other: words.otherAction,
       Quiet: words.quietAction,
       Danger: words.deleteRecord,
+      'Quiet danger': words.deleteRecord,
     }[name as 'Main'] ?? words.save;
   return (
     <ActionButton

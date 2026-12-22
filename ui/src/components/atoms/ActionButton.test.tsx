@@ -104,6 +104,25 @@ describe('ActionButton', () => {
     }
   });
 
+  it('a quiet danger is red words with no fill, a subtle button of the danger tone, that takes no colour', () => {
+    draw(
+      <>
+        <ActionButton meaning="quietDanger" actColour="hue-4">
+          Remove
+        </ActionButton>
+        <ActionButton meaning="danger">Delete</ActionButton>
+      </>,
+    );
+    const quiet = screen.getByRole('button', { name: 'Remove' });
+    const filled = screen.getByRole('button', { name: 'Delete' });
+    expect(quiet.getAttribute('data-meaning')).toBe('quietDanger');
+    expect(quiet.getAttribute('data-variant')).toBe('subtle');
+    expect(quiet.getAttribute('data-colour')).toBeNull();
+    expect(quiet.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.danger}-`);
+    expect(quiet.getAttribute('style') ?? '').toContain('--button-bg: transparent');
+    expect(filled.getAttribute('data-variant')).toBe('filled');
+  });
+
   it('a coloured button, and a plain one, is a link where given an address, inside the app or outside it, and keeps its look and its icon', () => {
     draw(
       <>

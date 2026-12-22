@@ -16,7 +16,7 @@ export function ColourButtons({
 }: {
   colour: string;
   onPick: (colour: string) => void;
-  /** Two a row at every width, for a narrow column where a name would break. */
+  /** Two a row at every width, for a narrow column where a name would break (the logo window). */
   narrow?: boolean;
   /** The buttons cannot be pressed (a save that holds the screen). */
   disabled?: boolean;
@@ -38,34 +38,36 @@ export function ColourButtons({
           </Tag>
         )}
       </Group>
-      <div
-        role="radiogroup"
-        aria-labelledby={labelId}
-        className={narrow ? `${classes.palette} ${classes.paletteTwo}` : classes.palette}
-      >
-        {PALETTES.map((palette) => (
-          <label
-            key={palette.name}
-            className={classes.option}
-            style={{ '--swatch': palette.shades[7] } as CSSProperties}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={palette.name}
-              checked={picked === palette.name}
-              disabled={disabled}
-              className={classes.optionInput}
-              onChange={() => onPick(palette.shades[7])}
-            />
-            <span className={classes.optionFace}>
-              <span className={classes.swatch} aria-hidden>
-                {picked === palette.name && <IconCheck size={ICON_SIZES.inline} stroke={3} />}
+      <div className={classes.paletteBox}>
+        <div
+          role="radiogroup"
+          aria-labelledby={labelId}
+          className={narrow ? `${classes.palette} ${classes.paletteTwo}` : classes.palette}
+        >
+          {PALETTES.map((palette) => (
+            <label
+              key={palette.name}
+              className={classes.option}
+              style={{ '--swatch': palette.shades[7] } as CSSProperties}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={palette.name}
+                checked={picked === palette.name}
+                disabled={disabled}
+                className={classes.optionInput}
+                onChange={() => onPick(palette.shades[7])}
+              />
+              <span className={classes.optionFace}>
+                <span className={classes.swatch} aria-hidden>
+                  {picked === palette.name && <IconCheck size={ICON_SIZES.inline} stroke={3} />}
+                </span>
+                <span>{t(`settings.palettes.${palette.name}`)}</span>
               </span>
-              <span>{t(`settings.palettes.${palette.name}`)}</span>
-            </span>
-          </label>
-        ))}
+            </label>
+          ))}
+        </div>
       </div>
     </div>
   );

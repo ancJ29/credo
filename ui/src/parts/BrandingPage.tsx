@@ -17,6 +17,7 @@ import { markLetter } from '../markLetter';
 import { LogoMaker } from './LogoMaker';
 import { PictureField } from './PictureField';
 import { SettingsSection } from '../components/atoms/SettingsSection';
+import { WIDTHS } from '../design-system/tokens';
 import classes from './settings.module.css';
 
 /** Branding's page: its three sections and the preview, each field that changed marked. */
@@ -69,6 +70,7 @@ export function BrandingPage({
       choose={words.choose}
       chooseText={t(phone ? 'settings.pictureChooseShort' : 'settings.pictureChoose')}
       remove={words.remove}
+      removeText={phone ? t('settings.pictureRemoveShort') : words.remove}
       message={messageOf(kind)}
       onChoose={onChoose(kind)}
       onRemove={() => onRemove(kind)}
@@ -218,18 +220,20 @@ export function BrandingPage({
                     </div>
                   </Stack>
                 </ChangedField>
-                {(['whiteHeader', 'whiteMenu', 'menuIcons'] as const).map((field) => (
-                  <ChangedField key={field} changed={was(field)} row>
-                    <Switch
-                      label={t(`settings.${field}`)}
-                      aria-label={t(`settings.${field}`)}
-                      labelPosition="left"
-                      classNames={{ body: classes.switchBody }}
-                      checked={draft[field]}
-                      onChange={(event) => change({ [field]: event.currentTarget.checked })}
-                    />
-                  </ChangedField>
-                ))}
+                <Stack gap="md" maw={WIDTHS.column}>
+                  {(['whiteHeader', 'whiteMenu', 'menuIcons'] as const).map((field) => (
+                    <ChangedField key={field} changed={was(field)} row>
+                      <Switch
+                        label={t(`settings.${field}`)}
+                        aria-label={t(`settings.${field}`)}
+                        labelPosition="left"
+                        classNames={{ body: classes.switchBody }}
+                        checked={draft[field]}
+                        onChange={(event) => change({ [field]: event.currentTarget.checked })}
+                      />
+                    </ChangedField>
+                  ))}
+                </Stack>
               </Stack>
             </SettingsSection>
           </Stack>

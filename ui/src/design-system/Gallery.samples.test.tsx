@@ -30,6 +30,7 @@ describe('Gallery, the samples', () => {
       'Other',
       'Quiet',
       'Danger',
+      'Quiet danger',
       'Busy',
       'Disabled',
       'Wide, on a phone',

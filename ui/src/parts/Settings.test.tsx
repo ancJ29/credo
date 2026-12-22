@@ -10,6 +10,7 @@ import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { OnlySection } from './sectionBack';
 import { Settings } from './Settings';
 import { choose, optionsOf } from '../../tests/choose';
+import { atWidth, backToWide } from '../../tests/width';
 
 const user = userEvent.setup({ delay: null });
 
@@ -596,6 +597,34 @@ describe('Settings', () => {
     expect(
       screen.getAllByRole<HTMLInputElement>('switch').map((one) => one.getAttribute('aria-label')),
     ).toEqual([wordsVi.whiteHeader, wordsVi.whiteMenu, wordsVi.menuIcons]);
+  });
+
+  it('holds the three switches to the column, and the palette to its own width, apart from the window’s', () => {
+    draw(<Settings {...props()} />);
+
+    const switches = screen.getAllByRole('switch');
+    expect(switches[0].closest<HTMLElement>('[style*="max-width"]')?.style.maxWidth).toContain(
+      `${WIDTHS.column / 16}rem `,
+    );
+    const group = screen.getByRole('radiogroup', { name: words.palette });
+    expect(group.parentElement?.className).toContain('paletteBox');
+    expect(group.className).not.toContain('paletteTwo');
+  });
+
+  it('on a phone the remove act of a picture says the short word, named by the whole words', async () => {
+    atWidth('phone');
+    draw(
+      <Settings
+        {...props({
+          pictures: { ...NO_PICTURES, logo: { address: '/api/a', version: 't' } },
+        })}
+      />,
+    );
+
+    const remove = await screen.findByRole('button', { name: words.logoRemove });
+    expect(remove.textContent).toBe(words.pictureRemoveShort);
+    expect(remove.getAttribute('data-meaning')).toBe('quietDanger');
+    backToWide();
   });
 
   it('sends each switch as set, apart from the others', async () => {
