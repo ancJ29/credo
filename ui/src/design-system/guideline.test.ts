@@ -378,10 +378,6 @@ type RawCounts = Record<string, number>;
  * Each file's line names the piece that empties it; a file no piece is cut for names open item 704.
  */
 const RAW_DRAWN: Record<string, RawCounts> = {
-  'pages/SignIn.tsx': { 'a Button': 3 }, // open item 651 (the doors)
-  'pages/operator/JoinPage.tsx': { 'a Button': 1 }, // open item 651 (the doors)
-  'pages/operator/OperatorSignIn.tsx': { 'a Button': 1 }, // open item 651 (the doors)
-  'parts/SignUpForm.tsx': { 'a Button': 1 }, // open item 651 (the doors)
   'parts/BrandingPreview.tsx': { 'a Drawer': 1 }, // open item 704: no piece cut yet
   'frame/Shell.tsx': { 'a Menu': 2, 'a Badge': 1, 'an ActionIcon': 1 }, // open item 704: no piece cut yet
   'parts/IdentityFields.tsx': { 'an Accordion': 1 }, // open item 704: no piece cut yet

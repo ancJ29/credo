@@ -1,11 +1,11 @@
-import { Button, Stack, TextInput } from '@mantine/core';
+import { Stack, TextInput } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
 import { type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DoorButton } from '../components/atoms/DoorButton';
 import { DoorHeading } from '../components/atoms/DoorHeading';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { BRAND_GRADIENT } from '../design-system/appTheme';
 import { useIconSizes } from '../iconSizes';
 
 /** What a failed try says: the name taken or making no address, a field the rule refuses, the queue
@@ -92,15 +92,9 @@ export function SignUpForm({
           showError={problem === 'phoneInvalid'}
           required
         />
-        <Button
-          type="submit"
-          fullWidth
-          size="md"
-          loading={busy}
-          style={{ background: BRAND_GRADIENT, color: 'var(--credo-on-header)' }}
-        >
+        <DoorButton submit busy={busy}>
           {t('signUp.submit')}
-        </Button>
+        </DoorButton>
       </Stack>
     </form>
   );
