@@ -184,6 +184,24 @@ func (s *Store) feed(ctx context.Context, scope, column, clientID, id, rawCursor
 	return page, rows.Err()
 }
 
+// Beat writes the heartbeat's one row at the time given: a row of a table of its own, never an
+// entry, so no feed shows it. An idle file changes once a day, so the copy makes its full copy. The
+// table is made here when it is not there (a file made before it has none, and a schema version
+// raised would refuse those files).
+func (s *Store) Beat(ctx context.Context, at time.Time) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS heartbeat (
+			id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+			at TEXT    NOT NULL
+		) STRICT`); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO heartbeat (id, at) VALUES (1, ?)
+			ON CONFLICT (id) DO UPDATE SET at = excluded.at`, FormatTime(at))
+		return err
+	})
+}
+
 // Sweep is retention, in bounded batches. It is the only mechanism, so a sweep
 // that stops running is a store that grows forever
 // (docs/memo/retention-is-a-predicate.md).

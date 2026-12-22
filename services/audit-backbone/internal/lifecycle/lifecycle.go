@@ -27,6 +27,9 @@ const shutdownGrace = 15 * time.Second
 // sweepInterval is how often expired rows are deleted.
 const sweepInterval = time.Hour
 
+// beatInterval is how often the heartbeat's row is written: one full copy a day, a holiday week included.
+const beatInterval = 24 * time.Hour
+
 const readHeaderTimeout = 10 * time.Second
 
 // Run serves until ctx ends. Start-up is fail-fast: a database that will not
@@ -75,6 +78,7 @@ func serve(ctx context.Context, db, reads *sql.DB, writeKey, buildVersion string
 	sweepCtx, stopSweep := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	wg.Go(func() { runSweeper(sweepCtx, store.Sweep, sweepInterval) })
+	wg.Go(func() { runBeater(sweepCtx, store.Beat, beatInterval) })
 
 	listeners := []struct {
 		name string
@@ -130,6 +134,28 @@ func runSweeper(ctx context.Context, sweep func(context.Context, time.Time) (int
 		}
 		if deleted > 0 {
 			slog.Info("retention sweep", "deleted", deleted, "retentionDays", activity.RetentionDays)
+		}
+	}
+
+	once()
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			once()
+		}
+	}
+}
+
+// runBeater writes the heartbeat once at start-up, then on every tick. A failed write is logged and
+// tried again at the next tick; the stop cutting one short is not a failure.
+func runBeater(ctx context.Context, beat func(context.Context, time.Time) error, every time.Duration) {
+	once := func() {
+		if err := beat(ctx, time.Now()); err != nil && ctx.Err() == nil {
+			slog.Error("heartbeat failed", "error", err)
 		}
 	}
 

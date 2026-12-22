@@ -25,3 +25,10 @@ CREATE TABLE list_tags (
   tag          TEXT NOT NULL,
   PRIMARY KEY (service_code, prefix)
 ) STRICT;
+
+-- One row, never a record: the service writes it at start and every day after, so an idle file still
+-- changes and the copy makes its full copy for the day. No route reads it.
+CREATE TABLE heartbeat (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+  at TEXT    NOT NULL
+) STRICT;

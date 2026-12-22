@@ -22,6 +22,9 @@ import (
 // database is closed underneath them.
 const shutdownGrace = 15 * time.Second
 
+// heartbeatEvery is how often the heartbeat's row is written: one full copy a day, a holiday week included.
+const heartbeatEvery = 24 * time.Hour
+
 const readHeaderTimeout = 10 * time.Second
 
 // Run serves until ctx ends. Start-up is fail-fast: a database that will not
@@ -45,7 +48,15 @@ func Run(ctx context.Context, cfg *config.Config) error {
 	if err != nil {
 		return fmt.Errorf("bind the listener: %w", err)
 	}
-	srv := server.Build(cfg.InternalKey, cfg.SuperAdminKey, store.New(db))
+	st := store.New(db)
+	// The first beat is before anything answers, so the status names a last write from the first minute.
+	if err := st.Beat(context.WithoutCancel(ctx), time.Now()); err != nil {
+		return fmt.Errorf("write the heartbeat: %w", err)
+	}
+	ticker := time.NewTicker(heartbeatEvery)
+	defer ticker.Stop()
+	go beat(ctx, st, ticker.C, time.Now)
+	srv := server.Build(cfg.InternalKey, cfg.SuperAdminKey, st)
 	slog.Info("listening", "addr", ln.Addr().String())
 	return serve(ctx, srv.Handler(), ln, shutdownGrace)
 }
@@ -76,4 +87,19 @@ func serve(ctx context.Context, h http.Handler, ln net.Listener, grace time.Dura
 		slog.Error("the listener did not stop cleanly", "error", serr)
 	}
 	return err
+}
+
+// beat writes the heartbeat at each tick until ctx ends. A failed write is logged and tried again
+// at the next tick: the service keeps answering.
+func beat(ctx context.Context, st *store.Store, tick <-chan time.Time, now func() time.Time) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick:
+			if err := st.Beat(ctx, now()); err != nil && ctx.Err() == nil {
+				slog.Error("the heartbeat was not written", "error", err)
+			}
+		}
+	}
 }
