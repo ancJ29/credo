@@ -98,7 +98,10 @@ function MoveForm({
   }
 
   async function begin(to: string) {
-    await press(async () => ({ to, confirm: await touch(api, passkeys, 'move-client') }), true);
+    await press(
+      async () => ({ to, confirm: await touch(api, passkeys, 'move-client', code) }),
+      true,
+    );
   }
 
   /** A sweep not finished is pressed on at once, when the list says so. */

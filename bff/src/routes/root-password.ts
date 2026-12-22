@@ -17,7 +17,12 @@ import { setRootPassword } from '../records/staff-records';
 type Deps = OperatorDeps & {
   now: () => number;
   /** The fresh touch for an act, or a 403. */
-  confirmed: (operator: { id: string }, act: ConfirmAct, confirm: Confirmation) => Promise<void>;
+  confirmed: (
+    operator: { id: string },
+    act: ConfirmAct,
+    confirm: Confirmation,
+    on?: string,
+  ) => Promise<void>;
 };
 
 /**
@@ -43,7 +48,7 @@ export function registerRootPasswordRoutes(
       );
       const entry = declare(request, operatorOf(operator), id, id);
       const body = parse(setRootPasswordRequestSchema, request.body);
-      await confirmed(operator, 'root-password', body.confirm);
+      await confirmed(operator, 'root-password', body.confirm, request.params.code);
       const password = body.password ?? madePassword();
       const set = await setRootPassword(held, await hashPassword(password), now);
       // A client without its root's record is a fault of the store, not a caller's to settle.

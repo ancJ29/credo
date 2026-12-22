@@ -519,8 +519,9 @@ describe('C: An email names the person by id in its own record', () => {
     reads.length = 0;
     expect(await status(t, 'lan@x.example', lan.password)).toBe(200);
 
-    // Each also reads the root's record, the one every typed name may open.
-    expect(byCode).toHaveLength(7);
+    // Each also reads the root's record, the one every typed name may open; a code also the owner's
+    // phone, so that a phone number and a code cost the same (`door-time.route.test.ts`).
+    expect(byCode).toHaveLength(8);
     expect(reads).toHaveLength(6);
     expect(new Set(reads).size).toBe(6);
     // The staff's list is read once, and held until it moves.
