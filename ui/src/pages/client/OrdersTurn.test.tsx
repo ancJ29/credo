@@ -24,7 +24,12 @@ const listRows = () =>
   screen
     .getAllByRole('table')
     .filter((one) => !new RegExp(`^${mark}`).test(one.getAttribute('aria-label') ?? ''))
-    .flatMap((one) => within(one).getAllByRole('row').slice(1));
+    .flatMap((one) =>
+      within(one)
+        .getAllByRole('row')
+        .filter((row) => !row.hasAttribute('data-band'))
+        .slice(1),
+    );
 // the warehouse's orders, three times over: more than the card's first five
 const more: NonNullable<Parameters<typeof openApp>[1]>['override'] = (spied, original) => {
   spied.ordersCopy.mockImplementation(async (day, version) => {

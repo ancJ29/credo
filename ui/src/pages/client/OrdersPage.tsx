@@ -12,13 +12,15 @@ import {
   paymentStateOf,
   phoneShown,
 } from '@credo/shared';
-import { Anchor, Group, Stack, Table, Text } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { Tag } from '../../components/atoms/Tag';
 import { DataTable } from '../../components/molecules/DataTable';
 import { IconClipboardList, IconPlus } from '@tabler/icons-react';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { ActionRow } from '../../components/atoms/ActionRow';
-import { ONE_LINE, TableScroll } from '../../components/atoms/TableScroll';
+import { RecordCode } from '../../components/atoms/RecordCode';
+import { PersonName } from '../../components/atoms/PersonName';
+import { Caption } from '../../components/atoms/Caption';
 import { PageState } from '../../components/organisms/PageState';
 import { useEffect, useState } from 'react';
 import { OrderChips, OrderPhoneList, type OrderGroup } from '../../parts/OrderPhoneList';
@@ -26,7 +28,7 @@ import { flowTone, ORDER_ROWS } from '../../design-system/tokens';
 import { usePhone } from '../../usePhone';
 import { useWide } from '../../useWide';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
@@ -202,15 +204,19 @@ export function OrdersPage(page: PageProps) {
 
   /** An order's status as a chip with its marks, in the company's colour for the step where it names one. */
   /** An order's customer cell: the name, with "Khách lẻ" beside it for a walk-in buyer. */
-  const customerCell = (order: Order) =>
-    isWalkIn(order.customer) ? (
+  const customerCell = (order: Order) => {
+    const name = (
+      <PersonName name={order.customer.name} to={customerPathFor(page.user, order.customer)} />
+    );
+    return isWalkIn(order.customer) ? (
       <Group gap="xs" wrap="wrap">
-        {order.customer.name}
+        {name}
         <Tag>{t('orders.walkIn')}</Tag>
       </Group>
     ) : (
-      order.customer.name
+      name
     );
+  };
   const marked = (order: Order) => (
     <StatusMarked
       status={order.state}
@@ -370,58 +376,58 @@ export function OrdersPage(page: PageProps) {
           {phone && pager}
         </Stack>
       ) : (
-        <TableScroll>
-          <Table highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th style={ONE_LINE}>{t('orders.number')}</Table.Th>
-                <Table.Th style={ONE_LINE}>{t('orders.day')}</Table.Th>
-                <Table.Th>{t('orders.customer')}</Table.Th>
-                {prices && moneyShown && (
-                  <Table.Th ta="right" style={ONE_LINE}>
-                    {t('orders.total')}
-                  </Table.Th>
-                )}
-                <Table.Th style={ONE_LINE}>{t('orders.stateHeading')}</Table.Th>
-                {moneyShown && <Table.Th style={ONE_LINE}>{t('payments.title')}</Table.Th>}
-                <Table.Th>{t('orders.driver')}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {pageRows.map((order) => (
-                <Table.Tr
-                  key={order.id}
-                  {...(orderIsUrgent(order) ? { bg: ORDER_ROWS.urgent.bg } : {})}
-                >
-                  <Table.Td style={ONE_LINE}>
-                    <Anchor
-                      component={Link}
-                      to={`/orders/${order.id}`}
-                      underline="never"
-                      onClick={plainPress(() => quick.open(order.id))}
-                    >
-                      {order.number}
-                    </Anchor>
-                  </Table.Td>
-                  <Table.Td style={ONE_LINE}>{shownDay(orderDayOf(order), language)}</Table.Td>
-                  <Table.Td>{customerCell(order)}</Table.Td>
-                  {prices && moneyShown && (
-                    <Table.Td ta="right" style={ONE_LINE}>
-                      {order.total === undefined ? '' : money(order.total)}
-                    </Table.Td>
-                  )}
-                  <Table.Td style={ONE_LINE}>{marked(order)}</Table.Td>
-                  {moneyShown && (
-                    <Table.Td style={ONE_LINE}>
-                      <PaymentTag order={order} />
-                    </Table.Td>
-                  )}
-                  <Table.Td>{order.request?.driver.name ?? outsideTag(t, order) ?? ''}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </TableScroll>
+        <DataTable
+          label={t('nav.orders')}
+          columns={[
+            { heading: t('orders.number'), id: 'number', oneLine: true },
+            { heading: t('orders.day'), id: 'day', oneLine: true },
+            { heading: t('orders.customer'), id: 'customer' },
+            ...(prices && moneyShown
+              ? [{ heading: t('orders.total'), id: 'total', number: true, oneLine: true }]
+              : []),
+            { heading: t('orders.stateHeading'), id: 'state', oneLine: true },
+            ...(moneyShown ? [{ heading: t('payments.title'), id: 'payment', oneLine: true }] : []),
+            { heading: t('orders.driver'), id: 'driver' },
+          ]}
+          rows={pageRows.map((order, at) => {
+            const urgent = orderIsUrgent(order);
+            const group = urgent ? 'urgent' : order.day;
+            const before = pageRows[at - 1];
+            const grouped =
+              before === undefined || (orderIsUrgent(before) ? 'urgent' : before.day) !== group;
+            return {
+              key: order.id,
+              ...(grouped
+                ? {
+                    band: urgent
+                      ? t('orders.urgentGroup', { count: urgentFound.length })
+                      : dayHead(
+                          order.day,
+                          pageRows.filter((one) => !orderIsUrgent(one) && one.day === order.day)
+                            .length,
+                        ),
+                  }
+                : {}),
+              ...(urgent ? { ground: ORDER_ROWS.urgent.bg } : {}),
+              cells: [
+                <RecordCode
+                  key="number"
+                  code={order.number}
+                  to={`/orders/${order.id}`}
+                  onClick={plainPress(() => quick.open(order.id))}
+                />,
+                shownDay(orderDayOf(order), language),
+                customerCell(order),
+                ...(prices && moneyShown
+                  ? [order.total === undefined ? '' : money(order.total)]
+                  : []),
+                marked(order),
+                ...(moneyShown ? [<PaymentTag key="payment" order={order} />] : []),
+                order.request?.driver.name ?? outsideTag(t, order) ?? '',
+              ],
+            };
+          })}
+        />
       )}
     </Loaded>
   );
@@ -480,7 +486,7 @@ export function OrdersPage(page: PageProps) {
       )}
       {!phone && failed}
       {!phone && !nobody && (
-        <Text c="dimmed">{t('orders.since', { day: shownDay(from, language) })}</Text>
+        <Caption>{t('orders.since', { day: shownDay(from, language) })}</Caption>
       )}
       {!phone &&
         !nobody &&
@@ -498,15 +504,12 @@ export function OrdersPage(page: PageProps) {
               rows={yoursShown.map((order) => ({
                 key: order.id,
                 cells: [
-                  <Anchor
+                  <RecordCode
                     key="number"
-                    component={Link}
+                    code={order.number}
                     to={`/orders/${order.id}`}
-                    underline="never"
                     onClick={plainPress(() => quick.open(order.id))}
-                  >
-                    {order.number}
-                  </Anchor>,
+                  />,
                   customerCell(order),
                   marked(order),
                 ],
