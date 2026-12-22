@@ -48,6 +48,6 @@ describe('MenuGroup', () => {
     );
     const group = screen.getByRole('link').parentElement;
     expect(group?.className).not.toContain('framed');
-    expect(group?.className).not.toContain('twice');
+    expect(group?.className).toContain('group');
   });
 });

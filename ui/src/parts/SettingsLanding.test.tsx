@@ -125,7 +125,16 @@ describe('SettingsLanding', () => {
       ['/settings/orders', '/settings/deliveries', '/settings/flow'],
       ['/settings/products', '/settings/prices', '/settings/stock'],
     ]);
-    expect(groups.every((group) => group.querySelector('[class*="twice"]') === null)).toBe(true);
+    expect(
+      groups.every(
+        (group) =>
+          new Set(
+            within(group)
+              .getAllByRole('link')
+              .map((l) => l.parentElement),
+          ).size === 1,
+      ),
+    ).toBe(true);
   });
 
   it('leaves out a group with nothing open in it', () => {

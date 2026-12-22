@@ -8,6 +8,12 @@
   background: var(--mantine-color-default-hover);
 }
 
+/* A long unbroken name breaks inside its place, with a tick or none, rather than push the row wider than the screen. */
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* The tick keeps a press of its own, apart from the pencil; 44 px on a phone (rule 26). */
 .tick {
   display: flex;
@@ -43,8 +49,6 @@
 
 .head[data-tick='true'] .name {
   grid-area: name;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .head[data-tick='true'] .mark {

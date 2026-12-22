@@ -1,6 +1,6 @@
-/* A phone's title row: the way back and the title run as words do, so the title stays beside the way back where it fits whole and takes its own line under it where it does not, with no measure in script. The acts float at the row's end, so they stay at the back's line; the row is 44 px at least (`--credo-press`). */
+/* A phone's title row: the way back and the title run as words do, so the title stays beside the way back where it fits whole and takes its own line under it where it does not, with no measure in script. The way back comes first in the markup, then the acts, which float at the row's end, so they stay at the back's line; the row is 44 px at least (`--credo-press`). */
 .row {
-  display: block;
+  display: flow-root;
   min-height: var(--credo-press);
 }
 
@@ -9,6 +9,17 @@
   display: flex;
   align-items: center;
   min-height: var(--credo-press);
+}
+
+/* With no title the row is a flex row: the way back takes the room the acts leave, a long name breaking inside its place, and the acts stand at the end. */
+.row:not([data-titled]) {
+  display: flex;
+  align-items: center;
+}
+
+.row:not([data-titled]) > .acts {
+  float: none;
+  margin-inline-start: auto;
 }
 
 /* The way back keeps its place at the line's start; its gap to the title is 8 px (`SPACING.xs`). */

@@ -9,6 +9,11 @@
   min-width: 0;
 }
 
+/* A split section's body is held to `WIDTHS.column` (35 rem) from 768 too, where it is stacked under its head; from 1280 the grid's column holds it. The `wide` pages are not held. */
+.section[data-split='true']:not([data-wide='true']) > .body {
+  max-width: 35rem;
+}
+
 @media (--from-pc) {
   .section[data-split='true'] {
     display: grid;

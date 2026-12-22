@@ -21,7 +21,7 @@ import {
   type SettingsFileRead,
   type TenantConfig,
 } from '@credo/shared';
-import { Box, FileInput, Image, Stack } from '@mantine/core';
+import { Box, FileInput, Image, Stack, Text } from '@mantine/core';
 import { IconDeviceDesktop } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
@@ -35,7 +35,7 @@ import { DataTable } from '../components/molecules/DataTable';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { NoteBlock } from '../components/molecules/NoteBlock';
 import { paletteOfColour } from '../design-system/palettes';
-import { ICON_SIZES, WIDTHS } from '../design-system/tokens';
+import { ICON_SIZES, TYPE, WIDTHS } from '../design-system/tokens';
 import { LANGUAGE_NAMES } from '../i18n';
 import { saveAs } from '../saveAs';
 import { KIND_WORDS } from './OwnFieldsEditor';
@@ -522,12 +522,11 @@ export function SettingsFile({
           </ActionRow>
         </Box>
       </SettingsSection>
-      <SettingsSection
-        split
-        title={t('settings.file.importTitle')}
-        line={t('settings.file.importLine')}
-      >
+      <SettingsSection split title={t('settings.file.importTitle')}>
         <Stack gap="md">
+          <Text {...TYPE.caption} maw={WIDTHS.field} data-testid="settings-file-line">
+            {t('settings.file.importLine')}
+          </Text>
           <Box visibleFrom="lg" maw={WIDTHS.field} data-testid="settings-file-field">
             <FileInput
               accept=".json,application/json"
