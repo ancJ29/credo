@@ -35,7 +35,7 @@ import { StatusMarked } from '../../parts/StatusMarked';
 import { useStateWord, useStatusWords } from '../../flow';
 import type { PageProps } from '../../page';
 import { customerCodeNow, useCodesNow } from '../../codeNow';
-import { seesPrices } from '../../sees';
+import { seesPrices, useStaff } from '../../sees';
 import { keptWeeks, useOrders, weeksReaching } from '../../orders';
 import { useCopy } from '../../copies';
 import { CopyFailed } from '../../parts/CopyAge';
@@ -119,6 +119,10 @@ export function OrdersPage(page: PageProps) {
   const statusWord = (key: string) => words.named('order', key) ?? stateWord(key);
   // The customers' copy names a chosen customer no order read names (where the viewer may see it).
   const customers = useCopy('customers', page, { enabled: can(page.user, 'customers.canView') });
+  // The staff's copy is read only for a chosen driver no order read names (where the viewer may see it).
+  const driverUnnamed =
+    criteria.driver !== '' && !rows.some(({ request }) => request?.driver.id === criteria.driver);
+  const staff = useStaff(page, { enabled: driverUnnamed && can(page.user, 'staff.canView') });
   const filters = orderFilters(live, {
     flow: words.flow,
     wordOf: statusWord,
@@ -129,6 +133,8 @@ export function OrdersPage(page: PageProps) {
     today,
     customerName: (id) =>
       customers.data?.records.find(({ record }) => record.id === id)?.record.name,
+    driverName: (id) =>
+      staff.data?.people.find(({ employee }) => employee.id === id)?.employee.name,
   });
   const filtered = filters.some(({ set }) => set);
   const narrowed = criteria.q.trim() !== '' || filtered;
