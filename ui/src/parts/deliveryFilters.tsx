@@ -201,7 +201,6 @@ export function NoteFilterDrawer({
         return { value: draftOf(day, to), label: t(PRESET_WORDS[preset]) };
       }),
       chosen: held,
-      reset: draftOf(today, today),
       box: (draft, change) => (
         <RangeBox
           label={t('orders.sendDay')}

@@ -1,5 +1,5 @@
 import { Popover } from '@mantine/core';
-import { useRef, useState, type ReactNode } from 'react';
+import { cloneElement, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { WIDTHS } from '../../design-system/tokens';
 
 /** The popover's width given `wide`: two columns, as wide as the page allows less its margins. */
@@ -11,7 +11,7 @@ export function ButtonPopover({
   children,
   wide,
 }: {
-  button: ReactNode;
+  button: ReactElement<{ 'aria-expanded'?: boolean }>;
   children: ReactNode | ((close: () => void) => ReactNode);
   wide?: boolean;
 }) {
@@ -40,7 +40,7 @@ export function ButtonPopover({
           onKeyDown={(event) => event.key === 'Escape' && opened && change(false)}
           style={{ display: 'inline-flex' }}
         >
-          {button}
+          {cloneElement(button, { 'aria-expanded': opened })}
         </span>
       </Popover.Target>
       <Popover.Dropdown
