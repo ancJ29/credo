@@ -535,7 +535,7 @@ describe('the app', () => {
     expect((await screen.findAllByText(wordsVi.nav.settings)).length).toBeGreaterThan(0);
   });
 
-  it('More opens at its own address with the other pages, the password, the passkey and sign-out', async () => {
+  it('More opens at its own address with the other pages, the profile and sign-out', async () => {
     atWidth('rows');
     setup({}, signedIn, '/more');
     const main = () => within(document.querySelector('main')!);
@@ -544,8 +544,7 @@ describe('the app', () => {
       '/customers',
       '/products',
       '/settings',
-      '/password',
-      '/passkeys',
+      '/me',
     ]);
   });
 
@@ -567,7 +566,7 @@ describe('the app', () => {
     expect(main().getByRole('link', { name: words.nav.more }).getAttribute('href')).toBe('/more');
   });
 
-  it('Where the company has the passkey off, More at a phone lists the password and no passkey', async () => {
+  it('Where the company has the passkey off, More at a phone lists the profile as it does with it, the page holding the rest', async () => {
     atWidth('rows');
     setup(
       {
@@ -584,10 +583,10 @@ describe('the app', () => {
       main()
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/customers', '/products', '/settings', '/password']);
+    ).toEqual(['/customers', '/products', '/settings', '/me']);
   });
 
-  it('Where the company has the passkey off, the user menu at a PC lists the password and sign-out only', async () => {
+  it('Where the company has the passkey off, the user menu at a PC lists the profile, the password and sign-out only', async () => {
     setup(
       {
         signInMethods: () =>
@@ -599,6 +598,7 @@ describe('the app', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'root' }));
     await waitFor(() =>
       expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+        words.user.profile,
         words.user.password,
         words.user.signOut,
       ]),
@@ -617,11 +617,12 @@ describe('the app', () => {
     expect(device.menuShown()).toBe(true);
   });
 
-  it('The root’s user menu lists Passkeys after Change password, and it opens the list', async () => {
+  it('The root’s user menu lists My profile, then Change password and Passkeys, and Passkeys opens the list', async () => {
     setup({}, signedIn);
 
     await userEvent.click(await screen.findByRole('button', { name: 'root' }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.user.profile,
       words.user.password,
       words.user.passkey,
       words.user.signOut,

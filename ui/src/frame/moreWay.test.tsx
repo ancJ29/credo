@@ -44,6 +44,16 @@ describe('useMoreWay', () => {
     expect(screen.getByText('/more|More|More')).toBeDefined();
   });
 
+  it('names More for the profile a person’s More lists, and nothing for the password it left to the profile’s page', () => {
+    const profile = at('/me', { links: [{ to: '/me', label: 'Profile' }] });
+    expect(screen.getByText('/more|More|More')).toBeDefined();
+    profile.unmount();
+
+    at('/password', { links: [{ to: '/me', label: 'Profile' }] });
+
+    expect(screen.getByText('none')).toBeDefined();
+  });
+
   it('names the operator’s own More page for the operator’s pages', () => {
     at('/operator/activity', {
       pages: OPERATOR_PAGES,
