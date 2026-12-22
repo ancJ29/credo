@@ -4480,7 +4480,7 @@ export const GUIDELINE: {
         { what: 'The back arrow’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] },
       ],
       fixes: [
-        'Its height: 44 px at least, the title wrapping to a second line where it is long (never cut, never dropping the parent’s name, which itself takes at most half the row, or the room the acts leave where there is no title, and breaks inside its place), the acts at the end.',
+        'Its height: 44 px at least, the title beside the way back only where it fits there whole and else on its own line under it, by the stylesheet alone (never cut, never dropping the parent’s name, which itself takes at most half the row, or the room the acts leave where there is no title, and breaks inside its place), the acts at the end of the way back’s line.',
         'The title is a level-2 heading, so a page keeps one title the walk finds.',
         'A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
       ],
@@ -4493,6 +4493,10 @@ export const GUIDELINE: {
         {
           name: 'A long parent’s name',
           line: 'A long name with no title: it takes the room the acts leave and breaks inside it, never cut.',
+        },
+        {
+          name: 'A long title under the way back',
+          line: 'A title that does not fit whole beside the way back takes its own line under it, the acts staying at the way back’s line; one that fits stays beside it.',
         },
       ],
       serves: 'A screen picks parts, never a style',

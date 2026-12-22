@@ -6,14 +6,18 @@ import {
   type SaveClientFlowRequest,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
+import { IconPencil } from '@tabler/icons-react';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SaveFlowResult } from '../api';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { IconAction } from '../components/atoms/IconAction';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { type EditAct, RecordActs } from '../components/molecules/RecordActs';
 import { PageHeader, type WayBack } from '../components/organisms/PageHeader';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SaveMessage } from '../components/organisms/SaveMessage';
+import { ICON_SIZES } from '../design-system/tokens';
 import { useCredoWords, usePageWords } from '../flow';
 import type { TurnDepartment } from '../flowView';
 import { changed, draftOf, type FlowDraft, missing, over, sent } from '../flowEdit';
@@ -207,7 +211,20 @@ export function FlowSetup({
         title={head.title}
         tag={head.tag}
         back={head.back}
-        card={{ parent: head.back?.children ?? '', edit }}
+        phoneAct={
+          editing ? (
+            <ActionButton meaning="quiet" onClick={edit.onStop}>
+              {edit.stop}
+            </ActionButton>
+          ) : (
+            <IconAction
+              accent
+              label={edit.edit}
+              icon={<IconPencil size={ICON_SIZES.bar} />}
+              onClick={edit.onEdit}
+            />
+          )
+        }
         actions={<RecordActs acts={[]} edit={edit} />}
       />
       {doc.problem !== undefined && !editing && <Refused problem={doc.problem} />}

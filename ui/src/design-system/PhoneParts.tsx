@@ -190,6 +190,7 @@ function TitleRowSample({ name }: { name: string }) {
         />
       ) : (
         <TitleRow
+          title={name === 'A long title under the way back' ? words.longShop : undefined}
           back={{
             to: '/staff',
             label: t('staff.back'),

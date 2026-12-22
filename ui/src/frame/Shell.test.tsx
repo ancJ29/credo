@@ -907,6 +907,36 @@ describe('the user’s menu on a phone', () => {
     keepTextSize('normal');
   });
 
+  it('the header’s tag is drawn on a phone at every text size but the largest, which has no room for it, and always on a PC', () => {
+    const tagged = () =>
+      draw(
+        <Shell
+          brand={brand}
+          user="root"
+          languages={['en']}
+          onLanguage={vi.fn()}
+          onSignOut={vi.fn()}
+          badge="Operator"
+        >
+          <p>the page</p>
+        </Shell>,
+      );
+    const tag = () => document.querySelector('header .mantine-Badge-root')?.textContent ?? null;
+    onAPhone();
+    keepTextSize('large');
+    tagged();
+    expect(tag()).toBe('Operator');
+    cleanup();
+    keepTextSize('larger');
+    tagged();
+    expect(tag()).toBeNull();
+    cleanup();
+    window.matchMedia = realMatchMedia;
+    tagged();
+    expect(tag()).toBe('Operator');
+    keepTextSize('normal');
+  });
+
   it('the phone’s bar at each text size: its icons grow by the scale, its height is one length with the safe area once, and it carries no zoom', () => {
     onAPhone();
     for (const [size, icon] of [
