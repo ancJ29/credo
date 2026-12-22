@@ -15,7 +15,8 @@ describe('Settings › Tồn kho', () => {
   it('has a card of its own right after Giá bán that says whether inventory is on', async () => {
     atWidth('wide');
     const on = openApp('/settings', { language: 'vi' });
-    const links = (await screen.findAllByRole('link')).map((link) => link.textContent ?? '');
+    await card();
+    const links = screen.getAllByRole('link').map((link) => link.textContent ?? '');
     const at = (name: string) => links.findIndex((text) => text.startsWith(name));
     expect(at(words.settings.group.stock.name)).toBe(at(words.settings.group.prices.name) + 1);
     expect((await card()).textContent).toContain(words.settings.stock.on);
