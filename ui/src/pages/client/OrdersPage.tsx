@@ -26,7 +26,7 @@ import { flowTone, ORDER_ROWS } from '../../design-system/tokens';
 import { usePhone } from '../../usePhone';
 import { useWide } from '../../useWide';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
@@ -83,7 +83,6 @@ export function OrdersPage(page: PageProps) {
   const prices = seesPrices(page.user);
   const [weeks, setWeeks] = useState(() => keptWeeks(page.lists));
   const navigate = useNavigate();
-  const location = useLocation();
   const phone = usePhone();
   // From a PC's width (1200) the orders are a table under headings; below it, a phone's and a tablet's alike, one row an order.
   const wide = useWide();
@@ -477,11 +476,7 @@ export function OrdersPage(page: PageProps) {
       )}
       {!phone &&
         !nobody &&
-        narrowing.bar(
-          orderBarFilters(filters, state.narrow, today),
-          undefined,
-          () => `${window.location.origin}${location.pathname}${location.search}`,
-        )}
+        narrowing.bar(orderBarFilters(filters, state.narrow, today), undefined, true)}
       {wide && yours.length > 0 && (
         <SectionCard title={yoursTitle}>
           <Stack gap="sm" align="flex-start">

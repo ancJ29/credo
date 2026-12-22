@@ -1,8 +1,6 @@
 import {
-  addDays,
   FLOW_KINDS,
   type FlowConfig,
-  isWalkIn,
   type Order,
   PAYMENT_STATES,
   type PaymentState,
@@ -21,15 +19,15 @@ import {
 import { MOST_DAYS } from '../copies';
 import { type DayPreset, type DayRange, PRESET_WORDS, presetRange } from '../dayPresets';
 import { flowRows } from '../flowView';
+import { customerChoices, driverChoices } from '../listChoices';
 import {
   ORDER_TURN,
-  ORDER_WALK_IN,
   ORDER_WAYS,
   type OrderCriteria,
   type OrderRange,
   type OrderWay,
 } from '../orderFilter';
-import { MOST_WEEKS } from '../orders';
+import { firstDayReached } from '../orders';
 import { RangeBox, RangeFilter } from './RangeFilter';
 
 /** What every filter of the orders' list holds: its key, its name, and whether it is set. */
@@ -104,44 +102,6 @@ export const orderStatusChoices = (
   ...flowRows(FLOW_KINDS, flow, 'order').map(({ key }) => ({ value: key, label: wordOf(key) })),
 ];
 
-/** Choices of a name map, by name. */
-const byName = (named: Map<string, string>): FilterChoice[] =>
-  [...named]
-    .map(([value, label]) => ({ value, label }))
-    .sort((a, b) => a.label.localeCompare(b.label, 'vi'));
-
-/** The drivers the orders read name, by name; a chosen one none names keeps its id for its words. */
-const driverChoices = (rows: readonly Order[], chosen: string): FilterChoice[] => {
-  const named = new Map(
-    rows.flatMap(({ request }) =>
-      request ? [[request.driver.id, request.driver.name] as const] : [],
-    ),
-  );
-  if (chosen !== '' && !named.has(chosen)) named.set(chosen, chosen);
-  return byName(named);
-};
-
-/** The customers the orders read name, by name, "Khách lẻ" last where any is a walk-in buyer; a chosen one none names takes its name from the customers' copy where it is held. */
-const customerChoices = (
-  rows: readonly Order[],
-  chosen: string,
-  customerName: (id: string) => string | undefined,
-  walkIn: string,
-): FilterChoice[] => {
-  const named = new Map(
-    rows.flatMap(({ customer }) =>
-      isWalkIn(customer) ? [] : [[customer.id, customer.name] as const],
-    ),
-  );
-  if (chosen !== '' && chosen !== ORDER_WALK_IN && !named.has(chosen))
-    named.set(chosen, customerName(chosen) ?? chosen);
-  const buyers =
-    chosen === ORDER_WALK_IN || rows.some(({ customer }) => isWalkIn(customer))
-      ? [{ value: ORDER_WALK_IN, label: walkIn }]
-      : [];
-  return [...byName(named), ...buyers];
-};
-
 /** The presets each range names: the order's own date looks back, the delivery days both ways. */
 const RANGE_PRESETS: Record<OrderRange, DayPreset[]> = {
   ordered: ['today', 'thisWeek', 'lastWeek'],
@@ -152,12 +112,15 @@ const RANGE_PRESETS: Record<OrderRange, DayPreset[]> = {
 /** The filters of the orders' list, in the bar's order: the status of the order kind in path order, the driver and the customer the orders read name, the way an order was delivered (where an order read left outside), the payment (where money is shown), the three switches, then the three ranges. */
 export function orderFilters(criteria: OrderCriteria, context: OrderFilterContext): OrderFilter[] {
   const { flow, wordOf, t, turns, payments, rows, today } = context;
-  const drivers = driverChoices(rows, criteria.driver);
+  const drivers = driverChoices(
+    rows.flatMap(({ request }) => (request ? [request.driver] : [])),
+    criteria.driver,
+  );
   const customers = customerChoices(
-    rows,
+    rows.map(({ customer }) => customer),
     criteria.customer,
-    context.customerName,
     t('orders.walkIn'),
+    context.customerName,
   );
   const wayWords: Record<OrderWay, string> = {
     company: t('orders.wayCompany'),
@@ -181,7 +144,7 @@ export function orderFilters(criteria: OrderCriteria, context: OrderFilterContex
     range: criteria[key],
     presets: RANGE_PRESETS[key],
     // An order's own date is read back as far as the list reaches, and no further.
-    ...(key === 'ordered' ? { minDate: addDays(today, 2 - MOST_WEEKS * 7) } : {}),
+    ...(key === 'ordered' ? { minDate: firstDayReached(today) } : {}),
     choose: (next) => ({ [key]: next }),
   });
   return [

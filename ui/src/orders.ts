@@ -31,6 +31,10 @@ export function weeksReaching(first: string, today: string) {
   return Math.min(MOST_WEEKS, Math.max(1, Math.ceil(behind / ORDER_LIST_DAYS)));
 }
 
+/** The first day the orders' list reaches back to, `weeksReaching` being `MOST_WEEKS` for it: the oldest day an order can be dated and still be read. */
+export const firstDayReached = (today: string) =>
+  addDays(today, 1 + ORDER_AHEAD_DAYS - MOST_WEEKS * ORDER_LIST_DAYS);
+
 /** What the orders' pages draw, from the days the device holds: an order is kept in its own day, its
  * request in the request's, and the two are put together here as the server puts them (`asShown`). */
 
