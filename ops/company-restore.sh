@@ -9,7 +9,9 @@
 # (company-hash); after it the compare reads the named company equal to the restored file (0 differ) and the
 # neighbour's fingerprint as it was. (A neighbour whose own people write in those minutes reads as changed:
 # read its count then.) The restored file is removed at the end, whatever the end. The company's activity log
-# keeps every entry and its photos are untouched.
+# keeps every entry and its photos are untouched; its people, passwords, sign-ins and sessions go back to the moment
+# with its records. The company is held for the copy (ridge.ts's hold-company: the line's `copying` mark, which the
+# back end answers 503 to), so no write of its people stops the copy part-way; the hold is lifted at every end.
 #   In order: the code and the moment, no job, a terminal, main and this commit (no connection); the stack and the
 #   tunnel; the box's disk, memory and swap, /health naming a commit of main, and the two fingerprints; what goes
 #   printed and the company's code typed; the restore; the second c-storage and its forward; the copy. Nothing is
@@ -59,6 +61,8 @@ die() {
 }
 
 RESTORED_FILE=''
+# 1 while the company's line carries the restore's hold (ridge.ts's hold-company): its calls are answered 503 meanwhile.
+HELD=0
 NEIGHBOUR=''
 BEFORE_NEIGHBOUR=''
 # live_cli <ridge_cli arguments...>: a command of the product's own on the live ridge, through the tunnel
@@ -80,6 +84,11 @@ heartbeat() { # <clock time to give up by>
 # is gone the call fails, and a WARN line names what was left and how to clear it (ops/check.sh's form), the run's
 # verdict kept.
 cleanup_extra() {
+  if [ "$HELD" = 1 ]; then
+    if live_cli hold-company "$CODE" off >/dev/null; then HELD=0; else
+      echo "WARN $CODE is still held (its line carries a copying mark to the box restore, and every call of the company is answered 503): run ops/company-restore.sh again, or remove the mark by hand, before anyone is told it is back"
+    fi
+  fi
   if [ -n "$HEARTBEAT_PID" ]; then kill "$HEARTBEAT_PID" 2>/dev/null || true; fi
   if [ -n "$RESTORED_FILE" ] && ! box_stop_restored "$RESTORED_FILE"; then
     echo "WARN the restored file $RESTORED_FILE (a whole copy of every company's records), its -wal and -shm, and /run/c-storage-restored.pid may be left on the box, and the second c-storage may still run${SERVE_ENDS:+ (it ends by itself by $SERVE_ENDS)}: on the box, sudo rm -f those three files and the pid file after it has ended"
@@ -134,6 +143,8 @@ moment='the newest copy of the continuous copy'
 [ "$AT" = - ] || moment="the copy as of $AT"
 echo "On $ENVNAME, $CODE's records are put back to $moment:"
 echo "  - every record of $CODE written since that moment is replaced by the copy's, and a record made since is removed;"
+echo "  - $CODE's people, their passwords, sign-ins and sessions go back to that moment too: a person removed since signs in again, a password changed since is the old one again, and everyone who signed in since is signed out;"
+echo "  - $CODE is held for the copy, up to $((SERVE_SECONDS / 60)) minutes: every call of the company is answered 503 (try again), so nobody writes meanwhile; the hold is lifted at every end of the run;"
 echo "  - $CODE's activity log keeps every entry, and its photos are untouched;"
 if [ -n "$NEIGHBOUR" ]; then
   echo "  - no other company is written: $NEIGHBOUR's records are read before and after, and must read the same."
@@ -168,7 +179,9 @@ box_forward "$RESTORED_PORT" "$BOX_RESTORED_PORT" || die "the second forward cou
 curl -fsS -m 5 -o /dev/null "http://127.0.0.1:$RESTORED_PORT/health" || die "the second c-storage does not answer through its forward"
 ok "the restored file answers on 127.0.0.1:$RESTORED_PORT"
 
-step "the company copied back from the restored file"
+step "the company held, and copied back from the restored file"
+live_cli hold-company "$CODE" on || die "$CODE could not be held (the line above): nothing was changed"
+HELD=1
 WRITTEN=1
 copy_ends=$(clock $(($(date +%s) + SERVE_SECONDS)))
 echo "the copy's three whole-company walks over the tunnel may take up to $((SERVE_SECONDS / 60)) minutes (the second c-storage ends by itself then), until $copy_ends; a line follows every 30 seconds"
@@ -179,6 +192,8 @@ FROM_C_STORAGE_URL=http://127.0.0.1:$RESTORED_PORT FROM_INTERNAL_ACCESS_KEY=$INT
   live_cli copy-company "$CODE" | tee "$WORK/copy.out" || rc=$?
 kill "$HEARTBEAT_PID" 2>/dev/null || true
 HEARTBEAT_PID=''
+live_cli hold-company "$CODE" off || die "$CODE could not be released: its line still carries the restore's hold, and every call of the company is answered 503; run this again, which lifts it at its end"
+HELD=0
 [ "$rc" = 0 ] || die "the copy stopped (the lines above say where; the same run again goes on from the compare)"
 
 step "the verdict"
