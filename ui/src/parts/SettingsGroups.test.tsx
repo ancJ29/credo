@@ -230,7 +230,7 @@ describe('the landing', () => {
     expect(cards().some((one) => one.getAttribute('href') === '/settings/flow')).toBe(false);
   });
 
-  it('keeps the statuses’, the two codes’ and the prices’ cards for the root when credo hides every group it can hide: they have no tick', () => {
+  it('draws the statuses’, the two codes’ and the prices’ cards for the root only where credo opens them, each by its own tick', () => {
     page({
       group: null,
       apart: pageProps(ROOT),
@@ -244,6 +244,26 @@ describe('the landing', () => {
         products: false,
         prices: false,
         flow: false,
+      },
+    });
+
+    expect(screen.queryAllByRole('link')).toEqual([]);
+  });
+
+  it('draws those four cards again for the root where credo opens them', () => {
+    page({
+      group: null,
+      apart: pageProps(ROOT),
+      shown: {
+        branding: false,
+        languages: false,
+        staff: false,
+        customers: false,
+        orders: true,
+        deliveries: true,
+        products: false,
+        prices: true,
+        flow: true,
       },
     });
 
