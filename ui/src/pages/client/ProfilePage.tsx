@@ -91,9 +91,8 @@ export function ProfilePage({
   // How one signs in: the password's date, and the passkeys held (the passkeys page's own read, a 404 being none asked).
   const password = useLoad(['own-password'], () => api.ownPassword(), page);
   const held = useLoad(
-    passkeysOn ? ['own-passkeys'] : ['own-passkeys', 'off'],
+    ['own-passkeys'],
     async () => {
-      if (!passkeysOn) return null;
       try {
         return await api.ownPasskeys();
       } catch (error) {
@@ -102,6 +101,8 @@ export function ProfilePage({
       }
     },
     page,
+    // Asked once the company's methods are known and say passkeys are on.
+    { enabled: methods !== null && passkeysOn },
   );
   const rowsOf = useRows(page.today());
   const people = copy.data?.people ?? [];

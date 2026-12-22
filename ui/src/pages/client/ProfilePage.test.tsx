@@ -483,6 +483,7 @@ describe('the basic information and the sign-in', () => {
     await heading(lan.name);
     await screen.findByText(words.person.password);
     expect(screen.queryByText(words.person.passkeysCount)).toBeNull();
+    expect(off.api.ownPasskeys).not.toHaveBeenCalled();
     off.unmount();
 
     openApp('/me', {
