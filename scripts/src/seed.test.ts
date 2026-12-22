@@ -1,4 +1,5 @@
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { STARTING_SHOWN } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
 import { runSeed } from './seed';
@@ -84,6 +85,45 @@ describe('seed: the arguments', () => {
     expect(state.calls.filter((call) => call.includes('/customers'))).toEqual([]);
     expect(state.customers).toEqual([]);
     expect(state.calls.filter((call) => call.includes('/products'))).toEqual([]);
+  });
+});
+
+describe('seed: the sections the root may set', () => {
+  const WRITES = /^(PUT|DELETE)|POST \/api\/(employees|customers|products)/;
+
+  it('names every closed section its areas need, once, and writes nothing, whether it adds or only checks', async () => {
+    for (const argv of [
+      ['--areas', 'settings,staff,customers,products,stock,flow'],
+      ['--areas', 'settings,staff,customers,products,stock,flow', '--check'],
+    ]) {
+      const state = app({ shown: STARTING_SHOWN });
+      const { status, err, out } = await run(state, {}, argv);
+      expect(status).toBe(1);
+      expect(err).toEqual([
+        'the root may not set: staff, customers, products, prices, flow. Tick them in the console, on the company\'s page "Tài khoản root được phép cài đặt", then run again',
+      ]);
+      expect(out).toEqual(['signed in as the root of acme-test']);
+      expect(state.calls.filter((call) => WRITES.test(call))).toEqual([]);
+      expect(state.calls.at(-1)).toBe('POST /api/auth/sign-out');
+    }
+  });
+
+  it('names only the sections of the areas picked: stock needs none, and an open section is not named', async () => {
+    const stock = app({ shown: STARTING_SHOWN });
+    expect((await run(stock, {}, ['--areas', 'stock'])).status).toBe(0);
+    const some = app({ shown: { ...STARTING_SHOWN, staff: true, products: true } });
+    const { status, err } = await run(some, {}, ['--areas', 'staff,customers,products']);
+    expect(status).toBe(1);
+    expect(err[0]).toContain('the root may not set: customers. Tick');
+  });
+
+  it('fills as before where every section the areas need is open, and where no ticks were saved', async () => {
+    const open = app({ shown: { ...STARTING_SHOWN, staff: true, customers: true } });
+    expect((await run(open, {}, ['--areas', 'staff,customers'])).status).toBe(0);
+    const none = app();
+    expect(
+      (await run(none, {}, ['--areas', 'settings,staff,customers,products,flow'])).status,
+    ).toBe(0);
   });
 });
 
