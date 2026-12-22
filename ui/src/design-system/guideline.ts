@@ -413,6 +413,10 @@ export const GUIDELINE: {
         'A field of a form of several, a day field too: the order’s driver and its send day; a lone box (the default language) and the settings file’s acts. `WIDTHS.field` at most.',
       amount: 'A field that holds an amount: the cash a driver takes in. `WIDTHS.amount` at most.',
       date: 'A field that holds a day and stands alone, outside a form of several: the deliveries’ day, a day shown on its own. `WIDTHS.date` at most.',
+      digits:
+        'A box for a few digits, beside another: the first setup’s staff-code number of digits. `WIDTHS.digits`.',
+      colour:
+        'A colour box with its swatch, beside its label: the logo maker’s colour. `WIDTHS.colour`.',
       table:
         'A table’s least width, in the list table part: below it the table scrolls sideways and its columns keep their room. `WIDTHS.table` at least.',
       cardTable:

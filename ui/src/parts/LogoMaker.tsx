@@ -2,7 +2,9 @@ import { isHexColour, logoIsValid, type PictureKind, pictureIsValid } from '@cre
 import { ColorInput, Stack, Text, TextInput } from '@mantine/core';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Caption } from '../components/atoms/Caption';
 import { Dialog } from '../components/organisms/Dialog';
+import { WIDTHS } from '../design-system/tokens';
 import { logoLetter, logoSet, svgUrl } from '../logoSet';
 import type { SetEnd, SetPicture } from '../groupPage';
 import { markLetter } from '../markLetter';
@@ -128,7 +130,7 @@ export function LogoMaker({
             label={t('settings.logoMaker.letter')}
             value={typed}
             error={letter === null ? t('settings.logoMaker.letterNone') : undefined}
-            w={180}
+            w={WIDTHS.colour}
             disabled={busy}
             onChange={(event) =>
               change(() => setTyped([...event.currentTarget.value].slice(-1).join('')))
@@ -146,7 +148,7 @@ export function LogoMaker({
             </Text>
             <ColorInput
               id={codeId}
-              w={180}
+              w={WIDTHS.colour}
               format="hex"
               withEyeDropper={false}
               value={colour}
@@ -154,11 +156,7 @@ export function LogoMaker({
               onChange={(next) => change(() => setColour(next))}
             />
           </div>
-          {replaces && (
-            <Text size="sm" c="dimmed">
-              {t('settings.logoMaker.replaces')}
-            </Text>
-          )}
+          {replaces && <Caption>{t('settings.logoMaker.replaces')}</Caption>}
         </Stack>
         <Stack gap="md">
           <BrandPreview

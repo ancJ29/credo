@@ -356,7 +356,9 @@ describe('the history of an order, on a phone', () => {
     openApp(at, { language: 'vi', override: reading([]) });
     await user.click(await fold());
 
-    expect(await screen.findByText(vi.history.order.none)).toBeTruthy();
+    expect((await screen.findByText(vi.history.order.none)).getAttribute('style')).toContain(
+      'italic',
+    );
   });
 
   it('says it could not load, keeps the order readable, and reads again at a press', async () => {

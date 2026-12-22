@@ -214,7 +214,9 @@ describe.each(WIDTHS)('the first setup at %s', (_name, width) => {
       await user.click(screen.getAllByRole('button', { name: words.remove })[0]);
     }
 
-    expect(await screen.findAllByText(words.noDepartments)).not.toHaveLength(0);
+    const none = await screen.findAllByText(words.noDepartments);
+    expect(none).not.toHaveLength(0);
+    expect(none[0].getAttribute('style')).toContain('italic');
     expect(button(words.start)).toBeTruthy();
   });
 
@@ -778,15 +780,18 @@ describe('the first setup, mended', () => {
     await opened('phone');
 
     expect(
-      document.querySelector('div[aria-hidden][style*="align-items"]')!.getAttribute('style'),
+      document.querySelector('div[aria-hidden][style*="height"]')!.getAttribute('style'),
     ).toContain('height: var(--credo-press)');
+    expect(document.querySelector('div[aria-hidden][style*="height"]')!.className).toContain(
+      'dotBox',
+    );
   });
 
   it('at 1280 the dot is as high as a small input', async () => {
     await opened('wide');
 
     expect(
-      document.querySelector('div[aria-hidden][style*="align-items"]')!.getAttribute('style'),
+      document.querySelector('div[aria-hidden][style*="height"]')!.getAttribute('style'),
     ).toContain('height: var(--input-height-sm)');
   });
 });
