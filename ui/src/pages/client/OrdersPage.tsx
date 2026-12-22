@@ -19,7 +19,6 @@ import { IconClipboardList, IconPlus } from '@tabler/icons-react';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { RecordCode } from '../../components/atoms/RecordCode';
-import { PersonName } from '../../components/atoms/PersonName';
 import { Caption } from '../../components/atoms/Caption';
 import { PageState } from '../../components/organisms/PageState';
 import { useEffect, useState } from 'react';
@@ -204,19 +203,15 @@ export function OrdersPage(page: PageProps) {
 
   /** An order's status as a chip with its marks, in the company's colour for the step where it names one. */
   /** An order's customer cell: the name, with "Khách lẻ" beside it for a walk-in buyer. */
-  const customerCell = (order: Order) => {
-    const name = (
-      <PersonName name={order.customer.name} to={customerPathFor(page.user, order.customer)} />
-    );
-    return isWalkIn(order.customer) ? (
+  const customerCell = (order: Order) =>
+    isWalkIn(order.customer) ? (
       <Group gap="xs" wrap="wrap">
-        {name}
+        {order.customer.name}
         <Tag>{t('orders.walkIn')}</Tag>
       </Group>
     ) : (
-      name
+      order.customer.name
     );
-  };
   const marked = (order: Order) => (
     <StatusMarked
       status={order.state}

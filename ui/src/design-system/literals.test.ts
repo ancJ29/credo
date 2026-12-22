@@ -1,5 +1,6 @@
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { FRAME_VALUES, SIZES } from './tokens';
 
 /** A colour written as a literal: a hex value, or a function that makes one. */
 const COLOUR = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl)a?\(/;
@@ -235,6 +236,26 @@ describe('The lengths in px', () => {
     expect(all.length).toBeGreaterThanOrEqual(20);
     const written = all.filter((path) => PX.test(readFileSync(`${SRC}/${path}`, 'utf8')));
     expect(written).toEqual([]);
+  });
+
+  it('the numbered lengths are the small steps, 72 px at most; a wider length is a name in `SIZES`', () => {
+    const frame: Record<string, string> = FRAME_VALUES;
+    const numbered = Object.keys(frame).filter((name) => name.startsWith('px-'));
+    // A key list that lost its prefix would quiet the check below.
+    expect(numbered.length).toBeGreaterThan(20);
+    for (const name of numbered) {
+      expect(Number(name.slice(3).replace('_', '.')), name).toBeLessThanOrEqual(72);
+    }
+    // No stylesheet reads a numbered length wider than that.
+    const wide = globSync('{pages,parts}/**/*.module.css', { cwd: SRC }).filter((path) =>
+      [...readFileSync(`${SRC}/${path}`, 'utf8').matchAll(/--credo-px-([0-9_]+)/g)].some(
+        (found) => Number(found[1].replace('_', '.')) > 72,
+      ),
+    );
+    expect(wide).toEqual([]);
+    // Each sized name is read by its stylesheet and holds its `SIZES` value.
+    expect(frame['size-notes-day']).toBe(`${SIZES.notesDay}px`);
+    expect(frame['size-flow-main']).toBe(`${SIZES.flowMain}px`);
   });
 
   it('the pattern refuses each form of a length, and not a variable, a name or a spaced number', () => {

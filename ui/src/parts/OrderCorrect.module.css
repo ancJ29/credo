@@ -1,5 +1,5 @@
 /* A line's product name beside its quantity box: it takes the row's rest and wraps under 160 px. */
 .name {
   flex: 1;
-  min-width: var(--credo-px-160);
+  min-width: var(--credo-size-order-name-least);
 }

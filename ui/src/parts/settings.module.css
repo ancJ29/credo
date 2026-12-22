@@ -30,7 +30,7 @@
 @container (min-width: 45rem) {
   .group {
     grid-template-columns: minmax(0, calc(9rem + var(--mantine-spacing-lg) + 35rem)) var(
-        --credo-px-280
+        --credo-size-preview-column
       );
     grid-template-areas: 'cards preview';
   }
@@ -44,7 +44,7 @@
 @container (min-width: 60rem) {
   .group {
     grid-template-columns: minmax(0, calc(9rem + var(--mantine-spacing-lg) + 35rem)) var(
-        --credo-px-300
+        --credo-size-preview-column-wide
       );
   }
 }

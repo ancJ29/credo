@@ -155,6 +155,26 @@ export const SIZES = {
   swatchTile: 48,
   /** The thumbnail of a picture a settings file holds. */
   fileMark: 40,
+  /** A day's box in the notes card's head, from 1280. */
+  notesDay: 260,
+  /** The notes card's tablet row: its number, its total and its state columns. */
+  notesNumber: 200,
+  notesTotal: 130,
+  notesState: 150,
+  /** The settings' preview column beside a group's form, from 45 rem, and the wider one from 60 rem. */
+  previewColumn: 280,
+  previewColumnWide: 300,
+  /** The least an order line's product name is drawn wide before it wraps. */
+  orderNameLeast: 160,
+  /** The flow editor's first card's basis and the other cards' basis, grown by the text size. */
+  flowMain: 620,
+  flowSide: 360,
+  /** The money card of a day's close, held in view from 768. */
+  moneyCard: 400,
+  /** The driver's one delivery: its column and its head, at most. */
+  driverPage: 640,
+  /** The office delivery page's side column from 1200. */
+  deliverySide: 360,
 } as const;
 
 /**
@@ -429,16 +449,37 @@ export const MENU_WASHES = { 'menu-hover': 5, 'menu-current': 10 } as const;
 /** The lengths in px that the page and part stylesheets draw, each by its number: a stylesheet reads `var(--credo-px-12)` (`1.5` is `1_5`), never the number, so a length is written once, here (C1). */
 const PIXELS = [
   1, 1.5, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 64, 66, 72,
-  130, 150, 160, 200, 260, 280, 300, 360, 400, 620, 640,
 ] as const;
 const PIXEL_VALUES: Record<string, string> = Object.fromEntries(
   PIXELS.map((length) => [`px-${String(length).replace('.', '_')}`, `${length}px`]),
+);
+/** The sizes a stylesheet reads by name, as `var(--credo-size-<name in dashes>)` (`notesDay` is `size-notes-day`). */
+const SIZE_VARS = [
+  'notesDay',
+  'notesNumber',
+  'notesTotal',
+  'notesState',
+  'previewColumn',
+  'previewColumnWide',
+  'orderNameLeast',
+  'flowMain',
+  'flowSide',
+  'moneyCard',
+  'driverPage',
+  'deliverySide',
+] as const;
+const SIZE_VALUES: Record<string, string> = Object.fromEntries(
+  SIZE_VARS.map((name) => [
+    `size-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
+    `${SIZES[name]}px`,
+  ]),
 );
 
 /** The frame's sizes, weights, lines and shadows that Mantine has no slot for, written as
  * `--credo-<name>` variables by the theme's resolver beside the colours. */
 export const FRAME_VALUES = {
   ...PIXEL_VALUES,
+  ...SIZE_VALUES,
   /** The press: 44 px, grown by the text size (`PRESS` reads it). */
   press: `calc(${PRESS_PX}px * var(${SCALE_VAR}, 1))`,
   /** A field and a full-width button on a phone: 48 px, grown by the text size (`SIZES.field`). */
