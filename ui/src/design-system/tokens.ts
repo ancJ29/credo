@@ -273,6 +273,8 @@ export const TOKENS = {
   doorPadding: '28px 40px',
   /** A door's whole screen: the brand's header gradient (`--credo-header-gradient`) sweeping it. */
   doorSweep: 'var(--credo-header-gradient)',
+  /** A door's main button: the same gradient on its ground, the header's words on it (`--credo-on-header`). */
+  doorButtonGround: 'var(--credo-header-gradient)',
   /** A door card's bar: 4 px high, in the brand's gradient at 90°. */
   doorBar: 4,
   doorBarGradient:

@@ -1,5 +1,5 @@
 import { type JoinOptionsReply, type Language, tokenOfFragment } from '@credo/shared';
-import { Button, Stack, Text } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import { PageState } from '../../components/organisms/PageState';
 import { IconFingerprint } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
@@ -10,8 +10,9 @@ import { CREDO_BRAND } from '../../brand';
 import type { DeviceStore } from '../../device';
 import { PasskeyNotGiven, type Passkeys } from '../../passkeys';
 import { SignInFrame } from '../SignIn';
-import { BRAND_GRADIENT } from '../../design-system/appTheme';
-import { TYPE } from '../../design-system/tokens';
+import { Caption } from '../../components/atoms/Caption';
+import { DoorButton } from '../../components/atoms/DoorButton';
+import { ICON_SIZES, TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 
@@ -106,27 +107,24 @@ export function JoinPage({ api, device, passkeys, languages, onLanguage }: Props
         <Stack gap="lg">
           <Stack gap={4}>
             <Text {...TYPE.bodyStrong}>{t('passkey.joinFor', { name: seen.opened.name })}</Text>
-            <Text c="dimmed">
+            <Caption component="p">
               {seen.opened.madeBy !== null
                 ? t('passkey.joinMadeBy', { name: seen.opened.madeBy })
                 : seen.opened.madeByTerminal
                   ? t('passkey.joinMadeByTerminal')
                   : t('passkey.joinMadeByNone')}
-            </Text>
+            </Caption>
           </Stack>
           {status === 'notGiven' && <FormMessage kind="error">{t('passkey.notGiven')}</FormMessage>}
           {status === 'failed' && <FormMessage kind="error">{t('common.unavailable')}</FormMessage>}
-          <Text c="dimmed">{t('passkey.joinHint')}</Text>
-          <Button
-            fullWidth
-            size="md"
-            loading={status === 'busy'}
-            leftSection={<IconFingerprint size={20} />}
-            style={{ background: BRAND_GRADIENT, color: 'var(--credo-on-header)' }}
+          <Caption component="p">{t('passkey.joinHint')}</Caption>
+          <DoorButton
+            busy={status === 'busy'}
+            icon={<IconFingerprint size={ICON_SIZES.button} />}
             onClick={() => void make(seen.link)}
           >
             {t('passkey.makeButton')}
-          </Button>
+          </DoorButton>
         </Stack>
       )}
     </SignInFrame>

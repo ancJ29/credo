@@ -1,0 +1,45 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { draw } from '../../../tests/render';
+import { DoorButton } from './DoorButton';
+
+describe('DoorButton', () => {
+  it('draws the card’s full width in the brand’s gradient, and a press tells its caller', async () => {
+    const press = vi.fn();
+    draw(<DoorButton onClick={press}>Sign in</DoorButton>);
+    const button = screen.getByRole('button', { name: 'Sign in' });
+    expect(button.getAttribute('type')).toBe('button');
+    expect(button.style.background).toContain('var(--credo-header-gradient)');
+    expect(button.style.color).toBe('var(--credo-on-header)');
+    expect(button.hasAttribute('data-block')).toBe(true);
+    expect(button.style.height).toBe('');
+    await userEvent.click(button);
+    expect(press).toHaveBeenCalledOnce();
+  });
+
+  it('submits a form when asked, and is busy without a second press', () => {
+    draw(
+      <DoorButton submit busy>
+        Sign in
+      </DoorButton>,
+    );
+    const button = screen.getByRole('button', { name: 'Sign in' });
+    expect(button.getAttribute('type')).toBe('submit');
+    expect(button.hasAttribute('data-loading')).toBe(true);
+  });
+
+  it('draws its icon before the words, and lets the words wrap only when asked', () => {
+    const { rerender } = draw(<DoorButton icon={<svg data-testid="mark" />}>Sign in</DoorButton>);
+    expect(screen.getByTestId('mark')).toBeTruthy();
+    expect(screen.getByText('Sign in').style.whiteSpace).toBe('');
+    rerender(
+      <DoorButton wrap icon={<svg data-testid="mark" />}>
+        Sign in
+      </DoorButton>,
+    );
+    expect(screen.getByText('Sign in').style.whiteSpace).toBe('normal');
+    expect(screen.getByRole('button', { name: 'Sign in' }).style.height).toBe('auto');
+    expect(screen.getByRole('button', { name: 'Sign in' }).style.height).toBe('auto');
+  });
+});
