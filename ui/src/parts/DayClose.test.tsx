@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth, hideByWidthNow } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
-import { DayConfirm } from './DayClose';
+import { DayBar, DayConfirm } from './DayClose';
 
 const words = DICTIONARIES.vi;
 
@@ -38,4 +38,23 @@ describe('the close’s confirm', () => {
       expect(onConfirm).toHaveBeenCalledOnce();
     },
   );
+});
+
+describe('the close’s bar on a phone', () => {
+  it('draws the close in the bar’s own press, off until a sum is typed, and the way back beside it', () => {
+    atWidth('phone');
+    const onClose = vi.fn();
+    const bar = (off: boolean) => (
+      <DayBar back="/x" backLabel="Back" onClose={onClose} off={off} words="Chốt sổ ngày" />
+    );
+    const { rerender } = draw(bar(true), 'vi');
+    const press = screen.getByRole('button', { name: 'Chốt sổ ngày' });
+    expect(press.className).toContain('press');
+    expect(press.getAttribute('data-tone')).toBe('main');
+    expect(press.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('link', { name: 'Back' })).toBeTruthy();
+    rerender(bar(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Chốt sổ ngày' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
 });

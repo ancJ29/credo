@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { BarPress } from '../components/atoms/BarPress';
 import { ToneFrame } from '../components/atoms/ToneFrame';
 import { BottomBar } from '../components/organisms/BottomBar';
 import { Dialog } from '../components/organisms/Dialog';
@@ -255,7 +256,14 @@ export function DayBar({
       {onClose === null ? (
         <span aria-hidden />
       ) : (
-        <CloseButton off={off} onClose={onClose} words={words} />
+        <BarPress
+          tone="main"
+          icon={<IconLock size={icons.bar} aria-hidden />}
+          disabled={off}
+          onClick={onClose}
+        >
+          {words}
+        </BarPress>
       )}
     </BottomBar>
   );
