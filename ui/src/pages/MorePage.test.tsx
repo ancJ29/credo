@@ -206,7 +206,7 @@ describe('MorePage, its width and icons', () => {
 });
 
 describe('MorePage with a profile page', () => {
-  it('lists the profile in place of the password and the passkeys, which its page holds, before sign-out; the user’s own links follow it', () => {
+  it('lists the profile first, above the pages the bar leaves out, in place of the password and the passkeys, which its page holds; the user’s own links follow the pages', () => {
     more({
       profilePath: '/me',
       passkeyPath: '/passkeys',
@@ -215,17 +215,48 @@ describe('MorePage with a profile page', () => {
 
     const links = main().getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/me',
       '/staff',
       '/customers',
       '/products',
       '/settings',
-      '/me',
       '/mine',
     ]);
+    expect(links[0].textContent).toBe(words.user.profile);
     expect(main().getByRole('link', { name: words.user.profile })).toBeTruthy();
     expect(main().queryByRole('link', { name: words.user.password })).toBeNull();
     expect(main().queryByRole('link', { name: words.user.passkey })).toBeNull();
     expect(main().getByRole('button', { name: words.user.signOut })).toBeTruthy();
+  });
+});
+
+describe('MorePage with a first row of no icon of its own', () => {
+  it('draws the person icon on it', () => {
+    atWidth('wide');
+    const { body, leave } = drawInFrame(
+      <MemoryRouter initialEntries={['/more']}>
+        <FrameContext
+          value={{
+            pages: PAGES,
+            links: [],
+            top: [{ to: '/me', label: 'Me' }],
+            languages: ['en'],
+            onLanguage: vi.fn(),
+            onSignOut: vi.fn(),
+            morePath: '/more',
+            pathname: '/more',
+          }}
+        >
+          <MorePage home="/orders" />
+        </FrameContext>
+      </MemoryRouter>,
+      false,
+    );
+
+    const row = within(body).getAllByRole('link')[0];
+    expect(row.getAttribute('href')).toBe('/me');
+    expect(row.querySelector('svg')).not.toBeNull();
+    leave();
   });
 });
 
