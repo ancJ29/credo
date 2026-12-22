@@ -3,8 +3,10 @@ package lifecycle
 import (
 	"bufio"
 	"context"
+	"database/sql"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -291,20 +293,23 @@ func TestTheHeartbeatIsWrittenAtStartAndAtEachTick(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	ran := make(chan error, 1)
 	go func() { ran <- Run(ctx, c) }()
+	// The file is read without sqlitedb.Open: a second Open of a file the service is still creating
+	// races its schema apply (both see no table, both CREATE). Read as a plain connection, a table
+	// not yet made is only "not yet": the poll waits for the first beat the service writes itself.
+	raw, err := sql.Open("sqlite", "file:"+url.PathEscape(c.DBPath)+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer raw.Close()
 	read := func() string {
-		db, err := sqlitedb.Open(c.DBPath, store.Schema, store.Version, store.Steps)
-		if err != nil {
-			t.Fatalf("open: %v", err)
-		}
-		defer db.Close()
 		var at string
-		if err := db.QueryRow(`SELECT coalesce(max(at), '') FROM heartbeat`).Scan(&at); err != nil {
-			t.Fatalf("read: %v", err)
+		if err := raw.QueryRow(`SELECT coalesce(max(at), '') FROM heartbeat`).Scan(&at); err != nil {
+			return ""
 		}
 		return at
 	}
 	deadline := time.Now().Add(10 * time.Second)
-	for !fileHolds(c.DBPath) && time.Now().Before(deadline) {
+	for read() == "" && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	if read() == "" {
@@ -314,11 +319,6 @@ func TestTheHeartbeatIsWrittenAtStartAndAtEachTick(t *testing.T) {
 	if err := <-ran; err != nil {
 		t.Fatalf("Run = %v", err)
 	}
-}
-
-func fileHolds(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && info.Size() > 0
 }
 
 // Each tick writes the clock's time; a failed write is logged and the next tick tries again; the
