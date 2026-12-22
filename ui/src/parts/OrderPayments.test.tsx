@@ -60,6 +60,15 @@ const money = (amount: number) =>
   words.orders.money.replace('{{amount}}', new Intl.NumberFormat('vi').format(amount));
 
 describe('the tag of an order’s payment state', () => {
+  it('says the state an order was sent in place of its sums, with no total in it', () => {
+    for (const state of ['unpaid', 'partial', 'paid'] as const) {
+      const { total: _total, ...bare } = confirmed;
+      const view = draw(<PaymentTag order={{ ...bare, state: 'draft', paid: state }} />, 'vi');
+      expect(screen.getByText(words.payments.state[state])).toBeTruthy();
+      view.unmount();
+    }
+  });
+
   it('says unpaid, part paid and paid in their words, on a confirmed or fulfilled order or any that holds a payment, and nothing on a draft', () => {
     const tag = (order: Partial<Order>) =>
       draw(<PaymentTag order={{ ...confirmed, total: TOTAL, ...order }} />, 'vi');

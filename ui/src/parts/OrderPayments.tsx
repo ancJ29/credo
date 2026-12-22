@@ -11,6 +11,7 @@ import {
   type PaymentMethod,
   paymentShown,
   paymentStateOf,
+  paymentStateShown,
   readNumberText,
   type SavedOrder,
 } from '@credo/shared';
@@ -38,9 +39,13 @@ import { DayBox } from './DayBox';
 const TONE = { unpaid: 'brand', partial: 'warning', paid: 'success' } as const;
 
 /** An order's payment state as a tag, for whoever sees the order (no sum in it): drawn on a confirmed or fulfilled order, or any holding a payment. */
-export function PaymentTag({ order }: { order: Pick<Order, 'state' | 'total' | 'payments'> }) {
+export function PaymentTag({
+  order,
+}: {
+  order: Pick<Order, 'state' | 'total' | 'payments' | 'paid'>;
+}) {
   const { t } = useTranslation();
-  if (!paymentShown(order)) return null;
+  if (!paymentStateShown(order)) return null;
   const state = paymentStateOf(order);
   return <Tag meaning={TONE[state]}>{t(`payments.state.${state}`)}</Tag>;
 }

@@ -8,7 +8,7 @@ import {
   orderDayOf,
   statusColour,
   type Order,
-  paymentShown,
+  paymentStateShown,
   paymentStateOf,
   phoneShown,
 } from '@credo/shared';
@@ -102,8 +102,8 @@ export function OrdersPage(page: PageProps) {
   const loaded = useOrders(page, weeksRead, codeDayOf(criteria.q));
   const words = useStatusWords(page);
   const rows: Order[] = loaded.data ?? [];
-  // Money is drawn where some order holds a total: a company that typed no price sees no total, no payment column and no payment filter.
-  const moneyShown = rows.some((order) => order.total !== undefined);
+  // Money is drawn where some order holds a total or the payment state sent in its place: a company that typed no price sees no total, no payment column and no payment filter.
+  const moneyShown = rows.some((order) => order.total !== undefined || order.paid !== undefined);
   // How an order left is a filter where some order read left outside; a payment filter where money is shown. Held in the address while none is drawn, either is let go.
   const outsideShown = rows.some((order) => order.outside !== undefined);
   const live = {
@@ -238,7 +238,7 @@ export function OrdersPage(page: PageProps) {
   const totalWords = (order: Order) =>
     [
       prices && order.total !== undefined ? money(order.total) : undefined,
-      paymentShown(order) ? t(`payments.state.${paymentStateOf(order)}`) : undefined,
+      paymentStateShown(order) ? t(`payments.state.${paymentStateOf(order)}`) : undefined,
     ]
       .filter((part) => part !== undefined)
       .join(' · ') || undefined;

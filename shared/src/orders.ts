@@ -545,6 +545,8 @@ export const orderSchema = z
     returns: z.array(orderReturnSchema).max(RETURNS_MAX).optional(),
     /** The sums taken against the order, oldest first; none for an order nobody paid. Its state is worked out from them (`paymentStateOf`). Written by the payment routes and the close of a driver's day alone. */
     payments: z.array(paymentSchema).max(PAYMENTS_MAX).optional(),
+    /** The order's payment state alone, sent in place of `total` and `payments` to a person who is sent no price (`withheldFrom`); never stored, never written by a request. Read through `paymentStateOf` and `paymentStateShown`. */
+    paid: z.enum(['unpaid', 'partial', 'paid']).optional(),
     /** The server's day at the confirm, for the order's goods held with no driver and day (`confirmFirst`); none for one confirmed before. */
     confirmedOn: daySchema.optional(),
     madeAt: z.number(),
@@ -1110,12 +1112,11 @@ export const PAYMENT_STATES = ['unpaid', 'partial', 'paid'] as const;
 export type PaymentState = (typeof PAYMENT_STATES)[number];
 
 /** An order's payment state, worked out and never typed: nothing taken is unpaid, less than the total partial, the total or more paid. */
-export const paymentStateOf = (
-  order: Pick<Order, 'payments'> & { total: number },
-): PaymentState => {
+export const paymentStateOf = (order: Pick<Order, 'payments' | 'paid' | 'total'>): PaymentState => {
+  if (order.paid !== undefined) return order.paid;
   const paid = paidOf(order);
   if (paid === 0) return 'unpaid';
-  return paid < order.total ? 'partial' : 'paid';
+  return paid < (order.total ?? 0) ? 'partial' : 'paid';
 };
 
 /** Whether the order's payment state is shown: a confirmed or fulfilled order, or any holding a payment, and holding a
@@ -1125,6 +1126,11 @@ export const paymentShown = <T extends Pick<Order, 'state' | 'total' | 'payments
 ): order is T & { total: number } =>
   order.total !== undefined &&
   (order.state === 'confirmed' || order.state === 'fulfilled' || (order.payments ?? []).length > 0);
+
+/** Whether the order's payment state can be drawn, as `paymentShown` says it for who sees the sums, or `paid` (sent in place of them) says it. */
+export const paymentStateShown = (
+  order: Pick<Order, 'state' | 'total' | 'payments' | 'paid'>,
+): boolean => order.paid !== undefined || paymentShown(order);
 
 /** Whether an order takes a payment: confirmed or fulfilled and holding a total; a draft, a cancelled order and one with
  * no total take none. */

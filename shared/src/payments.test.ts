@@ -12,8 +12,10 @@ import {
   paymentProblem,
   paymentRequestSchema,
   paymentSchema,
+  PAYMENT_STATES,
   paymentShown,
   paymentStateOf,
+  paymentStateShown,
   withPayment,
   withPaymentCancelled,
 } from './orders';
@@ -78,6 +80,17 @@ describe('An order’s payments', () => {
     expect(mayTakePayment({ state: 'fulfilled', total: 5 })).toBe(true);
     expect(mayTakePayment({ state: 'draft', total: 5 })).toBe(false);
     expect(mayTakePayment({ state: 'cancelled', total: 5 })).toBe(false);
+  });
+
+  it('reads the state an order was sent in place of its sums: shown and told by `paid`, and the sums where it holds them', () => {
+    for (const paid of PAYMENT_STATES) {
+      expect(paymentStateShown({ state: 'draft', paid })).toBe(true);
+      expect(paymentStateOf({ paid })).toBe(paid);
+    }
+    expect(paymentStateShown({ state: 'draft' })).toBe(false);
+    expect(paymentStateShown({ state: 'confirmed', total: 5 })).toBe(true);
+    expect(paymentStateOf({ total: 5, payments: [payment()] })).toBe('paid');
+    expect(paymentStateOf({ payments: [payment()] })).toBe('paid');
   });
 
   it('shows no state and takes no payment on an order with no total: none is none, whatever its state', () => {

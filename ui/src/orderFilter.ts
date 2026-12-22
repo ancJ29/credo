@@ -9,7 +9,7 @@ import {
   orderOpen,
   PAYMENT_STATES,
   type PaymentState,
-  paymentShown,
+  paymentStateShown,
   paymentStateOf,
   statusOf,
 } from '@credo/shared';
@@ -194,7 +194,8 @@ export function keepsOrder(
   if (criteria.late && !orderIsLate(order, today)) return false;
   if (criteria.none && !(order.state === 'confirmed' && order.request === null)) return false;
   if (criteria.payment.length > 0) {
-    if (!paymentShown(order) || !criteria.payment.includes(paymentStateOf(order))) return false;
+    if (!paymentStateShown(order) || !criteria.payment.includes(paymentStateOf(order)))
+      return false;
   }
   if (criteria.driver && order.request?.driver.id !== criteria.driver) return false;
   if (criteria.customer) {
