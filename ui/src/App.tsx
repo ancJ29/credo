@@ -1,3 +1,4 @@
+import { Center } from '@mantine/core';
 import { lazy, Suspense } from 'react';
 import { useLocation } from 'react-router';
 import type { Api } from './api';
@@ -5,9 +6,10 @@ import { BEFORE_CONFIG } from './brand';
 import { ClientApp } from './ClientApp';
 import { isComputer } from './computer';
 import type { DeviceStore } from './device';
-import { OperatorApp } from './OperatorApp';
 import type { OutsideAddresses } from './outsideLinks';
 import { SignUpPage } from './pages/SignUpPage';
+import { PageState } from './components/organisms/PageState';
+import { lazyPage } from './lazyPage';
 import { UnknownClient } from './pages/client/UnknownClient';
 import type { Passkeys } from './passkeys';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
@@ -69,6 +71,9 @@ const isGalleryPath = (pathname: string) =>
 /** The gallery's code, samples and words are a chunk of their own: a client's phone never fetches it. */
 const Gallery = lazy(() => import('./design-system/Gallery').then((m) => ({ default: m.Gallery })));
 
+/** The operator's console, its pages and its sign-in are a chunk of their own: a company's people never fetch it. */
+const OperatorApp = lazyPage(() => import('./OperatorApp'), 'OperatorApp');
+
 /** The whole app: the gallery at `/48b74d079/gallery` (for a computer: a phone or a tablet gets
  * the not-found screen there), the operator's page at `/operator`, a client's at every other address. */
 export function App(props: Props) {
@@ -101,7 +106,17 @@ export function App(props: Props) {
   }
   // The local front's passkey answer is the operator's alone: a company's door asks the device.
   return isOperatorPath(pathname) ? (
-    <OperatorApp {...props} />
+    <Suspense
+      fallback={
+        <Providers {...BEFORE_CONFIG} test={props.test} {...props.look}>
+          <Center mih="100vh" p="md">
+            <PageState state="loading" />
+          </Center>
+        </Providers>
+      }
+    >
+      <OperatorApp {...props} />
+    </Suspense>
   ) : (
     <ClientApp {...props} passkeys={props.passkeys.device ?? props.passkeys} />
   );

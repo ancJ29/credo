@@ -16,6 +16,7 @@ import { Fragment, type ReactElement, Suspense, lazy, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams, useRoutes } from 'react-router';
 import { type Api, ApiError } from './api';
 import { Boot } from './frame/Boot';
+import { PageState } from './components/organisms/PageState';
 import { CompanyHead } from './frame/CompanyHead';
 import { smallIcon } from './icons';
 import { type Brand, BEFORE_CONFIG, CREDO_BRAND } from './brand';
@@ -28,13 +29,12 @@ import { DeliveryPage } from './pages/client/DeliveryPage';
 import { MyDeliveriesPage } from './pages/client/MyDeliveriesPage';
 import { MyDeliveryPage } from './pages/client/MyDeliveryPage';
 import { ImportPcOnly } from './frame/ImportPcOnly';
-import { ImportPage } from './pages/client/ImportPage';
-import { ListImportPage } from './pages/client/ListImportPage';
 import { SIGNED_OUT } from './boot';
 import { FirstSetupHold } from './useFirstSetup';
 import { FirstSetupPage } from './pages/client/FirstSetupPage';
 import { StaffNamesPage } from './pages/client/StaffNamesPage';
 import { ListPage } from './pages/client/ListPage';
+import { lazyPage } from './lazyPage';
 import { type PageProps, refusal } from './page';
 import { makeQueryClient } from './queries';
 import { clearCopies, endCopies, type KeyValue, useCopiesAsk } from './copies';
@@ -66,7 +66,6 @@ import { OwnPasskeyPage } from './pages/client/OwnPasskeyPage';
 import { OwnPasskeysPage } from './pages/client/OwnPasskeysPage';
 import { OwnPasswordPage } from './pages/client/OwnPasswordPage';
 import { QrLanding } from './pages/client/QrLanding';
-import { SettingsPage } from './pages/client/SettingsPage';
 import { Shell } from './frame/Shell';
 import { StaffAddPage, StaffListPage } from './pages/client/StaffListPage';
 import { SignIn } from './pages/SignIn';
@@ -203,6 +202,11 @@ const keptBy = (who: UserView) => who.person ?? who.name;
 /** How long the door keeps the options it asked for a passkey sign-in: a challenge lives five
  * minutes at the BFF, so options older than four are asked again inside the press. */
 const OPTIONS_LIFE = 4 * 60_000;
+
+/** Cài đặt and the imports are fetched only when someone opens them: they are not a person's first press. */
+const SettingsPage = lazyPage(() => import('./pages/client/SettingsPage'), 'SettingsPage');
+const ImportPage = lazyPage(() => import('./pages/client/ImportPage'), 'ImportPage');
+const ListImportPage = lazyPage(() => import('./pages/client/ListImportPage'), 'ListImportPage');
 
 /** The scan page and the QR reader it loads are fetched only when someone opens the page. */
 const QrScanPage = lazy(() =>
@@ -552,7 +556,9 @@ function ClientAppBody({
             {offered && !behind && <Offer />}
             <FirstSetupHold held={setup}>
               <ErrorBoundary>
-                <ClientRoutes user={user} first={first} elements={elementsOf(user)} />
+                <Suspense fallback={<PageState state="loading" />}>
+                  <ClientRoutes user={user} first={first} elements={elementsOf(user)} />
+                </Suspense>
               </ErrorBoundary>
             </FirstSetupHold>
           </Shell>
