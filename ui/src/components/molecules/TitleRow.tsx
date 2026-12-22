@@ -1,6 +1,7 @@
-import { Group, Title } from '@mantine/core';
+import { Title } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { PRESS, scaledPx, TYPE } from '../../design-system/tokens';
+import { scaledPx, TYPE } from '../../design-system/tokens';
+import classes from './TitleRow.module.css';
 import { BackLink } from '../atoms/BackLink';
 
 // A title row's way back: where it leads, its name for a reader of the screen and the parent's name drawn beside the chevron.
@@ -19,26 +20,18 @@ export function TitleRow({
   acts?: ReactNode;
 }) {
   return (
-    <Group
-      gap="xs"
-      wrap="nowrap"
-      mih={PRESS}
-      justify="space-between"
-      style={{ marginInlineEnd: scaledPx(-8) }}
-    >
-      <Group gap="xs" wrap="nowrap" miw={0} flex={1}>
-        {back && (
-          <BackLink href={back.to} label={back.label} tall alone={!title}>
-            {back.words}
-          </BackLink>
-        )}
-        {title && <Title {...(level === 'list' ? TYPE.listTitle : TYPE.pageTitle)}>{title}</Title>}
-      </Group>
-      {acts && (
-        <Group gap={0} wrap="nowrap">
-          {acts}
-        </Group>
+    <div className={classes.row} data-title-row style={{ marginInlineEnd: scaledPx(-8) }}>
+      {acts && <div className={classes.acts}>{acts}</div>}
+      {back && (
+        <BackLink href={back.to} label={back.label} tall alone={!title}>
+          {back.words}
+        </BackLink>
       )}
-    </Group>
+      {title && (
+        <Title className={classes.title} {...(level === 'list' ? TYPE.listTitle : TYPE.pageTitle)}>
+          {title}
+        </Title>
+      )}
+    </div>
   );
 }

@@ -625,7 +625,12 @@ describe('Gallery', () => {
 
     it('the title row draws a list’s title with its add, and a title with a way back and its act', () => {
       open(`${BASE}/molecules/title-row`);
-      expect(stateNames()).toEqual(['A list’s title', 'With a way back', 'A long parent’s name']);
+      expect(stateNames()).toEqual([
+        'A list’s title',
+        'With a way back',
+        'A long parent’s name',
+        'A long title under the way back',
+      ]);
       const title = onPhone('A list’s title, at the phone’s width');
       expect(
         title.getByRole('heading', { level: 2, name: words.staff.title }).getAttribute('style'),
@@ -639,6 +644,11 @@ describe('Gallery', () => {
       const long = onPhone('A long parent’s name, at the phone’s width');
       expect(long.getByRole('link', { name: words.staff.back }).textContent).toBe(
         SAMPLES.vi.longShop,
+      );
+      const under = onPhone('A long title under the way back, at the phone’s width');
+      expect(under.getByRole('heading', { level: 2 }).textContent).toBe(SAMPLES.vi.longShop);
+      expect(under.getByRole('link', { name: words.staff.back }).textContent).toBe(
+        words.staff.title,
       );
     });
 

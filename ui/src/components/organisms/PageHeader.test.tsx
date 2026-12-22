@@ -126,7 +126,7 @@ describe('PageHeader', () => {
     );
 
     const title = screen.getByRole('heading', { name: 'Add passkey' });
-    const row = title.closest('.mantine-Group-root')!.parentElement!;
+    const row = title.closest<HTMLElement>('[data-title-row]')!;
     expect(within(row).getByRole('link', { name: 'More' })).toBeDefined();
     expect(within(row).getByRole('button', { name: 'Phone add' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
@@ -277,7 +277,7 @@ describe('PageHeader', () => {
 
     const row = within(body)
       .getByRole('heading', { name: 'Add passkey' })
-      .closest('.mantine-Group-root');
+      .closest<HTMLElement>('[data-title-row]');
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).getByRole('link', { name: 'More' })).toBeDefined();
     leave();
@@ -319,7 +319,7 @@ describe('PageHeader', () => {
       const back = screen.getByRole('link', { name: 'Back to staff' });
       expect(back.textContent).toBe('Staff');
       const pencil = screen.getByRole('button', { name: 'Edit' });
-      const row = back.closest('.mantine-Group-root')!.parentElement!;
+      const row = back.closest<HTMLElement>('[data-title-row]')!;
       expect(row.contains(pencil)).toBe(true);
       expect(row.contains(screen.getByRole('heading', { name: 'Bob Smith' }))).toBe(false);
       expect(screen.getAllByRole('heading', { name: 'Bob Smith' })).toHaveLength(1);
