@@ -4495,6 +4495,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The company’s departments: a status that names one says “whose turn” in its colour; none where the page does not know them.',
         },
+        {
+          prop: 'stockKept',
+          is: 'meaning',
+          line: 'False where the company keeps no stock: no step says where the goods are; the config is not changed. None draws them as before.',
+        },
       ],
       decides: [
         {
@@ -4520,6 +4525,10 @@ export const GUIDELINE: {
         {
           name: 'Statuses of its own',
           line: 'The company’s words as numbered steps, the goods where held or out, the rules at the step that starts them, the free stage said once at the foot.',
+        },
+        {
+          name: 'A company that keeps no stock',
+          line: 'The same steps with no goods at any of them, held or out.',
         },
         { name: 'With the keys', line: 'The same with each status’s key beside its word.' },
         {
@@ -4588,6 +4597,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The company’s departments, one of which a status may name as whose turn it is; none where the page does not know them, and no choice is drawn.',
         },
+        {
+          prop: 'stockKept',
+          is: 'meaning',
+          line: 'False where the company keeps no stock: no tick keeps goods, no step says where they are, and what the draft holds of them is kept as it is. None draws them as before.',
+        },
       ],
       decides: [
         {
@@ -4615,6 +4629,10 @@ export const GUIDELINE: {
         {
           name: 'Statuses of its own',
           line: 'The company’s steps as numbered paths, the goods kept with a word at each step, a delivery’s step open with its ways and its choice.',
+        },
+        {
+          name: 'A company that keeps no stock, a status open',
+          line: 'The same step open with no goods word, and no tick under the kind’s head.',
         },
         {
           name: 'A button name given, a status open',

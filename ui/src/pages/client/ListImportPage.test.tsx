@@ -809,6 +809,38 @@ describe('the import page for the products', () => {
     ]);
   });
 
+  it('stock-steps#3: a company that keeps no stock gets a template and a preview with no stock column, and a file that holds it is still read', async () => {
+    saved.length = 0;
+    const { api } = openApp('/products/import', { stock: 'off', language: 'en' });
+    const en_ = DICTIONARIES.en;
+    await userEvent.click(await screen.findByRole('button', { name: en_.import.template }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    const table = await readFirstSheet(saved[0].blob);
+    expect(table[0]).not.toContain(headingOf('stocked', 'en'));
+    expect(table[0]).toContain(headingOf('unit', 'en'));
+    expect(table[0]?.slice(0, 5)).toEqual(
+      (['code', 'name', 'unit', 'price', 'note'] as const).map((key) => headingOf(key, 'en')),
+    );
+
+    await chooseAndRead(
+      await listFile('products', [
+        { code: 'SP-1', name: 'Để trống', unit: 'bao', price: '5000' },
+        { code: 'SP-2', name: 'Không quản lý', unit: 'chuyến', price: '5000', stocked: 'Không' },
+      ]),
+    );
+    const heads = (await screen.findAllByRole('columnheader')).map((cell) => cell.textContent);
+    expect(heads).not.toContain(headingOf('stocked', 'en'));
+    expect(heads).toContain(headingOf('price', 'en'));
+    await userEvent.click(
+      screen.getByRole('button', { name: en_.lists.products.add.replace('{{count}}', '2') }),
+    );
+    await screen.findByText(en_.lists.products.doneAdded.replace('{{count}}', '2'));
+    expect(vi.mocked(api.importProducts).mock.calls[0]?.[0].map((row) => row.stocked)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
   it('shows the same page in Vietnamese', async () => {
     openApp('/products/import', { language: 'vi' });
     await userEvent.upload(await waitFor(field2), await demoImportFile('vi', 'products'));

@@ -30,6 +30,7 @@ export function FlowSettings(page: PageProps) {
             doc={doc}
             languages={page.languages}
             departments={departments}
+            stockKept={page.stockKept !== false}
             page={page}
             save={(request) => api.saveFlowSetup(request)}
             put={loaded.put}

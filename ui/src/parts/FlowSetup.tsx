@@ -92,6 +92,7 @@ function FlowEdit({
   busy,
   languages,
   departments,
+  stockKept,
   onSave,
   onUndo,
 }: {
@@ -100,6 +101,7 @@ function FlowEdit({
   busy: boolean;
   languages: readonly Language[];
   departments: readonly TurnDepartment[];
+  stockKept: boolean;
   onSave: (flow: SaveClientFlowRequest['flow']) => void;
   onUndo: () => void;
 }) {
@@ -127,6 +129,7 @@ function FlowEdit({
           request={request}
           stored={start}
           departments={departments}
+          stockKept={stockKept}
         />
         {fields.length > 0 && (
           <SaveBar
@@ -167,6 +170,7 @@ export function FlowSetup({
   keys = false,
   languages = BOTH,
   departments = [],
+  stockKept = true,
   page,
   save,
   put,
@@ -179,6 +183,8 @@ export function FlowSetup({
   languages?: readonly Language[];
   /** The company's departments, whose turn a status may be; none where the page does not know them (the console). */
   departments?: readonly TurnDepartment[];
+  /** Whether the company keeps stock; where it does not, the page names no goods and the stored table is kept as it is. Kept where the page does not know (the console). */
+  stockKept?: boolean;
   page: Refusal;
   save: (request: SaveClientFlowRequest) => Promise<SaveFlowResult>;
   /** Keeps a config a save answered, or a conflict met, as the page's own. */
@@ -227,6 +233,7 @@ export function FlowSetup({
             busy={record.saving}
             languages={languages}
             departments={departments}
+            stockKept={stockKept}
             onSave={(flow) =>
               void record.save(() => save({ flow, version: drawn.version }), {
                 put,
@@ -237,7 +244,7 @@ export function FlowSetup({
           />
         </>
       ) : (
-        <FlowView config={doc.flow} keys={keys} departments={departments} />
+        <FlowView config={doc.flow} keys={keys} departments={departments} stockKept={stockKept} />
       )}
     </Stack>
   );

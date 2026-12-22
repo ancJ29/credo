@@ -26,6 +26,8 @@ export type SeedCtx = {
   check: boolean;
   /** The areas of the run: a check reads what an area ahead of it would add (the settings' prices, the products the stock records). */
   areas: readonly string[];
+  /** Whether the company manages inventory (`stockOn` of its settings, read once after the sign-in): the stock area records nothing where it does not. */
+  stockOn: boolean;
   /** The kind of company the run fills: what each area adds. */
   kind: DemoKind;
   /** How many each area added so far, set where an area has begun to add. */

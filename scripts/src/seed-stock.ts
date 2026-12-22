@@ -16,12 +16,17 @@ import { type SeedCtx, Stop } from './seed-prompt';
  * whole units by code), once, through the product's own route as a person at the warehouse presses it. A product holding
  * figures already (a record in the stock list) is left as it is, never counted or added to; a product whose stock the
  * company does not keep, or one the company lacks (the products area was not run), is skipped and said. A 409 (somebody
- * recorded figures since the read) counts as held. A kind that starts no stock says so. Nothing is counted or removed,
+ * recorded figures since the read) counts as held. A company whose Settings keep no stock (Tồn kho off) says so and
+ * records nothing, with `check` the same. A kind that starts no stock says so. Nothing is counted or removed,
  * and a second run adds nothing. With `check` it reads and says what it would record (`would record ...`) and writes
  * nothing.
  */
 export async function seedStock(ctx: SeedCtx): Promise<void> {
   const { call, read, auth, out, check, tally, kind } = ctx;
+  if (!ctx.stockOn) {
+    out('stock: the company keeps no stock (Cài đặt › Tồn kho is off); nothing recorded');
+    return;
+  }
   const start = Object.entries(kind.products.start);
   if (start.length === 0) {
     out('stock: this kind starts with no stock');

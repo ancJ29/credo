@@ -140,6 +140,10 @@ const neededOf = (kind: ListKind, pricesRequired: boolean) =>
     (key) => pricesRequired || !(LISTS[kind].withoutPrices as readonly ColumnKey[]).includes(key),
   );
 
+/** The columns a company's file has: the list's own, less the stock column where the company keeps no stock (a file that holds it is still read). */
+export const columnsFor = (kind: ListKind, stockKept: boolean): readonly ColumnKey[] =>
+  LISTS[kind].columns.filter((key) => stockKept || key !== 'stocked');
+
 /** The template, as sheets of cells: the list's sheet (the headings and two sample rows) and a
  * sheet that says what each column takes. Every sample is text. */
 export function templateSheets(
@@ -147,9 +151,10 @@ export function templateSheets(
   language: Language,
   fields: readonly CustomField[] = [],
   pricesRequired = true,
+  stockKept = true,
 ): { name: string; rows: string[][] }[] {
   const words = DICTIONARIES[language];
-  const columns = LISTS[kind].columns;
+  const columns = columnsFor(kind, stockKept);
   const samples: Record<ListKind, Cells[]> = {
     customers: [
       { code: 'KH-001', name: words.import.sampleName1, phone: '0900 000 001' },

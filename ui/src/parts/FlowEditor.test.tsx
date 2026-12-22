@@ -6,7 +6,12 @@ import {
   type FlowConfig,
   type Language,
 } from '@credo/shared';
-import { DEMO_OWN_STATUSES, DEMO_STAFF_SETUP, DEMO_WAREHOUSE } from '@credo/shared/demo';
+import {
+  DEMO_OWN_STATUSES,
+  DEMO_PREPARED,
+  DEMO_STAFF_SETUP,
+  DEMO_WAREHOUSE,
+} from '@credo/shared/demo';
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -34,12 +39,14 @@ function Page({
   asked,
   languages,
   departments,
+  stockKept,
 }: {
   start: FlowDraft;
   open?: string | null;
   asked?: readonly string[];
   languages?: readonly Language[];
   departments?: readonly TurnDepartment[];
+  stockKept?: boolean;
 }) {
   const [draft, setDraft] = useState(start);
   const [open, setOpen] = useState(first);
@@ -54,6 +61,7 @@ function Page({
         languages={languages}
         stored={start.config}
         departments={departments}
+        stockKept={stockKept}
       />
       <output data-testid="sent">{JSON.stringify(sent(FLOW_KINDS, draft))}</output>
     </>
@@ -66,6 +74,7 @@ const show = (
     asked?: readonly string[];
     languages?: readonly Language[];
     departments?: readonly TurnDepartment[];
+    stockKept?: boolean;
   } = {},
 ) =>
   draw(
@@ -75,6 +84,7 @@ const show = (
       asked={options.asked}
       languages={options.languages}
       departments={options.departments}
+      stockKept={options.stockKept}
     />,
     'vi',
   );
@@ -651,6 +661,23 @@ describe('FlowEditor', () => {
     // the return to the default of a company that kept none says nothing of giving goods back
     await user.click(screen.getByRole('button', { name: edit.default }));
     expect(screen.queryByText(edit.goodsOff)).toBeNull();
+  });
+
+  it('stock-steps#2: a company that keeps no stock is asked nothing of goods: no tick under the card’s head, no goods at a step open or drawn, and what the draft holds is sent as it is', async () => {
+    show(DEMO_PREPARED, { stockKept: false });
+    expect(screen.queryByRole('checkbox', { name: edit.goodsKeep })).toBeNull();
+    expect(screen.queryByText(words.flow.goods.held)).toBeNull();
+    await openRow(states.confirmed);
+    expect(screen.queryByRole('radio', { name: words.flow.goods.held })).toBeNull();
+    expect(screen.queryByText(words.flow.goods.held)).toBeNull();
+    expect(sentNow()).toEqual(DEMO_PREPARED);
+    // the return to the default keeps no line of giving goods back
+    await user.click(screen.getByRole('button', { name: edit.default }));
+    expect(screen.queryByText(edit.goodsOff)).toBeNull();
+    cleanup();
+    show(DEMO_PREPARED, { stockKept: true });
+    expect(screen.getByRole('checkbox', { name: edit.goodsKeep })).toBeTruthy();
+    expect(screen.getAllByText(words.flow.goods.held).length).toBeGreaterThan(0);
   });
 
   it('confirm-first#3: a tick under the orders’ head turns confirming first on and off, and the deliveries have none', async () => {

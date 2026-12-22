@@ -13,6 +13,7 @@ import {
   SHOWN_GROUPS,
   type ShownGroup,
   settingsShownOf,
+  stockOn,
 } from '@credo/shared';
 import { DEMO_KINDS, type DemoKind, demoKindOf } from '@credo/shared/demo-kinds';
 import { sealedFetch } from './ridge-seal';
@@ -245,9 +246,12 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
     try {
       // Before any write: the sections credo's operator has not opened to the root cannot be filled, and a half-filled company
       // is worse than none. The ticks are read from the settings, which stay open to every read; the operator ticks them in the console.
-      const open = settingsShownOf(
-        read(configDocSchema, await call('GET', ROUTES.config, auth), 'the settings').shown,
+      const settings = read(
+        configDocSchema,
+        await call('GET', ROUTES.config, auth),
+        'the settings',
       );
+      const open = settingsShownOf(settings.shown);
       const closed = SHOWN_GROUPS.filter(
         (group) => !open[group] && areas.some((area) => SECTION_OF[area] === group),
       );
@@ -257,7 +261,17 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
           1,
         );
       }
-      const ctx: SeedCtx = { call, read, auth, out: io.out, check: args.check, kind, tally, areas };
+      const ctx: SeedCtx = {
+        call,
+        read,
+        auth,
+        out: io.out,
+        check: args.check,
+        kind,
+        tally,
+        areas,
+        stockOn: stockOn(settings.config),
+      };
       for (const area of areas) {
         await {
           settings: seedSettings,

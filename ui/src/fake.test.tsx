@@ -8549,6 +8549,41 @@ describe('the fake Api’s inventory switch', () => {
     expect(await api.getStock(product)).toMatchObject({ kept: true, hand: 4_000 });
   });
 
+  it('stock-steps#1: with it off a confirm sets no goods aside, and on again the next confirm does', async () => {
+    const held = { client: 'fake.session' };
+    const api = createFakeApi({
+      device: { authId: () => held.client, operatorAuthId: () => null },
+      cue: null,
+      flow: DEMO_OWN_STATUSES,
+    });
+    const confirm = async () => {
+      const made = await firstMade(
+        api.createOrder({
+          id: newFiledId('orders', DEMO_TODAY, newId()),
+          customerId: DEMO_CUSTOMERS[0].id,
+          lines: [{ productId: product, quantity: OWN_STOCK_QUANTITY }],
+          extra: {},
+        }),
+      );
+      const tungId = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id;
+      await api.confirmOrder(made.record.id, {
+        id: deliveryId(),
+        version: made.v,
+        driverId: tungId,
+        day: DEMO_TODAY,
+      });
+    };
+    const read = await api.getConfig();
+    await api.saveConfig({ ...read.config, stock: false }, read.version);
+    await confirm();
+    expect(await api.getStock(product)).toMatchObject({ held: 0 });
+
+    const now = await api.getConfig();
+    await api.saveConfig({ ...now.config, stock: true }, now.version);
+    await confirm();
+    expect((await api.getStock(product)).held).toBeGreaterThan(0);
+  });
+
   it('stock-switch#3: a scene that turned it off opens with it off', async () => {
     const api = createFakeApi({
       device: { authId: () => root.client, operatorAuthId: () => null },
