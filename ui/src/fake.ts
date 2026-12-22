@@ -1,4 +1,5 @@
 import {
+  confirmOptionsRequestSchema,
   foldGoods,
   holdsOfProduct,
   movesOfProduct,
@@ -2521,9 +2522,11 @@ export function createFakeApi({
         return shown(passkeys, operatorKey());
       }),
 
-    operatorPasskeyConfirmOptions: () =>
+    operatorPasskeyConfirmOptions: (act, on) =>
       call('operatorPasskeyConfirmOptions', () => {
         if (!device.operatorAuthId()) throw signedOut();
+        // As the server does: an act is on what it names, once, or on nothing.
+        if (!confirmOptionsRequestSchema.safeParse({ act, on }).success) throw new ApiError(400);
         return OPTIONS;
       }),
 

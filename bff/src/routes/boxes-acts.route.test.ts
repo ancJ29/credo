@@ -48,12 +48,12 @@ async function setup(options: { held?: boolean } = {}) {
   };
   const press = async (code: string) =>
     asOperator('DELETE', `/api/operator/clients/${code}`, {
-      confirm: await touchFor(t, op.authId, op.authenticator, 'delete-client'),
+      confirm: await touchFor(t, op.authId, op.authenticator, 'delete-client', {}, code),
     });
   const setPassword = async (code: string, password: string) =>
     asOperator('POST', `/api/operator/clients/${code}/root-password`, {
       password,
-      confirm: await touchFor(t, op.authId, op.authenticator, 'root-password'),
+      confirm: await touchFor(t, op.authId, op.authenticator, 'root-password', {}, code),
     });
   return { ...t, second, writes, op, onB2, press, setPassword };
 }

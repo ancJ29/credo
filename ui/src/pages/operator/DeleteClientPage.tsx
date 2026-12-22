@@ -56,7 +56,7 @@ function DeleteForm({
     // A 404 is the client already gone: the same list, so it is the call's own answer, not a failure.
     const done = await run(async () => {
       try {
-        const confirm = await touch(api, passkeys, 'delete-client');
+        const confirm = await touch(api, passkeys, 'delete-client', code);
         let reply = await api.deleteClient(code, { confirm });
         while (reply.left > 0) {
           setLeft(reply.left);

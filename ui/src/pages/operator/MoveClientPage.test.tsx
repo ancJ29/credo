@@ -137,7 +137,10 @@ describe('the page that moves a company to another box', () => {
     ).toBeTruthy();
     held[1]();
     expect(await back()).toBeTruthy();
-    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith('move-client');
+    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith(
+      'move-client',
+      'hoa-sen',
+    );
     expect(api.moveClient.mock.calls[0]?.[1]).toMatchObject({ to: 'b2' });
     expect(api.moveClient.mock.calls.slice(1).map((call) => call[1])).toEqual([{}, {}, {}, {}]);
     expect(wait.mock.calls).toEqual([[2000], [2000]]);

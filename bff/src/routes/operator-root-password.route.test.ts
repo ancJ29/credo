@@ -44,7 +44,7 @@ async function setup(options: Options = {}) {
   const asRoot = scoped(t.app, CODE);
   const route = (code = CODE) => `/api/operator/clients/${code}/root-password`;
   /** The touch the act needs, by default one of the operator's own passkeys made for this act. */
-  const touch = () => touchFor(t, op.authId, op.authenticator, 'root-password');
+  const touch = () => touchFor(t, op.authId, op.authenticator, 'root-password', {}, CODE);
   const set = async (
     password: string | null,
     { code = CODE, headers = withAuth(op.authId), confirm }: Record<string, unknown> = {},
@@ -221,23 +221,42 @@ describe('Setting a root’s password needs the operator, the client’s code an
 
     const forAdd = await touchFor(t, t.op.authId, t.op.authenticator, 'add');
     expect((await t.set(TYPED, { confirm: forAdd })).statusCode).toBe(403);
-    const strangers = await touchFor(t, stranger.authId, stranger.authenticator, 'root-password');
+    const strangers = await touchFor(
+      t,
+      stranger.authId,
+      stranger.authenticator,
+      'root-password',
+      {},
+      CODE,
+    );
     expect((await t.set(TYPED, { confirm: strangers })).statusCode).toBe(403);
-    const forgery = await touchFor(t, t.op.authId, t.op.authenticator, 'root-password', {
-      tamper: true,
-    });
+    const forgery = await touchFor(
+      t,
+      t.op.authId,
+      t.op.authenticator,
+      'root-password',
+      {
+        tamper: true,
+      },
+      CODE,
+    );
     expect((await t.set(TYPED, { confirm: forgery })).statusCode).toBe(403);
-    const unverified = await touchFor(t, t.op.authId, t.op.authenticator, 'root-password', {
-      verified: false,
-    });
+    const unverified = await touchFor(
+      t,
+      t.op.authId,
+      t.op.authenticator,
+      'root-password',
+      {
+        verified: false,
+      },
+      CODE,
+    );
     expect((await t.set(TYPED, { confirm: unverified })).statusCode).toBe(403);
     const other = new SoftwareAuthenticator(ORIGIN);
     const options = await post(
       t.app,
       '/api/operator/passkeys/confirm-options',
-      {
-        act: 'root-password',
-      },
+      { act: 'root-password', on: CODE },
       t.op.authId,
     );
     const asked = optionsReplySchema.parse(options.json());
@@ -249,6 +268,22 @@ describe('Setting a root’s password needs the operator, the client’s code an
     expect((await t.set(TYPED, { confirm: once })).statusCode).toBe(200);
     expect((await t.set('Another-one-2@', { confirm: once })).statusCode).toBe(403);
     expect(await verifyPassword(TYPED, (await t.root()).user.passwordHash!)).toBe(true);
+  });
+
+  it('is a 403 on a touch made for another company, and the root is as it was', async () => {
+    const t = await setup();
+    const before = await t.root();
+    const other = await touchFor(
+      t,
+      t.op.authId,
+      t.op.authenticator,
+      'root-password',
+      {},
+      'other-co',
+    );
+    expect((await t.set(TYPED, { confirm: other })).statusCode).toBe(403);
+    expect((await t.root()).tag).toBe(before.tag);
+    expect((await t.set(TYPED, { confirm: await t.touch() })).statusCode).toBe(200);
   });
 
   it('reaches one client only: another client’s root is as it was', async () => {

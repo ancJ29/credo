@@ -50,7 +50,7 @@ function RootPasswordForm({
 
   async function give(password: string | null) {
     const reply = await run(async () => {
-      const confirm = await touch(api, passkeys, 'root-password');
+      const confirm = await touch(api, passkeys, 'root-password', code);
       return { kind: 'set' as const, ...(await api.setRootPassword(code, { password, confirm })) };
     });
     if (!reply) return;
